@@ -15,6 +15,8 @@ export const MID_FOOT: XZ = [-3.5, -13.8];
 export const EAST_FOOT: XZ = [16.4, -24.9];    // stair tower down to platform 1
 export const WEST_TURN: XZ = [-36.3, -37.4];   // IKEA side: landing, then the stair down to the west
 export const WEST_FOOT: XZ = [-55.7, -42.4];
+export const SQUARE_TOP: XZ = [23.6, -24.2];  // covered stair from the tower's first landing down to
+export const SQUARE_FOOT: XZ = [25.3, -35.9];  // the square, by the station building's south gable
 export const LIFT_EAST: XZ = [16.8, -32.9];    // where the lift passages end
 export const LIFT_WEST: XZ = [-34.5, -43.2];
 export const PLATFORM_H = 0.75;                // platform top above the ground (see platforms.ts)
@@ -62,9 +64,27 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         beam(walk, a, b, ya, yb, 0.2, hgt, STEEL);
     };
 
+    /** Roof, steel diagonals outside the glass and posts over a sloping run (a covered stair or walk). */
+    const cover = (a: XZ, b: XZ, ya: number, yb: number, w: number) => {
+        const H = 2.45, L = Math.hypot(b[0] - a[0], b[1] - a[1]), bays = Math.max(1, Math.round(L / 2.4));
+        beam(steel, a, b, ya + H, yb + H, w + 0.5, 0.12, ROOF);
+        for (const s of [-(w / 2 + 0.2), w / 2 + 0.2]) {
+            const [p, q] = side(a, b, s);
+            beam(steel, p, q, ya + H - 0.1, yb + H - 0.1, 0.12, 0.14, STEEL);      // top chord
+            for (let i = 0; i <= bays; i++) {
+                const t0 = i / bays, P = lerp(p, q, t0), y0 = ya + (yb - ya) * t0;
+                post(steel, P, Math.min(y0 - 0.5, h(...P) - 0.2), y0 + H, 0.07, STEEL);
+                if (i === bays) continue;
+                const t1 = (i + 1) / bays, Q = lerp(p, q, t1), y1 = ya + (yb - ya) * t1;
+                beam(steel, P, Q, y0 - 0.4, y1 + H - 0.15, 0.08, 0.1, STEEL);
+            }
+        }
+    };
+
     /** A straight stair from `top` (at topY) down to `foot` (at footY): treads, stringers, glass
-     *  balustrades with a stainless handrail, posts to the ground, and a smooth ramp collider. */
-    const stair = (top: XZ, foot: XZ, topY: number, footY: number, w: number, postsAt: number[] = []) => {
+     *  balustrades with a stainless handrail, posts to the ground, and a smooth ramp collider.
+     *  `covered`: glazed to the roof, with a roof, steel diagonals and a canopy over the foot. */
+    const stair = (top: XZ, foot: XZ, topY: number, footY: number, w: number, postsAt: number[] = [], covered = false) => {
         const run = Math.hypot(foot[0] - top[0], foot[1] - top[1]);
         const steps = Math.max(4, Math.round((topY - footY) / 0.17), Math.round(run / 0.3));
         for (let i = 0; i < steps; i++) {
@@ -77,7 +97,14 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
             const [a, b] = side(top, foot, s);
             beam(steel, a, b, topY - 0.5, footY - 0.4, 0.18, 0.35, STEEL);              // stringer
             beam(steel, a, b, topY + 0.95, footY + 0.95, 0.06, 0.05, STAINLESS);        // handrail
-            pane(a, b, topY, footY, 0.95);
+            pane(a, b, topY, footY, covered ? 2.3 : 0.95);
+        }
+        if (covered) {
+            cover(top, foot, topY, footY, w);
+            // a canopy over the foot, on two posts
+            const out = add(foot, unit(top, foot), 1.6);
+            beam(steel, foot, out, footY + 2.45, footY + 2.45, w + 0.5, 0.12, ROOF);
+            for (const s of [-(w / 2 + 0.2), w / 2 + 0.2]) post(steel, side(foot, out, s)[1], footY - 0.1, footY + 2.45, 0.07, STEEL);
         }
         for (const t of postsAt) {
             const p = lerp(top, foot, t), y = topY + (footY - topY) * t;
@@ -85,16 +112,18 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         }
     };
 
-    /** A flat landing between two plan points at deck level, `w` wide, glazed on both sides. */
-    const landing = (a: XZ, b: XZ, y: number, w: number, glazed = true) => {
+    /** A flat landing between two plan points, `w` wide, glazed on both sides (`covered`: glazed
+     *  to a roof, with steel diagonals, like the covered stairs). */
+    const landing = (a: XZ, b: XZ, y: number, w: number, glazed = true, covered = false) => {
         beam(deck, a, b, y - 0.45, y - 0.45, w, 0.45, DECK);
         beam(walk, a, b, y - 0.45, y - 0.45, w, 0.45, DECK);
         if (!glazed) return;
         for (const s of [-w / 2, w / 2]) {
             const [p, q] = side(a, b, s);
             beam(steel, p, q, y + 1.05, y + 1.05, 0.08, 0.06, STEEL);
-            pane(p, q, y, y, 1.1);
+            pane(p, q, y, y, covered ? 2.3 : 1.1);
         }
+        if (covered) cover(a, b, y, y, w);
     };
 
     // ---- bridge span -----------------------------------------------------------------------
@@ -180,7 +209,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         const near = add(start, d, LAND), far = add(start, d, LAND + runL);
         // top landing joins the deck
         landing(start, near, deckY, 2 * W + 0.2, false);
-        let y = deckY;
+        let y = deckY, y1 = deckY;
         // down: along the deck to the tower, then each flight in turn, turning on the landings
         // (the extra point before the first flight keeps walkers clear of its balustrade's end)
         const route: [number, number, number][] = [at(back, deckY), at(near, deckY), at(add(add(near, r, lane(0)), d, -0.7), deckY)];
@@ -190,6 +219,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
             stair(a, b, y, y - drop, W);
             route.push(at(a, y), at(b, y - drop));
             y -= drop;
+            if (i === 0) y1 = y;
             // landing at the turn (or the foot)
             const end = i % 2 === 0 ? far : near, out = add(end, d, i % 2 === 0 ? LAND : -LAND);
             if (i < flights - 1) {
@@ -208,12 +238,46 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
             post(steel, p, h(...p) - 0.2, deckY + TRUSS_H, 0.1, STEEL);
         }
         beam(steel, c0, c1, deckY + TRUSS_H, deckY + TRUSS_H, 2 * W + 0.6, 0.15, ROOF);
-        // glazed long sides, ground to handrail height above the top landing
-        for (const s of [-W - 0.15, W + 0.15]) {
+        // glazed long sides, ground to handrail height above the top landing; on the east side
+        // (towards the station) a doorway onto the first landing, where the square stair joins
+        const E = -W - 0.15;
+        for (const s of [E, W + 0.15]) {
             const a = add(c0, r, s), b = add(c1, r, s);
             const g = Math.min(h(...a), h(...b));
-            pane(a, b, g, g, deckY + 1.1 - g);
+            if (s !== E) { pane(a, b, g, g, deckY + 1.1 - g); continue; }
+            const f = add(far, r, s);
+            pane(a, f, g, g, deckY + 1.1 - g);
+            pane(f, b, g, g, y1 - 0.45 - g);
+            pane(f, b, y1 + 2.5, y1 + 2.5, deckY + 1.1 - y1 - 2.5);
         }
+
+        // ---- the covered stair from the square, joining the tower at its first landing ----------
+        // (OSM: the steps by the station building's gable rise to a walkway at the tower's mid level)
+        const m = lerp(far, c1, 0.5), j0 = add(m, r, E);
+        const sd = unit(SQUARE_TOP, SQUARE_FOOT);
+        const top = add(SQUARE_TOP, sd, 0.9);
+        // the walkway: from just inside the tower's doorway to the west side of the turn below
+        const kw = add(SQUARE_TOP, [sd[1], -sd[0]], 1.1);
+        landing(add(j0, unit(j0, kw), -0.1), kw, y1, 1.3, true, true);
+        // the turn: a landing where the walkway (from the west) meets the stair (going north),
+        // glazed to the roof on the east side, across its south end, and on the west side
+        // either side of the walkway
+        const corner = add(SQUARE_TOP, sd, -0.9);
+        landing(corner, top, y1, 2.2, false);
+        const [ce, te] = side(corner, top, 1.1), [cw, tw] = side(corner, top, -1.1);
+        pane(ce, te, y1, y1, 2.3);
+        pane(cw, ce, y1, y1, 2.3);
+        pane(cw, lerp(cw, tw, 0.12), y1, y1, 2.3);
+        pane(lerp(cw, tw, 0.88), tw, y1, y1, 2.3);
+        cover(corner, top, y1, y1, 2.2);
+        const sqY = h(...SQUARE_FOOT);
+        stair(top, SQUARE_FOOT, y1, sqY, 2.0, [0.35, 0.7], true);
+        const lane0 = add(m, r, lane(0));
+        paths.square = [
+            ...route.slice(0, 5),                       // down the tower's first flight
+            at(lane0, y1), at(j0, y1), at(SQUARE_TOP, y1), at(top, y1),
+            at(SQUARE_FOOT, sqY), at(add(SQUARE_FOOT, sd, 2.2), sqY),
+        ];
     }
 
     // ---- middle: stair down to the island platform -------------------------------------------
@@ -230,7 +294,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         const d = unit(WEST_TURN, WEST_FOOT);
         const top = add(WEST_TURN, d, 1.2);
         landing(WEST_TURN, top, deckY, 2.6, false);
-        stair(top, WEST_FOOT, deckY, h(...WEST_FOOT), 2.4, [0.3, 0.6]);
+        stair(top, WEST_FOOT, deckY, h(...WEST_FOOT), 2.4, [0.3, 0.6], true);
         paths.west = [at(add(WEST, unit(WEST, EAST), 1.0), deckY), at(add(WEST_TURN, unit(WEST_TURN, WEST), 0.6), deckY), at(top, deckY), at(WEST_FOOT, h(...WEST_FOOT)), at(add(WEST_FOOT, d, 1.5), h(...WEST_FOOT))];
     }
 
