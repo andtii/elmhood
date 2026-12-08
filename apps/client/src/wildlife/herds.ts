@@ -1,0 +1,204 @@
+// Where the roe deer are. Like the trains, deer are not network entities: every client derives the
+// same herds from the tile data and the same positions from the shared server clock, so all
+// players see the same deer in the same place without any per-frame traffic.
+//
+// A tile gets herds by its trees: forest tiles one or two small herds that roam among the forest
+// trees, and now and then a single deer or a pair visits the gardens in town. Town tiles also get
+// a deer or two that wander the streets and squares (always in the town centre). Each herd picks
+// a new spot every period, walks there and grazes (or stands) until the next one.
+import type { GenTile } from '@elmhood/town-kit';
+import { hashStr, rng } from '../world/nature/rand.ts';
+
+export type XZ = [number, number];
+
+export type Herd = {
+    id: string;
+    /** spots the herd moves between (world x, z) */
+    spots: XZ[];
+    /** per member: offset from the herd's spot, and a phase for its idle behaviour */
+    members: { ox: number; oz: number; phase: number }[];
+    period: number;   // seconds per move
+    shift: number;    // seconds, so herds don't all move at once
+    seed: number;
+};
+
+/** Pose of one deer at one moment, before local reactions (fleeing) are added. */
+export type DeerPose = { x: number; z: number; yaw: number; moving: boolean; speed: number; graze: number };
+
+const ROAM = 90;          // metres: how far a herd's spots spread from its home tree
+const MAX_SPOTS = 24;
+const WALK = 1.1;         // m/s
+const MAX_WALK_SHARE = 0.65; // of the period; farther spots are trotted to
+
+const CLEAR = 4;          // metres between a herd's paths and any wall or shore
+const STREET_CLEAR = 1.5; // the same on streets, where houses stand close
+/** Streets and squares deer may wander (not the main roads or footpaths in the woods). */
+const STREETS = new Set(['residential', 'living_street', 'pedestrian', 'service', 'unclassified', 'tertiary', 'footway']);
+const STEP = 6;           // metres between candidate spots along a street
+
+/** Building walls and shorelines near a point, for keeping herds clear of them. */
+function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
+    type Ring = { f: XZ[]; minX: number; maxX: number; minZ: number; maxZ: number };
+    const rings: Ring[] = [];
+    const take = (f: XZ[]) => {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const [x, z] of f) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+        if (maxX < hx - radius || minX > hx + radius || maxZ < hz - radius || minZ > hz + radius) return;
+        rings.push({ f, minX, maxX, minZ, maxZ });
+    };
+    for (const b of t.buildings) take(b.footprint);
+    for (const a of t.areas) if (a.kind === 'water') take(a.ring);
+    return {
+        inside: ([x, z]: XZ) => rings.some(({ f, minX, maxX, minZ, maxZ }) => {
+            if (x < minX || x > maxX || z < minZ || z > maxZ) return false;
+            let c = false;
+            for (let i = 0, j = f.length - 1; i < f.length; j = i++) {
+                if ((f[i][1] > z) !== (f[j][1] > z) && x < ((f[j][0] - f[i][0]) * (z - f[i][1])) / (f[j][1] - f[i][1]) + f[i][0]) c = !c;
+            }
+            return c;
+        }),
+        /** Smallest distance from the segment a-b to any wall (exact below `limit`). */
+        clearance: (a: XZ, b: XZ, limit = 10) => {
+            const sx0 = Math.min(a[0], b[0]) - limit, sx1 = Math.max(a[0], b[0]) + limit;
+            const sz0 = Math.min(a[1], b[1]) - limit, sz1 = Math.max(a[1], b[1]) + limit;
+            let best = Infinity;
+            for (const { f, minX, maxX, minZ, maxZ } of rings) {
+                if (maxX < sx0 || minX > sx1 || maxZ < sz0 || minZ > sz1) continue; // too far to matter
+                for (let i = 0, j = f.length - 1; i < f.length; j = i++) {
+                    best = Math.min(best, segDist(a, b, f[j], f[i]));
+                    if (best === 0) return 0;
+                }
+            }
+            return best;
+        },
+    };
+}
+
+function pointSeg([px, pz]: XZ, [ax, az]: XZ, [bx, bz]: XZ) {
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    const u = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+    return Math.hypot(ax + dx * u - px, az + dz * u - pz);
+}
+
+function segDist(a: XZ, b: XZ, c: XZ, d: XZ) {
+    const cross = (o: XZ, p: XZ, q: XZ) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+    if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return 0; // they cross
+    return Math.min(pointSeg(a, c, d), pointSeg(b, c, d), pointSeg(c, a, b), pointSeg(d, a, b));
+}
+
+const isForest = (hint: string | undefined) => hint !== undefined && hint[0] === 'f';
+const isGarden = (hint: string | undefined) => hint === undefined || hint === 'g' || hint === 'p';
+
+export function makeHerds(t: GenTile): Herd[] {
+    const r = rng(hashStr(`deer:${t.id}`));
+    const forest: XZ[] = [], garden: XZ[] = [];
+    for (const [x, z, , hint] of t.trees) {
+        if (isForest(hint)) forest.push([x, z]);
+        else if (isGarden(hint)) garden.push([x, z]);
+    }
+    const herds: Herd[] = [];
+    const add = (pool: XZ[], size: number, street = false, homes: XZ[] = pool) => {
+        const clear = street ? STREET_CLEAR : CLEAR;
+        const home = homes[Math.floor(r() * homes.length)];
+        const near = pool.filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) < ROAM);
+        const walls = obstaclesNear(t, home, ROAM + 10);
+        // every spot sees every other one (no house or water in between), so any move is a
+        // straight walk; the herd spreads a few metres, hence the clearance
+        const spots: XZ[] = [];
+        for (let i = 0; i < MAX_SPOTS * (street ? 8 : 3) && spots.length < MAX_SPOTS && near.length; i++) {
+            const [x, z] = near[Math.floor(r() * near.length)];
+            // beside the trunk, not in it; on a street, near its middle
+            const a = r() * Math.PI * 2, d = street ? r() : 2 + r() * 3;
+            const p: XZ = [x + Math.cos(a) * d, z + Math.sin(a) * d];
+            if (walls.inside(p) || walls.clearance(p, p) < clear) continue;
+            if (spots.every((q) => walls.clearance(p, q) >= clear)) spots.push(p);
+        }
+        if (!spots.length) return;
+        const members = Array.from({ length: size }, (_, i) => {
+            const a = r() * Math.PI * 2, d = i === 0 ? 0 : street ? 0.8 + r() * 0.7 : 1.5 + r() * 2.5;
+            return { ox: Math.cos(a) * d, oz: Math.sin(a) * d, phase: r() * 100 };
+        });
+        const period = 40 + r() * 40;
+        herds.push({ id: `${t.id}#${herds.length}`, spots, members, period, shift: r() * period, seed: Math.floor(r() * 2 ** 31) });
+    };
+    if (forest.length >= 60) {
+        const n = 1 + (r() < Math.min(0.7, forest.length / 2500) ? 1 : 0);
+        for (let i = 0; i < n; i++) add(forest, 1 + Math.floor(r() * 3) + (r() < 0.15 ? 1 : 0));
+    }
+    if (garden.length >= 8 && r() < 0.3) add(garden, r() < 0.5 ? 1 : 2);
+    // streets and squares: always in the town centre, now and then elsewhere in town
+    const { streets, squares } = streetSpots(t);
+    const centre = Math.abs(t.tx) <= 1 && Math.abs(t.ty) <= 1;
+    if (streets.length >= 30 && (r() < 0.45 || centre)) add(streets, r() < 0.7 ? 1 : 2, true, squares.length ? squares : streets);
+    return herds;
+}
+
+/** Candidate spots on the tile's streets (every STEP metres) and squares; squares are also
+ *  pedestrian streets and living streets, where a street herd prefers to start. */
+function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
+    const out: XZ[] = [], sq: XZ[] = [];
+    for (const road of t.roads) {
+        if (!STREETS.has(road.kind) || road.tunnel || road.bridge) continue;
+        const square = road.kind === 'pedestrian' || road.kind === 'living_street';
+        const p = road.pts;
+        for (let i = 0; i + 1 < p.length; i++) {
+            const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az);
+            for (let s = 0; s < l; s += STEP) {
+                const q: XZ = [ax + ((bx - ax) * s) / l, az + ((bz - az) * s) / l];
+                out.push(q);
+                if (square) sq.push(q);
+            }
+        }
+    }
+    // squares (mapped as parking or pedestrian areas): their middle, if it lies inside
+    for (const a of t.areas) {
+        if (a.kind !== 'parking' && a.kind !== 'pedestrian') continue;
+        const n = a.ring.length;
+        const c: XZ = [a.ring.reduce((s, q) => s + q[0], 0) / n, a.ring.reduce((s, q) => s + q[1], 0) / n];
+        let inside = false;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+            const [xi, zi] = a.ring[i], [xj, zj] = a.ring[j];
+            if ((zi > c[1]) !== (zj > c[1]) && c[0] < ((xj - xi) * (c[1] - zi)) / (zj - zi) + xi) inside = !inside;
+        }
+        if (inside) { out.push(c); sq.push(c); }
+    }
+    const within = ([x, z]: XZ) => x >= t.bounds.minX && x < t.bounds.maxX && z >= t.bounds.minZ && z <= t.bounds.maxZ;
+    return { streets: out.filter(within), squares: sq.filter(within) };
+}
+
+/** Spot index of a herd for move number k (deterministic). */
+function spotAt(h: Herd, k: number): XZ {
+    const i = (Math.imul((k | 0) ^ h.seed, 0x9e3779b1) >>> 7) % h.spots.length;
+    return h.spots[i];
+}
+
+const smooth = (u: number) => u * u * (3 - 2 * u);
+
+/** Where member m of herd h is at time t (seconds on the shared clock). */
+export function deerPose(h: Herd, m: number, t: number, out: DeerPose): DeerPose {
+    const mem = h.members[m];
+    const s = t + h.shift;
+    const k = Math.floor(s / h.period), u = s - k * h.period;
+    const [ax, az] = spotAt(h, k - 1), [bx, bz] = spotAt(h, k);
+    const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
+    const speed = Math.max(WALK, d / (h.period * MAX_WALK_SHARE));
+    const start = m * 1.2 + (mem.phase % 1.5);           // followers set off a little later
+    const walk = d / speed;
+    const pathYaw = d > 0.01 ? Math.atan2(-dx, -dz) : 0;
+    const w = d > 0.01 ? Math.min(Math.max((u - start) / walk, 0), 1) : 1;
+    const e = smooth(w);
+    out.x = ax + dx * e + mem.ox;
+    out.z = az + dz * e + mem.oz;
+    out.moving = w > 0 && w < 1;
+    out.speed = out.moving ? speed * 6 * w * (1 - w) : 0; // derivative of smoothstep, scaled
+    if (w < 1) out.yaw = pathYaw;
+    else {
+        // grazing: drifts slowly around, starting from the direction it arrived in
+        const g = u - start - walk;
+        out.yaw = pathYaw + 0.7 * (Math.sin(g * 0.05 + mem.phase) - Math.sin(mem.phase));
+    }
+    // head down most of the time while grazing, up now and then to look around
+    out.graze = w < 1 ? 0 : (Math.sin(t * 0.21 + mem.phase) + Math.sin(t * 0.077 + mem.phase * 2) > -0.6 ? 1 : 0);
+    return out;
+}
