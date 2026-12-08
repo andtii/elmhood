@@ -21,12 +21,12 @@ import { creator } from '../kuller/creatorState.ts';
 import { sendLook } from '../net/net.ts';
 import { counting, isWaitingHost, play, playing } from '../games/state.ts';
 import { makeGlow } from '../games/glow.ts';
+import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { touchProp } from '../physics/props/registry.ts';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 
-const WAVE_TIME = 1.6;     // s: G waves for this long (moving stops it)
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
 const WALK = 3, RUN = 7, FLY = 35;
@@ -60,7 +60,7 @@ export const Player = component((ctx) => {
 
     const mine = () => makeKullerAvatar(savedLook() ?? DEFAULT_LOOK, undefined, 0.42);
     let avatar = mine(), lookVersion = creator.version;
-    let waveLeft = 0, stillFor = 0, blowLeft = 0;
+    let gesture: EmoteId = 'wave', gestureLeft = 0, stillFor = 0, blowLeft = 0;
     let glow: ReturnType<typeof makeGlow> | null = null;
     let body: PlayerBody | null = null;
 
@@ -182,13 +182,15 @@ export const Player = component((ctx) => {
         // walking speed relative to the ground (riding a train is not running)
         const horiz = flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = flying ? 'fly' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle';
-        // gestures while standing: G waves; standing still a while, you blow into your hands
-        if (input.justPressed('wave')) waveLeft = WAVE_TIME;
-        if (me.anim !== 'idle') { waveLeft = 0; blowLeft = 0; stillFor = 0; } else stillFor += dt;
-        waveLeft = Math.max(0, waveLeft - dt);
+        // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
+        // Standing still a while, you blow into your hands.
+        const picked = takePicked() ?? (input.justPressed('wave') ? 'wave' : null);
+        if (picked) { gesture = picked; gestureLeft = emoteSeconds(picked); stillFor = 0; }
+        if (me.anim !== 'idle') { gestureLeft = 0; blowLeft = 0; stillFor = 0; } else stillFor += dt;
+        gestureLeft = Math.max(0, gestureLeft - dt);
         if (blowLeft > 0) blowLeft = Math.max(0, blowLeft - dt);
-        else if (stillFor > COLD_AFTER && waveLeft === 0) { blowLeft = BLOW_TIME; stillFor = 0; }
-        if (waveLeft > 0) { me.anim = 'wave'; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
+        else if (stillFor > COLD_AFTER && gestureLeft === 0) { blowLeft = BLOW_TIME; stillFor = 0; }
+        if (gestureLeft > 0) { me.anim = gesture; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
 
         if (creator.version !== lookVersion) { // the creator closed: new figure, and tell the others
             lookVersion = creator.version;

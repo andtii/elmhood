@@ -1,10 +1,14 @@
 // A Kuller figure behind the same Avatar interface as the old procedural person, so Player and
 // RemotePlayers keep their movement, network and camera code. The face follows what the figure
 // does: blowing into the hands looks cold, a long run looks tired, taking off looks surprised.
+// Emotes add props: a mug of beer in the right hand, a little cloud (and a sound) after a fart.
 import { Group, Sprite } from 'three';
+import { me } from '../state.ts';
+import { makeMug, makePuff } from '../emotes/props.ts';
+import { ahhSound, fartSound } from '../emotes/sound.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { nameTag } from '../player/avatar.ts';
-import { buildFigure } from './figure.ts';
+import { buildFigure, FB } from './figure.ts';
 import { makeFigureAnimator, type Expression } from './animate.ts';
 import type { CharacterLook } from './look.ts';
 
@@ -14,22 +18,51 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0): 
     g.add(fig.mesh);
     const anim = makeFigureAnimator(fig.bones, fig.dims, fig.mesh, seed);
     anim.update(0, 0, 'idle');
+    // the mug rides on the right hand bone; hidden until a beer
+    const mug = makeMug();
+    mug.visible = false;
+    fig.bones[FB.handR].add(mug);
+    let puff: ReturnType<typeof makePuff> | null = null;
+    let fartT = -1, sipped = false;
+    const near = () => Math.hypot(g.position.x - me.position.x, g.position.z - me.position.z);
     if (name) { const tag = nameTag(name); tag.position.y = fig.dims.top + 0.35; g.add(tag); }
 
     let ran = 0, rest = 0, surprised = 0, last = 'idle';
     const update = (dt: number, speed: number, a: string, dir?: number) => {
         if (a === 'fly' && last !== 'fly') surprised = 1.2;
+        if (a === 'fart' && last !== 'fart') fartT = 0;
         last = a;
+        // the fart lets go 0.45 s in: a puff behind and the sound
+        if (fartT >= 0) {
+            fartT += dt;
+            if (fartT >= 0.45) {
+                fartT = -1;
+                puff?.dispose();
+                puff = makePuff(seed);
+                puff.group.position.set(0, fig.dims.base + 0.25, fig.dims.R + 0.25);
+                g.add(puff.group);
+                fartSound(near(), (seed * 7.3) % 1);
+            }
+        }
+        if (puff && !puff.update(dt)) { g.remove(puff.group); puff.dispose(); puff = null; }
         surprised = Math.max(0, surprised - dt);
         if (a === 'run') { ran += dt; rest = 0; } else if (a === 'idle' || a === 'blow') { rest += dt; if (rest > 4) ran = 0; }
         const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' ? 'frusen' : ran > 8 ? 'trott' : 'glad';
         if (anim.expression !== e) anim.setExpression(e);
         anim.update(dt, speed, a, dir);
+        // the mug: out while drinking, tipped towards the face at the top of a sip; "ahh" after
+        const beer = anim.beer;
+        mug.visible = beer.out > 0.25;
+        mug.rotation.x = 1.3 * Math.max(0, beer.sip - 0.6) / 0.4;
+        if (beer.sip > 0.95) sipped = true;
+        else if (sipped && beer.sip < 0.5) { sipped = false; ahhSound(near()); }
     };
     return {
         group: g,
         update,
         dispose: () => {
+            puff?.dispose();
+            mug.geometry.dispose();
             fig.mesh.geometry.dispose();
             fig.mesh.skeleton.dispose();
             g.traverse((o) => { if (o instanceof Sprite) { o.material.map?.dispose(); o.material.dispose(); } });

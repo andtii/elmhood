@@ -20,6 +20,7 @@ import { Boars } from './wildlife/Boars.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { FigureButton } from './kuller/FigureButton.tsx';
 import { Lekar } from './games/Lekar.tsx';
+import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 import { PhysicsLoop } from './physics/loop.ts';
 import { TrainColliders } from './physics/TrainColliders.tsx';
@@ -69,12 +70,13 @@ const Hud = component(() => () => (
             {hud.connected ? `${hud.players} online` : 'offline'} · tile {hud.tile} · {hud.pos} · {hud.fps} fps
             <button class="reset" title="Forget the saved position and go back to the town centre" onClick={() => resetPosition()}>↺ Town centre</button>
         </div>
-        {!TOUCH && !hud.locked && <div class="help">Click to steer with the mouse · Enter go to address · W walk · A/D turn · S turn round · Shift run · Space jump · V camera · F fly (Space/C up/down) · Esc release mouse</div>}
+        {!TOUCH && !hud.locked && <div class="help">Click to steer with the mouse · Enter go to address · W walk · A/D turn · S turn round · Shift run · Space jump · V camera · E emotes · F fly (Space/C up/down) · Esc release mouse</div>}
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
         <TrainBoard />
         <Lekar />
         <FigureButton />
+        <EmoteWheel />
         <div class="credit">© OpenStreetMap contributors · Copernicus DEM</div>
     </div>
 ));
