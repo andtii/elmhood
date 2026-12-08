@@ -7,9 +7,16 @@
 export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL
     ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 
+import { PHONE, TOUCH } from './device.ts';
+
+// Phones and iPads get a nearer horizon and smaller textures: iOS Safari kills a tab that
+// uses too much GPU memory, and touch GPUs fill fewer pixels.
+
 /** Tiles within this many metres of the player are loaded (scaled up with speed later, for cars). */
-export const LOAD_RADIUS = 450;
+export const LOAD_RADIUS = PHONE ? 300 : TOUCH ? 360 : 450;
 /** Tiles farther than this are unloaded (hysteresis vs. LOAD_RADIUS). */
-export const UNLOAD_RADIUS = 650;
+export const UNLOAD_RADIUS = PHONE ? 450 : TOUCH ? 520 : 650;
 /** Ground texture resolution per 250 m tile. */
-export const GROUND_TEXTURE = 1024;
+export const GROUND_TEXTURE = TOUCH ? 512 : 1024;
+/** Sun shadow map resolution. */
+export const SHADOW_MAP = TOUCH ? 1024 : 2048;

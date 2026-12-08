@@ -8,6 +8,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { hud, me, savePosition, travel } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { makeAvatar } from './avatar.ts';
+import { touch } from '../touch/input.ts';
 
 const HALF = 0.55, RADIUS = 0.3;                 // capsule: 1.7 m tall
 const WALK = 3, RUN = 7, FLY = 35, JUMP = 5, GRAVITY = 20;
@@ -28,7 +29,11 @@ export const Player = component((ctx) => {
     );
     const canvas = three.gl!.domElement as HTMLCanvasElement;
     const lock = usePointerLock({ target: canvas });
-    const onClick = () => { if (!lock.isLocked.value) lock.lock(); };
+    // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
+    let lastPointer = 'mouse';
+    const onPointer = (e: PointerEvent) => { lastPointer = e.pointerType; };
+    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value) lock.lock(); };
+    canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
 
     const avatar = makeAvatar(hud.name || 'me');
@@ -39,7 +44,7 @@ export const Player = component((ctx) => {
     controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     controller.setApplyImpulsesToDynamicBodies(true);
 
-    let pitch = -0.15, vy = 0, grounded = false, flying = false, saveIn = 1;
+    let pitch = -0.15, vy = 0, grounded = false, flying = false, saveIn = 1, jumpHeld = false;
     const move = new Vector3(), fwd = new Vector3(), right = new Vector3(), camTarget = new Vector3();
 
     const spawn = () => {
@@ -58,7 +63,7 @@ export const Player = component((ctx) => {
             me.position.x = t.x; me.position.z = t.z;
             if (h == null) return;
             collider!.setTranslation({ x: t.x, y: h + HALF + RADIUS + 0.3, z: t.z });
-            me.yaw = t.yaw; pitch = -0.1; vy = 0; flying = false;
+            me.yaw = t.yaw; pitch = -0.1; vy = 0; flying = false; hud.flying = false;
             travel.target = null; travel.arrived = true;
             me.position.set(t.x, h, t.z);
         }
@@ -67,22 +72,30 @@ export const Player = component((ctx) => {
             me.yaw -= lock.movement.x * 0.0022;
             pitch = Math.max(-1.4, Math.min(1.2, pitch - lock.movement.y * 0.0022));
         }
-        if (input.justPressed('view')) hud.view = hud.view === 'first' ? 'third' : 'first';
-        if (input.justPressed('fly')) { flying = !flying; vy = 0; }
+        if (touch.lookX || touch.lookY) { // a full screen-width drag turns about 180°
+            const k = 3.2 / Math.max(innerWidth, 1);
+            me.yaw -= touch.lookX * k;
+            pitch = Math.max(-1.4, Math.min(1.2, pitch - touch.lookY * k));
+            touch.lookX = 0; touch.lookY = 0;
+        }
+        if (input.justPressed('view') || touch.viewPressed) hud.view = hud.view === 'first' ? 'third' : 'first';
+        if (input.justPressed('fly') || touch.flyPressed) { flying = !flying; vy = 0; hud.flying = flying; }
+        touch.viewPressed = false; touch.flyPressed = false;
 
         fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
         right.set(-fwd.z, 0, fwd.x);
         const keysF = input.axis('forward');
-        const f = keysF !== 0 ? keysF : -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
-        const s = input.axis('strafe');
+        const f = keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        const s = input.axis('strafe') || touch.moveX;
         move.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, s);
         if (move.lengthSq() > 1) move.normalize();
-        const speed = flying ? FLY * (input.isDown('run') ? 3 : 1) : input.isDown('run') ? RUN : WALK;
+        const run = input.isDown('run') || touch.run;
+        const speed = flying ? FLY * (run ? 3 : 1) : run ? RUN : WALK;
         move.multiplyScalar(speed * dt);
 
         if (flying) {
-            if (input.isDown('jump')) move.y += speed * dt;
-            if (input.isDown('down')) move.y -= speed * dt;
+            if (input.isDown('jump') || touch.jump) move.y += speed * dt;
+            if (input.isDown('down') || touch.down) move.y -= speed * dt;
             const p = collider!.translation();
             const x = p.x + move.x, z = p.z + move.z;
             // never below the ground: the capsule bottom stays on or above the terrain
@@ -91,7 +104,8 @@ export const Player = component((ctx) => {
             collider!.setTranslation({ x, y, z });
             grounded = false;
         } else {
-            vy = grounded && input.justPressed('jump') ? JUMP : grounded ? -1 : vy - GRAVITY * dt;
+            const jump = input.justPressed('jump') || (touch.jump && !jumpHeld);
+            vy = grounded && jump ? JUMP : grounded ? -1 : vy - GRAVITY * dt;
             move.y = vy * dt;
             controller.computeColliderMovement(collider!, move);
             const m = controller.computedMovement();
@@ -103,6 +117,7 @@ export const Player = component((ctx) => {
             if (h != null && p.y < h - 5) collider!.setTranslation({ x: p.x, y: h + 2, z: p.z });
         }
 
+        jumpHeld = touch.jump;
         const p = collider!.translation();
         const nx = p.x, ny = p.y - HALF - RADIUS, nz = p.z;
         me.velocity.set((nx - me.position.x) / dt, (ny - me.position.y) / dt, (nz - me.position.z) / dt);
@@ -138,6 +153,7 @@ export const Player = component((ctx) => {
 
     ctx.onUnmounted(() => {
         canvas.removeEventListener('click', onClick);
+        canvas.removeEventListener('pointerdown', onPointer);
         if (collider) world.removeCollider(collider, false);
         world.removeCharacterController(controller);
         avatar.dispose();

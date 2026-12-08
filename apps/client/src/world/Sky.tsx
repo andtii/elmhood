@@ -8,6 +8,7 @@ import {
 } from 'three';
 import { Sky as SkyShader } from 'three/examples/jsm/objects/Sky.js';
 import { me } from '../state.ts';
+import { SHADOW_MAP } from '../config.ts';
 
 // Late-spring afternoon: sun from the south-west, ~38 degrees up.
 const ELEVATION = 38, AZIMUTH = 215; // degrees; azimuth from north, clockwise
@@ -71,8 +72,8 @@ export const Sky = component((ctx) => {
                 intensity={3.4}
                 color="#fff1dc"
                 castShadow
-                shadow-mapSize-width={2048}
-                shadow-mapSize-height={2048}
+                shadow-mapSize-width={SHADOW_MAP}
+                shadow-mapSize-height={SHADOW_MAP}
                 shadow-camera-left={-70}
                 shadow-camera-right={70}
                 shadow-camera-top={70}
