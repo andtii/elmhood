@@ -185,4 +185,4 @@ export default component<TileLayerProps>((ctx) => {
 
 - Like trains, deer are not network entities: every client derives the same herds from `tile.gen.json` and the same positions from the server clock (`serverNow()`), so everyone sees the same deer.
 - Forest tiles get one or two herds of 1–4 deer, and some town tiles a single deer or a pair in the gardens. A herd only uses spots that see each other with 4 m to spare from walls and shores, so it never walks through a house or a lake.
-- Each client lets its own deer react to its own player: they look up within 32 m and bound away within 14 m, then wander back. Dev: `?deer=calm` turns this off, so you can walk up and look at them.
+- Each client lets its own deer react to its own player: they look up within 25 m and bound away within 9 m, then wander back. Dev: `?deer=calm` turns this off, so you can walk up and look at them.

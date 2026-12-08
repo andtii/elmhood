@@ -14,8 +14,8 @@ export const RIG = {
     legLength: 0.6,
 };
 
-const COAT = new Color('#6f5d4c');       // winter coat: grey-brown
-const BELLY = new Color('#8a7a68');
+const COAT = new Color('#8a6b52');       // winter coat: grey-brown, a little warm so it reads in the forest
+const BELLY = new Color('#a6907a');
 const DARK = new Color('#3b3129');
 const WHITE = new Color('#ece6dc');
 const BLACK = new Color('#141210');
@@ -52,7 +52,7 @@ export function deerBody(): BufferGeometry {
         ell(0.155, 0.2, 0.2, 0, 0.77, -0.27, COAT),             // chest / withers
         ell(0.15, 0.19, 0.2, 0, 0.76, 0.26, COAT),              // haunch
         ell(0.12, 0.08, 0.34, 0, 0.6, 0.0, BELLY),              // belly
-        ell(0.115, 0.13, 0.08, 0, 0.75, 0.43, WHITE),           // rump patch ("spegel")
+        ell(0.13, 0.15, 0.09, 0, 0.75, 0.43, WHITE),           // rump patch ("spegel")
         ell(0.03, 0.03, 0.03, 0, 0.82, 0.48, WHITE, 6, 4),      // tail tuft
     ]);
 }

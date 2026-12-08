@@ -13,8 +13,9 @@ import { makeHerds, deerPose, type Herd, type DeerPose } from './herds.ts';
 import { RIG, deerBody, deerHead, deerLeg, deerMaterial } from './model.ts';
 
 const VIEW = 320;        // draw deer within this distance of the player
-const ALERT = 32;        // metres: look up and watch the player
-const FLEE = 14;         // metres: bound away
+const SIZE = 1.15;       // a touch larger than life, so they read at a distance
+const ALERT = 25;        // metres: look up and watch the player
+const FLEE = 9;          // metres: bound away
 const FLEE_SPEED = 9;    // m/s
 const RETURN_SPEED = 1.2; // m/s, walking back to the herd afterwards
 /** Dev: `?deer=calm` lets you walk right up to them (they neither watch nor flee), to look at the model. */
@@ -65,7 +66,7 @@ export const Deer = component((ctx) => {
     let sync = 1;
     const pose: DeerPose = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
     const m = new Matrix4(), part = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
-    const p = new Vector3(), one = new Vector3(1, 1, 1);
+    const p = new Vector3(), one = new Vector3(SIZE, SIZE, SIZE);
 
     useFrame((_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
