@@ -19,6 +19,8 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { sendLook } from '../net/net.ts';
+import { counting, isWaitingHost, play, playing } from '../games/state.ts';
+import { makeGlow } from '../games/glow.ts';
 import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { touchProp } from '../physics/props/registry.ts';
@@ -59,6 +61,7 @@ export const Player = component((ctx) => {
     const mine = () => makeKullerAvatar(savedLook() ?? DEFAULT_LOOK, undefined, 0.42);
     let avatar = mine(), lookVersion = creator.version;
     let waveLeft = 0, stillFor = 0, blowLeft = 0;
+    let glow: ReturnType<typeof makeGlow> | null = null;
     let body: PlayerBody | null = null;
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
@@ -80,6 +83,8 @@ export const Player = component((ctx) => {
     const tick = (dt: number) => {
         if (!body && !spawn()) return;
         const b = body!;
+        // kurragömma: no jumping to addresses during a round (the server would refuse it too)
+        if (travel.target && playing()) { travel.target = null; play.note = 'Inga hopp under kurragömma'; play.panel = true; return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target, h = heightAt(t.x, t.z);
             if (h == null) return;
@@ -133,12 +138,17 @@ export const Player = component((ctx) => {
             touch.lookX = 0; touch.lookY = 0;
         }
         if (input.justPressed('view') || touch.viewPressed) hud.view = hud.view === 'first' ? 'third' : 'first';
-        if (input.justPressed('fly') || touch.flyPressed) { flying = !flying; hud.flying = flying; }
+        // kurragömma: flying is off during a round
+        const inRound = playing();
+        if ((input.justPressed('fly') || touch.flyPressed) && !inRound) { flying = !flying; hud.flying = flying; }
+        if (inRound && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
 
+        // the counting seeker stands still with eyes closed
+        const frozen = counting();
         const keysF = input.axis('forward');
-        const f = keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
-        const s = input.axis('strafe') || touch.moveX;
+        const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
         const third = hud.view === 'third';
         // sideways turns the player (and so the camera behind it)
         me.yaw -= s * TURN * dt;
@@ -159,7 +169,7 @@ export const Player = component((ctx) => {
         intent.up = input.isDown('jump') || touch.jump;
         intent.down = input.isDown('down') || touch.down;
         // a press is kept until a tick consumes it (the motor buffers it a little longer)
-        if (input.justPressed('jump') || (touch.jump && !jumpHeld)) intent.jump = true;
+        if (!frozen && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
         jumpHeld = touch.jump;
 
         // draw between the last two ticks
@@ -182,9 +192,14 @@ export const Player = component((ctx) => {
 
         if (creator.version !== lookVersion) { // the creator closed: new figure, and tell the others
             lookVersion = creator.version;
-            avatar.dispose(); avatar = mine(); avatarSlot.clear(); avatarSlot.add(avatar.group);
+            avatarSlot.remove(avatar.group); avatar.dispose(); avatar = mine(); avatarSlot.add(avatar.group);
             sendLook();
         }
+
+        // glow while waiting for others to join my game
+        const glowing = isWaitingHost(play.myId);
+        if (glowing && !glow) { glow = makeGlow(); avatarSlot.add(glow.group); }
+        if (glow) { glow.group.visible = glowing; glow.group.position.copy(drawn); if (glowing) glow.update(dt); }
 
         avatar.group.position.copy(drawn);
         avatar.group.rotation.y = me.yaw;
@@ -220,6 +235,7 @@ export const Player = component((ctx) => {
         canvas.removeEventListener('pointerdown', onPointer);
         if (body && rapier.world) body.dispose();
         avatar.dispose();
+        glow?.dispose();
     });
 
     const avatarSlot = new Group();

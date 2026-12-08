@@ -1,7 +1,8 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
-import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type ServerMessage } from '@elmhood/protocol';
+import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage } from '@elmhood/protocol';
+import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
@@ -32,6 +33,7 @@ export function connect(name: string) {
         hud.connected = false;
         clearInterval(sendTimer);
         remotes.clear();
+        setGames([]);
         hud.players = 0;
         setTimeout(() => connect(name), retry);
         retry = Math.min(retry * 2, 15000);
@@ -39,6 +41,13 @@ export function connect(name: string) {
 }
 
 const myLook = () => encodeLook(savedLook() ?? DEFAULT_LOOK);
+
+/** Kurragömma: create, join, start, report a find, leave. */
+let lastGameAction = -1e9;
+export function sendGame(action: GameAction, game?: number, target?: number) {
+    if (action !== 'found') lastGameAction = performance.now();
+    send({ type: 'game', action, game, target });
+}
 
 /** Tell the others our figure changed (after the creator closes). */
 export function sendLook() { send({ type: 'look', look: myLook() }); }
@@ -60,8 +69,8 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': myId = m.id; break;
-        case 'error': console.warn('server:', m.message); break;
+        case 'welcome': myId = m.id; play.myId = m.id; break;
+        case 'error': console.warn('server:', m.message); if (performance.now() - lastGameAction < 3000) play.note = m.message; break;
         case 'snapshot': {
             const seen = new Set<number>();
             for (const e of m.entities) {
@@ -77,6 +86,7 @@ function onMessage(m: ServerMessage) {
             // the snapshot is everything in our interest area: anything missing has left it
             for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
             hud.players = remotes.size + 1;
+            setGames(m.games ?? []);
             break;
         }
     }

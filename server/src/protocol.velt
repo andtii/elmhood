@@ -35,16 +35,30 @@ export type Entity = {
 /** Longest look code accepted (the figure's CharacterLook as a short code, see the client). */
 export const MAX_LOOK: usize = 16;
 
+/** A game of kurragömma (hideseek.velt), as every client sees it. `left`: ms until the phase ends (0 in the lobby). */
+export type GameInfo = {
+  id: i64;
+  host: i64;
+  hostName: string;
+  phase: string;     // "lobby" | "counting" | "seeking" | "over"
+  players: i64[];
+  seeker: i64;       // -1 in the lobby
+  found: i64[];
+  left: number;
+  winner: string;    // "" | "seeker" | "hiders"
+};
+
 export type ClientMessage =
   | { type: "hello"; name: string; version: i64; look?: string }
   | { type: "look"; look: string }
   | { type: "state"; state: EntityState }
   | { type: "teleport"; state: EntityState }
+  | { type: "game"; action: string; game?: i64; target?: i64 } // create | join | start | found | leave
   | { type: "bye" };
 
 export type ServerMessage =
   | { type: "welcome"; id: i64; tickHz: i64 }
-  | { type: "snapshot"; t: number; entities: Entity[] }
+  | { type: "snapshot"; t: number; entities: Entity[]; games: GameInfo[] }
   | { type: "error"; message: string };
 
 /** A message that is not valid JSON or not part of the protocol. */

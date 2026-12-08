@@ -8,6 +8,9 @@ import { type Avatar } from '../player/avatar.ts';
 import { makeKullerAvatar, seedOf } from '../kuller/avatar.ts';
 import { decodeLook } from '../kuller/lookCode.ts';
 import { DEFAULT_LOOK, randomLook } from '../kuller/look.ts';
+import { isWaitingHost, play } from '../games/state.ts';
+import { makeGlow, type Glow } from '../games/glow.ts';
+import { Sprite } from 'three';
 
 /** The player's own figure, or (older clients without one) a look picked from their name. */
 function avatarFor(name: string, code: string): Avatar {
@@ -17,17 +20,21 @@ function avatarFor(name: string, code: string): Avatar {
     return makeKullerAvatar(look, name, seedOf(name));
 }
 
-type Entry = { a: Avatar; look: string; x: number; z: number; vx: number; vz: number; fresh: boolean };
+type Entry = { a: Avatar; look: string; glow?: Glow; x: number; z: number; vx: number; vz: number; fresh: boolean };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
     root.name = 'remote-players';
     const avatars = new Map<number, Entry>();
     const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: 'idle' };
+    const hiding = new Set<number>();
+    const drop = (e: Entry) => { root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
 
     useFrame((_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
         const now = performance.now();
+        hiding.clear();
+        for (const g of play.games) if (g.phase === 'counting' || g.phase === 'seeking') for (const p of g.players) hiding.add(p);
         for (const [id, r] of remotes) {
             let e = avatars.get(id);
             if (e && e.look !== r.look) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; root.add(e.a.group); }
@@ -50,10 +57,16 @@ export const RemotePlayers = component((ctx) => {
             // direction of travel relative to facing, in rotation.y sense (forward = -z at yaw 0)
             const dir = speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
             e.a.update(dt, speed, pose.anim, dir);
+            // kurragömma: the host of a waiting game glows; during a round no name tags give anyone away
+            const glowing = isWaitingHost(id);
+            if (glowing && !e.glow) { e.glow = makeGlow(); root.add(e.glow.group); }
+            if (e.glow) { e.glow.group.visible = glowing; e.glow.group.position.copy(e.a.group.position); if (glowing) e.glow.update(dt); }
+            const hide = hiding.has(id);
+            e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
         }
-        for (const [id, e] of avatars) if (!remotes.has(id)) { root.remove(e.a.group); e.a.dispose(); avatars.delete(id); }
+        for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); }
     });
 
-    ctx.onUnmounted(() => { for (const e of avatars.values()) { root.remove(e.a.group); e.a.dispose(); } avatars.clear(); });
+    ctx.onUnmounted(() => { for (const e of avatars.values()) drop(e); avatars.clear(); });
     return () => <primitive object={root} />;
 });

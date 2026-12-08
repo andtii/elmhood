@@ -4,7 +4,8 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, MAX_LOOK } from "./protocol";
+import { EntityState, Entity, MAX_LOOK, GameInfo } from "./protocol";
+import { HideSeek, Pos } from "./hideseek";
 import { Tile, tileOf, tileDistance } from "./grid";
 
 const MAX_NAME: usize = 20;
@@ -24,6 +25,9 @@ type Member = {
 
 /** One outgoing snapshot: who to send it to and what they can see. */
 export type Outgoing = { socket: WebSocket; entities: Entity[] };
+
+/** Every snapshot of one tick, and the games (the same for everyone). */
+export type Tick = { out: Outgoing[]; games: GameInfo[] };
 
 /** A look code is short and only letters and digits; anything else becomes "". */
 export function cleanLook(look: string): string {
@@ -45,6 +49,7 @@ function finite(v: number): bool {
 
 export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
+  private hideseek: HideSeek = new HideSeek();
 
   join(id: i64, name: string, look: string, socket: WebSocket): string | null {
     const clean = name.trim();
@@ -73,6 +78,7 @@ export class World {
       return null;
     }
     const name = m.name.clone();
+    this.hideseek.leave(id, Date.now());
     this.members.delete(id);
     return name;
   }
@@ -108,6 +114,9 @@ export class World {
       return "clients control players or vehicles";
     }
     if (teleport) {
+      if (this.hideseek.playing(id)) {
+        return "inga hopp under kurragömma";
+      }
       if (now - m.lastTeleport < 1000) {
         return "teleporting too often";
       }
@@ -124,6 +133,45 @@ export class World {
     m.at = now;
     m.tile = tileOf(s.x, s.z);
     return null;
+  }
+
+  private positions(): Map<i64, Pos> {
+    const pos = new Map<i64, Pos>();
+    for (const [id, m] of this.members) {
+      if (m.hasState) {
+        pos.set(id, { x: m.state.x, z: m.state.z });
+      }
+    }
+    return pos;
+  }
+
+  /** A kurragömma action from `id` (create | join | start | found | leave); `now` in ms (Date.now). */
+  game(id: i64, action: string, game: i64, target: i64, now: number, pick: number): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    switch (action) {
+      case "create":
+        return this.hideseek.create(id, m.name, now);
+      case "join":
+        return this.hideseek.join(id, game, this.positions());
+      case "start":
+        return this.hideseek.start(id, now, pick);
+      case "found":
+        return this.hideseek.found(id, target, this.positions(), now);
+      case "leave": {
+        this.hideseek.leave(id, now);
+        return null;
+      }
+    }
+    return `unknown game action ${action}`;
+  }
+
+  /** Moves the games on and lists them (sent with every snapshot). */
+  games(now: number): GameInfo[] {
+    this.hideseek.tick(now);
+    return this.hideseek.list(now);
   }
 
   /** One snapshot per positioned client, each with the entities in its interest area. */
