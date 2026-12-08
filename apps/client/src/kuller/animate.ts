@@ -1,12 +1,16 @@
 // Procedural motion for a Kuller figure (no skeletal clips): a light bouncy walk with swinging
 // hands, a forward lean when running, idle breathing and blinking, waving, blowing into the
-// hands when cold, sitting, flying, and facial expressions (mouth, brows, eyelids, bounce).
+// hands when cold, sitting, flying, the emotes (dancing, farting, drinking a beer), and facial
+// expressions (mouth, brows, eyelids, bounce).
 import { Vector3, type Bone, type Object3D } from 'three';
 import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
 /** Animation states: the movement ones come from the speed; the rest are gestures. */
-export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit';
+export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer';
+
+/** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
+export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
 
 const TAU = Math.PI * 2;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -30,6 +34,9 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
 
     let t = seed * 13.7, u = 0, speed = 0, offset = 0, blinkIn = 2 + seed * 3, blink = 0;
     let wW = 0, bW = 0, sW = 0, fW = 0;           // gesture blend weights: wave, blow, sit, fly
+    let dW = 0, pW = 0, mW = 0;                   // emotes: dance, fart (puff), beer (mug)
+    let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
+    let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
     let expr: Expression = 'glad';
     const ex = { smile: 1, oh: 0, flat: 0, lids: 0, brow: 0, browTilt: 0, eyes: 1, bounce: 1, shiver: 0 };
     const v3 = new Vector3();
@@ -58,6 +65,19 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
         sW = approach(sW, anim === 'sit' ? 1 : 0, 6, dt);
         fW = approach(fW, flying ? 1 : 0, 5, dt);
+        dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
+        pW = approach(pW, anim === 'fart' ? 1 : 0, 8, dt);
+        mW = approach(mW, anim === 'beer' ? 1 : 0, 6, dt);
+        if (anim !== lastAnim) { if (anim === 'fart') pT = 0; if (anim === 'beer') mT = 0; lastAnim = anim; }
+        pT += dt; mT += dt;
+        // a sip: raise, tip, lower, rest (smoothed at both ends)
+        const ph = mT % SIP.CYCLE;
+        sip = mW * (ph < SIP.RAISE ? 0 : ph < SIP.TIP ? smooth(SIP.RAISE, SIP.TIP, ph) : ph < SIP.LOWER ? 1 : 1 - smooth(SIP.LOWER, SIP.CYCLE, ph));
+        // the fart: squeeze (eyes shut, lean forward) until 0.45 s, then fan the air behind
+        const squeeze = pW * (1 - smooth(0.35, 0.6, pT));
+        const fan = pW * smooth(0.5, 0.8, pT);
+        // dancing: two beats a second
+        const beat = t * Math.PI * 4;
 
         // expression targets
         const tg = expr === 'glad' ? { smile: 1, oh: 0, flat: 0, lids: 0, brow: 0, browTilt: 0, eyes: 1, bounce: 1, shiver: 0 }
@@ -78,9 +98,14 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         const bounce = (0.028 + 0.03 * run) * k * Math.abs(s) * mov * ex.bounce;
         const shiver = ex.shiver * 0.006 * k * Math.sin(t * 38) * (1 - mov);
         const body = bones[FB.body];
-        body.position.set(restBody.x + shiver, restBody.y + bounce + 0.004 * k * breath * (1 - mov), restBody.z);
-        const lean = -(0.05 + 0.24 * run) * mov - 0.5 * fW;
-        body.rotation.set(lean - 0.04 * wW + 0.06 * bW, 0.05 * Math.sin(t * 0.31 + seed * 4) * (1 - mov) + 0.08 * c * mov * (1 - run), 0.04 * c * mov * (1 - run * 0.5));
+        const hop = dW * 0.045 * k * Math.abs(Math.sin(beat));
+        body.position.set(restBody.x + shiver + dW * 0.03 * k * Math.sin(beat / 2), restBody.y + bounce + hop + 0.004 * k * breath * (1 - mov) - squeeze * 0.03 * k, restBody.z);
+        const lean = -(0.05 + 0.24 * run) * mov - 0.5 * fW - 0.32 * squeeze - 0.12 * fan + 0.14 * sip;
+        body.rotation.set(
+            lean - 0.04 * wW + 0.06 * bW,
+            0.05 * Math.sin(t * 0.31 + seed * 4) * (1 - mov) + 0.08 * c * mov * (1 - run) + dW * 0.3 * Math.sin(beat / 2),
+            0.04 * c * mov * (1 - run * 0.5) + dW * 0.14 * Math.sin(beat / 2 + 0.6),
+        );
         const squash = 1 + 0.012 * breath * (1 - mov) - 0.025 * Math.abs(c) * mov * ex.bounce;
         body.scale.set(2 - squash, squash, 2 - squash);
 
@@ -88,10 +113,12 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         for (let i = 0; i < 2; i++) {
             const sg = i === 0 ? 1 : -1, leg = bones[i === 0 ? FB.legR : FB.legL];
             const swing = (0.5 + 0.35 * run) * mov * sg * s;
-            const lift = Math.max(0, sg * c) * (0.025 + 0.04 * run) * k * mov;
+            const lift = Math.max(0, sg * c) * (0.025 + 0.04 * run) * k * mov + dW * 0.05 * k * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
             leg.position.set(restLeg[i].x, restLeg[i].y + lift + bounce * 0.5, restLeg[i].z);
             // sitting: legs point forwards; flying: trail behind and kick slowly
-            leg.rotation.x = lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW);
+            leg.rotation.x = lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW)
+                + dW * 0.3 * Math.sin(beat / 2 + i * Math.PI);
+            leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
         }
 
         // --- hands: float beside the body, swing opposite the legs, gestures on top
@@ -108,6 +135,20 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             }
             // blow: both hands cupped in front of the mouth, puffing
             if (bW > 0.001) v3.lerp(new Vector3(sg * 0.045 * k, mouthY - 0.03 * k + 0.008 * k * Math.sin(t * 6), front - 0.07 * k - 0.01 * k * Math.sin(t * 3)), bW);
+            // dance: hands up high, pumping in turn
+            if (dW > 0.001) {
+                const up = Math.max(0, Math.sin(beat / 2 + i * Math.PI));
+                v3.lerp(new Vector3(sg * (dims.R + 0.14 * k), dims.top - 0.1 * k + 0.16 * k * up, -0.06 * k + 0.05 * k * Math.sin(beat)), dW);
+            }
+            // fart: hands pressed to the sides while squeezing, then the right hand fans behind
+            if (squeeze > 0.001) v3.lerp(new Vector3(sg * (dims.R + 0.02 * k), r.y - 0.02 * k, 0.04 * k), squeeze);
+            if (i === 0 && fan > 0.001) v3.lerp(new Vector3(0.1 * k * Math.sin(t * 16), dims.base + 0.12 * k, dims.R + 0.14 * k), fan);
+            // beer: the right hand holds the mug before the chest and lifts it to the mouth
+            if (i === 0 && mW > 0.001) {
+                const chest = new Vector3(dims.R * 0.55, r.y + 0.12 * k, front - 0.1 * k);
+                const mouth = new Vector3(0.03 * k, mouthY - 0.02 * k, front - 0.16 * k);
+                v3.lerp(chest.lerp(mouth, sip), mW);
+            }
             // sitting: hands rest on the lap
             if (sW > 0.001) v3.lerp(new Vector3(sg * (dims.R - 0.02 * k), dims.leg + 0.08 * k, -0.2 * k), sW);
             // flying: hands out to the sides
@@ -121,12 +162,15 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         blink = Math.max(0, blink - dt);
         const closed = blink > 0 ? Math.sin((blink / 0.14) * Math.PI) : 0;
         bones[FB.eyes].scale.set(ex.eyes, ex.eyes * (1 - 0.9 * closed), ex.eyes);
-        bones[FB.lids].scale.setScalar(ex.lids);
-        // waving and talking look glad
-        const glad = Math.max(ex.smile, wW);
+        // eyes shut tight while squeezing, and while the beer goes down
+        bones[FB.lids].scale.setScalar(Math.max(ex.lids, squeeze, sip > 0.9 ? 1 : 0));
+        // waving, dancing and beer look glad; just after the fart: oh!
+        const oh = Math.max(ex.oh, pW * smooth(0.4, 0.5, pT) * (1 - smooth(1.2, 1.4, pT)));
+        const happy = Math.max(wW, dW, mW * (1 - sip), pW * smooth(1.2, 1.4, pT));
+        const glad = Math.max(ex.smile, happy) * (1 - oh);
         bones[FB.smile].scale.setScalar(glad);
-        bones[FB.oh].scale.setScalar(ex.oh * (1 - wW));
-        bones[FB.flat].scale.setScalar(ex.flat * (1 - wW));
+        bones[FB.oh].scale.setScalar(oh * (1 - wW));
+        bones[FB.flat].scale.setScalar(ex.flat * (1 - Math.max(happy, oh)));
         for (let i = 0; i < 2; i++) {
             const sg = i === 0 ? 1 : -1, b = bones[i === 0 ? FB.browR : FB.browL];
             b.position.set(restBrow[i].x, restBrow[i].y + ex.brow * k + 0.008 * k * wW, restBrow[i].z);
@@ -137,5 +181,10 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bones[FB.root].position.y = -sW * (dims.leg - 0.06 * k) * 0.35;
     }
 
-    return { update, setExpression, get expression() { return expr; } };
+    return {
+        update, setExpression,
+        get expression() { return expr; },
+        /** The mug: how much it is out (0..1) and how far it is lifted to the mouth (0..1). */
+        get beer() { return { out: mW, sip }; },
+    };
 }

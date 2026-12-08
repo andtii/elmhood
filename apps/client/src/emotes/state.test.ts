@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { EMOTES, emoteSeconds, emotes, isEmote, pick, takePicked, toggleWheel } from './state.ts';
+
+describe('emotes', () => {
+    it('offers wave, dance, fart and beer, in that order', () => {
+        expect(EMOTES.map((e) => e.label)).toEqual(['Vinka', 'Dansa', 'Fisa', 'Dricka en öl']);
+        for (const e of EMOTES) expect(emoteSeconds(e.id)).toBeGreaterThan(1);
+    });
+    it('knows which anims are emotes', () => {
+        expect(isEmote('dance')).toBe(true);
+        expect(isEmote('walk')).toBe(false);
+    });
+    it('picking closes the wheel and is taken once', () => {
+        toggleWheel(true);
+        expect(emotes.open).toBe(true);
+        pick('beer');
+        expect(emotes.open).toBe(false);
+        expect(takePicked()).toBe('beer');
+        expect(takePicked()).toBe(null);
+    });
+    it('toggles open and shut', () => {
+        toggleWheel(); expect(emotes.open).toBe(true);
+        toggleWheel(); expect(emotes.open).toBe(false);
+    });
+});
