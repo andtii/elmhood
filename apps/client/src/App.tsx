@@ -14,6 +14,8 @@ import { TrainBoard } from './trains/TrainBoard.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { DPR, TOUCH } from './device.ts';
 import { Deer } from './wildlife/Deer.tsx';
+import { Creator } from './kuller/Creator.tsx';
+import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -67,9 +69,12 @@ const Hud = component(() => () => (
     </div>
 ));
 
-export const App = component(() => () => (
+export const App = component((ctx) => {
+    ctx.onUnmounted(listenForCreatorKey());
+    return () => (
     <div class="app">
-        {hud.joined ? (
+        {/* the first time: make a figure before the game starts (kuller/Creator.tsx) */}
+        {hud.joined && creator.first ? <Creator /> : hud.joined ? (
             <>
                 <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
                     <Sky />
@@ -84,7 +89,9 @@ export const App = component(() => () => (
                 </Canvas>
                 {TOUCH && <TouchControls />}
                 <Hud />
+                {creator.open && <Creator />}
             </>
         ) : <Join />}
     </div>
-));
+    );
+});

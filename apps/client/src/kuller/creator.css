@@ -1,0 +1,47 @@
+/* Figure creator (Kuller). Fredoka for headings and buttons, Nunito for the rest. */
+.kc {
+  --skymning: #2E3A5C; --falurott: #C9503A; --smorgul: #F2C14E; --bjorkvit: #F6EFE4; --line: #E6DCCB;
+  position: absolute; inset: 0; z-index: 50; overflow: auto; -webkit-overflow-scrolling: touch;
+  background: var(--bjorkvit); color: var(--skymning); text-shadow: none; pointer-events: auto;
+  font: 16px/1.45 Nunito, system-ui, sans-serif;
+  display: grid; grid-template-columns: minmax(300px, 42%) 1fr; gap: 48px;
+  padding: max(28px, env(safe-area-inset-top)) max(40px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left));
+}
+.kc h1, .kc h2, .kc-btn, .kc-pill { font-family: Fredoka, system-ui, sans-serif; }
+.kc-left { display: flex; flex-direction: column; min-height: 0; }
+.kc-eyebrow { margin: 0 0 4px; font-weight: 600; font-size: 14px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--falurott); }
+.kc h1 { margin: 0 0 18px; font-weight: 600; font-size: clamp(30px, 3.6vw, 48px); line-height: 1.05; }
+.kc-preview { position: relative; flex: 1; min-height: 320px; border-radius: 28px; overflow: hidden; background: var(--skymning); cursor: grab; }
+.kc-preview:active { cursor: grabbing; }
+.kc-preview canvas { display: block; }
+.kc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+.kc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 22px; font-size: 22px; font-weight: 600; cursor: pointer; }
+.kc-shuffle { background: var(--smorgul); color: var(--skymning); }
+.kc-go { background: var(--falurott); color: #fff; }
+.kc-btn:hover { filter: brightness(1.04); }
+.kc-btn:focus-visible, .kc-pill:focus-visible, .kc-swatch:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 3px; }
+.kc-right { padding-top: 6px; }
+.kc h2 { margin: 18px 0 10px; font-size: 21px; font-weight: 600; }
+.kc-right > h2:first-child { margin-top: 0; }
+.kc-swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+.kc-swatch { width: 52px; height: 52px; min-width: 44px; min-height: 44px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px #0000000d; }
+.kc-swatch.on { box-shadow: 0 0 0 4px var(--skymning), inset 0 0 0 4px var(--bjorkvit); }
+.kc-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.kc-pill { min-height: 48px; padding: 0 22px; border-radius: 16px; border: 0; background: #fff; color: var(--skymning); font-size: 18px; font-weight: 500; cursor: pointer; }
+.kc-pill.on { background: var(--skymning); color: #fff; }
+.kc-row { display: flex; flex-wrap: wrap; gap: 0 48px; }
+.kc-note { margin: 22px 0 0; color: #5b6478; font-size: 15px; max-width: 60ch; }
+
+/* phones: preview on top, choices below, buttons stay reachable */
+@media (max-width: 820px) {
+  .kc { grid-template-columns: 1fr; gap: 18px; padding: max(16px, env(safe-area-inset-top)) 16px 0; }
+  .kc h1 { font-size: 30px; margin-bottom: 12px; }
+  .kc-preview { flex: none; height: min(44vh, 380px); min-height: 240px; }
+  .kc-actions { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--bjorkvit); order: 3; }
+  .kc-left { display: contents; }
+  .kc-eyebrow, .kc h1, .kc-preview { order: 0; }
+  .kc-right { order: 1; padding-bottom: 8px; }
+  .kc-btn { font-size: 19px; min-height: 52px; }
+  .kc-swatch { width: 46px; height: 46px; }
+  .kc-swatches { gap: 10px; }
+}
