@@ -1,0 +1,239 @@
+// `pnpm wt`: one worktree per lane, so many agents can work at once without colliding.
+// See AGENTS.md section 2.
+//
+//   pnpm wt new <lane> --agent <name> [--resume] [--force] [--no-install] [--dir <path>]
+//   pnpm wt list
+//   pnpm wt release <lane> [--agent <name>] [--force]
+//   pnpm wt remove <lane> [--release] [--force]
+//   pnpm wt ports
+//
+// <lane> is a tile id (+0_+0), core:<area>, vehicle:<name>, or the branch name (tile/+0_+0).
+// Claims go to origin's `claims` branch (claims.ts); no checkout is ever switched or pulled.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import {
+  claimOwner, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
+  WORKTREE_FILE, type Lane, type WorktreeInfo,
+} from './lanes.ts';
+import { claim, CLAIMS_BRANCH, die as dieAs, fetchShared, git, listClaims, readClaim, release, runGit, tryGit } from './claims.ts';
+
+function die(msg: string): never {
+  return dieAs('wt', msg);
+}
+
+const real = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
+
+function worktrees() {
+  return parseWorktreeList(git(['worktree', 'list', '--porcelain']));
+}
+
+function readInfo(path: string): WorktreeInfo | null {
+  const f = join(path, WORKTREE_FILE);
+  return existsSync(f) ? parseWorktreeInfo(readFileSync(f, 'utf8')) : null;
+}
+
+type Args = { pos: string[]; flags: Set<string>; opts: Map<string, string> };
+
+function parseArgs(argv: string[], withValue: string[]): Args {
+  const a: Args = { pos: [], flags: new Set(), opts: new Map() };
+  for (let i = 0; i < argv.length; i++) {
+    const s = argv[i];
+    if (s === '--') continue;
+    if (s.startsWith('--')) {
+      const eq = s.indexOf('=');
+      const key = eq > 0 ? s.slice(2, eq) : s.slice(2);
+      if (withValue.includes(key)) {
+        const v = eq > 0 ? s.slice(eq + 1) : argv[++i];
+        if (v === undefined) die(`--${key} needs a value`);
+        a.opts.set(key, v);
+      } else a.flags.add(key);
+    } else a.pos.push(s);
+  }
+  return a;
+}
+
+function usage(): never {
+  die([
+    'usage:',
+    '  pnpm wt new <lane> --agent <name> [--resume] [--force] [--no-install] [--dir <path>]',
+    '  pnpm wt list',
+    '  pnpm wt release <lane> [--agent <name>] [--force]',
+    '  pnpm wt remove <lane> [--release] [--force]',
+    '  pnpm wt ports',
+    '<lane>: a tile id (+0_+0), core:<area>, vehicle:<name>, or a branch name (tile/+0_+0)',
+  ].join('\n'));
+}
+
+function laneArg(a: Args): Lane {
+  if (a.pos.length !== 1) usage();
+  const l = parseLane(a.pos[0]);
+  if (typeof l === 'string') die(l);
+  return l;
+}
+
+/** Is the branch in main: an ancestor (merge / rebase merge) or a merged pull request (squash)? */
+function isMerged(branch: string): boolean {
+  if (runGit(['merge-base', '--is-ancestor', branch, 'refs/remotes/origin/main']).ok) return true;
+  const r = spawnSync('gh', ['pr', 'list', '--head', branch, '--state', 'merged', '--json', 'number', '--jq', 'length'], { encoding: 'utf8' });
+  return r.status === 0 && Number(r.stdout.trim()) > 0;
+}
+
+// --- new -------------------------------------------------------------------------------------
+
+function cmdNew(a: Args) {
+  const lane = laneArg(a);
+  const agent = a.opts.get('agent') ?? process.env.AGENT_NAME ?? userInfo().username;
+  const resume = a.flags.has('resume');
+  const wts = worktrees();
+  const mainPath = wts[0].path;
+
+  const already = wts.find((w) => w.branch === lane.branch);
+  if (already) die(`${lane.branch} is already checked out at ${already.path}: work there (one worktree per lane)`);
+  const dir = resolve(a.opts.get('dir') ?? join(dirname(mainPath), lane.dir));
+  if (existsSync(dir)) die(`${dir} already exists`);
+
+  fetchShared();
+  runGit(['fetch', '-q', 'origin', `+refs/heads/${lane.branch}:refs/remotes/origin/${lane.branch}`]);
+  const remote = tryGit(['rev-parse', '--verify', '-q', `refs/remotes/origin/${lane.branch}`]);
+  const local = tryGit(['rev-parse', '--verify', '-q', `refs/heads/${lane.branch}`]);
+
+  if (resume) {
+    if (!remote && !local) die(`--resume: no branch ${lane.branch} locally or on origin`);
+    if (lane.claim) {
+      const text = readClaim(lane.claim);
+      if (!text) die(`--resume: ${lane.kind} ${lane.name} is not claimed; claim it first: pnpm claim ${a.pos[0]} --agent ${agent}`);
+      const owner = claimOwner(text);
+      if (owner !== agent && !a.flags.has('force')) die(`--resume: ${lane.kind} ${lane.name} is claimed by "${owner}", not "${agent}" (--force to take over, only when the owner said so)`);
+    }
+    if (local) git(['worktree', 'add', '-q', dir, lane.branch]);
+    else git(['worktree', 'add', '-q', '--track', '-b', lane.branch, dir, `refs/remotes/origin/${lane.branch}`]);
+  } else {
+    if (remote || local)
+      die(`branch ${lane.branch} already exists${remote ? ' on origin' : ' locally'}: if it is yours, add --resume; otherwise pick another lane`);
+    claim(lane, agent);
+    git(['worktree', 'add', '-q', '--no-track', '-b', lane.branch, dir, 'refs/remotes/origin/main']);
+  }
+
+  const used = worktrees().map((w) => readInfo(w.path)?.slot).filter((s): s is number => s !== undefined);
+  const slot = pickSlot(used);
+  if (slot === null) die('no free dev port slot: remove finished worktrees with pnpm wt remove');
+  const info: WorktreeInfo = { ...portsFor(slot), branch: lane.branch, agent, created: new Date().toISOString() };
+  writeFileSync(join(dir, WORKTREE_FILE), JSON.stringify(info, null, 2) + '\n');
+
+  // Shared by every worktree of this clone: the pre-push hook runs check:scope.
+  if (tryGit(['config', 'core.hooksPath']) !== 'tools/scripts/hooks') git(['config', 'core.hooksPath', 'tools/scripts/hooks']);
+
+  if (!a.flags.has('no-install')) {
+    console.log('wt: pnpm install (shared store, so this is quick)...');
+    const r = spawnSync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--reporter=silent'], { cwd: dir, stdio: 'inherit' });
+    if (r.status !== 0) console.error(`wt: pnpm install failed in ${dir}; run it there by hand`);
+  }
+
+  console.log([
+    '',
+    `Worktree ready${resume ? ' (resumed)' : ''}: ${dir}`,
+    `  branch   ${lane.branch}${lane.claim ? `   claimed by ${agent}` : ''}`,
+    `  ports    client http://localhost:${info.clientPort}  server :${info.serverPort}  (pnpm dev / pnpm server there)`,
+    '',
+    'Next:',
+    `  cd ${dir}`,
+    '  work and commit; rebase often: git fetch origin && git rebase origin/main',
+    `  pnpm check:scope && pnpm test && git push -u origin ${lane.branch}`,
+    `  gh pr create --base main --head ${lane.branch} --fill`,
+    `  after merge, from another checkout: pnpm wt remove ${a.pos[0]}`,
+  ].join('\n'));
+}
+
+// --- list ------------------------------------------------------------------------------------
+
+function cmdList() {
+  fetchShared();
+  const wts = worktrees();
+  console.log('Worktrees of this clone:');
+  for (const [i, w] of wts.entries()) {
+    const info = readInfo(w.path);
+    const dirty = tryGit(['status', '--porcelain'], { cwd: w.path })?.split('\n').filter(Boolean).length ?? 0;
+    const counts = w.branch ? tryGit(['rev-list', '--left-right', '--count', `refs/remotes/origin/main...${w.branch}`])?.split(/\s+/) : null;
+    const p = info ?? (i === 0 ? portsFor(0) : null);
+    console.log([
+      `  ${w.path}`,
+      `[${w.branch ?? 'detached'}]`,
+      i === 0 ? 'main checkout' : info ? `agent ${info.agent}` : '',
+      p ? `ports :${p.clientPort}/:${p.serverPort}` : '',
+      counts ? `behind ${counts[0]} ahead ${counts[1]}` : '',
+      dirty ? `${dirty} uncommitted` : '',
+    ].filter(Boolean).join('  '));
+  }
+  const claims = listClaims();
+  console.log(`\nClaims on origin/${CLAIMS_BRANCH} (${claims.length}):`);
+  for (const [f, owner] of claims) console.log(`  ${f.replace(/^claims\//, '').replace(/\.md$/, '').padEnd(24)} ${owner}`);
+}
+
+// --- release / remove ------------------------------------------------------------------------
+
+function cmdRelease(a: Args) {
+  const lane = laneArg(a);
+  const wt = worktrees().find((w) => w.branch === lane.branch);
+  const agent = a.opts.get('agent') ?? (wt && readInfo(wt.path)?.agent) ?? process.env.AGENT_NAME ?? null;
+  release(lane, agent, a.flags.has('force'));
+}
+
+function cmdRemove(a: Args) {
+  const lane = laneArg(a);
+  const force = a.flags.has('force');
+  const wts = worktrees();
+  const idx = wts.findIndex((w) => w.branch === lane.branch);
+  if (idx < 0) die(`no worktree has ${lane.branch} checked out (pnpm wt list)`);
+  if (idx === 0) die(`${lane.branch} is checked out in the main checkout; not removing that`);
+  const wt = wts[idx];
+  const here = real(process.cwd());
+  if (here === real(wt.path) || here.startsWith(real(wt.path) + '/')) die(`run this from another checkout, not from inside ${wt.path}`);
+
+  fetchShared();
+  const dirty = (tryGit(['status', '--porcelain', '--untracked-files=all'], { cwd: wt.path }) ?? '').split('\n').filter(Boolean);
+  if (dirty.length && !force) die(`${wt.path} has ${dirty.length} uncommitted change(s); commit and push them, or --force to discard`);
+  const merged = isMerged(lane.branch);
+  if (!merged && !force) {
+    const upstream = tryGit(['rev-parse', '--abbrev-ref', `${lane.branch}@{upstream}`]);
+    const ahead = Number(tryGit(['rev-list', '--count', `${upstream ?? 'refs/remotes/origin/main'}..${lane.branch}`]) ?? '0');
+    if (ahead > 0) die(`${lane.branch} has ${ahead} commit(s) ${upstream ? 'not pushed' : 'never pushed'}; push them first, or --force to drop them`);
+  }
+
+  if (a.flags.has('release') || merged) release(lane, readInfo(wt.path)?.agent ?? null, force);
+  else if (lane.claim) console.log(`wt: keeping the claim (branch not merged into main yet); release later with pnpm wt release ${a.pos[0]}`);
+
+  // .worktree.json and node_modules are ignored files; everything else was checked above.
+  const r = runGit(['worktree', 'remove', '--force', wt.path]);
+  if (!r.ok) die(`git worktree remove failed:\n${r.out}`);
+  console.log(`wt: removed worktree ${wt.path}`);
+  if (merged) {
+    git(['branch', '-D', lane.branch]);
+    console.log(`wt: deleted local branch ${lane.branch} (merged into main)`);
+  } else console.log(`wt: kept local branch ${lane.branch} (not merged into main)`);
+}
+
+// --- ports -----------------------------------------------------------------------------------
+
+function cmdPorts() {
+  const top = tryGit(['rev-parse', '--show-toplevel']);
+  if (!top) die('not inside a git repository');
+  const info = readInfo(top) ?? portsFor(0);
+  console.log(`client http://localhost:${info.clientPort}  server :${info.serverPort}  (slot ${info.slot})`);
+}
+
+function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const a = parseArgs(rest, ['agent', 'dir']);
+  switch (cmd) {
+    case 'new': return cmdNew(a);
+    case 'list': return cmdList();
+    case 'release': return cmdRelease(a);
+    case 'remove': return cmdRemove(a);
+    case 'ports': return cmdPorts();
+    default: usage();
+  }
+}
+
+main();

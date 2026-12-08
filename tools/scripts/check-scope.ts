@@ -1,7 +1,7 @@
 // `pnpm check:scope`: fail if this branch touches files outside its lane (see AGENTS.md).
 // Changed files = committed since merge-base with main + staged/unstaged + untracked.
 //
-//   node tools/scripts/check-scope.ts [--base <ref>]
+//   node tools/scripts/check-scope.ts [--base <ref>] [--branch <name>]
 import { execFileSync } from 'node:child_process';
 import { checkScope } from './scope.ts';
 
@@ -38,13 +38,17 @@ function workingChanges(): string[] {
 function main() {
   const args = process.argv.slice(2);
   const bi = args.indexOf('--base');
-  const base = bi >= 0 ? args[bi + 1] : (tryGit(['rev-parse', '--verify', '--quiet', 'main']) ? 'main' : 'origin/main');
+  // origin/main first: the local `main` is the main checkout's branch, which nobody pulls while
+  // agents work in worktrees, so it goes stale and other lanes' merged files would show up here.
+  const base = bi >= 0 ? args[bi + 1] : (tryGit(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main']) ? 'origin/main' : 'main');
 
   const top = tryGit(['rev-parse', '--show-toplevel'])?.trim();
   if (!top) { console.error('check:scope: not inside a git repository'); process.exit(1); }
   process.chdir(top);
 
-  const branch = currentBranch();
+  // --branch: CI checks out a detached merge commit, so it names the pull request's head branch.
+  const bri = args.indexOf('--branch');
+  const branch = bri >= 0 && args[bri + 1] ? args[bri + 1] : currentBranch();
   if (branch === 'main') {
     console.warn('check:scope: on main - no lane to check. Work on tile/<id>, core/<area> or vehicle/<name> (see AGENTS.md).');
     process.exit(0);

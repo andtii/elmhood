@@ -9,44 +9,66 @@ Every branch belongs to exactly one lane. The branch name sets the lane, and `pn
 
 | Lane | Branch | You may change | Claim file |
 |---|---|---|---|
-| **Tile** | `tile/<id>` (for example `tile/+0_+0`) | `town/tiles/<id>/**` except `*.gen.json`, plus `claims/<id>.md` | `claims/<id>.md` |
+| **Tile** | `tile/<id>` (for example `tile/+0_+0`) | `town/tiles/<id>/**` except `*.gen.json` | `claims/<id>.md` |
 | **Core** | `core/<area>` (`core/client`, `core/server`, `core/pipeline`, `core/town-kit`, …) | `apps/`, `server/`, `packages/`, `tools/`, root files; **not** `town/tiles/**` | `claims/core-<area>.md` |
 | **Vehicle** | `vehicle/<name>` | `assets/vehicles/<name>/**` | none |
 
+- **Claims live on the `claims` branch**, not on `main`: `pnpm wt new` / `pnpm claim` commit them there for you, and `pnpm claim --list` shows who owns what. Never commit a `claims/*.md` file in a lane branch.
 - **Only one core agent per area at a time.** In `packages/town-kit`, put a new component in a **new file** instead of growing a shared one.
 - **Never edit `*.gen.json`.** The pipeline writes these files deterministically. To change them, fix `tools/pipeline` (core lane) and run `pnpm build-tile <id>`. A core branch may change `*.gen.json` only if the same branch also changes `tools/pipeline/`.
 - No shared lists. The client finds tiles, `building.tsx` files and `tile.tsx` files by their paths (`apps/client/src/world/tileIndex.ts`), so adding content never touches a shared file.
-- Never edit or delete someone else's claim, and never edit another tile's folder. If you need something from another lane, write it in your claim's `Notes:` or ask the human.
+- Never edit or release someone else's claim, and never edit another tile's folder. If you need something from another lane, add it to your claim's notes (`pnpm claim <id> --note "…"`) or ask the human.
 
-## 2. Workflow
+## 2. Workflow: one worktree per lane
+
+**`main` is protected**: it changes only through pull requests whose CI is green. Nobody pushes to
+it, and nobody works in the main checkout (it may hold the owner's uncommitted work): never
+`checkout`, `switch`, `pull`, `reset` or `stash` there. Every agent works in **its own worktree**,
+made by `pnpm wt`, next to the main checkout (`elmhood/main` → `elmhood/tile-+0_+0`,
+`elmhood/core-client`, …).
 
 ```sh
-# 0. once per clone: install the pre-push hook that runs check:scope
-git config core.hooksPath tools/scripts/hooks
+# 1. claim and get a worktree, in one step (run it from any checkout of the clone)
+pnpm wt new +0_+0 --agent <your-name>        # or core:client, vehicle:tram
+#    -> claims the lane on the claims branch (fails naming the owner if it's taken: pick another),
+#       creates ../tile-+0_+0 on a new branch tile/+0_+0 from origin/main, installs the pre-push
+#       hook, runs pnpm install, and gives the worktree its own dev ports (.worktree.json)
+cd ../tile-+0_+0
 
-# 1. claim (on main, up to date)
-git pull --rebase origin main
-pnpm claim +0_+0 --agent <your-name>        # or: pnpm claim core:client --agent <name>
-#    -> fails and names the owner if claims/+0_+0.md already exists: pick another tile
-git commit -m "claim +0_+0" -- claims/+0_+0.md && git push origin main
-#    -> push rejected? pull and check again: someone may have claimed it first
-
-# 2. work in your own worktree and branch
-git worktree add ../elmhood-+0_+0 -b tile/+0_+0
-cd ../elmhood-+0_+0 && pnpm install
-
-# 3. while working: rebase often
+# 2. while working: commit often, rebase often (never merge main into your branch)
 git fetch origin && git rebase origin/main
 
-# 4. before pushing
+# 3. push and open a pull request (the pre-push hook runs check:scope)
 pnpm check:scope && pnpm test
 git push -u origin tile/+0_+0
+gh pr create --base main --fill
+#    -> CI runs: lane scope, pnpm test, typecheck, client build, server velt test. Fix until green.
 
-# 5. when done (after merge), release the claim on main
-pnpm claim +0_+0 --release && git commit -m "release +0_+0" -- claims/+0_+0.md && git push origin main
+# 4. after the pull request is merged: remove the worktree and release the claim
+cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitted or unpushed
 ```
 
-On `main`, `check:scope` only prints a warning. Commit claims to `main` directly, and do all other work on a lane branch.
+| Command | What it does |
+|---|---|
+| `pnpm wt new <lane> --agent <name>` | Claim + worktree + branch + install + dev ports |
+| `pnpm wt new <lane> --agent <name> --resume` | A worktree for your existing branch (another machine, or after `remove`) |
+| `pnpm wt list` | This clone's worktrees (branch, owner, ports, ahead/behind, dirty) and every claim |
+| `pnpm wt remove <lane>` | Remove the worktree; release the claim once the branch is merged (`--release` to release anyway) |
+| `pnpm wt release <lane>` / `pnpm claim <lane> --release` | Give the lane up without removing anything |
+| `pnpm claim <lane> --note "text"` | Add a line to your claim's `Notes:` (pipeline problems, requests to other lanes) |
+| `pnpm claim --list` | Who owns what |
+| `pnpm wt ports` | This checkout's dev ports |
+
+**Running things side by side.** Each worktree has its own ports: the main checkout uses client
+5180 / server 8080, a worktree in slot *n* uses 5180+*n* / 8080+*n* (see `.worktree.json`).
+`pnpm dev` and `pnpm server` pick them up, and the dev client reaches its own server through the
+Vite proxy (`/ws`, `/trains`), so two agents' servers never meet. Stop what you started (note the
+PID when you start a process, and stop only that PID). Only one agent per worktree, and only one
+worktree per lane.
+
+**Picking up someone else's lane** (they stopped, or the human reassigned it): only when the human
+says so. `pnpm wt new <lane> --agent <you> --resume --force` checks out their branch; the claim
+keeps the old owner until they or the human release it.
 
 ## 3. Coordinates
 
@@ -120,20 +142,22 @@ export default component<TileLayerProps>((ctx) => {
 - [ ] Notable street furniture and signs are in `tile.tsx`.
 - [ ] Nothing floats or sinks: buildings sit on `base`, and props use `heightAt`.
 - [ ] `pnpm dev` loads the tile with no console errors, and frame rate is no worse than with the generated tile.
-- [ ] `pnpm test` and `pnpm check:scope` pass, and the branch is rebased on `main`.
-- [ ] Pipeline problems you found (wrong footprint, height or missing building) are listed in `claims/<id>.md` under `Notes:` for a core agent.
-- [ ] The claim is released after merge.
+- [ ] `pnpm test` and `pnpm check:scope` pass, the branch is rebased on `origin/main`, and the pull request's CI is green.
+- [ ] Pipeline problems you found (wrong footprint, height or missing building) are in your claim's notes for a core agent (`pnpm claim <id> --note "…"`).
+- [ ] After merge: `pnpm wt remove <id>` (removes the worktree and releases the claim).
 
 ## 8. Useful commands
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Client dev server (Vite) |
-| `pnpm server` | Velt multiplayer server |
+| `pnpm dev` | Client dev server (Vite), on this checkout's port; proxies `/ws` and `/trains` to its `pnpm server` |
+| `pnpm server` | Velt multiplayer server, on this checkout's port |
 | `pnpm fetch` | Download raw OSM and terrain data (to `data/raw/`, git-ignored) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
 | `pnpm test` | All tests (workspace packages plus `tools/scripts/*.test.ts`) |
-| `pnpm claim <id\|core:<area>> --agent <name> [--release]` | Claim or release a tile or core area |
+| `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
+| `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
+| `pnpm typecheck` | TypeScript check of the client and the town |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 
 ## 9. Railway and trains (core area `rail`)
