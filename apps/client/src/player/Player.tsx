@@ -1,5 +1,9 @@
 // The local player: a capsule moved by Rapier's kinematic character controller, with
 // third-person / first-person camera, pointer-lock mouse look, and a fly mode for exploring.
+//
+// Steering: W (stick up) walks forward, A/D (stick sideways), the mouse and touch drags turn.
+// In third person S turns the player round to walk back, and the camera swings in behind, so it
+// is always behind the way you are walking; in first person S steps backwards.
 import { component } from 'sigx';
 import { useFrame, useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
@@ -13,6 +17,10 @@ import { touch } from '../touch/input.ts';
 const HALF = 0.55, RADIUS = 0.3;                 // capsule: 1.7 m tall
 const WALK = 3, RUN = 7, FLY = 35, JUMP = 5, GRAVITY = 20;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
+const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
+const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
+const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const Player = component((ctx) => {
     const three = useThree();
@@ -45,7 +53,8 @@ export const Player = component((ctx) => {
     controller.setApplyImpulsesToDynamicBodies(true);
 
     let pitch = -0.15, vy = 0, grounded = false, flying = false, saveIn = 1, jumpHeld = false;
-    const move = new Vector3(), fwd = new Vector3(), right = new Vector3(), camTarget = new Vector3();
+    let camYaw = me.yaw, turnLeft = 0, backHeld = false;
+    const move = new Vector3(), fwd = new Vector3(), camTarget = new Vector3();
 
     const spawn = () => {
         const h = heightAt(me.position.x, me.position.z);
@@ -63,7 +72,7 @@ export const Player = component((ctx) => {
             me.position.x = t.x; me.position.z = t.z;
             if (h == null) return;
             collider!.setTranslation({ x: t.x, y: h + HALF + RADIUS + 0.3, z: t.z });
-            me.yaw = t.yaw; pitch = -0.1; vy = 0; flying = false; hud.flying = false;
+            me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; vy = 0; flying = false; hud.flying = false;
             travel.target = null; travel.arrived = true;
             me.position.set(t.x, h, t.z);
         }
@@ -82,13 +91,26 @@ export const Player = component((ctx) => {
         if (input.justPressed('fly') || touch.flyPressed) { flying = !flying; vy = 0; hud.flying = flying; }
         touch.viewPressed = false; touch.flyPressed = false;
 
-        fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
-        right.set(-fwd.z, 0, fwd.x);
         const keysF = input.axis('forward');
         const f = keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
         const s = input.axis('strafe') || touch.moveX;
-        move.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, s);
-        if (move.lengthSq() > 1) move.normalize();
+        const third = hud.view === 'third';
+        // sideways turns the player (and so the camera behind it)
+        me.yaw -= s * TURN * dt;
+        // backwards: in third person turn round once per press and walk the other way
+        let ahead = f;
+        if (third && f < -0.3) {
+            if (!backHeld) turnLeft += Math.PI;
+            ahead = -f;
+        }
+        backHeld = third && f < -0.3;
+        if (turnLeft > 0) {
+            const step = Math.min(turnLeft, TURN_AROUND * dt);
+            me.yaw += step; turnLeft -= step;
+            if (turnLeft > 1) ahead *= 0.2; // mostly turn on the spot first
+        }
+        fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+        move.set(0, 0, 0).addScaledVector(fwd, Math.max(-1, Math.min(1, ahead)));
         const run = input.isDown('run') || touch.run;
         const speed = flying ? FLY * (run ? 3 : 1) : run ? RUN : WALK;
         move.multiplyScalar(speed * dt);
@@ -134,6 +156,8 @@ export const Player = component((ctx) => {
         if (avatar.group.visible) avatar.update(dt, horiz, me.anim, horiz > 0.05 ? Math.atan2(-me.velocity.x, -me.velocity.z) - me.yaw : 0);
 
         const cam = three.camera as PerspectiveCamera;
+        // the camera swings in behind the way the player faces (and walks)
+        camYaw = third ? camYaw + wrap(me.yaw - camYaw) * Math.min(1, dt * CAM_FOLLOW) : me.yaw;
         if (hud.view === 'first') {
             cam.position.set(nx, ny + EYE, nz);
             cam.rotation.set(pitch, me.yaw, 0, 'YXZ');
@@ -141,9 +165,9 @@ export const Player = component((ctx) => {
             camTarget.set(nx, ny + 1.5, nz);
             const cp = Math.cos(pitch);
             cam.position.set(
-                nx + Math.sin(me.yaw) * CAM_DIST * cp,
+                nx + Math.sin(camYaw) * CAM_DIST * cp,
                 ny + CAM_UP - Math.sin(pitch) * CAM_DIST,
-                nz + Math.cos(me.yaw) * CAM_DIST * cp,
+                nz + Math.cos(camYaw) * CAM_DIST * cp,
             );
             const ground = heightAt(cam.position.x, cam.position.z);
             if (ground != null && cam.position.y < ground + 0.4) cam.position.y = ground + 0.4;
