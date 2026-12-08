@@ -11,12 +11,15 @@ import { hashStr, rng } from '../world/nature/rand.ts';
 
 export type XZ = [number, number];
 
+export type Member = { ox: number; oz: number; phase: number; scale?: number; young?: boolean };
+
 export type Herd = {
     id: string;
     /** spots the herd moves between (world x, z) */
     spots: XZ[];
-    /** per member: offset from the herd's spot, and a phase for its idle behaviour */
-    members: { ox: number; oz: number; phase: number }[];
+    /** per member: offset from the herd's spot, a phase for its idle behaviour, and (young ones,
+     *  like piglets) a smaller size */
+    members: Member[];
     period: number;   // seconds per move
     shift: number;    // seconds, so herds don't all move at once
     seed: number;
@@ -37,7 +40,7 @@ const STREETS = new Set(['residential', 'living_street', 'pedestrian', 'service'
 const STEP = 6;           // metres between candidate spots along a street
 
 /** Building walls and shorelines near a point, for keeping herds clear of them. */
-function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
+export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
     type Ring = { f: XZ[]; minX: number; maxX: number; minZ: number; maxZ: number };
     const rings: Ring[] = [];
     const take = (f: XZ[]) => {
@@ -90,6 +93,47 @@ function segDist(a: XZ, b: XZ, c: XZ, d: XZ) {
 const isForest = (hint: string | undefined) => hint !== undefined && hint[0] === 'f';
 const isGarden = (hint: string | undefined) => hint === undefined || hint === 'g' || hint === 'p';
 
+export type HerdOpts = {
+    /** metres to keep from walls and shores */
+    clear: number;
+    /** how far a member stands from the herd's spot: [min, extra] for the leader-relative offset */
+    spread: [number, number];
+    /** jitter of a spot around the pool point: on a street, near its middle; in woods, beside the trunk */
+    jitter: [number, number];
+    tries: number;
+    period: [number, number];
+};
+const WOODS: HerdOpts = { clear: CLEAR, spread: [1.5, 2.5], jitter: [2, 3], tries: 3, period: [40, 40] };
+const STREET: HerdOpts = { clear: STREET_CLEAR, spread: [0.8, 0.7], jitter: [0, 1], tries: 8, period: [40, 40] };
+
+/** One herd that moves between spots picked from `pool` near a home picked from `homes`; every
+ *  spot sees every other one (no house or water in between), so any move is a straight walk. The
+ *  members are the leader first, then the rest (`young` ones are smaller and stay close). */
+export function buildHerd(t: GenTile, r: () => number, id: string, pool: XZ[], homes: XZ[], adults: number, young: number, o: HerdOpts, youngScale = 0.45): Herd | null {
+    const home = homes[Math.floor(r() * homes.length)];
+    const near = pool.filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) < ROAM);
+    const walls = obstaclesNear(t, home, ROAM + 10);
+    const spots: XZ[] = [];
+    for (let i = 0; i < MAX_SPOTS * o.tries && spots.length < MAX_SPOTS && near.length; i++) {
+        const [x, z] = near[Math.floor(r() * near.length)];
+        const a = r() * Math.PI * 2, d = o.jitter[0] + r() * o.jitter[1];
+        const p: XZ = [x + Math.cos(a) * d, z + Math.sin(a) * d];
+        if (walls.inside(p) || walls.clearance(p, p) < o.clear) continue;
+        if (spots.every((q) => walls.clearance(p, q) >= o.clear)) spots.push(p);
+    }
+    if (!spots.length) return null;
+    const members: Member[] = [];
+    for (let i = 0; i < adults + young; i++) {
+        const y = i >= adults;
+        const a = r() * Math.PI * 2, d = i === 0 ? 0 : y ? 0.5 + r() * 1.2 : o.spread[0] + r() * o.spread[1];
+        const m: Member = { ox: Math.cos(a) * d, oz: Math.sin(a) * d, phase: r() * 100 };
+        if (y) { m.young = true; m.scale = youngScale * (0.9 + r() * 0.2); }
+        members.push(m);
+    }
+    const period = o.period[0] + r() * o.period[1];
+    return { id, spots, members, period, shift: r() * period, seed: Math.floor(r() * 2 ** 31) };
+}
+
 export function makeHerds(t: GenTile): Herd[] {
     const r = rng(hashStr(`deer:${t.id}`));
     const forest: XZ[] = [], garden: XZ[] = [];
@@ -99,28 +143,8 @@ export function makeHerds(t: GenTile): Herd[] {
     }
     const herds: Herd[] = [];
     const add = (pool: XZ[], size: number, street = false, homes: XZ[] = pool) => {
-        const clear = street ? STREET_CLEAR : CLEAR;
-        const home = homes[Math.floor(r() * homes.length)];
-        const near = pool.filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) < ROAM);
-        const walls = obstaclesNear(t, home, ROAM + 10);
-        // every spot sees every other one (no house or water in between), so any move is a
-        // straight walk; the herd spreads a few metres, hence the clearance
-        const spots: XZ[] = [];
-        for (let i = 0; i < MAX_SPOTS * (street ? 8 : 3) && spots.length < MAX_SPOTS && near.length; i++) {
-            const [x, z] = near[Math.floor(r() * near.length)];
-            // beside the trunk, not in it; on a street, near its middle
-            const a = r() * Math.PI * 2, d = street ? r() : 2 + r() * 3;
-            const p: XZ = [x + Math.cos(a) * d, z + Math.sin(a) * d];
-            if (walls.inside(p) || walls.clearance(p, p) < clear) continue;
-            if (spots.every((q) => walls.clearance(p, q) >= clear)) spots.push(p);
-        }
-        if (!spots.length) return;
-        const members = Array.from({ length: size }, (_, i) => {
-            const a = r() * Math.PI * 2, d = i === 0 ? 0 : street ? 0.8 + r() * 0.7 : 1.5 + r() * 2.5;
-            return { ox: Math.cos(a) * d, oz: Math.sin(a) * d, phase: r() * 100 };
-        });
-        const period = 40 + r() * 40;
-        herds.push({ id: `${t.id}#${herds.length}`, spots, members, period, shift: r() * period, seed: Math.floor(r() * 2 ** 31) });
+        const h = buildHerd(t, r, `${t.id}#${herds.length}`, pool, homes, size, 0, street ? STREET : WOODS);
+        if (h) herds.push(h);
     };
     if (forest.length >= 60) {
         const n = 1 + (r() < Math.min(0.7, forest.length / 2500) ? 1 : 0);
