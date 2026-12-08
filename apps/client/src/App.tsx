@@ -18,6 +18,7 @@ import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { FigureButton } from './kuller/FigureButton.tsx';
+import { Lekar } from './games/Lekar.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 import { PhysicsLoop } from './physics/loop.ts';
 import { TrainColliders } from './physics/TrainColliders.tsx';
@@ -71,6 +72,7 @@ const Hud = component(() => () => (
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
         <TrainBoard />
+        <Lekar />
         <FigureButton />
         <div class="credit">© OpenStreetMap contributors · Copernicus DEM</div>
     </div>

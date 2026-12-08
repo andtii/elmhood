@@ -1,0 +1,74 @@
+// Kurragömma: lobby, joining close to the host, start, counting, seeking, finding, results.
+import { HideSeek, Pos, COUNT, SEEK } from "../src/hideseek";
+
+function at(x: number, z: number): Pos {
+  return { x, z };
+}
+
+export function test_lobby_join_and_start() {
+  const h = new HideSeek();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(5, 0));
+  pos.set(3, at(500, 0));
+  assertEq(h.create(1, "ann", 0), null);
+  assertEq(h.create(1, "ann", 0), "du är redan med i en lek");
+  const gid = h.gameOf(1);
+  assertEq(h.start(1, 0, 0.5), "vänta tills någon är med");
+  assertEq(h.join(3, gid, pos), "gå närmare för att vara med");
+  assertEq(h.join(2, gid, pos), null);
+  assertEq(h.start(2, 0, 0.5), "bara den som skapade leken kan starta den");
+  assertEq(h.start(1, 1000, 0.9), null);
+  const g = h.list(1000)[0];
+  assertEq(g.phase, "counting");
+  assertEq(g.seeker, 2);
+  assertEq(g.left, COUNT);
+  assert(h.playing(1));
+  assert(!h.playing(3));
+  assertEq(h.join(3, gid, pos), "leken har redan börjat");
+}
+
+export function test_seek_and_find() {
+  const h = new HideSeek();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(3, 0));
+  pos.set(3, at(4, 0));
+  h.create(1, "ann", 0);
+  const gid = h.gameOf(1);
+  h.join(2, gid, pos);
+  h.join(3, gid, pos);
+  h.start(1, 0, 0.0); // ann seeks
+  assertEq(h.found(1, 2, pos, 1000), "bara den som letar kan hitta");
+  h.tick(COUNT);
+  assertEq(h.list(COUNT)[0].phase, "seeking");
+  pos.set(3, at(50, 0));
+  assertEq(h.found(1, 3, pos, COUNT + 10), "inte tillräckligt nära");
+  assertEq(h.found(1, 2, pos, COUNT + 10), null);
+  assertEq(h.list(COUNT + 10)[0].found.length as i64, 1);
+  pos.set(3, at(1, 1));
+  assertEq(h.found(1, 3, pos, COUNT + 20), null);
+  const g = h.list(COUNT + 20)[0];
+  assertEq(g.phase, "over");
+  assertEq(g.winner, "seeker");
+  assert(!h.playing(1));
+}
+
+export function test_hiders_win_on_time_and_leaving() {
+  const h = new HideSeek();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(3, 0));
+  h.create(1, "ann", 0);
+  h.join(2, h.gameOf(1), pos);
+  h.start(1, 0, 0.0);
+  h.tick(COUNT);
+  h.tick(COUNT + SEEK);
+  assertEq(h.list(COUNT + SEEK)[0].winner, "hiders");
+  h.tick(COUNT + SEEK + 60000);
+  assertEq(h.list(0).length as i64, 0);
+  // the host leaving the lobby ends it
+  h.create(1, "ann", 0);
+  h.leave(1, 0);
+  assertEq(h.list(0).length as i64, 0);
+}

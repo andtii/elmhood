@@ -6,7 +6,7 @@ import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
 import { World, Outgoing, BodyOutgoing } from "./world";
 import { ClaimResult } from "./bodies";
-import { decodeClient, ServerMessage, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
+import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
 
 async function sendQuietly(ws: WebSocket, text: string) {
@@ -59,6 +59,13 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       }
       case "look": {
         const err = world.with((w) => w.setLook(id, msg.look));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
+      case "game": {
+        const err = world.with((w) => w.game(id, msg.action, msg.game ?? -1, msg.target ?? -1, Date.now(), Math.random()));
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }
@@ -135,11 +142,13 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>) {
 async function tickLoop(world: shared<Mutex<World>>) {
   const ticker = new Ticker(1000 / TICK_HZ);
   while (await ticker.tick()) {
+    const now = Date.now();
     const out: Outgoing[] = world.with((w) => w.snapshots());
+    const games: GameInfo[] = world.with((w) => w.games(now));
     const t = performance.now();
     const sends: Promise<void>[] = [];
     for (const o of out) {
-      sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities }));
+      sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities, games: games.clone() }));
     }
     const bodies: BodyOutgoing[] = world.with((w) => w.bodyBatches());
     for (const b of bodies) {

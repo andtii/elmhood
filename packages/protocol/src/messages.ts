@@ -25,16 +25,26 @@ export type Entity = EntityState & { id: number; name: string; look?: string };
 /** Longest look code the server accepts. */
 export const MAX_LOOK = 16;
 
+/** A game of kurragömma (server/src/hideseek.velt). `left`: ms until the phase ends (0 in the lobby). */
+export type GameInfo = {
+  id: number; host: number; hostName: string;
+  phase: 'lobby' | 'counting' | 'seeking' | 'over';
+  players: number[]; seeker: number; found: number[];
+  left: number; winner: '' | 'seeker' | 'hiders';
+};
+export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave';
+
 export type ClientMessage =
   | { type: 'hello'; name: string; version: number; look?: string }
   | { type: 'look'; look: string }                   // the player changed their figure
   | { type: 'state'; state: EntityState }
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
+  | { type: 'game'; action: GameAction; game?: number; target?: number } // kurragömma
   | ClaimMsg | BodiesMsg | ReleaseMsg               // loose physics bodies (bodies.ts)
   | { type: 'bye' };
 
 export type ServerMessage =
   | { type: 'welcome'; id: number; tickHz: number }
-  | { type: 'snapshot'; t: number; entities: Entity[] }   // everything within your interest area
+  | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[] }   // everything within your interest area, and the games
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | { type: 'error'; message: string };
