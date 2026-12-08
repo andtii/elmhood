@@ -4,7 +4,8 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Outgoing } from "./world";
+import { World, Outgoing, BodyOutgoing } from "./world";
+import { ClaimResult } from "./bodies";
 import { decodeClient, ServerMessage, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
 
@@ -63,6 +64,38 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "claim": {
+        const now = performance.now();
+        const bodyId = msg.id;
+        const r: ClaimResult = world.with((w) => w.claimBody(id, bodyId, now));
+        if (r.error != "") {
+          await reply(ws, { type: "error", message: r.error });
+        }
+        if (r.granted) {
+          await reply(ws, { type: "own", id: bodyId, owner: id });
+        } else {
+          await reply(ws, { type: "deny", id: bodyId, owner: r.owner });
+        }
+        return true;
+      }
+      case "bodies": {
+        const now = performance.now();
+        const list = msg.list.clone();
+        const err = world.with((w) => w.bodies.allow(id, now) ? w.bodies.update(id, list, now) : "too many body messages");
+        if (err != "") {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
+      case "release": {
+        const now = performance.now();
+        const list = msg.list.clone();
+        const err = world.with((w) => w.bodies.allow(id, now) ? w.bodies.giveUp(id, list, now, w.positioned()) : "too many body messages");
+        if (err != "") {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
       case "bye":
         return false;
     }
@@ -107,6 +140,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const sends: Promise<void>[] = [];
     for (const o of out) {
       sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities }));
+    }
+    const bodies: BodyOutgoing[] = world.with((w) => w.bodyBatches());
+    for (const b of bodies) {
+      sends.push(reply(b.socket, { type: "bodies", list: b.list }));
     }
     await Promise.all(sends);
   }

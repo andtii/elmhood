@@ -1,6 +1,6 @@
 # Physics in Elmhood
 
-Lane `core:physics`. Status: stage (a) in review (#15), (b) ready on `core/physics-props`, (c) next.
+Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) in review.
 
 ## Where it is today
 
@@ -100,8 +100,18 @@ contact. Measured: 212 sleeping props on the loaded tiles cost nothing visible (
 - Joining mid-game: the server keeps the last state of every body that ever moved and sends
   those in your interest area (3×3 tiles) when they enter it; bodies never moved are at spawn.
 - Validation on the server: sender must be the owner; finite numbers; inside the world bounds;
-  speed ≤ 40 m/s and displacement ≤ 40 m/s × dt + 2 m; seq strictly increasing; ≤ 30 body
-  messages/s per client; ≤ 24 bodies owned per client. The server never simulates.
+  speed ≤ 40 m/s and displacement ≤ 40 m/s × dt + 2 m (the first update after a grant may be up
+  to 50 m from the stored state: the new owner simulated from its own copy); seq newer
+  (wrap-aware); ≤ 30 body messages/s per client; ≤ 32 bodies per message; ≤ 24 bodies owned per
+  client; claims only within one tile of the body. Late packets and updates from a client that
+  just lost the body are dropped quietly. The server never simulates.
+- Client details: a claim waits for `own`/`deny` (relayed states naming the old owner are
+  ignored meanwhile); a grant jumps our seq 1024 ahead of what we heard (states in flight);
+  our own updates coming back are told from a hand-over by the highest seq we sent. Body
+  messages that arrive before the physics is up are queued (the server sends each state once).
+  Followed bodies are kinematic, 100 ms behind, extrapolated up to 250 ms when late.
+- Rest: Rapier has no rolling resistance, so balls get 0.06 g of it, and anything crawling under
+  0.15 m/s for 1.5 s is put to sleep (otherwise a ball on a gentle slope stays owned for ever).
 - Why: the server stays a relay (no physics engine in Velt), the toucher feels zero latency,
   and conflicts only happen when two players touch the same thing within 300 ms.
 

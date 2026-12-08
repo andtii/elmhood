@@ -2,8 +2,8 @@
 // that start asleep where spawn.ts puts them, are pushed and kicked by the player, and are removed
 // with their tile. Drawn as one InstancedMesh per kind, interpolated between physics ticks.
 //
-// Local only for now: every client simulates its own copies. Networking (who owns a body, the
-// server relay) is stage (c) of docs/design/physics.md.
+// Shared between players by sync.ts: the client that last touched a body owns it and streams it,
+// the others follow (docs/design/physics.md, stage c).
 import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
@@ -16,7 +16,9 @@ import { onTick, alpha, stats } from '../loop.ts';
 import { debug } from '../debug.ts';
 import { KINDS, propGeometry, type PropKind } from './kinds.ts';
 import { spawnsFor, type Spawn } from './spawn.ts';
-import { props, addProp, removeProp, afterStep, createProp, type Prop } from './registry.ts';
+import { props, addProp, removeProp, afterStep, createProp, hooks, type Prop } from './registry.ts';
+import { PropSync } from './sync.ts';
+import { onBodyMessages, sendMessage, clientId, online, remotes } from '../../net/net.ts';
 
 const KIND_LIST = Object.keys(KINDS) as PropKind[];
 /** How often loaded tiles are checked for props to spawn or remove (s). */
@@ -50,6 +52,25 @@ export const Props = component((ctx) => {
     };
 
     const spawned = new Map<string, Prop[]>();
+
+    // network: who owns which body, and their streams
+    const sync = new PropSync(R, {
+        send: sendMessage,
+        me: clientId,
+        online,
+        now: () => performance.now(),
+        nearestOther: (x, z) => {
+            let best = Infinity;
+            for (const r of remotes.values()) {
+                const e = r.samples[r.samples.length - 1]?.e;
+                if (e) best = Math.min(best, Math.hypot(e.x - x, e.z - z));
+            }
+            return best;
+        },
+    });
+    onBodyMessages((m) => sync.receive(m));
+    hooks.touched = (p) => sync.touched(p);
+    const offPre = onTick('pre', () => sync.beforeStep());
     const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
 
     const create = (world: RAPIER.World, s: Spawn, tile: string): Prop | null => {
@@ -61,15 +82,17 @@ export const Props = component((ctx) => {
         const y = hit ? h + 4 - hit.timeOfImpact : h;
         const p = createProp(R, world, s, y, tile);
         addProp(p);
+        sync.spawned(p);
         return p;
     };
 
     const drop = (world: RAPIER.World | null, p: Prop) => {
+        sync.removing(p);
         removeProp(p);
         if (world) world.removeRigidBody(p.body);
     };
 
-    if (import.meta.env.DEV) debug.props = () => [...props.values()].map((p) => ({ id: p.id, kind: p.kind, x: p.curr[0], y: p.curr[1], z: p.curr[2], awake: !p.body.isSleeping() }));
+    if (import.meta.env.DEV) debug.props = () => [...props.values()].map((p) => ({ id: p.id, kind: p.kind, x: p.curr[0], y: p.curr[1], z: p.curr[2], awake: !p.body.isSleeping(), owner: p.net.owner, remote: p.body.isKinematic() }));
 
     let scanIn = 0;
     const off = onTick('post', (dt, world) => {
@@ -91,7 +114,8 @@ export const Props = component((ctx) => {
         }
         // poses of the awake bodies for interpolation (asleep ones keep theirs)
         let awake = 0;
-        for (const p of props.values()) if (afterStep(p)) awake++;
+        for (const p of props.values()) if (afterStep(p, dt)) awake++;
+        sync.afterStep();
         stats.awake = awake;
         stats.props = props.size;
     });
@@ -120,7 +144,9 @@ export const Props = component((ctx) => {
     });
 
     ctx.onUnmounted(() => {
-        off();
+        off(); offPre();
+        onBodyMessages(null);
+        hooks.touched = null;
         for (const list of spawned.values()) for (const p of list) drop(rapier.world, p);
         spawned.clear();
         for (const m of meshes.values()) { root.remove(m); m.dispose(); }
