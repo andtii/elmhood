@@ -11,6 +11,7 @@ import { Player } from './player/Player.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
 import { Trains } from './trains/Trains.tsx';
 import { TrainBoard } from './trains/TrainBoard.tsx';
+import { PlatformSign } from './trains/PlatformSign.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { DPR, TOUCH } from './device.ts';
 import { Deer } from './wildlife/Deer.tsx';
@@ -93,6 +94,7 @@ export const App = component((ctx) => {
                     </Physics>
                     <RemotePlayers />
                     <Trains />
+                    <PlatformSign />
                     <Deer />
                     <Stats />
                 </Canvas>

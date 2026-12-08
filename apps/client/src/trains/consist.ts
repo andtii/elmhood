@@ -20,8 +20,9 @@ export function consist(c: TrainCall): Car[] {
     const units = (c.cars ?? 3) >= 6 ? 2 : 1;
     switch (c.kind) {
         case 'oresund': for (let i = 0; i < units; i++) unit('x31End', 'x31Mid', 1); break;
-        case 'pagatag': for (let i = 0; i < units; i++) unit('pagaEnd', 'pagaMid', 1); break;
-        case 'krosatag': case 'regional': for (let i = 0; i < units; i++) unit('krosaEnd', 'krosaMid', 1); break;
+        // two-car units, the pantograph on the first car
+        case 'pagatag': for (let i = 0; i < units; i++) list.push({ type: 'pagaEndP', flip: false }, { type: 'pagaEnd', flip: true }); break;
+        case 'krosatag': case 'regional': for (let i = 0; i < units; i++) list.push({ type: 'krosaEndP', flip: false }, { type: 'krosaEnd', flip: true }); break;
         case 'sj': {
             // X2000: the power car is at the north end
             const set: { type: CarType; flip: boolean }[] = [{ type: 'x2kPower', flip: false }];
@@ -35,7 +36,8 @@ export function consist(c: TrainCall): Car[] {
             const h = hash(c.ident);
             list.push({ type: h % 3 === 0 ? 'locoGC' : 'locoTraxx', flip: false });
             const n = Math.max(6, Math.min(26, c.cars ?? 16));
-            const kinds: CarType[] = ['wagonContainer', 'wagonContainer2', 'wagonVan', 'wagonTank', 'wagonTimber'];
+            // container wagons in the palette colours
+            const kinds: CarType[] = ['wagonContainer', 'wagonContainer2'];
             // trains carry blocks of the same wagon type
             let k = h % kinds.length, run = 0;
             for (let i = 0; i < n; i++) {

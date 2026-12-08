@@ -1,14 +1,15 @@
-// Procedural train models, one BufferGeometry (vertex colours, no textures) per car type, drawn
-// as InstancedMeshes. Car frame: x forward (the cab of an end car looks along +x), y up from the
-// top of the rail, z across. No logos.
-//   X31-like EMU (Öresundståg: light grey, black window band, purple stripe), X61-like regional
-//   EMU (Pågatåg purple, Krösatåg white / blue), X2000 (power car, coaches, driving trailer),
-//   electric freight locos (Green Cargo green, TRAXX grey/orange) and wagons (containers,
-//   covered vans, tanks, timber).
+// Procedural train models in the cosy Kuller style, one BufferGeometry (vertex colours, no
+// textures) per car type, drawn as InstancedMeshes with the figures' two-tone toon material.
+// Car frame: x forward (the cab of an end car looks along +x), y up from the top of the rail,
+// z across. Soft round roofs and noses, no logos.
+//   Öresundståg (3 cars: #E4E8EE, Skymning window band, sea-blue stripe, pantograph in the
+//   middle), Krösatåg (2 cars: Björkvit, green window band, Falu red stripe), Pågatåg (like the
+//   Krösatåg in its own purple), X2000 (Skymning and Smörgul), red freight locos and container
+//   wagons in the palette colours. Door leaves are separate (doorLeafGeometry) so they can open.
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 
 export type CarType =
-    | 'x31End' | 'x31Mid' | 'pagaEnd' | 'pagaMid' | 'krosaEnd' | 'krosaMid'
+    | 'x31End' | 'x31Mid' | 'pagaEnd' | 'pagaEndP' | 'pagaMid' | 'krosaEnd' | 'krosaEndP' | 'krosaMid'
     | 'x2kPower' | 'x2kCoach' | 'x2kDvt' | 'locoGC' | 'locoTraxx'
     | 'wagonContainer' | 'wagonContainer2' | 'wagonVan' | 'wagonTank' | 'wagonTimber';
 
@@ -17,6 +18,9 @@ export type CarInfo = {
     bogie: number;          // distance from car centre to each bogie pivot
     cabFront: boolean;      // has a driving cab looking along +x
     lamps: { y: number; z: number; x: number }[];   // lamp positions on the +x face (cab cars) / tail
+    doors?: number[];       // x centres of the side doors (both sides)
+    leaf?: 'x31' | 'paga' | 'krosa' | 'x2k';   // which door leaf model
+    w?: number;             // half width at the doors
 };
 
 type RGB = [number, number, number];
@@ -110,12 +114,14 @@ function profile(s: BodySpec): [number, number][] {
     const w = s.w;
     const side = [s.floor, s.floor + 0.18, ...s.bands, s.eave].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
     const right: [number, number][] = side.map((y) => [w, y]);
-    right[0] = [w - 0.06, s.floor];
-    const rr = s.roof - s.eave;
-    const roofPts: [number, number][] = [
-        [w - 0.05, s.eave + rr * 0.3], [w - 0.18, s.eave + rr * 0.58], [w - 0.42, s.eave + rr * 0.8],
-        [w - 0.85, s.eave + rr * 0.94], [0.0, s.roof],
-    ];
+    right[0] = [w - 0.2, s.floor];               // soft underside
+    right[1] = [w - 0.04, right[1][1]];
+    const rr = s.roof - s.eave, rz = w * 0.8;    // a full, round roof (quarter ellipse)
+    const roofPts: [number, number][] = [];
+    for (let i = 1; i <= 7; i++) {
+        const a = (i / 7) * (Math.PI / 2);
+        roofPts.push([i === 7 ? 0 : w - rz * (1 - Math.cos(a)), s.eave + rr * Math.sin(a)]);
+    }
     const half = [...right, ...roofPts];
     const left = half.slice(0, -1).reverse().map(([z, y]) => [-z, y] as [number, number]);
     return [...half, ...left];
@@ -197,8 +203,14 @@ function body(g: Geo, s: BodySpec) {
 }
 
 // ---- liveries ----
+const K = {
+    skymning: hex('#2E3A5C'), falurott: hex('#C9503A'), smorgul: hex('#F2C14E'), mossa: hex('#6FA36B'),
+    mockeln: hex('#6FB3D2'), glod: hex('#FFB85C'), kind: hex('#F08F86'), bjorkvit: hex('#F6EFE4'),
+    ore: hex('#E4E8EE'), krosaBand: hex('#4E8A5E'), paga: hex('#7B5AA0'), glass: hex('#4A5A80'),
+    inside: hex('#3A3550'), roof: hex('#C9CED8'), under: hex('#3A3F52'), dark: hex('#262B3D'),
+};
 const C = {
-    glass: hex('#1b2026'), glassDoor: hex('#232a31'), black: hex('#16181a'), under: hex('#2a2b2c'),
+    glass: K.glass, glassDoor: K.glass, black: K.dark, under: K.under,
     roofGrey: hex('#8e9295'), white: hex('#e6e7e5'), lightGrey: hex('#cdd0d2'), midGrey: hex('#9da2a6'),
     purple: hex('#6e3a91'), pagaPurple: hex('#6a2a88'), pagaDoor: hex('#8a4aa6'), blue: hex('#1f3f6b'), lime: hex('#8fbf3a'),
     charcoal: hex('#2c2f33'), red: hex('#b8241c'), gcGreen: hex('#3d7a46'), orange: hex('#df6d1f'),
@@ -220,7 +232,24 @@ function emuLayout(len: number, cab: boolean, doors: number[]): Layout {
     }
     return { doors: d, windows: w };
 }
-function breaksOf(l: Layout) { return [...l.doors.flat(), ...l.windows.flat(), ...l.doors.map(([a, b]) => [a + 0.12, b - 0.12]).flat()]; }
+function breaksOf(l: Layout) { return [...l.doors.flat(), ...l.windows.flat(), ...l.windows.map(([a, b]) => [a + 0.1, b - 0.1]).flat()]; }
+
+// ---- doors: openings in the body, separate sliding leaves ----
+const DOOR_TOP = 2.9, DOOR_BOTTOM = 1.17, LEAF_W = 0.62;
+type DoorKind = keyof typeof LIVERY;
+function doorsOf(doors: number[], leaf: DoorKind, w: number) { return { doors, leaf, w }; }
+
+/** One door leaf (half a door) for a livery, centred on its origin, facing +z. */
+export function doorLeafGeometry(kind: DoorKind) {
+    const live = LIVERY[kind], g = new Geo();
+    const h0 = DOOR_BOTTOM, h1 = DOOR_TOP, x = LEAF_W / 2, t = 0.03;
+    g.box(-x, h0, -t, x, 1.95, t, live.door);
+    g.box(-x, 1.95, -t, x, 2.65, t, C.glass);
+    g.box(-x, 2.65, -t, x, h1, t, live.door);
+    for (const side of [-1, 1]) g.box(side > 0 ? x - 0.06 : -x, 1.95, -t - 0.005, side > 0 ? x : -x + 0.06, 2.65, t + 0.005, live.door);
+    return g.geometry();
+}
+export const LEAF = { w: LEAF_W, y: 0 };
 
 function emuPaint(l: Layout, live: { body: RGB; band: RGB; stripe: RGB; door: RGB; lower: RGB; roof: RGB; front: RGB }, s: { floor: number; win: [number, number]; front?: Nose; len: number }): Paint {
     return (x, y, z, face) => {
@@ -234,13 +263,11 @@ function emuPaint(l: Layout, live: { body: RGB; band: RGB; stripe: RGB; door: RG
             return live.front;
         }
         const door = inAny(x, l.doors);
-        if (door) {
-            const inner = inAny(x, l.doors.map(([a, b]) => [a + 0.12, b - 0.12] as [number, number]));
-            if (inner && y > s.win[0] - 0.05 && y < s.win[1]) return C.glassDoor;
-            if (y < s.floor + 0.18) return live.lower;
-            return live.door;
+        if (door) return y > s.floor + 0.05 && y < DOOR_TOP ? K.inside : live.body;   // the leaves are drawn on top
+        if (y >= s.win[0] && y <= s.win[1]) {
+            const inWin = inAny(x, l.windows.map(([a, b]) => [a + 0.1, b - 0.1] as [number, number]));
+            return inWin && y > s.win[0] + 0.1 && y < s.win[1] - 0.08 ? C.glass : live.band;
         }
-        if (y >= s.win[0] && y <= s.win[1]) return inAny(x, l.windows) || y > s.win[0] + 0.05 ? live.band : live.body;
         if (y > s.win[0] - 0.3 && y < s.win[0]) return live.stripe;
         if (y < s.floor + 0.3) return live.lower;
         return live.body;
@@ -274,21 +301,25 @@ function underframe(g: Geo, len: number, floor: number, bogie: number) {
 
 // ---- car types ----
 const EMU_FLOOR = 1.12, EMU_ROOF = 4.12, EMU_W = 1.6;
-const emuNose: Nose = { len: 3.2, slope: 1.05, round: 1.0, low: 1.25, screen: [2.0, 3.25] };
+const emuNose: Nose = { len: 3.4, slope: 1.15, round: 1.7, low: 1.6, screen: [2.0, 3.0] };
+
+export type Livery = { body: RGB; band: RGB; stripe: RGB; door: RGB; lower: RGB; roof: RGB; front: RGB };
+export const LIVERY: Record<'x31' | 'paga' | 'krosa' | 'x2k', Livery> = {
+    x31: { body: K.ore, band: K.skymning, stripe: K.mockeln, door: K.ore, lower: K.skymning, roof: K.roof, front: K.ore },
+    krosa: { body: K.bjorkvit, band: K.krosaBand, stripe: K.falurott, door: K.falurott, lower: K.krosaBand, roof: K.roof, front: K.bjorkvit },
+    paga: { body: K.bjorkvit, band: K.paga, stripe: K.smorgul, door: K.paga, lower: K.paga, roof: K.roof, front: K.bjorkvit },
+    x2k: { body: K.skymning, band: hex('#232C47'), stripe: K.smorgul, door: K.smorgul, lower: K.smorgul, roof: hex('#5A6688'), front: K.skymning },
+};
 
 function emuCar(kind: 'x31' | 'paga' | 'krosa', cab: boolean, panto: boolean) {
     const len = kind === 'x31' ? (cab ? 26.4 : 25.5) : (cab ? 25.0 : 24.4);
     const L = len / 2;
     const doors = cab ? [-L + 3.2, L - 6.6] : [-L + 3.2, L - 3.2];
     const lay = emuLayout(len, cab, doors);
-    const live = kind === 'x31'
-        ? { body: C.lightGrey, band: C.glass, stripe: C.purple, door: C.midGrey, lower: C.charcoal, roof: C.roofGrey, front: C.lightGrey }
-        : kind === 'paga'
-            ? { body: C.pagaPurple, band: C.glass, stripe: C.pagaPurple, door: C.pagaDoor, lower: C.charcoal, roof: C.roofGrey, front: C.pagaPurple }
-            : { body: C.white, band: C.glass, stripe: C.blue, door: C.lime, lower: C.blue, roof: C.roofGrey, front: C.white };
+    const live = LIVERY[kind];
     const front = cab ? emuNose : undefined;
     const spec: BodySpec = {
-        len, w: EMU_W, floor: EMU_FLOOR, roof: EMU_ROOF, eave: 3.25, bands: [1.42, 1.72, 1.78, 2.72],
+        len, w: EMU_W, floor: EMU_FLOOR, roof: EMU_ROOF, eave: 3.0, bands: [1.17, 1.42, 1.72, 1.78, 1.88, 2.64, 2.72, 2.9],
         xBreaks: breaksOf(lay), front,
         paint: emuPaint(lay, live, { floor: EMU_FLOOR, win: [1.78, 2.72], front, len }),
     };
@@ -296,60 +327,64 @@ function emuCar(kind: 'x31' | 'paga' | 'krosa', cab: boolean, panto: boolean) {
     body(g, spec);
     const bogie = L - 3.6;
     underframe(g, len, EMU_FLOOR, bogie);
-    roofKit(g, len, EMU_ROOF, C.roofGrey);
+    roofKit(g, len, EMU_ROOF, live.roof);
     if (panto) pantograph(g, 2.5, EMU_ROOF);
-    return { g, info: { len, bogie, cabFront: cab, lamps: cab ? [{ y: 1.55, z: 0.85, x: L - 0.25 }, { y: 1.55, z: -0.85, x: L - 0.25 }, { y: 3.55, z: 0, x: L - 1.2 }] : [] } as CarInfo };
+    return { g, info: { len, bogie, cabFront: cab, lamps: cab ? [{ y: 1.55, z: 0.8, x: L - 0.35 }, { y: 1.55, z: -0.8, x: L - 0.35 }, { y: 3.2, z: 0, x: L - 1.3 }] : [], ...doorsOf(doors, kind, EMU_W) } as CarInfo };
 }
 
 function x2kCar(type: 'power' | 'coach' | 'dvt') {
     const len = type === 'power' ? 17.3 : 24.4;
     const L = len / 2;
     const floor = 1.18, roof = 4.0;
-    const nose: Nose | undefined = type === 'power' ? { len: 4.2, slope: 1.6, round: 1.4, low: 1.5, screen: [2.15, 3.05] }
-        : type === 'dvt' ? { len: 1.6, slope: 0.6, round: 0.5, low: 1.3, screen: [2.1, 3.0] } : undefined;
+    const nose: Nose | undefined = type === 'power' ? { len: 4.4, slope: 1.6, round: 1.9, low: 1.7, screen: [2.15, 2.9] }
+        : type === 'dvt' ? { len: 2.0, slope: 0.7, round: 1.0, low: 1.5, screen: [2.1, 2.85] } : undefined;
     const doors = type === 'power' ? [] : type === 'dvt' ? [-L + 1.6] : [-L + 1.6, L - 1.6];
     const lay = type === 'power' ? { doors: [] as [number, number][], windows: [[L - 6.5, L - 5.6]] as [number, number][] } : emuLayout(len, type === 'dvt', doors);
+    const live = LIVERY.x2k;
     const paint: Paint = (x, y, z, face) => {
         if (face === 'bottom') return C.under;
-        if (face === 'roof') return C.roofGrey;
-        if (face === 'end') return y > floor + 0.2 && y < 3.0 && Math.abs(z) < 0.5 ? C.black : C.lightGrey;
+        if (face === 'roof') return live.roof;
+        if (face === 'end') return y > floor + 0.2 && y < 3.0 && Math.abs(z) < 0.5 ? C.black : live.body;
         if (face === 'front') {
             if (nose && y > nose.screen[0] && y < nose.screen[1] && Math.abs(z) < 1.3) return C.glass;
-            return y < 1.75 ? C.charcoal : C.lightGrey;
+            return y < 1.75 ? live.lower : live.front;
         }
-        if (inAny(x, lay.doors)) return y > 1.85 && y < 2.65 && inAny(x, lay.doors.map(([a, b]) => [a + 0.15, b - 0.15] as [number, number])) ? C.glassDoor : C.midGrey;
-        if (y > 1.8 && y < 2.65) return type === 'power' ? (inAny(x, lay.windows) ? C.glass : C.lightGrey) : inAny(x, lay.windows) ? C.glass : C.charcoal;
-        if (y < 1.75) return C.charcoal;
-        return C.lightGrey;
+        if (inAny(x, lay.doors)) return y > DOOR_BOTTOM && y < DOOR_TOP ? K.inside : live.body;
+        if (y > 1.8 && y < 2.65) {
+            const inWin = inAny(x, lay.windows.map(([a, b]) => [a + 0.1, b - 0.1] as [number, number]));
+            return inWin && y > 1.9 && y < 2.57 ? C.glass : live.band;
+        }
+        if (y > 1.5 && y < 1.75) return live.stripe;
+        return live.body;
     };
-    const spec: BodySpec = { len, w: 1.55, floor, roof, eave: 3.2, bands: [1.75, 1.8, 2.65], xBreaks: breaksOf(lay), front: nose, paint };
+    const spec: BodySpec = { len, w: 1.55, floor, roof, eave: 2.95, bands: [1.17, 1.5, 1.75, 1.8, 1.9, 2.57, 2.65, 2.9], xBreaks: breaksOf(lay), front: nose, paint };
     const g = new Geo();
     body(g, spec);
     const bogie = type === 'power' ? L - 3.4 : L - 2.7;
     underframe(g, len, floor, bogie);
-    if (type === 'power') { pantograph(g, -2.5, roof); g.box(-6, roof - 0.05, -0.6, -3.8, roof + 0.25, 0.6, C.roofGrey); }
-    else roofKit(g, len, roof, C.roofGrey);
+    if (type === 'power') { pantograph(g, -2.5, roof); g.box(-6, roof - 0.05, -0.6, -3.8, roof + 0.25, 0.6, live.roof); }
+    else roofKit(g, len, roof, live.roof);
     const lamps = nose ? [{ y: 1.5, z: 0.8, x: L - (type === 'power' ? 1.1 : 0.4) }, { y: 1.5, z: -0.8, x: L - (type === 'power' ? 1.1 : 0.4) }, { y: 3.3, z: 0, x: L - (type === 'power' ? 3.0 : 1.0) }] : [];
-    return { g, info: { len, bogie, cabFront: !!nose, lamps } as CarInfo };
+    return { g, info: { len, bogie, cabFront: !!nose, lamps, ...(type === 'power' ? {} : doorsOf(doors, 'x2k', 1.55)) } as CarInfo };
 }
 
 function loco(livery: 'gc' | 'traxx') {
     const len = 18.9, L = len / 2, floor = 1.2, roof = 3.95;
-    const nose: Nose = { len: 1.2, slope: 0.35, round: 0.5, low: 1.3, screen: [2.35, 3.1] };
-    const body1 = livery === 'gc' ? C.gcGreen : C.midGrey;
-    const accent = livery === 'gc' ? C.white : C.orange;
+    const nose: Nose = { len: 1.6, slope: 0.45, round: 1.0, low: 1.5, screen: [2.35, 3.1] };
+    const body1 = K.falurott;
+    const accent = livery === 'gc' ? K.bjorkvit : K.smorgul;
     const paint: Paint = (x, y, z, face) => {
         if (face === 'bottom') return C.under;
-        if (face === 'roof') return C.roofGrey;
+        if (face === 'roof') return hex('#8A93A8');
         if (face === 'front' || face === 'end') {
             if (y > nose.screen[0] && y < nose.screen[1] && Math.abs(z) < 1.25) return C.glass;
-            return y < 1.9 ? (livery === 'gc' ? body1 : accent) : body1;
+            return y < 1.9 ? accent : body1;
         }
         // cab side windows / doors near each end, grilles in the middle
         const ax = Math.abs(x);
         if (ax > L - 3.0 && ax < L - 1.9 && y > 2.35 && y < 3.0) return C.glass;
         if (ax > L - 3.1 && ax < L - 2.3 && y > 1.3 && y < 2.3) return C.black;
-        if (ax < L - 3.6 && y > 2.4 && y < 3.05 && Math.floor((x + 20) / 0.9) % 2 === 0) return hex('#3a3d40');
+        if (ax < L - 3.6 && y > 2.4 && y < 3.05 && Math.floor((x + 20) / 0.9) % 2 === 0) return hex('#A84432');
         if (y > 1.5 && y < 1.8) return accent;
         return body1;
     };
@@ -357,7 +392,7 @@ function loco(livery: 'gc' | 'traxx') {
     body(g, { len, w: 1.5, floor, roof, eave: 3.3, bands: [1.3, 1.5, 1.8, 2.35, 2.4, 3.0, 3.05], xBreaks: [-L + 1.9, -L + 2.3, -L + 3.0, -L + 3.1, -L + 3.6, L - 1.9, L - 2.3, L - 3.0, L - 3.1, L - 3.6, ...Array.from({ length: 13 }, (_, i) => -L + 3.6 + i * 0.9)], front: nose, rear: nose, paint });
     underframe(g, len, floor, L - 4.6);
     pantograph(g, 4.2, roof);
-    g.box(-2.5, roof - 0.05, -0.7, 2.5, roof + 0.3, 0.7, C.roofGrey);
+    g.box(-2.5, roof - 0.05, -0.7, 2.5, roof + 0.3, 0.7, hex('#8A93A8'));
     const lamps = [{ y: 1.6, z: 0.85, x: L - 0.35 }, { y: 1.6, z: -0.85, x: L - 0.35 }, { y: 3.35, z: 0, x: L - 0.9 }];
     return { g, info: { len, bogie: L - 4.6, cabFront: true, lamps } as CarInfo };
 }
@@ -371,7 +406,7 @@ function wagon(type: 'container' | 'container2' | 'van' | 'tank' | 'timber') {
     g.box(-L + 0.4, deck - 0.4, -1.3, L - 0.4, deck, 1.3, C.under);
     for (const s of [1, -1]) for (const z of [-0.88, 0.88]) g.cyl('x', s * (L - 0.25), 1.06, z, 0.17, 0.25, 8, C.black);
     if (type === 'container' || type === 'container2') {
-        const cols = type === 'container' ? [hex('#2f5d8a'), hex('#9a3324'), hex('#c4a03a')] : [hex('#d9d9d4'), hex('#3b6e47'), hex('#7d2f2b')];
+        const cols = type === 'container' ? [K.mockeln, K.falurott, K.smorgul] : [K.mossa, K.bjorkvit, K.kind];
         const n = 3;
         for (let i = 0; i < n; i++) {
             const x0 = -L + 0.6 + i * ((len - 1.2) / n), x1 = x0 + (len - 1.2) / n - 0.25;
@@ -445,8 +480,10 @@ export function carModels() {
     put('x31End', emuCar('x31', true, false));
     put('x31Mid', emuCar('x31', false, true));
     put('pagaEnd', emuCar('paga', true, false));
+    put('pagaEndP', emuCar('paga', true, true));
     put('pagaMid', emuCar('paga', false, true));
     put('krosaEnd', emuCar('krosa', true, false));
+    put('krosaEndP', emuCar('krosa', true, true));
     put('krosaMid', emuCar('krosa', false, true));
     put('x2kPower', x2kCar('power'));
     put('x2kCoach', x2kCar('coach'));

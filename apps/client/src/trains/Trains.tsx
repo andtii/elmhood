@@ -1,6 +1,8 @@
 // Trains moving through Älmhult. Every client computes the same positions from the shared
 // timetable and the server clock (see plan.ts): no per-frame network traffic. Cars, bogies,
-// wheelsets and lamps are InstancedMeshes (one per car type), rewritten every frame.
+// wheelsets, lamps and door leaves are InstancedMeshes (one per car type), rewritten every frame.
+// Car bodies use the figures' two-tone toon material (Kuller style). At the platform the doors
+// slide open a few seconds after the stop and close, after the door signal, before leaving.
 import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
 import { Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
@@ -11,7 +13,10 @@ import { serverNow, startTimetable } from './timetable.ts';
 import { poseAt, type Pose } from './plan.ts';
 import { basis, carFrame, currentPlans } from './carPose.ts';
 import { renderTime } from '../physics/loop.ts';
-import { carModels, bogieGeometry, wheelsetGeometry, lampGeometry, AXLE_HALF, WHEEL_R, type CarType } from './models.ts';
+import { carModels, bogieGeometry, wheelsetGeometry, lampGeometry, doorLeafGeometry, AXLE_HALF, WHEEL_R, LEAF, LIVERY, type CarType } from './models.ts';
+import { figureMaterial } from '../kuller/material.ts';
+import { doorSignal } from './doorSignal.ts';
+import type { MeshToonMaterial } from 'three';
 import grid from '../../../../town/grid.json';
 
 const AREA = {
@@ -24,7 +29,7 @@ const VIEW = 2000;      // draw trains within this distance of the player
 class Pool {
     mesh: InstancedMesh;
     n = 0;
-    constructor(private geo: BufferGeometry, private mat: MeshStandardMaterial | MeshBasicMaterial, private root: Group, cap: number, private shadow: boolean) {
+    constructor(private geo: BufferGeometry, private mat: MeshStandardMaterial | MeshBasicMaterial | MeshToonMaterial, private root: Group, cap: number, private shadow: boolean) {
         this.mesh = this.make(cap);
     }
     private make(cap: number) {
@@ -54,13 +59,17 @@ export const Trains = component((ctx) => {
     startTimetable();
     const root = new Group();
     root.name = 'trains';
-    const bodyMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 });
+    const bodyMat = figureMaterial;
     const runMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.3 });
     const headMat = new MeshBasicMaterial({ color: '#fffbe8', toneMapped: false });
     const tailMat = new MeshBasicMaterial({ color: '#ff2a1a', toneMapped: false });
     const models = carModels();
     const pools = new Map<CarType, Pool>();
     for (const [t, m] of models) pools.set(t, new Pool(m.geo, bodyMat, root, 8, true));
+    const leafGeos = new Map(Object.keys(LIVERY).map((k) => [k, doorLeafGeometry(k as keyof typeof LIVERY)]));
+    const leaves = new Map([...leafGeos].map(([k, g]) => [k, new Pool(g, bodyMat, root, 32, false)]));
+    const signalled = new Set<string>();
+    const tr = new Matrix4(), ml = new Matrix4();
     const bogieGeo = bogieGeometry(), wheelGeo = wheelsetGeometry(), lampGeo = lampGeometry();
     const bogies = new Pool(bogieGeo, runMat, root, 64, false);
     const wheels = new Pool(wheelGeo, runMat, root, 128, false);
@@ -81,7 +90,16 @@ export const Trains = component((ctx) => {
             if (!poseAt(pl, t, pose)) continue;
             const l = pose.line;
             at(l, Math.max(0, Math.min(l.len, pose.head - pl.length / 2)), A);
-            if (Math.hypot(A.x - mx, A.z - mz) > VIEW + pl.length) continue;
+            const far = Math.hypot(A.x - mx, A.z - mz);
+            if (far > VIEW + pl.length) continue;
+            // doors: open 4 s after stopping, signal and close 8 s before leaving
+            let open = 0;
+            if (pose.stand && pose.since != null && pose.until != null) {
+                const ease = (x: number) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+                open = ease((pose.since - 4000) / 1500) * ease((pose.until - 6500) / 1500);
+                if (pose.until < 8000 && pose.since > 6000 && !signalled.has(pl.call.id)) { signalled.add(pl.call.id); doorSignal(far); }
+                if (pose.until > 9000) signalled.delete(pl.call.id);
+            }
             const last = pl.cars.length - 1;
             pl.cars.forEach((car, ci) => {
                 const f = carFrame(l, pose.head, car, m4, A, B);
@@ -90,6 +108,15 @@ export const Trains = component((ctx) => {
                 const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
                 if (cx < AREA.minX || cx > AREA.maxX || cz < AREA.minZ || cz > AREA.maxZ) return;
                 pools.get(car.type)!.push(m4);
+                // door leaves, both sides; open ones slide over the body
+                const di = models.get(car.type)!.info;
+                if (di.doors && di.leaf && far < 400) {
+                    const pool = leaves.get(di.leaf)!, zz = (di.w ?? 1.6) + 0.035;
+                    for (const d of di.doors) for (const side of [-1, 1]) for (const k of [-1, 1]) {
+                        tr.makeTranslation(d + k * (LEAF.w / 2 + open * LEAF.w * 0.95), 0, side * zz);
+                        pool.push(ml.copy(m4).multiply(tr));
+                    }
+                }
                 // bogies and wheelsets
                 for (const [S, s] of [[A, s1], [B, s2]] as const) {
                     basis(mb, S.tx, 0, S.tz, S.x, S.y, S.z, false);
@@ -113,6 +140,7 @@ export const Trains = component((ctx) => {
             });
         }
         for (const pool of pools.values()) pool.flush();
+        for (const pool of leaves.values()) pool.flush();
         bogies.flush(); wheels.flush(); heads.flush(); tails.flush();
     });
 
@@ -124,9 +152,10 @@ export const Trains = component((ctx) => {
 
     ctx.onUnmounted(() => {
         for (const pool of pools.values()) pool.dispose();
-        for (const x of [bogies, wheels, heads, tails]) x.dispose();
+        for (const x of [bogies, wheels, heads, tails, ...leaves.values()]) x.dispose();
+        for (const g of leafGeos.values()) g.dispose();
         bogieGeo.dispose(); wheelGeo.dispose(); lampGeo.dispose();
-        bodyMat.dispose(); runMat.dispose(); headMat.dispose(); tailMat.dispose();
+        runMat.dispose(); headMat.dispose(); tailMat.dispose();
     });
     return () => <primitive object={root} />;
 });
