@@ -4,11 +4,14 @@
 import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type ServerMessage } from '@elmhood/protocol';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
+import { encodeLook } from '../kuller/lookCode.ts';
+import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 
 export const INTERP_DELAY = 100; // ms
 
 type Sample = { t: number; e: Entity };
-export const remotes = new Map<number, { name: string; kind: string; samples: Sample[]; lastSeen: number }>();
+/** `look` is the figure code the player sent ('' from clients without one). */
+export const remotes = new Map<number, { name: string; kind: string; look: string; samples: Sample[]; lastSeen: number }>();
 
 let ws: WebSocket | null = null;
 let myId = -1;
@@ -20,7 +23,7 @@ export function connect(name: string) {
     ws.onopen = () => {
         retry = 1000;
         hud.connected = true;
-        send({ type: 'hello', name, version: PROTOCOL_VERSION });
+        send({ type: 'hello', name, version: PROTOCOL_VERSION, look: myLook() });
         clearInterval(sendTimer);
         sendTimer = window.setInterval(sendState, 1000 / TICK_HZ);
     };
@@ -34,6 +37,11 @@ export function connect(name: string) {
         retry = Math.min(retry * 2, 15000);
     };
 }
+
+const myLook = () => encodeLook(savedLook() ?? DEFAULT_LOOK);
+
+/** Tell the others our figure changed (after the creator closes). */
+export function sendLook() { send({ type: 'look', look: myLook() }); }
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 
@@ -60,7 +68,8 @@ function onMessage(m: ServerMessage) {
                 if (e.id === myId) continue;
                 seen.add(e.id);
                 let r = remotes.get(e.id);
-                if (!r) remotes.set(e.id, (r = { name: e.name, kind: e.kind, samples: [], lastSeen: now }));
+                if (!r) remotes.set(e.id, (r = { name: e.name, kind: e.kind, look: e.look ?? '', samples: [], lastSeen: now }));
+                else r.look = e.look ?? '';
                 r.samples.push({ t: now, e });
                 if (r.samples.length > 20) r.samples.shift();
                 r.lastSeen = now;

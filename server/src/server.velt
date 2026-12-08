@@ -30,7 +30,8 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
           await reply(ws, { type: "error", message: `protocol ${PROTOCOL_VERSION} required, got ${msg.version}` });
           return false;
         }
-        const err = world.with((w) => w.join(id, msg.name, ws));
+        const look = msg.look ?? "";
+        const err = world.with((w) => w.join(id, msg.name, look, ws));
         if (err != null) {
           await reply(ws, { type: "error", message: err });
           return true;
@@ -50,6 +51,13 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       case "teleport": {
         const now = performance.now();
         const err = world.with((w) => w.update(id, msg.state, now, true));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
+      case "look": {
+        const err = world.with((w) => w.setLook(id, msg.look));
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }

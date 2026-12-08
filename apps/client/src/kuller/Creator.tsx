@@ -3,10 +3,15 @@
 // accessories). "Slumpa fram" randomises everything, "Gå ut i byn" saves and starts the game.
 // Shown the first time you play; K opens it again (kuller/creatorState.ts).
 import { component } from 'sigx';
-import '@fontsource/fredoka/500.css';
-import '@fontsource/fredoka/600.css';
-import '@fontsource/nunito/400.css';
-import '@fontsource/nunito/600.css';
+// only the Latin subsets (Swedish needs latin + latin-ext)
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-ext-500.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-ext-600.css';
+import '@fontsource/nunito/latin-400.css';
+import '@fontsource/nunito/latin-ext-400.css';
+import '@fontsource/nunito/latin-600.css';
+import '@fontsource/nunito/latin-ext-600.css';
 import './creator.css';
 import {
     ACCESSORIES, HAIR, JACKET, KNIT, SKIN, STYLES, TROUSERS, randomLook, saveLook, savedLook, DEFAULT_LOOK,
