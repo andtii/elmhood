@@ -1,0 +1,29 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "jsx": "react-jsx",
+        "jsxImportSource": "sigx",
+        "strict": true,
+        "noEmit": true,
+        "skipLibCheck": true,
+        "isolatedModules": true,
+        "allowImportingTsExtensions": true,
+        "resolveJsonModule": true,
+        "types": ["vite/client"],
+        "paths": {
+            "@town/*": ["../../town/*"],
+            "three": ["./node_modules/@types/three"],
+            "three/*": ["./node_modules/@types/three/*"],
+            "sigx": ["./node_modules/sigx"],
+            "sigx/jsx-runtime": ["./node_modules/sigx/dist/index.d.ts"],
+            "sigx/jsx-dev-runtime": ["./node_modules/sigx/dist/index.d.ts"],
+            "@sigx/three": ["./node_modules/@sigx/three"],
+            "@sigx/three-rapier": ["./node_modules/@sigx/three-rapier"],
+            "@elmhood/town-kit": ["../../packages/town-kit/src/index.ts"],
+            "@elmhood/protocol": ["../../packages/protocol/src/index.ts"]
+        }
+    },
+    "include": ["src", "../../town/**/*.tsx", "../../packages/*/src", "vitest.config.ts"]
+}

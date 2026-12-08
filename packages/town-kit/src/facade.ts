@@ -1,0 +1,99 @@
+// Facade styles: which procedural facade (windows, doors, cladding) the building shader draws.
+import type { GenBuilding, XZ } from './types.ts';
+import { hashString } from './palette.ts';
+
+export const FacadeStyle = {
+  /** plain vertex colour: roofs, soffits, ceilings */
+  None: 0,
+  /** wooden house: vertical boards, white corner boards and window casings */
+  House: 1,
+  /** rendered / brick apartment block, windows on every level */
+  Apartments: 2,
+  /** shop: big ground-floor windows under a sign band, flats above */
+  Shop: 3,
+  /** industrial: ribbed metal, a few high windows, a roller door */
+  Industrial: 4,
+  /** church: tall arched windows */
+  Church: 5,
+  /** office / school / public: ribbon windows */
+  Office: 6,
+  /** garage: wooden boards, garage door */
+  Garage: 7,
+  /** shed / outbuilding: wooden boards, small door, maybe a small window */
+  Shed: 8,
+  /** hand-modelled wooden wall: vertical board-and-batten only (no procedural windows/trim) */
+  Boards: 9,
+  /** hand-modelled window pane: facadeA.xy = 0..1 across the pane, facadeB.w = seed */
+  Glass: 10,
+} as const;
+export type FacadeStyle = (typeof FacadeStyle)[keyof typeof FacadeStyle];
+
+const HOUSE = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'cabin', 'farm', 'residential']);
+const FLATS = new Set(['apartments', 'hotel', 'dormitory']);
+const SHOP = new Set(['retail', 'commercial', 'supermarket', 'retail;yes', 'kiosk']);
+const OFFICE = new Set(['office', 'school', 'college', 'university', 'kindergarten', 'public', 'civic', 'hospital', 'train_station', 'government']);
+const INDUSTRIAL = new Set(['industrial', 'warehouse', 'factory', 'container', 'greenhouse', 'manufacture', 'hangar']);
+const GARAGE = new Set(['garage', 'garages', 'carport']);
+const SHED = new Set(['shed', 'roof', 'barn', 'service', 'hut', 'stable', 'storage_tank', 'allotment_house']);
+const CHURCH = new Set(['church', 'chapel', 'cathedral', 'religious']);
+
+/** Pick a facade style from the building kind (and size, for untagged `yes` buildings). */
+export function facadeStyle(b: Pick<GenBuilding, 'kind' | 'area' | 'levels' | 'roof'>): FacadeStyle {
+  const k = b.kind;
+  if (HOUSE.has(k)) return b.area > 900 ? FacadeStyle.Apartments : FacadeStyle.House;
+  if (FLATS.has(k)) return FacadeStyle.Apartments;
+  if (SHOP.has(k)) return b.area > 2500 ? FacadeStyle.Industrial : FacadeStyle.Shop;
+  if (OFFICE.has(k)) return FacadeStyle.Office;
+  if (INDUSTRIAL.has(k)) return FacadeStyle.Industrial;
+  if (GARAGE.has(k)) return FacadeStyle.Garage;
+  if (SHED.has(k)) return FacadeStyle.Shed;
+  if (CHURCH.has(k)) return FacadeStyle.Church;
+  // untagged ("yes") and anything else: guess from size and shape
+  if (b.area < 40) return FacadeStyle.Shed;
+  if (b.levels >= 3) return FacadeStyle.Apartments;
+  if (b.area > 1500) return FacadeStyle.Industrial;
+  if (b.area > 450 && b.roof.shape === 'flat') return FacadeStyle.Office;
+  return FacadeStyle.House;
+}
+
+/** Number of storeys the facade shows (tags often say 1 for 1.5-2 storey houses). */
+export function facadeLevels(b: Pick<GenBuilding, 'levels' | 'height'>, style: number) {
+  if (style === FacadeStyle.Church || style === FacadeStyle.Industrial || style >= FacadeStyle.Garage) return 1;
+  return Math.max(1, b.levels, Math.floor(b.height / 2.9));
+}
+
+/** Deterministic 0..1 seed for a building. */
+export const buildingSeed = (id: string) => (hashString(id + 'f') % 10007) / 10007;
+
+function ringArea(r: XZ[]) {
+  let a = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
+  return a / 2;
+}
+
+/**
+ * Index of the footprint edge that gets the front door: the edge facing `street` (if given),
+ * weighted by length, otherwise the longest edge. -1 if no edge is long enough.
+ */
+export function doorEdge(ring: XZ[], street?: XZ): number {
+  const s = Math.sign(ringArea(ring));
+  let cx = 0, cz = 0;
+  for (const [x, z] of ring) { cx += x; cz += z; }
+  cx /= ring.length; cz /= ring.length;
+  let best = -1, bestScore = -Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    if (len < 2.2) continue;
+    let score = len;
+    if (street) {
+      const ox = (dz * s) / len, oz = (-dx * s) / len; // outward unit normal
+      let tx = street[0] - (ax + bx) / 2, tz = street[1] - (az + bz) / 2;
+      const tl = Math.hypot(tx, tz) || 1;
+      tx /= tl; tz /= tl;
+      score = (ox * tx + oz * tz) * 10 + Math.min(len, 12) * 0.25;
+    }
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  return best;
+}

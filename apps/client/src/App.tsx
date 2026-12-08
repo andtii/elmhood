@@ -1,0 +1,85 @@
+import { component } from 'sigx';
+import { Canvas, useFrame } from '@sigx/three';
+import { Physics } from '@sigx/three-rapier';
+import { hud, me, resetPosition, teleport } from './state.ts';
+import { Search } from './search/Search.tsx';
+import { fromUrl } from './search/index.ts';
+import { connect } from './net/net.ts';
+import { Sky } from './world/Sky.tsx';
+import { TileStreamer } from './world/TileStreamer.tsx';
+import { Player } from './player/Player.tsx';
+import { RemotePlayers } from './net/RemotePlayers.tsx';
+import { Trains } from './trains/Trains.tsx';
+import { TrainBoard } from './trains/TrainBoard.tsx';
+
+const Stats = component(() => {
+    let frames = 0, acc = 0;
+    useFrame((_, dt) => {
+        frames++; acc += dt;
+        if (acc >= 0.5) {
+            hud.fps = Math.round(frames / acc); frames = 0; acc = 0;
+            hud.pos = `${me.position.x.toFixed(0)}, ${(-me.position.z).toFixed(0)}`;
+        }
+    });
+    return () => null;
+});
+
+const Join = component((ctx) => {
+    const form = ctx.signal({ name: hud.name });
+    const go = (e: Event) => {
+        e.preventDefault();
+        const name = form.name.trim().slice(0, 20);
+        if (!name) return;
+        localStorage.setItem('elmhood:name', name);
+        hud.name = name;
+        hud.joined = true;
+        connect(name);
+        // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
+        fromUrl().then((h) => { if (h) teleport(h.x, h.z, h.yaw); });
+    };
+    return () => (
+        <div class="join">
+            <form class="card" onSubmit={go}>
+                <h1>Älmhult</h1>
+                <p class="muted">Walk the streets of Älmhult together.</p>
+                <input placeholder="Your name" maxLength={20} model={() => form.name} autofocus />
+                <button type="submit">Walk in</button>
+            </form>
+        </div>
+    );
+});
+
+const Hud = component(() => () => (
+    <div class="hud">
+        <div class="bar">
+            <span class={hud.connected ? 'dot on' : 'dot'} />
+            {hud.connected ? `${hud.players} online` : 'offline'} · tile {hud.tile} · {hud.pos} · {hud.fps} fps
+            <button class="reset" title="Forget the saved position and go back to the town centre" onClick={() => resetPosition()}>↺ Town centre</button>
+        </div>
+        {!hud.locked && <div class="help">Click to look around · Enter go to address · WASD move · Shift run · Space jump · V camera · F fly (Space/C up/down) · Esc release mouse</div>}
+        {hud.locked && hud.view === 'first' && <div class="crosshair" />}
+        <Search />
+        <TrainBoard />
+        <div class="credit">© OpenStreetMap contributors · Copernicus DEM</div>
+    </div>
+));
+
+export const App = component(() => () => (
+    <div class="app">
+        {hud.joined ? (
+            <>
+                <Canvas shadows="pcf" camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
+                    <Sky />
+                    <Physics gravity={[0, -9.81, 0]}>
+                        <TileStreamer />
+                        <Player />
+                    </Physics>
+                    <RemotePlayers />
+                    <Trains />
+                    <Stats />
+                </Canvas>
+                <Hud />
+            </>
+        ) : <Join />}
+    </div>
+));

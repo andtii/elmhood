@@ -1,0 +1,18 @@
+{
+  "name": "@elmhood/town-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@sigx/three": "^0.1.0",
+    "sigx": "^1.0.0",
+    "three": ">=0.160.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0"
+  }
+}

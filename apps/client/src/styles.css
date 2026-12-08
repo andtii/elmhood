@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+html, body, #app, .app { margin: 0; height: 100%; overflow: hidden; background: #a9c8e0; font: 14px/1.4 system-ui, sans-serif; }
+.app > div:first-child { position: absolute; inset: 0; }
+.join { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(160deg, #7fa7c4, #2f4a5c); }
+.join .card { background: #fff; padding: 32px; border-radius: 16px; width: 320px; display: grid; gap: 12px; box-shadow: 0 20px 60px #0004; }
+.join h1 { margin: 0; font-size: 28px; }
+.muted { color: #667; margin: 0; }
+.join input { padding: 10px 12px; border: 1px solid #ccd; border-radius: 8px; font-size: 16px; }
+.join button { padding: 10px; border: 0; border-radius: 8px; background: #8e2b20; color: #fff; font-size: 16px; cursor: pointer; }
+.hud { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 2px #0008; }
+.bar { position: absolute; top: 10px; left: 10px; background: #0006; padding: 6px 10px; border-radius: 8px; display: flex; gap: 6px; align-items: center; }
+.reset { pointer-events: auto; margin-left: 6px; background: #fff2; color: #fff; border: 0; border-radius: 6px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.reset:hover { background: #fff4; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #c33; display: inline-block; }
+.dot.on { background: #4c4; }
+.help { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: #0007; padding: 8px 14px; border-radius: 10px; white-space: nowrap; }
+.crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fffc; }
+.credit { position: absolute; bottom: 4px; right: 8px; font-size: 11px; opacity: 0.8; }
+.search-btn { position: absolute; top: 10px; right: 10px; pointer-events: auto; background: #0007; color: #fff; border: 0; border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+.search-btn kbd { margin-left: 6px; font: 11px system-ui; background: #fff3; padding: 1px 5px; border-radius: 4px; }
+.search { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); width: min(520px, 90vw); pointer-events: auto; background: #fff; border-radius: 12px; box-shadow: 0 20px 60px #0006; overflow: hidden; color: #222; text-shadow: none; }
+.search input { width: 100%; border: 0; padding: 14px 16px; font-size: 18px; outline: none; border-bottom: 1px solid #eee; }
+.search ul { list-style: none; margin: 0; padding: 4px 0; max-height: 50vh; overflow: auto; }
+.search li { padding: 8px 16px; display: flex; justify-content: space-between; gap: 12px; cursor: pointer; }
+.search li small { color: #889; }
+.search li.sel { background: #f3e9e7; }
+.search li.none { color: #889; cursor: default; }

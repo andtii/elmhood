@@ -1,0 +1,69 @@
+// `pnpm check:scope`: fail if this branch touches files outside its lane (see AGENTS.md).
+// Changed files = committed since merge-base with main + staged/unstaged + untracked.
+//
+//   node tools/scripts/check-scope.ts [--base <ref>]
+import { execFileSync } from 'node:child_process';
+import { checkScope } from './scope.ts';
+
+function git(args: string[]): string {
+  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+function tryGit(args: string[]): string | null {
+  try { return git(args); } catch { return null; }
+}
+
+const splitZ = (s: string) => s.split('\0').filter((x) => x.length > 0);
+
+function currentBranch(): string {
+  // symbolic-ref works on an unborn branch too; fails on detached HEAD.
+  return tryGit(['symbolic-ref', '--short', 'HEAD'])?.trim() ?? 'HEAD';
+}
+
+function committedChanges(base: string): string[] {
+  const mb = tryGit(['merge-base', 'HEAD', base])?.trim();
+  if (!mb) {
+    console.warn(`check:scope: no merge-base between HEAD and ${base}; checking only uncommitted files.`);
+    return [];
+  }
+  return splitZ(git(['diff', '--name-only', '--no-renames', '-z', mb, 'HEAD']));
+}
+
+function workingChanges(): string[] {
+  // -z: NUL-separated, unquoted paths. --no-renames: report old and new path separately.
+  const out = git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all']);
+  return splitZ(out).map((e) => e.slice(3));
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const bi = args.indexOf('--base');
+  const base = bi >= 0 ? args[bi + 1] : (tryGit(['rev-parse', '--verify', '--quiet', 'main']) ? 'main' : 'origin/main');
+
+  const top = tryGit(['rev-parse', '--show-toplevel'])?.trim();
+  if (!top) { console.error('check:scope: not inside a git repository'); process.exit(1); }
+  process.chdir(top);
+
+  const branch = currentBranch();
+  if (branch === 'main') {
+    console.warn('check:scope: on main - no lane to check. Work on tile/<id>, core/<area> or vehicle/<name> (see AGENTS.md).');
+    process.exit(0);
+  }
+
+  const files = [...committedChanges(base), ...workingChanges()];
+  const { lane, violations } = checkScope(branch, files);
+
+  if (lane === 'unknown') {
+    console.error(`check:scope: branch "${branch}" is not a lane. Use tile/<id>, core/<area> or vehicle/<name> (see AGENTS.md).`);
+    process.exit(1);
+  }
+  if (violations.length > 0) {
+    console.error(`check:scope: ${violations.length} file(s) outside lane ${lane} (branch ${branch}):`);
+    for (const f of violations) console.error(`  ${f}`);
+    console.error('Move these changes to the right lane/branch, or revert them. Never hand-edit *.gen.json.');
+    process.exit(1);
+  }
+  console.log(`check:scope: ok - ${new Set(files).size} changed file(s), all inside lane ${lane}.`);
+}
+
+main();

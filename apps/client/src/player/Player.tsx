@@ -1,0 +1,147 @@
+// The local player: a capsule moved by Rapier's kinematic character controller, with
+// third-person / first-person camera, pointer-lock mouse look, and a fly mode for exploring.
+import { component } from 'sigx';
+import { useFrame, useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
+import { useRapier } from '@sigx/three-rapier';
+import { Vector3, type PerspectiveCamera } from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { hud, me, savePosition, travel } from '../state.ts';
+import { heightAt } from '../world/terrain.ts';
+import { makeAvatar } from './avatar.ts';
+
+const HALF = 0.55, RADIUS = 0.3;                 // capsule: 1.7 m tall
+const WALK = 3, RUN = 7, FLY = 35, JUMP = 5, GRAVITY = 20;
+const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
+
+export const Player = component((ctx) => {
+    const three = useThree();
+    const rapier = useRapier();
+    const R = rapier.rapier!, world = rapier.world!;
+    const input = useActionMap(
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'] },
+        {
+            axes: {
+                forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
+                strafe: { neg: ['KeyA', 'ArrowLeft'], pos: ['KeyD', 'ArrowRight'], stick: GamepadAxis.LeftX },
+            },
+        },
+    );
+    const canvas = three.gl!.domElement as HTMLCanvasElement;
+    const lock = usePointerLock({ target: canvas });
+    const onClick = () => { if (!lock.isLocked.value) lock.lock(); };
+    canvas.addEventListener('click', onClick);
+
+    const avatar = makeAvatar(hud.name || 'me');
+    let collider: RAPIER.Collider | null = null;
+    const controller = world.createCharacterController(0.03);
+    controller.enableAutostep(0.45, 0.25, true);
+    controller.enableSnapToGround(0.4);
+    controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+    controller.setApplyImpulsesToDynamicBodies(true);
+
+    let pitch = -0.15, vy = 0, grounded = false, flying = false, saveIn = 1;
+    const move = new Vector3(), fwd = new Vector3(), right = new Vector3(), camTarget = new Vector3();
+
+    const spawn = () => {
+        const h = heightAt(me.position.x, me.position.z);
+        if (h == null) return false;
+        me.position.y = h + 1.5;
+        collider = world.createCollider(R.ColliderDesc.capsule(HALF, RADIUS).setTranslation(me.position.x, me.position.y + HALF + RADIUS, me.position.z));
+        return true;
+    };
+
+    useFrame((_, rawDt) => {
+        const dt = Math.min(rawDt, 0.05);
+        if (!collider && !spawn()) return;
+        if (travel.target) { // wait for the destination tiles, then drop in on the pavement
+            const t = travel.target, h = heightAt(t.x, t.z);
+            me.position.x = t.x; me.position.z = t.z;
+            if (h == null) return;
+            collider!.setTranslation({ x: t.x, y: h + HALF + RADIUS + 0.3, z: t.z });
+            me.yaw = t.yaw; pitch = -0.1; vy = 0; flying = false;
+            travel.target = null; travel.arrived = true;
+            me.position.set(t.x, h, t.z);
+        }
+        hud.locked = lock.isLocked.value;
+        if (lock.isLocked.value) {
+            me.yaw -= lock.movement.x * 0.0022;
+            pitch = Math.max(-1.4, Math.min(1.2, pitch - lock.movement.y * 0.0022));
+        }
+        if (input.justPressed('view')) hud.view = hud.view === 'first' ? 'third' : 'first';
+        if (input.justPressed('fly')) { flying = !flying; vy = 0; }
+
+        fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+        right.set(-fwd.z, 0, fwd.x);
+        const keysF = input.axis('forward');
+        const f = keysF !== 0 ? keysF : -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        const s = input.axis('strafe');
+        move.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, s);
+        if (move.lengthSq() > 1) move.normalize();
+        const speed = flying ? FLY * (input.isDown('run') ? 3 : 1) : input.isDown('run') ? RUN : WALK;
+        move.multiplyScalar(speed * dt);
+
+        if (flying) {
+            if (input.isDown('jump')) move.y += speed * dt;
+            if (input.isDown('down')) move.y -= speed * dt;
+            const p = collider!.translation();
+            const x = p.x + move.x, z = p.z + move.z;
+            // never below the ground: the capsule bottom stays on or above the terrain
+            const h = heightAt(x, z);
+            const y = h == null ? p.y + move.y : Math.max(p.y + move.y, h + HALF + RADIUS);
+            collider!.setTranslation({ x, y, z });
+            grounded = false;
+        } else {
+            vy = grounded && input.justPressed('jump') ? JUMP : grounded ? -1 : vy - GRAVITY * dt;
+            move.y = vy * dt;
+            controller.computeColliderMovement(collider!, move);
+            const m = controller.computedMovement();
+            grounded = controller.computedGrounded();
+            const p = collider!.translation();
+            collider!.setTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
+            // fell through a gap at a tile seam: put back on the ground
+            const h = heightAt(p.x, p.z);
+            if (h != null && p.y < h - 5) collider!.setTranslation({ x: p.x, y: h + 2, z: p.z });
+        }
+
+        const p = collider!.translation();
+        const nx = p.x, ny = p.y - HALF - RADIUS, nz = p.z;
+        me.velocity.set((nx - me.position.x) / dt, (ny - me.position.y) / dt, (nz - me.position.z) / dt);
+        me.position.set(nx, ny, nz);
+        saveIn -= dt;
+        if (saveIn <= 0) { savePosition(); saveIn = 1; }
+        const horiz = Math.hypot(me.velocity.x, me.velocity.z);
+        me.anim = flying ? 'fly' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle';
+
+        avatar.group.position.copy(me.position);
+        avatar.group.rotation.y = me.yaw;
+        avatar.group.visible = hud.view === 'third';
+        // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
+        if (avatar.group.visible) avatar.update(dt, horiz, me.anim, horiz > 0.05 ? Math.atan2(-me.velocity.x, -me.velocity.z) - me.yaw : 0);
+
+        const cam = three.camera as PerspectiveCamera;
+        if (hud.view === 'first') {
+            cam.position.set(nx, ny + EYE, nz);
+            cam.rotation.set(pitch, me.yaw, 0, 'YXZ');
+        } else {
+            camTarget.set(nx, ny + 1.5, nz);
+            const cp = Math.cos(pitch);
+            cam.position.set(
+                nx + Math.sin(me.yaw) * CAM_DIST * cp,
+                ny + CAM_UP - Math.sin(pitch) * CAM_DIST,
+                nz + Math.cos(me.yaw) * CAM_DIST * cp,
+            );
+            const ground = heightAt(cam.position.x, cam.position.z);
+            if (ground != null && cam.position.y < ground + 0.4) cam.position.y = ground + 0.4;
+            cam.lookAt(camTarget);
+        }
+    });
+
+    ctx.onUnmounted(() => {
+        canvas.removeEventListener('click', onClick);
+        if (collider) world.removeCollider(collider, false);
+        world.removeCharacterController(controller);
+        avatar.dispose();
+    });
+
+    return () => <primitive object={avatar.group} />;
+});

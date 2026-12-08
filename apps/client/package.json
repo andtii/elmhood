@@ -1,0 +1,32 @@
+{
+    "name": "client",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "lint": "oxlint src"
+    },
+    "dependencies": {
+        "@dimforge/rapier3d-compat": "^0.21.0",
+        "@elmhood/protocol": "workspace:*",
+        "@elmhood/town-kit": "workspace:*",
+        "@sigx/three": "^0.1.0",
+        "@sigx/three-rapier": "^0.1.0",
+        "sigx": "^1.0.0",
+        "three": "^0.187.0"
+    },
+    "devDependencies": {
+        "@sigx/vite": "^1.0.0",
+        "@types/three": "^0.187.0",
+        "happy-dom": "^20.14.0",
+        "oxlint": "^1.85.0",
+        "typescript": "^7.0.2",
+        "vite": "^8.3.1",
+        "vitest": "^5.0.2"
+    }
+}

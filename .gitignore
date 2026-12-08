@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/raw/
+target/
+.DS_Store
+*.log
+
+# Cloudflare deploy build output
+deploy/cloudflare/bin/
+deploy/cloudflare/.wrangler/

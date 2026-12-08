@@ -1,0 +1,34 @@
+// elmhood.com: client (static assets) + Velt game server (Cloudflare Container). See README.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "elmhood",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // the built client; unknown paths fall back to index.html (?pos= / ?at= links)
+  "assets": {
+    "directory": "../../apps/client/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/ws", "/trains", "/health"]
+  },
+
+  // one game server for the whole town: a single instance (one shared world)
+  "containers": [
+    {
+      "class_name": "GameServer",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "GAME", "class_name": "GameServer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServer"] }],
+
+  "routes": [
+    { "pattern": "elmhood.com", "zone_name": "elmhood.com", "custom_domain": true },
+    { "pattern": "www.elmhood.com", "zone_name": "elmhood.com", "custom_domain": true }
+  ]
+}

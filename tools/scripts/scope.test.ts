@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkScope } from './scope.ts';
+
+test('main has no lane and no violations', () => {
+  assert.deepEqual(checkScope('main', ['apps/client/src/main.ts', 'town/tiles/+0_+0/tile.gen.json']), { lane: 'main', violations: [] });
+});
+
+test('tile lane: own tile folder and own claim are allowed', () => {
+  const r = checkScope('tile/+0_+0', [
+    'town/tiles/+0_+0/tile.tsx',
+    'town/tiles/+0_+0/buildings/w123/building.tsx',
+    'town/tiles/+0_+0/buildings/w123/refs.md',
+    'claims/+0_+0.md',
+  ]);
+  assert.equal(r.lane, 'tile:+0_+0');
+  assert.deepEqual(r.violations, []);
+});
+
+test('tile lane: gen files, other tiles, other claims and core are violations', () => {
+  const r = checkScope('tile/+0_+0', [
+    'town/tiles/+0_+0/tile.gen.json',
+    'town/tiles/+0_+0/buildings/w123/building.gen.json',
+    'town/tiles/+1_+0/tile.tsx',
+    'town/tiles/+0_+00/tile.tsx',
+    'claims/+1_+0.md',
+    'apps/client/src/main.ts',
+    'town/tiles/+0_+0/ok.md',
+  ]);
+  assert.deepEqual(r.violations, [
+    'apps/client/src/main.ts',
+    'claims/+1_+0.md',
+    'town/tiles/+0_+0/buildings/w123/building.gen.json',
+    'town/tiles/+0_+0/tile.gen.json',
+    'town/tiles/+0_+00/tile.tsx',
+    'town/tiles/+1_+0/tile.tsx',
+  ]);
+});
+
+test('tile lane: negative ids', () => {
+  const r = checkScope('tile/-3_+2', ['town/tiles/-3_+2/tile.tsx', 'town/tiles/+3_+2/tile.tsx']);
+  assert.equal(r.lane, 'tile:-3_+2');
+  assert.deepEqual(r.violations, ['town/tiles/+3_+2/tile.tsx']);
+});
+
+test('core lane: anything outside town/tiles', () => {
+  const r = checkScope('core/client', ['apps/client/src/main.ts', 'packages/town-kit/src/roof.ts', 'AGENTS.md', 'claims/core-client.md']);
+  assert.equal(r.lane, 'core:client');
+  assert.deepEqual(r.violations, []);
+});
+
+test('core lane: hand files in town/tiles are violations', () => {
+  const r = checkScope('core/client', ['apps/client/src/main.ts', 'town/tiles/+0_+0/tile.tsx', 'town/tiles/+0_+0/buildings/w1/building.tsx']);
+  assert.deepEqual(r.violations, ['town/tiles/+0_+0/buildings/w1/building.tsx', 'town/tiles/+0_+0/tile.tsx']);
+});
+
+test('core lane: gen files only together with a pipeline change', () => {
+  const gen = ['town/tiles/+0_+0/tile.gen.json', 'town/roads.gen.json'];
+  assert.deepEqual(checkScope('core/pipeline', gen).violations, gen.slice().sort());
+  assert.deepEqual(checkScope('core/pipeline', [...gen, 'tools/pipeline/src/build-tile.ts']).violations, []);
+});
+
+test('vehicle lane', () => {
+  const r = checkScope('vehicle/volvo-240', ['assets/vehicles/volvo-240/model.glb', 'assets/vehicles/saab/model.glb', 'apps/client/x.ts']);
+  assert.equal(r.lane, 'vehicle:volvo-240');
+  assert.deepEqual(r.violations, ['apps/client/x.ts', 'assets/vehicles/saab/model.glb']);
+});
+
+test('unknown branches and malformed lane names flag everything', () => {
+  for (const b of ['feature/x', 'HEAD', 'tile/foo', 'tile/', 'core/', 'vehicle/Bad Name']) {
+    const r = checkScope(b, ['apps/a.ts']);
+    assert.equal(r.lane, 'unknown', b);
+    assert.deepEqual(r.violations, ['apps/a.ts'], b);
+  }
+});
+
+test('paths are normalised and deduplicated', () => {
+  const r = checkScope('refs/heads/tile/+0_+0', ['./town/tiles/+0_+0/tile.tsx', 'apps/a.ts', 'apps/a.ts', '']);
+  assert.equal(r.lane, 'tile:+0_+0');
+  assert.deepEqual(r.violations, ['apps/a.ts']);
+});
+
+test('no changes, no violations', () => {
+  assert.deepEqual(checkScope('core/server', []).violations, []);
+});

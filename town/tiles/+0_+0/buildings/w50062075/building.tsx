@@ -1,0 +1,308 @@
+// Älmhults station, as it looks today (2026): red render with cream trim and quoins, a long
+// dark standing-seam metal roof, two cross gables on the town side (south: three tall
+// segment-headed windows, "Jacobs"; north: three round-arched windows), a dormer row on the
+// south wing, many chimneys, and a raised stone terrace with steps and black railings along the
+// town facade. See refs.md. The generated massing stays as the physics collider.
+import { component } from 'sigx';
+import {
+    CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace, type BufferGeometry,
+} from 'three';
+import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+
+const C = {
+    render: new Color('#a9503c'),
+    cream: new Color('#eadcb8'),
+    plinth: new Color('#8d8a83'),
+    terrace: new Color('#a3a09a'),
+    roof: new Color('#3d4246'),
+    seam: new Color('#33383c'),
+    frame: new Color('#3b3a33'),
+    door: new Color('#4a2c1e'),
+    chimney: new Color('#2f2d2c'),
+    soffit: new Color('#c9b993'),
+    iron: new Color('#1c1d1e'),
+};
+
+const WALL_H = 5.6;   // eaves above the terrace-side ground
+const ROOF_H = 4.3;
+const OVER = 0.5;
+const TERRACE_H = 0.85, TERRACE_D = 2.9;
+
+// u positions (metres along the ridge, + = south) read off the photos and the OSM steps
+const GABLE_S = 11.7, GABLE_N = -12.5, GABLE_W = 7.6;
+const STEPS = [11.7, -5.7, -21];
+
+export default component<BuildingDetailProps>((ctx) => {
+    const g = ctx.props.gen;
+    const { cx, cz, angle, len, wid } = g.obb;
+    const L = len / 2, W = wid / 2, y0 = g.base;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    // local frame: u along the ridge (+ = south), v across (+ = west / track side), y up
+    const P = (u: number, v: number, y: number): V3 => [cx + u * c - v * s, y0 + y, cz + u * s + v * c];
+    const N = (u: number, v: number, y: number): V3 => [u * c - v * s, y, u * s + v * c];
+
+    const body = new MeshBuilder();
+    const glass = new MeshBuilder();
+    const signs: { geo: BufferGeometry; tex: CanvasTexture }[] = [];
+
+    const box = (m: MeshBuilder, u0: number, u1: number, v0: number, v1: number, a: number, b: number, col: Color) => {
+        const p = P;
+        m.quad(p(u0, v0, b), p(u1, v0, b), p(u1, v1, b), p(u0, v1, b), col, N(0, 0, 1));
+        m.quad(p(u0, v0, a), p(u1, v0, a), p(u1, v1, a), p(u0, v1, a), col, N(0, 0, -1));
+        m.quad(p(u0, v0, a), p(u1, v0, a), p(u1, v0, b), p(u0, v0, b), col, N(0, -1, 0));
+        m.quad(p(u0, v1, a), p(u1, v1, a), p(u1, v1, b), p(u0, v1, b), col, N(0, 1, 0));
+        m.quad(p(u0, v0, a), p(u0, v1, a), p(u0, v1, b), p(u0, v0, b), col, N(-1, 0, 0));
+        m.quad(p(u1, v0, a), p(u1, v1, a), p(u1, v1, b), p(u1, v0, b), col, N(1, 0, 0));
+    };
+
+    /** A wall plane through (ou, ov), running along (tu, tv), facing (nu, nv). */
+    const facade = (ou: number, ov: number, tu: number, tv: number, nu: number, nv: number) => {
+        const at = (a: number, y: number, out: number) => P(ou + tu * a + nu * out, ov + tv * a + nv * out, y);
+        const n = N(nu, nv, 0);
+        const rect = (m: MeshBuilder, a0: number, a1: number, ya: number, yb: number, out: number, col: Color) =>
+            m.quad(at(a0, ya, out), at(a1, ya, out), at(a1, yb, out), at(a0, yb, out), col, n);
+        const block = (a0: number, a1: number, ya: number, yb: number, depth: number, col: Color) => {
+            rect(body, a0, a1, ya, yb, depth, col);
+            body.quad(at(a0, yb, 0), at(a1, yb, 0), at(a1, yb, depth), at(a0, yb, depth), col, N(0, 0, 1));
+            body.quad(at(a0, ya, 0), at(a1, ya, 0), at(a1, ya, depth), at(a0, ya, depth), col, N(0, 0, -1));
+            body.quad(at(a0, ya, 0), at(a0, yb, 0), at(a0, yb, depth), at(a0, ya, depth), col, N(-tu, -tv, 0));
+            body.quad(at(a1, ya, 0), at(a1, yb, 0), at(a1, yb, depth), at(a1, ya, depth), col, N(tu, tv, 0));
+        };
+        /** Arc band (for arched heads): from radius r0 to r1 around (a, y), angles t0..t1. */
+        const arc = (m: MeshBuilder, a: number, y: number, r0: number, r1: number, t0: number, t1: number, out: number, col: Color, segs = 12) => {
+            for (let i = 0; i < segs; i++) {
+                const p0 = t0 + ((t1 - t0) * i) / segs, p1 = t0 + ((t1 - t0) * (i + 1)) / segs;
+                const q = (r: number, t: number) => at(a + r * Math.cos(t), y + r * Math.sin(t), out);
+                if (r0 === 0) m.tri(at(a, y, out), q(r1, p0), q(r1, p1), col, n);
+                else m.quad(q(r0, p0), q(r0, p1), q(r1, p1), q(r1, p0), col, n);
+            }
+        };
+        type Head = 'flat' | 'segment' | 'round';
+        /**
+         * Window: dark frame + glass, cream render surround (the station's typical detail), sill.
+         * `head` shapes the top: flat, a shallow segment, or a full semicircle.
+         */
+        const window = (a: number, sill: number, w: number, h: number, head: Head = 'flat', bars = 2) => {
+            const a0 = a - w / 2, a1 = a + w / 2, top = sill + h;
+            const sw = 0.16; // surround width
+            rect(glass, a0, a1, sill, top, -0.08, C.frame);
+            // reveal (window set into the wall)
+            body.quad(at(a0, sill, 0), at(a0, top, 0), at(a0, top, -0.08), at(a0, sill, -0.08), C.cream, N(tu, tv, 0));
+            body.quad(at(a1, sill, 0), at(a1, top, 0), at(a1, top, -0.08), at(a1, sill, -0.08), C.cream, N(-tu, -tv, 0));
+            body.quad(at(a0, sill, 0), at(a1, sill, 0), at(a1, sill, -0.08), at(a0, sill, -0.08), C.cream, N(0, 0, 1));
+            // surround
+            block(a0 - sw, a0, sill, top, 0.05, C.cream);
+            block(a1, a1 + sw, sill, top, 0.05, C.cream);
+            block(a0 - sw - 0.06, a1 + sw + 0.06, sill - 0.14, sill, 0.12, C.cream);
+            if (head === 'flat') block(a0 - sw, a1 + sw, top, top + sw * 1.4, 0.05, C.cream);
+            else {
+                const r = w / 2;
+                const rise = head === 'round' ? r : r * 0.35;
+                const R = head === 'round' ? r : (r * r + rise * rise) / (2 * rise); // circle through the corners + apex
+                const yc = top + rise - R, half = Math.asin(Math.min(1, r / R));
+                const t0 = Math.PI / 2 - half, t1 = Math.PI / 2 + half;
+                arc(glass, a, yc, 0, R, t0, t1, -0.08, C.frame);
+                if (head !== 'round') glass.quad(at(a0, top, -0.08), at(a1, top, -0.08), at(a1, yc + R * Math.sin(t0), -0.08), at(a0, yc + R * Math.sin(t1), -0.08), C.frame, n);
+                arc(body, a, yc, R, R + sw, t0 - 0.12, t1 + 0.12, 0.05, C.cream);
+            }
+            // glazing bars (dark), drawn just in front of the glass
+            for (let i = 1; i < bars; i++) { const x = a0 + (w * i) / bars; rect(body, x - 0.025, x + 0.025, sill, top, -0.06, C.frame); }
+            rect(body, a0, a1, sill + h * 0.66, sill + h * 0.66 + 0.05, -0.06, C.frame);
+        };
+        const door = (a: number, base: number, w: number, h: number, arched = false) => {
+            rect(body, a - w / 2, a + w / 2, base, base + h, -0.1, C.door);
+            rect(glass, a - w / 2 + 0.12, a + w / 2 - 0.12, base + h * 0.45, base + h - 0.15, -0.09, C.frame);
+            rect(body, a - 0.025, a + 0.025, base, base + h, -0.08, C.frame);
+            block(a - w / 2 - 0.18, a - w / 2, base, base + h, 0.06, C.cream);
+            block(a + w / 2, a + w / 2 + 0.18, base, base + h, 0.06, C.cream);
+            if (arched) {
+                arc(body, a, base + h, 0, w / 2, 0, Math.PI, -0.1, C.door);
+                arc(body, a, base + h, w / 2, w / 2 + 0.2, -0.1, Math.PI + 0.1, 0.06, C.cream);
+            } else block(a - w / 2 - 0.18, a + w / 2 + 0.18, base + h, base + h + 0.22, 0.06, C.cream);
+        };
+        /** A painted sign board with text (canvas texture). */
+        const sign = (a: number, y: number, w: number, h: number, text: string, fg: string, bg: string, font = 'bold') => {
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(256 * (w / h)); cv.height = 256;
+            const g2 = cv.getContext('2d')!;
+            g2.fillStyle = bg; g2.fillRect(0, 0, cv.width, cv.height);
+            g2.strokeStyle = fg; g2.lineWidth = 8; g2.strokeRect(12, 12, cv.width - 24, cv.height - 24);
+            g2.fillStyle = fg; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+            g2.font = `${font} 150px Georgia, 'Times New Roman', serif`;
+            g2.fillText(text, cv.width / 2, cv.height / 2 + 8, cv.width - 60);
+            const tex = new CanvasTexture(cv);
+            tex.colorSpace = SRGBColorSpace;
+            const m = new MeshBuilder();
+            rect(m, a - w / 2, a + w / 2, y, y + h, 0.09, C.cream);
+            const geo = m.geometry();
+            // uv: the two triangles of the quad, (a0,y0) (a1,y0) (a1,y1) | (a0,y0) (a1,y1) (a0,y1) unless winding flipped
+            const pos = geo.getAttribute('position');
+            const uv = new Float32Array(pos.count * 2);
+            const along = (i: number) => (pos.getX(i) - at(a - w / 2, y, 0.09)[0]) * (tu * c - tv * s) + (pos.getZ(i) - at(a - w / 2, y, 0.09)[2]) * (tu * s + tv * c);
+            for (let i = 0; i < pos.count; i++) { uv[i * 2] = along(i) / w; uv[i * 2 + 1] = (pos.getY(i) - (y0 + y)) / h; }
+            geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+            signs.push({ geo, tex });
+        };
+        return { at, rect, block, window, door, sign, arc };
+    };
+
+    // ---- walls, plinth, cornice ---------------------------------------------------------
+    box(body, -L, L, -W, W, -0.6, WALL_H, C.render);
+    box(body, -L - 0.05, L + 0.05, -W - 0.05, W + 0.05, -0.6, TERRACE_H + 0.35, C.plinth);
+    box(body, -L - 0.12, L + 0.12, -W - 0.12, W + 0.12, WALL_H - 0.4, WALL_H - 0.1, C.cream);    // cornice
+    box(body, -L - 0.06, L + 0.06, -W - 0.06, W + 0.06, TERRACE_H + 1.05, TERRACE_H + 1.15, C.cream); // sill band
+
+    // quoins at every corner and pilasters between bays
+    const quoin = (u: number, v: number, du: number, dv: number) => {
+        for (let y = TERRACE_H + 0.35; y < WALL_H - 0.45; y += 0.5) {
+            const wide = Math.round((y - TERRACE_H) / 0.5) % 2 === 0 ? 0.55 : 0.38;
+            box(body, Math.min(u, u + du * wide), Math.max(u, u + du * wide), Math.min(v, v + dv * 0.06), Math.max(v, v + dv * 0.06), y, y + 0.44, C.cream);
+            box(body, Math.min(u, u + du * 0.06), Math.max(u, u + du * 0.06), Math.min(v, v + dv * wide), Math.max(v, v + dv * wide), y, y + 0.44, C.cream);
+        }
+    };
+    for (const su of [-1, 1]) for (const sv of [-1, 1]) quoin(su * L, sv * W, -su, -sv);
+    const PILASTERS = [-17.5, -6.5, 4.5, 17.5];
+    for (const u of PILASTERS) for (const sv of [-1, 1])
+        box(body, u - 0.28, u + 0.28, Math.min(sv * W, sv * (W + 0.1)), Math.max(sv * W, sv * (W + 0.1)), TERRACE_H + 0.35, WALL_H - 0.4, C.cream);
+
+    // ---- main roof -----------------------------------------------------------------------
+    const ye = WALL_H - (OVER * ROOF_H) / W;
+    const ridgeY = WALL_H + ROOF_H, RL = L + OVER;
+    for (const side of [-1, 1]) {
+        const e0 = P(-RL, side * (W + OVER), ye), e1 = P(RL, side * (W + OVER), ye);
+        body.quad(e0, e1, P(RL, 0, ridgeY), P(-RL, 0, ridgeY), C.roof, N(0, side, 1.2));
+        for (let u = -RL + 0.55; u < RL; u += 0.55)
+            body.quad(P(u, side * (W + OVER), ye + 0.03), P(u + 0.04, side * (W + OVER), ye + 0.03), P(u + 0.04, 0, ridgeY + 0.03), P(u, 0, ridgeY + 0.03), C.seam, N(0, side, 1.2));
+        body.quad(e0, e1, P(RL, side * W, WALL_H - 0.1), P(-RL, side * W, WALL_H - 0.1), C.soffit, N(0, 0, -1));
+        // gutter
+        box(body, -RL, RL, Math.min(side * (W + OVER), side * (W + OVER + 0.14)), Math.max(side * (W + OVER), side * (W + OVER + 0.14)), ye - 0.12, ye + 0.02, C.seam);
+    }
+    box(body, -RL, RL, -0.08, 0.08, ridgeY - 0.02, ridgeY + 0.1, C.seam);
+    for (const end of [-1, 1]) {
+        body.tri(P(end * L, -W, WALL_H - 0.1), P(end * L, W, WALL_H - 0.1), P(end * L, 0, ridgeY), C.render, N(end, 0, 0));
+        // cream barge boards along the verge
+        for (const sv of [-1, 1]) {
+            const a = P(end * (RL + 0.02), sv * (W + OVER), ye), b = P(end * (RL + 0.02), 0, ridgeY);
+            const a2 = P(end * (RL + 0.02), sv * (W + OVER), ye - 0.28), b2 = P(end * (RL + 0.02), 0, ridgeY - 0.28);
+            body.quad(a, b, b2, a2, C.cream, N(end, 0, 0));
+        }
+        const f = facade(end * L, 0, 0, -end, end, 0);
+        for (const a of [-3.2, 3.2]) f.window(a, TERRACE_H + 1.15, 1.1, 2.1, 'segment');
+        f.window(0, WALL_H + 0.6, 0.8, 1.5, 'round');
+        for (const a of [-1.4, 1.4]) f.window(a, WALL_H + 0.4, 0.55, 1.0, 'round', 1);
+    }
+
+    // ---- cross gables (town side, v < 0) -------------------------------------------------
+    const crossGable = (u: number, side: number, kind: 'segment' | 'round') => {
+        const gw = GABLE_W / 2, v0 = side * W, v1 = side * (W + 0.45), apex = WALL_H + 4.3;
+        box(body, u - gw, u + gw, Math.min(v0, v1), Math.max(v0, v1), -0.6, WALL_H, C.render);
+        body.tri(P(u - gw, v1, WALL_H - 0.1), P(u + gw, v1, WALL_H - 0.1), P(u, v1, apex), C.render, N(0, side, 0));
+        const back = side * W * 0.15;
+        for (const k of [-1, 1]) {
+            const e = P(u + k * (gw + 0.45), v1 + side * 0.4, WALL_H - 0.35), ea = P(u, v1 + side * 0.4, apex + 0.12);
+            const b = P(u + k * (gw + 0.45), back, WALL_H - 0.35 + 3.6), ba = P(u, back, apex + 0.12);
+            body.quad(e, b, ba, ea, C.roof, N(k, 0, 1));
+            // barge board
+            body.quad(P(u + k * (gw + 0.45), v1 + side * 0.42, WALL_H - 0.35), P(u, v1 + side * 0.42, apex + 0.12), P(u, v1 + side * 0.42, apex - 0.18), P(u + k * (gw + 0.45), v1 + side * 0.42, WALL_H - 0.65), C.cream, N(0, side, 0));
+        }
+        // cream corner pilasters + cornice on the gable front
+        for (const k of [-1, 1]) box(body, u + k * gw - 0.3, u + k * gw + 0.3, Math.min(v1, v1 + side * 0.1), Math.max(v1, v1 + side * 0.1), TERRACE_H + 0.35, WALL_H - 0.4, C.cream);
+        box(body, u - gw - 0.15, u + gw + 0.15, Math.min(v1, v1 + side * 0.16), Math.max(v1, v1 + side * 0.16), WALL_H - 0.4, WALL_H - 0.1, C.cream);
+        const f = facade(u, v1, side < 0 ? 1 : -1, 0, 0, side);
+        if (kind === 'segment') for (const a of [-1.35, 0, 1.35]) f.window(a, WALL_H + 0.25, 0.85, 1.6, 'segment');
+        else { f.window(-1.3, WALL_H + 0.25, 0.7, 1.35, 'round', 1); f.window(0, WALL_H + 0.25, 0.8, 1.75, 'round', 1); f.window(1.3, WALL_H + 0.25, 0.7, 1.35, 'round', 1); }
+        return f;
+    };
+    const gS = crossGable(GABLE_S, -1, 'segment');
+    const gN = crossGable(GABLE_N, -1, 'round');
+    crossGable(GABLE_N, 1, 'round'); // track side
+
+    // ---- dormer row on the south wing (town side) -----------------------------------------
+    {
+        const u0 = GABLE_S + GABLE_W / 2 + 1.2, u1 = L - 1.6, dv = -W + 1.2, top = WALL_H + 2.3;
+        box(body, u0, u1, -W + 1.1, -W * 0.25, WALL_H, top, C.render);
+        box(body, u0 - 0.3, u1 + 0.3, -W + 0.8, -W * 0.2, top, top + 0.18, C.roof);
+        const f = facade(0, dv - 0.1, 1, 0, 0, -1);
+        for (let a = u0 + 0.9; a < u1 - 0.5; a += 1.6) f.window(a, WALL_H + 0.55, 0.9, 1.15, 'flat');
+        void f;
+    }
+
+    // ---- long facades: ground floor ------------------------------------------------------
+    const town = facade(0, -W, 1, 0, 0, -1);
+    const track = facade(0, W, -1, 0, 0, 1);
+    const fl = TERRACE_H; // floor level on the terrace
+    for (let a = -L + 2.0; a <= L - 1.8; a += 2.5) {
+        const near = (u: number, d: number) => Math.abs(a - u) < d;
+        if (PILASTERS.some((p) => near(p, 0.9))) continue;
+        if (STEPS.some((p) => near(p, 1.3))) continue; // doors there
+        town.window(a, fl + 1.15, 1.15, 2.15, near(GABLE_S, 3.5) || near(GABLE_N, 3.5) ? 'round' : 'segment');
+    }
+    for (const u of STEPS) town.door(u, fl, 1.7, 2.5, u === STEPS[0]);
+    for (let a = -L + 2.2; a <= L - 2.2; a += 3.0) {
+        if (Math.abs(a - GABLE_N) < 1.6) { track.door(-a, 0.35, 1.8, 2.6); continue; }
+        track.window(-a, 1.1, 1.15, 2.1, 'segment');
+    }
+    // the north gable keeps its clock face
+    {
+        const cy = WALL_H + 3.25;
+        gN.arc(body, 0, cy, 0, 0.4, 0, Math.PI * 2, 0.05, C.cream, 20);
+        gN.arc(body, 0, cy, 0.4, 0.46, 0, Math.PI * 2, 0.05, C.frame, 20);
+        gN.rect(body, -0.02, 0.02, cy, cy + 0.3, 0.07, C.iron);
+        gN.rect(body, -0.02, 0.2, cy - 0.02, cy + 0.02, 0.07, C.iron);
+    }
+
+    // ---- signs ---------------------------------------------------------------------------
+    gS.sign(0, WALL_H - 1.15, 2.6, 0.62, 'Jacobs', '#2a2a2a', '#f3f0e6');
+    town.sign(-3.0, fl + 3.55, 2.8, 0.55, 'Jacobs Krog', '#2a2a2a', '#f3f0e6');
+    town.sign(-19.5, fl + 3.55, 2.9, 0.55, 'SYDRESOR', '#1d3b8c', '#f3f0e6');
+
+    // ---- chimneys ------------------------------------------------------------------------
+    for (const [u, v] of [[-24, -1.2], [-17, 1.2], [-8.5, -1.4], [-2, 1.0], [3.5, -1.3], [8, 1.2], [16, -1.0], [22, 1.1]] as const) {
+        box(body, u - 0.38, u + 0.38, v - 0.38, v + 0.38, WALL_H + 2.2, ridgeY + 0.9, C.chimney);
+        box(body, u - 0.46, u + 0.46, v - 0.46, v + 0.46, ridgeY + 0.9, ridgeY + 1.0, C.seam);
+    }
+
+    // ---- terrace along the town facade, steps, railings -----------------------------------
+    const tv0 = -W, tv1 = -W - TERRACE_D;
+    box(body, -L + 0.5, L - 0.5, tv1, tv0, -0.6, TERRACE_H, C.terrace);
+    box(body, -L + 0.45, L - 0.45, tv1 - 0.05, tv1 + 0.2, TERRACE_H - 0.06, TERRACE_H + 0.02, C.plinth); // edge stones
+    for (const u of STEPS) for (let i = 0; i < 4; i++) {
+        const d = 0.36 * (i + 1);
+        box(body, u - 1.6, u + 1.6, tv1 - d, tv1 - d + 0.36, -0.6, TERRACE_H - (i + 1) * (TERRACE_H / 4.2), C.terrace);
+    }
+    // railing: posts + top rail + mid rail, broken at the steps
+    const railY = TERRACE_H + 1.0;
+    let start = -L + 0.6;
+    const spans: [number, number][] = [];
+    for (const u of [...STEPS].sort((a, b) => a - b)) { spans.push([start, u - 1.7]); start = u + 1.7; }
+    spans.push([start, L - 0.6]);
+    for (const [u0, u1] of spans) {
+        if (u1 - u0 < 0.5) continue;
+        const rv = tv1 + 0.12;
+        box(body, u0, u1, rv - 0.03, rv + 0.03, railY - 0.05, railY, C.iron);
+        box(body, u0, u1, rv - 0.015, rv + 0.015, TERRACE_H + 0.45, TERRACE_H + 0.48, C.iron);
+        for (let u = u0; u <= u1 + 0.01; u += 1.2) box(body, u - 0.03, u + 0.03, rv - 0.03, rv + 0.03, TERRACE_H, railY, C.iron);
+        for (let u = u0 + 0.12; u < u1; u += 0.12) box(body, u - 0.008, u + 0.008, rv - 0.008, rv + 0.008, TERRACE_H + 0.08, railY - 0.05, C.iron);
+    }
+
+    // ---- assemble ------------------------------------------------------------------------
+    const bodyGeo = body.geometry(), glassGeo = glass.geometry();
+    const bodyMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
+    const glassMat = new MeshStandardMaterial({ color: '#2b3740', roughness: 0.06, metalness: 0.85, envMapIntensity: 1.4 });
+    const root = new Mesh(bodyGeo, bodyMat);
+    root.castShadow = root.receiveShadow = true;
+    root.name = 'Älmhults station';
+    root.add(new Mesh(glassGeo, glassMat));
+    const signMats: MeshStandardMaterial[] = [];
+    for (const sg of signs) {
+        const m = new MeshStandardMaterial({ map: sg.tex, roughness: 0.7, side: DoubleSide });
+        signMats.push(m);
+        root.add(new Mesh(sg.geo, m));
+    }
+
+    ctx.onUnmounted(() => {
+        for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
+    });
+    return () => <primitive object={root} />;
+});

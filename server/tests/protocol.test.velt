@@ -1,0 +1,28 @@
+// Decoding client messages, without sockets.
+import { decodeClient } from "../src/protocol";
+
+function clientError(text: string): string {
+  try {
+    decodeClient(text);
+  } catch (e) {
+    return e.message.clone();
+  }
+  return "";
+}
+
+export function test_hello_and_state() {
+  const hello = decodeClient(`{"type":"hello","name":"ann","version":1}`);
+  assertEq(hello.type, "hello");
+  const st = decodeClient(`{"type":"state","state":{"kind":"player","x":1.5,"y":140,"z":-3,"yaw":0.2,"vx":0,"vy":0,"vz":0,"anim":"walk"}}`);
+  assertEq(st.type, "state");
+  if (st.type === "state") {
+    assertEq(st.state.x, 1.5);
+    assertEq(st.state.anim, "walk");
+  }
+  assertEq(decodeClient(`{"type":"bye"}`).type, "bye");
+}
+
+export function test_bad_messages() {
+  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "state", "teleport", "bye" at $.type`);
+  assertEq(clientError(`{"type":"hello","name":5,"version":1}`), "expected string at $.name");
+}

@@ -1,0 +1,63 @@
+// The train timetable without the network: merging Trafikverket announcements, the sample
+// pattern, and helpers.
+import { buildCalls, kindOf, latOf, sampleBoard, announcementQuery, TvAnn } from "../src/trains";
+
+// Shaped like a Trafikverket TrainAnnouncement reply (schema 1.9), trimmed.
+const FIXTURE = `[
+  {"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-08T14:13:00.000+01:00","AdvertisedTrainIdent":"1070",
+   "EstimatedTimeAtLocation":"2026-12-08T14:17:00.000+01:00","TrackAtLocation":"2","Operator":"Transdev",
+   "FromLocation":[{"LocationName":"M","Priority":1,"Order":0}],"ToLocation":[{"LocationName":"Vö","Priority":1,"Order":0}],
+   "ProductInformation":[{"Code":"PNA054","Description":"Öresundståg"}],"ScheduledDepartureDateTime":"2026-12-08T00:00:00.000+01:00"},
+  {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-08T14:15:00.000+01:00","AdvertisedTrainIdent":"1070",
+   "TrackAtLocation":"2","Operator":"Transdev","ToLocation":[{"LocationName":"Vö","Priority":1,"Order":0}],
+   "ProductInformation":[{"Code":"PNA054","Description":"Öresundståg"}],"ScheduledDepartureDateTime":"2026-12-08T00:00:00.000+01:00"},
+  {"ActivityType":"Ankomst","Advertised":false,"AdvertisedTimeAtLocation":"2026-12-08T14:31:00.000+01:00","AdvertisedTrainIdent":"4711",
+   "Operator":"Green Cargo","ScheduledDepartureDateTime":"2026-12-08T00:00:00.000+01:00","SomethingNew":42},
+  {"ActivityType":"Avgang","Advertised":false,"AdvertisedTimeAtLocation":"2026-12-08T14:31:00.000+01:00","AdvertisedTrainIdent":"4711",
+   "Operator":"Green Cargo","Canceled":false,"ScheduledDepartureDateTime":"2026-12-08T00:00:00.000+01:00"}
+]`;
+
+export function test_merge_announcements() {
+  const anns = JSON.parse<TvAnn[]>(FIXTURE);
+  const calls = buildCalls(anns, 0);
+  assertEq(calls.length as i64, 2);
+  const o = calls[0];
+  assertEq(o.ident, "1070");
+  assertEq(o.kind, "oresund");
+  assertEq(o.track, "2");
+  assertEq(o.dir, "N");                   // even number, no station table loaded
+  assertEq(o.arr ?? 0, Date.parse("2026-12-08T13:13:00Z"));
+  assertEq(o.arrEst ?? 0, Date.parse("2026-12-08T13:17:00Z"));
+  assertEq(o.dep ?? 0, Date.parse("2026-12-08T13:15:00Z"));
+  const f = calls[1];
+  assertEq(f.kind, "freight");
+  assertEq(f.pass ?? false, true);
+  assertEq(f.dir, "S");                   // odd number
+}
+
+export function test_kinds() {
+  assertEq(kindOf("SJ Snabbtåg", "SJ", true), "sj");
+  assertEq(kindOf("Pågatågen", "Skånetrafiken", true), "pagatag");
+  assertEq(kindOf("Krösatågen", "", true), "krosatag");
+  assertEq(kindOf("", "Hector Rail", false), "freight");
+}
+
+export function test_helpers() {
+  assertEq(latOf("POINT (14.1369 56.5509)"), 56.5509);
+  assertEq(latOf("nonsense"), 0);
+  const q = announcementQuery("a\"b");
+  assertEq(q.includes(`authenticationkey="a&quot;b"`), true);
+  assertEq(q.includes(`value="Äh"`), true);
+}
+
+export function test_sample_board() {
+  const now = Date.parse("2026-12-08T13:05:00Z");
+  const b = sampleBoard(now, "test");
+  assertEq(b.source, "sample");
+  assertEq(b.trains.length > 8, true);
+  const ids = new Set<string>();
+  for (const t of b.trains) {
+    assertEq(ids.has(t.id), false);
+    ids.add(t.id);
+  }
+}

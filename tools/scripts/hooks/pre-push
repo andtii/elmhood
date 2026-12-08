@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuse to push changes outside this branch's lane (see AGENTS.md).
+# Install once per clone: git config core.hooksPath tools/scripts/hooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec node tools/scripts/check-scope.ts

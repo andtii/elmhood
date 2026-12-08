@@ -1,0 +1,132 @@
+// The game server: one session task per WebSocket, plus a tick loop that sends every client
+// a snapshot of what is near it, TICK_HZ times a second.
+import { serve, HttpServer } from "http-server";
+import { WebSocket, WsMessage } from "velt/net/websocket";
+import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
+import { Ticker } from "velt/time";
+import { World, Outgoing } from "./world";
+import { decodeClient, ServerMessage, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
+import { trainLoop, currentBoard } from "./trains";
+
+async function sendQuietly(ws: WebSocket, text: string) {
+  try {
+    await ws.send(text);
+  } catch (e) {
+    return;
+  }
+}
+
+async function reply(ws: WebSocket, msg: ServerMessage) {
+  await sendQuietly(ws, JSON.stringify(msg));
+}
+
+// Handles one text message; false when the client leaves.
+async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>): Promise<bool> {
+  try {
+    const msg = decodeClient(text);
+    switch (msg.type) {
+      case "hello": {
+        if (msg.version != PROTOCOL_VERSION) {
+          await reply(ws, { type: "error", message: `protocol ${PROTOCOL_VERSION} required, got ${msg.version}` });
+          return false;
+        }
+        const err = world.with((w) => w.join(id, msg.name, ws));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+          return true;
+        }
+        console.log(`+ ${msg.name.trim()} (#${id})`);
+        await reply(ws, { type: "welcome", id, tickHz: TICK_HZ });
+        return true;
+      }
+      case "state": {
+        const now = performance.now();
+        const err = world.with((w) => w.update(id, msg.state, now, false));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
+      case "teleport": {
+        const now = performance.now();
+        const err = world.with((w) => w.update(id, msg.state, now, true));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
+      case "bye":
+        return false;
+    }
+  } catch (e) {
+    await reply(ws, { type: "error", message: e.message.clone() });
+    return true;
+  }
+}
+
+async function receive(ws: WebSocket): Promise<WsMessage | null> {
+  try {
+    return await ws.receive();
+  } catch (e) {
+    return null;
+  }
+}
+
+async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>) {
+  let m = await receive(ws);
+  while (m != null) {
+    if (!m.isBinary && !(await handle(ws, id, m.text, world))) {
+      break;
+    }
+    m = await receive(ws);
+  }
+  const name = world.with((w) => w.leave(id));
+  if (name != null) {
+    console.log(`- ${name} (#${id})`);
+  }
+  try {
+    await ws.close();
+  } catch (e) {
+    return;
+  }
+}
+
+async function tickLoop(world: shared<Mutex<World>>) {
+  const ticker = new Ticker(1000 / TICK_HZ);
+  while (await ticker.tick()) {
+    const out: Outgoing[] = world.with((w) => w.snapshots());
+    const t = performance.now();
+    const sends: Promise<void>[] = [];
+    for (const o of out) {
+      sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities }));
+    }
+    await Promise.all(sends);
+  }
+}
+
+/** Serves the game on `port` (0 = any free port): WebSocket `/ws`, health on `/`. */
+export async function startServer(port: number, host: string = "127.0.0.1"): Promise<HttpServer> {
+  const world = shared(new Mutex<World>(new World()));
+  const ids = shared(0);
+  spawn(tickLoop(world));
+  spawn(trainLoop());
+  return await serve({ port, host }, async (req) => {
+    const path = new URL(req.url).pathname;
+    if (path === "/trains") {
+      // train timetable (trains.velt); fetched by browsers on another port, hence CORS
+      return new Response(JSON.stringify(currentBoard()), {
+        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
+      });
+    }
+    if (path === "/ws" && isWebSocketRequest(req)) {
+      const up = upgradeWebSocket(req);
+      spawn(session(up.socket, ids.add(1), world));
+      return up.response;
+    }
+    if (path === "/health") {
+      const n = world.with((w) => w.count());
+      return Response.json({ ok: true, players: n });
+    }
+    return new Response("elmhood game server: connect a WebSocket to /ws\n");
+  });
+}

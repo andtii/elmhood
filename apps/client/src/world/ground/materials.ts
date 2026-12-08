@@ -1,0 +1,128 @@
+// Shared ground materials. Both extend MeshStandardMaterial via onBeforeCompile so they keep
+// three's lighting/shadows/fog, and add tiled detail at metre-scale UVs (sharp up close).
+//
+// Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
+//   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass), y = roughness,
+//   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
+import { MeshStandardMaterial, Vector4, type Texture } from 'three';
+import { detailTexture, macroTexture, DETAIL_PERIOD } from './textures.ts';
+
+export const SURF = { asphalt: 0, slabs: 1, gravel: 2, plain: 3, paint: 4, granite: 5, grass: 6 } as const;
+
+const VERT_PARS = /* glsl */`
+attribute vec2 tuv;
+attribute vec3 surf;
+varying vec2 vTuv;
+varying vec3 vSurf;
+varying vec2 vWxz;
+`;
+const VERT_MAIN = /* glsl */`
+vTuv = tuv;
+vSurf = surf;
+vWxz = (modelMatrix * vec4(transformed, 1.0)).xz;
+`;
+const FRAG_PARS = /* glsl */`
+uniform sampler2D uDetail;
+uniform sampler2D uMacro;
+varying vec2 vTuv;
+varying vec3 vSurf;
+varying vec2 vWxz;
+`;
+const FRAG_COLOUR = /* glsl */`
+{
+    vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
+    vec4 mc = texture2D(uMacro, vWxz * 0.019);
+    float t = vSurf.x;
+    float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : dt.a;
+    float tone = 0.88 + 0.24 * mc.r;
+    if (t < 0.5) {
+        // repaired patches and a darker band of grime along the kerb
+        float p = texture2D(uMacro, vWxz * 0.045 + vec2(0.31, 0.17)).g;
+        tone *= mix(1.0, 0.87, smoothstep(0.655, 0.665, p));
+        tone *= mix(1.04, 0.97, smoothstep(0.3, 0.7, texture2D(uMacro, vWxz * 0.11).b));
+        tone *= mix(0.8, 1.0, clamp(vSurf.z / 0.7, 0.0, 1.0));
+    } else if (t > 3.5 && t < 4.5) {
+        tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
+    }
+    diffuseColor.rgb *= lum * 2.0 * tone;
+}
+`;
+
+function patchSurface(m: MeshStandardMaterial) {
+    m.onBeforeCompile = (s) => {
+        s.uniforms.uDetail = { value: detailTexture() };
+        s.uniforms.uMacro = { value: macroTexture() };
+        s.vertexShader = s.vertexShader
+            .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+            .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
+            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
+    };
+    m.customProgramCacheKey = () => 'elmhood-ground-surface';
+    return m;
+}
+
+/** Roads, kerbs, pavements, paths, rails, platforms: one shared material, one draw call per tile. */
+export const surfaceMaterial = patchSurface(new MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+/** Road markings: same shading, pulled further towards the camera. */
+export const markingMaterial = patchSurface(new MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }));
+
+const TERRAIN_FRAG = /* glsl */`
+{
+    vec3 c = diffuseColor.rgb;
+    float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+    float green = smoothstep(0.3, 0.55, (mx - mn) / max(mx, 1e-4));
+    vec4 d1 = texture2D(uDetail, vWxz * ${(1 / DETAIL_PERIOD).toFixed(4)});
+    vec4 d2 = texture2D(uDetail, vWxz * 0.0613 + vec2(0.37, 0.71));
+    vec4 mc = texture2D(uMacro, vWxz * 0.013);
+    float grass = d1.a * 0.6 + d2.a * 0.4;
+    float hard = d1.r * 0.6 + d2.r * 0.4;
+    diffuseColor.rgb *= mix(hard, grass, green) * 2.0 * (0.84 + 0.32 * mc.r);
+    // patches of drier / lusher grass
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.85, 0.95, 0.85), vec3(1.15, 1.05, 0.78), smoothstep(0.35, 0.7, mc.g)), green);
+}
+`;
+
+/** Max corridor segments per tile that cut holes into the terrain (trenches, underpasses). */
+export const MAX_CUTS = 64;
+export type Cut = { a: [number, number]; b: [number, number]; hw: number };
+
+const CUT_FRAG = /* glsl */`
+for (int i = 0; i < ${MAX_CUTS}; i++) {
+    if (i >= uCutN) break;
+    vec4 s = uCut[i];
+    vec2 ab = s.zw - s.xy, ap = vWxz - s.xy;
+    float t = clamp(dot(ap, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    if (length(ap - ab * t) < uCutW[i]) discard;
+}
+`;
+
+/** Terrain: per-tile land-use canvas (`map`) times shared tiled grass / hard-ground detail.
+ *  `cuts`: corridors (segment + half width) where the terrain is not drawn (trenches). */
+export function terrainMaterial(map: Texture, cuts: Cut[] = []): MeshStandardMaterial {
+    const m = new MeshStandardMaterial({ map, roughness: 1 });
+    const segs = Array.from({ length: MAX_CUTS }, (_, i) => {
+        const c = cuts[i];
+        return c ? new Vector4(c.a[0], c.a[1], c.b[0], c.b[1]) : new Vector4();
+    });
+    const widths = Array.from({ length: MAX_CUTS }, (_, i) => cuts[i]?.hw ?? 0);
+    m.onBeforeCompile = (s) => {
+        s.uniforms.uDetail = { value: detailTexture() };
+        s.uniforms.uMacro = { value: macroTexture() };
+        s.uniforms.uCut = { value: segs };
+        s.uniforms.uCutW = { value: widths };
+        s.uniforms.uCutN = { value: Math.min(cuts.length, MAX_CUTS) };
+        s.vertexShader = s.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uCut[${MAX_CUTS}];\nuniform float uCutW[${MAX_CUTS}];\nuniform int uCutN;\nvarying vec2 vWxz;`)
+            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${CUT_FRAG}`)
+            .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}`);
+    };
+    m.customProgramCacheKey = () => 'elmhood-ground-terrain';
+    return m;
+}

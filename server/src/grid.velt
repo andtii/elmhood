@@ -1,0 +1,15 @@
+// Town grid (mirror of packages/protocol/src/grid.ts). World x = east, z = -north, metres.
+export const TILE_SIZE: number = 250;
+
+export type Tile = { tx: i64; ty: i64 };
+
+export function tileOf(x: number, z: number): Tile {
+  return { tx: Math.floor(x / TILE_SIZE) as i64, ty: Math.floor(-z / TILE_SIZE) as i64 };
+}
+
+/** Chebyshev distance in tiles. */
+export function tileDistance(a: Tile, b: Tile): i64 {
+  const dx = a.tx > b.tx ? a.tx - b.tx : b.tx - a.tx;
+  const dy = a.ty > b.ty ? a.ty - b.ty : b.ty - a.ty;
+  return dx > dy ? dx : dy;
+}

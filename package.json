@@ -1,0 +1,17 @@
+{
+  "name": "elmhood",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "dev": "pnpm --filter client dev",
+    "build": "pnpm --filter client build",
+    "test": "pnpm -r --if-present test && node --test tools/scripts/*.test.ts",
+    "fetch": "pnpm --filter pipeline fetch",
+    "build-tile": "pnpm --filter pipeline build-tile",
+    "server": "cd server && velt run -- serve",
+    "claim": "node tools/scripts/claim.ts",
+    "deploy:cloudflare": "pnpm --filter @elmhood/deploy-cloudflare run deploy",
+    "check:scope": "node tools/scripts/check-scope.ts"
+  }
+}

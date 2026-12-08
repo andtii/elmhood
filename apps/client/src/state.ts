@@ -1,0 +1,59 @@
+// App-wide reactive state shared by the HUD (DOM) and the scene. Only small, infrequently
+// changing values live here; per-frame data (exact positions) lives in plain objects.
+import { signal } from 'sigx';
+import { Vector3 } from 'three';
+
+export const hud = signal({
+    name: localStorage.getItem('elmhood:name') ?? '',
+    joined: false,
+    connected: false,
+    players: 0,
+    tile: '+0_+0',
+    tilesLoaded: 0,
+    locked: false,
+    view: 'third' as 'first' | 'third',
+    fps: 0,
+    pos: '0, 0',
+});
+
+/** Where new players start: the station square in the town centre, facing the station. */
+export const HOME = { x: 74, z: -60, yaw: 1.5 };
+const SAVED = 'elmhood:pos';
+
+/** Last position from an earlier visit (saved by savePosition), or null. */
+function savedPosition(): { x: number; z: number; yaw: number } | null {
+    const v = localStorage.getItem(SAVED)?.split(',').map(Number);
+    return v && v.length === 3 && v.every(Number.isFinite) ? { x: v[0], z: v[1], yaw: v[2] } : null;
+}
+
+const start = savedPosition() ?? HOME;
+
+/** The local player's live state, written every frame by Player, read by net + streamer. */
+export const me = {
+    position: new Vector3(start.x, 150, start.z),
+    velocity: new Vector3(),
+    yaw: start.yaw,
+    anim: 'idle',
+};
+
+/** Remember the current position, so a reload puts the player back where they were. */
+export function savePosition() {
+    if (travel.target) return;
+    localStorage.setItem(SAVED, `${me.position.x.toFixed(1)},${me.position.z.toFixed(1)},${me.yaw.toFixed(2)}`);
+}
+
+/** Forget the saved position and go back to the town centre. */
+export function resetPosition() {
+    localStorage.removeItem(SAVED);
+    teleport(HOME.x, HOME.z, HOME.yaw);
+}
+
+/** A pending teleport; Player performs it once the destination terrain has loaded. */
+export const travel = { target: null as null | { x: number; z: number; yaw: number }, arrived: false };
+
+export function teleport(x: number, z: number, yaw: number) {
+    travel.target = { x, z, yaw };
+    me.position.x = x; // lets the tile streamer start loading the destination at once
+    me.position.z = z;
+    me.velocity.set(0, 0, 0);
+}

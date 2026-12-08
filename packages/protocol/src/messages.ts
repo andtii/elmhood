@@ -1,0 +1,31 @@
+// Wire protocol: one JSON object per WebSocket text message.
+// Entity-based so players, player-driven vehicles and server NPCs (traffic) share one path.
+//
+// Mirrored in server/src/protocol.velt: keep both in step.
+
+export const PROTOCOL_VERSION = 1;
+export const TICK_HZ = 15;
+
+export type EntityKind = 'player' | 'vehicle' | 'npc';
+
+/** What a client reports about the entity it controls. */
+export type EntityState = {
+  kind: EntityKind;
+  x: number; y: number; z: number;     // world metres
+  yaw: number;                          // radians, 0 = facing -z (north)
+  vx: number; vy: number; vz: number;   // m/s, for extrapolation (matters for cars)
+  anim: string;                         // 'idle' | 'walk' | 'run' | 'drive' ...
+};
+
+export type Entity = EntityState & { id: number; name: string };
+
+export type ClientMessage =
+  | { type: 'hello'; name: string; version: number }
+  | { type: 'state'; state: EntityState }
+  | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
+  | { type: 'bye' };
+
+export type ServerMessage =
+  | { type: 'welcome'; id: number; tickHz: number }
+  | { type: 'snapshot'; t: number; entities: Entity[] }   // everything within your interest area
+  | { type: 'error'; message: string };

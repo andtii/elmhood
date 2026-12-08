@@ -1,0 +1,427 @@
+// Railway track and overhead line for one tile, from the town-wide track graph (railData.ts):
+//   ballast bed (sloped shoulders, darker between the rails), two UIC60-like rails per track at
+//   1435 mm gauge, instanced concrete sleepers every 0.6 m (long timbers where tracks diverge),
+//   and on electrified tracks the catenary: H-beam masts every ~55 m with cantilevers, a
+//   staggered contact wire 5.5 m above the rail and a sagging messenger wire with droppers.
+// Geometry is generated along each edge with chainage from the edge start, and a tile only
+// emits the pieces whose midpoint lies inside it, so tracks continue seamlessly across tiles.
+// Draw calls per tile: ballast, rails, sleepers, masts, cantilevers, wires (6).
+import {
+    BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4,
+    MeshStandardMaterial, Mesh, Quaternion, Vector3,
+} from 'three';
+import type { GenTile } from '@elmhood/town-kit';
+import type { Trimesh } from '../tileMeshes.ts';
+import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { sampleGrid } from '../terrain.ts';
+import { SurfaceBuilder, tint } from '../ground/builder.ts';
+import { SURF, surfaceMaterial } from '../ground/materials.ts';
+import { rail, rank, nearestTrack, line, at, type RailEdge, type Line, type P3 } from './railData.ts';
+
+type Grid = GenTile['terrain'][0];
+
+export const GAUGE = 1.435;
+const RAIL_C = GAUGE / 2 + 0.036;      // rail centre from track centre (head 72 mm wide)
+const RAIL_H = 0.172;                  // UIC60
+const PAD = 0.012;
+export const SLEEPER_TOP = -(RAIL_H + PAD);   // relative to top of rail
+const CROWN = -0.21;                   // ballast crown relative to top of rail
+const CROWN_W = 1.75, TOE_W = 2.65;
+const STEP = 3;                        // metres between cross-sections
+const SLEEPER_GAP = 0.6;
+export const CONTACT_H = 5.5;          // contact wire above top of rail
+const MESSENGER_H = 6.75, MESSENGER_SAG = 0.7;
+const MAST_SPAN = 55;
+
+const COL = {
+    ballast: tint('#8f8a82'), ballastDirty: tint('#6e655d'),
+    railTop: [0.78, 0.77, 0.75], railHead: [0.5, 0.44, 0.39], railWeb: [0.42, 0.31, 0.24],
+};
+
+// ---- shared geometries / materials ----
+const railMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35 });
+const sleeperMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+const steelMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
+const wireMat = new LineBasicMaterial({ color: '#30302e' });
+
+/** Box with per-box colour into flat arrays (non-indexed, with normals). */
+function box(P: number[], N: number[], C: number[], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: number[], topInset = 0) {
+    // topInset narrows the top face in z (tapered sleeper)
+    const v = [
+        [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1],
+        [x0, y1, z0 + topInset], [x1, y1, z0 + topInset], [x1, y1, z1 - topInset], [x0, y1, z1 - topInset],
+    ];
+    const faces: [number, number, number, number][] = [[4, 7, 6, 5], [0, 1, 2, 3], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [0, 3, 7, 4]];
+    for (const [a, b, cc, d] of faces) {
+        const A = v[a], B = v[b], Cc = v[cc];
+        const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = Cc[0] - A[0], wy = Cc[1] - A[1], wz = Cc[2] - A[2];
+        let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+        const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        for (const k of [a, b, cc, a, cc, d]) { P.push(...v[k]); N.push(nx, ny, nz); C.push(...c); }
+    }
+}
+
+function geo(P: number[], N: number[], C: number[]) {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new Float32BufferAttribute(N, 3));
+    g.setAttribute('color', new Float32BufferAttribute(C, 3));
+    g.computeBoundingSphere();
+    return g;
+}
+
+/** Concrete monoblock sleeper (2.6 m) with rail pads and clips; top at y = 0, along local x. */
+const sleeperGeo = (() => {
+    const P: number[] = [], N: number[] = [], C: number[] = [];
+    const conc = [0.27, 0.265, 0.255];
+    box(P, N, C, -1.3, -0.21, -0.145, 1.3, 0, 0.145, conc, 0.04);
+    for (const s of [-1, 1]) {
+        const x = s * RAIL_C;
+        box(P, N, C, x - 0.09, 0, -0.08, x + 0.09, PAD, 0.08, [0.12, 0.12, 0.12]);             // pad
+        for (const side of [-1, 1]) box(P, N, C, x + side * 0.1 - 0.025, 0, -0.05, x + side * 0.1 + 0.025, 0.04, 0.05, [0.28, 0.27, 0.25]); // clip
+    }
+    return geo(P, N, C);
+})();
+
+/** H-beam mast, unit height (scaled per instance), with a foundation block. */
+const mastGeo = (() => {
+    const P: number[] = [], N: number[] = [], C: number[] = [];
+    const g = [0.4, 0.41, 0.4];
+    box(P, N, C, -0.12, 0, -0.012, 0.12, 1, 0.012, g);            // web
+    box(P, N, C, -0.12, 0, -0.13, -0.1, 1, 0.13, g);              // flanges
+    box(P, N, C, 0.1, 0, -0.13, 0.12, 1, 0.13, g);
+    return geo(P, N, C);
+})();
+
+/** Cantilever in a unit frame: mast at x = 0, wire at x = 1 (scaled per instance); y absolute above rail top. */
+const cantileverGeo = (() => {
+    const P: number[] = [], N: number[] = [], C: number[] = [];
+    const g = [0.42, 0.43, 0.42], ins = [0.3, 0.18, 0.12];
+    const tube = (x0: number, y0: number, x1: number, y1: number, r: number, c: number[]) => {
+        // a thin square tube between two points in the x-y plane (built as a sheared box)
+        const steps = 1;
+        for (let i = 0; i < steps; i++) {
+            const v = [[x0, y0 - r], [x1, y1 - r], [x1, y1 + r], [x0, y0 + r]];
+            const zs = [-r, r];
+            const quad = (a: number[], b: number[], cc: number[], d: number[], n: number[]) => {
+                for (const k of [a, b, cc, a, cc, d]) { P.push(k[0], k[1], k[2]); N.push(n[0], n[1], n[2]); C.push(...c); }
+            };
+            const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
+            const up = [-dy / l, dx / l, 0];
+            quad([v[3][0], v[3][1], zs[0]], [v[2][0], v[2][1], zs[0]], [v[2][0], v[2][1], zs[1]], [v[3][0], v[3][1], zs[1]], up);
+            quad([v[0][0], v[0][1], zs[1]], [v[1][0], v[1][1], zs[1]], [v[1][0], v[1][1], zs[0]], [v[0][0], v[0][1], zs[0]], [-up[0], -up[1], 0]);
+            quad([v[0][0], v[0][1], zs[0]], [v[1][0], v[1][1], zs[0]], [v[2][0], v[2][1], zs[0]], [v[3][0], v[3][1], zs[0]], [0, 0, -1]);
+            quad([v[3][0], v[3][1], zs[1]], [v[2][0], v[2][1], zs[1]], [v[1][0], v[1][1], zs[1]], [v[0][0], v[0][1], zs[1]], [0, 0, 1]);
+        }
+    };
+    tube(0, MESSENGER_H + 0.25, 1.04, MESSENGER_H + 0.25, 0.035, g);        // top tube
+    tube(0, CONTACT_H + 0.1, 1.0, MESSENGER_H + 0.05, 0.035, g);            // diagonal
+    tube(0.995, MESSENGER_H + 0.05, 1.0, MESSENGER_H + 0.25, 0.02, g);      // connection
+    tube(0.86, CONTACT_H + 0.35, 1.0, CONTACT_H + 0.02, 0.015, g);          // registration arm
+    tube(0.02, MESSENGER_H + 0.25, 0.1, MESSENGER_H + 0.25, 0.06, ins);     // insulators
+    tube(0.02, CONTACT_H + 0.11, 0.1, CONTACT_H + 0.2, 0.06, ins);
+    return geo(P, N, C);
+})();
+
+// ---- per-edge cross-sections (cached, shared by all tiles) ----
+type Section = { x: number; y: number; z: number; tx: number; tz: number; s: number };
+const sections = new Map<string, Section[]>();
+function edgeSections(e: RailEdge): Section[] {
+    let out = sections.get(e.id);
+    if (out) return out;
+    const l = line(e.pts);
+    const n = Math.max(1, Math.ceil(l.len / STEP));
+    out = [];
+    const o = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
+    for (let k = 0; k <= n; k++) {
+        const s = (k / n) * l.len;
+        at(l, s, o, o.i);
+        // smooth tangent over +-2 m
+        const a = at(l, Math.max(0, s - 2), { ...o }), b = at(l, Math.min(l.len, s + 2), { ...o });
+        let tx = b.x - a.x, tz = b.z - a.z;
+        const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+        out.push({ x: o.x, y: o.y, z: o.z, tx, tz, s });
+    }
+    sections.set(e.id, out);
+    return out;
+}
+
+// ---- catenary: masts along continuous electrified "chains" of edges (cached) ----
+type Mast = { tile: string; x: number; z: number; R: number; dx: number; dz: number; off: number; attach: P3 };
+type Span = { tile: string; a: P3; b: P3 };
+let catenary: { masts: Mast[]; spans: Span[] } | null = null;
+
+function buildChains(): Line[] {
+    const edges = rail.edges.filter((e) => e.electrified)
+        .sort((a, b) => rank(a) - rank(b) || b.len - a.len || (a.id < b.id ? -1 : 1));
+    const byNode = new Map<string, RailEdge[]>();
+    for (const e of edges) for (const id of [e.from, e.to]) { const l = byNode.get(id); if (l) l.push(e); else byNode.set(id, [e]); }
+    const used = new Set<string>();
+    const chains: Line[] = [];
+    const dirAt = (e: RailEdge, atEnd: boolean): [number, number] => {
+        // direction of travel leaving the edge at that end (outwards)
+        const p = e.pts, a = atEnd ? p[p.length - 2] : p[1], b = atEnd ? p[p.length - 1] : p[0];
+        const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
+        return [dx / l, dz / l];
+    };
+    for (const start of edges) {
+        if (used.has(start.id)) continue;
+        used.add(start.id);
+        let pts: P3[] = start.pts.slice();
+        for (const forward of [true, false]) {
+            let cur = start, curAtEnd = forward;
+            for (;;) {
+                const node = curAtEnd ? cur.to : cur.from;
+                const [ox, oz] = dirAt(cur, curAtEnd);
+                let best: { e: RailEdge; fromStart: boolean; dot: number } | null = null;
+                for (const e of byNode.get(node) ?? []) {
+                    if (used.has(e.id)) continue;
+                    const fromStart = e.from === node;
+                    const [ix, iz] = dirAt(e, !fromStart); // pointing out of e at that node -> invert
+                    const dot = -(ix * ox + iz * oz);
+                    if (dot > 0.985 && (!best || dot > best.dot)) best = { e, fromStart, dot };
+                }
+                if (!best) break;
+                used.add(best.e.id);
+                if (forward) {
+                    const ep = best.fromStart ? best.e.pts : best.e.pts.slice().reverse(); // starts at node
+                    pts = pts.concat(ep.slice(1));
+                } else {
+                    const ep = best.fromStart ? best.e.pts.slice().reverse() : best.e.pts; // ends at node
+                    pts = ep.slice(0, -1).concat(pts);
+                }
+                cur = best.e; curAtEnd = best.fromStart;
+            }
+        }
+        chains.push(line(pts));
+    }
+    return chains;
+}
+
+function getCatenary() {
+    if (catenary) return catenary;
+    const masts: Mast[] = [], spans: Span[] = [];
+    const o = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
+    for (const ch of buildChains()) {
+        if (ch.len < 60) continue;
+        const n = Math.max(1, Math.ceil((ch.len - 10) / MAST_SPAN));
+        const attach: P3[] = [];
+        for (let k = 0; k <= n; k++) {
+            const s = 5 + (k * (ch.len - 10)) / n;
+            at(ch, s, o, o.i);
+            const a = at(ch, Math.max(0, s - 3), { ...o }), b = at(ch, Math.min(ch.len, s + 3), { ...o });
+            let tx = b.x - a.x, tz = b.z - a.z;
+            const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+            const nx = -tz, nz = tx;                       // left of the chain direction
+            const stagger = k % 2 ? 0.2 : -0.2;
+            const wx = o.x + nx * stagger, wz = o.z + nz * stagger;
+            attach.push([wx, o.y + CONTACT_H, wz]);
+            // mast side: the nearest clear spot (no other track within 2.6 m), up to 13 m out
+            let pick: { side: number; off: number; clear: number } | null = null;
+            for (const side of [1, -1]) {
+                for (let off = 3.1; off <= 13; off += 0.5) {
+                    const px = o.x + nx * side * off, pz = o.z + nz * side * off;
+                    if (nearestTrack(px, pz, 2.6)) continue;
+                    const near = nearestTrack(o.x + nx * side * 4.5, o.z + nz * side * 4.5, 12);
+                    const clear = near ? near.d : 99;
+                    if (!pick || off < pick.off - 0.01 || (Math.abs(off - pick.off) < 0.01 && clear > pick.clear)) pick = { side, off, clear };
+                    break;
+                }
+            }
+            if (!pick) continue;
+            const mx = o.x + nx * pick.side * pick.off, mz = o.z + nz * pick.side * pick.off;
+            const t = tileOfWorld(mx, mz);
+            const ddx = wx - mx, ddz = wz - mz, dl = Math.hypot(ddx, ddz) || 1;
+            masts.push({ tile: tileId(t.tx, t.ty), x: mx, z: mz, R: o.y, dx: ddx / dl, dz: ddz / dl, off: dl, attach: attach[attach.length - 1] });
+        }
+        for (let k = 0; k + 1 < attach.length; k++) {
+            const t = tileOfWorld(attach[k][0], attach[k][2]);
+            spans.push({ tile: tileId(t.tx, t.ty), a: attach[k], b: attach[k + 1] });
+        }
+    }
+    catenary = { masts, spans };
+    return catenary;
+}
+
+// ---- the tile ----
+export function buildRailTile(t: GenTile): { object: Group; collider: Trimesh | null; dispose(): void } | null {
+    const { minX, maxX, minZ, maxZ } = t.bounds;
+    const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
+    const g = t.terrain[0];
+    const ballast = new SurfaceBuilder();
+    const RP: number[] = [], RN: number[] = [], RC: number[] = [];
+    const sleepers: Matrix4[] = [];
+    const id = tileId(t.tx, t.ty);
+
+    for (const e of rail.edges) {
+        let hit = false;
+        for (const p of e.pts) if (p[0] >= minX - 30 && p[0] < maxX + 30 && p[2] > minZ - 30 && p[2] <= maxZ + 30) { hit = true; break; }
+        if (!hit) continue;
+        const S = edgeSections(e);
+        const drop = rank(e) * 0.02;
+        for (let i = 0; i + 1 < S.length; i++) {
+            const a = S[i], b = S[i + 1];
+            if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
+            ballastSegment(ballast, g, a, b, drop);
+            for (const side of [-1, 1]) railSegment(RP, RN, RC, a, b, side * RAIL_C);
+        }
+        placeSleepers(e, S, inTile, sleepers);
+    }
+
+    const cat = getCatenary();
+    const masts = cat.masts.filter((m) => m.tile === id);
+    const spans = cat.spans.filter((s) => s.tile === id);
+    if (!ballast.triangles && !RP.length && !masts.length && !spans.length) return null;
+
+    const root = new Group();
+    root.name = 'railway';
+    const disposables: { dispose(): void }[] = [];
+    const bg = ballast.geometry();
+    if (bg) {
+        const m = new Mesh(bg, surfaceMaterial);
+        m.name = 'ballast'; m.receiveShadow = true;
+        root.add(m); disposables.push(bg);
+    }
+    if (RP.length) {
+        const rg = geo(RP, RN, RC);
+        const m = new Mesh(rg, railMat);
+        m.name = 'rails'; m.receiveShadow = true;
+        root.add(m); disposables.push(rg);
+    }
+    if (sleepers.length) {
+        const im = new InstancedMesh(sleeperGeo, sleeperMat, sleepers.length);
+        sleepers.forEach((m, i) => im.setMatrixAt(i, m));
+        im.computeBoundingSphere();
+        im.name = 'sleepers'; im.receiveShadow = true;
+        root.add(im); disposables.push(im);
+    }
+    if (masts.length) {
+        const mi = new InstancedMesh(mastGeo, steelMat, masts.length);
+        const ci = new InstancedMesh(cantileverGeo, steelMat, masts.length);
+        const m4 = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), s = new Vector3();
+        masts.forEach((m, i) => {
+            const ground = sampleGrid(g, m.x, m.z) - 0.3;
+            const yaw = Math.atan2(-m.dz, m.dx);              // local +x -> towards the wire
+            q.setFromAxisAngle(up, yaw);
+            mi.setMatrixAt(i, m4.compose(p.set(m.x, ground, m.z), q, s.set(1, m.R + MESSENGER_H + 0.55 - ground, 1)));
+            ci.setMatrixAt(i, m4.compose(p.set(m.x, m.R, m.z), q, s.set(m.off, 1, 1)));
+        });
+        for (const im of [mi, ci]) { im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; root.add(im); disposables.push(im); }
+        mi.name = 'masts'; ci.name = 'cantilevers';
+    }
+    if (spans.length) {
+        const W: number[] = [];
+        for (const { a, b } of spans) {
+            W.push(a[0], a[1], a[2], b[0], b[1], b[2]);                          // contact wire
+            const N = 6;
+            let prev: number[] | null = null;
+            for (let k = 0; k <= N; k++) {
+                const f = k / N;
+                const x = a[0] + (b[0] - a[0]) * f, z = a[2] + (b[2] - a[2]) * f, yc = a[1] + (b[1] - a[1]) * f;
+                const ym = yc + (MESSENGER_H - CONTACT_H) - MESSENGER_SAG * 4 * f * (1 - f);
+                if (prev) W.push(prev[0], prev[1], prev[2], x, ym, z);
+                if (k > 0 && k < N) W.push(x, yc, z, x, ym, z);                      // dropper
+                prev = [x, ym, z];
+            }
+        }
+        const wg = new BufferGeometry();
+        wg.setAttribute('position', new Float32BufferAttribute(W, 3));
+        wg.computeBoundingSphere();
+        const ls = new LineSegments(wg, wireMat);
+        ls.name = 'catenary-wires';
+        root.add(ls); disposables.push(wg);
+    }
+    return { object: root, collider: null, dispose: () => disposables.forEach((d) => d.dispose()) };
+}
+
+function ballastSegment(b: SurfaceBuilder, g: Grid, A: Section, B: Section, drop: number) {
+    const offs = [-TOE_W, -CROWN_W, -0.78, 0.78, CROWN_W, TOE_W];
+    const row = (S: Section) => {
+        const nx = -S.tz, nz = S.tx;
+        const crown = S.y + CROWN - drop;
+        return offs.map((o, k) => {
+            const x = S.x + nx * o, z = S.z + nz * o;
+            const toe = k === 0 || k === offs.length - 1;
+            const y = toe ? Math.min(crown - 0.25, Math.max(crown - 1.1, sampleGrid(g, x, z) - 0.08)) : crown;
+            const side = toe ? Math.sign(o) : 0;
+            const [gx, gy, gz] = side ? [nx * side * 0.55, 0.84, nz * side * 0.55] : [0, 1, 0];
+            const c = k === 2 || k === 3 ? COL.ballastDirty : COL.ballast;
+            return b.v(x, y, z, gx, gy, gz, c, x, z, SURF.gravel, 1);
+        });
+    };
+    const ra = row(A), rb = row(B);
+    // dirty strip between the rails: separate vertices so the colour does not bleed
+    for (let k = 0; k < offs.length - 1; k++) {
+        if (k === 2) {
+            const mk = (S: Section, o: number) => { const nx = -S.tz, nz = S.tx, x = S.x + nx * o, z = S.z + nz * o; return b.v(x, S.y + CROWN - drop, z, 0, 1, 0, COL.ballastDirty, x, z, SURF.gravel, 1); };
+            const a0 = mk(A, -0.78), a1 = mk(A, 0.78), b0 = mk(B, -0.78), b1 = mk(B, 0.78);
+            b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
+            continue;
+        }
+        const useA = [ra[k], ra[k + 1]];
+        b.triUp(useA[0], useA[1], rb[k + 1]); b.triUp(useA[0], rb[k + 1], rb[k]);
+    }
+}
+
+// UIC60-ish rail cross-section: [lateral, height above rail foot], foot -> head -> foot
+const PROFILE: [number, number][] = [
+    [-0.075, 0], [-0.075, 0.011], [-0.0085, 0.035], [-0.0085, 0.125], [-0.036, 0.135], [-0.036, 0.163],
+    [-0.028, RAIL_H], [0.028, RAIL_H], [0.036, 0.163], [0.036, 0.135], [0.0085, 0.125], [0.0085, 0.035], [0.075, 0.011], [0.075, 0],
+];
+
+function railSegment(P: number[], N: number[], C: number[], A: Section, B: Section, c: number) {
+    for (let j = 0; j + 1 < PROFILE.length; j++) {
+        const [u0, v0] = PROFILE[j], [u1, v1] = PROFILE[j + 1];
+        // face normal in the cross-section plane (outward, profile runs clockwise seen from behind)
+        let nu = v1 - v0, nv = -(u1 - u0);
+        const l = Math.hypot(nu, nv) || 1; nu /= l; nv /= l;
+        const col = j === 6 ? COL.railTop : (j >= 4 && j <= 8) ? COL.railHead : COL.railWeb;
+        const pt = (S: Section, u: number, v: number) => {
+            const nx = -S.tz, nz = S.tx;
+            return [S.x + nx * (c + u), S.y - RAIL_H + v, S.z + nz * (c + u)];
+        };
+        const a0 = pt(A, u0, v0), a1 = pt(A, u1, v1), b0 = pt(B, u0, v0), b1 = pt(B, u1, v1);
+        const nAx = -A.tz * nu, nAz = A.tx * nu;
+        // winding: make the triangle normal agree with the face normal
+        const ex = b0[0] - a0[0], ey = b0[1] - a0[1], ez = b0[2] - a0[2];
+        const fx = a1[0] - a0[0], fy = a1[1] - a0[1], fz = a1[2] - a0[2];
+        const cx = ey * fz - ez * fy, cy = ez * fx - ex * fz, cz = ex * fy - ey * fx;
+        const flip = cx * nAx + cy * nv + cz * nAz < 0;
+        const tri = flip ? [a0, a1, b1, a0, b1, b0] : [a0, b1, a1, a0, b0, b1];
+        for (const p of tri) { P.push(p[0], p[1], p[2]); N.push(nAx, nv, nAz); C.push(col[0], col[1], col[2]); }
+    }
+}
+
+function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[]) {
+    const total = S[S.length - 1].s;
+    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
+    const r = rank(e);
+    let i = 0;
+    for (let d = SLEEPER_GAP / 2; d < total; d += SLEEPER_GAP) {
+        while (i < S.length - 2 && S[i + 1].s < d) i++;
+        const a = S[i], b = S[i + 1];
+        const f = (d - a.s) / (b.s - a.s || 1);
+        const x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f;
+        if (!inTile(x, z)) continue;
+        const y = a.y + (b.y - a.y) * f + SLEEPER_TOP;
+        const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f;
+        // where tracks overlap (turnouts) the more important track keeps its sleepers, made long
+        const other = nearestTrack(x, z, 2.9, (o) => o === e);
+        let len = 1, shift = 0;
+        if (other) {
+            const wins = rank(other.e) > r || (rank(other.e) === r && other.e.id > e.id);
+            if (!wins && other.d < 1.5) continue;
+            if (wins) {
+                len = (2.6 + other.d) / 2.6;
+                // shift towards the other track along the sleeper (local x = right normal)
+                const nx = tz, nz = -tx;
+                shift = ((other.x - x) * nx + (other.z - z) * nz) > 0 ? other.d / 2 : -other.d / 2;
+            }
+        }
+        const yaw = Math.atan2(tx, tz); // local z along the track, x across
+        q.setFromAxisAngle(up, yaw);
+        const nx = tz, nz = -tx;
+        const ox = shift ? nx * shift : 0, oz = shift ? nz * shift : 0;
+        out.push(m.compose(p.set(x + ox, y, z + oz), q, sc.set(len, 1, 1)).clone());
+    }
+}

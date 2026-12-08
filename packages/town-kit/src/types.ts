@@ -1,0 +1,31 @@
+// Shapes of the generated data in town/tiles/<id>/tile.gen.json (written by tools/pipeline).
+export type XZ = [number, number];
+
+export type GenBuilding = {
+  id: string; kind: string; name?: string; address?: string;
+  footprint: XZ[]; holes?: XZ[][];
+  /** floor level (facade v = 0): highest ground along the footprint; ground: lowest */
+  base: number; ground?: number; height: number; levels: number;
+  roof: { shape: string; height: number; ridge?: number };
+  heightSource: 'osm' | 'levels' | 'default' | 'laser';
+  colour?: string; roofColour?: string; material?: string;
+  rect: number;
+  obb: { cx: number; cz: number; angle: number; len: number; wid: number };
+  area: number;
+};
+
+export type GenTile = {
+  id: string; tx: number; ty: number;
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  terrain: { step: number; n: number; origin: XZ; heights: number[] }[];
+  areas: { id: string; kind: string; ring: XZ[]; holes?: XZ[][] }[];
+  roads: { edge: string; kind: string; width: number; pts: XZ[]; layer?: number; bridge?: boolean; tunnel?: boolean; surface?: string }[];
+  rails: { way: string; kind: string; pts: XZ[] }[];
+  buildings: GenBuilding[];
+  /** [x, z, scale, hint]; hint = species mix: f/fb/fn forest, t/tb/tn mapped tree, g garden, p park */
+  trees: [number, number, number, string?][];
+  /** a = yaw the front faces (atan2(dx, dz)), h = height (lamps) */
+  props: { id: string; kind: string; p: XZ; a?: number; h?: number }[];
+  /** hedge / fence / wall / retaining_wall / guard_rail polylines, h = height in metres */
+  barriers?: { id: string; kind: string; h: number; pts: XZ[]; type?: string; material?: string }[];
+};

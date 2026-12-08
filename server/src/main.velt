@@ -1,0 +1,26 @@
+// Älmhult game server.
+//   elmhood-server serve [--port 8080] [--host 127.0.0.1]   (containers: --host 0.0.0.0)
+import { ArgParser } from "velt/cli";
+import { args } from "velt/process";
+import { startServer } from "./server";
+
+function parser(): ArgParser {
+  return new ArgParser("elmhood-server", "Multiplayer server for the Älmhult town.")
+    .option("port", { short: "p", default: "8080", help: "Port to serve on" })
+    .option("host", { default: "127.0.0.1", help: "Address to listen on (0.0.0.0: every interface)" })
+    .positional("command", "serve");
+}
+
+async function main() {
+  const opts = parser().parse(args());
+  switch (opts.getOr("command", "")) {
+    case "serve": {
+      const host = opts.getOr("host", "127.0.0.1");
+      const server = await startServer((opts.getInt("port") ?? 8080) as number, host);
+      console.log(`elmhood server on ws://${host}:${server.port}/ws`);
+      break;
+    }
+    default:
+      console.log(parser().help());
+  }
+}

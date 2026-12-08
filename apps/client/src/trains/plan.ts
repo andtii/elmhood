@@ -1,0 +1,157 @@
+// From a timetable entry to "where is the train at time t": a route over the track graph and a
+// kinematic profile along it. Everything is a pure function of the timetable and the (server)
+// clock, so every client computes the same positions.
+//
+//   stopping train  approaches at line speed, brakes at DEC m/s² to stop with its head at the
+//                   platform's far end (or centred when longer than the platform) on the
+//                   announced track, waits until the (estimated) departure, accelerates away
+//   passing train   runs through at line speed, passing the station at the announced time
+//   terminating     arrives and waits; a train that starts here later on the same track within
+//                   90 min is the same set: it reverses out. Otherwise it vanishes after 8 min.
+//   originating     appears standing 8 min before departure (unless paired as above)
+import type { TrainCall } from '@elmhood/protocol';
+import { at, line, project, type Line } from '../world/rail/railData.ts';
+import { route, stopOn, stationOn } from './route.ts';
+import { consist, type Car } from './consist.ts';
+
+type Profile = { V: number; acc: number; dec: number; vPass: number };
+const PROFILE: Record<string, Profile> = {
+    oresund: { V: 44, acc: 0.8, dec: 0.7, vPass: 44 },
+    pagatag: { V: 39, acc: 0.9, dec: 0.7, vPass: 39 },
+    krosatag: { V: 39, acc: 0.9, dec: 0.7, vPass: 39 },
+    regional: { V: 39, acc: 0.8, dec: 0.7, vPass: 39 },
+    sj: { V: 50, acc: 0.45, dec: 0.7, vPass: 55 },
+    freight: { V: 25, acc: 0.15, dec: 0.4, vPass: 25 },
+};
+
+/** Distance covered from standstill (or to standstill) in tau seconds. */
+function dist(tau: number, V: number, a: number) {
+    const T = V / a;
+    return tau <= T ? 0.5 * a * tau * tau : (V * V) / (2 * a) + V * (tau - T);
+}
+function speed(tau: number, V: number, a: number) {
+    return Math.min(V, a * tau);
+}
+
+type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number };
+
+export type Plan = {
+    call: TrainCall; cars: Car[]; length: number;
+    phases: Phase[];
+    /** time window in which the train exists anywhere on the routes */
+    t0: number; t1: number;
+};
+
+export type Pose = { line: Line; head: number; v: number; flipped: boolean };
+
+const MIN = 60000;
+const pick = (...v: (number | undefined)[]) => v.find((x) => x != null && x > 0);
+
+export function makePlans(calls: TrainCall[]): Plan[] {
+    const plans: Plan[] = [];
+    const used = new Set<string>();
+    // pair terminating + originating runs on the same track (the set turns back)
+    const pairs = new Map<string, TrainCall>();
+    for (const c of calls) {
+        if (c.canceled || c.pass || c.dep != null || c.arr == null) continue;
+        const ta = pick(c.arrAct, c.arrEst, c.arr)!;
+        const o = calls.find((d) => !d.canceled && !used.has(d.id) && d.arr == null && d.dep != null && d.track === c.track && c.track !== ''
+            && pick(d.depAct, d.depEst, d.dep)! > ta && pick(d.depAct, d.depEst, d.dep)! - ta < 90 * MIN && d.kind === c.kind);
+        if (o) { pairs.set(c.id, o); used.add(o.id); }
+    }
+    for (const c of calls) {
+        if (c.canceled || used.has(c.id)) continue;
+        const p = plan(c, pairs.get(c.id));
+        if (p) plans.push(p);
+    }
+    return plans;
+}
+
+function plan(c: TrainCall, back?: TrainCall): Plan | null {
+    const pr = PROFILE[c.kind] ?? PROFILE.regional;
+    const cars = consist(c);
+    const len = cars.length ? cars[cars.length - 1].offset + cars[cars.length - 1].len : 60;
+    const dir = c.dir === 'N' || c.dir === 'S' ? c.dir : (parseInt(c.ident, 10) % 2 === 0 ? 'N' : 'S');
+    const track = c.track || (dir === 'N' ? '2' : '1');
+    const phases: Phase[] = [];
+
+    if (c.pass) {
+        const l = route(dir, '', 'through');
+        const tp = pick(c.arrAct, c.depAct, c.arrEst, c.depEst, c.arr, c.dep);
+        if (!l || tp == null) return null;
+        const sRef = stationOn(l), V = pr.vPass;
+        const from = tp - ((sRef + 100) / V) * 1000, to = tp + ((l.len - sRef + len + 100) / V) * 1000;
+        phases.push({ line: l, from, to, head: (t) => sRef + (V * (t - tp)) / 1000, v: () => V });
+        return { call: c, cars, length: len, phases, t0: from, t1: to };
+    }
+
+    const ta = pick(c.arrAct, c.arrEst, c.arr);
+    let td = pick(c.depAct, c.depEst, c.dep);
+    if (back) td = pick(back.depAct, back.depEst, back.dep);
+    if (ta != null && td != null && td < ta + 40000) td = ta + 40000;
+
+    // arriving part (and leaving in the same direction when the route continues)
+    const through = ta != null && td != null && !back ? route(dir, track, 'through') : null;
+    const inLine = through ?? (ta != null ? route(dir, track, 'in') : null);
+    let standLine: Line | null = null, standHead = 0;
+    if (inLine && ta != null) {
+        const S = stopOn(inLine, track, len) ?? stationOn(inLine) + len / 2;
+        standLine = inLine; standHead = S;
+        const from = ta - (approachTime(S, pr) * 1000);
+        phases.push({ line: inLine, from, to: ta, head: (t) => S - dist((ta - t) / 1000, pr.V, pr.dec), v: (t) => speed((ta - t) / 1000, pr.V, pr.dec) });
+        if (through && td != null) {
+            phases.push({ line: inLine, from: ta, to: td, head: () => S, v: () => 0 });
+            const end = td + leaveTime(inLine.len - S + len, pr) * 1000;
+            phases.push({ line: inLine, from: td, to: end, head: (t) => S + dist((t - td) / 1000, pr.V, pr.acc), v: (t) => speed((t - td) / 1000, pr.V, pr.acc) });
+            return { call: c, cars, length: len, phases, t0: phases[0].from, t1: end };
+        }
+    }
+    // leaving: originating, or reversing out after terminating
+    const outDir = back ? (back.dir === 'N' || back.dir === 'S' ? back.dir : dir === 'N' ? 'S' : 'N') : dir;
+    const outLine = td != null ? route(outDir, track, 'out') : null;
+    if (standLine && ta != null) {
+        const until = td != null && outLine ? td : ta + 8 * MIN;
+        phases.push({ line: standLine, from: ta, to: until, head: () => standHead, v: () => 0 });
+    }
+    if (outLine && td != null) {
+        let S: number;
+        if (standLine) {
+            // the same physical set: its old tail becomes the new head
+            const tail = at(standLine, standHead - len, { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 });
+            const head = at(standLine, standHead, { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 });
+            S = Math.max(project(outLine, tail.x, tail.z).s, project(outLine, head.x, head.z).s);
+        } else {
+            S = stopOn(outLine, track, len) ?? stationOn(outLine) + len / 2;
+            phases.push({ line: outLine, from: td - 8 * MIN, to: td, head: () => S, v: () => 0 });
+        }
+        const end = td + leaveTime(outLine.len - S + len, pr) * 1000;
+        phases.push({ line: outLine, from: td, to: end, head: (t) => S + dist((t - td) / 1000, pr.V, pr.acc), v: (t) => speed((t - td) / 1000, pr.V, pr.acc) });
+    }
+    if (!phases.length) return null;
+    phases.sort((a, b) => a.from - b.from);
+    return { call: c, cars, length: len, phases, t0: phases[0].from, t1: phases[phases.length - 1].to };
+}
+
+/** Seconds to cover distance S ending at standstill (or from it). */
+function approachTime(S: number, p: Profile) {
+    const D = (p.V * p.V) / (2 * p.dec);
+    return S <= D ? Math.sqrt((2 * S) / p.dec) : p.V / p.dec + (S - D) / p.V;
+}
+function leaveTime(S: number, p: Profile) {
+    const D = (p.V * p.V) / (2 * p.acc);
+    return S <= D ? Math.sqrt((2 * S) / p.acc) : p.V / p.acc + (S - D) / p.V;
+}
+
+/** Where the train is at t (ms), or null when it is not on the modelled tracks. */
+export function poseAt(p: Plan, t: number, out: Pose): Pose | null {
+    if (t < p.t0 || t > p.t1) return null;
+    for (const ph of p.phases) {
+        if (t >= ph.from && t <= ph.to) {
+            out.line = ph.line; out.head = ph.head(t); out.v = ph.v(t); out.flipped = false;
+            return out;
+        }
+    }
+    return null;
+}
+
+export { line };

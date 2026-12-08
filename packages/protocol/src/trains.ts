@@ -1,0 +1,43 @@
+// Train timetable for Älmhult station, served by the game server over HTTP (GET /trains) and
+// turned into moving trains by every client the same way (deterministic: timetable + server
+// clock), so all players see the same train at the same place without streaming positions.
+//
+// Mirrored in server/src/protocol.velt (TrainCall / TrainBoard): keep both in step.
+
+/** HTTP path on the game server (same host and port as the WebSocket). */
+export const TRAINS_PATH = '/trains';
+
+/** Which procedural train model to draw. */
+export type TrainKind = 'oresund' | 'sj' | 'pagatag' | 'krosatag' | 'regional' | 'freight';
+
+/** One train calling at (or passing) Älmhult. Times are epoch milliseconds. */
+export type TrainCall = {
+  id: string;            // unique per run: ident + scheduled date
+  ident: string;         // advertised train number, e.g. "1049"
+  kind: TrainKind;
+  product: string;       // shown to people: "Öresundståg", "SJ Snabbtåg", "Godståg" ...
+  operator: string;
+  from: string;          // origin station name
+  to: string;            // destination station name
+  dir: string;           // 'N' (towards Alvesta / Stockholm) or 'S' (towards Hässleholm / Malmö)
+  track: string;         // track at Älmhult as announced ("1", "2", "3", ...); "" unknown
+  arr?: number;          // advertised arrival
+  arrEst?: number;       // estimated arrival (delays)
+  arrAct?: number;       // actual arrival (once it happened)
+  dep?: number;          // advertised departure
+  depEst?: number;
+  depAct?: number;
+  pass?: boolean;        // passes without stopping (then arr/dep hold the passing time)
+  canceled?: boolean;
+  cars?: number;         // vehicles / units if known
+  info?: string;         // deviation text, e.g. "Inställt", "Spårändrat"
+};
+
+export type TrainBoard = {
+  source: string;        // 'live' (Trafikverket) or 'sample' (made-up pattern, no API key)
+  station: string;       // "Älmhult"
+  now: number;           // server clock when sent (epoch ms): clients sync to it
+  updated: number;       // when the timetable was last fetched / made
+  note: string;          // human-readable status ("Trafikverket open API", "sample: set TRAFIKVERKET_API_KEY", errors)
+  trains: TrainCall[];
+};

@@ -1,0 +1,15 @@
+.trains-hint { position: absolute; top: 58px; right: 10px; background: #0005; padding: 3px 8px; border-radius: 6px; font-size: 12px; opacity: 0.85; }
+.trains { position: absolute; top: 58px; right: 10px; width: 470px; background: #0a1a2ee6; border-radius: 8px; padding: 8px 10px 6px; font-size: 13px; text-shadow: none; }
+.trains-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.trains-head b { font-size: 14px; letter-spacing: 0.02em; }
+.trains .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.05em; }
+.trains .tag.live { background: #2e9b4f; }
+.trains .tag.sample { background: #b9771f; }
+.trains table { width: 100%; border-collapse: collapse; }
+.trains th { text-align: left; font-weight: 600; font-size: 11px; color: #9fb3c8; padding: 2px 4px; border-bottom: 1px solid #ffffff22; }
+.trains td { padding: 3px 4px; border-bottom: 1px solid #ffffff10; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.trains td:first-child { font-variant-numeric: tabular-nums; color: #ffd75e; font-weight: 600; }
+.trains .late { color: #ff9b6a; }
+.trains tr.cancel td { text-decoration: line-through; color: #ff7a7a; }
+.trains .muted { color: #9fb3c8; }
+.trains-foot { font-size: 10px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

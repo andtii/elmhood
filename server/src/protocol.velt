@@ -1,0 +1,66 @@
+// Wire protocol: one JSON object per WebSocket text message.
+// Mirror of packages/protocol/src/messages.ts: keep both in step.
+
+export const PROTOCOL_VERSION: i64 = 1;
+export const TICK_HZ: i64 = 15;
+
+/** What a client reports about the entity it controls (kind: player | vehicle | npc). */
+export type EntityState = {
+  kind: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  anim: string;
+};
+
+export type Entity = {
+  id: i64;
+  name: string;
+  kind: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  anim: string;
+};
+
+export type ClientMessage =
+  | { type: "hello"; name: string; version: i64 }
+  | { type: "state"; state: EntityState }
+  | { type: "teleport"; state: EntityState }
+  | { type: "bye" };
+
+export type ServerMessage =
+  | { type: "welcome"; id: i64; tickHz: i64 }
+  | { type: "snapshot"; t: number; entities: Entity[] }
+  | { type: "error"; message: string };
+
+/** A message that is not valid JSON or not part of the protocol. */
+export class ProtocolError extends Error {}
+
+export function decodeClient(text: string): ClientMessage {
+  try {
+    return JSON.parse<ClientMessage>(text);
+  } catch (e) {
+    throw new ProtocolError(e.message.clone());
+  }
+}
+
+export function decodeServer(text: string): ServerMessage {
+  try {
+    return JSON.parse<ServerMessage>(text);
+  } catch (e) {
+    throw new ProtocolError(e.message.clone());
+  }
+}
+
+// Train timetable (GET /trains): the types are compiled straight from the TypeScript protocol
+// package, so there is nothing to mirror by hand.
+export type { TrainCall, TrainBoard, TrainKind } from "../../packages/protocol/src/trains";

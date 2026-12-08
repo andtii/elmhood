@@ -1,0 +1,19 @@
+{
+  "name": "pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node src/fetch.ts",
+    "build-tile": "node src/build.ts",
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@elmhood/protocol": "workspace:*",
+    "geotiff": "^3.0.5",
+    "proj4": "^2.23.0"
+  },
+  "devDependencies": {
+    "@types/proj4": "^2.19.0"
+  }
+}

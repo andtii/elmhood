@@ -1,0 +1,125 @@
+// Who is in the town and where. Plain synchronous state kept behind a Mutex by the server;
+// methods return errors as values because they run inside `Mutex.with` callbacks.
+//
+// Interest management: each client only receives entities within INTEREST tiles of itself
+// (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
+import { WebSocket } from "velt/net/websocket";
+import { EntityState, Entity } from "./protocol";
+import { Tile, tileOf, tileDistance } from "./grid";
+
+const MAX_NAME: usize = 20;
+const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
+export const INTEREST: i64 = 1;
+
+type Member = {
+  name: string;
+  socket: WebSocket;
+  hasState: bool;
+  state: EntityState;
+  at: number; // ms timestamp of the last accepted state
+  lastTeleport: number;
+  tile: Tile;
+};
+
+/** One outgoing snapshot: who to send it to and what they can see. */
+export type Outgoing = { socket: WebSocket; entities: Entity[] };
+
+function finite(v: number): bool {
+  return v == v && v < 1e7 && v > -1e7;
+}
+
+export class World {
+  private members: Map<i64, Member> = new Map<i64, Member>();
+
+  join(id: i64, name: string, socket: WebSocket): string | null {
+    const clean = name.trim();
+    if (clean === "" || clean.length > MAX_NAME) {
+      return `name must be 1-${MAX_NAME} characters`;
+    }
+    if (this.members.has(id)) {
+      return "already joined";
+    }
+    this.members.set(id, {
+      name: clean,
+      socket,
+      hasState: false,
+      state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
+      at: 0,
+      lastTeleport: -10000,
+      tile: { tx: 0, ty: 0 },
+    });
+    return null;
+  }
+
+  leave(id: i64): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return null;
+    }
+    const name = m.name.clone();
+    this.members.delete(id);
+    return name;
+  }
+
+  has(id: i64): bool {
+    return this.members.has(id);
+  }
+
+  count(): i64 {
+    return this.members.size as i64;
+  }
+
+  /** Accepts a state update unless it is malformed or moves impossibly fast. */
+  update(id: i64, s: EntityState, now: number, teleport: bool): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    if (!(finite(s.x) && finite(s.y) && finite(s.z) && finite(s.yaw) && finite(s.vx) && finite(s.vy) && finite(s.vz))) {
+      return "bad numbers";
+    }
+    if (s.kind != "player" && s.kind != "vehicle") {
+      return "clients control players or vehicles";
+    }
+    if (teleport) {
+      if (now - m.lastTeleport < 1000) {
+        return "teleporting too often";
+      }
+      m.lastTeleport = now;
+    } else if (m.hasState) {
+      const dt = (now - m.at) / 1000;
+      const d = Math.hypot(s.x - m.state.x, s.y - m.state.y, s.z - m.state.z);
+      if (dt > 0 && d > MAX_SPEED * dt + 2) {
+        return "moved too fast";
+      }
+    }
+    m.state = s;
+    m.hasState = true;
+    m.at = now;
+    m.tile = tileOf(s.x, s.z);
+    return null;
+  }
+
+  /** One snapshot per positioned client, each with the entities in its interest area. */
+  snapshots(): Outgoing[] {
+    const out: Outgoing[] = [];
+    for (const [id, m] of this.members) {
+      if (!m.hasState) {
+        continue;
+      }
+      const seen: Entity[] = [];
+      for (const [oid, o] of this.members) {
+        if (!o.hasState || tileDistance(m.tile, o.tile) > INTEREST) {
+          continue;
+        }
+        const s = o.state;
+        seen.push({
+          id: oid, name: o.name.clone(), kind: s.kind.clone(),
+          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(),
+        });
+      }
+      out.push({ socket: m.socket, entities: seen });
+    }
+    return out;
+  }
+}

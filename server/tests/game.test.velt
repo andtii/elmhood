@@ -1,0 +1,99 @@
+// Two clients on a real server (port 0 = any free port): they see each other when close,
+// and stop seeing each other when one walks more than a tile away.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { delay } from "velt/time";
+
+async function hello(ws: WebSocket, name: string) {
+  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+}
+
+async function at(ws: WebSocket, x: number, z: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+// Reads messages until a snapshot arrives; returns how many entities it had.
+async function nextSnapshotSize(ws: WebSocket): Promise<i64> {
+  let i = 0;
+  while (i < 50) {
+    const m = await ws.receive();
+    if (m == null) {
+      return -1;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot") {
+      return msg.entities.length as i64;
+    }
+    i++;
+  }
+  return -2;
+}
+
+export async function test_interest_area() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await at(ann, 10, -10);
+  await at(bo, 20, -20);
+  // drain until both are visible to ann
+  let n = await nextSnapshotSize(ann);
+  let tries = 0;
+  while (n < 2 && tries < 20) {
+    n = await nextSnapshotSize(ann);
+    tries++;
+  }
+  assertEq(n, 2);
+
+  // bo walks (slowly enough to pass the speed check) two tiles east
+  await delay(1000);
+  await at(bo, 120, -20);
+  await delay(1000);
+  await at(bo, 260, -20);
+  await delay(1000);
+  await at(bo, 400, -20);
+  await delay(1000);
+  await at(bo, 540, -20);
+  tries = 0;
+  n = await nextSnapshotSize(ann);
+  while (n != 1 && tries < 300) {
+    n = await nextSnapshotSize(ann);
+    tries++;
+  }
+  assertEq(n, 1);
+
+  await ann.close();
+  await bo.close();
+  server.close();
+}
+
+export async function test_teleport_skips_speed_check() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await at(ann, 0, 0);
+  await ann.send(JSON.stringify({ type: "teleport", state: { kind: "player", x: 900, y: 140, z: -900, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  // a normal step from the new place must be accepted (no "moved too fast" error)
+  await delay(200);
+  await at(ann, 901, -900);
+  let errors = 0;
+  let i = 0;
+  while (i < 10) {
+    const m = await ann.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "error") {
+      errors++;
+    }
+    i++;
+  }
+  assertEq(errors, 0);
+  await ann.close();
+  server.close();
+}

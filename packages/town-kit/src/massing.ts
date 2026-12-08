@@ -1,0 +1,212 @@
+// Generated building massing: walls from the footprint, plus a roof by shape.
+// Hand-detailed buildings (town/tiles/<id>/buildings/<osmId>/building.tsx) can call these too
+// and add facade elements on top.
+import { Color, ShapeUtils, Vector2 } from 'three';
+import { MeshBuilder, type V3, type FacadeVertex } from './mesh-builder.ts';
+import type { GenBuilding, XZ } from './types.ts';
+import { wallColour, roofColour } from './palette.ts';
+import { FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
+
+const SINK = 0.6;      // walls start below ground so slopes never show a gap
+const OVERHANG = 0.35; // pitched roofs stick out past the walls
+
+function ringArea(r: XZ[]) {
+  let a = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
+  return a / 2;
+}
+
+/** Facade parameters for walls drawn by the building shader (createBuildingMaterial). */
+export type WallFacade = {
+  style: number;
+  /** y of the building base (facade v = 0, floor of the ground level) */
+  base: number;
+  /** storey height in metres */
+  levelHeight: number;
+  /** wall height above base (top of the facade) */
+  wallTop: number;
+  /** 0..1 per-building variation */
+  seed: number;
+  /** index of the ring edge with the front door (-1 / undefined: none) */
+  doorEdge?: number;
+  /** door position along that edge as a fraction of its length (default 0.5) */
+  doorAt?: number;
+};
+
+export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, colour: Color, inward = false, facade?: WallFacade) {
+  const s = Math.sign(ringArea(ring)) * (inward ? -1 : 1);
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+    const dx = bx - ax, dz = bz - az;
+    // For a positive-area ring (x right, z down-screen), outward is (dz, -dx).
+    const out: V3 = [dz * s, 0, -dx * s];
+    if (!facade) {
+      m.quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], colour, out);
+      continue;
+    }
+    const f = facade, len = Math.hypot(dx, dz);
+    const door = f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
+    const fv = (u: number, y: number): FacadeVertex => [u, y - f.base, len, door, f.style, f.levelHeight, f.wallTop, f.seed];
+    m.quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], colour, out,
+      fv(0, y0), fv(len, y0), fv(len, y1), fv(0, y1));
+  }
+}
+
+export function addFlatRoof(m: MeshBuilder, ring: XZ[], holes: XZ[][], y: number, colour: Color) {
+  const contour = ring.map(([x, z]) => new Vector2(x, z));
+  const hs = holes.map((h) => h.map(([x, z]) => new Vector2(x, z)));
+  const all = [...contour, ...hs.flat()];
+  for (const [a, b, c] of ShapeUtils.triangulateShape(contour, hs))
+    m.tri([all[a].x, y, all[a].y], [all[b].x, y, all[b].y], [all[c].x, y, all[c].y], colour, [0, 1, 0]);
+}
+
+/**
+ * Gabled (hipFrac = 0) or hipped (hipFrac > 0) roof over the oriented bounding box.
+ * With `facade`, gable ends get the wall cladding (and a small attic window on houses).
+ */
+export function addBoxRoof(m: MeshBuilder, b: GenBuilding, y: number, roof: Color, gable: Color, hipped: boolean, facade?: WallFacade) {
+  const { cx, cz, angle, len, wid } = b.obb;
+  const h = b.roof.height;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const L = len / 2 + OVERHANG, W = wid / 2 + OVERHANG;
+  const at = (u: number, v: number, yy: number): V3 => [cx + u * c - v * s, yy, cz + u * s + v * c];
+  const dir = (u: number, v: number, yy: number): V3 => [u * c - v * s, yy, u * s + v * c];
+  // eaves drop a little with the overhang so slopes stay continuous
+  const ye = y - (OVERHANG * h) / (wid / 2);
+  const hip = hipped ? Math.min(wid / 2, len / 2) : 0;
+  const r1 = at(-L + hip, 0, y + h), r2 = at(L - hip, 0, y + h);
+  const e = [at(-L, -W, ye), at(L, -W, ye), at(L, W, ye), at(-L, W, ye)];
+  m.quad(e[0], e[1], r2, r1, roof, dir(0, -1, 1));
+  m.quad(e[2], e[3], r1, r2, roof, dir(0, 1, 1));
+  if (hipped) {
+    m.tri(e[1], e[2], r2, roof, dir(1, 0, 1));
+    m.tri(e[3], e[0], r1, roof, dir(-1, 0, 1));
+  } else {
+    // gable ends sit on the wall plane, wall-coloured
+    const g = (u: number) => [at(u * (len / 2), -wid / 2, y), at(u * (len / 2), wid / 2, y), at(u * (len / 2), 0, y + h)] as const;
+    const [a0, a1, a2] = g(-1), [b0, b1, b2] = g(1);
+    if (facade) {
+      // gable: edgeLen < 0 marks "no storey windows", doorU slot carries the roof height
+      const f = facade;
+      const fv = (u: number, yy: number): FacadeVertex => [u, yy - f.base, -wid, h, f.style, f.levelHeight, f.wallTop, f.seed];
+      m.tri(a0, a1, a2, gable, dir(-1, 0, 0), fv(0, y), fv(wid, y), fv(wid / 2, y + h));
+      m.tri(b0, b1, b2, gable, dir(1, 0, 0), fv(0, y), fv(wid, y), fv(wid / 2, y + h));
+    } else {
+      m.tri(a0, a1, a2, gable, dir(-1, 0, 0));
+      m.tri(b0, b1, b2, gable, dir(1, 0, 0));
+    }
+  }
+  // soffit (underside) so the overhang is not see-through from below
+  m.quad(e[0], e[1], e[2], e[3], gable.clone().multiplyScalar(0.6), [0, -1, 0]);
+}
+
+export function addPyramidRoof(m: MeshBuilder, ring: XZ[], y: number, h: number, colour: Color) {
+  let cx = 0, cz = 0;
+  for (const [x, z] of ring) { cx += x; cz += z; }
+  cx /= ring.length; cz /= ring.length;
+  const apex: V3 = [cx, y + h, cz];
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+    const mx = (ax + bx) / 2 - cx, mz = (az + bz) / 2 - cz;
+    m.tri([ax, y, az], [bx, y, bz], apex, colour, [mx, 1, mz]);
+  }
+}
+
+/** Options for addBuilding; all optional. */
+export type BuildingOptions = {
+  /** facade style override (FacadeStyle); 0 / false draws plain walls */
+  style?: number | false;
+  wallColour?: Color;
+  roofColour?: Color;
+  /** a point on the nearest street: the front door goes on the wall facing it */
+  street?: XZ;
+  /** explicit front-door edge index into the footprint (-1: no door) */
+  doorEdge?: number;
+  /** door position along the door edge, 0..1 (default: deterministic 0.35..0.65) */
+  doorAt?: number;
+  /** storey height override */
+  levelHeight?: number;
+  /** skip the roof (e.g. a hand-made one is added instead) */
+  noRoof?: boolean;
+  /** how far walls extend below base (default 0.6) */
+  sink?: number;
+};
+
+/** The WallFacade addBuilding would use for `b` (handy for hand-detailed buildings). */
+export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): WallFacade | undefined {
+  const style = opts.style === false ? 0 : opts.style ?? facadeStyle(b);
+  if (!style) return undefined;
+  const seed = buildingSeed(b.id);
+  const levels = facadeLevels(b, style);
+  return {
+    style, base: b.base, seed, wallTop: b.height,
+    levelHeight: opts.levelHeight ?? b.height / levels,
+    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, opts.street),
+    doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
+  };
+}
+
+const CANOPY_KINDS = new Set(['roof', 'carport']);
+const POST = new Color('#26282a');
+
+/**
+ * Open canopy (building=roof / carport): a thin dark slab at the building height on slim posts
+ * along the footprint perimeter. No walls, so players can walk underneath.
+ */
+export function addCanopy(m: MeshBuilder, b: GenBuilding, colour: Color, sink = SINK) {
+  const ring = b.footprint, holes = b.holes ?? [];
+  const yTop = b.base + b.height, yBot = yTop - 0.18;
+  // slab: top, underside and edge strips
+  addFlatRoof(m, ring, holes, yTop, colour);
+  const contour = ring.map(([x, z]) => new Vector2(x, z));
+  const hs = holes.map((h) => h.map(([x, z]) => new Vector2(x, z)));
+  const all = [...contour, ...hs.flat()];
+  for (const [a, bb, c] of ShapeUtils.triangulateShape(contour, hs))
+    m.tri([all[a].x, yBot, all[a].y], [all[bb].x, yBot, all[bb].y], [all[c].x, yBot, all[c].y], colour, [0, -1, 0]);
+  addWalls(m, ring, yBot, yTop, colour);
+  for (const h of holes) addWalls(m, h, yBot, yTop, colour, true);
+  // posts: at the corners and every ~3.5 m, inset a little towards the centroid
+  let cx = 0, cz = 0;
+  for (const [x, z] of ring) { cx += x; cz += z; }
+  cx /= ring.length; cz /= ring.length;
+  const r = 0.06, y0 = (b.ground ?? b.base) - sink;
+  const post = (x: number, z: number) => {
+    const dx = cx - x, dz = cz - z, d = Math.hypot(dx, dz) || 1, k = Math.min(0.2, d / 2) / d;
+    const px = x + dx * k, pz = z + dz * k;
+    addWalls(m, [[px - r, pz - r], [px + r, pz - r], [px + r, pz + r], [px - r, pz + r]], y0, yBot, POST);
+  };
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+    const len = Math.hypot(bx - ax, bz - az);
+    const n = Math.max(1, Math.round(len / 3.5));
+    if (len < 0.8) continue; // tiny jog: the neighbouring corner post covers it
+    for (let j = 0; j < n; j++) post(ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n);
+  }
+}
+
+/** Walls + roof for one generated building, appended to `m`. */
+export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions = {}) {
+  const wall = opts.wallColour ?? wallColour(b);
+  const roof = opts.roofColour ?? roofColour(b);
+  const sink = opts.sink ?? SINK;
+  if (CANOPY_KINDS.has(b.kind)) return addCanopy(m, b, opts.roofColour ?? roofColour({ ...b, roof: { ...b.roof, shape: 'flat' } }).multiplyScalar(0.7), sink);
+  const y0 = (b.ground ?? b.base) - sink, y1 = b.base + b.height;
+  const fac = buildingFacade(b, opts);
+  addWalls(m, b.footprint, y0, y1, wall, false, fac);
+  const inner = fac && { ...fac, doorEdge: -1 };
+  for (const h of b.holes ?? []) addWalls(m, h, y0, y1, wall, true, inner);
+  if (opts.noRoof) return;
+  const shape = b.roof.shape;
+  const boxy = b.rect >= 0.72 && b.roof.height > 0;
+  if ((shape === 'gabled' || shape === 'gambrel' || shape === 'saltbox' || shape === 'mansard' || shape === 'half-hipped') && boxy) {
+    addFlatRoof(m, b.footprint, b.holes ?? [], y1, wall); // ceiling plate under the roof
+    addBoxRoof(m, b, y1, roof, wall, false, fac);
+  } else if ((shape === 'hipped' || shape === 'mansard') && boxy) {
+    addFlatRoof(m, b.footprint, b.holes ?? [], y1, wall);
+    addBoxRoof(m, b, y1, roof, wall, true, fac);
+  } else if (shape === 'pyramidal' && b.roof.height > 0) {
+    addPyramidRoof(m, b.footprint, y1, b.roof.height, roof);
+  } else {
+    addFlatRoof(m, b.footprint, b.holes ?? [], y1, roof);
+  }
+}

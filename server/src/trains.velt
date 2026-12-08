@@ -1,0 +1,382 @@
+// Älmhult's train timetable, published to clients as JSON on GET /trains (see
+// packages/protocol/src/trains.ts). Clients turn it into moving trains themselves, all in the
+// same way, from the timetable and the server clock (`now` in the reply).
+//
+// Live data: Trafikverket's open API (https://api.trafikinfo.trafikverket.se), object type
+// TrainAnnouncement at location "Äh" (Älmhult), fetched every 60 s for now-40 min .. now+3 h.
+// It needs a free API key: set TRAFIKVERKET_API_KEY in the environment, or put the line
+// `TRAFIKVERKET_API_KEY=...` in server/.env (git-ignored). Without a key, or while the API
+// fails, the board falls back to the made-up sample pattern (packages/protocol/src/trainSample.ts)
+// and says so in `source` / `note`.
+import { readFile, exists } from "velt/fs";
+import { delay } from "velt/time";
+import { TrainCall, TrainBoard, TrainKind } from "./protocol";
+import { sampleTrains } from "../../packages/protocol/src/trainSample";
+
+const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
+const STATION = "Älmhult";
+const SIGNATURE = "Äh";
+const LAT = 56.5509;          // Älmhult; destinations north of it -> northbound
+const REFRESH_MS: number = 60000;
+
+// ---- Trafikverket response shapes (only the fields we ask for) ----
+type TvCode = { Code?: string; Description?: string };
+type TvLoc = { LocationName: string; Priority?: number; Order?: number };
+export type TvAnn = {
+  ActivityType: string;
+  Advertised?: bool;
+  AdvertisedTimeAtLocation: string;
+  AdvertisedTrainIdent: string;
+  Canceled?: bool;
+  EstimatedTimeAtLocation?: string;
+  TimeAtLocation?: string;
+  TrackAtLocation?: string;
+  FromLocation?: TvLoc[];
+  ToLocation?: TvLoc[];
+  ProductInformation?: TvCode[];
+  Operator?: string;
+  InformationOwner?: string;
+  TypeOfTraffic?: TvCode[];
+  Deviation?: TvCode[];
+  ScheduledDepartureDateTime?: string;
+};
+type TvGeo = { WGS84?: string };
+type TvStation = { LocationSignature: string; AdvertisedLocationName?: string; Geometry?: TvGeo };
+type TvError = { MESSAGE?: string; SOURCE?: string };
+type TvResult = { TrainAnnouncement?: TvAnn[]; TrainStation?: TvStation[]; ERROR?: TvError };
+type TvBody = { RESULT: TvResult[] };
+type TvResponse = { RESPONSE: TvBody };
+
+/** A station: display name and latitude (0 when unknown). */
+export type Station = { name: string; lat: number };
+
+let board: TrainBoard = { source: "sample", station: STATION, now: 0, updated: 0, note: "starting", trains: [] };
+let stations: Map<string, Station> = new Map<string, Station>();
+
+/** The board as sent to a client, stamped with the server clock. */
+export function currentBoard(): TrainBoard {
+  const now = Date.now();
+  if (board.source != "live" && now - board.updated > REFRESH_MS) {
+    board = sampleBoard(now, board.note);
+  }
+  const b = board.clone();
+  b.now = now;
+  return b;
+}
+
+export function sampleBoard(now: number, note: string): TrainBoard {
+  return { source: "sample", station: STATION, now, updated: now, note, trains: sampleTrains(now) };
+}
+
+/** The API key from TRAFIKVERKET_API_KEY or a `.env` file (cwd, or server/.env from the repo root). */
+async function apiKey(): Promise<string> {
+  const env = process.env.TRAFIKVERKET_API_KEY;
+  if (env != null && env.trim() != "") {
+    return env.trim();
+  }
+  for (const path of [".env", "server/.env"]) {
+    if (await exists(path)) {
+      try {
+        const text = await readFile(path);
+        for (const line of text.split("\n")) {
+          const l = line.trim();
+          if (l.startsWith("TRAFIKVERKET_API_KEY=")) {
+            return l.slice(21).trim().replaceAll("\"", "");
+          }
+        }
+      } catch (e) {
+        continue;
+      }
+    }
+  }
+  return "";
+}
+
+function xmlEscape(s: string): string {
+  return s.replaceAll("&", "&amp;").replaceAll("\"", "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+export function announcementQuery(key: string): string {
+  return `<REQUEST>
+  <LOGIN authenticationkey="${xmlEscape(key)}"/>
+  <QUERY objecttype="TrainAnnouncement" schemaversion="1.9" orderby="AdvertisedTimeAtLocation">
+    <FILTER>
+      <AND>
+        <EQ name="LocationSignature" value="${SIGNATURE}"/>
+        <GT name="AdvertisedTimeAtLocation" value="$dateadd(-00:40:00)"/>
+        <LT name="AdvertisedTimeAtLocation" value="$dateadd(03:00:00)"/>
+      </AND>
+    </FILTER>
+    <INCLUDE>ActivityType</INCLUDE>
+    <INCLUDE>Advertised</INCLUDE>
+    <INCLUDE>AdvertisedTimeAtLocation</INCLUDE>
+    <INCLUDE>AdvertisedTrainIdent</INCLUDE>
+    <INCLUDE>Canceled</INCLUDE>
+    <INCLUDE>EstimatedTimeAtLocation</INCLUDE>
+    <INCLUDE>TimeAtLocation</INCLUDE>
+    <INCLUDE>TrackAtLocation</INCLUDE>
+    <INCLUDE>FromLocation</INCLUDE>
+    <INCLUDE>ToLocation</INCLUDE>
+    <INCLUDE>ProductInformation</INCLUDE>
+    <INCLUDE>Operator</INCLUDE>
+    <INCLUDE>InformationOwner</INCLUDE>
+    <INCLUDE>TypeOfTraffic</INCLUDE>
+    <INCLUDE>Deviation</INCLUDE>
+    <INCLUDE>ScheduledDepartureDateTime</INCLUDE>
+  </QUERY>
+</REQUEST>`;
+}
+
+function stationQuery(key: string): string {
+  return `<REQUEST>
+  <LOGIN authenticationkey="${xmlEscape(key)}"/>
+  <QUERY objecttype="TrainStation" schemaversion="1.4">
+    <INCLUDE>LocationSignature</INCLUDE>
+    <INCLUDE>AdvertisedLocationName</INCLUDE>
+    <INCLUDE>Geometry.WGS84</INCLUDE>
+  </QUERY>
+</REQUEST>`;
+}
+
+async function post(xml: string): Promise<TvResult> {
+  const res = await fetch(API, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: xml });
+  const text = await res.text();
+  let parsed: TvResponse;
+  try {
+    parsed = JSON.parse<TvResponse>(text);
+  } catch (e) {
+    throw new Error(`Trafikverket ${res.status}: ${text.slice(0, 200)}`);
+  }
+  if (parsed.RESPONSE.RESULT.length == 0) {
+    throw new Error(`Trafikverket ${res.status}: empty result`);
+  }
+  const r = parsed.RESPONSE.RESULT[0];
+  if (r.ERROR != null) {
+    throw new Error(`Trafikverket ${res.status}: ${r.ERROR.MESSAGE ?? "error"}`);
+  }
+  if (!res.ok) {
+    throw new Error(`Trafikverket ${res.status}`);
+  }
+  return r;
+}
+
+/** "POINT (14.1369 56.5509)" -> 56.5509 */
+export function latOf(wkt: string): number {
+  const open = wkt.indexOf("(");
+  const close = wkt.indexOf(")");
+  if (open < 0 || close < open) {
+    return 0;
+  }
+  const parts = wkt.slice(open + 1, close).trim().split(" ");
+  if (parts.length < 2) {
+    return 0;
+  }
+  const v = parseFloat(parts[1]);
+  return v == v ? v : 0;
+}
+
+function stationName(sig: string): string {
+  const s = stations.get(sig);
+  return s == null ? sig : s.name;
+}
+
+function stationLat(sig: string): number {
+  const s = stations.get(sig);
+  return s == null ? 0 : s.lat;
+}
+
+function firstCode(xs: TvCode[] | undefined): string {
+  if (xs == null) {
+    return "";
+  }
+  for (const x of xs) {
+    const d = x.Description ?? "";
+    if (d != "") {
+      return d;
+    }
+  }
+  return "";
+}
+
+/** The last location of a list (by Order / Priority as Trafikverket sends them). */
+function lastLoc(xs: TvLoc[] | undefined): string {
+  if (xs == null || xs.length == 0) {
+    return "";
+  }
+  return xs[xs.length - 1].LocationName;
+}
+
+function firstLoc(xs: TvLoc[] | undefined): string {
+  if (xs == null || xs.length == 0) {
+    return "";
+  }
+  return xs[0].LocationName;
+}
+
+function ms(s: string | undefined): number {
+  if (s == null || s == "") {
+    return 0;
+  }
+  const v = Date.parse(s);
+  return v == v ? v : 0;
+}
+
+/** Which model to draw, from the product / operator Trafikverket gives. */
+export function kindOf(product: string, operator: string, advertised: bool): TrainKind {
+  const p = product.toLowerCase();
+  const o = operator.toLowerCase();
+  if (p.includes("öresund")) {
+    return "oresund";
+  }
+  if (p.includes("påga")) {
+    return "pagatag";
+  }
+  if (p.includes("krösa")) {
+    return "krosatag";
+  }
+  if (p.includes("sj") || o.includes("sj") || p.includes("snabbtåg") || p.includes("intercity") || p.includes("nattåg") || p.includes("snälltåg")) {
+    return "sj";
+  }
+  if (!advertised || p.includes("gods") || o.includes("cargo") || o.includes("hector") || o.includes("tx log")) {
+    return "freight";
+  }
+  return "regional";
+}
+
+/** Merges arrival + departure announcements into one TrainCall per train run. */
+export function buildCalls(anns: TvAnn[], now: number): TrainCall[] {
+  const byId = new Map<string, TrainCall>();
+  const order: string[] = [];
+  for (const a of anns) {
+    const sched = a.ScheduledDepartureDateTime ?? a.AdvertisedTimeAtLocation;
+    const id = `${a.AdvertisedTrainIdent}:${sched.slice(0, 10)}`;
+    let c = byId.get(id);
+    if (c == null) {
+      const advertised = a.Advertised ?? true;
+      const product = firstCode(a.ProductInformation);
+      const operator = a.Operator ?? a.InformationOwner ?? "";
+      const fromSig = firstLoc(a.FromLocation);
+      const toSig = lastLoc(a.ToLocation);
+      const kind = kindOf(product, operator, advertised);
+      // direction: is the destination north of Älmhult? (else the origin south of it)
+      let dir = "";
+      const toLat = stationLat(toSig);
+      const fromLat = stationLat(fromSig);
+      if (toLat != 0 && toSig != SIGNATURE) {
+        dir = toLat > LAT ? "N" : "S";
+      } else if (fromLat != 0) {
+        dir = fromLat > LAT ? "S" : "N";
+      } else {
+        // Swedish convention on the mainline: even train numbers run towards Stockholm
+        const n = parseInt(a.AdvertisedTrainIdent);
+        dir = n == n && n % 2 == 0 ? "N" : "S";
+      }
+      const fresh: TrainCall = {
+        id,
+        ident: a.AdvertisedTrainIdent,
+        kind,
+        product: product != "" ? product : (kind == "freight" ? "Godståg" : "Tåg"),
+        operator,
+        from: fromSig != "" ? stationName(fromSig) : "",
+        to: toSig != "" ? stationName(toSig) : "",
+        dir,
+        track: a.TrackAtLocation ?? "",
+      };
+      byId.set(id, fresh);
+      order.push(id);
+      c = fresh;
+    }
+    if (a.TrackAtLocation != null && a.TrackAtLocation != "") {
+      c.track = a.TrackAtLocation;
+    }
+    if (a.Canceled ?? false) {
+      c.canceled = true;
+    }
+    const dev = firstCode(a.Deviation);
+    if (dev != "") {
+      c.info = dev;
+    }
+    const adv = ms(a.AdvertisedTimeAtLocation);
+    const est = ms(a.EstimatedTimeAtLocation);
+    const act = ms(a.TimeAtLocation);
+    if (a.ActivityType == "Ankomst") {
+      c.arr = adv;
+      if (est > 0) {
+        c.arrEst = est;
+      }
+      if (act > 0) {
+        c.arrAct = act;
+      }
+    } else {
+      c.dep = adv;
+      if (est > 0) {
+        c.depEst = est;
+      }
+      if (act > 0) {
+        c.depAct = act;
+      }
+    }
+  }
+  const out: TrainCall[] = [];
+  for (const id of order) {
+    const c = byId.get(id);
+    if (c == null) {
+      continue;
+    }
+    // technical (non-advertised) calls with no dwell are passages
+    if (c.kind == "freight" && c.arr != null && c.dep != null && (c.dep ?? 0) - (c.arr ?? 0) < 60000) {
+      c.pass = true;
+    }
+    if (c.arr == null && c.dep == null) {
+      continue;
+    }
+    out.push(c);
+  }
+  void now;
+  return out;
+}
+
+async function loadStations(key: string) {
+  const r = await post(stationQuery(key));
+  const list = r.TrainStation ?? [];
+  const m = new Map<string, Station>();
+  for (const s of list) {
+    const geo = s.Geometry;
+    const lat = geo == null ? 0 : latOf(geo.WGS84 ?? "");
+    m.set(s.LocationSignature, { name: s.AdvertisedLocationName ?? s.LocationSignature, lat });
+  }
+  stations = m;
+  console.log(`trains: ${m.size} stations from Trafikverket`);
+}
+
+async function refresh(key: string) {
+  const now = Date.now();
+  if (key == "") {
+    board = sampleBoard(now, "sample timetable: no TRAFIKVERKET_API_KEY set on the server");
+    return;
+  }
+  try {
+    if (stations.size == 0) {
+      await loadStations(key);
+    }
+    const r = await post(announcementQuery(key));
+    const calls = buildCalls(r.TrainAnnouncement ?? [], now);
+    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains: calls };
+  } catch (e) {
+    console.log(`trains: live timetable failed: ${e.message}`);
+    // keep a recent live board for a while; then fall back to the sample
+    if (board.source != "live" || now - board.updated > 10 * 60000) {
+      board = sampleBoard(now, `sample timetable: Trafikverket failed (${e.message})`);
+    }
+  }
+}
+
+/** Fetches the timetable now and then every REFRESH_MS, forever. */
+export async function trainLoop() {
+  const key = await apiKey();
+  console.log(key == "" ? "trains: no TRAFIKVERKET_API_KEY: serving a sample timetable" : "trains: live timetable from Trafikverket");
+  while (true) {
+    await refresh(key);
+    await delay(REFRESH_MS);
+  }
+}

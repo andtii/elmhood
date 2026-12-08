@@ -1,0 +1,347 @@
+// The railway: OSM railway=rail ways -> a track graph with a smoothed longitudinal profile
+// (town/rail.gen.json), plus a terrain grading function that cuts / fills the ground along the
+// track bed so the rails sit on a level formation instead of every DEM bump.
+//
+// - Each railway=rail way is ONE track (Södra stambanan is mapped as two parallel ways).
+// - Graph nodes: way ends, nodes shared by several ways (switches, junctions), tagged switches
+//   and buffer stops. Tracks leaving the extent (grid area + EXTENT_PAD) are cut at its border;
+//   the cut nodes on main tracks are "portals" where trains enter and leave.
+// - Track numbers: the way's name / railway:track_ref when it is a number ("3", "4", "20"...);
+//   otherwise an un-numbered track running along a platform with ref P gets number P, unless a
+//   track already has that number (Älmhult: the east main track along platform 1 -> "1", the
+//   west main track along the island platform 2 -> "2"; tracks 3 and 4 are tagged).
+// - Heights (y = top of rail, metres RH2000): ground sampled every 5 m along each track, a
+//   lower envelope (the DEM is a surface model: trees and buildings stick up), then a ~300 m
+//   smoothing window. Tracks near the longest main track take its profile so parallel tracks,
+//   switches and crossovers agree exactly.
+import type { OsmData, XZ } from './osm.ts';
+import { pointInRing } from './osm.ts';
+import type { Dem } from './dem.ts';
+import type { Rect } from './clip.ts';
+
+export type RailNode = { id: string; x: number; y: number; z: number; kind?: string; ref?: string };
+export type RailEdge = {
+  id: string; way: string; from: string; to: string;
+  kind: string; track?: string; electrified: boolean; maxspeed?: number; line?: string;
+  len: number; pts: [number, number, number][];
+};
+export type RailStop = { platform: string; tracks: string[]; a: XZ; b: XZ };
+export type RailPortal = { node: string; side: 'N' | 'S'; edge: string };
+export type RailNet = {
+  nodes: RailNode[]; edges: RailEdge[]; stops: RailStop[]; portals: RailPortal[];
+  /** Graded terrain height at (x, z), given the natural height h. */
+  grade(x: number, z: number, h: number): number;
+  /** Distance to the nearest track centreline (Infinity beyond 40 m). */
+  distance(x: number, z: number): number;
+};
+
+export const EXTENT_PAD = 400;           // metres beyond the grid area that tracks are kept
+const RAIL_ABOVE_GROUND = 0.65;          // top of rail above the (enveloped, smoothed) ground
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+type Piece = { way: string; tags: Record<string, string>; ids: string[]; pos: XZ[]; y: number[] };
+
+export function buildRailNet(osm: OsmData, dem: Dem, area: Rect): RailNet {
+  const E: Rect = { minX: area.minX - EXTENT_PAD, maxX: area.maxX + EXTENT_PAD, minZ: area.minZ - EXTENT_PAD, maxZ: area.maxZ + EXTENT_PAD };
+  const inside = (p: XZ) => p[0] >= E.minX && p[0] <= E.maxX && p[1] >= E.minZ && p[1] <= E.maxZ;
+  const ways = osm.ways.filter((w) => w.tags.railway === 'rail').sort((a, b) => (a.id < b.id ? -1 : 1));
+
+  // 1. pieces of ways inside the extent, cut at its border
+  const pieces: Piece[] = [];
+  for (const w of ways) {
+    const ids = w.nodes.filter((n) => osm.nodePos.has(n));
+    let cur: { ids: string[]; pos: XZ[] } | null = null;
+    let cut = 0;
+    const flush = () => { if (cur && cur.ids.length > 1) pieces.push({ way: w.id, tags: w.tags, ids: cur.ids, pos: cur.pos, y: [] }); cur = null; };
+    for (let i = 0; i < ids.length; i++) {
+      const p = osm.nodePos.get(ids[i])!;
+      const prev = i > 0 ? osm.nodePos.get(ids[i - 1])! : null;
+      if (inside(p)) {
+        if (!cur) {
+          cur = { ids: [], pos: [] };
+          if (prev) { cur.ids.push(`b${w.id.slice(1)}_${cut++}`); cur.pos.push(borderPoint(prev, p, E)); }
+        }
+        cur.ids.push(`n${ids[i]}`); cur.pos.push(p);
+      } else if (cur) {
+        cur.ids.push(`b${w.id.slice(1)}_${cut++}`); cur.pos.push(borderPoint(cur.pos[cur.pos.length - 1], p, E));
+        flush();
+      }
+    }
+    flush();
+  }
+
+  // 2. heights per piece: enveloped + smoothed ground, then pulled to the reference main track
+  const own = pieces.map((pc) => ownProfile(pc.pos, dem));
+  const mainLen = (pc: Piece) => (pc.tags.usage === 'main' && !pc.tags.service ? polyLen(pc.pos) : 0);
+  const refIdx = pieces.reduce((best, pc, i) => (mainLen(pc) > mainLen(pieces[best]) ? i : best), 0);
+  const ref = pieces[refIdx], refY = own[refIdx];
+  const refIndex = new SegIndex(ref.pos.map((p, i) => [p[0], refY[i], p[1]] as [number, number, number]));
+  pieces.forEach((pc, k) => {
+    pc.y = pc.pos.map((p, i) => {
+      if (k === refIdx) return refY[i];
+      const n = refIndex.nearest(p[0], p[1], 70);
+      if (!n) return own[k][i];
+      const w = smoothstep((n.d - 25) / 40);
+      return n.y * (1 - w) + own[k][i] * w;
+    });
+  });
+  // make shared nodes agree: average, then ramp each piece onto the node height
+  const nodeY = new Map<string, number[]>();
+  for (const pc of pieces) pc.ids.forEach((id, i) => { if (!nodeY.has(id)) nodeY.set(id, []); nodeY.get(id)!.push(pc.y[i]); });
+  const avg = new Map([...nodeY].map(([id, v]) => [id, v.reduce((a, b) => a + b, 0) / v.length]));
+  for (const pc of pieces) {
+    const cum = cumLen(pc.pos);
+    const fixes = pc.ids.map((id, i) => ({ i, d: (nodeY.get(id)!.length > 1 ? avg.get(id)! - pc.y[i] : 0) })).filter((f) => Math.abs(f.d) > 1e-6);
+    for (const f of fixes) for (let i = 0; i < pc.y.length; i++) {
+      const dist = Math.abs(cum[i] - cum[f.i]);
+      if (dist < 150) pc.y[i] += f.d * (1 - smoothstep(dist / 150));
+    }
+    pc.ids.forEach((id, i) => { if (nodeY.get(id)!.length > 1) pc.y[i] = avg.get(id)!; });
+  }
+
+  // 3. graph: split pieces at junctions / switches / buffer stops
+  const tagged = new Map<string, { kind: string; ref?: string }>();
+  for (const p of osm.points) {
+    const k = p.tags.railway;
+    if (k === 'switch' || k === 'buffer_stop' || k === 'railway_crossing') tagged.set(p.id, { kind: k, ref: p.tags.ref });
+  }
+  const uses = new Map<string, number>();
+  for (const pc of pieces) pc.ids.forEach((id, i) => uses.set(id, (uses.get(id) ?? 0) + (i === 0 || i === pc.ids.length - 1 ? 2 : 1)));
+  const nodes = new Map<string, RailNode>();
+  const edges: RailEdge[] = [];
+  const nodeAt = (pc: Piece, i: number) => {
+    const id = pc.ids[i];
+    if (!nodes.has(id)) {
+      const n: RailNode = { id, x: r2(pc.pos[i][0]), y: r2(pc.y[i]), z: r2(pc.pos[i][1]) };
+      const t = tagged.get(id);
+      if (t) { n.kind = t.kind; if (t.ref) n.ref = t.ref; } else if (id.startsWith('b')) n.kind = 'border';
+      nodes.set(id, n);
+    }
+    return nodes.get(id)!;
+  };
+  for (const pc of pieces) {
+    let start = 0, k = 0;
+    for (let i = 1; i < pc.ids.length; i++) {
+      const id = pc.ids[i];
+      if (i < pc.ids.length - 1 && (uses.get(id) ?? 0) < 2 && !tagged.has(id)) continue;
+      const a = nodeAt(pc, start), b = nodeAt(pc, i);
+      const pts = densify(pc.pos.slice(start, i + 1), pc.y.slice(start, i + 1), 12);
+      const t = pc.tags;
+      const kind = t.service ?? (t.usage === 'industrial' ? 'industrial' : t.usage === 'branch' ? 'branch' : t.usage === 'main' ? 'main' : 'other');
+      const e: RailEdge = {
+        id: `${pc.way}:${k++}`, way: pc.way, from: a.id, to: b.id, kind,
+        electrified: t.electrified === 'contact_line' || (!t.electrified && !!t.voltage),
+        len: r2(polyLen(pts.map((p) => [p[0], p[2]] as XZ))), pts,
+      };
+      const num = trackNumber(t);
+      if (num) e.track = num;
+      const ms = parseFloat(t.maxspeed ?? '');
+      if (Number.isFinite(ms)) e.maxspeed = ms;
+      if (t.name && !num) e.line = t.name;
+      edges.push(e);
+      start = i;
+    }
+  }
+  edges.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  // 4. platforms: stops and track numbers for un-numbered tracks along them
+  const platforms = osm.areas.filter((a) => a.tags.railway === 'platform' && a.tags.ref)
+    .sort((a, b) => (a.tags.ref < b.tags.ref ? -1 : 1));
+  const stops: RailStop[] = [];
+  for (const pl of platforms) {
+    const ring = pl.outer;
+    const along = edges.filter((e) => edgeAlongRing(e, ring));
+    const taken = new Set(edges.map((e) => e.track).filter(Boolean));
+    const ref = pl.tags.ref;
+    const unnumbered = along.filter((e) => !e.track);
+    if (unnumbered.length && !taken.has(ref)) for (const e of unnumbered) e.track = ref;
+    const tracks = [...new Set(along.map((e) => e.track).filter((t): t is string => !!t))].sort();
+    if (!tracks.length) continue;
+    const [a, b] = platformEnds(ring);
+    stops.push({ platform: ref, tracks, a: [r2(a[0]), r2(a[1])], b: [r2(b[0]), r2(b[1])] });
+  }
+
+  // 5. portals: border nodes on main tracks
+  const portals: RailPortal[] = [];
+  for (const e of edges) {
+    if (e.kind !== 'main') continue;
+    for (const id of [e.from, e.to]) {
+      const n = nodes.get(id)!;
+      if (n.kind !== 'border') continue;
+      portals.push({ node: id, side: n.z < 0 ? 'N' : 'S', edge: e.id });
+    }
+  }
+
+  // 6. terrain grading
+  const all = new SegIndex([]);
+  for (const e of edges) all.addLine(e.pts);
+  const crossings = osm.points.filter((p) => p.tags.railway === 'level_crossing' || p.tags.railway === 'crossing').map((p) => p.p);
+  const platRings = platforms.map((p) => p.outer).concat(osm.areas.filter((a) => a.tags.railway === 'platform' && !a.tags.ref).map((a) => a.outer));
+  const grade = (x: number, z: number, h: number) => {
+    const n = all.nearest(x, z, 40);
+    if (!n) return h;
+    const g = bed(n, x, z, h);
+    // level crossings: the road surface meets the rail head
+    for (const c of crossings) {
+      const dc = Math.hypot(c[0] - x, c[1] - z);
+      if (dc < 10) return (n.y - 0.03) * (1 - smoothstep((dc - 5) / 5)) + g * smoothstep((dc - 5) / 5);
+    }
+    return g;
+  };
+  const bed = (n: { d: number; y: number }, x: number, z: number, h: number) => {
+    const R = n.y;
+    if (n.d < 16 && platRings.some((r) => pointInRing([x, z], r) || ringDist([x, z], r) < 1.5)) return R - 0.25;
+    if (n.d <= 2.2) return R - 0.25;
+    if (n.d <= 3.2) return R - 0.25 - 0.55 * ((n.d - 2.2) / 1.0);
+    const foot = R - 0.8;
+    const L = Math.min(25, Math.max(4, Math.abs(h - foot) * 2));
+    if (n.d >= 3.2 + L) return h;
+    const u = smoothstep((n.d - 3.2) / L);
+    return foot * (1 - u) + h * u;
+  };
+  const distance = (x: number, z: number) => all.nearest(x, z, 40)?.d ?? Infinity;
+
+  const nodeList = [...nodes.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { nodes: nodeList, edges, stops, portals, grade, distance };
+}
+
+function trackNumber(t: Record<string, string>): string | undefined {
+  const v = t['railway:track_ref'] ?? t.ref ?? t.name;
+  return v && /^\d{1,3}[a-z]?$/.test(v) ? v : undefined;
+}
+
+/** True when the track runs along the platform edge for at least 30 m. */
+function edgeAlongRing(e: RailEdge, ring: XZ[]): boolean {
+  let run = 0;
+  const P = densify(e.pts.map((p) => [p[0], p[2]] as XZ), e.pts.map((p) => p[1]), 3);
+  for (let i = 1; i < P.length; i++) {
+    const p: XZ = [P[i][0], P[i][2]];
+    const d = ringDist(p, ring);
+    if (d < 3.6 && !pointInRing(p, ring)) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]);
+  }
+  return run >= 30;
+}
+
+/** The two ends of an elongated platform polygon (the farthest pair of its vertices). */
+function platformEnds(ring: XZ[]): [XZ, XZ] {
+  let best: [XZ, XZ] = [ring[0], ring[0]], bd = -1;
+  for (let i = 0; i < ring.length; i++) for (let j = i + 1; j < ring.length; j++) {
+    const d = Math.hypot(ring[i][0] - ring[j][0], ring[i][1] - ring[j][1]);
+    if (d > bd) { bd = d; best = [ring[i], ring[j]]; }
+  }
+  // south end first (larger z)
+  return best[0][1] >= best[1][1] ? best : [best[1], best[0]];
+}
+
+function ringDist(p: XZ, ring: XZ[]): number {
+  let best = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) best = Math.min(best, segDist(p, ring[j], ring[i]).d);
+  return best;
+}
+
+function segDist(p: XZ, a: XZ, c: XZ) {
+  const dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1;
+  const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L));
+  return { d: Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dz), u };
+}
+
+function borderPoint(a: XZ, b: XZ, E: Rect): XZ {
+  // a is inside, b outside (or the other way round): the crossing on the rectangle
+  let t = 1;
+  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const ins = (p: XZ) => p[0] >= E.minX && p[0] <= E.maxX && p[1] >= E.minZ && p[1] <= E.maxZ;
+  const [p, ddx, ddz] = ins(a) ? [a, dx, dz] : [b, -dx, -dz];
+  if (ddx > 0) t = Math.min(t, (E.maxX - p[0]) / ddx);
+  if (ddx < 0) t = Math.min(t, (E.minX - p[0]) / ddx);
+  if (ddz > 0) t = Math.min(t, (E.maxZ - p[1]) / ddz);
+  if (ddz < 0) t = Math.min(t, (E.minZ - p[1]) / ddz);
+  return [r2(p[0] + ddx * t), r2(p[1] + ddz * t)];
+}
+
+const smoothstep = (u: number) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
+
+function cumLen(P: XZ[]) {
+  const c = [0];
+  for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  return c;
+}
+const polyLen = (P: XZ[]) => cumLen(P)[P.length - 1] ?? 0;
+
+/** Rail-top profile along a polyline, at its vertices. */
+function ownProfile(P: XZ[], dem: Dem): number[] {
+  const cum = cumLen(P), total = cum[cum.length - 1];
+  const step = 5, n = Math.max(2, Math.ceil(total / step) + 1);
+  const at = (s: number): XZ => {
+    let i = 0;
+    while (i < P.length - 2 && cum[i + 1] < s) i++;
+    const f = (s - cum[i]) / (cum[i + 1] - cum[i] || 1);
+    return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f];
+  };
+  const g: number[] = [];
+  for (let k = 0; k < n; k++) { const p = at((k / (n - 1)) * total); g.push(dem.height(p[0], p[1])); }
+  const ds = total / (n - 1 || 1);
+  let s = rolling(g, Math.round(20 / ds), Math.min);
+  const w = Math.max(1, Math.round(Math.min(150, total / 3) / ds));
+  for (let pass = 0; pass < 3; pass++) s = boxMean(s, w);
+  return cum.map((c) => {
+    const f = (c / (total || 1)) * (n - 1), i = Math.min(n - 2, Math.floor(f)), t = f - i;
+    return s[i] * (1 - t) + s[i + 1] * t + RAIL_ABOVE_GROUND;
+  });
+}
+
+function rolling(a: number[], r: number, fn: (...v: number[]) => number) {
+  return a.map((_, i) => fn(...a.slice(Math.max(0, i - r), Math.min(a.length, i + r + 1))));
+}
+function boxMean(a: number[], r: number) {
+  const out: number[] = [];
+  for (let i = 0; i < a.length; i++) {
+    let s = 0, n = 0;
+    for (let k = Math.max(0, i - r); k <= Math.min(a.length - 1, i + r); k++) { s += a[k]; n++; }
+    out.push(s / n);
+  }
+  return out;
+}
+
+/** Inserts points so no segment is longer than `max` metres (straight lines, heights linear). */
+function densify(P: XZ[], Y: number[], max: number): [number, number, number][] {
+  const out: [number, number, number][] = [[r2(P[0][0]), r2(Y[0]), r2(P[0][1])]];
+  for (let i = 1; i < P.length; i++) {
+    const L = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    const n = Math.max(1, Math.ceil(L / max));
+    for (let k = 1; k <= n; k++) {
+      const f = k / n;
+      out.push([r2(P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f), r2(Y[i - 1] + (Y[i] - Y[i - 1]) * f), r2(P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f)]);
+    }
+  }
+  return out;
+}
+
+/** Segments [x, y, z] in a 32 m hash grid: nearest point (distance + interpolated y). */
+class SegIndex {
+  private cells = new Map<string, [number, number, number, number, number, number][]>();
+  constructor(line: [number, number, number][]) { if (line.length > 1) this.addLine(line); }
+  addLine(line: [number, number, number][]) {
+    for (let i = 0; i + 1 < line.length; i++) {
+      const a = line[i], b = line[i + 1];
+      const s: [number, number, number, number, number, number] = [a[0], a[1], a[2], b[0], b[1], b[2]];
+      const x0 = Math.floor(Math.min(a[0], b[0]) / 32), x1 = Math.floor(Math.max(a[0], b[0]) / 32);
+      const z0 = Math.floor(Math.min(a[2], b[2]) / 32), z1 = Math.floor(Math.max(a[2], b[2]) / 32);
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+        const k = `${x},${z}`;
+        if (!this.cells.has(k)) this.cells.set(k, []);
+        this.cells.get(k)!.push(s);
+      }
+    }
+  }
+  nearest(x: number, z: number, max: number): { d: number; y: number } | null {
+    let best: { d: number; y: number } | null = null;
+    const r = Math.ceil(max / 32), cx = Math.floor(x / 32), cz = Math.floor(z / 32);
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      for (const s of this.cells.get(`${cx + i},${cz + j}`) ?? []) {
+        const { d, u } = segDist([x, z], [s[0], s[2]], [s[3], s[5]]);
+        if (d <= max && (!best || d < best.d)) best = { d, y: s[1] + (s[4] - s[1]) * u };
+      }
+    }
+    return best;
+  }
+}

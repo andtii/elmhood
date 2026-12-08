@@ -1,0 +1,93 @@
+// WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
+// so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
+// when packets are late (matters once cars move fast).
+import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type ServerMessage } from '@elmhood/protocol';
+import { SERVER_URL } from '../config.ts';
+import { hud, me, travel } from '../state.ts';
+
+export const INTERP_DELAY = 100; // ms
+
+type Sample = { t: number; e: Entity };
+export const remotes = new Map<number, { name: string; kind: string; samples: Sample[]; lastSeen: number }>();
+
+let ws: WebSocket | null = null;
+let myId = -1;
+let sendTimer: number | undefined;
+let retry = 1000;
+
+export function connect(name: string) {
+    ws = new WebSocket(SERVER_URL);
+    ws.onopen = () => {
+        retry = 1000;
+        hud.connected = true;
+        send({ type: 'hello', name, version: PROTOCOL_VERSION });
+        clearInterval(sendTimer);
+        sendTimer = window.setInterval(sendState, 1000 / TICK_HZ);
+    };
+    ws.onmessage = (ev) => onMessage(JSON.parse(ev.data) as ServerMessage);
+    ws.onclose = () => {
+        hud.connected = false;
+        clearInterval(sendTimer);
+        remotes.clear();
+        hud.players = 0;
+        setTimeout(() => connect(name), retry);
+        retry = Math.min(retry * 2, 15000);
+    };
+}
+
+function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+function sendState() {
+    if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
+    const p = me.position, v = me.velocity;
+    const type = travel.arrived ? 'teleport' : 'state';
+    travel.arrived = false;
+    send({ type, state: {
+        kind: 'player', x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(me.yaw),
+        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim,
+    } });
+}
+
+function onMessage(m: ServerMessage) {
+    const now = performance.now();
+    switch (m.type) {
+        case 'welcome': myId = m.id; break;
+        case 'error': console.warn('server:', m.message); break;
+        case 'snapshot': {
+            const seen = new Set<number>();
+            for (const e of m.entities) {
+                if (e.id === myId) continue;
+                seen.add(e.id);
+                let r = remotes.get(e.id);
+                if (!r) remotes.set(e.id, (r = { name: e.name, kind: e.kind, samples: [], lastSeen: now }));
+                r.samples.push({ t: now, e });
+                if (r.samples.length > 20) r.samples.shift();
+                r.lastSeen = now;
+            }
+            // the snapshot is everything in our interest area: anything missing has left it
+            for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
+            hud.players = remotes.size + 1;
+            break;
+        }
+    }
+}
+
+/** Interpolated pose of a remote entity at render time. */
+export function poseAt(r: { samples: Sample[] }, now: number, out: { x: number; y: number; z: number; yaw: number; anim: string }) {
+    const t = now - INTERP_DELAY;
+    const s = r.samples;
+    let i = s.length - 1;
+    while (i > 0 && s[i - 1].t > t) i--;
+    const b = s[i], a = s[Math.max(0, i - 1)];
+    if (t >= b.t || a === b) { // late: extrapolate from the newest sample (capped)
+        const dt = Math.min((t - b.t) / 1000, 0.25);
+        out.x = b.e.x + b.e.vx * Math.max(dt, 0); out.y = b.e.y + b.e.vy * Math.max(dt, 0); out.z = b.e.z + b.e.vz * Math.max(dt, 0);
+        out.yaw = b.e.yaw; out.anim = b.e.anim; return out;
+    }
+    const u = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
+    out.x = a.e.x + (b.e.x - a.e.x) * u; out.y = a.e.y + (b.e.y - a.e.y) * u; out.z = a.e.z + (b.e.z - a.e.z) * u;
+    let dy = b.e.yaw - a.e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    out.yaw = a.e.yaw + dy * u; out.anim = b.e.anim;
+    return out;
+}
