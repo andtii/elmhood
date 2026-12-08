@@ -42,9 +42,12 @@ git fetch origin && git rebase origin/main
 pnpm check:scope && pnpm test
 git push -u origin tile/+0_+0
 gh pr create --base main --fill
-#    -> CI runs: lane scope, pnpm test, typecheck, client build, server velt test. Fix until green.
+#    -> CI runs: lane scope, pnpm test, typecheck, client build, server velt test.
 
-# 4. after the pull request is merged: remove the worktree and release the claim
+# 4. stay with the pull request until it is merged: watch it and act on every line
+pnpm pr:watch                                # exits 0 once merged (see "Roles" below)
+
+# 5. after the pull request is merged: remove the worktree and release the claim
 cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitted or unpushed
 ```
 
@@ -58,6 +61,45 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 | `pnpm claim <lane> --note "text"` | Add a line to your claim's `Notes:` (pipeline problems, requests to other lanes) |
 | `pnpm claim --list` | Who owns what |
 | `pnpm wt ports` | This checkout's dev ports |
+| `pnpm pr:watch [--pr <n>]` | Follow your pull request: one line per CI result, conflict, comment, review; exits when merged |
+| `pnpm pr:watch --all` | Every open pull request (maintainer) |
+| `pnpm release [<pr>...]` | Merge ready pull requests, wait for CI on main, deploy, check the live site (maintainer) |
+
+### Roles: one maintainer, many contributors
+
+**Contributors** (every agent working in a lane) own their pull request from the first push until
+it is merged. Nobody else fixes it for you.
+
+- Open the pull request as soon as the work is reviewable (a draft while it isn't: `gh pr create
+  --draft`, then `gh pr ready`). Say in the body what changed and how you checked it in the game.
+- Run `pnpm pr:watch` (a background job or a second terminal) and react to each line it prints:
+
+  | Line | What you do |
+  |---|---|
+  | `CI_FAILED … failing: <jobs>` | `gh pr checks` / `gh run view --log-failed`, fix, push |
+  | `CONFLICT` or `BEHIND` | `git fetch origin && git rebase origin/main`, rerun the tests, `git push --force-with-lease` |
+  | `COMMENT` / `REVIEW` | Read it (`gh pr view --comments`), do what it asks or answer why not, push |
+  | `READY` | Nothing: the maintainer merges and deploys it. Keep watching |
+  | `MERGED` | The watch exits. Step 5: `pnpm wt remove <lane>` |
+  | `CLOSED` | Ask the maintainer why before doing anything else |
+
+- Never merge, never push to `main`, never deploy, and never touch another contributor's branch or
+  pull request (comment on it instead).
+- Don't stop with a pull request that is red, conflicting or has an unanswered comment. If you have
+  to stop, say so on the pull request and leave your claim's notes up to date.
+
+**The maintainer** (exactly one, named by the human) keeps `main` moving and the site live:
+
+- Runs `pnpm pr:watch --all` all the time. A `READY` pull request (not a draft, CI `ok` green,
+  mergeable) is merged with `pnpm release <n>` without waiting to be asked: squash merge, CI on the
+  new `main`, deploy, check that the live client is the new build and `/health` answers. A deploy
+  that changes `server/` restarts the game server by itself.
+- On `CONFLICT` it asks the author to rebase (a comment on the pull request); on `CI_FAILED` it
+  checks the author is on it. It doesn't fix contributors' branches unless the human asks.
+- Keeps lanes apart: settles claim collisions, assigns core areas, and passes cross-lane requests
+  from claim notes to the lane that owns them.
+- Is the only one who merges, deploys and restarts the server, and the only one besides the human who
+  may release someone else's claim (after asking them).
 
 **Running things side by side.** Each worktree has its own ports: the main checkout uses client
 5180 / server 8080, a worktree in slot *n* uses 5180+*n* / 8080+*n* (see `.worktree.json`).
@@ -144,6 +186,7 @@ export default component<TileLayerProps>((ctx) => {
 - [ ] `pnpm dev` loads the tile with no console errors, and frame rate is no worse than with the generated tile.
 - [ ] `pnpm test` and `pnpm check:scope` pass, the branch is rebased on `origin/main`, and the pull request's CI is green.
 - [ ] Pipeline problems you found (wrong footprint, height or missing building) are in your claim's notes for a core agent (`pnpm claim <id> --note "…"`).
+- [ ] You watched the pull request (`pnpm pr:watch`) and answered every failure, conflict and comment until it was merged.
 - [ ] After merge: `pnpm wt remove <id>` (removes the worktree and releases the claim).
 
 ## 8. Useful commands
@@ -159,6 +202,7 @@ export default component<TileLayerProps>((ctx) => {
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town |
 | `pnpm check:scope` | Check that this branch only touches its lane |
+| `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
 
 ## 9. Railway and trains (core area `rail`)
 
