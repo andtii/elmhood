@@ -8,9 +8,9 @@ import { buildFigure } from './figure.ts';
 import { makeFigureAnimator, type Expression } from './animate.ts';
 import type { CharacterLook } from './look.ts';
 
-export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0): Avatar {
+export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false): Avatar & { top: number } {
     const g = new Group();
-    const fig = buildFigure(look);
+    const fig = buildFigure(look, child);
     g.add(fig.mesh);
     const anim = makeFigureAnimator(fig.bones, fig.dims, fig.mesh, seed);
     anim.update(0, 0, 'idle');
@@ -28,6 +28,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0): 
     };
     return {
         group: g,
+        top: fig.dims.top,
         update,
         dispose: () => {
             fig.mesh.geometry.dispose();
