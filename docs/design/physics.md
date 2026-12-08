@@ -1,0 +1,128 @@
+# Physics in Elmhood
+
+Lane `core:physics`. Status: stage (a) in progress.
+
+## Where it is today
+
+- `App.tsx` wraps the world in `<Physics>` (@sigx/three-rapier, Rapier 0.21). Nothing uses its
+  `<RigidBody>`; the world has only fixed colliders.
+- Tiles add fixed trimesh colliders (`Tile.tsx` / `tileMeshes.ts`): terrain (with cuts for
+  underpasses), roads/kerbs/platforms/bridges, buildings, barriers (hedges, fences, walls),
+  street furniture and rail. They are removed with the tile.
+- The player is a free capsule collider moved by Rapier's kinematic character controller (KCC)
+  **in `useFrame` with the render delta**, with its own gravity (20 m/s²), no horizontal
+  momentum (velocity = input × speed), a constant `vy = -1` when grounded, and a reset when it
+  falls 5 m under the terrain.
+- Trains and deer are pure functions of the server clock; they have no colliders.
+- @sigx's `useFixedUpdate` keeps one accumulator per subscriber, so with several substeps in a
+  frame all world steps run before all player steps: they do not interleave.
+
+## Simulation loop
+
+One fixed 60 Hz loop owned by `physics/loop.ts` (the `<Physics>` component is `paused` so it
+never steps by itself). Each tick, in order:
+
+1. **pre**: kinematic bodies get their next pose (trains: their pose at sim time `T + step`).
+2. `world.step()` (dynamic props, kinematic trains).
+3. **post**: the player moves (KCC) against the world as it now is; props owned by us are read
+   back for the network.
+
+`simTime` advances by exactly one step per tick and is kept within 250 ms of `serverNow()`
+(beyond that it snaps). Rendering interpolates between the last two ticks with the loop's
+`alpha`; trains are drawn at the same interpolated sim time, so a player standing on a train
+roof and the train never drift apart. At most 4 substeps per frame (a slow phone slows the
+simulation down instead of spiralling).
+
+## Player
+
+Stays a KCC (it handles steps, slopes and snapping well and is cheap), but the motion becomes a
+pure, tested integrator (`physics/motor.ts`) run per fixed tick:
+
+- real velocity state: ground acceleration 30 m/s² toward the wanted speed, braking 25 m/s²,
+  air control 4 m/s², so you keep momentum off a ledge or a jump;
+- gravity 9.81 m/s² × 1.6 for the player only (game feel: a 0.9 m jump at 5 m/s takes 0.6 s),
+  terminal speed 55 m/s; coyote time 0.1 s and jump buffering 0.12 s;
+- landing: impact speed is measured; above 6 m/s the player is slowed briefly and the camera
+  dips (proportional, capped);
+- slopes: up to 40° walkable; steeper ground (normal from a downward shape cast) is not ground:
+  the player slides down it and cannot jump from it;
+- autostep 0.4 m (kerbs, stairs), snap to ground 0.3 m only while grounded and not jumping;
+- moving ground: a collider registered as a **carrier** (train cars) reports the rigid motion
+  of its last tick; standing on it applies that motion (translation and yaw), and leaving it
+  keeps its velocity. A moving train that overlaps the capsule pushes it out along the contact
+  normal (and along the train's motion), so a train can never pass through you;
+- the fall-through reset stays as a last resort (shouldn't fire any more).
+
+## Trains
+
+`physics/TrainColliders.tsx`: one kinematic body + one cuboid per car within 400 m of the
+player (from the car model's bounding box), pooled, positioned from the same plan code as the
+drawing (`trains/carPose.ts`, shared). Bodies are removed when the car leaves range.
+
+## Dynamic props (stage b)
+
+Balls, bins, crates, traffic cones: cheap shapes (ball, cuboid, cylinder), spawned
+deterministically per tile from `tile.gen.json` (same ids on every client), created and removed
+with the tile, sleeping by default, drawn as one InstancedMesh per kind with interpolation. The
+player pushes them (KCC impulses, character mass 80 kg) and kicks them (a kick impulse when
+running into a ball).
+
+## Multiplayer authority (stage c)
+
+**The client that last touched a body owns it; the server arbitrates and relays.**
+
+- Unowned bodies rest at the server's last state (or their spawn). Any client simulates bodies
+  locally but only the owner's state counts.
+- When your player touches a body, your client starts simulating it at once (prediction) and
+  sends `claim`. The server grants it if the body is unowned, or the owner has held it for at
+  least 300 ms (stops ping-pong), or the owner has been silent for 1 s. A refusal sends you back
+  to interpolating the owner's stream.
+- The owner streams state while the body is awake (up to 15 Hz, nearer bodies first) and one
+  last `sleep` update; then the server releases ownership and keeps that rest state.
+- Owner disconnects or unloads the tile: the server hands each awake body to the nearest other
+  client in its interest area (`own` message), or leaves it at its last state if nobody is near.
+- Joining mid-game: the server keeps the last state of every body that ever moved and sends
+  those in your interest area (3×3 tiles) when they enter it; bodies never moved are at spawn.
+- Validation on the server: sender must be the owner; finite numbers; inside the world bounds;
+  speed ≤ 40 m/s and displacement ≤ 40 m/s × dt + 2 m; seq strictly increasing; ≤ 30 body
+  messages/s per client; ≤ 24 bodies owned per client. The server never simulates.
+- Why: the server stays a relay (no physics engine in Velt), the toucher feels zero latency,
+  and conflicts only happen when two players touch the same thing within 300 ms.
+
+## Wire format and future binary encoding
+
+Encode/decode lives in one module per side: `packages/protocol/src/bodies.ts` (client) and
+`server/src/bodies.velt`; game code never builds JSON for bodies. Every body message is flat:
+
+| field | meaning | range | future quantisation |
+|---|---|---|---|
+| `id` | body id: `((tx+64) << 17 \| (ty+64) << 10 \| k)` | 24 bit | u24 |
+| `owner` | client id (server → client only) | | u16 |
+| `seq` | per-body sequence from its owner | u32, wraps | u16 delta |
+| `x,y,z` | world metres | x ±2 100, z −3 300…2 600, y 0…400 | mm in bounds: 23/23/19 bit |
+| `qx,qy,qz,qw` | rotation | unit | smallest-three, 3×10 bit + 2 |
+| `vx,vy,vz` | m/s | ±40 | cm/s, 13 bit |
+| `wx,wy,wz` | angular rad/s | ±50 | 0.01 rad/s, 14 bit |
+| `sleep` | 0/1 | | 1 bit |
+
+Messages: client → server `claim {id}`, `bodies {list: Body[]}` (owner updates),
+`release {list: Body[]}`; server → client `bodies {list: Body[]}` (with `owner`),
+`own {id, owner}`, `deny {id}`. Receivers drop updates whose `seq` is not newer than the last
+seen for that body (wrap-aware). Rate and priority are the sender's choice (distance to the
+nearest other player); the server relays by interest (tiles), the same as snapshots. A binary
+switch replaces the two codec modules only.
+
+## Performance budget
+
+Per frame on a mid-range phone: physics ≤ 2 ms (world step + KCC + train poses). Static
+colliders are already per-tile trimeshes; dynamic bodies use primitive shapes only, sleep after
+~1 s at rest, and exist only on loaded tiles (≤ 40 per tile, few awake). Trains: ≤ ~40 kinematic
+cuboids near the player. No per-frame allocation in the loop.
+
+## Stages
+
+- (a) fixed-step loop, player motor, carriers, trains as colliders. Tests: motor, carrier
+  maths, sim clock.
+- (b) dynamic props, local only. Tests: spawn determinism, ids.
+- (c) networked props: codec, ownership rules, server relay + validation (velt tests),
+  interpolation; two-client headless check.

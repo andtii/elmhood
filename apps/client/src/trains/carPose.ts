@@ -1,0 +1,50 @@
+// Where each car of a train is at a moment: shared by the drawing (Trains.tsx) and the physics
+// colliders (physics/TrainColliders.tsx), so what you see is what you bump into.
+import { Matrix4, Vector3 } from 'three';
+import { at, type Line } from '../world/rail/railData.ts';
+import { timetable } from './timetable.ts';
+import { makePlans, type Plan } from './plan.ts';
+import type { Car } from './consist.ts';
+
+export type At = { x: number; y: number; z: number; tx: number; tz: number; i: number };
+export const newAt = (): At => ({ x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 });
+
+let plans: Plan[] = [];
+let version = -1;
+
+/** The plans for the current timetable (rebuilt when it changes). */
+export function currentPlans(): Plan[] {
+    if (version !== timetable.version) {
+        version = timetable.version;
+        plans = makePlans(timetable.trains);
+        console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${plans.length} with a route`);
+    }
+    return plans;
+}
+
+const vx = new Vector3(), vy = new Vector3(), vz = new Vector3();
+const up = new Vector3(0, 1, 0);
+
+/** A rigid frame with x along (fx, fy, fz) (reversed when `flip`), y up-ish, at (px, py, pz). */
+export function basis(out: Matrix4, fx: number, fy: number, fz: number, px: number, py: number, pz: number, flip: boolean) {
+    vx.set(fx, fy, fz).normalize();
+    if (flip) vx.negate();
+    vz.crossVectors(vx, up).normalize();
+    vy.crossVectors(vz, vx).normalize();
+    out.makeBasis(vx, vy, vz).setPosition(px, py, pz);
+    return out;
+}
+
+/**
+ * The car's frame (x forward, y up from the top of rail, z across) when the train's head is at
+ * `head` metres along `l`, written to `out`; its bogie points in A and B (at s1, s2). Returns
+ * false when the car is off the line.
+ */
+export function carFrame(l: Line, head: number, car: Car, out: Matrix4, A: At, B: At): { s1: number; s2: number } | null {
+    const sc = head - car.offset - car.len / 2;
+    if (sc + car.len / 2 < 0 || sc - car.len / 2 > l.len) return null;
+    const s1 = sc + car.bogie, s2 = sc - car.bogie;
+    at(l, s1, A, A.i); at(l, s2, B, 0);
+    basis(out, A.x - B.x, A.y - B.y, A.z - B.z, (A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2, car.flip);
+    return { s1, s2 };
+}

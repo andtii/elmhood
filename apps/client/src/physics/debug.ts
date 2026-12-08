@@ -1,0 +1,15 @@
+// Dev-only hooks for headless checks (exposed as window.__physics by physics/loop.ts in
+// `pnpm dev`), and cheap event counters. No dependencies, so plain modules and tests can use it.
+import type RAPIER from '@dimforge/rapier3d-compat';
+
+export const debug: {
+    place?: (x: number, y: number, z: number) => void;
+    world?: () => RAPIER.World | null;
+    /** counts of player events: carrier get-on / get-off, knocks, push-outs */
+    events: Record<string, number>;
+    player?: () => unknown;
+    onTick?: (phase: 'pre' | 'post', fn: (dt: number, world: RAPIER.World) => void) => () => void;
+} = { events: {} };
+
+/** Count an event (read by headless checks and tests). */
+export const count = (k: string) => { debug.events[k] = (debug.events[k] ?? 0) + 1; };

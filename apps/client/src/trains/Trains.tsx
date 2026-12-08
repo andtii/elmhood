@@ -7,8 +7,10 @@ import { Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial,
 import { TILE_SIZE } from '@elmhood/protocol';
 import { at } from '../world/rail/railData.ts';
 import { me } from '../state.ts';
-import { timetable, serverNow, startTimetable } from './timetable.ts';
-import { makePlans, poseAt, type Plan, type Pose } from './plan.ts';
+import { serverNow, startTimetable } from './timetable.ts';
+import { poseAt, type Pose } from './plan.ts';
+import { basis, carFrame, currentPlans } from './carPose.ts';
+import { renderTime } from '../physics/loop.ts';
 import { carModels, bogieGeometry, wheelsetGeometry, lampGeometry, AXLE_HALF, WHEEL_R, type CarType } from './models.ts';
 import grid from '../../../../town/grid.json';
 
@@ -65,29 +67,15 @@ export const Trains = component((ctx) => {
     const heads = new Pool(lampGeo, headMat, root, 16, false);
     const tails = new Pool(lampGeo, tailMat, root, 16, false);
 
-    let plans: Plan[] = [];
-    let version = -1;
     const pose: Pose = { line: null!, head: 0, v: 0, flipped: false };
     const A = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 }, B = { ...A }, Cq = { ...A };
     const m4 = new Matrix4(), mb = new Matrix4(), rot = new Matrix4();
-    const vx = new Vector3(), vy = new Vector3(), vz = new Vector3(), p = new Vector3(), lp = new Vector3();
-    const up = new Vector3(0, 1, 0);
-
-    const basis = (out: Matrix4, fx: number, fy: number, fz: number, px: number, py: number, pz: number, flip: boolean) => {
-        vx.set(fx, fy, fz).normalize();
-        if (flip) vx.negate();
-        vz.crossVectors(vx, up).normalize();
-        vy.crossVectors(vz, vx).normalize();
-        out.makeBasis(vx, vy, vz).setPosition(px, py, pz);
-        return out;
-    };
+    const p = new Vector3(), lp = new Vector3();
 
     useFrame(() => {
-        if (version !== timetable.version) {
-            version = timetable.version; plans = makePlans(timetable.trains);
-            console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${plans.length} with a route`);
-        }
-        const t = serverNow();
+        const plans = currentPlans();
+        // the physics sim time of this frame (train colliders are there), else the server clock
+        const t = renderTime() ?? serverNow();
         const mx = me.position.x, mz = me.position.z;
         for (const pl of plans) {
             if (!poseAt(pl, t, pose)) continue;
@@ -96,14 +84,11 @@ export const Trains = component((ctx) => {
             if (Math.hypot(A.x - mx, A.z - mz) > VIEW + pl.length) continue;
             const last = pl.cars.length - 1;
             pl.cars.forEach((car, ci) => {
-                const sc = pose.head - car.offset - car.len / 2;
-                if (sc + car.len / 2 < 0 || sc - car.len / 2 > l.len) return;
-                const s1 = sc + car.bogie, s2 = sc - car.bogie;
-                at(l, s1, A, A.i); at(l, s2, B, 0);
+                const f = carFrame(l, pose.head, car, m4, A, B);
+                if (!f) return;
+                const { s1, s2 } = f;
                 const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
                 if (cx < AREA.minX || cx > AREA.maxX || cz < AREA.minZ || cz > AREA.maxZ) return;
-                const cy = (A.y + B.y) / 2;
-                basis(m4, A.x - B.x, A.y - B.y, A.z - B.z, cx, cy, cz, car.flip);
                 pools.get(car.type)!.push(m4);
                 // bogies and wheelsets
                 for (const [S, s] of [[A, s1], [B, s2]] as const) {

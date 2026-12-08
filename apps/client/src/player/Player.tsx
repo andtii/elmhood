@@ -4,11 +4,15 @@
 // Steering: W (stick up) walks forward, A/D (stick sideways), the mouse and touch drags turn.
 // In third person S turns the player round to walk back, and the camera swings in behind, so it
 // is always behind the way you are walking; in first person S steps backwards.
+//
+// Physics (docs/design/physics.md): the body moves once per fixed tick of the physics loop
+// (physics/loop.ts), after the world has stepped, with the motor in physics/motor.ts: momentum,
+// gravity, jumps, landings and sliding on steep ground. It rides on carriers (train cars) and
+// is pushed out of their way. Frames draw it interpolated between the last two ticks.
 import { component } from 'sigx';
 import { useFrame, useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
-import type RAPIER from '@dimforge/rapier3d-compat';
 import { hud, me, savePosition, travel } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
@@ -16,12 +20,13 @@ import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { sendLook } from '../net/net.ts';
 import { touch } from '../touch/input.ts';
+import { onTick, alpha, debug } from '../physics/loop.ts';
+import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 
 const WAVE_TIME = 1.6;     // s: G waves for this long (moving stops it)
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
-const HALF = 0.55, RADIUS = 0.3;                 // capsule: 1.7 m tall
-const WALK = 3, RUN = 7, FLY = 35, JUMP = 5, GRAVITY = 20;
+const WALK = 3, RUN = 7, FLY = 35;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
@@ -53,37 +58,67 @@ export const Player = component((ctx) => {
     const mine = () => makeKullerAvatar(savedLook() ?? DEFAULT_LOOK, undefined, 0.42);
     let avatar = mine(), lookVersion = creator.version;
     let waveLeft = 0, stillFor = 0, blowLeft = 0;
-    let collider: RAPIER.Collider | null = null;
-    const controller = world.createCharacterController(0.03);
-    controller.enableAutostep(0.45, 0.25, true);
-    controller.enableSnapToGround(0.4);
-    controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
-    controller.setApplyImpulsesToDynamicBodies(true);
+    let body: PlayerBody | null = null;
 
-    let pitch = -0.15, vy = 0, grounded = false, flying = false, saveIn = 1, jumpHeld = false;
-    let camYaw = me.yaw, turnLeft = 0, backHeld = false;
-    const move = new Vector3(), fwd = new Vector3(), camTarget = new Vector3();
+    // what the frames ask of the next ticks (input is read per frame, consumed per tick)
+    const intent = { ahead: 0, run: false, jump: false, up: false, down: false };
+    let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false;
+    let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
+    const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3();
+    const want = { x: 0, z: 0, jump: false };
 
     const spawn = () => {
         const h = heightAt(me.position.x, me.position.z);
         if (h == null) return false;
-        me.position.y = h + 1.5;
-        collider = world.createCollider(R.ColliderDesc.capsule(HALF, RADIUS).setTranslation(me.position.x, me.position.y + HALF + RADIUS, me.position.z));
+        body = new PlayerBody(R, world);
+        body.place(me.position.x, h + 1.5, me.position.z);
         return true;
     };
 
-    useFrame((_, rawDt) => {
-        const dt = Math.min(rawDt, 0.05);
-        if (!collider && !spawn()) return;
+    const tick = (dt: number) => {
+        if (!body && !spawn()) return;
+        const b = body!;
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target, h = heightAt(t.x, t.z);
-            me.position.x = t.x; me.position.z = t.z;
             if (h == null) return;
-            collider!.setTranslation({ x: t.x, y: h + HALF + RADIUS + 0.3, z: t.z });
-            me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; vy = 0; flying = false; hud.flying = false;
+            b.place(t.x, h + 0.3, t.z);
+            me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
             travel.target = null; travel.arrived = true;
             me.position.set(t.x, h, t.z);
+            return;
         }
+        fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+        const speed = flying ? FLY * (intent.run ? 3 : 1) : intent.run ? RUN : WALK;
+        const a = Math.max(-1, Math.min(1, intent.ahead));
+        if (flying) {
+            const p = b.collider.translation();
+            const dy = ((intent.up ? 1 : 0) - (intent.down ? 1 : 0)) * speed * dt;
+            const x = p.x + fwd.x * a * speed * dt, z = p.z + fwd.z * a * speed * dt;
+            // never below the ground: the capsule bottom stays on or above the terrain
+            const h = heightAt(x, z);
+            b.reset();
+            b.moveTo(x, h == null ? p.y + dy : Math.max(p.y + dy, h + FOOT), z, dt);
+        } else {
+            want.x = fwd.x * a * speed; want.z = fwd.z * a * speed; want.jump = intent.jump;
+            b.step(dt, want);
+            me.yaw += b.turned;
+            if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);
+            b.impact = 0;
+            const p = b.collider.translation();
+            b.rescue(heightAt(p.x, p.z));
+        }
+        intent.jump = false;
+    };
+    const offTick = onTick('post', tick);
+    if (import.meta.env.DEV) {
+        debug.player = () => body && ({ p: body.collider.translation(), motor: body.motor, riding: !!body.riding, curr: body.curr });
+        debug.place = (x, y, z) => body?.place(x, y, z);
+    }
+
+    useFrame((_, rawDt) => {
+        const dt = Math.min(rawDt, 0.05);
+        if (!body) return;
+        const b = body;
         hud.locked = lock.isLocked.value;
         if (lock.isLocked.value) {
             me.yaw -= lock.movement.x * 0.0022;
@@ -96,7 +131,7 @@ export const Player = component((ctx) => {
             touch.lookX = 0; touch.lookY = 0;
         }
         if (input.justPressed('view') || touch.viewPressed) hud.view = hud.view === 'first' ? 'third' : 'first';
-        if (input.justPressed('fly') || touch.flyPressed) { flying = !flying; vy = 0; hud.flying = flying; }
+        if (input.justPressed('fly') || touch.flyPressed) { flying = !flying; hud.flying = flying; }
         touch.viewPressed = false; touch.flyPressed = false;
 
         const keysF = input.axis('forward');
@@ -117,44 +152,23 @@ export const Player = component((ctx) => {
             me.yaw += step; turnLeft -= step;
             if (turnLeft > 1) ahead *= 0.2; // mostly turn on the spot first
         }
-        fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
-        move.set(0, 0, 0).addScaledVector(fwd, Math.max(-1, Math.min(1, ahead)));
-        const run = input.isDown('run') || touch.run;
-        const speed = flying ? FLY * (run ? 3 : 1) : run ? RUN : WALK;
-        move.multiplyScalar(speed * dt);
-
-        if (flying) {
-            if (input.isDown('jump') || touch.jump) move.y += speed * dt;
-            if (input.isDown('down') || touch.down) move.y -= speed * dt;
-            const p = collider!.translation();
-            const x = p.x + move.x, z = p.z + move.z;
-            // never below the ground: the capsule bottom stays on or above the terrain
-            const h = heightAt(x, z);
-            const y = h == null ? p.y + move.y : Math.max(p.y + move.y, h + HALF + RADIUS);
-            collider!.setTranslation({ x, y, z });
-            grounded = false;
-        } else {
-            const jump = input.justPressed('jump') || (touch.jump && !jumpHeld);
-            vy = grounded && jump ? JUMP : grounded ? -1 : vy - GRAVITY * dt;
-            move.y = vy * dt;
-            controller.computeColliderMovement(collider!, move);
-            const m = controller.computedMovement();
-            grounded = controller.computedGrounded();
-            const p = collider!.translation();
-            collider!.setTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
-            // fell through a gap at a tile seam: put back on the ground
-            const h = heightAt(p.x, p.z);
-            if (h != null && p.y < h - 5) collider!.setTranslation({ x: p.x, y: h + 2, z: p.z });
-        }
-
+        intent.ahead = ahead;
+        intent.run = input.isDown('run') || touch.run;
+        intent.up = input.isDown('jump') || touch.jump;
+        intent.down = input.isDown('down') || touch.down;
+        // a press is kept until a tick consumes it (the motor buffers it a little longer)
+        if (input.justPressed('jump') || (touch.jump && !jumpHeld)) intent.jump = true;
         jumpHeld = touch.jump;
-        const p = collider!.translation();
-        const nx = p.x, ny = p.y - HALF - RADIUS, nz = p.z;
-        me.velocity.set((nx - me.position.x) / dt, (ny - me.position.y) / dt, (nz - me.position.z) / dt);
-        me.position.set(nx, ny, nz);
+
+        // draw between the last two ticks
+        drawn.lerpVectors(b.prev, b.curr, alpha());
+        const nx = drawn.x, ny = drawn.y, nz = drawn.z;
+        // mid-teleport, me.position already points at the destination (the streamer loads it)
+        if (!travel.target) { me.position.copy(drawn); me.velocity.copy(b.vel); }
         saveIn -= dt;
         if (saveIn <= 0) { savePosition(); saveIn = 1; }
-        const horiz = Math.hypot(me.velocity.x, me.velocity.z);
+        // walking speed relative to the ground (riding a train is not running)
+        const horiz = flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = flying ? 'fly' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle';
         // gestures while standing: G waves; standing still a while, you blow into your hands
         if (input.justPressed('wave')) waveLeft = WAVE_TIME;
@@ -170,37 +184,39 @@ export const Player = component((ctx) => {
             sendLook();
         }
 
-        avatar.group.position.copy(me.position);
+        avatar.group.position.copy(drawn);
         avatar.group.rotation.y = me.yaw;
         avatar.group.visible = hud.view === 'third';
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
-        if (avatar.group.visible) avatar.update(dt, horiz, me.anim, horiz > 0.05 ? Math.atan2(-me.velocity.x, -me.velocity.z) - me.yaw : 0);
+        if (avatar.group.visible) avatar.update(dt, horiz, me.anim, horiz > 0.05 ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
 
+        // a hard landing dips the camera, which springs back
+        dip *= Math.exp(-7 * dt);
         const cam = three.camera as PerspectiveCamera;
         // the camera swings in behind the way the player faces (and walks)
         camYaw = third ? camYaw + wrap(me.yaw - camYaw) * Math.min(1, dt * CAM_FOLLOW) : me.yaw;
         if (hud.view === 'first') {
-            cam.position.set(nx, ny + EYE, nz);
+            cam.position.set(nx, ny + EYE - dip, nz);
             cam.rotation.set(pitch, me.yaw, 0, 'YXZ');
         } else {
-            camTarget.set(nx, ny + 1.5, nz);
+            camTarget.set(nx, ny + 1.5 - dip, nz);
             const cp = Math.cos(pitch);
             cam.position.set(
                 nx + Math.sin(camYaw) * CAM_DIST * cp,
-                ny + CAM_UP - Math.sin(pitch) * CAM_DIST,
+                ny + CAM_UP - Math.sin(pitch) * CAM_DIST - dip,
                 nz + Math.cos(camYaw) * CAM_DIST * cp,
             );
-            const ground = heightAt(cam.position.x, cam.position.z);
-            if (ground != null && cam.position.y < ground + 0.4) cam.position.y = ground + 0.4;
+            const gy = heightAt(cam.position.x, cam.position.z);
+            if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
             cam.lookAt(camTarget);
         }
     });
 
     ctx.onUnmounted(() => {
+        offTick();
         canvas.removeEventListener('click', onClick);
         canvas.removeEventListener('pointerdown', onPointer);
-        if (collider) world.removeCollider(collider, false);
-        world.removeCharacterController(controller);
+        if (body && rapier.world) body.dispose();
         avatar.dispose();
     });
 
