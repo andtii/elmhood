@@ -1,7 +1,6 @@
 // Walking routes for the IKEA commuters (drawn by the client's commuter layer, which finds this
-// file by its path). Each route runs from where people get off the train (or from the square, for
-// those who live in town) over the glazed footbridge to the offices on the IKEA side, west of the
-// railway. Morning commuters walk them forwards, afternoon commuters backwards.
+// file by its path). Each route runs from where people get off the train over the glazed
+// footbridge to the offices on the IKEA side, west of the railway. Morning commuters walk them forwards, afternoon commuters backwards.
 //
 // The shape is plain data, so this file does not depend on the client code:
 //   id        unique name
@@ -30,8 +29,6 @@ export function commuterRoutes(h: (x: number, z: number) => number): CommuterRou
         ['p1', '1', [[11.5, -18], [5.8, 12]], rev(paths.platform1)],
         // up from the island platform (tracks 2, 3)
         ['p2', '2', [[-4.6, -9], [-8.8, 15]], rev(paths.island)],
-        // from the square, up the long stair (people who live in town)
-        ['town', null, [], rev(paths.square)],
     ];
     const out: CommuterRoute[] = [];
     for (const [sid, platform, wait, up] of starts) {

@@ -10,8 +10,6 @@ const WOOD = new Color('#b98a57'), STAINLESS = new Color('#b9bcbe');
 
 export const WEST: XZ = [-35.42, -39.94];      // bridge ends (world x, z)
 export const EAST: XZ = [17.11, -30.35];
-export const STAIR_TOP: XZ = [25.33, -35.89];  // long stair beside the station's south end
-export const STAIR_FOOT: XZ = [23.35, -23.95];
 export const MID_TOP: XZ = [-0.2, -33.5];      // stair down to the island platform
 export const MID_FOOT: XZ = [-3.5, -13.8];
 export const EAST_FOOT: XZ = [16.4, -24.9];    // stair tower down to platform 1
@@ -105,7 +103,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
     const span = Math.hypot(EAST[0] - WEST[0], EAST[1] - WEST[1]);
     const along = (p: XZ) => ((p[0] - WEST[0]) * (EAST[0] - WEST[0]) + (p[1] - WEST[1]) * (EAST[1] - WEST[1])) / (span * span);
     const tMid = along(MID_TOP), gap = 1.9 / span;
-    // middle stair south; both ends: stair or landing south, lift passage north
+    // middle stair south; both ends: stair tower or landing south, lift passage north
     const openings: [number, number, number][] = [[1, tMid - gap, tMid + gap], [-1, 1 - 2 * gap, 1.01], [1, 1 - 2 * gap, 1.01], [-1, -0.01, 2 * gap], [1, -0.01, 2 * gap]];
     const open = (s: number, t0: number, t1: number) => openings.some(([os, a, b]) => os === s && t1 > a && t0 < b);
 
@@ -137,14 +135,16 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
             if (!open(sgn, t0, t1)) beam(steel, lerp(ia, ib, t0), lerp(ia, ib, t1), deckY + 0.95, deckY + 0.95, 0.06, 0.05, STAINLESS);
         }
     }
-    // the west end is closed: glass across the end, between the landing (south) and the lift passage (north)
-    {
-        const [n, so] = [side(WEST, EAST, -WIDTH / 2)[0], side(WEST, EAST, WIDTH / 2)[0]];
-        const back = unit(EAST, WEST);
+    // both ends are closed with glass across the end: at the west end between the landing (south)
+    // and the lift passage (north), at the east end from the lift passage to the south corner
+    for (const [end, other, t1] of [[WEST, EAST, 0.7], [EAST, WEST, 1]] as [XZ, XZ, number][]) {
+        const north = end === WEST ? -WIDTH / 2 : WIDTH / 2;  // side() flips with the direction
+        const [n, so] = [side(end, other, north)[0], side(end, other, -north)[0]];
+        const back = unit(other, end);
         const [en, es] = [add(n, back, 0.05), add(so, back, 0.05)];
-        pane(lerp(en, es, 0.3), lerp(en, es, 0.7), deckY, deckY, TRUSS_H);
+        pane(lerp(en, es, 0.3), lerp(en, es, t1), deckY, deckY, TRUSS_H);
         post(steel, lerp(en, es, 0.3), deckY - 0.2, deckY + TRUSS_H, 0.09, STEEL);
-        post(steel, lerp(en, es, 0.7), deckY - 0.2, deckY + TRUSS_H, 0.09, STEEL);
+        post(steel, lerp(en, es, t1), deckY - 0.2, deckY + TRUSS_H, 0.09, STEEL);
     }
     beam(steel, WEST, EAST, deckY + TRUSS_H + 0.25, deckY + TRUSS_H + 0.25, WIDTH + 0.6, 0.12, ROOF); // roof sheet
     // timber-slat ceiling running the length of the bridge
@@ -160,19 +160,6 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
             const [q] = side(p, EAST, s * (WIDTH / 2 - 0.2));
             post(steel, q, h(...q) - 0.3, deckY - 0.45, 0.18, STEEL);
         }
-    }
-
-    // ---- east: landing + long stair down to the square --------------------------------------
-    landing(EAST, STAIR_TOP, deckY, WIDTH, false);
-    {
-        // a pad in the stair's own direction first: the landing from the bridge runs south-west, so
-        // its south edge crosses over the top of the steps, and you would bump your head on its
-        // underside going up. The foot moves a metre further onto the square to keep the pitch.
-        const sd = unit(STAIR_TOP, STAIR_FOOT);
-        const pad = add(STAIR_TOP, sd, 2.4), foot = add(STAIR_FOOT, sd, 0.9);
-        landing(STAIR_TOP, pad, deckY, 2.6, false);
-        stair(pad, foot, deckY, h(...foot), 2.2, [0.3, 0.65]);
-        paths.square = [at(EAST, deckY), at(STAIR_TOP, deckY), at(pad, deckY), at(foot, h(...foot)), at(add(foot, sd, 1.5), h(...foot))];
     }
 
     // ---- east: stair tower down to platform 1 (switchback flights beside the bridge end) ----
