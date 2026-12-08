@@ -39,7 +39,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0): 
                 fartT = -1;
                 puff?.dispose();
                 puff = makePuff(seed);
-                puff.group.position.set(0, fig.dims.base + 0.15, fig.dims.R + 0.2);
+                puff.group.position.set(0, fig.dims.base + 0.25, fig.dims.R + 0.25);
                 g.add(puff.group);
                 fartSound(near(), (seed * 7.3) % 1);
             }

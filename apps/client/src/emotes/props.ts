@@ -15,23 +15,23 @@ function coloured(geo: BufferGeometry, c: Color) {
 /** A mug of beer, held at its handle: the hand bone is the origin, the mug stands in front of it. */
 export function makeMug() {
     const beer = new Color(KULLER.smorgul), foam = new Color(KULLER.bjorkvit), glass = new Color('#d9a23a');
-    const r = 0.055, h = 0.13, cz = -0.075; // the mug body sits in front of the hand (-z)
+    const r = 0.075, h = 0.17, cz = -0.09;  // the mug body sits in front of the hand (-z)
     const geo = mergeGeometries([
         coloured(new CylinderGeometry(r, r * 0.92, h, 14).translate(0, 0.02, cz), beer),
         coloured(new CylinderGeometry(r * 1.08, r * 1.05, 0.035, 14).translate(0, 0.02 + h / 2 + 0.01, cz), foam),
         coloured(new SphereGeometry(r * 0.75, 10, 6).scale(1, 0.45, 1).translate(0.01, 0.02 + h / 2 + 0.03, cz), foam),
-        coloured(new TorusGeometry(0.036, 0.011, 6, 12).rotateY(Math.PI / 2).translate(0, 0.02, cz + r + 0.01), glass),
+        coloured(new TorusGeometry(0.045, 0.013, 6, 12).rotateY(Math.PI / 2).translate(0, 0.02, cz + r + 0.01), glass),
     ])!;
     const mesh = new Mesh(geo, figureMaterial);
     mesh.castShadow = true;
     return mesh;
 }
 
-/** A small greenish cloud that swells, rises and fades in about 1.8 s. update() is false when gone. */
+/** A small greenish cloud that swells, rises and fades in about 2.2 s. update() is false when gone. */
 export function makePuff(seed = 0) {
     const group = new Group();
-    const geo = new SphereGeometry(0.12, 10, 7);
-    const mat = new MeshBasicMaterial({ color: '#a7b86a', transparent: true, opacity: 0.6, depthWrite: false });
+    const geo = new SphereGeometry(0.16, 10, 7);
+    const mat = new MeshBasicMaterial({ color: '#9cbf4f', transparent: true, opacity: 0.8, depthWrite: false });
     const balls: { m: Mesh; x: number; y: number; z: number }[] = [];
     for (let i = 0; i < 6; i++) {
         const a = i * 2.4 + seed * 6;
@@ -42,15 +42,15 @@ export function makePuff(seed = 0) {
         balls.push(b);
     }
     let age = 0;
-    const LIFE = 1.8;
+    const LIFE = 2.2;
     return {
         group,
         update(dt: number) {
             age += dt;
             const f = Math.min(1, age / LIFE);
             const s = 0.5 + 1.3 * Math.sqrt(f);
-            for (const b of balls) { b.m.position.set(b.x * s * 1.4, b.y + 0.35 * f, b.z * s * 1.4 + 0.25 * f); b.m.scale.setScalar(s); }
-            mat.opacity = 0.6 * (1 - f) ** 1.5;
+            for (const b of balls) { b.m.position.set(b.x * s * 1.4, b.y + 0.9 * f, b.z * s * 1.4 + 0.2 * f); b.m.scale.setScalar(s); }
+            mat.opacity = 0.8 * (1 - f) ** 1.3;
             return age < LIFE;
         },
         dispose() { geo.dispose(); mat.dispose(); },
