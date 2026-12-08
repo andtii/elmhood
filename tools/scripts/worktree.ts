@@ -10,9 +10,9 @@
 // <lane> is a tile id (+0_+0), core:<area>, vehicle:<name>, or the branch name (tile/+0_+0).
 // Claims go to origin's `claims` branch (claims.ts); no checkout is ever switched or pulled.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import {
   claimOwner, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
   WORKTREE_FILE, type Lane, type WorktreeInfo,
@@ -24,6 +24,22 @@ function die(msg: string): never {
 }
 
 const real = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
+
+/** Is `p` the folder `dir` or inside it? Case-insensitive on Windows. */
+function isInside(p: string, dir: string): boolean {
+  const norm = (s: string) => (process.platform === 'win32' ? s.toLowerCase() : s);
+  const a = norm(p), b = norm(dir);
+  return a === b || a.startsWith(b.endsWith(sep) ? b : b + sep);
+}
+
+/** Delete a worktree folder; retries for files Windows still holds open. */
+function deleteFolder(path: string) {
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  } catch (e) {
+    die(`could not delete ${path}: ${(e as Error).message}\nStop whatever still uses it (a dev server, an editor), then run the same command again.`);
+  }
+}
 
 function worktrees() {
   return parseWorktreeList(git(['worktree', 'list', '--porcelain']));
@@ -185,11 +201,21 @@ function cmdRemove(a: Args) {
   const force = a.flags.has('force');
   const wts = worktrees();
   const idx = wts.findIndex((w) => w.branch === lane.branch);
-  if (idx < 0) die(`no worktree has ${lane.branch} checked out (pnpm wt list)`);
+  if (idx < 0) {
+    // A folder left behind by an earlier remove (git dropped the worktree but couldn't delete the
+    // folder, as happens on Windows): ours if it still has our .worktree.json and is no git checkout.
+    const leftover = resolve(a.opts.get('dir') ?? join(dirname(wts[0].path), lane.dir));
+    if (existsSync(join(leftover, WORKTREE_FILE)) && !existsSync(join(leftover, '.git'))) {
+      if (isInside(real(process.cwd()), real(leftover))) die(`run this from another checkout, not from inside ${leftover}`);
+      deleteFolder(leftover);
+      console.log(`wt: deleted ${leftover}, left behind by an earlier remove`);
+      return;
+    }
+    die(`no worktree has ${lane.branch} checked out (pnpm wt list)`);
+  }
   if (idx === 0) die(`${lane.branch} is checked out in the main checkout; not removing that`);
   const wt = wts[idx];
-  const here = real(process.cwd());
-  if (here === real(wt.path) || here.startsWith(real(wt.path) + '/')) die(`run this from another checkout, not from inside ${wt.path}`);
+  if (isInside(real(process.cwd()), real(wt.path))) die(`run this from another checkout, not from inside ${wt.path}`);
 
   fetchShared();
   const dirty = (tryGit(['status', '--porcelain', '--untracked-files=all'], { cwd: wt.path }) ?? '').split('\n').filter(Boolean);
@@ -206,7 +232,14 @@ function cmdRemove(a: Args) {
 
   // .worktree.json and node_modules are ignored files; everything else was checked above.
   const r = runGit(['worktree', 'remove', '--force', wt.path]);
-  if (!r.ok) die(`git worktree remove failed:\n${r.out}`);
+  const listed = worktrees().some((w) => real(w.path) === real(wt.path));
+  if (!r.ok && listed) die(`git worktree remove failed:\n${r.out}`);
+  // On Windows git can drop the worktree yet leave the folder (pnpm's node_modules junctions, long
+  // paths): delete what is left. It is this lane's worktree folder, checked clean above.
+  if (existsSync(wt.path)) {
+    deleteFolder(wt.path);
+    runGit(['worktree', 'prune']);
+  }
   console.log(`wt: removed worktree ${wt.path}`);
   if (merged) {
     git(['branch', '-D', lane.branch]);

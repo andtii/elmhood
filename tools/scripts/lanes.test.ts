@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  claimBody, claimOwner, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor, type Lane,
+  claimBody, claimOwner, lostRace, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor, pushHint, type Lane,
 } from './lanes.ts';
 
 const lane = (arg: string): Lane => {
@@ -79,4 +79,33 @@ test('parseWorktreeList: porcelain output', () => {
     { path: '/x/elmhood/tile-+0_+0', head: 'bbbb', branch: 'tile/+0_+0', bare: false },
     { path: '/x/elmhood/probe', head: 'cccc', branch: null, bare: false },
   ]);
+});
+
+// Outputs as git prints them (the GH007 one is from a real refusal of a claims push).
+const GH007 = [
+  'remote: error: GH007: Your push would publish a private email address.',
+  'remote: You can make your email public or disable this protection by visiting:',
+  'remote: https://github.com/settings/emails',
+  'To https://github.com/andtii/elmhood.git',
+  ' ! [remote rejected] c188702 -> claims (push declined due to email privacy restrictions)',
+  "error: failed to push some refs to 'https://github.com/andtii/elmhood.git'",
+].join('\n');
+
+test('lostRace: someone pushed first, retry', () => {
+  assert.equal(lostRace(" ! [rejected]        abc -> claims (fetch first)\nerror: failed to push some refs"), true);
+  assert.equal(lostRace(" ! [rejected]        abc -> claims (non-fast-forward)"), true);
+  assert.equal(lostRace(" ! [rejected]        abc -> claims (stale info)"), true);
+});
+
+test('lostRace: server refusals and auth errors are not races', () => {
+  assert.equal(lostRace(GH007), false);
+  assert.equal(lostRace(' ! [remote rejected] abc -> claims (protected branch hook declined)'), false);
+  assert.equal(lostRace("remote: Permission to andtii/elmhood.git denied to someone.\nfatal: unable to access"), false);
+  assert.equal(lostRace("fatal: Authentication failed for 'https://github.com/andtii/elmhood.git/'"), false);
+  assert.equal(lostRace(''), false);
+});
+
+test('pushHint: explains GH007 only', () => {
+  assert.match(pushHint(GH007), /noreply/);
+  assert.equal(pushHint(' ! [rejected] abc -> claims (fetch first)'), '');
 });
