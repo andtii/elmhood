@@ -1,6 +1,7 @@
 // Wild boar on the town's green areas: sounders from boars.ts, drawn and animated by Animals.tsx.
-// They root in the turf with the snout working side to side, watch you within 20 m and trot off
-// within 7 m; the piglets keep close to the sow.
+// They root in the turf with the snout working side to side. Town boar are used to people: they
+// keep rooting until you are close, look up within 9 m and only trot a few metres off when you
+// come within 3 m. The piglets keep close to the sow.
 import { animalLayer } from './Animals.tsx';
 import { makeSounders } from './boars.ts';
 import { BOAR_RIG, PIGLET_TINT, boarBody, boarHead, boarLeg, boarMaterial } from './boarModel.ts';
@@ -12,10 +13,10 @@ export const Boars = animalLayer({
     parts: () => ({ body: boarBody(), head: boarHead(), leg: boarLeg() }),
     material: boarMaterial,
     size: 1.05,
-    alert: 20,
-    flee: 7,
-    fleeSpeed: 6,
-    fleeTime: [2.5, 1.5],
+    alert: 9,
+    flee: 3,
+    fleeSpeed: 3.5,
+    fleeTime: [1.2, 0.8],
     returnSpeed: 1,
     stride: { walk: 0.8, run: 1.5, runAbove: 2.2 },
     bound: false,
