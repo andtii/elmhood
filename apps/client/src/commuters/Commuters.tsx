@@ -1,0 +1,104 @@
+// Draws the IKEA commuters (see schedule.ts) as Kuller figures. Routes come from any tile's
+// `commuters.ts` (found by path, like tile.tsx), people from the shared timetable and the server
+// clock. Only the nearest ones near the player get a figure; the rest are skipped.
+import { component } from 'sigx';
+import { useFrame } from '@sigx/three';
+import { Group } from 'three';
+import { me } from '../state.ts';
+import { heightAt } from '../world/terrain.ts';
+import { rail } from '../world/rail/railData.ts';
+import { serverNow, timetable } from '../trains/timetable.ts';
+import { makeKullerAvatar } from '../kuller/avatar.ts';
+import { randomLook } from '../kuller/look.ts';
+import type { Avatar } from '../player/avatar.ts';
+import { rng } from '../world/nature/rand.ts';
+import { prepRoute, tripPose, tripsAt, type Pose, type Route, type RouteSpec, type Trip } from './schedule.ts';
+
+const VIEW = 170;          // metres: draw commuters this close to the player
+const MAX = 48;            // figures at most
+const NEW_PER_TICK = 4;    // new figures per refresh (building one costs a little)
+const PLATFORM_H = 0.75;   // see world/ground/platforms.ts
+
+type RoutesModule = { commuterRoutes: (h: (x: number, z: number) => number) => RouteSpec[] };
+const files = import.meta.glob<RoutesModule>('../../../../town/tiles/*/commuters.ts');
+
+const trackToPlatform = new Map<string, string>();
+for (const s of rail.stops) for (const t of s.tracks) trackToPlatform.set(t, s.platform);
+const platformOf = (track: string) => trackToPlatform.get(track) ?? null;
+const platformTop = (x: number, z: number) => (heightAt(x, z) ?? 0) + PLATFORM_H;
+
+export function lookFor(trip: Trip) {
+    const r = rng(trip.seed);
+    const look = randomLook(r);
+    // most commuters carry a bag
+    if (r() < 0.6 && !look.accessories.includes('bag')) look.accessories = [...look.accessories, 'bag'];
+    return look;
+}
+
+export const Commuters = component((ctx) => {
+    const root = new Group();
+    root.name = 'commuters';
+    let routes: Route[] = [];
+    let loading = false;
+    const live = new Map<string, { trip: Trip; a: Avatar }>();
+    const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, visible: false };
+    let since = 1;
+
+    async function loadRoutes() {
+        loading = true;
+        const out: Route[] = [];
+        for (const load of Object.values(files)) {
+            const m = await load();
+            // the terrain under the routes must be loaded; try again later otherwise
+            let missing = false;
+            const h = (x: number, z: number) => { const y = heightAt(x, z); if (y == null) missing = true; return y ?? 0; };
+            const specs = m.commuterRoutes(h);
+            if (missing) { loading = false; return; }
+            for (const s of specs) out.push(prepRoute(s));
+        }
+        routes = out;
+        loading = false;
+    }
+
+    function refresh() {
+        if (!routes.length) { if (!loading && Object.keys(files).length) void loadRoutes(); return; }
+        const t = serverNow();
+        const near: { trip: Trip; d: number }[] = [];
+        for (const trip of tripsAt(t, timetable.trains, routes, platformOf, platformTop)) {
+            tripPose(trip, t, pose);
+            if (!pose.visible) continue;
+            const d = Math.hypot(pose.x - me.position.x, pose.z - me.position.z);
+            if (d < VIEW) near.push({ trip, d });
+        }
+        near.sort((a, b) => a.d - b.d);
+        const keep = new Set(near.slice(0, MAX).map((n) => n.trip.id));
+        for (const [id, e] of live) if (!keep.has(id)) { root.remove(e.a.group); e.a.dispose(); live.delete(id); }
+        let made = 0;
+        for (const { trip } of near.slice(0, MAX)) {
+            if (live.has(trip.id) || made >= NEW_PER_TICK) continue;
+            const a = makeKullerAvatar(lookFor(trip), undefined, (trip.seed % 1000) / 1000);
+            live.set(trip.id, { trip, a });
+            root.add(a.group);
+            made++;
+        }
+    }
+
+    useFrame((_, rawDt) => {
+        const dt = Math.min(rawDt, 0.1);
+        since += dt;
+        if (since > 0.5) { since = 0; refresh(); }
+        if (!live.size) return;
+        const t = serverNow();
+        for (const e of live.values()) {
+            tripPose(e.trip, t, pose);
+            e.a.group.visible = pose.visible;
+            if (!pose.visible) continue;
+            e.a.group.position.set(pose.x, pose.y, pose.z);
+            e.a.group.rotation.y = pose.yaw;
+            e.a.update(dt, pose.speed, pose.speed > 0 ? 'walk' : 'idle', 0);
+        }
+    });
+
+    ctx.onUnmounted(() => { for (const e of live.values()) { root.remove(e.a.group); e.a.dispose(); } live.clear(); });
+    return () => <primitive object={root} />;
+});
