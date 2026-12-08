@@ -106,7 +106,7 @@ export const Creator = component((ctx) => {
                                 onClick={() => toggle(o.value)}>{o.label}</button>
                         ))}
                     </div>
-                    <p class="kc-note">Alla delar byggs av samma kapselkropp. Du kan ändra figuren senare med tangenten K.</p>
+                    <p class="kc-note">Alla delar byggs av samma kapselkropp. Du kan ändra figuren senare med knappen ”figur” uppe till höger eller tangenten K.</p>
                 </div>
             </div>
         );

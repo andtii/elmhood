@@ -15,6 +15,7 @@ import { TouchControls } from './touch/TouchControls.tsx';
 import { DPR, TOUCH } from './device.ts';
 import { Deer } from './wildlife/Deer.tsx';
 import { Creator } from './kuller/Creator.tsx';
+import { FigureButton } from './kuller/FigureButton.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 
 const Stats = component(() => {
@@ -65,6 +66,7 @@ const Hud = component(() => () => (
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
         <TrainBoard />
+        <FigureButton />
         <div class="credit">© OpenStreetMap contributors · Copernicus DEM</div>
     </div>
 ));
