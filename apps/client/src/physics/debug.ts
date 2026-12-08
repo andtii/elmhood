@@ -8,6 +8,7 @@ export const debug: {
     /** counts of player events: carrier get-on / get-off, knocks, push-outs */
     events: Record<string, number>;
     player?: () => unknown;
+    props?: () => { id: number; kind: string; x: number; y: number; z: number; awake: boolean }[];
     onTick?: (phase: 'pre' | 'post', fn: (dt: number, world: RAPIER.World) => void) => () => void;
 } = { events: {} };
 

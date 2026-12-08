@@ -26,7 +26,7 @@ const post = new Set<TickFn>();
 
 export const clock = new SimClock();
 /** Cost of the physics ticks (ms, smoothed): the whole tick, and the world step alone. */
-export const stats = { tickMs: 0, stepMs: 0, ticks: 0, bodies: 0 };
+export const stats = { tickMs: 0, stepMs: 0, ticks: 0, bodies: 0, props: 0, awake: 0 };
 let handle: { alpha(): number } | null = null;
 export { debug, count } from './debug.ts';
 

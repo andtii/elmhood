@@ -1,6 +1,6 @@
 # Physics in Elmhood
 
-Lane `core:physics`. Status: stage (a) in review, (b) next.
+Lane `core:physics`. Status: stage (a) in review (#15), (b) ready on `core/physics-props`, (c) next.
 
 ## Where it is today
 
@@ -69,11 +69,19 @@ props are shoved by contact rather than hit with the train's velocity.
 
 ## Dynamic props (stage b)
 
-Balls, bins, crates, traffic cones: cheap shapes (ball, cuboid, cylinder), spawned
-deterministically per tile from `tile.gen.json` (same ids on every client), created and removed
-with the tile, sleeping by default, drawn as one InstancedMesh per kind with interpolation. The
-player pushes them (KCC impulses, character mass 80 kg) and kicks them (a kick impulse when
-running into a ball).
+`physics/props/`: footballs (on pitches, some lawns, by schools), 240 l wheelie bins (beside
+houses, on the side toward the nearest road), 60 cm crates (beside shops and industry) and
+traffic cones (some car parks). `spawn.ts` is a pure function of `tile.gen.json`, so every
+client spawns the same props with the same 24-bit ids (tile 7+7 bits, index 10 bits), at most 40
+per tile, never inside a building or water. Shapes are primitives (ball, cuboid, cone) with real
+masses (0.43 to 14 kg); a ray finds the surface (pavement, kerb) under each spawn point. Bodies
+start asleep and are put back to sleep once their first ground contacts exist (those wake them),
+so a freshly loaded tile costs nothing; they are removed with their tile. Drawn as one
+InstancedMesh per kind, interpolated between ticks. The player pushes them (the character
+controller applies impulses, character mass 80 kg) and kicks them when running into them
+(`kick.ts`: about 1.5x the running speed, a little upward, 0.35 s cooldown). Trains shove them by
+contact. Measured: 212 sleeping props on the loaded tiles cost nothing visible (tick about
+0.25 ms in a software-GL browser).
 
 ## Multiplayer authority (stage c)
 

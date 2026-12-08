@@ -20,7 +20,8 @@ import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { sendLook } from '../net/net.ts';
 import { touch } from '../touch/input.ts';
-import { onTick, alpha, debug } from '../physics/loop.ts';
+import { onTick, alpha, clock, debug } from '../physics/loop.ts';
+import { touchProp } from '../physics/props/registry.ts';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 
 const WAVE_TIME = 1.6;     // s: G waves for this long (moving stops it)
@@ -71,6 +72,7 @@ export const Player = component((ctx) => {
         const h = heightAt(me.position.x, me.position.z);
         if (h == null) return false;
         body = new PlayerBody(R, world);
+        body.onTouch = (col, v) => { touchProp(col.handle, v, clock.t / 1000); };
         body.place(me.position.x, h + 1.5, me.position.z);
         return true;
     };
