@@ -1,0 +1,36 @@
+// The one material every Kuller figure shares: soft two-tone cartoon shading without outlines.
+// It is lit by the scene's own sun (direction, colour and shadows), so figures stand in the same
+// light as the town: the sunlit side is the palette colour, the side away from the sun and
+// everything in shadow is the same colour a step darker. Colours live in the vertices.
+import { DataTexture, MeshToonMaterial, NearestFilter, RedFormat, UnsignedByteType } from 'three';
+
+/** Brightness of the shade tone (side away from the sun, and cast shadows), 0..1 of the colour. */
+export const SHADE = 0.68;
+/** What the sun adds on the lit side. Tuned for the scene's sun (Sky.tsx: 3.4, #fff1dc). */
+const SUN_STEP = 0.27;
+
+function gradient() {
+    // two texels: away from the sun -> nothing, towards it -> one step. Sharp edge (Nearest).
+    const t = new DataTexture(new Uint8Array([0, Math.round(SUN_STEP * 255)]), 2, 1, RedFormat, UnsignedByteType);
+    t.minFilter = NearestFilter; t.magFilter = NearestFilter; t.generateMipmaps = false;
+    t.needsUpdate = true;
+    return t;
+}
+
+function makeMaterial() {
+    // Palette colours should read as themselves, so the figures skip the scene's filmic tone
+    // mapping (which is tuned for the photo-real town); fog still applies.
+    const m = new MeshToonMaterial({ vertexColors: true, gradientMap: gradient(), toneMapped: false });
+    m.onBeforeCompile = (s) => {
+        s.uniforms.kullerShade = { value: SHADE };
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform float kullerShade;')
+            // a flat fill instead of the (dim) ambient light: the shade tone
+            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;');
+    };
+    m.customProgramCacheKey = () => 'kuller-toon';
+    return m;
+}
+
+/** Shared by every figure (players, villagers, passengers). Never dispose it. */
+export const figureMaterial = makeMaterial();

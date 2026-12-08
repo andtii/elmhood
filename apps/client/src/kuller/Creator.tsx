@@ -1,0 +1,114 @@
+// "Vem är du i Älmhult?": the figure creator. A spinnable preview on the left, choices on the
+// right (skin, hair style or headwear, hair colour, jacket, trousers, beanie & scarf colour,
+// accessories). "Slumpa fram" randomises everything, "Gå ut i byn" saves and starts the game.
+// Shown the first time you play; K opens it again (kuller/creatorState.ts).
+import { component } from 'sigx';
+import '@fontsource/fredoka/500.css';
+import '@fontsource/fredoka/600.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/600.css';
+import './creator.css';
+import {
+    ACCESSORIES, HAIR, JACKET, KNIT, SKIN, STYLES, TROUSERS, randomLook, saveLook, savedLook, DEFAULT_LOOK,
+    type Accessory, type CharacterLook,
+} from './look.ts';
+import { makePreview } from './Preview.ts';
+import { creator, closeCreator } from './creatorState.ts';
+
+type ColourKey = 'skin' | 'hair' | 'jacket' | 'trousers' | 'knit';
+
+export const Creator = component((ctx) => {
+    const st = ctx.signal({ look: { ...(savedLook() ?? DEFAULT_LOOK) } as CharacterLook });
+    let preview: ReturnType<typeof makePreview> | null = null;
+    document.exitPointerLock?.();
+
+    const set = (next: CharacterLook) => { st.look = next; preview?.setLook(next); };
+    const setColour = (key: ColourKey, v: string) => set({ ...st.look, [key]: v });
+    const toggle = (a: Accessory) => {
+        const on = st.look.accessories.includes(a);
+        set({ ...st.look, accessories: on ? st.look.accessories.filter((x) => x !== a) : [...st.look.accessories, a] });
+    };
+    const shuffle = () => { set(randomLook()); preview?.express('forvanad', 0.9); };
+    const go = () => { saveLook(st.look); closeCreator(); };
+
+    // keys typed here must not walk the player behind the creator
+    const stop = (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape' && !creator.first) closeCreator(); };
+    window.addEventListener('keydown', stop, true);
+    window.addEventListener('keyup', stop as (e: KeyboardEvent) => void, true);
+    ctx.onUnmounted(() => {
+        window.removeEventListener('keydown', stop, true);
+        window.removeEventListener('keyup', stop as (e: KeyboardEvent) => void, true);
+        preview?.dispose(); preview = null;
+    });
+
+    const mount = (el: HTMLElement | null) => {
+        if (!el || preview) return;
+        preview = makePreview(el);
+        preview.setLook(st.look);
+        preview.play('wave', 1.6);
+    };
+
+    const swatches = (key: ColourKey, opts: { value: string; label: string }[]) => (
+        <div class="kc-swatches" role="radiogroup">
+            {opts.map((o) => (
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={st.look[key] === o.value}
+                    aria-label={o.label}
+                    title={o.label}
+                    class={st.look[key] === o.value ? 'kc-swatch on' : 'kc-swatch'}
+                    style={{ background: o.value }}
+                    onClick={() => setColour(key, o.value)}
+                />
+            ))}
+        </div>
+    );
+
+    return () => {
+        const l = st.look;
+        return (
+            <div class="kc">
+                <div class="kc-left">
+                    <p class="kc-eyebrow">Skapa din figur</p>
+                    <h1>Vem är du i Älmhult?</h1>
+                    <div class="kc-preview" ref={mount} title="Dra för att snurra" />
+                    <div class="kc-actions">
+                        <button type="button" class="kc-btn kc-shuffle" onClick={shuffle}>
+                            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            Slumpa fram
+                        </button>
+                        <button type="button" class="kc-btn kc-go" onClick={go}>Gå ut i byn</button>
+                    </div>
+                </div>
+                <div class="kc-right">
+                    <h2>Hudton</h2>
+                    {swatches('skin', SKIN)}
+                    <h2>Frisyr eller huvudbonad</h2>
+                    <div class="kc-pills" role="radiogroup">
+                        {STYLES.map((o) => (
+                            <button type="button" role="radio" aria-checked={l.style === o.value} class={l.style === o.value ? 'kc-pill on' : 'kc-pill'}
+                                onClick={() => set({ ...st.look, style: o.value })}>{o.label}</button>
+                        ))}
+                    </div>
+                    <h2>Hårfärg</h2>
+                    {swatches('hair', HAIR)}
+                    <h2>Jacka</h2>
+                    {swatches('jacket', JACKET)}
+                    <div class="kc-row">
+                        <div><h2>Byxor</h2>{swatches('trousers', TROUSERS)}</div>
+                        <div><h2>Mössa och halsduk</h2>{swatches('knit', KNIT)}</div>
+                    </div>
+                    <h2>Tillbehör</h2>
+                    <div class="kc-pills">
+                        {ACCESSORIES.map((o) => (
+                            <button type="button" aria-pressed={l.accessories.includes(o.value)} class={l.accessories.includes(o.value) ? 'kc-pill on' : 'kc-pill'}
+                                onClick={() => toggle(o.value)}>{o.label}</button>
+                        ))}
+                    </div>
+                    <p class="kc-note">Alla delar byggs av samma kapselkropp. Du kan ändra figuren senare med knappen ”figur” uppe till höger eller tangenten K.</p>
+                </div>
+            </div>
+        );
+    };
+});
