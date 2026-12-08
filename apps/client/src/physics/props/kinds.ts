@@ -17,12 +17,14 @@ export type KindSpec = {
     ccd?: boolean;           // fast and small: continuous collision detection
     /** how hard a running player kicks it (0 = only pushed) */
     kick: number;
+    /** rolling resistance (deceleration / g) while it rolls on the ground; Rapier has none */
+    rolling?: number;
 };
 
 export const KINDS: Record<PropKind, KindSpec> = {
     // a size 5 football
-    // (damping stands in for rolling resistance on grass and asphalt: a kicked ball rolls a few s)
-    ball: { shape: { ball: 0.11 }, rest: 0.11, mass: 0.43, friction: 0.6, restitution: 0.7, linearDamping: 0.5, angularDamping: 1.2, ccd: true, kick: 1 },
+    // (rolling 0.06: a ball on grass stops on slopes under ~3°, a kick rolls a few seconds)
+    ball: { shape: { ball: 0.11 }, rest: 0.11, mass: 0.43, friction: 0.6, restitution: 0.7, linearDamping: 0.3, angularDamping: 0.8, ccd: true, kick: 1, rolling: 0.06 },
     // a 240 l wheelie bin (sopkärl)
     bin: { shape: { box: [0.29, 0.535, 0.365] }, rest: 0.535, mass: 14, friction: 0.7, restitution: 0.05, linearDamping: 0.3, angularDamping: 0.6, kick: 0 },
     // a wooden crate, 60 cm

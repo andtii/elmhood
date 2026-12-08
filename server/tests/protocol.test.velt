@@ -23,6 +23,6 @@ export function test_hello_and_state() {
 }
 
 export function test_bad_messages() {
-  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "bye" at $.type`);
+  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "bye" at $.type`);
   assertEq(clientError(`{"type":"hello","name":5,"version":1}`), "expected string at $.name");
 }

@@ -1,7 +1,7 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
-import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage } from '@elmhood/protocol';
+import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type BodiesOutMsg, type OwnMsg, type DenyMsg } from '@elmhood/protocol';
 import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
@@ -16,6 +16,26 @@ export const remotes = new Map<number, { name: string; kind: string; look: strin
 
 let ws: WebSocket | null = null;
 let myId = -1;
+
+/** Physics body messages go to whoever listens (physics/props/sync.ts); `null` = disconnected. */
+export type BodyListener = (m: BodiesOutMsg | OwnMsg | DenyMsg | null) => void;
+let bodyListener: BodyListener | null = null;
+/** body messages that came before anyone listened (the server sends each state once) */
+const bodyQueue: (BodiesOutMsg | OwnMsg | DenyMsg | null)[] = [];
+export function onBodyMessages(fn: BodyListener | null) {
+    bodyListener = fn;
+    if (fn) for (const m of bodyQueue.splice(0)) fn(m);
+}
+const toBodies = (m: BodiesOutMsg | OwnMsg | DenyMsg | null) => {
+    if (bodyListener) bodyListener(m);
+    else if (bodyQueue.length < 500) bodyQueue.push(m);
+};
+/** Our client id from the server (-1 until welcomed). */
+export const clientId = () => myId;
+/** Send a client message built by a protocol codec (bodies.ts); dropped while offline. */
+export function sendMessage(m: ClientMessage) { send(m); }
+/** Can messages be sent now? */
+export const online = () => ws?.readyState === WebSocket.OPEN && myId >= 0;
 let sendTimer: number | undefined;
 let retry = 1000;
 
@@ -35,6 +55,8 @@ export function connect(name: string) {
         remotes.clear();
         setGames([]);
         hud.players = 0;
+        myId = -1;
+        toBodies(null);
         setTimeout(() => connect(name), retry);
         retry = Math.min(retry * 2, 15000);
     };
@@ -71,6 +93,7 @@ function onMessage(m: ServerMessage) {
     switch (m.type) {
         case 'welcome': myId = m.id; play.myId = m.id; break;
         case 'error': console.warn('server:', m.message); if (performance.now() - lastGameAction < 3000) play.note = m.message; break;
+        case 'bodies': case 'own': case 'deny': toBodies(m); break;
         case 'snapshot': {
             const seen = new Set<number>();
             for (const e of m.entities) {

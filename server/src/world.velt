@@ -4,9 +4,10 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, MAX_LOOK, GameInfo } from "./protocol";
+import { EntityState, Entity, MAX_LOOK, GameInfo, BodyOut } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { Tile, tileOf, tileDistance } from "./grid";
+import { Bodies, Near, ClaimResult } from "./bodies";
 
 const MAX_NAME: usize = 20;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
@@ -22,6 +23,9 @@ type Member = {
   lastTeleport: number;
   tile: Tile;
 };
+
+/** Body states one client has not heard yet. */
+export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 
 /** One outgoing snapshot: who to send it to and what they can see. */
 export type Outgoing = { socket: WebSocket; entities: Entity[] };
@@ -50,6 +54,54 @@ function finite(v: number): bool {
 export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
   private hideseek: HideSeek = new HideSeek();
+  /** loose physics bodies (bodies.velt) */
+  bodies: Bodies = new Bodies();
+
+  /** Where client `id` is (its tile), or null before its first state. */
+  tileOf(id: i64): Tile | null {
+    const m = this.members.get(id);
+    return m == null || !m.hasState ? null : m.tile;
+  }
+
+  /** Every positioned client, for body interest and hand-overs. */
+  positioned(): Near[] {
+    const out: Near[] = [];
+    for (const [id, m] of this.members) {
+      if (m.hasState) {
+        out.push({ id, tile: m.tile, x: m.state.x, z: m.state.z });
+      }
+    }
+    return out;
+  }
+
+  /** Client `id` wants to own body `bodyId` (rate-limited; it must have sent its position). */
+  claimBody(id: i64, bodyId: i64, now: number): ClaimResult {
+    if (!this.bodies.allow(id, now)) {
+      return { granted: false, owner: 0, error: "too many body messages" };
+    }
+    const m = this.members.get(id);
+    if (m == null || !m.hasState) {
+      return { granted: false, owner: 0, error: "send your position first" };
+    }
+    return this.bodies.claim(id, bodyId, now, m.tile);
+  }
+
+  /** This tick's body updates, per positioned client (bodies.velt `batches`). */
+  bodyBatches(): BodyOutgoing[] {
+    const res: BodyOutgoing[] = [];
+    for (const b of this.bodies.batches(this.positioned())) {
+      const m = this.members.get(b.client);
+      if (m != null) {
+        res.push({ socket: m.socket, list: b.list });
+      }
+    }
+    return res;
+  }
+
+  socketOf(id: i64): WebSocket | null {
+    const m = this.members.get(id);
+    return m == null ? null : m.socket;
+  }
 
   join(id: i64, name: string, look: string, socket: WebSocket): string | null {
     const clean = name.trim();
@@ -80,6 +132,7 @@ export class World {
     const name = m.name.clone();
     this.hideseek.leave(id, Date.now());
     this.members.delete(id);
+    this.bodies.leave(id, performance.now(), this.positioned());
     return name;
   }
 

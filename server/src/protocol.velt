@@ -54,11 +54,17 @@ export type ClientMessage =
   | { type: "state"; state: EntityState }
   | { type: "teleport"; state: EntityState }
   | { type: "game"; action: string; game?: i64; target?: i64 } // create | join | start | found | leave
+  | { type: "claim"; id: i64 }
+  | { type: "bodies"; list: Body[] }
+  | { type: "release"; list: Body[] }
   | { type: "bye" };
 
 export type ServerMessage =
   | { type: "welcome"; id: i64; tickHz: i64 }
   | { type: "snapshot"; t: number; entities: Entity[]; games: GameInfo[] }
+  | { type: "bodies"; list: BodyOut[] }
+  | { type: "own"; id: i64; owner: i64 }
+  | { type: "deny"; id: i64; owner: i64 }
   | { type: "error"; message: string };
 
 /** A message that is not valid JSON or not part of the protocol. */
@@ -79,6 +85,10 @@ export function decodeServer(text: string): ServerMessage {
     throw new ProtocolError(e.message.clone());
   }
 }
+
+// Loose physics bodies: flat records, compiled straight from the client's codec (bodies.velt).
+import type { Body, BodyOut } from "../../packages/protocol/src/bodies";
+export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
 
 // Train timetable (GET /trains): the types are compiled straight from the TypeScript protocol
 // package, so there is nothing to mirror by hand.
