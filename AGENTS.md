@@ -180,9 +180,11 @@ export default component<TileLayerProps>((ctx) => {
 | What | Where |
 |---|---|
 | Herds per tile (from its trees, deterministic) and their moves over time | `apps/client/src/wildlife/herds.ts` |
-| Roe deer model (body, head, leg; instanced) | `apps/client/src/wildlife/model.ts` |
-| Drawing, gaits, reactions to the local player | `apps/client/src/wildlife/Deer.tsx` |
+| Drawing, gaits and reactions to the local player, shared by all species | `apps/client/src/wildlife/Animals.tsx` (`animalLayer`) |
+| Roe deer: model (body, head, leg; instanced) and species values | `apps/client/src/wildlife/model.ts`, `Deer.tsx` |
+| Wild boar: sounders on green areas, model, species values | `apps/client/src/wildlife/boars.ts`, `boarModel.ts`, `Boars.tsx` |
 
 - Like trains, deer are not network entities: every client derives the same herds from `tile.gen.json` and the same positions from the server clock (`serverNow()`), so everyone sees the same deer.
 - Forest tiles get one or two herds of 1–4 deer, some town tiles a single deer or a pair in the gardens, and town tiles a deer or two on the streets and squares (always in the 3×3 tiles around the station). A herd only uses spots that see each other with room to spare from walls and shores (4 m, 1.5 m on streets), so it never walks through a house or a lake.
-- Each client lets its own deer react to its own player: they look up within 25 m and bound away within 9 m, then wander back. Dev: `?deer=calm` turns this off, so you can walk up and look at them.
+- Wild boar live in sounders of one or two sows, often with 2–5 piglets (smaller and lighter brown). They root around the town's larger lawns, parks and meadows (at least 1500 m²) and under park trees: always in the 3×3 tiles around the station, and in about half of the other tiles.
+- Each client lets its own animals react to its own player. Deer look up within 25 m and bound away within 9 m; boar look up within 20 m and trot off within 7 m. Then they wander back. Dev: `?deer=calm` turns this off for all animals, so you can walk up and look at them.

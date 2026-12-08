@@ -15,6 +15,7 @@ import { PlatformSign } from './trains/PlatformSign.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { DPR, TOUCH } from './device.ts';
 import { Deer } from './wildlife/Deer.tsx';
+import { Boars } from './wildlife/Boars.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { FigureButton } from './kuller/FigureButton.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -96,6 +97,7 @@ export const App = component((ctx) => {
                     <Trains />
                     <PlatformSign />
                     <Deer />
+                    <Boars />
                     <Stats />
                 </Canvas>
                 {TOUCH && <TouchControls />}
