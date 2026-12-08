@@ -3,6 +3,8 @@
 //
 // Mirrored in server/src/protocol.velt: keep both in step.
 
+import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
+
 export const PROTOCOL_VERSION = 1;
 export const TICK_HZ = 15;
 
@@ -28,9 +30,11 @@ export type ClientMessage =
   | { type: 'look'; look: string }                   // the player changed their figure
   | { type: 'state'; state: EntityState }
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
+  | ClaimMsg | BodiesMsg | ReleaseMsg               // loose physics bodies (bodies.ts)
   | { type: 'bye' };
 
 export type ServerMessage =
   | { type: 'welcome'; id: number; tickHz: number }
   | { type: 'snapshot'; t: number; entities: Entity[] }   // everything within your interest area
+  | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | { type: 'error'; message: string };

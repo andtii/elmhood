@@ -1,0 +1,310 @@
+// Loose physics bodies (balls, bins, crates, cones): who owns each one, its last state, and what
+// each client still has to hear. The server never simulates: the client that last touched a body
+// owns it and streams its state; this relays it to the clients near it, checks every update
+// (owner only, sane numbers, inside the world, speed, sequence, rate), arbitrates claims, and hands
+// a moving body on when its owner leaves. Design: docs/design/physics.md.
+//
+// The body types, limits and checks are compiled straight from packages/protocol/src/bodies.ts,
+// the client's codec, so both sides agree by construction.
+//
+// Plain synchronous state, kept inside the World (behind its Mutex); methods return errors as
+// values.
+import { Body, BodyOut } from "./protocol";
+import { bodyProblem, moveProblem, newerSeq, HOLD_MS, SILENT_MS, MAX_LIST, MAX_OWNED, MAX_RATE } from "../../packages/protocol/src/bodies";
+import { Tile, tileOf, tileDistance } from "./grid";
+
+/** Clients receive bodies within this many tiles of themselves (as snapshots). */
+export const BODY_INTEREST: i64 = 1;
+
+/** Grid area bodies can belong to (town/grid.json). */
+const TX_MIN: i64 = -8;
+const TX_MAX: i64 = 7;
+const TY_MIN: i64 = -10;
+const TY_MAX: i64 = 12;
+
+type Rec = {
+  hasState: bool;
+  state: Body;
+  owner: i64;        // 0 = nobody
+  ownerSince: number; // ms
+  lastUpdate: number; // ms of the owner's last accepted update (or the grant)
+  ver: i64;          // bumps on every change clients must hear
+  tile: Tile;
+  granted: bool;     // the owner has not sent an update since it was given the body
+};
+
+/** The first update after a grant may differ this much (m) from the stored state: the new owner
+ *  simulated it from its own copy, which can lag (packets in flight, a late joiner). */
+const TAKEOVER_SLACK: number = 50;
+
+type Rate = { tokens: number; at: number };
+
+/** A positioned client: where it is (for interest and hand-overs). */
+export type Near = { id: i64; tile: Tile; x: number; z: number };
+
+/** The answer to a claim. */
+export type ClaimResult = { granted: bool; owner: i64; error: string };
+
+/** What one client should be sent this tick. */
+export type BodyBatch = { client: i64; list: BodyOut[] };
+
+/** The spawn tile of a body id (tile 7 + 7 bits, index 10 bits). */
+export function idTile(id: i64): Tile {
+  return { tx: ((id >> 17) & 127) - 64, ty: ((id >> 10) & 127) - 64 };
+}
+
+function emptyBody(id: i64): Body {
+  return { id: id as number, seq: 0, x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, sleep: 1 };
+}
+
+function out(b: Body, owner: i64): BodyOut {
+  return {
+    id: b.id, seq: b.seq, owner: owner as number,
+    x: b.x, y: b.y, z: b.z, qx: b.qx, qy: b.qy, qz: b.qz, qw: b.qw,
+    vx: b.vx, vy: b.vy, vz: b.vz, wx: b.wx, wy: b.wy, wz: b.wz, sleep: b.sleep,
+  };
+}
+
+export class Bodies {
+  private recs: Map<i64, Rec> = new Map<i64, Rec>();
+  private rates: Map<i64, Rate> = new Map<i64, Rate>();
+  /** per client: body id -> the version it was last sent */
+  private seen: Map<i64, Map<i64, i64>> = new Map<i64, Map<i64, i64>>();
+
+  count(): i64 {
+    return this.recs.size as i64;
+  }
+
+  ownerOf(id: i64): i64 {
+    const r = this.recs.get(id);
+    return r == null ? 0 : r.owner;
+  }
+
+  /** Spends one of the client's body messages; false when it is over MAX_RATE per second. */
+  allow(client: i64, now: number): bool {
+    let r = this.rates.get(client);
+    if (r == null) {
+      this.rates.set(client, { tokens: MAX_RATE - 1, at: now });
+      return true;
+    }
+    r.tokens = Math.min(MAX_RATE, r.tokens + ((now - r.at) * MAX_RATE) / 1000);
+    r.at = now;
+    if (r.tokens < 1) {
+      return false;
+    }
+    r.tokens -= 1;
+    return true;
+  }
+
+  private owned(client: i64): i64 {
+    let n: i64 = 0;
+    for (const r of this.recs.values()) {
+      if (r.owner == client) {
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  /**
+   * `client` (standing on tile `at`) touched body `id` and wants to own it. Granted when nobody
+   * owns it, the owner has held it HOLD_MS, or the owner has been silent SILENT_MS.
+   */
+  claim(client: i64, id: i64, now: number, at: Tile): ClaimResult {
+    if (id < 0 || id >= 16777216) {
+      return { granted: false, owner: 0, error: "bad body id" };
+    }
+    const home = idTile(id);
+    if (home.tx < TX_MIN || home.tx > TX_MAX || home.ty < TY_MIN || home.ty > TY_MAX) {
+      return { granted: false, owner: 0, error: "no such body" };
+    }
+    let r = this.recs.get(id);
+    if (r == null) {
+      r = { hasState: false, state: emptyBody(id), owner: 0, ownerSince: now, lastUpdate: now, ver: 0, tile: home, granted: false };
+      this.recs.set(id, r);
+    }
+    if (tileDistance(at, r.tile) > BODY_INTEREST) {
+      return { granted: false, owner: r.owner, error: "too far away" };
+    }
+    if (r.owner == client) {
+      return { granted: true, owner: client, error: "" };
+    }
+    const free = r.owner == 0 || now - r.ownerSince >= HOLD_MS || now - r.lastUpdate >= SILENT_MS;
+    if (!free) {
+      return { granted: false, owner: r.owner, error: "" };
+    }
+    if (this.owned(client) >= MAX_OWNED) {
+      return { granted: false, owner: r.owner, error: "owning too many bodies" };
+    }
+    r.owner = client;
+    r.ownerSince = now;
+    r.lastUpdate = now;
+    r.granted = true;
+    r.ver += 1;
+    return { granted: true, owner: client, error: "" };
+  }
+
+  /** Checks one update from `client`; returns why it is refused, or "" (then stored). */
+  private accept(client: i64, b: Body, now: number): string {
+    const p = bodyProblem(b);
+    if (p != "") {
+      return p;
+    }
+    const r = this.recs.get(b.id as i64);
+    if (r == null || r.owner != client) {
+      return "not your body";
+    }
+    if (r.hasState) {
+      if (!newerSeq(b.seq, r.state.seq)) {
+        return "stale";
+      }
+      if (r.granted) {
+        const d = Math.hypot(b.x - r.state.x, b.y - r.state.y, b.z - r.state.z);
+        if (d > TAKEOVER_SLACK) {
+          return "moved too far";
+        }
+      } else {
+        const m = moveProblem(r.state, b, now - r.lastUpdate);
+        if (m != "") {
+          return m;
+        }
+      }
+    }
+    r.granted = false;
+    r.state = b;
+    r.hasState = true;
+    r.lastUpdate = now;
+    r.tile = tileOf(b.x, b.z);
+    r.ver += 1;
+    return "";
+  }
+
+  /**
+   * The owner's state updates. A body that fell asleep is released (nobody owns it; its last
+   * state stays for anyone who comes near). Returns the first refusal ("" when all were fine);
+   * stale updates are dropped silently (late packets are normal).
+   */
+  update(client: i64, list: Body[], now: number): string {
+    if (list.length > MAX_LIST) {
+      return "too many bodies in one message";
+    }
+    let err = "";
+    for (const b of list) {
+      const e = this.accept(client, b, now);
+      if (e == "") {
+        if (b.sleep == 1) {
+          this.release(b.id as i64);
+        }
+      } else if (e != "stale" && e != "not your body" && err == "") {
+        // stale: a late packet; not your body: it was just handed to someone else. Both normal.
+        err = e;
+      }
+    }
+    return err;
+  }
+
+  private release(id: i64) {
+    const r = this.recs.get(id);
+    if (r != null && r.owner != 0) {
+      r.owner = 0;
+      r.ver += 1;
+    }
+  }
+
+  /**
+   * The owner gives bodies up (their tile unloaded on its side) with their last state: still
+   * moving ones go to the nearest other client near them, the others to nobody.
+   */
+  giveUp(client: i64, list: Body[], now: number, near: Near[]): string {
+    if (list.length > MAX_LIST) {
+      return "too many bodies in one message";
+    }
+    let err = "";
+    for (const b of list) {
+      const e = this.accept(client, b, now);
+      if (e != "" && e != "stale") {
+        if (err == "") {
+          err = e;
+        }
+        continue;
+      }
+      const r = this.recs.get(b.id as i64);
+      if (r != null && r.owner == client) {
+        this.handOn(r, client, now, near);
+      }
+    }
+    return err;
+  }
+
+  /** A moving body goes to the nearest other client within interest; a resting one to nobody. */
+  private handOn(r: Rec, from: i64, now: number, near: Near[]) {
+    let best: i64 = 0;
+    let bd = 1e18;
+    if (r.hasState && r.state.sleep == 0) {
+      for (const n of near) {
+        if (n.id == from || tileDistance(n.tile, r.tile) > BODY_INTEREST) {
+          continue;
+        }
+        const d = (n.x - r.state.x) * (n.x - r.state.x) + (n.z - r.state.z) * (n.z - r.state.z);
+        if (d < bd) {
+          bd = d;
+          best = n.id;
+        }
+      }
+    }
+    r.owner = best;
+    r.ownerSince = now;
+    r.lastUpdate = now;
+    r.granted = best != 0;
+    r.ver += 1;
+  }
+
+  /** `client` left: its bodies are handed on (moving) or released (resting). */
+  leave(client: i64, now: number, near: Near[]) {
+    for (const r of this.recs.values()) {
+      if (r.owner == client) {
+        this.handOn(r, client, now, near);
+      }
+    }
+    this.rates.delete(client);
+    this.seen.delete(client);
+  }
+
+  /**
+   * What each positioned client has not heard yet: bodies within BODY_INTEREST tiles whose state
+   * or owner changed since it was last sent (all of them when it first comes near), as flat
+   * BodyOut records. Bodies that leave a client's interest are forgotten for it, so coming back
+   * sends them again.
+   */
+  batches(clients: Near[]): BodyBatch[] {
+    const res: BodyBatch[] = [];
+    for (const c of clients) {
+      let s = this.seen.get(c.id);
+      if (s == null) {
+        s = new Map<i64, i64>();
+        this.seen.set(c.id, s);
+      }
+      const list: BodyOut[] = [];
+      for (const [id, r] of this.recs) {
+        const inside = r.hasState && tileDistance(c.tile, r.tile) <= BODY_INTEREST;
+        if (!inside) {
+          s.delete(id);
+          continue;
+        }
+        const v = s.get(id);
+        if (v != null && v == r.ver) {
+          continue;
+        }
+        if (list.length >= MAX_LIST) {
+          break; // the rest go out on the next ticks
+        }
+        s.set(id, r.ver);
+        list.push(out(r.state, r.owner));
+      }
+      if (list.length > 0) {
+        res.push({ client: c.id, list });
+      }
+    }
+    return res;
+  }
+}

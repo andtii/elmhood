@@ -1,0 +1,260 @@
+// Loose physics bodies on the server: claims, validation, release, hand-over, interest, rate
+// limits (the Bodies class alone), then two clients on a real server.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { delay } from "velt/time";
+import { Bodies, Near, idTile } from "../src/bodies";
+import { Tile } from "../src/grid";
+import { Body } from "../src/protocol";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+
+// body ids: tile (0, 0) index 1 and 2
+const BALL: i64 = (64 << 17) | (64 << 10) | 1;
+const BIN: i64 = (64 << 17) | (64 << 10) | 2;
+const HOME: Tile = { tx: 0, ty: 0 };
+const EAST: Tile = { tx: 3, ty: 0 };
+
+function at(id: i64, seq: number, x: number, sleep: number): Body {
+  return { id: id as number, seq, x, y: 140, z: -20, qx: 0, qy: 0, qz: 0, qw: 1, vx: 1, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, sleep };
+}
+
+function near(id: i64, x: number): Near {
+  return { id, tile: { tx: Math.floor(x / 250) as i64, ty: 0 }, x, z: -20 };
+}
+
+export function test_body_ids_name_their_tile() {
+  const t = idTile(BALL);
+  assertEq(t.tx, 0);
+  assertEq(t.ty, 0);
+  const far = idTile(((64 - 8) << 17) | ((64 + 12) << 10) | 7);
+  assertEq(far.tx, -8);
+  assertEq(far.ty, 12);
+}
+
+export function test_claims() {
+  const b = new Bodies();
+  const first = b.claim(1, BALL, 0, HOME);
+  assertEq(first.granted, true);
+  assertEq(first.owner, 1);
+  // someone else, a moment later: the owner keeps it
+  const early = b.claim(2, BALL, 100, HOME);
+  assertEq(early.granted, false);
+  assertEq(early.owner, 1);
+  // after the hold time it changes hands (a kick by another player)
+  assertEq(b.update(1, [at(BALL, 1, 10, 0)], 250), "");
+  const late = b.claim(2, BALL, 400, HOME);
+  assertEq(late.granted, true);
+  assertEq(b.ownerOf(BALL), 2);
+  // too far away, a bad id, a tile outside the town
+  assertEq(b.claim(3, BIN, 500, EAST).error, "too far away");
+  assertEq(b.claim(3, -1, 500, HOME).error, "bad body id");
+  assertEq(b.claim(3, ((64 + 20) << 17) | (64 << 10), 500, HOME).error, "no such body");
+}
+
+export function test_a_silent_owner_loses_the_body() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  b.update(1, [at(BALL, 1, 10, 0)], 50);
+  // within the hold time, but the owner has gone quiet for a second
+  assertEq(b.claim(2, BALL, 1100, HOME).granted, true);
+}
+
+export function test_updates_are_checked() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  assertEq(b.update(1, [at(BALL, 1, 10, 0)], 10), "");
+  // not the owner: dropped quietly (it was just handed on), state unchanged
+  assertEq(b.update(2, [at(BALL, 2, 11, 0)], 20), "");
+  // stale: dropped quietly
+  assertEq(b.update(1, [at(BALL, 1, 10.5, 0)], 30), "");
+  // bad numbers, too fast, teleporting
+  const nan = at(BALL, 3, 10, 0);
+  nan.y = 0 / 0;
+  assertEq(b.update(1, [nan], 40), "bad numbers");
+  const fast = at(BALL, 3, 10, 0);
+  fast.vx = 60;
+  assertEq(b.update(1, [fast], 40), "too fast");
+  assertEq(b.update(1, [at(BALL, 3, 200, 0)], 100), "moved too far");
+  assertEq(b.update(1, [at(BALL, 3, 11, 0)], 110), "");
+  // too many in one message
+  const many: Body[] = [];
+  let i = 0;
+  while (i < 40) {
+    many.push(at(BALL, 10 + i, 11, 0));
+    i++;
+  }
+  assertEq(b.update(1, many, 120), "too many bodies in one message");
+}
+
+export function test_a_new_owner_may_start_from_its_own_copy() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  b.update(1, [at(BALL, 1, 10, 0)], 10);
+  assertEq(b.claim(2, BALL, 400, HOME).granted, true);
+  // its copy lagged 20 m behind: accepted once, right after the grant
+  assertEq(b.update(2, [at(BALL, 2000, 30, 0)], 410), "");
+  // from then on the usual speed check
+  assertEq(b.update(2, [at(BALL, 2001, 60, 0)], 420), "moved too far");
+  const c = new Bodies();
+  c.claim(1, BALL, 0, HOME);
+  c.update(1, [at(BALL, 1, 10, 0)], 10);
+  c.claim(2, BALL, 400, HOME);
+  assertEq(c.update(2, [at(BALL, 2000, 90, 0)], 410), "moved too far"); // but not anywhere
+}
+
+export function test_falling_asleep_releases_the_body() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  b.update(1, [at(BALL, 1, 10, 0)], 10);
+  b.update(1, [at(BALL, 2, 10.2, 1)], 60);
+  assertEq(b.ownerOf(BALL), 0);
+  // anyone may take it straight away
+  assertEq(b.claim(2, BALL, 70, HOME).granted, true);
+}
+
+export function test_rate_limit() {
+  const b = new Bodies();
+  let ok = 0;
+  let i = 0;
+  while (i < 50) {
+    if (b.allow(1, 0)) {
+      ok++;
+    }
+    i++;
+  }
+  assertEq(ok, 30);
+  assertEq(b.allow(1, 100), true); // 0.1 s later: three more
+}
+
+export function test_owners_hold_a_limited_number() {
+  const b = new Bodies();
+  let i: i64 = 0;
+  let granted = 0;
+  while (i < 30) {
+    if (b.claim(1, ((64 << 17) | (64 << 10)) + i, 0, HOME).granted) {
+      granted++;
+    }
+    i++;
+  }
+  assertEq(granted, 24);
+}
+
+export function test_leaving_hands_moving_bodies_on() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  b.update(1, [at(BALL, 1, 10, 0)], 10);      // rolling
+  b.claim(1, BIN, 0, HOME);
+  b.update(1, [at(BIN, 1, 30, 1)], 10);       // asleep: released already
+  b.claim(1, BIN, 20, HOME);
+  b.leave(1, 50, [near(2, 40), near(3, 12), near(4, 900)]);
+  assertEq(b.ownerOf(BALL), 3);               // the nearest one near it
+  assertEq(b.ownerOf(BIN), 0);                // resting: nobody
+  // nobody near: the ball rests at its last state, unowned
+  const c = new Bodies();
+  c.claim(1, BALL, 0, HOME);
+  c.update(1, [at(BALL, 1, 10, 0)], 10);
+  c.leave(1, 50, [near(4, 900)]);
+  assertEq(c.ownerOf(BALL), 0);
+}
+
+export function test_giving_up_a_body() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  assertEq(b.giveUp(1, [at(BALL, 1, 10, 0)], 10, [near(1, 10), near(2, 20)]), "");
+  assertEq(b.ownerOf(BALL), 2);
+}
+
+export function test_batches_follow_interest_and_changes() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  b.update(1, [at(BALL, 1, 10, 0)], 10);
+  const here = near(2, 20);
+  const away = near(3, 900);
+  let out = b.batches([here, away]);
+  assertEq(out.length, 1);                    // only the client near it
+  assertEq(out[0].client, 2);
+  assertEq(out[0].list[0].owner, 1);
+  assertEq(out[0].list[0].x, 10);
+  assertEq(b.batches([here]).length, 0);      // nothing new
+  b.update(1, [at(BALL, 2, 10.5, 0)], 60);
+  out = b.batches([here]);
+  assertEq(out[0].list[0].seq, 2);
+  // walking away forgets it; coming back (a late joiner too) gets it again
+  assertEq(b.batches([near(2, 900)]).length, 0);
+  assertEq(b.batches([here]).length, 1);
+}
+
+// ---- two clients on a real server ----
+
+async function hello(ws: WebSocket, name: string) {
+  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+}
+
+async function stand(ws: WebSocket, x: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -20, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+/** Reads messages until one of `type` arrives (skipping snapshots); returns its text, or "". */
+async function next(ws: WebSocket, type: string): Promise<string> {
+  let i = 0;
+  while (i < 200) {
+    const m = await ws.receive();
+    if (m == null) {
+      return "";
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type == type) {
+      return m.text.clone();
+    }
+    i++;
+  }
+  return "";
+}
+
+/** Waits for a `bodies` message about body `id` with owner `owner`; true when it came. */
+async function heard(ws: WebSocket, id: i64, owner: i64): Promise<bool> {
+  let i = 0;
+  while (i < 400) {
+    const m = await ws.receive();
+    if (m == null) {
+      return false;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type == "bodies") {
+      for (const b of msg.list) {
+        if ((b.id as i64) == id && (b.owner as i64) == owner) {
+          return true;
+        }
+      }
+    }
+    i++;
+  }
+  return false;
+}
+
+export async function test_two_clients_share_a_ball() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await stand(ann, 10);
+  await stand(bo, 14);
+  await delay(100);
+  // ann kicks the ball: she owns it and streams it; bo hears it, owned by ann
+  await ann.send(JSON.stringify({ type: "claim", id: BALL }));
+  const own = await next(ann, "own");
+  assert(own.includes(`"owner"`));
+  await ann.send(JSON.stringify({ type: "bodies", list: [at(BALL, 1, 11, 0)] }));
+  assertEq(await heard(bo, BALL, 1), true);
+  // bo touches it straight away: refused, ann keeps it
+  await bo.send(JSON.stringify({ type: "claim", id: BALL }));
+  const deny = await next(bo, "deny");
+  assert(deny.includes(`"deny"`));
+  // ann leaves while the ball rolls: it is handed to bo
+  await ann.close();
+  assertEq(await heard(bo, BALL, 2), true);
+  await bo.close();
+  server.close();
+}

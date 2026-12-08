@@ -175,7 +175,9 @@ export class PlayerBody {
             const kcc = this.controller;
             for (let i = 0, n = kcc.numComputedCollisions(); i < n; i++) {
                 const c = kcc.computedCollision(i);
-                if (c?.collider && c.collider.parent()?.isDynamic()) this.onTouch(c.collider, this.vel);
+                const parent = c?.collider?.parent();
+                // loose bodies: dynamic, or kinematic while they follow another player's stream
+                if (c?.collider && parent && !parent.isFixed()) this.onTouch(c.collider, this.vel);
             }
         }
         this.record();
