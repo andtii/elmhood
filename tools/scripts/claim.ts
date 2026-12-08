@@ -4,6 +4,9 @@
 //
 // Writes claims/<tileId>.md or claims/core-<area>.md. Creation uses the `wx` flag, so an
 // existing claim is never overwritten. Commit just that file to main before starting work.
+//
+// Prefer `pnpm wt new <lane> --agent <name>` (tools/scripts/worktree.ts): it claims on main
+// without touching any checkout and creates the lane's worktree in one step.
 import { writeFileSync, readFileSync, existsSync, unlinkSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { userInfo } from 'node:os';
@@ -99,6 +102,7 @@ function main() {
   }
 
   console.log(`Claimed ${t.kind} ${t.name} for ${owner}: ${rel}`);
+  console.log(`(Easier: delete this file again and run \`pnpm wt new ${pos[0]} --agent ${owner}\`, which claims and makes the worktree.)`);
   console.log('\nNext:');
   console.log(`  1. Commit only the claim to main and push it (if the push is rejected, pull: someone may have claimed it first):`);
   console.log(`       git add ${rel} && git commit -m "claim ${pos[0]}" -- ${rel} && git push origin main`);

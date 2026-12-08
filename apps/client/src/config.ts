@@ -1,11 +1,11 @@
 /**
- * Game server WebSocket. Override with VITE_SERVER_URL. Dev (vite on :5180): the local server on
- * :8080. Production builds: the same origin (elmhood.com routes /ws to the game server).
+ * Game server WebSocket: always the page's own origin. Production: elmhood.com routes /ws to the
+ * game server. Dev: the Vite server proxies /ws and /trains to this checkout's `pnpm server`
+ * (port in .worktree.json, see vite.config.ts), so every worktree talks to its own server.
+ * Override with VITE_SERVER_URL.
  */
 export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL
-    ?? (import.meta.env.DEV
-        ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:8080/ws`
-        : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 
 /** Tiles within this many metres of the player are loaded (scaled up with speed later, for cars). */
 export const LOAD_RADIUS = 450;

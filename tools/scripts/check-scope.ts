@@ -38,7 +38,9 @@ function workingChanges(): string[] {
 function main() {
   const args = process.argv.slice(2);
   const bi = args.indexOf('--base');
-  const base = bi >= 0 ? args[bi + 1] : (tryGit(['rev-parse', '--verify', '--quiet', 'main']) ? 'main' : 'origin/main');
+  // origin/main first: the local `main` is the main checkout's branch, which nobody pulls while
+  // agents work in worktrees, so it goes stale and other lanes' merged files would show up here.
+  const base = bi >= 0 ? args[bi + 1] : (tryGit(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main']) ? 'origin/main' : 'main');
 
   const top = tryGit(['rev-parse', '--show-toplevel'])?.trim();
   if (!top) { console.error('check:scope: not inside a git repository'); process.exit(1); }

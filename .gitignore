@@ -8,3 +8,6 @@ target/
 # Cloudflare deploy build output
 deploy/cloudflare/bin/
 deploy/cloudflare/.wrangler/
+
+# Per-worktree dev ports and owner (written by pnpm wt new)
+.worktree.json

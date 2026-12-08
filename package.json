@@ -9,8 +9,9 @@
     "test": "pnpm -r --if-present test && node --test tools/scripts/*.test.ts",
     "fetch": "pnpm --filter pipeline fetch",
     "build-tile": "pnpm --filter pipeline build-tile",
-    "server": "cd server && velt run -- serve",
+    "server": "node tools/scripts/server.ts",
     "claim": "node tools/scripts/claim.ts",
+    "wt": "node tools/scripts/worktree.ts",
     "deploy:cloudflare": "pnpm --filter @elmhood/deploy-cloudflare run deploy",
     "check:scope": "node tools/scripts/check-scope.ts"
   }
