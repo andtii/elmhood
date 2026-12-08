@@ -33,7 +33,7 @@ function speed(tau: number, V: number, a: number) {
     return Math.min(V, a * tau);
 }
 
-type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number };
+type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number; stand?: boolean };
 
 export type Plan = {
     call: TrainCall; cars: Car[]; length: number;
@@ -42,7 +42,8 @@ export type Plan = {
     t0: number; t1: number;
 };
 
-export type Pose = { line: Line; head: number; v: number; flipped: boolean };
+/** `stand`: standing at the platform, `since` ms after stopping and `until` ms before leaving (doors). */
+export type Pose = { line: Line; head: number; v: number; flipped: boolean; stand?: boolean; since?: number; until?: number };
 
 const MIN = 60000;
 const pick = (...v: (number | undefined)[]) => v.find((x) => x != null && x > 0);
@@ -75,7 +76,8 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
     const track = c.track || (dir === 'N' ? '2' : '1');
     const phases: Phase[] = [];
 
-    if (c.pass) {
+    // freight trains pass without stopping
+    if (c.pass || c.kind === 'freight') {
         const l = route(dir, '', 'through');
         const tp = pick(c.arrAct, c.depAct, c.arrEst, c.depEst, c.arr, c.dep);
         if (!l || tp == null) return null;
@@ -88,7 +90,7 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
     const ta = pick(c.arrAct, c.arrEst, c.arr);
     let td = pick(c.depAct, c.depEst, c.dep);
     if (back) td = pick(back.depAct, back.depEst, back.dep);
-    if (ta != null && td != null && td < ta + 40000) td = ta + 40000;
+    if (ta != null && td != null && td < ta + 60000) td = ta + 60000; // a stop lasts about a minute at least
 
     // arriving part (and leaving in the same direction when the route continues)
     const through = ta != null && td != null && !back ? route(dir, track, 'through') : null;
@@ -100,7 +102,7 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
         const from = ta - (approachTime(S, pr) * 1000);
         phases.push({ line: inLine, from, to: ta, head: (t) => S - dist((ta - t) / 1000, pr.V, pr.dec), v: (t) => speed((ta - t) / 1000, pr.V, pr.dec) });
         if (through && td != null) {
-            phases.push({ line: inLine, from: ta, to: td, head: () => S, v: () => 0 });
+            phases.push({ line: inLine, from: ta, to: td, head: () => S, v: () => 0, stand: true });
             const end = td + leaveTime(inLine.len - S + len, pr) * 1000;
             phases.push({ line: inLine, from: td, to: end, head: (t) => S + dist((t - td) / 1000, pr.V, pr.acc), v: (t) => speed((t - td) / 1000, pr.V, pr.acc) });
             return { call: c, cars, length: len, phases, t0: phases[0].from, t1: end };
@@ -111,7 +113,7 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
     const outLine = td != null ? route(outDir, track, 'out') : null;
     if (standLine && ta != null) {
         const until = td != null && outLine ? td : ta + 8 * MIN;
-        phases.push({ line: standLine, from: ta, to: until, head: () => standHead, v: () => 0 });
+        phases.push({ line: standLine, from: ta, to: until, head: () => standHead, v: () => 0, stand: true });
     }
     if (outLine && td != null) {
         let S: number;
@@ -122,7 +124,7 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
             S = Math.max(project(outLine, tail.x, tail.z).s, project(outLine, head.x, head.z).s);
         } else {
             S = stopOn(outLine, track, len) ?? stationOn(outLine) + len / 2;
-            phases.push({ line: outLine, from: td - 8 * MIN, to: td, head: () => S, v: () => 0 });
+            phases.push({ line: outLine, from: td - 8 * MIN, to: td, head: () => S, v: () => 0, stand: true });
         }
         const end = td + leaveTime(outLine.len - S + len, pr) * 1000;
         phases.push({ line: outLine, from: td, to: end, head: (t) => S + dist((t - td) / 1000, pr.V, pr.acc), v: (t) => speed((t - td) / 1000, pr.V, pr.acc) });
@@ -148,6 +150,7 @@ export function poseAt(p: Plan, t: number, out: Pose): Pose | null {
     for (const ph of p.phases) {
         if (t >= ph.from && t <= ph.to) {
             out.line = ph.line; out.head = ph.head(t); out.v = ph.v(t); out.flipped = false;
+            out.stand = !!ph.stand; out.since = t - ph.from; out.until = ph.to - t;
             return out;
         }
     }

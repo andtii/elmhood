@@ -48,6 +48,20 @@ describe('train plans', () => {
         expect(q(p1).v).toBeGreaterThan(20);
         expect(q(p1).head).toBeCloseTo(q(p2).head, 6);
     });
+
+    it('stops about a minute, doors know when, and freight never stops', () => {
+        const pose = { line: null!, head: 0, v: 0, flipped: false } as Pose;
+        const c: TrainCall = { id: 'k', ident: '1', kind: 'krosatag', product: '', operator: '', from: '', to: '', dir: 'S', track: '1', arr: NOW, dep: NOW + 20000 };
+        const [pl] = makePlans([c]);
+        expect(poseAt(pl, NOW + 50000, pose)!.v).toBe(0);            // still standing after 50 s
+        expect(pose.stand).toBe(true);
+        expect(pose.since).toBe(50000);
+        expect(pose.until).toBe(10000);
+        expect(pl.cars.length).toBe(2);                              // Krösatåget: two cars
+        const f: TrainCall = { ...c, id: 'f', kind: 'freight', ident: '4712' };
+        const [fp] = makePlans([f]);
+        for (let t = fp.t0; t <= fp.t1; t += 1000) { const p = poseAt(fp, t, pose); if (p) expect(p.v).toBeGreaterThan(0); }
+    });
 });
 
 function cum(pts: [number, number, number][]) {
