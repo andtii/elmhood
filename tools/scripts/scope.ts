@@ -1,6 +1,6 @@
 // Pure lane/scope rules for `pnpm check:scope` (see AGENTS.md). No I/O here so it's testable.
 //
-//   tile/<id>       town/tiles/<id>/** (except *.gen.json) + claims/<id>.md
+//   tile/<id>       town/tiles/<id>/** (except *.gen.json); claims live on the `claims` branch
 //   core/<area>     anything except town/tiles/**; *.gen.json only if tools/pipeline/ also changed
 //   vehicle/<name>  assets/vehicles/<name>/**
 //   main            no lane: caller warns, nothing is a violation
@@ -30,8 +30,7 @@ export function checkScope(branch: string, files: string[]): ScopeResult {
   if (kind === 'tile') {
     if (!TILE_ID_RE.test(name)) return { lane: 'unknown', violations: paths };
     const dir = `town/tiles/${name}/`;
-    const claim = `claims/${name}.md`;
-    const ok = (f: string) => f === claim || (f.startsWith(dir) && !isGen(f));
+    const ok = (f: string) => f.startsWith(dir) && !isGen(f);
     return { lane: `tile:${name}`, violations: paths.filter((f) => !ok(f)) };
   }
 

@@ -6,29 +6,30 @@ test('main has no lane and no violations', () => {
   assert.deepEqual(checkScope('main', ['apps/client/src/main.ts', 'town/tiles/+0_+0/tile.gen.json']), { lane: 'main', violations: [] });
 });
 
-test('tile lane: own tile folder and own claim are allowed', () => {
+test('tile lane: own tile folder is allowed', () => {
   const r = checkScope('tile/+0_+0', [
     'town/tiles/+0_+0/tile.tsx',
     'town/tiles/+0_+0/buildings/w123/building.tsx',
     'town/tiles/+0_+0/buildings/w123/refs.md',
-    'claims/+0_+0.md',
   ]);
   assert.equal(r.lane, 'tile:+0_+0');
   assert.deepEqual(r.violations, []);
 });
 
-test('tile lane: gen files, other tiles, other claims and core are violations', () => {
+test('tile lane: gen files, other tiles, claim files and core are violations', () => {
   const r = checkScope('tile/+0_+0', [
     'town/tiles/+0_+0/tile.gen.json',
     'town/tiles/+0_+0/buildings/w123/building.gen.json',
     'town/tiles/+1_+0/tile.tsx',
     'town/tiles/+0_+00/tile.tsx',
+    'claims/+0_+0.md',
     'claims/+1_+0.md',
     'apps/client/src/main.ts',
     'town/tiles/+0_+0/ok.md',
   ]);
   assert.deepEqual(r.violations, [
     'apps/client/src/main.ts',
+    'claims/+0_+0.md',
     'claims/+1_+0.md',
     'town/tiles/+0_+0/buildings/w123/building.gen.json',
     'town/tiles/+0_+0/tile.gen.json',

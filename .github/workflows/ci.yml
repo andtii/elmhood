@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VELT_VERSION: 0.6.0
+
+jobs:
+  scope:
+    name: lane scope
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The pull request's branch must be a lane (tile/<id>, core/<area>, vehicle/<name>) and touch
+      # only that lane's files (AGENTS.md section 1).
+      - run: node tools/scripts/check-scope.ts --branch "$HEAD_REF" --base "origin/$BASE_REF"
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+
+  test:
+    name: test, typecheck, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm typecheck
+      - run: pnpm build
+
+  server:
+    name: server (velt test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.velt
+          key: velt-${{ runner.os }}-${{ env.VELT_VERSION }}
+      - name: Install Velt
+        run: |
+          if [ ! -x "$HOME/.velt/bin/velt" ]; then
+            curl -fsSL "https://github.com/velt-lang/velt/releases/download/v$VELT_VERSION/get-velt.sh" \
+              | sh -s -- --version "$VELT_VERSION" --no-modify-path
+          fi
+          echo "$HOME/.velt/bin" >> "$GITHUB_PATH"
+      - run: velt --version
+      - run: velt test
+        working-directory: server
+
+  # The one check main's ruleset requires: green only when every job above passed (or was skipped).
+  ok:
+    name: ok
+    if: always()
+    needs: [scope, test, server]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo 'scope=${{ needs.scope.result }} test=${{ needs.test.result }} server=${{ needs.server.result }}'
+          case "${{ join(needs.*.result, ' ') }}" in
+            *failure*|*cancelled*) exit 1 ;;
+          esac

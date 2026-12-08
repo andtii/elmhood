@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "pnpm --filter client dev",
     "build": "pnpm --filter client build",
+    "typecheck": "pnpm --filter client exec tsc --noEmit -p .",
     "test": "pnpm -r --if-present test && node --test tools/scripts/*.test.ts",
     "fetch": "pnpm --filter pipeline fetch",
     "build-tile": "pnpm --filter pipeline build-tile",
