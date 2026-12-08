@@ -6,7 +6,7 @@
     "build": "bash build.sh",
     "check": "tsc --noEmit -p .",
     "dev": "wrangler dev",
-    "deploy": "bash build.sh && wrangler deploy"
+    "deploy": "bash build.sh && wrangler deploy --var SERVER_BUILD:$(cat bin/server-build)"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261207.1",

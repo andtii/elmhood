@@ -16,6 +16,10 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
   distroless image (`Dockerfile`). Exactly one instance (`getByName('town')`), so every player
   shares one world. It sleeps after 10 minutes with nobody connected; the next visitor wakes it
   (a few seconds' cold start).
+- A deploy that changes the server restarts it: `build.sh` writes a build id (the git tree of
+  `server/` plus the Dockerfile) that `pnpm run deploy` passes as `SERVER_BUILD`, and the
+  Worker restarts the running container on the next request when the id differs. Connected
+  players drop for a few seconds and reconnect. Client-only deploys keep the server running.
 - Velt's own Cloudflare adapter (`--host host-cloudflare`) can't host this server yet:
   WebSockets are native-only there, and Durable Objects can't be written in Velt. When it can,
   the container can be replaced by a Velt Durable Object without changing the client.

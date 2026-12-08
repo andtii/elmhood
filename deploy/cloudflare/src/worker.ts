@@ -9,6 +9,8 @@ interface Env {
     ASSETS: Fetcher;
     /** optional secret: `wrangler secret put TRAFIKVERKET_API_KEY` (live train timetable) */
     TRAFIKVERKET_API_KEY?: string;
+    /** id of the deployed game-server build (`wrangler deploy --var SERVER_BUILD:…`, see build.sh) */
+    SERVER_BUILD?: string;
 }
 
 const PORT = 8080;
@@ -35,9 +37,11 @@ export class GameServer extends DurableObject<Env> {
 
     private async start() {
         const c = this.ctx.container!;
-        // A running container keeps the environment it started with: restart it when the secret
-        // changed since (only a SHA-256 fingerprint is stored, never the key).
-        const fp = await fingerprint(this.env.TRAFIKVERKET_API_KEY ?? '');
+        // A running container keeps the image and environment it started with: restart it when
+        // the deployed server build or the secret changed since. Without this a deploy that
+        // changes the server never reaches players while anyone stays connected. Only a SHA-256
+        // fingerprint is stored, never the key.
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
