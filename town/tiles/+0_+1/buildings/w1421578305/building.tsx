@@ -13,6 +13,7 @@ import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import { LocalFrame, MeshBuilder, Wall, createBuildingMaterial, frameBox, gableRoof, type GableRoofOptions, type WindowOptions, type V3 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { TileWall } from '../../wall.ts';
 import { Signs, badge } from '../../signs.ts';
 
 const C = {
@@ -58,7 +59,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const z0 = ground(UW + CH / 2 - 0.8, VS - CH / 2 + 0.8) + 0.05;   // at the corner door
     const zt = Math.max(ground(UE + 1, 0), ground(UJ + 2, VS + 1)) + 0.05;
 
-    const wall = (ou: number, ov: number, nu: number, nv: number, len: number) => new Wall(body, f, ou, ov, nv, -nu, nu, nv, len);
+    const wall = (ou: number, ov: number, nu: number, nv: number, len: number) => new TileWall(body, f, ou, ov, nv, -nu, nu, nv, len);
     const win: WindowOptions = { casing: C.white, sash: C.sash, casingW: 0.11, transom: 0.7, sashes: 2, crown: true };
     const winT: WindowOptions = { casing: C.white, sash: C.white, casingW: 0.06, transom: null, sashes: 1, crown: false, recess: 0.12 };
     const walls: Wall[] = [];
@@ -206,7 +207,10 @@ export default component<BuildingDetailProps>((ctx) => {
     const southT = wall(UJ, VS, 0, 1, cu - UJ);
     const eastT = wall(UE, cv, 1, 0, cv - VNT);
     const northT = wall(UE, VNT, 0, -1, UE - UB1);
-    walls.push(southT, eastT, northT);
+    // the ground floors of the side walls get their own wall objects: their openings must not cut the floor above
+    const eastG = wall(UE, cv, 1, 0, cv - VNT);
+    const northG = wall(UE, VNT, 0, -1, UE - UB1);
+    walls.push(southT, eastT, northT, eastG, northG);
     // the rounded corner as six straight pieces, a running left (south) to right (east)
     const arc: Wall[] = [];
     const N = 6;
@@ -239,12 +243,12 @@ export default component<BuildingDetailProps>((ctx) => {
     const panelled = (w: Wall, a0: number, a1: number) => w.plain(a0, a1, low, t(SHOP), C.panel);
     glazing(southT, 0.1, southT.len);
     for (const w of arc) glazing(w, 0, w.len, w.len);
-    glazing(eastT, 0, 2.4);
-    panelled(eastT, 2.4, eastT.len);
-    eastT.door(4.2, t(0.05), 1.0, 2.2, { colour: C.panel, casing: C.frame, glazed: 0, crown: false });
-    eastT.window(6.6, t(1.3), 0.9, 1.0, { ...winT, casing: C.frame });
-    panelled(northT, 0, northT.len);
-    northT.door(3.0, t(0.05), 1.0, 2.2, { colour: C.panel, casing: C.frame, glazed: 0, crown: false });
+    glazing(eastG, 0, 2.4);
+    panelled(eastG, 2.4, eastG.len);
+    eastG.door(4.2, t(0.05), 1.0, 2.2, { colour: C.panel, casing: C.frame, glazed: 0, crown: false });
+    eastG.window(6.6, t(1.3), 0.9, 1.0, { ...winT, casing: C.frame });
+    panelled(northG, 0, northG.len);
+    northG.door(3.0, t(0.05), 1.0, 2.2, { colour: C.panel, casing: C.frame, glazed: 0, crown: false });
     // green awning over the café part of the street front
     southT.block(0.3, 5.6, t(SHOP - 0.55), t(SHOP - 0.2), 0, 0.9, C.canopyGreen);
     // upper floor windows
@@ -267,7 +271,7 @@ export default component<BuildingDetailProps>((ctx) => {
         // round window decals: Restaurang Thai Palace
         const deco = badge('Thai', 'RESTAURANG THAI PALACE', '#b9b0e6');
         flat(southT, southT.len - 1.4, t(1.3), 1.15, 0.82, deco, 0.0);
-        flat(eastT, 1.2, t(1.3), 1.15, 0.82, deco, 0.0);
+        flat(eastG, 1.2, t(1.3), 1.15, 0.82, deco, 0.0);
     }
     // flat roof with a raised edge
     const roofPts: [number, number][] = [[UJ, VNT], [UJ, VS]];

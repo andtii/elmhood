@@ -15,6 +15,7 @@ import { component } from 'sigx';
 import { Color, Mesh } from 'three';
 import { LocalFrame, MeshBuilder, Wall, createBuildingMaterial, frameBox, gableRoof, type GableRoofOptions, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { TileWall } from '../../wall.ts';
 
 const C = {
     render: new Color('#ddd3bf'),
@@ -59,7 +60,7 @@ export default component<BuildingDetailProps>((ctx) => {
 
     const walls: Wall[] = [];
     const wall = (ou: number, ov: number, nu: number, nv: number, len: number) => {
-        const w = new Wall(body, f, ou, ov, nv, -nu, nu, nv, len);
+        const w = new TileWall(body, f, ou, ov, nv, -nu, nu, nv, len);
         walls.push(w);
         return w;
     };
@@ -153,7 +154,7 @@ export default component<BuildingDetailProps>((ctx) => {
     for (const a of DORMERS) {
         const u = USPLIT - a, hw = 0.95, inset = 0.5, vf = VE + inset;
         const yb = eave3 + inset * k, wallTop = yb + 2.3, dr = wallTop + T + hw * 0.9;
-        const front = new Wall(body, f, u + hw, vf, -1, 0, 0, -1, 2 * hw);
+        const front = new TileWall(body, f, u + hw, vf, -1, 0, 0, -1, 2 * hw);
         walls.push(front);
         front.plain(0, 2 * hw, yb - 0.1, wallTop, C.render);
         juliet(front, hw, yb + 0.1, 2.0);
