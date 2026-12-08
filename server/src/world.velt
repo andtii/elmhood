@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity } from "./protocol";
+import { EntityState, Entity, MAX_LOOK } from "./protocol";
 import { Tile, tileOf, tileDistance } from "./grid";
 
 const MAX_NAME: usize = 20;
@@ -13,6 +13,7 @@ export const INTEREST: i64 = 1;
 
 type Member = {
   name: string;
+  look: string; // the figure's look code, relayed as it is ("" = unknown)
   socket: WebSocket;
   hasState: bool;
   state: EntityState;
@@ -24,6 +25,20 @@ type Member = {
 /** One outgoing snapshot: who to send it to and what they can see. */
 export type Outgoing = { socket: WebSocket; entities: Entity[] };
 
+/** A look code is short and only letters and digits; anything else becomes "". */
+export function cleanLook(look: string): string {
+  if (look.length > MAX_LOOK) {
+    return "";
+  }
+  for (const c of look) {
+    const ok = (c >= "0" && c <= "9") || (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
+    if (!ok) {
+      return "";
+    }
+  }
+  return look;
+}
+
 function finite(v: number): bool {
   return v == v && v < 1e7 && v > -1e7;
 }
@@ -31,7 +46,7 @@ function finite(v: number): bool {
 export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
 
-  join(id: i64, name: string, socket: WebSocket): string | null {
+  join(id: i64, name: string, look: string, socket: WebSocket): string | null {
     const clean = name.trim();
     if (clean === "" || clean.length > MAX_NAME) {
       return `name must be 1-${MAX_NAME} characters`;
@@ -41,6 +56,7 @@ export class World {
     }
     this.members.set(id, {
       name: clean,
+      look: cleanLook(look),
       socket,
       hasState: false,
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
@@ -59,6 +75,16 @@ export class World {
     const name = m.name.clone();
     this.members.delete(id);
     return name;
+  }
+
+  /** The player changed their figure. */
+  setLook(id: i64, look: string): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    m.look = cleanLook(look);
+    return null;
   }
 
   has(id: i64): bool {
@@ -115,7 +141,7 @@ export class World {
         const s = o.state;
         seen.push({
           id: oid, name: o.name.clone(), kind: s.kind.clone(),
-          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(),
+          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), look: o.look.clone(),
         });
       }
       out.push({ socket: m.socket, entities: seen });

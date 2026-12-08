@@ -1,0 +1,75 @@
+// The figure's look: sent in hello (optional) and with "look" when it changes, relayed in snapshots.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeClient, decodeServer } from "../src/protocol";
+import { cleanLook } from "../src/world";
+
+export function test_hello_with_and_without_look() {
+  const a = decodeClient(`{"type":"hello","name":"ann","version":1,"look":"0123450"}`);
+  const b = decodeClient(`{"type":"hello","name":"bo","version":1}`);
+  if (a.type === "hello" && b.type === "hello") {
+    assertEq(a.look ?? "", "0123450");
+    assertEq(b.look ?? "", "");
+  } else {
+    assertEq(a.type, "hello");
+  }
+  assertEq(decodeClient(`{"type":"look","look":"1"}`).type, "look");
+}
+
+export function test_clean_look() {
+  assertEq(cleanLook("0123450"), "0123450");
+  assertEq(cleanLook("<script>"), "");
+  assertEq(cleanLook("01234567890123456789"), "");
+}
+
+// Reads snapshots until one shows the entity called `name`; returns its look, or "?" if none comes.
+async function lookOf(ws: WebSocket, name: string): Promise<string> {
+  let i = 0;
+  while (i < 60) {
+    const m = await ws.receive();
+    if (m == null) {
+      return "?";
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot") {
+      for (const e of msg.entities) {
+        if (e.name == name) {
+          return e.look.clone();
+        }
+      }
+    }
+    i++;
+  }
+  return "?";
+}
+
+async function at(ws: WebSocket, x: number, z: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+export async function test_look_is_relayed() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await ann.send(JSON.stringify({ type: "hello", name: "ann", version: 1, look: "0123450" }));
+  await bo.send(JSON.stringify({ type: "hello", name: "bo", version: 1 }));
+  await at(ann, 10, -10);
+  await at(bo, 20, -20);
+  assertEq(await lookOf(bo, "ann"), "0123450");
+  assertEq(await lookOf(ann, "bo"), "");
+
+  // ann changes her figure: bo sees the new look
+  await ann.send(JSON.stringify({ type: "look", look: "5432105" }));
+  let look = await lookOf(bo, "ann");
+  let tries = 0;
+  while (look != "5432105" && tries < 30) {
+    look = await lookOf(bo, "ann");
+    tries++;
+  }
+  assertEq(look, "5432105");
+
+  await ann.close();
+  await bo.close();
+  server.close();
+}

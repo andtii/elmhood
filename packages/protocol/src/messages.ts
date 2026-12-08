@@ -17,10 +17,15 @@ export type EntityState = {
   anim: string;                         // 'idle' | 'walk' | 'run' | 'drive' ...
 };
 
-export type Entity = EntityState & { id: number; name: string };
+/** `look`: the player's figure (Kuller CharacterLook, short code: apps/client/src/kuller/lookCode.ts), "" if unknown. */
+export type Entity = EntityState & { id: number; name: string; look?: string };
+
+/** Longest look code the server accepts. */
+export const MAX_LOOK = 16;
 
 export type ClientMessage =
-  | { type: 'hello'; name: string; version: number }
+  | { type: 'hello'; name: string; version: number; look?: string }
+  | { type: 'look'; look: string }                   // the player changed their figure
   | { type: 'state'; state: EntityState }
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
   | { type: 'bye' };

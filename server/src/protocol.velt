@@ -29,10 +29,15 @@ export type Entity = {
   vy: number;
   vz: number;
   anim: string;
+  look: string;
 };
 
+/** Longest look code accepted (the figure's CharacterLook as a short code, see the client). */
+export const MAX_LOOK: usize = 16;
+
 export type ClientMessage =
-  | { type: "hello"; name: string; version: i64 }
+  | { type: "hello"; name: string; version: i64; look?: string }
+  | { type: "look"; look: string }
   | { type: "state"; state: EntityState }
   | { type: "teleport"; state: EntityState }
   | { type: "bye" };
