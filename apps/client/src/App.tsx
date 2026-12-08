@@ -17,6 +17,8 @@ import { Deer } from './wildlife/Deer.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { FigureButton } from './kuller/FigureButton.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
+import { PhysicsLoop } from './physics/loop.ts';
+import { TrainColliders } from './physics/TrainColliders.tsx';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -80,8 +82,11 @@ export const App = component((ctx) => {
             <>
                 <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
                     <Sky />
-                    <Physics gravity={[0, -9.81, 0]}>
+                    {/* paused: physics/loop.ts steps the world in a fixed order (docs/design/physics.md) */}
+                    <Physics gravity={[0, -9.81, 0]} paused>
+                        <PhysicsLoop />
                         <TileStreamer />
+                        <TrainColliders />
                         <Player />
                     </Physics>
                     <RemotePlayers />
