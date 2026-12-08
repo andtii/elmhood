@@ -13,6 +13,7 @@ import { Trains } from './trains/Trains.tsx';
 import { TrainBoard } from './trains/TrainBoard.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { DPR, TOUCH } from './device.ts';
+import { Deer } from './wildlife/Deer.tsx';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -78,6 +79,7 @@ export const App = component(() => () => (
                     </Physics>
                     <RemotePlayers />
                     <Trains />
+                    <Deer />
                     <Stats />
                 </Canvas>
                 {TOUCH && <TouchControls />}

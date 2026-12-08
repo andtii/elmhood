@@ -174,3 +174,15 @@ export default component<TileLayerProps>((ctx) => {
 - Rail `y` in `rail.gen.json` is the top of rail. The terrain within ~3 m of a track is graded to rail top − 0.25 m (platform areas too), so anything standing next to the tracks should use `heightAt`.
 - Trains are not network entities: every client computes positions from the shared timetable plus the server clock (`now` in the `/trains` reply), see `apps/client/src/trains/plan.ts`. Dev: `?train=oresund,1,S,20` adds a test train.
 - Live data needs a free Trafikverket API key in `TRAFIKVERKET_API_KEY` or `server/.env` (git-ignored); without it the board says SAMPLE.
+
+## 10. Wildlife (core area `wildlife`)
+
+| What | Where |
+|---|---|
+| Herds per tile (from its trees, deterministic) and their moves over time | `apps/client/src/wildlife/herds.ts` |
+| Roe deer model (body, head, leg; instanced) | `apps/client/src/wildlife/model.ts` |
+| Drawing, gaits, reactions to the local player | `apps/client/src/wildlife/Deer.tsx` |
+
+- Like trains, deer are not network entities: every client derives the same herds from `tile.gen.json` and the same positions from the server clock (`serverNow()`), so everyone sees the same deer.
+- Forest tiles get one or two herds of 1–4 deer, and some town tiles a single deer or a pair in the gardens. A herd only uses spots that see each other with 4 m to spare from walls and shores, so it never walks through a house or a lake.
+- Each client lets its own deer react to its own player: they look up within 32 m and bound away within 14 m, then wander back. Dev: `?deer=calm` turns this off, so you can walk up and look at them.
