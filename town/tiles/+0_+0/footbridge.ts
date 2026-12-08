@@ -180,11 +180,12 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         const d = unit(EAST, EAST_FOOT);                  // southwards, off the bridge
         const r: XZ = [-d[1], d[0]];                      // across the flights
         const W = 1.3, LAND = 1.3;
-        // the bridge's south edge at its end, set back a little so the tower stays under the deck
-        const back = add(EAST, r, 0.9);
+        // the bridge's south edge near its end, set back so the tower stands on platform 1 (whose
+        // east edge runs just inside the OSM foot of the steps) and stays under the deck
+        const back = add(EAST, r, 1.6);
         const start = add(back, d, WIDTH / 2);
         landing(back, start, deckY, 2 * W + 0.2, false); // deck patch over the corner
-        const footY = h(...EAST_FOOT) + 0.05;
+        const footY = h(...EAST_FOOT) + PLATFORM_H; // lands on the platform's top
         const runL = Math.max(4.5, Math.hypot(EAST_FOOT[0] - start[0], EAST_FOOT[1] - start[1]) - 2 * LAND);
         const flights = Math.max(2, Math.ceil((deckY - footY) / (runL * 0.62)));
         const drop = (deckY - footY) / flights;
@@ -212,7 +213,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
             }
         }
         const foot = route[route.length - 1];
-        route.push(at(add([foot[0], foot[2]], d, flights % 2 === 1 ? LAND + 0.8 : -LAND - 0.8), h(...EAST_FOOT)));
+        route.push(at(add([foot[0], foot[2]], d, flights % 2 === 1 ? LAND + 0.8 : -LAND - 0.8), footY));
         paths.platform1 = route;
         // the tower's frame: four corner posts and a roof
         const c0 = add(start, d, 0), c1 = add(start, d, 2 * LAND + runL);
