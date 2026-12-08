@@ -52,6 +52,24 @@ export function claimOwner(text: string): string {
   return /^- owner:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? 'unknown';
 }
 
+/**
+ * Did a push to the claims branch fail only because someone else pushed first? Then it is worth
+ * retrying on the new tip. A refusal by the server itself (`! [remote rejected]`: a ruleset, a
+ * hook, GitHub's email privacy check GH007, …) or an auth error is not a race: retrying can't help.
+ */
+export function lostRace(pushOutput: string): boolean {
+  if (/remote rejected|declined|GH0\d\d|denied|Authentication failed|could not read/i.test(pushOutput)) return false;
+  return /non-fast-forward|fetch first|stale info|already exists/i.test(pushOutput);
+}
+
+/** A hint for a known push refusal, or ''. */
+export function pushHint(pushOutput: string): string {
+  if (/GH007|private email/i.test(pushOutput))
+    return '\nYour git email is private on GitHub. Commit as the GitHub noreply address, e.g.\n' +
+      '  git config user.email <id>+<user>@users.noreply.github.com   (in this clone), or set GIT_AUTHOR_EMAIL and GIT_COMMITTER_EMAIL';
+  return '';
+}
+
 // Dev ports. The main checkout is slot 0 (client 5180, server 8080); each worktree gets the
 // lowest free slot >= 1, so several worktrees can run `pnpm dev` + `pnpm server` side by side.
 export const CLIENT_PORT_BASE = 5180;

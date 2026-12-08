@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBody, claimOwner, type Lane } from './lanes.ts';
+import { claimBody, claimOwner, lostRace, pushHint, type Lane } from './lanes.ts';
 
 export const CLAIMS_BRANCH = 'claims';
 const CLAIMS_REF = `refs/remotes/origin/${CLAIMS_BRANCH}`;
@@ -96,7 +96,7 @@ export function commitClaim(path: string, content: string | null, message: strin
         runGit(['fetch', '-q', 'origin', `+refs/heads/${CLAIMS_BRANCH}:${CLAIMS_REF}`]);
         return commit;
       }
-      if (!/rejected|non-fast-forward|fetch first|stale info|already exists/i.test(push.out)) die('claims', `push to ${CLAIMS_BRANCH} failed:\n${push.out}`);
+      if (!lostRace(push.out)) die('claims', `push to ${CLAIMS_BRANCH} failed:\n${push.out}${pushHint(push.out)}`);
       console.log(`claims: ${CLAIMS_BRANCH} moved while committing ${path}; retrying (${attempt})`);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
