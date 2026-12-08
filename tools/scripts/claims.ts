@@ -64,10 +64,11 @@ export function listClaims(): [string, string][] {
  * false (nothing to do). The first claim ever creates the branch, seeded with the claims that
  * were committed to main before claims moved. Returns the new commit, or null.
  */
-export function commitClaim(path: string, content: string | null, message: string, check: () => boolean): string | null {
+export function commitClaim(path: string, content: string | null, message: string, check: () => boolean, contentAfterCheck?: () => string | null): string | null {
   for (let attempt = 1; attempt <= 5; attempt++) {
     fetchShared();
     if (!check()) return null;
+    const body = contentAfterCheck ? contentAfterCheck() : content;
     const tip = claimsTip();
     const tmp = mkdtempSync(join(tmpdir(), 'elmhood-claims-'));
     try {
@@ -82,9 +83,9 @@ export function commitClaim(path: string, content: string | null, message: strin
           git(['update-index', '--add', '--cacheinfo', `${mode},${blob},${file}`], { env });
         }
       }
-      if (content === null) git(['update-index', '--force-remove', path], { env });
+      if (body === null) git(['update-index', '--force-remove', path], { env });
       else {
-        const blob = git(['hash-object', '-w', '--stdin'], { input: content });
+        const blob = git(['hash-object', '-w', '--stdin'], { input: body });
         git(['update-index', '--add', '--cacheinfo', `100644,${blob},${path}`], { env });
       }
       const tree = git(['write-tree'], { env });
@@ -118,6 +119,24 @@ export function claim(lane: Lane, owner: string): string | null {
     return true;
   });
   if (c) console.log(`claims: claimed ${lane.kind} ${lane.name} for ${owner} (${CLAIMS_BRANCH} ${c.slice(0, 7)})`);
+  return c;
+}
+
+/** Append `- <text>` to the claim's Notes. Only the owner (or `force`). */
+export function addNote(lane: Lane, owner: string | null, text: string, force: boolean): string | null {
+  if (!lane.claim) return null;
+  const file = lane.claim;
+  const line = `- ${text.replace(/\s*\n\s*/g, ' ').trim()}\n`;
+  let next = '';
+  const c = commitClaim(file, null, `note ${laneLabel(lane)}`, () => {
+    const cur = readClaim(file);
+    if (!cur) die('claims', `${lane.kind} ${lane.name} is not claimed`);
+    const o = claimOwner(cur);
+    if (owner && o !== owner && !force) die('claims', `${file} is owned by "${o}", not "${owner}"; ask them (or the human) to add the note`);
+    next = (cur.endsWith('\n') ? cur : cur + '\n') + line;
+    return true;
+  }, () => next);
+  if (c) console.log(`claims: noted on ${file} (${CLAIMS_BRANCH} ${c.slice(0, 7)})`);
   return c;
 }
 

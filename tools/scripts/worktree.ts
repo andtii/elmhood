@@ -19,7 +19,9 @@ import {
 } from './lanes.ts';
 import { claim, CLAIMS_BRANCH, die as dieAs, fetchShared, git, listClaims, readClaim, release, runGit, tryGit } from './claims.ts';
 
-const die = (msg: string): never => dieAs('wt', msg);
+function die(msg: string): never {
+  return dieAs('wt', msg);
+}
 
 const real = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
 
