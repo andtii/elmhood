@@ -167,7 +167,8 @@ describe('motor', () => {
         s.grounded = true;
         knock(s, { x: 20, y: 0, z: 0 }, 0, 1);
         expect(s.vz).toBeGreaterThan(2);
-        expect(s.vx).toBeGreaterThan(5);
+        expect(s.vx).toBeGreaterThan(3);
+        expect(Math.hypot(s.vx, s.vz)).toBeLessThan(12);   // shoved, not launched
         expect(s.vy).toBeGreaterThan(0);
         expect(s.grounded).toBe(false);
     });

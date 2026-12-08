@@ -1,6 +1,6 @@
 # Physics in Elmhood
 
-Lane `core:physics`. Status: stage (a) in progress.
+Lane `core:physics`. Status: stage (a) in review, (b) next.
 
 ## Where it is today
 
@@ -40,24 +40,32 @@ pure, tested integrator (`physics/motor.ts`) run per fixed tick:
 
 - real velocity state: ground acceleration 30 m/s² toward the wanted speed, braking 25 m/s²,
   air control 4 m/s², so you keep momentum off a ledge or a jump;
-- gravity 9.81 m/s² × 1.6 for the player only (game feel: a 0.9 m jump at 5 m/s takes 0.6 s),
-  terminal speed 55 m/s; coyote time 0.1 s and jump buffering 0.12 s;
+- gravity 9.81 m/s² × 1.6 for the player only (game feel: take-off at 5.3 m/s gives a 0.9 m
+  jump of 0.68 s), terminal speed 55 m/s; coyote time 0.1 s and jump buffering 0.12 s;
 - landing: impact speed is measured; above 6 m/s the player is slowed briefly and the camera
   dips (proportional, capped);
 - slopes: up to 40° walkable; steeper ground (normal from a downward shape cast) is not ground:
   the player slides down it and cannot jump from it;
-- autostep 0.4 m (kerbs, stairs), snap to ground 0.3 m only while grounded and not jumping;
+- kerbs and stairs up to 0.4 m: Rapier's autostep, plus our own up-across-down step when a
+  grounded move is blocked (autostep misses kerbs when walking slowly or starting next to one);
+  snap to ground 0.3 m, and the measured gap to the ground is closed instead of pushing down
+  (a downward push with a slow walk makes Rapier's controller sink several cm into the ground);
 - moving ground: a collider registered as a **carrier** (train cars) reports the rigid motion
   of its last tick; standing on it applies that motion (translation and yaw), and leaving it
-  keeps its velocity. A moving train that overlaps the capsule pushes it out along the contact
-  normal (and along the train's motion), so a train can never pass through you;
+  keeps its velocity. A carrier that overlaps the capsule pushes it out of its nearer long side
+  (or up onto it when the feet are within 0.5 m of the top), never down (the floor of a fast
+  train is under the ground) and never ahead of it, and knocks it aside with part of its speed
+  (at most 6 m/s of it). Tested with a 12 m single-tick jump (a clock snap);
 - the fall-through reset stays as a last resort (shouldn't fire any more).
 
 ## Trains
 
 `physics/TrainColliders.tsx`: one kinematic body + one cuboid per car within 400 m of the
-player (from the car model's bounding box), pooled, positioned from the same plan code as the
-drawing (`trains/carPose.ts`, shared). Bodies are removed when the car leaves range.
+player (from the car model's bounding box), positioned from the same plan code as the drawing
+(`trains/carPose.ts`, shared). Bodies are removed when the car leaves range. They are moved by
+pose (`setTranslation`), not by velocity: Rapier's character controller follows platforms that
+have a velocity, which carried riders twice; our carry is exact (rotation, clock snaps). Loose
+props are shoved by contact rather than hit with the train's velocity.
 
 ## Dynamic props (stage b)
 

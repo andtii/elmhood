@@ -177,8 +177,10 @@ export function knock(s: MotorState, v: Vec, awayX: number, awayZ: number) {
     const sp = Math.hypot(v.x, v.z);
     const l = Math.hypot(awayX, awayZ) || 1;
     const side = Math.min(8, 2 + sp * 0.25);
-    s.vx = v.x * 0.6 + (awayX / l) * side;
-    s.vz = v.z * 0.6 + (awayZ / l) * side;
+    // a shove, not a launch: part of the train's speed (at most 6 m/s of it) plus the sideways push
+    const along = Math.min(0.3, 6 / Math.max(sp, 1e-6));
+    s.vx = v.x * along + (awayX / l) * side;
+    s.vz = v.z * along + (awayZ / l) * side;
     s.vy = Math.max(s.vy, Math.min(6, 2 + sp * 0.1));
     s.grounded = false;
     s.air = 1;
