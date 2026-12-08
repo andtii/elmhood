@@ -10,9 +10,10 @@
 //   - a plain two-storey stair block on the north side where the two meet.
 // See refs.md. The generated massing stays as the physics collider.
 import { component } from 'sigx';
-import { Color, Mesh } from 'three';
+import { Color, Group, Mesh } from 'three';
 import { LocalFrame, MeshBuilder, Wall, createBuildingMaterial, frameBox, gableRoof, type GableRoofOptions, type WindowOptions, type V3 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { Signs, badge } from '../../signs.ts';
 
 const C = {
     red: new Color('#a8463c'),
@@ -22,7 +23,9 @@ const C = {
     soffit: new Color('#e6e4de'),
     plinth: new Color('#8e8c86'),
     step: new Color('#9c9a94'),
-    awning: new Color('#3a3d40'),
+    awning: new Color('#26282b'),
+    awningGrey: new Color('#55595d'),
+    rail: new Color('#3f6b4c'),
     canopyGreen: new Color('#5d7a5c'),
     beige: new Color('#ddd3bf'),
     panel: new Color('#4b4e53'),
@@ -43,7 +46,7 @@ const UB0 = -2.62, UB1 = 4.5, VB = -5.6;   // the stair block on the north side
 // red house, heights above its own ground-floor zero (z0, set from the terrain below)
 const PLINTH = 0.7, FLOOR2 = 3.75, EAVE = 6.7, PITCH = 0.78, T = 0.16;
 // commercial block, heights above its zero (zt)
-const SHOP = 3.3, BAND = 3.55, TOP = 6.6, EDGE = 6.95;
+const SHOP = 2.95, BAND = 3.55, TOP = 6.6, EDGE = 6.95;
 
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;
@@ -59,6 +62,24 @@ export default component<BuildingDetailProps>((ctx) => {
     const win: WindowOptions = { casing: C.white, sash: C.sash, casingW: 0.11, transom: 0.7, sashes: 2, crown: true };
     const winT: WindowOptions = { casing: C.white, sash: C.white, casingW: 0.06, transom: null, sashes: 1, crown: false, recess: 0.12 };
     const walls: Wall[] = [];
+    const signs = new Signs();
+    /** a flat sign centred at a on wall w, bottom at y */
+    const flat = (w: Wall, a: number, y0: number, wd: number, h: number, style: Parameters<Signs['add']>[2], out = 0.03) =>
+        signs.add([w.at(a - wd / 2, y0, out), w.at(a + wd / 2, y0, out)], h, style);
+    /** a fabric awning hood over a window: sloping top, a front valance and side cheeks */
+    const awning = (w: Wall, a0: number, a1: number, yTop: number, depth: number, drop: number, col: Color) => {
+        const A = w.at(a0, yTop, 0.02), B = w.at(a1, yTop, 0.02), Cc = w.at(a1, yTop - drop, depth), D = w.at(a0, yTop - drop, depth);
+        const up = f.N(0, 0, 1), n = w.n, k = drop / depth;
+        const slope: [number, number, number] = [n[0] * k + up[0], k * 0 + up[1], n[2] * k + up[2]];
+        body.quad(A, B, Cc, D, col, slope);
+        body.quad(D, Cc, w.at(a1, yTop - drop - 0.28, depth), w.at(a0, yTop - drop - 0.28, depth), col, n);
+        for (const [a, s] of [[a0, -1], [a1, 1]] as const) {
+            const side = f.N(w.tu * s, w.tv * s, 0);
+            const P = w.at(a, yTop, 0.02), Q = w.at(a, yTop - drop, depth), Rr = w.at(a, yTop - drop - 0.28, depth), S = w.at(a, yTop - drop - 0.28, 0.02);
+            if (s < 0) { body.tri(P, Rr, Q, col, side); body.tri(P, S, Rr, col, side); } else { body.tri(P, Q, Rr, col, side); body.tri(P, Rr, S, col, side); }
+        }
+    };
+    const shopWin: WindowOptions = { casing: C.white, sash: C.white, casingW: 0.17, transom: null, sashes: 1, crown: false, recess: 0.12 };
 
     // =============================== red house ===============================
     const y = (h: number) => z0 + h;
@@ -80,18 +101,50 @@ export default component<BuildingDetailProps>((ctx) => {
     // windows: south (street), from the corner eastwards; a = u - (UW + CH)
     const sa = (u: number) => u - (UW + CH);
     for (const u of [-11.0, -8.6, -6.5, -4.4, -2.2]) south.window(sa(u), y(FLOOR2 + 0.8), 1.0, 1.45, win);
-    south.window(sa(-10.0), y(PLINTH + 0.55), 2.4, 1.85, { ...win, sashes: 1, transom: null, crown: false });   // shop window
-    south.window(sa(-7.2), y(PLINTH + 0.8), 0.95, 1.45, win);
-    south.window(sa(-4.2), y(PLINTH + 0.5), 1.8, 1.9, { ...win, sashes: 1, transom: null, crown: false });     // shop window
-    south.door(sa(-1.4), y(PLINTH), 1.0, 2.15, { colour: C.door, casing: C.white, glazed: 0.55, sash: C.white, fanlight: 0.35 });
-    for (const [u, w] of [[-10.0, 2.9], [-4.2, 2.3]] as const) {                                                     // awnings
-        south.block(sa(u) - w / 2, sa(u) + w / 2, y(PLINTH + 2.55), y(PLINTH + 2.7), 0, 0.75, C.awning);
-    }
+    // two big shop windows in broad white frames under black awnings, a painted wall between them
+    south.window(sa(-10.0), y(PLINTH + 0.3), 2.6, 2.1, shopWin);
+    south.window(sa(-4.2), y(PLINTH + 0.3), 2.4, 2.1, shopWin);
+    south.door(sa(-1.4), y(PLINTH), 1.0, 2.2, { colour: C.door, casing: C.white, glazed: 0.6, sash: C.white, fanlight: 0.35 });
+    for (const [u, w] of [[-10.0, 2.9], [-4.2, 2.7]] as const) awning(south, sa(u) - w / 2, sa(u) + w / 2, y(PLINTH + 2.75), 0.8, 0.55, C.awning);
+    awning(south, sa(-1.4) - 0.75, sa(-1.4) + 0.75, y(PLINTH + 2.75), 0.6, 0.4, C.awning);
+    flat(south, sa(-7.1), y(PLINTH + 0.25), 2.2, 2.0, {
+        fg: 'rgba(241,217,227,0.75)', font: 'Impact, "Arial Black", sans-serif', weight: '400',
+        lines: [{ text: 'THE FUTURE', size: 1 }, { text: 'IS VEGAN', size: 1 }, { text: ' ', size: 2.2 }],
+        draw: (c, w, h) => {   // the painted rainbow under the words
+            const cols = ['#e6a0b8', '#f0c99a', '#efe3a0', '#a9d3b0', '#9fc0e3'];
+            c.lineWidth = h * 0.045;
+            c.globalAlpha = 0.7; cols.forEach((col, i) => { c.strokeStyle = col; c.beginPath(); c.arc(w / 2, h * 1.02, h * (0.5 - i * 0.055), Math.PI, 0); c.stroke(); });
+        },
+    }, 0.01);
     // west (Eriksgatan) and the corner with the entrance
-    for (const a of [2.0, 4.9]) { west.window(a, y(PLINTH + 0.8), 0.95, 1.45, win); west.window(a, y(FLOOR2 + 0.8), 0.95, 1.45, win); }
-    corner.door(corner.len / 2, y(PLINTH), 0.95, 2.15, { colour: C.door, casing: C.white, glazed: 0.5, sash: C.white, fanlight: 0.3 });
+    for (const a of [2.0, 4.9]) west.window(a, y(FLOOR2 + 0.8), 0.95, 1.45, win);
+    west.window(1.9, y(PLINTH + 0.8), 0.95, 1.45, win);
+    west.window(5.2, y(PLINTH + 0.3), 2.3, 2.1, shopWin);                        // MUFF's window
+    awning(west, 5.2 - 1.35, 5.2 + 1.35, y(PLINTH + 2.75), 0.8, 0.55, C.awningGrey);
+    flat(west, 5.2, y(PLINTH + 0.95), 1.55, 1.1, badge('Muff', 'ALLT MELLAN FRUKOST OCH FIKA'), 0.02);
+    flat(west, 7.05, y(PLINTH + 2.5), 0.85, 0.17, { bg: '#1d3f8f', fg: '#ffffff', weight: '600', lines: [{ text: 'Köpmangatan' }] }, 0.04);
+    // the corner entrance: a double door in a white surround, a cornice and a green dome awning
+    {
+        const ca = corner.len / 2;
+        corner.door(ca, y(PLINTH), 1.25, 2.2, { colour: C.door, casing: C.white, glazed: 0.6, sash: C.white, fanlight: 0.4 });
+        corner.block(ca - 0.78, ca + 0.78, y(PLINTH + 2.62), y(PLINTH + 2.78), 0, 0.14, C.white);
+        corner.block(ca - 0.62, ca + 0.62, y(PLINTH + 2.82), y(PLINTH + 3.12), 0, 0.42, C.white);
+        const yb = y(PLINTH + 3.12), R0 = 0.48, N0 = 6;
+        for (let i = 0; i < N0; i++) {
+            const t0 = (i / N0) * Math.PI / 2, t1 = ((i + 1) / N0) * Math.PI / 2;
+            const o0 = 0.02 + R0 * Math.sin(t0) * 0.95, o1 = 0.02 + R0 * Math.sin(t1) * 0.95;
+            const h0 = yb + R0 * Math.cos(t0) * 0.75, h1 = yb + R0 * Math.cos(t1) * 0.75;
+            const nn = f.N(corner.nu * Math.sin((t0 + t1) / 2), corner.nv * Math.sin((t0 + t1) / 2), Math.cos((t0 + t1) / 2));
+            body.quad(corner.at(ca - 0.62, h0, o0), corner.at(ca + 0.62, h0, o0), corner.at(ca + 0.62, h1, o1), corner.at(ca - 0.62, h1, o1), C.canopyGreen, nn);
+        }
+        // green handrails beside the steps
+        for (const s of [-1, 1]) {
+            const a = ca + s * 0.85;
+            corner.block(a - 0.025, a + 0.025, y(PLINTH) - 0.6, y(PLINTH) + 0.9, 1.1, 1.15, C.rail);
+            corner.block(a - 0.025, a + 0.025, y(PLINTH) + 0.85, y(PLINTH) + 0.9, 0.05, 1.15, C.rail);
+        }
+    }
     corner.window(corner.len / 2, y(FLOOR2 + 0.8), 0.8, 1.45, win);
-    corner.block(corner.len / 2 - 0.6, corner.len / 2 + 0.6, y(PLINTH + 2.75), y(PLINTH + 2.95), 0, 0.5, C.canopyGreen);
     for (const a of [0, corner.len - 0.18]) corner.block(a, a + 0.18, y(PLINTH), top, 0, 0.06, C.white);         // pilasters
     // north (garden side)
     for (const u of [-12.4, -9.6, -6.8, -4.0]) north.window(UB0 - u, y(FLOOR2 + 0.8), 0.95, 1.45, win);
@@ -168,7 +221,7 @@ export default component<BuildingDetailProps>((ctx) => {
         w.block(0, w.len, t(TOP), t(EDGE), 0, 0.02, C.beige);
         w.block(0, w.len, t(EDGE) - 0.06, t(EDGE) + 0.04, -0.02, 0.12, C.metal);              // metal coping
         w.block(0, w.len, t(BAND), t(BAND) + 0.18, 0, 0.55, C.metal);                          // canopy band
-        w.block(0, w.len, t(SHOP), t(BAND), 0, 0.03, C.panel);
+        w.block(0, w.len, t(SHOP), t(BAND), 0, 0.03, C.beige);
     }
     // ground floor: shop glazing in a dark frame on the street and round the corner
     const glazing = (w: Wall, a0: number, a1: number, bay = 2.2) => {
@@ -199,11 +252,22 @@ export default component<BuildingDetailProps>((ctx) => {
     for (const i of [1, 3, 5]) arc[i].window(arc[i].len / 2, t(BAND + 0.75), Math.min(1.35, arc[i].len - 0.25), 1.4, winT);
     for (const a of [1.6, 5.4]) eastT.window(a, t(BAND + 0.85), 1.2, 1.3, winT);
     for (const a of [2.0, 5.0, 8.0]) northT.window(a, t(BAND + 0.85), 1.1, 1.2, winT);
-    // the sign on the corner fascia: red letters on the beige band
-    for (const i of [2, 3]) {
-        const w = arc[i];
-        w.block(0.02, w.len - 0.02, t(SHOP - 0.05), t(BAND), 0.03, 0.06, C.beige);
-        for (let j = 0; j < 4; j++) w.block(0.12 + j * (w.len - 0.24) / 4, 0.12 + (j + 0.7) * (w.len - 0.24) / 4, t(SHOP + 0.02), t(BAND - 0.04), 0.06, 0.08, C.signRed);
+    // the sign: dark red letters following the rounded corner, under the canopy
+    {
+        const path: [number, number, number][] = [];
+        const ys = t(SHOP + 0.04);
+        for (let i = 0; i <= 12; i++) {
+            const a = Math.PI / 2 + 0.25 - (i / 12) * (Math.PI / 2 + 0.1);
+            const rr = R + 0.06;
+            path.push(f.P(cu + rr * Math.cos(a), cv + rr * Math.sin(a), ys));
+        }
+        // start a little along the street front, so the name is centred on the curve as on the building
+        path.unshift(f.P(cu - 1.6, VS + 0.06, ys));
+        signs.add(path, BAND - SHOP - 0.1, { fg: '#8e1f2a', font: 'Papyrus, "Copperplate", Georgia, serif', weight: '700', spacing: 0.04, lines: [{ text: 'THAIPALACE' }] });
+        // round window decals: Restaurang Thai Palace
+        const deco = badge('Thai', 'RESTAURANG THAI PALACE', '#b9b0e6');
+        flat(southT, southT.len - 1.4, t(1.3), 1.15, 0.82, deco, 0.0);
+        flat(eastT, 1.2, t(1.3), 1.15, 0.82, deco, 0.0);
     }
     // flat roof with a raised edge
     const roofPts: [number, number][] = [[UJ, VNT], [UJ, VS]];
@@ -229,8 +293,10 @@ export default component<BuildingDetailProps>((ctx) => {
     const mesh = new Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = 'Köpmangatan 19 (MUFF, Thai Palace)';
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); });
-    return () => <primitive object={mesh} />;
+    const group = new Group();
+    group.add(mesh, ...signs.meshes);
+    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); signs.dispose(); });
+    return () => <primitive object={group} />;
 });
 
 type HipRoof = { u0: number; u1: number; W: number; eave: number; ridge: number; over: number; eastOver: number; thick: number; colour: Color; under: Color };
