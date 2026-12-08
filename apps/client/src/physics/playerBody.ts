@@ -38,6 +38,8 @@ export class PlayerBody {
     turned = 0;
     /** impact speed of the latest landing (m/s), until the caller reads and clears it */
     impact = 0;
+    /** called for every collider the controller ran into this tick (loose props get kicked) */
+    onTouch: ((collider: RAPIER.Collider, vel: Vector3) => void) | null = null;
 
     private offFor = 0;
     private readonly hits: Carrier[] = [];
@@ -169,6 +171,13 @@ export class PlayerBody {
         if (motor.impact > 0) { this.impact = Math.max(this.impact, motor.impact); motor.impact = 0; }
         this.vel.set(motor.vx, motor.vy, motor.vz);
         if (this.riding) this.vel.add(velocityAt(this.riding, centre, cv));
+        if (this.onTouch) {
+            const kcc = this.controller;
+            for (let i = 0, n = kcc.numComputedCollisions(); i < n; i++) {
+                const c = kcc.computedCollision(i);
+                if (c?.collider && c.collider.parent()?.isDynamic()) this.onTouch(c.collider, this.vel);
+            }
+        }
         this.record();
     }
 

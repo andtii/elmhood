@@ -19,6 +19,7 @@ import { FigureButton } from './kuller/FigureButton.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 import { PhysicsLoop } from './physics/loop.ts';
 import { TrainColliders } from './physics/TrainColliders.tsx';
+import { Props } from './physics/props/Props.tsx';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -87,6 +88,7 @@ export const App = component((ctx) => {
                         <PhysicsLoop />
                         <TileStreamer />
                         <TrainColliders />
+                        <Props />
                         <Player />
                     </Physics>
                     <RemotePlayers />
