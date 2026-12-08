@@ -11,6 +11,8 @@ import { Player } from './player/Player.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
 import { Trains } from './trains/Trains.tsx';
 import { TrainBoard } from './trains/TrainBoard.tsx';
+import { TouchControls } from './touch/TouchControls.tsx';
+import { DPR, TOUCH } from './device.ts';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -56,7 +58,7 @@ const Hud = component(() => () => (
             {hud.connected ? `${hud.players} online` : 'offline'} · tile {hud.tile} · {hud.pos} · {hud.fps} fps
             <button class="reset" title="Forget the saved position and go back to the town centre" onClick={() => resetPosition()}>↺ Town centre</button>
         </div>
-        {!hud.locked && <div class="help">Click to look around · Enter go to address · WASD move · Shift run · Space jump · V camera · F fly (Space/C up/down) · Esc release mouse</div>}
+        {!TOUCH && !hud.locked && <div class="help">Click to look around · Enter go to address · WASD move · Shift run · Space jump · V camera · F fly (Space/C up/down) · Esc release mouse</div>}
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
         <TrainBoard />
@@ -68,7 +70,7 @@ export const App = component(() => () => (
     <div class="app">
         {hud.joined ? (
             <>
-                <Canvas shadows="pcf" camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
+                <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
                     <Sky />
                     <Physics gravity={[0, -9.81, 0]}>
                         <TileStreamer />
@@ -78,6 +80,7 @@ export const App = component(() => () => (
                     <Trains />
                     <Stats />
                 </Canvas>
+                {TOUCH && <TouchControls />}
                 <Hud />
             </>
         ) : <Join />}

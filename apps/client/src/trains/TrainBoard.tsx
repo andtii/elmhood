@@ -2,6 +2,7 @@
 import { component } from 'sigx';
 import type { TrainCall } from '@elmhood/protocol';
 import { timetable, serverNow } from './timetable.ts';
+import { TOUCH } from '../device.ts';
 import './trains.css';
 
 const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
@@ -29,7 +30,7 @@ export const TrainBoard = component((ctx) => {
 
     return () => {
         void ui.tick; void timetable.version;
-        if (!ui.open) return <div class="trains-hint">T · tåg</div>;
+        if (!ui.open) return <button class="trains-hint" onClick={() => { ui.open = true; }}>{TOUCH ? '🚆 tåg' : 'T · tåg'}</button>;
         const now = serverNow();
         const list = timetable.trains
             .filter((c) => !c.id.startsWith('dev'))
@@ -39,7 +40,7 @@ export const TrainBoard = component((ctx) => {
             .slice(0, 9);
         const live = timetable.source === 'live';
         return (
-            <div class="trains">
+            <div class="trains" onClick={() => { if (TOUCH) ui.open = false; }}>
                 <div class="trains-head">
                     <b>Tåg från Älmhult</b>
                     <span class={live ? 'tag live' : 'tag sample'} title={timetable.note}>{live ? 'LIVE · Trafikverket' : 'SAMPLE · ej verklig'}</span>
@@ -59,7 +60,7 @@ export const TrainBoard = component((ctx) => {
                         {!list.length && <tr><td colSpan={5} class="muted">Inga tåg de närmaste timmarna</td></tr>}
                     </tbody>
                 </table>
-                <div class="trains-foot muted">{timetable.note} · T stänger</div>
+                <div class="trains-foot muted">{timetable.note} · {TOUCH ? 'tryck för att stänga' : 'T stänger'}</div>
             </div>
         );
     };

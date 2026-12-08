@@ -1,0 +1,10 @@
+/* on-screen controls: a full-screen layer under the HUD panels, above the canvas */
+.touch { position: absolute; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.stick { position: absolute; width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%; background: #0003; border: 2px solid #fff6; pointer-events: none; }
+.knob { position: absolute; left: 36px; top: 36px; width: 52px; height: 52px; border-radius: 50%; background: #fffc; box-shadow: 0 2px 8px #0005; }
+.stick-hint { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom)); color: #fffb; font-size: 13px; text-shadow: 0 1px 2px #0008; pointer-events: none; }
+.tbtns { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: flex-end; }
+.tbtn { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #fff8; background: #0005; color: #fff; font: 600 13px system-ui, sans-serif; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.tbtn.big { width: 72px; height: 72px; font-size: 15px; }
+.tbtn.on { background: #8e2b20cc; }
+.tbtn:active { background: #fff4; }

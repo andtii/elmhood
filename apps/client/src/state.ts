@@ -12,6 +12,8 @@ export const hud = signal({
     tilesLoaded: 0,
     locked: false,
     view: 'third' as 'first' | 'third',
+    flying: false,
+    running: false,
     fps: 0,
     pos: '0, 0',
 });
