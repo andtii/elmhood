@@ -8,9 +8,9 @@
 //
 // Needs Chrome (or Edge); talks to it over the DevTools protocol, no extra packages.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -53,7 +53,7 @@ function toneWav(): string {
 }
 const TONE = toneWav();
 
-type Browser = { proc: ChildProcess; call: (expr: string) => Promise<unknown>; cdp: (method: string, params: object) => Promise<unknown>; close: () => void };
+type Browser = { proc: ChildProcess; call: (expr: string) => Promise<unknown>; cdp: (method: string, params: object) => Promise<unknown>; close: () => void; dir: string };
 
 async function launch(name: string, port: number, fakeUi = true): Promise<Browser> {
     const dir = mkdtempSync(join(tmpdir(), `voice-check-${name}-`));
@@ -83,7 +83,7 @@ async function launch(name: string, port: number, fakeUi = true): Promise<Browse
         return m.result?.result?.value;
     };
     await send('Emulation.setFocusEmulationEnabled', { enabled: true }); // headless pages are never focused, which stalls getUserMedia
-    return { proc, call, cdp: send, close: () => { try { ws.send(JSON.stringify({ id: next++, method: 'Browser.close', params: {} })); } catch { /* gone */ } } };
+    return { proc, dir, call, cdp: send, close: () => { try { ws.send(JSON.stringify({ id: next++, method: 'Browser.close', params: {} })); } catch { /* gone */ } } };
 }
 
 async function joinForm(b: Browser, name: string) {
@@ -133,7 +133,10 @@ async function cleanup() {
         await sleep(1000);
         if (process.platform === 'win32') { try { execFileSync('taskkill', ['/PID', String(b.proc.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ } }
         else b.proc.kill();
+        await sleep(500);
+        rmSync(b.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); // the throwaway profile
     }
+    rmSync(dirname(TONE), { recursive: true, force: true });
 }
 // never leave browsers behind, even if a step hangs
 const watchdog = setTimeout(() => { console.error('voice-check: timed out'); cleanup().then(() => process.exit(2)); }, 600000);
