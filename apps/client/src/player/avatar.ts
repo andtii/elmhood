@@ -40,7 +40,7 @@ export function makeAvatar(seed: string, name?: string): Avatar {
     };
 }
 
-function nameTag(text: string) {
+export function nameTag(text: string) {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 64;
     const g = c.getContext('2d')!;

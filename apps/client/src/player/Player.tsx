@@ -7,13 +7,19 @@
 import { component } from 'sigx';
 import { useFrame, useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
-import { Vector3, type PerspectiveCamera } from 'three';
+import { Group, Vector3, type PerspectiveCamera } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { hud, me, savePosition, travel } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
-import { makeAvatar } from './avatar.ts';
+import { makeKullerAvatar } from '../kuller/avatar.ts';
+import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
+import { creator } from '../kuller/creatorState.ts';
+import { sendLook } from '../net/net.ts';
 import { touch } from '../touch/input.ts';
 
+const WAVE_TIME = 1.6;     // s: G waves for this long (moving stops it)
+const COLD_AFTER = 9;      // s standing still before blowing into the hands
+const BLOW_TIME = 2.6;     // s
 const HALF = 0.55, RADIUS = 0.3;                 // capsule: 1.7 m tall
 const WALK = 3, RUN = 7, FLY = 35, JUMP = 5, GRAVITY = 20;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
@@ -27,7 +33,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -44,7 +50,9 @@ export const Player = component((ctx) => {
     canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
 
-    const avatar = makeAvatar(hud.name || 'me');
+    const mine = () => makeKullerAvatar(savedLook() ?? DEFAULT_LOOK, undefined, 0.42);
+    let avatar = mine(), lookVersion = creator.version;
+    let waveLeft = 0, stillFor = 0, blowLeft = 0;
     let collider: RAPIER.Collider | null = null;
     const controller = world.createCharacterController(0.03);
     controller.enableAutostep(0.45, 0.25, true);
@@ -148,6 +156,19 @@ export const Player = component((ctx) => {
         if (saveIn <= 0) { savePosition(); saveIn = 1; }
         const horiz = Math.hypot(me.velocity.x, me.velocity.z);
         me.anim = flying ? 'fly' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle';
+        // gestures while standing: G waves; standing still a while, you blow into your hands
+        if (input.justPressed('wave')) waveLeft = WAVE_TIME;
+        if (me.anim !== 'idle') { waveLeft = 0; blowLeft = 0; stillFor = 0; } else stillFor += dt;
+        waveLeft = Math.max(0, waveLeft - dt);
+        if (blowLeft > 0) blowLeft = Math.max(0, blowLeft - dt);
+        else if (stillFor > COLD_AFTER && waveLeft === 0) { blowLeft = BLOW_TIME; stillFor = 0; }
+        if (waveLeft > 0) { me.anim = 'wave'; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
+
+        if (creator.version !== lookVersion) { // the creator closed: new figure, and tell the others
+            lookVersion = creator.version;
+            avatar.dispose(); avatar = mine(); avatarSlot.clear(); avatarSlot.add(avatar.group);
+            sendLook();
+        }
 
         avatar.group.position.copy(me.position);
         avatar.group.rotation.y = me.yaw;
@@ -183,5 +204,7 @@ export const Player = component((ctx) => {
         avatar.dispose();
     });
 
-    return () => <primitive object={avatar.group} />;
+    const avatarSlot = new Group();
+    avatarSlot.add(avatar.group);
+    return () => <primitive object={avatarSlot} />;
 });

@@ -4,9 +4,20 @@ import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
 import { Group } from 'three';
 import { remotes, poseAt } from './net.ts';
-import { makeAvatar, type Avatar } from '../player/avatar.ts';
+import { type Avatar } from '../player/avatar.ts';
+import { makeKullerAvatar, seedOf } from '../kuller/avatar.ts';
+import { decodeLook } from '../kuller/lookCode.ts';
+import { DEFAULT_LOOK, randomLook } from '../kuller/look.ts';
 
-type Entry = { a: Avatar; x: number; z: number; vx: number; vz: number; fresh: boolean };
+/** The player's own figure, or (older clients without one) a look picked from their name. */
+function avatarFor(name: string, code: string): Avatar {
+    let s = Math.floor(seedOf(name) * 2147483646) + 1;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const look = decodeLook(code) ?? (name ? randomLook(r) : DEFAULT_LOOK);
+    return makeKullerAvatar(look, name, seedOf(name));
+}
+
+type Entry = { a: Avatar; look: string; x: number; z: number; vx: number; vz: number; fresh: boolean };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -19,8 +30,9 @@ export const RemotePlayers = component((ctx) => {
         const now = performance.now();
         for (const [id, r] of remotes) {
             let e = avatars.get(id);
+            if (e && e.look !== r.look) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; root.add(e.a.group); }
             if (!e) {
-                e = { a: makeAvatar(r.name, r.name), x: 0, z: 0, vx: 0, vz: 0, fresh: true };
+                e = { a: avatarFor(r.name, r.look), look: r.look, x: 0, z: 0, vx: 0, vz: 0, fresh: true };
                 avatars.set(id, e); root.add(e.a.group);
             }
             poseAt(r, now, pose);
