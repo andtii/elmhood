@@ -1,0 +1,125 @@
+// Spike: can the Velt 0.6 game server check a join token on `hello` with std alone?
+// Reads lines from sign.mjs on stdin: hs256 good, expired, forged, es256 token, es256 public key.
+import { hmacSha256, timingSafeEqual, sha256, p256Verify } from "velt/crypto";
+import { base64UrlDecode, utf8Encode, utf8Decode } from "velt/encoding";
+import { readFile } from "velt/fs";
+import { args } from "velt/process";
+
+type Claims = { v: i64; sub: string; name: string; exp: number; guest: bool };
+
+/** Claims if `token` is `<b64url json>.<b64url sig>` with a valid HMAC-SHA256 and not expired. */
+function checkHs256(token: string, key: string, nowSec: number): Claims | string {
+  const dot = token.indexOf(".");
+  if (dot < 0) {
+    return "malformed";
+  }
+  const body = token.slice(0, dot);
+  try {
+    const want = hmacSha256(utf8Encode(key), utf8Encode(body));
+    const got = base64UrlDecode(token.slice(dot + 1));
+    if (!timingSafeEqual(want, got)) {
+      return "bad signature";
+    }
+    const c = JSON.parse<Claims>(utf8Decode(base64UrlDecode(body)));
+    if (c.v != 1) {
+      return "bad version";
+    }
+    if (c.exp < nowSec) {
+      return "expired";
+    }
+    return c;
+  } catch (e) {
+    return `malformed: ${e.message}`;
+  }
+}
+
+/** Web Crypto's raw r||s (64 bytes) as the DER SEQUENCE p256Verify wants. */
+function derOf(raw: u8[]): u8[] {
+  const out: u8[] = [];
+  const ints: u8[][] = [];
+  for (const half of [0, 1]) {
+    let i: usize = (half as usize) * 32;
+    const end: usize = i + 32;
+    while (i < end - 1 && raw[i] == 0) {
+      i += 1;
+    }
+    const n: u8[] = [];
+    if (raw[i] >= 128) {
+      n.push(0);
+    }
+    while (i < end) {
+      n.push(raw[i]);
+      i += 1;
+    }
+    ints.push(n);
+  }
+  out.push(48);
+  out.push((ints[0].length + ints[1].length + 4) as u8);
+  for (const n of ints) {
+    out.push(2);
+    out.push(n.length as u8);
+    for (const b of n) {
+      out.push(b);
+    }
+  }
+  return out;
+}
+
+function checkEs256(token: string, pub: u8[], nowSec: number): Claims | string {
+  const dot = token.indexOf(".");
+  const body = token.slice(0, dot);
+  try {
+    const raw = base64UrlDecode(token.slice(dot + 1));
+    if (raw.length != 64) {
+      return "bad signature length";
+    }
+    if (!p256Verify(pub, sha256(utf8Encode(body)), derOf(raw))) {
+      return "bad signature";
+    }
+    const c = JSON.parse<Claims>(utf8Decode(base64UrlDecode(body)));
+    if (c.exp < nowSec) {
+      return "expired";
+    }
+    return c;
+  } catch (e) {
+    return `malformed: ${e.message}`;
+  }
+}
+
+function show(label: string, r: Claims | string) {
+  if (typeof r === "string") {
+    console.log(`${label}: rejected (${r})`);
+  } else {
+    console.log(`${label}: ok sub=${r.sub} name=${r.name} guest=${r.guest}`);
+  }
+}
+
+async function main() {
+  const lines = (await readFile(args()[0])).trim().split("\n");
+  const key = "spike-secret-0123456789abcdef0123456789abcdef";
+  const now = Date.now() / 1000;
+  show("hs256 good", checkHs256(lines[0].trim(), key, now));
+  show("hs256 expired", checkHs256(lines[1].trim(), key, now));
+  show("hs256 forged", checkHs256(lines[2].trim(), key, now));
+  show("hs256 wrong key", checkHs256(lines[0].trim(), "other-key", now));
+  show("hs256 garbage", checkHs256("e30.!!!", key, now));
+  const pub = base64UrlDecode(lines[4].trim());
+  show("es256 good", checkEs256(lines[3].trim(), pub, now));
+  const t = lines[3].trim();
+  const flipped = t.slice(0, t.length - 2) + (t.endsWith("A") ? "BB" : "AA");
+  show("es256 tampered sig", checkEs256(flipped, pub, now));
+  let n = 0;
+  const t0 = performance.now();
+  while (n < 1000) {
+    checkHs256(lines[0].trim(), key, now);
+    n += 1;
+  }
+  const t1 = performance.now();
+  n = 0;
+  while (n < 100) {
+    checkEs256(lines[3].trim(), pub, now);
+    n += 1;
+  }
+  const t2 = performance.now();
+  console.log(`hs256: ${((t1 - t0) / 1000).toFixed(3)} ms per check; es256: ${((t2 - t1) / 100).toFixed(3)} ms per check`);
+}
