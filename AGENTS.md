@@ -188,3 +188,17 @@ export default component<TileLayerProps>((ctx) => {
 - Forest tiles get one or two herds of 1–4 deer, some town tiles a single deer or a pair in the gardens, and town tiles a deer or two on the streets and squares (always in the 3×3 tiles around the station). A herd only uses spots that see each other with room to spare from walls and shores (4 m, 1.5 m on streets), so it never walks through a house or a lake.
 - Wild boar live in sounders of one or two sows, often with 2–5 piglets (smaller and lighter brown). They root around the town's larger lawns, parks and meadows (at least 1500 m²) and under park trees: always in the 3×3 tiles around the station, and in about half of the other tiles.
 - Each client lets its own animals react to its own player. Deer look up within 25 m and bound away within 9 m; boar keep rooting until you are close, look up within 9 m and trot a few metres off within 3 m. Then they wander back. Dev: `?deer=calm` turns this off for all animals, so you can walk up and look at them.
+
+## 11. Commuters (core area `commuters`)
+
+| What | Where |
+|---|---|
+| Who travels when, and where each one is at a moment (pure, tested) | `apps/client/src/commuters/schedule.ts` |
+| Drawing them as Kuller figures near the player | `apps/client/src/commuters/Commuters.tsx` |
+| Their walking routes, per tile (found by path, plain data) | `town/tiles/<id>/commuters.ts` exporting `commuterRoutes(heightAt)` |
+
+- Like trains and deer, commuters are not network entities: every client derives the same people from the shared timetable, the routes and the server clock.
+- People get off stopping trains and walk from the platform over the footbridge to the IKEA side, and come back to wait for their train in the afternoon. People who live in town walk from the square. Rush hours (Swedish time, weekdays): 06–09 arriving, 15:30–17 leaving. At weekends there are a fifth as many.
+- A route gives `platform` (a stop in `town/rail.gen.json`, or null for town), `wait` (a line on the platform), `pts` (`[x, y, z]` feet positions from the platform to the work end) and `weight`.
+- The townsfolk who wander the streets and squares are the Kuller villagers (`core/kuller-bybor`), not this layer.
+- Dev: `?commuters=7.5` pretends it is always 07:30 on a weekday (`16.25` for the evening). Add `&train=oresund,1,S,10,90` to get a stopping train to watch.
