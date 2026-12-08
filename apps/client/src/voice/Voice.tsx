@@ -1,0 +1,96 @@
+// Voice chat in the scene: the audio listener (at the local player's head, facing where the
+// camera looks), each remote voice placed at the speaker's head, loudness by distance (gain.ts),
+// and the speaking indicators. Calls themselves are managed by mesh.ts.
+//
+// The listener sits at the player, not at the camera: in third person the camera is 4.5 m behind,
+// which would make someone talking right in front of you sound 5+ m away.
+import { component } from 'sigx';
+import { useFrame, useThree } from '@sigx/three';
+import { AudioListener, Vector3 } from 'three';
+import { VOICE } from '../config.ts';
+import { me, teleport } from '../state.ts';
+import { avatarGroups } from '../net/RemotePlayers.tsx';
+import { voiceGain } from './gain.ts';
+import { peers, selectTick, speaking, startMesh, stopMesh } from './mesh.ts';
+import { micSink, micTrack, setHeld, shutdownMic, toggleOpenMic, voiceHud, voiceUnsupported } from './mic.ts';
+
+const EAR = 1.6;        // m above the feet: listener and speakers
+const LEVEL_EVERY = 0.1; // s between level meter samples
+
+export const Voice = component((ctx) => {
+    const three = useThree();
+    const why = typeof RTCPeerConnection === 'undefined' ? voiceUnsupported() : '';
+    if (why) { voiceHud.message = why; return () => null; }
+
+    const listener = new AudioListener();
+    listener.name = 'voice-listener';
+    const ac = listener.context;
+    // autoplay rules: the context may start suspended; any gesture resumes it
+    const resume = () => { if (ac.state === 'suspended') ac.resume().catch(() => {}); };
+    window.addEventListener('pointerdown', resume);
+    window.addEventListener('keydown', resume);
+    resume();
+
+    // our own level meter, for the speaking indicator and the HUD
+    const local = ac.createAnalyser();
+    local.fftSize = 2048;
+    const buf = new Float32Array(local.fftSize);
+    let localSrc: MediaStreamAudioSourceNode | null = null, localLoudAt = -1e9;
+    micSink.onStream = (s) => {
+        localSrc?.disconnect(); localSrc = null;
+        if (s) { localSrc = ac.createMediaStreamSource(s); localSrc.connect(local); }
+    };
+
+    startMesh(listener);
+    // dev builds only: lets tools/scripts/voice-check.ts drive two browsers and read the calls
+    if (import.meta.env.DEV) Object.assign(window, { __voice: { peers, speaking, hud: voiceHud, me, listener, toggleOpenMic, setHeld, teleport, micTrack } });
+    const timer = window.setInterval(selectTick, VOICE.selectEvery);
+
+    const head = new Vector3();
+    let acc = 0;
+    useFrame((_, dt) => {
+        listener.position.set(me.position.x, me.position.y + EAR, me.position.z);
+        listener.quaternion.copy(three.camera!.quaternion);
+        for (const p of peers.values()) {
+            const a = p.audio;
+            if (!a) continue;
+            const g = avatarGroups.get(p.id);
+            if (g && a.parent !== g) { g.add(a); a.position.set(0, EAR, 0); }
+            let gain = 0;
+            if (g && a.parent === g) {
+                head.copy(g.position); head.y += EAR;
+                gain = voiceGain(head.distanceTo(listener.position), VOICE);
+            }
+            const gp = a.gain.gain;
+            if (Math.abs(gp.value - gain) > 0.002) gp.setTargetAtTime(gain, ac.currentTime, 0.05);
+        }
+        acc += dt;
+        if (acc < LEVEL_EVERY) return;
+        acc = 0;
+        const now = performance.now();
+        for (const p of peers.values()) {
+            if (p.sampleLevel(now)) speaking.add(p.id); else speaking.delete(p.id);
+        }
+        let on = false;
+        if (localSrc && voiceHud.talking) {
+            local.getFloatTimeDomainData(buf);
+            let s = 0;
+            for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+            if (Math.sqrt(s / buf.length) > VOICE.speakLevel) localLoudAt = now;
+            on = now - localLoudAt < VOICE.speakHold;
+        }
+        if (voiceHud.speaking !== on) voiceHud.speaking = on;
+    });
+
+    ctx.onUnmounted(() => {
+        clearInterval(timer);
+        window.removeEventListener('pointerdown', resume);
+        window.removeEventListener('keydown', resume);
+        stopMesh();
+        shutdownMic();
+        micSink.onStream = () => {};
+        localSrc?.disconnect();
+        listener.removeFromParent();
+    });
+    return () => <primitive object={listener} />;
+});

@@ -246,3 +246,24 @@ export default component<TileLayerProps>((ctx) => {
 - A route gives `platform` (a stop in `town/rail.gen.json`, or null for town), `wait` (a line on the platform), `pts` (`[x, y, z]` feet positions from the platform to the work end) and `weight`.
 - The townsfolk who wander the streets and squares are the Kuller villagers (`core/kuller-bybor`), not this layer.
 - Dev: `?commuters=7.5` pretends it is always 07:30 on a weekday (`16.25` for the evening). Add `&train=oresund,1,S,10,90` to get a stopping train to watch.
+
+## 12. Voice (core area `voice`)
+
+| What | Where |
+|---|---|
+| Every tunable number: radii, peer cap, retry, loudness curve, talk key, STUN servers | `apps/client/src/config.ts` (`VOICE`) |
+| Which players to call (radius, hysteresis, cap), answering, retry backoff: pure, tested | `apps/client/src/voice/select.ts` |
+| Loudness by distance: pure, tested | `apps/client/src/voice/gain.ts` |
+| Mic: opened on first use, push-to-talk / open mic / mute, closed after 30 s unused | `apps/client/src/voice/mic.ts` |
+| One call (RTCPeerConnection + PositionalAudio), the mesh of calls, signaling routing | `apps/client/src/voice/peer.ts`, `mesh.ts` |
+| Listener, per-frame gains, speaking indicators; the panel (Q, Talk button on touch) | `apps/client/src/voice/Voice.tsx`, `VoicePanel.tsx` |
+| Signaling relay: `signal {to, data}` in, `signal {from, data}` out | `server/src/server.velt`, `World.routeSignal` in `world.velt`; codec in `packages/protocol/src/voice.ts` |
+| Two-browser check (headless Chrome, fake mic) | `node tools/scripts/voice-check.ts` with `pnpm server` and `pnpm dev` running |
+
+- Audio goes peer to peer (WebRTC). The server only relays the connection setup to the one named player, and it stores nothing. It refuses unknown ids, players outside each other's interest area, data over 16 KB and more than 50 signals/s per sender.
+- A client calls the nearest 8 players within 60 m and hangs up beyond 80 m. The lower id always makes the offer, so offers never collide. A callee declines (`bye`) when the caller is out of its range or it is full. A call that has not connected within 20 s is hung up. A declined, failed or timed-out call is retried after 3 s, doubling up to 60 s.
+- Each voice plays through an HRTF panner hung on the speaker's avatar at head height. The listener is at your own head (not the camera, which is 4.5 m behind you in third person) and faces where the camera looks. The panner only places the sound; loudness comes from `voiceGain`: full within 2 m, −12.6 dB at 15 m, −18 dB at 30 m, silent at 45 m.
+- Chrome feeds a remote WebRTC stream to Web Audio only while a media element plays it: each call keeps a muted `<audio>` element.
+- The mic is never opened at page load. Holding Q (or Talk), or turning on open mic, opens it once. While it is open, its track stays attached to every call but is enabled only while you talk: a disabled track sends silence, so no mic audio leaves, and the first word isn't clipped (swapping the track in with `replaceTrack` took about a second to be heard). After 30 s without talking the track is detached and the device closed, so the browser's recording indicator goes off.
+- **No TURN relay** (it costs money; the owner decides). STUN finds a direct path when at least one side's NAT keeps the same public port for every destination (most home routers). Calls fail when one side is behind a NAT that picks a new port per destination ("symmetric" NAT: many mobile carriers' CGNAT, some corporate and university networks) and the other side's NAT only lets in packets from the exact address and port it sent to (port-restricted or symmetric, which is common), and on networks that block UDP entirely (some corporate, hotel and school Wi-Fi). A failed call shows no audio and is retried with backoff. The usual industry figure is that roughly 10–20% of calls need a relay, more on mobile data. Adding TURN is one more entry in `VOICE.iceServers` plus short-lived credentials from the server.
+- Dev builds expose `window.__voice` (calls, HUD state, `toggleOpenMic`, `setHeld`, `teleport`) for the check script. Production builds don't.

@@ -103,6 +103,17 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "signal": {
+        // voice chat signaling: forwarded verbatim to the one named player, never stored
+        const now = performance.now();
+        const route = world.with((w) => w.routeSignal(id, msg.to, msg.data.length, now));
+        if (route.type === "refused") {
+          await reply(ws, { type: "error", message: route.error });
+        } else {
+          await reply(route.socket, { type: "signal", from: id, data: msg.data });
+        }
+        return true;
+      }
       case "bye":
         return false;
     }

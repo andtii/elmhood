@@ -1,0 +1,101 @@
+// Voice chat signaling on a real server: a signal reaches only the named player, tagged with the
+// sender's id, and malformed or out-of-range signals get an error instead.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer, ServerMessage } from "../src/protocol";
+
+async function join(ws: WebSocket, name: string, x: number, z: number): Promise<i64> {
+  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+  let id: i64 = -1;
+  while (id < 0) {
+    const m = await ws.receive();
+    if (m == null) {
+      return -1;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "welcome") {
+      id = msg.id;
+    }
+  }
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  return id;
+}
+
+// The next message that is not a snapshot (signals and errors), or null if the socket closes.
+async function nextNonSnapshot(ws: WebSocket): Promise<ServerMessage | null> {
+  let i = 0;
+  while (i < 200) {
+    const m = await ws.receive();
+    if (m == null) {
+      return null;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type !== "snapshot") {
+      return msg;
+    }
+    i++;
+  }
+  return null;
+}
+
+async function errorFor(ws: WebSocket, text: string): Promise<string> {
+  await ws.send(text);
+  const msg = await nextNonSnapshot(ws);
+  if (msg != null && msg.type === "error") {
+    return msg.message.clone();
+  }
+  return "no error";
+}
+
+export async function test_signal_reaches_only_the_named_player() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  const cy = await connectWebSocket(url);
+  const annId = await join(ann, "ann", 10, -10);
+  const boId = await join(bo, "bo", 20, -20);
+  await join(cy, "cy", 15, -15);
+
+  await ann.send(JSON.stringify({ type: "signal", to: boId, data: `{"sdp":"offer"}` }));
+  const got = await nextNonSnapshot(bo);
+  if (got == null || got.type !== "signal") {
+    assert(false, "bo should get the signal");
+    return;
+  }
+  assertEq(got.from, annId);
+  assertEq(got.data, `{"sdp":"offer"}`);
+
+  // cy must not see it: the next thing cy gets besides snapshots is its own error reply
+  assertEq(await errorFor(cy, `{"type":"signal","to":999,"data":"x"}`), "no player 999");
+
+  await ann.close();
+  await bo.close();
+  await cy.close();
+  server.close();
+}
+
+export async function test_bad_signals_are_refused() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const far = await connectWebSocket(url);
+  const annId = await join(ann, "ann", 10, -10);
+  const farId = await join(far, "far", 900, -900);
+
+  assertEq(await errorFor(ann, `{"type":"signal","to":"bo","data":"x"}`), "expected i64 at $.to");
+  assertEq(await errorFor(ann, `{"type":"signal","to":${farId}}`), `expected field "data" at $`);
+  assertEq(await errorFor(ann, `{"type":"signal","to":${annId},"data":"x"}`), "cannot signal yourself");
+  assertEq(await errorFor(ann, `{"type":"signal","to":${farId},"data":""}`), "signal data must be 1-16384 bytes");
+  assertEq(await errorFor(ann, JSON.stringify({ type: "signal", to: farId, data: "x".repeat(16385) })), "signal data must be 1-16384 bytes");
+  assertEq(await errorFor(ann, `{"type":"signal","to":${farId},"data":"x"}`), `player ${farId} is too far away`);
+
+  // a player who has not said hello cannot signal
+  const anon = await connectWebSocket(url);
+  assertEq(await errorFor(anon, `{"type":"signal","to":${annId},"data":"x"}`), "say hello first");
+
+  await ann.close();
+  await far.close();
+  await anon.close();
+  server.close();
+}
