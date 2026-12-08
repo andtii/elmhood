@@ -1,0 +1,251 @@
+// Two-browser voice chat check: two headless Chromes with a fake microphone (a beeping tone)
+// join this checkout's dev client, A turns on open mic, and A walks (teleports) away from B step
+// by step. For each distance it prints what B receives: RTP bytes and level from getStats, the
+// Web Audio level of A's voice, the distance gain, and the resulting output level.
+//
+//   pnpm server & pnpm dev          (this checkout's ports, .worktree.json)
+//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep]
+//
+// Needs Chrome (or Edge); talks to it over the DevTools protocol, no extra packages.
+import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+
+const ROOT = resolve(import.meta.dirname, '..', '..');
+const f = join(ROOT, WORKTREE_FILE);
+const info = (existsSync(f) && parseWorktreeInfo(readFileSync(f, 'utf8'))) || portsFor(0);
+const argv = process.argv.slice(2);
+const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+const CHROME = opt('--chrome') ?? [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome', '/usr/bin/chromium',
+].find(existsSync);
+if (!CHROME) { console.error('voice-check: no Chrome found, pass --chrome <path>'); process.exit(1); }
+const CLIENT = `http://localhost:${info.clientPort}`;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// The fake microphone plays this, looped by Chrome: 10 s of voice-like "syllables" (400 ms, each a
+// pitch glide with harmonics, 100 ms gaps). A steady tone gets learned and removed by noise
+// suppression, and Chrome's own fake device only beeps for 20 ms a second.
+function toneWav(): string {
+    const rate = 48000, n = rate * 10, data = Buffer.alloc(44 + n * 2);
+    data.write('RIFF', 0); data.writeUInt32LE(36 + n * 2, 4); data.write('WAVEfmt ', 8);
+    data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22);
+    data.writeUInt32LE(rate, 24); data.writeUInt32LE(rate * 2, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34);
+    data.write('data', 36); data.writeUInt32LE(n * 2, 40);
+    let seed = 7, phase = 0;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let f0 = 0, f1 = 0;
+    for (let i = 0; i < n; i++) {
+        const t = i / rate, k = t % 0.5;
+        if (i % (rate / 2) === 0) { f0 = 110 + rnd() * 160; f1 = 110 + rnd() * 160; } // a new syllable
+        const on = k < 0.4 ? Math.sin((Math.PI * k) / 0.4) : 0; // soft attack and release
+        phase += (2 * Math.PI * (f0 + ((f1 - f0) * Math.min(k, 0.4)) / 0.4)) / rate;
+        const v = Math.sin(phase) + 0.6 * Math.sin(2 * phase) + 0.4 * Math.sin(3 * phase) + 0.25 * Math.sin(5 * phase);
+        data.writeInt16LE(Math.round(on * 0.3 * 32767 * v / 2.25), 44 + i * 2);
+    }
+    const file = join(mkdtempSync(join(tmpdir(), 'voice-check-tone-')), 'tone.wav');
+    writeFileSync(file, data);
+    return file;
+}
+const TONE = toneWav();
+
+type Browser = { proc: ChildProcess; call: (expr: string) => Promise<unknown>; cdp: (method: string, params: object) => Promise<unknown>; close: () => void };
+
+async function launch(name: string, port: number, fakeUi = true): Promise<Browser> {
+    const dir = mkdtempSync(join(tmpdir(), `voice-check-${name}-`));
+    const proc = spawn(CHROME!, [
+        '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
+        '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${TONE}`, ...(fakeUi ? ['--use-fake-ui-for-media-stream'] : []),
+        '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+        '--no-first-run', '--no-default-browser-check', '--window-size=800,600', 'about:blank',
+    ], { stdio: 'ignore' });
+    let target: { webSocketDebuggerUrl: string } | undefined;
+    for (let i = 0; i < 150 && !target; i++) {
+        await sleep(200);
+        try { target = ((await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { type: string; webSocketDebuggerUrl: string }[]).find((t) => t.type === 'page'); } catch { /* not up yet */ }
+    }
+    if (!target) { proc.kill(); throw new Error(`${name}: Chrome did not start`); }
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let next = 1;
+    const waiting = new Map<number, (v: { result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }) => void>();
+    ws.onmessage = (ev) => { const m = JSON.parse(String(ev.data)); waiting.get(m.id)?.(m); waiting.delete(m.id); };
+    const send = (method: string, params: object) => new Promise<{ result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }>((r) => {
+        const id = next++; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params }));
+    });
+    const call = async (expr: string) => {
+        const m = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+        if (m.result?.exceptionDetails) throw new Error(`${name}: ${JSON.stringify(m.result.exceptionDetails).slice(0, 400)}`);
+        return m.result?.result?.value;
+    };
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true }); // headless pages are never focused, which stalls getUserMedia
+    return { proc, call, cdp: send, close: () => { try { ws.send(JSON.stringify({ id: next++, method: 'Browser.close', params: {} })); } catch { /* gone */ } } };
+}
+
+async function joinForm(b: Browser, name: string) {
+    for (let i = 0; i < 900; i++) { await sleep(200); if (await b.call(`!!document.querySelector('.join input')`).catch(() => false)) return; }
+    throw new Error(`${name}: no join form: ${await b.call('location.href + " " + document.body?.innerText.slice(0, 200)').catch((e) => e)}`);
+}
+
+async function joinGame(b: Browser, name: string, x: number, z: number) {
+    await b.cdp('Page.navigate', { url: `${CLIENT}/?pos=${x},${z},0&deer=calm` });
+    await joinForm(b, name);
+    // a saved figure (any: it is sanitized), so the figure creator doesn't open first
+    await b.call(`localStorage.setItem('elmhood:look', '{}'), location.reload(), true`);
+    await sleep(500);
+    await joinForm(b, name);
+    await b.call(`(() => { const i = document.querySelector('.join input'); i.value = ${JSON.stringify(name)}; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.join form').requestSubmit(); return true; })()`);
+    for (let i = 0; i < 150; i++) { await sleep(200); if (await b.call(`!!window.__voice`).catch(() => false)) return; }
+    throw new Error(`${name}: the game did not start`);
+}
+
+// What B hears from its (only) call over `ms`: RTP bytes received in that time, the loudest
+// 20 ms RMS of A's voice as Web Audio gets it (before distance), the gain, and the distance.
+const probe = (ms: number) => `(async () => {
+    const v = window.__voice, p = [...v.peers.values()][0];
+    const out = { peers: v.peers.size };
+    if (!p) return out;
+    const bytes = async () => { let b = 0; (await p.pc.getStats()).forEach((r) => { if (r.type === 'inbound-rtp' && r.kind === 'audio') b = r.bytesReceived; }); return b; };
+    const b0 = await bytes(), an = p.analyser, buf = new Float32Array(an ? an.fftSize : 1);
+    let peak = 0, spoke = false;
+    const t0 = performance.now();
+    while (performance.now() - t0 < ${ms}) {
+        if (an) { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; peak = Math.max(peak, Math.sqrt(s / buf.length)); }
+        spoke ||= v.speaking.size > 0;
+        await new Promise((r) => setTimeout(r, 20));
+    }
+    const a = p.audio, g = a ? a.gain.gain.value : 0;
+    let d = NaN;
+    if (a && a.parent) d = a.getWorldPosition(a.position.clone()).distanceTo(v.listener.position);
+    return { ...out, state: p.pc.connectionState, bytes: (await bytes()) - b0, peak, gain: g, d, spoke };
+})()`;
+
+const browsers: Browser[] = [];
+async function cleanup() {
+    if (argv.includes('--keep')) return;
+    for (const b of browsers.splice(0)) {
+        b.close();
+        await sleep(1000);
+        if (process.platform === 'win32') { try { execFileSync('taskkill', ['/PID', String(b.proc.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ } }
+        else b.proc.kill();
+    }
+}
+// never leave browsers behind, even if a step hangs
+const watchdog = setTimeout(() => { console.error('voice-check: timed out'); cleanup().then(() => process.exit(2)); }, 600000);
+try {
+    const A = await launch('ann', 9311); browsers.push(A);
+    const B = await launch('bo', 9312); browsers.push(B);
+    await joinGame(A, 'ann', 74, -60);
+    await joinGame(B, 'bo', 76, -60);
+    await A.call(`window.__voice.toggleOpenMic(), true`);
+    console.log(`client ${CLIENT}; A (ann) open mic with the fake device; B (bo) listens at x=76`);
+    let call: Record<string, unknown> = {};
+    for (let i = 0; i < 60; i++) { await sleep(500); call = (await B.call(probe(500))) as Record<string, unknown>; if (call.state === 'connected' && (call.bytes as number) > 0) break; }
+    console.log(`call: ${JSON.stringify(call)}`);
+    if (call.state !== 'connected') throw new Error('no call between A and B');
+    console.log(`B audio context: ${await B.call('window.__voice.listener.context.state')}`);
+    // B faces north (-z) and A stands 2 m west: A's voice must sit on B's left (listener-local x < 0),
+    // in front/behind ~0; the HRTF panner turns that into the left/right ear difference
+    const side = (await B.call(`(() => { const v = window.__voice, a = [...v.peers.values()][0].audio, l = v.listener;
+        const p = l.worldToLocal(a.getWorldPosition(a.position.clone())); return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }; })()`)) as { x: number; z: number };
+    console.log(`A's voice in B's listener frame (x right, -z ahead): ${JSON.stringify(side)} -> ${side.x < 0 ? 'left' : 'right'}`);
+    const start: string[] = [];
+    for (let s = 1; s <= 6; s++) start.push(((((await B.call(probe(1000))) as Record<string, number>).peak) ?? 0).toFixed(3));
+    console.log(`voice peak RMS at 2 m, each second after the call connected: ${start.join(' ')}`);
+    console.log('\n| A at x | distance (m) | calls | RTP bytes in 2.5 s | voice peak RMS | gain | gain (dB) | heard peak | speaking shown |');
+    console.log('|---|---|---|---|---|---|---|---|---|');
+    // --skip-walk: just walk out of range and back, so the push-to-talk check runs on a fresh call
+    for (const dx of argv.includes('--skip-walk') ? [90] : [2, 5, 10, 15, 20, 30, 40, 50, 70, 90]) {
+        await A.call(`window.__voice.teleport(${76 - dx}, -60, 0), true`);
+        await sleep(3000); // land, send the teleport, interpolate, smooth the gain
+        const r = (await B.call(probe(2500))) as Record<string, number | boolean | string>;
+        const g = (r.gain as number) ?? 0, d = r.d as number, peak = (r.peak as number) ?? 0;
+        const ax = await A.call(`window.__voice.me.position.x.toFixed(1)`);
+        const db = g > 0 ? (20 * Math.log10(g)).toFixed(1) : '-inf';
+        console.log(`| ${ax} | ${Number.isFinite(d) ? d.toFixed(1) : '-'} | ${r.peers} | ${r.bytes ?? '-'} | ${peak.toFixed(3)} | ${g.toFixed(3)} | ${db} | ${(peak * g).toFixed(4)} | ${r.spoke ?? '-'} |`);
+    }
+
+    // push-to-talk the other way (B answered the call, so this also checks the callee sends)
+    await A.call(`window.__voice.teleport(74, -60, 0), true`);
+    const t1 = Date.now();
+    for (let i = 0; i < 120 && (await A.call('window.__voice.hud.peers')) !== 1; i++) await sleep(250);
+    console.log(`\nA back at 2 m: call connected again after ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+    await sleep(2000);
+    // B's own mic as captured (zeros while the track is disabled), peak RMS over `ms`
+    const LOCAL = (ms: number) => `(async () => { const t = window.__voice.micTrack(); if (!t) return -1;
+        const ac = window.__voice.listener.context, src = ac.createMediaStreamSource(new MediaStream([t])), an = ac.createAnalyser();
+        an.fftSize = 2048; src.connect(an); const buf = new Float32Array(2048); let peak = 0; const t0 = performance.now();
+        while (performance.now() - t0 < ${ms}) { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; peak = Math.max(peak, Math.sqrt(s / 2048)); await new Promise((r) => setTimeout(r, 20)); }
+        src.disconnect(); return +peak.toFixed(3); })()`;
+    const ptt = async (held: boolean) => {
+        await B.call(`window.__voice.setHeld(${held}), true`);
+        await sleep(500);
+        const [r, local] = (await Promise.all([A.call(probe(2500)), B.call(LOCAL(2500))])) as [Record<string, number>, number];
+        if (process.env.VOICE_CHECK_DEBUG) console.log(JSON.stringify({ ...r, bLocalMic: local }));
+        return (r.peak ?? 0).toFixed(3);
+    };
+    const t0 = Date.now();
+    await B.call('window.__voice.setHeld(true), true');
+    for (let i = 0; i < 120 && (await B.call('window.__voice.hud.mic')) !== 'on'; i++) await sleep(250);
+    console.log(`\nB mic opened ${((Date.now() - t0) / 1000).toFixed(1)} s after its first push-to-talk (held throughout)`);
+    await B.call('window.__voice.setHeld(false), true');
+    await sleep(1000);
+    const quiet = await ptt(false), talking = await ptt(true), released = await ptt(false);
+    console.log(`\nB push-to-talk, A 2 m away, voice peak RMS heard by A: not holding ${quiet}, holding ${talking}, released ${released}`);
+
+    // A records (machine clock, shared by both browsers) when its probe started and when it first
+    // heard B; B records when it pressed. A press only counts if A was already listening.
+    const HEARD = `(async () => { const p = [...window.__voice.peers.values()][0], an = p.analyser, buf = new Float32Array(an.fftSize);
+        window.__listening = Date.now(); const t0 = performance.now();
+        while (performance.now() - t0 < 5000) { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x;
+            if (Math.sqrt(s / buf.length) > 0.02) return { start: window.__listening, heard: Date.now() }; await new Promise((r) => setTimeout(r, 5)); }
+        return { start: window.__listening, heard: -1 }; })()`;
+    const lat: string[] = [];
+    for (let i = 0; i < 5; i++) {
+        const heard = A.call(HEARD) as Promise<{ start: number; heard: number }>;
+        await sleep(400);
+        const pressed = (await B.call('(() => { const t = Date.now(); window.__voice.setHeld(true); return t; })()')) as number;
+        const h = await heard;
+        lat.push(h.start > pressed ? 'n/a' : h.heard < 0 ? 'none' : String(h.heard - pressed));
+        await sleep(1500);
+        await B.call('window.__voice.setHeld(false), true');
+        await sleep(1500);
+    }
+    console.log(`push-to-talk press to heard by A (ms; n/a: A's probe started late, none: not within 5 s): ${lat.join(' ')}`);
+    console.log(`B mic after release: ${await B.call('window.__voice.hud.mic')} (closed after 30 s idle)`);
+
+    // a client without voice (it ignores signals) next to A: A's unanswered call must time out
+    const old = new WebSocket(`ws://127.0.0.1:${info.serverPort}/ws`);
+    await new Promise((r, j) => { old.onopen = r; old.onerror = j; });
+    let oldId = -1;
+    old.onmessage = (ev) => { const m = JSON.parse(String(ev.data)); if (m.type === 'welcome') oldId = m.id; };
+    old.send(JSON.stringify({ type: 'hello', name: 'old', version: 1 }));
+    const ay = (await A.call('window.__voice.me.position.y')) as number; // distances are 3D
+    const oldState = setInterval(() => old.send(JSON.stringify({ type: 'state', state: { kind: 'player', x: 74, y: ay, z: -58, yaw: 0, vx: 0, vy: 0, vz: 0, anim: 'idle' } })), 200);
+    const callsTo = async () => (await A.call(`(() => { const p = window.__voice.peers.get(${oldId}); return p ? (p.up ? 'up' : 'pending') : 'none'; })()`)) as string;
+    let seen = -1, gone = -1;
+    const t2 = Date.now();
+    while (Date.now() - t2 < 40000) {
+        const s = oldId < 0 ? 'none' : await callsTo();
+        if (s === 'pending' && seen < 0) seen = Date.now();
+        if (seen >= 0 && s === 'none') { gone = Date.now(); break; }
+        await sleep(250);
+    }
+    clearInterval(oldState); old.close();
+    console.log(`client without voice: A's call to it ${seen < 0 ? 'never started' : gone < 0 ? 'still pending after 40 s' : `hung up after ${((gone - seen) / 1000).toFixed(1)} s unanswered`}`);
+
+    // a third browser whose mic permission is denied gets a clear message
+    const C = await launch('cy', 9313, false); browsers.push(C);
+    await C.cdp('Browser.setPermission', { permission: { name: 'audioCapture' }, setting: 'denied', origin: CLIENT });
+    await joinGame(C, 'cy', 90, -60);
+    await C.call(`window.__voice.toggleOpenMic(), true`);
+    for (let i = 0; i < 80 && (await C.call('window.__voice.hud.mic')) === 'asking'; i++) await sleep(250);
+    console.log(`mic denied: ${JSON.stringify(await C.call('({ mic: window.__voice.hud.mic, message: window.__voice.hud.message })'))}`);
+} finally {
+    clearTimeout(watchdog);
+    await cleanup();
+}

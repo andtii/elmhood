@@ -3,6 +3,7 @@
 import { component } from 'sigx';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
+import { setHeld, voiceHud } from '../voice/mic.ts';
 import './touch.css';
 
 const R = 56; // joystick travel radius, CSS px
@@ -55,6 +56,14 @@ export const TouchControls = component((ctx) => {
         onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); fn(); },
     });
 
+    // push-to-talk: sends while held (voice/mic.ts)
+    const talk = {
+        onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); setHeld(true); },
+        onPointerUp: () => setHeld(false),
+        onPointerCancel: () => setHeld(false),
+        onPointerLeave: () => setHeld(false),
+    };
+
     // iOS Safari: no pinch-zoom or double-tap zoom of the page while playing
     const noGesture = (e: Event) => e.preventDefault();
     document.addEventListener('gesturestart', noGesture);
@@ -74,6 +83,7 @@ export const TouchControls = component((ctx) => {
             )}
             {!ui.stick && <div class="stick-hint">drag to walk</div>}
             <div class="tbtns">
+                <button class={voiceHud.talking && !voiceHud.openMic ? 'tbtn talk on' : 'tbtn talk'} {...talk}>Talk</button>
                 <button class={hud.flying ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.flyPressed = true; })}>{hud.flying ? 'Land' : 'Fly'}</button>
                 <button class="tbtn" {...tap(() => { touch.viewPressed = true; })}>{hud.view === 'first' ? '3rd' : '1st'}</button>
                 <button class={hud.running ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.run = !touch.run; hud.running = touch.run; })}>Run</button>

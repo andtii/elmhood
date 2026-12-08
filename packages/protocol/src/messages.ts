@@ -41,10 +41,12 @@ export type ClientMessage =
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
   | { type: 'game'; action: GameAction; game?: number; target?: number } // kurragömma
   | ClaimMsg | BodiesMsg | ReleaseMsg               // loose physics bodies (bodies.ts)
+  | { type: 'signal'; to: number; data: string }    // voice chat: WebRTC signaling for player `to` (voice.ts)
   | { type: 'bye' };
 
 export type ServerMessage =
   | { type: 'welcome'; id: number; tickHz: number }
   | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[] }   // everything within your interest area, and the games
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
+  | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim
   | { type: 'error'; message: string };

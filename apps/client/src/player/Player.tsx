@@ -26,6 +26,8 @@ import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { touchProp } from '../physics/props/registry.ts';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
+import { voiceHud } from '../voice/mic.ts';
+import { showTalking } from '../voice/talkIndicator.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -208,6 +210,7 @@ export const Player = component((ctx) => {
         avatar.group.visible = hud.view === 'third';
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (avatar.group.visible) avatar.update(dt, horiz, me.anim, horiz > 0.05 ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
+        showTalking(avatar.group, voiceHud.speaking);
 
         // a hard landing dips the camera, which springs back
         dip *= Math.exp(-7 * dt);

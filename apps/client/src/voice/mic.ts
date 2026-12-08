@@ -1,0 +1,106 @@
+// The microphone and when it is live. The mic is opened on first use only (never at page load).
+// While it is open its track stays attached to every call, but it is enabled only while you hold
+// the talk key or have open mic on (and are not muted): a disabled track sends silence, so no mic
+// audio leaves, and talking starts at once (swapping the track in with replaceTrack took about a
+// second to reach the other side). After MIC_IDLE ms without talking the mic is closed entirely:
+// the track is detached from the calls and the browser's recording indicator goes off.
+import { signal } from 'sigx';
+
+/** Voice HUD state (VoicePanel.tsx, TouchControls). */
+export const voiceHud = signal({
+    mic: 'off' as 'off' | 'asking' | 'on' | 'error',
+    /** Why voice (or the mic) doesn't work, shown in the panel; '' when fine. */
+    message: '',
+    openMic: false,
+    muted: false,
+    held: false,     // push-to-talk key / button held
+    talking: false,  // the mic track is enabled: others hear us
+    speaking: false, // ...and the level meter hears a voice
+    peers: 0,        // calls connected
+});
+
+const MIC_IDLE = 30000;
+
+let stream: MediaStream | null = null;
+let track: MediaStreamTrack | null = null;
+let asking: Promise<MediaStreamTrack | null> | null = null;
+let idleTimer: number | undefined;
+/** Set by the mesh and Voice.tsx: the track to attach to every call (null: none), and the stream for the level meter. */
+export const micSink = { onTrack: (_t: MediaStreamTrack | null) => {}, onStream: (_s: MediaStream | null) => {} };
+
+/** Why voice can't work in this page at all, or ''. */
+export function voiceUnsupported(): string {
+    if (typeof RTCPeerConnection === 'undefined') return 'Voice chat needs a browser with WebRTC.';
+    if (!window.isSecureContext) return 'Voice chat needs a secure page: open the https:// address (or localhost).';
+    if (!navigator.mediaDevices?.getUserMedia) return 'This browser cannot use a microphone.';
+    return '';
+}
+
+async function openMic(): Promise<MediaStreamTrack | null> {
+    if (track && track.readyState === 'live') return track;
+    const why = voiceUnsupported();
+    if (why) { voiceHud.mic = 'error'; voiceHud.message = why; return null; }
+    voiceHud.mic = 'asking';
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+            video: false,
+        });
+        track = stream.getAudioTracks()[0] ?? null;
+        if (!track) throw new DOMException('no audio track', 'NotFoundError');
+        track.enabled = false;
+        track.onended = () => { closeMic(); }; // unplugged, or revoked in the browser
+        voiceHud.mic = 'on'; voiceHud.message = '';
+        micSink.onTrack(track);
+        micSink.onStream(stream);
+        return track;
+    } catch (e) {
+        const name = (e as DOMException).name;
+        voiceHud.mic = 'error';
+        voiceHud.message = name === 'NotAllowedError' || name === 'SecurityError'
+            ? 'Microphone blocked: allow it for this site in the browser (the icon in the address bar), then try again.'
+            : name === 'NotFoundError' || name === 'OverconstrainedError'
+                ? 'No microphone found.'
+                : name === 'NotReadableError' ? 'The microphone is in use by another program.' : `Microphone error: ${name}`;
+        stream = null; track = null;
+        return null;
+    }
+}
+
+function closeMic() {
+    for (const t of stream?.getTracks() ?? []) t.stop();
+    const had = !!track;
+    stream = null; track = null;
+    if (had) { micSink.onTrack(null); micSink.onStream(null); }
+    if (voiceHud.mic === 'on') voiceHud.mic = 'off';
+    voiceHud.talking = false; voiceHud.speaking = false;
+}
+
+const wantTalk = () => !voiceHud.muted && (voiceHud.openMic || voiceHud.held);
+
+/** Re-evaluate whether others hear us (after any change to held / openMic / muted). */
+export async function updateTalk() {
+    clearTimeout(idleTimer);
+    if (wantTalk()) {
+        const t = track ?? await (asking ??= openMic().finally(() => { asking = null; }));
+        if (!t) return;
+        // the key may have been released while the permission prompt was up
+        if (!wantTalk()) { updateTalk(); return; }
+        t.enabled = true;
+        voiceHud.talking = true;
+    } else {
+        if (track) track.enabled = false;
+        voiceHud.talking = false; voiceHud.speaking = false;
+        if (track) idleTimer = window.setTimeout(closeMic, MIC_IDLE);
+    }
+}
+
+/** The open mic's track, attached to new calls (null while the mic is closed). */
+export const micTrack = () => track;
+
+export function setHeld(on: boolean) { if (voiceHud.held !== on) { voiceHud.held = on; updateTalk(); } }
+export function toggleOpenMic() { voiceHud.openMic = !voiceHud.openMic; if (voiceHud.openMic) voiceHud.muted = false; updateTalk(); }
+export function toggleMute() { voiceHud.muted = !voiceHud.muted; updateTalk(); }
+
+/** Stop everything (leaving the page / unmounting). */
+export function shutdownMic() { clearTimeout(idleTimer); closeMic(); }

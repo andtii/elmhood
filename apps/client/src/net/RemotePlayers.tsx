@@ -11,6 +11,11 @@ import { DEFAULT_LOOK, randomLook } from '../kuller/look.ts';
 import { isWaitingHost, play } from '../games/state.ts';
 import { makeGlow, type Glow } from '../games/glow.ts';
 import { Sprite } from 'three';
+import { speaking } from '../voice/mesh.ts';
+import { showTalking } from '../voice/talkIndicator.ts';
+
+/** Each remote player's avatar root by id (voice chat hangs their voice on it). */
+export const avatarGroups = new Map<number, Group>();
 
 /** The player's own figure, or (older clients without one) a look picked from their name. */
 function avatarFor(name: string, code: string): Avatar {
@@ -42,6 +47,7 @@ export const RemotePlayers = component((ctx) => {
                 e = { a: avatarFor(r.name, r.look), look: r.look, x: 0, z: 0, vx: 0, vz: 0, fresh: true };
                 avatars.set(id, e); root.add(e.a.group);
             }
+            avatarGroups.set(id, e.a.group); // after a look change too
             poseAt(r, now, pose);
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
@@ -63,10 +69,11 @@ export const RemotePlayers = component((ctx) => {
             if (e.glow) { e.glow.group.visible = glowing; e.glow.group.position.copy(e.a.group.position); if (glowing) e.glow.update(dt); }
             const hide = hiding.has(id);
             e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
+            showTalking(e.a.group, speaking.has(id) && !hide); // after the line above, which shows every Sprite
         }
-        for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); }
+        for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); avatarGroups.delete(id); }
     });
 
-    ctx.onUnmounted(() => { for (const e of avatars.values()) drop(e); avatars.clear(); });
+    ctx.onUnmounted(() => { for (const e of avatars.values()) drop(e); avatars.clear(); avatarGroups.clear(); });
     return () => <primitive object={root} />;
 });

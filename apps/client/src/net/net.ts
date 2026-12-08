@@ -76,6 +76,16 @@ export function sendLook() { send({ type: 'look', look: myLook() }); }
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 
+/** Our entity id on the server (-1 until welcomed; it changes on every reconnect). */
+export const myIdNow = () => myId;
+
+/** Voice chat (voice/mesh.ts): signaling to and from other players, relayed by the server. */
+export const signaling = {
+    send(to: number, data: string) { send({ type: 'signal', to, data }); },
+    /** Called with each relayed signal, and with from = -1 when our id changes (drop every call). */
+    onSignal: null as null | ((from: number, data: string) => void),
+};
+
 const r2 = (v: number) => Math.round(v * 100) / 100;
 function sendState() {
     if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
@@ -91,9 +101,10 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': myId = m.id; play.myId = m.id; break;
+        case 'welcome': myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); break;
         case 'error': console.warn('server:', m.message); if (performance.now() - lastGameAction < 3000) play.note = m.message; break;
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
+        case 'signal': signaling.onSignal?.(m.from, m.data); break;
         case 'snapshot': {
             const seen = new Set<number>();
             for (const e of m.entities) {

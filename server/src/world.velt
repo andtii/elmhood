@@ -13,6 +13,12 @@ const MAX_NAME: usize = 20;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
 export const INTEREST: i64 = 1;
 
+// Voice signaling (WebRTC offer/answer/ICE, relayed verbatim to one player): size cap and a
+// token bucket per sender. A full mesh of 8 peers trickles ~200 messages when it forms.
+export const MAX_SIGNAL: usize = 16384;
+const SIGNAL_BURST: number = 200;
+const SIGNAL_RATE: number = 50; // tokens per second
+
 type Member = {
   name: string;
   look: string; // the figure's look code, relayed as it is ("" = unknown)
@@ -22,10 +28,14 @@ type Member = {
   at: number; // ms timestamp of the last accepted state
   lastTeleport: number;
   tile: Tile;
+  signalTokens: number;
+  signalAt: number;
 };
 
 /** Body states one client has not heard yet. */
 export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
+/** Where a signal goes, or why it is refused. */
+export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "refused"; error: string };
 
 /** One outgoing snapshot: who to send it to and what they can see. */
 export type Outgoing = { socket: WebSocket; entities: Entity[] };
@@ -120,6 +130,8 @@ export class World {
       at: 0,
       lastTeleport: -10000,
       tile: { tx: 0, ty: 0 },
+      signalTokens: SIGNAL_BURST,
+      signalAt: 0,
     });
     return null;
   }
@@ -225,6 +237,38 @@ export class World {
   games(now: number): GameInfo[] {
     this.hideseek.tick(now);
     return this.hideseek.list(now);
+  }
+
+  /**
+   * Checks a voice signal from `from` to `to` (`size` bytes of data at time `now`, ms): both must
+   * have joined and be placed within each other's interest area, the data must fit MAX_SIGNAL,
+   * and the sender must stay within its rate. Returns the receiver's socket or why not.
+   */
+  routeSignal(from: i64, to: i64, size: usize, now: number): SignalRoute {
+    const m = this.members.get(from);
+    if (m == null) {
+      return { type: "refused", error: "say hello first" };
+    }
+    if (size == 0 || size > MAX_SIGNAL) {
+      return { type: "refused", error: `signal data must be 1-${MAX_SIGNAL} bytes` };
+    }
+    if (from == to) {
+      return { type: "refused", error: "cannot signal yourself" };
+    }
+    m.signalTokens = Math.min(SIGNAL_BURST, m.signalTokens + ((now - m.signalAt) / 1000) * SIGNAL_RATE);
+    m.signalAt = now;
+    if (m.signalTokens < 1) {
+      return { type: "refused", error: "signaling too fast" };
+    }
+    m.signalTokens -= 1;
+    const o = this.members.get(to);
+    if (o == null) {
+      return { type: "refused", error: `no player ${to}` };
+    }
+    if (!m.hasState || !o.hasState || tileDistance(m.tile, o.tile) > INTEREST) {
+      return { type: "refused", error: `player ${to} is too far away` };
+    }
+    return { type: "ok", socket: o.socket };
   }
 
   /** One snapshot per positioned client, each with the entities in its interest area. */

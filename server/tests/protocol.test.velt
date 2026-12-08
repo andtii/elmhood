@@ -23,6 +23,18 @@ export function test_hello_and_state() {
 }
 
 export function test_bad_messages() {
-  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "bye" at $.type`);
+  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "signal", "bye" at $.type`);
   assertEq(clientError(`{"type":"hello","name":5,"version":1}`), "expected string at $.name");
+}
+
+export function test_signal() {
+  const s = decodeClient(`{"type":"signal","to":7,"data":"{\\"sdp\\":\\"v=0\\"}"}`);
+  assertEq(s.type, "signal");
+  if (s.type === "signal") {
+    assertEq(s.to, 7);
+    assertEq(s.data, `{"sdp":"v=0"}`);
+  }
+  assertEq(clientError(`{"type":"signal","to":"bo","data":"x"}`), "expected i64 at $.to");
+  assertEq(clientError(`{"type":"signal","to":7,"data":{"sdp":"v=0"}}`), "expected string at $.data");
+  assertEq(clientError(`{"type":"signal","data":"x"}`), `expected field "to" at $`);
 }

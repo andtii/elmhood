@@ -1,0 +1,17 @@
+/* voice chat panel: bottom left on desktop, under the status bar on touch screens */
+.voice { position: absolute; left: 10px; bottom: 16px; max-width: min(460px, 90vw); background: #0007; padding: 6px 10px; border-radius: 10px; pointer-events: auto; font-size: 13px; }
+.voice.touch { bottom: auto; top: calc(52px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
+.voice-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.voice .mic { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff2; font-size: 13px; transition: box-shadow 0.1s; }
+.voice .mic.live { background: #2e9b4f; }
+.voice .mic.loud { box-shadow: 0 0 0 4px #7fe08a88; }
+.voice .mic.muted { background: #8e2b20; }
+.voice-state { min-width: 110px; }
+.vbtn { background: #fff2; color: #fff; border: 0; border-radius: 6px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.vbtn:hover { background: #fff4; }
+.vbtn.on { background: #8e2b20cc; }
+.voice-peers { opacity: 0.85; }
+.voice-msg { margin-top: 4px; color: #ffd0b0; white-space: normal; }
+@media (pointer: coarse) { .vbtn { padding: 8px 12px; font-size: 13px; } }
+/* on-screen Talk button (TouchControls) while sending */
+.tbtn.talk.on { background: #2e9b4fdd; }

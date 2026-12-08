@@ -20,3 +20,40 @@ export const UNLOAD_RADIUS = PHONE ? 450 : TOUCH ? 520 : 650;
 export const GROUND_TEXTURE = TOUCH ? 512 : 1024;
 /** Sun shadow map resolution. */
 export const SHADOW_MAP = TOUCH ? 1024 : 2048;
+
+/**
+ * Voice chat (src/voice/): every tunable number in one place. Distances in metres between the
+ * listener (your head) and a speaker's head.
+ */
+export const VOICE = {
+    /** Open a call to players within this distance... */
+    connectRadius: 60,
+    /** ...and hang up only beyond this one (hysteresis: no flapping at the edge). */
+    dropRadius: 80,
+    /** At most this many calls (the nearest players); the mesh never grows with the town. */
+    maxPeers: 8,
+    /** A new player must be this much nearer than a current peer to take its slot at the cap. */
+    swapMargin: 5,
+    /** After a call is declined or fails, call that player again after retryMin ms, doubling up to retryMax while it keeps failing. */
+    retryMin: 3000,
+    retryMax: 60000,
+    /** Hang up a call that has not connected after this long (ms): an offer nobody answers (an old
+     *  client without voice) or a network path that never forms. */
+    callTimeout: 20000,
+    /** How often the peer set is re-evaluated (ms). */
+    selectEvery: 500,
+    /** Loudness: full volume within `full` m... */
+    full: 2,
+    /** ...then falling off like full / (full + rolloff·(d − full)): 15 m ≈ −12.6 dB, 30 m ≈ −18 dB... */
+    rolloff: 0.5,
+    /** ...and faded smoothly to silence between `fadeFrom` and `silent` m. */
+    fadeFrom: 30,
+    silent: 45,
+    /** Speaking indicator: RMS level (0..1) above which a voice counts as speaking, and how long it lingers (ms). */
+    speakLevel: 0.02,
+    speakHold: 350,
+    /** Push-to-talk key (KeyboardEvent.code). V is the camera and T the train board. */
+    talkKey: 'KeyQ',
+    /** STUN only: no TURN relay yet (see AGENTS.md, Voice). */
+    iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }] as RTCIceServer[],
+} as const;
