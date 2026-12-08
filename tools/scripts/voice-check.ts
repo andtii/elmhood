@@ -121,7 +121,8 @@ const probe = (ms: number) => `(async () => {
     const a = p.audio, g = a ? a.gain.gain.value : 0;
     let d = NaN;
     if (a && a.parent) d = a.getWorldPosition(a.position.clone()).distanceTo(v.listener.position);
-    return { ...out, state: p.pc.connectionState, bytes: (await bytes()) - b0, peak, gain: g, d, spoke };
+    let jb = 0; (await p.pc.getStats()).forEach((r) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.jitterBufferEmittedCount) jb = Math.round((1000 * r.jitterBufferDelay) / r.jitterBufferEmittedCount); });
+    return { ...out, state: p.pc.connectionState, bytes: (await bytes()) - b0, peak, gain: g, d, spoke, jitterBufferMs: jb };
 })()`;
 
 const browsers: Browser[] = [];
