@@ -2,7 +2,7 @@
 // street facing the square.
 //   - Two storeys of dark grey boards with white trim, corner boards and a band between the floors.
 //   - The ground floor, from the east:
-//       - the café's two windows full of posters, with its round sign;
+//       - Harabas café: two windows full of posters, its name on the glass and on its round sign;
 //       - the centre double door up steps, under an iron balcony;
 //       - plain windows;
 //       - a second door up steps at the west end.
@@ -13,7 +13,7 @@ import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { barRail, footprintUV, ringWalls, steps, wallFan, windowWithSill } from '../../kit.ts';
+import { Signs, barRail, footprintUV, ringWalls, steps, wallFan, windowWithSill } from '../../kit.ts';
 
 const C = {
     boards: new Color('#58595a'),
@@ -34,6 +34,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;
     const f = LocalFrame.of(g);
     const body = new MeshBuilder();
+    const signs = new Signs();
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const z0 = ground(0, VN - 1.5) + 0.05, y = (h: number) => z0 + h;
     const ring = footprintUV(g as never);
@@ -59,6 +60,8 @@ export default component<BuildingDetailProps>((ctx) => {
     }
     wallFan(north, 4.2, y(PL + 2.75), 0.32, 0, Math.PI * 2, 0.08, C.white, 16);          // the café's round sign
     north.block(4.18, 4.22, y(PL + 2.75), y(PL + 2.9), 0, 0.08, C.white);
+    signs.add([north.at(3.93, y(PL + 2.63), 0.09), north.at(4.47, y(PL + 2.63), 0.09)], 0.24, { bg: null, fg: '#7a2a20', font: 'Georgia, serif', weight: '700', lines: [{ text: 'Harabas' }] });
+    signs.add([north.at(1.4, y(PL + 1.78), -0.03), north.at(3.0, y(PL + 1.78), -0.03)], 0.3, { bg: null, fg: '#c0392b', font: 'Arial, sans-serif', weight: '800', lines: [{ text: 'HARABAS' }] });
     {
         const a = 7.8;
         north.door(a, y(PL + 0.1), 1.4, 2.3, { colour: C.door, casing: C.white, glazed: 0.3, sash: C.door, crown: true });
@@ -103,7 +106,7 @@ export default component<BuildingDetailProps>((ctx) => {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = 'S:a Torggatan, long wooden house';
     const group = new Group();
-    group.add(mesh);
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); });
+    group.add(mesh, ...signs.meshes);
+    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); signs.dispose(); });
     return () => <primitive object={group} />;
 });
