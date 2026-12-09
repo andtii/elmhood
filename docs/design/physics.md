@@ -1,8 +1,7 @@
 # Physics in Elmhood
 
-Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) merged (#19); (d) trunks
-(#61), players (#62), animals and commuters (#64) merged, pick up and throw in progress
-(trees solid, then players, animals, pick up and throw).
+Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) merged (#19), (d) merged:
+trunks (#61), players (#62), animals and commuters (#64), pick up and throw (#65).
 
 ## Where it is today
 
