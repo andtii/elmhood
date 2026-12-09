@@ -11,7 +11,8 @@ import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
-import { deerPose, type Herd, type DeerPose } from './herds.ts';
+import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.ts';
+import { carsAt } from '../traffic/passing.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 
 export type Rig = {
@@ -114,6 +115,7 @@ export function animalLayer(S: Species) {
         const locals = new Map<string, Local>();
         let sync = 1;
         const pose: DeerPose = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
+        const clear: XZ = [0, 0];
         const m = new Matrix4(), part = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
         const p = new Vector3(), scale = new Vector3();
         const solid = feed(S.name);
@@ -131,6 +133,7 @@ export function animalLayer(S: Species) {
                 }
             }
             const t = serverNow() / 1000;
+            const cars = carsAt(Math.floor(t * 1000)); // they step out of the cars' way
             const px = me.position.x, pz = me.position.z, py = me.position.y;
             solid.n = 0; solid.t = performance.now();
             for (const list of herds.values()) for (const h of list) {
@@ -139,6 +142,7 @@ export function animalLayer(S: Species) {
                     const mem = h.members[i];
                     const k = mem.scale ?? 1;
                     deerPose(h, i, t, pose);
+                    if (cars.n > 0) { keepClear(pose.x, pose.z, cars.list, cars.n, clear); pose.x = clear[0]; pose.z = clear[1]; }
                     const key = `${h.id}/${i}`;
                     let L = locals.get(key);
                     const fresh = !L;

@@ -199,6 +199,37 @@ function spotAt(h: Herd, k: number): XZ {
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
+/** A car at one moment: its middle, heading (unit vector) and length (traffic/passing.ts). */
+export type Passing = { x: number; z: number; hx: number; hz: number; len: number };
+export const CAR_NEAR = 30;  // metres ahead of a car within which animals step out of its way
+export const CAR_CLEAR = 3;  // metres from a car's centre line they keep
+const CAR_BEHIND = 20;       // metres behind a car over which they drift back
+
+/**
+ * Where an animal at (x, z) stands once it has stepped out of the way of the cars: sideways off
+ * the path of every car coming within CAR_NEAR, to CAR_CLEAR from its centre line, and back
+ * again once the car has gone by. A pure function of the cars at one moment, so every client
+ * moves the same animal the same way; it changes smoothly as the cars drive on.
+ */
+export function keepClear(x: number, z: number, cars: Passing[], n: number, out: XZ): XZ {
+    let ox = 0, oz = 0;
+    for (let i = 0; i < n; i++) {
+        const c = cars[i];
+        const dx = x - c.x, dz = z - c.z;
+        const along = dx * c.hx + dz * c.hz;
+        const back = -c.len / 2;
+        if (along > CAR_NEAR || along < back - CAR_BEHIND) continue;
+        const lat = dx * -c.hz + dz * c.hx; // to the car's right
+        const off = Math.abs(lat);
+        if (off >= CAR_CLEAR) continue;
+        const w = along > 10 ? (CAR_NEAR - along) / (CAR_NEAR - 10) : along < back ? 1 - (back - along) / CAR_BEHIND : 1;
+        const push = (CAR_CLEAR - off) * smooth(w) * (lat >= 0 ? 1 : -1);
+        ox += -c.hz * push; oz += c.hx * push;
+    }
+    out[0] = x + ox; out[1] = z + oz;
+    return out;
+}
+
 /** Where member m of herd h is at time t (seconds on the shared clock). */
 export function deerPose(h: Herd, m: number, t: number, out: DeerPose): DeerPose {
     const mem = h.members[m];

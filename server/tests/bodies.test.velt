@@ -2,7 +2,7 @@
 // limits (the Bodies class alone), then two clients on a real server.
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { delay } from "velt/time";
-import { Bodies, Near, idTile } from "../src/bodies";
+import { Bodies, Near, Resting, idTile } from "../src/bodies";
 import { Tile } from "../src/grid";
 import { Body } from "../src/protocol";
 import { startServer } from "../src/server";
@@ -257,4 +257,22 @@ export async function test_two_clients_share_a_ball() {
   assertEq(await heard(bo, BALL, 2), true);
   await bo.close();
   server.close();
+}
+
+export function test_resting_lists_the_bodies_at_rest() {
+  const b = new Bodies();
+  b.claim(1, BALL, 0, HOME);
+  b.claim(1, BIN, 0, HOME);
+  b.update(1, [at(BALL, 1, 10, 0), at(BIN, 1, 30, 0)], 10);
+  const out: Resting[] = [];
+  b.resting(out);
+  assertEq(out.length, 0); // both still moving
+  b.update(1, [at(BALL, 2, 10.5, 1)], 60);
+  b.resting(out);
+  assertEq(out.length, 1);
+  assertEq(out[0].x, 10.5);
+  assertEq(out[0].z, -20);
+  // reading changes nothing: the bin is still owned, the ball still free
+  assertEq(b.ownerOf(BIN), 1);
+  assertEq(b.ownerOf(BALL), 0);
 }

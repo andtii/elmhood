@@ -232,6 +232,7 @@ export default component<TileLayerProps>((ctx) => {
 - Forest tiles get one or two herds of 1–4 deer, some town tiles a single deer or a pair in the gardens, and town tiles a deer or two on the streets and squares (always in the 3×3 tiles around the station). A herd only uses spots that see each other with room to spare from walls and shores (4 m, 1.5 m on streets), so it never walks through a house or a lake.
 - Wild boar live in sounders of one or two sows, often with 2–5 piglets (smaller and lighter brown). They root around the town's larger lawns, parks and meadows (at least 1500 m²) and under park trees: always in the 3×3 tiles around the station, and in about half of the other tiles.
 - Each client lets its own animals react to its own player. Deer look up within 25 m and bound away within 9 m; boar keep rooting until you are close, look up within 9 m and trot a few metres off within 3 m. Then they wander back. Dev: `?deer=calm` turns this off for all animals, so you can walk up and look at them. Animals are solid near the player (two capsules along the body, sizes in `Deer.tsx` / `Boars.tsx`, see section 13): you bump into them, and balls bounce off them.
+- Animals step sideways out of the way of a car coming within 30 m and drift back once it has passed (`keepClear` in `herds.ts`, from the cars' shared places, so every client agrees; section 14).
 
 ## 11. Commuters (core area `commuters`)
 
@@ -299,10 +300,12 @@ export default component<TileLayerProps>((ctx) => {
 | The `cars` message codec | `packages/protocol/src/cars.ts` |
 | Running the simulation, sending cars by interest | `server/src/traffic.velt`, `world.velt` (`trafficTick`), `server.velt`; tests in `server/tests/traffic.test.velt` |
 | Segment store, drawing (4 instanced models), wheels on the road, kinematic car colliders | `apps/client/src/traffic/` (`store.ts`, `Cars.tsx`, `models.ts`, `ground.ts`, `heights.ts`, `CarColliders.tsx`) |
-| Two-browser check: both players see the same cars, bytes per second, frame and physics time with and without traffic | `node tools/scripts/traffic-check.ts` with `pnpm server` and `pnpm dev` running |
+| Two-browser check: both players see the same cars, a car stops for a player in its lane, bytes per second, frame and physics time with and without traffic | `node tools/scripts/traffic-check.ts` with `pnpm server` and `pnpm dev` running |
+| Without a browser: a running server's cars and road graph hash (`--url https://elmhood.com`), and the client's traffic work per frame | `node tools/scripts/traffic-live.ts`, `node tools/scripts/traffic-bench.ts` |
 
 - The server simulates the cars and sends each car's motion as a closed-form segment (lane, place, speed, acceleration, target speed at a server time), only when the motion changes. Every client evaluates the segments on the server clock, so everyone sees the same cars. Routes are never sent: both sides pick the next lane with the same integer hash.
 - The server and the client compile the same TypeScript. Keep `packages/traffic` deterministic: only + − × ÷ and `sqrt` in anything that decides a position (no `sin`, `atan2`, `hypot`), and integer hashes exact in doubles.
 - Cars exist only within 2 tiles of a player and appear out of sight (120 m away, or at a dead end 50 m away). A client gets the cars in its 3×3 tiles.
+- Cars stop with their front 2.5 m short of a player in their path (also where the player will be in 0.5 s), stop at zebra crossings for someone at them, stop for props lying in the road (`Bodies.resting`) and creep on after 3 s, and give way at junctions: roundabout first, then the bigger road, then from the right; a car turning left gives way to oncoming traffic.
 - The server finds the road graph with `--town` (`auto`: `../town` or `./town`; `none`: no cars). The deploy copies `town/roads.gen.json` into the image. The graph's hash goes out in `welcome`; a client whose graph differs shows no cars.
-- Cars near the player (80 m) are kinematic carriers, like trains: they push you aside and never drive through you. Dev: `?traffic=off` turns the client's traffic off; dev builds expose `window.__traffic` for the check script.
+- Cars near the player (80 m) are kinematic carriers, like trains: they push you aside if you step in front of one too late to stop. Dev: `?traffic=off` turns the client's traffic off; dev builds expose `window.__traffic` for the check script.

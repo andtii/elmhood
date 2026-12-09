@@ -1,8 +1,8 @@
 # Car traffic in Elmhood
 
-Lane `core:traffic`. Status: stage 1 done (cars drive the road graph, the same for everyone,
-without reacting to players yet); stages 2 and 3 to come. "Measured" at the end gives the
-numbers.
+Lane `core:traffic`. Status: stages 1 and 2 done. Cars drive the road graph, the same for
+everyone; they stop for players, props and at zebra crossings, give way at junctions, and
+animals step out of their way. Stage 3 is to come. "Measured" at the end gives the numbers.
 
 Ambient cars drive the town's streets. Every player sees the same cars at the same places, and
 the cars react to players: they stop for someone standing in the road. Players can't drive yet,
@@ -152,27 +152,32 @@ CPU.
 - **Following:** cars use a constant time gap, with braking that starts early enough to stop
   behind a car that brakes at 8 m/s².
 - **Junctions:** a connector reserves the junction's conflict area. A car may enter the junction
-  only when no conflicting connector is occupied or reserved and its out-lane has room (stage 1).
-  Stage 2 adds right of way: a car yields to traffic from the
-  right (högerregeln) unless it is on the bigger road (primary > secondary > tertiary >
-  unclassified > residential). Roundabout traffic has priority. If cars wait in a deadlock, the
-  oldest waiter goes. No two cars cross through each other.
-- **Players (stage 2):** the server extrapolates each player 0.5 s along their velocity. A player
-  inside a car's look-ahead corridor (half the lane width + 0.8 m, and braking distance + 10 m
-  long) makes the car stop 2.5 m before them. The car waits while they stay, then pulls away
-  gently. At zebra crossings (`control: crossing`), a car also stops when a player stands within
-  3 m of the crossing at the kerb. Latency: the local player sees the car react about one RTT
-  after stepping in. The corridor and the 0.5 s extrapolation cover that, and the car's collider
-  is the last resort (below), so no car drives through a player.
-- **Props (stage 2):** the server knows where every loose body rests (`bodies.velt`). A resting
-  prop in the corridor works like a player: the car stops. If the prop doesn't move within 3 s
-  and the other lane is free, the car creeps around it at walking pace with a lateral offset (a
-  segment flag). Moving props are shoved by the car's collider.
-- **Animals (stage 2):** deer and boar are pure functions of the clock on every client, so the
-  server doesn't know where they are. Instead of cars stopping for animals, animals keep off a
-  lane while a car is within 30 m of them. That is a pure function of the clock and the shared
-  car segments, so it is the same on every client. If that looks wrong in play, the server can
-  compile `herds.ts` the way it compiles `bodies.ts`.
+  only when no conflicting connector is occupied or reserved, its out-lane has room, and no car
+  with right of way is coming: the first car on a conflicting lane that is within 40 m and 4 s
+  of its line, or stopped within 8 m of it. Right of way: traffic on a roundabout first, then the
+  bigger road (primary > secondary > tertiary > unclassified > residential > living street),
+  then traffic from the right (högerregeln); between oncoming cars, the one turning left gives
+  way. When everyone is waiting, a car that has waited 3 s at its line goes if it has waited
+  longer than the car it gives way to, so a junction never locks up. Reservations still decide
+  who may enter, so no two cars cross through each other.
+- **Players:** the server looks at each player where they are and 0.5 s along their velocity
+  (at most 8 m/s). A player within 1.75 m of a car's path (half a car, a person and 0.5 m) on
+  the lanes it will drive within its braking distance + 30 m makes the car stop with its front
+  2.5 m short of them. The car waits while they stay (no messages), then pulls away. Someone on
+  the pavement or in the other lane doesn't stop it. At zebra crossings (`control: crossing`),
+  a car stops at the stripes when a player is within 5 m of the crossing's middle (at the kerb
+  or on it), unless it would need more than 4 m/s² to stop: then it goes on over. Latency: the
+  local player sees the car react about one round trip after stepping in. The 0.5 s
+  extrapolation covers most of that, and the car's collider is the last resort (below).
+- **Props:** the server knows where every loose body lies at rest (`Bodies.resting`). A prop in
+  a car's path stops it like a player. After 3 s the car creeps on at 1.5 m/s and its collider
+  nudges the prop aside on the clients near it. Moving props are shoved by the collider too.
+- **Animals:** deer and boar are pure functions of the clock on every client, so the server
+  doesn't know where they are. Instead of cars stopping for animals, an animal steps sideways
+  out of the path of any car coming within 30 m, to 3 m from its centre line, and drifts back
+  over 20 m once the car has passed (`keepClear` in `apps/client/src/wildlife/herds.ts`). It is
+  a pure function of the cars' places at that moment, which come from the shared segments, so
+  every client moves the same animal the same way.
 - **Drivable cars later:** a player-driven car is an entity of kind `vehicle` (already in the
   protocol), owned by its client like a player's state. The server snaps it to the nearest lane
   and position to put it in the lane queues, so AI cars follow it, give way to it and stop for
@@ -213,8 +218,8 @@ CPU.
    car following and simple junction reservation, spawning on active tiles, interest relay (velt
    tests). Client drawing and colliders. A two-browser headless check that both players see the
    same cars at the same places.
-2. Stopping for players (corridor, zebra crossings), props (wait, creep around), animals keeping
-   off the lanes, full junction rules (right of way, roundabouts, deadlock breaking). The headless
+2. Stopping for players (corridor, zebra crossings), props (wait, then creep on and nudge), animals stepping
+   out of the way, full junction rules (right of way, roundabouts, deadlock breaking). The headless
    check also covers a car stopping for a player in the road.
 3. Density by time of day and road type, garages, polish (indicators, brake lights, headlights at
    night), and measurements.
@@ -237,3 +242,21 @@ noisy and say more about the machine than about the cars:
 The car colliders cost up to 0.4 ms of physics tick with ~75 cars known to the client, within the
 2 ms budget. Shown at each client's own clock, the same car was up to 4.7 m apart between the two
 browsers: the clients' server-clock estimates differ (the clock shared with trains), not the cars.
+
+## Measured (stage 2)
+
+The same machine, again busy with other builds (load average 60–95):
+
+| What | Number | From |
+|---|---|---|
+| A car stops for a player who steps into its lane 50 m ahead | stopped with its centre 4.9–5.2 m from the player (front about 2.5 m short), on both clients | `traffic-check.ts --gpu`, three runs |
+| Two clients, same server time | 3630–3862 positions compared, worst difference 1.2e-13 m | the same |
+| Bytes received per player | 1283–1428 B/s | the same |
+| Server tick (Velt, real town) | 0.48 ms for 150 cars | `server/tests/traffic.test.velt` |
+| Server tick (node, real town) | 1.06 ms for 157 cars | `tools/scripts/traffic-bench.ts` |
+| Client work per frame for traffic | 157 µs: 59 cars' drawn poses and exact places, and `keepClear` for 20 animals | the same |
+| Segments per car per second | 0.41 (146 cars) | `packages/traffic` test "the real town" |
+
+Frame and physics times from the headless browsers were noise at that load: the same page
+measured 0.5–4.5 ms of physics tick with and without traffic from one run to the next, so they
+are left out. `traffic-bench.ts` measures the client's traffic work directly instead.

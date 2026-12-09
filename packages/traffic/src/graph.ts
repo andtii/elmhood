@@ -22,7 +22,11 @@ export type Path = {
   node: number;       // lanes: the node at the end; connectors: the junction node
   start: number;      // lanes: the node at the start; connectors: -1
   edge: number;       // lanes: the road edge; connectors: -1
-  rank: number;       // road class, higher is bigger (route choice, right of way later)
+  rank: number;       // road class, higher is bigger (route choice; right of way uses the in-lane's)
+  round: boolean;     // on a roundabout (connectors: coming from a roundabout lane)
+  from: number;       // connectors: the lane they leave; lanes: -1
+  turn: number;       // connectors: -1 left, 0 straight on, 1 right
+  hx: number; hz: number; // connectors: the heading coming in (unit vector)
   xs: number[]; zs: number[]; cum: number[]; len: number;
   speed: number;      // m/s: the speed limit, or the comfortable curve speed on a connector
   next: number[];     // paths that may follow (empty: the trip ends here)
@@ -36,6 +40,8 @@ export type Graph = {
   nodeX: number[]; nodeZ: number[];
   /** traffic edges meeting at each node */
   nodeDeg: number[];
+  /** nodes with a zebra crossing (control: crossing) */
+  nodeCross: boolean[];
   /** the road edge id (roads.gen.json) of each lane's `edge` */
   edgeIds: string[];
   /** lanes (not connectors) by tile key of their midpoint */
@@ -156,16 +162,18 @@ function newPath(conn: boolean, node: number, start: number, edge: number, rank:
   const cum = cumulative(xs, zs);
   const len = cum[cum.length - 1];
   const mid = Math.floor(xs.length / 2);
-  return { conn, node, start, edge, rank, xs, zs, cum, len, speed, next: [], weight: [], conflicts: [], tile: tileKey(xs[mid], zs[mid]) };
+  return { conn, node, start, edge, rank, round: false, from: -1, turn: 0, hx: 0, hz: 0, xs, zs, cum, len, speed, next: [], weight: [], conflicts: [], tile: tileKey(xs[mid], zs[mid]) };
 }
 
 /** Builds the lane graph. Deterministic: the same roads give the same paths in the same order. */
 export function buildGraph(roads: RoadsJson): Graph {
   const nodeIndex: Map<string, number> = new Map<string, number>();
   const nodeX: number[] = [], nodeZ: number[] = [], nodeDeg: number[] = [], nodeWidth: number[] = [];
+  const nodeCross: boolean[] = [];
   for (const n of roads.nodes) {
     nodeIndex.set(n.id, nodeX.length);
     nodeX.push(n.x); nodeZ.push(n.z); nodeDeg.push(0); nodeWidth.push(0);
+    nodeCross.push(n.control == "crossing");
   }
   const edges: E[] = [];
   for (const e of roads.edges) {
@@ -216,6 +224,7 @@ export function buildGraph(roads: RoadsJson): Graph {
       const tx: number[] = [], tz: number[] = [];
       cut(ox, oz, cum, t0, len - t1, tx, tz);
       const p = newPath(false, b, a, ei, E.rank, tx, tz, speed);
+      p.round = e.roundabout == true;
       outOf[a].push(paths.length);
       into[b].push(paths.length);
       paths.push(p);
@@ -264,6 +273,8 @@ export function buildGraph(roads: RoadsJson): Graph {
         const speed = Math.max(2.5, Math.min(L.speed, O.speed, Math.sqrt(2.5 * radius)));
         const c = newPath(true, node, -1, -1, Math.min(L.rank, O.rank), xs, zs, speed);
         c.next.push(oi); c.weight.push(1);
+        c.from = li; c.round = L.round; c.hx = d0x; c.hz = d0z;
+        c.turn = cosTurn > 0.825 ? 0 : den < 0 ? -1 : 1;
         // route choice: mostly straight on, towards bigger roads
         const straight = cosTurn > 0.825 ? 6 : cosTurn > 0.362 ? 3 : 2; // within 34°, 69°
         L.next.push(paths.length);
@@ -298,7 +309,7 @@ export function buildGraph(roads: RoadsJson): Graph {
   }
   const edgeIds: string[] = [];
   for (const E of edges) edgeIds.push(E.e.id);
-  return { paths, nodeX, nodeZ, nodeDeg, edgeIds, tileLanes, tileLength, hash: h };
+  return { paths, nodeX, nodeZ, nodeDeg, nodeCross, edgeIds, tileLanes, tileLength, hash: h };
 }
 
 function prevLaneOf(paths: Path[], conn: number, lanesIn: number[]): number {

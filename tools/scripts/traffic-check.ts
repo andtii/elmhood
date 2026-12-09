@@ -1,8 +1,9 @@
 // Two-browser traffic check: two headless Chromes join this checkout's dev client near each
 // other and wait for cars. Then both are asked where every car is at the same server time: they
 // must agree exactly (the same segments, the same lane graph). It also prints how far apart the
-// two show the same car at their own clocks (clock sync), what each received (bytes per second),
-// and the frame and physics tick times with traffic.
+// two show the same car at their own clocks (clock sync) and what each received (bytes per
+// second). Then one steps into the lane of a car coming its way: the car must stop short of
+// them on both clients. Last, frame and physics tick times with and without traffic.
 //
 //   pnpm server & pnpm dev          (this checkout's ports, .worktree.json)
 //   node tools/scripts/traffic-check.ts [--chrome <path>] [--at x,z] [--seconds 30] [--keep]
@@ -106,6 +107,47 @@ const frames = (ms: number) => `(async () => {
     return { frames: d.length, median: d[d.length >> 1], p95: d[Math.floor(d.length * 0.95)], tickMs: window.__physics.stats.tickMs, bodies: window.__physics.stats.bodies };
 })()`;
 
+/** A car going faster than 6 m/s with 70 m of straight lane ahead, and the point 50 m ahead of it in its lane: [id, x, z]. */
+const LANE_AHEAD = `(() => {
+    const T = window.__traffic, g = T.traffic.graph, now = T.serverNow();
+    for (const c of T.cars(now)) {
+        if (c[4] < 6) continue;
+        const cur = T.seg(c[0]).cur, P = g.paths[cur.lane];
+        if (P.conn || P.len - cur.s < 70) continue;
+        const s = cur.s + 50;
+        let i = 1;
+        while (P.cum[i] < s) i++;
+        const u = (s - P.cum[i - 1]) / (P.cum[i] - P.cum[i - 1]);
+        return [c[0], P.xs[i - 1] + (P.xs[i] - P.xs[i - 1]) * u, P.zs[i - 1] + (P.zs[i] - P.zs[i - 1]) * u];
+    }
+    return null;
+})()`;
+
+/** A steps into the lane of a car coming its way; the car must stop short of A, on both clients. */
+async function carStopsForPlayer(A: Browser, B: Browser): Promise<{ ok: boolean; msg: string }> {
+    let pick: [number, number, number] | null = null;
+    for (let i = 0; i < 60 && !pick; i++) {
+        pick = (await A.call(LANE_AHEAD)) as [number, number, number] | null;
+        if (!pick) await sleep(1000);
+    }
+    if (!pick) return { ok: false, msg: 'FAIL: no car with a long straight lane ahead to step in front of' };
+    const [id, x, z] = pick;
+    await Promise.all([A.call(`window.__traffic.teleport(${x}, ${z}, 0), true`), B.call(`window.__traffic.teleport(${x + 8}, ${z}, 0), true`)]);
+    let closest = Infinity, stoppedA = false, stoppedB = false, gone = false;
+    for (let i = 0; i < 60; i++) { // 15 s
+        await sleep(250);
+        const [ca, cb] = (await Promise.all([A, B].map((b) => b.call(`window.__traffic.cars().find((c) => c[0] === ${id}) ?? null`)))) as (Car | null)[];
+        if (!ca) { gone = true; break; }
+        closest = Math.min(closest, Math.hypot(ca[1] - x, ca[2] - z));
+        if (ca[4] === 0) stoppedA = true;
+        if (cb && cb[4] === 0) stoppedB = true;
+        if (stoppedA && stoppedB && i >= 20) break;
+    }
+    const ok = stoppedA && stoppedB && closest > 3.5;
+    const what = `car ${id} came to ${closest.toFixed(1)} m (centre to the player), stopped for A: ${stoppedA}, for B: ${stoppedB}${gone ? ', then left the area' : ''}`;
+    return { ok, msg: `${ok ? 'OK' : 'FAIL'}: a car stops for a player in its lane: ${what}` };
+}
+
 const browsers: Browser[] = [];
 async function cleanup() {
     if (argv.includes('--keep')) return;
@@ -171,12 +213,26 @@ try {
     console.log(`same server time: ${compared} car positions compared in ${samples - behind} of ${samples} samples (in the others one browser had not handled the newest message yet), worst difference ${worst.toExponential(2)} m (${onlyOne} seen by only one client: they are 3 m apart, at the edge of an area)`);
     console.log(`each at its own clock: worst difference ${clockWorst.toFixed(2)} m (clock sync between the two browsers)`);
     console.log(`received: A ${bps[0].toFixed(0)} B/s, B ${bps[1].toFixed(0)} B/s of car messages (JSON)`);
+    // a car stops for a player standing in its lane, and both clients see it stop there
+    const stop = await carStopsForPlayer(A, B);
+    console.log(stop.msg);
+    if (!stop.ok) failed = true;
+    await A.call(`window.__traffic.teleport(${AX}, ${AZ}, 0), true`);
+
     // what the cars cost: B starts again without traffic at the same place; then each is measured
     // for 8 s while the other keeps running. Then the roles swap (A without, B with), so neither
     // browser's own speed decides the comparison.
     const fmt = (r: Record<string, number>) => `${r.frames} frames, median ${r.median?.toFixed(1)} ms, p95 ${r.p95?.toFixed(1)} ms, physics tick ${r.tickMs.toFixed(2)} ms, ${r.bodies} bodies`;
     const measure = async (withCars: Browser, without: Browser) => {
-        await sleep(15000);
+        // a reloaded page loads its tiles for a while: wait until both have as many bodies for 5 s
+        let last = '', same = 0;
+        for (let i = 0; i < 120 && same < 5; i++) {
+            await sleep(1000);
+            const now = JSON.stringify(await Promise.all([withCars, without].map((b) => b.call('window.__physics.stats.bodies'))));
+            same = now === last ? same + 1 : 0;
+            last = now;
+        }
+        await sleep(3000);
         const on = (await withCars.call(frames(8000))) as Record<string, number>;
         const off = (await without.call(frames(8000))) as Record<string, number>;
         const n = (await withCars.call('window.__traffic.cars().length')) as number;

@@ -9,11 +9,13 @@
 //
 // Cars exist only on active tiles (within ACTIVE tiles of a player) and appear where nobody can
 // see them appear.
-import { type Graph, tileKey, keyTx, keyTy, len2 } from './graph.ts';
+import { type Graph, type Path, tileKey, keyTx, keyTy, len2 } from './graph.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS } from './motion.ts';
 
-/** A player (or later a player's car), as the simulation sees it. */
-export type Spot = { id: number; x: number; z: number };
+/** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s). */
+export type Spot = { id: number; x: number; z: number; vx: number; vz: number };
+/** Something lying in the road that cars stop for: a loose prop at rest (r: its radius, m). */
+export type Thing = { x: number; z: number; r: number };
 /** What one client should be sent this tick: changed or new segments, and cars it can drop. */
 export type CarBatch = { client: number; list: CarSeg[]; gone: number[] };
 
@@ -37,6 +39,23 @@ export const GAP = 2.0;          // m bumper to bumper when stopped
 export const TIME_GAP = 1.2;     // s behind the car in front
 const LEADER_BRAKE = 4;          // m/s² a driver assumes the car in front could brake at
 
+// people and things in the road
+const CAR_HALF_WIDTH = 0.9;      // m
+const PERSON = 0.35;             // m, a player's radius
+const CLEAR = 0.5;               // m a car keeps between its side and someone in the road
+export const STOP_GAP = 2.5;     // m from the front bumper to a person or thing it stops for
+export const LOOK_AHEAD = 0.5;   // s a player's movement is extrapolated (covers their latency)
+const MAX_PLAYER_SPEED = 8;      // m/s used for that extrapolation
+export const CROSS_NEAR = 5;     // m from its middle: someone this close to a zebra crossing is about to cross
+const CROSS_BRAKE = 4;           // m/s²: a car that would need more than this goes on over the crossing
+export const PROP_WAIT = 3000;   // ms a car waits for a prop before it creeps on and nudges it aside
+export const CREEP = 1.5;        // m/s
+// right of way
+const YIELD_NEAR = 40;           // m: a car with right of way this close to its line ...
+const YIELD_TIME = 4;            // s ... or this many seconds away is given way to
+const AT_LINE = 8;               // m: a car stopped this close to its line is waiting there
+export const DEADLOCK_WAIT = 3000; // ms: after this long, the car waiting longest goes
+
 type Car = {
   id: number; kind: number; len: number;
   seg: CarSeg;
@@ -46,12 +65,43 @@ type Car = {
   x: number; z: number; tile: number;
   holds: number[];     // junction connectors it has reserved ...
   holdSteps: number[]; // ... and the route step at which it drives each
+  waitAt: number;      // server ms it stopped at a junction's line (-1: not waiting there)
+  propAt: number;      // server ms it stopped for a prop (-1: not stopped for one)
   ver: number;
 };
 
 type Plan = { req: number; reqV: number; cap: number };
+type Proj = { s: number; d: number };
 
 function q(v: number): number { return Math.round(v * 1000) / 1000; }
+
+/** The point of path `p` nearest to (x, z): its distance along the path and from it. */
+function project(p: Path, x: number, z: number, out: Proj) {
+  let best = 1e18, bs = 0;
+  for (let i = 0; i + 1 < p.xs.length; i++) {
+    const ax = p.xs[i], az = p.zs[i], ex = p.xs[i + 1] - ax, ez = p.zs[i + 1] - az;
+    const l2 = ex * ex + ez * ez;
+    let u = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0;
+    if (u < 0) u = 0;
+    else if (u > 1) u = 1;
+    const dx = ax + ex * u - x, dz = az + ez * u - z;
+    const dd = dx * dx + dz * dz;
+    if (dd < best) { best = dd; bs = p.cum[i] + (p.cum[i + 1] - p.cum[i]) * u; }
+  }
+  out.s = bs; out.d = Math.sqrt(best);
+}
+
+/** True when a car on connector `me` gives way to one on connector `k` (both at one junction). */
+function yieldsTo(P: Path[], me: Path, k: Path): boolean {
+  const A = P[me.from], B = P[k.from];
+  if (A.round != B.round) return B.round;     // traffic on the roundabout goes first
+  if (A.rank != B.rank) return B.rank > A.rank; // the bigger road goes first
+  const cr = me.hx * k.hz - me.hz * k.hx;
+  if (cr < -0.3) return true;                  // högerregeln: give way to the right
+  if (cr > 0.3) return false;
+  if (me.hx * k.hx + me.hz * k.hz < 0) return me.turn < 0 && k.turn >= 0; // oncoming: turning left gives way
+  return false;
+}
 
 function tileDist(a: number, b: number): number {
   return Math.max(Math.abs(keyTx(a) - keyTx(b)), Math.abs(keyTy(a) - keyTy(b)));
@@ -84,6 +134,16 @@ export class Traffic {
   private tr: Travel = { d: 0, v: 0 };
   private pt: XZ = { x: 0, z: 0 };
   private plan: Plan = { req: 0, reqV: 0, cap: 0 };
+  private pr: Proj = { s: 0, d: 0 };
+  private now: number = 0;
+  private people: Spot[] = [];
+  private props: Thing[] = [];
+  // the paths ahead of the car being decided, and how far ahead of it each starts (m)
+  private routeLane: number[] = [];
+  private routeAt: number[] = [];
+  private routeN: number = 0;
+  /** false: no new cars appear (tests that place their own) */
+  spawning: boolean = true;
   /** segments issued since the start (for measurements) */
   issued: number = 0;
 
@@ -97,9 +157,12 @@ export class Traffic {
     return this.rng / 2147483647;
   }
 
-  /** Moves the traffic to server time `now` (ms) with these players in town. */
-  step(now: number, players: Spot[]) {
+  /** Moves the traffic to server time `now` (ms) with these players in town and these props at rest. */
+  step(now: number, players: Spot[], props: Thing[] = []) {
     const t = Math.floor(now);
+    this.now = t;
+    this.people = players;
+    this.props = props;
     const active: Set<number> = new Set<number>();
     for (const p of players) {
       const k = tileKey(p.x, p.z);
@@ -158,12 +221,101 @@ export class Traffic {
     return true;
   }
 
+  /** True when a car about to enter connector `n` must give way to a car with right of way. */
+  private mustYield(c: Car, n: number): boolean {
+    const P = this.g.paths;
+    const me = P[n];
+    if (me.from < 0) return false;
+    for (const k of me.conflicts) {
+      const K = P[k];
+      if (K.from < 0 || !yieldsTo(P, me, K)) continue;
+      const queue = this.laneCars.get(K.from);
+      if (queue === undefined || queue.length == 0) continue;
+      const b = queue[queue.length - 1]; // the first car in that lane
+      if (b === c || pick(this.g, K.from, b.id, b.cur.step) != k) continue;
+      const dB = P[K.from].len - b.cur.s - b.len / 2;
+      const stopped = b.v < 0.5;
+      const coming = stopped ? dB < AT_LINE : dB < YIELD_NEAR && dB < b.v * YIELD_TIME;
+      if (!coming) continue;
+      // nobody moving: the car that has waited longest goes, so a junction never locks up
+      if (stopped && c.waitAt >= 0 && this.now - c.waitAt >= DEADLOCK_WAIT &&
+          (b.waitAt < 0 || c.waitAt < b.waitAt || (c.waitAt == b.waitAt && c.id < b.id))) continue;
+      return true;
+    }
+    return false;
+  }
+
+  private routeAdd(lane: number, at: number) {
+    if (this.routeN < this.routeLane.length) { this.routeLane[this.routeN] = lane; this.routeAt[this.routeN] = at; }
+    else { this.routeLane.push(lane); this.routeAt.push(at); }
+    this.routeN++;
+  }
+
+  /** How far ahead of car `c` (centre, m) the point (x, z) lies in its path within `corridor` m of the lane; -1e9 if not. */
+  private ahead(c: Car, x: number, z: number, corridor: number): number {
+    const P = this.g.paths;
+    for (let i = 0; i < this.routeN; i++) {
+      project(P[this.routeLane[i]], x, z, this.pr);
+      if (this.pr.d > corridor) continue;
+      const along = this.routeAt[i] + this.pr.s;
+      if (along >= -c.len / 2) return along;
+    }
+    return -1e9;
+  }
+
+  /** People in the road and props lying in it: stop short of them (creep on past a prop after a while). */
+  private obstacles(c: Car, p: Plan, horizon: number) {
+    const v = c.v, half = c.len / 2;
+    const reach = horizon + 15;
+    for (let i = 0; i < this.people.length; i++) {
+      const o = this.people[i];
+      const dx = o.x - c.x, dz = o.z - c.z;
+      if (dx * dx + dz * dz > reach * reach) continue;
+      const corridor = CAR_HALF_WIDTH + PERSON + CLEAR;
+      let along = this.ahead(c, o.x, o.z, corridor);
+      // where they will be in a moment: someone stepping into the road
+      const sp = len2(o.vx, o.vz);
+      const k = sp > MAX_PLAYER_SPEED ? MAX_PLAYER_SPEED / sp : 1;
+      const later = this.ahead(c, o.x + o.vx * k * LOOK_AHEAD, o.z + o.vz * k * LOOK_AHEAD, corridor);
+      if (along < -1e8 || (later > -1e8 && later < along)) along = later;
+      if (along > -1e8) need(p, v, Math.max(along - half - STOP_GAP, 0), 0);
+    }
+    let blocked = false;
+    for (let i = 0; i < this.props.length; i++) {
+      const o = this.props[i];
+      const dx = o.x - c.x, dz = o.z - c.z;
+      if (dx * dx + dz * dz > reach * reach) continue;
+      const along = this.ahead(c, o.x, o.z, CAR_HALF_WIDTH + o.r + CLEAR);
+      if (along < -1e8) continue;
+      blocked = true;
+      const waited = c.propAt >= 0 && this.now - c.propAt >= PROP_WAIT;
+      need(p, v, Math.max(along - half - STOP_GAP, 0), waited ? CREEP : 0);
+    }
+    if (!blocked) c.propAt = -1;
+    else if (c.propAt < 0 && v < 0.3) c.propAt = this.now;
+  }
+
+  /** Someone at or on a zebra crossing at the end of `lane` (now, or in a moment). */
+  private crossingBusy(lane: number): boolean {
+    const g = this.g, L = g.paths[lane];
+    if (L.conn || !g.nodeCross[L.node]) return false;
+    const nx = g.nodeX[L.node], nz = g.nodeZ[L.node];
+    for (let i = 0; i < this.people.length; i++) {
+      const o = this.people[i];
+      if (len2(o.x - nx, o.z - nz) < CROSS_NEAR) return true;
+      if (len2(o.x + o.vx * LOOK_AHEAD - nx, o.z + o.vz * LOOK_AHEAD - nz) < CROSS_NEAR) return true;
+    }
+    return false;
+  }
+
   private decide(c: Car, t: number) {
     const g = this.g, P = g.paths;
     const v = c.v;
     const half = c.len / 2;
     const p = this.plan;
     p.req = 0; p.reqV = 0; p.cap = P[c.cur.lane].speed;
+    this.routeN = 0;
+    this.routeAdd(c.cur.lane, -c.cur.s);
     // the car in front: on this path, or the first one on the paths ahead
     let leader: Car | null = null;
     let gap = 0;
@@ -181,18 +333,26 @@ export class Traffic {
     while (d < horizon) {
       const nx = pick(g, lane, c.id, step);
       if (nx < 0) { need(p, v, d - half, 3); break; } // the trip ends here: roll in slowly
+      // a zebra crossing with someone at it: stop at the line, unless it is too late to stop gently
+      if (this.crossingBusy(lane)) {
+        const stop = d - half - 0.5;
+        if (stop > -1.5 && (v < 1 || (v * v) / (2 * Math.max(stop, 0.1)) <= CROSS_BRAKE)) { need(p, v, Math.max(stop, 0), 0); break; }
+      }
       const np = P[nx];
       if (np.conn && np.conflicts.length > 0 && !held(c, nx, step + 1)) {
         const stop = d - half - 0.5;
-        if (stop <= (v * v) / (2 * BRAKE_PLAN) + 6 && this.canReserve(nx, c)) {
+        if (stop <= (v * v) / (2 * BRAKE_PLAN) + 6 && this.canReserve(nx, c) && !this.mustYield(c, nx)) {
           c.holds.push(nx);
           c.holdSteps.push(step + 1);
           this.holdCount.set(nx, (this.holdCount.get(nx) ?? 0) + 1);
+          c.waitAt = -1;
         } else {
           need(p, v, stop, 0);
+          if (v < 0.5 && stop < 2 && c.waitAt < 0) c.waitAt = t;
           break;
         }
       }
+      this.routeAdd(nx, d);
       need(p, v, d - half, np.speed);
       if (leader === null) {
         const there = this.laneCars.get(nx);
@@ -205,6 +365,7 @@ export class Traffic {
       lane = nx;
       step++;
     }
+    this.obstacles(c, p, horizon);
     if (leader !== null) {
       const ls = leader.seg, vl = leader.v;
       const braking = ls.a < 0 && vl > ls.vt + 1e-6;
@@ -260,7 +421,7 @@ export class Traffic {
   }
 
   private spawn(t: number, players: Spot[], active: Set<number>) {
-    if (players.length == 0) return;
+    if (players.length == 0 || !this.spawning) return;
     const count: Map<number, number> = new Map<number, number>();
     for (const c of this.cars.values()) count.set(c.tile, (count.get(c.tile) ?? 0) + 1);
     const P = this.g.paths;
@@ -291,17 +452,27 @@ export class Traffic {
       const kind = Math.floor(this.random() * MODELS) * 16 + Math.floor(this.random() * COLOURS);
       // slow enough to stop before the end of the lane (a junction it has not reserved yet)
       const v = source ? 0 : q(Math.min(path.speed * 0.9, Math.sqrt(2 * 3 * Math.max(0, path.len - s - 8))));
-      const seg: CarSeg = { id, t, lane, step: 0, s: q(s), v, a: source ? ACCEL : 0, vt: source ? q(Math.min(path.speed, 8)) : v, kind };
-      const car: Car = {
-        id, kind, len: carLength(kind), seg,
-        cur: { lane, step: 0, s: seg.s, prev: -1, ended: false }, segD: 0, v,
-        x: this.pt.x, z: this.pt.z, tile: tileKey(this.pt.x, this.pt.z), holds: [], holdSteps: [], ver: 1,
-      };
-      this.cars.set(id, car);
+      this.add(id, kind, t, lane, s, v, source ? ACCEL : 0, source ? q(Math.min(path.speed, 8)) : v);
       count.set(key, (count.get(key) ?? 0) + 1);
       made++;
-      this.issued++;
     }
+  }
+
+  private add(id: number, kind: number, t: number, lane: number, s: number, v: number, a: number, vt: number) {
+    const seg: CarSeg = { id, t, lane, step: 0, s: q(s), v: q(v), a: q(a), vt: q(vt), kind };
+    pointOn(this.g, lane, seg.s, this.pt);
+    const car: Car = {
+      id, kind, len: carLength(kind), seg,
+      cur: { lane, step: 0, s: seg.s, prev: -1, ended: false }, segD: 0, v: seg.v,
+      x: this.pt.x, z: this.pt.z, tile: tileKey(this.pt.x, this.pt.z), holds: [], holdSteps: [], waitAt: -1, propAt: -1, ver: 1,
+    };
+    this.cars.set(id, car);
+    this.issued++;
+  }
+
+  /** Puts car `id` (above 16777215, which spawned cars never use) on `lane` at `s`, cruising at `v` (tests). */
+  place(id: number, kind: number, t: number, lane: number, s: number, v: number) {
+    this.add(id, kind, Math.floor(t), lane, s, v, 0, v);
   }
 
   /** Per client: segments it hasn't heard (new or changed cars in its area) and cars it can drop. */

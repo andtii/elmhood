@@ -19,10 +19,10 @@ export function test_simulation_matches_typescript() {
   // the same 90 s run as `node -e gridSummary()`: graph hash, cars, segments, paths, positions
   const s = gridSummary();
   assertEq(s[0], 1911738051);
-  assertEq(s[1], 133);
-  assertEq(s[2], 4331);
-  assertEq(s[3], 27632);
-  assertEq(s[4], 7017975);
+  assertEq(s[1], 112);
+  assertEq(s[2], 4246);
+  assertEq(s[3], 22297);
+  assertEq(s[4], 6175986);
 }
 
 export async function test_real_town_traffic() {
@@ -34,7 +34,7 @@ export async function test_real_town_traffic() {
     return;
   }
   assert(tr.g.paths.length > 5000);
-  const players: Spot[] = [{ id: 1, x: 0, z: 0 }, { id: 2, x: 30, z: -200 }];
+  const players: Spot[] = [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }, { id: 2, x: 30, z: -200, vx: 0, vz: 0 }];
   let now = 1800000000000;
   const t0 = performance.now();
   for (let i = 0; i < 120 * 15; i++) {
