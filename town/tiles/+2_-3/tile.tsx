@@ -1,6 +1,7 @@
-// Hand-placed things for tile +2_-3, around the football pitch off Radhusvägen: the information
-// board at the first tee of Älmhult Discgolfpark, the fire pit, and the name board, bench and bin at
-// Hundleksparken (the dog park, whose fence the pipeline draws). Geometry in park.ts, the boards'
+// Hand-placed things for tile +2_-3, around the football pitch off Radhusvägen: the club's
+// information board of Älmhult Discgolf, the course map board of the 9-hole Älmhult Discgolfpark
+// (holes in discgolf9.ts), the fire pit, and the name board, bench and bin at Hundleksparken (the
+// dog park, whose fence the pipeline draws). Geometry in park.ts, the boards'
 // faces in boards.ts, sources in refs.md. Everything you can bump into is one trimesh collider.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
