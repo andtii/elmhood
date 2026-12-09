@@ -2,12 +2,15 @@
 // dark standing-seam metal roof, two cross gables on the town side (south: three tall
 // segment-headed windows, "Jacobs"; north: three round-arched windows), a dormer row on the
 // south wing, many chimneys, and a raised stone terrace with steps and black railings along the
-// town facade. See refs.md. The generated massing stays as the physics collider.
+// town facade. See refs.md. The south end is the waiting hall (vänthallen), open to walk into
+// through a sliding glass door from the square (hall.ts, ../../halls.ts): this file draws its
+// room and exports the station's collider with the hall hollowed out.
 import { component } from 'sigx';
 import {
     CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace, type BufferGeometry,
 } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import { GABLE_N, GABLE_S, GABLE_W, hallLayout, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -24,14 +27,12 @@ const C = {
     iron: new Color('#1c1d1e'),
 };
 
-const WALL_H = 5.6;   // eaves above the terrace-side ground
 const ROOF_H = 4.3;
 const OVER = 0.5;
-const TERRACE_H = 0.85, TERRACE_D = 2.9;
 
 // u positions (metres along the ridge, + = south) read off the photos and the OSM steps
-const GABLE_S = 11.7, GABLE_N = -12.5, GABLE_W = 7.6;
 const STEPS = [11.7, -5.7, -21];
+const PILASTERS = [-17.5, -6.5, 4.5, 17.5];
 
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;
@@ -41,6 +42,9 @@ export default component<BuildingDetailProps>((ctx) => {
     // local frame: u along the ridge (+ = south), v across (+ = west / track side), y up
     const P = (u: number, v: number, y: number): V3 => [cx + u * c - v * s, y0 + y, cz + u * s + v * c];
     const N = (u: number, v: number, y: number): V3 => [u * c - v * s, y, u * s + v * c];
+    const hall = hallLayout(g);
+    const HD0 = hall.door - hall.doorW / 2, HD1 = hall.door + hall.doorW / 2, HDT = hall.floor + hall.doorH;
+    const stairs = [...STEPS, hall.door]; // steps up to the terrace (and breaks in its railing)
 
     const body = new MeshBuilder();
     const glass = new MeshBuilder();
@@ -149,10 +153,42 @@ export default component<BuildingDetailProps>((ctx) => {
     };
 
     // ---- walls, plinth, cornice ---------------------------------------------------------
-    box(body, -L, L, -W, W, -0.6, WALL_H, C.render);
-    box(body, -L - 0.05, L + 0.05, -W - 0.05, W + 0.05, -0.6, TERRACE_H + 0.35, C.plinth);
-    box(body, -L - 0.12, L + 0.12, -W - 0.12, W + 0.12, WALL_H - 0.4, WALL_H - 0.1, C.cream);    // cornice
-    box(body, -L - 0.06, L + 0.06, -W - 0.06, W + 0.06, TERRACE_H + 1.05, TERRACE_H + 1.15, C.cream); // sill band
+    /** A box whose town-side face (v = v0) has the hall's doorway cut out of it. */
+    const boxDoor = (u0: number, u1: number, v0: number, v1: number, a: number, b: number, col: Color) => {
+        const p = P;
+        m4(body, u0, u1, v0, v1, a, b, col);
+        const y0 = Math.max(a, hall.floor), y1 = Math.min(b, HDT);
+        const face = (fu0: number, fu1: number, fa: number, fb: number) => { if (fu1 > fu0 && fb > fa) body.quad(p(fu0, v0, fa), p(fu1, v0, fa), p(fu1, v0, fb), p(fu0, v0, fb), col, N(0, -1, 0)); };
+        if (y1 <= y0) { face(u0, u1, a, b); return; }
+        face(u0, HD0, a, b); face(HD1, u1, a, b); face(HD0, HD1, a, y0); face(HD0, HD1, y1, b);
+    };
+    /** A box's faces except the town-side one (v = v0). */
+    const m4 = (m: MeshBuilder, u0: number, u1: number, v0: number, v1: number, a: number, b: number, col: Color) => {
+        const p = P;
+        m.quad(p(u0, v0, b), p(u1, v0, b), p(u1, v1, b), p(u0, v1, b), col, N(0, 0, 1));
+        m.quad(p(u0, v0, a), p(u1, v0, a), p(u1, v1, a), p(u0, v1, a), col, N(0, 0, -1));
+        m.quad(p(u0, v1, a), p(u1, v1, a), p(u1, v1, b), p(u0, v1, b), col, N(0, 1, 0));
+        m.quad(p(u0, v0, a), p(u0, v1, a), p(u0, v1, b), p(u0, v0, b), col, N(-1, 0, 0));
+        m.quad(p(u1, v0, a), p(u1, v1, a), p(u1, v1, b), p(u1, v0, b), col, N(1, 0, 0));
+    };
+    /**
+     * A band round the building (plinth, sill band, cornice): four strips set into the walls, not a
+     * solid block, so nothing shows inside the hall; broken at the hall's door where it crosses it.
+     */
+    const band = (grow: number, a: number, b: number, col: Color) => {
+        const inW = 0.2; // how far the strips reach into the wall (inside the 0.3 m the hall's walls are)
+        box(body, -L - grow, L + grow, W - inW, W + grow, a, b, col);
+        box(body, -L - grow, -L + inW, -W + inW, W - inW, a, b, col);
+        box(body, L - inW, L + grow, -W + inW, W - inW, a, b, col);
+        if (b <= hall.floor || a >= HDT) { box(body, -L - grow, L + grow, -W - grow, -W + inW, a, b, col); return; }
+        box(body, -L - grow, HD0 - 0.18, -W - grow, -W + inW, a, b, col);
+        box(body, HD1 + 0.18, L + grow, -W - grow, -W + inW, a, b, col);
+        if (a < hall.floor) box(body, HD0 - 0.18, HD1 + 0.18, -W - grow, -W + inW, a, hall.floor, col);
+    };
+    boxDoor(-L, L, -W, W, -0.6, WALL_H, C.render);
+    band(0.05, -0.6, TERRACE_H + 0.35, C.plinth);
+    band(0.12, WALL_H - 0.4, WALL_H - 0.1, C.cream);    // cornice
+    band(0.06, TERRACE_H + 1.05, TERRACE_H + 1.15, C.cream); // sill band
 
     // quoins at every corner and pilasters between bays
     const quoin = (u: number, v: number, du: number, dv: number) => {
@@ -163,7 +199,6 @@ export default component<BuildingDetailProps>((ctx) => {
         }
     };
     for (const su of [-1, 1]) for (const sv of [-1, 1]) quoin(su * L, sv * W, -su, -sv);
-    const PILASTERS = [-17.5, -6.5, 4.5, 17.5];
     for (const u of PILASTERS) for (const sv of [-1, 1])
         box(body, u - 0.28, u + 0.28, Math.min(sv * W, sv * (W + 0.1)), Math.max(sv * W, sv * (W + 0.1)), TERRACE_H + 0.35, WALL_H - 0.4, C.cream);
 
@@ -233,13 +268,27 @@ export default component<BuildingDetailProps>((ctx) => {
     const town = facade(0, -W, 1, 0, 0, -1);
     const track = facade(0, W, -1, 0, 0, 1);
     const fl = TERRACE_H; // floor level on the terrace
-    for (let a = -L + 2.0; a <= L - 1.8; a += 2.5) {
+    for (const a of townBays(L)) {
         const near = (u: number, d: number) => Math.abs(a - u) < d;
         if (PILASTERS.some((p) => near(p, 0.9))) continue;
-        if (STEPS.some((p) => near(p, 1.3))) continue; // doors there
+        if (stairs.some((p) => near(p, 1.3))) continue; // doors there
         town.window(a, fl + 1.15, 1.15, 2.15, near(GABLE_S, 3.5) || near(GABLE_N, 3.5) ? 'round' : 'segment');
     }
     for (const u of STEPS) town.door(u, fl, 1.7, 2.5, u === STEPS[0]);
+    // the hall's doorway: cream surround and reveals, a stone threshold, the name over it (the glass
+    // leaves are the client's sliding door, apps/client/src/hall/)
+    {
+        const w = hall.doorW, top = HDT;
+        town.block(HD0 - 0.2, HD0, fl, top, 0.07, C.cream);
+        town.block(HD1, HD1 + 0.2, fl, top, 0.07, C.cream);
+        town.block(HD0 - 0.26, HD1 + 0.26, top, top + 0.24, 0.08, C.cream);
+        // reveals through the wall
+        body.quad(P(HD0, -W, fl), P(HD0, -W + WALL_T, fl), P(HD0, -W + WALL_T, top), P(HD0, -W, top), C.cream, N(1, 0, 0));
+        body.quad(P(HD1, -W + WALL_T, fl), P(HD1, -W, fl), P(HD1, -W, top), P(HD1, -W + WALL_T, top), C.cream, N(-1, 0, 0));
+        body.quad(P(HD0, -W, top), P(HD0, -W + WALL_T, top), P(HD1, -W + WALL_T, top), P(HD1, -W, top), C.cream, N(0, 0, -1));
+        body.quad(P(HD0, -W - 0.05, fl + 0.01), P(HD1, -W - 0.05, fl + 0.01), P(HD1, -W + WALL_T, fl + 0.01), P(HD0, -W + WALL_T, fl + 0.01), C.plinth, N(0, 0, 1));
+        town.sign(hall.door, top + 0.32, w + 0.5, 0.42, 'VÄNTHALL', '#2a2a2a', '#f3f0e6');
+    }
     for (let a = -L + 2.2; a <= L - 2.2; a += 3.0) {
         if (Math.abs(a - GABLE_N) < 1.6) { track.door(-a, 0.35, 1.8, 2.6); continue; }
         track.window(-a, 1.1, 1.15, 2.1, 'segment');
@@ -268,7 +317,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const tv0 = -W, tv1 = -W - TERRACE_D;
     box(body, -L + 0.5, L - 0.5, tv1, tv0, -0.6, TERRACE_H, C.terrace);
     box(body, -L + 0.45, L - 0.45, tv1 - 0.05, tv1 + 0.2, TERRACE_H - 0.06, TERRACE_H + 0.02, C.plinth); // edge stones
-    for (const u of STEPS) for (let i = 0; i < 4; i++) {
+    for (const u of stairs) for (let i = 0; i < 4; i++) {
         const d = 0.36 * (i + 1);
         box(body, u - 1.6, u + 1.6, tv1 - d, tv1 - d + 0.36, -0.6, TERRACE_H - (i + 1) * (TERRACE_H / 4.2), C.terrace);
     }
@@ -276,7 +325,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const railY = TERRACE_H + 1.0;
     let start = -L + 0.6;
     const spans: [number, number][] = [];
-    for (const u of [...STEPS].sort((a, b) => a - b)) { spans.push([start, u - 1.7]); start = u + 1.7; }
+    for (const u of [...stairs].sort((a, b) => a - b)) { spans.push([start, u - 1.7]); start = u + 1.7; }
     spans.push([start, L - 0.6]);
     for (const [u0, u1] of spans) {
         if (u1 - u0 < 0.5) continue;
@@ -287,14 +336,127 @@ export default component<BuildingDetailProps>((ctx) => {
         for (let u = u0 + 0.12; u < u1; u += 0.12) box(body, u - 0.008, u + 0.008, rv - 0.008, rv + 0.008, TERRACE_H + 0.08, railY - 0.05, C.iron);
     }
 
+    // ---- the waiting hall inside ----------------------------------------------------------
+    // Drawn in its own mesh that takes no shadows (the roof would leave it in the dark): a stone
+    // chequer floor, green panelling under cream plaster with the windows open through the wall,
+    // a white ceiling with pendant lamps, and old wooden benches. The notice board on the north
+    // wall is the client's (apps/client/src/hall/).
+    const inside = new MeshBuilder(), lamps = new MeshBuilder();
+    {
+        const I = {
+            floorA: new Color('#c9c4b8'), floorB: new Color('#8f8a80'), panel: new Color('#3f5a49'), plaster: new Color('#efe6cf'),
+            rail: new Color('#5b3b24'), ceiling: new Color('#f6f2e8'), wood: new Color('#8a5a32'), iron: C.iron, lamp: new Color('#fff1c4'),
+        };
+        const { u0, u1, v0, v1, floor: fy, ceiling: cy } = hall;
+        // floor tiles, 0.6 m chequer
+        const T = 0.6;
+        for (let u = u0, i = 0; u < u1 - 1e-6; u += T, i++) for (let v = v0, j = 0; v < v1 - 1e-6; v += T, j++) {
+            const ua = Math.min(u + T, u1), va = Math.min(v + T, v1);
+            inside.quad(P(u, v, fy + 0.012), P(ua, v, fy + 0.012), P(ua, va, fy + 0.012), P(u, va, fy + 0.012), (i + j) % 2 ? I.floorA : I.floorB, N(0, 0, 1));
+        }
+        inside.quad(P(u0, v0, cy), P(u1, v0, cy), P(u1, v1, cy), P(u0, v1, cy), I.ceiling, N(0, 0, -1));
+        type Hole = { a0: number; a1: number; y0: number; y1: number };
+        /**
+         * An inside wall from (ua, va) to (ub, vb) facing (nu, nv), with holes (a along the wall from
+         * its start): panelling to 1.05 m over the floor, plaster above; the holes get reveals back to
+         * the outside face, `depth` metres behind.
+         */
+        const wall = (ua: number, va: number, ub: number, vb: number, nu: number, nv: number, holes: Hole[], depth: number) => {
+            const len = Math.hypot(ub - ua, vb - va), tu = (ub - ua) / len, tv = (vb - va) / len;
+            const at = (a: number, y: number, back = 0): V3 => P(ua + tu * a - nu * back, va + tv * a - nv * back, y);
+            const n = N(nu, nv, 0);
+            const cuts = [...new Set([0, len, ...holes.flatMap((h) => [h.a0, h.a1])])].filter((a) => a >= 0 && a <= len).sort((a, b) => a - b);
+            const band = (y0: number, y1: number, col: Color) => {
+                for (let k = 0; k + 1 < cuts.length; k++) {
+                    const a0 = cuts[k]!, a1 = cuts[k + 1]!, mid = (a0 + a1) / 2;
+                    let spans: [number, number][] = [[y0, y1]];
+                    for (const h of holes) if (mid > h.a0 && mid < h.a1)
+                        spans = spans.flatMap(([p, q]) => [[p, Math.min(q, h.y0)], [Math.max(p, h.y1), q]] as [number, number][]).filter(([p, q]) => q > p + 1e-4);
+                    for (const [p, q] of spans) inside.quad(at(a0, p), at(a1, p), at(a1, q), at(a0, q), col, n);
+                }
+            };
+            band(fy, fy + 1.05, I.panel);
+            band(fy + 1.05, cy, I.plaster);
+            // a dark rail along the top of the panelling, broken at the holes
+            for (let k = 0; k + 1 < cuts.length; k++) {
+                const a0 = cuts[k]!, a1 = cuts[k + 1]!, mid = (a0 + a1) / 2;
+                if (holes.some((h) => mid > h.a0 && mid < h.a1 && h.y0 < fy + 1.1)) continue;
+                inside.quad(at(a0, fy + 1.02, -0.03), at(a1, fy + 1.02, -0.03), at(a1, fy + 1.1, -0.03), at(a0, fy + 1.1, -0.03), I.rail, n);
+            }
+            for (const h of holes) {
+                const y0 = Math.max(h.y0, fy), y1 = Math.min(h.y1, cy);
+                inside.quad(at(h.a0, y0), at(h.a0, y0, depth), at(h.a0, y1, depth), at(h.a0, y1), I.plaster, N(tu, tv, 0));
+                inside.quad(at(h.a1, y0), at(h.a1, y0, depth), at(h.a1, y1, depth), at(h.a1, y1), I.plaster, N(-tu, -tv, 0));
+                inside.quad(at(h.a0, y1), at(h.a1, y1), at(h.a1, y1, depth), at(h.a0, y1, depth), I.plaster, N(0, 0, -1));
+                if (y0 > fy + 0.05) inside.quad(at(h.a0, y0), at(h.a1, y0), at(h.a1, y0, depth), at(h.a0, y0, depth), I.plaster, N(0, 0, 1));
+            }
+        };
+        // town wall (v0, facing +v), running +u: the door and the windows south of it
+        const townHoles: Hole[] = [{ a0: HD0 - u0, a1: HD1 - u0, y0: fy, y1: HDT }];
+        for (const a of townBays(L)) if (a > u0 + 0.7 && a < u1 - 0.7 && Math.abs(a - hall.door) > 1.3 && !PILASTERS.some((p) => Math.abs(a - p) < 0.9))
+            townHoles.push({ a0: a - 0.575 - u0, a1: a + 0.575 - u0, y0: fl + 1.15, y1: fl + 3.3 });
+        wall(u0, v0, u1, v0, 0, 1, townHoles, WALL_T);
+        // track wall (v1, facing -v), running -u: its windows are at u = -a (see the track facade above)
+        const trackHoles: Hole[] = [];
+        for (let a = -L + 2.2; a <= L - 2.2; a += 3.0) {
+            const u = -a;
+            if (u > u0 + 0.7 && u < u1 - 0.7 && Math.abs(a - GABLE_N) >= 1.6) trackHoles.push({ a0: u1 - u - 0.575, a1: u1 - u + 0.575, y0: 1.1, y1: 3.2 });
+        }
+        wall(u1, v1, u0, v1, 0, -1, trackHoles, WALL_T);
+        // south end wall (u1, facing -u), running -v: the two tall windows at v = ±3.2
+        wall(u1, v0, u1, v1, -1, 0, [-3.2, 3.2].map((v) => ({ a0: v - v0 - 0.55, a1: v - v0 + 0.55, y0: fl + 1.15, y1: fl + 3.25 })), WALL_T);
+        // north wall (u0, facing +u): the notice board goes here
+        wall(u0, v1, u0, v0, 1, 0, [], 0);
+
+        const ibox = (m: MeshBuilder, ua: number, ub: number, va: number, vb: number, ya: number, yb: number, col: Color) => {
+            const p = P;
+            m.quad(p(ua, va, yb), p(ub, va, yb), p(ub, vb, yb), p(ua, vb, yb), col, N(0, 0, 1));
+            m.quad(p(ua, va, ya), p(ub, va, ya), p(ub, vb, ya), p(ua, vb, ya), col, N(0, 0, -1));
+            m.quad(p(ua, va, ya), p(ub, va, ya), p(ub, va, yb), p(ua, va, yb), col, N(0, -1, 0));
+            m.quad(p(ua, vb, ya), p(ub, vb, ya), p(ub, vb, yb), p(ua, vb, yb), col, N(0, 1, 0));
+            m.quad(p(ua, va, ya), p(ua, vb, ya), p(ua, vb, yb), p(ua, va, yb), col, N(-1, 0, 0));
+            m.quad(p(ub, va, ya), p(ub, vb, ya), p(ub, vb, yb), p(ub, va, yb), col, N(1, 0, 0));
+        };
+        /** An old waiting-room bench along u: slatted seat, high back on the `back` side (±1 in v), iron ends. */
+        const bench = (uc: number, vc: number, len: number, back: number) => {
+            const ua = uc - len / 2, ub = uc + len / 2, d = 0.42;
+            for (let k = 0; k < 4; k++) {
+                const va = vc - d / 2 + (k * d) / 4 + 0.01;
+                ibox(inside, ua, ub, Math.min(va, va + d / 4 - 0.02), Math.max(va, va + d / 4 - 0.02), fy + 0.44, fy + 0.48, I.wood);
+            }
+            const vb = vc + back * (d / 2);
+            for (let k = 0; k < 3; k++) ibox(inside, ua, ub, Math.min(vb, vb + back * 0.04), Math.max(vb, vb + back * 0.04), fy + 0.6 + k * 0.17, fy + 0.72 + k * 0.17, I.wood);
+            for (const ue of [ua + 0.08, uc, ub - 0.08]) {
+                ibox(inside, ue - 0.03, ue + 0.03, vc - d / 2, vc + d / 2, fy, fy + 0.46, I.iron);
+                ibox(inside, ue - 0.03, ue + 0.03, Math.min(vb, vb + back * 0.05), Math.max(vb, vb + back * 0.05), fy, fy + 1.1, I.iron);
+            }
+        };
+        const mid = (u0 + u1) / 2 + 0.8;
+        // two back-to-back benches down the middle, two along the track wall, one under the south windows
+        for (const du of [-2.2, 2.2]) { bench(mid + du, -0.3, 3.4, 1); bench(mid + du, 0.3, 3.4, -1); }
+        for (const du of [-2.6, 2.6]) bench(mid + du, v1 - 0.35, 3.0, 1);
+        // pendant lamps: a rod and a warm glowing bowl, in two rows
+        for (const lu of [u0 + 3, mid + 1.6, u1 - 2]) for (const lv of [-2.6, 2.6]) {
+            ibox(inside, lu - 0.012, lu + 0.012, lv - 0.012, lv + 0.012, cy - 1.1, cy, I.iron);
+            ibox(lamps, lu - 0.22, lu + 0.22, lv - 0.22, lv + 0.22, cy - 1.32, cy - 1.1, I.lamp);
+        }
+        // a sign over the notice board
+        facade(u0, 0, 0, 1, 1, 0).sign(0, hall.board.y + hall.board.height + 0.3, 3.4, 0.46, 'IDÉTAVLAN', '#2a2a2a', '#f3f0e6');
+    }
+
     // ---- assemble ------------------------------------------------------------------------
-    const bodyGeo = body.geometry(), glassGeo = glass.geometry();
+    const bodyGeo = body.geometry(), glassGeo = glass.geometry(), insideGeo = inside.geometry(), lampGeo = lamps.geometry();
     const bodyMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
     const glassMat = new MeshStandardMaterial({ color: '#2b3740', roughness: 0.06, metalness: 0.85, envMapIntensity: 1.4 });
     const root = new Mesh(bodyGeo, bodyMat);
     root.castShadow = root.receiveShadow = true;
     root.name = 'Älmhults station';
     root.add(new Mesh(glassGeo, glassMat));
+    const insideMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: '#1c1a16' });
+    const lampMat = new MeshStandardMaterial({ vertexColors: true, emissive: '#ffd890', emissiveIntensity: 0.9 });
+    const insideMesh = new Mesh(insideGeo, insideMat), lampMesh = new Mesh(lampGeo, lampMat);
+    insideMesh.receiveShadow = false; insideMesh.castShadow = false;
+    root.add(insideMesh, lampMesh);
     const signMats: MeshStandardMaterial[] = [];
     for (const sg of signs) {
         const m = new MeshStandardMaterial({ map: sg.tex, roughness: 0.7, side: DoubleSide });
@@ -303,7 +465,51 @@ export default component<BuildingDetailProps>((ctx) => {
     }
 
     ctx.onUnmounted(() => {
-        for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
+        for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, insideGeo, lampGeo, insideMat, lampMat, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
     });
     return () => <primitive object={root} />;
 });
+
+/**
+ * The station's collider (see apps/client/src/world/detail.ts): solid, except the waiting hall,
+ * which is hollow with 0.3 m walls, a floor at terrace height and a doorway from the terrace; the
+ * terrace with its steps and railing, and the cross gables on the town side.
+ */
+export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uint32Array } {
+    const { L, W, P } = stationFrame(g);
+    const h = hallLayout(g);
+    const m = new MeshBuilder(), k = new Color();
+    const solid = (u0: number, u1: number, v0: number, v1: number, a: number, b: number) => {
+        if (u1 <= u0 || v1 <= v0 || b <= a) return;
+        const p = [P(u0, v0, a), P(u1, v0, a), P(u1, v1, a), P(u0, v1, a), P(u0, v0, b), P(u1, v0, b), P(u1, v1, b), P(u0, v1, b)];
+        for (const [i, j, q, r] of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) m.quad(p[i]!, p[j]!, p[q]!, p[r]!, k);
+    };
+    const B = -0.6, top = WALL_H, d0 = h.door - h.doorW / 2, d1 = h.door + h.doorW / 2, dt = h.floor + h.doorH;
+    // everything north of the hall, solid
+    solid(-L, h.u0, -W, W, B, top);
+    // the hall: walls, floor, ceiling
+    solid(h.u0, L, -W, -W + WALL_T, B, h.floor);
+    solid(h.u0, d0, -W, -W + WALL_T, h.floor, top);
+    solid(d1, L, -W, -W + WALL_T, h.floor, top);
+    solid(d0, d1, -W, -W + WALL_T, dt, top);
+    solid(h.u0, L, W - WALL_T, W, B, top);
+    solid(L - WALL_T, L, -W + WALL_T, W - WALL_T, B, top);
+    solid(h.u0, L - WALL_T, -W + WALL_T, W - WALL_T, B, h.floor);
+    solid(h.u0, L - WALL_T, -W + WALL_T, W - WALL_T, h.ceiling, top);
+    // cross gables
+    for (const [u, side] of [[GABLE_S, -1], [GABLE_N, -1], [GABLE_N, 1]] as const) {
+        const v0 = side * W, v1 = side * (W + 0.45);
+        solid(u - GABLE_W / 2, u + GABLE_W / 2, Math.min(v0, v1), Math.max(v0, v1), B, top);
+    }
+    // the terrace, its steps and the railing between them
+    const tv1 = -W - TERRACE_D, stairs = [...STEPS, h.door].sort((a, b) => a - b);
+    solid(-L + 0.5, L - 0.5, tv1, -W, B, TERRACE_H);
+    for (const u of stairs) for (let i = 0; i < 4; i++) {
+        const d = 0.36 * (i + 1);
+        solid(u - 1.6, u + 1.6, tv1 - d, tv1 - d + 0.36, B, TERRACE_H - (i + 1) * (TERRACE_H / 4.2));
+    }
+    let start = -L + 0.6;
+    for (const u of stairs) { solid(start, u - 1.7, tv1 + 0.06, tv1 + 0.18, TERRACE_H, TERRACE_H + 1.0); start = u + 1.7; }
+    solid(start, L - 0.6, tv1 + 0.06, tv1 + 0.18, TERRACE_H, TERRACE_H + 1.0);
+    return m.trimesh();
+}
