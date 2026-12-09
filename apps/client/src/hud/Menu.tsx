@@ -1,0 +1,84 @@
+// The menu (zone D): everything that isn't on screen all the time. A card under the toolbar on a
+// desktop, a sheet from the bottom on a phone. The keys (T, B, L, K, E, F, V, P, H, F3) work
+// without it; the menu shows them so people learn them.
+import { component } from 'sigx';
+import { TOUCH } from '../device.ts';
+import { hud, resetPosition } from '../state.ts';
+import { touch } from '../touch/input.ts';
+import { openCreator } from '../kuller/creatorState.ts';
+import { toggleWheel } from '../emotes/state.ts';
+import { voiceHud, toggleMute, toggleOpenMic } from '../voice/mic.ts';
+import { busPlan, BUSES_OFF } from '../buses/store.ts';
+import { play } from '../games/state.ts';
+import { Icon, type IconName } from './icons.tsx';
+import { closePanel, isOpen, openPanel } from './panels.ts';
+import { setCalm, toggleDebug, togglePhoto, view } from './view.ts';
+
+const Key = (p: { k: string }) => (TOUCH ? null : <kbd>{p.k}</kbd>);
+
+function Tile(p: { icon: IconName; label: string; k?: string; badge?: string; cls?: string; onClick: () => void }) {
+    return (
+        <button class={`menu-tile${p.cls ? ` ${p.cls}` : ''}${p.badge ? ' news' : ''}`} onClick={p.onClick}>
+            {p.k && <Key k={p.k} />}
+            <Icon name={p.icon} size={24} />
+            <span>{p.label}</span>
+            {p.badge && <small>{p.badge}</small>}
+        </button>
+    );
+}
+
+function Toggle(p: { icon: IconName; label: string; on: boolean; k?: string; onChange: () => void }) {
+    return (
+        <label class="menu-row">
+            <Icon name={p.icon} />
+            <span>{p.label}</span>
+            {p.k && <Key k={p.k} />}
+            <input type="checkbox" role="switch" checked={p.on} onChange={p.onChange} />
+        </label>
+    );
+}
+
+/** What the games tile says: a game gathering players, or yours going on. */
+function gamesBadge(): string {
+    const mine = play.games.find((g) => g.players.includes(play.myId) && g.phase !== 'over');
+    if (mine) return mine.phase === 'lobby' ? 'du väntar' : 'du leker';
+    const n = play.games.filter((g) => g.phase === 'lobby').length;
+    return n ? `${n} samlar` : '';
+}
+
+export const Menu = component(() => {
+    const act = (fn: () => void) => () => { closePanel('menu'); fn(); };
+    return () => {
+        if (!isOpen('menu')) return null;
+        return (
+            <section class="panel hud-menu" aria-label="Meny" onPointerDown={(e: Event) => e.stopPropagation()}>
+                <header class="menu-head">
+                    <b>{hud.name}</b>
+                    <span>{hud.connected ? `${hud.players} i stan just nu` : 'offline'}</span>
+                    <button class="x" aria-label="Stäng" onClick={() => closePanel('menu')}><Icon name="close" size={18} /></button>
+                </header>
+                <div class="menu-grid">
+                    <Tile icon="train" label="Tåg" k="T" onClick={() => openPanel('trains')} />
+                    {!BUSES_OFF && busPlan() && <Tile icon="bus" label="Buss" k="B" onClick={() => openPanel('buses')} />}
+                    <Tile icon="games" label="Lekar" k="L" badge={gamesBadge()} onClick={() => openPanel('lekar')} />
+                    <Tile icon="figure" label="Figur" k="K" onClick={act(openCreator)} />
+                    <Tile icon="smile" label="Hälsa" k="E" onClick={act(() => toggleWheel(true))} />
+                    <Tile icon="home" label="Till torget" onClick={act(resetPosition)} />
+                </div>
+                <div class="menu-rows">
+                    <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>
+                    <Toggle icon="calm" label="Lugnt läge: göm knapparna när du går" on={view.calmOn} onChange={() => setCalm(!view.calmOn)} />
+                    <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
+                    <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />
+                    <Toggle icon="mic" label="Öppen mikrofon" on={voiceHud.openMic} onChange={() => toggleOpenMic()} />
+                    <Toggle icon="micOff" label="Stäng av mikrofonen" on={voiceHud.muted} onChange={() => toggleMute()} />
+                    <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />
+                </div>
+                <footer class="menu-foot">
+                    <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>Hjälp och tangenter</span><Key k="H" /></button>
+                    <small>© OpenStreetMap-bidragsgivare · Copernicus DEM</small>
+                </footer>
+            </section>
+        );
+    };
+});

@@ -348,7 +348,7 @@ export const TownMap = component((ctx) => {
     const centreOn = (x: number, z: number) => { view = clampView({ ...view, cx: x, cz: z, scale: Math.max(view.scale, OPEN_SCALE) }, bounds()); };
 
     return () => {
-        if (!mapState.open) return <button class="trains-hint map-hint" onClick={() => open()}>{TOUCH ? '🗺 map' : 'M · map'}</button>;
+        if (!mapState.open) return null;
         void mapState.version;
         const inRound = playing() || mapState.hidden;
         const sel = ui.sel;

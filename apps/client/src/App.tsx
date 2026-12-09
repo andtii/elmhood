@@ -1,7 +1,7 @@
 import { component } from 'sigx';
 import { Canvas, useFrame } from '@sigx/three';
 import { Physics } from '@sigx/three-rapier';
-import { hud, me, resetPosition, teleport } from './state.ts';
+import { hud, me, teleport } from './state.ts';
 import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
 import { connect } from './net/net.ts';
@@ -24,7 +24,6 @@ import { Boars } from './wildlife/Boars.tsx';
 import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Birds } from './wildlife/Birds.tsx';
 import { Creator } from './kuller/Creator.tsx';
-import { FigureButton } from './kuller/FigureButton.tsx';
 import { Lekar } from './games/Lekar.tsx';
 import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -42,6 +41,13 @@ import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
 import { HallHud } from './hall/HallHud.tsx';
+import { Corner } from './hud/Corner.tsx';
+import { Dock } from './hud/Dock.tsx';
+import { Menu } from './hud/Menu.tsx';
+import { Help } from './hud/Help.tsx';
+import { CalmWatch, Hints, PhotoExit } from './hud/Calm.tsx';
+import { view } from './hud/view.ts';
+import './hud/hud.css';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -80,32 +86,37 @@ const Join = component((ctx) => {
     );
 });
 
+// The HUD, by zones (the design: one slot per thing, nothing placed by hand): A top left you
+// (hud/Corner.tsx), B top centre one banner (games, halls), C top right the toolbar
+// (hud/Dock.tsx), D under it the one open panel (boards, games, menu, help: hud/panels.ts),
+// E bottom centre one prompt, F bottom left the voice chip. `calm` fades A, C and F while walking,
+// `photo` hides everything (hud/view.ts). tools/scripts/hud-overlap.ts checks no two overlap.
 const Hud = component(() => () => (
-    <div class="hud">
-        <div class="bar">
-            <span class={hud.connected ? 'dot on' : 'dot'} />
-            {hud.connected ? `${hud.players} online` : 'offline'} · tile {hud.tile} · {hud.pos} · {hud.fps} fps
-            <button class="reset" title="Forget the saved position and go back to the town centre" onClick={() => resetPosition()}>↺ Town centre</button>
-        </div>
-        {!TOUCH && !hud.locked && <div class="help">Click to steer with the mouse · Enter go to address · W walk · A/D turn · S turn round · Shift run · Space jump · V camera · E emotes · R pick up / throw · F fly (Space/C up/down) · Q hold to talk · T trains · B buses · M map · Esc release mouse</div>}
+    <div class={`hud${TOUCH ? ' touch-ui' : ''}${view.calm ? ' calm' : ''}${view.photo ? ' photo' : ''}`}>
+        <CalmWatch />
+        <Corner />
+        <Dock />
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
         <TrainBoard />
         <BusBoard />
         <Lekar />
-        <FigureButton />
+        <Menu />
+        <Help />
         <EmoteWheel />
         <VoicePanel />
         <HallHud />
         <TownMap />
-        <div class="credit">© OpenStreetMap contributors · Copernicus DEM</div>
+        <Hints />
+        <PhotoExit />
+        <div class="credit">© OpenStreetMap-bidragsgivare · Copernicus DEM</div>
     </div>
 ));
 
 export const App = component((ctx) => {
     ctx.onUnmounted(listenForCreatorKey());
     return () => (
-    <div class="app">
+    <div class={view.photo ? 'app photo' : 'app'}>
         {/* the first time: make a figure before the game starts (kuller/Creator.tsx) */}
         {hud.joined && creator.first ? <Creator /> : hud.joined ? (
             <>

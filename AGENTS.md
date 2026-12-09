@@ -369,9 +369,11 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | props | one picks up a ball, cone or crate (R) and throws it (R): the other page sees it carried, then lying where the thrower has it |
 | cars | the server runs at full rush hour (`--traffic-busy 100`); both pages show the same cars at the same places at the same server time |
 | map | the second player jumps far away (beyond the first one's interest area); the first opens the town map (the map button), sees the second on it, taps it in the people list and "Go to": it must land on the ground 1..8 m from them |
+| hud | no two HUD pieces overlap and none is past the window's edge (`tools/scripts/hud-overlap.ts`): the desktop page at 1280 × 720 and 1024 × 640, a touch page at 390 × 844 and 844 × 390 |
 
-- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars,map` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars,map,hud` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
+- A `hud` failure names the two pieces and where they are (`FAIL hud: ann at 390 × 844: … .voice.touch (10,52 351×46) overlaps .map-hint (137,58 71×33) by 71×33 px`). A piece is an outermost absolutely positioned, visible element in `.hud` or `.touch` (`apps/client/src/hud/boxes.ts`); `data-hud-free` keeps one out (a tag that follows something in the world).
 - The page hooks it uses are `window.__elmhood`, only with `?probe=1` in the URL (always in `pnpm dev`): `apps/client/src/probe.ts`. They read (player, peers, props, cars, server clock, physics cost, the town map, the ground height), except `go(x, z, yaw)`, which makes the same jump as a `?pos=` link or the address search, so the check moves between its spots without reloading the page, and `draw(on)`, which stops and restarts drawing frames (everything else runs): software WebGL draws the town at about a frame a second, so only the desktop page draws, for its picture. Deterministic: fixed spots from `tile.gen.json`, `?deer=calm`, a returning player (name and figure saved, no saved position), every wait on a condition with a time limit.
 - A change that breaks a check fails the job with a line saying what happened (`FAIL solid: the town tree at 72.2, -51.8: walked from 3 m away, closest 0.03 m (must stay in 0.35..1.4) (walked into it)`). If a tile change leaves no clear run at a tree, lamp or wall, `browser-targets.test.ts` (in `pnpm test`) fails first.
 
@@ -409,3 +411,22 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 - A jump is the same `teleport` message as the address search and `?pos=` links (`teleport(x, z, yaw, land)` in `state.ts`). The server takes one a second: the map says so instead of sending a second one, and a jump the server refuses as too soon is sent again a second later (`net.ts`). Whatever you carry drops where you were. A jump lands on the ground, also from fly mode.
 - Kurragömma: players in a running round are on nobody else's map, and someone playing gets only themself (`hidden`). The map then shows no other players, says why, and offers no jumps (the server refuses them too).
 - Dot colours are the player's jacket (the figure code). The overview, manifest and labels are fetched quietly 8 s after joining, so the first open draws the town at once on a phone.
+
+## 20. HUD (core area `hud`)
+
+| What | Where |
+|---|---|
+| The design: zones, rules, desktop and phone mockups | the "Elmhood HUD redesign" canvas (ask the owner for the link) |
+| The layout by zones: A you (top left), B one banner (top centre), C the toolbar (top right), D one open panel (under the toolbar; a bottom sheet for the menu on a phone), E one prompt (bottom centre), F the voice chip (bottom left) | `apps/client/src/App.tsx` (`Hud`), `apps/client/src/hud/hud.css` |
+| You and the debug readout (F3, `?debug=1`, always in `pnpm dev`) | `apps/client/src/hud/Corner.tsx` |
+| The toolbar: search, map, menu, and one button for what is here (departures at the station, buses at a stop; pure, tested) | `apps/client/src/hud/Dock.tsx`, `context.ts` |
+| The one panel slot: trains, buses, games, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
+| The menu (everything not on screen) and help (H: every key, or what the fingers do) | `apps/client/src/hud/Menu.tsx`, `Help.tsx` |
+| Calm mode (the corners fade while you walk; the rule is pure, tested), photo mode (P), the first-visit hints | `apps/client/src/hud/Calm.tsx`, `calm.ts`, `view.ts` |
+| Touch: joystick, Hoppa, Spring, Prata (hold), Hälsa round the bottom right corner; pick up / throw as a prompt | `apps/client/src/touch/TouchControls.tsx`, `touch.css` |
+| The overlap check | `apps/client/src/hud/boxes.ts`, `tools/scripts/hud-overlap.ts`, `hud` in `browser-check.ts` (section 17) |
+
+- A feature gets a slot, not a position: a panel opens with `openPanel('<id>')` (add the id to `PanelId`), a toolbar or menu entry goes in `Dock.tsx` / `Menu.tsx`, a banner uses `top: var(--banner-top)`, a prompt `bottom: var(--prompt-bottom)`. Never place a HUD piece with its own pixel offset: the `hud` browser check fails when two pieces meet.
+- Only search, the map and the menu are always on screen. Everything else is in the menu, and its key works without it (T, B, L, K, E, F, V, P, H, F3). Labels are Swedish.
+- Calm mode is on by default and can be turned off in the menu (`elmhood:calm` in localStorage). It never hides the touch controls, a prompt, a banner or an open panel, nor the voice chip while you talk.
+

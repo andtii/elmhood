@@ -1,9 +1,11 @@
-// Voice chat controls: push-to-talk (hold Q; on touch screens the Talk button in TouchControls),
-// open mic, mute, the state of the mic, and why voice doesn't work when it doesn't.
+// Voice chat: push-to-talk (hold Q; on touch screens the Talk button in TouchControls), a chip
+// with the state of the mic (zone F, bottom left), and why voice doesn't work when it doesn't.
+// Open mic and mute are in the menu (hud/Menu.tsx).
 import { component } from 'sigx';
 import { VOICE } from '../config.ts';
 import { TOUCH } from '../device.ts';
-import { setHeld, toggleMute, toggleOpenMic, voiceHud } from './mic.ts';
+import { setHeld, voiceHud } from './mic.ts';
+import { Icon } from '../hud/icons.tsx';
 import { VOICE_DEBUG, VoiceDebug } from './VoiceDebug.tsx';
 import './voice.css';
 
@@ -31,19 +33,24 @@ export const VoicePanel = component((ctx) => {
 
     return () => {
         const v = voiceHud;
-        const state = v.muted ? 'Muted'
-            : v.mic === 'asking' ? 'Allow the microphone…'
-                : v.talking ? (v.openMic ? 'Open mic: on air' : 'Talking…')
-                    : TOUCH ? 'Hold Talk to speak' : `Hold ${KEY} to talk`;
+        // on a touch screen the Talk button (touch/TouchControls.tsx) shows the state: only say why
+        // voice doesn't work, when it doesn't. Open mic and mute are in the menu (hud/Menu.tsx)
+        if (TOUCH) return (v.message || VOICE_DEBUG) ? (
+            <div class="voice touch" onPointerDown={stop}>
+                {v.message && <div class="voice-msg">{v.message}</div>}
+                {VOICE_DEBUG && <VoiceDebug />}
+            </div>
+        ) : null;
+        const state = v.muted ? 'Mikrofonen är av'
+            : v.mic === 'asking' ? 'Tillåt mikrofonen…'
+                : v.talking ? (v.openMic ? 'Öppen mikrofon: du hörs' : 'Du pratar')
+                    : `Håll ${KEY} för att prata`;
+        const cls = `voice chip${v.talking ? ' talking' : ''}${v.speaking ? ' loud' : ''}${v.muted ? ' muted' : ''}`;
         return (
-            <div class={`voice${TOUCH ? ' touch' : ''}`} onPointerDown={stop}>
-                <div class="voice-row">
-                    <span class={v.talking ? (v.speaking ? 'mic live loud' : 'mic live') : v.muted ? 'mic muted' : 'mic'} title="Microphone">🎙</span>
-                    <span class="voice-state">{state}</span>
-                    <button class={v.openMic ? 'vbtn on' : 'vbtn'} title="Send all the time, without holding the key" onClick={() => toggleOpenMic()}>Open mic</button>
-                    <button class={v.muted ? 'vbtn on' : 'vbtn'} title="Never send (overrides open mic and push-to-talk)" onClick={() => toggleMute()}>{v.muted ? 'Unmute' : 'Mute'}</button>
-                    {v.peers > 0 && <span class="voice-peers" title="Players you can hear and who can hear you">🔊 {v.peers}</span>}
-                </div>
+            <div class={cls} onPointerDown={stop} title="Öppen mikrofon och av/på finns i menyn">
+                <span class="mic"><Icon name={v.muted ? 'micOff' : 'mic'} /></span>
+                <span class="voice-state">{state}</span>
+                {v.peers > 0 && <span class="voice-peers" title="Spelare du hör och som hör dig">· {v.peers} hör dig</span>}
                 {v.message && <div class="voice-msg">{v.message}</div>}
                 {VOICE_DEBUG && <VoiceDebug />}
             </div>
