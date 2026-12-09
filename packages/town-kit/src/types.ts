@@ -19,7 +19,7 @@ export type GenTile = {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   terrain: { step: number; n: number; origin: XZ; heights: number[] }[];
   areas: { id: string; kind: string; ring: XZ[]; holes?: XZ[][] }[];
-  roads: { edge: string; kind: string; width: number; pts: XZ[]; layer?: number; bridge?: boolean; tunnel?: boolean; surface?: string }[];
+  roads: { edge: string; kind: string; width: number; pts: XZ[]; layer?: number; bridge?: boolean; tunnel?: boolean; surface?: string; name?: string }[];
   rails: { way: string; kind: string; pts: XZ[] }[];
   buildings: GenBuilding[];
   /** [x, z, scale, hint]; hint = species mix: f/fb/fn forest, t/tb/tn mapped tree, g garden, p park */
