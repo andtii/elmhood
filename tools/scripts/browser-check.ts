@@ -140,7 +140,7 @@ async function serve() {
     // the rush hour all day, so there are cars whatever the time
     // accounts on, as on elmhood.com: the preview's /api/join signs join tokens with this key
     // (apps/client/vite.config.ts, devAccounts) and the server checks them with it
-    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100'], join(ROOT, 'server'), { JOIN_KEY });
+    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY });
     start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT,
         { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY });
     await until(`the server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 300);

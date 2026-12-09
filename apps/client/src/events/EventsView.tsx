@@ -11,7 +11,7 @@ import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { byDay, groups, isOn, longDate, styleOf, timeLabel, topCategories, whenOf, WHEN_LABEL, parts, shortDay, shortMonth, styleOfCategory, type When } from './format.ts';
-import { currentEvents, eventsData, eventsUi } from './store.ts';
+import { currentEvents, eventsData, eventsUi, pictureUrl } from './store.ts';
 import { closeEvents, openEvents, zoomFrom as from } from './actions.ts';
 import './events.css';
 
@@ -55,6 +55,7 @@ export const EventsView = component((ctx) => {
         return (
             <article class="ev-detail" style={`--c:${s.colour}`} aria-label={e.title}>
                 {ui.narrow && <button class="ev-back" onClick={() => { ui.sel = ''; }}>‹ Alla evenemang</button>}
+                {pictureUrl(e) && <img class="ev-hero" src={pictureUrl(e)} alt="" decoding="async" />}
                 <div class="ev-detail-top">
                     <DateTile e={e} now={now} />
                     <div>
@@ -133,7 +134,9 @@ export const EventsView = component((ctx) => {
                                                 <b>{e.title}</b>
                                                 <small>{isOn(e, now) ? <em>Pågår nu · </em> : ''}{timeLabel(e)}{e.place ? ` · ${e.place}` : ''}</small>
                                             </span>
-                                            <span class="ev-card-ico" aria-hidden="true">{s.icon}</span>
+                                            {pictureUrl(e)
+                                                ? <img class="ev-card-pic" src={pictureUrl(e)} alt="" loading="lazy" decoding="async" />
+                                                : <span class="ev-card-ico" aria-hidden="true">{s.icon}</span>}
                                         </button>
                                     );
                                 })}
