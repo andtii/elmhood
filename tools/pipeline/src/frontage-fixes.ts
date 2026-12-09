@@ -7,4 +7,5 @@ export const FRONT_GARDENS: Record<string, string> = {
     w1409450840: 'Handverksgatan 23: lawn strip and hedges below the balconies. Street View, 23 Hantverksgatan, May 2026',
     w1409450838: 'Handverksgatan 21: hedges and lawn along the street. Street View, 21 Hantverksgatan looking north, May 2026',
     w378370251: 'Handverksgatan 19, Kvarngatan side: lawn behind a hedge. Street View, 4 Kvarngatan, May 2026',
+    w554354772: 'Röde Stugan, 9 Knutsgatan: lawn and bushes either side of the path to the door. Street View, 9 Knutsgatan, May 2026',
 };
