@@ -23,3 +23,18 @@ export function savedLook(): CharacterLook | null {
 export function saveLook(look: CharacterLook) {
     localStorage.setItem(KEY, JSON.stringify(sanitizeLook(look)));
 }
+
+const UNSAVED = 'elmhood:look-unsaved';
+
+/** True while the wardrobe's last look hasn't reached the profile (PUT /api/profile failed or is
+ *  still on its way): then this device's look is the newer one. */
+export function lookUnsaved(): boolean {
+    try { return localStorage.getItem(UNSAVED) === '1'; } catch { return false; }
+}
+
+export function setLookUnsaved(unsaved: boolean) {
+    try {
+        if (unsaved) localStorage.setItem(UNSAVED, '1');
+        else localStorage.removeItem(UNSAVED);
+    } catch { /* private mode: the profile stays the truth */ }
+}

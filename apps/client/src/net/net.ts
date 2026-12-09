@@ -6,8 +6,10 @@ import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel, JUMP_EVERY } from '../state.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
-import { encodeLook } from '../kuller/lookCode.ts';
-import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
+import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
+import { creator, closeCreator } from '../kuller/creatorState.ts';
+import { lookSync } from './lookSync.ts';
+import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
 import { callApi, fetchJoin, type Joined } from './join.ts';
@@ -73,12 +75,18 @@ export async function connect(name: string, first?: Joined) {
     if (joining) return;
     joining = true;
     let j = first ?? await fetchJoin(undefined, deviceLook());
-    // this device's figure is the player's: if the profile has another (the wardrobe's last save
-    // didn't reach it), store this one and say hello with its token
-    const mine = deviceLook();
-    if (j.kind === 'token' && mine && j.look !== mine) {
-        const p = await callApi(PROFILE_PATH, 'PUT', { look: mine });
-        if (p.kind === 'token') j = p;
+    // the profile's look is the player's, unless the wardrobe's last save didn't reach it
+    const sync = j.kind === 'token' ? lookSync(j.look, deviceLook(), lookUnsaved()) : { kind: 'same' as const };
+    if (sync.kind === 'push') {
+        const p = await callApi(PROFILE_PATH, 'PUT', { look: sync.look });
+        if (p.kind === 'token') { j = p; setLookUnsaved(false); }
+    } else if (sync.kind === 'adopt') {
+        const l = decodeLook(sync.look);
+        if (l) {
+            saveLook(l);
+            // a figure from the profile: no creator before the game; our own avatar rebuilds
+            if (creator.first) closeCreator(); else creator.version++;
+        }
     }
     joining = false;
     if (j.kind === 'refused') { hud.joinError = j.error; hud.joined = false; return; }
