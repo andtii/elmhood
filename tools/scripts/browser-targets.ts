@@ -13,6 +13,8 @@ export type TileLike = {
     buildings: { id: string; footprint: XZ[]; holes?: XZ[][] }[];
     barriers?: { pts: XZ[] }[];
     rails?: { pts: XZ[] }[];
+    /** the tile's ways; those with lanes carry cars */
+    roads?: { pts: XZ[]; width: number; lanes?: number }[];
 };
 
 /** One run: start at `from` facing `yaw` (the game's yaw: forward is (-sin, -cos)) and walk
@@ -25,6 +27,10 @@ export const RUN_LENGTH = 3;
 const CLEAR = 1.2;
 /** At most this much height difference over the run (m), so the ground doesn't stop the player. */
 const LEVEL = 0.5;
+/** A run keeps this far (m) outside a carriageway's edge: the check runs at full rush hour, and a
+ *  car that meets a player standing in its lane stops, waits and nudges past (AGENTS.md section 14),
+ *  which moved a waiting player and left the next one pinned. */
+export const OFF_ROAD = 1.5;
 
 export function sampleGrid(g: Grid, x: number, z: number): number {
     const fx = Math.min(Math.max((x - g.origin[0]) / g.step, 0), g.n - 1.0001);
@@ -89,6 +95,10 @@ function clear(t: TileLike, from: XZ, to: XZ, skip: { tree?: number; prop?: numb
     }
     for (const line of [...(t.barriers ?? []), ...(t.rails ?? [])])
         for (let i = 1; i < line.pts.length; i++) if (segSeg(from, to, line.pts[i - 1], line.pts[i]) < CLEAR + 1) return false;
+    for (const r of t.roads ?? []) {
+        if (!(r.lanes && r.lanes > 0)) continue;
+        for (let i = 1; i < r.pts.length; i++) if (segSeg(from, to, r.pts[i - 1], r.pts[i]) < r.width / 2 + OFF_ROAD) return false;
+    }
     const g = t.terrain[0];
     const h0 = sampleGrid(g, from[0], from[1]);
     for (let k = 1; k <= 6; k++) {

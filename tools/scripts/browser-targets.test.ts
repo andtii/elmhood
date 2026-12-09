@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pickRuns, segDist, standBy, tileIdAt, wallDist, yawTo, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { pickRuns, segDist, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const flat = { step: 10, n: 3, origin: [0, -20] as XZ, heights: Array(9).fill(100) };
@@ -52,6 +52,28 @@ test('the station tile has a tree, a lamp and a wall to walk into', () => {
   const runs = pickRuns(t, [74, -60]);
   if (process.env.TARGETS_VERBOSE) console.log(JSON.stringify(runs));
   assert.ok(runs.tree && runs.lamp && runs.wall);
+  // every run, and where the players stand at its ends, stays off the carriageways: the check runs
+  // at full rush hour
+  for (const run of [runs.tree, runs.lamp, runs.wall]) {
+    for (const r of t.roads ?? []) {
+      if (!(r.lanes && r.lanes > 0)) continue;
+      for (let i = 1; i < r.pts.length; i++)
+        for (const p of [run.from, run.at])
+          assert.ok(segDist(p, r.pts[i - 1], r.pts[i]) >= r.width / 2 + OFF_ROAD, `${run.what}: ${p.map((v) => v.toFixed(1))} is ${segDist(p, r.pts[i - 1], r.pts[i]).toFixed(1)} m from the middle of a ${r.width} m road`);
+    }
+  }
+});
+
+test('runs keep off roads cars drive on, not off footways', () => {
+  const t = empty();
+  t.buildings.push({ id: 'w1', footprint: [[0, 0], [10, 0], [10, -8], [0, -8]] });
+  // a street along the wall's south side: the run from the south would stand in it
+  t.roads = [{ pts: [[-20, 2.5], [30, 2.5]], width: 6, lanes: 2 }];
+  const wall = pickRuns(t, [5, 10]).wall!;
+  assert.ok(wall.from[1] < 0 || wall.from[0] < 0 || wall.from[0] > 10, `the run starts beside the street, not in it (${wall.from})`);
+  // a footway in the same place doesn't matter
+  t.roads = [{ pts: [[-20, 2.5], [30, 2.5]], width: 2, lanes: 0 }];
+  assert.ok(Math.abs(pickRuns(t, [5, 10]).wall!.from[1] - 3) < 1e-9);
 });
 
 test('tileIdAt follows the grid: x east, z = -north', () => {
