@@ -176,10 +176,9 @@ export function easter(y: number): [number, number] {
     return [month, day];
 }
 
-/** Special days the DJ greets instead of the weekday: [key, default text]. */
+/** Special days the DJ greets instead of the weekday: [key, default text]. No Christmas (the owner's choice). */
 export const SPECIAL_DAYS: Record<string, string> = {
     nyarsdagen: 'God fortsättning och gott nytt år, Älmhult!',
-    trettondagen: 'Trevlig trettondag!',
     fettisdagen: 'Det är fettisdagen, har du ätit din semla?',
     alla_hjartans: 'Glad alla hjärtans dag, Älmhult!',
     langfredagen: 'Det är långfredag i Älmhult.',
@@ -191,14 +190,6 @@ export const SPECIAL_DAYS: Record<string, string> = {
     nationaldagen: 'Glad nationaldag, Sverige!',
     midsommarafton: 'Glad midsommar, Älmhult!',
     kanelbullens_dag: 'Det är kanelbullens dag, missa inte det!',
-    advent1: 'Trevlig första advent!',
-    advent2: 'Trevlig andra advent!',
-    advent3: 'Trevlig tredje advent!',
-    advent4: 'Trevlig fjärde advent!',
-    lucia: 'Glad lucia, Älmhult!',
-    julafton: 'God jul, Älmhult!',
-    juldagen: 'God jul, och trevlig juldag!',
-    annandag_jul: 'Trevlig annandag jul!',
     nyarsafton: 'Det är nyårsafton, gott nytt år när det blir dags!',
 };
 
@@ -210,9 +201,8 @@ export function specialDay(local: number): string | null {
     const t = new Date(local), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1, d = t.getUTCDate();
     const day = ymd(y, m, d), dow = t.getUTCDay();
     const fixed: Record<string, string> = {
-        '1-1': 'nyarsdagen', '1-6': 'trettondagen', '2-14': 'alla_hjartans', '4-30': 'valborg', '5-1': 'forsta_maj',
-        '6-6': 'nationaldagen', '10-4': 'kanelbullens_dag', '12-13': 'lucia', '12-24': 'julafton', '12-25': 'juldagen',
-        '12-26': 'annandag_jul', '12-31': 'nyarsafton',
+        '1-1': 'nyarsdagen', '2-14': 'alla_hjartans', '4-30': 'valborg', '5-1': 'forsta_maj',
+        '6-6': 'nationaldagen', '10-4': 'kanelbullens_dag', '12-31': 'nyarsafton',
     };
     if (fixed[`${m}-${d}`]) return fixed[`${m}-${d}`];
     const [em, ed] = easter(y), e = ymd(y, em, ed);
@@ -220,13 +210,7 @@ export function specialDay(local: number): string | null {
     const off = Math.round((day - e) / DAY_MS);
     if (rel[off]) return rel[off];
     if (m === 6 && dow === 5 && d >= 19 && d <= 25) return 'midsommarafton';
-    // advent: the fourth is the last Sunday before Christmas Day (18–24 Dec)
-    if (dow === 0) {
-        const fourth = ymd(y, 12, 25) - (((new Date(ymd(y, 12, 25)).getUTCDay() + 6) % 7) + 1) * DAY_MS;
-        const k = Math.round((fourth - day) / (7 * DAY_MS));
-        if (k >= 0 && k <= 3) return `advent${4 - k}`;
-    }
-    return null;
+    return null;   // no Christmas days: the owner's choice
 }
 
 /** The greeting: a special day, else part of day and weekday ("greet.morning.fri"). */

@@ -132,7 +132,7 @@ hour to the second. So the top of the hour is always at :00 (the news can start 
 schedule for hour *h* never depends on hour *h − 1*'s timing, only on its songs.
 
 **Song order.** Per station and Swedish date, a seeded shuffle (integer hash, like traffic: same in
-every browser) of the songs allowed that day (tags: `christmas` only 1–26 December, `summer` June–
+every browser) of the songs allowed that day (tags: `summer` June–
 August, `night` heavier 00–05, rush-hour weighting on Pendel 104). Hours take songs from that order
 in turn. No song repeats within `min(3 h, songs − 1)`: the day's order starts with a rotation that
 avoids yesterday evening's last songs. With few songs (the first weeks) the rule relaxes on its own.
@@ -155,7 +155,7 @@ glued-together words don't.
 
 | Clip | Keys | Count per DJ |
 |---|---|---|
-| greeting | `greet.<morning/day/evening/night>.<sun..sat>` (the night names the coming day), or a special day `day.<lucia/julafton/midsommarafton/fettisdagen/advent1…>` (Easter-based days computed) | 28 + 22 |
+| greeting | `greet.<morning/day/evening/night>.<sun..sat>` (the night names the coming day), or a special day `day.<midsommarafton/fettisdagen/valborg/nyarsafton…>`, no Christmas days (Easter-based days computed) | 28 + 13 |
 | time | `time.HH.MM`, 12-hour, to five minutes: "Klockan är fem i halv nio." | 144 |
 | temperature | `temp.m30` … `temp.0` … `temp.p35`: "Just nu är det minus tre grader i Älmhult." | 66 |
 | sky | `sky.<name>` for each of SMHI's 27 weather symbols, `sky.clear.night` and `sky.mostlyclear.night` after sunset | 29 |
@@ -284,7 +284,7 @@ All labels Swedish. Follows section 21: a feature gets a slot, not a position.
 1. **One station, your ears.** Manifest + `pnpm radio add/list/upload`, R2 + `/radio/*` in the Worker,
    `onAir` (pure, tested: no repeats, hour boundaries, crossfades, DST changes), the deck player,
    the radio panel and the now-playing banner. Songs and idents only.
-2. **All stations and the wheel.** Format clocks, links over beds, ads, tags (Christmas, night, rush
+2. **All stations and the wheel.** Format clocks, links over beds, ads, tags (seasons, night, rush
    hour), the wheel (Y / LB), ducking under voice.
 3. **The world.** Car radios, the trailer, the hall, `radio.ts` tile speakers; DJ talk-over intros.
 4. **Live talk and Lokalen.** The report (greeting, time, weather) on every station from

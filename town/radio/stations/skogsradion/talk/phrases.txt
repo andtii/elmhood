@@ -101,7 +101,6 @@ greet.night.sat | Du lyssnar sent, natten mot lördag. Ingen brådska.
 
 # ---------- special days ----------
 day.nyarsdagen | Gott nytt år, Älmhult. Ett nytt år, lika stilla som det förra slutade.
-day.trettondagen | Trevlig trettondag. Julen går sakta ut genom skogen.
 day.fettisdagen | Det är fettisdagen. En semla, och en stund i lugn och ro.
 day.alla_hjartans | Glad alla hjärtans dag, Älmhult. Var snäll mot någon. Mot dig själv också.
 day.langfredagen | Det är långfredag. En tyst dag, i Älmhult.
@@ -113,12 +112,4 @@ day.forsta_maj | Trevlig första maj. Björkarna har börjat slå ut.
 day.nationaldagen | Glad nationaldag, Sverige. Och glad nationaldag, skogen.
 day.midsommarafton | Glad midsommar, Älmhult. Natten blir aldrig riktigt mörk i dag.
 day.kanelbullens_dag | Det är kanelbullens dag. En bulle, en kopp kaffe, och tystnad.
-day.advent1 | Trevlig första advent. Ett ljus i fönstret, mot mörkret.
-day.advent2 | Trevlig andra advent. Två ljus nu.
-day.advent3 | Trevlig tredje advent. Tre ljus, och det är nästan jul.
-day.advent4 | Trevlig fjärde advent. Alla ljus brinner nu.
-day.lucia | Glad lucia, Älmhult. Ljus i mörkret, i dag.
-day.julafton | God jul, Älmhult. Från oss på Skogsradion.
-day.juldagen | God jul, och trevlig juldag. Det är stilla i skogen i dag.
-day.annandag_jul | Trevlig annandag jul. Vila lite till.
 day.nyarsafton | Det är nyårsafton. Gott nytt år, när det blir dags. Vi är kvar här när det smäller.
