@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
-import { spawnsFor, propId, parsePropId, inside, MAX_PER_TILE } from './spawn.ts';
+import { spawnsFor, streetGround, propId, parsePropId, inside, MAX_PER_TILE } from './spawn.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles') + '/';   // tests run in apps/client
 const tile = (id: string) => JSON.parse(readFileSync(`${TILES}${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -53,5 +53,21 @@ describe('spawnsFor', () => {
         // the town has some of each, and not a flood
         for (const k of ['ball', 'bin', 'crate', 'cone']) expect(kinds.get(k) ?? 0).toBeGreaterThan(3);
         expect(total / ids.length).toBeLessThan(MAX_PER_TILE);
+    });
+});
+
+describe('spawnsFor and the streets', () => {
+    it('keeps bins, crates and balls off carriageways, crossings and rails (cones are for car parks)', () => {
+        const wrong: string[] = [];
+        for (const id of ids) {
+            const t = tile(id);
+            const g = streetGround(t);
+            for (const p of spawnsFor(t)) {
+                if (p.kind === 'cone') continue;
+                const why = g.why(p.x, p.z);
+                if (why.length) wrong.push(`${id} ${p.kind} ${p.x.toFixed(1)},${p.z.toFixed(1)}: ${why.join('+')}`);
+            }
+        }
+        expect(wrong).toEqual([]);
     });
 });

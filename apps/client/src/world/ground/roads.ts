@@ -7,6 +7,7 @@ import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './materials.ts';
+import { STREET } from '@elmhood/protocol';
 
 type Grid = GenTile['terrain'][0];
 export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; name?: string; h?: number[] };
@@ -24,10 +25,10 @@ export const ROAD_LIFT = 0.06;
 export const KERB_H = 0.12;
 const KERB_TOP = ROAD_LIFT + KERB_H + 0.01;
 const PAVE_TOP = ROAD_LIFT + KERB_H;
-const KERB_W = 0.15;
+const KERB_W = STREET.kerb; // shared with the pipeline, which keeps furniture and trees off the road
 const PATH_LIFT = 0.03;
-const PAVE_W = 2.0;
-const FILLET = 3.0;
+const PAVE_W = STREET.pavement;
+const FILLET = STREET.fillet;
 const MERGE = 5; // field cells per terrain cell
 
 const C = {
@@ -359,7 +360,7 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
     const zebras: { q: XZ; t: XZ; w: number; piece: number }[] = [];
     const seen = new Set<string>();
     for (const p of t.props) {
-        if (p.kind !== 'crossing') continue;
+        if (p.kind !== 'crossing' && p.kind !== 'zebra') continue; // zebra: a crossing with no room for its sign
         const base = p.id.replace(/[ab]$/, '');
         if (seen.has(base)) continue;
         seen.add(base);
@@ -378,7 +379,7 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
         const w = drive[best.piece].r.width;
         zebras.push({ q: best.q, t: best.t, w, piece: best.piece });
         const n: XZ = [-best.t[1], best.t[0]];
-        const bar = 0.5, gap = 0.6, len = 3.0;
+        const bar = 0.5, gap = 0.6, len = STREET.zebraLen;
         const span = w - 0.5, count = Math.max(2, Math.floor((span + gap) / (bar + gap)));
         const start = -((count * bar + (count - 1) * gap) / 2) + bar / 2;
         for (let k = 0; k < count; k++) {

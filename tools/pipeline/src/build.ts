@@ -4,7 +4,7 @@
 // Writes ONLY *.gen.json files. Output is deterministic: same inputs -> same bytes.
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tileId, parseTileId, tileBounds, tileOfWorld, type TileCoord } from '@elmhood/protocol';
+import { tileId, parseTileId, tileBounds, tileOfWorld, StreetGround, type TileCoord } from '@elmhood/protocol';
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
@@ -59,6 +59,62 @@ for (const a of osm.areas) {
   buildingsByTile.get(id)!.push(b);
 }
 const land = landAreas(osm.areas);
+// What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
+// carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
+type Prop = { id: string; kind: string; p: XZ; a?: number; h?: number };
+const yaw = (dx: number, dz: number) => Math.round(Math.atan2(dx, dz) * 1000) / 1000;
+const MARKED = ['zebra', 'marked', 'uncontrolled', 'traffic_signals'];
+const streets = {
+  bands: roads.edges.filter((e) => e.drivable && !e.tunnel).map((e) => ({ pts: e.pts, width: e.width, street: e.name ?? e.way })),
+  buildings: [...buildingsByTile.values()].flat().filter((bl) => bl.kind !== 'roof' && bl.kind !== 'carport'), // canopies are open below
+  railDistance: railNet.distance,
+};
+// Crossing signs first, on both kerbs: the client draws the zebra where the first one projects
+// onto the nearest road, so the crossing zones below are made from where they end up.
+const crossingSigns = new Map<string, { props: Prop[]; moved: number; dropped: number }>();
+{
+  const signGround = new StreetGround({ ...streets, crossings: [] });
+  for (const p of osm.points) {
+    if (p.tags.highway !== 'crossing' || !MARKED.includes(p.tags.crossing ?? '')) continue;
+    const near = nearestEdge(p.p, roads, true, 12);
+    if (!near) continue;
+    const out = { props: [] as Prop[], moved: 0, dropped: 0 };
+    [1, -1].forEach((s, i) => {
+      const dx = near.tx * s, dz = near.tz * s, off = near.edge.width / 2 + 0.7, id = `${p.id}${'ab'[i]}`;
+      const at = (o: number): XZ => [r2(near.q[0] - dz * o), r2(near.q[1] + dx * o)]; // right of travel
+      // at most 0.5 m further out (a side street's rounded corner, a building at the kerb), never
+      // along the road, so the zebra stays where it is; no room: the zebra without its sign
+      let k = 0;
+      while (k <= 2 && !signGround.ok(...at(off + k * 0.25), { crossingOk: true })) k++;
+      if (k <= 2) out.props.push({ id, kind: 'crossing', p: at(off + k * 0.25), a: yaw(-dx, -dz) });
+      else out.props.push({ id, kind: 'zebra', p: at(off) });
+      if (k > 2) out.dropped++; else if (k) out.moved++;
+      if (k && process.env.PLACE_LOG) console.log(`  crossing ${id}: ${signGround.why(...at(off), { crossingOk: true }).join('+')} -> ${k <= 2 ? `${k * 0.25} m further out` : 'sign dropped, zebra kept'}`);
+    });
+    crossingSigns.set(p.id, out);
+  }
+}
+const ground = new StreetGround({
+  ...streets,
+  crossings: [...osm.points.filter((p) => p.tags.highway === 'crossing').map((p) => p.p), ...[...crossingSigns.values()].map((c) => c.props[0].p)],
+});
+// Point amenities that stand in the street (the rest are shops and services inside buildings).
+const STANDING = new Set(['bench', 'waste_basket', 'bicycle_parking', 'bus_stop', 'parcel_locker', 'clock', 'post_box',
+  'recycling', 'vending_machine', 'drinking_water', 'telephone']);
+type Moves = { moved: number; dropped: number };
+const moves = () => ({ trees: { moved: 0, dropped: 0 } as Moves, scatter: { moved: 0, dropped: 0 } as Moves, props: { moved: 0, dropped: 0 } as Moves });
+const totals = moves();
+/** ground.place, counted: the new point, or null when dropped. */
+function settle(p: XZ, m: Moves, crossingOk = false, what = ''): XZ | null {
+  const q = ground.place(p, { crossingOk });
+  if (!q) m.dropped++;
+  else if (q !== p) m.moved++;
+  if (q !== p && process.env.PLACE_LOG) {
+    const d = q ? Math.hypot(q[0] - p[0], q[1] - p[1]).toFixed(2) + ' m' : 'dropped';
+    console.log(`  ${what} at ${p[0].toFixed(1)},${p[1].toFixed(1)}: ${ground.why(p[0], p[1], { crossingOk }).join('+')} -> ${d}`);
+  }
+  return q;
+}
 // Always computed (it also attaches address-node addresses to buildings); written on full builds.
 const index = buildAddressIndex(osm, [...buildingsByTile.values()].flat(), roads);
 if (all) {
@@ -75,16 +131,23 @@ if (all) {
   console.log(`roads: ${roads.nodes.length} nodes, ${roads.edges.length} edges -> town/roads.gen.json`);
 }
 
+const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem);
+const fmt = (m: Moves) => `${m.moved} moved, ${m.dropped} dropped`;
 for (const t of tiles) {
   const id = tileId(t.tx, t.ty);
-  const tile = buildTile(t, id);
+  const m = moves();
+  const tile = buildTile(t, id, m);
   const dir = join(TILES, id);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'tile.gen.json'), tile);
-  console.log(`tile ${id}: ${(buildingsByTile.get(id) ?? []).length} buildings`);
+  const changed = (['trees', 'scatter', 'props'] as const).filter((k) => m[k].moved || m[k].dropped);
+  for (const k of ['trees', 'scatter', 'props'] as const) { totals[k].moved += m[k].moved; totals[k].dropped += m[k].dropped; }
+  console.log(`tile ${id}: ${(buildingsByTile.get(id) ?? []).length} buildings`
+    + (changed.length ? `; out of the road: ${changed.map((k) => `${k === 'trees' ? 'mapped trees' : k === 'scatter' ? 'scatter trees' : 'props'} ${fmt(m[k])}`).join(', ')}` : ''));
 }
+console.log(`out of the road, all tiles: mapped trees ${fmt(totals.trees)}; scatter trees ${fmt(totals.scatter)}; props ${fmt(totals.props)}`);
 
-function buildTile(t: TileCoord, id: string): string {
+function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): string {
   const b: Rect = tileBounds(t.tx, t.ty);
   const n = Math.round(grid.tileSize / TERRAIN_STEP) + 1;
   const heights: number[] = [];
@@ -93,7 +156,6 @@ function buildTile(t: TileCoord, id: string): string {
 
   // Bridges / tunnels and their approaches carry h: absolute road-surface height per point
   // (see grade.ts); a partly graded approach edge is split into graded and plain pieces.
-  const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem);
   const roadPieces: object[] = [];
   for (const e of roads.edges) {
     if (!bboxHits(e.pts, b, e.width)) continue;
@@ -148,7 +210,8 @@ function buildTile(t: TileCoord, id: string): string {
     const lt = p.tags.leaf_type, ht = parseFloat(p.tags.height ?? '');
     const hint = lt === 'broadleaved' ? 'tb' : lt === 'needleleaved' ? 'tn' : 't';
     const scale = Number.isFinite(ht) && ht > 0 ? Math.round(Math.min(1.6, Math.max(0.35, ht / 11)) * 100) / 100 : 1;
-    trees.push([p.p[0], p.p[1], scale, hint]);
+    const q = settle(p.p, m.trees, false, `tree ${p.id}`);
+    if (q) trees.push([q[0], q[1], scale, hint]);
   }
   const rnd = seeded(`trees:${id}`);
   const blockers = buildings.map((x) => x.footprint);
@@ -162,6 +225,7 @@ function buildTile(t: TileCoord, id: string): string {
       const scale = Math.round((0.7 + rnd() * 0.6) * 100) / 100;
       if (!pointInRing(p, area.outer) || area.holes.some((h) => pointInRing(p, h))) continue;
       if (blockers.some((r) => pointInRing(p, r)) || nearRoad(p, roads, 2) || railNet.distance(p[0], p[1]) < 9) continue;
+      if (!ground.ok(p[0], p[1])) { m.scatter.dropped++; continue; }
       trees.push([p[0], p[1], scale, hint]);
     }
   }
@@ -178,6 +242,7 @@ function buildTile(t: TileCoord, id: string): string {
       if (!pointInRing(p, area.outer) || area.holes.some((h) => pointInRing(p, h))) continue;
       if (landHere.some((o) => o.kind !== kind && o.kind !== 'residential' && o.kind !== 'grass' && pointInRing(p, o.area.outer))) continue;
       if (nearBuilding(p, buildings, 4) || nearRoad(p, roads, 3.5) || railNet.distance(p[0], p[1]) < 7) continue;
+      if (!ground.ok(p[0], p[1])) { m.scatter.dropped++; continue; }
       trees.push([p[0], p[1], scale, park ? 'p' : 'g']);
     }
   }
@@ -186,8 +251,9 @@ function buildTile(t: TileCoord, id: string): string {
   // Street furniture: {id, kind, p, a?, h?}. a = yaw (radians, atan2(dx, dz)) the prop's front
   // faces: lamp arm / sign face / bench seat. Signs mapped on the road centreline are moved to
   // the kerb on the right of the traffic they face. Street lamps are added along town roads.
-  const props: { id: string; kind: string; p: XZ; a?: number; h?: number }[] = [];
-  const yaw = (dx: number, dz: number) => Math.round(Math.atan2(dx, dz) * 1000) / 1000;
+  // Mapped trees and everything that stands in the street go through ground.place (settle): kept
+  // where clear, else moved just out of the road / off the crossing, else dropped.
+  const props: Prop[] = [];
   for (const p of osm.points) {
     if (!inTile(p.p)) continue;
     const hw = p.tags.highway;
@@ -195,26 +261,43 @@ function buildTile(t: TileCoord, id: string): string {
       : hw === 'stop' ? 'stop' : hw === 'give_way' ? 'give_way' : hw === 'crossing' ? 'crossing'
       : hw === 'bus_stop' ? 'bus_stop' : p.tags.amenity ?? null;
     if (!kind) continue;
-    if (kind === 'stop' || kind === 'give_way' || kind === 'signals' || kind === 'crossing') {
+    const signs = kind === 'crossing' && crossingSigns.get(p.id);
+    if (signs) {
+      props.push(...signs.props);
+      m.props.moved += signs.moved; m.props.dropped += signs.dropped;
+      continue;
+    }
+    const atCrossing = kind === 'signals' || kind === 'crossing';
+    if (kind === 'stop' || kind === 'give_way' || atCrossing) {
       const near = nearestEdge(p.p, roads, true, 12);
-      if (!near) { props.push({ id: p.id, kind, p: p.p }); continue; }
-      if (kind === 'crossing' && !['zebra', 'marked', 'uncontrolled', 'traffic_signals'].includes(p.tags.crossing ?? '')) continue;
+      if (!near) {
+        const q = settle(p.p, m.props, atCrossing, `${kind} ${p.id}`);
+        if (q) props.push({ id: p.id, kind, p: q });
+        continue;
+      }
+      if (kind === 'crossing') continue; // unmarked: no zebra, no sign (marked ones are in crossingSigns)
       // traffic heading for the nearer end of the edge (the junction) sees stop / give way signs
       const dirs = kind === 'stop' || kind === 'give_way' ? [near.toEnd ? 1 : -1] : [1, -1];
       dirs.forEach((s, i) => {
         const dx = near.tx * s, dz = near.tz * s, off = near.edge.width / 2 + 0.7;
-        const q: XZ = [r2(near.q[0] - dz * off), r2(near.q[1] + dx * off)]; // right of travel
-        props.push({ id: dirs.length > 1 ? `${p.id}${'ab'[i]}` : p.id, kind, p: q, a: yaw(-dx, -dz) });
+        const at = (o: number): XZ => [r2(near.q[0] - dz * o), r2(near.q[1] + dx * o)]; // right of travel
+        const q = settle(at(off), m.props, atCrossing, `${kind} ${p.id}`);
+        if (q) props.push({ id: dirs.length > 1 ? `${p.id}${'ab'[i]}` : p.id, kind, p: q, a: yaw(-dx, -dz) });
       });
     } else if (kind === 'lamp') {
-      const near = nearestEdge(p.p, roads, true, 15);
-      props.push(near ? { id: p.id, kind, p: p.p, a: yaw(near.q[0] - p.p[0], near.q[1] - p.p[1]), h: 7 } : { id: p.id, kind, p: p.p, h: 7 });
+      const q = settle(p.p, m.props, false, `${kind} ${p.id}`);
+      const near = q && nearestEdge(q, roads, true, 15);
+      if (q) props.push(near ? { id: p.id, kind, p: q, a: yaw(near.q[0] - q[0], near.q[1] - q[1]), h: 7 } : { id: p.id, kind, p: q, h: 7 });
     } else {
-      const near = nearestEdge(p.p, roads, false, 20);
-      props.push(near ? { id: p.id, kind, p: p.p, a: yaw(near.q[0] - p.p[0], near.q[1] - p.p[1]) } : { id: p.id, kind, p: p.p });
+      const q = STANDING.has(kind) ? settle(p.p, m.props, false, `${kind} ${p.id}`) : p.p;
+      const near = q && nearestEdge(q, roads, false, 20);
+      if (q) props.push(near ? { id: p.id, kind, p: q, a: yaw(near.q[0] - q[0], near.q[1] - q[1]) } : { id: p.id, kind, p: q });
     }
   }
-  for (const l of streetLamps().get(id) ?? []) props.push(l);
+  for (const l of streetLamps().get(id) ?? []) {
+    if (ground.ok(l.p[0], l.p[1])) props.push(l);
+    else { m.props.dropped++; if (process.env.PLACE_LOG) console.log(`  lamp ${l.id}: ${ground.why(l.p[0], l.p[1]).join('+')} -> dropped`); }
+  }
   props.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
 
   // Hedges, fences and walls, clipped to the tile. h = height in metres (tag or default).

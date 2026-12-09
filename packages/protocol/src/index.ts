@@ -4,3 +4,4 @@ export * from './trains.ts';
 export * from './trainSample.ts';
 export * from './bodies.ts';
 export * from './voice.ts';
+export * from './street.ts';

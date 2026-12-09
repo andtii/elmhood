@@ -7,6 +7,7 @@
 //   cones       on some car parks
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import type { PropKind } from './kinds.ts';
+import { StreetGround } from '@elmhood/protocol';
 
 export type Spawn = { id: number; kind: PropKind; x: number; z: number; yaw: number };
 
@@ -75,6 +76,41 @@ function nearestRoad(t: GenTile, x: number, z: number, max: number): XZ | null {
 const HOUSES = new Set(['detached', 'house', 'semidetached_house', 'terrace', 'bungalow', 'residential']);
 const TRADE = new Set(['retail', 'commercial', 'industrial', 'office', 'warehouse', 'supermarket']);
 
+const WALKWAYS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'bridleway']);
+
+/** Where the tile's zebra crossings are drawn from: the first sign record of each crossing
+ *  (world/ground/roads.ts markings; 'zebra' = a crossing whose sign had no room). */
+export function zebraPoints(t: GenTile): XZ[] {
+    const seen = new Set<string>(), out: XZ[] = [];
+    for (const p of t.props) {
+        if (p.kind !== 'crossing' && p.kind !== 'zebra') continue;
+        const base = p.id.replace(/[ab]$/, '');
+        if (!seen.has(base)) { seen.add(base); out.push(p.p); }
+    }
+    return out;
+}
+
+/** The tile's carriageways, crossings, rails and buildings, as the pipeline places furniture. */
+export function streetGround(t: GenTile): StreetGround {
+    const segs: [XZ, XZ][] = [];
+    for (const r of t.rails) if (r.kind !== 'platform') for (let i = 0; i + 1 < r.pts.length; i++) segs.push([r.pts[i], r.pts[i + 1]]);
+    return new StreetGround({
+        bands: t.roads.filter((r) => !WALKWAYS.has(r.kind) && !r.tunnel)
+            .map((r) => ({ pts: r.pts, width: r.width, street: r.name ?? r.edge.split(':')[0] })),
+        crossings: zebraPoints(t),
+        buildings: t.buildings.filter((b) => b.kind !== 'roof' && b.kind !== 'carport'),
+        railDistance: (x, z) => {
+            let d = Infinity;
+            for (const [a, b] of segs) {
+                const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1;
+                const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L));
+                d = Math.min(d, Math.hypot(x - a[0] - u * dx, z - a[1] - u * dz));
+            }
+            return d;
+        },
+    });
+}
+
 /** The props of tile `t`, at most MAX_PER_TILE, in a stable order (index = id's k). */
 export function spawnsFor(t: GenTile): Spawn[] {
     const want: Omit<Spawn, 'id'>[] = [];
@@ -82,7 +118,14 @@ export function spawnsFor(t: GenTile): Spawn[] {
         x < t.bounds.minX || x >= t.bounds.maxX || z <= t.bounds.minZ || z > t.bounds.maxZ
         || t.buildings.some((b) => inside(b.footprint, x, z))
         || t.areas.some((a) => a.kind === 'water' && inside(a.ring, x, z));
+    const ground = streetGround(t);
     const add = (kind: PropKind, x: number, z: number, key: string) => {
+        // off carriageways, crossings and rails (cones belong on car parks' asphalt)
+        if (kind !== 'cone') {
+            const q = ground.place([x, z]);
+            if (!q) return;
+            [x, z] = q;
+        }
         if (!blocked(x, z)) want.push({ kind, x, z, yaw: rand(key + 'yaw') * Math.PI * 2 });
     };
     // balls: pitches, some lawns
