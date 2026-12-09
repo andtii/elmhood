@@ -133,7 +133,7 @@ type Probe = {
     props(): { id: number; kind: string; x: number; y: number; z: number; owner: number; remote: boolean }[];
     physics(): { tickMs: number; ticks: number; bodies: number };
 };
-type P = { name: string; ctx: BrowserContext; page: Page; console: string[]; errors: string[] };
+type P = { name: string; ctx: BrowserContext; page: Page; console: string[]; errors: string[]; gl?: string };
 
 async function newPage(browser: Browser, name: string): Promise<P> {
     const ctx = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
@@ -167,11 +167,24 @@ const probe = <T>(p: P, fn: (e: Probe, arg: unknown) => T, arg?: unknown): Promi
 async function enter(p: P, at: XZ, yaw: number) {
     const q = new URLSearchParams({ probe: '1', deer: 'calm', pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
     await p.page.goto(`${CLIENT}/?${q}`);
+    if (!p.gl) {
+        p.gl = await p.page.evaluate(() => {
+            const g = document.createElement('canvas').getContext('webgl2');
+            const ext = g?.getExtension('WEBGL_debug_renderer_info');
+            return g ? String(ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)) : 'no WebGL2';
+        });
+        log(`${p.name}: WebGL renderer ${p.gl}`);
+    }
     await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
-    await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, () => probe(p, (e, a) => {
-        const s = e.state(), me = e.player(), [x, z] = a as XZ;
-        return s.connected && s.id >= 0 && s.arrived && me && Math.hypot(me.x - x, me.z - z) < 1.5;
-    }, at), 500);
+    let next = Date.now() + 10000;
+    await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, async () => {
+        const r = await probe(p, (e, a) => {
+            const s = e.state(), me = e.player(), [x, z] = a as XZ;
+            return { s, me, ok: s.connected && s.id >= 0 && s.arrived && !!me && Math.hypot(me.x - x, me.z - z) < 1.5, ticks: e.physics().ticks };
+        }, at);
+        if (!r.ok && Date.now() > next) { next += 10000; log(`${p.name} waiting to spawn: ${JSON.stringify(r)}`); }
+        return r.ok;
+    }, 500);
     // let it settle on the ground (a few physics ticks)
     const ticks = await probe(p, (e) => e.physics().ticks);
     await until(`${p.name}'s physics to tick`, 60000, () => probe(p, (e, n) => e.physics().ticks > (n as number) + 30, ticks));
@@ -383,7 +396,7 @@ async function finish(code: number) {
     const failed = code !== 0 || results.some((r) => !r.ok) || pages.some((p) => p.errors.length);
     for (const p of pages) {
         writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
-        if (failed) await p.page.screenshot({ path: join(OUT, `${p.name}.png`) }).catch(() => {});
+        if (failed) await p.page.screenshot({ path: join(OUT, `${p.name}.png`), timeout: 20000 }).catch((e) => log(`${p.name}: no screenshot (${(e as Error).message.split('\n')[0]})`));
     }
     for (const w of writeLog) { try { w(); } catch { /* best effort */ } }
     if (!argv.includes('--keep')) { await browser?.close().catch(() => {}); stopAll(); }
