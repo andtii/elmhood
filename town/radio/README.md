@@ -22,6 +22,10 @@ Stations: **Möckeln FM** 94,3 (dansband, schlager; DJ Tobbe), **Pendel 104** 10
 commuters; DJ Saga), **Rallarradion** 88,7 (visor, folk-rock; DJ Brage), **Källaren** 99,1 (Swedish
 hip-hop, lo-fi; DJ Sam), **Skogsradion** 91,5 (ambient, almost no talk; DJ Louise).
 
+Songs are in **Swedish and English**, about half each (instrumentals aside); the Style block ends
+with "Swedish lyrics" or "English lyrics". The DJs, idents and ads speak Swedish. **No Christmas**:
+no Christmas songs, tags or greetings (the owner's choice).
+
 ## Making a song
 
 1. Open a song file, e.g. `stations/mockeln/songs/01-sommarnatt-vid-mockeln.md`.
@@ -47,7 +51,7 @@ All speech is rendered once with ElevenLabs and kept as clips; the game plays th
 spoken live, so it costs nothing per listener and sounds the same for everyone.
 
 - **Live talk** (`packages/protocol/src/radioTalk.ts`): the greeting (part of day and weekday, or a
-  special day: lucia, midsommar, Easter...), the time to five minutes ("Klockan är fem i halv nio",
+  special day: midsommar, valborg, Easter...; no Christmas), the time to five minutes ("Klockan är fem i halv nio",
   144 clips), the temperature (−30..+35, 66 clips), the sky (all 27 SMHI weather symbols, starry
   variants at night) and the wind. The game picks the clips from the clock and SMHI's forecast for
   Älmhult, so the DJ is always right about the time and the weather. A station's

@@ -80,11 +80,8 @@ test('Easter and the special days', () => {
     assert.equal(specialDay(L('2026-02-17T12:00:00')), 'fettisdagen');
     assert.equal(specialDay(L('2026-06-19T12:00:00')), 'midsommarafton');
     assert.equal(specialDay(L('2027-06-25T12:00:00')), 'midsommarafton');
-    assert.equal(specialDay(L('2026-12-13T12:00:00')), 'lucia');
-    assert.equal(specialDay(L('2026-11-29T12:00:00')), 'advent1');   // 2026: Christmas Day is a Friday
-    assert.equal(specialDay(L('2026-12-20T12:00:00')), 'advent4');
-    assert.equal(specialDay(L('2027-11-28T12:00:00')), 'advent1');
-    assert.equal(specialDay(L('2027-12-19T12:00:00')), 'advent4');
+    assert.equal(specialDay(L('2026-12-31T12:00:00')), 'nyarsafton');
+    for (const d of ['2026-11-29', '2026-12-13', '2026-12-24', '2026-12-25', '2026-12-26']) assert.equal(specialDay(L(d + 'T12:00:00')), null, `${d}: no Christmas days`);
     assert.equal(specialDay(L('2026-12-09T12:00:00')), null);
 });
 
@@ -95,7 +92,8 @@ test('greetings: part of day and weekday; the night names the coming day', () =>
     assert.equal(greetPhrase(L('2026-12-11T23:30:00')).key, 'greet.night.sat');
     assert.equal(greetPhrase(L('2026-12-12T02:00:00')).key, 'greet.night.sat');
     assert.equal(greetPhrase(L('2026-12-12T02:00:00')).text, 'Du lyssnar sent, natten mot lördag.');
-    assert.equal(greetPhrase(L('2026-12-24T09:00:00')).key, 'day.julafton');
+    assert.equal(greetPhrase(L('2026-12-24T09:00:00')).key, 'greet.morning.thu');
+    assert.equal(greetPhrase(L('2026-06-19T09:00:00')).key, 'day.midsommarafton');
 });
 
 const SMHI = {
