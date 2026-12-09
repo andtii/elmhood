@@ -1,0 +1,16 @@
+// Reads the game server's HTTP paths from each place that has to know them (see gamepaths.test.ts).
+// Each list comes back sorted.
+
+export type GamePathSources = { server: string; worker: string; wrangler: string; vite: string };
+
+const sorted = (xs: Iterable<string>) => [...new Set(xs)].sort();
+const quoted = (s: string) => [...s.matchAll(/["'](\/[a-z]+)["']/g)].map((m) => m[1]);
+
+export function gamePaths(src: GamePathSources) {
+  return {
+    server: sorted([...src.server.matchAll(/path === "(\/[a-z]+)"/g)].map((m) => m[1])),
+    worker: sorted(quoted(/GAME_PATHS = new Set\(\[([^\]]*)\]/.exec(src.worker)?.[1] ?? '')),
+    wrangler: sorted(quoted(/"run_worker_first":\s*\[([^\]]*)\]/.exec(src.wrangler)?.[1] ?? '')),
+    vite: sorted([...(/const proxy = \{([\s\S]*?)\n\};/.exec(src.vite)?.[1] ?? '').matchAll(/^\s*'(\/[a-z]+)':/gm)].map((m) => m[1])),
+  };
+}
