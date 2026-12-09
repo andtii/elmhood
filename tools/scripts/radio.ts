@@ -94,7 +94,8 @@ async function tts(voice: string, model: string, text: string): Promise<Buffer> 
         });
         if (res.ok) return Buffer.from(await res.arrayBuffer());
         const body = await res.text();
-        if ((res.status === 429 || res.status >= 500) && attempt < 4) { await new Promise((r) => setTimeout(r, 2000 * attempt)); continue; }
+        // busy (too many at once) or a hiccup: wait and try again; out of characters: stop
+        if ((res.status === 429 || res.status >= 500) && !/quota/i.test(body) && attempt < 8) { await new Promise((r) => setTimeout(r, 3000 * attempt)); continue; }
         throw new Error(`ElevenLabs ${res.status}: ${body.slice(0, 300)}`);
     }
 }
@@ -123,7 +124,8 @@ async function render(jobs: Job[]) {
         mkdirSync(dirOf(j.group), { recursive: true });
         writeFileSync(join(dirOf(j.group), `${j.key}.mp3`), await tts(j.voice, j.model, j.text));
         idx[j.key] = { hash: j.hash, chars: chars(j.text), at: new Date().toISOString() };
-        if (++done % 10 === 0 || done === jobs.length) { writeIndex(j.group, idx); console.log(`  ${done}/${jobs.length}`); }
+        writeIndex(j.group, idx);       // after every clip: a stopped run resumes where it was
+        if (++done % 10 === 0 || done === jobs.length) console.log(`  ${done}/${jobs.length}`);
     }
     for (const [g, idx] of byGroup) writeIndex(g, idx);
 }
