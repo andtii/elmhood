@@ -1,6 +1,6 @@
 # Tile +2_-3: by the football pitch off Radhusvägen
 
-Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.ts`, the 9-hole course in `discgolf9.ts`).
+Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.ts`, the 9-hole course in `discgolf9.ts` and `course.ts`; tiles +2_-4 and +1_-4 build their part of the course with `courseTile.tsx`).
 
 ## Sources
 
@@ -29,6 +29,10 @@ Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.
   - the white "discsport – The Discgolfers Supplier" banner below it, on two stakes;
   - a black bin to the left.
 - **The 9-hole course's map board**, at the map's information board beside tee 1, west of the path, read facing east (east is up on the map): one print on a dark steel plate between two posts. The face is our own drawing from `discgolf9.ts` and the generated tiles, in the layout of the club's board: the title, the club badge, the welcome, rules and map key panel (headings and lines of small print), the score card, the holes with tees, baskets and numbers, paths, the parking by hole 5, the houses to the west and a compass rose.
+- **The 9-hole course's tees, hole signs and baskets** (`course.ts`), each tile building the ones that stand in it (here tee 1 and the baskets of holes 1 and 9):
+  - tee: a level artificial turf mat (3 × 1.5 m) in a white board frame on an oval gravel bed, along the line of play;
+  - hole sign: on a galvanised post at the back right of the tee, turned to face the way you come; its face (`boards.ts`) like the club's signs: the number, "Älmhult Junior DiscGolfPark", par, length, an orange note, the badge, and the hole drawn from `discgolf9.ts` with the basket at the top;
+  - basket: a DiscGolfPark target (galvanised pole, tray, two rings of chains under a yellow band) on worn ground. You bump into it as a box.
 - **Fire pit**, on the mapped outline: a gravel pad, a ring of stones with ash in the middle, a steel grill grate on legs over half of it, and three split-log benches round it.
 - **Hundleksparken.** The fence comes from the pipeline. This tile adds a green name board outside the middle of the west side, and a bench and a dog-waste bin inside.
 - Posts, board, bin, stones, benches and the bench and bin in the dog park are solid (one trimesh).
@@ -37,10 +41,12 @@ Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.
 
 - **Discgolf board:** the size (about 3.2 m wide, roof top 2.8 m), the exact facing and the panel layout are from the photo's look. The panel text is not legible in the photo, so the panels are headings plus lines; the sponsor plates are plain coloured bars, not real logos.
 - **9-hole map board:** its size (1.54 × 1.04 m, the print's proportions, bottom 0.81 m up), posts and facing are a typical DiscGolfPark board; there is no photo of it. The score card's total is the sum of the holes, 554 m: the club's board says 504 m, which doesn't add up.
+- **Tees, signs and baskets:** sizes are typical DiscGolfPark ones; the look is from the club's photos and signs (turf mats with white edges, signs on one post, galvanised baskets with a yellow band). The signs' orange notes are lines, not the real text. Tees 1 and 2 are 1.3 and 1.6 m off the fitted spot, where generated forest trees stood on their pads.
 - **Fire pit:** the layout, the grate and the benches are a typical Swedish grillplats, not from a photo.
 - **Hundleksparken:** the name board's position and the bench and bin inside are guessed. There is no photo.
 
 ## Known gaps
 
-- The courses themselves (tee pads, baskets, hole signs) are not modelled yet. OSM has none of it. The 9 holes are in `discgolf9.ts` (holes 2–8 lie in tiles +2_-4 and +1_-4); the 18-hole course is not mapped at all.
+- The 18-hole course is not mapped at all. OSM has none of either course.
+- The forest round the 9-hole course is the pipeline's generic fill, so the fairways are not cleared: trees stand in them.
 - The pipeline's fence round Hundleksparken has no gate (OSM maps none), so you can't walk in. Its style is the generic fence, not a mesh dog-park fence. Both are noted on the claim for the pipeline.

@@ -4,7 +4,8 @@
 // The holes come from the club's course map (discgolfpark.com, Almhult-9-DGP.png), which was only
 // looked at: its paths were fitted to the OSM paths below (similarity transform, 0.21 m per map
 // pixel, median miss 2.9 m), and each hole's fairway then scaled about its tee to the length on the
-// hole sign. Expect a few metres' error, more at the far baskets. See refs.md.
+// hole sign. Expect a few metres' error, more at the far baskets. Tees 1 and 2 are moved 1.3 and
+// 1.6 m off the fitted spot, where generated forest trees stood on their pads. See refs.md.
 //
 // Plain data, so the board, and later a game mode, can use it without a scene.
 
@@ -26,8 +27,8 @@ export const NINE_BOARD: XZ = [537.4, 687.1];
 export const NINE_PARKING: XZ = [524.7, 906.1];
 
 export const NINE_HOLES: Hole[] = [
-    { n: 1, par: 3, length: 45, fairway: [[526.4, 694.3], [519.4, 717.9], [505.7, 733.0]] },
-    { n: 2, par: 3, length: 48, fairway: [[515.2, 753.1], [499.9, 761.3], [487.6, 789.4]] },
+    { n: 1, par: 3, length: 45, fairway: [[527.7, 694.2], [519.4, 717.9], [505.7, 733.0]] },
+    { n: 2, par: 3, length: 48, fairway: [[516.8, 752.8], [499.9, 761.3], [487.6, 789.4]] },
     { n: 3, par: 3, length: 62, fairway: [[510.6, 793.7], [470.2, 840.8]] },
     { n: 4, par: 3, length: 73, fairway: [[527.5, 806.8], [505.1, 837.3], [476.5, 857.8]] },
     { n: 5, par: 3, length: 40, fairway: [[482.6, 876.1], [519.3, 860.2]] },
