@@ -1,13 +1,12 @@
-// Köpmangatan, north side between Eriksgatan and Hantverksgatan (OSM w1421578305, "Köpmangatan 19").
-// OSM draws one footprint, but it is two buildings wall to wall:
-//   - west half: an old two-storey house in red render with white trim (MUFF café). It has a
-//     cut-off corner onto Eriksgatan with the entrance up a few steps, a black sheet-metal roof
-//     hipped towards Eriksgatan, and two wall dormers on the street side, the eastern one with a
-//     white pediment. Shop windows with dark awnings on the ground floor; a garden café behind.
-//   - east half: a later two-storey commercial block (Thai Palace). Beige render upstairs, dark
-//     grey panels and big shop windows on the ground floor, a grey metal canopy band between the
-//     floors, a rounded corner onto Hantverksgatan and a flat roof behind a metal-capped edge.
-//   - a plain two-storey stair block on the north side where the two meet.
+// Köpmangatan 19 (OSM w1421578305), the north side of Köpmangatan from Eriksgatan: an old two-storey
+// house in red render with white trim, MUFF café at the Eriksgatan end.
+//   - A cut-off corner onto Eriksgatan with the entrance up a few steps.
+//   - A black sheet-metal roof, hipped towards Eriksgatan, with two wall dormers on the street side,
+//     the eastern one with a white pediment.
+//   - Shop windows with dark awnings at the west end. Further east, ordinary windows and a second
+//     door in a stone surround, up to the party wall with the cream building next door (w555555379,
+//     which ends in Thai Palace on the Hantverksgatan corner).
+//   - A garden café behind, and a plain stair block on the north side.
 // See refs.md. The generated massing stays as the physics collider.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
@@ -38,16 +37,13 @@ const C = {
 };
 
 // footprint in the frame: u runs east along Köpmangatan, v south (v = VS is the street wall)
-const VS = 5.62, VN = -3.33, VNT = -3.7;   // street wall; north wall of the red house, of the block
-const UW = -14.08, UJ = 0.4, UE = 14.0;    // Eriksgatan wall, the party wall, Hantverksgatan wall
+const VS = 5.62, VN = -3.33;               // street wall, garden wall
+const UW = -14.08, UE = 14.0;              // Eriksgatan wall, the party wall with the cream building
 const CH = 1.2;                            // the cut-off corner at Eriksgatan
-const R = 3.4;                             // radius of the block's rounded corner
 const UB0 = -2.62, UB1 = 4.5, VB = -5.6;   // the stair block on the north side
 
 // red house, heights above its own ground-floor zero (z0, set from the terrain below)
 const PLINTH = 0.7, FLOOR2 = 3.75, EAVE = 6.7, PITCH = 0.78, T = 0.16;
-// commercial block, heights above its zero (zt)
-const SHOP = 2.95, BAND = 3.55, TOP = 6.6, EDGE = 6.95;
 
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;
@@ -57,7 +53,6 @@ export default component<BuildingDetailProps>((ctx) => {
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     // the street falls towards Eriksgatan: each building keeps its floors level from its own end
     const z0 = ground(UW + CH / 2 - 0.8, VS - CH / 2 + 0.8) + 0.05;   // at the corner door
-    const zt = Math.max(ground(UE + 1, 0), ground(UJ + 2, VS + 1)) + 0.05;
 
     const wall = (ou: number, ov: number, nu: number, nv: number, len: number) => new TileWall(body, f, ou, ov, nv, -nu, nu, nv, len);
     const win: WindowOptions = { casing: C.white, sash: C.sash, casingW: 0.11, transom: 0.7, sashes: 2, crown: true };
@@ -87,21 +82,28 @@ export default component<BuildingDetailProps>((ctx) => {
     const W = (VS - VN) / 2, VC = (VS + VN) / 2;
     const eave = y(EAVE), ridge = eave + W * PITCH;
 
-    const south = wall(UW + CH, VS, 0, 1, UJ - (UW + CH));
+    const south = wall(UW + CH, VS, 0, 1, UE - (UW + CH));
     const corner = Wall.between(body, f, UW, VS - CH, UW + CH, VS, -Math.SQRT1_2, Math.SQRT1_2);
     const west = wall(UW, VN, -1, 0, VS - CH - VN);
     const north = wall(UB0, VN, 0, -1, UB0 - UW);
-    const gableE = wall(UJ, VS, 1, 0, VS - VN);
-    walls.push(south, corner, west, north, gableE);
+    const northE = wall(UE, VN, 0, -1, UE - UB1);
+    const gableE = wall(UE, VS, 1, 0, VS - VN);
+    walls.push(south, corner, west, north, northE, gableE);
     const top = eave - T;
-    for (const w of [south, corner, west, north]) w.plain(0, w.len, y(PLINTH), top, C.red);
-    // the party wall shows only above the block's roof: rendered red, up to the gable
-    gableE.plain(0, gableE.len, zt + EDGE, top, C.red);
+    for (const w of [south, corner, west, north, northE]) w.plain(0, w.len, y(PLINTH), top, C.red);
+    // the party wall: plain red render, mostly hidden by the cream building next door
+    gableE.plain(0, gableE.len, low, top, C.red);
     body.tri(gableE.at(0, top), gableE.at(gableE.len, top), gableE.at(W, ridge - T), C.red, gableE.n);
 
     // windows: south (street), from the corner eastwards; a = u - (UW + CH)
     const sa = (u: number) => u - (UW + CH);
-    for (const u of [-11.0, -8.6, -6.5, -4.4, -2.2]) south.window(sa(u), y(FLOOR2 + 0.8), 1.0, 1.45, win);
+    for (const u of [-11.0, -8.6, -6.5, -4.4, -2.2, 1.2, 3.7, 6.2, 8.7, 11.2, 13.0]) south.window(sa(u), y(FLOOR2 + 0.8), 1.0, 1.45, win);
+    // the east half: a second door in a grey stone surround, then ordinary windows
+    south.door(sa(1.2), y(PLINTH), 1.05, 2.25, { colour: C.awningGrey, casing: C.white, glazed: 0, sash: C.white, fanlight: 0.3 });
+    south.block(sa(1.2) - 0.85, sa(1.2) - 0.6, y(PLINTH), y(PLINTH + 2.75), 0, 0.1, C.plinth);
+    south.block(sa(1.2) + 0.6, sa(1.2) + 0.85, y(PLINTH), y(PLINTH + 2.75), 0, 0.1, C.plinth);
+    south.block(sa(1.2) - 0.85, sa(1.2) + 0.85, y(PLINTH + 2.6), y(PLINTH + 2.85), 0, 0.12, C.plinth);
+    for (const u of [3.7, 6.2, 8.7, 11.2]) south.window(sa(u), y(PLINTH + 0.8), 1.0, 1.45, win);
     // two big shop windows in broad white frames under black awnings, a painted wall between them
     south.window(sa(-10.0), y(PLINTH + 0.3), 2.6, 2.1, shopWin);
     south.window(sa(-4.2), y(PLINTH + 0.3), 2.4, 2.1, shopWin);
@@ -151,17 +153,18 @@ export default component<BuildingDetailProps>((ctx) => {
     for (const u of [-12.4, -9.6, -6.8, -4.0]) north.window(UB0 - u, y(FLOOR2 + 0.8), 0.95, 1.45, win);
     for (const u of [-12.4, -9.6, -6.8]) north.window(UB0 - u, y(PLINTH + 0.8), 0.95, 1.45, win);
     north.door(UB0 - -4.0, y(PLINTH), 0.95, 2.1, { colour: C.door, casing: C.white, glazed: 0.5, sash: C.white });
+    for (const a of [2.2, 5.0, 7.8]) { northE.window(a, y(FLOOR2 + 0.8), 0.95, 1.45, win); northE.window(a, y(PLINTH + 0.8), 0.95, 1.45, win); }
 
     // trim: plinth, corner boards, cornice under the eave, a belt between the floors
-    for (const w of [south, corner, west, north]) {
+    for (const w of [south, corner, west, north, northE]) {
         w.block(0, w.len, y(PLINTH) - 0.08, y(PLINTH), 0, 0.05, C.plinth);
         w.belt(0, w.len, y(FLOOR2) - 0.12, 0.12, C.white);
         w.block(0, w.len, top - 0.35, top, 0, 0.08, C.white);
         w.block(0, w.len, top - 0.12, top, 0.08, 0.16, C.white);
     }
-    for (const w of [south, west, north]) { w.block(0, 0.16, y(PLINTH), top, 0, 0.05, C.white); w.block(w.len - 0.16, w.len, y(PLINTH), top, 0, 0.05, C.white); }
+    for (const w of [south, west, north, northE]) { w.block(0, 0.16, y(PLINTH), top, 0, 0.05, C.white); w.block(w.len - 0.16, w.len, y(PLINTH), top, 0, 0.05, C.white); }
     // plinth down to the ground, and the steps up to the corner door
-    frameBox(body, f, UW - 0.05, UJ, VN - 0.05, VS + 0.05, low, y(PLINTH) - 0.08, C.plinth);
+    frameBox(body, f, UW - 0.05, UE, VN - 0.05, VS + 0.05, low, y(PLINTH) - 0.08, C.plinth);
     {
         const da = corner.len / 2, [gu, gv] = corner.uv(da, 1.2);
         const drop = y(PLINTH) - ground(gu, gv), n = Math.max(1, Math.round(drop / 0.17));
@@ -169,7 +172,7 @@ export default component<BuildingDetailProps>((ctx) => {
     }
 
     // roof: hipped towards Eriksgatan, a plain gable against the block in the east
-    hipRoof(body, f.sub(0, VC, 0), { u0: UW, u1: UJ, W, eave, ridge, over: 0.45, eastOver: 0.05, thick: T, colour: C.roof, under: C.soffit });
+    hipRoof(body, f.sub(0, VC, 0), { u0: UW, u1: UE, W, eave, ridge, over: 0.45, eastOver: 0.05, thick: T, colour: C.roof, under: C.soffit });
     // two wall dormers on the street side, flush with the wall: render, white trim, small roofs
     const k = PITCH;
     const wallDormer = (u: number, hw: number, wallTop: number, pitch: number, pediment: boolean) => {
@@ -197,106 +200,29 @@ export default component<BuildingDetailProps>((ctx) => {
     // chimneys
     frameBox(body, f, -9.4, -8.7, VC - 0.35, VC + 0.35, ridge - 1, ridge + 0.9, new Color('#3a3a3a'));
     frameBox(body, f, -3.8, -3.1, VC - 0.35, VC + 0.35, ridge - 1, ridge + 0.75, new Color('#3a3a3a'));
+    frameBox(body, f, 7.6, 8.3, VC - 0.35, VC + 0.35, ridge - 1, ridge + 0.75, new Color('#3a3a3a'));
     // gutters
-    for (const s of [-1, 1]) frameBox(body, f, UW - 0.4, UJ, VC + s * (W + 0.5) - 0.07, VC + s * (W + 0.5) + 0.07, eave - 0.45 * k - T - 0.12, eave - 0.45 * k - T + 0.02, C.roof);
-    for (const [w, a] of [[south, 0.25], [south, sa(-5.3)], [north, 0.3], [north, north.len - 0.3]] as const) w.block(a - 0.05, a + 0.05, low + 0.3, top, 0.14, 0.24, C.roof);
+    for (const s of [-1, 1]) frameBox(body, f, UW - 0.4, UE, VC + s * (W + 0.5) - 0.07, VC + s * (W + 0.5) + 0.07, eave - 0.45 * k - T - 0.12, eave - 0.45 * k - T + 0.02, C.roof);
+    for (const [w, a] of [[south, 0.25], [south, sa(-5.3)], [south, sa(13.75)], [north, 0.3], [north, north.len - 0.3], [northE, 0.3]] as const) w.block(a - 0.05, a + 0.05, low + 0.3, top, 0.14, 0.24, C.roof);
 
-    // =============================== commercial block ===============================
-    const t = (h: number) => zt + h;
-    const cu = UE - R, cv = VS - R;
-    const southT = wall(UJ, VS, 0, 1, cu - UJ);
-    const eastT = wall(UE, cv, 1, 0, cv - VNT);
-    const northT = wall(UE, VNT, 0, -1, UE - UB1);
-    // the ground floors of the side walls get their own wall objects: their openings must not cut the floor above
-    const eastG = wall(UE, cv, 1, 0, cv - VNT);
-    const northG = wall(UE, VNT, 0, -1, UE - UB1);
-    walls.push(southT, eastT, northT, eastG, northG);
-    // the rounded corner as six straight pieces, a running left (south) to right (east)
-    const arc: Wall[] = [];
-    const N = 6;
-    for (let i = 0; i < N; i++) {
-        const a0 = Math.PI / 2 - (i * Math.PI) / 2 / N, a1 = Math.PI / 2 - ((i + 1) * Math.PI) / 2 / N, am = (a0 + a1) / 2;
-        arc.push(Wall.between(body, f, cu + R * Math.cos(a0), cv + R * Math.sin(a0), cu + R * Math.cos(a1), cv + R * Math.sin(a1), Math.cos(am), Math.sin(am)));
-    }
-    walls.push(...arc);
-    const shopWalls = [southT, ...arc, eastT];
-    for (const w of [...shopWalls, northT]) {
-        w.plain(0, w.len, t(BAND), t(TOP), C.beige);
-        w.block(0, w.len, t(TOP), t(EDGE), 0, 0.02, C.beige);
-        w.block(0, w.len, t(EDGE) - 0.06, t(EDGE) + 0.04, -0.02, 0.12, C.metal);              // metal coping
-        w.block(0, w.len, t(BAND), t(BAND) + 0.18, 0, 0.55, C.metal);                          // canopy band
-        w.block(0, w.len, t(SHOP), t(BAND), 0, 0.03, C.beige);
-    }
-    // ground floor: shop glazing in a dark frame on the street and round the corner
-    const glazing = (w: Wall, a0: number, a1: number, bay = 2.2) => {
-        const n = Math.max(1, Math.round((a1 - a0) / bay)), b = (a1 - a0) / n;
-        for (let i = 0; i < n; i++) {
-            const g0 = a0 + i * b + 0.06, g1 = a0 + (i + 1) * b - 0.06;
-            w.holes.push([g0, g1, t(0.35), t(SHOP - 0.15)]);
-            w.pane(g0, g1, t(0.35), t(SHOP - 0.15), -0.08, 0.2 + i * 0.13);
-            w.block(g0 - 0.06, g0, t(0.35), t(SHOP - 0.15), -0.08, 0.02, C.frame);
-            w.block(g1, g1 + 0.06, t(0.35), t(SHOP - 0.15), -0.08, 0.02, C.frame);
-        }
-        w.block(a0, a1, t(SHOP - 0.15), t(SHOP - 0.1), -0.08, 0.02, C.frame);
-        w.block(a0, a1, low, t(0.35), 0, 0.03, C.panel);
-    };
-    const panelled = (w: Wall, a0: number, a1: number) => w.plain(a0, a1, low, t(SHOP), C.panel);
-    glazing(southT, 0.1, southT.len);
-    for (const w of arc) glazing(w, 0, w.len, w.len);
-    glazing(eastG, 0, 2.4);
-    panelled(eastG, 2.4, eastG.len);
-    eastG.door(4.2, t(0.05), 1.0, 2.2, { colour: C.panel, casing: C.frame, glazed: 0, crown: false });
-    eastG.window(6.6, t(1.3), 0.9, 1.0, { ...winT, casing: C.frame });
-    panelled(northG, 0, northG.len);
-    northG.door(3.0, t(0.05), 1.0, 2.2, { colour: C.panel, casing: C.frame, glazed: 0, crown: false });
-    // green awning over the café part of the street front
-    southT.block(0.3, 5.6, t(SHOP - 0.55), t(SHOP - 0.2), 0, 0.9, C.canopyGreen);
-    // upper floor windows
-    for (const a of [1.6, 4.4, 7.2]) southT.window(a, t(BAND + 0.85), 1.25, 1.3, winT);
-    for (const i of [1, 3, 5]) arc[i].window(arc[i].len / 2, t(BAND + 0.75), Math.min(1.35, arc[i].len - 0.25), 1.4, winT);
-    for (const a of [1.6, 5.4]) eastT.window(a, t(BAND + 0.85), 1.2, 1.3, winT);
-    for (const a of [2.0, 5.0, 8.0]) northT.window(a, t(BAND + 0.85), 1.1, 1.2, winT);
-    // the sign: dark red letters following the rounded corner, under the canopy
+    // north stair block: red render, flat roof below the main eave
     {
-        const path: [number, number, number][] = [];
-        const ys = t(SHOP + 0.04);
-        for (let i = 0; i <= 12; i++) {
-            const a = Math.PI / 2 + 0.25 - (i / 12) * (Math.PI / 2 + 0.1);
-            const rr = R + 0.06;
-            path.push(f.P(cu + rr * Math.cos(a), cv + rr * Math.sin(a), ys));
-        }
-        // start a little along the street front, so the name is centred on the curve as on the building
-        path.unshift(f.P(cu - 1.6, VS + 0.06, ys));
-        signs.add(path, BAND - SHOP - 0.1, { fg: '#8e1f2a', font: 'Papyrus, "Copperplate", Georgia, serif', weight: '700', spacing: 0.04, lines: [{ text: 'THAIPALACE' }] });
-        // round window decals: Restaurang Thai Palace
-        const deco = badge('Thai', 'RESTAURANG THAI PALACE', '#b9b0e6');
-        flat(southT, southT.len - 1.4, t(1.3), 1.15, 0.82, deco, 0.0);
-        flat(eastG, 1.2, t(1.3), 1.15, 0.82, deco, 0.0);
-    }
-    // flat roof with a raised edge
-    const roofPts: [number, number][] = [[UJ, VNT], [UJ, VS]];
-    for (let i = 0; i <= N; i++) { const a = Math.PI / 2 - (i * Math.PI) / 2 / N; roofPts.push([cu + R * Math.cos(a), cv + R * Math.sin(a)]); }
-    roofPts.push([UE, VNT]);
-    const yr = t(EDGE) - 0.25;
-    for (let i = 1; i + 1 < roofPts.length; i++) body.tri(f.P(...roofPts[0], yr), f.P(...roofPts[i + 1], yr), f.P(...roofPts[i], yr), C.roof, [0, 1, 0]);
-    // north stair block: plain, flat roof
-    {
-        const n = wall(UB1, VB, 0, -1, UB1 - UB0), e = wall(UB1, VNT, 1, 0, VNT - VB), wv = wall(UB0, VB, -1, 0, VN - VB);
+        const n = wall(UB1, VB, 0, -1, UB1 - UB0), e = wall(UB1, VN, 1, 0, VN - VB), wv = wall(UB0, VB, -1, 0, VN - VB);
         walls.push(n, e, wv);
-        for (const w of [n, e, wv]) { w.plain(0, w.len, low, t(TOP), C.stair); w.block(0, w.len, t(TOP) - 0.04, t(TOP) + 0.08, 0, 0.1, C.metal); }
-        n.window(n.len / 2, t(1.8), 0.8, 1.6, winT);
-        n.window(n.len / 2, t(4.4), 0.8, 1.4, winT);
-        frameBox(body, f, UB0, UB1, VB, Math.max(VN, VNT), t(TOP) - 0.1, t(TOP), C.roof);
+        const st = y(EAVE - 0.6);
+        for (const w of [n, e, wv]) { w.plain(0, w.len, y(PLINTH), st, C.red); w.plain(0, w.len, low, y(PLINTH), C.plinth); w.block(0, w.len, st - 0.04, st + 0.08, 0, 0.1, C.white); }
+        n.window(n.len / 2, y(PLINTH + 1.3), 0.8, 1.5, win);
+        n.window(n.len / 2, y(FLOOR2 + 0.9), 0.8, 1.4, win);
+        frameBox(body, f, UB0, UB1, VB, VN, st - 0.1, st, C.roof);
     }
 
     // ---- assemble ----------------------------------------------------------------------------
     for (const w of walls) w.done();
-    for (const w of arc) w.done();
     const geo = body.geometry();
     const mat = createBuildingMaterial();
     const mesh = new Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
-    mesh.name = 'Köpmangatan 19 (MUFF, Thai Palace)';
+    mesh.name = 'Köpmangatan 19 (MUFF)';
     const group = new Group();
     group.add(mesh, ...signs.meshes);
     ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); signs.dispose(); });
