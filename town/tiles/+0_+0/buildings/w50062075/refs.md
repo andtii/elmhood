@@ -21,3 +21,21 @@ everything visual is in `building.tsx`. The footbridge and stair are in `../../t
 - Lamp posts, benches, bike racks, and the café furniture on the terrace are not modelled.
 - Street View has no panorama on the platform side (checked Dec 2026: requests there snap to
   Stortorget on the town side). Use Commons photos (2022 platform-side link above) or own photos.
+
+## The waiting hall (vänthallen), open to walk into
+
+- The south end, from the south cross gable to the end wall, is a room you can walk into: the
+  idea wall where players put up sticky notes (the client's hall layer, AGENTS.md section 17).
+  The room's numbers are in `hall.ts`; `../../halls.ts` declares the hall, its board and door.
+- Its sliding glass door replaces the town-side window straight ahead from the square (u ≈ 19.3),
+  with its own steps up the terrace and a break in the railing, a cream surround and a
+  "VÄNTHALL" board over it. The glass leaves are drawn and slid by the client.
+- Inside (guessed, game furnishing): stone chequer floor, dark green panelling under cream
+  plaster, white ceiling with pendant lamps, old wooden benches, the notice board on the north
+  wall under an "IDÉTAVLAN" sign. The inside mesh takes no shadows (the roof would darken it).
+- The building exports its own collider: solid north of the hall; the hall hollow with 0.3 m
+  walls, a floor at terrace height, a doorway; the terrace, its steps and railing, and the cross
+  gables. The OSM guard rail along the foot of the terrace (w1446699176) gets a gap in front of
+  the hall's steps.
+- The plinth, sill band and cornice are now strips set into the walls instead of solid blocks,
+  so their tops don't show inside.
