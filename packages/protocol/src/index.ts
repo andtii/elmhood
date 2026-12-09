@@ -17,3 +17,4 @@ export * from './accounts.ts';
 export * from './look.ts';
 export * from './events.ts';
 export * from './eventSample.ts';
+export * from './radioTalk.ts';

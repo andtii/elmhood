@@ -1,0 +1,29 @@
+# Skogsradion 91,5: Louise's station idents and links.
+# Format: key | text. One clip per line. Lines starting with # are comments.
+# Louise is calm, soft, nearly whispering, and says only what's needed. Audio tags: at most
+# [softly] or [calm] at the start of a sentence, and rarely.
+# Links never say a time, temperature, weather, date or song: those come from other clips.
+
+# ---------- idents (2–6 s) ----------
+ident.01 | Skogsradion. Nittioett komma fem.
+ident.02 | [softly] Det här är Skogsradion.
+ident.03 | Skogsradion, nittioett komma fem. Andas ut.
+ident.04 | Du lyssnar på Skogsradion, i Älmhult.
+ident.05 | Skogsradion. Där tallarna lyssnar.
+ident.06 | [calm] Nittioett komma fem. Skogsradion.
+ident.07 | Skogsradion. Stilla ljud för stilla stunder.
+ident.08 | [softly] Skogsradion. Du behöver inte göra något alls.
+
+# ---------- links (5–15 s) ----------
+link.01 | [softly] Om du står på gångbron just nu, stanna en stund. Låt tåget gå under dig. Det finns ett till.
+link.02 | Det sitter kajor i träden vid torget. De pratar mycket. Vi gör tvärtom här.
+link.03 | [calm] I vänthallen sitter en vägg full av lappar. Önskningar, idéer. Skriv en, om du vill. Någon läser den.
+link.04 | Gå långsamt i kvällningen. Rådjuren kommer ner i trädgårdarna då. De tittar på dig, och sen går de vidare.
+link.05 | Ni som går över Stortorget just nu. Ni hörs inte, men jag vet att ni är där. Hej.
+link.06 | [softly] Ett flygplan, högt däruppe. Någon på väg någon annanstans. Vi stannar här ett tag till.
+link.07 | Om du leker kurragömma i kväll: skogen är ett bra ställe. Den säger inget.
+link.08 | Bilarna stannar vid övergångsstället. De väntar på dig. Ta den tid du behöver.
+link.09 | [calm] Vildsvinen bökar i gräset vid parken. Låt dem vara. De vet vad de håller på med.
+link.10 | Öppna kartan ibland. Se hur liten stan är, och hur stor skogen är runt omkring.
+link.11 | En kanin satt helt stilla på en gräsmatta nyss. Den lyssnade. Kanske på oss.
+link.12 | [softly] Skärmen på torget visar vad som händer i stan. Här händer ingenting. Det är meningen.

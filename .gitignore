@@ -20,3 +20,6 @@ map-out/
 
 # the private list of words names may not contain (set-name-blocklist.sh uploads it as a secret)
 deploy/cloudflare/name-blocklist.txt
+
+# pnpm radio: rendered voice clips, songs and reports (the sources of the radio, never committed)
+data/radio/

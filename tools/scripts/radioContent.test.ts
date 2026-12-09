@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, variantKey, fill, clipHash } from './radioContent.ts';
+import { allTalkPhrases } from '../../packages/protocol/src/radioTalk.ts';
+
+const ROOT = resolve(import.meta.dirname, '..', '..');
+const RADIO = join(ROOT, 'town', 'radio');
+
+test('frontmatter: values, lists, quotes, comments', () => {
+    const { meta, body } = parseFrontmatter('---\nid: a-1\ntitle: "Hej # du"\ntags: [summer, party]  # moods\nempty:\n---\n# Body\n');
+    assert.deepEqual(meta, { id: 'a-1', title: 'Hej # du', tags: ['summer', 'party'], empty: '' });
+    assert.equal(body, '# Body\n');
+    assert.deepEqual(parseFrontmatter('no frontmatter').meta, {});
+});
+
+test('the fenced block under a heading', () => {
+    const md = '## Style (paste)\n\n```\nrock, pop\n```\n\n## Lyrics\n\n```\n[Verse]\nla la\n```\n';
+    assert.equal(fencedUnder(md, 'Style'), 'rock, pop');
+    assert.equal(fencedUnder(md, 'lyrics'), '[Verse]\nla la');
+    assert.equal(fencedUnder(md, 'Notes'), null);
+    assert.equal(fencedUnder('## Style\n\nno block\n## Lyrics\n```\nx\n```', 'Style'), null);
+});
+
+test('clip lines: key | text, comments, variants', () => {
+    const m = parseClipLines('# hej\nsky.fog | Dimma!\n\nsky.fog | Dimmigt.\nbad line\nlink.01 |   \nident.01 | Möckeln FM!');
+    assert.deepEqual([...m], [['sky.fog', ['Dimma!', 'Dimmigt.']], ['ident.01', ['Möckeln FM!']]]);
+});
+
+test('a station needs every live-talk clip, its links, and intros and outros for made songs', () => {
+    const songs = [
+        { id: 's-01', title: 'Låt', artist: 'Bandet', station: 's', status: 'made', tags: [], file: '' },
+        { id: 's-02', title: 'Inte än', artist: 'X', station: 's', status: 'todo', tags: [], file: '' },
+    ];
+    const clips = stationClips({
+        phrases: 'sky.fog | Dimma över sjön.\nsky.fog | Tät dimma.\n',
+        links: 'ident.01 | Möckeln FM!\nlink.01 | Hej hej.\nother.01 | ignored',
+        talk: { intro: ['Här är {artist} med {title}!'], outro: ['Det var {artist}.', '{title}!'] },
+        songs,
+    });
+    const byKey = new Map(clips.map((c) => [c.key, c.text]));
+    assert.equal(byKey.get('sky.fog'), 'Dimma över sjön.');
+    assert.equal(byKey.get('sky.fog~2'), 'Tät dimma.');
+    assert.equal(byKey.get('temp.p05'), 'Just nu är det plus fem grader i Älmhult.');
+    assert.equal(byKey.get('ident.01'), 'Möckeln FM!');
+    assert.equal(byKey.has('other.01'), false);
+    assert.equal(byKey.get('song.s-01.intro'), 'Här är Bandet med Låt!');
+    assert.equal(byKey.get('song.s-01.outro~2'), 'Låt!');
+    assert.equal([...byKey.keys()].some((k) => k.startsWith('song.s-02')), false);
+    assert.equal(new Set(clips.map((c) => c.key)).size, clips.length, 'unique keys');
+    assert.ok(clips.length >= allTalkPhrases().length + 2);
+});
+
+test('helpers', () => {
+    assert.equal(variantKey('a', 1), 'a');
+    assert.equal(variantKey('a', 3), 'a~3');
+    assert.equal(fill('{artist} – {title}', { artist: 'A', title: 'T' }), 'A – T');
+    assert.equal(clipHash('v', 'm', 'x'), clipHash('v', 'm', 'x'));
+    assert.notEqual(clipHash('v', 'm', 'x'), clipHash('w', 'm', 'x'));
+});
+
+// The content in town/radio itself: every file reads, ids are unique and match their station.
+test('town/radio: stations, songs, ads and talk files are well-formed', () => {
+    if (!existsSync(RADIO)) return;
+    const ids = new Set<string>();
+    const stationsDir = join(RADIO, 'stations');
+    for (const st of readdirSync(stationsDir)) {
+        const station = JSON.parse(readFileSync(join(stationsDir, st, 'station.json'), 'utf8'));
+        assert.equal(station.id, st, `${st}/station.json id`);
+        assert.match(station.dj.voice, /^[A-Za-z0-9]{20}$/, `${st}: DJ voice id`);
+        assert.ok(Array.isArray(station.clock) && station.clock.length > 0, `${st}: clock`);
+        for (const item of station.clock) assert.match(item, /^(ident|report|song|link|ads:\d)$/, `${st}: clock item ${item}`);
+        const songsDir = join(stationsDir, st, 'songs');
+        for (const f of existsSync(songsDir) ? readdirSync(songsDir).filter((f) => f.endsWith('.md')) : []) {
+            const md = readFileSync(join(songsDir, f), 'utf8');
+            const song = songFrom(md, f);
+            assert.ok(song, `${st}/songs/${f}: frontmatter id and title`);
+            assert.ok(!ids.has(song.id), `duplicate song id ${song.id}`);
+            ids.add(song.id);
+            assert.equal(song.station, st, `${f}: station`);
+            assert.match(song.status, /^(idea|todo|made|added)$/, `${f}: status`);
+            const { body } = parseFrontmatter(md);
+            const style = fencedUnder(body, 'Style');
+            assert.ok(style, `${f}: a Style block`);
+            assert.ok(style.length <= 200, `${f}: Style is ${style.length} characters (Suno takes 200 on every model)`);
+            assert.ok(fencedUnder(body, 'Lyrics'), `${f}: a Lyrics block`);
+        }
+        for (const t of ['phrases.txt', 'links.txt']) {
+            const p = join(stationsDir, st, 'talk', t);
+            if (existsSync(p)) for (const [k] of parseClipLines(readFileSync(p, 'utf8'))) assert.doesNotMatch(k, /^(time|temp)\./, `${st}/${t}: ${k} must stay the default`);
+        }
+    }
+    for (const kind of ['parody', 'promo', 'real']) {
+        const dir = join(RADIO, 'ads', kind);
+        for (const f of existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('_') && f !== 'README.md') : []) {
+            const { meta, body } = parseFrontmatter(readFileSync(join(dir, f), 'utf8'));
+            assert.equal(meta.kind, kind, `ads/${kind}/${f}: kind`);
+            assert.equal(`${meta.id}.md`, f, `ads/${kind}/${f}: id matches the file name`);
+            if (kind !== 'real' || meta.audio === 'script') assert.ok(fencedUnder(body, 'Script'), `ads/${kind}/${f}: a Script block`);
+        }
+    }
+});

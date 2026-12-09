@@ -1,0 +1,21 @@
+{
+  "id": "pendel",
+  "name": "Pendel 104",
+  "freq": "104,0",
+  "color": "#F2C14E",
+  "sound": "Synthpop, Europop, upbeat electro. Pendlarnas kanal: tåg, tempo, morgonkaffe.",
+  "dj": {
+    "name": "Saga",
+    "about": "Pigg morgonröst, älskar tåg och tidtabeller, peppar pendlarna, skämtar om förseningar.",
+    "voice": "tPrL2xYfkQnwJhHMMdRM",
+    "voiceName": "Saga (ElevenLabs Voice Library)",
+    "model": "eleven_v3"
+  },
+  "ads": true,
+  "clock": ["ident", "report", "song", "song", "song", "link", "song", "song", "ads:2", "ident", "report", "song", "song", "song", "link", "song", "ads:1", "ident", "song", "song", "song"],
+  "rotation": { "noRepeatHours": 3, "boost": { "rush": ["commute"], "night": ["chill"] } },
+  "talk": {
+    "intro": ["Här är {artist} med {title}.", "Nästa avgång: {artist}, {title}!", "{title}, med {artist}, på Pendel hundrafyra."],
+    "outro": ["Det var {artist} och {title}.", "{artist}, med {title}. I tid, som alltid.", "Ni lyssnade på {artist}, {title}."]
+  }
+}

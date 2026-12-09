@@ -1,0 +1,21 @@
+{
+  "id": "mockeln",
+  "name": "Möckeln FM",
+  "freq": "94,3",
+  "color": "#D9577A",
+  "sound": "Dansband, schlager, svensk pop. Lördagskväll året runt.",
+  "dj": {
+    "name": "Tobbe",
+    "about": "Snabbpratande smålänning, älskar tvåsteg, skämtar om vädret och sjön. Lite fånig, alltid glad.",
+    "voice": "GTaiOJIilTdNU9B8S57K",
+    "voiceName": "Tobias (ElevenLabs Voice Library)",
+    "model": "eleven_v3"
+  },
+  "ads": true,
+  "clock": ["ident", "report", "song", "song", "link", "song", "song", "ads:2", "ident", "song", "song", "link", "song", "report", "song", "ads:1", "ident", "song", "song", "song", "link"],
+  "rotation": { "noRepeatHours": 3, "boost": { "evening": ["party"], "night": ["slow"] } },
+  "talk": {
+    "intro": ["Här kommer {artist} med {title}!", "Och nu: {artist}! {title}!", "Dags att dansa! {artist}, {title}!"],
+    "outro": ["Det var {artist} med {title}!", "{artist}, {title}. Härligt va?", "Ni hörde {artist} med {title}, på Möckeln FM!"]
+  }
+}

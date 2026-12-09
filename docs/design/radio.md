@@ -1,7 +1,10 @@
 # Radio in Elmhood
 
-Lane `core:radio` (proposed). Status: **design draft**, nothing built. Questions for the owner are
-marked **(?)** and collected at the end.
+Lane `core:radio` (proposed). Status: **design draft**. Built so far: the content folder
+(`town/radio/`: stations, every song to make in Suno, DJ scripts, ads), the live-talk phrase
+engine (`packages/protocol/src/radioTalk.ts`, tested) and `pnpm radio` (status, clips, say, add,
+report). Nothing plays in the game yet. Questions for the owner are marked **(?)** and collected at
+the end.
 
 A handful of made-up local stations play original songs (written by the owner in Suno), with
 idents, DJ links and fake local ads between them, the way the radio in a GTA game does. You tune in
@@ -55,9 +58,15 @@ more than one station.
 | `song` | 2–4 min, the station's sound | Suno (custom lyrics, style prompt per station) |
 | `ident` | 3–10 s sung or spoken station name ("Möckeln FM — nittiofyra komma tre!") | Suno (short custom lyrics, then trimmed), or recorded |
 | `bed` | an instrumental loop to talk over; **elastic length** (see below) | Suno instrumental, trimmed to a loop |
-| `link` | DJ talk between songs, 5–30 s ("Det var ... och nu blir det ...") | recorded voice or TTS (?) — Suno is not made for speech |
-| `ad` | 15–30 s parody ad for a made-up Älmhult business | recorded/TTS voice over a Suno jingle |
-| `news` | top-of-the-hour bulletin | stage 4, generated (?) |
+| `link` | DJ talk between songs, 5–30 s, and spoken idents | ElevenLabs (eleven_v3), one voice per DJ, rendered once |
+| `talk` | live talk clips: greeting, time, temperature, sky, wind (see Live talk) | ElevenLabs, rendered once per DJ |
+| `ad` | 15–30 s ad: parody, promo or (later) real | ElevenLabs ads voice, optional Suno jingle tag |
+| `news` | top-of-the-hour bulletin | stage 4, same clip method (ElevenLabs news voice) |
+
+The files to make are all written down in `town/radio/` (its README.md is the workflow): per
+station a `station.json` (sound, DJ persona and voice, format clock), `songs/NN-*.md` (title,
+made-up artist, Suno Style and Lyrics blocks, `status: todo → made → added`), `jingles.md`,
+`beds.md`, `talk/links.txt` and `talk/phrases.txt`; and `ads/{parody,promo,real}/`.
 
 **Rights (?).** Songs made on a paid Suno plan are the creator's to use commercially; songs made on
 the free plan are not. Suno changed its terms more than once in 2025–26, so check the current terms
@@ -89,6 +98,9 @@ pnpm radio upload                          # new files to R2 (needs the R2 token
    artist, duration in ms (measured from the encoded file, not the source), cue points, loudness,
    tags, file hashes, origin. The originals and encoded files never go into git (`data/radio/`,
    git-ignored).
+
+What exists today: `pnpm radio add <file> --song <id>` keeps the file in `data/radio/songs/` and
+sets `status: made`; steps 1–5 come with stage 1.
 
 ### Where the files live
 
@@ -133,6 +145,63 @@ type OnAir = { item: Track; startedAt: number /* server ms */; offset: number /*
                next: Track; nextAt: number };
 onAir(manifest, station, serverNowMs): OnAir   // pure; O(items in one day), cached per hour
 ```
+
+## Live talk: the right time and the real weather
+
+GTA's DJs say nothing true. Ours say the time and Älmhult's weather right, without any speech
+being made live: every sentence a DJ could need is rendered once, as a clip, and the game picks the
+clips. A clip is a whole sentence, because sentences joined by a short pause sound natural and
+glued-together words don't.
+
+| Clip | Keys | Count per DJ |
+|---|---|---|
+| greeting | `greet.<morning/day/evening/night>.<sun..sat>` (the night names the coming day), or a special day `day.<lucia/julafton/midsommarafton/fettisdagen/advent1…>` (Easter-based days computed) | 28 + 22 |
+| time | `time.HH.MM`, 12-hour, to five minutes: "Klockan är fem i halv nio." | 144 |
+| temperature | `temp.m30` … `temp.0` … `temp.p35`: "Just nu är det minus tre grader i Älmhult." | 66 |
+| sky | `sky.<name>` for each of SMHI's 27 weather symbols, `sky.clear.night` and `sky.mostlyclear.night` after sunset | 29 |
+| wind | `wind.fresh` (8–13 m/s), `wind.hard` (14–24), `wind.storm` (25+), nothing when calm | 3 |
+
+`report(at, weather)` (pure, tested) gives the keys for a moment: greeting, time, and with weather
+the temperature, sky and wind. Each DJ has their own words in `talk/phrases.txt` (Tobbe: "Dimman
+ligger som gröt över Möckeln..."), with variants picked by the hour, and falls back to the default
+sentence in `radioTalk.ts`. Time and temperature are never reworded: they are facts.
+
+**The weather.** SMHI's open point forecast for Älmhult (`snow1g`, CC BY 4.0, no key, hourly rows
+ten days ahead). The game server fetches it for everyone together, like `/trains` and `/events`:
+every 30 minutes while someone has asked in the last 10, failures doubling to an hour, the last
+good forecast kept 6 hours. It answers `GET /weather` with the rows from three hours ago to twelve
+ahead (a new game path: listed in the three places of AGENTS.md section 15). `weatherAt(forecast,
+t)` takes the row that covers `t`, so every client says the same thing for the same report. The
+same feed can later drive the game's own sky (rain, snow, fog).
+
+**Fitting the schedule.** A report's spoken length depends on the words, but the schedule may not
+depend on the weather. So a `report` item in the format clock is a fixed slot (20 s) spoken over a
+bed: the clips start one after another, the bed fills the rest and fades.
+
+**Open text later.** Things with no fixed vocabulary (an event's title, an idea-wall note) can't be
+clips made ahead. Stage 4 can render them once when they first appear (the Worker calls ElevenLabs,
+stores the clip in R2 by the hash of its text, every client fetches the same file), within a
+character budget a day.
+
+## Ads
+
+Ad breaks (`ads:N` in a station's clock) are filled from `town/radio/ads/`:
+
+- **parody**: made-up Älmhult businesses (Glans-Gunnars Biltvätt, Pizzeria Rälsen, Älgsäkra
+  Försäkringar...). Banner: **Reklam (på skoj)**.
+- **promo**: the game itself (the idea wall, the event screen, games).
+- **real**: paid spots, later. A real ad plays only when `approved: true` and today is within its
+  `from`..`to`; `maxPerHour`, `maxPerDay`, `weight`, `stations`, `dayparts` limit it; the banner says
+  **Reklam · <advertiser>** with its `link`. Rules and template: `town/radio/ads/real/README.md`.
+
+Which ad fills a break is a seeded pick (station, hour, break) among the eligible ads by weight, never
+the same ad within 30 minutes, at most 2 minutes of ads an hour (`radio.json`). Skogsradion has no
+ads.
+
+**Counting plays.** Because the schedule is deterministic, "when did ad X air" is computable for any
+period. "How many heard it" needs listeners: the client can report its tuned station with its state
+(one small number, already sent at 15 Hz), the server counts listeners per station per minute, and a
+report multiplies the two. That is the number an advertiser pays for. Stage 5.
 
 ## Playback in the client
 
@@ -218,8 +287,10 @@ All labels Swedish. Follows section 21: a feature gets a slot, not a position.
 2. **All stations and the wheel.** Format clocks, links over beds, ads, tags (Christmas, night, rush
    hour), the wheel (Y / LB), ducking under voice.
 3. **The world.** Car radios, the trailer, the hall, `radio.ts` tile speakers; DJ talk-over intros.
-4. **Lokalen.** News, traffic and weather at the top of the hour, built from the game's own data:
-   train delays (`/trains`), buses, today's events (`/events`), the weather. Needs a voice (?).
+4. **Live talk and Lokalen.** The report (greeting, time, weather) on every station from
+   `GET /weather` (stage 1 can already play time-only reports); Lokalen's news at the top of the hour
+   from the game's own data: train delays (`/trains`: destinations and minutes as clips), buses,
+   today's events (`/events`, rendered once per event).
 5. **Social.** Boombox prop, "Lyssna med", the owner's live show as an override (a live HLS stream
    announced by the server replaces the schedule for its hour), maybe idea-wall shoutouts.
 
@@ -230,7 +301,7 @@ Each stage gets a browser-check step: a page tunes in, and two pages report the 
 
 1. **Stations**: are these five right? Names, sounds, how many songs each to start (stage 1 works with
    ~8 songs; rotation feels fresh from ~25 per station).
-2. **DJ voices**: your own voice, friends, or TTS (offline, rendered once per link)? Swedish only?
+2. ~~DJ voices~~: ElevenLabs Voice Library voices, one per DJ (`station.json`), chosen by the owner.
 3. **Suno plan**: songs made on a paid plan? (Decides whether they can be on a public site.)
 4. **Ads**: parody ads for made-up Älmhult businesses: OK, and what tone?
 5. **Default on?** Off until picked (proposed), or Möckeln FM on quietly for new players?
