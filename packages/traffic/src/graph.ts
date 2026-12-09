@@ -29,6 +29,7 @@ export type Path = {
   hx: number; hz: number; // connectors: the heading coming in (unit vector)
   xs: number[]; zs: number[]; cum: number[]; len: number;
   speed: number;      // m/s: the speed limit, or the comfortable curve speed on a connector
+  half: number;       // m: half the lane's width (connectors: the narrower of the two lanes they join)
   next: number[];     // paths that may follow (empty: the trip ends here)
   weight: number[];   // route-choice weight of each `next`
   end: number;        // lanes: route-choice weight of ending the trip here (a garage); 0: never
@@ -175,7 +176,7 @@ function newPath(conn: boolean, node: number, start: number, edge: number, rank:
   const cum = cumulative(xs, zs);
   const len = cum[cum.length - 1];
   const mid = Math.floor(xs.length / 2);
-  return { conn, node, start, edge, rank, round: false, from: -1, turn: 0, hx: 0, hz: 0, xs, zs, cum, len, speed, next: [], weight: [], end: 0, conflicts: [], tile: tileKey(xs[mid], zs[mid]) };
+  return { conn, node, start, edge, rank, round: false, from: -1, turn: 0, hx: 0, hz: 0, xs, zs, cum, len, speed, half: 1.5, next: [], weight: [], end: 0, conflicts: [], tile: tileKey(xs[mid], zs[mid]) };
 }
 
 /** Builds the lane graph. Deterministic: the same roads give the same paths in the same order. */
@@ -247,6 +248,7 @@ export function buildGraph(roads: RoadsJson): Graph {
       cut(ox, oz, cum, t0, len - t1, tx, tz);
       const p = newPath(false, b, a, ei, E.rank, tx, tz, speed);
       p.round = e.roundabout == true;
+      p.half = width / (2 * (e.oneway ? lanes : Math.max(2, lanes)));
       outOf[a].push(paths.length);
       into[b].push(paths.length);
       paths.push(p);
@@ -296,6 +298,7 @@ export function buildGraph(roads: RoadsJson): Graph {
         const c = newPath(true, node, -1, -1, Math.min(L.rank, O.rank), xs, zs, speed);
         c.next.push(oi); c.weight.push(1);
         c.from = li; c.round = L.round; c.hx = d0x; c.hz = d0z;
+        c.half = Math.min(L.half, O.half);
         c.turn = cosTurn > 0.825 ? 0 : den < 0 ? -1 : 1;
         // route choice: mostly straight on, towards bigger roads
         const straight = cosTurn > 0.825 ? 6 : cosTurn > 0.362 ? 3 : 2; // within 34°, 69°
@@ -344,4 +347,54 @@ function prevLaneOf(paths: Path[], conn: number, lanesIn: number[]): number {
     for (const n of paths[li].next) if (n == conn) return li;
   }
   return -1;
+}
+
+/** Lanes and connectors around a small loop are this long at most (m): a ring of a few cars. */
+export const LOOP_MAX = 60;
+
+/** The small loops of a lane graph: the loop each path is on (-1: none), and each loop's length (m). */
+export type Loops = { of: number[]; len: number[] };
+
+function root(up: number[], i: number): number {
+  let r = i;
+  while (up[r] != r) r = up[r];
+  while (up[i] != r) { const n = up[i]; up[i] = r; i = n; }
+  return r;
+}
+
+/** Follows paths from `p` (with `d` m behind it) looking for a way back to `start` within LOOP_MAX; joins every path of each one found. */
+function loopsFrom(paths: Path[], start: number, p: number, d: number, trail: number[], up: number[]) {
+  trail.push(p);
+  const nd = d + paths[p].len;
+  for (const n of paths[p].next) {
+    if (n == start) {
+      for (const q of trail) { const a = root(up, q), b = root(up, start); if (a != b) up[Math.max(a, b)] = Math.min(a, b); }
+    } else if (nd <= LOOP_MAX && trail.indexOf(n) < 0) loopsFrom(paths, start, n, nd, trail, up);
+  }
+  trail.pop();
+}
+
+/** The small loops in the lane graph: paths on a cycle of at most LOOP_MAX m, joined where cycles share a path. */
+export function smallLoops(g: Graph): Loops {
+  const paths = g.paths;
+  let nLanes = 0;
+  while (nLanes < paths.length && !paths[nLanes].conn) nLanes++;
+  const up: number[] = [];
+  for (let i = 0; i < paths.length; i++) up.push(i);
+  const trail: number[] = [];
+  for (let s = 0; s < nLanes; s++) loopsFrom(paths, s, s, 0, trail, up);
+  const of: number[] = [];
+  const len: number[] = [];
+  const id: Map<number, number> = new Map<number, number>();
+  const size: Map<number, number> = new Map<number, number>();
+  for (let i = 0; i < paths.length; i++) { const r = root(up, i); size.set(r, (size.get(r) ?? 0) + 1); }
+  for (let i = 0; i < paths.length; i++) {
+    const r = root(up, i);
+    if ((size.get(r) ?? 0) < 2) { of.push(-1); continue; }
+    let k = id.get(r);
+    if (k === undefined) { k = len.length; id.set(r, k); len.push(0); }
+    of.push(k);
+    len[k] += paths[i].len;
+  }
+  return { of, len };
 }

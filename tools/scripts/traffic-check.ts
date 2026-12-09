@@ -107,7 +107,7 @@ const frames = (ms: number) => `(async () => {
     return { frames: d.length, median: d[d.length >> 1], p95: d[Math.floor(d.length * 0.95)], tickMs: window.__physics.stats.tickMs, bodies: window.__physics.stats.bodies };
 })()`;
 
-/** A car going faster than 6 m/s with 70 m of straight lane ahead, and the point 50 m ahead of it in its lane: [id, x, z]. */
+/** A car going faster than 6 m/s with 70 m of straight lane ahead, the point 50 m ahead of it in its lane, and beside that point on the pavement (0.8 m past the lane edge, on the kerb side): [id, x, z, px, pz]. */
 const LANE_AHEAD = `(() => {
     const T = window.__traffic, g = T.traffic.graph, now = T.serverNow();
     for (const c of T.cars(now)) {
@@ -118,20 +118,22 @@ const LANE_AHEAD = `(() => {
         let i = 1;
         while (P.cum[i] < s) i++;
         const u = (s - P.cum[i - 1]) / (P.cum[i] - P.cum[i - 1]);
-        return [c[0], P.xs[i - 1] + (P.xs[i] - P.xs[i - 1]) * u, P.zs[i - 1] + (P.zs[i] - P.zs[i - 1]) * u];
+        const x = P.xs[i - 1] + (P.xs[i] - P.xs[i - 1]) * u, z = P.zs[i - 1] + (P.zs[i] - P.zs[i - 1]) * u;
+        const dx = P.xs[i] - P.xs[i - 1], dz = P.zs[i] - P.zs[i - 1], l = Math.hypot(dx, dz), off = P.half + 0.8;
+        return [c[0], x, z, x - (dz / l) * off, z + (dx / l) * off];
     }
     return null;
 })()`;
 
 /** A steps into the lane of a car coming its way; the car must stop short of A, on both clients. */
 async function carStopsForPlayer(A: Browser, B: Browser): Promise<{ ok: boolean; msg: string }> {
-    let pick: [number, number, number] | null = null;
+    let pick: [number, number, number, number, number] | null = null;
     for (let i = 0; i < 60 && !pick; i++) {
-        pick = (await A.call(LANE_AHEAD)) as [number, number, number] | null;
+        pick = (await A.call(LANE_AHEAD)) as [number, number, number, number, number] | null;
         if (!pick) await sleep(1000);
     }
     if (!pick) return { ok: false, msg: 'FAIL: no car with a long straight lane ahead to step in front of' };
-    const [id, x, z] = pick;
+    const [id, x, z, px, pz] = pick;
     await Promise.all([A.call(`window.__traffic.teleport(${x}, ${z}, 0), true`), B.call(`window.__traffic.teleport(${x + 8}, ${z}, 0), true`)]);
     let closest = Infinity, stoppedA = false, stoppedB = false, gone = false;
     for (let i = 0; i < 60; i++) { // 15 s
@@ -157,7 +159,26 @@ async function carStopsForPlayer(A: Browser, B: Browser): Promise<{ ok: boolean;
     }
     const ok = stoppedA && stoppedB && closest > 3.5;
     const what = `car ${id} came to ${closest.toFixed(1)} m (centre to the player), stopped for A: ${stoppedA}, for B: ${stoppedB}${gone ? ', then left the area' : ''}`;
-    return { ok, msg: `${ok ? 'OK' : 'FAIL'}: a car stops for a player in its lane: ${what}` };
+    if (!ok || gone) return { ok, msg: `${ok ? 'OK' : 'FAIL'}: a car stops for a player in its lane: ${what}` };
+    // A steps out onto the pavement beside the lane (B a step farther off the road): the car drives
+    // on past them, on both clients
+    await Promise.all([A.call(`window.__traffic.teleport(${px}, ${pz}, 0), true`), B.call(`window.__traffic.teleport(${px + (px - x)}, ${pz + (pz - z)}, 0), true`)]);
+    let fastest = 0, passed = false, sawB = false;
+    for (let i = 0; i < 40 && !passed; i++) { // 10 s
+        await sleep(250);
+        const [ca, cb] = (await Promise.all([A, B].map((b) => b.call(`window.__traffic.cars().find((c) => c[0] === ${id}) ?? null`)))) as (Car | null)[];
+        if (!ca) { passed = true; break; } // driven out of A's area
+        fastest = Math.max(fastest, ca[4]);
+        if (cb && cb[4] > 0) sawB = true;
+        // past the spot where A stood in the lane: in front of it along its heading
+        if ((x - ca[1]) * -Math.sin(ca[3]) + (z - ca[2]) * -Math.cos(ca[3]) < -3) passed = true;
+    }
+    const on = passed && fastest > 3 && sawB;
+    return {
+        ok: on,
+        msg: `${on ? 'OK' : 'FAIL'}: a car stops for a player in its lane, and drives on past them once they step onto the pavement: ${what}; ` +
+            `after stepping out: drove on ${passed}, up to ${fastest.toFixed(1)} m/s, moving on B too: ${sawB}`,
+    };
 }
 
 const browsers: Browser[] = [];

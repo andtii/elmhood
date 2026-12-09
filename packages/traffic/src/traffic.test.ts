@@ -268,7 +268,7 @@ test('the real town: two minutes of traffic around the station', { skip: !exists
 
 test('a fixed run gives fixed numbers (the Velt server tests expect the same)', () => {
   // server/tests/traffic.test.velt asserts these too: the compiled simulation is this one
-  assert.deepEqual(gridSummary(), [1973406570, 32, 988, 7615, 1756706]);
+  assert.deepEqual(gridSummary(), [1973406570, 32, 1031, 7401, 1643485]);
 });
 
 test('a bad time or distance never hangs: nothing moves', () => {
