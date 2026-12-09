@@ -167,24 +167,34 @@ CPU.
   speed limit and slow down for curves. One-way edges have one lane.
 - **Following:** cars use a constant time gap, with braking that starts early enough to stop
   behind a car that brakes at 8 m/s².
-- **Junctions:** a connector reserves the junction's conflict area. A car may enter the junction
-  only when no conflicting connector is occupied or reserved, its out-lane has room, and no car
-  with right of way is coming: the first car on a conflicting lane that is within 40 m and 4 s
-  of its line, or stopped within 8 m of it. Right of way: traffic on a roundabout first, then the
-  bigger road (primary > secondary > tertiary > unclassified > residential > living street),
-  then traffic from the right (högerregeln); between oncoming cars, the one turning left gives
-  way. When everyone is waiting, a car that has waited 3 s at its line goes if it has waited
-  longer than the car it gives way to, so a junction never locks up. Reservations still decide
-  who may enter, so no two cars cross through each other.
+- **Junctions:** a connector reserves the junction's conflict area. Only the first car in a
+  queue reserves: a car with another car between it and the line waits, because the paths that
+  fork from one lane conflict and a car behind holding one of them would lock out the car in
+  front. A car may enter the junction only when no conflicting connector is occupied or
+  reserved, nobody stands in the connector, there is room for the whole car past it (judged
+  from where the car ahead will stop, not where it is now), and no car with right of way is
+  coming: the first car on a conflicting lane that is within 40 m and 4 s of its line, or
+  stopped within 8 m of it to go (not one standing for someone in the road). When the lane past
+  a junction is shorter than the car (junctions a few metres apart), it reserves the next
+  junction too, all or none, so it never waits inside one junction for the next. A car that
+  stops before entering a junction it reserved lets the reservation go, and a car standing for
+  someone or something short of the line doesn't reserve. Right of way: traffic on a
+  roundabout first, then the bigger road (primary > secondary > tertiary > unclassified >
+  residential > living street), then traffic from the right (högerregeln); between oncoming
+  cars, the one turning left gives way. Reservations decide who may enter, so no two cars cross
+  through each other (except when the deadlock breaker below sends one in).
 - **Players:** the server looks at each player where they are and 0.5 s along their velocity
-  (at most 8 m/s). A player within 1.75 m of a car's path (half a car, a person and 0.5 m) on
-  the lanes it will drive within its braking distance + 30 m makes the car stop with its front
-  2.5 m short of them. The car waits while they stay (no messages), then pulls away. Someone on
-  the pavement or in the other lane doesn't stop it. At zebra crossings (`control: crossing`),
-  a car stops at the stripes when a player is within 5 m of the crossing's middle (at the kerb
-  or on it), unless it would need more than 4 m/s² to stop: then it goes on over. Latency: the
-  local player sees the car react about one round trip after stepping in. The 0.5 s
-  extrapolation covers most of that, and the car's collider is the last resort (below).
+  (at most 8 m/s). A player in the lane a car will drive within its braking distance + 30 m
+  (within the lane's half width of its middle, and at least 1.25 m: half a car and a person)
+  makes the car stop with its front 2.5 m short of them. The car waits while they stay (no
+  messages), then pulls away. Someone on the kerb, the pavement or in the other lane doesn't
+  stop it. At zebra crossings (`control: crossing`), a car stops at the stripes when a player
+  is within 5 m of the crossing's middle (at the kerb or on it), unless it would need more than
+  4 m/s² to stop: then it goes on over. Someone who stands still (within 0.5 m) for a minute
+  while a car waits for them is waited out: in the lane, the car creeps past at 1.5 m/s and its
+  collider nudges them aside; at a crossing or in a junction, it goes. Latency: the local player
+  sees the car react about one round trip after stepping in. The 0.5 s extrapolation covers most
+  of that, and the car's collider is the last resort (below).
 - **Props:** the server knows where every loose body lies at rest (`Bodies.resting`). A prop in
   a car's path stops it like a player. After 3 s the car creeps on at 1.5 m/s and its collider
   nudges the prop aside on the clients near it. Moving props are shoved by the collider too.
@@ -200,6 +210,40 @@ CPU.
   it. AI cars are obstacles to it through the same client colliders. Nothing changes in the AI
   car segments.
 
+## Never stuck for good
+
+On 2026-12-09 every car in town stopped and never moved again (106 cars, none moved in 60 s, the
+server tick still running). Headless, with the real road graph at rush-hour density, the
+simulation as it was then locked for good within 5 to 20 minutes on every seed tried, wherever
+the players stood: a car behind the queue head reserving the junction ahead of it, reservations
+kept by cars standing short of the line, cars entering a junction behind a car about to stop and
+then standing in it, and cars waiting inside one junction for the next where junctions are a few
+metres apart. The old deadlock rule only covered cars giving way to each other. A locked town
+also stops new cars everywhere: the spawn target is town-wide, and the locked cars filled it.
+The player standing on the kerb at the junction east of the footbridge was 2.15 m from the
+nearest car path on that day's road graph, so they were not what stopped the cars.
+
+The rules above prevent those. Two more keep anything else from lasting:
+
+- **Deadlock breaker:** every stopped car names the car it waits for (`Car.by`, with the reason
+  in `Car.why`: the car in front, a junction reserved or taken, no room past it, giving way),
+  so the waits form a graph with one edge out of each car. A cycle in it is a lock nobody in it
+  can undo. Once every car in a cycle has stood 3 s, the one waiting longest at a junction line
+  (for a reservation or to give way) enters regardless. If a cycle still stands after 90 s (a
+  full ring where everyone waits for room behind the next, which no junction opens), the car in
+  it farthest from every player leaves, seen or not.
+- **Watchdog:** a car that has not moved for 90 s, farther than 120 m from every player, leaves
+  (another appears, as always, out of sight).
+
+Waiting for a person ends too: someone who stands still in a lane, at a crossing or in a junction
+for a minute is waited out (above). Someone who keeps moving about in the road keeps the cars
+waiting, as a person in the road should.
+
+`node tools/scripts/traffic-soak.ts` runs the real town for hours with players standing where they
+stood on 2026-12-09, one moving to the kerb of another junction corner every two minutes and one
+walking the streets and now and then standing in a lane for 90 s; it fails when a car stands
+longer than 180 s. `packages/traffic/src/gridlock.test.ts` holds each rule, and 20 minutes of the
+2026-12-09 situation (seed 99, which locked after 5 minutes before).
 ## Client
 
 - `apps/client/src/traffic/`: the segment store (newest segment per car, gone ids), drawing,
@@ -295,3 +339,14 @@ The same machine, load average 90–120:
 | Client traffic work per frame | 64 µs for 32 cars and 20 animals, lights included | `traffic-bench.ts` |
 | Bytes received per player | 926–951 B/s at rush-hour density | `traffic-check.ts --gpu` |
 | A car stops for a player | centre 4.8–5.1 m from them, on both clients; brake lights on while it waits | the same (`--stop-shot`) |
+
+## Measured (never stuck for good)
+
+Apple M4, load average 100–120 (shared machine):
+
+| What | Number | From |
+|---|---|---|
+| Before: the real town at rush-hour density, players where they stood on 2026-12-09 | locked for good after 5–20 min on every seed (seed 12345: 60 of 80 cars stopped 775 s and more at 30 min; seed 99: a car still 1019 s at 20 min) | the 2026-12-09 test, run against the old simulation |
+| After: 7 seeds × 3 h of rush hour, players standing, walking, on kerbs at junction corners and standing in lanes | longest stop 60–135 s; on average 98.7–99.1% of cars moving; deadlock breaker 11–17 times per 3 h; 2 cars taken off in 21 h | `traffic-soak.ts --minutes 180 --seeds 1,2,3,4,5,6,7` |
+| Simulation tick in node, real town, rush hour, 4 players | 0.37–0.65 ms | the same |
+| In the game: a car stops for a player in its lane | centre 4.5 m from them, on both clients; when they step onto the pavement it drives on past them (5.6 m/s), on both clients | `traffic-check.ts --gpu` |

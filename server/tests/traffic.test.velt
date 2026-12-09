@@ -20,9 +20,9 @@ export function test_simulation_matches_typescript() {
   const s = gridSummary();
   assertEq(s[0], 1973406570);
   assertEq(s[1], 32);
-  assertEq(s[2], 988);
-  assertEq(s[3], 7615);
-  assertEq(s[4], 1756706);
+  assertEq(s[2], 1031);
+  assertEq(s[3], 7401);
+  assertEq(s[4], 1643485);
 }
 
 export async function test_real_town_traffic() {
