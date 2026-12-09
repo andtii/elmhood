@@ -10,6 +10,8 @@ export function gamePaths(src: GamePathSources) {
   return {
     server: sorted([...src.server.matchAll(/path === "(\/[a-z]+)"/g)].map((m) => m[1])),
     worker: sorted(quoted(/GAME_PATHS = new Set\(\[([^\]]*)\]/.exec(src.worker)?.[1] ?? '')),
+    /** paths the Worker answers itself (its Durable Object, not the game server): wrangler and Vite list them too */
+    workerOwn: sorted(quoted(/WORKER_PATHS = new Set\(\[([^\]]*)\]/.exec(src.worker)?.[1] ?? '')),
     wrangler: sorted(quoted(/"run_worker_first":\s*\[([^\]]*)\]/.exec(src.wrangler)?.[1] ?? '')),
     vite: sorted([...(/const proxy = \{([\s\S]*?)\n\};/.exec(src.vite)?.[1] ?? '').matchAll(/^\s*'(\/[a-z]+)':/gm)].map((m) => m[1])),
   };

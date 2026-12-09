@@ -294,7 +294,7 @@ export default component<TileLayerProps>((ctx) => {
 | Other players, deer, boar and commuters as kinematic capsules; bumping into them (soft push, capped shove) | `apps/client/src/physics/RemoteBodies.tsx`, `MoverBodies.tsx`, `capsules.ts`, `feeds.ts`, `crowd.ts`, `movers.ts` |
 | The station tile's real colliders against the player (trees, lamps, signs, benches, bins, racks); `PHYS_BENCH=1` measures the forest tick | `apps/client/src/physics/tileColliders.test.ts` |
 
-- Everything generated collides, every tree included. A hand-detailed building (`building.tsx`) collides as its generated block, not its detailed shape. Meshes in a `tile.tsx` don't collide unless the tile adds its own collider.
+- Everything generated collides, every tree included. A hand-detailed building (`building.tsx`) collides as its generated block, not its detailed shape, unless it also exports `collider(gen)` returning a trimesh (`MeshBuilder.trimesh()`): then that replaces the block, which is how a building you can walk into gets its hollow room (section 18). Meshes in a `tile.tsx` don't collide unless the tile adds its own collider.
 - Static things go into the tile's trimeshes, never one collider each: Rapier's step cost grows with the number of colliders (one capsule per tree made a forest tick 30 times dearer).
 
 ## 14. Traffic (core area `traffic`)
@@ -373,3 +373,22 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
 - The page hooks it uses are `window.__elmhood`, only with `?probe=1` in the URL (always in `pnpm dev`): `apps/client/src/probe.ts`. They read (player, peers, props, cars, server clock, physics cost), except `go(x, z, yaw)`, which makes the same jump as a `?pos=` link or the address search, so the check moves between its spots without reloading the page, and `draw(on)`, which stops and restarts drawing frames (everything else runs): software WebGL draws the town at about a frame a second, so only the desktop page draws, for its picture. Deterministic: fixed spots from `tile.gen.json`, `?deer=calm`, a returning player (name and figure saved, no saved position), every wait on a condition with a time limit.
 - A change that breaks a check fails the job with a line saying what happened (`FAIL solid: the town tree at 72.2, -51.8: walked from 3 m away, closest 0.03 m (must stay in 0.35..1.4) (walked into it)`). If a tile change leaves no clear run at a tree, lamp or wall, `browser-targets.test.ts` (in `pnpm test`) fails first.
+
+## 18. Halls and the idea wall (core area `hall`)
+
+| What | Where |
+|---|---|
+| A room you can walk into, declared by its tile: floor, notice boards, sliding doors, gaps in generated rails | `town/tiles/<id>/halls.ts` exporting `halls(tile)`; types in `apps/client/src/hall/types.ts` |
+| Boards with everyone's sticky notes, sliding glass doors, first-person view inside, aiming at a note | `apps/client/src/hall/Halls.tsx` (pure parts in `geom.ts`, tested; drawing notes in `atlas.ts`) |
+| Writing (N, or the button on touch), the card for the note you look at, @name suggestions, the heads-up when someone mentions you | `apps/client/src/hall/HallHud.tsx`, state and polling in `notes.ts` |
+| The `/notes` API: limits, cleaning, @mentions, rate limit, take-down by the author only (pure, tested) | `packages/protocol/src/notes.ts` |
+| Storing notes: the Worker's Durable Object storage on elmhood.com (outlives deploys and the container's sleep), a git-ignored file in dev | `deploy/cloudflare/src/worker.ts` (`WORKER_PATHS`), `apps/client/vite.config.ts` (`devNotes`) |
+
+- The first hall is the station's waiting hall (vänthallen, tile `+0_+0`): a sliding door from the square, and the idea wall where anyone playing can put up a note: ideas and wishes for the game. Notes keep their text through reloads and deploys.
+- Anyone can write; there is no login. A note is at most 280 characters and 10 lines, a board holds 100 notes, and one address may post once per 10 s and 30 times an hour. Only the browser that put a note up can take it down (a random token kept in localStorage; never sent back to other clients). To clear a vandalised board, delete keys `note:*` in the `GameServer` Durable Object's storage.
+- `@name` mentions a player by the name they walk in with (spaces as `_`, case ignored). While writing, `@` suggests the players online and everyone on the board. A player who is mentioned gets a heads-up the next time their client polls (every minute, every 8 s near a hall), with a button that takes them to the hall's door.
+- Clients poll `/notes` only while the page is visible. The Durable Object answers `/notes` itself without waking the game server's container.
+- Inside a hall the view goes first-person (the third-person camera would sit outside the walls) and back to what it was on the way out. A player who ends up under a hall's floor (a teleport or a reload lands on the ground beneath it) is put outside its door.
+- A tile's hall can ask for `gaps` in its generated fences, rails and hedges, so the way to its door is open (`world/nature/gaps.ts`).
+- Dev builds expose `window.__halls` (halls, boards, doors, aim, HUD state) for checks.
+

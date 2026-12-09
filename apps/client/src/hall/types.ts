@@ -1,0 +1,44 @@
+// What a tile tells the hall layer about a room people can walk into (see AGENTS.md "Halls").
+// A tile exports `halls(tile)` from town/tiles/<id>/halls.ts, returning plain data in world
+// coordinates; this folder draws the boards, notes and sliding doors and runs them.
+import type { GenTile } from '@elmhood/town-kit';
+
+export type V3 = [number, number, number];
+
+/** A notice board on a wall. Notes are put up on it, and everyone sees them. */
+export type HallBoard = {
+    /** stable id, [a-z0-9_-]: the notes are stored under it */
+    id: string;
+    /** bottom-left corner, as seen standing in front of it */
+    origin: V3;
+    /** unit vector along the board, left to right as seen standing in front of it (horizontal) */
+    right: V3;
+    width: number;
+    height: number;
+};
+
+/** A sliding glass door: two leaves that part when the player comes near. */
+export type HallDoor = {
+    /** the middle of the doorway at floor level, in the middle of the wall */
+    centre: V3;
+    /** unit vector along the wall (horizontal) */
+    along: V3;
+    width: number;
+    height: number;
+};
+
+export type Hall = {
+    id: string;
+    /** shown in the HUD, e.g. "Vänthallen" */
+    name: string;
+    /** the floor: a convex polygon of [x, z], at floorY; inside it (below ceilingY) the view goes first-person */
+    floor: [number, number][];
+    floorY: number;
+    ceilingY: number;
+    boards: HallBoard[];
+    doors: HallDoor[];
+    /** openings cut in the tile's generated fences, rails and hedges, so the way in is open */
+    gaps?: { x: number; z: number; r: number }[];
+};
+
+export type HallsModule = { halls: (tile: GenTile) => Hall[] };

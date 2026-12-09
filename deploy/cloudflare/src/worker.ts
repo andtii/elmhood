@@ -2,7 +2,10 @@
 //   - Static assets (the built client, apps/client/dist) are served by Cloudflare directly.
 //   - /ws, /trains, /planes, /buses and /health go to the game server: the Velt binary in a Cloudflare Container,
 //     owned by one Durable Object instance ("town"), so every player shares one world.
+//   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
+//     its storage, so notes outlive deploys and the container's sleep, and need no running container.
 import { DurableObject } from 'cloudflare:workers';
+import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 
 interface Env {
     GAME: DurableObjectNamespace<GameServer>;
@@ -17,11 +20,15 @@ interface Env {
 
 const PORT = 8080;
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/health']);
+/** paths the Worker's Durable Object answers itself (no container needed) */
+const WORKER_PATHS = new Set(['/notes']);
 
 export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
+    private limiter = new PostLimiter();
 
     override async fetch(request: Request): Promise<Response> {
+        if (WORKER_PATHS.has(new URL(request.url).pathname)) return this.notes(request);
         try {
             this.starting ??= this.start().finally(() => { this.starting = null; });
             await this.starting;
@@ -35,6 +42,16 @@ export class GameServer extends DurableObject<Env> {
         forwarded.headers.delete('host');
         // returned as is, so WebSocket upgrades pass straight through
         return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
+    }
+
+    private notes(request: Request): Promise<Response> {
+        const storage = this.ctx.storage;
+        const store: NoteStore = {
+            all: async () => [...(await storage.list<{ note: Note; token: string }>({ prefix: 'note:' })).values()],
+            put: (note, token) => storage.put(`note:${note.id}`, { note, token }),
+            remove: async (id) => { await storage.delete(`note:${id}`); },
+        };
+        return handleNotes(request, store, this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
     }
 
     private async start() {
@@ -82,7 +99,7 @@ export default {
             url.hostname = 'elmhood.com';
             return Response.redirect(url.toString(), 301);
         }
-        if (GAME_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
+        if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
         return env.ASSETS.fetch(request);
     },
 } satisfies ExportedHandler<Env>;

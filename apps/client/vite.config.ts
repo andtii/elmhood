@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import sigx from '@sigx/vite';
+import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -36,7 +37,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown()],
+    plugins: [sigx(), watchTown(), devNotes()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -64,4 +65,33 @@ function watchTown(): Plugin {
             server.watcher.on('unlink', onChange);
         },
     };
+}
+
+/**
+ * /notes in dev and preview: the same API the Worker's Durable Object answers on elmhood.com
+ * (packages/protocol/src/notes.ts), kept in a git-ignored file so notes survive a restart.
+ */
+function devNotes(): Plugin {
+    const file = fileURLToPath(new URL('./node_modules/.elmhood-notes.json', import.meta.url));
+    type Row = { note: Note; token: string };
+    const load = (): Row[] => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return []; } };
+    const store: NoteStore = {
+        all: async () => load(),
+        put: async (note, token) => writeFileSync(file, JSON.stringify([...load(), { note, token }])),
+        remove: async (id) => writeFileSync(file, JSON.stringify(load().filter((r) => r.note.id !== id))),
+    };
+    const limiter = new PostLimiter();
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        server.middlewares.use('/notes', (req, res) => {
+            let body = '';
+            req.on('data', (c) => { body += c; });
+            req.on('end', async () => {
+                const r = await handleNotes(new Request('http://dev/notes', { method: req.method, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body }), store, limiter, req.socket.remoteAddress ?? 'dev');
+                res.statusCode = r.status;
+                r.headers.forEach((v, k) => res.setHeader(k, v));
+                res.end(await r.text());
+            });
+        });
+    };
+    return { name: 'elmhood:dev-notes', configureServer: mw, configurePreviewServer: mw };
 }

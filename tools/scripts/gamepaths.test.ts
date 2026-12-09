@@ -19,7 +19,9 @@ test('every game server path is routed by the worker, wrangler and the Vite prox
   });
   assert.ok(p.server.includes('/ws') && p.server.includes('/health'), `server paths not found: ${p.server}`);
   assert.deepEqual(p.worker, p.server, 'deploy/cloudflare/src/worker.ts GAME_PATHS');
-  assert.deepEqual(p.wrangler, p.server, 'deploy/cloudflare/wrangler.jsonc assets.run_worker_first');
+  const all = [...p.server, ...p.workerOwn].sort();
+  assert.deepEqual(p.wrangler, all, 'deploy/cloudflare/wrangler.jsonc assets.run_worker_first');
+  // the Worker's own paths are answered in dev by a Vite middleware (apps/client/vite.config.ts), not proxied
   assert.deepEqual(p.vite, p.server, 'apps/client/vite.config.ts proxy');
 });
 

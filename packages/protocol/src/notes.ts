@@ -1,0 +1,170 @@
+// Sticky notes on a notice board (the waiting hall's idea wall): the `/notes` API, its limits,
+// and @mentions. Shared by the Worker that stores them (deploy/cloudflare, Durable Object storage),
+// the dev middleware (apps/client/vite.config.ts) and the client.
+
+export const NOTES_PATH = '/notes';
+
+export const NOTE = {
+    /** longest note text, in characters */
+    maxText: 280,
+    maxLines: 10,
+    maxAuthor: 20,
+    /** notes one board holds; a full board refuses new notes until one is taken down */
+    perBoard: 100,
+    /** one address may put up a note this often... */
+    minGapMs: 10_000,
+    /** ...and at most this many an hour */
+    perHour: 30,
+    maxMentions: 10,
+} as const;
+
+export const NOTE_COLOURS = ['#ffe873', '#ffb3c7', '#a8e6a1', '#9fd3ff', '#ffc98a', '#d9b8ff'] as const;
+
+export type Note = {
+    id: string;
+    /** which board (a tile's notes.ts names its boards) */
+    board: string;
+    text: string;
+    author: string;
+    colour: string;
+    /** place on the board, 0..1 from its left and bottom edge */
+    u: number;
+    v: number;
+    /** a slight twist, radians, so the wall looks hand-made */
+    tilt: number;
+    /** names mentioned with @, normalised (see mentionKey) */
+    mentions: string[];
+    /** ms since epoch */
+    at: number;
+};
+
+export type NotesReply = { now: number; notes: Note[] };
+/** POST /notes */
+export type NewNote = { board: string; text: string; author: string; colour: string; u: number; v: number; token: string };
+/** DELETE /notes: only the note's own author (the token their browser keeps) may take it down */
+export type TakeDown = { id: string; token: string };
+
+/** A name as mentions compare it: lower case, spaces as underscores. */
+export const mentionKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, '_');
+
+const MENTION = /(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_.-]{1,20})/gu;
+
+/** The @names in a text, normalised, each once, in order. */
+export function mentionsIn(text: string): string[] {
+    const out: string[] = [];
+    for (const m of text.matchAll(MENTION)) {
+        const k = mentionKey(m[2]!.replace(/[.-]+$/, ''));
+        if (k && !out.includes(k)) out.push(k);
+        if (out.length >= NOTE.maxMentions) break;
+    }
+    return out;
+}
+
+/** Splits text into plain runs and @mentions, for drawing them in another colour. */
+export function mentionRuns(text: string): { text: string; mention: boolean }[] {
+    const runs: { text: string; mention: boolean }[] = [];
+    let last = 0;
+    for (const m of text.matchAll(MENTION)) {
+        const start = m.index! + m[1]!.length;
+        if (start > last) runs.push({ text: text.slice(last, start), mention: false });
+        runs.push({ text: '@' + m[2], mention: true });
+        last = start + 1 + m[2]!.length;
+    }
+    if (last < text.length) runs.push({ text: text.slice(last), mention: false });
+    return runs;
+}
+
+/** Tidies a note's text: no control characters, at most maxLines lines and maxText characters. */
+export function cleanText(s: string): string {
+    const t = String(s ?? '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/[\u0000-\u0009\u000b-\u001f\u007f​-‏‪-‮⁦-⁩]/g, '')
+        .split('\n').map((l) => l.replace(/\s+$/, '')).slice(0, NOTE.maxLines).join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    return [...t].slice(0, NOTE.maxText).join('');
+}
+
+export const cleanAuthor = (s: string) =>
+    [...String(s ?? '').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim()].slice(0, NOTE.maxAuthor).join('') || 'Anonym';
+
+const clamp01 = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5);
+
+/** Checks a POST body. Returns the note to store, or the reason it is refused (Swedish, shown to the player). */
+export function makeNote(body: unknown, now: number, id: string, rand: () => number): Note | string {
+    const b = (body ?? {}) as Partial<NewNote>;
+    if (typeof b.board !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(b.board)) return 'Okänd anslagstavla.';
+    if (typeof b.token !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(b.token)) return 'Saknar nyckel.';
+    const text = cleanText(b.text ?? '');
+    if (!text) return 'Lappen är tom.';
+    const colour = (NOTE_COLOURS as readonly string[]).includes(b.colour as string) ? (b.colour as string) : NOTE_COLOURS[0];
+    return {
+        id, board: b.board, text, author: cleanAuthor(b.author ?? ''), colour,
+        u: clamp01(b.u), v: clamp01(b.v), tilt: Math.round((rand() - 0.5) * 0.16 * 1000) / 1000,
+        mentions: mentionsIn(text), at: now,
+    };
+}
+
+/** Where the notes live: Durable Object storage in production, a JSON file in dev. */
+export interface NoteStore {
+    /** every note, with the token of its author (never sent to clients) */
+    all(): Promise<{ note: Note; token: string }[]>;
+    put(note: Note, token: string): Promise<void>;
+    remove(id: string): Promise<void>;
+}
+
+/** Recent posts per address, for the rate limit (kept in memory: a restart forgets it, which is fine). */
+export class PostLimiter {
+    private seen = new Map<string, number[]>();
+    /** true if `who` may post now (and counts it) */
+    take(who: string, now: number): boolean {
+        const list = (this.seen.get(who) ?? []).filter((t) => now - t < 3_600_000);
+        if (list.length >= NOTE.perHour || (list.length && now - list[list.length - 1]! < NOTE.minGapMs)) {
+            this.seen.set(who, list);
+            return false;
+        }
+        list.push(now);
+        this.seen.set(who, list);
+        if (this.seen.size > 5000) for (const k of [...this.seen.keys()].slice(0, 1000)) this.seen.delete(k);
+        return true;
+    }
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+
+/**
+ * The whole `/notes` API: GET lists the notes, POST puts one up, DELETE takes one down (its author
+ * only). `who` is the caller's address, for the rate limit.
+ */
+export async function handleNotes(req: Request, store: NoteStore, limiter: PostLimiter, who: string, now = Date.now()): Promise<Response> {
+    if (req.method === 'GET') {
+        const notes = (await store.all()).map((x) => x.note).sort((a, b) => a.at - b.at);
+        return json({ now, notes } satisfies NotesReply);
+    }
+    if (req.method !== 'POST' && req.method !== 'DELETE') return json({ error: 'Fel metod.' }, 405);
+    const raw = await req.text();
+    if (raw.length > 4096) return json({ error: 'För stor.' }, 413);
+    let body: unknown;
+    try { body = JSON.parse(raw); } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
+
+    if (req.method === 'DELETE') {
+        const b = body as Partial<TakeDown>;
+        const mine = (await store.all()).find((x) => x.note.id === b.id);
+        if (!mine) return json({ error: 'Lappen finns inte.' }, 404);
+        if (typeof b.token !== 'string' || b.token !== mine.token) return json({ error: 'Bara den som satte upp lappen kan ta ner den.' }, 403);
+        await store.remove(mine.note.id);
+        return json({ ok: true });
+    }
+
+    const id = now.toString(36) + Math.random().toString(36).slice(2, 8);
+    const note = makeNote(body, now, id, Math.random);
+    if (typeof note === 'string') return json({ error: note }, 400);
+    const onBoard = (await store.all()).filter((x) => x.note.board === note.board).length;
+    if (onBoard >= NOTE.perBoard) return json({ error: 'Tavlan är full. Ta ner en gammal lapp först.' }, 409);
+    if (!limiter.take(who, now)) return json({ error: 'Vänta en stund innan nästa lapp.' }, 429);
+    await store.put(note, (body as NewNote).token);
+    return json({ note });
+}

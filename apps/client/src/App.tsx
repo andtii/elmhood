@@ -39,6 +39,8 @@ import { Voice } from './voice/Voice.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
+import { Halls } from './hall/Halls.tsx';
+import { HallHud } from './hall/HallHud.tsx';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -93,6 +95,7 @@ const Hud = component(() => () => (
         <FigureButton />
         <EmoteWheel />
         <VoicePanel />
+        <HallHud />
         <div class="credit">© OpenStreetMap contributors · Copernicus DEM</div>
     </div>
 ));
@@ -121,6 +124,7 @@ export const App = component((ctx) => {
                     <Commuters />
                     <Trains />
                     <Planes />
+                    <Halls />
                     <Buses />
                     <BusStops />
                     <Cars />
