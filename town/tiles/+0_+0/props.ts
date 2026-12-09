@@ -1,7 +1,9 @@
-// Street furniture for tile +0_+0, drawn by tile.tsx: plain geometry built once, at world
+// Street furniture for tile +0_+0, drawn by tile.tsx (flagpoles here, the other pieces in
+// furniture.ts): plain geometry built once, at world
 // coordinates, with the ground from heightAt.
 import { Color } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { aBoard, planter } from './furniture.ts';
 
 type HeightAt = (x: number, z: number) => number;
 
@@ -75,6 +77,24 @@ export function buildProps(heightAt: HeightAt) {
     for (const [v, kind] of [[-21.5, 'white'], [-14.5, 'sweden'], [14.5, 'sweden'], [21.5, 'white']] as const) {
         const [x, z] = framePoint(KH.cx, KH.cz, KH.angle, -35.5, v);
         flagpole(m, heightAt, x, z, kind, ex, ez);
+    }
+    // S:a Torggatan (w378370287), Harabas: three low concrete planters round the café terrace at
+    // the east end, two taller ones flanking the café window, and an A-board at the east corner
+    {
+        const H = { cx: 118.42, cz: -9.92, angle: 0.1713 };
+        const [dx, dz] = [Math.cos(H.angle), Math.sin(H.angle)];
+        for (const [u, v, s, h] of [[7.0, -6.1, 0.7, 0.5], [6.1, -6.1, 0.7, 0.5], [5.2, -6.1, 0.7, 0.5], [3.7, -5.0, 0.6, 0.7], [2.4, -5.0, 0.6, 0.7]] as const) {
+            const [x, z] = framePoint(H.cx, H.cz, H.angle, u, v);
+            planter(m, x, z, heightAt(x, z), dx, dz, s, h);
+        }
+        const [x, z] = framePoint(H.cx, H.cz, H.angle, 10.3, -6.8);
+        aBoard(m, x, z, heightAt(x, z), dz, -dx, new Color('#d9c9a6'));
+    }
+    // Norra Torggatan 3 (w378370302): Tidsbutiken's white A-board east of its shop windows
+    {
+        const N = { cx: 108.18, cz: -97.42, angle: 0.1674 };
+        const [x, z] = framePoint(N.cx, N.cz, N.angle, 8.4, 8.6);
+        aBoard(m, x, z, heightAt(x, z), -Math.sin(N.angle), Math.cos(N.angle), new Color('#ece9e1'));
     }
     return m.geometry();
 }
