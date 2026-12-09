@@ -1,8 +1,8 @@
 # The radio's content
 
 Everything the Elmhood radio plays is written down here: what to make in Suno, what the DJs say,
-the ads. The audio itself never goes into git (it lives in `data/radio/`, git-ignored, and later in
-the R2 bucket). How the radio works in the game: `docs/design/radio.md`.
+the ads, and the rendered DJ and ad clips (`voice/`, committed: about 45 KB each). Song audio never
+goes into git (it lives in `data/radio/songs/`, git-ignored, and later in the R2 bucket). How the radio works in the game: `docs/design/radio.md`.
 
 ```
 town/radio/
@@ -16,6 +16,8 @@ town/radio/
     talk/phrases.txt              the DJ's own words for the weather and greetings
   ads/
     parody/  promo/  real/        made-up ads, the game's own promos, paid spots later (ads/README.md)
+  voice/<station>/<key>.mp3       rendered speech, one file per clip, and index.json (what each was rendered from)
+  voice/ads/ad.<id>.mp3           rendered ads
 ```
 
 Stations: **Möckeln FM** 94,3 (dansband, schlager; DJ Tobbe), **Pendel 104** 104,0 (synthpop for
