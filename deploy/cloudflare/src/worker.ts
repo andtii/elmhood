@@ -6,7 +6,9 @@
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
 //   - /weather (SMHI's forecast for the radio's DJs) is answered by the Durable Object too, from a
 //     cache it fills at most every 30 minutes while someone asks (packages/protocol/src/weather.ts).
-//   - /radio/* (the radio's manifest and voice clips) are static assets of the client build.
+//   - /radio/* (the radio's manifest and voice clips) are static assets of the client build, except
+//     /radio/songs/*: the owner's songs, too big for git, from the R2 bucket `elmhood-radio`
+//     (set-up-radio.sh, `pnpm radio upload`), answered by the Worker itself with range requests.
 //   - /api/* (who is playing: POST /api/join) is answered by the Worker itself from D1 (players.ts).
 //     It signs join tokens with JOIN_KEY; the game server checks them with the same key, which the
 //     Durable Object hands to the container. Without the DB binding or the key, accounts are off:
@@ -43,6 +45,8 @@ interface Env {
     GUEST_LIMIT?: RateLimit;
     JOIN_LIMIT?: RateLimit;
     PROFILE_LIMIT?: RateLimit;
+    /** the radio's songs: the R2 bucket `elmhood-radio` (set-up-radio.sh) */
+    RADIO?: R2Bucket;
 }
 
 const PORT = 8080;
@@ -51,6 +55,35 @@ const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/
 const WORKER_PATHS = new Set(['/notes', '/weather']);
 /** answered by the Worker itself (accounts, D1) */
 const API_ROUTE = '/api/*';
+/** the radio's songs, answered by the Worker itself from R2 */
+const SONGS_ROUTE = '/radio/songs/*';
+/** a song's file name as `pnpm radio add` makes it: `<song id>-<content hash>.<ext>` */
+const SONG_FILE = /^[a-z0-9][a-z0-9-]{0,80}\.(mp3|m4a|ogg)$/;
+
+/** /radio/songs/<file> from R2, with range requests (media elements seek with them). The name
+ *  carries the file's hash, so a song never changes under its name: cached for a year. */
+async function song(request: Request, env: Env): Promise<Response> {
+    const name = new URL(request.url).pathname.slice(SONGS_ROUTE.length - 1);
+    if (!env.RADIO || !SONG_FILE.test(name) || (request.method !== 'GET' && request.method !== 'HEAD')) return new Response('Finns inte.', { status: 404 });
+    const obj = await env.RADIO.get(`songs/${name}`, { range: request.headers, onlyIf: request.headers });
+    if (!obj) return new Response('Finns inte.', { status: 404 });
+    const headers = new Headers();
+    obj.writeHttpMetadata(headers);
+    headers.set('etag', obj.httpEtag);
+    headers.set('accept-ranges', 'bytes');
+    headers.set('cache-control', 'public, max-age=31536000, immutable');
+    if (!('body' in obj)) return new Response(null, { status: 304, headers });   // If-None-Match matched
+    const r = obj.range as { offset?: number; length?: number; suffix?: number } | undefined;
+    if (r && request.headers.has('range')) {
+        const offset = r.suffix !== undefined ? obj.size - r.suffix : r.offset ?? 0;
+        const length = r.length ?? obj.size - offset;
+        headers.set('content-range', `bytes ${offset}-${offset + length - 1}/${obj.size}`);
+        headers.set('content-length', String(length));
+        return new Response(request.method === 'HEAD' ? null : obj.body, { status: 206, headers });
+    }
+    headers.set('content-length', String(obj.size));
+    return new Response(request.method === 'HEAD' ? null : obj.body, { headers });
+}
 
 /** Accounts need both the database and the key; without either, players join as before. */
 const accountsOn = (env: Env) => !!(env.DB && env.JOIN_KEY);
@@ -181,6 +214,7 @@ export default {
             return Response.redirect(url.toString(), 301);
         }
         if (url.pathname.startsWith(API_ROUTE.slice(0, -1))) return api(request, env);
+        if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env);
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
         return env.ASSETS.fetch(request);
     },

@@ -14,8 +14,9 @@ songs stream through `<audio>`. There are no beds yet, so a report's slot (as lo
 longest report) ends in a short silence, and with no songs a station plays its clock round after
 round as talk (a report at most every 10 minutes, ads at most 2 minutes an hour). Hours are filled
 with whatever still fits (songs are tried in the day's order), and the rest of the hour is silence
-until beds arrive. Song files are served in `pnpm dev` from `data/radio/songs/`; on elmhood.com
-they need R2 (or the build) first: see the questions.
+until beds arrive. Song files are served in `pnpm dev` from `data/radio/songs/`, and on elmhood.com
+by the Worker from the R2 bucket `elmhood-radio` once it exists (`deploy/cloudflare/set-up-radio.sh`,
+then `pnpm radio upload`).
 
 A handful of made-up local stations play original songs (written by the owner in Suno), with
 idents, DJ links and fake local ads between them, the way the radio in a GTA game does. You tune in
@@ -120,10 +121,12 @@ and **committed** in `town/radio/voice/`, so they are never paid for twice; the 
 them as static assets (well within Cloudflare's 25 MiB per file). **Songs** are larger and stay out
 of git:
 
-A Cloudflare **R2** bucket (`elmhood-radio`): free egress, 10 GB free (≈ 1 000 songs in both
-formats). The Worker answers `/radio/*` itself from an R2 binding (a `WORKER_PATHS` entry, like
-`/notes`), with `Range` support and `Cache-Control: public, max-age=31536000, immutable`, so the
-game server's container is never woken. In `pnpm dev` a Vite middleware serves `data/radio/`.
+A Cloudflare **R2** bucket (`elmhood-radio`, made once by `deploy/cloudflare/set-up-radio.sh`):
+free egress, 10 GB free (≈ 1 000 songs). `pnpm radio add` makes each song an mp3 at the radio's
+loudness named `<id>-<hash>.mp3`, `pnpm radio upload` puts it in the bucket, and the Worker answers
+`/radio/songs/*` itself from the binding `RADIO` (`SONGS_ROUTE` in `worker.ts`), with `Range` support
+and `Cache-Control: public, max-age=31536000, immutable` (a new mix is a new name), so the game
+server's container is never woken. In `pnpm dev` a Vite middleware serves `data/radio/songs/`.
 
 ## Programming: what is on air at time t
 
