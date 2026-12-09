@@ -13,7 +13,7 @@ import { tileBounds, parseTileId } from '@elmhood/protocol';
 import { tileData } from '../../world/tileIndex.ts';
 import { heightAt } from '../../world/terrain.ts';
 import { onTick, alpha, stats } from '../loop.ts';
-import { debug } from '../debug.ts';
+import { debug, PROBE } from '../debug.ts';
 import { KINDS, propGeometry, type PropKind } from './kinds.ts';
 import { spawnsFor, type Spawn } from './spawn.ts';
 import { props, addProp, removeProp, afterStep, createProp, hooks, type Prop } from './registry.ts';
@@ -92,7 +92,7 @@ export const Props = component((ctx) => {
         if (world) world.removeRigidBody(p.body);
     };
 
-    if (import.meta.env.DEV) debug.props = () => [...props.values()].map((p) => ({ id: p.id, kind: p.kind, x: p.curr[0], y: p.curr[1], z: p.curr[2], awake: !p.body.isSleeping(), owner: p.net.owner, remote: p.body.isKinematic() }));
+    if (PROBE) debug.props = () => [...props.values()].map((p) => ({ id: p.id, kind: p.kind, x: p.curr[0], y: p.curr[1], z: p.curr[2], awake: !p.body.isSleeping(), owner: p.net.owner, remote: p.body.isKinematic() }));
 
     let scanIn = 0;
     const off = onTick('post', (dt, world) => {

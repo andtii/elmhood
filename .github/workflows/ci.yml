@@ -71,15 +71,58 @@ jobs:
       - run: velt test
         working-directory: server
 
+  # The built client and the server played in headless Chromium (tools/scripts/browser-check.ts):
+  # it loads, walks, bumps into trees, lamps, walls and players, carries a prop, sees the cars.
+  browser:
+    name: browser check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.velt
+          key: velt-${{ runner.os }}-${{ env.VELT_VERSION }}
+      - name: Install Velt
+        run: |
+          if [ ! -x "$HOME/.velt/bin/velt" ]; then
+            curl -fsSL "https://github.com/velt-lang/velt/releases/download/v$VELT_VERSION/get-velt.sh" \
+              | sh -s -- --version "$VELT_VERSION" --no-modify-path
+          fi
+          echo "$HOME/.velt/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # the headless shell is all the check uses; --with-deps installs its system libraries
+      - run: pnpm exec playwright-core install --with-deps --only-shell chromium
+      - run: pnpm check:browser
+      - name: Upload screenshots and console logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-check
+          path: browser-check-out/
+          retention-days: 14
+
   # The one check main's ruleset requires: green only when every job above passed (or was skipped).
   ok:
     name: ok
     if: always()
-    needs: [scope, test, server]
+    needs: [scope, test, server, browser]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo 'scope=${{ needs.scope.result }} test=${{ needs.test.result }} server=${{ needs.server.result }}'
+          echo 'scope=${{ needs.scope.result }} test=${{ needs.test.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
           case "${{ join(needs.*.result, ' ') }}" in
             *failure*|*cancelled*) exit 1 ;;
           esac

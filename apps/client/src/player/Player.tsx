@@ -24,6 +24,7 @@ import { makeGlow } from '../games/glow.ts';
 import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
+import { PROBE } from '../physics/debug.ts';
 import { touchProp, type Prop } from '../physics/props/registry.ts';
 import { hands } from '../physics/props/hands.ts';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
@@ -127,10 +128,9 @@ export const Player = component((ctx) => {
         intent.jump = false;
     };
     const offTick = onTick('post', tick);
-    if (import.meta.env.DEV) {
-        debug.player = () => body && ({ p: body.collider.translation(), motor: body.motor, riding: !!body.riding, curr: body.curr });
-        debug.place = (x, y, z) => body?.place(x, y, z);
-    }
+    // read by the dev checks and, with ?probe=1, the browser check (src/probe.ts)
+    if (PROBE) debug.player = () => body && ({ p: body.collider.translation(), motor: body.motor, riding: !!body.riding, curr: body.curr });
+    if (import.meta.env.DEV) debug.place = (x, y, z) => body?.place(x, y, z);
 
     useFrame((_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);

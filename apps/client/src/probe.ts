@@ -1,0 +1,49 @@
+// Read-only hooks for the in-browser check (tools/scripts/browser-check.ts, `pnpm check:browser`).
+// Exposed as `window.__elmhood` only with `?probe=1` in the URL (and in `pnpm dev`), so the built
+// client the check loads is the one that deploys. Nothing here changes the game: every hook reads.
+//
+//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, carry, fps
+//   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
+//   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
+//   __elmhood.serverNow()    the server clock (ms)
+//   __elmhood.cars(t?)       every known car at server time t (default now): [id, x, z, yaw, v],
+//                            and carsHeard(): server time of the newest car message handled
+//   __elmhood.props()        loose props: id, kind, x, y, z, owner (0: nobody), remote
+//   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
+import { hud, me, travel } from './state.ts';
+import { clientId, remotes } from './net/net.ts';
+import { serverNow } from './trains/timetable.ts';
+import { traffic } from './traffic/store.ts';
+import { debug, stats } from './physics/loop.ts';
+import { PROBE } from './physics/debug.ts';
+import type { CarPose } from '@elmhood/traffic';
+
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
+export function installProbe() {
+    if (!PROBE) return;
+    const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
+    (window as unknown as { __elmhood: unknown }).__elmhood = {
+        state: () => ({
+            joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
+            tilesLoaded: hud.tilesLoaded, arrived: travel.arrived && !travel.target, carry: hud.carry, fps: hud.fps,
+        }),
+        player: () => {
+            const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;
+            return p ? { x: r3(p.p.x), y: r3(p.p.y), z: r3(p.p.z), yaw: r3(me.yaw) } : null;
+        },
+        peers: () => [...remotes].filter(([, r]) => r.kind === 'player' && r.samples.length)
+            .map(([id, r]) => { const e = r.samples[r.samples.length - 1].e; return [id, r3(e.x), r3(e.y), r3(e.z)]; }),
+        serverNow,
+        cars: (t?: number) => {
+            const view = traffic.view;
+            const out: number[][] = [];
+            if (!view) return out;
+            for (const id of view.cars.keys()) if (view.exact(id, t ?? serverNow(), pose)) out.push([id, pose.x, pose.z, pose.yaw, pose.v]);
+            return out;
+        },
+        carsHeard: () => traffic.lastT,
+        props: () => debug.props?.() ?? [],
+        physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
+    };
+}

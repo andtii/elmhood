@@ -1,0 +1,425 @@
+// In-browser check of the game as it deploys: builds the client (`pnpm build`) and the Velt
+// server, serves the built client with `vite preview` (which forwards /ws and /trains to the
+// server), and plays it in headless Chromium (playwright-core's, software WebGL):
+//
+//   1. load      the page loads and joins: no uncaught errors, no console errors (except the
+//                allow-list below), a WebGL canvas that draws a picture; frame time is reported
+//   2. walk      W walks the player forward
+//   3. solid     the player can't walk through a town tree, a street lamp or a building wall
+//                (picked from the station tile by browser-targets.ts)
+//   4. players   a second page joins: each sees the other where the other is, and one can't
+//                walk through the other
+//   5. props     one picks up a ball, cone or crate (R) and throws it: the other sees it carried,
+//                thrown, and where it lands
+//   6. cars      both see the server's cars at the same places at the same server time
+//
+// On a failure each page's screenshot and console log go to the output folder.
+//
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...] [--out <dir>] [--slow <k>] [--keep]
+//
+// --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
+//
+// Ports: the client on 6180 + slot, the server on 9080 + slot (slot from .worktree.json, 0 in
+// the main checkout and CI), so it never meets this checkout's `pnpm dev` / `pnpm server`.
+// The page hooks it reads are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
+import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import type { Browser, BrowserContext, Page } from 'playwright-core';
+import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+import { openLine, pickRuns, wallDist, yawTo, type Run, type TileLike, type XZ } from './browser-targets.ts';
+
+const ROOT = resolve(import.meta.dirname, '..', '..');
+const argv = process.argv.slice(2);
+const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+const wf = join(ROOT, WORKTREE_FILE);
+const slot = ((existsSync(wf) && parseWorktreeInfo(readFileSync(wf, 'utf8'))) || portsFor(0)).slot;
+const CLIENT_PORT = Number(process.env.ELMHOOD_CHECK_CLIENT_PORT ?? 6180 + slot);
+const SERVER_PORT = Number(process.env.ELMHOOD_CHECK_SERVER_PORT ?? 9080 + slot);
+const CLIENT = `http://127.0.0.1:${CLIENT_PORT}`;
+const OUT = resolve(opt('--out') ?? join(ROOT, 'browser-check-out'));
+const ONLY = opt('--only')?.split(',');
+const SLOW = Number(opt('--slow') ?? 1);
+const want = (name: string) => !ONLY || ONLY.includes(name);
+/** The station square, where new players start (apps/client/src/state.ts HOME). */
+const HOME: XZ = [74, -60];
+
+// Console errors that are not the game's fault, each with why it is allowed. Matched against
+// the message text; keep this list short and explain every entry.
+const ALLOWED: { re: RegExp; why: string }[] = [
+    // software WebGL (SwiftShader) on a runner without a GPU: Chromium reports slow readbacks
+    { re: /GPU stall due to ReadPixels/, why: 'SwiftShader performance note, not an error' },
+    { re: /WebGL: too many errors|GL_INVALID_OPERATION.*ReadPixels/, why: 'SwiftShader readback warning' },
+];
+
+const t0 = Date.now();
+const since = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`;
+const log = (s: string) => console.log(`[${since()}] ${s}`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Result = { name: string; ok: boolean; msg: string };
+const results: Result[] = [];
+function report(name: string, ok: boolean, msg: string) {
+    results.push({ name, ok, msg });
+    log(`${ok ? 'OK  ' : 'FAIL'} ${name}: ${msg}`);
+}
+
+/** Wait until `fn` returns a truthy value (checked every `every` ms), or throw `what` after `ms`. */
+async function until<T>(what: string, ms: number, fn: () => Promise<T> | T, every = 250): Promise<NonNullable<T>> {
+    ms *= SLOW;
+    const end = Date.now() + ms;
+    let last: unknown;
+    for (;;) {
+        try { const v = await fn(); if (v) return v as NonNullable<T>; } catch (e) { last = e; }
+        if (Date.now() > end) throw new Error(`timed out after ${ms / 1000} s waiting for ${what}${last ? ` (last error: ${String(last).slice(0, 300)})` : ''}`);
+        await sleep(every);
+    }
+}
+
+// ---------------------------------------------------------------- processes
+
+const procs: ChildProcess[] = [];
+function start(name: string, cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess {
+    // its own process group, so stopping it stops everything it started (pnpm -> vite)
+    const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+    const lines: string[] = [];
+    const keep = (b: Buffer) => { for (const l of b.toString().split('\n')) if (l.trim()) { lines.push(l); if (lines.length > 200) lines.shift(); } };
+    p.stdout!.on('data', keep); p.stderr!.on('data', keep);
+    p.on('exit', (code, sig) => { if (!stopping) log(`${name} exited (${code ?? sig}); its last lines:\n  ${lines.slice(-20).join('\n  ')}`); });
+    procs.push(p);
+    writeLog.push(() => writeFileSync(join(OUT, `${name}.log`), lines.join('\n') + '\n'));
+    return p;
+}
+let stopping = false;
+const writeLog: (() => void)[] = [];
+function stopAll() {
+    stopping = true;
+    for (const p of procs) {
+        if (p.exitCode != null || p.pid == null) continue;
+        try {
+            if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' });
+            else process.kill(-p.pid, 'SIGTERM');
+        } catch { /* gone */ }
+    }
+}
+
+async function serve() {
+    if (!argv.includes('--no-build')) {
+        log('building the client (pnpm build) and the server (velt build)');
+        execFileSync('pnpm', ['build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
+        execFileSync('velt', ['build'], { cwd: join(ROOT, 'server'), stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
+    }
+    const bin = join(ROOT, 'server', 'target', 'velt', process.platform === 'win32' ? 'elmhood-server.exe' : 'elmhood-server');
+    if (!existsSync(bin)) throw new Error(`no server binary at ${bin} (run without --no-build)`);
+    // the rush hour all day, so there are cars whatever the time
+    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100'], join(ROOT, 'server'));
+    start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT,
+        { ELMHOOD_SERVER_PORT: String(SERVER_PORT) });
+    await until(`the server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 300);
+    await until(`the client on ${CLIENT}`, 60000, async () => (await fetch(CLIENT)).ok, 300);
+    log(`server :${SERVER_PORT}, client ${CLIENT}`);
+}
+
+// ---------------------------------------------------------------- pages
+
+type Player = { x: number; y: number; z: number; yaw: number };
+type Probe = {
+    state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; arrived: boolean; carry: string; fps: number };
+    player(): Player | null;
+    peers(): [number, number, number, number][];
+    serverNow(): number;
+    cars(t?: number): [number, number, number, number, number][];
+    carsHeard(): number;
+    props(): { id: number; kind: string; x: number; y: number; z: number; owner: number; remote: boolean }[];
+    physics(): { tickMs: number; ticks: number; bodies: number };
+};
+type P = { name: string; ctx: BrowserContext; page: Page; console: string[]; errors: string[] };
+
+async function newPage(browser: Browser, name: string): Promise<P> {
+    const ctx = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
+    // a returning player: named, with a figure (no creator), and no saved position
+    await ctx.addInitScript((n: string) => {
+        localStorage.setItem('elmhood:name', n);
+        localStorage.setItem('elmhood:look', '{}');
+        localStorage.removeItem('elmhood:pos');
+    }, name);
+    const page = await ctx.newPage();
+    const p: P = { name, ctx, page, console: [], errors: [] };
+    page.on('console', (m) => {
+        const line = `[${since()}] ${m.type()}: ${m.text()}`;
+        p.console.push(line);
+        if (m.type() === 'error' && !ALLOWED.some((a) => a.re.test(m.text()))) p.errors.push(`console error: ${m.text()}`);
+    });
+    page.on('pageerror', (e) => { p.console.push(`[${since()}] uncaught: ${e.stack ?? e.message}`); p.errors.push(`uncaught: ${e.message}`); });
+    page.on('response', (r) => { if (r.status() >= 400) p.errors.push(`HTTP ${r.status()} ${r.url()}`); });
+    page.on('crash', () => p.errors.push('the page crashed'));
+    return p;
+}
+
+const probe = <T>(p: P, fn: (e: Probe, arg: unknown) => T, arg?: unknown): Promise<T> =>
+    p.page.evaluate(([src, a]) => {
+        const e = (window as unknown as { __elmhood?: Probe }).__elmhood;
+        if (!e) throw new Error('window.__elmhood is missing (is ?probe=1 handled? apps/client/src/probe.ts)');
+        return (0, eval)(`(${src})`)(e, a);
+    }, [fn.toString(), arg] as const) as Promise<T>;
+
+/** Open the game at (x, z) facing `yaw`, join, and wait until the player stands there. */
+async function enter(p: P, at: XZ, yaw: number) {
+    const q = new URLSearchParams({ probe: '1', deer: 'calm', pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
+    await p.page.goto(`${CLIENT}/?${q}`);
+    await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
+    await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, () => probe(p, (e, a) => {
+        const s = e.state(), me = e.player(), [x, z] = a as XZ;
+        return s.connected && s.id >= 0 && s.arrived && me && Math.hypot(me.x - x, me.z - z) < 1.5;
+    }, at), 500);
+    // let it settle on the ground (a few physics ticks)
+    const ticks = await probe(p, (e) => e.physics().ticks);
+    await until(`${p.name}'s physics to tick`, 60000, () => probe(p, (e, n) => e.physics().ticks > (n as number) + 30, ticks));
+}
+
+/** Hold W until the player stops (no progress for 1.5 s after moving) or `ms` pass; the track. */
+async function walk(p: P, ms = 20000): Promise<Player[]> {
+    await p.page.keyboard.down('KeyW');
+    try {
+        return await p.page.evaluate((limit) => new Promise<Player[]>((done) => {
+            const e = (window as unknown as { __elmhood: Probe }).__elmhood;
+            const track: Player[] = [];
+            const t0 = performance.now();
+            let still = t0, ref = e.player();
+            const f = () => {
+                const me = e.player(), t = performance.now();
+                if (me) track.push(me);
+                if (me && ref && Math.hypot(me.x - ref.x, me.z - ref.z) > 0.05) { ref = me; still = t; }
+                if (t - t0 > limit || (track.length > 5 && t - still > 1500)) done(track);
+                else requestAnimationFrame(f);
+            };
+            requestAnimationFrame(f);
+        }), ms);
+    } finally {
+        await p.page.keyboard.up('KeyW');
+    }
+}
+
+/** Frame times over `ms`: median and 95th percentile, and the physics tick. */
+const frameTimes = (p: P, ms: number) => p.page.evaluate((limit) => new Promise<{ frames: number; median: number; p95: number }>((done) => {
+    const ts: number[] = [];
+    const t0 = performance.now();
+    const f = (t: number) => { ts.push(t); if (t - t0 < limit) requestAnimationFrame(f); else {
+        const d = ts.slice(1).map((v, i) => v - ts[i]).sort((a, b) => a - b);
+        done({ frames: d.length, median: d[d.length >> 1] ?? NaN, p95: d[Math.floor(d.length * 0.95)] ?? NaN });
+    } };
+    requestAnimationFrame(f);
+}), ms);
+
+/** Does the page show a picture? Spread of brightness and number of distinct colours in a screenshot. */
+async function picture(p: P): Promise<{ spread: number; colours: number }> {
+    const png = await p.page.screenshot({ type: 'png' });
+    return p.page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d')!;
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, img.width, img.height).data;
+        let s = 0, s2 = 0, n = 0;
+        const seen = new Set<number>();
+        for (let i = 0; i < d.length; i += 16) {
+            const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            s += l; s2 += l * l; n++;
+            seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
+        }
+        return { spread: Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)), colours: seen.size };
+    }, png.toString('base64'));
+}
+
+// ---------------------------------------------------------------- checks
+
+const tile = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike;
+const runs = pickRuns(tile, HOME);
+
+async function checkLoad(a: P, at: Run) {
+    await enter(a, at.from, at.yaw);
+    const canvas = await a.page.locator('canvas').count();
+    const webgl = await a.page.evaluate(() => {
+        const c = document.querySelector('canvas');
+        return !!c && !!(c.getContext('webgl2') ?? c.getContext('webgl'));
+    });
+    // a few seconds for the scene to stream in, then the picture and the frame time
+    await sleep(3000);
+    const pic = await picture(a);
+    const ft = await frameTimes(a, 3000);
+    const s = await probe(a, (e) => ({ ...e.state(), physics: e.physics() }));
+    const ok = canvas === 1 && webgl && pic.spread > 8 && pic.colours > 24;
+    report('load', ok, `${canvas} canvas, WebGL ${webgl ? 'yes' : 'NO'}, picture: brightness spread ${pic.spread.toFixed(1)} (>8), ${pic.colours} colours (>24); `
+        + `${s.tilesLoaded} tiles; frames (software WebGL, not gated): median ${ft.median.toFixed(1)} ms, p95 ${ft.p95.toFixed(1)} ms over ${ft.frames} frames; physics tick ${s.physics.tickMs.toFixed(2)} ms, ${s.physics.bodies} bodies`);
+}
+
+/** Walk straight at a tree, lamp or wall: the player must reach it and stay outside it. */
+async function checkSolid(a: P, run: Run, joined: boolean, walkCheck: boolean) {
+    if (!joined) await enter(a, run.from, run.yaw);
+    const start = await probe(a, (e) => e.player());
+    const track = await walk(a);
+    const end = track[track.length - 1] ?? start!;
+    const moved = Math.hypot(end.x - start!.x, end.z - start!.z);
+    if (walkCheck) report('walk', moved > 1.5, `W walked the player ${moved.toFixed(2)} m in ${track.length} frames (from ${start!.x.toFixed(1)}, ${start!.z.toFixed(1)})`);
+    let closest = Infinity, through = false;
+    for (const q of track) {
+        const d = run.building
+            ? wallDist(tile.buildings.find((b) => b.id === run.building)!, q.x, q.z)
+            : Math.hypot(q.x - run.at[0], q.z - run.at[1]);
+        closest = Math.min(closest, d);
+        if (run.building && d === 0) through = true;
+    }
+    // the capsule is 0.3 m: its centre stays at least that far from a wall; a trunk or lamp pole
+    // is at least 0.1 m, so the centre stays at least 0.35 m from the middle of one
+    const min = run.building ? 0.2 : 0.35, touch = run.building ? 0.7 : 1.4;
+    const ok = !through && closest > min && closest < touch;
+    const why = through || closest <= min ? ' (walked into it)' : closest >= touch ? ' (stopped short: something else is in the way, or the player did not walk)' : '';
+    report('solid', ok, `${run.what}: walked from 3 m away, closest ${closest.toFixed(2)} m (must stay in ${min}..${touch})${why}`);
+}
+
+async function checkPlayers(a: P, b: P) {
+    const line = openLine(tile, HOME)!;
+    // A stands at the end of an open line, B comes from its start
+    await enter(a, line.at, line.yaw);
+    await enter(b, line.from, line.yaw);
+    const ids = await Promise.all([a, b].map((p) => probe(p, (e) => e.state().id)));
+    // each sees the other within 1 m of where the other is
+    const seen = await until('both pages to see each other', 30000, async () => {
+        const [pa, pb] = await Promise.all([probe(a, (e) => e.player()), probe(b, (e) => e.player())]);
+        const [qa, qb] = await Promise.all([probe(a, (e) => e.peers()), probe(b, (e) => e.peers())]);
+        const bOnA = qa.find((q) => q[0] === ids[1]), aOnB = qb.find((q) => q[0] === ids[0]);
+        if (!bOnA || !aOnB || !pa || !pb) return null;
+        const da = Math.hypot(bOnA[1] - pb.x, bOnA[3] - pb.z), db = Math.hypot(aOnB[1] - pa.x, aOnB[3] - pa.z);
+        return da < 1 && db < 1 ? { da, db } : null;
+    }).catch((e) => { report('players', false, String(e.message)); return null; });
+    if (!seen) return;
+    report('players', true, `each page sees the other where it is (A shows B ${seen.da.toFixed(2)} m off, B shows A ${seen.db.toFixed(2)} m off)`);
+    // B walks straight at A, who stands still
+    const pa = (await probe(a, (e) => e.player()))!;
+    const track = await walk(b, 15000);
+    let closest = Infinity;
+    for (const q of track) closest = Math.min(closest, Math.hypot(q.x - pa.x, q.z - pa.z));
+    const pa2 = (await probe(a, (e) => e.player()))!;
+    const ok = closest > 0.4 && closest < 1.2;
+    report('players', ok, `B walked into A: closest ${closest.toFixed(2)} m centre to centre (two 0.3 m capsules: must stay in 0.4..1.2)${closest <= 0.4 ? ' (walked through)' : ''}; A was shoved ${Math.hypot(pa2.x - pa.x, pa2.z - pa.z).toFixed(2)} m`);
+}
+
+async function checkProps(a: P, b: P) {
+    // the carriable prop nearest the station square that A has spawned
+    const list = await probe(a, (e) => e.props());
+    const kinds = ['ball', 'cone', 'crate'];
+    const cands = list.filter((q) => kinds.includes(q.kind) && q.owner === 0)
+        .sort((p, q) => Math.hypot(p.x - HOME[0], p.z - HOME[1]) - Math.hypot(q.x - HOME[0], q.z - HOME[1]));
+    if (!cands.length) { report('props', false, `no ball, cone or crate among A's ${list.length} props`); return; }
+    const prop = cands[0];
+    // A stands 1.2 m from it, facing it; B 6 m away, watching
+    const dir: XZ = [HOME[0] - prop.x, HOME[1] - prop.z];
+    const l = Math.hypot(dir[0], dir[1]) || 1;
+    const from: XZ = [prop.x + (dir[0] / l) * 1.2, prop.z + (dir[1] / l) * 1.2];
+    const watch: XZ = [prop.x + (dir[0] / l) * 6, prop.z + (dir[1] / l) * 6];
+    await Promise.all([enter(a, from, yawTo(from, [prop.x, prop.z])), enter(b, watch, yawTo(watch, [prop.x, prop.z]))]);
+    const idA = await probe(a, (e) => e.state().id);
+    const what = `the ${prop.kind} ${prop.id} at ${prop.x.toFixed(1)}, ${prop.z.toFixed(1)}`;
+    try {
+        await a.page.keyboard.press('KeyR', { delay: 100 });
+        await until(`A to hold ${what}`, 10000, () => probe(a, (e) => e.state().carry === 'held'));
+        const held = await until(`B to see A carry ${what}`, 15000, async () => {
+            const [me, q] = await Promise.all([probe(a, (e) => e.player()), probe(b, (e, id) => e.props().find((p) => p.id === id), prop.id)]);
+            return me && q && q.owner === idA && q.remote && Math.hypot(q.x - me.x, q.z - me.z) < 1.5 ? q : null;
+        });
+        await a.page.keyboard.press('KeyR', { delay: 100 });
+        await until('A to throw it', 10000, () => probe(a, (e) => e.state().carry !== 'held'));
+        // B sees it fly off and land where A has it
+        const landed = await until(`B to see ${what} land where A has it`, 20000, async () => {
+            const [qa, qb] = await Promise.all([a, b].map((p) => probe(p, (e, id) => e.props().find((q) => q.id === id), prop.id)));
+            if (!qa || !qb) return null;
+            const flew = Math.hypot(qb.x - held.x, qb.z - held.z), apart = Math.hypot(qa.x - qb.x, qa.y - qb.y, qa.z - qb.z);
+            return flew > 1.5 && apart < 0.5 ? { flew, apart } : null;
+        }, 500);
+        report('props', true, `A picked up ${what} (R), B saw it carried, A threw it: B saw it land ${landed.flew.toFixed(1)} m away, ${landed.apart.toFixed(2)} m from where A has it`);
+    } catch (e) {
+        report('props', false, `${what}: ${(e as Error).message}`);
+    }
+}
+
+async function checkCars(a: P, b: P) {
+    try {
+        await until('cars on both pages', 60000, async () => (await Promise.all([a, b].map((p) => probe(p, (e) => e.cars().length)))).every((n) => n > 0), 1000);
+        // ask both where every car is at the same server time, once both have heard the same messages
+        let shared = 0, worst = 0, samples = 0;
+        for (let i = 0; i < 40 && samples < 10; i++) {
+            await sleep(250);
+            const T = (await probe(a, (e) => e.serverNow())) + 200;
+            const [sa, sb] = await Promise.all([a, b].map((p) => probe(p, (e, t) => [e.carsHeard(), e.cars(t as number)] as const, T)));
+            if (sa[0] !== sb[0]) continue; // one is still handling the newest message
+            samples++;
+            const mb = new Map(sb[1].map((c) => [c[0], c]));
+            for (const c of sa[1]) {
+                const o = mb.get(c[0]);
+                if (!o) continue;
+                shared++;
+                worst = Math.max(worst, Math.hypot(c[1] - o[1], c[2] - o[2]));
+            }
+        }
+        const ok = shared > 0 && worst < 0.05;
+        report('cars', ok, `${shared} car positions compared in ${samples} samples at the same server time, worst difference ${worst.toFixed(4)} m (must be < 0.05)${shared === 0 ? ' (no car seen by both)' : ''}`);
+    } catch (e) {
+        report('cars', false, (e as Error).message);
+    }
+}
+
+// ---------------------------------------------------------------- main
+
+mkdirSync(OUT, { recursive: true });
+const pages: P[] = [];
+let browser: Browser | null = null;
+const watchdog = setTimeout(() => { log('browser-check: timed out after 10 minutes'); finish(2); }, 600000);
+let finishing = false;
+async function finish(code: number) {
+    if (finishing) return;
+    finishing = true;
+    clearTimeout(watchdog);
+    const failed = code !== 0 || results.some((r) => !r.ok) || pages.some((p) => p.errors.length);
+    for (const p of pages) {
+        writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
+        if (failed) await p.page.screenshot({ path: join(OUT, `${p.name}.png`) }).catch(() => {});
+    }
+    for (const w of writeLog) { try { w(); } catch { /* best effort */ } }
+    if (!argv.includes('--keep')) { await browser?.close().catch(() => {}); stopAll(); }
+    log(failed ? `browser-check FAILED; screenshots and console logs in ${OUT}` : 'browser-check: all OK');
+    process.exit(failed ? 1 : code);
+}
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => finish(130));
+
+try {
+    for (const k of ['tree', 'lamp', 'wall'] as const) if (!runs[k]) throw new Error(`browser-targets found no clear run at a ${k} in tile +0_+0`);
+    await serve();
+    const { chromium } = await import('playwright-core');
+    browser = await chromium.launch({
+        headless: !argv.includes('--headed'),
+        executablePath: opt('--chromium'),
+        // no GPU on CI runners: software WebGL, the same locally so the runs compare
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    });
+    const a = await newPage(browser, 'ann'); pages.push(a);
+    let joined = false;
+    if (want('load')) { await checkLoad(a, runs.tree!); joined = true; }
+    if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, joined, true);
+    if (want('solid')) { await checkSolid(a, runs.lamp!, false, false); await checkSolid(a, runs.wall!, false, false); }
+    if (want('players') || want('props') || want('cars')) {
+        const b = await newPage(browser, 'bo'); pages.push(b);
+        if (want('players')) await checkPlayers(a, b);
+        if (want('props')) await checkProps(a, b);
+        if (want('cars')) {
+            if (!want('players') && !want('props')) await Promise.all([enter(a, HOME, 1.5), enter(b, [HOME[0] + 3, HOME[1]], 1.5)]);
+            await checkCars(a, b);
+        }
+    }
+    for (const p of pages) for (const e of p.errors) report('errors', false, `${p.name}: ${e}`);
+    if (!pages.some((p) => p.errors.length)) report('errors', true, `no uncaught errors or console errors on ${pages.length} page(s) (allowed: ${ALLOWED.map((x) => x.why).join('; ')})`);
+    await finish(0);
+} catch (e) {
+    report('run', false, (e as Error).stack ?? String(e));
+    await finish(1);
+}
