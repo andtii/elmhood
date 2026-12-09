@@ -251,3 +251,7 @@ two each, commuters one, within 30 m; the crowd maths only for those within 3 m.
   player walks up to the wall, the grip slips when the player is carried off, the hands let go
   when someone else takes the prop, when flying and when its tile unloads; bins can't be
   picked up).
+- In a real browser, on every pull request: the `browser check` CI job (`pnpm check:browser`,
+  AGENTS.md section 17) plays the built game in headless Chromium: the player stops at a town
+  tree, a street lamp, a building wall and another player, and a prop carried and thrown on one
+  page shows on the other.
