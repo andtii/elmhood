@@ -1,0 +1,33 @@
+# Möckeln FM 94,3 — DJ Tobbe: station IDs and song-independent chatter.
+# One clip per line: key | text. Fast, cheerful, a bit silly Smålander.
+# Links never state the time, temperature, weather, date or a song: other clips do that.
+
+ident.01 | [excited] Möckeln FM, nittiofyra komma tre! Lördagskväll året runt!
+ident.02 | Du lyssnar på Möckeln FM, med Tobbe! Tvåsteg dygnet runt.
+ident.03 | Möckeln FM. Hela Småland dansar, och resten av Sverige får vänta.
+ident.04 | Nittiofyra komma tre, Möckeln FM, radion vid sjön!
+ident.05 | [cheerful] Möckeln FM! Ett steg fram, ett steg bak, och skruva upp!
+ident.06 | Det här är Möckeln FM från Älmhult, med lite för mycket dragspel. Alltså precis lagom.
+ident.07 | Tobbe här, på Möckeln FM, nittiofyra komma tre!
+ident.08 | Möckeln FM. Alla låtar blir tryckare om man håller om varandra länge nog.
+
+link.01 | [excited] Hallå hallå, Tobbe här på Möckeln FM! Ni som står uppe på gångbron just nu och tittar ner på tågen: vinka! Lokföraren ser er. Han vinkar inte tillbaka, han har ju ett tåg att köra, men inombords, där vinkar han. Det vet jag.
+link.02 | Har ni varit inne i vänthallen på stationen? Där sitter idéväggen, full med lappar. Folk önskar sig allt möjligt. Nån vill ha en badplats, nån vill ha fler rådjur. Jag har satt upp en lapp själv: mer dragspel, överallt. [laughs] Gå in och skriv din egen, det kostar ingenting!
+link.03 | Vet ni vad som händer i stan? Inte jag heller! Men det vet den stora skärmen på Stortorget. Gå fram till den, så ser ni allt som är på gång i Älmhult. Och står det inte tvåsteg nånstans, då får ni ringa och klaga. Inte till mig, jag är upptagen.
+link.04 | Jag gick till studion häromdagen, och mitt på gatan stod ett rådjur och tittade på mig. Jag tittade tillbaka. Ingen av oss sa nånting. Sen skuttade det iväg. Det är det närmaste en dejt jag har kommit på länge. [laughs] Gå lite lugnt därute, så får ni se dom också.
+link.05 | Ett litet tips från Tobbe: ser ni vildsvin som bökar i gräset i parken, gå inte fram och klappa dom. Dom är inte intresserade. Jag har försökt. Dom har inget öra för tvåsteg heller. Men kultingarna, de små ljusbruna, dom är så söta att man vill sjunga för dom.
+link.06 | Kaniner! Har ni sett kaninerna på gräsmattorna? Dom sitter och mumsar, och så fort man kommer nära, hopp hopp, iväg. Precis som jag på dansbanan när jag var sexton. Fast jag hoppade åt fel håll, rakt in i en bänk. [laughs] Hälsningar till alla kaniner i Älmhult!
+link.07 | Kajorna i träden har en egen radiostation, det är jag helt övertygad om. Dom sitter där och pratar och pratar, och plötsligt flyger hela gänget till nästa träd. Precis som ett dansband på turné. Jag hoppas bara att dom lyssnar på oss mellan spelningarna.
+link.08 | En hälsning till er som går över Stortorget just nu! Jag ser er inte, men jag känner det. Ni går lite i takt, va? Ett, två, ett, två. Ta en sväng runt torget och dansa lite på vägen. Ingen tittar. Eller, alla tittar, men dom är bara avundsjuka.
+link.09 | Har ni gått vilse i Älmhult? Ingen fara! Öppna kartan, så ser ni hela stan och alla som är ute och går. Ni kan till och med hoppa rakt fram till en kompis. Det hade jag behövt när jag var ung och letade efter min dansdam i tre timmar. Hon stod bakom mig hela tiden.
+link.10 | Någon som leker kurragömma därute? Jag gömde mig en gång bakom dragspelet under en spelning. Det gick sådär. Dragspelet är inte så brett, och jag är ganska brett byggd. [laughs] Och ett tips: göm er inte bakom en lyktstolpe heller. Det funkar inte. Jag har testat.
+link.11 | Ett stort tack till alla bilister i Älmhult som stannar vid övergångsställena. Ni är fina, allihop! Och ni som går över: ta det i lugn och ro, gärna i tvåstegstakt, så får bilisterna lite underhållning medan dom väntar. Det är service, det.
+link.12 | Titta upp ibland! Det flyger plan över Älmhult hela tiden, högt där uppe, på väg till ställen som inte har nån Möckeln. Stackars dom. Dom sitter där med sina små kaffekoppar och har ingen aning om vad dom missar. Vinka till dom! Det är tanken som räknas.
+link.13 | Folk säger att vi i Småland har fyra årstider: nästan vinter, vinter, fortfarande vinter och vägarbete. Det är inte sant! Vi har sommar också. Den var på en tisdag. [laughs] Men det spelar ingen roll, för här på Möckeln FM är det lördagskväll året runt!
+link.14 | Folk frågar mig: Tobbe, varför heter stationen Möckeln FM? Och jag säger: för att sjön är det vackraste vi har. Och för att Tobbe FM var upptaget. Av ingen. Men jag fick inte. [laughs] Ta en promenad ner till sjön nån gång, och ta med radion!
+link.15 | Tågen här i Älmhult går antingen mot Malmö eller mot Stockholm. Det är som livet, man måste välja. Jag har valt att stanna här och spela tvåsteg, och det ångrar jag aldrig. Ni som sitter på tåget och lyssnar: vi ses när ni kommer hem!
+link.16 | Dags för en liten fikapaus? Det är alltid dags för fika, säger jag. Kaffe, en bulle och en låt att gunga till. Det är vad vi smålänningar kallar lyx. Och det kostar nästan ingenting, och det, det gillar vi här i Småland. [laughs]
+link.17 | Ser ni någon annan som går omkring i stan? Säg hej! Gå fram och vinka, eller ta en liten dans mitt på gatan. Det är så man gör i Älmhult, vi hälsar på varandra. Utom på älgarna. Dom hälsar aldrig tillbaka. Snobbar.
+link.18 | Min mormor sa alltid: Tobbe, den som dansar fryser aldrig. Hon dansade tvåsteg tills hon var nittiotvå. På köksgolvet. Med dammsugaren. Den var inte så bra på att föra, men hon sa att den lyssnade bättre än morfar. [laughs] Den här är för dig, mormor!
+link.19 | Jag var i vänthallen igen och läste lapparna på idéväggen. Någon har skrivit att radion borde spela mindre dragspel. [sighs] Jag har tagit det till mig. Jag har funderat länge. Och svaret är nej. [laughs] Men skriv gärna fler önskemål, alla andra läser dom!
+link.20 | Hör ni när tåget tutar? Det är inte argt, det säger bara hej till Älmhult. Och vet ni vad, hela stationen svarar, på sitt sätt: perrongen gungar, gångbron vinkar och jag, jag dansar i studion. Möckeln FM, vi tutar i tvåstegstakt!
