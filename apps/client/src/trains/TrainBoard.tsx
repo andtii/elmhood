@@ -3,6 +3,7 @@ import { component } from 'sigx';
 import type { TrainCall } from '@elmhood/protocol';
 import { timetable, serverNow } from './timetable.ts';
 import { TOUCH } from '../device.ts';
+import { isOpen, togglePanel, closePanel, gameKey } from '../hud/panels.ts';
 import './trains.css';
 
 const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
@@ -17,20 +18,15 @@ function row(c: TrainCall) {
 }
 
 export const TrainBoard = component((ctx) => {
-    const ui = ctx.signal({ open: false, tick: 0 });
-    const onKey = (e: KeyboardEvent) => {
-        if (e.code !== 'KeyT' || e.repeat) return;
-        const el = e.target as HTMLElement | null;
-        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
-        ui.open = !ui.open;
-    };
+    const ui = ctx.signal({ tick: 0 });
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'KeyT' && gameKey(e)) togglePanel('trains'); };
     window.addEventListener('keydown', onKey);
     const timer = window.setInterval(() => { ui.tick++; }, 15000);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey); clearInterval(timer); });
 
     return () => {
         void ui.tick; void timetable.version;
-        if (!ui.open) return <button class="trains-hint" onClick={() => { ui.open = true; }}>{TOUCH ? '🚆 tåg' : 'T · tåg'}</button>;
+        if (!isOpen('trains')) return null;
         const now = serverNow();
         const list = timetable.trains
             .filter((c) => !c.id.startsWith('dev'))
@@ -40,7 +36,7 @@ export const TrainBoard = component((ctx) => {
             .slice(0, 9);
         const live = timetable.source === 'live';
         return (
-            <div class="trains" onClick={() => { if (TOUCH) ui.open = false; }}>
+            <div class="trains panel" onClick={() => { if (TOUCH) closePanel('trains'); }}>
                 <div class="trains-head">
                     <b>Tåg från Älmhult</b>
                     <span class={live ? 'tag live' : 'tag sample'} title={timetable.note}>{live ? 'LIVE · Trafikverket' : 'SAMPLE · ej verklig'}</span>

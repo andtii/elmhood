@@ -7,7 +7,6 @@ export const play = signal({
     /** every game on the server (replaced only when something other than the clock changes) */
     games: [] as GameInfo[],
     myId: -1,
-    panel: false,
     /** a short message, e.g. why the server said no */
     note: '',
 });

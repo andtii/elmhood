@@ -1,0 +1,32 @@
+// Help (H, or Hjälp in the menu): every key, or on a touch screen what the fingers do. It
+// replaces the long key line the HUD used to show all the time.
+import { component } from 'sigx';
+import { TOUCH } from '../device.ts';
+import { VOICE } from '../config.ts';
+import { Icon } from './icons.tsx';
+import { closePanel, isOpen } from './panels.ts';
+
+const TALK = VOICE.talkKey.replace(/^Key/, '');
+const KEYS: [string, string][] = [
+    ['Klick', 'styr med musen (Esc släpper)'], ['W', 'gå'], ['A / D', 'vänd'], ['S', 'vänd om'], ['Shift', 'spring'],
+    ['Mellanslag', 'hoppa'], ['V', 'kameran: första / tredje person'], ['F', 'flyg (Mellanslag / C upp och ner)'],
+    ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], [TALK, 'håll för att prata'], ['Enter', 'sök adress'],
+    ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['L', 'lekar'], ['J', 'gå med i en lek'], ['K', 'ändra figur'],
+    ['N', 'sätt upp en lapp (i en hall)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
+];
+const TOUCHES: [string, string][] = [
+    ['Dra till vänster', 'gå'], ['Dra till höger', 'titta runt'], ['Hoppa', 'hoppa (flygande: upp)'], ['Spring', 'spring på / av'],
+    ['Mikrofonen', 'håll för att prata'], ['Smilet', 'hälsa och gester'], ['Karta', 'hela staden, hoppa till någon'],
+    ['Meny', 'tåg, buss, lekar, figur, flyg, kamera, fotoläge'],
+];
+
+export const Help = component(() => () => {
+    if (!isOpen('help')) return null;
+    const rows = TOUCH ? TOUCHES : KEYS;
+    return (
+        <section class="panel hud-help" aria-label="Hjälp" onPointerDown={(e: Event) => e.stopPropagation()}>
+            <header class="menu-head"><b>{TOUCH ? 'Så spelar du' : 'Tangenter'}</b><button class="x" aria-label="Stäng" onClick={() => closePanel('help')}><Icon name="close" size={18} /></button></header>
+            <dl class="help-keys">{rows.map(([k, what]) => <><dt><kbd>{k}</kbd></dt><dd>{what}</dd></>)}</dl>
+        </section>
+    );
+});

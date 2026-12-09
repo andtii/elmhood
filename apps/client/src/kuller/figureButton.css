@@ -1,4 +1,0 @@
-/* Same look as .trains-hint (trains/trains.css), two rows below it, under "lekar"; the open train board covers it. */
-.figure-btn { position: absolute; top: 114px; right: 10px; z-index: 0; background: #0005; color: #fff; border: 0; padding: 3px 8px; border-radius: 6px; font: 12px system-ui, sans-serif; opacity: 0.85; pointer-events: auto; cursor: pointer; text-shadow: inherit; }
-.trains { z-index: 1; }
-@media (pointer: coarse) { .figure-btn { top: 146px; padding: 8px 12px; font-size: 14px; } }

@@ -1,10 +1,14 @@
 // On-screen controls for phones and iPads: a floating joystick on the left half of the screen,
-// drag anywhere else to look around, and buttons for jump, run, fly and camera (and pick up /
-// throw when something is in reach).
+// drag anywhere else to look around, and four buttons round the bottom right corner: Hoppa,
+// Spring, Prata (hold) and Hälsa (zone K in the HUD design). Pick up / throw appears as a prompt
+// when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
 import { component } from 'sigx';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
 import { setHeld, voiceHud } from '../voice/mic.ts';
+import { toggleWheel } from '../emotes/state.ts';
+import { Icon } from '../hud/icons.tsx';
+import { hintsDone, view } from '../hud/view.ts';
 import './touch.css';
 
 const R = 56; // joystick travel radius, CSS px
@@ -18,6 +22,7 @@ export const TouchControls = component((ctx) => {
         // the left 45 % starts the joystick where the thumb lands; the rest looks around
         if (stickId < 0 && e.clientX < innerWidth * 0.45) {
             stickId = e.pointerId;
+            hintsDone();
             ui.stick = true; ui.bx = e.clientX; ui.by = e.clientY; ui.kx = 0; ui.ky = 0;
         } else if (lookId < 0) {
             lookId = e.pointerId; lx = e.clientX; ly = e.clientY;
@@ -82,16 +87,14 @@ export const TouchControls = component((ctx) => {
                     <div class="knob" style={{ transform: `translate(${ui.kx}px, ${ui.ky}px)` }} />
                 </div>
             )}
-            {!ui.stick && <div class="stick-hint">drag to walk</div>}
-            <div class="tbtns">
-                <button class={voiceHud.talking && !voiceHud.openMic ? 'tbtn talk on' : 'tbtn talk'} {...talk}>Talk</button>
-                <button class={hud.flying ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.flyPressed = true; })}>{hud.flying ? 'Land' : 'Fly'}</button>
-                <button class="tbtn" {...tap(() => { touch.viewPressed = true; })}>{hud.view === 'first' ? '3rd' : '1st'}</button>
-                {hud.carry && <button class={hud.carry === 'held' ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.grabPressed = true; })}>{hud.carry === 'held' ? 'Throw' : 'Pick up'}</button>}
-                <button class={hud.running ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.run = !touch.run; hud.running = touch.run; })}>Run</button>
-                {hud.flying && <button class="tbtn big" {...hold('down')}>▼</button>}
-                <button class="tbtn big" {...hold('jump')}>{hud.flying ? '▲' : 'Jump'}</button>
-            </div>
+            {!ui.stick && view.hints && <div class="stick-hint">Dra här för att gå</div>}
+            {hud.carry && <button class="tprompt" {...tap(() => { touch.grabPressed = true; })}><Icon name="hand" />{hud.carry === 'held' ? 'Kasta' : 'Plocka upp'}</button>}
+            <button class={voiceHud.talking ? 'tbtn tb-talk on' : 'tbtn tb-talk'} aria-label="Prata (håll)" {...talk}><Icon name={voiceHud.muted ? 'micOff' : 'mic'} size={22} /></button>
+            {hud.flying
+                ? <button class="tbtn tb-alt" aria-label="Ner" {...hold('down')}><Icon name="down" size={22} /></button>
+                : <button class="tbtn tb-alt" aria-label="Hälsa" {...tap(() => toggleWheel())}><Icon name="smile" size={22} /></button>}
+            <button class={hud.running ? 'tbtn tb-run on' : 'tbtn tb-run'} aria-label="Spring" {...tap(() => { touch.run = !touch.run; hud.running = touch.run; })}><Icon name="run" size={22} /></button>
+            <button class="tbtn tb-jump" aria-label={hud.flying ? 'Upp' : 'Hoppa'} {...hold('jump')}>{hud.flying ? <Icon name="up" size={26} /> : 'Hoppa'}</button>
         </div>
     );
 });

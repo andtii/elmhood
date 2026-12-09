@@ -20,11 +20,14 @@
 //                B changes clothes in the wardrobe (K: sun hat, hoodie, skirt) and A sees them;
 //                B reloads the page and comes back as the same player (same id and clothes, A
 //                sees one B)
+//   9. hud       no two HUD pieces overlap and none is past the window's edge (hud-overlap.ts):
+//                the desktop page at 1280 × 720 and 1024 × 640, a touch page held upright
+//                (390 × 844) and sideways (844 × 390)
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -39,6 +42,7 @@ import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core'
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
+import { hudProblems, type Box } from './hud-overlap.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const argv = process.argv.slice(2);
@@ -157,6 +161,7 @@ type Probe = {
     map(): { open: boolean; hidden: boolean; roster: [number, string, number, number][]; drawn: [number, number, number][] };
     ground(x: number, z: number): number | null;
     who(): { me: { pid: string; name: string; look: string }; others: { id: number; pid: string; name: string; look: string }[] };
+    hud(): { vw: number; vh: number; boxes: Box[] };
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -415,6 +420,29 @@ async function picture(p: P, png = false): Promise<{ spread: number; colours: nu
 
 // ---------------------------------------------------------------- checks
 
+/** Window sizes the HUD must fit: desktop (a 13" laptop's browser and a small window), and a phone
+ *  held upright and sideways. */
+const DESKTOP_SIZES = [[1280, 720], [1024, 640]] as const;
+const TOUCH_SIZES = [[390, 844], [844, 390]] as const;
+
+/** Resize `p`'s window to each size and look at where the HUD's pieces are (hud-overlap.ts). */
+async function checkHud(p: P, sizes: readonly (readonly [number, number])[]) {
+    const was = p.page.viewportSize();
+    try {
+        for (const [w, h] of sizes) {
+            await p.page.setViewportSize({ width: w, height: h });
+            // two frames for the layout, and a moment for transitions
+            await p.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+            await sleep(400);
+            const { vw, vh, boxes } = await probe(p, (e) => e.hud());
+            const bad = hudProblems(boxes, vw, vh);
+            report('hud', bad.length === 0, `${p.name} at ${vw} × ${vh}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
+        }
+    } finally {
+        if (was) await p.page.setViewportSize(was);
+    }
+}
+
 const tile = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike;
 const runs = pickRuns(tile, HOME);
 
@@ -576,7 +604,7 @@ async function checkMap(a: P, b: P) {
         await place(b, far.at, far.yaw);
         const idB = await probe(b, (e) => e.state().id);
         const pb = (await probe(b, (e) => e.player()))!;
-        await a.page.locator('.map-hint').tap({ timeout: 10000 });
+        await a.page.locator('.dock-map').tap({ timeout: 10000 });
         const seen = await until('B on A\'s town map', 15000, () => probe(a, (e, id) => {
             const m = e.map(), r = m.roster.find((q) => q[0] === id);
             const near = e.peers().some((q) => q[0] === id); // B must not be in A's interest area
@@ -716,9 +744,11 @@ try {
     await serve();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays
-    if (want('load')) {
+    if (want('load') || want('hud')) {
         const d = player('desktop', false); pages.push(d);
-        await checkLoad(d, runs.tree!);
+        if (want('load')) await checkLoad(d, runs.tree!);
+        else await enter(d, runs.tree!.from, runs.tree!.yaw);
+        if (want('hud')) await checkHud(d, DESKTOP_SIZES);
         await close(d);
     }
     const a = player('ann', true); pages.push(a);
@@ -726,6 +756,10 @@ try {
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, true);
     if (PROFILE) await profile(a, false);
     if (want('solid')) { await checkSolid(a, runs.lamp!, false); await checkSolid(a, runs.wall!, false); }
+    if (want('hud')) {
+        if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+        await checkHud(a, TOUCH_SIZES);
+    }
     if (want('players') || want('props') || want('cars') || want('map') || want('identity')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
