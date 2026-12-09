@@ -87,7 +87,8 @@ export type StationTalk = { intro?: string[]; outro?: string[] };
 
 /**
  * Every voice clip one station needs, in a stable order: live talk (the station's phrases.txt
- * over the defaults), idents and links, and an intro and outro for each song that is made.
+ * over the defaults), idents and links, and an intro and outro for every planned song (not ideas):
+ * they need only its title and artist, so they are voiced before the song is made.
  */
 export function stationClips(opts: { phrases: string; links: string; talk: StationTalk; songs: Song[] }): Phrase[] {
     const out: Phrase[] = [];
@@ -101,7 +102,7 @@ export function stationClips(opts: { phrases: string; links: string; talk: Stati
         texts.forEach((text, i) => out.push({ key: variantKey(key, i + 1), text }));
     }
     for (const song of opts.songs) {
-        if (song.status === 'todo' || song.status === 'idea') continue;
+        if (song.status === 'idea') continue;
         for (const [part, pats] of [['intro', opts.talk.intro ?? []], ['outro', opts.talk.outro ?? []]] as const) {
             pats.forEach((pat, i) => out.push({ key: variantKey(`song.${song.id}.${part}`, i + 1), text: fill(pat, song) }));
         }

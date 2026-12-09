@@ -38,7 +38,8 @@ celebrations**: no Christmas, New Year, midsummer, Easter or other holiday songs
 3. `pnpm radio add ~/Downloads/<file>.mp3 --song mockeln-01` (mp3 or wav): makes an mp3 at the
    radio's loudness in `data/radio/songs/`, writes its length and file name into the song's `.md`
    and sets `status: made`. It plays in `pnpm dev` from then on.
-   Then `pnpm radio say --station mockeln` (the DJ's intro and outro for it), `pnpm radio upload`
+   The DJ's intro and outro for every planned song are voiced already (from its title and artist);
+   rename a song and `pnpm radio say --station mockeln` voices them again. Then `pnpm radio upload`
    (to the R2 bucket elmhood.com plays songs from; `wrangler login` once), `pnpm radio manifest`,
    and commit the `.md`, the new clips and the manifest. The audio is never committed: **keep your
    downloads**.
