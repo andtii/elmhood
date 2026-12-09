@@ -1,7 +1,14 @@
-# Köpmangatan, north side between Eriksgatan and Hantverksgatan (w1421578305)
+# Köpmangatan 19, the MUFF house (w1421578305)
 
-OSM gives this footprint the address "Köpmangatan 19". On the street it is two buildings wall to wall:
-the red house with MUFF café at the Eriksgatan end, and the Thai Palace block at the Hantverksgatan end.
+The old red house on the north side of Köpmangatan, from the Eriksgatan corner. MUFF café is at the
+Eriksgatan end. The whole footprint is this one house. To the east it stands wall to wall with the
+cream building that ends in Thai Palace on the Hantverksgatan corner (w555555379, its own folder).
+
+**Correction (December 2026).** The first version put Thai Palace in the east half of this footprint,
+so its rounded corner stood mid-block and the real corner building was left undetailed. The photos
+from both street corners show the red facade running on past the pedimented dormer for three more
+window columns, and Thai Palace about 26 m further east. The red house now fills the whole footprint,
+and Thai Palace is modelled in w555555379.
 
 ## References
 
@@ -11,9 +18,12 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 - **Eriksgatan × Köpmangatan, looking north-east.** Shows the cut-off corner with the entrance,
   the Eriksgatan (west) wall and the start of the street front.
 - **Köpmangatan, just inside the pedestrian street, looking north.** Shows the red house's street
-  front, both wall dormers, the shop windows with awnings, and where the beige block begins.
-- **Hantverksgatan × Köpmangatan, looking west and north-west.** Shows the Thai Palace block: the
-  rounded corner, the canopy band, the shop glazing, the Hantverksgatan wall and the sign.
+  front, both wall dormers, and the shop windows with awnings.
+- **Eriksgatan × Köpmangatan, zoomed in along the street front (May 2026).** Shows the red facade
+  running on past the pedimented dormer, with three more window columns and a door in a stone
+  surround, up to the cream building next door.
+- **Hantverksgatan × Köpmangatan, looking west (May 2026).** Shows Thai Palace on the far corner,
+  so not part of this house.
 - **Eriksgatan further north, looking south-east.** Shows the garden side: a garden café behind a
   board fence, plain red walls with windows, and ivy.
 - **A visitor's 360° photo in Google Maps in front of MUFF (August 2021).** Köpmangatan is a
@@ -27,14 +37,10 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
   - the blue Köpmangatan street sign;
   - the painted "THE FUTURE IS VEGAN" mural with a rainbow;
   - black awnings on the street front.
-- **Hantverksgatan × Köpmangatan (May 2026).** Shows the Thai Palace sign: "THAIPALACE" in dark red
-  decorative capitals following the curve, under the canopy, with round "Restaurang Thai Palace"
-  decals on the glass.
-- Google Maps (map view), to see where the two buildings meet. The split is about halfway, at u ≈ 0.4.
 
 ## Modelled
 
-**Red house (west half)**
+**Red house**
 - Two storeys in red render with white trim:
   - corner boards and a belt between the floors;
   - a deep white cornice under the eave;
@@ -67,32 +73,21 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 - The floor level comes from the ground at the corner door. The street falls about 1.1 m towards
   Eriksgatan, so the plinth is about 0.7 m high at the corner.
 
-**Commercial block (east half)**
-- Two storeys:
-  - a beige rendered upper floor behind a metal-capped edge, with a flat roof;
-  - a grey metal canopy band between the floors.
-- Ground floor:
-  - dark grey panels and shop glazing in dark frames, along the street front and round the
-    rounded corner (radius about 3.4 m);
-  - a green awning over the café part;
-  - on Hantverksgatan, panels with a service door and a small window.
-- Upper floor: single-pane windows, three of them on the curve.
-- The sign: "THAIPALACE" in dark red capitals on the light band under the canopy, following the
-  curve. It is a canvas text texture on a strip that bends with the wall (`../../signs.ts`).
-- Round "Restaurang Thai Palace" decals on two of the windows.
-
-**Stair block**
-- A plain light two-storey block with a flat roof, on the north side where the two buildings meet
-  (the jog in the footprint).
+**East half (corrected)**
+- Upper floor: the row of white-framed windows continues to the party wall.
+- Ground floor: a second door in a grey stone surround, then four ordinary windows.
+- A third chimney.
+- The plain red stair block on the garden side, under a flat roof.
 
 ## Known gaps
 
-- The garden side of the commercial block and of the stair block are guesses. They are hidden
-  behind other buildings in every view.
-- The sign fonts are close but not exact: the Thai Palace lettering uses a decorative system
-  font, and the MUFF logo is a simplified badge.
+- The east half's garden side and the stair block are guesses. They are hidden behind other
+  buildings in every view.
+- The east half's ground floor was only seen through a tree from the far corner. Its door and
+  windows are approximate.
+- The MUFF logo is a simplified badge.
 - The A-board signs and the café furniture on the street are not modelled.
 - The red house's small corner dormer on the hip is not modelled.
 - Generated surroundings, not part of this building (noted in the claim for a core agent):
   - a generated wall and railing across the Eriksgatan end of Köpmangatan;
-  - grass where the pedestrian street and Hantverksgatan's pavement should be in front of the block.
+  - grass where the pedestrian street's paving should be in front of the house.
