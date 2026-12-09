@@ -409,3 +409,23 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 - A jump is the same `teleport` message as the address search and `?pos=` links (`teleport(x, z, yaw, land)` in `state.ts`). The server takes one a second: the map says so instead of sending a second one, and a jump the server refuses as too soon is sent again a second later (`net.ts`). Whatever you carry drops where you were. A jump lands on the ground, also from fly mode.
 - Kurragömma: players in a running round are on nobody else's map, and someone playing gets only themself (`hidden`). The map then shows no other players, says why, and offers no jumps (the server refuses them too).
 - Dot colours are the player's jacket (the figure code). The overview, manifest and labels are fetched quietly 8 s after joining, so the first open draws the town at once on a phone.
+
+## 20. Accounts and who is who (core area `accounts`)
+
+Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1, signed guest identity.
+
+| What | Where |
+|---|---|
+| Name rules (2–20 characters, Latin letters, digits, `-_'.` and spaces, at most 4 digits), the folded name key, the public reserved list | `packages/protocol/src/names.ts` (tested) |
+| Join tokens: sign and check (HMAC-SHA256, 5 minutes), public ids | `packages/protocol/src/jointoken.ts`; the server's check in `server/src/token.velt` (both test one shared token) |
+| `POST /api/join`: guest and session cookie on the first visit, a token every (re)connect, renames, CSRF and rate limits | `packages/protocol/src/accounts.ts` (tested), run by the Worker against D1 (`deploy/cloudflare/src/players.ts`) and in dev by a Vite middleware against a file (`apps/client/vite.config.ts`, `devAccounts`) |
+| `hello` with a token, one connection per player, names unique online, `Peer` (who an entity is) once per client | `server/src/server.velt` (`whoFrom`), `world.velt` (`join`, `snapshots`); tests in `server/tests/identity.test.velt`, `token.test.velt` |
+| The client: join form, token per connect, peers, "Du spelar i ett annat fönster" | `apps/client/src/net/join.ts`, `net.ts`, `App.tsx` |
+| Setup on Cloudflare (D1 in the EU, the `JOIN_KEY` secret), the private name blocklist | `deploy/cloudflare/set-up-accounts.sh`, `set-name-blocklist.sh` |
+
+- The server takes names only from tokens the Worker signed with `JOIN_KEY`. Without a key it runs in **dev mode**: the name from `hello`, no pid (`pnpm server`, the Velt tests), and says so at start. Put `JOIN_KEY=<anything>` in `server/.env` to run `pnpm dev` + `pnpm server` with real tokens: both read it. The browser check always does, with a fresh key.
+- On elmhood.com accounts are on only with both the D1 binding `DB` and the `JOIN_KEY` secret; with either missing, `/api/join` answers `{ off: true }`, the container gets no key, and players join as before. A new `JOIN_KEY` restarts the game server (everyone reconnects with a new token).
+- A player is a `pid` (`p_` and 10 characters): public, stable for the cookie, what other clients and later blocks refer to. Connection ids (`id`) still change on every connect and stay what voice signaling, bodies and games use.
+- The 15 Hz snapshot carries positions only. Who an entity is (`Peer`: pid, name, guest, look) comes in the snapshot's `peers` the first time a client sees it and again after a change; the client keeps them in `peers` (`net.ts`) for the connection. A second connection with the same pid replaces the first, which gets `error` code `replaced` and does not reconnect by itself.
+- A name another player online has gets a number ("Anna 2"); names are not unique otherwise yet (stage 4 makes account names unique, and guests can't take an account's name: `accountHasName`). The private list of offensive words is the `NAME_BLOCKLIST` secret, never in the repo.
+- D1 keeps `players` (with `last_seen`, for deleting guests idle 90 days in stage 5) and `sessions` (only the sha256 of the cookie). The Worker creates the tables on first use (`SCHEMA` in `players.ts`).

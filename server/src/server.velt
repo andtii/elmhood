@@ -4,7 +4,8 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing } from "./world";
+import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing } from "./world";
+import { checkToken } from "./token";
 import { findTown, loadTraffic } from "./traffic";
 import { ClaimResult } from "./bodies";
 import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
@@ -25,24 +26,58 @@ async function reply(ws: WebSocket, msg: ServerMessage) {
 }
 
 // Handles one text message; false when the client leaves.
-async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>): Promise<bool> {
+/**
+ * Who says hello: with join keys, only the signed token counts (its pid and name); without keys
+ * (dev mode) the name in `hello`. A string is the reason to refuse.
+ */
+export function whoFrom(token: string, name: string, look: string, keys: string[], nowSec: number): Who | string {
+  if (keys.length == 0) {
+    return { pid: "", name, guest: true, look };
+  }
+  if (token == "") {
+    return "join token required";
+  }
+  const c = checkToken(token, keys, nowSec);
+  if (!c.ok) {
+    return `join token refused (${c.error})`;
+  }
+  return { pid: c.claims.pid.clone(), name: c.claims.name.clone(), guest: c.claims.kind != "account", look };
+}
+
+async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, keys: string[]): Promise<bool> {
   try {
     const msg = decodeClient(text);
     switch (msg.type) {
       case "hello": {
         if (msg.version != PROTOCOL_VERSION) {
-          await reply(ws, { type: "error", message: `protocol ${PROTOCOL_VERSION} required, got ${msg.version}` });
+          await reply(ws, { type: "error", message: `protocol ${PROTOCOL_VERSION} required, got ${msg.version}: reload the page` });
           return false;
         }
-        const look = msg.look ?? "";
-        const err = world.with((w) => w.join(id, msg.name, look, ws));
-        if (err != null) {
-          await reply(ws, { type: "error", message: err });
+        const who = whoFrom(msg.token ?? "", msg.name ?? "", msg.look ?? "", keys, Date.now() / 1000);
+        if (typeof who === "string") {
+          // the client fetches a new token and tries again
+          await reply(ws, { type: "error", message: who, code: "auth" });
+          return false;
+        }
+        const j = world.with((w) => w.join(id, who, ws));
+        if (j.error != "") {
+          await reply(ws, { type: "error", message: j.error });
           return true;
         }
-        console.log(`+ ${msg.name.trim()} (#${id})`);
+        const old = j.replaced;
+        if (old != null) {
+          // one connection per player: the newer one wins, the older one is told why and closed
+          console.log(`  ${j.name} joined again: #${j.replacedId} replaced by #${id}`);
+          await reply(old, { type: "error", message: "you joined from another window", code: "replaced" });
+          try {
+            await old.close();
+          } catch (e) {
+            console.log(`  could not close #${j.replacedId}: ${e.message}`);
+          }
+        }
+        console.log(`+ ${j.name} (#${id}${who.pid == "" ? "" : ` ${who.pid}`})`);
         const roads = world.with((w) => w.roadsHash());
-        await reply(ws, { type: "welcome", id, tickHz: TICK_HZ, roads });
+        await reply(ws, { type: "welcome", id, tickHz: TICK_HZ, roads, pid: who.pid, name: j.name });
         return true;
       }
       case "state": {
@@ -144,10 +179,10 @@ async function receive(ws: WebSocket): Promise<WsMessage | null> {
   }
 }
 
-async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>) {
+async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, keys: string[]) {
   let m = await receive(ws);
   while (m != null) {
-    if (!m.isBinary && !(await handle(ws, id, m.text, world))) {
+    if (!m.isBinary && !(await handle(ws, id, m.text, world, keys))) {
       break;
     }
     m = await receive(ws);
@@ -172,7 +207,7 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const t = performance.now();
     const sends: Promise<void>[] = [];
     for (const o of out) {
-      sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities, games: games.clone() }));
+      sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities, games: games.clone(), peers: o.peers.length > 0 ? o.peers : undefined }));
     }
     const bodies: BodyOutgoing[] = world.with((w) => w.bodyBatches());
     for (const b of bodies) {
@@ -194,8 +229,13 @@ async function tickLoop(world: shared<Mutex<World>>) {
  * Serves the game on `port` (0 = any free port): WebSocket `/ws`, health on `/`. `town`: the
  * directory with roads.gen.json for car traffic ("" = no traffic, "auto" = find it).
  * `busy` (0..1) holds the traffic at that share of the rush hour; -1 follows Swedish local time.
+ * `keys`: JOIN_KEY (and the previous key while it changes) to check join tokens with; empty: dev
+ * mode, names come from `hello`.
  */
-export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1): Promise<HttpServer> {
+export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1, keys: string[] = []): Promise<HttpServer> {
+  if (keys.length == 0) {
+    console.log("join tokens: no JOIN_KEY, dev mode: names come from hello (never like this in production)");
+  }
   const w0 = new World();
   const townDir = await findTown(town);
   const tr = await loadTraffic(townDir);
@@ -231,7 +271,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     }
     if (path === "/ws" && isWebSocketRequest(req)) {
       const up = upgradeWebSocket(req);
-      spawn(session(up.socket, ids.add(1), world));
+      spawn(session(up.socket, ids.add(1), world, keys.clone()));
       return up.response;
     }
     if (path === "/health") {

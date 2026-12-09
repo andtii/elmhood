@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { base64url, fromBase64url, newPid, signJoinToken, verifyJoinToken, type JoinClaims } from './jointoken.ts';
+
+/** The shared vector: server/tests/token.test.velt checks this exact token with the same key, so
+ *  the Worker's signing and the game server's check can't drift apart. */
+export const VECTOR_KEY = 'elmhood-test-key-0123456789abcdef';
+export const VECTOR_CLAIMS: JoinClaims = { v: 1, pid: 'p_TestVector', kind: 'guest', name: 'Åsa i Älmhult', exp: 4102444800 };
+export const VECTOR_TOKEN = 'eyJ2IjoxLCJwaWQiOiJwX1Rlc3RWZWN0b3IiLCJraW5kIjoiZ3Vlc3QiLCJuYW1lIjoiw4VzYSBpIMOEbG1odWx0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.PtsF7JWN3TCETP9MoQeRmPJij9zbT04OgECviy5iEzc';
+
+const now = 1_800_000_000;
+
+test('the shared vector signs to the same token the Velt test checks', async () => {
+    assert.equal(await signJoinToken(VECTOR_CLAIMS, VECTOR_KEY), VECTOR_TOKEN);
+});
+
+test('good, expired, forged, wrong key, garbage', async () => {
+    const key = 'k-0123456789abcdef0123456789abcdef';
+    const good = await signJoinToken({ v: 1, pid: 'p_abcdefghij', kind: 'guest', name: 'Bo', exp: now + 300 }, key);
+    const c = await verifyJoinToken(good, [key], now);
+    assert.equal(typeof c, 'object');
+    assert.equal((c as JoinClaims).name, 'Bo');
+    assert.equal(await verifyJoinToken(await signJoinToken({ v: 1, pid: 'p_abcdefghij', kind: 'guest', name: 'Bo', exp: now - 1 }, key), [key], now), 'expired');
+    const [, sig] = good.split('.');
+    const evil = base64url(new TextEncoder().encode(JSON.stringify({ v: 1, pid: 'p_EVILEVILEV', kind: 'guest', name: 'Admin', exp: now + 300 })));
+    assert.equal(await verifyJoinToken(`${evil}.${sig}`, [key], now), 'bad signature');
+    assert.equal(await verifyJoinToken(good, ['other'], now), 'bad signature');
+    // during a key change both keys are good
+    assert.equal(typeof (await verifyJoinToken(good, ['other', key], now)), 'object');
+    assert.equal(await verifyJoinToken('e30.!!!', [key], now), 'malformed');
+    assert.equal(await verifyJoinToken('nodot', [key], now), 'malformed');
+});
+
+test('base64url round trip and pids', () => {
+    const b = new Uint8Array([0, 255, 62, 63, 1, 2, 3]);
+    assert.deepEqual(fromBase64url(base64url(b)), b);
+    assert.throws(() => fromBase64url('a+b'));
+    const p = newPid();
+    assert.match(p, /^p_[A-Za-z0-9]{10}$/);
+    assert.notEqual(newPid(), p);
+});

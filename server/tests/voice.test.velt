@@ -5,7 +5,7 @@ import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
 
 async function join(ws: WebSocket, name: string, x: number, z: number): Promise<i64> {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
   let id: i64 = -1;
   while (id < 0) {
     const m = await ws.receive();

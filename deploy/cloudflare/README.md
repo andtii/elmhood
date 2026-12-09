@@ -33,6 +33,11 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
 3. **Log in:** `cd deploy/cloudflare && pnpm exec wrangler login`
 4. **Optional, live train timetable:** `pnpm exec wrangler secret put TRAFIKVERKET_API_KEY`
    (a free key from https://data.trafikverket.se/). Without it the board shows the sample timetable.
+5. **Players and sessions** (who is who, signed join tokens): `bash set-up-accounts.sh` creates
+   the D1 database `elmhood` in the EU jurisdiction (if missing) and sets the `JOIN_KEY` secret.
+   The deploy binds the database by name (`wrangler.jsonc`) and the Worker creates its tables.
+   Without the database or the key, accounts are off and players join with the name they type.
+   Optional: `bash set-name-blocklist.sh` uploads the private list of words names may not contain.
 
 Tools needed locally: Docker running (wrangler builds the image), Velt 0.6 with the
 `x86_64-unknown-linux-gnu` target (`velt target list`), pnpm.
@@ -81,5 +86,7 @@ docker run --rm -p 18080:8080 elmhood-server:local     # then curl localhost:180
 
 - `wrangler.jsonc`: Worker, assets, container (Durable Object scheduling), routes for
   `elmhood.com` and `www.elmhood.com` (www redirects to the apex in `src/worker.ts`).
-- `src/worker.ts`: routing, container start, health wait, sleep timeout, secret pass-through.
+- `src/worker.ts`: routing, container start, health wait, sleep timeout, secret pass-through, `/api/join`.
+- `src/players.ts`: players and sessions in D1 (tables made on first use).
+- `set-up-accounts.sh`, `set-name-blocklist.sh`: the D1 database and `JOIN_KEY`; the private name blocklist.
 - `Dockerfile`, `build.sh`: image and build. `bin/` is build output (git-ignored).

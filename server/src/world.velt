@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, MAX_LOOK, GameInfo, BodyOut, RosterPlayer } from "./protocol";
+import { EntityState, Entity, Peer, MAX_LOOK, GameInfo, BodyOut, RosterPlayer } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { Tile, tileOf, tileDistance } from "./grid";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
@@ -25,8 +25,12 @@ const SIGNAL_BURST: number = 200;
 const SIGNAL_RATE: number = 50; // tokens per second
 
 type Member = {
-  name: string;
+  name: string; // unique among the players online
+  pid: string; // public id from the join token ("" in dev mode)
+  guest: bool;
   look: string; // the figure's look code, relayed as it is ("" = unknown)
+  rev: i64; // bumped when name or look change: every client hears the Peer again
+  known: Map<i64, i64>; // the Peer rev this client has heard of each entity
   socket: WebSocket;
   hasState: bool;
   state: EntityState;
@@ -52,8 +56,15 @@ export const ROSTER_EVERY: number = 1000;
 /** One roster for one client with the map open (`hidden`: it plays a running kurragömma round). */
 export type RosterOutgoing = { socket: WebSocket; players: RosterPlayer[]; hidden: bool };
 
-/** One outgoing snapshot: who to send it to and what they can see. */
-export type Outgoing = { socket: WebSocket; entities: Entity[] };
+/** One outgoing snapshot: who to send it to, what they can see, and who of those they hear of first. */
+export type Outgoing = { socket: WebSocket; entities: Entity[]; peers: Peer[] };
+
+/** Who joins: from a checked join token, or (dev mode) from `hello` with an empty pid. */
+export type Who = { pid: string; name: string; guest: bool; look: string };
+
+/** The result of `join`: `error` ("" if joined), the name given (maybe with a number), and the
+ *  connection of the same player that this one replaces (null if none). */
+export type Joined = { error: string; name: string; replaced: WebSocket | null; replacedId: i64 };
 
 /** Every snapshot of one tick, and the games (the same for everyone). */
 export type Tick = { out: Outgoing[]; games: GameInfo[] };
@@ -165,17 +176,41 @@ export class World {
     return m == null ? null : m.socket;
   }
 
-  join(id: i64, name: string, look: string, socket: WebSocket): string | null {
-    const clean = name.trim();
+  /**
+   * Client `id` joins as `who` (its name from a checked join token, or from `hello` in dev mode).
+   * A player with the same pid who is still connected is dropped (one connection per player: their
+   * socket comes back in `replaced`, for the server to close). A name another player online has
+   * already gets a number ("Anna 2").
+   */
+  join(id: i64, who: Who, socket: WebSocket): Joined {
+    const clean = who.name.trim();
     if (clean === "" || clean.length > MAX_NAME) {
-      return `name must be 1-${MAX_NAME} characters`;
+      return { error: `name must be 1-${MAX_NAME} characters`, name: "", replaced: null, replacedId: -1 };
     }
     if (this.members.has(id)) {
-      return "already joined";
+      return { error: "already joined", name: "", replaced: null, replacedId: -1 };
     }
+    let replaced: WebSocket | null = null;
+    let replacedId: i64 = -1;
+    if (who.pid != "") {
+      for (const [oid, o] of this.members) {
+        if (o.pid == who.pid) {
+          replaced = o.socket;
+          replacedId = oid;
+        }
+      }
+      if (replacedId >= 0) {
+        this.leave(replacedId);
+      }
+    }
+    const name = this.freeName(clean);
     this.members.set(id, {
-      name: clean,
-      look: cleanLook(look),
+      name,
+      pid: who.pid.clone(),
+      guest: who.guest,
+      look: cleanLook(who.look),
+      rev: 1,
+      known: new Map<i64, i64>(),
       socket,
       hasState: false,
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
@@ -187,7 +222,39 @@ export class World {
       mapOpen: false,
       rosterAt: 0,
     });
-    return null;
+    return { error: "", name: name.clone(), replaced, replacedId };
+  }
+
+  /** `name`, or with the lowest number from 2 up that makes it unique among the players online
+   *  (case ignored), shortened to fit MAX_NAME. */
+  freeName(name: string): string {
+    if (!this.nameTaken(name)) {
+      return name;
+    }
+    let n: i64 = 2;
+    while (true) {
+      const tail = ` ${n}`;
+      let base = name;
+      if (base.length + tail.length > MAX_NAME) {
+        base = base.slice(0, (MAX_NAME - tail.length) as i64).trim();
+      }
+      const candidate = `${base}${tail}`;
+      if (!this.nameTaken(candidate)) {
+        return candidate;
+      }
+      n += 1;
+    }
+    return name;
+  }
+
+  private nameTaken(name: string): bool {
+    const k = name.toLowerCase();
+    for (const m of this.members.values()) {
+      if (m.name.toLowerCase() == k) {
+        return true;
+      }
+    }
+    return false;
   }
 
   leave(id: i64): string | null {
@@ -198,6 +265,9 @@ export class World {
     const name = m.name.clone();
     this.hideseek.leave(id, Date.now());
     this.members.delete(id);
+    for (const o of this.members.values()) {
+      o.known.delete(id);
+    }
     this.bodies.leave(id, performance.now(), this.positioned());
     const tr = this.traffic;
     if (tr != null) {
@@ -212,7 +282,11 @@ export class World {
     if (m == null) {
       return "say hello first";
     }
-    m.look = cleanLook(look);
+    const clean = cleanLook(look);
+    if (clean != m.look) {
+      m.look = clean;
+      m.rev += 1;
+    }
     return null;
   }
 
@@ -362,7 +436,7 @@ export class World {
     const everyone: RosterPlayer[] = [];
     for (const [oid, o] of this.members) {
       if (o.hasState && !this.hideseek.playing(oid)) {
-        everyone.push({ id: oid, name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z) });
+        everyone.push({ id: oid, pid: o.pid.clone(), name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z) });
       }
     }
     for (const id of due) {
@@ -374,7 +448,7 @@ export class World {
       if (this.hideseek.playing(id)) {
         const self: RosterPlayer[] = [];
         if (m.hasState) {
-          self.push({ id, name: m.name.clone(), look: m.look.clone(), x: Math.round(m.state.x), z: Math.round(m.state.z) });
+          self.push({ id, pid: m.pid.clone(), name: m.name.clone(), look: m.look.clone(), x: Math.round(m.state.x), z: Math.round(m.state.z) });
         }
         out.push({ socket: m.socket, players: self, hidden: true });
       } else {
@@ -392,17 +466,23 @@ export class World {
         continue;
       }
       const seen: Entity[] = [];
+      const peers: Peer[] = [];
       for (const [oid, o] of this.members) {
         if (!o.hasState || tileDistance(m.tile, o.tile) > INTEREST) {
           continue;
         }
         const s = o.state;
         seen.push({
-          id: oid, name: o.name.clone(), kind: s.kind.clone(),
-          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), look: o.look.clone(), talk: (s.talk ?? false) ? true : undefined,
+          id: oid, kind: s.kind.clone(),
+          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
         });
+        // who it is: once, and again after a change
+        if ((m.known.get(oid) ?? 0) != o.rev) {
+          m.known.set(oid, o.rev);
+          peers.push({ id: oid, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
+        }
       }
-      out.push({ socket: m.socket, entities: seen });
+      out.push({ socket: m.socket, entities: seen, peers });
     }
     return out;
   }

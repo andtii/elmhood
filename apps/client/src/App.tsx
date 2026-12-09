@@ -4,7 +4,8 @@ import { Physics } from '@sigx/three-rapier';
 import { hud, me, resetPosition, teleport } from './state.ts';
 import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
-import { connect } from './net/net.ts';
+import { connect, takeOver } from './net/net.ts';
+import { fetchJoin } from './net/join.ts';
 import { Sky } from './world/Sky.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
@@ -56,15 +57,22 @@ const Stats = component(() => {
 });
 
 const Join = component((ctx) => {
-    const form = ctx.signal({ name: hud.name });
-    const go = (e: Event) => {
+    const form = ctx.signal({ name: hud.name, busy: false });
+    const go = async (e: Event) => {
         e.preventDefault();
-        const name = form.name.trim().slice(0, 20);
-        if (!name) return;
+        const typed = form.name.trim().slice(0, 20);
+        if (!typed || form.busy) return;
+        // the Worker checks the name (packages/protocol/src/names.ts) and signs who we are
+        form.busy = true;
+        hud.joinError = '';
+        const j = await fetchJoin(typed);
+        form.busy = false;
+        if (j.kind === 'refused') { hud.joinError = j.error; return; }
+        const name = j.kind === 'token' ? j.name : typed;
         localStorage.setItem('elmhood:name', name);
         hud.name = name;
         hud.joined = true;
-        connect(name);
+        connect(name, j);
         // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
         fromUrl().then((h) => { if (h) teleport(h.x, h.z, h.yaw); });
     };
@@ -74,11 +82,23 @@ const Join = component((ctx) => {
                 <h1>Älmhult</h1>
                 <p class="muted">Walk the streets of Älmhult together.</p>
                 <input placeholder="Your name" maxLength={20} model={() => form.name} autofocus />
-                <button type="submit">Walk in</button>
+                {hud.joinError && <p class="error">{hud.joinError}</p>}
+                <button type="submit" disabled={form.busy}>Walk in</button>
             </form>
         </div>
     );
 });
+
+/** The same player joined in another window or tab: that one plays now. */
+const Replaced = component(() => () => (
+    <div class="join over">
+        <div class="card">
+            <h1>Du spelar i ett annat fönster</h1>
+            <p class="muted">Älmhult är öppet i en annan flik eller ett annat fönster med samma spelare.</p>
+            <button onClick={() => takeOver()}>Spela här</button>
+        </div>
+    </div>
+));
 
 const Hud = component(() => () => (
     <div class="hud">
@@ -142,6 +162,7 @@ export const App = component((ctx) => {
                 {TOUCH && <TouchControls />}
                 <Hud />
                 {creator.open && <Creator />}
+                {hud.replaced && <Replaced />}
             </>
         ) : <Join />}
     </div>

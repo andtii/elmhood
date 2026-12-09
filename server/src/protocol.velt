@@ -1,7 +1,7 @@
 // Wire protocol: one JSON object per WebSocket text message.
 // Mirror of packages/protocol/src/messages.ts: keep both in step.
 
-export const PROTOCOL_VERSION: i64 = 1;
+export const PROTOCOL_VERSION: i64 = 2;
 export const TICK_HZ: i64 = 15;
 
 /** What a client reports about the entity it controls (kind: player | vehicle | npc). */
@@ -18,9 +18,9 @@ export type EntityState = {
   talk?: bool; // voice chat: speaking right now (sent only while true)
 };
 
+/** Where an entity is, 15 times a second. Who it is comes once, in a Peer. */
 export type Entity = {
   id: i64;
-  name: string;
   kind: string;
   x: number;
   y: number;
@@ -30,8 +30,20 @@ export type Entity = {
   vy: number;
   vz: number;
   anim: string;
-  look: string;
   talk?: bool; // omitted unless true
+};
+
+/**
+ * Who an entity is: sent with the first snapshot that shows it to a client, and again when it
+ * changes (a new look). `pid`: the player's public id (stable across visits; "" in dev mode),
+ * `name`: unique among the players online, `guest`: not signed in.
+ */
+export type Peer = {
+  id: i64;
+  pid: string;
+  name: string;
+  guest: bool;
+  look: string;
 };
 
 /** Longest look code accepted (the figure's CharacterLook as a short code, see the client). */
@@ -53,6 +65,7 @@ export type GameInfo = {
 /** One player on the town map (rounded to a metre), sent only to clients with the map open. */
 export type RosterPlayer = {
   id: i64;
+  pid: string; // public id (as in Peer; "" in dev mode)
   name: string;
   look: string;
   x: number;
@@ -60,7 +73,7 @@ export type RosterPlayer = {
 };
 
 export type ClientMessage =
-  | { type: "hello"; name: string; version: i64; look?: string }
+  | { type: "hello"; version: i64; token?: string; name?: string; look?: string } // token from POST /api/join; name only in dev mode
   | { type: "look"; look: string }
   | { type: "state"; state: EntityState }
   | { type: "teleport"; state: EntityState }
@@ -73,15 +86,15 @@ export type ClientMessage =
   | { type: "bye" };
 
 export type ServerMessage =
-  | { type: "welcome"; id: i64; tickHz: i64; roads: number }
-  | { type: "snapshot"; t: number; entities: Entity[]; games: GameInfo[] }
+  | { type: "welcome"; id: i64; tickHz: i64; roads: number; pid: string; name: string }
+  | { type: "snapshot"; t: number; entities: Entity[]; games: GameInfo[]; peers?: Peer[] }
   | { type: "bodies"; list: BodyOut[] }
   | { type: "own"; id: i64; owner: i64 }
   | { type: "deny"; id: i64; owner: i64 }
   | { type: "cars"; t: number; c: number[]; gone: number[] }
   | { type: "signal"; from: i64; data: string }
   | { type: "roster"; players: RosterPlayer[]; hidden: bool }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; code?: string }; // code "auth": the join token was refused, fetch a new one; "replaced": the same player joined again elsewhere
 
 /** A message that is not valid JSON or not part of the protocol. */
 export class ProtocolError extends Error {}

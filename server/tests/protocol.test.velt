@@ -11,7 +11,7 @@ function clientError(text: string): string {
 }
 
 export function test_hello_and_state() {
-  const hello = decodeClient(`{"type":"hello","name":"ann","version":1}`);
+  const hello = decodeClient(`{"type":"hello","name":"ann","version":2}`);
   assertEq(hello.type, "hello");
   const st = decodeClient(`{"type":"state","state":{"kind":"player","x":1.5,"y":140,"z":-3,"yaw":0.2,"vx":0,"vy":0,"vz":0,"anim":"walk"}}`);
   assertEq(st.type, "state");
@@ -24,7 +24,7 @@ export function test_hello_and_state() {
 
 export function test_bad_messages() {
   assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "signal", "map", "bye" at $.type`);
-  assertEq(clientError(`{"type":"hello","name":5,"version":1}`), "expected string at $.name");
+  assertEq(clientError(`{"type":"hello","name":5,"version":2}`), "expected string at $.name");
 }
 
 export function test_signal() {

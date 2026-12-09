@@ -1,0 +1,230 @@
+// Who players are, on a real server with a join key: names and pids come only from signed join
+// tokens, one connection per player, names unique among the players online, and every client hears
+// who an entity is once (a Peer in the snapshot), not 15 times a second.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer, ServerMessage } from "../src/protocol";
+import { mint } from "./token.test";
+
+const KEY = "identity-test-key-0123456789";
+
+function now(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+/** The next message that is not a snapshot, or null when the socket closes. */
+async function next(ws: WebSocket): Promise<ServerMessage | null> {
+  let i = 0;
+  while (i < 200) {
+    const m = await ws.receive();
+    if (m == null) {
+      return null;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type !== "snapshot") {
+      return msg;
+    }
+    i++;
+  }
+  return null;
+}
+
+/** Says hello with `token` (and a name the server must ignore); returns "welcome <pid> <name>",
+ *  "error <code> <message>" or "closed". */
+async function hello(ws: WebSocket, token: string): Promise<string> {
+  if (token == "") {
+    await ws.send(JSON.stringify({ type: "hello", version: 2, name: "Admin" }));
+  } else {
+    await ws.send(JSON.stringify({ type: "hello", version: 2, token, name: "Admin" }));
+  }
+  const m = await next(ws);
+  if (m == null) {
+    return "closed";
+  }
+  if (m.type === "welcome") {
+    return `welcome ${m.pid} ${m.name}`;
+  }
+  if (m.type === "error") {
+    return `error ${m.code ?? ""} ${m.message}`;
+  }
+  return m.type.clone();
+}
+
+/** True when the server closes `ws` (receive ends) within a few messages. */
+async function closed(ws: WebSocket): Promise<bool> {
+  let i = 0;
+  while (i < 400) {
+    try {
+      const m = await ws.receive();
+      if (m == null) {
+        return true;
+      }
+    } catch (e) {
+      return true;
+    }
+    i++;
+  }
+  return false;
+}
+
+async function at(ws: WebSocket, x: number, z: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+export async function test_hello_needs_a_good_token() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+
+  const good = await connectWebSocket(url);
+  assertEq(await hello(good, mint(KEY, "p_goodgoodgo", "Åsa", now() + 300)), "welcome p_goodgoodgo Åsa");
+
+  const expired = await connectWebSocket(url);
+  assertEq(await hello(expired, mint(KEY, "p_oldoldoldo", "Bo", now() - 5)), "error auth join token refused (expired)");
+  assert(await closed(expired), "an expired token closes the connection");
+
+  const forged = await connectWebSocket(url);
+  assertEq(await hello(forged, mint("not-the-key", "p_goodgoodgo", "Åsa", now() + 300)), "error auth join token refused (bad signature)");
+  assert(await closed(forged), "a forged token closes the connection");
+
+  const missing = await connectWebSocket(url);
+  assertEq(await hello(missing, ""), "error auth join token required");
+  assert(await closed(missing), "no token closes the connection");
+
+  const garbage = await connectWebSocket(url);
+  assertEq(await hello(garbage, "e30.!!!"), "error auth join token refused (malformed)");
+
+  // the refused ones never joined
+  const health = await fetch(`http://127.0.0.1:${server.port}/health`);
+  assertEq(await health.text(), `{"ok":true,"players":1}`);
+  await good.close();
+  server.close();
+}
+
+export async function test_one_connection_per_player() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const first = await connectWebSocket(url);
+  assertEq(await hello(first, mint(KEY, "p_samesamesa", "Bo", now() + 300)), "welcome p_samesamesa Bo");
+  // the same player again (another window, or a reload before the old socket closed)
+  const second = await connectWebSocket(url);
+  assertEq(await hello(second, mint(KEY, "p_samesamesa", "Bo", now() + 300)), "welcome p_samesamesa Bo");
+  // the first is told why and closed; the name is not "Bo 2", the old Bo is gone
+  const why = await next(first);
+  if (why == null || why.type !== "error") {
+    assert(false, "the first connection should hear why it is closed");
+  } else {
+    assertEq(`${why.code ?? ""} ${why.message}`, "replaced you joined from another window");
+  }
+  assert(await closed(first), "the first connection is closed");
+  const health = await fetch(`http://127.0.0.1:${server.port}/health`);
+  assertEq(await health.text(), `{"ok":true,"players":1}`);
+  await second.close();
+  server.close();
+}
+
+export async function test_names_are_unique_online_and_peers_come_once() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const a = await connectWebSocket(url);
+  const b = await connectWebSocket(url);
+  const c = await connectWebSocket(url);
+  assertEq(await hello(a, mint(KEY, "p_annaannaa", "Anna", now() + 300)), "welcome p_annaannaa Anna");
+  assertEq(await hello(b, mint(KEY, "p_annaother", "anna", now() + 300)), "welcome p_annaother anna 2");
+  assertEq(await hello(c, mint(KEY, "p_annathird", "Anna", now() + 300)), "welcome p_annathird Anna 3");
+  await at(a, 10, -10);
+  await at(b, 12, -10);
+  await c.close();
+
+  // a hears who b is exactly once over many snapshots, and no snapshot carries names otherwise
+  let peersOfB = 0;
+  let snapshots = 0;
+  let namesInEntities = false;
+  while (snapshots < 20) {
+    const m = await a.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot") {
+      snapshots++;
+      for (const p of msg.peers ?? []) {
+        if (p.pid == "p_annaother") {
+          peersOfB++;
+          assertEq(`${p.name} ${p.guest}`, "anna 2 true");
+        }
+      }
+      // entities are positions only
+      const from = m.text.indexOf(`"entities":`);
+      const to = m.text.indexOf(`"games":`);
+      if (from < 0 || to < from || m.text.slice(from, to).includes(`"name"`)) {
+        namesInEntities = true;
+      }
+    }
+  }
+  assertEq(peersOfB, 1);
+  assert(!namesInEntities, "snapshot entities carry no names");
+
+  // a look change: a hears b again, once
+  await b.send(JSON.stringify({ type: "look", look: "k1000000" }));
+  let again = "";
+  let i = 0;
+  while (again == "" && i < 60) {
+    const m = await a.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot") {
+      for (const p of msg.peers ?? []) {
+        if (p.pid == "p_annaother") {
+          again = p.look.clone();
+        }
+      }
+    }
+    i++;
+  }
+  assertEq(again, "k1000000");
+  await a.close();
+  await b.close();
+  server.close();
+}
+
+export async function test_the_town_map_roster_has_the_signed_identity() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const a = await connectWebSocket(url);
+  assertEq(await hello(a, mint(KEY, "p_mapmapmapm", "Åsa", now() + 300)), "welcome p_mapmapmapm Åsa");
+  await at(a, 10, -10);
+  await a.send(JSON.stringify({ type: "map", open: true }));
+  let got = "";
+  let i = 0;
+  while (got == "" && i < 100) {
+    const m = await a.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "roster") {
+      for (const p of msg.players) {
+        got = `${p.pid} ${p.name}`;
+      }
+    }
+    i++;
+  }
+  assertEq(got, "p_mapmapmapm Åsa");
+  await a.close();
+  server.close();
+}
+
+export async function test_dev_mode_takes_the_name_from_hello() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const a = await connectWebSocket(url);
+  const b = await connectWebSocket(url);
+  assertEq(await hello(a, ""), "welcome  Admin");
+  // a token can't be checked without a key: still the name from hello, and unique
+  assertEq(await hello(b, mint(KEY, "p_annaannaa", "Anna", now() + 300)), "welcome  Admin 2");
+  await a.close();
+  await b.close();
+  server.close();
+}

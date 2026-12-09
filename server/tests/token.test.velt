@@ -1,0 +1,76 @@
+// Join tokens (src/token.velt): the token the TypeScript signer makes (packages/protocol/src/
+// jointoken.test.ts, the shared vector) checks here, and expired, forged, wrong-key and garbage
+// tokens are refused.
+import { hmacSha256 } from "velt/crypto";
+import { base64UrlEncode, utf8Encode } from "velt/encoding";
+import { checkToken, JoinClaims } from "../src/token";
+import { whoFrom } from "../src/server";
+
+// the same key and token as VECTOR_KEY / VECTOR_TOKEN in packages/protocol/src/jointoken.test.ts
+const VECTOR_KEY = "elmhood-test-key-0123456789abcdef";
+const VECTOR_TOKEN = "eyJ2IjoxLCJwaWQiOiJwX1Rlc3RWZWN0b3IiLCJraW5kIjoiZ3Vlc3QiLCJuYW1lIjoiw4VzYSBpIMOEbG1odWx0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.PtsF7JWN3TCETP9MoQeRmPJij9zbT04OgECviy5iEzc";
+
+/** A token signed like the Worker does (for tests). */
+export function mint(key: string, pid: string, name: string, exp: number): string {
+  const c: JoinClaims = { v: 1, pid, kind: "guest", name, exp };
+  const body = base64UrlEncode(utf8Encode(JSON.stringify(c)));
+  return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(body)))}`;
+}
+
+function verdict(token: string, keys: string[], now: number): string {
+  const r = checkToken(token, keys, now);
+  if (r.ok) {
+    return `ok ${r.claims.pid} ${r.claims.name} ${r.claims.kind}`;
+  }
+  return r.error.clone();
+}
+
+export function test_the_typescript_vector_checks() {
+  assertEq(verdict(VECTOR_TOKEN, [VECTOR_KEY], 1800000000), "ok p_TestVector Åsa i Älmhult guest");
+  // and a token minted here is the same token
+  assertEq(mint(VECTOR_KEY, "p_TestVector", "Åsa i Älmhult", 4102444800), VECTOR_TOKEN);
+}
+
+export function test_refused_tokens() {
+  const key = "k-0123456789abcdef";
+  const now: number = 1800000000;
+  assertEq(verdict(mint(key, "p_abcdefghij", "Bo", now + 300), [key], now), "ok p_abcdefghij Bo guest");
+  assertEq(verdict(mint(key, "p_abcdefghij", "Bo", now - 1), [key], now), "expired");
+  assertEq(verdict(mint(key, "p_abcdefghij", "Bo", now + 300), ["other"], now), "bad signature");
+  // while the key changes, the previous one still counts
+  assertEq(verdict(mint(key, "p_abcdefghij", "Bo", now + 300), ["new", key], now), "ok p_abcdefghij Bo guest");
+  // another player's claims under a good signature
+  const good = mint(key, "p_abcdefghij", "Bo", now + 300);
+  const evil = mint("attacker", "p_EVILEVILEV", "Admin", now + 300);
+  const forged = `${evil.slice(0, evil.indexOf("."))}${good.slice(good.indexOf("."))}`;
+  assertEq(verdict(forged, [key], now), "bad signature");
+  assertEq(verdict("e30.!!!", [key], now), "malformed");
+  assertEq(verdict("nodot", [key], now), "malformed");
+  assertEq(verdict("", [key], now), "malformed");
+  // signed, but not claims
+  const body = base64UrlEncode(utf8Encode(`{"v":1}`));
+  assertEq(verdict(`${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(body)))}`, [key], now), "malformed");
+}
+
+export function test_who_says_hello() {
+  const key = "k-0123456789abcdef";
+  const now: number = 1800000000;
+  // dev mode: the name from hello, no pid
+  const dev = whoFrom("", "ann", "k1", [], now);
+  if (typeof dev === "string") {
+    assert(false, dev);
+  } else {
+    assertEq(`${dev.pid}|${dev.name}|${dev.look}`, "|ann|k1");
+  }
+  // with a key: only the token counts, the name in hello is ignored
+  const who = whoFrom(mint(key, "p_abcdefghij", "Bo", now + 300), "Admin", "", [key], now);
+  if (typeof who === "string") {
+    assert(false, who);
+  } else {
+    assertEq(`${who.pid}|${who.name}|${who.guest}`, "p_abcdefghij|Bo|true");
+  }
+  const none = whoFrom("", "Admin", "", [key], now);
+  assertEq(typeof none === "string" ? none : "joined", "join token required");
+  const old = whoFrom(mint(key, "p_abcdefghij", "Bo", now - 10), "", "", [key], now);
+  assertEq(typeof old === "string" ? old : "joined", "join token refused (expired)");
+}

@@ -4,8 +4,15 @@
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 //   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
+//   - /api/* (who is playing: POST /api/join) is answered by the Worker itself from D1 (players.ts).
+//     It signs join tokens with JOIN_KEY; the game server checks them with the same key, which the
+//     Durable Object hands to the container. Without the DB binding or the key, accounts are off:
+//     /api/join says so (503) and the game runs as before, names taken from `hello`.
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
+import { handleJoin, JOIN_PATH } from '../../../packages/protocol/src/accounts.ts';
+import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
+import { d1PlayerStore, ensureSchema } from './players.ts';
 
 interface Env {
     GAME: DurableObjectNamespace<GameServer>;
@@ -16,12 +23,58 @@ interface Env {
     TRAFIKLAB_RT_KEY?: string;
     /** id of the deployed game-server build (`wrangler deploy --var SERVER_BUILD:…`, see build.sh) */
     SERVER_BUILD?: string;
+    /** players and sessions: the D1 database `elmhood` (EU jurisdiction), see set-up-accounts.sh */
+    DB?: D1Database;
+    /** secret: signs join tokens (set-up-accounts.sh); the game server checks them with it */
+    JOIN_KEY?: string;
+    /** secret: the private list of words names may not contain (set-name-blocklist.sh; names.ts) */
+    NAME_BLOCKLIST?: string;
+    /** rate limits (wrangler.jsonc `ratelimits`): new guests per address, join tokens per session */
+    GUEST_LIMIT?: RateLimit;
+    JOIN_LIMIT?: RateLimit;
 }
 
 const PORT = 8080;
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
 const WORKER_PATHS = new Set(['/notes']);
+/** answered by the Worker itself (accounts, D1) */
+const API_ROUTE = '/api/*';
+
+/** Accounts need both the database and the key; without either, players join as before. */
+const accountsOn = (env: Env) => !!(env.DB && env.JOIN_KEY);
+let warned = false;
+function warnAccountsOff(env: Env) {
+    if (warned) return;
+    warned = true;
+    console.warn(`accounts off: ${env.DB ? '' : 'no D1 binding DB; '}${env.JOIN_KEY ? '' : 'no JOIN_KEY secret; '}players join with the name they type (deploy/cloudflare/set-up-accounts.sh)`);
+}
+
+const apiError = (error: string, status: number) =>
+    new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+
+async function api(request: Request, env: Env): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    if (path !== JOIN_PATH) return apiError('Finns inte.', 404);
+    if (!accountsOn(env)) {
+        warnAccountsOff(env);
+        // not an error for the page: it joins with the name it has, as before accounts
+        return new Response(JSON.stringify({ off: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+    try {
+        await ensureSchema(env.DB!);
+        const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+        return await handleJoin(request, d1PlayerStore(env.DB!), {
+            key: env.JOIN_KEY!,
+            blocklist: parseBlocklist(env.NAME_BLOCKLIST),
+            allowNewGuest: env.GUEST_LIMIT ? async (who) => (await env.GUEST_LIMIT!.limit({ key: who })).success : undefined,
+            allowJoin: env.JOIN_LIMIT ? async (session) => (await env.JOIN_LIMIT!.limit({ key: session })).success : undefined,
+        }, ip);
+    } catch (e) {
+        console.error(`/api/join failed: ${(e as Error).message}`);
+        return apiError('Kunde inte logga in just nu. Försök igen.', 503);
+    }
+}
 
 export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
@@ -60,7 +113,9 @@ export class GameServer extends DurableObject<Env> {
         // the deployed server build or the secret changed since. Without this a deploy that
         // changes the server never reaches players while anyone stays connected. Only a SHA-256
         // fingerprint is stored, never the key.
-        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}`);
+        // a new JOIN_KEY restarts the server too: everyone reconnects with a token under the new key
+        const keys = accountsOn(this.env) ? this.env.JOIN_KEY! : '';
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${keys}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -70,6 +125,12 @@ export class GameServer extends DurableObject<Env> {
             const env: Record<string, string> = {};
             if (this.env.TRAFIKVERKET_API_KEY) env.TRAFIKVERKET_API_KEY = this.env.TRAFIKVERKET_API_KEY;
             if (this.env.TRAFIKLAB_RT_KEY) env.TRAFIKLAB_RT_KEY = this.env.TRAFIKLAB_RT_KEY;
+            // join tokens: only with the database too, or nobody could get a token to join with
+            if (accountsOn(this.env)) {
+                env.JOIN_KEY = this.env.JOIN_KEY!;
+            } else {
+                warnAccountsOff(this.env);
+            }
             // lite: 1/16 vCPU, 256 MiB (raise to 'basic' for more players); internet: Trafikverket and Trafiklab APIs
             c.start({ image: c.images.base, instance: 'lite', enableInternet: true, env });
         }
@@ -99,6 +160,7 @@ export default {
             url.hostname = 'elmhood.com';
             return Response.redirect(url.toString(), 301);
         }
+        if (url.pathname.startsWith(API_ROUTE.slice(0, -1))) return api(request, env);
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
         return env.ASSETS.fetch(request);
     },

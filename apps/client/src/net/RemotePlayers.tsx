@@ -26,7 +26,7 @@ function avatarFor(name: string, code: string): Avatar {
     return makeKullerAvatar(look, name, seedOf(name));
 }
 
-type Entry = { a: Avatar; look: string; glow?: Glow; x: number; z: number; vx: number; vz: number; fresh: boolean };
+type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; z: number; vx: number; vz: number; fresh: boolean };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -43,9 +43,9 @@ export const RemotePlayers = component((ctx) => {
         for (const g of play.games) if (g.phase === 'counting' || g.phase === 'seeking') for (const p of g.players) hiding.add(p);
         for (const [id, r] of remotes) {
             let e = avatars.get(id);
-            if (e && e.look !== r.look) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; root.add(e.a.group); }
+            if (e && (e.look !== r.look || e.name !== r.name)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; e.name = r.name; root.add(e.a.group); }
             if (!e) {
-                e = { a: avatarFor(r.name, r.look), look: r.look, x: 0, z: 0, vx: 0, vz: 0, fresh: true };
+                e = { a: avatarFor(r.name, r.look), look: r.look, name: r.name, x: 0, z: 0, vx: 0, vz: 0, fresh: true };
                 avatars.set(id, e); root.add(e.a.group);
             }
             avatarGroups.set(id, e.a.group); // after a look change too

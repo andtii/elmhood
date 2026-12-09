@@ -6,6 +6,13 @@ import { Vector3 } from 'three';
 export const hud = signal({
     name: localStorage.getItem('elmhood:name') ?? '',
     joined: false,
+    /** the join form's message when /api/join refused the name */
+    joinError: '',
+    /** our public id ('' without accounts) and the name others see (maybe with a number: "Anna 2") */
+    pid: '',
+    onlineName: '',
+    /** the same player joined in another window, which plays now (net.ts takeOver) */
+    replaced: false,
     connected: false,
     players: 0,
     tile: '+0_+0',
