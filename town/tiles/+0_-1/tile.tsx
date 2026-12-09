@@ -20,6 +20,24 @@ export default component<TileLayerProps>((ctx) => {
     solid.castShadow = solid.receiveShadow = true;
     root.add(solid, glass);
 
+    // "BUSS" painted at the entry of each bay, read by the driver pulling in
+    const tc = document.createElement('canvas');
+    tc.width = 256; tc.height = 80;
+    const tg = tc.getContext('2d');
+    if (tg) { tg.fillStyle = '#efeee8'; tg.font = 'bold 72px Arial, Helvetica, sans-serif'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('BUSS', 128, 44); }
+    const textTex = new CanvasTexture(tc);
+    textTex.colorSpace = SRGBColorSpace;
+    textTex.anisotropy = 8;
+    const textGeo = new PlaneGeometry(2.3, 0.72);
+    const textMat = new MeshStandardMaterial({ map: textTex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
+    for (const p of t.texts) {
+        const q = new Mesh(textGeo, textMat);
+        q.position.set(p.x, p.y, p.z);
+        q.rotation.set(-Math.PI / 2, Math.atan2(-p.dx, -p.dz), 0, 'YXZ');
+        q.receiveShadow = true;
+        root.add(q);
+    }
+
     // departure display
     const canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 312;
@@ -82,7 +100,7 @@ export default component<TileLayerProps>((ctx) => {
     ctx.onUnmounted(() => {
         clearInterval(timer); clearInterval(poll);
         t.solid.dispose(); t.glass.dispose(); solidMat.dispose(); glassMat.dispose();
-        screenGeo.dispose(); screenMat.dispose(); tex.dispose();
+        screenGeo.dispose(); screenMat.dispose(); tex.dispose(); textGeo.dispose(); textMat.dispose(); textTex.dispose();
     });
     return () => <primitive object={root} />;
 });

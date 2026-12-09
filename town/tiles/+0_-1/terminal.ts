@@ -4,7 +4,8 @@
 //   - tall slim dark-grey lamp posts with one small head, on the islands and along the east strip,
 //   - a bench and a bin on each island (OSM: bench=yes, bin=yes on every bus platform),
 //   - the glass bus shelter with a curved roof on the east strip at bay B, the busiest bay,
-//   - white bay lines along the kerbs of the islands and "BUSS" at the bays (texture in tile.tsx),
+//   - an outlined bay beside the kerb where each bus stands, "BUSS" at its entry (texture in
+//     tile.tsx), zebra crossings from the shelter island over the lanes,
 //   - the blue-and-yellow warning stripes on the bridge beams over Knutsgatan.
 import { Color } from 'three';
 import { MeshBuilder, type GenTile, type V3, type XZ } from '@elmhood/town-kit';
@@ -25,6 +26,14 @@ export const KERB_B: XZ[] = [[64, 13.3], [58.9, 30.7], [54.7, 44.5]];
 /** The departure display at the north end of the shelter island, facing the forecourt (its screen
  *  normal is (sin yaw, cos yaw)); the screen itself is drawn in tile.tsx. */
 export const BOARD = { x: 28.6, z: 23.2, yaw: Math.PI, w: 1.8, h: 1.1, up: 1.9 };
+/** Where buses stand (the same as apps/client/src/buses/bays.ts, from OSM): the front door's spot
+ *  and the heading along the kerb, the kerb on the bus's right. */
+const BAYS: Record<string, { x: number; z: number; dx: number; dz: number }> = {
+    A: { x: 65.2, z: 42.0, dx: -0.189, dz: 0.982 }, B: { x: 62.0, z: 14.4, dx: 0.281, dz: -0.960 },
+    C: { x: 51.1, z: 23.2, dx: -0.305, dz: 0.952 }, D: { x: 47.1, z: 41.2, dx: -0.313, dz: 0.950 },
+    E: { x: 46.9, z: 11.5, dx: 0.282, dz: -0.959 }, F: { x: 39.8, z: 38.5, dx: 0.310, dz: -0.951 },
+    G: { x: 30.4, z: 49.0, dx: -0.190, dz: 0.982 }, H: { x: 34.4, z: 26.0, dx: -0.262, dz: 0.965 },
+};
 /** Pavement top above the ground (client roads.ts PAVE_TOP + slab). */
 const KERB_H = 0.15;
 
@@ -47,8 +56,9 @@ export function buildTerminal(heightAt: H, tile: GenTile) {
 
     // --- east strip at bay B: glass shelter (open to the buses, west), lamps, a bin
     {
-        const a = KERB_B[1], b = KERB_B[2], d = along(a, b), n: XZ = [d[1], -d[0]]; // n points east (away from the lane)
-        const c = lerp(a, b, 0.28), sx = c[0] + n[0] * 1.6, sz = c[1] + n[1] * 1.6;
+        // beside where the bus's door stops (BAYS.B), on the strip east of the kerb
+        const a = KERB_B[0], b = KERB_B[1], d = along(a, b), n: XZ = [d[1], -d[0]]; // n points east (away from the lane)
+        const c = lerp(a, b, 0.22), sx = c[0] + n[0] * 1.6, sz = c[1] + n[1] * 1.6;
         shelter(m, glass, sx, sz, heightAt(sx, sz) + KERB_H, d, n);
         const bp: XZ = [sx + d[0] * 2.9 + n[0] * -0.6, sz + d[1] * 2.9 + n[1] * -0.6];
         bin(m, bp[0], bp[1], heightAt(bp[0], bp[1]) + KERB_H);
@@ -61,17 +71,22 @@ export function buildTerminal(heightAt: H, tile: GenTile) {
     // --- lamps along the shelter island and at the entry from Knutsgatan
     for (const p of [[29.4, 27.5], [26.4, 44], [23.2, 62], [44, 4.2], [66.5, 6.5]] as XZ[]) lamp(m, p[0], p[1], heightAt(p[0], p[1]) + (p[1] > 10 ? KERB_H : 0), [1, 0]);
 
-    // --- bay lines: a solid white line 0.5 m out from each island kerb, along the bays
-    for (const ring of [ISLAND_EC, ISLAND_FD]) for (const [i, j] of [[3, 0], [1, 2]]) {
-        const a = ring[i], b = ring[j], d = along(a, b), n: XZ = [d[1], -d[0]];
-        const cx = (ring[0][0] + ring[2][0]) / 2, cz = (ring[0][1] + ring[2][1]) / 2;
-        const out = (a[0] - cx) * n[0] + (a[1] - cz) * n[1] > 0 ? 1 : -1; // away from the island
-        paintLine(m, heightAt, [a[0] + n[0] * out * 3.2, a[1] + n[1] * out * 3.2], [b[0] + n[0] * out * 3.2, b[1] + n[1] * out * 3.2]);
+    // --- bus bays: an outlined box beside the kerb where each bus stands, "BUSS" at its entry
+    //     (the letters in tile.tsx), and zebra crossings on the footway from the shelter island
+    //     across the lanes to the east strip (OSM footways w1314812604 and on)
+    const texts: { x: number; z: number; y: number; dx: number; dz: number }[] = [];
+    for (const [code, b] of Object.entries(BAYS)) {
+        if (code === 'A') continue; // A is on Knutsgatan
+        const rx = -b.dz, rz = b.dx; // right of the heading: towards the kerb
+        const P = (along: number, out: number): XZ => [b.x + b.dx * along + rx * out, b.z + b.dz * along + rz * out];
+        const front = 2.4, rear = -12.6, outer = -1.75, kerb = 1.5;
+        paintLine(m, heightAt, P(front, outer), P(rear, outer));
+        paintLine(m, heightAt, P(front, outer), P(front, kerb));
+        paintLine(m, heightAt, P(rear, outer), P(rear, kerb));
+        const t = P(rear + 2.2, (outer + kerb) / 2 - 0.1);
+        texts.push({ x: t[0], z: t[1], y: heightAt(t[0], t[1]) + 0.13, dx: b.dx, dz: b.dz });
     }
-    for (let k = 0; k + 1 < KERB_B.length; k++) {
-        const a = KERB_B[k], b = KERB_B[k + 1], d = along(a, b), n: XZ = [d[1], -d[0]];
-        paintLine(m, heightAt, [a[0] - n[0] * 3.2, a[1] - n[1] * 3.2], [b[0] - n[0] * 3.2, b[1] - n[1] * 3.2]);
-    }
+    for (const [a, b] of [[[30.6, 33.5], [43.2, 28.6]], [[50.5, 28.3], [59.2, 28.6]]] as [XZ, XZ][]) zebra(m, heightAt, a, b);
 
     // --- the departure display's housing on two posts
     {
@@ -83,7 +98,7 @@ export function buildTerminal(heightAt: H, tile: GenTile) {
     // --- blue/yellow warning stripes on the bridge beams over Knutsgatan (both faces of both decks)
     bridgeStripes(m, tile);
 
-    return { solid: m.geometry(), glass: glass.geometry() };
+    return { solid: m.geometry(), glass: glass.geometry(), texts };
 }
 
 /** Tall slim dark-grey street lamp: 8 m pole, a short arm and one small flat head facing `d`. */
@@ -143,6 +158,17 @@ function paintLine(m: MeshBuilder, heightAt: H, a: XZ, b: XZ) {
         const p = lerp(a, b, k / steps), q = lerp(a, b, (k + 1) / steps);
         const yp = heightAt(p[0], p[1]) + 0.075, yq = heightAt(q[0], q[1]) + 0.075;
         m.quad([p[0] - n[0], yp, p[1] - n[1]], [p[0] + n[0], yp, p[1] + n[1]], [q[0] + n[0], yq, q[1] + n[1]], [q[0] - n[0], yq, q[1] - n[1]], PAINT, [0, 1, 0]);
+    }
+}
+
+/** A zebra crossing from a to b: white bars 0.5 m wide every metre, 3 m long across the walk
+ *  (0.13 m up: the terminal apron here lies about 0.1 m above the 5 m terrain grid). */
+function zebra(m: MeshBuilder, heightAt: H, a: XZ, b: XZ) {
+    const d = along(a, b), n: XZ = [d[1] * 1.5, -d[0] * 1.5], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let t = 0.4; t + 0.5 <= L; t += 1.0) {
+        const p = lerp(a, b, t / L), q = lerp(a, b, (t + 0.5) / L);
+        const c = (x: number, z: number): V3 => [x, heightAt(x, z) + 0.13, z];
+        m.quad(c(p[0] - n[0], p[1] - n[1]), c(p[0] + n[0], p[1] + n[1]), c(q[0] + n[0], q[1] + n[1]), c(q[0] - n[0], q[1] - n[1]), PAINT, [0, 1, 0]);
     }
 }
 
