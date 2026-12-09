@@ -14,7 +14,8 @@ import { ROAD_LIFT } from '../world/ground/roads.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { busModels, type BusModel } from './models.ts';
 import { busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
-import { headAt, poseOf, pointAt, runsAt, schedOf, type BusPose, type Run } from './plan.ts';
+import { headAt, poseOf, pointAt, runsAt, schedOf, type BusPose, type Prepared, type Run } from './plan.ts';
+import { bayIndex, bayWeight, intoBay, type Bay } from './bays.ts';
 
 /** Draw buses within this distance of the player (m). */
 const VIEW = 650;
@@ -30,6 +31,9 @@ const GAP = 2;
 const KEEP_RIGHT = 1.7;
 
 const plane = new PlaneGeometry(1, 1);
+
+let baysFor: Prepared | null = null, bayList: (Bay | undefined)[] = [];
+const baysOf = (p: Prepared) => { if (baysFor !== p) { baysFor = p; bayList = bayIndex(p); } return bayList; };
 
 /** A destination sign texture: amber LED text on black. */
 function signTexture(line: string, head: string, w: number, h: number): CanvasTexture {
@@ -120,9 +124,9 @@ export const Buses = component((ctx) => {
             const m = route.town ? busModels().town : busModels().regional;
             // the front door stops at the stop; a second bus at the same stop queues behind
             // (runs come in timetable order, so every client queues them the same way)
-            let sc = pose.s - (m.len / 2 - DOOR);
+            let sc = pose.s - (m.len / 2 - DOOR), behind = 0;
             if (pose.standing && pose.stop >= 0) {
-                const behind = queue.get(pose.stop) ?? 0;
+                behind = queue.get(pose.stop) ?? 0;
                 // behind the first bus, or in front of it where the route starts at this stop
                 sc += sc - behind - m.len / 2 >= 0 ? -behind : behind;
                 queue.set(pose.stop, behind + m.len + GAP);
@@ -136,6 +140,17 @@ export const Buses = component((ctx) => {
             const hx = A.x - B.x, hz = A.z - B.z, hl = Math.hypot(hx, hz) || 1;
             const ox = (-hz / hl) * KEEP_RIGHT, oz = (hx / hl) * KEEP_RIGHT;
             A.x += ox; A.z += oz; B.x += ox; B.z += oz;
+            // a stop with a mapped bay (bays.ts): ease off the shape into the bay and out again
+            {
+                const sched = schedOf(p, run.trip), bays = baysOf(p);
+                let bay: Bay | undefined, d = Infinity;
+                for (let k = 0; k < sched.stop.length; k++) {
+                    const b = sched.stop[k] >= 0 ? bays[sched.stop[k]] : undefined;
+                    if (b && Math.abs(pose.s - sched.s[k]) < Math.abs(d)) { d = pose.s - sched.s[k]; bay = b; }
+                }
+                // in a bay the next bus always queues behind, along the kerb
+                if (bay) intoBay(bay, pose.standing && pose.stop >= 0 && bays[pose.stop] === bay ? 1 : bayWeight(d), m.len / 2 - DOOR + behind, half, A, B);
+            }
             const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
             if (Math.hypot(cx - mx, cz - mz) > VIEW) continue;
             const ya = heightAt(A.x, A.z), yb = heightAt(B.x, B.z);
