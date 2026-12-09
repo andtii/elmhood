@@ -3,7 +3,7 @@
 // coordinates, with the ground from heightAt.
 import { Color } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
-import { aBoard, planter } from './furniture.ts';
+import { aBoard, bistroSet, planter } from './furniture.ts';
 
 type HeightAt = (x: number, z: number) => number;
 
@@ -89,12 +89,18 @@ export function buildProps(heightAt: HeightAt) {
         }
         const [x, z] = framePoint(H.cx, H.cz, H.angle, 10.3, -6.8);
         aBoard(m, x, z, heightAt(x, z), dz, -dx, new Color('#d9c9a6'));
+        // the café table between the low planters and the tall ones, chairs facing across
+        const [tx, tz] = framePoint(H.cx, H.cz, H.angle, 4.65, -5.45);
+        bistroSet(m, tx, tz, heightAt(tx, tz), -dz, dx, 0.3);
     }
     // Norra Torggatan 3 (w378370302): Tidsbutiken's white A-board east of its shop windows
     {
         const N = { cx: 108.18, cz: -97.42, angle: 0.1674 };
         const [x, z] = framePoint(N.cx, N.cz, N.angle, 8.4, 8.6);
         aBoard(m, x, z, heightAt(x, z), -Math.sin(N.angle), Math.cos(N.angle), new Color('#ece9e1'));
+        // a bistro table and two chairs in front of the second shop window
+        const [tx, tz] = framePoint(N.cx, N.cz, N.angle, 5.6, 8.5);
+        bistroSet(m, tx, tz, heightAt(tx, tz), Math.cos(N.angle), Math.sin(N.angle));
     }
     return m.geometry();
 }
