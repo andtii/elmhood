@@ -29,7 +29,7 @@
     {"edge":"w70376117:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1697.3,1394.9],[-1708.85,1473]],"name":"Blåmesstigen"},
     {"edge":"w70376118:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1560.02,1321.53],[-1570.47,1381.32]],"name":"Rödhakestigen"},
     {"edge":"w70376118:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1570.47,1381.32],[-1585.9,1480.9]],"name":"Rödhakestigen"},
-    {"edge":"w70376121:3","kind":"residential","width":6.5,"lanes":2,"pts":[[-1500,1390.11],[-1560.02,1381.75],[-1570.47,1381.32]],"name":"Sparvgatan","surface":"unpaved"},
+    {"edge":"w70376121:3","kind":"residential","width":6.5,"lanes":2,"pts":[[-1488.75,1391.68],[-1560.02,1381.75],[-1570.47,1381.32]],"name":"Sparvgatan","surface":"unpaved"},
     {"edge":"w70376121:4","kind":"residential","width":6.5,"lanes":2,"pts":[[-1570.47,1381.32],[-1580.06,1382.61],[-1697.3,1394.9]],"name":"Sparvgatan","surface":"unpaved"}
   ],
   "rails": [],

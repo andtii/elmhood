@@ -15,10 +15,11 @@
   ],
   "roads": [
     {"edge":"w1444291385:0","kind":"service","width":3.5,"lanes":1,"pts":[[-969.06,844.08],[-932.68,847.39],[-889.28,843.96]]},
-    {"edge":"w50059494:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1000,959.25],[-992.36,942.27],[-982.16,909.82],[-973.83,870.16],[-969.06,844.08]],"name":"Klöxhultsvägen","surface":"asphalt"},
-    {"edge":"w50059494:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-969.06,844.08],[-968.43,820.07],[-974.32,778.32]],"name":"Klöxhultsvägen","surface":"asphalt"},
-    {"edge":"w50059494:2","kind":"residential","width":6.5,"lanes":2,"pts":[[-974.32,778.32],[-974.59,774.33],[-973.1,750]],"name":"Klöxhultsvägen","surface":"asphalt"},
-    {"edge":"w70376162:2","kind":"residential","width":6.5,"lanes":2,"pts":[[-1000,765.57],[-987.24,771.42],[-974.32,778.32]],"name":"Örtvägen"}
+    {"edge":"w1491082910:1","kind":"service","width":3.5,"lanes":1,"pts":[[-798.77,1009.75],[-809.61,1004.27],[-827.49,1007.72],[-828.51,1009.75]]},
+    {"edge":"w50059494:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1011.25,986.26],[-1007.82,976.63],[-992.36,942.27],[-982.16,909.82],[-973.83,870.16],[-969.06,844.08]],"unmarked":true,"name":"Klöxhultsvägen","surface":"asphalt"},
+    {"edge":"w50059494:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-969.06,844.08],[-968.43,820.07],[-974.32,778.32]],"unmarked":true,"name":"Klöxhultsvägen","surface":"asphalt"},
+    {"edge":"w50059494:2","kind":"residential","width":6.5,"lanes":2,"pts":[[-974.32,778.32],[-974.59,774.33],[-972.42,738.75]],"unmarked":true,"name":"Klöxhultsvägen","surface":"asphalt"},
+    {"edge":"w70376162:2","kind":"residential","width":6.5,"lanes":2,"pts":[[-1011.25,760.4],[-987.24,771.42],[-974.32,778.32]],"name":"Örtvägen"}
   ],
   "rails": [],
   "buildings": [

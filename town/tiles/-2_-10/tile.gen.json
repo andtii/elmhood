@@ -13,8 +13,9 @@
     {"id":"r10759157","kind":"forest","ring":[[-250,2250],[-250,2500],[-500,2500],[-500,2250]]}
   ],
   "roads": [
-    {"edge":"w211339016:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-288.29,2250],[-290.21,2500]],"name":"Skånevägen","surface":"asphalt"},
-    {"edge":"w394562584:1","kind":"track","width":3,"lanes":1,"pts":[[-500,2422.7],[-499.74,2420.31],[-500,2416.93]],"surface":"fine_gravel"}
+    {"edge":"w211339016:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-288.2,2238.75],[-290.3,2511.25]],"name":"Skånevägen","surface":"asphalt"},
+    {"edge":"w394562584:1","kind":"track","width":3,"lanes":1,"pts":[[-509.5,2499.71],[-505.36,2471.96],[-499.74,2420.31],[-504.47,2358.89],[-505.17,2283.23],[-509.5,2251.9]],"surface":"fine_gravel"},
+    {"edge":"w394562584:1","kind":"track","width":3,"lanes":1,"pts":[[-509.5,2245.44],[-508.74,2240.5]],"surface":"fine_gravel"}
   ],
   "rails": [],
   "buildings": [],

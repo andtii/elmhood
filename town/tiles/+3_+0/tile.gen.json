@@ -35,11 +35,12 @@
     {"edge":"w378376086:2","kind":"path","width":1.5,"lanes":0,"pts":[[750,-217.36],[764.16,-214.52]]},
     {"edge":"w378376086:3","kind":"path","width":1.5,"lanes":0,"pts":[[764.16,-214.52],[770.41,-219.97]]},
     {"edge":"w378376086:4","kind":"path","width":1.5,"lanes":0,"pts":[[770.41,-219.97],[775.38,-221.39],[790.75,-217.41],[813.58,-205.12]]},
-    {"edge":"w552107053:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[903.24,-250],[877.86,-154.53],[854.49,-64.8],[838.01,0]],"name":"Vattengatan","surface":"asphalt"},
-    {"edge":"w69879286:16","kind":"residential","width":6.5,"lanes":2,"pts":[[750,-117.58],[761.44,-115.08]],"sidewalk":"both","name":"Norra Krongatan","surface":"asphalt"},
-    {"edge":"w70030634:3","kind":"residential","width":6.5,"lanes":2,"pts":[[750,-71.73],[757.4,-101.55],[761.44,-115.08]],"sidewalk":"both","name":"Torngatan"},
+    {"edge":"w552107053:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[906.23,-261.25],[877.86,-154.53],[854.49,-64.8],[835.15,11.25]],"name":"Vattengatan","surface":"asphalt"},
+    {"edge":"w69879286:15","kind":"residential","width":6.5,"lanes":2,"pts":[[738.75,-120.03],[739.58,-119.85]],"sidewalk":"both","unmarked":true,"name":"Norra Krongatan","surface":"asphalt"},
+    {"edge":"w69879286:16","kind":"residential","width":6.5,"lanes":2,"pts":[[739.58,-119.85],[761.44,-115.08]],"sidewalk":"both","unmarked":true,"name":"Norra Krongatan","surface":"asphalt"},
+    {"edge":"w70030634:3","kind":"residential","width":6.5,"lanes":2,"pts":[[738.75,-13.35],[740.6,-23.33],[748.89,-67.26],[757.4,-101.55],[761.44,-115.08]],"sidewalk":"both","name":"Torngatan"},
     {"edge":"w70030634:4","kind":"residential","width":6.5,"lanes":2,"pts":[[761.44,-115.08],[770.57,-139.65],[790.54,-174.04],[813.58,-205.12]],"sidewalk":"both","name":"Torngatan"},
-    {"edge":"w70030634:5","kind":"residential","width":6.5,"lanes":2,"pts":[[813.58,-205.12],[847.36,-250]],"sidewalk":"both","name":"Torngatan"}
+    {"edge":"w70030634:5","kind":"residential","width":6.5,"lanes":2,"pts":[[813.58,-205.12],[855.83,-261.25]],"sidewalk":"both","name":"Torngatan"}
   ],
   "rails": [],
   "buildings": [

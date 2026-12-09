@@ -27,11 +27,12 @@
     {"edge":"w378376085:1","kind":"cycleway","width":2.5,"lanes":0,"pts":[[1531.16,-676.23],[1506.11,-619.68]],"surface":"gravel"},
     {"edge":"w378376085:2","kind":"cycleway","width":2.5,"lanes":0,"pts":[[1506.11,-619.68],[1500,-605.48]],"surface":"gravel"},
     {"edge":"w378376085:2","kind":"cycleway","width":2.5,"lanes":0,"pts":[[1500,-531.1],[1501.93,-526.88],[1523.74,-502.6],[1524.94,-500]],"surface":"gravel"},
-    {"edge":"w378376087:4","kind":"track","width":3,"lanes":1,"pts":[[1680.9,-750],[1680.38,-726.18],[1675.23,-697.51],[1664.7,-659.83]],"surface":"gravel"},
+    {"edge":"w378376087:4","kind":"track","width":3,"lanes":1,"pts":[[1681.11,-759.5],[1680.38,-726.18],[1675.23,-697.51],[1664.7,-659.83]],"surface":"gravel"},
     {"edge":"w378376087:5","kind":"track","width":3,"lanes":1,"pts":[[1664.7,-659.83],[1656.17,-629.29],[1648.52,-618.13],[1654.86,-608.56],[1655.41,-590.83],[1653.98,-568.11],[1662.8,-530.61],[1612.43,-525.9]],"surface":"gravel"},
-    {"edge":"w378376090:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1500,-683.01],[1508.91,-680.96]],"name":"Plåtslagargränd","surface":"asphalt"},
-    {"edge":"w378376100:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1616.11,-500],[1614.31,-510.33],[1612.43,-525.9]],"sidewalk":"no","name":"Stenhuggarevägen","surface":"asphalt"},
-    {"edge":"w378376100:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1612.43,-525.9],[1609.04,-578.97],[1607.1,-585],[1602.68,-587.98],[1581.29,-595.4],[1541.14,-608.92],[1533.09,-611.29],[1520.48,-619.17]],"sidewalk":"no","name":"Stenhuggarevägen","surface":"asphalt"}
+    {"edge":"w378376090:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1488.75,-685.61],[1508.91,-680.96]],"unmarked":true,"name":"Plåtslagargränd","surface":"asphalt"},
+    {"edge":"w378376092:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1507.91,-491.99],[1500.86,-488.75]],"name":"Målarevägen"},
+    {"edge":"w378376100:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1618.07,-488.75],[1614.31,-510.33],[1612.43,-525.9]],"sidewalk":"no","unmarked":true,"name":"Stenhuggarevägen","surface":"asphalt"},
+    {"edge":"w378376100:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1612.43,-525.9],[1609.04,-578.97],[1607.1,-585],[1602.68,-587.98],[1581.29,-595.4],[1541.14,-608.92],[1533.09,-611.29],[1520.48,-619.17]],"sidewalk":"no","unmarked":true,"name":"Stenhuggarevägen","surface":"asphalt"}
   ],
   "rails": [],
   "buildings": [

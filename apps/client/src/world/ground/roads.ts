@@ -443,6 +443,7 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
     for (const d of drive) {
         const r = d.r;
         if (r.kind === 'service' || r.kind === 'living_street' || r.kind === 'track' || d.cls !== 0) continue;
+        if ((r as { unmarked?: boolean }).unmarked) continue; // lane_markings=no (Handverksgatan)
         const major = MAJOR.has(r.kind);
         const lanes = Math.max(1, r.lanes ?? (r.oneway ? 1 : 2));
         const w = r.width;
@@ -480,7 +481,9 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
                 const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
                 return [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * f, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * f];
             };
-            const ok = (p: XZ) => !nearZebra(p) && !inJunction(p, d, ln.margin);
+            // pieces reach a little into the next tiles (pipeline build.ts): paint only our own part
+            const mine = (p: XZ) => p[0] >= t.bounds.minX && p[0] <= t.bounds.maxX && p[1] >= t.bounds.minZ && p[1] <= t.bounds.maxZ;
+            const ok = (p: XZ) => mine(p) && !nearZebra(p) && !inJunction(p, d, ln.margin);
             const period = ln.dash ? ln.dash + ln.gap : total;
             for (let s0 = ln.dash ? ln.gap / 2 : 0; s0 < total; s0 += period) {
                 const s1 = Math.min(total, s0 + (ln.dash || total));

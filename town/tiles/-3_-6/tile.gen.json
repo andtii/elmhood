@@ -19,13 +19,13 @@
   ],
   "roads": [
     {"edge":"w1349805817:0","kind":"service","width":3.5,"lanes":1,"pts":[[-728.96,1473.14],[-711.57,1467.77]]},
-    {"edge":"w1349805818:0","kind":"service","width":3.5,"lanes":1,"pts":[[-750,1477.36],[-746.85,1472.18],[-738.58,1470.47],[-728.96,1473.14]]},
-    {"edge":"w1349805818:1","kind":"service","width":3.5,"lanes":1,"pts":[[-728.96,1473.14],[-735.81,1486.14],[-743.76,1500]]},
-    {"edge":"w1349805887:0","kind":"service","width":3.5,"lanes":1,"pts":[[-702.63,1500],[-649.54,1409.79],[-642.04,1403.79],[-630.79,1401.13],[-617.78,1403.11],[-581.76,1424.81],[-520.17,1459.34]],"surface":"asphalt"},
-    {"edge":"w1450326152:0","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-711.57,1467.77],[-730.25,1500]],"sidewalk":"left","name":"Bäckgatan","surface":"asphalt"},
-    {"edge":"w50059482:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-500,1294.93],[-538.24,1278.57],[-589.66,1260.24],[-598.53,1257.08]],"sidewalk":"no","name":"Drivågatan","surface":"asphalt"},
-    {"edge":"w507835364:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-598.53,1257.08],[-603.4,1255.37],[-618.63,1250]],"name":"Drivågatan","surface":"asphalt"},
-    {"edge":"w70186271:6","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-595.65,1250],[-598.53,1257.08]],"sidewalk":"both","name":"Bäckgatan","surface":"asphalt"},
+    {"edge":"w1349805818:0","kind":"service","width":3.5,"lanes":1,"pts":[[-759.75,1493.38],[-746.85,1472.18],[-738.58,1470.47],[-728.96,1473.14]]},
+    {"edge":"w1349805818:1","kind":"service","width":3.5,"lanes":1,"pts":[[-728.96,1473.14],[-735.81,1486.14],[-749.35,1509.75]]},
+    {"edge":"w1349805887:0","kind":"service","width":3.5,"lanes":1,"pts":[[-708.32,1509.75],[-706.37,1506.36],[-649.54,1409.79],[-642.04,1403.79],[-630.79,1401.13],[-617.78,1403.11],[-581.76,1424.81],[-520.17,1459.34]],"surface":"asphalt"},
+    {"edge":"w1450326152:0","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-711.57,1467.77],[-734.14,1506.71],[-736.89,1511.25]],"sidewalk":"left","name":"Bäckgatan","surface":"asphalt"},
+    {"edge":"w50059482:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-488.75,1299.75],[-538.24,1278.57],[-589.66,1260.24],[-598.53,1257.08]],"sidewalk":"no","unmarked":true,"name":"Drivågatan","surface":"asphalt"},
+    {"edge":"w507835364:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-598.53,1257.08],[-603.4,1255.37],[-650.55,1238.75]],"unmarked":true,"name":"Drivågatan","surface":"asphalt"},
+    {"edge":"w70186271:6","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-591.07,1238.75],[-598.53,1257.08]],"sidewalk":"both","name":"Bäckgatan","surface":"asphalt"},
     {"edge":"w70186271:7","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-598.53,1257.08],[-603.88,1270.01],[-613.11,1292.57],[-628.63,1325.14],[-646.57,1357.14],[-678.31,1411.31],[-686.52,1424.58],[-711.57,1467.77]],"sidewalk":"both","name":"Bäckgatan","surface":"asphalt"}
   ],
   "rails": [

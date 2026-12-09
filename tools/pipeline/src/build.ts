@@ -12,6 +12,9 @@ import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
 import { clipPolygon, clipPolyline, type Rect } from './clip.ts';
+
+/** How far beyond its carriageway a street's ground reaches: kerb, pavement, junction fillet. */
+const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
 import { RAW, TILES, ROADS_FILE, ADDRESSES_FILE, TOWN } from './paths.ts';
 import { buildAddressIndex } from './addresses.ts';
@@ -172,15 +175,22 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   // (see grade.ts); a partly graded approach edge is split into graded and plain pieces.
   const roadPieces: object[] = [];
   for (const e of roads.edges) {
-    if (!bboxHits(e.pts, b, e.width)) continue;
+    if (!bboxHits(e.pts, b, e.width + SEAM_REACH)) continue;
     const gr = grades.get(e.id);
-    for (const run of gr ? gradeRuns(gr) : [{ pts: e.pts }]) for (const pts of clipPolyline(run.pts, b)) {
+    // A street's carriageway and pavements reach beyond its centre line: a tile gets every piece
+    // that comes within that reach (plus junction fillets) of it, not only the pieces whose centre
+    // line is inside, or a street along or across a tile edge loses a side or ends in a kerb across
+    // the road (Södra Parkgatan at the +0_+0 / +0_-1 seam). The client draws only inside its own
+    // tile. Graded pieces (bridges, ramps) are drawn whole, so they stay clipped to the tile.
+    const reach = e.drivable ? e.width / 2 + SEAM_REACH : 0;
+    for (const run of gr ? gradeRuns(gr) : [{ pts: e.pts }]) for (const pts of clipPolyline(run.pts, run.h ? b : grow(b, reach))) {
       const piece: Record<string, unknown> = { edge: e.id, kind: e.kind, width: e.width, lanes: e.lanes, pts };
       if (run.h) piece.h = heightsAlong({ pts: run.pts, h: run.h }, pts);
       if (e.oneway) piece.oneway = true;
       if (e.roundabout) piece.roundabout = true;
       if (e.sidewalk) piece.sidewalk = e.sidewalk;
       if (e.parking) piece.parking = e.parking;
+      if (e.unmarked) piece.unmarked = true;
       if (e.name) piece.name = e.name;
       if (e.layer) piece.layer = e.layer;
       if (e.bridge) piece.bridge = true;
@@ -345,6 +355,10 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       areas, roads: roadPieces, rails, buildings, trees, props, barriers,
     },
   );
+}
+
+function grow(b: Rect, d: number): Rect {
+  return d ? { minX: b.minX - d, maxX: b.maxX + d, minZ: b.minZ - d, maxZ: b.maxZ + d } : b;
 }
 
 function bboxHits(pts: XZ[], b: Rect, pad: number) {

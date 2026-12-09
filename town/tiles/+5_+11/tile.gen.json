@@ -43,15 +43,15 @@
   ],
   "roads": [
     {"edge":"w1415433513:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1373.67,-2812.66],[1393.45,-2805.33]],"name":"Möckelns väg"},
-    {"edge":"w179320005:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1423.9,-2750],[1489.61,-2817.52]],"name":"Nora Gamla vägen","surface":"dirt"},
-    {"edge":"w179320005:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1489.61,-2817.52],[1500,-2830.48]],"name":"Nora Gamla vägen","surface":"dirt"},
-    {"edge":"w257357153:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1250,-2854.95],[1251.78,-2854.26],[1304.64,-2835.83]],"name":"Möckelns väg"},
+    {"edge":"w179320005:0","kind":"residential","width":6.5,"lanes":2,"pts":[[1413.37,-2738.75],[1415.37,-2741.23],[1489.61,-2817.52]],"name":"Nora Gamla vägen","surface":"dirt"},
+    {"edge":"w179320005:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1489.61,-2817.52],[1511.25,-2844.52]],"name":"Nora Gamla vägen","surface":"dirt"},
+    {"edge":"w257357153:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1238.75,-2859.34],[1251.78,-2854.26],[1304.64,-2835.83]],"name":"Möckelns väg"},
     {"edge":"w257357153:2","kind":"residential","width":6.5,"lanes":2,"pts":[[1304.64,-2835.83],[1373.67,-2812.66]],"name":"Möckelns väg"},
-    {"edge":"w376313042:0","kind":"service","width":3.5,"lanes":1,"pts":[[1489.61,-2817.52],[1500,-2811.11]]},
-    {"edge":"w377072224:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1282.37,-2750],[1288.15,-2781.43],[1304.64,-2835.83]],"name":"Bokvägen"},
-    {"edge":"w377072224:2","kind":"residential","width":6.5,"lanes":2,"pts":[[1304.64,-2835.83],[1365.4,-3000]],"name":"Bokvägen"},
-    {"edge":"w377072406:3","kind":"tertiary","width":6.5,"lanes":2,"pts":[[1373.58,-2750],[1383.74,-2778.22],[1389.29,-2793.66],[1393.45,-2805.33]],"name":"Växjövägen","surface":"asphalt"},
-    {"edge":"w377072406:4","kind":"tertiary","width":6.5,"lanes":2,"pts":[[1393.45,-2805.33],[1436.61,-2921.88],[1465.53,-3000]],"name":"Växjövägen","surface":"asphalt"}
+    {"edge":"w376313042:0","kind":"service","width":3.5,"lanes":1,"pts":[[1489.61,-2817.52],[1504.16,-2808.54],[1509.75,-2802.81]]},
+    {"edge":"w377072224:1","kind":"residential","width":6.5,"lanes":2,"pts":[[1280.3,-2738.75],[1288.15,-2781.43],[1304.64,-2835.83]],"name":"Bokvägen"},
+    {"edge":"w377072224:2","kind":"residential","width":6.5,"lanes":2,"pts":[[1304.64,-2835.83],[1369.57,-3011.25]],"name":"Bokvägen"},
+    {"edge":"w377072406:3","kind":"tertiary","width":6.5,"lanes":2,"pts":[[1369.52,-2738.75],[1383.74,-2778.22],[1389.29,-2793.66],[1393.45,-2805.33]],"name":"Växjövägen","surface":"asphalt"},
+    {"edge":"w377072406:4","kind":"tertiary","width":6.5,"lanes":2,"pts":[[1393.45,-2805.33],[1436.61,-2921.88],[1469.69,-3011.25]],"name":"Växjövägen","surface":"asphalt"}
   ],
   "rails": [],
   "buildings": [

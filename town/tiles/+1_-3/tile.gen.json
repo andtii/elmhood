@@ -75,16 +75,18 @@
   ],
   "roads": [
     {"edge":"w395180058:0","kind":"path","width":1.5,"lanes":0,"pts":[[500,699.49],[499.29,700.62],[493.56,705.95],[483.42,709.62],[434.66,700.35]]},
-    {"edge":"w69879153:5","kind":"residential","width":6.5,"lanes":2,"pts":[[250,662.61],[301.4,672.51]],"sidewalk":"both","name":"Tallgatan"},
+    {"edge":"w69879153:4","kind":"residential","width":6.5,"lanes":2,"pts":[[238.75,660.43],[239.28,660.55]],"sidewalk":"both","name":"Tallgatan"},
+    {"edge":"w69879153:5","kind":"residential","width":6.5,"lanes":2,"pts":[[239.28,660.55],[301.4,672.51]],"sidewalk":"both","name":"Tallgatan"},
     {"edge":"w69879153:6","kind":"residential","width":6.5,"lanes":2,"pts":[[301.4,672.51],[340.71,680.99],[387.52,690.62]],"sidewalk":"both","name":"Tallgatan"},
     {"edge":"w69879153:7","kind":"residential","width":6.5,"lanes":2,"pts":[[387.52,690.62],[434.66,700.35]],"sidewalk":"both","name":"Tallgatan"},
-    {"edge":"w69879156:0","kind":"residential","width":6.5,"lanes":2,"pts":[[252.46,500],[250,512.58]],"name":"Kungsgatan"},
-    {"edge":"w69879159:1","kind":"residential","width":6.5,"lanes":2,"pts":[[479.12,500],[479.04,500.41],[470.67,537.01],[452.22,620.82],[434.66,700.35]],"name":"Radhusvägen"},
-    {"edge":"w69879159:2","kind":"residential","width":6.5,"lanes":2,"pts":[[434.66,700.35],[423.67,747.7],[423.16,750]],"name":"Radhusvägen"},
-    {"edge":"w69879237:1","kind":"residential","width":6.5,"lanes":2,"pts":[[284.27,750],[295.28,700.33],[301.4,672.51]],"name":"Dalgatan"},
-    {"edge":"w69879237:2","kind":"residential","width":6.5,"lanes":2,"pts":[[301.4,672.51],[339.09,500]],"name":"Dalgatan"},
-    {"edge":"w69879242:1","kind":"residential","width":6.5,"lanes":2,"pts":[[373.75,750],[380.74,718.69],[387.52,690.62]],"name":"Östergatan"},
-    {"edge":"w69879242:2","kind":"residential","width":6.5,"lanes":2,"pts":[[387.52,690.62],[416.78,559.64],[429.68,500]],"name":"Östergatan"}
+    {"edge":"w69879156:0","kind":"residential","width":6.5,"lanes":2,"pts":[[254.66,488.75],[238.75,570.14]],"name":"Kungsgatan"},
+    {"edge":"w69879159:0","kind":"residential","width":6.5,"lanes":2,"pts":[[477.93,488.75],[480.45,492.78]],"name":"Radhusvägen"},
+    {"edge":"w69879159:1","kind":"residential","width":6.5,"lanes":2,"pts":[[480.45,492.78],[479.04,500.41],[470.67,537.01],[452.22,620.82],[434.66,700.35]],"name":"Radhusvägen"},
+    {"edge":"w69879159:2","kind":"residential","width":6.5,"lanes":2,"pts":[[434.66,700.35],[423.67,747.7],[420.64,761.25]],"name":"Radhusvägen"},
+    {"edge":"w69879237:1","kind":"residential","width":6.5,"lanes":2,"pts":[[281.78,761.25],[295.28,700.33],[301.4,672.51]],"name":"Dalgatan"},
+    {"edge":"w69879237:2","kind":"residential","width":6.5,"lanes":2,"pts":[[301.4,672.51],[341.55,488.75]],"name":"Dalgatan"},
+    {"edge":"w69879242:1","kind":"residential","width":6.5,"lanes":2,"pts":[[371.23,761.25],[380.74,718.69],[387.52,690.62]],"name":"Östergatan"},
+    {"edge":"w69879242:2","kind":"residential","width":6.5,"lanes":2,"pts":[[387.52,690.62],[416.78,559.64],[430.95,494.14],[432.06,488.75]],"name":"Östergatan"}
   ],
   "rails": [],
   "buildings": [

@@ -15,8 +15,8 @@
     {"id":"w551287527","kind":"forest","ring":[[-1000,-2250],[-1000,-2113.3],[-1032.52,-2149.53],[-1072.74,-2200.39],[-1111.86,-2250]]}
   ],
   "roads": [
-    {"edge":"w400590035:7","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-1122.46,-2250],[-1113.43,-2239.11]],"name":"Ljungbyvägen","surface":"asphalt"},
-    {"edge":"w400590035:8","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-1113.43,-2239.11],[-1045.97,-2153.32],[-1000,-2100.95]],"name":"Ljungbyvägen","surface":"asphalt"},
+    {"edge":"w400590035:7","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-1131.8,-2261.25],[-1113.43,-2239.11]],"name":"Ljungbyvägen","surface":"asphalt"},
+    {"edge":"w400590035:8","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-1113.43,-2239.11],[-1045.97,-2153.32],[-988.75,-2088.13]],"name":"Ljungbyvägen","surface":"asphalt"},
     {"edge":"w549942824:0","kind":"service","width":3.5,"lanes":1,"pts":[[-1161.73,-2205.08],[-1113.43,-2239.11]]}
   ],
   "rails": [],

@@ -24,13 +24,15 @@
     {"edge":"w394633362:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1715.11,1515.12],[-1595.1,1524.08]],"surface":"unpaved"},
     {"edge":"w394633362:1","kind":"path","width":1.5,"lanes":0,"pts":[[-1595.1,1524.08],[-1500,1535.3]],"surface":"unpaved"},
     {"edge":"w394633363:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1725.81,1552.04],[-1750,1548.22]],"surface":"unpaved"},
-    {"edge":"w70376101:4","kind":"residential","width":6.5,"lanes":2,"pts":[[-1500,1685.7],[-1621.65,1668.85]],"name":"Lärkgatan"},
+    {"edge":"w70376101:3","kind":"residential","width":6.5,"lanes":2,"pts":[[-1488.75,1684.83],[-1489.85,1685],[-1499.53,1685.77]],"name":"Lärkgatan"},
+    {"edge":"w70376101:4","kind":"residential","width":6.5,"lanes":2,"pts":[[-1499.53,1685.77],[-1621.65,1668.85]],"name":"Lärkgatan"},
     {"edge":"w70376101:5","kind":"residential","width":6.5,"lanes":2,"pts":[[-1621.65,1668.85],[-1748.58,1689.88]],"name":"Lärkgatan"},
     {"edge":"w70376102:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1733.79,1608.03],[-1748.58,1689.88]],"name":"Storkstigen"},
-    {"edge":"w70376102:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1748.58,1689.88],[-1750,1699.2]],"name":"Storkstigen"},
+    {"edge":"w70376102:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1748.58,1689.88],[-1759.46,1761.25]],"name":"Storkstigen"},
     {"edge":"w70376105:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1610.57,1592.73],[-1621.65,1668.85]],"name":"Svanstigen"},
-    {"edge":"w70376105:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1621.65,1668.85],[-1635.14,1750]],"name":"Svanstigen"},
-    {"edge":"w70376109:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1500,1688.49],[-1510.63,1750]],"name":"Transtigen"}
+    {"edge":"w70376105:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1621.65,1668.85],[-1637.01,1761.25]],"name":"Svanstigen"},
+    {"edge":"w70376109:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1490.52,1613.24],[-1499.53,1685.77]],"name":"Transtigen"},
+    {"edge":"w70376109:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1499.53,1685.77],[-1512.58,1761.25]],"name":"Transtigen"}
   ],
   "rails": [],
   "buildings": [

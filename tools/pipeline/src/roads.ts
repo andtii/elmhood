@@ -13,6 +13,8 @@ export type RoadEdge = {
   sidewalk?: string;
   /** kerbside parking lanes inside the carriageway width: sides with parked cars */
   parking?: 'both' | 'left' | 'right';
+  /** lane_markings=no: no painted lines at all */
+  unmarked?: boolean;
   pts: XZ[];
 };
 export type RoadGraph = { nodes: RoadNode[]; edges: RoadEdge[] };
@@ -74,6 +76,7 @@ function attrs(osmTags: Tags, way: string): Omit<RoadEdge, 'id' | 'way' | 'from'
   if (t.junction === 'roundabout') e.roundabout = true;
   if (t.sidewalk) e.sidewalk = t.sidewalk;
   if (pl || pr) e.parking = pl && pr ? 'both' : pl ? 'left' : 'right';
+  if (t.lane_markings === 'no') e.unmarked = true;
   return e;
 }
 

@@ -16,13 +16,14 @@
     {"id":"w541524187","kind":"forest","ring":[[341.4,2500],[345.72,2480.19],[394.34,2250],[500,2250],[500,2500]]}
   ],
   "roads": [
-    {"edge":"w1193175760:0","kind":"primary","width":3.25,"lanes":1,"pts":[[340.49,2250],[333.74,2277.77]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w1193175760:0","kind":"primary","width":3.25,"lanes":1,"pts":[[342.83,2240.38],[333.74,2277.77]],"oneway":true,"surface":"asphalt"},
     {"edge":"w1193175762:0","kind":"primary","width":6.5,"lanes":2,"pts":[[333.74,2277.77],[325.24,2313.76],[312.98,2366.54]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w394617081:0","kind":"track","width":3,"lanes":1,"pts":[[294.83,2487.61],[323.21,2493.43],[332.14,2496.24],[337.65,2500]]},
-    {"edge":"w39789260:0","kind":"primary","width":3.25,"lanes":1,"pts":[[292.48,2500],[294.83,2487.61]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w300823089:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[244.87,2394.36],[238.75,2400.47]]},
+    {"edge":"w394617081:0","kind":"track","width":3,"lanes":1,"pts":[[294.83,2487.61],[323.21,2493.43],[332.14,2496.24],[344.01,2504.34],[348.05,2509.5]]},
+    {"edge":"w39789260:0","kind":"primary","width":3.25,"lanes":1,"pts":[[290.65,2509.63],[294.83,2487.61]],"oneway":true,"surface":"asphalt"},
     {"edge":"w39789260:1","kind":"primary","width":3.25,"lanes":1,"pts":[[294.83,2487.61],[305.71,2431.69],[319.34,2368.26]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w47270923:0","kind":"primary","width":3.25,"lanes":1,"pts":[[319.34,2368.26],[331.78,2315.38],[347.34,2250]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w47270924:0","kind":"primary","width":6.5,"lanes":2,"pts":[[312.98,2366.54],[299.52,2430.75],[288.42,2487.22],[285.95,2500]],"oneway":true,"surface":"asphalt"}
+    {"edge":"w47270923:0","kind":"primary","width":3.25,"lanes":1,"pts":[[319.34,2368.26],[331.78,2315.38],[349.64,2240.38]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w47270924:0","kind":"primary","width":6.5,"lanes":2,"pts":[[312.98,2366.54],[299.52,2430.75],[288.42,2487.22],[283.78,2511.25]],"oneway":true,"surface":"asphalt"}
   ],
   "rails": [],
   "buildings": [],
