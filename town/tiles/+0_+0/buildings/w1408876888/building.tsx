@@ -9,9 +9,9 @@
 // See refs.md. The generated massing stays as the physics collider.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, createBuildingMaterial, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { Signs, flatRoof, footprintUV, hipRoof, ringWalls, shopfront, steps, windowWithSill } from '../../kit.ts';
+import { Signs, footprintUV, pavilionRoof, ringWalls, shopfront, steps, windowWithSill } from '../../kit.ts';
 
 const C = {
     boards: new Color('#6f767c'),
@@ -83,13 +83,7 @@ export default component<BuildingDetailProps>((ctx) => {
     windowWithSill(west, west.len / 2, y(1.0), 1.0, 1.2, win, C.white);
 
     // ---- the roof: a deep white eave, two low pyramids with their vent stacks ----
-    flatRoof(body, f, ring, e, 0.75, 0.3, C.roof, C.white, C.white);
-    for (const [cu, cv] of [[0.2, 2.5], [2.6, -2.5]] as const) {
-        const W = 2.45, top = e + 0.3 + W * 0.6;
-        hipRoof(body, f.sub(cu, cv, 0), { u0: -W, u1: W, W, eave: e + 0.3, ridge: top, over: 0.1, thick: 0.1, colour: C.roof, under: C.roof, fascia: C.roof });
-        frameBox(body, f, cu - 0.4, cu + 0.4, cv - 0.4, cv + 0.4, top - 0.4, top + 0.55, C.roof);
-        frameBox(body, f, cu - 0.48, cu + 0.48, cv - 0.48, cv + 0.48, top + 0.55, top + 0.65, C.roof);
-    }
+    pavilionRoof(body, f, ring, e, [[0.2, 2.5, 2.45], [2.6, -2.5, 2.45]], C.roof, C.white);
 
     // ---- assemble ----------------------------------------------------------------------------
     for (const w of walls) w.done();
