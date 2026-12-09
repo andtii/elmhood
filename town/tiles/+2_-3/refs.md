@@ -42,11 +42,11 @@ Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.
 - **Discgolf board:** the size (about 3.2 m wide, roof top 2.8 m), the exact facing and the panel layout are from the photo's look. The panel text is not legible in the photo, so the panels are headings plus lines; the sponsor plates are plain coloured bars, not real logos.
 - **9-hole map board:** its size (1.54 × 1.04 m, the print's proportions, bottom 0.81 m up), posts and facing are a typical DiscGolfPark board; there is no photo of it. The score card's total is the sum of the holes, 554 m: the club's board says 504 m, which doesn't add up.
 - **Tees, signs and baskets:** sizes are typical DiscGolfPark ones; the look is from the club's photos and signs (turf mats with white edges, signs on one post, galvanised baskets with a yellow band). The signs' orange notes are lines, not the real text. Tees 1 and 2 are 1.3 and 1.6 m off the fitted spot, where generated forest trees stood on their pads.
+- **Fairways:** `clearings.ts` keeps the pipeline's scattered forest trees off a 6 m lane along each fairway, 4.5 m round each tee, 4 m round each basket and 3 m round the course map board (tiles +2_-4 and +1_-4 use the same list). The widths are guessed from the club's photos, which show narrow lanes cut through the wood. The wood itself is still the generic fill, so the trees along a lane are not the real ones.
 - **Fire pit:** the layout, the grate and the benches are a typical Swedish grillplats, not from a photo.
 - **Hundleksparken:** the name board's position and the bench and bin inside are guessed. There is no photo.
 
 ## Known gaps
 
 - The 18-hole course is not mapped at all. OSM has none of either course.
-- The forest round the 9-hole course is the pipeline's generic fill, so the fairways are not cleared: trees stand in them.
 - The pipeline's fence round Hundleksparken has no gate (OSM maps none), so you can't walk in. Its style is the generic fence, not a mesh dog-park fence. Both are noted on the claim for the pipeline.
