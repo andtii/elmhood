@@ -13,7 +13,7 @@ town/radio/
     jingles.md                    sung station jingles to make in Suno (then trimmed)
     beds.md                       instrumental beds the DJ talks over
     talk/links.txt                spoken idents and DJ links (ElevenLabs)
-    talk/phrases.txt              the DJ's own words for the weather, greetings and special days
+    talk/phrases.txt              the DJ's own words for the weather and greetings
   ads/
     parody/  promo/  real/        made-up ads, the game's own promos, paid spots later (ads/README.md)
 ```
@@ -23,8 +23,9 @@ commuters; DJ Saga), **Rallarradion** 88,7 (visor, folk-rock; DJ Brage), **Käll
 hip-hop, lo-fi; DJ Sam), **Skogsradion** 91,5 (ambient, almost no talk; DJ Louise).
 
 Songs are in **Swedish and English**, about half each (instrumentals aside); the Style block ends
-with "Swedish lyrics" or "English lyrics". The DJs, idents and ads speak Swedish. **No Christmas**:
-no Christmas songs, tags or greetings (the owner's choice).
+with "Swedish lyrics" or "English lyrics". The DJs, idents and ads speak Swedish. **No holidays or
+celebrations**: no Christmas, New Year, midsummer, Easter or other holiday songs, tags or greetings
+(the owner's choice). Seasons (summer, winter) are fine.
 
 ## Making a song
 
@@ -50,8 +51,8 @@ Want a different song? Edit the lyrics, or add a file: next free number, the sam
 All speech is rendered once with ElevenLabs and kept as clips; the game plays them back. Nothing is
 spoken live, so it costs nothing per listener and sounds the same for everyone.
 
-- **Live talk** (`packages/protocol/src/radioTalk.ts`): the greeting (part of day and weekday, or a
-  special day: midsommar, valborg, Easter...; no Christmas), the time to five minutes ("Klockan är fem i halv nio",
+- **Live talk** (`packages/protocol/src/radioTalk.ts`): the greeting (part of day and weekday; no
+  holidays), the time to five minutes ("Klockan är fem i halv nio",
   144 clips), the temperature (−30..+35, 66 clips), the sky (all 27 SMHI weather symbols, starry
   variants at night) and the wind. The game picks the clips from the clock and SMHI's forecast for
   Älmhult, so the DJ is always right about the time and the weather. A station's

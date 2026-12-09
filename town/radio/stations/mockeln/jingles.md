@@ -77,7 +77,7 @@ Möckeln FM, nittiofyra komma tre!
 [End]
 ```
 
-## 6. Midsommar (summer)
+## 6. Sommar (summer)
 
 ```
 summer dansband jingle, radio ident, short, bright accordion, acoustic guitar strums, fiddle, handclaps, happy mixed choir, sunny, Swedish lyrics

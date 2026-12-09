@@ -1,4 +1,4 @@
-# Rallarradion 88,7: Brage's own words for the live talk (weather, wind, greetings, special days).
+# Rallarradion 88,7: Brage's own words for the live talk (weather, wind, greetings).
 # One clip per line: key | text. A repeated key is a variant (the player picks one).
 # Keys and their default texts: packages/protocol/src/radioTalk.ts. time.* and temp.* stay default.
 # The sky text comes from SMHI's real forecast: keep each line's meaning exactly as the key says.
@@ -101,17 +101,3 @@ greet.night.thu | Natten mot torsdag på Rallarradion. Du är inte ensam om att 
 greet.night.fri | Du lyssnar sent, natten mot fredag.
 greet.night.sat | Natten mot lördag i Älmhult. Brage här, och vi har ingen brådska.
 
-# ---------- special days ----------
-day.nyarsdagen | Gott nytt år, Älmhult. Ett nytt år, samma räls.
-day.fettisdagen | Det är fettisdagen. En rallare åt sju semlor en gång, sägs det. Hur många blir det för dig?
-day.alla_hjartans | Glad alla hjärtans dag, Älmhult. Glöm inte den som väntar på perrongen.
-day.langfredagen | Det är långfredag i Älmhult. En stilla dag, och vi tar det stilla här också.
-day.paskafton | Glad påsk, Älmhult. Se upp för påskkärringarna på sina kvastar.
-day.paskdagen | Glad påskdag, Älmhult.
-day.annandag_pask | Trevlig annandag påsk. Nu får de sista äggen ätas upp.
-day.valborg | Det är valborg. Glöm inte brasan i kväll, och sjung in våren ordentligt.
-day.forsta_maj | Trevlig första maj, Älmhult.
-day.nationaldagen | Glad nationaldag, Sverige. Och glad nationaldag, Älmhult.
-day.midsommarafton | Glad midsommar, Älmhult. Stången står, och sillen väntar.
-day.kanelbullens_dag | Det är kanelbullens dag. Rallarna hade gett mycket för en kanelbulle, så ta en extra för deras skull.
-day.nyarsafton | Det är nyårsafton. Gott nytt år när det blir dags, och ta hand om varandra.

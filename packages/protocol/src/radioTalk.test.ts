@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    numberWords, clockWords, timePhrase, tempPhrase, skyPhrase, windPhrase, greetPhrase, specialDay, easter,
+    numberWords, clockWords, timePhrase, tempPhrase, skyPhrase, windPhrase, greetPhrase,
     daylight, weatherAt, report, allTalkPhrases,
 } from './radioTalk.ts';
 import { fromSwedish } from './events.ts';
@@ -72,19 +72,6 @@ test('daylight in Älmhult', () => {
     assert.equal(daylight(L('2026-06-20T21:00:00')), true);
 });
 
-test('Easter and the special days', () => {
-    assert.deepEqual(easter(2026), [4, 5]);
-    assert.deepEqual(easter(2027), [3, 28]);
-    assert.deepEqual(easter(2025), [4, 20]);
-    assert.equal(specialDay(L('2026-04-03T12:00:00')), 'langfredagen');
-    assert.equal(specialDay(L('2026-02-17T12:00:00')), 'fettisdagen');
-    assert.equal(specialDay(L('2026-06-19T12:00:00')), 'midsommarafton');
-    assert.equal(specialDay(L('2027-06-25T12:00:00')), 'midsommarafton');
-    assert.equal(specialDay(L('2026-12-31T12:00:00')), 'nyarsafton');
-    for (const d of ['2026-11-29', '2026-12-13', '2026-12-24', '2026-12-25', '2026-12-26']) assert.equal(specialDay(L(d + 'T12:00:00')), null, `${d}: no Christmas days`);
-    assert.equal(specialDay(L('2026-12-09T12:00:00')), null);
-});
-
 test('greetings: part of day and weekday; the night names the coming day', () => {
     assert.equal(greetPhrase(L('2026-12-11T07:00:00')).key, 'greet.morning.fri');
     assert.equal(greetPhrase(L('2026-12-11T07:00:00')).text, 'God morgon Älmhult, och trevlig fredag!');
@@ -92,8 +79,11 @@ test('greetings: part of day and weekday; the night names the coming day', () =>
     assert.equal(greetPhrase(L('2026-12-11T23:30:00')).key, 'greet.night.sat');
     assert.equal(greetPhrase(L('2026-12-12T02:00:00')).key, 'greet.night.sat');
     assert.equal(greetPhrase(L('2026-12-12T02:00:00')).text, 'Du lyssnar sent, natten mot lördag.');
+    // no holidays or celebrations: Christmas Eve, midsummer eve and New Year are ordinary days
     assert.equal(greetPhrase(L('2026-12-24T09:00:00')).key, 'greet.morning.thu');
-    assert.equal(greetPhrase(L('2026-06-19T09:00:00')).key, 'day.midsommarafton');
+    assert.equal(greetPhrase(L('2026-06-19T09:00:00')).key, 'greet.morning.fri');
+    assert.equal(greetPhrase(L('2026-12-31T20:00:00')).key, 'greet.evening.thu');
+    assert.equal(greetPhrase(L('2027-01-01T09:00:00')).key, 'greet.morning.fri');
 });
 
 const SMHI = {

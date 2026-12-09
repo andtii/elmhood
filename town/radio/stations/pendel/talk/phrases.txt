@@ -1,4 +1,4 @@
-# Pendel 104 — DJ Saga's own words for the live talk (weather, greetings, special days).
+# Pendel 104 — DJ Saga's own words for the live talk (weather, greetings).
 # Format: key | text. A repeated key is a variant (one is picked). time.* and temp.* stay default.
 # The facts must stay exact: the sky text is chosen from SMHI's real weather symbol.
 
@@ -76,17 +76,3 @@ greet.night.thu | Du lyssnar sent, natten mot torsdag. Vi är vakna med dig.
 greet.night.fri | Du lyssnar sent, natten mot fredag. Bara en pendling kvar!
 greet.night.sat | Du lyssnar sent, natten mot lördag. Ingen väckarklocka i morgon.
 
-# ---------- special days ----------
-day.nyarsdagen | Gott nytt år, Älmhult! Ett helt nytt år av avgångar.
-day.fettisdagen | Det är fettisdagen, har du ätit din semla? Den passar perfekt till kaffet på tåget.
-day.alla_hjartans | Glad alla hjärtans dag, Älmhult! Säg hej till den du alltid åker tåg med.
-day.langfredagen | Det är långfredag i Älmhult, en lugn dag på perrongerna.
-day.paskafton | Glad påsk, Älmhult! Hoppas du har plats för ägg i resväskan.
-day.paskdagen | Glad påskdag från Saga på Pendel hundrafyra!
-day.annandag_pask | Trevlig annandag påsk! Ledig dag, och tågen rullar ändå.
-day.valborg | Det är valborg, glöm inte brasan i kväll! Och sista tåget hem.
-day.forsta_maj | Trevlig första maj, Älmhult, från Pendel hundrafyra!
-day.nationaldagen | Glad nationaldag, Sverige! Hälsningar från Pendel hundrafyra i Älmhult.
-day.midsommarafton | [cheerful] Glad midsommar, Älmhult! Hoppas du hann med tåget till stången.
-day.kanelbullens_dag | Det är kanelbullens dag! En bulle till kaffet på tåget är ett måste.
-day.nyarsafton | Det är nyårsafton, gott nytt år när det blir dags! Och ta nattåget hem.
