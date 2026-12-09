@@ -11,7 +11,7 @@
     "directory": "../../apps/client/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/ws", "/trains", "/planes", "/buses", "/health", "/notes"]
+    "run_worker_first": ["/ws", "/trains", "/planes", "/buses", "/health", "/notes", "/api/*"]
   },
 
   // one game server for the whole town: a single instance (one shared world)
@@ -26,6 +26,17 @@
     "bindings": [{ "name": "GAME", "class_name": "GameServer" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServer"] }],
+
+  // players and sessions (src/players.ts creates the tables). Made once, in the EU, by
+  // set-up-accounts.sh; the deploy finds it by name and refuses one outside the EU. (Without the
+  // database or the JOIN_KEY secret, accounts are off and players join as before.)
+  "d1_databases": [{ "binding": "DB", "database_name": "elmhood", "jurisdiction": "eu" }],
+
+  // rate limits for POST /api/join (approximate, per Cloudflare location): new guests per address, tokens per session
+  "ratelimits": [
+    { "name": "GUEST_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "JOIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }
+  ],
 
   "routes": [
     { "pattern": "elmhood.com", "zone_name": "elmhood.com", "custom_domain": true },

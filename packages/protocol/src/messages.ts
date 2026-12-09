@@ -6,7 +6,7 @@
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
 import type { CarsMsg } from './cars.ts';
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const TICK_HZ = 15;
 
 export type EntityKind = 'player' | 'vehicle' | 'npc';
@@ -23,8 +23,16 @@ export type EntityState = {
   talk?: boolean;
 };
 
-/** `look`: the player's figure (Kuller CharacterLook, short code: apps/client/src/kuller/lookCode.ts), "" if unknown. */
-export type Entity = EntityState & { id: number; name: string; look?: string };
+/** Where an entity is, 15 times a second. Who it is comes once, in a Peer. */
+export type Entity = EntityState & { id: number };
+
+/**
+ * Who an entity is: in the first snapshot that shows it to a client, and again after a change (a
+ * new look). `pid`: the player's public id, stable across visits ("" when the server runs without
+ * a join key, in dev). `name`: unique among the players online ("Anna 2" on a clash). `look`: the
+ * player's figure (Kuller CharacterLook, short code: apps/client/src/kuller/lookCode.ts), "" if unknown.
+ */
+export type Peer = { id: number; pid: string; name: string; guest: boolean; look: string };
 
 /** Longest look code the server accepts. */
 export const MAX_LOOK = 16;
@@ -39,7 +47,7 @@ export type GameInfo = {
 export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave';
 
 export type ClientMessage =
-  | { type: 'hello'; name: string; version: number; look?: string }
+  | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)
   | { type: 'look'; look: string }                   // the player changed their figure
   | { type: 'state'; state: EntityState }
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
@@ -50,17 +58,17 @@ export type ClientMessage =
   | { type: 'bye' };
 
 /** One player on the town map: where they are, rounded to a metre. `look` as in Entity. */
-export type RosterPlayer = { id: number; name: string; look: string; x: number; z: number };
+export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number };
 /** Every player in the town, about once a second, only to clients with the map open. `hidden`:
  *  you are in a running round of kurragömma, so the list holds only you. Players in a running
  *  round are left out of everyone else's list. */
 export type RosterMsg = { type: 'roster'; players: RosterPlayer[]; hidden: boolean };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: number; tickHz: number; roads?: number }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic
-  | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[] }   // everything within your interest area, and the games
+  | { type: 'welcome'; id: number; tickHz: number; roads?: number; pid: string; name: string }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic; name: ours, maybe with a number
+  | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[] }   // everything within your interest area, the games, and who is new to you
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | CarsMsg                                         // car traffic near you (cars.ts)
   | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim
   | RosterMsg                                       // the town map: every player (only while your map is open)
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; code?: 'auth' | 'replaced' };  // auth: the join token was refused (get a new one); replaced: we joined again elsewhere

@@ -1,7 +1,7 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
-import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
+import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel, JUMP_EVERY } from '../state.ts';
@@ -10,12 +10,17 @@ import { encodeLook } from '../kuller/lookCode.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
+import { fetchJoin, type Joined } from './join.ts';
 
 export const INTERP_DELAY = 100; // ms
 
 type Sample = { t: number; e: Entity };
-/** `look` is the figure code the player sent ('' from clients without one). */
-export const remotes = new Map<number, { name: string; kind: string; look: string; samples: Sample[]; lastSeen: number }>();
+/** Other entities in our interest area. `name`, `pid`, `guest` and `look` (the figure code, '' if
+ *  unknown) come from the server's Peer for the id (`peers`). */
+export const remotes = new Map<number, { name: string; pid: string; guest: boolean; kind: string; look: string; samples: Sample[]; lastSeen: number }>();
+/** Who every entity we have heard of is, by id. The server sends a Peer once per connection (and
+ *  again on a change), so this outlives an entity leaving our area; cleared on a new connection. */
+export const peers = new Map<number, Peer>();
 
 let ws: WebSocket | null = null;
 let myId = -1;
@@ -57,12 +62,32 @@ export const online = () => ws?.readyState === WebSocket.OPEN && myId >= 0;
 let sendTimer: number | undefined;
 let retry = 1000;
 
-export function connect(name: string) {
+let joining = false;
+
+/**
+ * Connects to the game server: a fresh join token first (POST /api/join; `first`: the one the join form got), then
+ * `hello` (`name` counts only without accounts). Reconnects by itself, with a new token each time, until another
+ * window takes over as the same player (`hud.replaced`).
+ */
+export async function connect(name: string, first?: Joined) {
+    if (joining) return;
+    joining = true;
+    const j = first ?? await fetchJoin();
+    joining = false;
+    if (j.kind === 'refused') { hud.joinError = j.error; hud.joined = false; return; }
+    if (j.kind === 'later') {
+        console.warn(`join: ${j.error}; trying again`);
+        setTimeout(() => connect(name), retry);
+        retry = Math.min(retry * 2, 15000);
+        return;
+    }
+    const token = j.kind === 'token' ? j.token : undefined;
+    if (j.kind === 'token') hud.pid = j.pid;
     ws = new WebSocket(SERVER_URL);
     ws.onopen = () => {
         retry = 1000;
         hud.connected = true;
-        send({ type: 'hello', name, version: PROTOCOL_VERSION, look: myLook() });
+        send({ type: 'hello', version: PROTOCOL_VERSION, token, name, look: myLook() });
         clearInterval(sendTimer);
         sendTimer = window.setInterval(sendState, 1000 / TICK_HZ);
     };
@@ -71,18 +96,32 @@ export function connect(name: string) {
         hud.connected = false;
         clearInterval(sendTimer);
         remotes.clear();
+        peers.clear();
         setGames([]);
         clearRoster();
         hud.players = 0;
         myId = -1;
         toBodies(null);
         toCars(null);
+        // the same player joined in another window: that one plays now, until we take over (takeOver)
+        if (replaced) return;
         setTimeout(() => connect(name), retry);
         retry = Math.min(retry * 2, 15000);
     };
 }
 
+let replaced = false;
+/** Play in this window again after another one took over (it is closed in turn). */
+export function takeOver() {
+    replaced = false;
+    hud.replaced = false;
+    retry = 1000;
+    connect(hud.name);
+}
+
 const myLook = () => encodeLook(savedLook() ?? DEFAULT_LOOK);
+/** Our figure as the look code others get (the probe reads it). */
+export const myLookCode = myLook;
 
 /** Kurragömma: create, join, start, report a find, leave. */
 let lastGameAction = -1e9;
@@ -123,12 +162,14 @@ function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
         case 'welcome': myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null);
+            hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             break;
         case 'roster': onRoster(m); break;
         case 'cars': toCars(m); break;
         case 'error':
             console.warn('server:', m.message);
+            if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (performance.now() - lastGameAction < 3000) play.note = m.message;
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
@@ -136,13 +177,21 @@ function onMessage(m: ServerMessage) {
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
         case 'signal': signaling.onSignal?.(m.from, m.data); break;
         case 'snapshot': {
+            // who is new to us (or changed) comes before where they are
+            for (const p of m.peers ?? []) {
+                peers.set(p.id, p);
+                const r = remotes.get(p.id);
+                if (r) { r.name = p.name; r.pid = p.pid; r.guest = p.guest; r.look = p.look; }
+            }
             const seen = new Set<number>();
             for (const e of m.entities) {
                 if (e.id === myId) continue;
                 seen.add(e.id);
                 let r = remotes.get(e.id);
-                if (!r) remotes.set(e.id, (r = { name: e.name, kind: e.kind, look: e.look ?? '', samples: [], lastSeen: now }));
-                else r.look = e.look ?? '';
+                if (!r) {
+                    const p = peers.get(e.id);
+                    remotes.set(e.id, (r = { name: p?.name ?? '', pid: p?.pid ?? '', guest: p?.guest ?? true, kind: e.kind, look: p?.look ?? '', samples: [], lastSeen: now }));
+                }
                 r.samples.push({ t: now, e });
                 if (r.samples.length > 20) r.samples.shift();
                 r.lastSeen = now;

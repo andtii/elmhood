@@ -17,7 +17,7 @@ export function test_state_with_and_without_talk() {
 }
 
 async function hello(ws: WebSocket, name: string) {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
 }
 
 async function state(ws: WebSocket, x: number, talk: bool) {
@@ -28,9 +28,9 @@ async function state(ws: WebSocket, x: number, talk: bool) {
   }
 }
 
-// Reads snapshots until one lists both players; returns "<talk of name> <raw text has talk>",
+// Reads snapshots until one lists both players; returns "<talk of the one at x> <raw text has talk>",
 // e.g. "true true", or "?" if none comes.
-async function talkOf(ws: WebSocket, name: string): Promise<string> {
+async function talkOf(ws: WebSocket, x: number): Promise<string> {
   let i = 0;
   while (i < 60) {
     const m = await ws.receive();
@@ -40,7 +40,7 @@ async function talkOf(ws: WebSocket, name: string): Promise<string> {
     const msg = decodeServer(m.text);
     if (msg.type === "snapshot" && msg.entities.length == 2) {
       for (const e of msg.entities) {
-        if (e.name == name) {
+        if (e.x == x) {
           return `${e.talk ?? false} ${m.text.includes("talk")}`;
         }
       }
@@ -59,20 +59,20 @@ export async function test_talk_is_relayed_and_cleared() {
   await hello(bo, "bo");
   await state(ann, 10, false);
   await state(bo, 12, false);
-  assertEq(await talkOf(bo, "ann"), "false false");
+  assertEq(await talkOf(bo, 10), "false false");
   await state(ann, 10, true);
   // snapshots already on their way may predate the change: read until it shows
-  let seen = await talkOf(bo, "ann");
+  let seen = await talkOf(bo, 10);
   let i = 0;
   while (seen != "true true" && i < 30) {
-    seen = await talkOf(bo, "ann");
+    seen = await talkOf(bo, 10);
     i++;
   }
   assertEq(seen, "true true");
   await state(ann, 10, false);
   i = 0;
   while (seen != "false false" && i < 30) {
-    seen = await talkOf(bo, "ann");
+    seen = await talkOf(bo, 10);
     i++;
   }
   assertEq(seen, "false false");

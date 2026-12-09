@@ -7,6 +7,8 @@
 //                            (a ?pos= jump not landed yet), carry, fps
 //   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
 //   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
+//   __elmhood.who()          who we are (pid, the name others see, our look code) and who the other
+//                            players in our area are: { me, others: [{ id, pid, name, look }] }
 //   __elmhood.serverNow()    the server clock (ms)
 //   __elmhood.cars(t?)       every known car at server time t (default now): [id, x, z, yaw, v],
 //                            and carsHeard(): server time of the newest car message handled
@@ -23,7 +25,7 @@
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { hud, me, travel, teleport } from './state.ts';
-import { clientId, remotes } from './net/net.ts';
+import { clientId, remotes, myLookCode } from './net/net.ts';
 import { serverNow } from './trains/timetable.ts';
 import { traffic } from './traffic/store.ts';
 import { debug, stats } from './physics/loop.ts';
@@ -61,6 +63,10 @@ export function installProbe() {
             const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;
             return p ? { x: r3(p.p.x), y: r3(p.p.y), z: r3(p.p.z), yaw: r3(me.yaw) } : null;
         },
+        who: () => ({
+            me: { pid: hud.pid, name: hud.onlineName, look: myLookCode() },
+            others: [...remotes].filter(([, r]) => r.kind === 'player').map(([id, r]) => ({ id, pid: r.pid, name: r.name, look: r.look })),
+        }),
         peers: () => [...remotes].filter(([, r]) => r.kind === 'player' && r.samples.length)
             .map(([id, r]) => { const e = r.samples[r.samples.length - 1].e; return [id, r3(e.x), r3(e.y), r3(e.z)]; }),
         serverNow,

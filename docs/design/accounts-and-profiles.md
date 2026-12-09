@@ -1,6 +1,10 @@
 # Accounts and profiles: design proposal
 
-Status: proposal for the owner to decide on. Nothing here is built yet.
+Status: decided (section 10). Stage 1, signed guest identity, is built (AGENTS.md section 20).
+Where stage 1 differs from this text: names may be 2 characters (Bo, Li, Ed are real names);
+`Peer`s ride in the snapshot (`peers`) rather than as separate `peer` messages, so a client never
+sees an entity before it knows who it is; a new `JOIN_KEY` restarts the game server instead of
+both keys being accepted for a while; the D1 tables are created by the Worker on first use.
 Prices and limits were checked on 2026-12-08 (sources at the end).
 
 ## 1. Recommendation

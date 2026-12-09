@@ -15,11 +15,14 @@
 //   6. cars      both see the server's cars at the same places at the same server time
 //   7. map       B goes far away; A opens the town map, sees B on it (not in its interest area),
 //                and taps "Go to" B: A lands on the ground beside B
+//   8. identity  (after players) who is who, from signed join tokens: each page sees the other's
+//                name, public id and figure; a third player joining as "ann" is shown as "ann 2";
+//                B reloads the page and comes back as the same player (same id, A sees one B)
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -28,6 +31,7 @@
 // The page hooks it uses are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
@@ -110,6 +114,9 @@ function stopAll() {
     }
 }
 
+/** The join key of this run (a fresh one each time). */
+const JOIN_KEY = randomBytes(24).toString('base64url');
+
 async function serve() {
     if (!argv.includes('--no-build')) {
         log('building the client (pnpm build) and the server (velt build)');
@@ -120,9 +127,11 @@ async function serve() {
     const bin = join(ROOT, 'server', 'target', 'velt', process.platform === 'win32' ? 'elmhood-server.exe' : 'elmhood-server');
     if (!existsSync(bin)) throw new Error(`no server binary at ${bin} (run without --no-build)`);
     // the rush hour all day, so there are cars whatever the time
-    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100'], join(ROOT, 'server'));
+    // accounts on, as on elmhood.com: the preview's /api/join signs join tokens with this key
+    // (apps/client/vite.config.ts, devAccounts) and the server checks them with it
+    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100'], join(ROOT, 'server'), { JOIN_KEY });
     start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT,
-        { ELMHOOD_SERVER_PORT: String(SERVER_PORT) });
+        { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY });
     await until(`the server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 300);
     await until(`the client on ${CLIENT}`, 60000, async () => (await fetch(CLIENT)).ok, 300);
     log(`server :${SERVER_PORT}, client ${CLIENT}`);
@@ -144,6 +153,7 @@ type Probe = {
     draw(on: boolean): void;
     map(): { open: boolean; hidden: boolean; roster: [number, string, number, number][]; drawn: [number, number, number][] };
     ground(x: number, z: number): number | null;
+    who(): { me: { pid: string; name: string; look: string }; others: { id: number; pid: string; name: string; look: string }[] };
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -151,6 +161,11 @@ type Probe = {
 type P = {
     name: string; touch: boolean; console: string[]; errors: string[];
     browser?: Browser; ctx: BrowserContext; page: Page; gl?: string; cdp?: CDPSession; closed?: boolean;
+};
+
+/** Each player's figure (apps/client/src/kuller/look.ts), so the identity check can tell them apart. */
+const LOOKS: Record<string, string> = {
+    bo: JSON.stringify({ skin: '#7A4A32', style: 'curls', hair: '#E8B04A', jacket: '#6FA36B', trousers: '#C2AE8E', knit: '#6FB3D2', accessories: ['glasses'] }),
 };
 
 const player = (name: string, touch: boolean): P => ({ name, touch, console: [], errors: [] } as unknown as P);
@@ -189,11 +204,11 @@ async function open(p: P) {
     // touch pages are small too: software WebGL's cost is mostly pixels
     const ctx = await p.browser.newContext({ viewport: p.touch ? { width: 320, height: 180 } : { width: 640, height: 360 }, deviceScaleFactor: 1, hasTouch: p.touch });
     // a returning player: named, with a figure (no creator), and no saved position
-    await ctx.addInitScript((n: string) => {
-        localStorage.setItem('elmhood:name', n);
-        localStorage.setItem('elmhood:look', '{}');
+    await ctx.addInitScript(([n, look]: string[]) => {
+        localStorage.setItem('elmhood:name', n!);
+        localStorage.setItem('elmhood:look', look!);
         localStorage.removeItem('elmhood:pos');
-    }, p.name);
+    }, [p.name, LOOKS[p.name] ?? '{}']);
     const page = await ctx.newPage();
     p.ctx = ctx; p.page = page; p.closed = false;
     page.on('console', (m) => {
@@ -261,6 +276,12 @@ async function enter(p: P, at: XZ, yaw: number) {
         log(`${p.name}: WebGL renderer ${p.gl}`);
     }
     // touch pages run without drawing (probe.ts `draw`): only the desktop page's picture is looked at
+    await joinAndSettle(p, at, t);
+}
+
+/** The page is open at (x, z): don't draw on touch pages, press "Walk in", and wait until the player
+ *  stands there with its tiles loaded (`t`: when it started, for the log). */
+async function joinAndSettle(p: P, at: XZ, t: number) {
     if (p.touch) await until(`${p.name}'s probe`, 30000, () => probe(p, (e) => { e.draw(false); return true; }));
     await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
     let next = Date.now() + 10000;
@@ -578,6 +599,77 @@ async function checkMap(a: P, b: P) {
     }
 }
 
+type Who = Awaited<ReturnType<Probe['who']>>;
+
+/** A third player joins with A's name, from Node (no page): POST /api/join through the preview,
+ *  then `hello` on the server's socket with the token, standing beside A. Returns the socket. */
+async function clashOf(name: string, at: XZ): Promise<WebSocket> {
+    const r = await fetch(`${CLIENT}/api/join`, { method: 'POST', headers: { 'content-type': 'application/json', origin: CLIENT }, body: JSON.stringify({ name }) });
+    const j = await r.json() as { token?: string; error?: string };
+    if (!j.token) throw new Error(`/api/join for "${name}": HTTP ${r.status} ${j.error ?? ''}`);
+    const ws = new WebSocket(`ws://127.0.0.1:${SERVER_PORT}/ws`);
+    await new Promise<void>((ok, fail) => { ws.onopen = () => ok(); ws.onerror = () => fail(new Error('no socket to the server')); });
+    ws.send(JSON.stringify({ type: 'hello', version: 2, token: j.token, name: 'not this' }));
+    const state = () => ws.send(JSON.stringify({ type: 'state', state: { kind: 'player', x: at[0] + 1.5, y: 140, z: at[1], yaw: 0, vx: 0, vy: 0, vz: 0, anim: 'idle' } }));
+    state();
+    const timer = setInterval(() => { if (ws.readyState === WebSocket.OPEN) state(); else clearInterval(timer); }, 200);
+    return ws;
+}
+
+/** Who is who: each page sees the other's name, pid and figure; a third "ann" becomes "ann 2"; B
+ *  reloads and comes back with the same pid, and A sees one B. */
+async function checkIdentity(a: P, b: P) {
+    try {
+        const [ida, idb] = await Promise.all([a, b].map((p) => probe(p, (e) => e.state().id)));
+        const sees = (w: Who, id: number) => w.others.find((o) => o.id === id);
+        const both = await until('both pages to know who the other is', 30000, async () => {
+            const [wa, wb] = await Promise.all([probe(a, (e) => e.who()), probe(b, (e) => e.who())]);
+            const bOnA = sees(wa, idb!), aOnB = sees(wb, ida!);
+            return bOnA?.pid && aOnB?.pid ? { wa, wb, bOnA, aOnB } : null;
+        });
+        const { wa, wb, bOnA, aOnB } = both;
+        const problems: string[] = [];
+        if (!/^p_[A-Za-z0-9]{10}$/.test(wa.me.pid) || !/^p_[A-Za-z0-9]{10}$/.test(wb.me.pid)) problems.push(`pids ${wa.me.pid} / ${wb.me.pid} are not signed public ids`);
+        if (wa.me.pid === wb.me.pid) problems.push('A and B have the same pid');
+        if (bOnA.pid !== wb.me.pid || bOnA.name !== 'bo' || bOnA.look !== wb.me.look) problems.push(`A sees B as ${JSON.stringify(bOnA)}, B is ${JSON.stringify(wb.me)}`);
+        if (aOnB.pid !== wa.me.pid || aOnB.name !== 'ann' || aOnB.look !== wa.me.look) problems.push(`B sees A as ${JSON.stringify(aOnB)}, A is ${JSON.stringify(wa.me)}`);
+        if (wa.me.look === wb.me.look) problems.push(`A and B have the same look ${wa.me.look}`);
+        if (problems.length) throw new Error(problems.join('; '));
+        report('identity', true, `A (${wa.me.pid}) sees "bo" ${bOnA.pid} with look ${bOnA.look}; B (${wb.me.pid}) sees "ann" ${aOnB.pid} with look ${aOnB.look}`);
+
+        // a name clash: another "ann" walks in next to A
+        const pa = (await probe(a, (e) => e.player()))!;
+        const ws = await clashOf('ann', [pa.x, pa.z]);
+        try {
+            const other = await until('A to see the second "ann"', 30000, async () => {
+                const w = await probe(a, (e) => e.who());
+                return w.others.find((o) => o.pid && o.pid !== wb.me.pid && o.pid !== wa.me.pid) ?? null;
+            });
+            report('identity', other.name === 'ann 2', `a second player joining as "ann" is shown to A as "${other.name}" (must be "ann 2"), pid ${other.pid}`);
+        } finally {
+            ws.close();
+        }
+
+        // B reloads: the session cookie brings the same player back
+        const t = Date.now();
+        await freeze(a, true);
+        try {
+            await b.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+            await joinAndSettle(b, runs.wall!.from, t);
+        } finally { await freeze(a, false); }
+        const idb2 = await probe(b, (e) => e.state().id);
+        const back = await until('A to see B again after the reload', 30000, async () => {
+            const [w, w2] = await Promise.all([probe(a, (e) => e.who()), probe(b, (e) => e.who())]);
+            const named = w.others.filter((o) => o.name.startsWith('bo'));
+            return sees(w, idb2) && !sees(w, idb!) ? { w2, named, seen: sees(w, idb2)! } : null;
+        });
+        const same = back.w2.me.pid === wb.me.pid && back.seen.pid === wb.me.pid && back.seen.name === 'bo' && back.named.length === 1;
+        report('identity', same, `B reloaded: pid ${back.w2.me.pid} (before ${wb.me.pid}), new connection #${idb2} (before #${idb}); A sees ${back.named.map((o) => `"${o.name}" ${o.pid}`).join(', ')} (must be one "bo" with the same pid)`);
+    } catch (e) {
+        report('identity', false, (e as Error).message);
+    }
+}
+
 // ---------------------------------------------------------------- main
 
 mkdirSync(OUT, { recursive: true });
@@ -618,12 +710,13 @@ try {
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, true);
     if (PROFILE) await profile(a, false);
     if (want('solid')) { await checkSolid(a, runs.lamp!, false); await checkSolid(a, runs.wall!, false); }
-    if (want('players') || want('props') || want('cars') || want('map')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('identity')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
         if (want('players')) await checkPlayers(a, b);
         else await enterAlone(b, a, runs.wall!.from, runs.wall!.yaw);
+        if (want('identity')) await checkIdentity(a, b);
         if (want('props')) await checkProps(a, b);
         if (want('cars')) await checkCars(a, b);
         if (want('map')) await checkMap(a, b);

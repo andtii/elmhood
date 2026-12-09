@@ -17,3 +17,6 @@ browser-check-out/
 
 # node tools/scripts/mapimage.ts: the town map picture, to look at (the build makes its own)
 map-out/
+
+# the private list of words names may not contain (set-name-blocklist.sh uploads it as a secret)
+deploy/cloudflare/name-blocklist.txt

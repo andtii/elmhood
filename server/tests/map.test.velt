@@ -6,7 +6,7 @@ import { decodeServer, decodeClient, RosterPlayer } from "../src/protocol";
 import { delay } from "velt/time";
 
 async function hello(ws: WebSocket, name: string) {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
 }
 
 async function at(ws: WebSocket, x: number, z: number) {
