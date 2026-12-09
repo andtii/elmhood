@@ -53,3 +53,25 @@ that joins the platform 1 stair halfway up.
 
 - There are no photos of the IKEA side yet, so that stair and landing are the least certain.
 - There are no lift doors or interiors, no lighting and no signs.
+
+## Street furniture (`props.ts`, pieces in `furniture.ts`)
+
+### Sources
+
+- **Google Street View, S:a Torggatan 3 looking south (May 2026)**, used for the Harabas front.
+- **Google Street View, Norra Torggatan 3 looking north (May 2026)**, used for the Tidsbutiken front.
+
+Both were looked at only, through the browser. Nothing was downloaded, traced or committed.
+
+### Modelled
+
+- **Harabas (w378370287):**
+  - three low grey concrete planters with clipped shrubs, round the café terrace at the east end;
+  - two taller planters flanking the café window;
+  - a beige A-board at the east corner.
+- **Tidsbutiken (w378370302):** the white A-board east of the shop windows.
+
+### Known gaps
+
+- Neither terrace has its café tables and chairs.
+- The bicycles parked along the hedge by Stationsplan are not modelled. They stand in a loose row, and bike hoops at a guessed position would be wrong.
