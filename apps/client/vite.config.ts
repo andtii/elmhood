@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
-import { handleJoin, memoryPlayerStore, JOIN_PATH } from '../../packages/protocol/src/accounts.ts';
+import { handleJoin, handleProfile, memoryPlayerStore, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -108,7 +108,7 @@ function devJoinKey(): string {
 }
 
 /**
- * /api/join in dev and preview: the same handler the Worker runs on elmhood.com (packages/protocol/
+ * /api/join and /api/profile in dev and preview: the same handler the Worker runs on elmhood.com (packages/protocol/
  * src/accounts.ts), with players kept in a git-ignored file instead of D1. Only with a JOIN_KEY
  * (the game server must check tokens with the same key: the browser check sets it for both);
  * without one it answers `{ off: true }` and players join with the name they type, as before.
@@ -118,7 +118,7 @@ function devAccounts(): Plugin {
     const load = () => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return undefined; } };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         const key = devJoinKey();
-        server.middlewares.use(JOIN_PATH, (req, res) => {
+        for (const path of [JOIN_PATH, PROFILE_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
@@ -130,7 +130,8 @@ function devAccounts(): Plugin {
                 const store = memoryPlayerStore(load());
                 const headers = new Headers();
                 for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-                const r = await handleJoin(new Request(`http://${req.headers.host ?? 'localhost'}${JOIN_PATH}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body }), store, { key }, req.socket.remoteAddress ?? 'dev');
+                const request = new Request(`http://${req.headers.host ?? 'localhost'}${path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
+                const r = path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => res.setHeader(k, v));

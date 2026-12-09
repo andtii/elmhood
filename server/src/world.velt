@@ -15,6 +15,8 @@ import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
 const PROP_RADIUS: number = 0.4;
 
 const MAX_NAME: usize = 20;
+/** A player may change their look (or name) once in this many ms. */
+export const LOOK_EVERY: number = 5000;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
 export const INTEREST: i64 = 1;
 
@@ -26,6 +28,7 @@ const SIGNAL_RATE: number = 50; // tokens per second
 
 type Member = {
   name: string; // unique among the players online
+  asked: string; // the name as the player asked for it (before a number made it unique)
   pid: string; // public id from the join token ("" in dev mode)
   guest: bool;
   look: string; // the figure's look code, relayed as it is ("" = unknown)
@@ -36,6 +39,7 @@ type Member = {
   state: EntityState;
   at: number; // ms timestamp of the last accepted state
   lastTeleport: number;
+  lastLook: number; // ms (performance.now) of the last accepted look change
   tile: Tile;
   signalTokens: number;
   signalAt: number;
@@ -206,6 +210,7 @@ export class World {
     const name = this.freeName(clean);
     this.members.set(id, {
       name,
+      asked: clean.clone(),
       pid: who.pid.clone(),
       guest: who.guest,
       look: cleanLook(who.look),
@@ -216,6 +221,7 @@ export class World {
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
       at: 0,
       lastTeleport: -10000,
+      lastLook: -1e15,
       tile: { tx: 0, ty: 0 },
       signalTokens: SIGNAL_BURST,
       signalAt: 0,
@@ -277,14 +283,51 @@ export class World {
   }
 
   /** The player changed their figure. */
-  setLook(id: i64, look: string): string | null {
+  setLook(id: i64, look: string, now: number): string | null {
     const m = this.members.get(id);
     if (m == null) {
       return "say hello first";
     }
+    if (now - m.lastLook < LOOK_EVERY) {
+      return "changing looks too often";
+    }
+    m.lastLook = now;
     const clean = cleanLook(look);
     if (clean != m.look) {
       m.look = clean;
+      m.rev += 1;
+    }
+    return null;
+  }
+
+  /**
+   * The player's profile changed (a fresh join token after the wardrobe or a rename): the token's
+   * pid must be this connection's player. Everyone who sees them hears the new Peer.
+   */
+  setIdentity(id: i64, who: Who, now: number): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    if (who.pid != m.pid) {
+      return "that token is another player's";
+    }
+    if (now - m.lastLook < LOOK_EVERY) {
+      return "changing looks too often";
+    }
+    m.lastLook = now;
+    const clean = cleanLook(who.look);
+    let changed = clean != m.look;
+    m.look = clean;
+    const wanted = who.name.trim();
+    if (wanted != "" && wanted.length <= MAX_NAME && wanted != m.asked) {
+      // a new name: unique among the others online (this player's own old name doesn't count)
+      m.name = "";
+      m.name = this.freeName(wanted);
+      m.asked = wanted.clone();
+      changed = true;
+    }
+    if (changed) {
       m.rev += 1;
     }
     return null;

@@ -10,7 +10,7 @@
 //     /api/join says so (503) and the game runs as before, names taken from `hello`.
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
-import { handleJoin, JOIN_PATH } from '../../../packages/protocol/src/accounts.ts';
+import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { d1PlayerStore, ensureSchema } from './players.ts';
 
@@ -32,6 +32,7 @@ interface Env {
     /** rate limits (wrangler.jsonc `ratelimits`): new guests per address, join tokens per session */
     GUEST_LIMIT?: RateLimit;
     JOIN_LIMIT?: RateLimit;
+    PROFILE_LIMIT?: RateLimit;
 }
 
 const PORT = 8080;
@@ -55,7 +56,7 @@ const apiError = (error: string, status: number) =>
 
 async function api(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
-    if (path !== JOIN_PATH) return apiError('Finns inte.', 404);
+    if (path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
         // not an error for the page: it joins with the name it has, as before accounts
@@ -64,14 +65,18 @@ async function api(request: Request, env: Env): Promise<Response> {
     try {
         await ensureSchema(env.DB!);
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
-        return await handleJoin(request, d1PlayerStore(env.DB!), {
+        const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
+        const cfg: JoinConfig = {
             key: env.JOIN_KEY!,
             blocklist: parseBlocklist(env.NAME_BLOCKLIST),
-            allowNewGuest: env.GUEST_LIMIT ? async (who) => (await env.GUEST_LIMIT!.limit({ key: who })).success : undefined,
-            allowJoin: env.JOIN_LIMIT ? async (session) => (await env.JOIN_LIMIT!.limit({ key: session })).success : undefined,
-        }, ip);
+            allowNewGuest: limit(env.GUEST_LIMIT),
+            allowJoin: limit(env.JOIN_LIMIT),
+            allowProfile: limit(env.PROFILE_LIMIT),
+        };
+        const store = d1PlayerStore(env.DB!);
+        return path === PROFILE_PATH ? await handleProfile(request, store, cfg) : await handleJoin(request, store, cfg, ip);
     } catch (e) {
-        console.error(`/api/join failed: ${(e as Error).message}`);
+        console.error(`${path} failed: ${(e as Error).message}`);
         return apiError('Kunde inte logga in just nu. Försök igen.', 503);
     }
 }

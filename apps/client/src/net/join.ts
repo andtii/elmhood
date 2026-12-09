@@ -5,8 +5,8 @@
 import { JOIN_PATH, type JoinReply } from '@elmhood/protocol';
 
 export type Joined =
-    /** a token to say hello with, and the name it carries */
-    | { kind: 'token'; token: string; name: string; pid: string }
+    /** a token to say hello with, and the profile it carries (`look`: a look code, '' if none) */
+    | { kind: 'token'; token: string; name: string; pid: string; look: string }
     /** no accounts here: say hello with the name */
     | { kind: 'off' }
     /** refused (a name the rules don't allow, a ban): show `error`, don't retry by itself */
@@ -14,25 +14,26 @@ export type Joined =
     /** the network or the database: try again later */
     | { kind: 'later'; error: string };
 
-/** Asks for a join token. `name`: the name typed in the join form (left out on a reconnect: the
- *  cookie says who we are). */
-export async function fetchJoin(name?: string): Promise<Joined> {
+/** Sends a JSON request to /api and sorts the answer (also PUT /api/profile, profile.ts). */
+export async function callApi(path: string, method: 'POST' | 'PUT', body: object): Promise<Joined> {
     let r: Response;
     try {
-        r = await fetch(JOIN_PATH, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(name === undefined ? {} : { name }),
-            credentials: 'same-origin',
-        });
+        r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
     } catch (e) {
         return { kind: 'later', error: (e as Error).message };
     }
-    let body: Partial<JoinReply> & { error?: string } = {};
-    try { body = await r.json(); } catch { /* not JSON: an old server, or a page instead */ }
-    if (r.ok && typeof body.token === 'string') return { kind: 'token', token: body.token, name: body.name ?? '', pid: body.pid ?? '' };
+    let b: Partial<JoinReply> & { error?: string } = {};
+    try { b = await r.json(); } catch { /* not JSON: an old server, or a page instead */ }
+    if (r.ok && typeof b.token === 'string') return { kind: 'token', token: b.token, name: b.name ?? '', pid: b.pid ?? '', look: b.look ?? '' };
     // accounts not set up (`{ off: true }`), or no /api here at all (a static preview)
-    if (r.status === 404 || r.status === 405 || (r.ok && !body.token)) return { kind: 'off' };
-    if (r.status === 400 || r.status === 403 || r.status === 409) return { kind: 'refused', error: body.error ?? `HTTP ${r.status}` };
-    return { kind: 'later', error: body.error ?? `HTTP ${r.status}` };
+    if (r.status === 404 || r.status === 405 || (r.ok && !b.token)) return { kind: 'off' };
+    if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 409) return { kind: 'refused', error: b.error ?? `HTTP ${r.status}` };
+    return { kind: 'later', error: b.error ?? `HTTP ${r.status}` };
+}
+
+/** Asks for a join token. `name`: the name typed in the join form (left out on a reconnect: the
+ *  cookie says who we are). `look`: this device's look code, kept as the profile's look when the
+ *  profile has none yet. */
+export function fetchJoin(name?: string, look?: string): Promise<Joined> {
+    return callApi(JOIN_PATH, 'POST', { ...(name === undefined ? {} : { name }), ...(look ? { look } : {}) });
 }

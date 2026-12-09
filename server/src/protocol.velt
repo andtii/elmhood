@@ -74,7 +74,7 @@ export type RosterPlayer = {
 
 export type ClientMessage =
   | { type: "hello"; version: i64; token?: string; name?: string; look?: string } // token from POST /api/join; name only in dev mode
-  | { type: "look"; look: string }
+  | { type: "look"; token?: string; look?: string } // a fresh join token after a profile change; look alone only in dev mode
   | { type: "state"; state: EntityState }
   | { type: "teleport"; state: EntityState }
   | { type: "game"; action: string; game?: i64; target?: i64 } // create | join | start | found | leave

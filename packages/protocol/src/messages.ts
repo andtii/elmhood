@@ -48,7 +48,7 @@ export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave';
 
 export type ClientMessage =
   | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)
-  | { type: 'look'; look: string }                   // the player changed their figure
+  | { type: 'look'; token?: string; look?: string }  // the player changed their figure: a fresh token from PUT /api/profile (look only counts without a join key, dev)
   | { type: 'state'; state: EntityState }
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
   | { type: 'game'; action: GameAction; game?: number; target?: number } // kurragömma

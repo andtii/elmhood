@@ -71,7 +71,4 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0): 
 }
 
 /** 0..1 from a string, so each person's idle timing differs a little. */
-export function seedOf(s: string | number) {
-    let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    return (h % 1000) / 1000;
-}
+export { seedOf } from '@elmhood/protocol';

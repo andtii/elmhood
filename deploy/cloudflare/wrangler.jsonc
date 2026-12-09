@@ -32,10 +32,11 @@
   // database or the JOIN_KEY secret, accounts are off and players join as before.)
   "d1_databases": [{ "binding": "DB", "database_name": "elmhood", "jurisdiction": "eu" }],
 
-  // rate limits for POST /api/join (approximate, per Cloudflare location): new guests per address, tokens per session
+  // rate limits for /api (approximate, per Cloudflare location): new guests per address, tokens and profile changes per session
   "ratelimits": [
     { "name": "GUEST_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
-    { "name": "JOIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }
+    { "name": "JOIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
+    { "name": "PROFILE_LIMIT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
   ],
 
   "routes": [

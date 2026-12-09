@@ -6,6 +6,8 @@ import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
 import { connect, takeOver } from './net/net.ts';
 import { fetchJoin } from './net/join.ts';
+import { savedLook } from './kuller/look.ts';
+import { encodeLook } from './kuller/lookCode.ts';
 import { Sky } from './world/Sky.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
@@ -65,7 +67,7 @@ const Join = component((ctx) => {
         // the Worker checks the name (packages/protocol/src/names.ts) and signs who we are
         form.busy = true;
         hud.joinError = '';
-        const j = await fetchJoin(typed);
+        const j = await fetchJoin(typed, savedLook() ? encodeLook(savedLook()!) : undefined);
         form.busy = false;
         if (j.kind === 'refused') { hud.joinError = j.error; return; }
         const name = j.kind === 'token' ? j.name : typed;
