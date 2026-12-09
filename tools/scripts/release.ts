@@ -19,6 +19,19 @@ const { values: o, positionals } = parseArgs({
 });
 const SITE = (process.env.ELMHOOD_URL ?? 'https://elmhood.com').replace(/\/$/, '');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The game server's first reply to a `hello` at `version` (no token), or `error: …`. */
+function helloReply(url: string, version: number): Promise<string> {
+  return new Promise((done) => {
+    let ws: WebSocket;
+    const t = setTimeout(() => { done('error: no reply in 15 s'); ws?.close(); }, 15_000);
+    const end = (s: string) => { clearTimeout(t); done(s); ws.close(); };
+    try { ws = new WebSocket(url); } catch (e) { clearTimeout(t); done(`error: ${e}`); return; }
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', name: 'release-check', version }));
+    ws.onmessage = (ev) => end(String(ev.data));
+    ws.onerror = () => end('error: socket error');
+  });
+}
 const run = (cmd: string, args: string[], cwd?: string) =>
   execFileSync(cmd, args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
@@ -104,7 +117,19 @@ try {
     if (bad) routed = false;
     console.log(`${path}: ${bad ? `NOT the game server (${body.trim().slice(0, 60)})` : 'ok'}`);
   }
-  ok = live === built && !health.startsWith('error') && routed;
+  // The live game server must speak the new client's protocol, or new players are turned away.
+  // Cloudflare rolls a deploy out to the Durable Object and its container gradually (about 5
+  // minutes has been seen), so wait for it. No token is sent: a server that has the new protocol
+  // answers with something other than "protocol N required" (`auth`, or a welcome in dev mode).
+  const protocol = Number(readFileSync(join(wt, 'packages/protocol/src/messages.ts'), 'utf8').match(/PROTOCOL_VERSION = (\d+)/)?.[1]);
+  let speaks = false, said = '';
+  for (let i = 0; i < 40 && !speaks; i++) {
+    if (i) await sleep(15_000);
+    said = await helloReply(`${SITE.replace(/^http/, 'ws')}/ws`, protocol);
+    speaks = said !== '' && !said.startsWith('error:') && !/protocol \d+ required/.test(said);
+  }
+  console.log(`protocol ${protocol}: ${speaks ? 'the live server accepts it' : `NOT accepted after 10 min (${said.slice(0, 80)})`}`);
+  ok = live === built && !health.startsWith('error') && routed && speaks;
 } catch (e) {
   console.error(`release: ${(e as Error).message}`);
 } finally {
