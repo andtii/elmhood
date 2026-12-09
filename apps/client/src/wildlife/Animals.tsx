@@ -12,6 +12,7 @@ import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { deerPose, type Herd, type DeerPose } from './herds.ts';
+import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 
 export type Rig = {
     neck: { y: number; z: number };
@@ -26,6 +27,10 @@ export type Species = {
     parts(): { body: BufferGeometry; head: BufferGeometry; leg: BufferGeometry };
     material: Material;
     size: number;          // overall scale (a touch larger than life reads better at a distance)
+    /** solid body for physics, in model metres (× size): two upright capsules of radius `r` and
+     *  height `h`, `along` (at most `r`, so they overlap) in front of and behind the centre
+     *  (physics/feeds.ts) */
+    body: { r: number; h: number; along: number };
     alert: number;         // metres: look up and watch the player
     flee: number;          // metres: run off
     fleeSpeed: number;     // m/s
@@ -111,6 +116,7 @@ export function animalLayer(S: Species) {
         const pose: DeerPose = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
         const m = new Matrix4(), part = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
         const p = new Vector3(), scale = new Vector3();
+        const solid = feed(S.name);
 
         useFrame((_, rawDt) => {
             const dt = Math.min(rawDt, 0.1);
@@ -126,6 +132,7 @@ export function animalLayer(S: Species) {
             }
             const t = serverNow() / 1000;
             const px = me.position.x, pz = me.position.z, py = me.position.y;
+            solid.n = 0; solid.t = performance.now();
             for (const list of herds.values()) for (const h of list) {
                 if (!h.spots.length) continue;
                 for (let i = 0; i < h.members.length; i++) {
@@ -172,6 +179,12 @@ export function animalLayer(S: Species) {
                     if (watching && L.speed < 0.3) wantYaw = Math.atan2(dx, dz); // face the player
                     L.yaw += wrap(wantYaw - L.yaw) * Math.min(1, dt * (L.speed > 3 ? 8 : 3));
                     L.x = x; L.z = z; L.y = ground;
+                    // solid near the player: two capsules along the body (MoverBodies.tsx)
+                    if (Math.hypot(x - px, z - pz) < FEED_RANGE) {
+                        const sz = S.size * k, a = S.body.along * sz, fx = -Math.sin(L.yaw) * a, fz = -Math.cos(L.yaw) * a;
+                        feedPush(solid, key, x + fx, ground, z + fz, S.body.r * sz, S.body.h * sz);
+                        feedPush(solid, `${key}b`, x - fx, ground, z - fz, S.body.r * sz, S.body.h * sz);
+                    }
                     const headTarget = watching || L.speed > 0.3 ? 0 : pose.graze;
                     L.head += (headTarget - L.head) * Math.min(1, dt * 2.5);
 
@@ -215,6 +228,7 @@ export function animalLayer(S: Species) {
         });
 
         ctx.onUnmounted(() => {
+            solid.n = 0;
             bodies.dispose(); heads.dispose(); legs.dispose();
             geos.body.dispose(); geos.head.dispose(); geos.leg.dispose();
         });

@@ -231,7 +231,7 @@ export default component<TileLayerProps>((ctx) => {
 - Like trains, deer are not network entities: every client derives the same herds from `tile.gen.json` and the same positions from the server clock (`serverNow()`), so everyone sees the same deer.
 - Forest tiles get one or two herds of 1–4 deer, some town tiles a single deer or a pair in the gardens, and town tiles a deer or two on the streets and squares (always in the 3×3 tiles around the station). A herd only uses spots that see each other with room to spare from walls and shores (4 m, 1.5 m on streets), so it never walks through a house or a lake.
 - Wild boar live in sounders of one or two sows, often with 2–5 piglets (smaller and lighter brown). They root around the town's larger lawns, parks and meadows (at least 1500 m²) and under park trees: always in the 3×3 tiles around the station, and in about half of the other tiles.
-- Each client lets its own animals react to its own player. Deer look up within 25 m and bound away within 9 m; boar keep rooting until you are close, look up within 9 m and trot a few metres off within 3 m. Then they wander back. Dev: `?deer=calm` turns this off for all animals, so you can walk up and look at them.
+- Each client lets its own animals react to its own player. Deer look up within 25 m and bound away within 9 m; boar keep rooting until you are close, look up within 9 m and trot a few metres off within 3 m. Then they wander back. Dev: `?deer=calm` turns this off for all animals, so you can walk up and look at them. Animals are solid near the player (two capsules along the body, sizes in `Deer.tsx` / `Boars.tsx`, see section 13): you bump into them, and balls bounce off them.
 
 ## 11. Commuters (core area `commuters`)
 
@@ -245,6 +245,7 @@ export default component<TileLayerProps>((ctx) => {
 - People get off stopping trains and walk from the platform over the footbridge to the IKEA side, and come back to wait for their train in the afternoon. People who live in town walk from the square. Rush hours (Swedish time, weekdays): 06–09 arriving, 15:30–17 leaving. At weekends there are a fifth as many.
 - A route gives `platform` (a stop in `town/rail.gen.json`, or null for town), `wait` (a line on the platform), `pts` (`[x, y, z]` feet positions from the platform to the work end) and `weight`.
 - The townsfolk who wander the streets and squares are the Kuller villagers (`core/kuller-bybor`), not this layer.
+- Commuters near the player are solid, the size of a player: you bump into them (section 13).
 - Dev: `?commuters=7.5` pretends it is always 07:30 on a weekday (`16.25` for the evening). Add `&train=oresund,1,S,10,90` to get a stopping train to watch.
 
 ## 12. Voice (core area `voice`)
@@ -282,7 +283,7 @@ export default component<TileLayerProps>((ctx) => {
 | Static colliders per tile (trimeshes): terrain, ground, buildings, barriers, street furniture, rail, tree trunks | `apps/client/src/world/Tile.tsx`, `tileMeshes.ts` |
 | Tree trunks: sized from the same placement as the drawing, one trimesh of prisms per tile | `apps/client/src/world/nature/placement.ts`, `apps/client/src/physics/trunks.ts` |
 | Loose props (balls, bins, crates, cones), shared between players | `apps/client/src/physics/props/` |
-| Other players as kinematic capsules; bumping into people (soft push, capped shove) | `apps/client/src/physics/RemoteBodies.tsx`, `crowd.ts`, `movers.ts` |
+| Other players, deer, boar and commuters as kinematic capsules; bumping into them (soft push, capped shove) | `apps/client/src/physics/RemoteBodies.tsx`, `MoverBodies.tsx`, `capsules.ts`, `feeds.ts`, `crowd.ts`, `movers.ts` |
 | The station tile's real colliders against the player (trees, lamps, signs, benches, bins, racks); `PHYS_BENCH=1` measures the forest tick | `apps/client/src/physics/tileColliders.test.ts` |
 
 - Everything generated collides, every tree included. A hand-detailed building (`building.tsx`) collides as its generated block, not its detailed shape. Meshes in a `tile.tsx` don't collide unless the tile adds its own collider.
