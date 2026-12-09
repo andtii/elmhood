@@ -234,11 +234,6 @@ export default component<BuildingDetailProps>((ctx) => {
             w.block(0, 0.15, y(G), eave, 0, 0.06, C.white);
             w.block(w.len - 0.15, w.len, y(G), eave, 0, 0.06, C.white);
         }
-        // the granite: a few darker stones
-        for (let i = 0; i < 40; i++) {
-            const a = ((i * 7.31) % (front.len - 0.6)) + 0.3, yy = y(0.2 + ((i * 0.913) % 2.4));
-            front.block(a - 0.25, a + 0.25, yy, yy + 0.3, 0, 0.02, C.granite.clone().multiplyScalar(i % 2 ? 0.9 : 1.06));
-        }
         const wA: WindowOptions = { casing: C.white, sash: C.red, casingW: 0.1, transom: null, sashes: 2, crown: true, recess: 0.1 };
         for (const a of [2.4, 6.4, 10.4, 14.4, 17.6]) windowWithSill(front, a, y(G + 0.75), 1.0, 1.4, wA, C.white);
         for (const a of [4.0, 12.0]) windowWithSill(front, a, y(0.9), 1.1, 1.2, { ...wA, crown: false }, C.white);
