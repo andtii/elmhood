@@ -37,6 +37,8 @@ export type FrontageInput = {
     keep: Area[];
     /** shop / café / office points: a building with one inside is a shopfront */
     shops?: XZ[];
+    /** buildings that keep the ground in front of them (front gardens seen on Street View) */
+    gardens?: Set<string>;
 };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -148,8 +150,8 @@ export function frontageStrips(inp: FrontageInput): FrontageStrip[] {
                         if (t < wall) { wall = t; hitB = b; }
                     }
                     const kind = hitB?.kind ?? '', shopfront = !!hitB && front.has(hitB.id);
-                    const reach = shopfront ? FRONTAGE.maxGap : FRONTAGE.plainGap;
-                    let ok = wall - edge0 >= FRONTAGE.minGap && wall - edge0 <= reach && !FRONTAGE.gardenKinds.has(kind)
+                    let ok = wall - edge0 >= FRONTAGE.minGap && wall - edge0 <= FRONTAGE.maxGap && !FRONTAGE.gardenKinds.has(kind)
+                        && !(hitB && inp.gardens?.has(hitB.id))
                         && (!bare || shopfront || TOWN_KINDS.has(kind));
                     if (ok) for (const bd of bands.near(ox + nx * edge0, oz + nz * edge0, ox + nx * wall, oz + nz * wall)) {
                         if (bd.edge === e.id) continue;

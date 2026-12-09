@@ -452,6 +452,14 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
             const [dash, gap] = d.kerb ? [0, 0] : [1, 2];
             lines.push({ off: w / 2 - 0.3, dash, gap, margin: FILLET }, { off: -(w / 2 - 0.3), dash, gap, margin: FILLET });
         }
+        // on-street parking: a solid line between the row of parked cars and the traffic
+        // (Street View, Södra Torggatan); right = right of the way's direction
+        const park = (r as { parking?: string }).parking;
+        if (park && w >= 6) {
+            const bay = 2.2;
+            if (park === 'both' || park === 'right') lines.push({ off: w / 2 - bay, dash: 0, gap: 0, margin: 1 });
+            if (park === 'both' || park === 'left') lines.push({ off: -(w / 2 - bay), dash: 0, gap: 0, margin: 1 });
+        }
         if (!r.roundabout) {
             if (!r.oneway && lanes >= 2 && (major || r.kind === 'unclassified' || w >= 7)) {
                 const [dash, gap] = major || r.kind === 'unclassified' ? [3, 9] : [1, 2];
