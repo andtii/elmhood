@@ -74,7 +74,7 @@ const Hud = component(() => () => (
             {hud.connected ? `${hud.players} online` : 'offline'} · tile {hud.tile} · {hud.pos} · {hud.fps} fps
             <button class="reset" title="Forget the saved position and go back to the town centre" onClick={() => resetPosition()}>↺ Town centre</button>
         </div>
-        {!TOUCH && !hud.locked && <div class="help">Click to steer with the mouse · Enter go to address · W walk · A/D turn · S turn round · Shift run · Space jump · V camera · E emotes · F fly (Space/C up/down) · Q hold to talk · Esc release mouse</div>}
+        {!TOUCH && !hud.locked && <div class="help">Click to steer with the mouse · Enter go to address · W walk · A/D turn · S turn round · Shift run · Space jump · V camera · E emotes · R pick up / throw · F fly (Space/C up/down) · Q hold to talk · Esc release mouse</div>}
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
         <TrainBoard />

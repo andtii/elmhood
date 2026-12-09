@@ -23,6 +23,8 @@ export type Prop = {
     fresh: number;
     /** who owns it on the network, its stream (sync.ts) */
     net: NetState;
+    /** carried by the local player (props/hands.ts): never put to rest */
+    held: boolean;
     /** s it has been crawling (see afterStep) */
     slowFor: number;
 };
@@ -45,7 +47,7 @@ export function propOfCollider(handle: number): Prop | undefined { return byColl
  */
 export function afterStep(p: Prop, dt: number): boolean {
     if (p.fresh > 0 && --p.fresh === 0 && p.kickedAt < 0 && p.net.owner === 0) p.body.sleep();
-    if (p.body.isDynamic() && !p.body.isSleeping()) {
+    if (p.body.isDynamic() && !p.body.isSleeping() && !p.held) {
         const roll = KINDS[p.kind].rolling ?? 0;
         if (roll > 0) rollingResistance(p, roll * 9.81 * dt);
         const v = p.body.linvel(), w = p.body.angvel();
@@ -124,7 +126,7 @@ export function createProp(R: typeof RAPIER, world: RAPIER.World, s: Spawn, grou
             : R.ColliderDesc.cone(sh.cone[0], sh.cone[1]);
     cd.setMass(spec.mass).setFriction(spec.friction).setRestitution(spec.restitution);
     const collider = world.createCollider(cd, body);
-    const p: Prop = { id: s.id, kind: s.kind, tile, body, collider, prev: new Float32Array(7), curr: new Float32Array(7), kickedAt: -1, fresh: 2, net: newNet(), slowFor: 0 };
+    const p: Prop = { id: s.id, kind: s.kind, tile, body, collider, prev: new Float32Array(7), curr: new Float32Array(7), kickedAt: -1, fresh: 2, net: newNet(), held: false, slowFor: 0 };
     capture(p);
     p.prev.set(p.curr);
     return p;

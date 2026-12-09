@@ -1,5 +1,6 @@
 // On-screen controls for phones and iPads: a floating joystick on the left half of the screen,
-// drag anywhere else to look around, and buttons for jump, run, fly and camera.
+// drag anywhere else to look around, and buttons for jump, run, fly and camera (and pick up /
+// throw when something is in reach).
 import { component } from 'sigx';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
@@ -86,6 +87,7 @@ export const TouchControls = component((ctx) => {
                 <button class={voiceHud.talking && !voiceHud.openMic ? 'tbtn talk on' : 'tbtn talk'} {...talk}>Talk</button>
                 <button class={hud.flying ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.flyPressed = true; })}>{hud.flying ? 'Land' : 'Fly'}</button>
                 <button class="tbtn" {...tap(() => { touch.viewPressed = true; })}>{hud.view === 'first' ? '3rd' : '1st'}</button>
+                {hud.carry && <button class={hud.carry === 'held' ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.grabPressed = true; })}>{hud.carry === 'held' ? 'Throw' : 'Pick up'}</button>}
                 <button class={hud.running ? 'tbtn on' : 'tbtn'} {...tap(() => { touch.run = !touch.run; hud.running = touch.run; })}>Run</button>
                 {hud.flying && <button class="tbtn big" {...hold('down')}>▼</button>}
                 <button class="tbtn big" {...hold('jump')}>{hud.flying ? '▲' : 'Jump'}</button>

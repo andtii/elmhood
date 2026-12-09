@@ -1,6 +1,7 @@
 # Physics in Elmhood
 
-Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) merged (#19); (d) in progress
+Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) merged (#19); (d) trunks
+(#61), players (#62), animals and commuters (#64) merged, pick up and throw in progress
 (trees solid, then players, animals, pick up and throw).
 
 ## Where it is today
@@ -194,6 +195,33 @@ the same rules apply (`physics/capsules.ts` is the kinematic-capsule set both us
   walk up and bump into them). A commuter walking into you nudges you aside; a ball kicked at a
   boar bounces off.
 
+## Pick up and throw (stage d4)
+
+R (gamepad X, or the Pick up / Throw button on touch, shown only when something is in reach)
+picks up the nearest ball, cone or crate in front of the player, and R again throws it.
+Wheelie bins are too heavy: you push them. The rules are pure and tested in
+`physics/props/carry.ts`; `physics/props/hands.ts` applies them each tick after the player moves.
+
+- Picking it up is a touch (`hooks.touched`, the stage (c) claim): the prop becomes ours,
+  stays a dynamic body we simulate, and is streamed like a kicked ball, so everyone sees it
+  carried and thrown. If someone else's claim wins, our hands let go.
+- What is in reach: within 1.8 m, between 0.6 m below the feet and 2.2 m above them, in front
+  of the player or within 0.8 m behind, nearest first (straight ahead counts 0.6 m nearer). The
+  look runs every 6 ticks while the hands are empty, over a pool that only grows.
+- Carrying: no gravity; each tick the velocity takes it half the way to a point 0.75 m ahead
+  and 1.05 m up, at most 15 m/s, and the spin dies away. It is never moved through anything:
+  walls stop it. It is in collision group 2 (`physics/groups.ts`), which the player's capsule,
+  controller and ground probe leave out, so it doesn't bump its carrier or count as ground or a
+  kick. If it ends up 2.5 m from the hold point (stuck behind a wall, the player carried off on
+  a train, a respawn) the grip slips and it drops. Flying or the frozen countdown empties the
+  hands; a prop whose tile unloads is simply forgotten.
+- Throwing: along the facing, tilted up by the camera pitch plus 0.3 rad (between 0.05 and
+  1.1 rad up), at 14 m/s for a ball, 9 for a cone, 6 for a crate, plus the player's own
+  speed (upward only while rising). The server's 40 m/s limit is far above that. The kick
+  cooldown starts, so running after it doesn't kick it at once.
+- Cost: `PHYS_BENCH=1` in `carry.test.ts` runs the hands with 360 props loaded (9 tiles × 40):
+  17 µs per tick while looking, 5 µs while carrying (Mac M4 under heavy load).
+
 ## Performance budget
 
 Per frame on a mid-range phone: physics ≤ 2 ms (world step + KCC + train poses). Static
@@ -218,4 +246,9 @@ two each, commuters one, within 30 m; the crowd maths only for those within 3 m.
   your feet on the ground, a ball bounces off them); (3) deer, boar and commuters
   (`capsules.test.ts`: the capsule set follows its feed, reports movers with their velocity,
   substeps; the player stops at a deer side-on, a walking commuter nudges you aside, a ball
-  bounces off a boar); (4) pick up and throw.
+  bounces off a boar); (4) pick up and throw (`carry.test.ts`: what is in reach, the hold point,
+  the throw; in a real world a carried ball follows a walking player at chest height without
+  touching them, a thrown one flies in an arc and lands, a wall stops a carried crate while the
+  player walks up to the wall, the grip slips when the player is carried off, the hands let go
+  when someone else takes the prop, when flying and when its tile unloads; bins can't be
+  picked up).
