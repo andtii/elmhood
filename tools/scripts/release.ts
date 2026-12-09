@@ -96,7 +96,15 @@ try {
   console.log(`client bundle: built ${built}, live ${live || 'none'}`);
   const health = await fetch(`${SITE}/health`, { signal: AbortSignal.timeout(60_000) }).then((r) => r.text()).catch((e) => `error: ${e}`);
   console.log(`health: ${health.trim()}`);
-  ok = live === built && !health.startsWith('error');
+  // the game server's plain GET paths must reach it, not fall through to the client's index.html
+  let routed = true;
+  for (const path of ['/trains', '/planes']) {
+    const body = await fetch(`${SITE}${path}`, { signal: AbortSignal.timeout(60_000) }).then((r) => r.text()).catch((e) => `error: ${e}`);
+    const bad = body.startsWith('error') || /^\s*<!doctype html/i.test(body);
+    if (bad) routed = false;
+    console.log(`${path}: ${bad ? `NOT the game server (${body.trim().slice(0, 60)})` : 'ok'}`);
+  }
+  ok = live === built && !health.startsWith('error') && routed;
 } catch (e) {
   console.error(`release: ${(e as Error).message}`);
 } finally {

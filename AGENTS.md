@@ -104,7 +104,7 @@ it is merged. Nobody else fixes it for you.
 **Running things side by side.** Each worktree has its own ports: the main checkout uses client
 5180 / server 8080, a worktree in slot *n* uses 5180+*n* / 8080+*n* (see `.worktree.json`).
 `pnpm dev` and `pnpm server` pick them up, and the dev client reaches its own server through the
-Vite proxy (`/ws`, `/trains`), so two agents' servers never meet. Stop what you started (note the
+Vite proxy (`/ws`, `/trains`, `/planes`, `/health`), so two agents' servers never meet. Stop what you started (note the
 PID when you start a process, and stop only that PID). Only one agent per worktree, and only one
 worktree per lane.
 
@@ -193,7 +193,7 @@ export default component<TileLayerProps>((ctx) => {
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Client dev server (Vite), on this checkout's port; proxies `/ws` and `/trains` to its `pnpm server` |
+| `pnpm dev` | Client dev server (Vite), on this checkout's port; proxies the game server paths to its `pnpm server` |
 | `pnpm server` | Velt multiplayer server, on this checkout's port |
 | `pnpm fetch` | Download raw OSM and terrain data (to `data/raw/`, git-ignored) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
@@ -331,3 +331,5 @@ export default component<TileLayerProps>((ctx) => {
 - One rumble for all planes: looped brown noise through a low-pass filter, its level from the loudest plane's slant distance to the player (a faint rumble from cruise height, louder when one is low and close).
 - Routes come from adsbdb (free, no key): the server looks each callsign up once and keeps the answer (known or not) for 12 h, at most two new lookups per refresh. Look up at a plane (within about 11° of where you look) and a tag follows it with the flight number, type, from and to; a route is shown only if the plane is anywhere near the way between the two airports (stale routes say "Rutt okänd").
 - Dev builds expose `window.__planes` (the instanced meshes and the camera) for checks.
+
+**A new game server HTTP path** (like `/trains` or `/planes`) must be listed in three places, or it works in `pnpm dev` and returns the client's `index.html` on elmhood.com: `GAME_PATHS` in `deploy/cloudflare/src/worker.ts`, `assets.run_worker_first` in `deploy/cloudflare/wrangler.jsonc`, and the proxy in `apps/client/vite.config.ts`. `tools/scripts/gamepaths.test.ts` checks them against the paths `server/src/server.velt` answers, and `pnpm release` checks `/trains` and `/planes` on the live site.

@@ -1,6 +1,6 @@
 // elmhood.com on Cloudflare: one Worker.
 //   - Static assets (the built client, apps/client/dist) are served by Cloudflare directly.
-//   - /ws, /trains and /health go to the game server: the Velt binary in a Cloudflare Container,
+//   - /ws, /trains, /planes and /health go to the game server: the Velt binary in a Cloudflare Container,
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 import { DurableObject } from 'cloudflare:workers';
 
@@ -14,7 +14,7 @@ interface Env {
 }
 
 const PORT = 8080;
-const GAME_PATHS = new Set(['/ws', '/trains', '/health']);
+const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/health']);
 
 export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
