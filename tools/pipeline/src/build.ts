@@ -9,7 +9,7 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
 import { withGroundFixes } from './ground-fixes.ts';
-import { AREA_FIXES } from './area-fixes.ts';
+import { AREA_FIXES, BARRIER_FIXES } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
@@ -20,7 +20,7 @@ const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
 import { RAW, TILES, ROADS_FILE, ADDRESSES_FILE, TOWN } from './paths.ts';
 import { buildAddressIndex } from './addresses.ts';
-import { buildRailNet } from './rail.ts';
+import { buildRailNet, PLATFORM_TOP } from './rail.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
@@ -237,7 +237,19 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   // railway platforms as raised areas
   for (const a of osm.areas) if (a.tags.railway === 'platform' && bboxHits(a.outer, b, 0)) {
     const ring = clipPolygon(cleanRing(a.outer), b);
-    if (ring.length > 2) areas.push({ id: a.id, kind: 'platform', ring });
+    if (ring.length < 3) continue;
+    // the surface height at each corner: the nearest track's rail top + PLATFORM_TOP
+    const top = ring.map(([x, z]) => railNet.top(x, z));
+    // land[k]: the edge ring[k] -> ring[k+1] faces away from the tracks (a side platform's town
+    // side), where the client lays a level apron over the ground the 5 m terrain grid can't shape
+    const ccw = ring.reduce((s, p, k) => s + p[0] * ring[(k + 1) % ring.length][1] - ring[(k + 1) % ring.length][0] * p[1], 0) > 0;
+    const land = ring.map((p, k) => {
+      const q = ring[(k + 1) % ring.length], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz);
+      if (L < 2) return false;
+      const s = ccw ? 1 : -1, ox = (dz / L) * s, oz = (-dx / L) * s, mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+      return railNet.distance(mx + ox * 3, mz + oz * 3) > railNet.distance(mx, mz) + 2;
+    });
+    areas.push({ id: a.id, kind: 'platform', ring, ...(top.every(Number.isFinite) ? { top: top.map((y) => r2(y + PLATFORM_TOP)), land } : {}) });
   }
 
   const buildings = (buildingsByTile.get(id) ?? []).slice().sort((p, q) => (p.id < q.id ? -1 : 1));
@@ -356,6 +368,10 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       if (w.tags.material) o.material = w.tags.material;
       barriers.push(o);
     }
+  }
+  for (const f of BARRIER_FIXES) {
+    if (!bboxHits(f.pts, b, 1)) continue;
+    for (const pts of clipPolyline(f.pts, b)) barriers.push({ id: f.id, kind: f.kind, h: f.h, pts: pts.map(([x, z]) => [r2(x), r2(z)]) });
   }
 
   return writeLines(

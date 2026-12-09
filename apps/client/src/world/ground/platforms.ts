@@ -13,16 +13,18 @@ const C = { platform: tint('#77787a'), edge: tint('#d9d6cc') };
 
 export function buildPlatforms(t: GenTile, b: SurfaceBuilder) {
     const g = t.terrain[0];
-    for (const a of t.areas) if (a.kind === 'platform') platform(t, g, a.ring, b);
+    for (const a of t.areas) if (a.kind === 'platform') { platform(t, g, a.ring, b, a.top); if (a.top && a.land) apron(g, a.ring, a.top, a.land, b); }
 }
 
-function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder) {
+function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: number[]) {
     if (ring.length < 3) return;
     const pts = ring.map(([x, z]) => new Vector2(x, z));
-    if (ShapeUtils.isClockWise(pts)) pts.reverse();
+    // the pipeline's platform top per corner (rail top + 0.5); older tiles: the bed + PLATFORM_H
+    const tops = top && top.length === ring.length ? top.slice() : null;
+    if (ShapeUtils.isClockWise(pts)) { pts.reverse(); tops?.reverse(); }
     const P = pts.map((v) => [v.x, v.y] as XZ);
     const tris = ShapeUtils.triangulateShape(pts, []);
-    const hy = P.map(([x, z]) => sampleGrid(g, x, z) + PLATFORM_H);
+    const hy = P.map(([x, z], k) => tops ? tops[k] : sampleGrid(g, x, z) + PLATFORM_H);
     const ids = P.map(([x, z], k) => b.v(x, hy[k], z, 0, 1, 0, C.platform, x, z, SURF.asphalt, 0.9));
     for (const [a, c, d] of tris) b.triUp(ids[a], ids[c], ids[d], true);
     const { minX, maxX, minZ, maxZ } = t.bounds;
@@ -56,6 +58,37 @@ function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder) {
             const e2 = b.v(a1[0] - ox * e, y1 + lift, a1[1] - oz * e, 0, 1, 0, C.edge, L * f1, e, SURF.slabs, 0.8);
             const e3 = b.v(a0[0] - ox * e, y0 + lift, a0[1] - oz * e, 0, 1, 0, C.edge, L * f0, e, SURF.slabs, 0.8);
             b.triUp(e0, e1, e2); b.triUp(e0, e2, e3);
+        }
+    }
+}
+
+
+/** The town side of a side platform: a level strip at the platform top, APRON m out from the edge,
+ *  over the ground (graded level with the top by the pipeline, but the 5 m terrain grid dips
+ *  between the platform's bed and that level right at the edge). Walkable (solid). */
+const APRON = 5;
+function apron(g: Grid, ring: XZ[], top: number[], land: boolean[], b: SurfaceBuilder) {
+    let area = 0;
+    for (let k = 0; k < ring.length; k++) { const p = ring[k], q = ring[(k + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; }
+    const sgn = area > 0 ? 1 : -1;
+    for (let k = 0; k < ring.length; k++) {
+        if (!land[k] || top.length !== ring.length) continue;
+        const k1 = (k + 1) % ring.length, p = ring[k], q = ring[k1];
+        const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz);
+        if (L < 0.5) continue;
+        const ox = (dz / L) * sgn, oz = (-dx / L) * sgn;
+        const n = Math.max(1, Math.ceil(L / 2.5));
+        for (let s = 0; s < n; s++) {
+            const f0 = s / n, f1 = (s + 1) / n;
+            const a0: XZ = [p[0] + dx * f0, p[1] + dz * f0], a1: XZ = [p[0] + dx * f1, p[1] + dz * f1];
+            const y0 = top[k] + (top[k1] - top[k]) * f0 + 0.01, y1 = top[k] + (top[k1] - top[k]) * f1 + 0.01;
+            const o0: XZ = [a0[0] + ox * APRON, a0[1] + oz * APRON], o1: XZ = [a1[0] + ox * APRON, a1[1] + oz * APRON];
+            const yo0 = Math.max(y0, sampleGrid(g, o0[0], o0[1]) + 0.01), yo1 = Math.max(y1, sampleGrid(g, o1[0], o1[1]) + 0.01);
+            const i0 = b.v(a0[0], y0, a0[1], 0, 1, 0, C.platform, a0[0], a0[1], SURF.asphalt, 0.9);
+            const i1 = b.v(a1[0], y1, a1[1], 0, 1, 0, C.platform, a1[0], a1[1], SURF.asphalt, 0.9);
+            const i2 = b.v(o1[0], yo1, o1[1], 0, 1, 0, C.platform, o1[0], o1[1], SURF.asphalt, 0.9);
+            const i3 = b.v(o0[0], yo0, o0[1], 0, 1, 0, C.platform, o0[0], o0[1], SURF.asphalt, 0.9);
+            b.triUp(i0, i1, i2, true); b.triUp(i0, i2, i3, true);
         }
     }
 }

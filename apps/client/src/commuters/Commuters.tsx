@@ -5,7 +5,7 @@ import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
 import { Group } from 'three';
 import { me } from '../state.ts';
-import { heightAt } from '../world/terrain.ts';
+import { heightAt, platformTopAt } from '../world/terrain.ts';
 import { rail } from '../world/rail/railData.ts';
 import { serverNow, timetable } from '../trains/timetable.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
@@ -27,7 +27,8 @@ const files = import.meta.glob<RoutesModule>('../../../../town/tiles/*/commuters
 const trackToPlatform = new Map<string, string>();
 for (const s of rail.stops) for (const t of s.tracks) trackToPlatform.set(t, s.platform);
 const platformOf = (track: string) => trackToPlatform.get(track) ?? null;
-const platformTop = (x: number, z: number) => (heightAt(x, z) ?? 0) + PLATFORM_H;
+// the platform's own surface (pipeline tops); older tiles: the ground + the slab height
+const platformTop = (x: number, z: number) => platformTopAt(x, z) ?? (heightAt(x, z) ?? 0) + PLATFORM_H;
 
 export function lookFor(trip: Trip) {
     const r = rng(trip.seed);
