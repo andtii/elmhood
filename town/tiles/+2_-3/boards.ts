@@ -7,7 +7,10 @@
 //   - dogpark: the name board at Hundleksparken's gate;
 //   - nine: the course map of the 9-hole Älmhult Discgolfpark, drawn from our own data
 //     (discgolf9.ts) in the layout of the club's board: east up, the title over it, the welcome
-//     and rules panel and the score card on the left, a compass rose on the right.
+//     and rules panel and the score card on the left, a compass rose on the right;
+//   - hole: a hole sign of that course (course.ts), like the club's: the number, "Älmhult Junior
+//     DiscGolfPark", par and length, a note, and the hole drawn from our data, the tee at the
+//     bottom and the basket at the top.
 import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import type { Board } from './park.ts';
 import { NINE_BOARD, NINE_HOLES, NINE_HOMES, NINE_HOUSES, NINE_PARKING, NINE_PATHS, NINE_STREETS, type XZ } from './discgolf9.ts';
@@ -241,7 +244,73 @@ function drawNine(c: CanvasRenderingContext2D, w: number, h: number) {
     }
 }
 
-const DRAW = { course: drawCourse, banner: drawBanner, dogpark: drawDogPark, nine: drawNine };
+/** A hole sign: portrait, the facts on the left, the hole drawn on the right. */
+function drawHole(c: CanvasRenderingContext2D, w: number, h: number, b: Board) {
+    const hole = NINE_HOLES.find((x) => x.n === b.hole);
+    if (!hole) return;
+    const u = w / 100;                                                       // a hundredth of the width
+    const text = (s: string, x: number, y: number, px: number, col = '#141414', weight = 400, align: CanvasTextAlign = 'left') => {
+        c.fillStyle = col; c.font = `${weight} ${px}px ${SANS}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y);
+    };
+    c.fillStyle = '#e1ecd0'; c.fillRect(0, 0, w, h);
+    // the number in a green ring, the course's name beside it
+    c.fillStyle = '#ffffff'; c.strokeStyle = '#2f9a4e'; c.lineWidth = 3 * u;
+    c.beginPath(); c.arc(17 * u, 17 * u, 12.5 * u, 0, Math.PI * 2); c.fill(); c.stroke();
+    text('#', 9 * u, 12 * u, 5 * u, '#2f9a4e', 700, 'center');
+    text(String(hole.n), 18.5 * u, 18.5 * u, 19 * u, '#2f9a4e', 400, 'center');
+    text('Älmhult Junior', 34 * u, 11 * u, 8.5 * u, '#141414');
+    text('DiscGolfPark', 34 * u, 20.5 * u, 8.5 * u, '#141414');
+    // par and length, a note in orange, the club's badge
+    text('Par 3', 15 * u, 42 * u, 11 * u, '#141414', 400, 'center');
+    c.fillStyle = '#141414'; c.fillRect(3 * u, 49 * u, 25 * u, 0.5 * u);
+    text(`${hole.length} m`, 15 * u, 57 * u, 11 * u, '#141414', 400, 'center');
+    c.fillStyle = '#f2a33a'; c.beginPath(); c.roundRect(3 * u, 69 * u, 25 * u, 30 * u, 1.5 * u); c.fill();
+    text('!', 7 * u, 79 * u, 14 * u, '#ffffff', 800, 'center');
+    c.fillStyle = 'rgba(40,30,10,0.55)';
+    for (let i = 0; i < 7; i++) c.fillRect(11 * u, (72 + i * 3.6) * u, (i === 6 ? 9 : 15) * u, 1.1 * u);
+    {
+        const bx = 15.5 * u, by = 118 * u, r = 10 * u;
+        c.strokeStyle = '#1f2a22'; c.lineWidth = 1.4 * u; c.beginPath(); c.arc(bx, by, r, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#1f2a22'; c.fillRect(bx - r * 1.2, by - r * 0.22, r * 2.4, r * 0.44);
+        text('ÄLMHULT', bx, by, r * 0.36, '#e1ecd0', 700, 'center');
+        text('★★★', bx, by - r * 0.52, r * 0.3, '#1f2a22', 700, 'center');
+    }
+    // the hole: a dark green panel, the fairway turned so the basket is straight above the tee
+    const px = 33 * u, py = 30 * u, pw = 63 * u, ph = h - py - 4 * u;
+    c.save();
+    c.beginPath(); c.roundRect(px, py, pw, ph, 3 * u); c.clip();
+    c.fillStyle = '#2f8a55'; c.fillRect(px, py, pw, ph);
+    const f = hole.fairway, t = f[0], e = f[f.length - 1];
+    const ang = Math.atan2(e[1] - t[1], e[0] - t[0]);                          // tee -> basket, world
+    const span = Math.hypot(e[0] - t[0], e[1] - t[1]);
+    const k = (ph * 0.8) / span, cs = Math.cos(-ang - Math.PI / 2), sn = Math.sin(-ang - Math.PI / 2);
+    // world -> panel: the tee at the bottom middle, the basket at the top
+    const P = ([x, z]: XZ): [number, number] => {
+        const dx = x - t[0], dz = z - t[1];
+        return [px + pw / 2 + (dx * cs - dz * sn) * k, py + ph * 0.9 + (dx * sn + dz * cs) * k];
+    };
+    const stroke = (pts: XZ[], col: string, m: number, dash: number[] = []) => {
+        c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...P(p)) : c.moveTo(...P(p))));
+        c.strokeStyle = col; c.lineWidth = m * k; c.setLineDash(dash.map((d) => d * k)); c.lineCap = c.lineJoin = 'round'; c.stroke(); c.setLineDash([]);
+    };
+    for (const p of NINE_PATHS) stroke(p, '#8f6f51', 2.6);
+    for (const other of NINE_HOLES) if (other !== hole) stroke(other.fairway, '#4d9a68', 12);
+    stroke(f, '#b3d28b', 15);
+    stroke(f, '#eae7d2', 11.5);
+    stroke(f, '#1d1d1d', 0.5, [1.6, 1.2]);
+    const [tx, ty] = P(t), [nx, ny] = P(f[1]);
+    c.save(); c.translate(tx, ty); c.rotate(Math.atan2(ny - ty, nx - tx));
+    c.fillStyle = '#4cb07b'; c.strokeStyle = '#1f3a2a'; c.lineWidth = 0.35 * k;
+    c.fillRect(-1.5 * k, -1.6 * k, 3 * k, 3.2 * k); c.strokeRect(-1.5 * k, -1.6 * k, 3 * k, 3.2 * k);
+    c.restore();
+    const [bx, by] = P(e);
+    c.fillStyle = '#e48a2c'; c.beginPath(); c.arc(bx, by, 2 * k, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#3a3c3c'; c.beginPath(); c.arc(bx, by, 1.5 * k, 0, Math.PI * 2); c.fill();
+    text('DiscGolfPark', px + pw - 2 * u, py + ph - 3.5 * u, 4 * u, '#ffffff', 700, 'right');
+    c.restore();
+}
+
+const DRAW: Record<Board['id'], (c: CanvasRenderingContext2D, w: number, h: number, b: Board) => void> = { course: drawCourse, banner: drawBanner, dogpark: drawDogPark, nine: drawNine, hole: drawHole };
 
 /** One mesh per board, with its own small canvas texture. */
 export function boardMeshes(boards: Board[]) {
@@ -255,7 +324,7 @@ export function boardMeshes(boards: Board[]) {
         canvas.width = Math.round(L * ppm); canvas.height = Math.round(b.h * ppm);
         const c = canvas.getContext('2d');
         if (!c) continue;
-        DRAW[b.id](c, canvas.width, canvas.height);
+        DRAW[b.id](c, canvas.width, canvas.height, b);
         const tex = new CanvasTexture(canvas);
         tex.colorSpace = SRGBColorSpace;
         tex.anisotropy = 4;

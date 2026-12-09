@@ -1,0 +1,108 @@
+// The things on the ground of the 9-hole Älmhult Discgolfpark (holes in discgolf9.ts): for each
+// hole a tee pad (artificial turf in a white board frame, on a gravel bed) with its hole sign on a
+// post beside it, and a DiscGolfPark basket (galvanised pole, tray, two rings of chains under a
+// yellow band). See refs.md.
+//
+// The course crosses three tiles, and a tile's heightAt only knows its own ground, so each tile
+// builds the parts that stand in it: this tile from park.ts, tiles +2_-4 and +1_-4 through
+// courseTile.tsx. Plain geometry, so it can be built without a scene.
+import { Color } from 'three';
+import { LocalFrame, MeshBuilder, frameBox } from '@elmhood/town-kit';
+import { NINE_HOLES, type XZ } from './discgolf9.ts';
+import type { Board } from './park.ts';
+
+type H = (x: number, z: number) => number;
+
+const TURF = new Color('#3f8f45'), EDGE = new Color('#e9ebe6'), GRAVEL = new Color('#6f675b');
+const STEEL = new Color('#a9aeb1'), STEEL_DARK = new Color('#7d8285'), CHAIN = new Color('#c4c8ca');
+const BAND = new Color('#e3b22b'), WEAR = new Color('#6f5a43'), SIGN_BACK = new Color('#55595b');
+
+/** World bounds of a tile from its id (AGENTS.md section 3): x in [x0, x1), z in (z0, z1]. */
+export function tileBounds(id: string) {
+    const m = /^([+-]\d+)_([+-]\d+)$/.exec(id);
+    if (!m) throw new Error(`bad tile id ${id}`);
+    const tx = Number(m[1]), ty = Number(m[2]);
+    return { x0: 250 * tx, x1: 250 * (tx + 1), z0: -250 * (ty + 1), z1: -250 * ty };
+}
+
+/** Is a spot in the tile? */
+export function inTile(id: string, [x, z]: XZ) {
+    const b = tileBounds(id);
+    return x >= b.x0 && x < b.x1 && z > b.z0 && z <= b.z1;
+}
+
+/** The parts of the course that stand in tile `id`: the drawn ones into `solid`, the ones you bump
+ *  into into `walk` too, and the hole signs' faces into `boards`. */
+export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilder, boards: Board[]) {
+    const box = (f: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, col: Color, collide = true) => {
+        frameBox(solid, f, u0, u1, v0, v1, y0, y1, col);
+        if (collide) frameBox(walk, f, u0, u1, v0, v1, y0, y1, col);
+    };
+    /** A flat patch hugging the ground a little above it: corners in the frame, each at its own height. */
+    const patch = (f: LocalFrame, pts: [number, number][], lift: number, col: Color) => {
+        const at = ([u, v]: [number, number]) => { const p = f.P(u, v, 0); return [p[0], h(p[0], p[2]) + lift, p[2]] as [number, number, number]; };
+        const c = at([0, 0]);
+        for (let i = 0; i < pts.length; i++) solid.tri(c, at(pts[(i + 1) % pts.length]), at(pts[i]), col, [0, 1, 0]);
+    };
+    for (const hole of NINE_HOLES) {
+        const f0 = hole.fairway[0], f1 = hole.fairway[1], b = hole.fairway[hole.fairway.length - 1];
+        // ---- the tee: u along the line of play, v to the right of a player throwing --------------
+        if (inTile(id, f0)) {
+            const a = Math.atan2(f1[1] - f0[1], f1[0] - f0[0]);
+            // the pad is level: it sits on its highest corner, its frame reaching down to the lowest
+            const level = new LocalFrame(f0[0], f0[1], a, 0);
+            const ground = [[-1.55, -0.8], [1.55, -0.8], [1.55, 0.8], [-1.55, 0.8], [0, 0]].map(([u, v]) => { const p = level.P(u, v, 0); return h(p[0], p[2]); });
+            const top = Math.max(...ground), low = Math.min(...ground) - top - 0.15;
+            const f = new LocalFrame(f0[0], f0[1], a, top);
+            const ring: [number, number][] = [];
+            for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2; ring.push([Math.cos(t) * 2.1, Math.sin(t) * 1.25]); }
+            patch(f, ring, 0.02, GRAVEL);
+            box(f, -1.5, 1.5, -0.75, 0.75, low, 0.05, TURF, false);             // the mat
+            for (const v of [-0.79, 0.79]) box(f, -1.54, 1.54, v - 0.04, v + 0.04, low, 0.07, EDGE, false);
+            for (const u of [-1.5, 1.5]) box(f, u - 0.04, u + 0.04, -0.75, 0.75, low, 0.07, EDGE, false);
+            // the hole sign on a post at the back right of the pad, turned to face the way you come
+            const s = f.sub(-1.0, 1.4, Math.PI / 2 + 0.4);
+            const sg = s.P(0, 0, 0), sy = h(sg[0], sg[2]) - top;                  // the post on its own ground
+            box(s, -0.025, 0.025, -0.06, -0.01, sy - 0.4, sy + 1.66, STEEL);
+            box(s, -0.23, 0.23, -0.01, 0.0, sy + 0.99, sy + 1.63, SIGN_BACK, false);
+            boards.push({ id: 'hole', hole: hole.n, from: s.P(-0.22, 0.004, sy + 1.0), to: s.P(0.22, 0.004, sy + 1.0), h: 0.62, ppm: 700 });
+        }
+        // ---- the basket ----------------------------------------------------------------------
+        if (inTile(id, b)) {
+            const f = new LocalFrame(b[0], b[1], 0, h(...b));
+            const ring: [number, number][] = [];
+            for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ring.push([Math.cos(a) * 1.3, Math.sin(a) * 1.3]); }
+            patch(f, ring, 0.015, WEAR);                                           // worn ground round it
+            frameBox(walk, f, -0.32, 0.32, -0.32, 0.32, 0, 1.45, STEEL);           // bump into it as a box
+            box(f, -0.025, 0.025, -0.025, 0.025, -0.3, 1.8, STEEL, false);         // the pole
+            const n = 14;
+            const cyl = (r0: number, r1: number, y0: number, y1: number, col: Color) => {   // drawn double-sided
+                for (let i = 0; i < n; i++) {
+                    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+                    const p = (r: number, a: number, y: number) => f.P(Math.cos(a) * r, Math.sin(a) * r, y);
+                    const out: [number, number, number] = [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)];
+                    solid.quad(p(r0, a0, y0), p(r0, a1, y0), p(r1, a1, y1), p(r1, a0, y1), col, out);
+                }
+            };
+            const disc = (r: number, y: number, col: Color) => {
+                for (let i = 0; i < n; i++) {
+                    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+                    solid.tri(f.P(0, 0, y), f.P(Math.cos(a0) * r, Math.sin(a0) * r, y), f.P(Math.cos(a1) * r, Math.sin(a1) * r, y), col, [0, 1, 0]);
+                }
+            };
+            disc(0.33, 0.56, STEEL_DARK);                                           // the tray: floor
+            cyl(0.33, 0.34, 0.56, 0.8, STEEL);                                     //   and its wall
+            cyl(0.28, 0.28, 1.32, 1.44, BAND);                                     // the yellow band
+            disc(0.06, 1.8, STEEL_DARK);                                           // the cap
+            // two rings of chains from the band in to the pole above the tray
+            for (const [r, y, k] of [[0.27, 1.32, 18], [0.17, 1.3, 12]] as const) {
+                for (let i = 0; i < k; i++) {
+                    const a = (i / k) * Math.PI * 2 + r, w = 0.012;
+                    const top = (d: number) => f.P(Math.cos(a) * r - Math.sin(a) * d, Math.sin(a) * r + Math.cos(a) * d, y);
+                    const bot = (d: number) => f.P(Math.cos(a) * 0.06 - Math.sin(a) * d, Math.sin(a) * 0.06 + Math.cos(a) * d, 0.86);
+                    solid.quad(top(-w), top(w), bot(w), bot(-w), CHAIN, [Math.cos(a), 0, Math.sin(a)]);
+                }
+            }
+        }
+    }
+}

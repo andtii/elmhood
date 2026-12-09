@@ -5,7 +5,8 @@
 //   - the fire pit south of the pitch (OSM w802866051): a gravel pad, a ring of stones with a grill
 //     grate and log benches round it;
 //   - the course map board of the 9-hole Älmhult Discgolfpark, beside its tee 1 west of the path
-//     (holes in discgolf9.ts): one face on two steel posts;
+//     (holes in discgolf9.ts): one face on two steel posts; and the tee of hole 1 and the baskets
+//     of holes 1 and 9 (course.ts);
 //   - at Hundleksparken (OSM w1558506102), the fenced dog park east of the pitch (its fence is
 //     generated from the same way): the name board, and a bench and a bin inside.
 // Plain geometry, so it can be built without a scene. Returns the vertex-coloured solid parts and
@@ -14,6 +15,7 @@
 import { Color } from 'three';
 import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhood/town-kit';
 import { NINE_BOARD } from './discgolf9.ts';
+import { addCourse } from './course.ts';
 
 export type XZ = [number, number];
 type H = (x: number, z: number) => number;
@@ -33,8 +35,8 @@ const BENCH = new Color('#7a5a3e');
 const POST = new Color('#2c3a33');
 
 /** Where a text board goes: bottom-left and bottom-right corner (as seen from the front), height,
- *  and optionally its own texture resolution (pixels per metre). */
-export type Board = { id: 'course' | 'banner' | 'dogpark' | 'nine'; from: V3; to: V3; h: number; ppm?: number };
+ *  optionally its own texture resolution (pixels per metre), and which hole a hole sign is for. */
+export type Board = { id: 'course' | 'banner' | 'dogpark' | 'nine' | 'hole'; from: V3; to: V3; h: number; ppm?: number; hole?: number };
 
 export function buildPark(h: H) {
     const solid = new MeshBuilder(), walk = new MeshBuilder();
@@ -90,6 +92,9 @@ export function buildPark(h: H) {
         box(f, -0.8, 0.8, -0.02, 0.02, 0.77, 0.8, POST, false);
         boards.push({ id: 'nine', from: f.P(-0.77, 0.024, 0.81), to: f.P(0.77, 0.024, 0.81), h: 1.04, ppm: 900 });
     }
+
+    // ---- the 9-hole course's tees, signs and baskets that stand in this tile (course.ts) --------
+    addCourse('+2_-3', h, solid, walk, boards);
 
     // ---- fire pit: gravel pad, stone ring, grate and log benches ------------------------------
     {
