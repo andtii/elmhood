@@ -4,7 +4,7 @@
 //
 //   1. load      a desktop page loads and joins: no uncaught errors, no console errors (except
 //                the allow-list below), a WebGL canvas that draws a picture; frame time is
-//                reported. The checks after it run in touch pages (the lighter renderer, see P)
+//                reported. The checks after it run in touch pages that do not draw (see P)
 //   2. walk      W walks the player forward
 //   3. solid     the player can't walk through a town tree, a street lamp or a building wall
 //                (picked from the station tile by browser-targets.ts)
@@ -136,6 +136,7 @@ type Probe = {
     props(): { id: number; kind: string; x: number; y: number; z: number; owner: number; remote: boolean }[];
     physics(): { tickMs: number; ticks: number; bodies: number };
     go(x: number, z: number, yaw: number): void;
+    draw(on: boolean): void;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -170,7 +171,8 @@ async function close(p: P) {
     const b = p.browser;
     p.browser = undefined; p.cdp = undefined; p.closed = true;
     browsers.delete(b);
-    await b.close().catch(() => {});
+    // a graceful close waits for the busy renderer; it goes on in the background after 2 s
+    await Promise.race([b.close().catch(() => {}), sleep(2000)]);
 }
 
 /** A fresh browser and page for `p`, its storage set up as a returning player's. */
@@ -251,6 +253,8 @@ async function enter(p: P, at: XZ, yaw: number) {
         });
         log(`${p.name}: WebGL renderer ${p.gl}`);
     }
+    // touch pages run without drawing (probe.ts `draw`): only the desktop page's picture is looked at
+    if (p.touch) await until(`${p.name}'s probe`, 30000, () => probe(p, (e) => { e.draw(false); return true; }));
     await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
     let next = Date.now() + 10000;
     await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, async () => {
@@ -439,7 +443,7 @@ async function checkPlayers(a: P, b: P) {
     report('players', true, `each page sees the other where it is (A shows B ${seen.da.toFixed(2)} m off, B shows A ${seen.db.toFixed(2)} m off; ${seen.gap.toFixed(1)} m apart)`);
     // B walks straight at A's back
     const pa = (await probe(a, (e) => e.player()))!;
-    const track = await walk(b, [pa.x, pa.z], 8, ids[0]);
+    const track = await walk(b, [pa.x, pa.z], 4, ids[0]);
     // B's own page decides how B meets A, from where it shows A: measured there
     let closest = Infinity;
     for (const q of track) if (q.peer !== undefined) closest = Math.min(closest, q.peer);
@@ -534,10 +538,10 @@ async function finish(code: number) {
     for (const p of pages) {
         writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
         // the game's canvas (the HUD is DOM, not in it)
-        if (failed && !p.closed && p.page) await picture(p, true).then((r) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(r.png!, 'base64'))).catch((e) => log(`${p.name}: no picture (${(e as Error).message})`));
+        if (failed && !p.closed && p.page) await probe(p, (e) => e.draw(true)).catch(() => {}).then(() => picture(p, true)).then((r) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(r.png!, 'base64'))).catch((e) => log(`${p.name}: no picture (${(e as Error).message})`));
     }
     for (const w of writeLog) { try { w(); } catch { /* best effort */ } }
-    if (!argv.includes('--keep')) { for (const b of browsers) await b.close().catch(() => {}); stopAll(); }
+    if (!argv.includes('--keep')) { await Promise.race([Promise.all([...browsers].map((b) => b.close().catch(() => {}))), sleep(3000)]); stopAll(); }
     log(failed ? `browser-check FAILED; screenshots and console logs in ${OUT}` : 'browser-check: all OK');
     process.exit(failed ? 1 : code);
 }

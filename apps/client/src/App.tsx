@@ -37,6 +37,8 @@ import { Cars } from './traffic/Cars.tsx';
 import { CarColliders } from './traffic/CarColliders.tsx';
 import { Voice } from './voice/Voice.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
+import { ProbeDraw } from './probe.ts';
+import { PROBE } from './physics/debug.ts';
 
 const Stats = component(() => {
     let frames = 0, acc = 0;
@@ -129,6 +131,7 @@ export const App = component((ctx) => {
                     <Birds />
                     <Voice />
                     <Stats />
+                    {PROBE && <ProbeDraw />}
                 </Canvas>
                 {TOUCH && <TouchControls />}
                 <Hud />
