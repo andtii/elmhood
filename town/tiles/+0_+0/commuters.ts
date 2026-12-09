@@ -30,7 +30,7 @@ export function commuterRoutes(h: (x: number, z: number) => number): CommuterRou
         ['p1', '1', [[11.5, -18], [5.8, 12]], rev(paths.platform1)],
         // up from the island platform (tracks 2, 3)
         ['p2', '2', [[-4.6, -9], [-8.8, 15]], rev(paths.island)],
-        // from the square, up the long stair (people who live in town)
+        // from the square by the station building, up the covered stair and the tower's top flight
         ['town', null, [], rev(paths.square)],
     ];
     const out: CommuterRoute[] = [];
