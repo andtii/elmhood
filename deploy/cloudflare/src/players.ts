@@ -42,26 +42,29 @@ export function ensureSchema(db: D1Database): Promise<void> {
     return ready;
 }
 
-type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; banned_until: number | null };
-const toPlayer = (r: Row): PlayerRow => ({ id: r.id, pid: r.pid, kind: r.kind, name: r.name, nameKey: r.name_key, bannedUntil: r.banned_until });
+type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; look: string; banned_until: number | null };
+const toPlayer = (r: Row): PlayerRow => ({ id: r.id, pid: r.pid, kind: r.kind, name: r.name, nameKey: r.name_key, look: r.look ?? '', bannedUntil: r.banned_until });
 
 export function d1PlayerStore(db: D1Database): PlayerStore {
     return {
         async bySession(hash) {
             const r = await db.prepare(
-                `SELECT p.id, p.pid, p.kind, p.name, p.name_key, p.banned_until FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.id_hash = ?`,
+                `SELECT p.id, p.pid, p.kind, p.name, p.name_key, p.look, p.banned_until FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.id_hash = ?`,
             ).bind(hash).first<Row>();
             return r ? toPlayer(r) : null;
         },
         async create(p, hash, now) {
             await db.batch([
-                db.prepare(`INSERT INTO players (id, pid, kind, name, name_key, name_changed, created, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-                    .bind(p.id, p.pid, p.kind, p.name, p.nameKey, now, now, now),
+                db.prepare(`INSERT INTO players (id, pid, kind, name, name_key, name_changed, look, created, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                    .bind(p.id, p.pid, p.kind, p.name, p.nameKey, now, p.look, now, now),
                 db.prepare(`INSERT INTO sessions (id_hash, player_id, created, last_seen) VALUES (?, ?, ?, ?)`).bind(hash, p.id, now, now),
             ]);
         },
         async rename(id, name, nameKey, now) {
             await db.prepare(`UPDATE players SET name = ?, name_key = ?, name_changed = ? WHERE id = ?`).bind(name, nameKey, now, id).run();
+        },
+        async setLook(id, look) {
+            await db.prepare(`UPDATE players SET look = ? WHERE id = ?`).bind(look, id).run();
         },
         async seen(id, hash, now) {
             await db.batch([

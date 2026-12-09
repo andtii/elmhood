@@ -8,11 +8,16 @@ import { whoFrom } from "../src/server";
 
 // the same key and token as VECTOR_KEY / VECTOR_TOKEN in packages/protocol/src/jointoken.test.ts
 const VECTOR_KEY = "elmhood-test-key-0123456789abcdef";
-const VECTOR_TOKEN = "eyJ2IjoxLCJwaWQiOiJwX1Rlc3RWZWN0b3IiLCJraW5kIjoiZ3Vlc3QiLCJuYW1lIjoiw4VzYSBpIMOEbG1odWx0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.PtsF7JWN3TCETP9MoQeRmPJij9zbT04OgECviy5iEzc";
+const VECTOR_TOKEN = "eyJ2IjoxLCJwaWQiOiJwX1Rlc3RWZWN0b3IiLCJraW5kIjoiZ3Vlc3QiLCJuYW1lIjoiw4VzYSBpIMOEbG1odWx0IiwibG9vayI6ImsyMTQwMzAyMDEyMCIsImV4cCI6NDEwMjQ0NDgwMH0.kzmQ5CQhGvOs8sRLUKcrChbhF81YXG2bj4mFKk3YmBc";
 
-/** A token signed like the Worker does (for tests). */
+/** A token signed like the Worker does (for tests), with no look. */
 export function mint(key: string, pid: string, name: string, exp: number): string {
-  const c: JoinClaims = { v: 1, pid, kind: "guest", name, exp };
+  return mintLook(key, pid, name, "", exp);
+}
+
+/** A token with a look code, as after the wardrobe (PUT /api/profile). */
+export function mintLook(key: string, pid: string, name: string, look: string, exp: number): string {
+  const c: JoinClaims = { v: 1, pid, kind: "guest", name, look, exp };
   const body = base64UrlEncode(utf8Encode(JSON.stringify(c)));
   return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(body)))}`;
 }
@@ -20,15 +25,23 @@ export function mint(key: string, pid: string, name: string, exp: number): strin
 function verdict(token: string, keys: string[], now: number): string {
   const r = checkToken(token, keys, now);
   if (r.ok) {
-    return `ok ${r.claims.pid} ${r.claims.name} ${r.claims.kind}`;
+    const look = r.claims.look ?? "";
+    return look == "" ? `ok ${r.claims.pid} ${r.claims.name} ${r.claims.kind}` : `ok ${r.claims.pid} ${r.claims.name} ${r.claims.kind} ${look}`;
   }
   return r.error.clone();
 }
 
 export function test_the_typescript_vector_checks() {
-  assertEq(verdict(VECTOR_TOKEN, [VECTOR_KEY], 1800000000), "ok p_TestVector Åsa i Älmhult guest");
+  assertEq(verdict(VECTOR_TOKEN, [VECTOR_KEY], 1800000000), "ok p_TestVector Åsa i Älmhult guest k21403020120");
   // and a token minted here is the same token
-  assertEq(mint(VECTOR_KEY, "p_TestVector", "Åsa i Älmhult", 4102444800), VECTOR_TOKEN);
+  assertEq(mintLook(VECTOR_KEY, "p_TestVector", "Åsa i Älmhult", "k21403020120", 4102444800), VECTOR_TOKEN);
+}
+
+export function test_a_token_without_a_look_checks() {
+  const key = "k-0123456789abcdef";
+  const body = base64UrlEncode(utf8Encode(`{"v":1,"pid":"p_abcdefghij","kind":"guest","name":"Bo","exp":4102444800}`));
+  const token = `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(body)))}`;
+  assertEq(verdict(token, [key], 1800000000), "ok p_abcdefghij Bo guest");
 }
 
 export function test_refused_tokens() {
@@ -63,11 +76,19 @@ export function test_who_says_hello() {
     assertEq(`${dev.pid}|${dev.name}|${dev.look}`, "|ann|k1");
   }
   // with a key: only the token counts, the name in hello is ignored
-  const who = whoFrom(mint(key, "p_abcdefghij", "Bo", now + 300), "Admin", "", [key], now);
+  const who = whoFrom(mint(key, "p_abcdefghij", "Bo", now + 300), "Admin", "k1devicelk", [key], now);
   if (typeof who === "string") {
     assert(false, who);
   } else {
-    assertEq(`${who.pid}|${who.name}|${who.guest}`, "p_abcdefghij|Bo|true");
+    // no look in the profile yet: this device's look
+    assertEq(`${who.pid}|${who.name}|${who.guest}|${who.look}`, "p_abcdefghij|Bo|true|k1devicelk");
+  }
+  // the profile's look wins over the device's
+  const signed = whoFrom(mintLook(key, "p_abcdefghij", "Bo", "k21403020120", now + 300), "", "k1devicelk", [key], now);
+  if (typeof signed === "string") {
+    assert(false, signed);
+  } else {
+    assertEq(signed.look, "k21403020120");
   }
   const none = whoFrom("", "Admin", "", [key], now);
   assertEq(typeof none === "string" ? none : "joined", "join token required");

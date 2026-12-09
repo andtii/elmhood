@@ -4,7 +4,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
-import { mint } from "./token.test";
+import { mint, mintLook } from "./token.test";
 
 const KEY = "identity-test-key-0123456789";
 
@@ -164,8 +164,8 @@ export async function test_names_are_unique_online_and_peers_come_once() {
   assertEq(peersOfB, 1);
   assert(!namesInEntities, "snapshot entities carry no names");
 
-  // a look change: a hears b again, once
-  await b.send(JSON.stringify({ type: "look", look: "k1000000" }));
+  // a look change (a fresh token from PUT /api/profile): a hears b again
+  await b.send(JSON.stringify({ type: "look", token: mintLook(KEY, "p_annaother", "anna", "k1000000", now() + 300) }));
   let again = "";
   let i = 0;
   while (again == "" && i < 60) {
@@ -184,6 +184,75 @@ export async function test_names_are_unique_online_and_peers_come_once() {
     i++;
   }
   assertEq(again, "k1000000");
+  await a.close();
+  await b.close();
+  server.close();
+}
+
+/** The next Peer `ws` hears about `pid`: "<name> <look>", or "" if none comes. */
+async function peerOf(ws: WebSocket, pid: string): Promise<string> {
+  let i = 0;
+  while (i < 60) {
+    const m = await ws.receive();
+    if (m == null) {
+      return "";
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot") {
+      for (const p of msg.peers ?? []) {
+        if (p.pid == pid) {
+          return `${p.name} ${p.look}`;
+        }
+      }
+    }
+    i++;
+  }
+  return "";
+}
+
+/** Sends a look message; returns the error it gets, or "ok" when none comes before a snapshot. */
+async function look(ws: WebSocket, body: string): Promise<string> {
+  await ws.send(body);
+  let i = 0;
+  while (i < 10) {
+    const m = await ws.receive();
+    if (m == null) {
+      return "closed";
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "error") {
+      return msg.message.clone();
+    }
+    if (msg.type === "snapshot") {
+      i++;
+    }
+  }
+  return "ok";
+}
+
+export async function test_profile_changes_need_the_players_own_token() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const a = await connectWebSocket(url);
+  const b = await connectWebSocket(url);
+  assertEq(await hello(a, mint(KEY, "p_watcherwat", "Ola", now() + 300)), "welcome p_watcherwat Ola");
+  assertEq(await hello(b, mintLook(KEY, "p_dressupdre", "Bea", "k21403020120", now() + 300)), "welcome p_dressupdre Bea");
+  await at(a, 10, -10);
+  await at(b, 12, -10);
+  // the profile's look is the one everyone sees
+  assertEq(await peerOf(a, "p_dressupdre"), "Bea k21403020120");
+
+  // a bare look code, someone else's token, a forged or an expired one: refused, nothing changes
+  assertEq(await look(b, JSON.stringify({ type: "look", look: "k20000000000" })), "join token required");
+  assertEq(await look(b, JSON.stringify({ type: "look", token: mintLook(KEY, "p_watcherwat", "Ola", "k20000000000", now() + 300) })), "that token is another player's");
+  assertEq(await look(b, JSON.stringify({ type: "look", token: mintLook("not-the-key-0123456789", "p_dressupdre", "Bea", "k20000000000", now() + 300) })), "join token refused (bad signature)");
+  assertEq(await look(b, JSON.stringify({ type: "look", token: mintLook(KEY, "p_dressupdre", "Bea", "k20000000000", now() - 10) })), "join token refused (expired)");
+
+  // the wardrobe and a new name in one token: a hears both
+  assertEq(await look(b, JSON.stringify({ type: "look", token: mintLook(KEY, "p_dressupdre", "Bea Ek", "k20000000001", now() + 300) })), "ok");
+  assertEq(await peerOf(a, "p_dressupdre"), "Bea Ek k20000000001");
+  // and not again within LOOK_EVERY
+  assertEq(await look(b, JSON.stringify({ type: "look", token: mintLook(KEY, "p_dressupdre", "Bea Ek", "k20000000002", now() + 300) })), "changing looks too often");
   await a.close();
   await b.close();
   server.close();
@@ -224,6 +293,10 @@ export async function test_dev_mode_takes_the_name_from_hello() {
   assertEq(await hello(a, ""), "welcome  Admin");
   // a token can't be checked without a key: still the name from hello, and unique
   assertEq(await hello(b, mint(KEY, "p_annaannaa", "Anna", now() + 300)), "welcome  Admin 2");
+  // without a key a look message carries the code itself
+  await at(a, 10, -10);
+  await at(b, 12, -10);
+  assertEq(await look(b, JSON.stringify({ type: "look", look: "k21403020120" })), "ok");
   await a.close();
   await b.close();
   server.close();

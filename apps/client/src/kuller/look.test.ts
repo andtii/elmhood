@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESSORIES, DEFAULT_LOOK, HAIR, JACKET, KNIT, SKIN, STYLES, TROUSERS, randomLook, sanitizeLook } from './look.ts';
+import { ACCESSORIES, BOTTOMS, DEFAULT_LOOK, HAIR, HATS, JACKET, KNIT, SKIN, STYLES, TOPS, TROUSERS, randomLook, sanitizeLook } from './look.ts';
 
 describe('CharacterLook', () => {
     it('keeps a valid look as it is', () => {
@@ -26,6 +26,7 @@ describe('CharacterLook', () => {
         }
     });
     it('has the options of the design', () => {
-        expect([SKIN, STYLES, HAIR, JACKET, TROUSERS, KNIT, ACCESSORIES].map((o) => o.length)).toEqual([6, 6, 6, 6, 5, 5, 4]);
+        // styles: beanie and cap moved to hats (Look v1)
+        expect([SKIN, STYLES, HAIR, JACKET, TROUSERS, KNIT, ACCESSORIES, TOPS, BOTTOMS, HATS].map((o) => o.length)).toEqual([6, 5, 6, 6, 5, 5, 4, 3, 3, 4]);
     });
 });

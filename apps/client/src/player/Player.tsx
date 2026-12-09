@@ -18,7 +18,7 @@ import { heightAt } from '../world/terrain.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
-import { sendLook, clientId } from '../net/net.ts';
+import { clientId } from '../net/net.ts';
 import { counting, isWaitingHost, play, playing } from '../games/state.ts';
 import { makeGlow } from '../games/glow.ts';
 import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
@@ -222,10 +222,9 @@ export const Player = component((ctx) => {
         else if (stillFor > COLD_AFTER && gestureLeft === 0) { blowLeft = BLOW_TIME; stillFor = 0; }
         if (gestureLeft > 0) { me.anim = gesture; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
 
-        if (creator.version !== lookVersion) { // the creator closed: new figure, and tell the others
+        if (creator.version !== lookVersion) { // the creator closed: new figure (net/profile.ts tells the others)
             lookVersion = creator.version;
             avatarSlot.remove(avatar.group); avatar.dispose(); avatar = mine(); avatarSlot.add(avatar.group);
-            sendLook();
         }
 
         // glow while waiting for others to join my game

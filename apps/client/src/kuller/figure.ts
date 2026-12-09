@@ -102,15 +102,29 @@ export function buildFigure(look: CharacterLook, child = false) {
     b.add(new LatheGeometry(cap, 28).scale(1, 1, DEPTH), skin, FB.body);
 
     const d = 0.014 * k, J = R + d;
+    const top_ = look.top;
+    // a t-shirt ends a little lower at the neck, and thinner over the body
+    const neck = top_ === 'tshirt' ? jacketTop - 0.035 * k : jacketTop;
     const jp: Vector2[] = [];
     for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + (i / 8) * (Math.PI / 2); jp.push(new Vector2(J * Math.cos(a) + 1e-4, yb + J * Math.sin(a))); }
-    jp.push(new Vector2(J, jacketTop));
+    jp.push(new Vector2(J, neck));
     b.add(new LatheGeometry(jp, 28).scale(1, 1, DEPTH), jacket, FB.body);
-    // soft neckline and a zip
-    if (!hasAcc('scarf')) b.add(new TorusGeometry(J - 0.004 * k, 0.026 * k, 8, 28).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, jacketTop, 0), shade(jacket, 0.9), FB.body);
-    b.add(new BoxGeometry(0.012 * k, jacketTop - yb + 0.06 * k, 0.01 * k).translate(0, (jacketTop + yb - 0.06 * k) / 2, -J * DEPTH - 0.002 * k), shade(jacket, 0.72), FB.body);
-    // pockets
-    for (const s of [1, -1]) b.add(faceAt(new BoxGeometry(0.075 * k, 0.012 * k, 0.012 * k), s * 0.12 * k, yb + 0.06 * k, d), shade(jacket, 0.8), FB.body);
+    if (top_ === 'jacket') {
+        // soft neckline and a zip
+        if (!hasAcc('scarf')) b.add(new TorusGeometry(J - 0.004 * k, 0.026 * k, 8, 28).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, neck, 0), shade(jacket, 0.9), FB.body);
+        b.add(new BoxGeometry(0.012 * k, neck - yb + 0.06 * k, 0.01 * k).translate(0, (neck + yb - 0.06 * k) / 2, -J * DEPTH - 0.002 * k), shade(jacket, 0.72), FB.body);
+        // pockets
+        for (const s of [1, -1]) b.add(faceAt(new BoxGeometry(0.075 * k, 0.012 * k, 0.012 * k), s * 0.12 * k, yb + 0.06 * k, d), shade(jacket, 0.8), FB.body);
+    } else if (top_ === 'hoodie') {
+        // the hood lies on the back of the neck; a pouch pocket in front and two drawstrings
+        if (!hasAcc('scarf')) b.add(new TorusGeometry(J + 0.004 * k, 0.034 * k, 8, 28, Math.PI * 1.3).rotateZ(-Math.PI * 0.15).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1, 1, DEPTH).translate(0, neck + 0.005 * k, 0), shade(jacket, 0.88), FB.body);
+        b.add(ell(0.15 * k, 0.09 * k, 0.05 * k, 12, 8).translate(0, neck - 0.04 * k, (R * DEPTH) + 0.02 * k), shade(jacket, 0.9), FB.body);
+        b.add(faceAt(new BoxGeometry(0.17 * k, 0.07 * k, 0.012 * k), 0, yb + 0.07 * k, d), shade(jacket, 0.84), FB.body);
+        for (const s of [1, -1]) b.add(faceAt(new BoxGeometry(0.008 * k, 0.07 * k, 0.008 * k), s * 0.035 * k, neck - 0.04 * k, d + 0.004 * k), new Color(KULLER.bjorkvit), FB.body);
+    } else {
+        // a t-shirt: a ribbed round collar
+        if (!hasAcc('scarf')) b.add(new TorusGeometry(J - 0.002 * k, 0.012 * k, 6, 28).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, neck, 0), shade(jacket, 0.8), FB.body);
+    }
 
     // --- face
     for (const s of [1, -1]) {
@@ -134,14 +148,16 @@ export function buildFigure(look: CharacterLook, child = false) {
     // --- hair and headwear
     const hairCap = (theta: number, tilt: number, r = R + 0.016 * k) =>
         new SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, theta).rotateX(tilt).scale(1, 1, DEPTH).translate(0, yc, 0);
-    const style = look.style;
-    if (style === 'short' || style === 'bun' || style === 'cap' || style === 'beanie') b.add(hairCap(Math.PI * 0.56, 0.45), hair, FB.body);
+    const style = look.style, hat = look.hat;
+    if (style === 'short' || style === 'bun') b.add(hairCap(Math.PI * 0.56, 0.45), hair, FB.body);
+    // a buzz cut: a thin cap close to the head
+    if (style === 'buzz') b.add(hairCap(Math.PI * 0.5, 0.45, R + 0.006 * k), shade(hair, 0.95), FB.body);
     if (style === 'bob') {
         b.add(hairCap(Math.PI * 0.56, 0.42), hair, FB.body);
         const pr = [[R + 0.01 * k, yc + 0.03 * k], [R + 0.032 * k, yc - 0.03 * k], [R + 0.036 * k, yc - 0.17 * k], [R + 0.028 * k, yc - 0.205 * k], [R + 0.006 * k, yc - 0.215 * k]];
         b.add(latheDown(pr, 20, Math.PI + 0.95, Math.PI * 2 - 1.9).scale(1, 1, DEPTH), hair, FB.body);
     }
-    if (style === 'bun') b.add(ell(0.078 * k, 0.07 * k, 0.078 * k, 14, 10).translate(0, top + 0.045 * k, 0.03 * k), hair, FB.body);
+    if (style === 'bun' && hat === 'none') b.add(ell(0.078 * k, 0.07 * k, 0.078 * k, 14, 10).translate(0, top + 0.045 * k, 0.03 * k), hair, FB.body);
     if (style === 'curls') {
         b.add(hairCap(Math.PI * 0.52, 0.3), hair, FB.body);
         const ring = (h: number, n: number, gap: number, r: number) => {
@@ -154,13 +170,20 @@ export function buildFigure(look: CharacterLook, child = false) {
         ring(0.0, 7, 0.95, 0.052 * k); ring(0.1 * k, 8, 0.55, 0.055 * k); ring(0.19 * k, 6, 0.3, 0.05 * k);
         b.add(ell(0.06 * k, 0.05 * k, 0.06 * k, 8, 6).translate(0, top + 0.01 * k, 0), hair, FB.body);
     }
-    if (style === 'beanie') {
+    if (hat === 'beanie') {
         b.add(new SphereGeometry(R + 0.03 * k, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.05, DEPTH).translate(0, yc + 0.005 * k, 0), knit, FB.body);
         const band = [[R + 0.028 * k, yc + 0.125 * k], [R + 0.044 * k, yc + 0.11 * k], [R + 0.046 * k, yc + 0.065 * k], [R + 0.03 * k, yc + 0.052 * k]];
         b.add(latheDown(band, 28).scale(1, 1, DEPTH), shade(knit, 0.86), FB.body);
         b.add(ell(0.056 * k, 0.056 * k, 0.056 * k, 12, 8).translate(0, top + 0.06 * k, 0), knit.clone().lerp(WHITE, 0.55), FB.body); // tofs
     }
-    if (style === 'cap') {
+    if (hat === 'sunhat') {
+        // a soft sun hat: a round crown and a wide, slightly drooping brim
+        b.add(new SphereGeometry(R + 0.03 * k, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.4).scale(1, 1.1, DEPTH).translate(0, yc + 0.01 * k, 0), knit, FB.body);
+        const brim = [[R + 0.03 * k, yc + 0.075 * k], [R + 0.11 * k, yc + 0.05 * k], [R + 0.14 * k, yc + 0.03 * k], [R + 0.135 * k, yc + 0.02 * k], [R + 0.02 * k, yc + 0.06 * k]];
+        b.add(latheDown(brim, 28).scale(1, 1, DEPTH), shade(knit, 0.9), FB.body);
+        b.add(latheDown([[R + 0.034 * k, yc + 0.1 * k], [R + 0.036 * k, yc + 0.075 * k]], 28).scale(1, 1, DEPTH), shade(knit, 0.7), FB.body);
+    }
+    if (hat === 'cap') {
         b.add(new SphereGeometry(R + 0.026 * k, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.43).scale(1, 0.92, DEPTH).translate(0, yc + 0.008 * k, 0), knit, FB.body);
         b.add(new CylinderGeometry(0.16 * k, 0.16 * k, 0.018 * k, 18, 1, false, Math.PI / 2, Math.PI).scale(1, 1, 0.9).rotateX(-0.12)
             .translate(0, yc + 0.062 * k, -(R + 0.01 * k) * DEPTH + 0.03 * k), shade(knit, 0.75), FB.body);
@@ -193,8 +216,19 @@ export function buildFigure(look: CharacterLook, child = false) {
         b.add(ell(0.062 * k, 0.062 * k, 0.062 * k, 12, 10).translate(s * hand.x, hand.y, hand.z), child ? knit : skin, s > 0 ? FB.handR : FB.handL);
         const bone = s > 0 ? FB.legR : FB.legL;
         const lp = [[0.0001, legTop], [0.074 * k, legTop - 0.02 * k], [0.074 * k, 0.09 * k], [0.0001, 0.08 * k]];
-        b.add(latheDown(lp, 12).translate(s * legX, 0, 0), trousers, bone);
+        if (look.bottom === 'trousers') b.add(latheDown(lp, 12).translate(s * legX, 0, 0), trousers, bone);
+        else {
+            // bare legs, then shorts over the top half (a skirt hangs from the body instead)
+            b.add(latheDown([[0.0001, legTop], [0.066 * k, legTop - 0.02 * k], [0.066 * k, 0.09 * k], [0.0001, 0.08 * k]], 12).translate(s * legX, 0, 0), skin, bone);
+            if (look.bottom === 'shorts') b.add(latheDown([[0.0001, legTop + 0.005 * k], [0.078 * k, legTop - 0.02 * k], [0.08 * k, legTop - 0.13 * k], [0.0001, legTop - 0.135 * k]], 12).translate(s * legX, 0, 0), trousers, bone);
+        }
         b.add(ell(0.082 * k, 0.058 * k, 0.12 * k, 14, 8).translate(s * legX, 0.056 * k, -0.035 * k), shoes, bone);
+    }
+
+    if (look.bottom === 'skirt') {
+        // an A-line skirt from under the jacket's hem to above the knees, on the body
+        const sk = [[J - 0.002 * k, yb - 0.02 * k], [J + 0.02 * k, yb - R + 0.01 * k], [J + 0.055 * k, legTop - 0.11 * k], [0.0001, legTop - 0.1 * k]];
+        b.add(latheDown(sk, 24).scale(1, 1, DEPTH), trousers, FB.body);
     }
 
     const geo = mergeGeometries(b.parts, false)!;

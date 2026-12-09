@@ -17,7 +17,9 @@
 //                and taps "Go to" B: A lands on the ground beside B
 //   8. identity  (after players) who is who, from signed join tokens: each page sees the other's
 //                name, public id and figure; a third player joining as "ann" is shown as "ann 2";
-//                B reloads the page and comes back as the same player (same id, A sees one B)
+//                B changes clothes in the wardrobe (K: sun hat, hoodie, skirt) and A sees them;
+//                B reloads the page and comes back as the same player (same id and clothes, A
+//                sees one B)
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
@@ -35,6 +37,7 @@ import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -650,7 +653,20 @@ async function checkIdentity(a: P, b: P) {
             ws.close();
         }
 
-        // B reloads: the session cookie brings the same player back
+        // B opens the wardrobe (K), puts on a sun hat, a hoodie and a skirt: A sees the new figure
+        await b.page.keyboard.press('KeyK', { delay: 50 });
+        for (const [kind, value] of [['hat', 'sunhat'], ['top', 'hoodie'], ['bottom', 'skirt']]) {
+            await b.page.click(`[data-kind="${kind}"][data-value="${value}"]`, { timeout: 15000 * SLOW });
+        }
+        await b.page.click('.kc-go', { timeout: 15000 * SLOW });
+        const dressed = await until('A to see B in the new clothes', 30000, async () => {
+            const w = await probe(a, (e) => e.who());
+            const l = decodeLook(sees(w, idb!)?.look);
+            return l && l.hat === 'sunhat' && l.top === 'hoodie' && l.bottom === 'skirt' ? sees(w, idb!)!.look : null;
+        });
+        report('identity', true, `B changed clothes in the wardrobe: A sees B's look ${dressed} (sun hat, hoodie, skirt; before ${wb.me.look})`);
+
+        // B reloads: the session cookie brings the same player back, in the same clothes
         const t = Date.now();
         await freeze(a, true);
         try {
@@ -663,8 +679,8 @@ async function checkIdentity(a: P, b: P) {
             const named = w.others.filter((o) => o.name.startsWith('bo'));
             return sees(w, idb2) && !sees(w, idb!) ? { w2, named, seen: sees(w, idb2)! } : null;
         });
-        const same = back.w2.me.pid === wb.me.pid && back.seen.pid === wb.me.pid && back.seen.name === 'bo' && back.named.length === 1;
-        report('identity', same, `B reloaded: pid ${back.w2.me.pid} (before ${wb.me.pid}), new connection #${idb2} (before #${idb}); A sees ${back.named.map((o) => `"${o.name}" ${o.pid}`).join(', ')} (must be one "bo" with the same pid)`);
+        const same = back.w2.me.pid === wb.me.pid && back.seen.pid === wb.me.pid && back.seen.name === 'bo' && back.seen.look === dressed && back.named.length === 1;
+        report('identity', same, `B reloaded: pid ${back.w2.me.pid} (before ${wb.me.pid}), new connection #${idb2} (before #${idb}); A sees ${back.named.map((o) => `"${o.name}" ${o.pid} ${o.look}`).join(', ')} (must be one "bo" with the same pid and look ${dressed})`);
     } catch (e) {
         report('identity', false, (e as Error).message);
     }

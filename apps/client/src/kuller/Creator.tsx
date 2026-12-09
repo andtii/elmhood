@@ -1,6 +1,7 @@
-// "Vem är du i Älmhult?": the figure creator. A spinnable preview on the left, choices on the
-// right (skin, hair style or headwear, hair colour, jacket, trousers, beanie & scarf colour,
-// accessories). "Slumpa fram" randomises everything, "Gå ut i byn" saves and starts the game.
+// "Vem är du i Älmhult?": the figure creator and wardrobe. A spinnable preview on the left, choices
+// on the right (skin, hair style and colour, top and its colour, bottom and its colour, hat, hat &
+// scarf colour, accessories). "Slumpa fram" randomises everything, "Gå ut i byn" saves the look
+// (on this device, and in the player's profile: net/profile.ts) and starts the game.
 // Shown the first time you play; K opens it again (kuller/creatorState.ts).
 import { component } from 'sigx';
 // only the Latin subsets (Swedish needs latin + latin-ext)
@@ -14,9 +15,10 @@ import '@fontsource/nunito/latin-600.css';
 import '@fontsource/nunito/latin-ext-600.css';
 import './creator.css';
 import {
-    ACCESSORIES, HAIR, JACKET, KNIT, SKIN, STYLES, TROUSERS, randomLook, saveLook, savedLook, DEFAULT_LOOK,
-    type Accessory, type CharacterLook,
+    ACCESSORIES, BOTTOMS, HAIR, HATS, JACKET, KNIT, SKIN, STYLES, TOPS, TROUSERS, randomLook, saveLook, savedLook, DEFAULT_LOOK,
+    type Accessory, type CharacterLook, type Opt,
 } from './look.ts';
+import { saveProfileLook } from '../net/profile.ts';
 import { makePreview } from './Preview.ts';
 import { creator, closeCreator } from './creatorState.ts';
 
@@ -33,8 +35,8 @@ export const Creator = component((ctx) => {
         const on = st.look.accessories.includes(a);
         set({ ...st.look, accessories: on ? st.look.accessories.filter((x) => x !== a) : [...st.look.accessories, a] });
     };
-    const shuffle = () => { set(randomLook()); preview?.express('forvanad', 0.9); };
-    const go = () => { saveLook(st.look); closeCreator(); };
+    const shuffle = () => { set(randomLook(Math.random, true)); preview?.express('forvanad', 0.9); };
+    const go = () => { saveLook(st.look); saveProfileLook(st.look); closeCreator(); };
 
     // keys typed here must not walk the player behind the creator
     const stop = (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape' && !creator.first) closeCreator(); };
@@ -70,6 +72,17 @@ export const Creator = component((ctx) => {
         </div>
     );
 
+    type KindKey = 'style' | 'top' | 'bottom' | 'hat';
+    const pills = <T extends string>(key: KindKey, opts: Opt<T>[]) => (
+        <div class="kc-pills" role="radiogroup">
+            {opts.map((o) => (
+                <button type="button" role="radio" aria-checked={st.look[key] === o.value} class={st.look[key] === o.value ? 'kc-pill on' : 'kc-pill'}
+                    data-kind={key} data-value={o.value}
+                    onClick={() => set({ ...st.look, [key]: o.value })}>{o.label}</button>
+            ))}
+        </div>
+    );
+
     return () => {
         const l = st.look;
         return (
@@ -89,21 +102,20 @@ export const Creator = component((ctx) => {
                 <div class="kc-right">
                     <h2>Hudton</h2>
                     {swatches('skin', SKIN)}
-                    <h2>Frisyr eller huvudbonad</h2>
-                    <div class="kc-pills" role="radiogroup">
-                        {STYLES.map((o) => (
-                            <button type="button" role="radio" aria-checked={l.style === o.value} class={l.style === o.value ? 'kc-pill on' : 'kc-pill'}
-                                onClick={() => set({ ...st.look, style: o.value })}>{o.label}</button>
-                        ))}
-                    </div>
+                    <h2>Frisyr</h2>
+                    {pills('style', STYLES)}
                     <h2>Hårfärg</h2>
                     {swatches('hair', HAIR)}
-                    <h2>Jacka</h2>
+                    <h2>Överdel</h2>
+                    {pills('top', TOPS)}
                     {swatches('jacket', JACKET)}
-                    <div class="kc-row">
-                        <div><h2>Byxor</h2>{swatches('trousers', TROUSERS)}</div>
-                        <div><h2>Mössa och halsduk</h2>{swatches('knit', KNIT)}</div>
-                    </div>
+                    <h2>Underdel</h2>
+                    {pills('bottom', BOTTOMS)}
+                    {swatches('trousers', TROUSERS)}
+                    <h2>Huvudbonad</h2>
+                    {pills('hat', HATS)}
+                    <h2>{l.hat === 'none' ? 'Halsduk' : 'Huvudbonad och halsduk'}</h2>
+                    {swatches('knit', KNIT)}
                     <h2>Tillbehör</h2>
                     <div class="kc-pills">
                         {ACCESSORIES.map((o) => (

@@ -4,17 +4,24 @@
 // Design: docs/design/accounts-and-profiles.md, sections 5 and 8.
 
 import { checkName, type Blocklist } from './names.ts';
+import { decodeLook, encodeLook } from './look.ts';
 import { newPid, newSecret, sha256Hex, signJoinToken, TOKEN_SECONDS, type JoinClaims, type PlayerKind } from './jointoken.ts';
 
 export const JOIN_PATH = '/api/join';
+export const PROFILE_PATH = '/api/profile';
 /** The session cookie: an opaque random value; the store keeps only its sha256. */
 export const SESSION_COOKIE = 'eh_s';
 const COOKIE_SECONDS = 365 * 24 * 3600;
 
-/** POST /api/join body: the name the player typed (left out: keep the one they have). */
-export type JoinRequest = { name?: string };
-/** POST /api/join reply. `name` is the name the token carries (tidied by the name rules). */
-export type JoinReply = { token: string; pid: string; name: string; kind: PlayerKind; exp: number };
+/** POST /api/join body: the name the player typed (left out: keep the one they have), and the look
+ *  code of the figure this device has, which becomes the profile's look if it has none yet (a
+ *  player from before profiles keeps their figure). */
+export type JoinRequest = { name?: string; look?: string };
+/** PUT /api/profile body: a new name and/or look (code). */
+export type ProfileRequest = { name?: string; look?: string };
+/** The reply to both: a fresh token, and the profile it carries (`name` tidied by the name rules,
+ *  `look` a look code, '' if none). */
+export type JoinReply = { token: string; pid: string; name: string; look: string; kind: PlayerKind; exp: number };
 /** Every refusal: `error` in Swedish, for the join form. */
 export type JoinError = { error: string };
 
@@ -24,6 +31,7 @@ export type PlayerRow = {
     kind: PlayerKind;
     name: string;
     nameKey: string;
+    look: string;            // look code (look.ts), '' if none yet
     bannedUntil: number | null; // unix s
 };
 
@@ -35,6 +43,8 @@ export interface PlayerStore {
     create(p: PlayerRow, sessionHash: string, now: number): Promise<void>;
     /** a new display name */
     rename(id: string, name: string, nameKey: string, now: number): Promise<void>;
+    /** a new look (a valid look code) */
+    setLook(id: string, look: string, now: number): Promise<void>;
     /** the player and the session were used now (last_seen: idle guests are deleted after 90 days) */
     seen(id: string, sessionHash: string, now: number): Promise<void>;
     /** an account other than `exceptId` has this name key (guests may never take an account's name) */
@@ -49,7 +59,16 @@ export type JoinConfig = {
     allowNewGuest?: (ip: string) => Promise<boolean>;
     /** false when this session asks for tokens too often (30 a minute) */
     allowJoin?: (sessionHash: string) => Promise<boolean>;
+    /** false when this session changes its profile too often */
+    allowProfile?: (sessionHash: string) => Promise<boolean>;
 };
+
+/** A look code as stored: the canonical code of a valid look (old 'k1' codes are rewritten), or null. */
+export function cleanLookCode(code: unknown): string | null {
+    if (typeof code !== 'string' || code.length > 16) return null;
+    const l = decodeLook(code, true);
+    return l ? encodeLook(l) : null;
+}
 
 const json = (body: JoinReply | JoinError, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
     status,
@@ -89,6 +108,7 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     const sec = Math.floor(now / 1000);
     const wanted = body.name === undefined ? null : checkName(body.name, cfg.blocklist);
     if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
+    const deviceLook = cleanLookCode(body.look);
 
     let secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
     let hash = secret ? await sha256Hex(secret) : '';
@@ -100,7 +120,7 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
         if (await store.accountHasName(wanted.key, '')) return json({ error: 'Det namnet tillhör ett konto. Välj ett annat.' }, 409);
         secret = newSecret();
         hash = await sha256Hex(secret);
-        p = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'guest', name: wanted.name, nameKey: wanted.key, bannedUntil: null };
+        p = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'guest', name: wanted.name, nameKey: wanted.key, look: deviceLook ?? '', bannedUntil: null };
         await store.create(p, hash, sec);
         fresh = true;
     } else {
@@ -111,14 +131,61 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
             await store.rename(p.id, wanted.name, wanted.key, sec);
             p = { ...p, name: wanted.name, nameKey: wanted.key };
         }
+        // a profile from before looks were kept: this device's figure becomes the profile's
+        if (!p.look && deviceLook) {
+            await store.setLook(p.id, deviceLook, sec);
+            p = { ...p, look: deviceLook };
+        }
         await store.seen(p.id, hash, sec);
     }
-    const claims: JoinClaims = { v: 1, pid: p.pid, kind: p.kind, name: p.name, exp: sec + TOKEN_SECONDS };
-    const token = await signJoinToken(claims, cfg.key);
+    return reply(req, p, secret!, cfg.key, sec, fresh ? 201 : 200);
+}
+
+async function reply(req: Request, p: PlayerRow, secret: string, key: string, sec: number, status: number): Promise<Response> {
+    const claims: JoinClaims = { v: 1, pid: p.pid, kind: p.kind, name: p.name, look: p.look, exp: sec + TOKEN_SECONDS };
+    const token = await signJoinToken(claims, key);
     const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
     // sent every time, so the year counts from the last visit
     const cookie = `${SESSION_COOKIE}=${secret}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${COOKIE_SECONDS}`;
-    return json({ token, pid: p.pid, name: p.name, kind: p.kind, exp: claims.exp }, fresh ? 201 : 200, { 'set-cookie': cookie });
+    return json({ token, pid: p.pid, name: p.name, look: p.look, kind: p.kind, exp: claims.exp }, status, { 'set-cookie': cookie });
+}
+
+/**
+ * PUT /api/profile: a new name and/or look for the player behind the session cookie. Returns a
+ * fresh token with them, which the page sends to the game server (`look` message) so everyone
+ * sees the change at once.
+ */
+export async function handleProfile(req: Request, store: PlayerStore, cfg: JoinConfig, now = Date.now()): Promise<Response> {
+    if (req.method !== 'PUT') return json({ error: 'Fel metod.' }, 405, { allow: 'PUT' });
+    if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
+    if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+    const raw = await req.text();
+    if (raw.length > 1024) return json({ error: 'För stor.' }, 413);
+    let body: ProfileRequest;
+    try { body = (JSON.parse(raw || '{}') ?? {}) as ProfileRequest; } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
+    if (typeof body !== 'object') return json({ error: 'Trasig förfrågan.' }, 400);
+    const sec = Math.floor(now / 1000);
+    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
+    const hash = secret ? await sha256Hex(secret) : '';
+    let p = secret ? await store.bySession(hash) : null;
+    if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.' }, 401);
+    if (p.bannedUntil != null && p.bannedUntil > sec) return json({ error: 'Du är avstängd från spelet just nu.' }, 403);
+    if (cfg.allowProfile && !(await cfg.allowProfile(hash))) return json({ error: 'För många ändringar. Vänta en stund.' }, 429);
+    const wanted = body.name === undefined ? null : checkName(body.name, cfg.blocklist);
+    if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
+    const look = body.look === undefined ? null : cleanLookCode(body.look);
+    if (body.look !== undefined && !look) return json({ error: 'Okänd figur.' }, 400);
+    if (wanted && wanted.name !== p.name) {
+        if (wanted.key !== p.nameKey && (await store.accountHasName(wanted.key, p.id))) return json({ error: 'Det namnet tillhör ett konto. Välj ett annat.' }, 409);
+        await store.rename(p.id, wanted.name, wanted.key, sec);
+        p = { ...p, name: wanted.name, nameKey: wanted.key };
+    }
+    if (look && look !== p.look) {
+        await store.setLook(p.id, look, sec);
+        p = { ...p, look };
+    }
+    await store.seen(p.id, hash, sec);
+    return reply(req, p, secret!, cfg.key, sec, 200);
 }
 
 /** Players and sessions in memory (tests; the dev middleware saves `rows` to a file). */
@@ -128,7 +195,7 @@ export function memoryPlayerStore(rows: { players: (PlayerRow & { created: numbe
         bySession: async (hash) => {
             const s = rows.sessions.find((x) => x.hash === hash);
             const p = s && rows.players.find((x) => x.id === s.id);
-            return p ? { id: p.id, pid: p.pid, kind: p.kind, name: p.name, nameKey: p.nameKey, bannedUntil: p.bannedUntil } : null;
+            return p ? { id: p.id, pid: p.pid, kind: p.kind, name: p.name, nameKey: p.nameKey, look: p.look ?? '', bannedUntil: p.bannedUntil } : null;
         },
         create: async (p, hash, now) => {
             rows.players.push({ ...p, created: now, lastSeen: now });
@@ -137,6 +204,10 @@ export function memoryPlayerStore(rows: { players: (PlayerRow & { created: numbe
         rename: async (id, name, nameKey) => {
             const p = rows.players.find((x) => x.id === id);
             if (p) { p.name = name; p.nameKey = nameKey; }
+        },
+        setLook: async (id, look) => {
+            const p = rows.players.find((x) => x.id === id);
+            if (p) p.look = look;
         },
         seen: async (id, hash, now) => {
             const p = rows.players.find((x) => x.id === id);

@@ -5,6 +5,14 @@ Where stage 1 differs from this text: names may be 2 characters (Bo, Li, Ed are 
 `Peer`s ride in the snapshot (`peers`) rather than as separate `peer` messages, so a client never
 sees an entity before it knows who it is; a new `JOIN_KEY` restarts the game server instead of
 both keys being accepted for a while; the D1 tables are created by the Worker on first use.
+Stage 2, profiles and the wardrobe, is built too. Where it differs: the look is the compact code
+the Kuller figure already used (`k2` and ten base-36 palette indices: skin, hair style, hair
+colour, top colour, bottom colour, knit colour, accessories, top, bottom, hat) rather than a JSON
+`Look`, in `packages/protocol/src/look.ts` (not `profile.ts`); the wardrobe uses the existing
+palettes (Q6), so body presets, shoes and hat colours wait for a palette of their own; hair styles
+are short, bob, bun, curls and buzz; the device's figure (localStorage, as before) is migrated
+into the profile on the first join instead of a new `elmhood:profile` key; the wardrobe is the
+figure creator (K) that already existed.
 Prices and limits were checked on 2026-12-08 (sources at the end).
 
 ## 1. Recommendation

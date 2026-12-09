@@ -41,7 +41,9 @@ export function whoFrom(token: string, name: string, look: string, keys: string[
   if (!c.ok) {
     return `join token refused (${c.error})`;
   }
-  return { pid: c.claims.pid.clone(), name: c.claims.name.clone(), guest: c.claims.kind != "account", look };
+  // the look from the profile; this device's code only while the profile has none
+  const signed = c.claims.look ?? "";
+  return { pid: c.claims.pid.clone(), name: c.claims.name.clone(), guest: c.claims.kind != "account", look: signed != "" ? signed : look };
 }
 
 async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, keys: string[]): Promise<bool> {
@@ -97,7 +99,20 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         return true;
       }
       case "look": {
-        const err = world.with((w) => w.setLook(id, msg.look));
+        // with join keys only a fresh token counts (PUT /api/profile); in dev mode the look code
+        const now = performance.now();
+        let err: string | null = null;
+        if (keys.length > 0) {
+          const who = whoFrom(msg.token ?? "", "", "", keys, Date.now() / 1000);
+          if (typeof who === "string") {
+            err = who;
+          } else {
+            err = world.with((w) => w.setIdentity(id, who, now));
+          }
+        } else {
+          const look = msg.look ?? "";
+          err = world.with((w) => w.setLook(id, look, now));
+        }
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }
