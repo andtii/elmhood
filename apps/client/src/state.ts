@@ -14,6 +14,8 @@ export const hud = signal({
     view: 'third' as 'first' | 'third',
     flying: false,
     running: false,
+    /** the hands (physics/props/hands.ts): '' empty, 'near' something to pick up, 'held' carrying */
+    carry: '' as '' | 'near' | 'held',
     fps: 0,
     pos: '0, 0',
 });

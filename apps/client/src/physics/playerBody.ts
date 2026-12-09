@@ -8,7 +8,7 @@ import { PLAYER, newMotor, stepMotor, afterMove, land, leave, knock, walkable, t
 import { carrierOf, carryPoint, pushOut, velocityAt, yawDelta, type Carrier } from './carriers.ts';
 import { count } from './debug.ts';
 import { crowd, type CrowdOut, type Mover } from './crowd.ts';
-import { PLAYER_QUERY_GROUPS } from './groups.ts';
+import { PLAYER_GROUPS, PLAYER_QUERY_GROUPS } from './groups.ts';
 
 export const HALF = 0.55, RADIUS = 0.3;          // capsule: 1.7 m tall
 export const FOOT = HALF + RADIUS;               // capsule centre above the feet
@@ -64,7 +64,7 @@ export class PlayerBody {
     private static readonly down = { x: 0, y: -1, z: 0 };
 
     constructor(private readonly R: R, private readonly world: RAPIER.World, private readonly cfg: MotorConfig = PLAYER) {
-        this.collider = world.createCollider(R.ColliderDesc.capsule(HALF, RADIUS));
+        this.collider = world.createCollider(R.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(PLAYER_GROUPS));
         const c = world.createCharacterController(0.03);
         c.enableAutostep(STEP_HEIGHT, 0.2, false); // kerbs and stairs (stepUp() covers its misses), not onto loose props
         c.enableSnapToGround(0.3);

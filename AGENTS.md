@@ -283,6 +283,7 @@ export default component<TileLayerProps>((ctx) => {
 | Static colliders per tile (trimeshes): terrain, ground, buildings, barriers, street furniture, rail, tree trunks | `apps/client/src/world/Tile.tsx`, `tileMeshes.ts` |
 | Tree trunks: sized from the same placement as the drawing, one trimesh of prisms per tile | `apps/client/src/world/nature/placement.ts`, `apps/client/src/physics/trunks.ts` |
 | Loose props (balls, bins, crates, cones), shared between players | `apps/client/src/physics/props/` |
+| Picking up, carrying and throwing a ball, cone or crate (R, gamepad X, touch button): rules and hands | `apps/client/src/physics/props/carry.ts`, `hands.ts` |
 | Other players, deer, boar and commuters as kinematic capsules; bumping into them (soft push, capped shove) | `apps/client/src/physics/RemoteBodies.tsx`, `MoverBodies.tsx`, `capsules.ts`, `feeds.ts`, `crowd.ts`, `movers.ts` |
 | The station tile's real colliders against the player (trees, lamps, signs, benches, bins, racks); `PHYS_BENCH=1` measures the forest tick | `apps/client/src/physics/tileColliders.test.ts` |
 

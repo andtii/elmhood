@@ -18,13 +18,14 @@ import { heightAt } from '../world/terrain.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
-import { sendLook } from '../net/net.ts';
+import { sendLook, clientId } from '../net/net.ts';
 import { counting, isWaitingHost, play, playing } from '../games/state.ts';
 import { makeGlow } from '../games/glow.ts';
 import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
-import { touchProp } from '../physics/props/registry.ts';
+import { touchProp, type Prop } from '../physics/props/registry.ts';
+import { hands } from '../physics/props/hands.ts';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
 import { voiceHud } from '../voice/mic.ts';
@@ -38,13 +39,15 @@ const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+// a prop we may move: ours on the network, or nobody's (offline)
+const ours = (p: Prop) => p.net.owner === 0 || p.net.owner === clientId();
 
 export const Player = component((ctx) => {
     const three = useThree();
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -119,6 +122,8 @@ export const Player = component((ctx) => {
             const p = b.collider.translation();
             b.rescue(heightAt(p.x, p.z));
         }
+        // hands: carry what is held in front of the chest, pick up or throw on R (props/hands.ts)
+        hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, flying || counting());
         intent.jump = false;
     };
     const offTick = onTick('post', tick);
@@ -148,6 +153,11 @@ export const Player = component((ctx) => {
         if ((input.justPressed('fly') || touch.flyPressed) && !inRound) { flying = !flying; hud.flying = flying; }
         if (inRound && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
+        // R or the touch button: pick up the nearest carriable prop, or throw what is held
+        if (input.justPressed('grab') || touch.grabPressed) hands.press();
+        touch.grabPressed = false;
+        const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
+        if (hud.carry !== carry) hud.carry = carry;
 
         // the counting seeker stands still with eyes closed
         const frozen = counting();

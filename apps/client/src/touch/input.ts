@@ -12,4 +12,5 @@ export const touch = {
     /** one-shot presses, cleared by the player */
     flyPressed: false,
     viewPressed: false,
+    grabPressed: false,  // pick up / throw
 };
