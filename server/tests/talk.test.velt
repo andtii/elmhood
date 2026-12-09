@@ -1,0 +1,82 @@
+// The voice chat "talk" flag: a player's state may carry talk: true while they speak; the server
+// relays it in snapshots so listeners can show the speech bubble even when no audio reaches them.
+// It is left out of the snapshot unless true (it costs nothing for players who are quiet).
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeClient, decodeServer } from "../src/protocol";
+
+export function test_state_with_and_without_talk() {
+  const a = decodeClient(`{"type":"state","state":{"kind":"player","x":1,"y":2,"z":3,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"idle","talk":true}}`);
+  const b = decodeClient(`{"type":"state","state":{"kind":"player","x":1,"y":2,"z":3,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"idle"}}`);
+  if (a.type === "state" && b.type === "state") {
+    assertEq(a.state.talk ?? false, true);
+    assertEq(b.state.talk ?? false, false);
+  } else {
+    assertEq(a.type, "state");
+  }
+}
+
+async function hello(ws: WebSocket, name: string) {
+  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+}
+
+async function state(ws: WebSocket, x: number, talk: bool) {
+  if (talk) {
+    await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle", talk: true } }));
+  } else {
+    await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  }
+}
+
+// Reads snapshots until one lists both players; returns "<talk of name> <raw text has talk>",
+// e.g. "true true", or "?" if none comes.
+async function talkOf(ws: WebSocket, name: string): Promise<string> {
+  let i = 0;
+  while (i < 60) {
+    const m = await ws.receive();
+    if (m == null) {
+      return "?";
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot" && msg.entities.length == 2) {
+      for (const e of msg.entities) {
+        if (e.name == name) {
+          return `${e.talk ?? false} ${m.text.includes("talk")}`;
+        }
+      }
+    }
+    i++;
+  }
+  return "?";
+}
+
+export async function test_talk_is_relayed_and_cleared() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await state(ann, 10, false);
+  await state(bo, 12, false);
+  assertEq(await talkOf(bo, "ann"), "false false");
+  await state(ann, 10, true);
+  // snapshots already on their way may predate the change: read until it shows
+  let seen = await talkOf(bo, "ann");
+  let i = 0;
+  while (seen != "true true" && i < 30) {
+    seen = await talkOf(bo, "ann");
+    i++;
+  }
+  assertEq(seen, "true true");
+  await state(ann, 10, false);
+  i = 0;
+  while (seen != "false false" && i < 30) {
+    seen = await talkOf(bo, "ann");
+    i++;
+  }
+  assertEq(seen, "false false");
+  await ann.close();
+  await bo.close();
+  server.close();
+}

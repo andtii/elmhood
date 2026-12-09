@@ -286,7 +286,7 @@ export class World {
         const s = o.state;
         seen.push({
           id: oid, name: o.name.clone(), kind: s.kind.clone(),
-          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), look: o.look.clone(),
+          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), look: o.look.clone(), talk: (s.talk ?? false) ? true : undefined,
         });
       }
       out.push({ socket: m.socket, entities: seen });

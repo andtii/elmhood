@@ -7,6 +7,8 @@ import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
+import { voiceHud } from '../voice/mic.ts';
+import { talkFlag } from '../voice/talkFlag.ts';
 
 export const INTERP_DELAY = 100; // ms
 
@@ -94,7 +96,7 @@ function sendState() {
     travel.arrived = false;
     send({ type, state: {
         kind: 'player', x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(me.yaw),
-        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim,
+        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim, talk: talkFlag(voiceHud),
     } });
 }
 
