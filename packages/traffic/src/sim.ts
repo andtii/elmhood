@@ -9,7 +9,7 @@
 //
 // Cars exist only on active tiles (within ACTIVE tiles of a player) and appear where nobody can
 // see them appear.
-import { type Graph, type Path, tileKey, keyTx, keyTy, len2, densityOf } from './graph.ts';
+import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, densityOf, smallLoops } from './graph.ts';
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 
@@ -39,6 +39,7 @@ export const BRAKE_START = 1.8;  // m/s²: brake once a constraint needs this mu
 export const BRAKE_PLAN = 2.0;   // m/s²: the braking a driver plans with when choosing a speed
 export const MAX_BRAKE = 8;      // m/s², emergency
 export const GAP = 2.0;          // m bumper to bumper when stopped
+const MID_CAR = 4.6;             // m, a middling car (small loops' room)
 export const TIME_GAP = 1.2;     // s behind the car in front
 const LEADER_BRAKE = 4;          // m/s² a driver assumes the car in front could brake at
 
@@ -158,6 +159,10 @@ export class Traffic {
   private rng: number = 12345;
   private laneCars: Map<number, Car[]> = new Map<number, Car[]>();
   private holder: Map<number, number> = new Map<number, number>(); // reserved junction connector -> a car holding it
+  private loops: Loops = { of: [], len: [] };
+  private loopUse: number[] = [];  // cars on each small loop, and coming into it
+  private loopSlots: number[] = []; // cars each small loop's lanes hold waiting, bumper to bumper
+  private loopCar: number[] = [];   // a car on each small loop (-1: none), for the wait-for graph
   private still: Map<number, Still> = new Map<number, Still>();
   private mark: Map<number, number> = new Map<number, number>();
   private personWait: boolean = false; // the car being decided waits for someone at a crossing or in a junction ahead
@@ -191,6 +196,12 @@ export class Traffic {
   constructor(g: Graph, seed: number = 12345) {
     this.g = g;
     this.rng = 1 + (Math.abs(Math.floor(seed)) % 2147483646);
+    this.loops = smallLoops(g);
+    for (let i = 0; i < this.loops.len.length; i++) { this.loopUse.push(0); this.loopSlots.push(0); this.loopCar.push(-1); }
+    for (let i = 0; i < g.paths.length; i++) {
+      const k = this.loops.of[i];
+      if (k >= 0 && !g.paths[i].conn) this.loopSlots[k] += Math.floor((g.paths[i].len + GAP) / (MID_CAR + GAP));
+    }
   }
 
   private random(): number {
@@ -249,6 +260,17 @@ export class Traffic {
       if (list === undefined) this.laneCars.set(c.cur.lane, [c]); else list.push(c);
     }
     for (const list of this.laneCars.values()) list.sort((a, b) => (a.cur.s != b.cur.s ? a.cur.s - b.cur.s : a.id - b.id));
+    // how much of each small loop the cars on it take up
+    for (let i = 0; i < this.loopUse.length; i++) { this.loopUse[i] = 0; this.loopCar[i] = -1; }
+    for (const c of this.cars.values()) {
+      const k = this.loops.of[c.cur.lane];
+      if (k >= 0) { this.loopUse[k]++; this.loopCar[k] = c.id; continue; }
+      // a car with a way into a loop reserved (or on its way in) counts as on it already
+      for (const h of c.holds) {
+        const into = this.loopEntered(h);
+        if (into >= 0) { this.loopUse[into]++; this.loopCar[into] = c.id; break; }
+      }
+    }
 
     this.breakCycles(t);
     for (const c of this.cars.values()) this.decide(c, t);
@@ -321,6 +343,12 @@ export class Traffic {
     }
   }
 
+  /** The small loop junction connector `conn` leads into from outside it (-1: none). */
+  private loopEntered(conn: number): number {
+    const into = this.loops.of[this.g.paths[conn].next[0]];
+    return into >= 0 && this.loops.of[conn] != into ? into : -1;
+  }
+
   /** Distance from (x, z) to the nearest player (m). */
   private nearestPlayer(x: number, z: number): number {
     let best = 1e9;
@@ -345,6 +373,13 @@ export class Traffic {
       let stopAt = f.cur.s + (f.v * f.v) / (2 * LEADER_BRAKE);
       if (f.seg.a < 0 && f.seg.vt < 0.5) stopAt = Math.min(stopAt, f.cur.s + (f.v * f.v) / (2 * -f.seg.a));
       if (stopAt - f.len / 2 - GAP < c.len) { c.by = f.id; return W_ROOM; }
+    }
+    // into a small loop (a ring a few cars long) only while a car's worth of it stays free: a full
+    // ring is a ring where everyone waits for room behind the next
+    const loop = this.loopEntered(conn);
+    if (loop >= 0 && this.loopUse[loop] + 2 > Math.max(this.loopSlots[loop], 2)) {
+      c.by = this.loopCar[loop];
+      return W_ROOM;
     }
     // nobody standing in it (unless they have stood there so long the car goes on at walking pace)
     const corridor = Math.max(CAR_HALF_WIDTH + PERSON, P[conn].half);
@@ -373,8 +408,9 @@ export class Traffic {
       if (b === c || pick(this.g, K.from, b.id, b.cur.step) != k) continue;
       const dB = P[K.from].len - b.cur.s - b.len / 2;
       const stopped = b.v < 0.5;
-      // a car standing at its line waits to go; one standing for someone or something in the road does not
-      const coming = stopped ? dB < AT_LINE && b.why != W_PERSON && b.why != W_PROP : dB < YIELD_NEAR && dB < b.v * YIELD_TIME;
+      // a car standing at its line waits to go; one standing for someone or something in the road, or
+      // for room past the junction, does not
+      const coming = stopped ? dB < AT_LINE && (b.why == W_NONE || b.why == W_JUNCTION || b.why == W_YIELD) : dB < YIELD_NEAR && dB < b.v * YIELD_TIME;
       if (!coming) continue;
       c.by = b.id;
       return true;
@@ -556,6 +592,8 @@ export class Traffic {
             c.holds.push(k);
             c.holdSteps.push(this.chainStep[j]);
             if (!this.holder.has(k)) this.holder.set(k, c.id);
+            const loop = this.loopEntered(k);
+            if (loop >= 0) this.loopUse[loop]++;
           }
           c.force = -1;
         } else {

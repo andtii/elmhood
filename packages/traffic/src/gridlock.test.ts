@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildGraph, type RoadsJson, type Graph } from './graph.ts';
+import { buildGraph, smallLoops, type RoadsJson, type Graph } from './graph.ts';
 import { pick } from './motion.ts';
 import { Traffic, CREEP, PERSON_WAIT, STUCK_GONE, type Spot, type Thing } from './sim.ts';
 import { gridRoads } from './testTown.ts';
@@ -305,6 +305,55 @@ test('stuck where nobody sees it: the cars leave', () => {
   assert.ok(tr.cleared > before, 'stuck cars out of sight left');
   const left = ids.filter((id) => !tr.cars.has(id)).length;
   assert.ok(left > 4, `${left} of the ${ids.length} left, not just the one the breaker takes off`);
+});
+
+/**
+ * A tiny one-way ring (16 m sides, room for one waiting car on each) with a street in to each
+ * corner and a street out of each corner.
+ */
+function smallRing(): RoadsJson {
+  const c: number[][] = [[0, 0], [16, 0], [16, -16], [0, -16]];
+  const dir: number[][] = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+  const nodes = c.map(([x, z], i) => ({ id: `c${i}`, x, z }));
+  const edges = c.map(([x, z], i) => {
+    const [nx, nz] = c[(i + 1) % 4];
+    return { id: `r${i}`, from: `c${i}`, to: `c${(i + 1) % 4}`, kind: 'residential', drivable: true, lanes: 1, oneway: true, maxspeed: 30, width: 4, pts: [[x, z], [nx, nz]] };
+  });
+  c.forEach(([x, z], i) => {
+    const [dx, dz] = dir[i];
+    nodes.push({ id: `in${i}`, x: x + dx * 80, z: z + dz * 40 }, { id: `out${i}`, x: x + dx * 40, z: z + dz * 80 });
+    edges.push(
+      { id: `in${i}`, from: `in${i}`, to: `c${i}`, kind: 'residential', drivable: true, lanes: 1, oneway: true, maxspeed: 30, width: 4, pts: [[x + dx * 80, z + dz * 40], [x, z]] },
+      { id: `out${i}`, from: `c${i}`, to: `out${i}`, kind: 'residential', drivable: true, lanes: 1, oneway: true, maxspeed: 30, width: 4, pts: [[x, z], [x + dx * 40, z + dz * 80]] },
+    );
+  });
+  return { nodes, edges };
+}
+
+test('a small ring: cars come in only while a car\'s room on it stays free, and everyone gets through', () => {
+  const roads = smallRing();
+  const g = buildGraph(roads);
+  const loops = smallLoops(g);
+  assert.equal(loops.len.length, 1, 'the ring is one small loop');
+  const ringLanes = g.paths.map((p, i) => i).filter((i) => !g.paths[i].conn && loops.of[i] == 0);
+  assert.equal(ringLanes.length, 4);
+  const slots = ringLanes.reduce((n, i) => n + Math.floor((g.paths[i].len + 2) / 6.6), 0);
+  const tr = new Traffic(g, 1);
+  tr.spawning = false;
+  const ids: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const lane = g.paths.findIndex((p) => !p.conn && roads.edges[p.edge].id == `in${i}`);
+    for (const s of [60, 50, 40, 30]) { const id = CAR + ids.length; tr.place(id, 0, T0, lane, s, 0); ids.push(id); }
+  }
+  const me: Spot = { id: 1, x: 8, z: 60, vx: 0, vz: 0 };
+  let most = 0;
+  run(tr, [me], [], T0, 240, () => {
+    let on = 0;
+    for (const c of tr.cars.values()) if (loops.of[c.cur.lane] == 0) on++;
+    most = Math.max(most, on);
+  });
+  assert.ok(most <= Math.max(slots - 1, 1), `${most} cars on a ring with room for ${slots}`);
+  assert.equal(ids.filter((id) => tr.cars.has(id)).length, 0, 'every car got through and left');
 });
 
 // ---- junctions too close together to wait between

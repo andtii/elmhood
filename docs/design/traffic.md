@@ -235,6 +235,14 @@ The rules above prevent those. Two more keep anything else from lasting:
 - **Watchdog:** a car that has not moved for 90 s, farther than 120 m from every player, leaves
   (another appears, as always, out of sight).
 
+Small loops (a ring of lanes under 60 m round, such as the triangle at a fork where three short
+one-way lanes meet) fill up from their entries until every car on them waits for room behind the
+next. The server finds them once (`smallLoops` in `graph.ts`, not part of the shared graph) and
+counts how many cars wait bumper to bumper on each loop's lanes. A car may enter a loop only
+while that leaves room for one more, counting cars on it and cars with an entry reserved. A car
+waiting for that room names a car on the loop as the one it waits for. A car stopped short of the
+line for room or for a person is not one others give way to.
+
 Waiting for a person ends too: someone who stands still in a lane, at a crossing or in a junction
 for a minute is waited out (above). Someone who keeps moving about in the road keeps the cars
 waiting, as a person in the road should.
@@ -347,6 +355,6 @@ Apple M4, load average 100–120 (shared machine):
 | What | Number | From |
 |---|---|---|
 | Before: the real town at rush-hour density, players where they stood on 2026-12-09 | locked for good after 5–20 min on every seed (seed 12345: 60 of 80 cars stopped 775 s and more at 30 min; seed 99: a car still 1019 s at 20 min) | the 2026-12-09 test, run against the old simulation |
-| After: 7 seeds × 3 h of rush hour, players standing, walking, on kerbs at junction corners and standing in lanes | longest stop 60–135 s; on average 98.7–99.1% of cars moving; deadlock breaker 11–17 times per 3 h; 2 cars taken off in 21 h | `traffic-soak.ts --minutes 180 --seeds 1,2,3,4,5,6,7` |
-| Simulation tick in node, real town, rush hour, 4 players | 0.37–0.65 ms | the same |
+| After: 7 seeds × 3 h of rush hour, players standing, walking, on kerbs at junction corners and standing in lanes | longest stop 66–153 s; on average 98.7–99.1% of cars moving; deadlock breaker 6–16 times per 3 h; 4 cars taken off in 21 h | `traffic-soak.ts --minutes 180 --seeds 1,2,3,4,5,6,7` |
+| Simulation tick in node, real town, rush hour, 4 players | 0.33–0.81 ms | the same |
 | In the game: a car stops for a player in its lane | centre 4.5 m from them, on both clients; when they step onto the pavement it drives on past them (5.6 m/s), on both clients | `traffic-check.ts --gpu` |

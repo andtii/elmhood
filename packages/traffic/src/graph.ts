@@ -348,3 +348,53 @@ function prevLaneOf(paths: Path[], conn: number, lanesIn: number[]): number {
   }
   return -1;
 }
+
+/** Lanes and connectors around a small loop are this long at most (m): a ring of a few cars. */
+export const LOOP_MAX = 60;
+
+/** The small loops of a lane graph: the loop each path is on (-1: none), and each loop's length (m). */
+export type Loops = { of: number[]; len: number[] };
+
+function root(up: number[], i: number): number {
+  let r = i;
+  while (up[r] != r) r = up[r];
+  while (up[i] != r) { const n = up[i]; up[i] = r; i = n; }
+  return r;
+}
+
+/** Follows paths from `p` (with `d` m behind it) looking for a way back to `start` within LOOP_MAX; joins every path of each one found. */
+function loopsFrom(paths: Path[], start: number, p: number, d: number, trail: number[], up: number[]) {
+  trail.push(p);
+  const nd = d + paths[p].len;
+  for (const n of paths[p].next) {
+    if (n == start) {
+      for (const q of trail) { const a = root(up, q), b = root(up, start); if (a != b) up[Math.max(a, b)] = Math.min(a, b); }
+    } else if (nd <= LOOP_MAX && trail.indexOf(n) < 0) loopsFrom(paths, start, n, nd, trail, up);
+  }
+  trail.pop();
+}
+
+/** The small loops in the lane graph: paths on a cycle of at most LOOP_MAX m, joined where cycles share a path. */
+export function smallLoops(g: Graph): Loops {
+  const paths = g.paths;
+  let nLanes = 0;
+  while (nLanes < paths.length && !paths[nLanes].conn) nLanes++;
+  const up: number[] = [];
+  for (let i = 0; i < paths.length; i++) up.push(i);
+  const trail: number[] = [];
+  for (let s = 0; s < nLanes; s++) loopsFrom(paths, s, s, 0, trail, up);
+  const of: number[] = [];
+  const len: number[] = [];
+  const id: Map<number, number> = new Map<number, number>();
+  const size: Map<number, number> = new Map<number, number>();
+  for (let i = 0; i < paths.length; i++) { const r = root(up, i); size.set(r, (size.get(r) ?? 0) + 1); }
+  for (let i = 0; i < paths.length; i++) {
+    const r = root(up, i);
+    if ((size.get(r) ?? 0) < 2) { of.push(-1); continue; }
+    let k = id.get(r);
+    if (k === undefined) { k = len.length; id.set(r, k); len.push(0); }
+    of.push(k);
+    len[k] += paths[i].len;
+  }
+  return { of, len };
+}
