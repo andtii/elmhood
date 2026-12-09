@@ -178,6 +178,19 @@ export default component<TileLayerProps>((ctx) => {
 });
 ```
 
+**`clearings.ts`.** Where the pipeline's filler trees must not stand: a fairway through a wood, a
+clearing round a hand-placed thing. Export plain data (`import type { Clearing } from
+'../../../apps/client/src/world/nature/clearings.ts'`):
+
+```ts
+export const clearings: Clearing[] = [{ pts: [[510.6, 793.7], [470.2, 840.8]], r: 3 }];  // a corridor of half-width r; one point is a circle
+```
+
+It removes only the trees the pipeline scattered over forest, parks and gardens, never trees mapped
+in OSM, and only in this tile. It is applied where the tile's data is loaded, so the drawing, the
+trunk colliders and the animals agree on every client. The client loads every tile's
+`clearings.ts` at start: keep it to data.
+
 ## 7. Definition of done (tile)
 
 - [ ] The recognisable buildings (named ones, ones with shops, landmarks) each have a `building.tsx` and a `refs.md`.
