@@ -47,3 +47,31 @@ export function aBoard(m: MeshBuilder, x: number, z: number, y: number, dx: numb
         m.quad(P(side * 0.04, -0.31, 0.93), P(side * 0.04, 0.31, 0.93), P(side * 0.0, 0.31, 1.03), P(side * 0.0, -0.31, 1.03), frame, [ax * side, 0.3, az * side]);
     }
 }
+
+const IRON = new Color('#1c1d1f');
+
+/** A black metal bistro chair at (x, z) facing along (dx, dz). */
+export function bistroChair(m: MeshBuilder, x: number, z: number, y: number, dx: number, dz: number) {
+    const l = Math.hypot(dx, dz) || 1, ax = dx / l, az = dz / l, bx = -az, bz = ax;
+    for (const [s, t] of [[-0.18, -0.18], [-0.18, 0.18], [0.18, -0.18], [0.18, 0.18]]) {
+        orientedBox(m, x + ax * s + bx * t, z + az * s + bz * t, dx, dz, 0.015, 0.015, y, y + 0.45, IRON);
+    }
+    orientedBox(m, x, z, dx, dz, 0.21, 0.21, y + 0.45, y + 0.48, IRON);                       // the seat
+    orientedBox(m, x - ax * 0.2, z - az * 0.2, dx, dz, 0.015, 0.2, y + 0.48, y + 0.88, IRON);  // the back
+}
+
+/** A round black bistro table (as an octagon top) at (x, z) with a chair on each side along (dx, dz). */
+export function bistroSet(m: MeshBuilder, x: number, z: number, y: number, dx: number, dz: number, r = 0.32) {
+    const l = Math.hypot(dx, dz) || 1, ax = dx / l, az = dz / l;
+    orientedBox(m, x, z, dx, dz, 0.025, 0.025, y, y + 0.72, IRON);
+    orientedBox(m, x, z, dx, dz, 0.2, 0.2, y, y + 0.02, IRON);
+    const top = y + 0.74;
+    for (let i = 0; i < 8; i++) {
+        const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2;
+        const p0: V3 = [x + Math.cos(a0) * r, top, z + Math.sin(a0) * r], p1: V3 = [x + Math.cos(a1) * r, top, z + Math.sin(a1) * r];
+        m.tri([x, top, z], p1, p0, IRON, [0, 1, 0]);
+        m.quad(p0, p1, [p1[0], top - 0.03, p1[2]], [p0[0], top - 0.03, p0[2]], IRON, [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)]);
+    }
+    bistroChair(m, x - ax * 0.6, z - az * 0.6, y, dx, dz);
+    bistroChair(m, x + ax * 0.6, z + az * 0.6, y, -dx, -dz);
+}

@@ -72,8 +72,9 @@ Both were looked at only, through the browser. Nothing was downloaded, traced or
   - two taller planters flanking the café window;
   - a beige A-board at the east corner.
 - **Tidsbutiken (w378370302):** the white A-board east of the shop windows.
+- **Café tables:** a black bistro table with two chairs on each terrace. At Harabas it stands between the low planters and the tall ones. At Tidsbutiken it stands in front of the second shop window.
 
 ### Known gaps
 
-- Neither terrace has its café tables and chairs.
+- The terraces are only as full as Street View shows them on the day it was taken.
 - The bicycles parked along the hedge by Stationsplan are not modelled. They stand in a loose row, and bike hoops at a guessed position would be wrong.
