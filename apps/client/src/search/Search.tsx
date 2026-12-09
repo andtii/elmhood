@@ -1,7 +1,11 @@
-// Jump-to-address box: press Enter or / to open, type, arrows + Enter to go.
+// Jump-to-address box: press Enter or / (or the search button in the toolbar, hud/Dock.tsx) to
+// open, type, arrows + Enter to go.
 import { component } from 'sigx';
 import { loadIndex, search, type Hit } from './index.ts';
 import { teleport } from '../state.ts';
+
+/** For the toolbar: open the box, and whether it is open. */
+export const searchUi = { open: () => {}, isOpen: () => false };
 
 export const Search = component((ctx) => {
     const st = ctx.signal({ open: false, q: '', sel: 0, results: [] as Hit[] });
@@ -15,6 +19,8 @@ export const Search = component((ctx) => {
         setTimeout(() => input?.focus(), 0);
     };
     const close = () => { st.open = false; };
+    searchUi.open = open;
+    searchUi.isOpen = () => st.open;
     const go = (h: Hit | undefined) => {
         if (!h) return;
         teleport(h.x, h.z, h.yaw);
@@ -46,12 +52,11 @@ export const Search = component((ctx) => {
 
     return () => (
         <>
-            {!st.open && <button class="search-btn" onClick={open}>🔍 Go to address <kbd>Enter</kbd></button>}
             {st.open && (
                 <div class="search">
                     <input
                         ref={(el: HTMLInputElement) => { input = el; }}
-                        placeholder="Address, street or place…"
+                        placeholder="Adress, gata eller plats…"
                         value={st.q}
                         onInput={onInput}
                         onKeydown={onInputKey}

@@ -2,9 +2,22 @@
 .touch { position: absolute; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .stick { position: absolute; width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%; background: #0003; border: 2px solid #fff6; pointer-events: none; }
 .knob { position: absolute; left: 36px; top: 36px; width: 52px; height: 52px; border-radius: 50%; background: #fffc; box-shadow: 0 2px 8px #0005; }
-.stick-hint { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom)); color: #fffb; font-size: 13px; text-shadow: 0 1px 2px #0008; pointer-events: none; }
-.tbtns { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: flex-end; }
-.tbtn { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #fff8; background: #0005; color: #fff; font: 600 13px system-ui, sans-serif; touch-action: none; -webkit-tap-highlight-color: transparent; }
-.tbtn.big { width: 72px; height: 72px; font-size: 15px; }
-.tbtn.on { background: #8e2b20cc; }
+.stick-hint { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(56px + env(safe-area-inset-bottom)); color: #fffd; font: 600 14px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000a; pointer-events: none; }
+
+/* the action buttons round the bottom right corner (zone K): Hoppa in the corner, Spring to its
+   left, Hälsa (▼ while flying) on the diagonal, Prata above. Each is placed on its own, so the
+   overlap check (tools/scripts/hud-overlap.ts) sees each one */
+.tbtn { position: absolute; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 2px solid #F6EFE480; background: #2E3A5Cb3; color: #F6EFE4; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; box-shadow: 0 2px 10px #0003; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.tbtn.on { background: #C9503Ad9; }
 .tbtn:active { background: #fff4; }
+.tb-jump { right: calc(16px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 76px; height: 76px; background: #C9503Ad9; border-color: #F6EFE4b3; }
+.tb-run { right: calc(108px + env(safe-area-inset-right)); bottom: calc(36px + env(safe-area-inset-bottom)); }
+.tb-alt { right: calc(96px + env(safe-area-inset-right)); bottom: calc(98px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
+.tb-talk { right: calc(28px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); }
+.tb-talk.on { background: #2e9b4f; box-shadow: 0 0 0 4px #7fe08a88; }
+
+/* pick up / throw: the prompt itself is the button (zone E) */
+.tprompt { position: absolute; left: 50%; bottom: calc(184px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #C9503A; color: #fff; font: 600 16px Nunito, system-ui, sans-serif; box-shadow: 0 6px 18px #0004; white-space: nowrap; touch-action: none; }
+
+/* photo mode: the buttons go, walking and looking still work */
+.app.photo .touch > :not(.stick) { display: none; }

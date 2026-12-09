@@ -22,7 +22,6 @@ export const EmoteWheel = component((ctx) => {
     const R = 92; // px from the centre to each emote
     return () => (
         <>
-            <button class="emote-btn" title="Emotes (E)" onClick={() => toggleWheel()}>{TOUCH ? '😄 emotes' : 'E · emotes'}</button>
             {emotes.open && (
                 <div class="em-backdrop" onPointerDown={(e: PointerEvent) => { if (e.target === e.currentTarget) toggleWheel(false); }}>
                     <div class="em-wheel">

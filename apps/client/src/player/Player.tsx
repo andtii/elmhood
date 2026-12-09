@@ -34,6 +34,7 @@ import { showTalking } from '../voice/talkIndicator.ts';
 import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
 import { besideSpot, landingSpot } from '../map/landing.ts';
+import { openPanel } from '../hud/panels.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -94,7 +95,7 @@ export const Player = component((ctx) => {
         if (!body && !spawn()) return;
         const b = body!;
         // kurragömma: no jumping to addresses during a round (the server would refuse it too)
-        if (travel.target && playing()) { travel.target = null; play.note = 'Inga hopp under kurragömma'; play.panel = true; return; }
+        if (travel.target && playing()) { travel.target = null; play.note = 'Inga hopp under kurragömma'; openPanel('lekar'); return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
             // a jump carries nothing along: what is held drops where it is

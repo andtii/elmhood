@@ -1,0 +1,82 @@
+/* The HUD's zones and parts (App.tsx `Hud`). Kuller colours: skymning #2E3A5C, falurött #C9503A,
+   smörgul #F2C14E, björkvit #F6EFE4. Sizes: chips 40 px on a desktop, 44 px on a touch screen. */
+.hud {
+  --edge-l: calc(10px + env(safe-area-inset-left));
+  --edge-r: calc(10px + env(safe-area-inset-right));
+  --edge-t: calc(10px + env(safe-area-inset-top));
+  --chip: 40px;
+  /* B: under the top row; D: the open panel, under the toolbar; E: above the voice chip */
+  --banner-top: calc(var(--edge-t) + var(--chip) + 12px);
+  --panel-top: calc(var(--edge-t) + var(--chip) + 8px);
+  --prompt-bottom: 72px;
+}
+.hud.touch-ui { --chip: 44px; --prompt-bottom: calc(184px + env(safe-area-inset-bottom)); }
+
+/* a chip: the one button style of the HUD */
+.chip { position: relative; display: flex; align-items: center; gap: 8px; height: var(--chip); padding: 0 12px; border: 0; border-radius: 12px; background: #2E3A5Cd9; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; box-shadow: 0 2px 10px #0003; pointer-events: auto; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.chip:hover { background: #2E3A5Cf2; }
+.chip.on { background: #F6EFE4; color: #2E3A5C; }
+.chip.icon { width: var(--chip); padding: 0; justify-content: center; }
+.hud kbd { font: 700 12px Nunito, system-ui, sans-serif; background: #F6EFE426; color: inherit; opacity: 0.85; border-radius: 5px; padding: 2px 6px; }
+.chip.on kbd { background: #2E3A5C1f; }
+.touch-ui .chip kbd, .touch-ui .chip .lbl { display: none; }
+.touch-ui .chip { padding: 0; width: var(--chip); justify-content: center; border-radius: 14px; }
+@media (min-width: 1024px) { .touch-ui .chip .lbl { display: inline; } .touch-ui .chip { width: auto; padding: 0 12px; } }
+
+/* A: you */
+.hud-tl { position: absolute; left: var(--edge-l); top: var(--edge-t); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+.chip.you { padding-left: 5px; }
+.touch-ui .chip.you { width: auto; padding: 0 12px 0 6px; }
+.you-avatar { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; }
+.you-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+.you-count { display: flex; align-items: center; gap: 5px; font-weight: 400; opacity: 0.85; }
+.hud-debug { font: 12px ui-monospace, Menlo, monospace; background: #000000a6; padding: 3px 8px; border-radius: 6px; }
+
+/* C: the toolbar */
+.hud-tr { position: absolute; right: var(--edge-r); top: var(--edge-t); display: flex; gap: 8px; pointer-events: none; }
+.chip.ctx { background: #F2C14E; color: #2E3A5C; }
+.chip.ctx kbd { background: #2E3A5C1f; }
+.chip.ctx.on { background: #F6EFE4; }
+.chip .news { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #C9503A; box-shadow: 0 0 0 2px #F6EFE4; }
+
+/* D: panels (the boards, games, menu, help) under the toolbar */
+.panel { pointer-events: auto; text-shadow: none; }
+.hud-menu, .hud-help { position: absolute; top: var(--panel-top); right: var(--edge-r); width: min(360px, calc(100vw - 20px)); max-height: calc(100% - var(--panel-top) - 12px); overflow-y: auto; background: #1d2742; color: #F6EFE4; border-radius: 18px; padding: 12px; box-shadow: 0 14px 40px #0006; display: flex; flex-direction: column; gap: 10px; font: 15px Nunito, system-ui, sans-serif; z-index: 4; }
+.menu-head { display: flex; align-items: center; gap: 8px; padding: 0 2px; }
+.menu-head b { font: 600 18px Fredoka, Nunito, sans-serif; }
+.menu-head span { opacity: 0.7; font-size: 13px; }
+.menu-head .x { margin-left: auto; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: #F6EFE41a; color: inherit; cursor: pointer; }
+.menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.menu-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 80px; border: 0; border-radius: 14px; background: #F6EFE414; color: inherit; font: 600 14px Nunito, sans-serif; cursor: pointer; }
+.menu-tile:hover { background: #F6EFE426; }
+.menu-tile kbd { position: absolute; top: 6px; right: 6px; }
+.menu-tile small { color: #F2C14E; font-size: 11px; margin-top: -2px; }
+.menu-tile.news { box-shadow: inset 0 0 0 2px #F2C14E; }
+.menu-rows, .menu-foot { display: flex; flex-direction: column; }
+.menu-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; border: 0; border-top: 1px solid #F6EFE41a; background: none; color: inherit; font: 600 15px Nunito, sans-serif; text-align: left; cursor: pointer; }
+.menu-row > span { flex: 1; }
+.menu-row input { width: 20px; height: 20px; margin: 0; accent-color: #C9503A; }
+.menu-foot small { padding: 6px 6px 0; font-size: 11px; opacity: 0.6; }
+.help-keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; padding: 0 4px; font-size: 14px; }
+.help-keys dt { text-align: right; }
+.help-keys dd { margin: 0; }
+/* a phone: the menu and help come up from the bottom */
+@media (max-width: 600px) {
+  .hud-menu, .hud-help { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 85%; border-radius: 22px 22px 0 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+}
+
+/* E: the first-visit hints (desktop), where the prompts go */
+.hud-hints { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 14px; background: #2E3A5Cc4; font: 14px Nunito, system-ui, sans-serif; white-space: nowrap; max-width: calc(100vw - 2 * 270px); overflow: hidden; }
+.hud-hints .more { opacity: 0.75; }
+@media (max-width: 1100px) { .hud-hints span:nth-child(4) { display: none; } }
+
+/* calm mode: the corners and the voice chip fade while walking (hud/calm.ts) */
+.hud-tl, .hud-tr, .voice.chip, .hud-hints { transition: opacity 0.6s; }
+.hud.calm .hud-tl, .hud.calm .hud-tr, .hud.calm .voice.chip:not(.talking), .hud.calm .hud-hints { opacity: 0; pointer-events: none; }
+.hud.calm .hud-tr > *, .hud.calm .hud-tl > * { pointer-events: none; }
+
+/* photo mode: nothing but a way back, which fades */
+.hud.photo > :not(.photo-exit) { display: none !important; }
+.photo-exit { position: absolute; top: var(--edge-t); right: var(--edge-r); width: auto !important; padding: 0 12px !important; animation: photo-exit 4s forwards; }
+.photo-exit:hover { animation: none; opacity: 1; }
+@keyframes photo-exit { 0%, 50% { opacity: 1; } 100% { opacity: 0.25; } }

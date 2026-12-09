@@ -1,7 +1,5 @@
-.trains-hint { position: absolute; top: 58px; right: 10px; background: #0005; color: #fff; border: 0; padding: 3px 8px; border-radius: 6px; font: 12px system-ui, sans-serif; opacity: 0.85; pointer-events: auto; cursor: pointer; text-shadow: inherit; }
-@media (pointer: coarse) { .trains-hint { padding: 8px 12px; font-size: 14px; } }
 @media (max-width: 520px) { .trains { width: calc(100vw - 20px); font-size: 12px; } }
-.trains { position: absolute; top: 58px; right: 10px; width: 470px; background: #0a1a2ee6; border-radius: 8px; padding: 8px 10px 6px; font-size: 13px; text-shadow: none; }
+.trains { position: absolute; top: var(--panel-top); right: var(--edge-r); width: min(470px, calc(100vw - 20px)); pointer-events: auto; background: #0a1a2ee6; border-radius: 8px; padding: 8px 10px 6px; font-size: 13px; text-shadow: none; }
 .trains-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .trains-head b { font-size: 14px; letter-spacing: 0.02em; }
 .trains .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.05em; }

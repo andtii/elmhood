@@ -1,4 +1,4 @@
-// "Lekar" (games): a button under the train button (key L) opening a small panel. For now one
+// "Lekar" (games): a panel in the HUD's panel slot (key L, or Lekar in the menu). For now one
 // game, kurragömma: make a game (your figure starts to glow), others walk up and join, you start
 // it. One random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
 import { component } from 'sigx';
@@ -9,6 +9,7 @@ import { remotes, sendGame } from '../net/net.ts';
 import { play, myGame, secondsLeft, endsAt, counting } from './state.ts';
 
 const FIND = 2.5;   // metres: the seeker finds someone by walking up to them
+import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import './lekar.css';
 
 const JOIN_NEAR = 8; // metres from a waiting host to offer "Gå med"
@@ -39,7 +40,7 @@ export function joinable(): GameInfo | null {
 
 function Panel() {
     const g = myGame();
-    const close = () => { play.panel = false; play.note = ''; };
+    const close = () => { closePanel('lekar'); play.note = ''; };
     let body;
     if (!g) {
         body = (
@@ -76,7 +77,7 @@ function Panel() {
         );
     }
     return (
-        <div class="lk-panel" onClick={(e: MouseEvent) => e.stopPropagation()}>
+        <div class="lk-panel panel" onClick={(e: MouseEvent) => e.stopPropagation()}>
             <div class="lk-head"><b>Lekar</b><button class="lk-x" title="Stäng (L)" onClick={close}>✕</button></div>
             {body}
             {play.note && <div class="lk-note">{play.note}</div>}
@@ -89,7 +90,7 @@ export const Lekar = component((ctx) => {
     const onKey = (e: KeyboardEvent) => {
         const el = e.target as HTMLElement | null;
         if (e.repeat || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))) return;
-        if (e.code === 'KeyL') { play.panel = !play.panel; play.note = ''; }
+        if (e.code === 'KeyL') { togglePanel('lekar'); play.note = ''; }
         if (e.code === 'KeyJ') { const g = joinable(); if (g) { play.note = ''; sendGame('join', g.id); } }
     };
     window.addEventListener('keydown', onKey);
@@ -118,8 +119,7 @@ export const Lekar = component((ctx) => {
         const hidersLeft = g ? g.players.length - 1 - g.found.length : 0;
         return (
             <>
-                {!play.panel && <button class="lekar-btn" title="Lekar (L)" onClick={() => { play.panel = true; }}>{TOUCH ? '🙈 lekar' : 'L · lekar'}</button>}
-                {play.panel && <Panel />}
+                {isOpen('lekar') && <Panel />}
                 {join && (
                     <div class="lk-join">
                         <span>🙈 {join.hostName} vill leka kurragömma</span>
@@ -137,8 +137,8 @@ export const Lekar = component((ctx) => {
                 {g && g.phase === 'over' && (
                     <div class="lk-big lk-result"><div class="lk-title">{g.winner === 'seeker' ? `${nameOf(g.seeker)} hittade alla!` : 'De gömda vann!'}</div><div>Kurragömman är slut.</div></div>
                 )}
-                {g && g.phase === 'lobby' && g.host === play.myId && !play.panel && (
-                    <div class="lk-pill">Du lyser! {g.players.length - 1} med · <button class="lk-link" onClick={() => { play.panel = true; }}>{g.players.length < 2 ? 'väntar' : 'starta'}</button></div>
+                {g && g.phase === 'lobby' && g.host === play.myId && !isOpen('lekar') && (
+                    <div class="lk-pill">Du lyser! {g.players.length - 1} med · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.players.length < 2 ? 'väntar' : 'starta'}</button></div>
                 )}
             </>
         );

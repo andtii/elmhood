@@ -5,6 +5,7 @@ import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
 import { buses, busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
 import { departures } from './plan.ts';
+import { isOpen, togglePanel, closePanel, gameKey } from '../hud/panels.ts';
 import '../trains/trains.css';
 import './buses.css';
 
@@ -14,13 +15,8 @@ const hm = (t: number) => fmt.format(new Date(t));
 
 export const BusBoard = component((ctx) => {
     startBuses();
-    const ui = ctx.signal({ open: false, tick: 0 });
-    const onKey = (e: KeyboardEvent) => {
-        if (e.code !== 'KeyB' || e.repeat) return;
-        const el = e.target as HTMLElement | null;
-        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
-        ui.open = !ui.open;
-    };
+    const ui = ctx.signal({ tick: 0 });
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'KeyB' && gameKey(e)) togglePanel('buses'); };
     window.addEventListener('keydown', onKey);
     const timer = window.setInterval(() => { ui.tick++; }, 10000);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey); clearInterval(timer); });
@@ -29,7 +25,7 @@ export const BusBoard = component((ctx) => {
         void ui.tick; void buses.version;
         const p = busPlan();
         if (BUSES_OFF || !p) return null;
-        if (!ui.open) return <button class="trains-hint buses-hint" onClick={() => { ui.open = true; }}>{TOUCH ? '🚌 buss' : 'B · buss'}</button>;
+        if (!isOpen('buses')) return null;
         // the nearest stop by name, else the station
         let name = 'Älmhult station', best = NEAR;
         for (const s of p.tt.stops) {
@@ -41,7 +37,7 @@ export const BusBoard = component((ctx) => {
         const list = departures(p, stops, now, busDelays(), 9);
         const live = buses.source === 'live';
         return (
-            <div class="trains buses" onClick={() => { if (TOUCH) ui.open = false; }}>
+            <div class="trains buses panel" onClick={() => { if (TOUCH) closePanel('buses'); }}>
                 <div class="trains-head">
                     <b>Bussar från {name}</b>
                     <span class={live ? 'tag live' : 'tag sample'} title={buses.note}>{live ? 'LIVE · Trafiklab' : 'TIDTABELL'}</span>

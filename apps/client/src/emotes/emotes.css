@@ -1,6 +1,4 @@
 /* The emote wheel, in the Kuller palette. The button matches .trains-hint, under "figur". */
-.emote-btn { position: absolute; top: 142px; right: 10px; z-index: 0; background: #0005; color: #fff; border: 0; padding: 3px 8px; border-radius: 6px; font: 12px system-ui, sans-serif; opacity: 0.85; pointer-events: auto; cursor: pointer; text-shadow: inherit; }
-@media (pointer: coarse) { .emote-btn { top: 190px; padding: 8px 12px; font-size: 14px; } }
 
 .em-backdrop { position: absolute; inset: 0; z-index: 3; pointer-events: auto; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, #2E3A5C33 0, #2E3A5C00 260px); }
 .em-wheel { position: relative; width: 300px; height: 300px; border-radius: 50%; background: #2E3A5Ce6; box-shadow: 0 8px 30px #0005, inset 0 0 0 3px #F2C14E66; animation: em-pop 0.16s ease-out; }
