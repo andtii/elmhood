@@ -4,9 +4,13 @@
 //     club badge faint top right, six panels of rules and welcome text in Swedish and English
 //     (drawn as headings and lines of small print), and the sponsor column on the right;
 //   - banner: the white sponsor banner below it;
-//   - dogpark: the name board at Hundleksparken's gate.
+//   - dogpark: the name board at Hundleksparken's gate;
+//   - nine: the course map of the 9-hole Älmhult Discgolfpark, drawn from our own data
+//     (discgolf9.ts) in the layout of the club's board: east up, the title over it, the welcome
+//     and rules panel and the score card on the left, a compass rose on the right.
 import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import type { Board } from './park.ts';
+import { NINE_BOARD, NINE_HOLES, NINE_HOMES, NINE_HOUSES, NINE_PARKING, NINE_PATHS, NINE_STREETS, type XZ } from './discgolf9.ts';
 
 const SANS = 'Helvetica, Arial, sans-serif';
 
@@ -74,7 +78,170 @@ function drawDogPark(c: CanvasRenderingContext2D, w: number, h: number) {
     c.fillText('Hundleksparken', w / 2, h * 0.52, w * 0.9);
 }
 
-const DRAW = { course: drawCourse, banner: drawBanner, dogpark: drawDogPark };
+/** The 9-hole board's map window: south to the right, east up (as on the club's board). */
+const NW = { z0: 620, z1: 980, x0: 445, x1: 685 };
+
+function drawNine(c: CanvasRenderingContext2D, w: number, h: number) {
+    const k = w / (NW.z1 - NW.z0);                                       // pixels per metre
+    const P = ([x, z]: XZ): [number, number] => [(z - NW.z0) * k, (NW.x1 - x) * k];
+    const poly = (pts: XZ[]) => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...P(p)) : c.moveTo(...P(p)))); };
+    const stroke = (pts: XZ[], col: string, m: number, dash: number[] = []) => {
+        poly(pts); c.strokeStyle = col; c.lineWidth = m * k; c.setLineDash(dash.map((d) => d * k));
+        c.lineCap = c.lineJoin = 'round'; c.stroke(); c.setLineDash([]);
+    };
+    const text = (s: string, x: number, y: number, px: number, col = '#141414', weight = 400, align: CanvasTextAlign = 'left') => {
+        c.fillStyle = col; c.font = `${weight} ${px}px ${SANS}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y);
+    };
+    // ground: the wood, the gardens and houses to the west, streets and paths
+    c.fillStyle = '#39865a'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#b3d28b';
+    for (const ring of NINE_HOMES) { poly(ring); c.closePath(); c.fill(); }
+    for (const s of NINE_STREETS) stroke(s, '#9c9c98', 6);
+    c.fillStyle = '#5e605f';
+    for (const [cx, cz, a, len, wid] of NINE_HOUSES) {
+        const du: XZ = [Math.cos(a) * len / 2, Math.sin(a) * len / 2], dv: XZ = [-Math.sin(a) * wid / 2, Math.cos(a) * wid / 2];
+        poly([[cx - du[0] - dv[0], cz - du[1] - dv[1]], [cx + du[0] - dv[0], cz + du[1] - dv[1]], [cx + du[0] + dv[0], cz + du[1] + dv[1]], [cx - du[0] + dv[0], cz - du[1] + dv[1]]]);
+        c.closePath(); c.fill();
+    }
+    for (const p of NINE_PATHS) stroke(p, '#c9d9a6', 4.2);
+    for (const p of NINE_PATHS) stroke(p, '#8f6f51', 2.6);
+    // the parking by hole 5: a gravel square
+    {
+        const [px, py] = P(NINE_PARKING), r = 7 * k;
+        c.fillStyle = '#c9d9a6'; c.beginPath(); c.roundRect(px - r - 0.8 * k, py - r - 0.8 * k, 2 * r + 1.6 * k, 2 * r + 1.6 * k, 3 * k); c.fill();
+        c.fillStyle = '#9a7556'; c.beginPath(); c.roundRect(px - r, py - r, 2 * r, 2 * r, 2.5 * k); c.fill();
+        text('P', px, py, 7 * k, '#f4efe2', 700, 'center');
+    }
+    // fairways: a pale lane with a lighter edge, the dashed line of play, tee, basket and number
+    for (const hl of NINE_HOLES) stroke(hl.fairway, '#b3d28b', 15);
+    for (const hl of NINE_HOLES) stroke(hl.fairway, '#eae7d2', 11.5);
+    for (const hl of NINE_HOLES) {
+        const f = hl.fairway, t = f[0], n = f[1], b = f[f.length - 1];
+        stroke(f, '#1d1d1d', 0.55, [1.6, 1.2]);
+        const [tx, ty] = P(t), [nx, ny] = P(n);
+        c.save(); c.translate(tx, ty); c.rotate(Math.atan2(ny - ty, nx - tx));
+        c.fillStyle = '#4cb07b'; c.strokeStyle = '#1f3a2a'; c.lineWidth = 0.35 * k;
+        c.fillRect(-1.2 * k, -2.4 * k, 3.2 * k, 4.8 * k); c.strokeRect(-1.2 * k, -2.4 * k, 3.2 * k, 4.8 * k);
+        c.restore();
+        const [bx, by] = P(b);
+        c.fillStyle = '#e48a2c'; c.beginPath(); c.arc(bx, by, 2.4 * k, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#3a3c3c'; c.beginPath(); c.arc(bx, by, 1.8 * k, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#c9cfcc'; c.lineWidth = 0.22 * k;
+        for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI;
+            c.beginPath(); c.moveTo(bx - Math.cos(a) * 1.6 * k, by - Math.sin(a) * 1.6 * k); c.lineTo(bx + Math.cos(a) * 1.6 * k, by + Math.sin(a) * 1.6 * k); c.stroke();
+        }
+        // the number on the fairway, a little past half way
+        let L = 0;
+        for (let i = 1; i < f.length; i++) L += Math.hypot(f[i][0] - f[i - 1][0], f[i][1] - f[i - 1][1]);
+        let go = L * 0.55, at: XZ = t;
+        for (let i = 1; i < f.length; i++) {
+            const d = Math.hypot(f[i][0] - f[i - 1][0], f[i][1] - f[i - 1][1]);
+            if (go <= d) { const q = go / d; at = [f[i - 1][0] + (f[i][0] - f[i - 1][0]) * q, f[i - 1][1] + (f[i][1] - f[i - 1][1]) * q]; break; }
+            go -= d;
+        }
+        const [mx, my] = P(at);
+        c.fillStyle = '#ffffff'; c.strokeStyle = '#141414'; c.lineWidth = 0.5 * k;
+        c.beginPath(); c.arc(mx, my, 4 * k, 0, Math.PI * 2); c.fill(); c.stroke();
+        text(String(hl.n), mx, my + 0.3 * k, 6 * k, '#141414', 400, 'center');
+    }
+    // you are here: the board itself
+    {
+        const [ix, iy] = P(NINE_BOARD);
+        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(ix, iy, 3 * k, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#2f9ad8'; c.beginPath(); c.arc(ix, iy, 2.6 * k, 0, Math.PI * 2); c.fill();
+        text('i', ix, iy + 0.2 * k, 4.2 * k, '#ffffff', 700, 'center');
+    }
+    // the title and the club's badge
+    text('Älmhult Discgolfpark', w * 0.2, h * 0.1, h * 0.105, '#111111', 500);
+    {
+        const bx = w * 0.085, by = h * 0.12, r = h * 0.085;
+        c.strokeStyle = '#1f2a22'; c.lineWidth = r * 0.12; c.beginPath(); c.arc(bx, by, r, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#1f2a22'; c.fillRect(bx - r * 1.25, by - r * 0.22, r * 2.5, r * 0.42);
+        text('ÄLMHULT', bx, by, r * 0.34, '#dfe6da', 700, 'center');
+        text('★★★', bx, by - r * 0.5, r * 0.3, '#1f2a22', 700, 'center');
+        text('DISCGOLF', bx, by + r * 0.45, r * 0.2, '#1f2a22', 700, 'center');
+    }
+    // the panel: welcome, rules and the key, on cream with a dark red edge
+    {
+        const x = w * 0.015, y = h * 0.225, pw = w * 0.185, ph = h * 0.33, s = ph / 100;
+        c.fillStyle = '#8c1d32'; c.beginPath(); c.roundRect(x, y, pw, ph, 2.5 * s); c.fill();
+        c.fillStyle = '#eef1de'; c.beginPath(); c.roundRect(x + 1.2 * s, y + 1.2 * s, pw - 2.4 * s, ph - 2.4 * s, 1.8 * s); c.fill();
+        // the shield: a basket on dark red
+        const sx = x + 9 * s, sy = y + 11 * s;
+        c.fillStyle = '#9c2236'; c.beginPath(); c.moveTo(sx - 5 * s, sy - 6 * s); c.lineTo(sx + 5 * s, sy - 6 * s); c.lineTo(sx + 5 * s, sy + 1 * s); c.quadraticCurveTo(sx, sy + 7 * s, sx - 5 * s, sy + 1 * s); c.closePath(); c.fill();
+        c.fillStyle = '#e8a53a'; c.fillRect(sx - 2.6 * s, sy - 3 * s, 5.2 * s, 1.2 * s); c.fillRect(sx - 0.3 * s, sy - 3 * s, 0.6 * s, 6 * s); c.fillRect(sx - 2 * s, sy + 0.4 * s, 4 * s, 1.1 * s);
+        text('Älmhult', x + 17 * s, y + 8 * s, 7 * s, '#111', 500);
+        text('Discgolfpark', x + 17 * s, y + 15.5 * s, 7 * s, '#111', 500);
+        c.fillStyle = '#8c1d32';
+        for (const yy of [21, 41]) c.fillRect(x + 2 * s, y + yy * s, pw - 4 * s, 0.35 * s);
+        const lines = (lx: number, ly: number, n: number, lw: number) => {
+            c.fillStyle = 'rgba(30,30,30,0.45)';
+            for (let i = 0; i < n; i++) c.fillRect(lx, ly + i * 2.2 * s, (i === n - 1 ? 0.6 : 1) * lw, 0.9 * s);
+        };
+        const half = (pw - 6 * s) / 2;
+        text('Discgolf', x + 3 * s, y + 25 * s, 3.4 * s, '#111');
+        lines(x + 3 * s, y + 28.5 * s, 5, half - 2 * s);
+        text('Älmhult Discgolfpark', x + 4 * s + half, y + 25 * s, 3.4 * s, '#111');
+        lines(x + 4 * s + half, y + 28.5 * s, 3, half - 2 * s);
+        text('Spelregler', x + 3 * s, y + 45 * s, 3.4 * s, '#111');
+        for (let i = 0; i < 5; i++) {
+            const ry = y + (50 + i * 9) * s;
+            c.strokeStyle = '#8c1d32'; c.lineWidth = 0.4 * s; c.beginPath(); c.arc(x + 4.5 * s, ry + 1 * s, 1.4 * s, 0, Math.PI * 2); c.stroke();
+            text(String(i + 1), x + 4.5 * s, ry + 1.1 * s, 2 * s, '#8c1d32', 700, 'center');
+            lines(x + 7.5 * s, ry, 3, half - 6.5 * s);
+        }
+        text('Kartförklaringar', x + 4 * s + half, y + 45 * s, 3.4 * s, '#111');
+        const kx = x + 6 * s + half, key = (yy: number, label: string, icon: (ix: number, iy: number) => void) => {
+            icon(kx, y + yy * s); text(label, kx + 4 * s, y + yy * s, 2.4 * s, '#222');
+        };
+        key(51, 'Informationstavla', (ix, iy) => { c.fillStyle = '#2f9ad8'; c.beginPath(); c.arc(ix, iy, 1.5 * s, 0, Math.PI * 2); c.fill(); });
+        key(57, 'Korg', (ix, iy) => { c.fillStyle = '#e48a2c'; c.beginPath(); c.arc(ix, iy, 1.5 * s, 0, Math.PI * 2); c.fill(); c.fillStyle = '#3a3c3c'; c.beginPath(); c.arc(ix, iy, 1.1 * s, 0, Math.PI * 2); c.fill(); });
+        key(63, 'Hålets nummer', (ix, iy) => { c.strokeStyle = '#111'; c.lineWidth = 0.4 * s; c.beginPath(); c.arc(ix, iy, 1.5 * s, 0, Math.PI * 2); c.stroke(); text('5', ix, iy + 0.1 * s, 2 * s, '#111', 700, 'center'); });
+        key(69, 'Utkast', (ix, iy) => { c.fillStyle = '#4cb07b'; c.fillRect(ix - 1.8 * s, iy - 1 * s, 3.6 * s, 2 * s); });
+        key(75, 'Parkering', (ix, iy) => { c.fillStyle = '#9a7556'; c.fillRect(ix - 1.5 * s, iy - 1.5 * s, 3 * s, 3 * s); text('P', ix, iy + 0.1 * s, 2.2 * s, '#fff', 700, 'center'); });
+        key(81, 'Träd', (ix, iy) => { c.fillStyle = '#5aa04a'; c.beginPath(); c.arc(ix, iy, 1.4 * s, 0, Math.PI * 2); c.fill(); });
+    }
+    // the score card: hole, par and length (the total is the sum; the club's board says 504 m)
+    {
+        const x = w * 0.015, y = h * 0.84, cw = w * 0.026, rh = h * 0.045;
+        const cols = ['Hål', ...NINE_HOLES.map((hl) => String(hl.n)), 'Tot'];
+        const par = ['Par', ...NINE_HOLES.map((hl) => String(hl.par)), String(NINE_HOLES.reduce((s, hl) => s + hl.par, 0))];
+        const len = ['Längd', ...NINE_HOLES.map((hl) => String(hl.length)), String(NINE_HOLES.reduce((s, hl) => s + hl.length, 0))];
+        const wOf = (i: number) => (i === 0 ? cw * 2.1 : i === cols.length - 1 ? cw * 1.5 : cw);
+        c.fillStyle = '#1f1f1f'; c.fillRect(x - 3, y - 3, cols.reduce((s, _, i) => s + wOf(i), 0) + 6, rh * 3 + 6);
+        [cols, par, len].forEach((row, r) => {
+            let cx = x;
+            row.forEach((v, i) => {
+                const cwi = wOf(i);
+                c.fillStyle = r === 0 ? '#2f8a4e' : '#f7c98a'; c.fillRect(cx + 1, y + r * rh + 1, cwi - 2, rh - 2);
+                text(v, cx + cwi / 2, y + r * rh + rh / 2, rh * (i === 0 ? 0.5 : 0.55), r === 0 ? '#f3c04f' : '#222', r === 0 ? 500 : 400, 'center');
+                cx += cwi;
+            });
+        });
+    }
+    // the compass rose: east up, north left
+    {
+        const cx = w * 0.925, cy = h * 0.76, r = h * 0.06;
+        c.strokeStyle = '#111'; c.lineWidth = r * 0.04; c.beginPath(); c.arc(cx, cy, r * 0.6, 0, Math.PI * 2); c.stroke();
+        for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2;
+            for (const side of [-1, 1]) {
+                c.fillStyle = side < 0 ? '#111' : '#f2f2f2';
+                c.beginPath(); c.moveTo(cx, cy);
+                c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+                c.lineTo(cx + Math.cos(a + side * Math.PI / 4) * r * 0.2, cy + Math.sin(a + side * Math.PI / 4) * r * 0.2);
+                c.closePath(); c.fill();
+            }
+        }
+        text('E', cx, cy - r * 1.3, r * 0.4, '#111', 700, 'center');
+        text('W', cx, cy + r * 1.3, r * 0.4, '#111', 700, 'center');
+        text('N', cx - r * 1.35, cy, r * 0.4, '#111', 700, 'center');
+        text('S', cx + r * 1.35, cy, r * 0.4, '#111', 700, 'center');
+    }
+}
+
+const DRAW = { course: drawCourse, banner: drawBanner, dogpark: drawDogPark, nine: drawNine };
 
 /** One mesh per board, with its own small canvas texture. */
 export function boardMeshes(boards: Board[]) {
@@ -83,7 +250,7 @@ export function boardMeshes(boards: Board[]) {
     if (typeof document === 'undefined') return { meshes, dispose() {} };
     for (const b of boards) {
         const L = Math.hypot(b.to[0] - b.from[0], b.to[2] - b.from[2]);
-        const ppm = Math.min(400, 1024 / L, 512 / b.h);
+        const ppm = b.ppm ?? Math.min(400, 1024 / L, 512 / b.h);
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(L * ppm); canvas.height = Math.round(b.h * ppm);
         const c = canvas.getContext('2d');

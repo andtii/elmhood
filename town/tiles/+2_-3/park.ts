@@ -1,9 +1,11 @@
 // The things by the football pitch off Radhusvägen that the pipeline doesn't make (see refs.md):
-//   - the information board at the first tee of Älmhult Discgolfpark, in the wood south-west of
+//   - the club's information board (Älmhult Discgolf), in the wood south-west of
 //     the pitch, facing the path just west of it: two timber posts under a small plank roof, the course board and a
 //     sponsor banner below it, and a black bin beside it;
 //   - the fire pit south of the pitch (OSM w802866051): a gravel pad, a ring of stones with a grill
 //     grate and log benches round it;
+//   - the course map board of the 9-hole Älmhult Discgolfpark, beside its tee 1 west of the path
+//     (holes in discgolf9.ts): one face on two steel posts;
 //   - at Hundleksparken (OSM w1558506102), the fenced dog park east of the pitch (its fence is
 //     generated from the same way): the name board, and a bench and a bin inside.
 // Plain geometry, so it can be built without a scene. Returns the vertex-coloured solid parts and
@@ -11,11 +13,12 @@
 // boards is drawn by tile.tsx (signs.ts), at the places `boards` gives.
 import { Color } from 'three';
 import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhood/town-kit';
+import { NINE_BOARD } from './discgolf9.ts';
 
 export type XZ = [number, number];
 type H = (x: number, z: number) => number;
 
-/** The board at the first tee: where the user put it (56.544995, 14.145970), east of the path. */
+/** The club's board: where the user put it (56.544995, 14.145970), east of the path. */
 export const TEE_BOARD: XZ = [549.8, 667.7];
 /** The fire pit (OSM w802866051), as mapped. */
 export const FIREPIT: XZ[] = [[552.39, 640.04], [557.83, 641.63], [557.01, 646.31], [551.68, 645.99], [552, 643.31]];
@@ -27,9 +30,11 @@ const BOARD_BACK = new Color('#6b5240'), BLACK = new Color('#1d1e1f'), STEEL = n
 const GRAVEL = new Color('#7d766a'), STONE = new Color('#7d7a74'), ASH = new Color('#2f2c29');
 const LOG = new Color('#6e5440'), LOG_END = new Color('#b89a72');
 const BENCH = new Color('#7a5a3e');
+const POST = new Color('#2c3a33');
 
-/** Where a text board goes: bottom-left and bottom-right corner (as seen from the front), height. */
-export type Board = { id: 'course' | 'banner' | 'dogpark'; from: V3; to: V3; h: number };
+/** Where a text board goes: bottom-left and bottom-right corner (as seen from the front), height,
+ *  and optionally its own texture resolution (pixels per metre). */
+export type Board = { id: 'course' | 'banner' | 'dogpark' | 'nine'; from: V3; to: V3; h: number; ppm?: number };
 
 export function buildPark(h: H) {
     const solid = new MeshBuilder(), walk = new MeshBuilder();
@@ -40,7 +45,7 @@ export function buildPark(h: H) {
         if (collide) frameBox(walk, f, u0, u1, v0, v1, y0, y1, col);
     };
 
-    // ---- the first-tee board: u along the board (south), v towards the path (west) ----------
+    // ---- the club's board: u along the board (south), v towards the path (west) ----------
     {
         const g = h(...TEE_BOARD);
         const f = new LocalFrame(TEE_BOARD[0], TEE_BOARD[1], Math.PI / 2, g);
@@ -73,6 +78,17 @@ export function buildPark(h: H) {
         const bin = f.sub(-2.15, 0.35, 0);
         box(bin, -0.27, 0.27, -0.27, 0.27, 0, 0.92, BLACK);
         box(bin, -0.3, 0.3, -0.3, 0.3, 0.92, 0.98, BLACK, false);
+    }
+
+    // ---- the 9-hole course's map board: u along the board (south), v to the front (west), where
+    // you stand to read it, looking east like the map (east is up on it) -------------------------
+    {
+        const f = new LocalFrame(NINE_BOARD[0], NINE_BOARD[1], Math.PI / 2, h(...NINE_BOARD));
+        for (const u of [-0.83, 0.83]) box(f, u - 0.04, u + 0.04, -0.1, -0.02, -0.4, 1.95, POST);
+        box(f, -0.8, 0.8, -0.02, 0.0, 0.78, 1.88, POST);                         // the plate behind the print
+        box(f, -0.8, 0.8, -0.02, 0.02, 1.86, 1.89, POST, false);                 // its rim
+        box(f, -0.8, 0.8, -0.02, 0.02, 0.77, 0.8, POST, false);
+        boards.push({ id: 'nine', from: f.P(-0.77, 0.024, 0.81), to: f.P(0.77, 0.024, 0.81), h: 1.04, ppm: 900 });
     }
 
     // ---- fire pit: gravel pad, stone ring, grate and log benches ------------------------------

@@ -1,6 +1,6 @@
 # Tile +2_-3: by the football pitch off Radhusvägen
 
-Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.ts`).
+Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.ts`, the 9-hole course in `discgolf9.ts`).
 
 ## Sources
 
@@ -8,13 +8,19 @@ Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.
   - `w802866050`, the football pitch (`leisure=pitch`, `sport=soccer`);
   - `w802866051`, the fire pit (`leisure=firepit`), mapped as a small area south of the pitch;
   - `w1558506102`, Hundleksparken (`leisure=dog_park`, `barrier=fence`).
-- **The first tee of Älmhult Discgolfpark.**
+- **The club's board, Älmhult Discgolf** (rules, welcome and sponsors), east of the path. It is not the 9-hole course's map board below; the owner confirmed its place on 2026-12-09.
   - Position: the owner's own pin (56.544995, 14.145970), in the wood about 5 m east of the north–south path. Moved there on 2026-12-09; the first pin (56.545511, 14.145919, at the pitch's north-west corner) was wrong.
   - Look: a photo the owner shared in chat of the board at the tee. It was looked at only, not committed. It shows a person in front and text added on top; neither is modelled.
 
+- **The 9-hole Älmhult Discgolfpark** (DiscGolfPark, 2021; "Älmhult Junior DiscGolfPark" on its hole signs). There are two courses here: this one, and the older 18-hole course (2007) whose start is about 230 m north. Read 2026-12-09, looked at only, nothing committed:
+  - the course map, the board at the start: https://www.discgolfpark.com/?p=11389 (`Almhult-9-DGP.png`);
+  - the nine hole signs (par 3 each; 45, 48, 62, 73, 40, 76, 72, 57 and 81 m) and the club's photos of tees and baskets: https://www.almhultdiscgolf.se/banan;
+  - UDisc: https://udisc.com/courses/aelmhult-discgolfparks-9-halsbana-SQ9d (the course's pin, 56.544841, 14.145724, and "Parkering finns vid hål 5"). Its hole map needs a login and was not used.
+  - How the holes in `discgolf9.ts` were placed: the course map's paths were fitted to the OSM paths of this and the neighbouring tiles (a similarity transform, 0.21 m per map pixel and 0.35° of turn; half the map's path pixels lie within 2.9 m of an OSM path). The map's information board then lands 3.8 m from UDisc's pin for the course, and every tee is on the same side of its path as on the map. The map is not to scale (hole 9 is 104 m on it), so each fairway is scaled about its tee to the length on its sign. Expect a few metres' error, more at the far baskets.
+
 ## Modelled
 
-- **Discgolf board** at the first tee, facing the path to the west:
+- **Discgolf board** (the club's board), facing the path to the west:
   - two dark timber posts under a small dark plank roof;
   - a sage-green course board:
     - "Älmhult Discgolfpark" top left, the club badge faint top right;
@@ -22,6 +28,7 @@ Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.
     - a "Sponsorer" column of plates on the right;
   - the white "discsport – The Discgolfers Supplier" banner below it, on two stakes;
   - a black bin to the left.
+- **The 9-hole course's map board**, at the map's information board beside tee 1, west of the path, read facing east (east is up on the map): one print on a dark steel plate between two posts. The face is our own drawing from `discgolf9.ts` and the generated tiles, in the layout of the club's board: the title, the club badge, the welcome, rules and map key panel (headings and lines of small print), the score card, the holes with tees, baskets and numbers, paths, the parking by hole 5, the houses to the west and a compass rose.
 - **Fire pit**, on the mapped outline: a gravel pad, a ring of stones with ash in the middle, a steel grill grate on legs over half of it, and three split-log benches round it.
 - **Hundleksparken.** The fence comes from the pipeline. This tile adds a green name board outside the middle of the west side, and a bench and a dog-waste bin inside.
 - Posts, board, bin, stones, benches and the bench and bin in the dog park are solid (one trimesh).
@@ -29,10 +36,11 @@ Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.
 ## Guessed
 
 - **Discgolf board:** the size (about 3.2 m wide, roof top 2.8 m), the exact facing and the panel layout are from the photo's look. The panel text is not legible in the photo, so the panels are headings plus lines; the sponsor plates are plain coloured bars, not real logos.
+- **9-hole map board:** its size (1.54 × 1.04 m, the print's proportions, bottom 0.81 m up), posts and facing are a typical DiscGolfPark board; there is no photo of it. The score card's total is the sum of the holes, 554 m: the club's board says 504 m, which doesn't add up.
 - **Fire pit:** the layout, the grate and the benches are a typical Swedish grillplats, not from a photo.
 - **Hundleksparken:** the name board's position and the bench and bin inside are guessed. There is no photo.
 
 ## Known gaps
 
-- The rest of the disc golf course (tee pads, baskets, hole signs) is not modelled. OSM has none of it here.
+- The courses themselves (tee pads, baskets, hole signs) are not modelled yet. OSM has none of it. The 9 holes are in `discgolf9.ts` (holes 2–8 lie in tiles +2_-4 and +1_-4); the 18-hole course is not mapped at all.
 - The pipeline's fence round Hundleksparken has no gate (OSM maps none), so you can't walk in. Its style is the generic fence, not a mesh dog-park fence. Both are noted on the claim for the pipeline.
