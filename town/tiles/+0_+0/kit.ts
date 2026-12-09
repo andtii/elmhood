@@ -211,3 +211,63 @@ export function shopfront(m: MeshBuilder, w: Wall, a0: number, a1: number, o: Sh
     const out = o.bandOut ?? 0.25;
     w.block(a0 - 0.05, a1 + 0.05, o.band0, o.band1, 0, out, o.band);
 }
+
+type UV = readonly [number, number];
+
+/**
+ * One face of a mansard: a steep slope from the wall line p0→p1 at y0 up to the set-back line
+ * q0→q1 at y1. With `seam`, standing seams run up the slope every 0.5 m.
+ */
+export function mansardFace(m: MeshBuilder, f: LocalFrame, p0: UV, p1: UV, q0: UV, q1: UV, y0: number, y1: number, colour: Color, seam?: Color) {
+    const du = p1[0] - p0[0], dv = p1[1] - p0[1], L = Math.hypot(du, dv) || 1;
+    const n: UV = [-dv / L, du / L];                       // outward, as for a wall running p0→p1 left to right seen from outside
+    const d = Math.hypot(q0[0] - p0[0], q0[1] - p0[1]);
+    const nrm = f.N(n[0] * (y1 - y0), n[1] * (y1 - y0), d);
+    m.quad(f.P(p0[0], p0[1], y0), f.P(p1[0], p1[1], y0), f.P(q1[0], q1[1], y1), f.P(q0[0], q0[1], y1), colour, nrm);
+    m.quad(f.P(p1[0], p1[1], y0), f.P(p0[0], p0[1], y0), f.P(q0[0], q0[1], y1), f.P(q1[0], q1[1], y1), colour, [-nrm[0], -nrm[1], -nrm[2]]);
+    if (!seam) return;
+    const lerp = (a: UV, b: UV, t: number): UV => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const n0 = Math.floor(L / 0.5);
+    for (let i = 1; i < n0; i++) {
+        const t = i / n0, a = lerp(p0, p1, t), b = lerp(q0, q1, t), w = 0.012 / L, o = 0.02;
+        const a2 = lerp(p0, p1, t + w), b2 = lerp(q0, q1, t + w);
+        m.quad(f.P(a[0] + n[0] * o, a[1] + n[1] * o, y0), f.P(a2[0] + n[0] * o, a2[1] + n[1] * o, y0), f.P(b2[0] + n[0] * o, b2[1] + n[1] * o, y1), f.P(b[0] + n[0] * o, b[1] + n[1] * o, y1), seam, nrm);
+    }
+}
+
+/**
+ * A box dormer standing on a mansard face: its front wall (returned, with a window to add) is
+ * `front` in from the wall line, from y0 up to y0 + h, `wd` wide centred at a on the wall w; flat top
+ * reaching back to the slope; cheeks down to the slope. k = rise per metre of the slope.
+ */
+export function boxDormer(m: MeshBuilder, f: LocalFrame, w: Wall, a: number, wd: number, y0: number, h: number, k: number, front: number, wallCol: Color, roofCol: Color) {
+    const back = front + h / k + 0.1;
+    const fw = new TileWall(m, f, ...w.uv(a - wd / 2, -front), w.tu, w.tv, w.nu, w.nv, wd);
+    fw.plain(0, wd, y0, y0 + h, wallCol);
+    for (const s of [0, wd]) {
+        const [u0, v0] = fw.uv(s, 0), [u1, v1] = fw.uv(s, -(back - front));
+        const side = f.N(s === 0 ? -w.tu : w.tu, s === 0 ? -w.tv : w.tv, 0);
+        m.tri(f.P(u0, v0, y0), f.P(u0, v0, y0 + h), f.P(u1, v1, y0 + h), wallCol, side);
+        m.tri(f.P(u0, v0, y0 + h), f.P(u0, v0, y0), f.P(u1, v1, y0 + h), wallCol, [-side[0], -side[1], -side[2]]);
+    }
+    const P = (s: number, o: number, yy: number) => fw.at(s, yy, o);
+    m.quad(P(-0.08, 0.12, y0 + h + 0.1), P(wd + 0.08, 0.12, y0 + h + 0.1), P(wd + 0.08, -(back - front), y0 + h + 0.1), P(-0.08, -(back - front), y0 + h + 0.1), roofCol, [0, 1, 0]);
+    fw.block(-0.08, wd + 0.08, y0 + h, y0 + h + 0.1, 0, 0.12, roofCol);
+    return fw;
+}
+
+/** A square frustum centred at (cu, cv), side s0 at y0 narrowing (or widening) to s1 at y1, turned by `turn`. */
+export function frustum(m: MeshBuilder, f: LocalFrame, cu: number, cv: number, s0: number, s1: number, y0: number, y1: number, col: Color, turn = 0) {
+    const c = Math.cos(turn), s = Math.sin(turn);
+    const corner = (i: number, h: number): [number, number] => {
+        const x = (i === 0 || i === 3 ? -1 : 1) * h / 2, z = (i < 2 ? -1 : 1) * h / 2;
+        return [cu + x * c - z * s, cv + x * s + z * c];
+    };
+    for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4, a0 = corner(i, s0), b0 = corner(j, s0), a1 = corner(i, s1), b1 = corner(j, s1);
+        const mu = (a0[0] + b0[0]) / 2 - cu, mv = (a0[1] + b0[1]) / 2 - cv, ml = Math.hypot(mu, mv) || 1;
+        const nrm = f.N(mu / ml * (y1 - y0), mv / ml * (y1 - y0), (s0 - s1) / 2);
+        m.quad(f.P(...a0, y0), f.P(...b0, y0), f.P(...b1, y1), f.P(...a1, y1), col, nrm);
+        m.quad(f.P(...b0, y0), f.P(...a0, y0), f.P(...a1, y1), f.P(...b1, y1), col, [-nrm[0], -nrm[1], -nrm[2]]);
+    }
+}
