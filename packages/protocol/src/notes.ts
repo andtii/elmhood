@@ -44,6 +44,9 @@ export type NewNote = { board: string; text: string; author: string; colour: str
 /** DELETE /notes: only the note's own author (the token their browser keeps) may take it down */
 export type TakeDown = { id: string; token: string };
 
+/** PATCH /notes: moves a note on its board; its author only, like taking it down */
+export type MoveNote = { id: string; token: string; u: number; v: number };
+
 /** A name as mentions compare it: lower case, spaces as underscores. */
 export const mentionKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, '_');
 
@@ -136,20 +139,31 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 });
 
 /**
- * The whole `/notes` API: GET lists the notes, POST puts one up, DELETE takes one down (its author
- * only). `who` is the caller's address, for the rate limit.
+ * The whole `/notes` API: GET lists the notes, POST puts one up, PATCH moves one and DELETE takes one
+ * down (both its author only). `who` is the caller's address, for the rate limit.
  */
 export async function handleNotes(req: Request, store: NoteStore, limiter: PostLimiter, who: string, now = Date.now()): Promise<Response> {
     if (req.method === 'GET') {
         const notes = (await store.all()).map((x) => x.note).sort((a, b) => a.at - b.at);
         return json({ now, notes } satisfies NotesReply);
     }
-    if (req.method !== 'POST' && req.method !== 'DELETE') return json({ error: 'Fel metod.' }, 405);
+    if (req.method !== 'POST' && req.method !== 'DELETE' && req.method !== 'PATCH') return json({ error: 'Fel metod.' }, 405);
     const raw = await req.text();
     if (raw.length > 4096) return json({ error: 'För stor.' }, 413);
     let body: unknown;
     try { body = JSON.parse(raw); } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
 
+    if (req.method === 'PATCH') {
+        const b = body as Partial<MoveNote>;
+        const mine = (await store.all()).find((x) => x.note.id === b.id);
+        if (!mine) return json({ error: 'Lappen finns inte.' }, 404);
+        if (typeof b.token !== 'string' || b.token !== mine.token) return json({ error: 'Bara den som satte upp lappen kan flytta den.' }, 403);
+        const u = Number(b.u), v = Number(b.v);
+        if (!Number.isFinite(u) || !Number.isFinite(v)) return json({ error: 'Trasig plats.' }, 400);
+        const note: Note = { ...mine.note, u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)) };
+        await store.put(note, mine.token);
+        return json({ note });
+    }
     if (req.method === 'DELETE') {
         const b = body as Partial<TakeDown>;
         const mine = (await store.all()).find((x) => x.note.id === b.id);

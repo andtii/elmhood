@@ -10,8 +10,8 @@ import {
 import type { GenTile } from '@elmhood/town-kit';
 import { hud, me, teleport } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { aimAt, boardNormal, boardPoint, doorWanted, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor } from './geom.ts';
-import { hallUi, notes, notesRev, watchNotes } from './notes.ts';
+import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor } from './geom.ts';
+import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas } from './atlas.ts';
 import type { Hall, HallBoard, HallDoor } from './types.ts';
 import { hallsByTile, hallsOf } from './found.ts';
@@ -55,7 +55,11 @@ function boardGroup(b: HallBoard): BoardView {
 
 /** Rebuilds a board's notes: one quad per note (slightly twisted), textured from the atlas. */
 function fillBoard(v: BoardView) {
-    const b = v.board, list = notes.list.filter((x) => x.board === b.id).slice(-100);
+    const b = v.board;
+    let list = notes.list.filter((x) => x.board === b.id).slice(-100);
+    // the note being moved is drawn where you aim, on top of the others
+    const held = drag.id ? list.find((x) => x.id === drag.id) : undefined;
+    if (held) list = [...list.filter((x) => x !== held), { ...held, u: drag.u, v: drag.v }];
     const g = v.atlas.getContext('2d')!;
     g.clearRect(0, 0, v.atlas.width, v.atlas.height);
     const pos: number[] = [], nor: number[] = [], uv: number[] = [];
@@ -188,6 +192,17 @@ export const Halls = component((ctx) => {
         aim.board = aimed?.board ?? by?.board ?? inside?.boards[0] ?? null; aim.u = au; aim.v = av;
         const boardId = aim.board?.id ?? '';
         if (hallUi.board !== boardId) hallUi.board = boardId;
+        // moving a note: it follows your aim across its own board
+        if (hallUi.moving) {
+            const held = notes.list.find((n) => n.id === hallUi.moving);
+            if (!held) hallUi.moving = '';
+            else if (aimed && aimed.board.id === held.board) {
+                const q = fitOnBoard(aimed.board, au, av);
+                if (Math.abs(q.u - drag.u) + Math.abs(q.v - drag.v) > 0.002) { drag.u = q.u; drag.v = q.v; redraw(); }
+            }
+            if (hallUi.reading) hallUi.reading = '';
+            return;
+        }
         // the note under your aim (held a moment, so the card doesn't flicker as you look around)
         const under = aimed ? noteAt(aimed.board, notes.list.filter((n) => n.board === aimed!.board.id), au, av) : null;
         if (under) look = 0.6; else look -= dt;

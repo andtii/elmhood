@@ -77,7 +77,7 @@ function devNotes(): Plugin {
     const load = (): Row[] => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return []; } };
     const store: NoteStore = {
         all: async () => load(),
-        put: async (note, token) => writeFileSync(file, JSON.stringify([...load(), { note, token }])),
+        put: async (note, token) => writeFileSync(file, JSON.stringify([...load().filter((x) => x.note.id !== note.id), { note, token }])),
         remove: async (id) => writeFileSync(file, JSON.stringify(load().filter((r) => r.note.id !== id))),
     };
     const limiter = new PostLimiter();

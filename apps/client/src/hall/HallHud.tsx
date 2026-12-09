@@ -7,9 +7,9 @@ import { remotes } from '../net/net.ts';
 import { TOUCH } from '../device.ts';
 import { tileData, tileLoaders } from '../world/tileIndex.ts';
 import type { GenTile } from '@elmhood/town-kit';
-import { fitOnBoard, freeSpot, outsideDoor } from './geom.ts';
+import { freeSpot, outsideDoor, spotNear } from './geom.ts';
 import { aim } from './Halls.tsx';
-import { hallUi, isMine, markSeen, mentioned, notes, putUp, takeDown } from './notes.ts';
+import { drag, hallUi, isMine, markSeen, mentioned, moveNote, notes, putUp, redraw, takeDown } from './notes.ts';
 import { hallsByTile, hallsOf } from './found.ts';
 
 const when = (t: number) => new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -48,7 +48,7 @@ export const HallHud = component((ctx) => {
         const b = aim.board;
         if (!b || hallUi.writing) return;
         const onBoard = notes.list.filter((n) => n.board === b.id);
-        place = { board: b.id, ...(aim.u >= 0 ? fitOnBoard(b, aim.u, aim.v) : freeSpot(b, onBoard)) };
+        place = { board: b.id, ...(aim.u >= 0 ? spotNear(b, onBoard, aim.u, aim.v) : freeSpot(b, onBoard)) };
         hallUi.writing = true; st.error = ''; st.sugg = [];
         document.exitPointerLock?.();
         setTimeout(() => area?.focus(), 0);
@@ -62,13 +62,50 @@ export const HallHud = component((ctx) => {
         if (!st.error) { st.text = ''; close(); }
     };
 
+    /** picks up one of your notes: it follows your aim until you put it down (click, M) or Esc */
+    const startMove = (n: Note) => {
+        if (!isMine(n.id) || hallUi.writing) return;
+        drag.id = n.id; drag.u = n.u; drag.v = n.v;
+        hallUi.moving = n.id; hallUi.reading = ''; st.cardErr = '';
+        redraw();
+    };
+    const endMove = async (keep: boolean) => {
+        const id = hallUi.moving;
+        if (!id) return;
+        hallUi.moving = '';
+        const u = drag.u, v = drag.v;
+        drag.id = '';
+        redraw();
+        if (keep) st.cardErr = await moveNote(id, u, v);
+    };
+
     const onKey = (e: KeyboardEvent) => {
-        if (e.code !== 'KeyN' || hallUi.writing || !hallUi.board) return;
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-        e.preventDefault(); open();
+        if (hallUi.moving) {
+            if (e.code === 'Escape') { e.preventDefault(); void endMove(false); }
+            else if (e.code === 'KeyM' || e.code === 'Enter') { e.preventDefault(); void endMove(true); }
+            return;
+        }
+        if (hallUi.writing) return;
+        if (e.code === 'KeyN' && hallUi.board) { e.preventDefault(); open(); }
+        else if (e.code === 'KeyM' && hallUi.reading) {
+            const n = notes.list.find((x) => x.id === hallUi.reading);
+            if (n && isMine(n.id)) { e.preventDefault(); startMove(n); }
+        }
+    };
+    /** a click puts the note you are moving down (not a click on the HUD's own buttons) */
+    const onDown = (e: MouseEvent) => {
+        if (!hallUi.moving || e.button !== 0 || TOUCH) return;
+        if (e.target instanceof Element && e.target.closest('button')) return;
+        void endMove(true);
     };
     window.addEventListener('keydown', onKey);
-    ctx.onUnmounted(() => window.removeEventListener('keydown', onKey));
+    window.addEventListener('mousedown', onDown);
+    ctx.onUnmounted(() => {
+        window.removeEventListener('keydown', onKey);
+        window.removeEventListener('mousedown', onDown);
+        if (hallUi.moving) { hallUi.moving = ''; drag.id = ''; redraw(); }
+    });
 
     /** the @word the caret is in, if any */
     const mentionAtCaret = () => {
@@ -115,16 +152,28 @@ export const HallHud = component((ctx) => {
         return (
             <>
                 {hallUi.hall && <div class="hall-name">{hallUi.hall}</div>}
-                {hallUi.board && !hallUi.writing && !reading && (
+                {hallUi.moving && (
+                    <div class="hall-hint note-move">
+                        {TOUCH ? <span>Sikta dit lappen ska sitta</span>
+                            : <span>Sikta dit lappen ska sitta · <kbd>klick</kbd> eller <kbd>M</kbd> sätter den där · <kbd>Esc</kbd> ångrar</span>}
+                        {TOUCH && <button onClick={() => void endMove(false)}>Avbryt</button>}
+                        {TOUCH && <button class="primary" onClick={() => void endMove(true)}>Sätt här</button>}
+                    </div>
+                )}
+                {hallUi.board && !hallUi.writing && !hallUi.moving && !reading && (
                     TOUCH ? <button class="hall-write-btn" onClick={open}>📝 Ny lapp</button>
                         : <div class="hall-hint"><kbd>N</kbd> sätt upp en lapp · titta på en lapp för att läsa den</div>
                 )}
-                {reading && !hallUi.writing && (
+                {st.cardErr && !reading && !hallUi.writing && <div class="hall-hint note-err">{st.cardErr}</div>}
+                {reading && !hallUi.writing && !hallUi.moving && (
                     <div class="note-card" style={{ background: reading.colour }}>
                         <p>{NoteText(reading.text)}</p>
                         <small>{reading.author} · {when(reading.at)}</small>
                         {isMine(reading.id) && (
-                            <button class="note-down" onClick={async () => { st.cardErr = await takeDown(reading.id); }}>Ta ner</button>
+                            <div class="note-row">
+                                <button onClick={() => startMove(reading)}>{TOUCH ? 'Flytta' : <span><kbd>M</kbd> Flytta</span>}</button>
+                                <button class="note-down" onClick={async () => { st.cardErr = await takeDown(reading.id); }}>Ta ner</button>
+                            </div>
                         )}
                         {st.cardErr && <em>{st.cardErr}</em>}
                     </div>
@@ -157,7 +206,7 @@ export const HallHud = component((ctx) => {
                             <button onClick={close}>Avbryt</button>
                             <button class="primary" disabled={st.busy || !st.text.trim()} onClick={() => void submit()}>Sätt upp</button>
                         </div>
-                        <small class="muted">Alla som spelar kan läsa lappen. Du kan ta ner dina egna lappar.</small>
+                        <small class="muted">Alla som spelar kan läsa lappen. Du kan flytta och ta ner dina egna lappar.</small>
                     </div>
                 )}
                 {ping && !hallUi.writing && (
