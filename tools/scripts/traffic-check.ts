@@ -172,27 +172,35 @@ try {
     console.log(`each at its own clock: worst difference ${clockWorst.toFixed(2)} m (clock sync between the two browsers)`);
     console.log(`received: A ${bps[0].toFixed(0)} B/s, B ${bps[1].toFixed(0)} B/s of car messages (JSON)`);
     // what the cars cost: B starts again without traffic at the same place; then each is measured
-    // for 8 s while the other keeps running
-    await joinGame(B, 'bo', AX + 3, AZ, '&traffic=off');
-    await sleep(15000);
-    const on = (await A.call(frames(8000))) as Record<string, number>;
-    const off = (await B.call(frames(8000))) as Record<string, number>;
+    // for 8 s while the other keeps running. Then the roles swap (A without, B with), so neither
+    // browser's own speed decides the comparison.
     const fmt = (r: Record<string, number>) => `${r.frames} frames, median ${r.median?.toFixed(1)} ms, p95 ${r.p95?.toFixed(1)} ms, physics tick ${r.tickMs.toFixed(2)} ms, ${r.bodies} bodies`;
-    console.log(`with traffic (A, ${((await A.call('window.__traffic.cars().length')) as number)} cars): ${fmt(on)}`);
-    console.log(`without (B):              ${fmt(off)}`);
+    const measure = async (withCars: Browser, without: Browser) => {
+        await sleep(15000);
+        const on = (await withCars.call(frames(8000))) as Record<string, number>;
+        const off = (await without.call(frames(8000))) as Record<string, number>;
+        const n = (await withCars.call('window.__traffic.cars().length')) as number;
+        console.log(`with traffic (${withCars === A ? 'A' : 'B'}, ${n} cars): ${fmt(on)}`);
+        console.log(`without (${without === A ? 'A' : 'B'}):              ${fmt(off)}`);
+    };
+    await joinGame(B, 'bo', AX + 3, AZ, '&traffic=off');
+    await measure(A, B);
+    await joinGame(A, 'ann', AX, AZ, '&traffic=off');
+    await joinGame(B, 'bo', AX + 3, AZ);
+    await measure(B, A);
     if (worst > 1e-6 || shared === 0) { failed = true; console.log('FAIL: the clients disagree'); }
     else console.log('OK: both clients see the same cars at the same places');
     const shot = opt('--shot');
-    if (shot) { // what A sees, standing at the roadside 25 m ahead of a car and facing it
-        const list = ((await A.call(carsAt(''))) as Car[]).filter((c) => c[4] > 5);
+    if (shot) { // what B sees (it has traffic after the swap), standing at the roadside 25 m ahead of a car and facing it
+        const list = ((await B.call(carsAt(''))) as Car[]).filter((c) => c[4] > 5);
         const c = list.sort((p, q) => Math.hypot(p[1] - AX, p[2] - AZ) - Math.hypot(q[1] - AX, q[2] - AZ))[0];
         if (c) {
             const [, x, z, yaw] = c;
             const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-            await A.call(`window.__traffic.teleport(${x + fx * 30 + rx * 7}, ${z + fz * 30 + rz * 7}, ${yaw + Math.PI + 0.25}), true`);
+            await B.call(`window.__traffic.teleport(${x + fx * 30 + rx * 7}, ${z + fz * 30 + rz * 7}, ${yaw + Math.PI + 0.25}), true`);
             await sleep(Number(opt('--shot-wait') ?? 2500));
         }
-        const r = (await A.cdp('Page.captureScreenshot', { format: 'png' })) as { result?: { data?: string } };
+        const r = (await B.cdp('Page.captureScreenshot', { format: 'png' })) as { result?: { data?: string } };
         if (r.result?.data) { writeFileSync(shot, Buffer.from(r.result.data, 'base64')); console.log(`screenshot: ${shot}`); }
     }
 } catch (e) {

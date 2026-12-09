@@ -204,7 +204,7 @@ CPU.
   with no allocation. With 40 cars, the drawing is 4 instanced draw calls, and colliders are ≤ 40
   kinematic cuboids within 80 m. Physics stays ≤ 2 ms per frame on a mid-range phone. Each PR
   measures frame and tick time with and without traffic.
-- Server: 10 Hz, O(cars). A velt test measures the tick time with 300 cars.
+- Server: 10 Hz, O(cars). A velt test measures the tick time in the real town.
 - Network: about 1 KB/s per player, measured in the two-browser check.
 
 ## Stages
@@ -218,3 +218,22 @@ CPU.
    check also covers a car stopping for a player in the road.
 3. Density by time of day and road type, garages, polish (indicators, brake lights, headlights at
    night), and measurements.
+
+## Measured (stage 1)
+
+On an Apple M4 that was busy with other builds (load average around 150), so frame times are
+noisy and say more about the machine than about the cars:
+
+| What | Number | From |
+|---|---|---|
+| Two clients 3 m apart, same server time | 5853 car positions compared, worst difference 1.3e-13 m | `tools/scripts/traffic-check.ts --gpu` |
+| Bytes received per player (JSON car messages) | 1457 and 1465 B/s, with 36–76 cars in the area | the same |
+| Segments per car per second | 0.42 (143 cars in the real town, one player at the station) | `packages/traffic` test "the real town" |
+| Server tick (Velt, real town) | 0.81 ms for 150 cars | `server/tests/traffic.test.velt` |
+| Client physics tick, with and without traffic | 0.72 / 0.68 ms and 0.99 / 0.57 ms (the two browsers swapped) | `traffic-check.ts` |
+| Client frame median, with and without traffic | 83 / 50 ms and 83 / 83 ms (swapped), headless Chrome on a loaded machine | the same |
+| Road graph download | 1.25 MB (258 KB gzip), a chunk of its own, loaded after the game starts | `vite build` |
+
+The car colliders cost up to 0.4 ms of physics tick with ~75 cars known to the client, within the
+2 ms budget. Shown at each client's own clock, the same car was up to 4.7 m apart between the two
+browsers: the clients' server-clock estimates differ (the clock shared with trains), not the cars.

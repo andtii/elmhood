@@ -289,3 +289,20 @@ export default component<TileLayerProps>((ctx) => {
 
 - Everything generated collides, every tree included. A hand-detailed building (`building.tsx`) collides as its generated block, not its detailed shape. Meshes in a `tile.tsx` don't collide unless the tile adds its own collider.
 - Static things go into the tile's trimeshes, never one collider each: Rapier's step cost grows with the number of colliders (one capsule per tree made a forest tick 30 times dearer).
+
+## 14. Traffic (core area `traffic`)
+
+| What | Where |
+|---|---|
+| Design: who decides where cars are, behaviour, wire, budget, stages | `docs/design/traffic.md` |
+| Lane graph from `town/roads.gen.json`, routes, motion segments, the simulation, the client's segment view: shared by the server and the client, pure, tested | `packages/traffic/src/` (`graph.ts`, `motion.ts`, `sim.ts`, `view.ts`) |
+| The `cars` message codec | `packages/protocol/src/cars.ts` |
+| Running the simulation, sending cars by interest | `server/src/traffic.velt`, `world.velt` (`trafficTick`), `server.velt`; tests in `server/tests/traffic.test.velt` |
+| Segment store, drawing (4 instanced models), wheels on the road, kinematic car colliders | `apps/client/src/traffic/` (`store.ts`, `Cars.tsx`, `models.ts`, `ground.ts`, `heights.ts`, `CarColliders.tsx`) |
+| Two-browser check: both players see the same cars, bytes per second, frame and physics time with and without traffic | `node tools/scripts/traffic-check.ts` with `pnpm server` and `pnpm dev` running |
+
+- The server simulates the cars and sends each car's motion as a closed-form segment (lane, place, speed, acceleration, target speed at a server time), only when the motion changes. Every client evaluates the segments on the server clock, so everyone sees the same cars. Routes are never sent: both sides pick the next lane with the same integer hash.
+- The server and the client compile the same TypeScript. Keep `packages/traffic` deterministic: only + − × ÷ and `sqrt` in anything that decides a position (no `sin`, `atan2`, `hypot`), and integer hashes exact in doubles.
+- Cars exist only within 2 tiles of a player and appear out of sight (120 m away, or at a dead end 50 m away). A client gets the cars in its 3×3 tiles.
+- The server finds the road graph with `--town` (`auto`: `../town` or `./town`; `none`: no cars). The deploy copies `town/roads.gen.json` into the image. The graph's hash goes out in `welcome`; a client whose graph differs shows no cars.
+- Cars near the player (80 m) are kinematic carriers, like trains: they push you aside and never drive through you. Dev: `?traffic=off` turns the client's traffic off; dev builds expose `window.__traffic` for the check script.
