@@ -2,15 +2,25 @@
 // tiles or buildings never touch a shared file.
 import type { GenTile } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
+import { clearTrees, type Clearing } from './nature/clearings.ts';
 
 const tiles = import.meta.glob<GenTile>('../../../../town/tiles/*/tile.gen.json', { import: 'default' });
 const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildings/*/building.tsx');
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
+const clearingFiles = import.meta.glob<Clearing[]>('../../../../town/tiles/*/clearings.ts', { import: 'clearings', eager: true });
 
 const idOf = (path: string, re: RegExp) => path.match(re)?.[1] ?? '';
 
+/** tile id -> where its scattered trees must not stand (town/tiles/<id>/clearings.ts) */
+export const clearingsByTile = new Map<string, Clearing[]>();
+for (const [p, cs] of Object.entries(clearingFiles)) clearingsByTile.set(idOf(p, /tiles\/([^/]+)\/clearings\.ts$/), cs);
+
+/** A tile's data, with its clearings already applied (nature/clearings.ts). */
 export const tileLoaders = new Map<string, () => Promise<GenTile>>();
-for (const [p, load] of Object.entries(tiles)) tileLoaders.set(idOf(p, /tiles\/([^/]+)\/tile\.gen\.json$/), load);
+for (const [p, load] of Object.entries(tiles)) {
+    const id = idOf(p, /tiles\/([^/]+)\/tile\.gen\.json$/);
+    tileLoaders.set(id, () => load().then((t) => clearTrees(t, clearingsByTile.get(id) ?? [])));
+}
 
 /** tile id -> building id -> lazy detail component */
 export const detailLoaders = new Map<string, Map<string, () => Promise<DetailModule>>>();
