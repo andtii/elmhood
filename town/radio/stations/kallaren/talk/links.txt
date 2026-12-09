@@ -1,0 +1,36 @@
+# Källaren 99,1 — DJ Sam: idents and links
+# Format: key | text   (one clip per line, lines starting with # are comments)
+# Sam: relaxed, a bit mischievous, speaks low, says a lot with few words. Few audio tags.
+# Links never state a time, temperature, weather, date or a specific song.
+
+# ---------- idents (2–6 s) ----------
+ident.01 | Källaren. Nittionio komma ett.
+ident.02 | Du lyssnar på Källaren. Sänk axlarna.
+ident.03 | [whispers] Källaren. Nittionio ett. Säg inget till nån.
+ident.04 | Det här är Källaren. Sam här. Lugnt.
+ident.05 | Nittionio komma ett. Betong och beats.
+ident.06 | Källaren. Där gatlyktorna har bäst musiksmak.
+ident.07 | Ni hittade ner hit. Snyggt. Källaren.
+ident.08 | Källaren, nittionio ett. Längst ner i huset, högst upp i hjärtat.
+
+# ---------- links (10–25 s) ----------
+link.01 | Sam här, i Källaren. Jag vet att det är folk som går över Stortorget just nu. Ni vet vilka ni är. Ni som stannar vid skärmen, läser allt som händer i stan, och sen inte går på nåt av det. Respekt. Jag gör precis likadant.
+link.02 | Snabb grej. I vänthallen på stationen finns en vägg full av lappar. Där skriver folk vad de önskar sig av stan. Nån vill ha fler bänkar. Nån vill ha en drake. [laughs] Jag säger inte vem som skrev draken. Men skriv du också. Väggen läser allt.
+link.03 | Till dig som står på gångbron och tittar på tågen. Jag vet att du står där. Alla gör det. Ett tåg mot Malmö, ett mot Stockholm, och du mittemellan, med händerna i fickorna. Det är okej. Stå kvar en stund.
+link.04 | Ett rådjur stod mitt på gatan nyss och tittade på mig. Länge. Som om det var jag som var den konstiga. [pause] Det kanske jag är. Hälsningar till alla rådjur som lyssnar. Ni har bra smak.
+link.05 | Vildsvinen har grävt upp en gräsmatta igen. Hela familjen, ungarna också, randiga som små tröjor. De letar efter nåt. Jag med, typ. Vi är inte så olika, jag och vildsvinen. Fast jag gräver i skivbackar.
+link.06 | Kajorna i träden har koll på allt. Vem som går förbi, vem som springer efter tåget, vem som snubblade i trappan. [whispers] Det var jag. Kajorna såg det. Nu vet hela stan.
+link.07 | Lite kurragömma-snack. Om du spelar just nu och ska gömma dig: bakom stationen är för uppenbart. Alla kollar där först. [softly] Jag säger inte var du ska gömma dig. Men skogsbrynet är stort. Och tyst. Lycka till.
+link.08 | Öppna kartan över stan och kolla prickarna som rör sig. Det är folk. Riktiga människor som går omkring här samtidigt som du. Vissa vid sjön, vissa vid torget. Säg hej till nån. Och om de inte svarar, de kanske bara lyssnar på Källaren.
+link.09 | Bilarna stannar vid övergångsstället här. Varje gång. Folk vinkar tack, föraren vinkar tillbaka, alla vinkar. Ibland står vi och vinkar så länge att ingen går över. [laughs] Småland, alltså.
+link.10 | Ett plan drog förbi högt där uppe. Ett litet vitt streck. Nån där uppe dricker kaffe ur en pappmugg och vet inte ens att vi finns här nere. Men vi vet att de finns. Det räcker. Vinka om du vill. De ser dig inte. Men ändå.
+link.11 | Kaninerna på gräsmattorna. Har ni sett dem? De sitter helt still och tror att ingen ser dem. Sen går man lite för nära, och pang. Borta. Ungefär som jag på fester.
+link.12 | Det här är Källaren. Vi har inga tävlingar, inga jinglar som skriker och ingen som pratar för fort. Bara beats och en kille som pratar lågt. Vill du ha nåt annat finns det andra kanaler. Men du stannar. Jag vet. Bra val.
+link.13 | En hälsning till dig som precis klev av tåget och inte riktigt vet åt vilket håll du ska. Gå över bron. Sen ner. Sen vet du. Stan är inte så stor, man hittar till slut. Välkommen hem. Eller välkommen hit.
+link.14 | Folk frågar varför det heter Källaren. [pause] För att det är där man har sina bästa grejer. Gamla skivor. Mormors sylt. Och en kille med en mikrofon. Det är ungefär allt.
+link.15 | Skärmen på Stortorget visar vad som händer i stan. Konserter, loppis, sånt. Gå dit och läs. Och om det inte finns nåt för dig, sätt dig på en bänk och lyssna på oss. Det räknas också som ett evenemang. Typ.
+link.16 | Jag såg ett gäng som stod och snackade vid stationen nyss. Fem pers, ingen hade bråttom. Det är så det ska vara. Om ni hör det här: ni ser bra ut. Ni ser ut som ett skivomslag. Fortsätt med det.
+link.17 | En sak om Möckeln. Sjön bryr sig inte. Den har legat där sen isen drog sig undan, och den har sett allt. Du kan gå dit och säga vad som helst. Den skvallrar inte. Ganska ovanligt i en liten stad.
+link.18 | Ni som bär omkring på en boll, en kon eller en låda genom stan. Jag ser er. Vad är planen? [laughs] Det finns ingen plan. Det gillar jag. Kasta den till nån. Det är så vänskaper börjar.
+link.19 | Litet tips från Källaren. Ställ dig på perrongen när ett tåg drar förbi utan att stanna. Känn suset. Det är det närmaste en flygtur man kommer i den här stan. Gratis. Håll avstånd bara. Jag vill ha kvar mina lyssnare.
+link.20 | Har du nåt du vill säga till stan? Skriv en lapp på väggen i vänthallen. Jag läser dem. Kanske inte alla. Men de bra. [whispers] Och de konstiga. Särskilt de konstiga.
