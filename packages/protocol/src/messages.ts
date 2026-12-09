@@ -17,6 +17,9 @@ export type EntityState = {
   yaw: number;                          // radians, 0 = facing -z (north)
   vx: number; vy: number; vz: number;   // m/s, for extrapolation (matters for cars)
   anim: string;                         // 'idle' | 'walk' | 'run' | 'drive' ...
+  /** Voice chat: the player is speaking right now (their own mic level meter hears them). Sent
+   *  only while true; listeners show the speech bubble from it even when no audio reaches them. */
+  talk?: boolean;
 };
 
 /** `look`: the player's figure (Kuller CharacterLook, short code: apps/client/src/kuller/lookCode.ts), "" if unknown. */

@@ -15,6 +15,7 @@ export type EntityState = {
   vy: number;
   vz: number;
   anim: string;
+  talk?: bool; // voice chat: speaking right now (sent only while true)
 };
 
 export type Entity = {
@@ -30,6 +31,7 @@ export type Entity = {
   vz: number;
   anim: string;
   look: string;
+  talk?: bool; // omitted unless true
 };
 
 /** Longest look code accepted (the figure's CharacterLook as a short code, see the client). */
