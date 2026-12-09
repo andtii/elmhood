@@ -1,6 +1,6 @@
 // The things by the football pitch off Radhusvägen that the pipeline doesn't make (see refs.md):
-//   - the information board at the first tee of Älmhult Discgolfpark, at the pitch's north-west
-//     corner, facing the path: two timber posts under a small plank roof, the course board and a
+//   - the information board at the first tee of Älmhult Discgolfpark, in the wood south-west of
+//     the pitch, facing the path just west of it: two timber posts under a small plank roof, the course board and a
 //     sponsor banner below it, and a black bin beside it;
 //   - the fire pit south of the pitch (OSM w802866051): a gravel pad, a ring of stones with a grill
 //     grate and log benches round it;
@@ -15,8 +15,8 @@ import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhoo
 export type XZ = [number, number];
 type H = (x: number, z: number) => number;
 
-/** The board at the first tee: where the user put it, on the pitch's north-west corner. */
-export const TEE_BOARD: XZ = [546.4, 610.3];
+/** The board at the first tee: where the user put it (56.544995, 14.145970), east of the path. */
+export const TEE_BOARD: XZ = [549.8, 667.7];
 /** The fire pit (OSM w802866051), as mapped. */
 export const FIREPIT: XZ[] = [[552.39, 640.04], [557.83, 641.63], [557.01, 646.31], [551.68, 645.99], [552, 643.31]];
 /** Hundleksparken (OSM w1558506102), the fence line as mapped (drawn by the pipeline). */
