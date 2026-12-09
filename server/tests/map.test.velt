@@ -1,0 +1,146 @@
+// The town map's roster: every player, far ones too, about once a second, only to clients that
+// have the map open; players in a running kurragömma round are on nobody else's map.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer, decodeClient, RosterPlayer } from "../src/protocol";
+import { delay } from "velt/time";
+
+async function hello(ws: WebSocket, name: string) {
+  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+}
+
+async function at(ws: WebSocket, x: number, z: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+async function map(ws: WebSocket, open: bool) {
+  await ws.send(JSON.stringify({ type: "map", open }));
+}
+
+type Heard = { rosters: i64; last: RosterPlayer[]; hidden: bool; firstAt: number };
+
+/** Everything `ws` hears for `ms` milliseconds: how many rosters, the last one, when the first came. */
+async function listen(ws: WebSocket, ms: number): Promise<Heard> {
+  const heard: Heard = { rosters: 0, last: [], hidden: false, firstAt: -1 };
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "roster") {
+      if (heard.rosters == 0) {
+        heard.firstAt = performance.now() - t0;
+      }
+      heard.rosters++;
+      heard.last = msg.players.clone();
+      heard.hidden = msg.hidden;
+    }
+  }
+  return heard;
+}
+
+function find(list: RosterPlayer[], name: string): RosterPlayer | null {
+  for (const p of list) {
+    if (p.name == name) {
+      return p;
+    }
+  }
+  return null;
+}
+
+export function test_map_message_decodes() {
+  const a = decodeClient(`{"type":"map","open":true}`);
+  if (a.type === "map") {
+    assertEq(a.open, true);
+  } else {
+    assert(false);
+  }
+}
+
+export async function test_roster_only_with_the_map_open_at_one_hertz() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await at(ann, 10.4, -10.6);
+  // bo is far beyond ann's interest area: a jump across the town
+  await at(bo, 0, 0);
+  await bo.send(JSON.stringify({ type: "teleport", state: { kind: "player", x: 1500.7, y: 140, z: -1499.2, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+
+  // nobody has the map open: no rosters
+  const quiet = await listen(ann, 1200);
+  assertEq(quiet.rosters, 0);
+
+  // ann opens it: the first roster comes at once (the next tick), then about one a second
+  await map(ann, true);
+  const open = await listen(ann, 3500);
+  assert(open.firstAt >= 0 && open.firstAt < 400);
+  assert(open.rosters >= 3 && open.rosters <= 5);
+  assert(!open.hidden);
+  const b = find(open.last, "bo");
+  assert(b != null);
+  if (b != null) {
+    assertEq(b.x, 1501);
+    assertEq(b.z, -1499);
+  }
+  const a = find(open.last, "ann");
+  assert(a != null);
+  // bo never opened its map: it heard none
+  const boHeard = await listen(bo, 300);
+  assertEq(boHeard.rosters, 0);
+
+  // closed again: no more
+  await map(ann, false);
+  await listen(ann, 200); // one may already be on its way
+  const closed = await listen(ann, 1500);
+  assertEq(closed.rosters, 0);
+
+  await ann.close();
+  await bo.close();
+  server.close();
+}
+
+export async function test_kurragomma_players_are_off_the_map() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  const cy = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await hello(cy, "cy");
+  await at(ann, 10, -10);
+  await at(bo, 13, -10);
+  await at(cy, 900, -900);
+  await delay(200);
+  // ann hosts, bo joins, ann starts: both are in a running round
+  await ann.send(JSON.stringify({ type: "game", action: "create" }));
+  await delay(200);
+  await bo.send(JSON.stringify({ type: "game", action: "join", game: 1 }));
+  await delay(200);
+  await ann.send(JSON.stringify({ type: "game", action: "start" }));
+  await delay(200);
+
+  await map(cy, true);
+  await map(ann, true);
+  const cyHeard = await listen(cy, 1500);
+  assert(cyHeard.rosters >= 1);
+  assert(find(cyHeard.last, "cy") != null);
+  assert(find(cyHeard.last, "ann") == null);
+  assert(find(cyHeard.last, "bo") == null);
+  assert(!cyHeard.hidden);
+  const annHeard = await listen(ann, 1500);
+  assert(annHeard.rosters >= 1);
+  assert(annHeard.hidden);
+  assertEq(annHeard.last.length as i64, 1);
+  assert(find(annHeard.last, "ann") != null);
+
+  await ann.close();
+  await bo.close();
+  await cy.close();
+  server.close();
+}

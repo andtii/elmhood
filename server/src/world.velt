@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, MAX_LOOK, GameInfo, BodyOut } from "./protocol";
+import { EntityState, Entity, MAX_LOOK, GameInfo, BodyOut, RosterPlayer } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { Tile, tileOf, tileDistance } from "./grid";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
@@ -35,6 +35,8 @@ type Member = {
   tile: Tile;
   signalTokens: number;
   signalAt: number;
+  mapOpen: bool; // the town map is open: send the roster
+  rosterAt: number; // ms (performance.now) of the last roster sent
 };
 
 /** Car segments one client has not heard yet (traffic). */
@@ -43,6 +45,12 @@ export type CarsOutgoing = { socket: WebSocket; msg: CarsMsg };
 export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 /** Where a signal goes, or why it is refused. */
 export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "refused"; error: string };
+
+/** How often a client with the town map open hears the roster (ms). */
+export const ROSTER_EVERY: number = 1000;
+
+/** One roster for one client with the map open (`hidden`: it plays a running kurragömma round). */
+export type RosterOutgoing = { socket: WebSocket; players: RosterPlayer[]; hidden: bool };
 
 /** One outgoing snapshot: who to send it to and what they can see. */
 export type Outgoing = { socket: WebSocket; entities: Entity[] };
@@ -176,6 +184,8 @@ export class World {
       tile: { tx: 0, ty: 0 },
       signalTokens: SIGNAL_BURST,
       signalAt: 0,
+      mapOpen: false,
+      rosterAt: 0,
     });
     return null;
   }
@@ -317,6 +327,61 @@ export class World {
       return { type: "refused", error: `player ${to} is too far away` };
     }
     return { type: "ok", socket: o.socket };
+  }
+
+  /** Client `id` opened (true) or closed the town map. Opening sends the roster at the next tick. */
+  setMap(id: i64, open: bool): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    m.mapOpen = open;
+    if (open) {
+      m.rosterAt = -1e15;
+    }
+    return null;
+  }
+
+  /**
+   * The town map's roster for every client that has the map open and has not heard one for
+   * ROSTER_EVERY ms (`now`: performance.now). Every positioned player, rounded to a metre, except
+   * players in a running kurragömma round (nobody may find them on the map); a client in a running
+   * round gets only itself, `hidden`. Costs nothing while no map is open.
+   */
+  rosters(now: number): RosterOutgoing[] {
+    const out: RosterOutgoing[] = [];
+    const due: i64[] = [];
+    for (const [id, m] of this.members) {
+      if (m.mapOpen && now - m.rosterAt >= ROSTER_EVERY) {
+        due.push(id);
+      }
+    }
+    if (due.length == 0) {
+      return out;
+    }
+    const everyone: RosterPlayer[] = [];
+    for (const [oid, o] of this.members) {
+      if (o.hasState && !this.hideseek.playing(oid)) {
+        everyone.push({ id: oid, name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z) });
+      }
+    }
+    for (const id of due) {
+      const m = this.members.get(id);
+      if (m == null) {
+        continue;
+      }
+      m.rosterAt = now;
+      if (this.hideseek.playing(id)) {
+        const self: RosterPlayer[] = [];
+        if (m.hasState) {
+          self.push({ id, name: m.name.clone(), look: m.look.clone(), x: Math.round(m.state.x), z: Math.round(m.state.z) });
+        }
+        out.push({ socket: m.socket, players: self, hidden: true });
+      } else {
+        out.push({ socket: m.socket, players: everyone.clone(), hidden: false });
+      }
+    }
+    return out;
   }
 
   /** One snapshot per positioned client, each with the entities in its interest area. */

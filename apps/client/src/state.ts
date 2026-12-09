@@ -52,11 +52,24 @@ export function resetPosition() {
     teleport(HOME.x, HOME.z, HOME.yaw);
 }
 
-/** A pending teleport; Player performs it once the destination terrain has loaded. */
-export const travel = { target: null as null | { x: number; z: number; yaw: number }, arrived: false };
+/**
+ * A pending teleport; Player performs it once the destination terrain has loaded. `land`: from the
+ * town map: 'spot' moves it to the nearest clear spot (not in a building, water, street or on the
+ * tracks), 'beside' lands next to a player standing at (x, z), facing them (map/landing.ts).
+ */
+export const travel = {
+    target: null as null | { x: number; z: number; yaw: number; land?: 'spot' | 'beside'; fromX: number; fromZ: number },
+    arrived: false,
+    /** performance.now() of the last jump that went out (the server takes one a second) */
+    lastJump: -1e9,
+};
 
-export function teleport(x: number, z: number, yaw: number) {
-    travel.target = { x, z, yaw };
+/** The server refuses a second jump within a second of the last (world.velt): ms still to wait. */
+export const JUMP_EVERY = 1000;
+export const jumpWait = () => Math.max(0, travel.lastJump + JUMP_EVERY + 100 - performance.now());
+
+export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside') {
+    travel.target = { x, z, yaw, land, fromX: me.position.x, fromZ: me.position.z };
     me.position.x = x; // lets the tile streamer start loading the destination at once
     me.position.z = z;
     me.velocity.set(0, 0, 0);

@@ -14,6 +14,9 @@
 //   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
 //                            state().travelling until then; the server takes one jump a second)
+//   __elmhood.map()          the town map: open, hidden (kurragömma), the roster [id, name, x, z], and
+//                            the players drawn in the last frame [id, x, y] (CSS px in the page)
+//   __elmhood.ground(x, z)   the ground height there (null: not loaded)
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -25,6 +28,9 @@ import { serverNow } from './trains/timetable.ts';
 import { traffic } from './traffic/store.ts';
 import { debug, stats } from './physics/loop.ts';
 import { PROBE } from './physics/debug.ts';
+import { mapState, roster } from './map/store.ts';
+import { mapProbe } from './map/Map.tsx';
+import { heightAt } from './world/terrain.ts';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -69,6 +75,15 @@ export function installProbe() {
         props: () => debug.props?.() ?? [],
         physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
         go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },
+        map: () => {
+            const r = mapProbe.canvas?.getBoundingClientRect();
+            return {
+                open: mapState.open, hidden: mapState.hidden,
+                roster: roster.players.map((p) => [p.id, p.name, p.x, p.z]),
+                drawn: r ? mapProbe.dots.map((d) => [d.id, r3(r.left + d.sx), r3(r.top + d.sy)]) : [],
+            };
+        },
+        ground: (x: number, z: number) => heightAt(x, z),
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
     };
 }

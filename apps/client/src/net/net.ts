@@ -4,7 +4,8 @@
 import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
-import { hud, me, travel } from '../state.ts';
+import { hud, me, travel, JUMP_EVERY } from '../state.ts';
+import { mapState, onRoster, clearRoster } from '../map/store.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
@@ -71,6 +72,7 @@ export function connect(name: string) {
         clearInterval(sendTimer);
         remotes.clear();
         setGames([]);
+        clearRoster();
         hud.players = 0;
         myId = -1;
         toBodies(null);
@@ -109,6 +111,7 @@ function sendState() {
     if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
     const p = me.position, v = me.velocity;
     const type = travel.arrived ? 'teleport' : 'state';
+    if (travel.arrived) travel.lastJump = performance.now();
     travel.arrived = false;
     send({ type, state: {
         kind: 'player', x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(me.yaw),
@@ -119,9 +122,17 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null); break;
+        case 'welcome': myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null);
+            if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
+            break;
+        case 'roster': onRoster(m); break;
         case 'cars': toCars(m); break;
-        case 'error': console.warn('server:', m.message); if (performance.now() - lastGameAction < 3000) play.note = m.message; break;
+        case 'error':
+            console.warn('server:', m.message);
+            if (performance.now() - lastGameAction < 3000) play.note = m.message;
+            // a jump too soon after the last: send it again once the server takes one
+            if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
+            break;
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
         case 'signal': signaling.onSignal?.(m.from, m.data); break;
         case 'snapshot': {

@@ -31,6 +31,9 @@ import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
+import { mapState, mapToggle } from '../map/store.ts';
+import { obstaclesAt } from '../map/landingTiles.ts';
+import { besideSpot, landingSpot } from '../map/landing.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -48,7 +51,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -93,7 +96,17 @@ export const Player = component((ctx) => {
         // kurragömma: no jumping to addresses during a round (the server would refuse it too)
         if (travel.target && playing()) { travel.target = null; play.note = 'Inga hopp under kurragömma'; play.panel = true; return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
-            const t = travel.target, h = heightAt(t.x, t.z);
+            const t = travel.target;
+            // a jump carries nothing along: what is held drops where it is
+            if (hands.held) hands.release(hands.held);
+            if (t.land) { // from the town map: a clear spot, or beside the player (map/landing.ts)
+                const o = obstaclesAt(t.x, t.z);
+                if (!o) return;
+                const s = t.land === 'beside' ? besideSpot(o, t.x, t.z, t.fromX, t.fromZ) : landingSpot(o, t.x, t.z);
+                if (s) { t.x = s.x; t.z = s.z; if ('yaw' in s) t.yaw = s.yaw as number; }
+                t.land = undefined;
+            }
+            const h = heightAt(t.x, t.z);
             if (h == null) return;
             b.place(t.x, h + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
@@ -159,8 +172,10 @@ export const Player = component((ctx) => {
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
         if (hud.carry !== carry) hud.carry = carry;
 
-        // the counting seeker stands still with eyes closed
-        const frozen = counting();
+        // gamepad Back opens and closes the town map (M and the button: map/Map.tsx)
+        if (input.justPressed('map')) mapToggle.fn?.();
+        // the counting seeker stands still with eyes closed; nobody walks while the map is open
+        const frozen = counting() || mapState.open;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;

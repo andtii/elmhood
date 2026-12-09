@@ -50,6 +50,15 @@ export type GameInfo = {
   winner: string;    // "" | "seeker" | "hiders"
 };
 
+/** One player on the town map (rounded to a metre), sent only to clients with the map open. */
+export type RosterPlayer = {
+  id: i64;
+  name: string;
+  look: string;
+  x: number;
+  z: number;
+};
+
 export type ClientMessage =
   | { type: "hello"; name: string; version: i64; look?: string }
   | { type: "look"; look: string }
@@ -60,6 +69,7 @@ export type ClientMessage =
   | { type: "bodies"; list: Body[] }
   | { type: "release"; list: Body[] }
   | { type: "signal"; to: i64; data: string }
+  | { type: "map"; open: bool }
   | { type: "bye" };
 
 export type ServerMessage =
@@ -70,6 +80,7 @@ export type ServerMessage =
   | { type: "deny"; id: i64; owner: i64 }
   | { type: "cars"; t: number; c: number[]; gone: number[] }
   | { type: "signal"; from: i64; data: string }
+  | { type: "roster"; players: RosterPlayer[]; hidden: bool }
   | { type: "error"; message: string };
 
 /** A message that is not valid JSON or not part of the protocol. */

@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Outgoing, BodyOutgoing, CarsOutgoing } from "./world";
+import { World, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing } from "./world";
 import { findTown, loadTraffic } from "./traffic";
 import { ClaimResult } from "./bodies";
 import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
@@ -118,6 +118,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "map": {
+        // the town map: the roster goes to this client about once a second while it is open
+        const open = msg.open;
+        const err = world.with((w) => w.setMap(id, open));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
       case "bye":
         return false;
     }
@@ -172,6 +181,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now));
     for (const c of cars) {
       sends.push(reply(c.socket, { type: "cars", t: c.msg.t, c: c.msg.c, gone: c.msg.gone }));
+    }
+    const rosters: RosterOutgoing[] = world.with((w) => w.rosters(t));
+    for (const r of rosters) {
+      sends.push(reply(r.socket, { type: "roster", players: r.players, hidden: r.hidden }));
     }
     await Promise.all(sends);
   }
