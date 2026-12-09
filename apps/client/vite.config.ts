@@ -1,10 +1,12 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, memoryPlayerStore, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
+import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -40,7 +42,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), radioFiles(), devWeather()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -168,4 +170,73 @@ function mapImage(): Plugin {
             for (const [name, source] of renderTown(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
         },
     };
+}
+
+/**
+ * The radio (src/radio/, docs/design/radio.md): its manifest and voice clips (town/radio/, committed)
+ * are copied into the build under radio/ and served from town/radio by `pnpm dev` and `vite
+ * preview`. Songs (not in git) are served in dev from data/radio/songs/ (`pnpm radio add`).
+ */
+function radioFiles(): Plugin {
+    const town = root + 'town/radio', songs = root + 'data/radio/songs';
+    let outDir = '';
+    const type = (f: string) => (f.endsWith('.json') ? 'application/json' : f.endsWith('.m4a') ? 'audio/mp4' : f.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg');
+    /** a file under `base`, or null: never outside it */
+    const inside = (base: string, rel: string) => {
+        let d: string;
+        try { d = decodeURIComponent(rel); } catch { return null; }
+        const f = resolve(base, normalize(d).replace(/^([/\\])+/, ''));
+        return f.startsWith(resolve(base) + sep) && existsSync(f) && statSync(f).isFile() ? f : null;
+    };
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, next: () => void) => void) => void } }) => {
+        server.middlewares.use('/radio/', (req, res, next) => {
+            const rel = (req.url ?? '').replace(/\?.*$/, '');
+            const f = rel === '/manifest.json' ? inside(town, 'manifest.json')
+                : rel.startsWith('/voice/') ? inside(join(town, 'voice'), rel.slice(7))
+                : rel.startsWith('/songs/') ? inside(songs, rel.slice(7)) : null;
+            if (!f || f.endsWith('index.json')) return next();
+            const size = statSync(f).size;
+            res.setHeader('content-type', type(f));
+            res.setHeader('accept-ranges', 'bytes');
+            res.setHeader('cache-control', 'no-cache');
+            // media elements ask for ranges (Safari won't play without them)
+            const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+            if (m && (m[1] || m[2])) {
+                const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+                const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+                if (start >= size || start > end) { res.statusCode = 416; res.setHeader('content-range', `bytes */${size}`); res.end(); return; }
+                res.statusCode = 206;
+                res.setHeader('content-range', `bytes ${start}-${end}/${size}`);
+                res.setHeader('content-length', String(end - start + 1));
+                createReadStream(f, { start, end }).pipe(res);
+                return;
+            }
+            res.setHeader('content-length', String(size));
+            createReadStream(f).pipe(res);
+        });
+    };
+    return {
+        name: 'elmhood:radio-files',
+        configureServer: mw,
+        configurePreviewServer: mw,
+        configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+        writeBundle() {
+            // the clips as they are (mp3, ~45 KB each), without the render index
+            cpSync(join(town, 'voice'), join(outDir, 'radio', 'voice'), { recursive: true, filter: (f) => !f.endsWith('index.json') });
+            cpSync(join(town, 'manifest.json'), join(outDir, 'radio', 'manifest.json'));
+        },
+    };
+}
+
+/** /weather in dev and preview: the same cache the Worker's Durable Object answers with on elmhood.com. */
+function devWeather(): Plugin {
+    const cache = new WeatherCache();
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        server.middlewares.use(WEATHER_PATH, async (_req, res) => {
+            const r = await cache.reply();
+            r.headers.forEach((v, k) => res.setHeader(k, v));
+            res.end(await r.text());
+        });
+    };
+    return { name: 'elmhood:dev-weather', configureServer: mw, configurePreviewServer: mw };
 }

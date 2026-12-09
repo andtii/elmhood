@@ -24,6 +24,10 @@
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
 //                            the screen has drawn, the source ('live', 'sample', 'offline') and how
 //                            many events are upcoming
+//   __elmhood.radio()        the radio: station, sound held back, manifest loaded, the file playing
+//                            (src, its start in server ms), whether it was started on the speakers, where
+//                            they are in it (s), server time
+//   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -40,6 +44,8 @@ import { mapProbe } from './map/Map.tsx';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
+import { radio, tune } from './radio/store.ts';
+import { radioPlayer } from './radio/Radio.tsx';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -100,5 +106,10 @@ export function installProbe() {
         hud: () => hudBoxes(),
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
+        radio: () => {
+            const p = radioPlayer.current();
+            return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };
+        },
+        tune: (id: string) => tune(id),
     };
 }

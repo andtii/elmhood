@@ -4,6 +4,9 @@
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 //   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
+//   - /weather (SMHI's forecast for the radio's DJs) is answered by the Durable Object too, from a
+//     cache it fills at most every 30 minutes while someone asks (packages/protocol/src/weather.ts).
+//   - /radio/* (the radio's manifest and voice clips) are static assets of the client build.
 //   - /api/* (who is playing: POST /api/join) is answered by the Worker itself from D1 (players.ts).
 //     It signs join tokens with JOIN_KEY; the game server checks them with the same key, which the
 //     Durable Object hands to the container. Without the DB binding or the key, accounts are off:
@@ -12,6 +15,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
+import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { d1PlayerStore, ensureSchema } from './players.ts';
 
 interface Env {
@@ -44,7 +48,7 @@ interface Env {
 const PORT = 8080;
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
-const WORKER_PATHS = new Set(['/notes']);
+const WORKER_PATHS = new Set(['/notes', '/weather']);
 /** answered by the Worker itself (accounts, D1) */
 const API_ROUTE = '/api/*';
 
@@ -90,9 +94,12 @@ async function api(request: Request, env: Env): Promise<Response> {
 export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
     private limiter = new PostLimiter();
+    private weather = new WeatherCache();
 
     override async fetch(request: Request): Promise<Response> {
-        if (WORKER_PATHS.has(new URL(request.url).pathname)) return this.notes(request);
+        const path = new URL(request.url).pathname;
+        if (path === WEATHER_PATH) return this.weather.reply();
+        if (WORKER_PATHS.has(path)) return this.notes(request);
         try {
             this.starting ??= this.start().finally(() => { this.starting = null; });
             await this.starting;

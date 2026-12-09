@@ -11,7 +11,7 @@
     "directory": "../../apps/client/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/ws", "/trains", "/planes", "/buses", "/events", "/health", "/notes", "/api/*"]
+    "run_worker_first": ["/ws", "/trains", "/planes", "/buses", "/events", "/health", "/notes", "/weather", "/api/*"]
   },
 
   // one game server for the whole town: a single instance (one shared world)
