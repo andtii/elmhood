@@ -1,9 +1,9 @@
 // What car traffic costs a client per frame, without a browser: the real town's traffic around
 // the station is simulated as the server does, one client's view follows it, and each "frame"
-// does what the client does: every car's drawn pose (CarView.pose), every car's exact place for
+// does what the client does: every car's drawn pose and lights (CarView.pose, signals), every car's exact place for
 // the animals (CarView.exact), and keepClear for 20 animals.
 //
-//   node tools/scripts/traffic-bench.ts [--frames 3000]
+//   node tools/scripts/traffic-bench.ts [--frames 3000] [--busy 1]
 import { readFileSync } from 'node:fs';
 import { buildGraph, type RoadsJson } from '../../packages/traffic/src/graph.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
@@ -15,6 +15,7 @@ const FRAMES = Number(argv[argv.indexOf('--frames') + 1] || 3000);
 const root = new URL('../../', import.meta.url);
 const g = buildGraph(JSON.parse(readFileSync(new URL('town/roads.gen.json', root), 'utf8')) as RoadsJson);
 const tr = new Traffic(g, 7);
+tr.fixedBusy = Number(argv[argv.indexOf('--busy') + 1] || 1); // the rush hour unless --busy says otherwise
 const me: Spot = { id: 1, x: 60, z: -40, vx: 0, vz: 0 };
 const view = new CarView(g);
 let now = 1.8e12;
@@ -36,7 +37,7 @@ for (let f = 0; f < FRAMES; f++) {
     const t = now + f * 16.7;
     let n = 0;
     for (const id of ids) {
-        if (view.pose(id, t, pose)) sink += pose.x;
+        if (view.pose(id, t, pose)) sink += pose.x + view.signals(id, pose.v);
         if (view.exact(id, t, pose)) {
             if (n === cars.length) cars.push({ x: 0, z: 0, hx: 0, hz: -1, len: 0 });
             const c = cars[n++];
@@ -47,4 +48,4 @@ for (let f = 0; f < FRAMES; f++) {
 }
 const per = (performance.now() - t0) / FRAMES;
 console.log(`server tick (node): ${(tickMs / ticks).toFixed(3)} ms with ${tr.cars.size} cars in town`);
-console.log(`client frame: ${ids.length} cars known, ${(per * 1000).toFixed(0)} µs per frame (poses for drawing + exact places + 20 animals)${sink === 1 ? '' : ''}`);
+console.log(`client frame: ${ids.length} cars known, ${(per * 1000).toFixed(0)} µs per frame (poses and lights for drawing + exact places + 20 animals)${sink === 1 ? '' : ''}`);

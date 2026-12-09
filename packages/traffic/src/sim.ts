@@ -9,8 +9,9 @@
 //
 // Cars exist only on active tiles (within ACTIVE tiles of a player) and appear where nobody can
 // see them appear.
-import { type Graph, type Path, tileKey, keyTx, keyTy, len2 } from './graph.ts';
-import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS } from './motion.ts';
+import { type Graph, type Path, tileKey, keyTx, keyTy, len2, densityOf } from './graph.ts';
+import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
+import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 
 /** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s). */
 export type Spot = { id: number; x: number; z: number; vx: number; vz: number };
@@ -22,13 +23,15 @@ export type CarBatch = { client: number; list: CarSeg[]; gone: number[] };
 /** Tiles within this many tiles of a player have traffic; clients see INTEREST tiles around them. */
 export const ACTIVE = 2;
 export const INTEREST = 1;
-/** Cars per kilometre of lane (stage 1: the same everywhere, at all hours). */
-export const DENSITY = 3;
 export const MAX_CARS = 400;
-/** New cars appear at least this far from every player (m), or this far at a road's dead end. */
+/** New cars appear at least this far from every player (m), or this far at a dead end or a garage. */
 export const SPAWN_HIDDEN = 120;
 export const SOURCE_HIDDEN = 50;
 const SPAWNS_PER_TICK = 4;
+/** More cars than THIN_OVER × the target: up to THIN_PER_TICK of those farther than THIN_HIDDEN (m) from every player leave. */
+const THIN_OVER = 1.2;
+const THIN_PER_TICK = 2;
+const THIN_HIDDEN = 200;
 
 export const ACCEL = 2.0;        // m/s², pulling away
 export const EASE = 1.2;         // m/s², slowing down for a lower limit ahead
@@ -144,6 +147,10 @@ export class Traffic {
   private routeN: number = 0;
   /** false: no new cars appear (tests that place their own) */
   spawning: boolean = true;
+  /** 0..1: how busy the roads are now (from Swedish local time); `fixedBusy` >= 0 overrides it (tests) */
+  busy: number = 1;
+  fixedBusy: number = -1;
+  private local: LocalTime = { h: 0, weekend: false };
   /** segments issued since the start (for measurements) */
   issued: number = 0;
 
@@ -163,6 +170,7 @@ export class Traffic {
     this.now = t;
     this.people = players;
     this.props = props;
+    this.busy = this.fixedBusy >= 0 ? this.fixedBusy : trafficFactor(swedishTime(t, this.local).h, this.local.weekend);
     const active: Set<number> = new Set<number>();
     for (const p of players) {
       const k = tileKey(p.x, p.z);
@@ -425,17 +433,40 @@ export class Traffic {
     const count: Map<number, number> = new Map<number, number>();
     for (const c of this.cars.values()) count.set(c.tile, (count.get(c.tile) ?? 0) + 1);
     const P = this.g.paths;
+    // cars per tile: lane length by road class (graph tileLoad) times how busy it is now (the
+    // fraction of a car rounds up on some tiles and down on others, so the town as a whole gets
+    // the right number even when every tile wants less than one)
+    const targets: Map<number, number> = new Map<number, number>();
+    let total = 0;
+    for (const key of active) {
+      const want = (this.g.tileLoad.get(key) ?? 0) * this.busy;
+      const target = Math.floor(want) + (want - Math.floor(want) > (mix(key, 7) % 1000) / 1000 ? 1 : 0);
+      targets.set(key, target);
+      total += target;
+    }
+    // traffic thinning out (evening): a few cars far from everyone leave
+    if (this.cars.size > total * THIN_OVER + 1) {
+      const leave: number[] = [];
+      for (const c of this.cars.values()) {
+        if (leave.length >= THIN_PER_TICK) break;
+        let far = true;
+        for (const p of players) if (len2(p.x - c.x, p.z - c.z) < THIN_HIDDEN) far = false;
+        if (far) leave.push(c.id);
+      }
+      for (const id of leave) this.cars.delete(id);
+    }
     let made = 0;
     for (const key of active) {
-      if (made >= SPAWNS_PER_TICK || this.cars.size >= MAX_CARS) return;
-      const target = Math.round(((this.g.tileLength.get(key) ?? 0) / 1000) * DENSITY);
-      if ((count.get(key) ?? 0) >= target) continue;
+      if (made >= SPAWNS_PER_TICK || this.cars.size >= MAX_CARS || this.cars.size >= total) return;
+      if ((count.get(key) ?? 0) >= (targets.get(key) ?? 0)) continue;
       const lanes = this.g.tileLanes.get(key);
       if (lanes === undefined) continue;
       const lane = lanes[Math.floor(this.random() * lanes.length) % lanes.length];
       const path = P[lane];
       if (path.len < 12) continue;
-      const source = this.g.nodeDeg[path.start] == 1;
+      if (this.random() * densityOf(5) > densityOf(path.rank)) continue; // busier roads get more of the new cars
+      // a car comes out of a side road's dead end, or out of a driveway or car park (a garage)
+      const source = this.g.nodeDeg[path.start] == 1 || (this.g.nodeGarage[path.start] && this.random() < 0.5);
       const s = source ? 3 : 5 + this.random() * (path.len - 10);
       pointOn(this.g, lane, s, this.pt);
       const hidden = source ? SOURCE_HIDDEN : SPAWN_HIDDEN;
@@ -445,6 +476,8 @@ export class Traffic {
       const others = this.laneCars.get(lane);
       let free = true;
       if (others !== undefined) for (const o of others) if (Math.abs(o.cur.s - s) < 20) free = false;
+      // pulling out from a standstill: not in front of a car coming along
+      if (source) for (const o of this.cars.values()) if (len2(o.x - this.pt.x, o.z - this.pt.z) < 40) free = false;
       if (!free) continue;
       const id = this.nextId;
       this.nextId = this.nextId >= 16777215 ? 1 : this.nextId + 1;

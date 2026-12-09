@@ -18,11 +18,11 @@ export function test_route_hash_is_the_clients() {
 export function test_simulation_matches_typescript() {
   // the same 90 s run as `node -e gridSummary()`: graph hash, cars, segments, paths, positions
   const s = gridSummary();
-  assertEq(s[0], 1911738051);
-  assertEq(s[1], 112);
-  assertEq(s[2], 4246);
-  assertEq(s[3], 22297);
-  assertEq(s[4], 6175986);
+  assertEq(s[0], 1973406570);
+  assertEq(s[1], 32);
+  assertEq(s[2], 988);
+  assertEq(s[3], 7615);
+  assertEq(s[4], 1756706);
 }
 
 export async function test_real_town_traffic() {

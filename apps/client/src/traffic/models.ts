@@ -7,7 +7,12 @@ import { BufferGeometry, Color } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { MODELS, COLOURS, carLength } from '@elmhood/traffic';
 
-export type CarModel = { body: BufferGeometry; trim: BufferGeometry; len: number; width: number; height: number };
+/** A car type: painted body, trim (glass, tyres, lights) and the lamps that light up: brake lights and each side's indicators. */
+export type CarModel = {
+    body: BufferGeometry; trim: BufferGeometry;
+    brake: BufferGeometry; left: BufferGeometry; right: BufferGeometry;
+    len: number; width: number; height: number;
+};
 
 type Shape = {
     len: number; width: number;
@@ -39,6 +44,8 @@ const RIM = new Color('#9aa0a4');
 const BUMPER = new Color('#3a3b3d');
 const HEAD = new Color('#fff6d6');
 const TAIL = new Color('#c0201a');
+const BRAKE_LIT = new Color('#ff2a1a');
+const AMBER = new Color('#ffa21a');
 
 /** An axis-aligned box. */
 function box(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color, bottom = false) {
@@ -106,7 +113,17 @@ function build(s: Shape): CarModel {
     // wheels
     const wr = s.sill + 0.02, ww = 0.24, ax = L * 0.33;
     for (const sx of [-1, 1]) for (const az of [-ax, ax]) wheel(trim, sx * (hx - ww / 2 + 0.03), az, wr, ww);
-    return { body: body.geometry(), trim: trim.geometry(), len: L, width: W, height: s.roof };
+    // lamps, just proud of the lights they light: brake lights over the tail lights, indicators at
+    // the four corners
+    const brake = new MeshBuilder(), left = new MeshBuilder(), right = new MeshBuilder();
+    for (const sx of [-1, 1]) {
+        box(brake, sx * hx * 0.7 - 0.15, sx * hx * 0.7 + 0.15, s.belt - 0.25, s.belt - 0.07, r - 0.04, r - 0.02, BRAKE_LIT);
+        const side = sx < 0 ? left : right;
+        const x0 = sx < 0 ? -hx - 0.01 : hx - 0.12, x1 = sx < 0 ? -hx + 0.12 : hx + 0.01;
+        box(side, x0, x1, s.belt - 0.2, s.belt - 0.1, f + 0.02, f + 0.12, AMBER);
+        box(side, x0, x1, s.belt - 0.2, s.belt - 0.1, r - 0.12, r - 0.02, AMBER);
+    }
+    return { body: body.geometry(), trim: trim.geometry(), brake: brake.geometry(), left: left.geometry(), right: right.geometry(), len: L, width: W, height: s.roof };
 }
 
 let models: CarModel[] | null = null;

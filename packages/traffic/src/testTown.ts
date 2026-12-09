@@ -31,9 +31,17 @@ export function gridRoads(n: number, step: number, x0: number, z0: number): Road
   return { nodes, edges };
 }
 
-/** 90 s of traffic on an 8 × 8 grid around two players: [graph hash, cars, segments issued, sum of path indices, sum of positions in mm]. */
+/** 90 s of traffic on an 8 × 8 grid with three driveways, at 09:00 on a Friday, around two players: [graph hash, cars, segments issued, sum of path indices, sum of positions in mm]. */
 export function gridSummary(): number[] {
-  const g = buildGraph(gridRoads(8, 110, -400, 400));
+  const roads = gridRoads(8, 110, -400, 400);
+  // three driveways: cars come out of them and some trips end there
+  const ways: number[][] = [[2, 3], [5, 1], [4, 6]];
+  for (const w of ways) {
+    const x = -400 + w[0] * 110, z = 400 - w[1] * 110;
+    roads.nodes.push({ id: `g${w[0]}_${w[1]}`, x: x + 12, z: z + 12 });
+    roads.edges.push({ id: `drive${w[0]}_${w[1]}`, from: nid(w[0], w[1]), to: `g${w[0]}_${w[1]}`, kind: "service", drivable: true, lanes: 1, oneway: false, maxspeed: 20, width: 4, pts: [[x, z], [x + 12, z + 12]] });
+  }
+  const g = buildGraph(roads);
   const tr = new Traffic(g, 99);
   const players: Spot[] = [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }, { id: 2, x: 150, z: -60, vx: 1.2, vz: 0 }];
   // player 2 stands in a street (x = 150), and a ball lies in another: cars stop for both

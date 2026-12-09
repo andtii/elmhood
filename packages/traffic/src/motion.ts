@@ -41,15 +41,15 @@ export function pick(g: Graph, lane: number, seed: number, step: number): number
   const p = g.paths[lane];
   const n = p.next.length;
   if (n == 0) return -1;
-  if (n == 1) return p.next[0];
-  let total = 0;
+  if (n == 1 && p.end == 0) return p.next[0];
+  let total = p.end;
   for (const w of p.weight) total += w;
   let r = (mix(seed, step) % 10007) / 10007 * total;
   for (let i = 0; i < n; i++) {
     r -= p.weight[i];
     if (r < 0) return p.next[i];
   }
-  return p.next[n - 1];
+  return p.end > 0 ? -1 : p.next[n - 1]; // the rest is the weight of turning in at a garage
 }
 
 /** Where a car is on its route: path, step, metres along it, and the path before (-1 unknown). */

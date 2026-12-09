@@ -31,6 +31,7 @@ export type Path = {
   speed: number;      // m/s: the speed limit, or the comfortable curve speed on a connector
   next: number[];     // paths that may follow (empty: the trip ends here)
   weight: number[];   // route-choice weight of each `next`
+  end: number;        // lanes: route-choice weight of ending the trip here (a garage); 0: never
   conflicts: number[]; // connectors: other connectors at the same junction a car must not meet
   tile: number;       // tile key of the midpoint (tileKey)
 };
@@ -42,12 +43,16 @@ export type Graph = {
   nodeDeg: number[];
   /** nodes with a zebra crossing (control: crossing) */
   nodeCross: boolean[];
+  /** nodes where a driveway or car park (a drivable service road) joins: cars come out and turn in there */
+  nodeGarage: boolean[];
   /** the road edge id (roads.gen.json) of each lane's `edge` */
   edgeIds: string[];
   /** lanes (not connectors) by tile key of their midpoint */
   tileLanes: Map<number, number[]>;
   /** lane length (m) by tile key, for the density target */
   tileLength: Map<number, number>;
+  /** lane length × cars per metre for its road class, by tile key: the density target at full traffic */
+  tileLoad: Map<number, number>;
   /** a short number both sides compare to be sure they built the same graph */
   hash: number;
 };
@@ -61,6 +66,14 @@ const RANK: Map<string, number> = new Map<string, number>([
 type E = { from: number; to: number; e: RoadsEdge; rank: number };
 
 export const TILE = 250;
+
+/** Route weight of a trip ending at a garage it passes (straight on weighs 6 × (1 + road class)). */
+export const GARAGE_END = 2;
+
+/** Cars per kilometre of lane at the busiest hour, by road class (RANK). */
+export function densityOf(rank: number): number {
+  return rank >= 5 ? 8 : rank == 4 ? 6 : rank == 3 ? 4 : rank == 2 ? 2.5 : rank == 1 ? 1.5 : 0.5;
+}
 
 /** One number per tile (tiles -64..63 each way). */
 export function tileKey(x: number, z: number): number {
@@ -162,7 +175,7 @@ function newPath(conn: boolean, node: number, start: number, edge: number, rank:
   const cum = cumulative(xs, zs);
   const len = cum[cum.length - 1];
   const mid = Math.floor(xs.length / 2);
-  return { conn, node, start, edge, rank, round: false, from: -1, turn: 0, hx: 0, hz: 0, xs, zs, cum, len, speed, next: [], weight: [], conflicts: [], tile: tileKey(xs[mid], zs[mid]) };
+  return { conn, node, start, edge, rank, round: false, from: -1, turn: 0, hx: 0, hz: 0, xs, zs, cum, len, speed, next: [], weight: [], end: 0, conflicts: [], tile: tileKey(xs[mid], zs[mid]) };
 }
 
 /** Builds the lane graph. Deterministic: the same roads give the same paths in the same order. */
@@ -174,6 +187,15 @@ export function buildGraph(roads: RoadsJson): Graph {
     nodeIndex.set(n.id, nodeX.length);
     nodeX.push(n.x); nodeZ.push(n.z); nodeDeg.push(0); nodeWidth.push(0);
     nodeCross.push(n.control == "crossing");
+  }
+  // driveways and car parks: drivable service roads (not driven themselves)
+  const service: number[] = [];
+  for (let i = 0; i < nodeX.length; i++) service.push(0);
+  for (const e of roads.edges) {
+    if (e.kind != "service" || !e.drivable) continue;
+    const a = nodeIndex.get(e.from), b = nodeIndex.get(e.to);
+    if (a !== undefined) service[a]++;
+    if (b !== undefined) service[b]++;
   }
   const edges: E[] = [];
   for (const e of roads.edges) {
@@ -298,18 +320,23 @@ export function buildGraph(roads: RoadsJson): Graph {
 
   const tileLanes: Map<number, number[]> = new Map<number, number[]>();
   const tileLength: Map<number, number> = new Map<number, number>();
+  const tileLoad: Map<number, number> = new Map<number, number>();
+  const nodeGarage: boolean[] = [];
+  for (let i = 0; i < nodeX.length; i++) nodeGarage.push(service[i] > 0 && nodeDeg[i] >= 2);
+  for (let i = 0; i < nLanes; i++) if (nodeGarage[paths[i].node] && paths[i].next.length > 0) paths[i].end = GARAGE_END;
   let h = paths.length;
   for (let i = 0; i < paths.length; i++) {
     const p = paths[i];
-    h = (h * 31 + Math.round(p.len * 100) + p.next.length * 7 + p.conflicts.length) % 2147483647;
+    h = (h * 31 + Math.round(p.len * 100) + p.next.length * 7 + p.conflicts.length + p.end * 3) % 2147483647;
     if (i >= nLanes) continue;
     const list = tileLanes.get(p.tile);
     if (list === undefined) tileLanes.set(p.tile, [i]); else list.push(i);
     tileLength.set(p.tile, (tileLength.get(p.tile) ?? 0) + p.len);
+    tileLoad.set(p.tile, (tileLoad.get(p.tile) ?? 0) + p.len * densityOf(p.rank) / 1000);
   }
   const edgeIds: string[] = [];
   for (const E of edges) edgeIds.push(E.e.id);
-  return { paths, nodeX, nodeZ, nodeDeg, nodeCross, edgeIds, tileLanes, tileLength, hash: h };
+  return { paths, nodeX, nodeZ, nodeDeg, nodeCross, nodeGarage, edgeIds, tileLanes, tileLength, tileLoad, hash: h };
 }
 
 function prevLaneOf(paths: Path[], conn: number, lanesIn: number[]): number {

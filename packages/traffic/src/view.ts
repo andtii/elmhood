@@ -2,13 +2,20 @@
 // the car at any moment (docs/design/traffic.md "Client"). Pure and allocation-free per call, so
 // the drawing and the colliders can ask every frame and every physics tick.
 import type { Graph } from './graph.ts';
-import { type CarSeg, type Cursor, type Travel, type XZ, travel, walk, pointAlong, carLength } from './motion.ts';
+import { type CarSeg, type Cursor, type Travel, type XZ, travel, walk, pointAlong, carLength, pick } from './motion.ts';
 
 /** Corrections smaller than this (m) are blended in over BLEND_MS; bigger ones snap. */
 export const BLEND_MAX = 3;
 export const BLEND_MS = 300;
 /** Half the wheelbase-ish distance used to aim the car along its path (m). */
 const AXLE = 1.3;
+
+/** Light bits from CarView.signals. */
+export const BRAKE = 1;
+export const LEFT = 2;
+export const RIGHT = 4;
+/** Indicators go on this far (m) before a turn. */
+export const INDICATE_AHEAD = 35;
 
 type ViewCar = {
   seg: CarSeg;
@@ -83,6 +90,29 @@ export class CarView {
       else { out.x += c.ex; out.z += c.ez; }
     }
     return true;
+  }
+
+  /**
+   * Car `id`'s lights as of its last `exact`/`pose` call: BRAKE while it slows down or stands,
+   * LEFT or RIGHT from INDICATE_AHEAD metres before a turn until it has turned. From the segment
+   * and the route alone, so every client shows the same.
+   */
+  signals(id: number, v: number): number {
+    const c = this.cars.get(id);
+    if (c === undefined) return 0;
+    const P = this.g.paths, s = c.seg;
+    let out = 0;
+    if (v < 0.1 || (s.a < 0 && v > s.vt + 0.01)) out |= BRAKE;
+    let turn = 0;
+    const here = P[c.cur.lane];
+    if (here.conn) turn = here.turn;
+    else if (here.len - c.cur.s < INDICATE_AHEAD && !c.cur.ended) {
+      const nx = pick(this.g, c.cur.lane, s.id, c.cur.step);
+      if (nx >= 0) turn = P[nx].turn;
+    }
+    if (turn < 0) out |= LEFT;
+    else if (turn > 0) out |= RIGHT;
+    return out;
   }
 
   clear() { this.cars.clear(); }

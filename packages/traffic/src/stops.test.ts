@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { buildGraph, type RoadsJson, type Graph } from './graph.ts';
 import { pick } from './motion.ts';
 import { Traffic, STOP_GAP, CREEP, PROP_WAIT, type Spot, type Thing } from './sim.ts';
+import { CarView, BRAKE, LEFT, RIGHT, type CarPose } from './view.ts';
+import type { CarSeg } from './motion.ts';
 
 const T0 = 1.8e12;
 const TICK = 100;
@@ -272,4 +274,30 @@ test('a roundabout: cars on the ring go first, though they come from the left', 
     }
   });
   assert.deepEqual(order, [a, b], 'the ring car first, then the one coming in');
+});
+
+test('lights: indicators from 35 m before a turn until it is done, brake lights while slowing or standing', () => {
+  const roads = crossroads();
+  const g = buildGraph(roads);
+  const lane = laneFrom(g, roads, 's');
+  const turning = (turn: number) => {
+    for (let id = CAR; ; id++) if (g.paths[pick(g, lane, id, 0)].turn == turn) return id;
+  };
+  const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
+  const lights = (id: number, a: number, vt: number, t: number) => {
+    const view = new CarView(g);
+    const seg: CarSeg = { id, t: T0, lane, step: 0, s: g.paths[lane].len - 60, v: 10, a, vt, kind: 16 };
+    view.apply([seg], [], T0);
+    view.exact(id, t, pose);
+    return view.signals(id, pose.v);
+  };
+  const left = turning(-1), right = turning(1), straight = turning(0);
+  assert.equal(lights(left, 0, 10, T0), 0, '60 m before the junction: nothing yet');
+  assert.equal(lights(left, 0, 10, T0 + 3000), LEFT, '30 m before a left turn');
+  assert.equal(lights(right, 0, 10, T0 + 3000), RIGHT);
+  assert.equal(lights(straight, 0, 10, T0 + 3000), 0, 'straight on: no indicator');
+  assert.equal(lights(left, 0, 10, T0 + 6300), LEFT, 'while turning');
+  assert.equal(lights(straight, -2, 0, T0 + 1000), BRAKE, 'slowing down');
+  assert.equal(lights(straight, -2, 0, T0 + 20000), BRAKE, 'standing');
+  assert.equal(lights(straight, -2, 5, T0 + 20000), 0, 'slowed to its new speed: brakes off');
 });
