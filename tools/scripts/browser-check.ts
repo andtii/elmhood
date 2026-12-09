@@ -185,9 +185,17 @@ async function enter(p: P, at: XZ, yaw: number) {
         if (!r.ok && Date.now() > next) { next += 10000; log(`${p.name} waiting to spawn: ${JSON.stringify(r)}`); }
         return r.ok;
     }, 500);
-    // let it settle on the ground (a few physics ticks)
-    const ticks = await probe(p, (e) => e.physics().ticks);
-    await until(`${p.name}'s physics to tick`, 60000, () => probe(p, (e, n) => e.physics().ticks > (n as number) + 30, ticks));
+    // the tiles around stream in for a while, with long frames: wait until the tiles loaded and
+    // the physics bodies have stayed the same for 4 s, and the physics has ticked on
+    let last = '', same = 0, ticks0 = -1;
+    await until(`${p.name}'s scene to settle`, 120000, async () => {
+        const r = await probe(p, (e) => [e.state().tilesLoaded, e.physics().bodies, e.physics().ticks]);
+        const now = `${r[0]}/${r[1]}`;
+        same = now === last ? same + 1 : 0;
+        last = now;
+        if (same === 0) ticks0 = r[2];
+        return same >= 4 && r[2] > ticks0 + 30;
+    }, 1000);
 }
 
 /** Hold W until the player stops (no progress for 1.5 s after moving) or `ms` pass; the track. */
@@ -262,7 +270,7 @@ async function picture(p: P, png = false): Promise<{ spread: number; colours: nu
             done(out);
         });
     }), png);
-    return Promise.race([r, sleep(30000 * SLOW).then(() => { throw new Error(`${p.name}: no frame to read in ${30 * SLOW} s`); })]);
+    return Promise.race([r, sleep(60000 * SLOW).then(() => { throw new Error(`${p.name}: no frame to read in ${60 * SLOW} s`); })]);
 }
 
 // ---------------------------------------------------------------- checks
@@ -277,8 +285,7 @@ async function checkLoad(a: P, at: Run) {
         const c = document.querySelector('canvas');
         return !!c && !!(c.getContext('webgl2') ?? c.getContext('webgl'));
     });
-    // a few seconds for the scene to stream in, then the picture and the frame time
-    await sleep(3000);
+    // the picture and the frame time, once the scene has settled (enter)
     const pic = await picture(a);
     const ft = await frameTimes(a, 3000);
     const s = await probe(a, (e) => ({ ...e.state(), physics: e.physics() }));
