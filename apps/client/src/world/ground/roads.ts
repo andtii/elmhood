@@ -61,7 +61,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         drive.push({ r, i: drive.length, way: r.edge.split(':')[0], kerb, pave, cls, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), o: a });
     }
     const nDrive = drive.length;
-    const parking = t.areas.filter((a) => a.kind === 'parking');
+    // car parks and the bus terminal's apron (pipeline area-fixes.ts): asphalt, kerbed
+    const parking = t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station');
     const compat = (a: number, b: number) => {
         if (a >= nDrive || b >= nDrive) return true;
         const p = drive[a], q = drive[b];

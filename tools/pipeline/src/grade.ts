@@ -14,6 +14,8 @@ const BRIDGE_CLEAR = 7.3;   // road surface above rail ground where a bridge cro
 const ROAD_DEPTH = 5.8;     // road surface below rail ground in a road tunnel (4.7 m clearance + roof)
 const PATH_DEPTH = 3.9;     // ... in a foot / cycle tunnel (3 m clearance + roof)
 const MIN_BRIDGE = 0.4;     // bridge deck at least this above ground
+const ROAD_UNDER = 5.7;     // road surface above a street passing under it (4.7 m clear + deck)
+const PATH_UNDER = 4.0;     // ... above a foot / cycle path passing under it (3 m clear + deck)
 
 export type Grade = { pts: XZ[]; h: number[]; ground: number[] };
 
@@ -139,6 +141,25 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
         if (x === null) continue;
         const q: XZ = [P[k][0] + (P[k + 1][0] - P[k][0]) * x, P[k][1] + (P[k + 1][1] - P[k][1]) * x];
         T.push({ s: S[k] + (S[k + 1] - S[k]) * x, h: dem.height(q[0], q[1]) + BRIDGE_CLEAR });
+      }
+    }
+    // streets and paths passing under a bridge keep their clearance (Knutsgatan under Hallandsvägen)
+    if (kind === 'bridge') for (let k = 0; k + 1 < N; k++) {
+      if (!isCore[k] && !isCore[k + 1]) continue;
+      const [p, q] = [P[k], P[k + 1]];
+      for (let j = 0; j < edges.length; j++) {
+        const o = edges[j];
+        if (used.has(j) || type(o) || o.kind === 'steps' || (o.layer ?? 0) > 0) continue;
+        const d = dens[j];
+        for (let m = 0; m + 1 < d.length; m++) {
+          const a = d[m], b = d[m + 1];
+          if (Math.max(a[0], b[0]) < Math.min(p[0], q[0]) || Math.min(a[0], b[0]) > Math.max(p[0], q[0])
+            || Math.max(a[1], b[1]) < Math.min(p[1], q[1]) || Math.min(a[1], b[1]) > Math.max(p[1], q[1])) continue;
+          const x = intersect(p, q, a, b);
+          if (x === null) continue;
+          const c: XZ = [p[0] + (q[0] - p[0]) * x, p[1] + (q[1] - p[1]) * x];
+          T.push({ s: S[k] + (S[k + 1] - S[k]) * x, h: dem.height(c[0], c[1]) + (o.drivable ? ROAD_UNDER : PATH_UNDER) });
+        }
       }
     }
     const g0 = G[0] + LIFT, g1 = G[N - 1] + LIFT, L = S[N - 1];

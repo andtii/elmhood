@@ -8,6 +8,8 @@ import { tileId, parseTileId, tileBounds, tileOfWorld, StreetGround, type TileCo
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
+import { withGroundFixes } from './ground-fixes.ts';
+import { AREA_FIXES } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
@@ -37,7 +39,7 @@ if (all) {
 } else tiles.push(...args.map(parseTileId));
 
 const osm = loadOsm(f.lonLatToWorld);
-const dem = await loadDem(grid);
+const dem = withGroundFixes(await loadDem(grid));
 const osmStamp = (JSON.parse(readFileSync(join(RAW, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
 // Railway track graph + smoothed rail profile (rail.ts); also grades the terrain along the bed.
@@ -224,6 +226,14 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     const ring = clipPolygon(fr.ring, b);
     if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', road: fr.road, ...(fr.level !== 'pavement' ? { level: fr.level } : {}), ring });
   }
+  // surfaces OSM lacks as areas (area-fixes.ts): the bus terminal's apron and islands
+  const fixHere = AREA_FIXES.filter((f) => bboxHits(f.ring, b, 0));
+  for (const f of fixHere) {
+    const ring = clipPolygon(f.ring, b);
+    if (ring.length < 3) continue;
+    const holes = (f.holes ?? []).map((h) => clipPolygon(h, b)).filter((h) => h.length > 2);
+    areas.push({ id: f.id, kind: f.kind, ring, ...(holes.length ? { holes } : {}) });
+  }
   // railway platforms as raised areas
   for (const a of osm.areas) if (a.tags.railway === 'platform' && bboxHits(a.outer, b, 0)) {
     const ring = clipPolygon(cleanRing(a.outer), b);
@@ -273,7 +283,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       if (!pointInRing(p, area.outer) || area.holes.some((h) => pointInRing(p, h))) continue;
       if (landHere.some((o) => o.kind !== kind && o.kind !== 'residential' && o.kind !== 'grass' && pointInRing(p, o.area.outer))) continue;
       if (nearBuilding(p, buildings, 4) || nearRoad(p, roads, 3.5) || railNet.distance(p[0], p[1]) < 7) continue;
-      if (frontHere.some((fr) => pointInRing(p, fr.ring))) continue;
+      if (frontHere.some((fr) => pointInRing(p, fr.ring)) || fixHere.some((f) => pointInRing(p, f.ring))) continue;
       if (!ground.ok(p[0], p[1])) { m.scatter.dropped++; continue; }
       trees.push([p[0], p[1], scale, park ? 'p' : 'g']);
     }

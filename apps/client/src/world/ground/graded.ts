@@ -64,7 +64,7 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
                 if (s.s < next) continue;
                 if (s.h - s.g < 2.6 || nearRail(s.p, 2.8)) continue;
                 pier(b, s, w + PARAPET_W - 0.4, s.g - 0.3, s.h - DECK);
-                next = s.s + 22;
+                next = s.s + 12; // bents about 12 m apart (Street View, Knutsgatan)
             }
             continue;
         }
@@ -239,9 +239,28 @@ function guardRail(b: SurfaceBuilder, st: Station[], off: number) {
 }
 
 function pier(b: SurfaceBuilder, s: Station, half: number, y0: number, y1: number) {
-    // a wall pier across the deck, slightly narrower than the deck, with a cap
-    box(b, s.p, s.t, s.n, 0.9, half * 2, y0, y1 - 0.4, C.concrete, SURF.granite, true);
-    box(b, s.p, s.t, s.n, 1.3, half * 2 + 0.6, y1 - 0.4, y1, C.concrete, SURF.granite, true);
+    // a bent of round concrete columns under a cross-beam (Street View: Hallandsvägen over
+    // Knutsgatan): two columns under a deck up to ~8 m wide, three under a wider one
+    const n = half * 2 > 8.5 ? 3 : 2, inset = Math.min(1.4, half * 0.35);
+    for (let k = 0; k < n; k++) {
+        const o = -half + inset + ((half - inset) * 2 * k) / (n - 1);
+        column(b, [s.p[0] + s.n[0] * o, s.p[1] + s.n[1] * o], 0.42, y0, y1 - 0.55, C.concrete);
+    }
+    box(b, s.p, s.t, s.n, 1.0, half * 2 + 0.3, y1 - 0.55, y1, C.concrete, SURF.granite, true);
+}
+
+/** Round column (16 sides) from y0 to y1, solid. */
+function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: number, col: Tint) {
+    const N = 16;
+    const ring = (y: number) => Array.from({ length: N }, (_, k) => {
+        const a = (k / N) * Math.PI * 2, nx = Math.cos(a), nz = Math.sin(a);
+        return b.v(c[0] + nx * r, y, c[1] + nz * r, nx, 0, nz, col, k / N * 2.6, y, SURF.granite, 0.6);
+    });
+    const lo = ring(y0), hi = ring(y1);
+    for (let k = 0; k < N; k++) {
+        const j = (k + 1) % N, a = ((k + 0.5) / N) * Math.PI * 2;
+        quadToward(b, lo[k], lo[j], hi[j], hi[k], Math.cos(a), 0, Math.sin(a), true);
+    }
 }
 
 function headwall(b: SurfaceBuilder, s: Station, dirSign: number, half: number, y0: number, y1: number) {
