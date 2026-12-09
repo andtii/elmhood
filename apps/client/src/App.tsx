@@ -44,6 +44,8 @@ import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
 import { HallHud } from './hall/HallHud.tsx';
+import { Billboard } from './events/Billboard.tsx';
+import { EventsView } from './events/EventsView.tsx';
 import { Corner } from './hud/Corner.tsx';
 import { Dock } from './hud/Dock.tsx';
 import { Menu } from './hud/Menu.tsx';
@@ -128,6 +130,7 @@ const Hud = component(() => () => (
         <EmoteWheel />
         <VoicePanel />
         <HallHud />
+        <EventsView />
         <TownMap />
         <Hints />
         <PhotoExit />
@@ -153,6 +156,7 @@ export const App = component((ctx) => {
                         <MoverBodies />
                         <CarColliders />
                         <Props />
+                        <Billboard />
                         <Player />
                     </Physics>
                     <RemotePlayers />

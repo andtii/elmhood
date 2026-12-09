@@ -35,6 +35,8 @@ import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
 import { besideSpot, landingSpot } from '../map/landing.ts';
 import { openPanel } from '../hud/panels.ts';
+import { eventsUi } from '../events/store.ts';
+import { eventsKey } from '../events/actions.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -52,7 +54,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -175,8 +177,10 @@ export const Player = component((ctx) => {
 
         // gamepad Back opens and closes the town map (M and the button: map/Map.tsx)
         if (input.justPressed('map')) mapToggle.fn?.();
-        // the counting seeker stands still with eyes closed; nobody walks while the map is open
-        const frozen = counting() || mapState.open;
+        // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
+        if (input.justPressed('events')) eventsKey();
+        // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
+        const frozen = counting() || mapState.open || eventsUi.open;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;

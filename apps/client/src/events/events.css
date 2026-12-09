@@ -1,0 +1,102 @@
+/* The billboard's prompt (HUD zone E) and its full-screen events view (EventsView.tsx). Kuller
+   colours: skymning #2E3A5C, falurött #C9503A, smörgul #F2C14E, björkvit #F6EFE4; the view is the
+   LED screen's night blue. No backdrop blur and one clip-path animation: cheap on a phone. */
+
+.ev-prompt { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); pointer-events: auto; animation: ev-prompt-in 0.25s ease-out; }
+.ev-prompt.chip { background: #F2C14E; color: #2E3A5C; padding: 0 14px; }
+.ev-prompt.chip:hover { background: #f6cf6c; }
+.ev-prompt.chip kbd { background: #2E3A5C1f; }
+.ev-prompt.touch { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #F2C14E; color: #2E3A5C; font: 700 16px Nunito, system-ui, sans-serif; box-shadow: 0 6px 18px #0004; white-space: nowrap; }
+@keyframes ev-prompt-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+.ev-view {
+  position: fixed; inset: 0; z-index: 50; pointer-events: auto; display: flex; flex-direction: column;
+  color: #F6EFE4; text-shadow: none; font: 15px Nunito, system-ui, sans-serif;
+  background: radial-gradient(120% 90% at 50% 0%, #22346b 0%, #111a36 55%, #0b1128 100%);
+  padding: calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+  animation: ev-zoom 0.52s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  -webkit-user-select: text; user-select: text; touch-action: pan-y;
+}
+/* the LED wall's pixels, faintly */
+.ev-view::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.35;
+  background-image: radial-gradient(circle at 1px 1px, #ffffff14 1px, transparent 1.4px); background-size: 4px 4px; }
+.ev-view > * { position: relative; }
+@keyframes ev-zoom {
+  0% { clip-path: inset(var(--t) var(--r) var(--b) var(--l) round 10px); filter: brightness(1.6); }
+  60% { filter: brightness(1.05); }
+  100% { clip-path: inset(0 0 0 0 round 0); filter: none; }
+}
+.ev-view.closing { animation: ev-unzoom 0.26s ease-in both; }
+@keyframes ev-unzoom { to { clip-path: inset(var(--t) var(--r) var(--b) var(--l) round 10px); opacity: 0.4; } }
+.ev-view:not(.from-screen).closing { animation: ev-fade-out 0.26s ease-in both; }
+@keyframes ev-fade-out { to { opacity: 0; transform: scale(0.97); } }
+
+.ev-head { display: flex; align-items: flex-start; gap: 12px; animation: ev-rise 0.5s 0.12s both; }
+.ev-title { flex: 1; min-width: 0; }
+.ev-title small { color: #F2C14E; font: 700 12px Nunito, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; }
+.ev-title h1 { margin: 2px 0 2px; font: 600 clamp(26px, 4vw, 42px) Fredoka, Nunito, sans-serif; line-height: 1.05; }
+.ev-src { margin: 0; opacity: 0.75; font-size: 13px; }
+.ev-src.sample { color: #F2C14E; opacity: 1; }
+.ev-close { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: #F6EFE41a; color: inherit; font: inherit; cursor: pointer; }
+.ev-close:hover { background: #F6EFE42e; }
+.ev-close kbd { font: 700 12px Nunito, sans-serif; background: #F6EFE426; border-radius: 5px; padding: 2px 6px; }
+
+.ev-filters { display: flex; gap: 8px; margin: 14px 0 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; animation: ev-rise 0.5s 0.18s both; }
+.ev-filters::-webkit-scrollbar { display: none; }
+.ev-filters button { flex: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #F6EFE414; color: inherit; font: 700 14px Nunito, sans-serif; cursor: pointer; }
+.ev-filters button span { opacity: 0.6; font-weight: 600; }
+.ev-filters button.on { background: #F6EFE4; color: #1b2446; }
+.ev-filters button:disabled { opacity: 0.35; cursor: default; }
+.ev-filters button.cat { box-shadow: inset 0 0 0 2px var(--c); background: transparent; }
+.ev-filters button.cat.on { background: var(--c); color: #fff; }
+.ev-sep { flex: none; width: 1px; margin: 6px 4px; background: #F6EFE433; }
+
+.ev-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; }
+.ev-list { list-style: none; margin: 0; padding: 0 4px 12px 0; overflow-y: auto; overscroll-behavior: contain; }
+.ev-day h3 { margin: 0; padding: 10px 2px 6px; font: 600 16px Fredoka, Nunito, sans-serif; color: #F2C14E; }
+.ev-card { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 8px; padding: 8px 12px 8px 8px; border: 0; border-radius: 16px; background: #F6EFE40f; color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: inset 4px 0 0 var(--c);
+  animation: ev-rise 0.42s calc(0.2s + var(--i) * 0.035s) both; transition: background 0.15s, transform 0.15s; }
+.ev-card:hover { background: #F6EFE41c; }
+.ev-card.on { background: #F6EFE426; box-shadow: inset 4px 0 0 var(--c), 0 0 0 2px var(--c); }
+.ev-card:active { transform: scale(0.99); }
+.ev-date { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 54px; height: 60px; border-radius: 12px; background: var(--c); color: #fff; line-height: 1; }
+.ev-date small { font: 700 10px Nunito, sans-serif; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.9; }
+.ev-date b { font: 700 24px Fredoka, Nunito, sans-serif; margin: 2px 0; }
+.ev-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ev-card-text b { font: 600 17px Fredoka, Nunito, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-card-text small { opacity: 0.75; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-card-text em { font-style: normal; color: #7fe0a0; font-weight: 700; }
+.ev-card-ico { flex: none; font-size: 20px; }
+.ev-empty { padding: 30px 6px; opacity: 0.75; }
+
+.ev-detail { overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 20px; border-radius: 22px; background: linear-gradient(160deg, #F6EFE414, #F6EFE408); box-shadow: inset 0 3px 0 var(--c); animation: ev-rise 0.45s 0.22s both; }
+.ev-detail-top { display: flex; gap: 14px; align-items: center; }
+.ev-detail-top .ev-date { width: 74px; height: 84px; border-radius: 16px; }
+.ev-detail-top .ev-date b { font-size: 34px; }
+.ev-cat { margin: 0 0 4px; font: 700 13px Nunito, sans-serif; color: var(--c); filter: brightness(1.35); }
+.ev-detail h2 { margin: 0; font: 600 clamp(22px, 3vw, 32px) Fredoka, Nunito, sans-serif; line-height: 1.1; overflow-wrap: anywhere; }
+.ev-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 16px 0 12px; }
+.ev-facts dt { opacity: 0.6; font-weight: 700; }
+.ev-facts dd { margin: 0; }
+.ev-facts dd small { display: block; opacity: 0.7; }
+.ev-live { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; background: #3E9B62; color: #fff; font-size: 12px; font-weight: 800; }
+.ev-text { margin: 0 0 10px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.ev-note { margin: 10px 0; padding: 8px 12px; border-radius: 12px; background: #F2C14E1f; color: #F2C14E; font-size: 13px; }
+.ev-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 12px 18px; border-radius: 14px; background: #F2C14E; color: #2E3A5C; font: 800 15px Nunito, sans-serif; text-decoration: none; }
+.ev-link:hover { background: #f6cf6c; }
+.ev-back { margin: -6px 0 12px -6px; padding: 8px 10px; border: 0; border-radius: 10px; background: #F6EFE414; color: inherit; font: 700 14px Nunito, sans-serif; cursor: pointer; }
+
+.ev-foot { padding-top: 8px; font-size: 13px; text-align: center; }
+.ev-foot a { color: #F6EFE4b3; }
+
+@keyframes ev-rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* a narrow screen: the list, and an event on top of it */
+.ev-view.narrow .ev-body { grid-template-columns: minmax(0, 1fr); }
+.ev-view.narrow .ev-detail { position: absolute; inset: 0; background: #131d3d; animation: ev-sheet 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ev-view.narrow.reading .ev-list { visibility: hidden; }
+@keyframes ev-sheet { from { transform: translateX(30px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-view, .ev-view.closing, .ev-head, .ev-filters, .ev-card, .ev-detail, .ev-prompt { animation: none !important; }
+}

@@ -1,0 +1,157 @@
+// Upcoming events in Älmhult, published to clients as JSON on GET /events (see
+// packages/protocol/src/events.ts) for the event billboard on Stortorget.
+//
+// Source: an iCalendar feed (RFC 5545) named by EVENTS_ICS_URL in the environment or server/.env
+// (an https URL, or a file path for testing). The town's calendar is Älmhults kommun's
+// (almhult.se, run on Cruncho Events); a feed of it needs the kommun's go-ahead, so without one
+// the server serves a made-up sample (packages/protocol/src/eventSample.ts) that says so.
+//
+// The server reads the feed for every player together: every REFRESH_MS, and only while someone
+// has asked for /events in the last IDLE_MS (with nobody playing it makes no requests). Failures
+// wait RETRY_MS, doubling up to MAX_BACKOFF_MS; the last good list is served for KEEP_MS more,
+// then the sample.
+import { readFile, exists } from "velt/fs";
+import { delay } from "velt/time";
+import { TownEvent, EventBoard } from "./protocol";
+import { parseIcs, upcoming, CALENDAR_PAGE, CALENDAR_FROM } from "../../packages/protocol/src/events";
+import { sampleEvents } from "../../packages/protocol/src/eventSample";
+
+export const REFRESH_MS: number = 20 * 60000;
+export const IDLE_MS: number = 10 * 60000;
+export const RETRY_MS: number = 60000;
+export const MAX_BACKOFF_MS: number = 3600000;
+export const KEEP_MS: number = 6 * 3600000;
+const MAX_BYTES: i64 = 4000000;            // a calendar feed larger than this is refused
+
+let board: EventBoard = sampleBoard(0, "starting");
+let lastAsked: number = 0;
+
+/** The made-up events at `now`, with why they are shown. */
+export function sampleBoard(now: number, note: string): EventBoard {
+  return { source: "sample", now, updated: now, note, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: sampleEvents(now) };
+}
+
+/** The board for a client at `now`: past events dropped (the sample made afresh). */
+export function boardAt(b: EventBoard, now: number): EventBoard {
+  if (b.source == "sample") {
+    return sampleBoard(now, b.note);
+  }
+  const out = b.clone();
+  out.now = now;
+  out.events = upcoming(b.events, now);
+  return out;
+}
+
+/** The reply to GET /events, stamped with the server clock. Counts as a player asking. */
+export function currentEvents(): EventBoard {
+  const now = Date.now();
+  lastAsked = now;
+  return boardAt(board, now);
+}
+
+/** Wait after `fails` failures in a row: RETRY_MS, doubling, at most MAX_BACKOFF_MS. */
+export function backoff(fails: number): number {
+  let w = RETRY_MS;
+  for (let i = 0; i < fails; i++) {
+    w = w * 2;
+    if (w >= MAX_BACKOFF_MS) {
+      return MAX_BACKOFF_MS;
+    }
+  }
+  return w;
+}
+
+/** Read the feed now? Only when it is due and someone asked within IDLE_MS. */
+export function shouldFetch(now: number, due: number, asked: number): bool {
+  return now >= due && now - asked < IDLE_MS;
+}
+
+/** A fresh feed text -> the board (live), or an error when it has no events at all. */
+export function liveBoard(text: string, now: number): EventBoard {
+  if (text.indexOf("BEGIN:VCALENDAR") < 0) {
+    throw new Error("not an iCalendar feed");
+  }
+  const all = parseIcs(text);
+  return { source: "live", now, updated: now, note: `${all.length} events in the feed`, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: upcoming(all, now) };
+}
+
+/**
+ * After a failed read at `now`: the board to serve. The last live list while it is younger than
+ * KEEP_MS (with the failure in its note), else the sample.
+ */
+export function afterFailure(b: EventBoard, now: number, why: string): EventBoard {
+  if (b.source == "live" && now - b.updated < KEEP_MS) {
+    const kept = b.clone();
+    kept.note = `kept from ${Math.round((now - b.updated) / 60000)} min ago: ${why}`;
+    return kept;
+  }
+  return sampleBoard(now, `sample: the calendar feed failed (${why})`);
+}
+
+async function setting(name: string): Promise<string> {
+  const env = process.env[name];
+  if (env != null && env.trim() != "") {
+    return env.trim();
+  }
+  for (const path of [".env", "server/.env"]) {
+    if (await exists(path)) {
+      try {
+        const text = await readFile(path);
+        for (const line of text.split("\n")) {
+          const l = line.trim();
+          if (l.startsWith(`${name}=`)) {
+            return l.slice(name.length + 1).trim().replaceAll("\"", "");
+          }
+        }
+      } catch (e) {
+        continue;
+      }
+    }
+  }
+  return "";
+}
+
+async function readFeed(url: string): Promise<string> {
+  if (!url.startsWith("https://") && !url.startsWith("http://")) {
+    return await readFile(url);
+  }
+  const res = await fetch(url, { headers: { "accept": "text/calendar", "user-agent": "elmhood-game-server" } });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  if ((text.length as i64) > MAX_BYTES) {
+    throw new Error(`feed too large (${text.length} bytes)`);
+  }
+  return text;
+}
+
+/** Reads the calendar feed while players are asking for events, forever. */
+export async function eventLoop() {
+  const url = await setting("EVENTS_ICS_URL");
+  if (url == "") {
+    console.log("events: no EVENTS_ICS_URL: serving the sample events");
+    board = sampleBoard(Date.now(), "sample events: no calendar feed (EVENTS_ICS_URL) set on the server");
+    return;
+  }
+  console.log("events: reading the calendar feed in EVENTS_ICS_URL");
+  board = sampleBoard(Date.now(), "sample events until the calendar feed has been read");
+  let fails = 0;
+  let due: number = 0;
+  while (true) {
+    const now = Date.now();
+    if (shouldFetch(now, due, lastAsked)) {
+      try {
+        board = liveBoard(await readFeed(url), now);
+        fails = 0;
+        due = now + REFRESH_MS;
+      } catch (e) {
+        fails = fails + 1;
+        console.log(`events: the calendar feed failed (${fails} in a row): ${e.message}`);
+        board = afterFailure(board, now, e.message);
+        due = now + backoff(fails);
+      }
+    }
+    await delay(2000);
+  }
+}

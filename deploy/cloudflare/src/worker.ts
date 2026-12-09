@@ -1,6 +1,6 @@
 // elmhood.com on Cloudflare: one Worker.
 //   - Static assets (the built client, apps/client/dist) are served by Cloudflare directly.
-//   - /ws, /trains, /planes, /buses and /health go to the game server: the Velt binary in a Cloudflare Container,
+//   - /ws, /trains, /planes, /buses, /events and /health go to the game server: the Velt binary in a Cloudflare Container,
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 //   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
@@ -21,6 +21,9 @@ interface Env {
     TRAFIKVERKET_API_KEY?: string;
     /** optional secret: `wrangler secret put TRAFIKLAB_RT_KEY` (live bus positions, GTFS Regional Realtime) */
     TRAFIKLAB_RT_KEY?: string;
+    /** optional: an iCalendar feed of the town's events for the billboard (server/src/events.velt);
+     *  a var or a secret. Without it the billboard shows made-up sample events. */
+    EVENTS_ICS_URL?: string;
     /** id of the deployed game-server build (`wrangler deploy --var SERVER_BUILD:…`, see build.sh) */
     SERVER_BUILD?: string;
     /** players and sessions: the D1 database `elmhood` (EU jurisdiction), see set-up-accounts.sh */
@@ -36,7 +39,7 @@ interface Env {
 }
 
 const PORT = 8080;
-const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/health']);
+const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
 const WORKER_PATHS = new Set(['/notes']);
 /** answered by the Worker itself (accounts, D1) */
@@ -120,7 +123,7 @@ export class GameServer extends DurableObject<Env> {
         // fingerprint is stored, never the key.
         // a new JOIN_KEY restarts the server too: everyone reconnects with a token under the new key
         const keys = accountsOn(this.env) ? this.env.JOIN_KEY! : '';
-        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${keys}`);
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${keys}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -130,6 +133,7 @@ export class GameServer extends DurableObject<Env> {
             const env: Record<string, string> = {};
             if (this.env.TRAFIKVERKET_API_KEY) env.TRAFIKVERKET_API_KEY = this.env.TRAFIKVERKET_API_KEY;
             if (this.env.TRAFIKLAB_RT_KEY) env.TRAFIKLAB_RT_KEY = this.env.TRAFIKLAB_RT_KEY;
+            if (this.env.EVENTS_ICS_URL) env.EVENTS_ICS_URL = this.env.EVENTS_ICS_URL;
             // join tokens: only with the database too, or nobody could get a token to join with
             if (accountsOn(this.env)) {
                 env.JOIN_KEY = this.env.JOIN_KEY!;

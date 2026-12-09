@@ -35,6 +35,7 @@ const proxy = {
     '/trains': { target: `http://127.0.0.1:${ports.server}` },
     '/planes': { target: `http://127.0.0.1:${ports.server}` },
     '/buses': { target: `http://127.0.0.1:${ports.server}` },
+    '/events': { target: `http://127.0.0.1:${ports.server}` },
     '/health': { target: `http://127.0.0.1:${ports.server}` },
 };
 

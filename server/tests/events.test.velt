@@ -1,0 +1,97 @@
+// The events board without the network: the calendar feed through the same parser the client
+// package tests (packages/protocol/src/events.test.ts, same fixture), the refresh rule, the
+// backoff, and what is served when the feed fails.
+import { readFile } from "velt/fs";
+import { startServer } from "../src/server";
+import { EventBoard } from "../src/protocol";
+import { backoff, shouldFetch, liveBoard, afterFailure, boardAt, sampleBoard, REFRESH_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS } from "../src/events";
+
+const LA: number = 1796839200000;           // 2026-12-09T18:00:00Z, the fixture's first event
+
+async function fixture(): Promise<string> {
+  return await readFile("../packages/protocol/src/events.fixture.ics");
+}
+
+export async function test_feed_parsed_like_the_client() {
+  const b = liveBoard(await fixture(), LA + 3600000);
+  assertEq(b.source, "live");
+  assertEq(b.note, "4 events in the feed");
+  assertEq(b.events.length as i64, 3);          // midsummer is beyond the horizon
+  const e = b.events[0];
+  assertEq(e.title, "Love Actually");
+  assertEq(e.start, LA);
+  assertEq(e.end, LA + 8100000.0);
+  assertEq(e.place, "Folkets Hus");
+  assertEq(e.address, "Skolgatan 18, 343 31 Älmhult");
+  assertEq(e.url, "https://www.almhult.se/upplevgora/evenemang/visaevenemang.4144.html?sv.target=12.18df5c9518529a085143c844&sv.12.18df5c9518529a085143c844.route=/event&id=6aec003b69a907380d9b0ab8");
+  assertEq(e.description, "");
+  const s = b.events[1];
+  assertEq(s.title, "Stand up, med gäster");
+  assertEq(s.start, LA + 88200000.0);           // 2026-12-10T18:30Z: 19:30 in Sweden
+  assertEq(s.categories.length as i64, 2);
+  assertEq(s.categories[1], "Scen, teater");
+  assertEq(s.description, "Första raden.\n\nAndra stycket med mellanrum.");
+  assertEq(b.events[2].title, "Loppis");
+  assertEq(b.events[2].url, "");
+}
+
+export function test_not_a_feed() {
+  let threw = false;
+  try {
+    liveBoard("<html>not here</html>", LA);
+  } catch (e) {
+    threw = true;
+  }
+  assert(threw);
+}
+
+export function test_refresh_only_while_asked() {
+  assert(shouldFetch(1000000, 0, 999000));                     // due, someone asked a second ago
+  assert(!shouldFetch(1000000, 1000001, 999000));              // not due yet
+  assert(!shouldFetch(1000000 + IDLE_MS, 0, 1000000));         // nobody asked for IDLE_MS: no requests
+  assertEq(REFRESH_MS, 1200000.0);
+}
+
+export function test_backoff() {
+  assertEq(backoff(1), 120000.0);
+  assertEq(backoff(2), 240000.0);
+  assertEq(backoff(30), MAX_BACKOFF_MS);
+}
+
+export async function test_failure_keeps_then_falls_back() {
+  const live = liveBoard(await fixture(), LA);
+  const kept = afterFailure(live, LA + 3600000, "HTTP 503");
+  assertEq(kept.source, "live");
+  assertEq(kept.events.length as i64, live.events.length);
+  assertEq(kept.note, "kept from 60 min ago: HTTP 503");
+  const old = afterFailure(live, LA + KEEP_MS + 1, "HTTP 503");
+  assertEq(old.source, "sample");
+  assertEq(old.note, "sample: the calendar feed failed (HTTP 503)");
+  assert(old.events.length > 10);
+}
+
+export async function test_board_at_drops_past_events() {
+  const live = liveBoard(await fixture(), LA);
+  const later = boardAt(live, LA + 9000000);                    // Love Actually is over
+  assertEq(later.events[0].title, "Stand up, med gäster");
+  assertEq(later.now, LA + 9000000.0);
+  assertEq(live.events.length as i64, 3);                       // the stored board is untouched
+  const s = boardAt(sampleBoard(0, "x"), LA);
+  assertEq(s.source, "sample");
+  assert(s.events.length > 10);
+  assert(s.events[0].end >= LA);
+}
+
+export async function test_served_on_get_events() {
+  // no EVENTS_ICS_URL in the tests: the sample, made for now, said to be one
+  const server = await startServer(0);
+  const res = await fetch(`http://127.0.0.1:${server.port}/events`);
+  assertEq(res.status as i64, 200);
+  assertEq(res.headers.get("access-control-allow-origin") ?? "", "*");
+  const b = JSON.parse<EventBoard>(await res.text());
+  assertEq(b.source, "sample");
+  assertEq(b.from, "Älmhults kommun");
+  assert(b.events.length > 10);
+  assert(b.events[0].end >= b.now);
+  server.close();
+}

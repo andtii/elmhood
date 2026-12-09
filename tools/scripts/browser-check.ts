@@ -23,11 +23,14 @@
 //   9. hud       no two HUD pieces overlap and none is past the window's edge (hud-overlap.ts):
 //                the desktop page at 1280 × 720 and 1024 × 640, a touch page held upright
 //                (390 × 844) and sideways (844 × 390)
+//  10. events    A walks up to the event billboard on Stortorget: its button shows, the events
+//                view opens with the server's events (the sample: no feed in CI), an event links
+//                out, the player can't walk while it is open, and it closes
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -43,6 +46,7 @@ import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
+import { viewpoint } from '../../apps/client/src/events/place.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const argv = process.argv.slice(2);
@@ -162,6 +166,7 @@ type Probe = {
     ground(x: number, z: number): number | null;
     who(): { me: { pid: string; name: string; look: string }; others: { id: number; pid: string; name: string; look: string }[] };
     hud(): { vw: number; vh: number; boxes: Box[] };
+    events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -630,6 +635,55 @@ async function checkMap(a: P, b: P) {
     }
 }
 
+/** The event billboard on Stortorget: A walks up to its screen, the button shows, A opens the
+ *  events (the server's sample: no feed and no network in CI), sees them, picks one (its page
+ *  links out), can't walk while the view is open, and closes it. */
+async function checkEvents(a: P) {
+    try {
+        const near = viewpoint(5), back = viewpoint(9);
+        await place(a, [back.x, back.z], back.yaw);
+        await walk(a, [near.x, near.z], 4);
+        const st = await until('the billboard\'s button to show', 20000, async () => {
+            const e = await probe(a, (x) => x.events());
+            return e.near && await a.page.locator('.ev-prompt').isVisible() ? e : null;
+        });
+        if (st.drawn < 1) throw new Error('the billboard\'s screen has drawn nothing');
+        // the touch page is small: the prompt sits above its top edge, so press it without scrolling
+        await a.page.locator('.ev-prompt').dispatchEvent('click');
+        const cards = await until('the events view with events in it', 20000, async () => {
+            const e = await probe(a, (x) => x.events());
+            const n = await a.page.locator('.ev-view .ev-card').count();
+            return e.open && n > 0 ? n : 0;
+        });
+        // the player stands still while it is open: once it has stopped from walking up, hold W
+        // for a second of game time
+        let was = (await probe(a, (e) => e.player()))!;
+        await until('the player to stop', 30000, async () => {
+            const t = await probe(a, (e) => e.physics().ticks);
+            await until('a moment of game time', 10000, () => probe(a, (e, n) => e.physics().ticks > (n as number) + 15, t), 100);
+            const p = (await probe(a, (e) => e.player()))!;
+            const still = Math.hypot(p.x - was.x, p.z - was.z) < 0.005;
+            was = p;
+            return still;
+        }, 100);
+        const p0 = was;
+        const t0 = await probe(a, (e) => e.physics().ticks);
+        await a.page.keyboard.down('KeyW');
+        try { await until('a second of game time', 30000, () => probe(a, (e, n) => e.physics().ticks > (n as number) + 60, t0)); } finally { await a.page.keyboard.up('KeyW'); }
+        const p1 = (await probe(a, (e) => e.player()))!;
+        const moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+        await a.page.locator('.ev-view .ev-card').first().dispatchEvent('click');
+        const href = await a.page.locator('.ev-detail .ev-link').getAttribute('href', { timeout: 10000 * SLOW });
+        await a.page.locator('.ev-close').dispatchEvent('click');
+        await until('the events view to close', 10000, async () => !(await probe(a, (e) => e.events().open)) && await a.page.locator('.ev-view').count() === 0);
+        const ok = moved < 0.05 && !!href?.startsWith('https://') && st.count > 0;
+        report('events', ok, `walked up to the billboard: button showed (screen drew ${st.drawn} slide(s), source ${st.source}, ${st.count} events); `
+            + `opened: ${cards} events listed; W held for a second moved the player ${moved.toFixed(3)} m (must be < 0.05); an event's link: ${href ?? 'none'} (must be https); closed`);
+    } catch (e) {
+        report('events', false, (e as Error).message);
+    }
+}
+
 type Who = Awaited<ReturnType<Probe['who']>>;
 
 /** A third player joins with A's name, from Node (no page): POST /api/join through the preview,
@@ -771,6 +825,7 @@ try {
         if (want('cars')) await checkCars(a, b);
         if (want('map')) await checkMap(a, b);
     }
+    if (want('events')) await checkEvents(a);
     await finish(0);
 } catch (e) {
     report('run', false, e instanceof Abort ? e.message : (e as Error).stack ?? String(e));

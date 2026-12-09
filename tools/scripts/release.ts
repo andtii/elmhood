@@ -111,7 +111,7 @@ try {
   console.log(`health: ${health.trim()}`);
   // the game server's plain GET paths must reach it, not fall through to the client's index.html
   let routed = true;
-  for (const path of ['/trains', '/planes', '/buses']) {
+  for (const path of ['/trains', '/planes', '/buses', '/events']) {
     const body = await fetch(`${SITE}${path}`, { signal: AbortSignal.timeout(60_000) }).then((r) => r.text()).catch((e) => `error: ${e}`);
     const bad = body.startsWith('error') || /^\s*<!doctype html/i.test(body);
     if (bad) routed = false;

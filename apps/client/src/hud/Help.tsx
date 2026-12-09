@@ -12,11 +12,11 @@ const KEYS: [string, string][] = [
     ['Mellanslag', 'hoppa'], ['V', 'kameran: första / tredje person'], ['F', 'flyg (Mellanslag / C upp och ner)'],
     ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], [TALK, 'håll för att prata'], ['Enter', 'sök adress'],
     ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['L', 'lekar'], ['J', 'gå med i en lek'], ['K', 'ändra figur'],
-    ['N', 'sätt upp en lapp (i en hall)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
+    ['N', 'sätt upp en lapp (i en hall)'], ['O', 'evenemang (vid skärmen på Stortorget)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
 ];
 const TOUCHES: [string, string][] = [
     ['Dra till vänster', 'gå'], ['Dra till höger', 'titta runt'], ['Hoppa', 'hoppa (flygande: upp)'], ['Spring', 'spring på / av'],
-    ['Mikrofonen', 'håll för att prata'], ['Smilet', 'hälsa och gester'], ['Karta', 'hela staden, hoppa till någon'],
+    ['Mikrofonen', 'håll för att prata'], ['Smilet', 'hälsa och gester'], ['Karta', 'hela staden, hoppa till någon'], ['Skärmen på Stortorget', 'gå fram till den: Öppna evenemang'],
     ['Meny', 'tåg, buss, lekar, figur, flyg, kamera, fotoläge'],
 ];
 
