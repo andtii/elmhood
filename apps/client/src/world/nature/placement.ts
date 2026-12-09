@@ -1,0 +1,84 @@
+// Where each tree of a tile stands and how big it is: species, size, yaw and tint, derived
+// deterministically from the position and the pipeline's hint (species mix). Pure (no three.js),
+// shared by the drawing (trees.ts) and the trunk colliders (trunkColliders below), so both
+// always agree on every tree.
+import type { GenTile } from '@elmhood/town-kit';
+import { sampleGrid } from '../terrain.ts';
+import { hashXZ, rng } from './rand.ts';
+
+export type Species = 'linden' | 'maple' | 'birch' | 'spruce' | 'pine';
+export const SPECIES: Species[] = ['linden', 'maple', 'birch', 'spruce', 'pine'];
+
+// species mix per hint: [linden, maple, birch, spruce, pine] weights
+const MIX: Record<string, number[]> = {
+    f: [0.05, 0.05, 0.2, 0.45, 0.25],   // Småland mixed forest: mostly spruce and pine, birch
+    fn: [0, 0, 0.05, 0.55, 0.4],
+    fb: [0.25, 0.3, 0.45, 0, 0],
+    t: [0.45, 0.3, 0.2, 0.03, 0.02],    // mapped town trees: linden / maple avenues, birches
+    tb: [0.5, 0.3, 0.2, 0, 0],
+    tn: [0, 0, 0, 0.6, 0.4],
+    g: [0.3, 0.2, 0.3, 0.12, 0.08],     // gardens
+    p: [0.4, 0.3, 0.25, 0.05, 0],       // parks
+};
+
+// tint ranges per species (sRGB HSL), multiplied with texture / vertex colours
+const TINT: Record<Species, { h: [number, number]; s: [number, number]; l: [number, number] }> = {
+    linden: { h: [0.19, 0.25], s: [0.3, 0.5], l: [0.6, 0.76] },
+    maple: { h: [0.21, 0.28], s: [0.28, 0.48], l: [0.56, 0.72] },
+    birch: { h: [0.16, 0.22], s: [0.35, 0.55], l: [0.66, 0.8] },
+    spruce: { h: [0.3, 0.4], s: [0.1, 0.3], l: [0.75, 0.95] },
+    pine: { h: [0.2, 0.3], s: [0.1, 0.3], l: [0.78, 0.95] },
+};
+
+/** One placed tree. `y` is the model origin (0.1 m into the ground); `s` / `sy` scale the
+ *  reference model horizontally / vertically; `hsl` is the crown tint. */
+export type TreeInst = { sp: Species; x: number; y: number; z: number; yaw: number; s: number; sy: number; hsl: [number, number, number] };
+
+export function placeTrees(t: GenTile): TreeInst[] {
+    const g = t.terrain[0];
+    const out: TreeInst[] = [];
+    for (const [x, z, sc, hint = 'g'] of t.trees) {
+        const r = rng(hashXZ(x, z, 1));
+        const w = MIX[hint] ?? MIX.g;
+        let u = r() * w.reduce((a, b) => a + b, 0), k = 0;
+        while (k < w.length - 1 && u >= w[k]) u -= w[k++];
+        const sp = SPECIES[k];
+        const tint = TINT[sp];
+        const lerp = (a: [number, number]) => a[0] + (a[1] - a[0]) * r();
+        // forest trees: taller, from the pipeline's scale; town trees: as mapped
+        const forest = hint[0] === 'f';
+        const s = sc * (forest ? 1.05 : 1) * (0.85 + r() * 0.3);
+        const yaw = r() * Math.PI * 2;
+        const sy = s * (0.9 + r() * 0.2);
+        const hsl: [number, number, number] = [lerp(tint.h), lerp(tint.s), lerp(tint.l)];
+        out.push({ sp, x, y: sampleGrid(g, x, z) - 0.1, z, yaw, s, sy, hsl });
+    }
+    return out;
+}
+
+/** Solid part of each species at reference size (scale 1): radius and height of the collider,
+ *  measured on the models in species.ts. Broadleaves: the trunk a little above the root flare,
+ *  up to where the crown starts. Spruce: its dense lower tiers reach the ground, so the
+ *  collider is the stiff inner part of the skirt (you stop in the branches, not at the bark).
+ *  Pine: the bare lower trunk. */
+export const TRUNK: Record<Species, { r: number; h: number }> = {
+    linden: { r: 0.3, h: 3.6 },   // model trunk 0.26 m x 1.15 at the foot, crown from 3.0 m
+    maple: { r: 0.32, h: 3.0 },
+    birch: { r: 0.19, h: 4.5 },   // white trunk is bare to 7.5 m; 4.5 m is above any jump
+    spruce: { r: 0.55, h: 4.0 },  // trunk 0.32 m, lowest tier from 1.7 m with 3.8 m radius
+    pine: { r: 0.3, h: 4.5 },
+};
+/** Thinnest and lowest trunk collider (a sapling still stops a ball, and you can't hop it). */
+export const MIN_TRUNK_R = 0.1, MIN_TRUNK_H = 2.5;
+
+/** Trunk colliders of a tile as flat [x, yBottom, z, radius, height] per tree (a capsule or
+ *  cylinder standing on the ground from yBottom to yBottom + height). */
+export function trunkColliders(trees: readonly TreeInst[]): Float32Array {
+    const out = new Float32Array(trees.length * 5);
+    trees.forEach((it, i) => {
+        const T = TRUNK[it.sp];
+        const r = Math.max(MIN_TRUNK_R, T.r * it.s);
+        out.set([it.x, it.y - 0.2, it.z, r, Math.max(MIN_TRUNK_H, T.h * it.sy) + 0.2], i * 5);
+    });
+    return out;
+}

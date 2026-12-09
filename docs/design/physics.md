@@ -1,6 +1,7 @@
 # Physics in Elmhood
 
-Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) in review.
+Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) merged (#19); (d) in progress
+(trees solid, then players, animals, pick up and throw).
 
 ## Where it is today
 
@@ -8,7 +9,22 @@ Lane `core:physics`. Status: (a) merged (#15), (b) merged (#16), (c) in review.
   `<RigidBody>`; the world has only fixed colliders.
 - Tiles add fixed trimesh colliders (`Tile.tsx` / `tileMeshes.ts`): terrain (with cuts for
   underpasses), roads/kerbs/platforms/bridges, buildings, barriers (hedges, fences, walls),
-  street furniture and rail. They are removed with the tile.
+  street furniture (lamp posts, signs, benches, bins, bike racks as boxes) and rail. They are
+  removed with the tile.
+- Trees: every tree's trunk is a closed-top hexagonal prism, all of a tile's merged into one
+  more trimesh (`physics/trunks.ts`), sized from the same placement the drawing uses
+  (`world/nature/placement.ts`: species, scale). Broadleaves and pines: the trunk up to where
+  the crown starts (radius at scale 1: linden 0.30 m, maple 0.32, birch 0.19, pine 0.30);
+  spruce 0.55 m, the stiff inner part of its skirt of low branches. At least 0.1 m radius and
+  2.5 m tall, so a sapling still stops a ball and can't be hopped. The forest tile with the
+  most trees has 1 296.
+  Why a trimesh and not a primitive per tree: Rapier's world step grows with the number of
+  colliders. Measured (`PHYS_BENCH=1` in `physics/tileColliders.test.ts`, the 3×3 tiles round
+  the densest forest, 8 843 trees, a player running through for 20 s, Node on an M-series Mac
+  under heavy load): tick 0.20–0.49 ms without trunks, 0.26–0.64 ms with the trimesh, 6.6–10 ms
+  with one capsule each. The trimesh costs time once, when the tile loads (about 25–40 ms per
+  dense forest tile there, next to ~120 ms for the whole tile's buildTile). Balls use CCD, so
+  even at 40 m/s they bounce off the hollow prisms instead of tunnelling in.
 - The player is a free capsule collider moved by Rapier's kinematic character controller (KCC)
   **in `useFrame` with the render delta**, with its own gravity (20 m/s²), no horizontal
   momentum (velocity = input × speed), a constant `vy = -1` when grounded, and a reset when it
@@ -152,3 +168,8 @@ cuboids near the player. No per-frame allocation in the loop.
 - (b) dynamic props, local only. Tests: spawn determinism, ids.
 - (c) networked props: codec, ownership rules, server relay + validation (velt tests),
   interpolation; two-client headless check.
+- (d) the world feels solid: (1) tree trunks (tests: sizes, prism shape, a player never inside
+  a trunk, a ball at up to 40 m/s and a bin bounce off; `tileColliders.test.ts` builds the
+  station tile's real colliders and runs the player at its nearest town tree, garden tree, lamp
+  post, bench, signs, waste basket and bike rack from four sides); (2) other players; (3) deer,
+  boar and commuters; (4) pick up and throw.
