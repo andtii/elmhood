@@ -69,11 +69,6 @@ export type MotorInput = {
 
 export type Vec = { x: number; y: number; z: number };
 
-const toward = (v: number, target: number, maxStep: number) => {
-    const d = target - v;
-    return Math.abs(d) <= maxStep ? target : v + Math.sign(d) * maxStep;
-};
-
 /** Is this ground normal walkable under `cfg`? */
 export function walkable(g: Ground, cfg: MotorConfig = PLAYER): boolean {
     return g != null && g.ny >= Math.cos(cfg.maxSlope);

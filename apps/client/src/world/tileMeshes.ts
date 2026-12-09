@@ -1,12 +1,10 @@
 // Turns generated tile data into three.js objects + physics trimeshes.
-import {
-    BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, MeshLambertMaterial, InstancedMesh,
-    CylinderGeometry, IcosahedronGeometry, Matrix4, Color, Quaternion, Vector3, Group, Object3D,
-} from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, Group, type Object3D } from 'three';
 import { MeshBuilder, addBuilding, createBuildingMaterial, type GenTile, type XZ } from '@elmhood/town-kit';
 import { paintGround, buildGround, terrainMaterial, cutTerrainCollider } from './ground.ts';
-import { sampleGrid } from './terrain.ts';
 import { buildTrees } from './nature/trees.ts';
+import { placeTrees, trunkColliders } from './nature/placement.ts';
+import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
 import { buildProps } from './props/furniture.ts';
 import { buildRailTile } from './rail/trackMesh.ts';
@@ -71,12 +69,16 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>): TileObjects {
     }
 
     // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
-    for (const part of [buildTrees(t), buildBarriers(t), buildProps(t), buildRailTile(t)]) {
+    const trees = placeTrees(t);
+    for (const part of [buildTrees(t, trees), buildBarriers(t), buildProps(t), buildRailTile(t)]) {
         if (!part) continue;
         root.add(part.object);
         if ('collider' in part && part.collider) colliders.push(part.collider);
         disposables.push(part);
     }
+
+    // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
+    if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees)));
 
     return { root, colliders, dispose: () => disposables.forEach((d) => d.dispose()) };
 }

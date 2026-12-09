@@ -272,3 +272,17 @@ export default component<TileLayerProps>((ctx) => {
 - The mic is never opened at page load. Holding Q (or Talk), or turning on open mic, opens it once. While it is open, its track stays attached to every call but is enabled only while you talk: a disabled track sends silence, so no mic audio leaves, and the first word isn't clipped (swapping the track in with `replaceTrack` took about a second to be heard). After 30 s without talking the track is detached and the device closed, so the browser's recording indicator goes off.
 - **No TURN relay** (it costs money; the owner decides). STUN finds a direct path when at least one side's NAT keeps the same public port for every destination (most home routers). Calls fail when one side is behind a NAT that picks a new port per destination ("symmetric" NAT: many mobile carriers' CGNAT, some corporate and university networks) and the other side's NAT only lets in packets from the exact address and port it sent to (port-restricted or symmetric, which is common), and on networks that block UDP entirely (some corporate, hotel and school Wi-Fi). A failed call shows no audio and is retried with backoff. The usual industry figure is that roughly 10–20% of calls need a relay, more on mobile data. Adding TURN is one more entry in `VOICE.iceServers` plus short-lived credentials from the server.
 - Dev builds expose `window.__voice` (calls, HUD state, `toggleOpenMic`, `setHeld`, `teleport`) for the check script. Production builds don't.
+
+## 13. Physics (core area `physics`)
+
+| What | Where |
+|---|---|
+| Design, rules, budget (≤ 2 ms per frame on a mid-range phone) | `docs/design/physics.md` |
+| Fixed 60 Hz loop, player motor and body, carriers (trains) | `apps/client/src/physics/` (`loop.ts`, `motor.ts`, `playerBody.ts`, `carriers.ts`) |
+| Static colliders per tile (trimeshes): terrain, ground, buildings, barriers, street furniture, rail, tree trunks | `apps/client/src/world/Tile.tsx`, `tileMeshes.ts` |
+| Tree trunks: sized from the same placement as the drawing, one trimesh of prisms per tile | `apps/client/src/world/nature/placement.ts`, `apps/client/src/physics/trunks.ts` |
+| Loose props (balls, bins, crates, cones), shared between players | `apps/client/src/physics/props/` |
+| The station tile's real colliders against the player (trees, lamps, signs, benches, bins, racks); `PHYS_BENCH=1` measures the forest tick | `apps/client/src/physics/tileColliders.test.ts` |
+
+- Everything generated collides, every tree included. A hand-detailed building (`building.tsx`) collides as its generated block, not its detailed shape. Meshes in a `tile.tsx` don't collide unless the tile adds its own collider.
+- Static things go into the tile's trimeshes, never one collider each: Rapier's step cost grows with the number of colliders (one capsule per tree made a forest tick 30 times dearer).
