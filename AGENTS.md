@@ -227,11 +227,15 @@ export default component<TileLayerProps>((ctx) => {
 | Drawing, gaits and reactions to the local player, shared by all species | `apps/client/src/wildlife/Animals.tsx` (`animalLayer`) |
 | Roe deer: model (body, head, leg; instanced) and species values | `apps/client/src/wildlife/model.ts`, `Deer.tsx` |
 | Wild boar: sounders on green areas, model, species values | `apps/client/src/wildlife/boars.ts`, `boarModel.ts`, `Boars.tsx` |
+| Rabbits: groups on lawns and gardens, model, species values | `apps/client/src/wildlife/rabbits.ts`, `rabbitModel.ts`, `Rabbits.tsx` |
+| Birds: flocks in the tree crowns, flights between trees (pure, tested), model, drawing | `apps/client/src/wildlife/birds.ts`, `birdModel.ts`, `Birds.tsx` |
 
 - Like trains, deer are not network entities: every client derives the same herds from `tile.gen.json` and the same positions from the server clock (`serverNow()`), so everyone sees the same deer.
 - Forest tiles get one or two herds of 1–4 deer, some town tiles a single deer or a pair in the gardens, and town tiles a deer or two on the streets and squares (always in the 3×3 tiles around the station). A herd only uses spots that see each other with room to spare from walls and shores (4 m, 1.5 m on streets), so it never walks through a house or a lake.
 - Wild boar live in sounders of one or two sows, often with 2–5 piglets (smaller and lighter brown). They root around the town's larger lawns, parks and meadows (at least 1500 m²) and under park trees: always in the 3×3 tiles around the station, and in about half of the other tiles.
 - Each client lets its own animals react to its own player. Deer look up within 25 m and bound away within 9 m; boar keep rooting until you are close, look up within 9 m and trot a few metres off within 3 m. Then they wander back. Dev: `?deer=calm` turns this off for all animals, so you can walk up and look at them. Animals are solid near the player (two capsules along the body, sizes in `Deer.tsx` / `Boars.tsx`, see section 13): you bump into them, and balls bounce off them.
+- Rabbits live in groups of one to three, often with a few young, on the lawns, parks and gardens: always in the 3×3 tiles around the station, and in more than half of the other tiles. They nibble with the head down, sit up and watch you within 12 m and dash a few metres off within 4 m. Every move is a hop.
+- Birds are flocks of jackdaws (5–10, in town) and sparrows (3–6, in town and woods) that sit on top of a tree's crown and, at the end of each move (about 25–100 s), fly together to another of their trees within about 110 m, in a low arc. Walk under a flock's tree (7 m) and it takes off for its next tree at once; it waits there for the next move (local to your client, like an animal's flight).
 - Animals step sideways out of the way of a car coming within 30 m and drift back once it has passed (`keepClear` in `herds.ts`, from the cars' shared places, so every client agrees; section 14).
 
 ## 11. Commuters (core area `commuters`)

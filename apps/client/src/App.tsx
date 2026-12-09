@@ -17,6 +17,8 @@ import { TouchControls } from './touch/TouchControls.tsx';
 import { DPR, TOUCH } from './device.ts';
 import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
+import { Rabbits } from './wildlife/Rabbits.tsx';
+import { Birds } from './wildlife/Birds.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { FigureButton } from './kuller/FigureButton.tsx';
 import { Lekar } from './games/Lekar.tsx';
@@ -115,6 +117,8 @@ export const App = component((ctx) => {
                     <PlatformSign />
                     <Deer />
                     <Boars />
+                    <Rabbits />
+                    <Birds />
                     <Voice />
                     <Stats />
                 </Canvas>
