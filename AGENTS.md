@@ -282,6 +282,7 @@ export default component<TileLayerProps>((ctx) => {
 | Static colliders per tile (trimeshes): terrain, ground, buildings, barriers, street furniture, rail, tree trunks | `apps/client/src/world/Tile.tsx`, `tileMeshes.ts` |
 | Tree trunks: sized from the same placement as the drawing, one trimesh of prisms per tile | `apps/client/src/world/nature/placement.ts`, `apps/client/src/physics/trunks.ts` |
 | Loose props (balls, bins, crates, cones), shared between players | `apps/client/src/physics/props/` |
+| Other players as kinematic capsules; bumping into people (soft push, capped shove) | `apps/client/src/physics/RemoteBodies.tsx`, `crowd.ts`, `movers.ts` |
 | The station tile's real colliders against the player (trees, lamps, signs, benches, bins, racks); `PHYS_BENCH=1` measures the forest tick | `apps/client/src/physics/tileColliders.test.ts` |
 
 - Everything generated collides, every tree included. A hand-detailed building (`building.tsx`) collides as its generated block, not its detailed shape. Meshes in a `tile.tsx` don't collide unless the tile adds its own collider.

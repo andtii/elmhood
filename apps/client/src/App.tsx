@@ -24,6 +24,7 @@ import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 import { PhysicsLoop } from './physics/loop.ts';
 import { TrainColliders } from './physics/TrainColliders.tsx';
+import { RemoteBodies } from './physics/RemoteBodies.tsx';
 import { Props } from './physics/props/Props.tsx';
 import { Voice } from './voice/Voice.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
@@ -98,6 +99,7 @@ export const App = component((ctx) => {
                         <PhysicsLoop />
                         <TileStreamer />
                         <TrainColliders />
+                        <RemoteBodies />
                         <Props />
                         <Player />
                     </Physics>

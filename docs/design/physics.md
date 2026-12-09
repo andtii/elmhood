@@ -154,12 +154,36 @@ seen for that body (wrap-aware). Rate and priority are the sender's choice (dist
 nearest other player); the server relays by interest (tiles), the same as snapshots. A binary
 switch replaces the two codec modules only.
 
+## Other players (stage d2)
+
+Every client moves only its own player, so people can't be ordinary obstacles: if each client's
+character controller stopped dead at the others' capsules, nobody could ever be pushed, and two
+clients disagreeing by 100 ms of interpolation would jam into each other. Instead:
+
+- `physics/RemoteBodies.tsx`: each other player within 40 m gets a kinematic capsule the size
+  of a player's, moved every tick to the interpolated pose the drawing uses (`net.ts` `poseAt`).
+  Loose props bounce off it (a ball kicked into someone comes back). It is in collision group 1
+  (`physics/groups.ts`), which the local player's character controller and ground probe leave
+  out.
+- `physics/crowd.ts` (pure, tested) decides how the local player meets people, as circles with a
+  height range: an overlap pushes you out softly (18/s × depth, at most 4 m/s, a displacement,
+  not momentum, and through the controller so never into a wall); your speed toward someone
+  tapers to nothing 0.1 m deep (you stop smoothly, slide round them, or follow them if they
+  walk away); someone moving into you faster than 0.8 m/s shoves you away with 0.6 of that
+  speed, at most 3 m/s and never upward.
+- So a runner who bumps into a standing player stops on their own screen, and on the other's,
+  a moment later, shoves that player a few steps along. Velocities of others come from their
+  positions over real time (`physics/track.ts`; a jump over 60 m/s is a teleport).
+- `physics/movers.ts` gathers everyone the player can bump into, once per tick, into a pool that
+  only grows: other players now, animals and commuters can add themselves the same way.
+
 ## Performance budget
 
 Per frame on a mid-range phone: physics ≤ 2 ms (world step + KCC + train poses). Static
 colliders are already per-tile trimeshes; dynamic bodies use primitive shapes only, sleep after
 ~1 s at rest, and exist only on loaded tiles (≤ 40 per tile, few awake). Trains: ≤ ~40 kinematic
-cuboids near the player. No per-frame allocation in the loop.
+cuboids near the player. Other players: one kinematic capsule each within 40 m, and the crowd
+maths only for those within 3 m. No per-frame allocation in the loop.
 
 ## Stages
 
@@ -171,5 +195,8 @@ cuboids near the player. No per-frame allocation in the loop.
 - (d) the world feels solid: (1) tree trunks (tests: sizes, prism shape, a player never inside
   a trunk, a ball at up to 40 m/s and a bin bounce off; `tileColliders.test.ts` builds the
   station tile's real colliders and runs the player at its nearest town tree, garden tree, lamp
-  post, bench, signs, waste basket and bike rack from four sides); (2) other players; (3) deer,
-  boar and commuters; (4) pick up and throw.
+  post, bench, signs, waste basket and bike rack from four sides); (2) other players
+  (`crowd.test.ts`: the shove maths; in a real world you can't walk or run through a standing
+  player, a glancing run slides round them, a sprinter shoves you along at most a few m/s with
+  your feet on the ground, a ball bounces off them); (3) deer, boar and commuters; (4) pick up
+  and throw.
