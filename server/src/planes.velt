@@ -1,0 +1,127 @@
+// Aircraft over Älmhult, published to clients as JSON on GET /planes (see
+// packages/protocol/src/planes.ts).
+//
+// Source: adsb.lol (https://api.adsb.lol), a free community ADS-B feed with no key. The server
+// asks for everything within RADIUS_NM of the station once per REFRESH_MS, for all players
+// together, and only while someone has asked for /planes in the last IDLE_MS: with nobody
+// playing it makes no requests at all. On failures it backs off (REFRESH_MS doubling up to
+// MAX_BACKOFF_MS) and keeps serving the last list for a while.
+import { delay } from "velt/time";
+import { Plane, PlaneSky } from "./protocol";
+
+const LAT = 56.5509;
+const LON = 14.1369;
+const RADIUS_NM = 40;                       // ~74 km: planes low on the horizon included
+const URL_POINT = `https://api.adsb.lol/v2/point/${LAT}/${LON}/${RADIUS_NM}`;
+const REFRESH_MS: number = 15000;
+const IDLE_MS: number = 60000;
+const MAX_BACKOFF_MS: number = 600000;
+const STALE_MS: number = 120000;            // drop a list this old (clients would only guess)
+const FT = 0.3048;
+const KT = 0.514444;
+
+// ---- adsb.lol response (readsb's aircraft.json fields; only the ones we use) ----
+export type AdsbAc = {
+  hex: string;
+  flight?: string;
+  t?: string;
+  category?: string;
+  lat?: number;
+  lon?: number;
+  alt_geom?: number;
+  gs?: number;
+  track?: number;
+  geom_rate?: number;
+  baro_rate?: number;
+  seen_pos?: number;
+};
+export type AdsbReply = { ac?: AdsbAc[]; now?: number };
+
+let sky: PlaneSky = { source: "none", now: 0, updated: 0, note: "starting", planes: [] };
+let lastAsked: number = 0;
+
+/** The sky as sent to a client, stamped with the server clock. Counts as a player asking. */
+export function currentSky(): PlaneSky {
+  const now = Date.now();
+  lastAsked = now;
+  const s = sky.clone();
+  s.now = now;
+  if (now - s.updated > STALE_MS) {
+    s.planes = [];
+  }
+  return s;
+}
+
+/** adsb.lol aircraft -> our planes: only airborne ones with a position, height and speed. */
+export function toPlanes(list: AdsbAc[], now: number): Plane[] {
+  const out: Plane[] = [];
+  for (const a of list) {
+    if (a.lat == null || a.lon == null || a.alt_geom == null || a.gs == null) {
+      continue;
+    }
+    const alt = (a.alt_geom ?? 0) * FT;
+    const gs = (a.gs ?? 0) * KT;
+    if (gs < 15) {
+      continue;                             // on the ground (or a balloon): not in the sky
+    }
+    const rate = a.geom_rate ?? a.baro_rate ?? 0;
+    const seen = a.seen_pos ?? 0;
+    out.push({
+      id: a.hex.trim().toLowerCase(),
+      call: (a.flight ?? "").trim(),
+      type: a.t ?? "",
+      cat: a.category ?? "",
+      lat: a.lat ?? 0,
+      lon: a.lon ?? 0,
+      alt,
+      gs,
+      trk: a.track ?? 0,
+      vs: rate * FT / 60,
+      at: now - seen * 1000,
+    });
+  }
+  return out;
+}
+
+async function refresh() {
+  const res = await fetch(URL_POINT, { headers: { "accept": "application/json", "user-agent": "elmhood-game-server" } });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`adsb.lol ${res.status}: ${text.slice(0, 120)}`);
+  }
+  const reply = JSON.parse<AdsbReply>(text);
+  const now = Date.now();
+  sky = { source: "live", now, updated: now, note: "adsb.lol", planes: toPlanes(reply.ac ?? [], now) };
+}
+
+/** Wait after `fails` failures in a row: REFRESH_MS, doubling, at most MAX_BACKOFF_MS. */
+export function backoff(fails: number): number {
+  let w = REFRESH_MS;
+  for (let i = 0; i < fails; i++) {
+    w = w * 2;
+    if (w >= MAX_BACKOFF_MS) {
+      return MAX_BACKOFF_MS;
+    }
+  }
+  return w;
+}
+
+/** Fetches the planes every REFRESH_MS while players are asking for them, forever. */
+export async function planeLoop() {
+  let fails = 0;
+  while (true) {
+    if (Date.now() - lastAsked > IDLE_MS) {
+      await delay(2000);                    // nobody playing: no requests
+      continue;
+    }
+    try {
+      await refresh();
+      fails = 0;
+    } catch (e) {
+      fails = fails + 1;
+      console.log(`planes: adsb.lol failed (${fails} in a row): ${e.message}`);
+      sky.note = `adsb.lol failed: ${e.message}`;
+    }
+    await delay(backoff(fails));
+  }
+}

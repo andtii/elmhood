@@ -9,6 +9,7 @@ import { findTown, loadTraffic } from "./traffic";
 import { ClaimResult } from "./bodies";
 import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
+import { planeLoop, currentSky } from "./planes";
 
 async function sendQuietly(ws: WebSocket, text: string) {
   try {
@@ -191,11 +192,18 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   const ids = shared(0);
   spawn(tickLoop(world));
   spawn(trainLoop());
+  spawn(planeLoop());
   return await serve({ port, host }, async (req) => {
     const path = new URL(req.url).pathname;
     if (path === "/trains") {
       // train timetable (trains.velt); fetched by browsers on another port, hence CORS
       return new Response(JSON.stringify(currentBoard()), {
+        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
+      });
+    }
+    if (path === "/planes") {
+      // aircraft overhead (planes.velt): one adsb.lol request per refresh for every player
+      return new Response(JSON.stringify(currentSky()), {
         headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
       });
     }
