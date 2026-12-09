@@ -14,13 +14,20 @@ mkdir -p "$here/bin"
 (cd "$root/server" && velt build --release --target x86_64-unknown-linux-gnu -o "$here/bin/elmhood-server")
 file "$here/bin/elmhood-server"
 
+# The road graph the server drives its cars on (the image's /app/town, found by --town auto).
+mkdir -p "$here/bin/town"
+cp "$root/town/roads.gen.json" "$here/bin/town/roads.gen.json"
+
 # The build id the Worker compares to restart a running game server when the server changed
-# (src/worker.ts). From git: the tree of server/ plus the Dockerfile, so client-only deploys
-# don't disconnect anyone. Outside git: the binary's hash (may restart on every deploy).
-if build=$(cd "$root" && git rev-parse HEAD:server 2>/dev/null) && [ -z "$(cd "$root" && git status --porcelain -- server deploy/cloudflare/Dockerfile)" ]; then
-  build="$build-$(cd "$root" && git rev-parse HEAD:deploy/cloudflare/Dockerfile)"
+# (src/worker.ts). From git: the trees the server is built from (server/ and the shared
+# packages it imports), the road graph and the Dockerfile, so client-only deploys don't
+# disconnect anyone. Outside git: the hashes of the binary and the road graph (may restart on
+# every deploy).
+inputs="server packages/protocol packages/traffic town/roads.gen.json deploy/cloudflare/Dockerfile"
+if build=$(cd "$root" && git rev-parse $(printf 'HEAD:%s ' $inputs) 2>/dev/null) && [ -z "$(cd "$root" && git status --porcelain -- $inputs)" ]; then
+  build="$(echo "$build" | shasum | cut -c1-40)"
 else
-  build="bin-$(shasum -a 256 "$here/bin/elmhood-server" | cut -c1-40)"
+  build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" | shasum -a 256 | cut -c1-40)"
 fi
 echo "$build" > "$here/bin/server-build"
 echo "== server build id: $build"

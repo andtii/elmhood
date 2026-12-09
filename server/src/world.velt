@@ -8,6 +8,8 @@ import { EntityState, Entity, MAX_LOOK, GameInfo, BodyOut } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { Tile, tileOf, tileDistance } from "./grid";
 import { Bodies, Near, ClaimResult } from "./bodies";
+import { Traffic, Spot } from "../../packages/traffic/src/sim";
+import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
 
 const MAX_NAME: usize = 20;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
@@ -32,6 +34,8 @@ type Member = {
   signalAt: number;
 };
 
+/** Car segments one client has not heard yet (traffic). */
+export type CarsOutgoing = { socket: WebSocket; msg: CarsMsg };
 /** Body states one client has not heard yet. */
 export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 /** Where a signal goes, or why it is refused. */
@@ -66,6 +70,8 @@ export class World {
   private hideseek: HideSeek = new HideSeek();
   /** loose physics bodies (bodies.velt) */
   bodies: Bodies = new Bodies();
+  /** car traffic (packages/traffic), null without a road graph */
+  traffic: Traffic | null = null;
 
   /** Where client `id` is (its tile), or null before its first state. */
   tileOf(id: i64): Tile | null {
@@ -108,6 +114,35 @@ export class World {
     return res;
   }
 
+  /** The lane graph's hash for `welcome` (0: no traffic). */
+  roadsHash(): number {
+    const tr = this.traffic;
+    return tr == null ? 0 : tr.g.hash;
+  }
+
+  /** Moves the traffic on to `now` (epoch ms) and lists what each client must hear about it. */
+  trafficTick(now: number): CarsOutgoing[] {
+    const out: CarsOutgoing[] = [];
+    const tr = this.traffic;
+    if (tr == null) {
+      return out;
+    }
+    const spots: Spot[] = [];
+    for (const [id, m] of this.members) {
+      if (m.hasState) {
+        spots.push({ id: id as number, x: m.state.x, z: m.state.z });
+      }
+    }
+    tr.step(now, spots);
+    for (const b of tr.batches(spots)) {
+      const m = this.members.get(b.client as i64);
+      if (m != null) {
+        out.push({ socket: m.socket, msg: encodeCars(Math.floor(now), b.list, b.gone) });
+      }
+    }
+    return out;
+  }
+
   socketOf(id: i64): WebSocket | null {
     const m = this.members.get(id);
     return m == null ? null : m.socket;
@@ -145,6 +180,10 @@ export class World {
     this.hideseek.leave(id, Date.now());
     this.members.delete(id);
     this.bodies.leave(id, performance.now(), this.positioned());
+    const tr = this.traffic;
+    if (tr != null) {
+      tr.forget(id as number);
+    }
     return name;
   }
 

@@ -27,6 +27,8 @@ import { TrainColliders } from './physics/TrainColliders.tsx';
 import { RemoteBodies } from './physics/RemoteBodies.tsx';
 import { MoverBodies } from './physics/MoverBodies.tsx';
 import { Props } from './physics/props/Props.tsx';
+import { Cars } from './traffic/Cars.tsx';
+import { CarColliders } from './traffic/CarColliders.tsx';
 import { Voice } from './voice/Voice.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 
@@ -102,12 +104,14 @@ export const App = component((ctx) => {
                         <TrainColliders />
                         <RemoteBodies />
                         <MoverBodies />
+                        <CarColliders />
                         <Props />
                         <Player />
                     </Physics>
                     <RemotePlayers />
                     <Commuters />
                     <Trains />
+                    <Cars />
                     <PlatformSign />
                     <Deer />
                     <Boars />

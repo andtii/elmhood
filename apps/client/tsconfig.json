@@ -22,7 +22,8 @@
             "@sigx/three": ["./node_modules/@sigx/three"],
             "@sigx/three-rapier": ["./node_modules/@sigx/three-rapier"],
             "@elmhood/town-kit": ["../../packages/town-kit/src/index.ts"],
-            "@elmhood/protocol": ["../../packages/protocol/src/index.ts"]
+            "@elmhood/protocol": ["../../packages/protocol/src/index.ts"],
+            "@elmhood/traffic": ["../../packages/traffic/src/index.ts"]
         }
     },
     "include": ["src", "../../town/**/*.tsx", "../../packages/*/src", "vitest.config.ts"]

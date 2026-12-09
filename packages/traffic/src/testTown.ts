@@ -1,0 +1,51 @@
+// A made-up town for tests, and a fixed traffic run over it. Both the node tests and the Velt
+// server tests run `gridSummary` and compare it with the same numbers, which shows the server's
+// compiled simulation behaves exactly like the TypeScript one.
+import { buildGraph, type RoadsJson, type RoadsNode, type RoadsEdge } from './graph.ts';
+import { Traffic, type Spot } from './sim.ts';
+
+function nid(i: number, j: number): string { return `n${i}_${j}`; }
+
+function inside(n: number, a: number, b: number): boolean { return a >= 0 && a < n && b >= 0 && b < n; }
+
+/** A grid town: n × n junctions `step` metres apart, two-way 50 km/h streets, with dead-end arms. */
+export function gridRoads(n: number, step: number, x0: number, z0: number): RoadsJson {
+  const nodes: RoadsNode[] = [];
+  const edges: RoadsEdge[] = [];
+  for (let i = -1; i <= n; i++) {
+    for (let j = -1; j <= n; j++) {
+      const corner = (i < 0 || i >= n) && (j < 0 || j >= n);
+      if (!corner) nodes.push({ id: nid(i, j), x: x0 + i * step, z: z0 - j * step });
+    }
+  }
+  for (let i = -1; i <= n; i++) {
+    for (let j = -1; j <= n; j++) {
+      if (i + 1 <= n && (inside(n, i, j) || inside(n, i + 1, j)) && j >= 0 && j < n) {
+        edges.push({ id: `${nid(i, j)}-${nid(i + 1, j)}`, from: nid(i, j), to: nid(i + 1, j), kind: 'residential', drivable: true, lanes: 2, oneway: false, maxspeed: 50, width: 6.5, pts: [[x0 + i * step, z0 - j * step], [x0 + (i + 1) * step, z0 - j * step]] });
+      }
+      if (j + 1 <= n && (inside(n, i, j) || inside(n, i, j + 1)) && i >= 0 && i < n) {
+        edges.push({ id: `${nid(i, j)}-${nid(i, j + 1)}`, from: nid(i, j), to: nid(i, j + 1), kind: 'residential', drivable: true, lanes: 2, oneway: false, maxspeed: 50, width: 6.5, pts: [[x0 + i * step, z0 - j * step], [x0 + i * step, z0 - (j + 1) * step]] });
+      }
+    }
+  }
+  return { nodes, edges };
+}
+
+/** 90 s of traffic on an 8 × 8 grid around two players: [graph hash, cars, segments issued, sum of path indices, sum of positions in mm]. */
+export function gridSummary(): number[] {
+  const g = buildGraph(gridRoads(8, 110, -400, 400));
+  const tr = new Traffic(g, 99);
+  const players: Spot[] = [{ id: 1, x: 0, z: 0 }, { id: 2, x: 150, z: -60 }];
+  let now = 1800000000000;
+  for (let i = 0; i < 90 * 15; i++) {
+    now += 1000 / 15;
+    tr.step(now, players);
+    tr.batches(players);
+  }
+  let lanes = 0, mm = 0;
+  for (const c of tr.cars.values()) {
+    lanes += c.cur.lane;
+    mm += Math.round(c.cur.s * 1000);
+  }
+  return [g.hash, tr.cars.size, tr.issued, lanes, mm];
+}
