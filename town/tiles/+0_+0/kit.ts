@@ -3,7 +3,7 @@
 // uses; they are re-exported here so every building in this tile imports from one place.
 // (Noted in the claim for a core agent: TileWall, Signs and the helpers below belong in
 // @elmhood/town-kit.)
-import { Color } from 'three';
+import { Color, ShapeUtils, Vector2 } from 'three';
 import { LocalFrame, MeshBuilder, Wall, frameBox, type V3, type WindowOptions } from '@elmhood/town-kit';
 import { TileWall } from '../+0_+1/wall.ts';
 export { TileWall } from '../+0_+1/wall.ts';
@@ -129,4 +129,85 @@ export function disc(m: MeshBuilder, f: LocalFrame, cu: number, cv: number, r: n
         m.tri(f.P(cu, cv, y), f.P(cu + r * Math.cos(b), cv + r * Math.sin(b), y), f.P(cu + r * Math.cos(a), cv + r * Math.sin(a), y), col, [0, 1, 0]);
         m.tri(f.P(cu, cv, y), f.P(cu + r * Math.cos(a), cv + r * Math.sin(a), y), f.P(cu + r * Math.cos(b), cv + r * Math.sin(b), y), col, [0, 1, 0]);
     }
+}
+
+/** The outline of a generated footprint in a building's frame (u, v), wound so that each edge's left normal points out. */
+export function footprintUV(g: { footprint: [number, number][]; obb: { cx: number; cz: number; angle: number } }) {
+    const { cx, cz, angle } = g.obb, c = Math.cos(angle), s = Math.sin(angle);
+    let ring = g.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as [number, number]);
+    const last = ring[ring.length - 1];
+    if (ring.length > 2 && last[0] === ring[0][0] && last[1] === ring[0][1]) ring = ring.slice(0, -1);
+    let area = 0;
+    for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; }
+    if (area > 0) ring.reverse();
+    return ring;
+}
+
+/** A flat roof slab over a ring (u, v), overhanging by `over`: top, soffit and fascia. */
+export function flatRoof(m: MeshBuilder, f: LocalFrame, ring: [number, number][], top: number, over: number, thick: number, colour: Color, under: Color, fascia: Color) {
+    const N = ring.length;
+    const nrm = (i: number): [number, number] => { const p = ring[i], q = ring[(i + 1) % N]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; };
+    const off = ring.map((p, i) => {
+        const n0 = nrm((i + N - 1) % N), n1 = nrm(i);
+        const k = 1 + n0[0] * n1[0] + n0[1] * n1[1];
+        const d = k > 0.2 ? over / k : over;
+        return [p[0] + (n0[0] + n1[0]) * d, p[1] + (n0[1] + n1[1]) * d] as [number, number];
+    });
+    const P = (i: number, yy: number): V3 => f.P(off[i][0], off[i][1], yy);
+    const tris = ShapeUtils.triangulateShape(off.map(([u, v]) => new Vector2(u, v)), []);
+    for (const [a, b, c] of tris) {
+        for (const [q, r] of [[b, c], [c, b]]) {
+            m.tri(P(a, top + thick), P(q, top + thick), P(r, top + thick), colour, [0, 1, 0]);
+            m.tri(P(a, top), P(q, top), P(r, top), under, [0, -1, 0]);
+        }
+    }
+    for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N, n = nrm(i);
+        m.quad(P(i, top - 0.04), P(j, top - 0.04), P(j, top + thick + 0.03), P(i, top + thick + 0.03), fascia, f.N(n[0], n[1], 0));
+    }
+}
+
+export type ShopfrontOptions = {
+    /** shop floor level, glazing top, fascia band bottom and top */
+    y0: number; glassTop: number; band0: number; band1: number;
+    frame: Color; band: Color; panel: Color;
+    /** glazing bay width, door positions (a) */
+    bay?: number; doors?: number[];
+    /** pilasters between bays: plain, or a wooden lattice */
+    pilaster?: { width: number; colour: Color; lattice?: Color };
+    /** the fascia band stands out by this much (a box canopy) */
+    bandOut?: number;
+};
+
+/**
+ * A shopfront along wall w from a0 to a1: glazed bays in dark frames with pilasters between them,
+ * glazed doors, a stall riser, and a fascia band above (signs go on it, see Signs).
+ */
+export function shopfront(m: MeshBuilder, w: Wall, a0: number, a1: number, o: ShopfrontOptions) {
+    const bay = o.bay ?? 2.4, pw = o.pilaster?.width ?? 0.12;
+    const n = Math.max(1, Math.round((a1 - a0) / bay)), b = (a1 - a0) / n;
+    for (let i = 0; i < n; i++) {
+        const g0 = a0 + i * b + pw / 2, g1 = a0 + (i + 1) * b - pw / 2, mid = (g0 + g1) / 2;
+        const door = (o.doors ?? []).find((d) => d > g0 && d < g1);
+        if (door !== undefined) {
+            w.door(door, o.y0, Math.min(1.6, g1 - g0 - 0.1), Math.min(2.3, o.glassTop - o.y0), { colour: o.frame, casing: o.frame, glazed: 0.85, sash: o.frame, crown: false });
+            continue;
+        }
+        w.holes.push([g0, g1, o.y0 + 0.4, o.glassTop]);
+        w.pane(g0, g1, o.y0 + 0.4, o.glassTop, -0.08, 0.15 + (i % 3) * 0.12);
+        w.block(g0, g1, o.y0 + 0.36, o.y0 + 0.42, -0.08, 0.04, o.frame);
+        w.block(g0, g1, o.glassTop - 0.03, o.glassTop + 0.03, -0.08, 0.03, o.frame);
+        w.block(mid - 0.02, mid + 0.02, o.y0 + 0.4, o.glassTop, -0.07, -0.03, o.frame);
+        w.block(g0, g1, o.y0 - 0.2, o.y0 + 0.36, 0, 0.02, o.panel);
+    }
+    // pilasters: plain, or framed with a diagonal wooden lattice
+    for (let i = 0; i <= n; i++) {
+        const a = a0 + i * b, p0 = Math.max(a0, a - pw / 2), p1 = Math.min(a1, a + pw / 2);
+        const pc = o.pilaster?.colour ?? o.frame;
+        w.block(p0, p1, o.y0 - 0.2, o.band0, 0, 0.06, pc);
+        if (o.pilaster?.lattice && p1 - p0 > 0.3) latticeRail(m, w, (p0 + p1) / 2, o.y0 + 0.1, p1 - p0 - 0.08, o.band0 - o.y0 - 0.2, o.pilaster.lattice, 0.07);
+    }
+    w.block(a0, a1, o.glassTop, o.band0, 0, 0.03, o.panel);
+    const out = o.bandOut ?? 0.25;
+    w.block(a0 - 0.05, a1 + 0.05, o.band0, o.band1, 0, out, o.band);
 }

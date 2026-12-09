@@ -17,7 +17,7 @@ import type { BuildingDetailProps } from '../../../../../apps/client/src/world/d
 import { Signs, cylinder, disc, downpipe, hipRoof, latticeRail, spiralStair, steps, wallMaker, windowWithSill } from '../../kit.ts';
 
 const C = {
-    brick: new Color('#a98a57'),
+    brick: new Color('#9a7b4b'),
     stone: new Color('#d8d0bd'),
     granite: new Color('#8a8884'),
     white: new Color('#efeee9'),
