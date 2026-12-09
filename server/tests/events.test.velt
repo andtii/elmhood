@@ -2,6 +2,7 @@
 // package tests (packages/protocol/src/events.test.ts, same fixture), the refresh rule, the
 // backoff, and what is served when the feed fails.
 import { readFile } from "velt/fs";
+import { delay } from "velt/time";
 import { startServer } from "../src/server";
 import { EventBoard } from "../src/protocol";
 import { backoff, shouldFetch, liveBoard, siteBoard, afterFailure, boardAt, sampleBoard, loadingBoard, downBoard, sourceOf, imageType, withImages, Pictures, REFRESH_MS, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS, IMAGE_MAX_BYTES } from "../src/events";
@@ -192,10 +193,17 @@ export async function test_board_at_drops_past_events() {
 export async function test_served_on_get_events() {
   // no EVENTS_ICS_URL in the tests: the sample, made for now, said to be one
   const server = await startServer(0);
-  const res = await fetch(`http://127.0.0.1:${server.port}/events`);
+  // the event loop reads its settings before it stores the sample: until then the board is
+  // `loading` (a fetch right after the start can come first)
+  let res = await fetch(`http://127.0.0.1:${server.port}/events`);
   assertEq(res.status as i64, 200);
   assertEq(res.headers.get("access-control-allow-origin") ?? "", "*");
-  const b = JSON.parse<EventBoard>(await res.text());
+  let b = JSON.parse<EventBoard>(await res.text());
+  for (let i = 0; i < 100 && b.source == "loading"; i++) {
+    await delay(50);
+    res = await fetch(`http://127.0.0.1:${server.port}/events`);
+    b = JSON.parse<EventBoard>(await res.text());
+  }
   assertEq(b.source, "sample");
   assertEq(b.from, "Älmhults kommun");
   assert(b.events.length > 10);
