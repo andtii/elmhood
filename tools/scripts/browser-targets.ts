@@ -140,19 +140,19 @@ function wallRun(t: TileLike, near: XZ): Run | null {
     return null;
 }
 
-/** An open, level line `len` m long with nothing near it (two players meet on it): the nearest
- *  to `near` on a 2 m grid, eight directions each. */
-export function openLine(t: TileLike, near: XZ, len = 5): Run | null {
-    const spots: XZ[] = [];
-    for (let i = -20; i <= 20; i++) for (let j = -20; j <= 20; j++) spots.push([near[0] + i * 2, near[1] + j * 2]);
-    spots.sort((p, q) => Math.hypot(p[0] - near[0], p[1] - near[1]) - Math.hypot(q[0] - near[0], q[1] - near[1]));
-    for (const at of spots)
-        for (const d of DIRS) {
-            const from: XZ = [at[0] - d[0] * len, at[1] - d[1] * len];
-            const a: XZ = [at[0] + d[0] * 1.5, at[1] + d[1] * 1.5]; // and room behind the one standing
-            if (clear(t, from, a, {})) return { what: 'an open line', at, from, yaw: yawTo(from, at) };
-        }
+/** A spot `dist` m from `at` with a clear, level line to it (the first of eight directions), facing it. */
+export function standBy(t: TileLike, at: XZ, dist: number): Run | null {
+    for (const d of DIRS) {
+        const from: XZ = [at[0] - d[0] * dist, at[1] - d[1] * dist];
+        if (clear(t, from, [at[0] - d[0] * 0.3, at[1] - d[1] * 0.3], {})) return { what: '', at, from, yaw: yawTo(from, at) };
+    }
     return null;
+}
+
+/** The id of the tile (x, z) is in, e.g. "+0_-1" (AGENTS.md, coordinates). */
+export function tileIdAt(x: number, z: number): string {
+    const s = (n: number) => (n >= 0 ? `+${n}` : String(n));
+    return `${s(Math.floor(x / 250))}_${s(Math.floor(-z / 250))}`;
 }
 
 /** The three runs of the check, nearest `near` (the station square) first. Null entries: none found. */

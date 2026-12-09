@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pickRuns, segDist, wallDist, yawTo, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { pickRuns, segDist, standBy, tileIdAt, wallDist, yawTo, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const flat = { step: 10, n: 3, origin: [0, -20] as XZ, heights: Array(9).fill(100) };
@@ -52,4 +52,20 @@ test('the station tile has a tree, a lamp and a wall to walk into', () => {
   const runs = pickRuns(t, [74, -60]);
   if (process.env.TARGETS_VERBOSE) console.log(JSON.stringify(runs));
   assert.ok(runs.tree && runs.lamp && runs.wall);
+});
+
+test('tileIdAt follows the grid: x east, z = -north', () => {
+  assert.equal(tileIdAt(74, -60), '+0_+0');
+  assert.equal(tileIdAt(-1, -60), '-1_+0');
+  assert.equal(tileIdAt(10, 5), '+0_-1');
+  assert.equal(tileIdAt(260, -251), '+1_+1');
+});
+
+test('standBy finds a clear spot beside something, facing it', () => {
+  const t = empty();
+  t.buildings.push({ id: 'w1', footprint: [[0, 0], [10, 0], [10, -8], [0, -8]] });
+  const s = standBy(t, [12, -4], 1.2);
+  assert.ok(s);
+  assert.ok(Math.abs(Math.hypot(s.from[0] - 12, s.from[1] + 4) - 1.2) < 1e-9);
+  assert.ok(wallDist(t.buildings[0], s.from[0], s.from[1]) > 1.2);
 });

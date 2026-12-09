@@ -27,7 +27,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
-import { openLine, pickRuns, wallDist, yawTo, type Run, type TileLike, type XZ } from './browser-targets.ts';
+import { pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const argv = process.argv.slice(2);
@@ -166,7 +166,7 @@ const probe = <T>(p: P, fn: (e: Probe, arg: unknown) => T, arg?: unknown): Promi
 /** Open the game at (x, z) facing `yaw`, join, and wait until the player stands there. */
 async function enter(p: P, at: XZ, yaw: number) {
     const q = new URLSearchParams({ probe: '1', deer: 'calm', pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
-    await p.page.goto(`${CLIENT}/?${q}`);
+    await p.page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
     if (!p.gl) {
         p.gl = await p.page.evaluate(() => {
             const g = document.createElement('canvas').getContext('webgl2');
@@ -311,11 +311,11 @@ async function checkSolid(a: P, run: Run, joined: boolean, walkCheck: boolean) {
     report('solid', ok, `${run.what}: walked from 3 m away, closest ${closest.toFixed(2)} m (must stay in ${min}..${touch})${why}`);
 }
 
+/** B joins on the wall run's line, behind A (who stands at the wall): both must see each other
+ *  where they are, then B walks into A's back and must stop at A. */
 async function checkPlayers(a: P, b: P) {
-    const line = openLine(tile, HOME)!;
-    // A stands at the end of an open line, B comes from its start
-    await enter(a, line.at, line.yaw);
-    await enter(b, line.from, line.yaw);
+    const run = runs.wall!;
+    await enter(b, run.from, run.yaw);
     const ids = await Promise.all([a, b].map((p) => probe(p, (e) => e.state().id)));
     // each sees the other within 1 m of where the other is
     const seen = await until('both pages to see each other', 30000, async () => {
@@ -324,45 +324,52 @@ async function checkPlayers(a: P, b: P) {
         const bOnA = qa.find((q) => q[0] === ids[1]), aOnB = qb.find((q) => q[0] === ids[0]);
         if (!bOnA || !aOnB || !pa || !pb) return null;
         const da = Math.hypot(bOnA[1] - pb.x, bOnA[3] - pb.z), db = Math.hypot(aOnB[1] - pa.x, aOnB[3] - pa.z);
-        return da < 1 && db < 1 ? { da, db } : null;
-    }).catch((e) => { report('players', false, String(e.message)); return null; });
+        return da < 1 && db < 1 ? { da, db, gap: Math.hypot(pa.x - pb.x, pa.z - pb.z) } : null;
+    }).catch((e) => { report('players', false, (e as Error).message); return null; });
     if (!seen) return;
-    report('players', true, `each page sees the other where it is (A shows B ${seen.da.toFixed(2)} m off, B shows A ${seen.db.toFixed(2)} m off)`);
-    // B walks straight at A, who stands still
+    report('players', true, `each page sees the other where it is (A shows B ${seen.da.toFixed(2)} m off, B shows A ${seen.db.toFixed(2)} m off; ${seen.gap.toFixed(1)} m apart)`);
+    // B walks straight at A's back
     const pa = (await probe(a, (e) => e.player()))!;
     const track = await walk(b, 15000);
     let closest = Infinity;
     for (const q of track) closest = Math.min(closest, Math.hypot(q.x - pa.x, q.z - pa.z));
     const pa2 = (await probe(a, (e) => e.player()))!;
     const ok = closest > 0.4 && closest < 1.2;
-    report('players', ok, `B walked into A: closest ${closest.toFixed(2)} m centre to centre (two 0.3 m capsules: must stay in 0.4..1.2)${closest <= 0.4 ? ' (walked through)' : ''}; A was shoved ${Math.hypot(pa2.x - pa.x, pa2.z - pa.z).toFixed(2)} m`);
+    report('players', ok, `B walked into A: closest ${closest.toFixed(2)} m centre to centre (two 0.3 m capsules: must stay in 0.4..1.2)${closest <= 0.4 ? ' (walked through)' : closest >= 1.2 ? ' (stopped short)' : ''}; A was moved ${Math.hypot(pa2.x - pa.x, pa2.z - pa.z).toFixed(2)} m`);
 }
 
+const tiles = new Map<string, TileLike>();
+const tileAt = (x: number, z: number) => {
+    const id = tileIdAt(x, z);
+    if (!tiles.has(id)) tiles.set(id, JSON.parse(readFileSync(join(ROOT, 'town/tiles', id, 'tile.gen.json'), 'utf8')) as TileLike);
+    return tiles.get(id)!;
+};
+
+/** A goes to a loose ball, cone or crate, picks it up (R) and throws it (R): B, where it is,
+ *  must see it carried by A, then flying, then lying where A has it. */
 async function checkProps(a: P, b: P) {
-    // the carriable prop nearest the station square that A has spawned
+    // balls and cones lie in the open; crates beside shops. Nearest A first, with a clear spot beside it.
+    const pref = ['ball', 'cone', 'crate'];
+    const me = (await probe(a, (e) => e.player()))!;
     const list = await probe(a, (e) => e.props());
-    const kinds = ['ball', 'cone', 'crate'];
-    const cands = list.filter((q) => kinds.includes(q.kind) && q.owner === 0)
-        .sort((p, q) => Math.hypot(p.x - HOME[0], p.z - HOME[1]) - Math.hypot(q.x - HOME[0], q.z - HOME[1]));
-    if (!cands.length) { report('props', false, `no ball, cone or crate among A's ${list.length} props`); return; }
-    const prop = cands[0];
-    // A stands 1.2 m from it, facing it; B 6 m away, watching
-    const dir: XZ = [HOME[0] - prop.x, HOME[1] - prop.z];
-    const l = Math.hypot(dir[0], dir[1]) || 1;
-    const from: XZ = [prop.x + (dir[0] / l) * 1.2, prop.z + (dir[1] / l) * 1.2];
-    const watch: XZ = [prop.x + (dir[0] / l) * 6, prop.z + (dir[1] / l) * 6];
-    await Promise.all([enter(a, from, yawTo(from, [prop.x, prop.z])), enter(b, watch, yawTo(watch, [prop.x, prop.z]))]);
-    const idA = await probe(a, (e) => e.state().id);
+    const cands = list.filter((q) => pref.includes(q.kind) && q.owner === 0)
+        .sort((p, q) => pref.indexOf(p.kind) - pref.indexOf(q.kind) || Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z));
+    let prop: (typeof cands)[0] | undefined, spot: Run | null = null;
+    for (const q of cands) { spot = standBy(tileAt(q.x, q.z), [q.x, q.z], 1.2); if (spot) { prop = q; break; } }
+    if (!prop || !spot) { report('props', false, `no ball, cone or crate with room beside it among A's ${list.length} props`); return; }
     const what = `the ${prop.kind} ${prop.id} at ${prop.x.toFixed(1)}, ${prop.z.toFixed(1)}`;
     try {
+        await enter(a, spot.from, spot.yaw);
+        const idA = await probe(a, (e) => e.state().id);
+        await until(`B to know ${what}`, 30000, () => probe(b, (e, id) => e.props().some((q) => q.id === id), prop.id));
         await a.page.keyboard.press('KeyR', { delay: 100 });
-        await until(`A to hold ${what}`, 10000, () => probe(a, (e) => e.state().carry === 'held'));
+        await until(`A to hold ${what} after R`, 10000, () => probe(a, (e) => e.state().carry === 'held'));
         const held = await until(`B to see A carry ${what}`, 15000, async () => {
-            const [me, q] = await Promise.all([probe(a, (e) => e.player()), probe(b, (e, id) => e.props().find((p) => p.id === id), prop.id)]);
-            return me && q && q.owner === idA && q.remote && Math.hypot(q.x - me.x, q.z - me.z) < 1.5 ? q : null;
+            const [pa, q] = await Promise.all([probe(a, (e) => e.player()), probe(b, (e, id) => e.props().find((p) => p.id === id), prop.id)]);
+            return pa && q && q.owner === idA && q.remote && Math.hypot(q.x - pa.x, q.z - pa.z) < 1.5 ? q : null;
         });
         await a.page.keyboard.press('KeyR', { delay: 100 });
-        await until('A to throw it', 10000, () => probe(a, (e) => e.state().carry !== 'held'));
+        await until('A to throw it after R', 10000, () => probe(a, (e) => e.state().carry !== 'held'));
         // B sees it fly off and land where A has it
         const landed = await until(`B to see ${what} land where A has it`, 20000, async () => {
             const [qa, qb] = await Promise.all([a, b].map((p) => probe(p, (e, id) => e.props().find((q) => q.id === id), prop.id)));
@@ -370,7 +377,7 @@ async function checkProps(a: P, b: P) {
             const flew = Math.hypot(qb.x - held.x, qb.z - held.z), apart = Math.hypot(qa.x - qb.x, qa.y - qb.y, qa.z - qb.z);
             return flew > 1.5 && apart < 0.5 ? { flew, apart } : null;
         }, 500);
-        report('props', true, `A picked up ${what} (R), B saw it carried, A threw it: B saw it land ${landed.flew.toFixed(1)} m away, ${landed.apart.toFixed(2)} m from where A has it`);
+        report('props', true, `A picked up ${what} (R), B saw A carry it, A threw it (R): B saw it land ${landed.flew.toFixed(1)} m from where it was held, ${landed.apart.toFixed(2)} m from where A has it`);
     } catch (e) {
         report('props', false, `${what}: ${(e as Error).message}`);
     }
@@ -442,13 +449,13 @@ try {
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, joined, true);
     if (want('solid')) { await checkSolid(a, runs.lamp!, false, false); await checkSolid(a, runs.wall!, false, false); }
     if (want('players') || want('props') || want('cars')) {
+        // A stands at the wall (where the solid runs end), B joins behind it
+        if (!want('solid')) { await enter(a, runs.wall!.from, runs.wall!.yaw); await walk(a); }
         const b = await newPage(browser, 'bo'); pages.push(b);
         if (want('players')) await checkPlayers(a, b);
+        else await enter(b, runs.wall!.from, runs.wall!.yaw);
         if (want('props')) await checkProps(a, b);
-        if (want('cars')) {
-            if (!want('players') && !want('props')) await Promise.all([enter(a, HOME, 1.5), enter(b, [HOME[0] + 3, HOME[1]], 1.5)]);
-            await checkCars(a, b);
-        }
+        if (want('cars')) await checkCars(a, b);
     }
     for (const p of pages) for (const e of p.errors) report('errors', false, `${p.name}: ${e}`);
     if (!pages.some((p) => p.errors.length)) report('errors', true, `no uncaught errors or console errors on ${pages.length} page(s) (allowed: ${ALLOWED.map((x) => x.why).join('; ')})`);
