@@ -31,6 +31,6 @@ export function roofColour(b: { id: string; roofColour?: string; roof: { shape: 
 export const GROUND: Record<string, string> = {
   base: '#6f8f4e', residential: '#7a9358', commercial: '#8f8f86', industrial: '#8a877f', farmland: '#a3a05a',
   cemetery: '#6d8a55', grass: '#6aa24c', forest: '#3f6b35', sand: '#d4c59a', railway: '#7d756a',
-  parking: '#6b6b6b', pitch: '#4f9a4a', water: '#3d6f8e', platform: '#9a9894',
+  parking: '#6b6b6b', pitch: '#4f9a4a', water: '#3d6f8e', platform: '#9a9894', paved: '#8f8b84',
 };
 export const ROAD: Record<string, string> = { drive: '#4a4b4d', walk: '#a59f93', steps: '#9b968c', track: '#8a7b62' };
