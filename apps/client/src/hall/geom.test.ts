@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, fitOnBoard, freeSpot, inHall, NOTE_SIZE, noteAt, outsideDoor } from './geom.ts';
+import { aimAt, boardPoint, fitOnBoard, freeSpot, inHall, NOTE_SIZE, noteAt, outsideDoor, spotNear } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
@@ -35,5 +35,13 @@ describe('halls', () => {
         const o = outsideDoor(h, { centre: [10, 5, 5], along: [0, 0, 1], width: 2, height: 2.5 });
         expect(o.x).toBeCloseTo(15); expect(o.z).toBeCloseTo(5);
         expect(-Math.sin(o.yaw)).toBeCloseTo(-1); expect(-Math.cos(o.yaw)).toBeCloseTo(0);
+    });
+    it('puts a note aimed at another one next to it, never on top', () => {
+        const b: HallBoard = { id: 't', origin: [0, 0, 0], right: [1, 0, 0], width: 6, height: 2.1 };
+        const up = [{ u: 0.5, v: 0.5 }];
+        expect(spotNear(b, up, 0.2, 0.5)).toEqual({ u: 0.2, v: 0.5 });
+        const q = spotNear(b, up, 0.5, 0.5);
+        expect(Math.hypot((q.u - 0.5) * 6, (q.v - 0.5) * 2.1)).toBeGreaterThanOrEqual(NOTE_SIZE);
+        expect(Math.hypot((q.u - 0.5) * 6, (q.v - 0.5) * 2.1)).toBeLessThan(NOTE_SIZE * 1.4);
     });
 });

@@ -7,7 +7,7 @@ const memStore = (): NoteStore & { rows: { note: Note; token: string }[] } => {
   return {
     rows,
     all: async () => rows,
-    put: async (note, token) => { rows.push({ note, token }); },
+    put: async (note, token) => { const i = rows.findIndex((r) => r.note.id === note.id); if (i >= 0) rows[i] = { note, token }; else rows.push({ note, token }); },
     remove: async (id) => { const i = rows.findIndex((r) => r.note.id === id); if (i >= 0) rows.splice(i, 1); },
   };
 };
@@ -38,6 +38,9 @@ test('put up, list, and only the author may take down', async () => {
   const list = await (await handleNotes(req('GET'), store, lim, 'ip1', 2000)).json() as { notes: Note[] };
   assert.equal(list.notes.length, 1);
   assert.equal(JSON.stringify(list).includes(TOKEN), false, 'the token never goes out');
+  assert.equal((await handleNotes(req('PATCH', { id: note.id, token: 'zzzzzzzzzzzzzzzzzzzz', u: 0.1, v: 0.1 }), store, lim, 'ip2')).status, 403);
+  const moved = await (await handleNotes(req('PATCH', { id: note.id, token: TOKEN, u: 0.9, v: 1.7 }), store, lim, 'ip1')).json() as { note: Note };
+  assert.deepEqual([moved.note.u, moved.note.v, moved.note.text], [0.9, 1, note.text], 'moved, kept on the board, text unchanged');
   assert.equal((await handleNotes(req('DELETE', { id: note.id, token: 'zzzzzzzzzzzzzzzzzzzz' }), store, lim, 'ip2')).status, 403);
   assert.equal((await handleNotes(req('DELETE', { id: note.id, token: TOKEN }), store, lim, 'ip1')).status, 200);
   assert.equal(store.rows.length, 0);

@@ -22,7 +22,13 @@ export const hallUi = signal({
     reading: '',
     /** the write panel is open */
     writing: false,
+    /** the note you are moving (it follows your aim until you put it down), or '' */
+    moving: '',
 });
+
+/** Where the note being moved is drawn now (the scene writes it from your aim). */
+export const drag = { id: '', u: 0, v: 0 };
+export const redraw = () => { notesRev.v++; };
 
 const TOKEN_KEY = 'elmhood:notes:token', MINE_KEY = 'elmhood:notes:mine', SEEN_KEY = 'elmhood:notes:seen';
 
@@ -72,6 +78,22 @@ export async function takeDown(id: string): Promise<string> {
         setList(notes.list.filter((n) => n.id !== id));
         return '';
     } catch { return 'Ingen kontakt med servern.'; }
+}
+
+/** Moves one of your notes; the board shows it there at once, back again if the server says no. */
+export async function moveNote(id: string, u: number, v: number): Promise<string> {
+    const was = notes.list.find((n) => n.id === id);
+    if (!was) return 'Lappen finns inte.';
+    setList(notes.list.map((n) => (n.id === id ? { ...n, u, v } : n)));
+    try {
+        const r = await fetch(NOTES_PATH, { method: 'PATCH', body: JSON.stringify({ id, token: myToken(), u, v }) });
+        if (r.ok) return '';
+        setList(notes.list.map((n) => (n.id === id ? was : n)));
+        return ((await r.json()) as { error?: string }).error ?? 'Det gick inte.';
+    } catch {
+        setList(notes.list.map((n) => (n.id === id ? was : n)));
+        return 'Ingen kontakt med servern.';
+    }
 }
 
 /** Notes that mention you and that you haven't been told about: shown as a toast by HallHud. */

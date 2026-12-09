@@ -76,3 +76,9 @@ canvas { touch-action: none; }
 .note-sugg li.sel { background: #eef2ff; }
 .note-ping { position: absolute; top: 70px; right: 16px; width: min(320px, 86vw); background: #fff8cc; color: #2b2b2b; text-shadow: none; padding: 12px 14px; border-radius: 12px; box-shadow: 0 12px 32px #0006; pointer-events: auto; }
 .note-ping p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-card .note-row button { margin-top: 2px; font-family: system-ui, sans-serif; border: 0; border-radius: 8px; padding: 6px 12px; background: #0002; cursor: pointer; }
+.note-card .note-row .note-down { margin-top: 2px; }
+.note-move { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+.note-move button { border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.note-move button.primary { background: #222; color: #fff; }
+.hall-hint.note-err { bottom: 110px; background: #8a1f1fcc; }

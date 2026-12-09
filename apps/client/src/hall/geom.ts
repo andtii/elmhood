@@ -75,6 +75,28 @@ export function freeSpot(b: HallBoard, notes: { u: number; v: number }[]): { u: 
     return fitOnBoard(b, best.u, best.v);
 }
 
+/** Where a note aimed at (u, v) goes: right there, or the nearest spot that covers no other note, so a new
+ *  note never hides one already up; the emptiest spot when the board is too full for that. */
+export function spotNear(b: HallBoard, notes: { u: number; v: number }[], u: number, v: number): { u: number; v: number } {
+    const clear = NOTE_SIZE * 1.05;
+    const gap = (q: { u: number; v: number }) => {
+        let d = Infinity;
+        for (const n of notes) d = Math.min(d, Math.hypot((n.u - q.u) * b.width, (n.v - q.v) * b.height));
+        return d;
+    };
+    const want = fitOnBoard(b, u, v);
+    if (gap(want) >= clear) return want;
+    const step = NOTE_SIZE / 4, cols = Math.floor(b.width / step), rows = Math.floor(b.height / step);
+    let best: { u: number; v: number } | null = null, bestD = Infinity;
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+        const q = fitOnBoard(b, c / cols, r / rows);
+        if (gap(q) < clear) continue;
+        const d = Math.hypot((q.u - want.u) * b.width, (q.v - want.v) * b.height);
+        if (d < bestD) { bestD = d; best = q; }
+    }
+    return best ?? freeSpot(b, notes);
+}
+
 /** How far a sliding door should be open (0..1) for a player at distance `d` from it. */
 export const doorWanted = (d: number) => (d < 2.6 ? 1 : 0);
 
