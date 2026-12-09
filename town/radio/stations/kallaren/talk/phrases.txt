@@ -78,17 +78,3 @@ greet.night.thu | Du lyssnar sent, natten mot torsdag. Stan sover, vi gör inte 
 greet.night.fri | Natten mot fredag. Snart helg. Sov lite om du kan.
 greet.night.sat | Natten mot lördag i Källaren. Det här är vår tid.
 
-# ---------- special days ----------
-day.nyarsdagen | Gott nytt år, Älmhult. Ta det lugnt i dag. Det gör vi.
-day.fettisdagen | Det är fettisdagen. Har du ätit din semla? Jag har ätit två.
-day.alla_hjartans | Glad alla hjärtans dag, Älmhult. Skicka en hälsning till nån.
-day.langfredagen | Det är långfredag i Älmhult. Lugnt och stilla här nere.
-day.paskafton | Glad påsk, Älmhult. Spara ett ägg till Sam.
-day.paskdagen | Glad påskdag. Mer ägg, mindre stress.
-day.annandag_pask | Trevlig annandag påsk. Ledig dag, ledig själ.
-day.valborg | Det är valborg. Glöm inte brasan i kväll.
-day.forsta_maj | Trevlig första maj, Älmhult.
-day.nationaldagen | Glad nationaldag, Sverige. Och glad nationaldag, Älmhult.
-day.midsommarafton | Glad midsommar, Älmhult. Dansa runt stången, sen dansa här nere.
-day.kanelbullens_dag | Det är kanelbullens dag. Missa inte det. Jag har inte missat en enda.
-day.nyarsafton | Det är nyårsafton. Gott nytt år när det blir dags, Älmhult.

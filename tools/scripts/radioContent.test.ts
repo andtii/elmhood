@@ -63,7 +63,7 @@ test('helpers', () => {
 // The content in town/radio itself: every file reads, ids are unique and match their station.
 test('town/radio: stations, songs, ads and talk files are well-formed', () => {
     if (!existsSync(RADIO)) return;
-    const ids = new Set<string>();
+    const ids = new Set<string>(), talkKeys = new Set(allTalkPhrases().map((p) => p.key));
     const stationsDir = join(RADIO, 'stations');
     for (const st of readdirSync(stationsDir)) {
         const station = JSON.parse(readFileSync(join(stationsDir, st, 'station.json'), 'utf8'));
@@ -88,7 +88,12 @@ test('town/radio: stations, songs, ads and talk files are well-formed', () => {
         }
         for (const t of ['phrases.txt', 'links.txt']) {
             const p = join(stationsDir, st, 'talk', t);
-            if (existsSync(p)) for (const [k] of parseClipLines(readFileSync(p, 'utf8'))) assert.doesNotMatch(k, /^(time|temp)\./, `${st}/${t}: ${k} must stay the default`);
+            if (!existsSync(p)) continue;
+            for (const [k] of parseClipLines(readFileSync(p, 'utf8'))) {
+                assert.doesNotMatch(k, /^(time|temp)\./, `${st}/${t}: ${k} must stay the default`);
+                if (t === 'phrases.txt') assert.ok(talkKeys.has(k), `${st}/${t}: ${k} is not a live-talk clip (radioTalk.ts)`);
+                else assert.match(k, /^(ident|link)\.\d+$/, `${st}/${t}: ${k}`);
+            }
         }
     }
     for (const kind of ['parody', 'promo', 'real']) {

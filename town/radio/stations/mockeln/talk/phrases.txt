@@ -1,4 +1,4 @@
-# Möckeln FM 94,3 — DJ Tobbe's own words for the live talk (weather, greetings, special days).
+# Möckeln FM 94,3 — DJ Tobbe's own words for the live talk (weather, greetings).
 # One clip per line: key | text. A repeated key is a variant; the player picks one.
 # The facts must stay exact: the sky line is chosen from SMHI's real weather.
 # time.* and temp.* are not overridden: they stay the default texts.
@@ -101,17 +101,3 @@ greet.night.thu | Du lyssnar sent, natten mot torsdag. Bara du, jag och sjön.
 greet.night.fri | Du lyssnar sent, natten mot fredag. Snart är det helg, Älmhult!
 greet.night.sat | Du lyssnar sent, natten mot lördag, och Möckeln FM dansar vidare.
 
-# ---------- special days ----------
-day.nyarsdagen | Gott nytt år, Älmhult! Tobbe här, lite trött, men glad.
-day.fettisdagen | Det är fettisdagen! Har du ätit din semla? Jag har ätit tre. Fyra.
-day.alla_hjartans | Glad alla hjärtans dag, Älmhult! Bjud upp någon på en tryckare i dag.
-day.langfredagen | Det är långfredag i Älmhult, en lugn dag, så vi tar det lite stillsamt på Möckeln FM.
-day.paskafton | Glad påsk, Älmhult! Ägg, sill och tvåsteg, det är påsk på Möckeln FM.
-day.paskdagen | Glad påskdag, Älmhult! Hoppas påskharen hittade fram till er.
-day.annandag_pask | Trevlig annandag påsk! En extra ledig dag, och den firar vi med dragspel.
-day.valborg | Det är valborg, glöm inte brasan i kväll! Och sjung våren välkommen, gärna i tvåstegstakt.
-day.forsta_maj | Trevlig första maj, Älmhult! Våren är här, och det är Möckeln FM också.
-day.nationaldagen | Glad nationaldag, Sverige! Och extra glad nationaldag till Älmhult.
-day.midsommarafton | Glad midsommar, Älmhult! Sill, jordgubbar, små grodorna och Möckeln FM på högsta volym!
-day.kanelbullens_dag | Det är kanelbullens dag, missa inte det! Tobbe har redan bakat. Nåja, köpt.
-day.nyarsafton | Det är nyårsafton, gott nytt år när det blir dags! Möckeln FM dansar in det nya året med er.

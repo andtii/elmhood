@@ -167,56 +167,8 @@ function greetText(part: Part, dow: number): string {
     }
 }
 
-/** Gregorian Easter Sunday (anonymous algorithm): [month 1..12, day]. Integer only. */
-export function easter(y: number): [number, number] {
-    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
-    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-    const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
-    return [month, day];
-}
-
-/** Special days the DJ greets instead of the weekday: [key, default text]. No Christmas (the owner's choice). */
-export const SPECIAL_DAYS: Record<string, string> = {
-    nyarsdagen: 'Gott nytt år, Älmhult!',
-    fettisdagen: 'Det är fettisdagen, har du ätit din semla?',
-    alla_hjartans: 'Glad alla hjärtans dag, Älmhult!',
-    langfredagen: 'Det är långfredag i Älmhult.',
-    paskafton: 'Glad påsk, Älmhult!',
-    paskdagen: 'Glad påskdag!',
-    annandag_pask: 'Trevlig annandag påsk!',
-    valborg: 'Det är valborg, glöm inte brasan i kväll!',
-    forsta_maj: 'Trevlig första maj!',
-    nationaldagen: 'Glad nationaldag, Sverige!',
-    midsommarafton: 'Glad midsommar, Älmhult!',
-    kanelbullens_dag: 'Det är kanelbullens dag, missa inte det!',
-    nyarsafton: 'Det är nyårsafton, gott nytt år när det blir dags!',
-};
-
-const DAY_MS = 24 * HOUR;
-const ymd = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
-
-/** The special day on this Swedish local date (from `toSwedish`), or null. */
-export function specialDay(local: number): string | null {
-    const t = new Date(local), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1, d = t.getUTCDate();
-    const day = ymd(y, m, d), dow = t.getUTCDay();
-    const fixed: Record<string, string> = {
-        '1-1': 'nyarsdagen', '2-14': 'alla_hjartans', '4-30': 'valborg', '5-1': 'forsta_maj',
-        '6-6': 'nationaldagen', '10-4': 'kanelbullens_dag', '12-31': 'nyarsafton',
-    };
-    if (fixed[`${m}-${d}`]) return fixed[`${m}-${d}`];
-    const [em, ed] = easter(y), e = ymd(y, em, ed);
-    const rel: Record<number, string> = { [-47]: 'fettisdagen', [-2]: 'langfredagen', [-1]: 'paskafton', 0: 'paskdagen', 1: 'annandag_pask' };
-    const off = Math.round((day - e) / DAY_MS);
-    if (rel[off]) return rel[off];
-    if (m === 6 && dow === 5 && d >= 19 && d <= 25) return 'midsommarafton';
-    return null;   // no Christmas days: the owner's choice
-}
-
-/** The greeting: a special day, else part of day and weekday ("greet.morning.fri"). */
+/** The greeting: part of day and weekday ("greet.morning.fri"). No holidays or celebrations (the owner's choice). */
 export function greetPhrase(local: number): Phrase {
-    const sp = specialDay(local);
-    if (sp) return { key: `day.${sp}`, text: SPECIAL_DAYS[sp] };
     const t = new Date(local), part = partOfDay(t.getUTCHours());
     // the night names the day it leads to: 23:30 on Friday and 02:00 on Saturday are both "natten mot lördag"
     const dow = part === 'night' && t.getUTCHours() >= 23 ? (t.getUTCDay() + 1) % 7 : t.getUTCDay();
@@ -266,6 +218,5 @@ export function allTalkPhrases(): Phrase[] {
     for (const ms of [8, 14, 25]) out.push(windPhrase(ms)!);
     for (const p of ['morning', 'day', 'evening'] as const) for (let d = 0; d < 7; d++) out.push({ key: `greet.${p}.${DAYS[d]}`, text: greetText(p, d) });
     for (let d = 0; d < 7; d++) out.push({ key: `greet.night.${DAYS[d]}`, text: greetText('night', d) });
-    for (const [k, text] of Object.entries(SPECIAL_DAYS)) out.push({ key: `day.${k}`, text });
     return out;
 }

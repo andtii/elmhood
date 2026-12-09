@@ -155,7 +155,7 @@ glued-together words don't.
 
 | Clip | Keys | Count per DJ |
 |---|---|---|
-| greeting | `greet.<morning/day/evening/night>.<sun..sat>` (the night names the coming day), or a special day `day.<midsommarafton/fettisdagen/valborg/nyarsafton…>`, no Christmas days (Easter-based days computed) | 28 + 13 |
+| greeting | `greet.<morning/day/evening/night>.<sun..sat>` (the night names the coming day); no holidays or celebrations, by the owner's choice | 28 |
 | time | `time.HH.MM`, 12-hour, to five minutes: "Klockan är fem i halv nio." | 144 |
 | temperature | `temp.m30` … `temp.0` … `temp.p35`: "Just nu är det minus tre grader i Älmhult." | 66 |
 | sky | `sky.<name>` for each of SMHI's 27 weather symbols, `sky.clear.night` and `sky.mostlyclear.night` after sunset | 29 |
