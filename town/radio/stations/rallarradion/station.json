@@ -1,0 +1,21 @@
+{
+  "id": "rallarradion",
+  "name": "Rallarradion",
+  "freq": "88,7",
+  "color": "#5E8A47",
+  "sound": "Svenska visor, folkrock, americana. Sånger om rälsen, skogen, sjön och småstaden.",
+  "dj": {
+    "name": "Brage",
+    "about": "Lugn berättare med djup röst, berättar korta historier om järnvägen, skogen och gamla Älmhult.",
+    "voice": "nEJYXtiAMFuP7hh9yoi4",
+    "voiceName": "Brage (ElevenLabs Voice Library)",
+    "model": "eleven_v3"
+  },
+  "ads": true,
+  "clock": ["ident", "report", "song", "link", "song", "song", "ads:1", "ident", "song", "link", "song", "song", "report", "song", "ads:1", "ident", "song", "song", "link", "song"],
+  "rotation": { "noRepeatHours": 4, "boost": { "evening": ["story"], "night": ["slow"] } },
+  "talk": {
+    "intro": ["Här är {artist}. {title}.", "Nu: {title}, med {artist}.", "En sång av {artist}. Den heter {title}."],
+    "outro": ["Det var {artist}, med {title}.", "{title}. {artist}.", "Så lät {artist}, med {title}."]
+  }
+}

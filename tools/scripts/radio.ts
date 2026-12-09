@@ -1,0 +1,212 @@
+// `pnpm radio`: the radio's content work (docs/design/radio.md, town/radio/README.md).
+//
+//   pnpm radio status                         songs to make per station, clips rendered, ads
+//   pnpm radio clips [--station s] [--missing] every voice clip a station needs, with its text
+//   pnpm radio say [--station s | --all] [--ads] [--only <key prefix>] [--dry-run] [--yes] [--limit n]
+//                                             render missing or changed clips with ElevenLabs
+//   pnpm radio add <file> --song <id>       a song you made in Suno: kept in data/radio/songs/, status → made
+//   pnpm radio report [--station s] [--at <ISO time>] [--render]
+//                                             what the DJ says now from SMHI's forecast; --render
+//                                             renders those clips and stitches data/radio/report-<s>.mp3
+//
+// Clips go to data/radio/voice/<station>/<key>.mp3 (git-ignored) with an index.json of what each
+// was rendered from; a clip is rendered again only when its text, voice or model changes.
+// Key: ELEVENLABS_API_KEY in the environment or server/.env (git-ignored). Where a network proxy
+// adds the key itself (a Claude cloud session), ELEVENLABS_API_KEY=proxy-injected and
+// NODE_USE_ENV_PROXY=1 (Node's fetch ignores HTTPS_PROXY without it).
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, type Song } from './radioContent.ts';
+
+const ROOT = resolve(import.meta.dirname, '..', '..');
+const RADIO = join(ROOT, 'town', 'radio');
+const OUT = join(ROOT, 'data', 'radio');
+const CONFIRM_OVER = 1500;     // characters: ask for --yes above this
+
+type Station = { id: string; name: string; dj: { voice: string; model?: string; name: string }; talk?: { intro?: string[]; outro?: string[] }; ads?: boolean };
+type Config = { tts: { model: string; language: string; format: string }; voices: { ads: { voice: string } }; weather: { url: string } };
+
+const config: Config = JSON.parse(readFileSync(join(RADIO, 'radio.json'), 'utf8'));
+const args = process.argv.slice(2);
+const cmd = args[0] ?? 'status';
+const flag = (name: string) => args.includes(`--${name}`);
+const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
+
+const readIf = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : '');
+const stationIds = () => readdirSync(join(RADIO, 'stations')).filter((d) => existsSync(join(RADIO, 'stations', d, 'station.json'))).sort();
+const station = (id: string): Station => JSON.parse(readFileSync(join(RADIO, 'stations', id, 'station.json'), 'utf8'));
+
+function songs(id: string): Song[] {
+    const dir = join(RADIO, 'stations', id, 'songs');
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir).filter((f) => f.endsWith('.md')).sort()
+        .map((f) => songFrom(readFileSync(join(dir, f), 'utf8'), join(dir, f))).filter((s): s is Song => !!s);
+}
+
+function clipsOf(id: string): Phrase[] {
+    const st = station(id), talk = join(RADIO, 'stations', id, 'talk');
+    return stationClips({ phrases: readIf(join(talk, 'phrases.txt')), links: readIf(join(talk, 'links.txt')), talk: st.talk ?? {}, songs: songs(id) });
+}
+
+type Ad = { id: string; kind: string; text: string; meta: Record<string, unknown> };
+function ads(): Ad[] {
+    const out: Ad[] = [];
+    for (const kind of ['parody', 'promo', 'real']) {
+        const dir = join(RADIO, 'ads', kind);
+        if (!existsSync(dir)) continue;
+        for (const f of readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('_') && f !== 'README.md').sort()) {
+            const { meta, body } = parseFrontmatter(readFileSync(join(dir, f), 'utf8'));
+            const text = fencedUnder(body, 'Script');
+            if (kind === 'real' && (meta.approved !== 'true' || meta.audio !== 'script')) continue;
+            if (text) out.push({ id: String(meta.id), kind, text, meta });
+        }
+    }
+    return out;
+}
+
+// ---------- rendered clips ----------
+
+type Index = Record<string, { hash: string; chars: number; at: string }>;
+const dirOf = (group: string) => join(OUT, 'voice', group);
+const readIndex = (group: string): Index => { try { return JSON.parse(readFileSync(join(dirOf(group), 'index.json'), 'utf8')); } catch { return {}; } };
+const writeIndex = (group: string, idx: Index) => { mkdirSync(dirOf(group), { recursive: true }); writeFileSync(join(dirOf(group), 'index.json'), JSON.stringify(idx, null, 1) + '\n'); };
+const isFresh = (idx: Index, group: string, key: string, hash: string) => idx[key]?.hash === hash && existsSync(join(dirOf(group), `${key}.mp3`));
+
+function apiKey(): string {
+    const v = process.env.ELEVENLABS_API_KEY?.trim();
+    if (v) return v;
+    for (const line of readIf(join(ROOT, 'server', '.env')).split('\n')) {
+        const m = /^\s*ELEVENLABS_API_KEY\s*=\s*"?([^"\s]*)"?/.exec(line);
+        if (m?.[1]) return m[1];
+    }
+    throw new Error('no ElevenLabs key: set ELEVENLABS_API_KEY or put it in server/.env');
+}
+
+async function tts(voice: string, model: string, text: string): Promise<Buffer> {
+    const url = `https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=${config.tts.format}`;
+    for (let attempt = 1; ; attempt++) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'xi-api-key': apiKey(), 'content-type': 'application/json', accept: 'audio/mpeg' },
+            body: JSON.stringify({ text, model_id: model, language_code: config.tts.language }),
+        });
+        if (res.ok) return Buffer.from(await res.arrayBuffer());
+        const body = await res.text();
+        if ((res.status === 429 || res.status >= 500) && attempt < 4) { await new Promise((r) => setTimeout(r, 2000 * attempt)); continue; }
+        throw new Error(`ElevenLabs ${res.status}: ${body.slice(0, 300)}`);
+    }
+}
+
+type Job = { group: string; key: string; text: string; voice: string; model: string; hash: string };
+
+function jobsFor(group: string, clips: Phrase[], voice: string, model: string): Job[] {
+    const idx = readIndex(group), only = opt('only');
+    return clips.filter((c) => !only || c.key.startsWith(only))
+        .map((c) => ({ group, key: c.key, text: c.text, voice, model, hash: clipHash(voice, model, c.text) }))
+        .filter((j) => !isFresh(idx, group, j.key, j.hash));
+}
+
+async function render(jobs: Job[]) {
+    const limit = Number(opt('limit') ?? Infinity);
+    jobs = jobs.slice(0, limit);
+    const total = jobs.reduce((n, j) => n + chars(j.text), 0);
+    console.log(`${jobs.length} clips to render, ${total} characters.`);
+    if (!jobs.length || flag('dry-run')) { for (const j of jobs.slice(0, 40)) console.log(`  ${j.group}/${j.key}: ${j.text}`); return; }
+    if (total > CONFIRM_OVER && !flag('yes')) { console.log(`Over ${CONFIRM_OVER} characters: run again with --yes to spend them (or --limit / --only).`); return; }
+    const byGroup = new Map<string, Index>();
+    let done = 0;
+    for (const j of jobs) {
+        const idx = byGroup.get(j.group) ?? readIndex(j.group);
+        byGroup.set(j.group, idx);
+        mkdirSync(dirOf(j.group), { recursive: true });
+        writeFileSync(join(dirOf(j.group), `${j.key}.mp3`), await tts(j.voice, j.model, j.text));
+        idx[j.key] = { hash: j.hash, chars: chars(j.text), at: new Date().toISOString() };
+        if (++done % 10 === 0 || done === jobs.length) { writeIndex(j.group, idx); console.log(`  ${done}/${jobs.length}`); }
+    }
+    for (const [g, idx] of byGroup) writeIndex(g, idx);
+}
+
+// ---------- commands ----------
+
+async function status() {
+    console.log('station        songs: todo made added   clips: rendered/needed');
+    for (const id of stationIds()) {
+        const ss = songs(id), count = (s: string) => ss.filter((x) => x.status === s).length;
+        const clips = clipsOf(id), st = station(id), idx = readIndex(id);
+        const fresh = clips.filter((c) => isFresh(idx, id, c.key, clipHash(st.dj.voice, st.dj.model ?? config.tts.model, c.text))).length;
+        console.log(`${id.padEnd(14)} ${String(ss.length).padStart(5)}: ${String(count('todo')).padStart(4)} ${String(count('made')).padStart(4)} ${String(count('added')).padStart(5)}   ${String(fresh).padStart(6)}/${clips.length}`);
+    }
+    const a = ads(), idx = readIndex('ads');
+    const fresh = a.filter((x) => isFresh(idx, 'ads', `ad.${x.id}`, clipHash(config.voices.ads.voice, config.tts.model, x.text))).length;
+    console.log(`ads            ${a.length} (${a.filter((x) => x.kind === 'parody').length} parody, ${a.filter((x) => x.kind === 'promo').length} promo, ${a.filter((x) => x.kind === 'real').length} real)   rendered ${fresh}/${a.length}`);
+}
+
+function clips() {
+    for (const id of opt('station') ? [opt('station')!] : stationIds()) {
+        const st = station(id), model = st.dj.model ?? config.tts.model, idx = readIndex(id);
+        const list = clipsOf(id).filter((c) => !flag('missing') || !isFresh(idx, id, c.key, clipHash(st.dj.voice, model, c.text)));
+        console.log(`# ${st.name}: ${list.length} clips, ${list.reduce((n, c) => n + chars(c.text), 0)} characters`);
+        for (const c of list) console.log(`${c.key} | ${c.text}`);
+    }
+}
+
+async function say() {
+    const jobs: Job[] = [];
+    const ids = opt('station') ? [opt('station')!] : flag('all') ? stationIds() : [];
+    for (const id of ids) { const st = station(id); jobs.push(...jobsFor(id, clipsOf(id), st.dj.voice, st.dj.model ?? config.tts.model)); }
+    if (flag('ads')) jobs.push(...jobsFor('ads', ads().map((a) => ({ key: `ad.${a.id}`, text: a.text })), config.voices.ads.voice, config.tts.model));
+    if (!ids.length && !flag('ads')) { console.log('Say which: --station <id>, --all, and/or --ads.'); return; }
+    await render(jobs);
+}
+
+async function reportCmd() {
+    const id = opt('station') ?? 'mockeln', st = station(id), model = st.dj.model ?? config.tts.model;
+    const at = opt('at') ? Date.parse(opt('at')!) : Date.now();
+    const res = await fetch(config.weather.url);
+    const w = res.ok ? weatherAt(await res.json(), at) : null;
+    console.log(w ? `SMHI: ${w.temp} °C, symbol ${w.symbol}, wind ${w.wind} m/s` : `SMHI: no forecast (${res.status}); time only`);
+    const byKey = new Map(clipsOf(id).map((c) => [c.key, c.text]));
+    // the station's variant: the same pick for everyone in the same hour (the client does the same)
+    const pick = (key: string) => {
+        let n = 1;
+        while (byKey.has(variantKey(key, n + 1))) n++;
+        const v = 1 + (Math.floor(at / 3_600_000) % n);
+        return variantKey(key, v);
+    };
+    const said = report(at, w).map((p) => ({ key: pick(p.key), text: byKey.get(pick(p.key)) ?? p.text }));
+    for (const p of said) console.log(`  ${p.key.padEnd(22)} ${p.text}`);
+    if (!flag('render')) return;
+    await render(jobsFor(id, said, st.dj.voice, model));
+    const files = said.map((p) => join(dirOf(id), `${p.key}.mp3`));
+    const out = join(OUT, `report-${id}.mp3`);
+    // the clips with 0.3 s between them, at the radio's loudness
+    const inputs = files.flatMap((f) => ['-i', f]);
+    const parts = files.map((_, i) => `[${i}]aresample=44100,apad=pad_dur=0.3[a${i}]`).join(';');
+    const concat = files.map((_, i) => `[a${i}]`).join('') + `concat=n=${files.length}:v=0:a=1,loudnorm=I=-16:TP=-1.5[out]`;
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...inputs, '-filter_complex', `${parts};${concat}`, '-map', '[out]', '-c:a', 'libmp3lame', '-b:a', '160k', out]);
+    console.log(`→ ${out}`);
+}
+
+// Stage 1 adds the rest: loudness, trim (--in/--out), encode, upload to R2, the manifest.
+function add() {
+    const file = args[1], id = opt('song');
+    if (!file || !existsSync(file) || !id) { console.log('pnpm radio add <file> --song <id>'); process.exit(1); }
+    const song = stationIds().flatMap(songs).find((s) => s.id === id);
+    if (!song) { console.log(`no song with id ${id} in town/radio/stations/*/songs/`); process.exit(1); }
+    const dir = join(OUT, 'songs');
+    mkdirSync(dir, { recursive: true });
+    const to = join(dir, `${id}${extname(file).toLowerCase() || '.mp3'}`);
+    copyFileSync(file, to);
+    const md = readFileSync(song.file, 'utf8');
+    if (song.status === 'todo' || song.status === 'idea') writeFileSync(song.file, md.replace(/^status:\s*\w+/m, 'status: made'));
+    console.log(`${song.title} (${song.artist}) → ${to}; status: made. Commit the .md change; keep the audio file safe.`);
+}
+
+const commands: Record<string, () => unknown> = { status, clips, say, add, report: reportCmd };
+if (!commands[cmd]) {
+    console.log('pnpm radio status | clips | say | add | report   (see the top of tools/scripts/radio.ts)');
+    process.exit(1);
+}
+await commands[cmd]();

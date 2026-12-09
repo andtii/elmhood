@@ -1,0 +1,21 @@
+{
+  "id": "kallaren",
+  "name": "Källaren",
+  "freq": "99,1",
+  "color": "#7E5BC9",
+  "sound": "Svensk hiphop, boom bap, lo-fi beats. Sent på kvällen, gatlyktor och betong.",
+  "dj": {
+    "name": "Sam",
+    "about": "Avslappnad och lite busig, pratar lågt, säger mycket med lite, hälsar på folk i stan.",
+    "voice": "hEY7iwvy8xiSt9L5crUT",
+    "voiceName": "Sam (ElevenLabs Voice Library)",
+    "model": "eleven_v3"
+  },
+  "ads": true,
+  "clock": ["ident", "report", "song", "song", "song", "link", "song", "song", "ads:1", "ident", "song", "song", "song", "link", "song", "song", "ident", "song", "song"],
+  "rotation": { "noRepeatHours": 3, "boost": { "evening": ["night"], "night": ["night", "lofi"] } },
+  "talk": {
+    "intro": ["{artist}. {title}.", "Yo, här är {artist}, {title}.", "Skruva upp. {artist}, {title}."],
+    "outro": ["{artist}, {title}. Respekt.", "Det var {artist}, med {title}.", "{title}. {artist}. Källaren."]
+  }
+}
