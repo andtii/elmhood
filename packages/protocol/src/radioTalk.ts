@@ -178,7 +178,7 @@ export function easter(y: number): [number, number] {
 
 /** Special days the DJ greets instead of the weekday: [key, default text]. No Christmas (the owner's choice). */
 export const SPECIAL_DAYS: Record<string, string> = {
-    nyarsdagen: 'God fortsättning och gott nytt år, Älmhult!',
+    nyarsdagen: 'Gott nytt år, Älmhult!',
     fettisdagen: 'Det är fettisdagen, har du ätit din semla?',
     alla_hjartans: 'Glad alla hjärtans dag, Älmhult!',
     langfredagen: 'Det är långfredag i Älmhult.',

@@ -79,7 +79,7 @@ greet.night.fri | Natten mot fredag. Snart helg. Sov lite om du kan.
 greet.night.sat | Natten mot lördag i Källaren. Det här är vår tid.
 
 # ---------- special days ----------
-day.nyarsdagen | God fortsättning och gott nytt år, Älmhult. Ta det lugnt i dag. Det gör vi.
+day.nyarsdagen | Gott nytt år, Älmhult. Ta det lugnt i dag. Det gör vi.
 day.fettisdagen | Det är fettisdagen. Har du ätit din semla? Jag har ätit två.
 day.alla_hjartans | Glad alla hjärtans dag, Älmhult. Skicka en hälsning till nån.
 day.langfredagen | Det är långfredag i Älmhult. Lugnt och stilla här nere.
