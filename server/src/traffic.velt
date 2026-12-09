@@ -1,0 +1,41 @@
+// Car traffic (docs/design/traffic.md): the simulation, lane graph and wire codec are compiled
+// straight from the TypeScript packages the client uses (packages/traffic, packages/protocol
+// cars.ts), so the server and every client build the same lane graph and evaluate segments the
+// same way. This file only finds and loads the town's road graph.
+import { readFile, exists } from "velt/fs";
+import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
+import { Traffic } from "../../packages/traffic/src/sim";
+
+/** Where town/roads.gen.json is: `town` as given, or "auto" (the checkout's town/ from server/, or ./town in the deploy). "" when none. */
+export async function findTown(town: string): Promise<string> {
+  if (town != "auto") {
+    return town;
+  }
+  for (const dir of ["../town", "town"]) {
+    if (await exists(`${dir}/roads.gen.json`)) {
+      return dir;
+    }
+  }
+  return "";
+}
+
+/** The traffic over the road graph in `dir` (town/), or null when there is none ("" = no traffic). */
+export async function loadTraffic(dir: string): Promise<Traffic | null> {
+  if (dir == "") {
+    return null;
+  }
+  const path = `${dir}/roads.gen.json`;
+  if (!(await exists(path))) {
+    console.log(`traffic: no ${path}, so no cars`);
+    return null;
+  }
+  try {
+    const roads = JSON.parse<RoadsJson>(await readFile(path));
+    const g = buildGraph(roads);
+    console.log(`traffic: ${g.paths.length} lane paths from ${path} (graph ${g.hash})`);
+    return new Traffic(g, Date.now());
+  } catch (e) {
+    console.log(`traffic: could not read ${path}: ${e.message}`);
+    return null;
+  }
+}

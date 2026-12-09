@@ -4,6 +4,7 @@
 // Mirrored in server/src/protocol.velt: keep both in step.
 
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
+import type { CarsMsg } from './cars.ts';
 
 export const PROTOCOL_VERSION = 1;
 export const TICK_HZ = 15;
@@ -48,8 +49,9 @@ export type ClientMessage =
   | { type: 'bye' };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: number; tickHz: number }
+  | { type: 'welcome'; id: number; tickHz: number; roads?: number }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic
   | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[] }   // everything within your interest area, and the games
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
+  | CarsMsg                                         // car traffic near you (cars.ts)
   | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim
   | { type: 'error'; message: string };

@@ -1,0 +1,89 @@
+// Car traffic on the server: the simulation compiled from packages/traffic behaves exactly like
+// the TypeScript the clients run, the real town's road graph loads, and a player gets cars.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { loadTraffic, findTown } from "../src/traffic";
+import { mix } from "../../packages/traffic/src/motion";
+import { gridSummary } from "../../packages/traffic/src/testTown";
+import { Spot } from "../../packages/traffic/src/sim";
+
+export function test_route_hash_is_the_clients() {
+  // the same numbers as packages/traffic/src/traffic.test.ts
+  assertEq(mix(1, 0), 209485835);
+  assertEq(mix(17, 3), 298682259);
+  assertEq(mix(16777215, 99999), 1587743016);
+}
+
+export function test_simulation_matches_typescript() {
+  // the same 90 s run as `node -e gridSummary()`: graph hash, cars, segments, paths, positions
+  const s = gridSummary();
+  assertEq(s[0], 1911738051);
+  assertEq(s[1], 133);
+  assertEq(s[2], 4331);
+  assertEq(s[3], 27632);
+  assertEq(s[4], 7017975);
+}
+
+export async function test_real_town_traffic() {
+  const town = await findTown("auto");
+  assertEq(town, "../town");
+  const tr = await loadTraffic(town);
+  assert(tr != null);
+  if (tr == null) {
+    return;
+  }
+  assert(tr.g.paths.length > 5000);
+  const players: Spot[] = [{ id: 1, x: 0, z: 0 }, { id: 2, x: 30, z: -200 }];
+  let now = 1800000000000;
+  const t0 = performance.now();
+  for (let i = 0; i < 120 * 15; i++) {
+    now += 1000 / 15;
+    tr.step(now, players);
+    tr.batches(players);
+  }
+  const ms = (performance.now() - t0) / (120 * 15);
+  console.log(`real town on the server: ${tr.cars.size} cars, ${ms} ms per tick`);
+  assert(tr.cars.size > 50);
+  assert(ms < 20);
+}
+
+async function hello(ws: WebSocket, name: string) {
+  await ws.send(JSON.stringify({ type: "hello", name, version: 1 }));
+}
+
+async function at(ws: WebSocket, x: number, z: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+export async function test_a_player_gets_cars() {
+  const server = await startServer(0, "127.0.0.1", "../town");
+  const ws = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  await hello(ws, "ann");
+  let roads = 0;
+  let cars = 0;
+  let i = 0;
+  while (i < 400 && cars == 0) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "welcome") {
+      roads = msg.roads;
+      await at(ws, 0, 0);
+    }
+    if (msg.type === "cars") {
+      assertEq(msg.c.length % 9, 0);
+      cars = (msg.c.length / 9) as i64;
+    }
+    if (msg.type === "snapshot") {
+      await at(ws, 0, 0);
+    }
+    i++;
+  }
+  assert(roads != 0);
+  assert(cars > 0);
+  await ws.close();
+  await server.close();
+}

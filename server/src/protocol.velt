@@ -63,11 +63,12 @@ export type ClientMessage =
   | { type: "bye" };
 
 export type ServerMessage =
-  | { type: "welcome"; id: i64; tickHz: i64 }
+  | { type: "welcome"; id: i64; tickHz: i64; roads: number }
   | { type: "snapshot"; t: number; entities: Entity[]; games: GameInfo[] }
   | { type: "bodies"; list: BodyOut[] }
   | { type: "own"; id: i64; owner: i64 }
   | { type: "deny"; id: i64; owner: i64 }
+  | { type: "cars"; t: number; c: number[]; gone: number[] }
   | { type: "signal"; from: i64; data: string }
   | { type: "error"; message: string };
 
