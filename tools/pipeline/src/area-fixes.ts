@@ -45,6 +45,17 @@ export const AREA_FIXES: AreaFix[] = [
 export type BarrierFix = { id: string; kind: 'hedge' | 'fence' | 'wall'; h: number; pts: XZ[]; seen: string };
 export const BARRIER_FIXES: BarrierFix[] = [
   {
+    // Röde Stugan's front garden on Knutsgatan: bushes either side of the path to the door
+    id: 'fix:rode-stugan-bushes-n', kind: 'hedge', h: 1.4,
+    seen: 'Street View, 9 Knutsgatan (May 2026): tall bushes along the pavement, a path to the door between them',
+    pts: [[49.3, 77.4], [47.5, 87.1]],
+  },
+  {
+    id: 'fix:rode-stugan-bushes-s', kind: 'hedge', h: 1.4,
+    seen: 'Street View, 9 Knutsgatan (May 2026): tall bushes along the pavement, a path to the door between them',
+    pts: [[47.1, 89.5], [45.3, 99.2]],
+  },
+  {
     // along platform 1's town-side edge, 2.2 m out, between the car park and the platform; open at
     // the station end and at the footway at the south end
     id: 'fix:p1-hedge', kind: 'hedge', h: 1.3,
