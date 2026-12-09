@@ -3,9 +3,10 @@ import { component, type Define } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
 import { buildTile } from './tileMeshes.ts';
+import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
-import type { Component } from './detail.ts';
+import type { Component, DetailModule } from './detail.ts';
 
 type Props = Define.Prop<'id', string, true>;
 
@@ -15,33 +16,56 @@ export const Tile = component<Props>((ctx) => {
     const heightAt = (x: number, z: number) => sampleGrid(t.terrain[0], x, z);
 
     // Buildings with a hand-made building.tsx replace their generated massing.
-    const details = detailLoaders.get(t.id) ?? new Map<string, () => Promise<{ default: Component }>>();
-    const objs = buildTile(t, new Set(details.keys()));
+    const details = detailLoaders.get(t.id) ?? new Map<string, () => Promise<DetailModule>>();
+    // a hall's way in (hall/) opens a gap in the generated fences and rails in front of its door
+    const objs = buildTile(t, new Set(details.keys()), hallsOf(t).flatMap((h) => h.gaps ?? []));
     registerTerrain(t);
 
     const handles: number[] = [];
     const R = rapier.rapier!, world = rapier.world!;
     // Hand-detailed buildings are left out of the merged mesh; keep their generated massing as
-    // the collider so detail authors get physics for free (they only add visuals).
-    const detailMass = new MeshBuilder();
-    for (const b of t.buildings) if (details.has(b.id)) addBuilding(detailMass, b);
-    if (detailMass.triangles) objs.colliders.push(detailMass.trimesh());
+    // the collider so detail authors get physics for free (they only add visuals). A building.tsx
+    // that exports `collider(gen)` (a building you can walk into) replaces its massing with that,
+    // once its module has loaded.
+    const own = new Set<string>();
+    let massHandle = -1;
+    const addMass = () => {
+        if (massHandle >= 0) { const c = world.getCollider(massHandle); if (c) world.removeCollider(c, false); massHandle = -1; }
+        const detailMass = new MeshBuilder();
+        for (const b of t.buildings) if (details.has(b.id) && !own.has(b.id)) addBuilding(detailMass, b);
+        if (!detailMass.triangles) return;
+        const m = detailMass.trimesh();
+        massHandle = world.createCollider(R.ColliderDesc.trimesh(m.vertices, m.indices)).handle;
+    };
+    addMass();
     for (const c of objs.colliders) {
         const col = world.createCollider(R.ColliderDesc.trimesh(c.vertices, c.indices));
         handles.push(col.handle);
     }
+    let gone = false;
 
     const loaded = ctx.signal({ list: [] as { key: string; C: Component; gen?: unknown }[] });
     for (const [bid, load] of details) {
         const gen = t.buildings.find((b) => b.id === bid);
         if (!gen) { console.warn(`detail for ${bid} but tile ${t.id} has no such building`); continue; }
-        load().then((m) => loaded.list.push({ key: bid, C: m.default, gen }));
+        load().then((m) => {
+            if (gone) return;
+            if (typeof m.collider === 'function') {
+                const c = m.collider(gen);
+                handles.push(world.createCollider(R.ColliderDesc.trimesh(c.vertices, c.indices)).handle);
+                own.add(bid);
+                addMass();
+            }
+            loaded.list.push({ key: bid, C: m.default, gen });
+        });
     }
     const layer = tileLayerLoaders.get(t.id);
     layer?.().then((m) => loaded.list.push({ key: '__tile', C: m.default }));
 
     ctx.onUnmounted(() => {
+        gone = true;
         unregisterTerrain(t.id);
+        if (massHandle >= 0) handles.push(massHandle);
         for (const h of handles) { const c = world.getCollider(h); if (c) world.removeCollider(c, false); }
         objs.dispose();
     });

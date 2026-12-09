@@ -8,6 +8,7 @@ import { vegetationMaterial } from './materials.ts';
 import { hedgeTexture } from './textures.ts';
 import { hashStr, rng } from './rand.ts';
 import type { Trimesh } from '../tileMeshes.ts';
+import { cutLine, type Gap } from './gaps.ts';
 
 type XZ = [number, number];
 const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6 });
@@ -82,8 +83,8 @@ function posts(pts: XZ[], spacing: number): XZ[] {
     return out;
 }
 
-export function buildBarriers(t: GenTile): { object: Group; collider: Trimesh | null; dispose(): void } | null {
-    const list = t.barriers ?? [];
+export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; collider: Trimesh | null; dispose(): void } | null {
+    const list = (t.barriers ?? []).flatMap((b) => cutLine(b.pts as XZ[], gaps).map((pts) => ({ ...b, pts })));
     if (!list.length) return null;
     const g = t.terrain[0];
     const H = (p: XZ) => sampleGrid(g, p[0], p[1]);

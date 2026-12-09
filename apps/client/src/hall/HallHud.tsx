@@ -1,0 +1,176 @@
+// The hall's DOM half: N (or the button) to write a note on the board you stand by, the card for
+// the note you look at, @name suggestions while writing, and a heads-up when someone mentions you.
+import { component } from 'sigx';
+import { mentionKey, mentionRuns, NOTE, NOTE_COLOURS, type Note } from '@elmhood/protocol';
+import { hud, teleport } from '../state.ts';
+import { remotes } from '../net/net.ts';
+import { TOUCH } from '../device.ts';
+import { tileData, tileLoaders } from '../world/tileIndex.ts';
+import type { GenTile } from '@elmhood/town-kit';
+import { fitOnBoard, freeSpot, outsideDoor } from './geom.ts';
+import { aim } from './Halls.tsx';
+import { hallUi, isMine, markSeen, mentioned, notes, putUp, takeDown } from './notes.ts';
+import { hallsByTile, hallsOf } from './found.ts';
+
+const when = (t: number) => new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Note text as DOM, @mentions marked (no innerHTML: notes are written by anyone). */
+const NoteText = (text: string) => mentionRuns(text).map((r) => r.mention ? <b class="mention">{r.text}</b> : <span>{r.text}</span>);
+
+/** People to suggest after "@": who is here now, and who has written or been mentioned on notes. */
+function people(): string[] {
+    const names = new Map<string, string>();
+    const add = (n: string) => { const k = mentionKey(n); if (k && !names.has(k)) names.set(k, n.trim().replace(/\s+/g, '_')); };
+    for (const r of remotes.values()) add(r.name);
+    for (const n of notes.list) { add(n.author); for (const m of n.mentions) add(m); }
+    names.delete(mentionKey(hud.name));
+    return [...names.values()];
+}
+
+/** Finds a board by id, loading its tile's data if it hasn't been visited yet, and the spot outside its hall's door. */
+async function spotByBoard(board: string): Promise<{ x: number; z: number; yaw: number } | null> {
+    for (const id of hallsByTile.keys()) {
+        const t = tileData.get(id) ?? (await tileLoaders.get(id)?.());
+        if (!t) continue;
+        const h = hallsOf(t as GenTile).find((x) => x.boards.some((b) => b.id === board));
+        if (h?.doors[0]) return outsideDoor(h, h.doors[0]);
+    }
+    return null;
+}
+
+export const HallHud = component((ctx) => {
+    const st = ctx.signal({ text: '', colour: NOTE_COLOURS[0] as string, error: '', busy: false, sugg: [] as string[], sel: 0, cardErr: '' });
+    let area: HTMLTextAreaElement | null = null;
+    /** where the new note goes, fixed when the panel opens */
+    let place = { board: '', u: 0.5, v: 0.5 };
+
+    const open = () => {
+        const b = aim.board;
+        if (!b || hallUi.writing) return;
+        const onBoard = notes.list.filter((n) => n.board === b.id);
+        place = { board: b.id, ...(aim.u >= 0 ? fitOnBoard(b, aim.u, aim.v) : freeSpot(b, onBoard)) };
+        hallUi.writing = true; st.error = ''; st.sugg = [];
+        document.exitPointerLock?.();
+        setTimeout(() => area?.focus(), 0);
+    };
+    const close = () => { hallUi.writing = false; };
+    const submit = async () => {
+        if (st.busy || !st.text.trim()) return;
+        st.busy = true;
+        st.error = await putUp({ board: place.board, text: st.text, author: hud.name, colour: st.colour, u: place.u, v: place.v });
+        st.busy = false;
+        if (!st.error) { st.text = ''; close(); }
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+        if (e.code !== 'KeyN' || hallUi.writing || !hallUi.board) return;
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        e.preventDefault(); open();
+    };
+    window.addEventListener('keydown', onKey);
+    ctx.onUnmounted(() => window.removeEventListener('keydown', onKey));
+
+    /** the @word the caret is in, if any */
+    const mentionAtCaret = () => {
+        if (!area) return null;
+        const before = area.value.slice(0, area.selectionStart);
+        const m = /(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_.-]{0,20})$/u.exec(before);
+        return m ? { start: before.length - m[2]!.length, word: m[2]! } : null;
+    };
+    const suggest = () => {
+        const m = mentionAtCaret();
+        const k = m ? mentionKey(m.word) : '';
+        st.sugg = m ? people().filter((n) => mentionKey(n).startsWith(k)).slice(0, 6) : [];
+        st.sel = 0;
+    };
+    const pick = (name: string) => {
+        const m = mentionAtCaret();
+        if (!m || !area) return;
+        const rest = area.value.slice(area.selectionStart);
+        st.text = area.value.slice(0, m.start) + name + ' ' + rest;
+        st.sugg = [];
+        const caret = m.start + name.length + 1;
+        setTimeout(() => { area!.value = st.text; area!.setSelectionRange(caret, caret); area!.focus(); }, 0);
+    };
+    const onAreaKey = (e: KeyboardEvent) => {
+        e.stopPropagation(); // don't walk while typing
+        if (st.sugg.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            st.sel = (st.sel + (e.key === 'ArrowDown' ? 1 : st.sugg.length - 1)) % st.sugg.length;
+        } else if (st.sugg.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(st.sugg[st.sel]!); }
+        else if (e.key === 'Escape') close();
+        else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); }
+    };
+
+    const goTo = async (n: Note) => {
+        markSeen([n.id]);
+        const s = await spotByBoard(n.board);
+        if (s) teleport(s.x, s.z, s.yaw);
+    };
+
+    return () => {
+        const reading = hallUi.reading ? notes.list.find((n) => n.id === hallUi.reading) : undefined;
+        const ping = mentioned.list[0];
+        const left = NOTE.maxText - [...st.text].length;
+        return (
+            <>
+                {hallUi.hall && <div class="hall-name">{hallUi.hall}</div>}
+                {hallUi.board && !hallUi.writing && !reading && (
+                    TOUCH ? <button class="hall-write-btn" onClick={open}>📝 Ny lapp</button>
+                        : <div class="hall-hint"><kbd>N</kbd> sätt upp en lapp · titta på en lapp för att läsa den</div>
+                )}
+                {reading && !hallUi.writing && (
+                    <div class="note-card" style={{ background: reading.colour }}>
+                        <p>{NoteText(reading.text)}</p>
+                        <small>{reading.author} · {when(reading.at)}</small>
+                        {isMine(reading.id) && (
+                            <button class="note-down" onClick={async () => { st.cardErr = await takeDown(reading.id); }}>Ta ner</button>
+                        )}
+                        {st.cardErr && <em>{st.cardErr}</em>}
+                    </div>
+                )}
+                {hallUi.writing && (
+                    <div class="note-writer" style={{ background: st.colour }}>
+                        <textarea
+                            ref={(el: HTMLTextAreaElement) => { area = el; }}
+                            placeholder="Idé eller önskan… skriv @namn för att nämna någon"
+                            maxLength={NOTE.maxText}
+                            value={st.text}
+                            onInput={(e: Event) => { st.text = (e.target as HTMLTextAreaElement).value; suggest(); }}
+                            onKeydown={onAreaKey}
+                            onKeyup={(e: KeyboardEvent) => { e.stopPropagation(); if (e.key.startsWith('Arrow') && !st.sugg.length) suggest(); }}
+                            onClick={suggest}
+                        />
+                        {st.sugg.length > 0 && (
+                            <ul class="note-sugg">
+                                {st.sugg.map((n, i) => <li class={i === st.sel ? 'sel' : ''} onMousedown={(e: MouseEvent) => { e.preventDefault(); pick(n); }}>@{n}</li>)}
+                            </ul>
+                        )}
+                        <div class="note-row">
+                            {NOTE_COLOURS.map((c) => (
+                                <button class={c === st.colour ? 'swatch on' : 'swatch'} style={{ background: c }} title="Färg" onClick={() => { st.colour = c; }} />
+                            ))}
+                            <span class="note-left">{left}</span>
+                        </div>
+                        {st.error && <em class="note-err">{st.error}</em>}
+                        <div class="note-row">
+                            <button onClick={close}>Avbryt</button>
+                            <button class="primary" disabled={st.busy || !st.text.trim()} onClick={() => void submit()}>Sätt upp</button>
+                        </div>
+                        <small class="muted">Alla som spelar kan läsa lappen. Du kan ta ner dina egna lappar.</small>
+                    </div>
+                )}
+                {ping && !hallUi.writing && (
+                    <div class="note-ping">
+                        <b>📌 {ping.author} nämnde dig på en lapp</b>
+                        <p>{NoteText([...ping.text].slice(0, 120).join(''))}</p>
+                        <div class="note-row">
+                            <button onClick={() => markSeen([ping.id])}>OK</button>
+                            <button class="primary" onClick={() => void goTo(ping)}>Gå dit</button>
+                        </div>
+                    </div>
+                )}
+            </>
+        );
+    };
+});

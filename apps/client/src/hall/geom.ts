@@ -1,0 +1,88 @@
+// Pure helpers for halls: inside a room, aiming at a board, picking a note, door opening.
+import type { Hall, HallBoard, HallDoor, V3 } from './types.ts';
+
+/** Side of a note on the board, metres. */
+export const NOTE_SIZE = 0.42;
+
+export function insidePolygon(poly: [number, number][], x: number, z: number): boolean {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i]!, [xj, zj] = poly[j]!;
+        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+}
+
+export function inHall(h: Hall, x: number, y: number, z: number): boolean {
+    return y > h.floorY - 1 && y < h.ceilingY && insidePolygon(h.floor, x, z);
+}
+
+/** The board's normal, towards whoever stands in front of it. */
+export const boardNormal = (b: HallBoard): V3 => [-b.right[2], 0, b.right[0]];
+
+/** A world point on the board at (u, v), `out` metres in front of it. */
+export function boardPoint(b: HallBoard, u: number, v: number, out = 0): V3 {
+    const n = boardNormal(b);
+    return [
+        b.origin[0] + b.right[0] * u * b.width + n[0] * out,
+        b.origin[1] + v * b.height,
+        b.origin[2] + b.right[2] * u * b.width + n[2] * out,
+    ];
+}
+
+/**
+ * Where a ray from `eye` along `dir` meets the board, as (u, v) in 0..1, and how far away; null if
+ * it misses, comes from behind, or is further than `reach`.
+ */
+export function aimAt(b: HallBoard, eye: V3, dir: V3, reach = 6): { u: number; v: number; dist: number } | null {
+    const n = boardNormal(b);
+    const dn = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
+    if (dn > -1e-3) return null; // looking away from it, or along it
+    const t = ((b.origin[0] - eye[0]) * n[0] + (b.origin[1] - eye[1]) * n[1] + (b.origin[2] - eye[2]) * n[2]) / dn;
+    if (t < 0 || t > reach) return null;
+    const hx = eye[0] + dir[0] * t - b.origin[0], hy = eye[1] + dir[1] * t - b.origin[1], hz = eye[2] + dir[2] * t - b.origin[2];
+    const u = (hx * b.right[0] + hz * b.right[2]) / b.width, v = hy / b.height;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+    return { u, v, dist: t };
+}
+
+/** The topmost (latest) note under (u, v), or null. Notes are in the order they went up. */
+export function noteAt<T extends { u: number; v: number }>(b: HallBoard, notes: T[], u: number, v: number): T | null {
+    const hx = NOTE_SIZE / 2 / b.width, hy = NOTE_SIZE / 2 / b.height;
+    for (let i = notes.length - 1; i >= 0; i--) {
+        const n = notes[i]!;
+        if (Math.abs(n.u - u) <= hx && Math.abs(n.v - v) <= hy) return n;
+    }
+    return null;
+}
+
+/** Keeps a new note's centre far enough in that the whole note is on the board. */
+export function fitOnBoard(b: HallBoard, u: number, v: number): { u: number; v: number } {
+    const hx = NOTE_SIZE / 2 / b.width + 0.005, hy = NOTE_SIZE / 2 / b.height + 0.005;
+    return { u: Math.min(1 - hx, Math.max(hx, u)), v: Math.min(1 - hy, Math.max(hy, v)) };
+}
+
+/** A free-ish spot for a note when the player isn't aiming at the board: the emptiest cell of a grid. */
+export function freeSpot(b: HallBoard, notes: { u: number; v: number }[]): { u: number; v: number } {
+    const cols = Math.max(1, Math.floor(b.width / (NOTE_SIZE * 1.15))), rows = Math.max(1, Math.floor(b.height / (NOTE_SIZE * 1.15)));
+    let best = { u: 0.5, v: 0.5 }, bestD = -1;
+    for (let r = rows - 1; r >= 0; r--) for (let c = 0; c < cols; c++) {
+        const u = (c + 0.5) / cols, v = (r + 0.5) / rows;
+        let d = Infinity;
+        for (const n of notes) d = Math.min(d, Math.hypot((n.u - u) * b.width, (n.v - v) * b.height));
+        if (d > bestD + 1e-6) { bestD = d; best = { u, v }; }
+    }
+    return fitOnBoard(b, best.u, best.v);
+}
+
+/** How far a sliding door should be open (0..1) for a player at distance `d` from it. */
+export const doorWanted = (d: number) => (d < 2.6 ? 1 : 0);
+
+/** A spot `dist` metres outside a hall's door, facing it (for "go there" and getting out from under the floor). */
+export function outsideDoor(h: Hall, d: HallDoor, dist = 5): { x: number; z: number; yaw: number } {
+    const px = -d.along[2], pz = d.along[0];
+    const s = insidePolygon(h.floor, d.centre[0] + px * 1.5, d.centre[2] + pz * 1.5) ? -1 : 1;
+    const x = d.centre[0] + px * s * dist, z = d.centre[2] + pz * s * dist;
+    // face the door: the player looks along (-sin yaw, -cos yaw)
+    return { x, z, yaw: Math.atan2(px * s, pz * s) };
+}

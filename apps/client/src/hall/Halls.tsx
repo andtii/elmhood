@@ -1,0 +1,205 @@
+// Rooms you can walk into (town/tiles/<id>/halls.ts): their notice boards with everyone's sticky
+// notes, sliding glass doors that open as you come near, and the view going first-person while
+// you are inside, so the room feels like a room. The HUD half (writing, reading, @mentions) is
+// HallHud.tsx; both share `hallUi` (notes.ts).
+import { component } from 'sigx';
+import { useFrame, useThree } from '@sigx/three';
+import {
+    BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3,
+} from 'three';
+import type { GenTile } from '@elmhood/town-kit';
+import { hud, me, teleport } from '../state.ts';
+import { tileData } from '../world/tileIndex.ts';
+import { aimAt, boardNormal, boardPoint, doorWanted, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor } from './geom.ts';
+import { hallUi, notes, notesRev, watchNotes } from './notes.ts';
+import { cellUv, drawNote, newAtlas } from './atlas.ts';
+import type { Hall, HallBoard, HallDoor } from './types.ts';
+import { hallsByTile, hallsOf } from './found.ts';
+
+
+/** Every hall found so far (tiles load as you move), for the HUD and the poller. */
+export const knownHalls: Hall[] = [];
+/** Where you aim on the current board (0..1), updated every frame; -1 when not aiming at it. */
+export const aim = { board: null as HallBoard | null, u: -1, v: -1 };
+
+const SHOW = 120;          // metres: boards and doors are drawn within this of the player
+const NEAR_POLL = 60;      // metres: poll notes often within this of a hall
+
+type BoardView = { board: HallBoard; group: Group; notes: Mesh; atlas: HTMLCanvasElement; tex: CanvasTexture; rev: number };
+type DoorView = { door: HallDoor; leaves: Group[]; open: number };
+
+const corkMat = new MeshStandardMaterial({ color: '#b98a5a', roughness: 0.95 });
+const frameMat = new MeshStandardMaterial({ color: '#6b4a2e', roughness: 0.7 });
+const glassMat = new MeshStandardMaterial({ color: '#cfe6ee', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false });
+const aluMat = new MeshStandardMaterial({ color: '#b9bec2', roughness: 0.35, metalness: 0.7 });
+
+function boardGroup(b: HallBoard): BoardView {
+    const group = new Group();
+    const n = boardNormal(b);
+    const yaw = Math.atan2(n[0], n[2]);
+    const centre = boardPoint(b, 0.5, 0.5, 0);
+    const back = new Mesh(new BoxGeometry(b.width + 0.12, b.height + 0.12, 0.05), frameMat);
+    back.position.set(centre[0] + n[0] * 0.025, centre[1], centre[2] + n[2] * 0.025);
+    back.rotation.y = yaw;
+    const cork = new Mesh(new BoxGeometry(b.width, b.height, 0.02), corkMat);
+    cork.position.set(centre[0] + n[0] * 0.05, centre[1], centre[2] + n[2] * 0.05);
+    cork.rotation.y = yaw;
+    const atlas = newAtlas();
+    const tex = new CanvasTexture(atlas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 4;
+    const notesMesh = new Mesh(new BufferGeometry(), new MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    for (const m of [back, cork, notesMesh]) { m.receiveShadow = false; m.castShadow = false; group.add(m); }
+    return { board: b, group, notes: notesMesh, atlas, tex, rev: -1 };
+}
+
+/** Rebuilds a board's notes: one quad per note (slightly twisted), textured from the atlas. */
+function fillBoard(v: BoardView) {
+    const b = v.board, list = notes.list.filter((x) => x.board === b.id).slice(-100);
+    const g = v.atlas.getContext('2d')!;
+    g.clearRect(0, 0, v.atlas.width, v.atlas.height);
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [];
+    const n = boardNormal(b), h = NOTE_SIZE / 2;
+    list.forEach((note, i) => {
+        drawNote(v.atlas, i, note);
+        const [u0, v0, u1, v1] = cellUv(i);
+        const c = boardPoint(b, note.u, note.v, 0.065 + i * 0.0006);
+        const cs = Math.cos(note.tilt), sn = Math.sin(note.tilt);
+        // corners in the board plane: x along `right`, y up, twisted by tilt
+        const corner = (x: number, y: number) => {
+            const rx = x * cs - y * sn, ry = x * sn + y * cs;
+            return [c[0] + b.right[0] * rx, c[1] + ry, c[2] + b.right[2] * rx];
+        };
+        const p = [corner(-h, -h), corner(h, -h), corner(h, h), corner(-h, h)];
+        const t = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...p[k]!); nor.push(...n); uv.push(...t[k]!); }
+    });
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    v.notes.geometry.dispose();
+    v.notes.geometry = geo;
+    v.tex.needsUpdate = true;
+    v.rev = notesRev.v;
+}
+
+function doorGroup(d: HallDoor): { group: Group; view: DoorView } {
+    const group = new Group(), leaves: Group[] = [];
+    const yaw = Math.atan2(-d.along[2], d.along[0]);
+    for (let side = 0; side < 2; side++) {
+        const leaf = new Group();
+        const w = d.width / 2 + 0.04, f = 0.05;
+        const glass = new Mesh(new BoxGeometry(w - f * 2, d.height - f * 2, 0.012), glassMat);
+        glass.renderOrder = 2;
+        leaf.add(glass);
+        for (const [sx, sy, px, py] of [[w, f, 0, (d.height - f) / 2], [w, f * 1.6, 0, -(d.height - f * 1.6) / 2], [f, d.height, -(w - f) / 2, 0], [f, d.height, (w - f) / 2, 0]] as const) {
+            const bar = new Mesh(new BoxGeometry(sx, sy, 0.045), aluMat);
+            bar.position.set(px, py, 0);
+            leaf.add(bar);
+        }
+        leaf.rotation.y = yaw;
+        group.add(leaf);
+        leaves.push(leaf);
+    }
+    return { group, view: { door: d, leaves, open: 0 } };
+}
+
+function placeDoor(v: DoorView) {
+    const d = v.door, off = d.width / 4 + v.open * (d.width / 2);
+    v.leaves.forEach((leaf, i) => {
+        const s = i === 0 ? -1 : 1, depth = (i === 0 ? -0.03 : 0.03); // the leaves pass each other
+        leaf.position.set(
+            d.centre[0] + d.along[0] * s * off - d.along[2] * depth,
+            d.centre[1] + d.height / 2,
+            d.centre[2] + d.along[2] * s * off + d.along[0] * depth,
+        );
+    });
+}
+
+export const Halls = component((ctx) => {
+    const three = useThree();
+    const root = new Group();
+    root.name = 'halls';
+    const boards: BoardView[] = [], doors: DoorView[] = [];
+    const seenTiles = new Set<string>();
+    const eye = new Vector3(), dir = new Vector3();
+    let forced = false, before: 'first' | 'third' = 'third', look = 0;
+
+    const near = () => knownHalls.some((h) => Math.hypot(h.floor[0]![0] - me.position.x, h.floor[0]![1] - me.position.z) < NEAR_POLL);
+    const stopWatch = watchNotes(near);
+
+    if (import.meta.env.DEV) (window as unknown as { __halls: unknown }).__halls = { knownHalls, boards, doors, aim, hallUi };
+
+    useFrame((_, dt) => {
+        // halls of tiles that have loaded since
+        for (const id of hallsByTile.keys()) {
+            if (seenTiles.has(id) || !tileData.has(id)) continue;
+            seenTiles.add(id);
+            for (const h of hallsOf(tileData.get(id) as GenTile)) {
+                knownHalls.push(h);
+                for (const b of h.boards) { const v = boardGroup(b); boards.push(v); root.add(v.group); }
+                for (const d of h.doors) { const { group, view } = doorGroup(d); doors.push(view); root.add(group); placeDoor(view); }
+            }
+        }
+        const px = me.position.x, py = me.position.y, pz = me.position.z;
+
+        // inside a hall: first-person, the way you'd see a room; back as you were on the way out
+        const inside = knownHalls.find((h) => inHall(h, px, py, pz));
+        if (inside && !forced) { forced = true; before = hud.view; hud.view = 'first'; }
+        if (!inside && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
+        // under a hall's floor (a reload or a fall puts you on the ground beneath it): out by the door
+        for (const h of knownHalls) {
+            if (inside || !h.doors.length || py > h.floorY - 0.3 || py < h.floorY - 3 || !insidePolygon(h.floor, px, pz)) continue;
+            const o = outsideDoor(h, h.doors[0]!);
+            teleport(o.x, o.z, o.yaw);
+        }
+        const hallName = inside?.name ?? '';
+        if (hallUi.hall !== hallName) hallUi.hall = hallName;
+
+        // doors part as you come near
+        for (const d of doors) {
+            const dist = Math.hypot(d.door.centre[0] - px, d.door.centre[2] - pz);
+            if (dist > SHOW) { d.leaves[0]!.parent!.visible = false; continue; }
+            d.leaves[0]!.parent!.visible = true;
+            const want = Math.abs(py - d.door.centre[1]) < 2.5 ? doorWanted(dist) : 0;
+            if (d.open !== want) {
+                d.open = want > d.open ? Math.min(want, d.open + dt * 1.6) : Math.max(want, d.open - dt * 1.1);
+                placeDoor(d);
+            }
+        }
+
+        // boards: keep their notes current, and see which one (and which note) you look at
+        const cam = three.camera!;
+        cam.getWorldPosition(eye);
+        cam.getWorldDirection(dir);
+        let aimed: BoardView | null = null, au = -1, av = -1, by: BoardView | null = null;
+        for (const v of boards) {
+            const c = boardPoint(v.board, 0.5, 0.5);
+            const dist = Math.hypot(c[0] - px, c[2] - pz);
+            v.group.visible = dist < SHOW;
+            if (!v.group.visible) continue;
+            if (v.rev !== notesRev.v) fillBoard(v);
+            const hit = aimAt(v.board, [eye.x, eye.y, eye.z], [dir.x, dir.y, dir.z], 7);
+            if (hit) { aimed = v; au = hit.u; av = hit.v; }
+            else if (dist < 4.5 && Math.abs(py - c[1]) < 3) by = v;
+        }
+        // anywhere in a hall you can write on its board (the note goes in a free spot unless you aim)
+        aim.board = aimed?.board ?? by?.board ?? inside?.boards[0] ?? null; aim.u = au; aim.v = av;
+        const boardId = aim.board?.id ?? '';
+        if (hallUi.board !== boardId) hallUi.board = boardId;
+        // the note under your aim (held a moment, so the card doesn't flicker as you look around)
+        const under = aimed ? noteAt(aimed.board, notes.list.filter((n) => n.board === aimed!.board.id), au, av) : null;
+        if (under) look = 0.6; else look -= dt;
+        const reading = under?.id ?? (look > 0 ? hallUi.reading : '');
+        if (hallUi.reading !== reading) hallUi.reading = reading;
+    });
+
+    ctx.onUnmounted(() => {
+        stopWatch();
+        if (forced && hud.view === 'first') hud.view = before;
+        root.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
+        for (const b of boards) { b.tex.dispose(); (b.notes.material as MeshStandardMaterial).dispose(); }
+    });
+    return () => <primitive object={root} />;
+});

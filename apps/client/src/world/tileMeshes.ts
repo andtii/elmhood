@@ -6,6 +6,7 @@ import { buildTrees } from './nature/trees.ts';
 import { placeTrees, trunkColliders } from './nature/placement.ts';
 import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
+import type { Gap } from './nature/gaps.ts';
 import { buildProps } from './props/furniture.ts';
 import { buildRailTile } from './rail/trackMesh.ts';
 
@@ -15,7 +16,7 @@ export type TileObjects = { root: Object3D; colliders: Trimesh[]; dispose(): voi
 // procedural windows / doors / cladding from per-vertex facade data (one draw call per tile)
 const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', skyHorizon: '#c6dbea' });
 
-export function buildTile(t: GenTile, skipBuildings: Set<string>): TileObjects {
+export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = []): TileObjects {
     const root = new Group();
     root.name = `tile ${t.id}`;
     const colliders: Trimesh[] = [];
@@ -70,7 +71,7 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>): TileObjects {
 
     // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
     const trees = placeTrees(t);
-    for (const part of [buildTrees(t, trees), buildBarriers(t), buildProps(t), buildRailTile(t)]) {
+    for (const part of [buildTrees(t, trees), buildBarriers(t, gaps), buildProps(t), buildRailTile(t)]) {
         if (!part) continue;
         root.add(part.object);
         if ('collider' in part && part.collider) colliders.push(part.collider);

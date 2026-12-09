@@ -51,3 +51,28 @@ canvas { touch-action: none; }
 }
 .plane-tag b { font-size: 14px; letter-spacing: 0.02em; }
 .plane-tag small { opacity: 0.75; font-size: 11px; }
+
+/* halls (hall/HallHud.tsx): the room's name, the board hint, a note card, writing a note, @mention ping */
+.hall-name { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); background: #0006; padding: 4px 12px; border-radius: 8px; font-weight: 600; letter-spacing: .04em; }
+.hall-hint { position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); background: #0008; padding: 8px 14px; border-radius: 10px; white-space: nowrap; }
+.hall-write-btn { position: absolute; bottom: 160px; left: 50%; transform: translateX(-50%); pointer-events: auto; padding: 12px 18px; font-size: 17px; border-radius: 12px; border: 0; background: #ffe873; color: #222; }
+.note-card, .note-writer { position: absolute; top: 30%; right: 4%; width: min(340px, 86vw); padding: 16px 18px 14px; color: #2b2b2b; text-shadow: none; box-shadow: 0 16px 40px #0007; transform: rotate(-1deg); pointer-events: auto; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
+.note-card p { margin: 6px 0 12px; font-size: 18px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-card small, .note-writer small { display: block; font-family: system-ui, sans-serif; color: #0009; }
+.note-card em, .note-err { display: block; font-style: normal; color: #a11; font-family: system-ui, sans-serif; margin-top: 6px; }
+.mention { color: #1f4fd6; }
+.note-down { margin-top: 10px; font-family: system-ui, sans-serif; border: 0; border-radius: 8px; padding: 6px 12px; background: #0002; cursor: pointer; }
+.note-writer { left: 50%; right: auto; top: 14%; transform: translateX(-50%) rotate(-0.6deg); position: absolute; }
+.note-writer textarea { width: 100%; min-height: 140px; resize: vertical; border: 0; background: transparent; font: inherit; font-size: 18px; line-height: 1.35; outline: none; color: #222; }
+.note-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-family: system-ui, sans-serif; }
+.note-row button { border: 0; border-radius: 8px; padding: 7px 14px; background: #0002; cursor: pointer; font: 600 14px system-ui, sans-serif; }
+.note-row button.primary { background: #2b2b2b; color: #fff; margin-left: auto; }
+.note-row button:disabled { opacity: .45; cursor: default; }
+.note-row .swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid #0003; }
+.note-row .swatch.on { border-color: #222; }
+.note-left { margin-left: auto; color: #0008; font-size: 13px; }
+.note-sugg { list-style: none; margin: 0; padding: 4px 0; background: #fff; border-radius: 8px; box-shadow: 0 6px 18px #0003; font-family: system-ui, sans-serif; }
+.note-sugg li { padding: 6px 12px; cursor: pointer; color: #1f4fd6; }
+.note-sugg li.sel { background: #eef2ff; }
+.note-ping { position: absolute; top: 70px; right: 16px; width: min(320px, 86vw); background: #fff8cc; color: #2b2b2b; text-shadow: none; padding: 12px 14px; border-radius: 12px; box-shadow: 0 12px 32px #0006; pointer-events: auto; }
+.note-ping p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
