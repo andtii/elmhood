@@ -1918,5 +1918,197 @@
   "chars": 94,
   "at": "2026-12-09T21:56:53.134Z",
   "dur": 7.471
+ },
+ "song.skogsradion-01.intro": {
+  "hash": "e4906f086fee5586",
+  "chars": 19,
+  "at": "2026-12-09T23:15:49.343Z",
+  "dur": 1.567
+ },
+ "song.skogsradion-01.intro~2": {
+  "hash": "75bc4f7f6dc39aa6",
+  "chars": 37,
+  "at": "2026-12-09T23:15:50.426Z",
+  "dur": 3.788
+ },
+ "song.skogsradion-01.outro": {
+  "hash": "ccb441ed6fd176ed",
+  "chars": 27,
+  "at": "2026-12-09T23:15:51.582Z",
+  "dur": 2.273
+ },
+ "song.skogsradion-01.outro~2": {
+  "hash": "a8e1d0f2d91b174e",
+  "chars": 27,
+  "at": "2026-12-09T23:15:52.456Z",
+  "dur": 3.239
+ },
+ "song.skogsradion-02.intro": {
+  "hash": "ebc938a404a99241",
+  "chars": 13,
+  "at": "2026-12-09T23:15:53.081Z",
+  "dur": 1.411
+ },
+ "song.skogsradion-02.intro~2": {
+  "hash": "df1d17aa4218f34e",
+  "chars": 33,
+  "at": "2026-12-09T23:15:54.232Z",
+  "dur": 3.396
+ },
+ "song.skogsradion-02.outro": {
+  "hash": "4df326f31f71dee9",
+  "chars": 21,
+  "at": "2026-12-09T23:15:55.085Z",
+  "dur": 2.273
+ },
+ "song.skogsradion-02.outro~2": {
+  "hash": "2a873fbd17a64edf",
+  "chars": 23,
+  "at": "2026-12-09T23:15:55.974Z",
+  "dur": 3.161
+ },
+ "song.skogsradion-03.intro": {
+  "hash": "d798f803e5591398",
+  "chars": 20,
+  "at": "2026-12-09T23:15:56.820Z",
+  "dur": 1.802
+ },
+ "song.skogsradion-03.intro~2": {
+  "hash": "a35525b621e64292",
+  "chars": 43,
+  "at": "2026-12-09T23:15:58.025Z",
+  "dur": 3.631
+ },
+ "song.skogsradion-03.outro": {
+  "hash": "77d99737af7ce47f",
+  "chars": 28,
+  "at": "2026-12-09T23:15:58.947Z",
+  "dur": 1.724
+ },
+ "song.skogsradion-03.outro~2": {
+  "hash": "0b9b58b39a91d91e",
+  "chars": 33,
+  "at": "2026-12-09T23:15:59.970Z",
+  "dur": 3.082
+ },
+ "song.skogsradion-04.intro": {
+  "hash": "f3bb71bc0ef61910",
+  "chars": 22,
+  "at": "2026-12-09T23:16:00.669Z",
+  "dur": 2.038
+ },
+ "song.skogsradion-04.intro~2": {
+  "hash": "51b35f9ab5f719d0",
+  "chars": 44,
+  "at": "2026-12-09T23:16:02.035Z",
+  "dur": 4.049
+ },
+ "song.skogsradion-04.outro": {
+  "hash": "57af78629b3af991",
+  "chars": 30,
+  "at": "2026-12-09T23:16:03.063Z",
+  "dur": 3.004
+ },
+ "song.skogsradion-04.outro~2": {
+  "hash": "5e963c89270e1e8a",
+  "chars": 34,
+  "at": "2026-12-09T23:16:04.182Z",
+  "dur": 3.971
+ },
+ "song.skogsradion-05.intro": {
+  "hash": "5415c17a2343de5a",
+  "chars": 15,
+  "at": "2026-12-09T23:16:05.097Z",
+  "dur": 1.567
+ },
+ "song.skogsradion-05.intro~2": {
+  "hash": "94a70b52ba9c4535",
+  "chars": 35,
+  "at": "2026-12-09T23:16:06.248Z",
+  "dur": 4.284
+ },
+ "song.skogsradion-05.outro": {
+  "hash": "1469141f44db6550",
+  "chars": 23,
+  "at": "2026-12-09T23:16:06.973Z",
+  "dur": 1.567
+ },
+ "song.skogsradion-05.outro~2": {
+  "hash": "58ea0a771d089ea5",
+  "chars": 25,
+  "at": "2026-12-09T23:16:07.790Z",
+  "dur": 3.004
+ },
+ "song.skogsradion-06.intro": {
+  "hash": "7f6a7611247d03b3",
+  "chars": 16,
+  "at": "2026-12-09T23:16:08.396Z",
+  "dur": 1.411
+ },
+ "song.skogsradion-06.intro~2": {
+  "hash": "9b20f5f9d84ac860",
+  "chars": 36,
+  "at": "2026-12-09T23:16:09.599Z",
+  "dur": 3.161
+ },
+ "song.skogsradion-06.outro": {
+  "hash": "e2be5fe5e0758b16",
+  "chars": 24,
+  "at": "2026-12-09T23:16:10.411Z",
+  "dur": 1.881
+ },
+ "song.skogsradion-06.outro~2": {
+  "hash": "3c44d0f9ae2ea49d",
+  "chars": 26,
+  "at": "2026-12-09T23:16:11.444Z",
+  "dur": 3.239
+ },
+ "song.skogsradion-07.intro": {
+  "hash": "2ade0cbdbe6207c4",
+  "chars": 17,
+  "at": "2026-12-09T23:16:12.306Z",
+  "dur": 1.411
+ },
+ "song.skogsradion-07.intro~2": {
+  "hash": "b4e50f31e79ca25f",
+  "chars": 43,
+  "at": "2026-12-09T23:16:13.746Z",
+  "dur": 3.866
+ },
+ "song.skogsradion-07.outro": {
+  "hash": "deb2f26b8e68cbf3",
+  "chars": 25,
+  "at": "2026-12-09T23:16:14.549Z",
+  "dur": 1.959
+ },
+ "song.skogsradion-07.outro~2": {
+  "hash": "896d21f3476448a9",
+  "chars": 33,
+  "at": "2026-12-09T23:16:15.472Z",
+  "dur": 3.396
+ },
+ "song.skogsradion-08.intro": {
+  "hash": "bee2144bf580ffbd",
+  "chars": 21,
+  "at": "2026-12-09T23:16:16.140Z",
+  "dur": 1.802
+ },
+ "song.skogsradion-08.intro~2": {
+  "hash": "8ad9c81a78695e0f",
+  "chars": 46,
+  "at": "2026-12-09T23:16:17.356Z",
+  "dur": 4.049
+ },
+ "song.skogsradion-08.outro": {
+  "hash": "8a5f3dcf1eda183b",
+  "chars": 29,
+  "at": "2026-12-09T23:16:17.962Z",
+  "dur": 2.116
+ },
+ "song.skogsradion-08.outro~2": {
+  "hash": "67609fb0894b3add",
+  "chars": 36,
+  "at": "2026-12-09T23:16:19.060Z",
+  "dur": 3.553
  }
 }
