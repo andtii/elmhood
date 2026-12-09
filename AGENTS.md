@@ -314,3 +314,20 @@ export default component<TileLayerProps>((ctx) => {
 - How many cars there are follows the road class (cars per lane-km, `densityOf` in `graph.ts`) and Swedish local time (`clock.ts`: rush hours 07:30 and 16:30 on weekdays, quiet nights, flatter weekends). Cars also come out of and turn in at garages (where a drivable service road joins). Brake lights and indicators come from each car's segment and route (`CarView.signals`), so they show the same everywhere. Server: `--traffic-busy <percent>` holds the traffic at that share of the rush hour for testing.
 - The server finds the road graph with `--town` (`auto`: `../town` or `./town`; `none`: no cars). The deploy copies `town/roads.gen.json` into the image. The graph's hash goes out in `welcome`; a client whose graph differs shows no cars.
 - Cars near the player (80 m) are kinematic carriers, like trains: they push you aside if you step in front of one too late to stop. Dev: `?traffic=off` turns the client's traffic off; dev builds expose `window.__traffic` for the check script.
+
+## 15. Planes (core area `planes`)
+
+| What | Where |
+|---|---|
+| The `/planes` reply: types shared by the server and the client | `packages/protocol/src/planes.ts` |
+| Fetching aircraft from adsb.lol (free, no key) for every player together, only while someone plays; backoff on failures | `server/src/planes.velt`; tests in `server/tests/planes.test.velt` |
+| Polling our own server (10 s, only while the page is visible) | `apps/client/src/planes/sky.ts` |
+| WGS84 to world, moving a plane on from its last report, size, loudness (pure, tested) | `apps/client/src/planes/geo.ts` |
+| Drawing (instanced airliner, contrails high up) and the faint engine rumble | `apps/client/src/planes/Planes.tsx`, `model.ts`, `sound.ts` |
+
+- The browser never calls adsb.lol: the game server asks for everything within 40 NM of the station once per 15 s, and only while a client has asked for `/planes` in the last minute. With nobody playing it makes no requests. Failures double the wait, up to 10 minutes.
+- Clients move each plane on from its last report by its ground speed, track and vertical speed (at most a minute), so planes glide smoothly between polls.
+- The camera sees 1200 m, so a plane further than 1000 m is drawn on a 1000 m sphere in its true direction, scaled by the same ratio and then made larger on purpose (at least about 3°, larger than life so planes are fun to spot), and drawn after the sky so they fly below the clouds. The ground's curve takes far, low planes below the horizon. Contrails show behind fast planes above 7500 m: short, widening and fading out.
+- One rumble for all planes: looped brown noise through a low-pass filter, its level from the loudest plane's slant distance to the player (a faint rumble from cruise height, louder when one is low and close).
+- Routes come from adsbdb (free, no key): the server looks each callsign up once and keeps the answer (known or not) for 12 h, at most two new lookups per refresh. Look up at a plane (within about 11° of where you look) and a tag follows it with the flight number, type, from and to; a route is shown only if the plane is anywhere near the way between the two airports (stale routes say "Rutt okänd").
+- Dev builds expose `window.__planes` (the instanced meshes and the camera) for checks.

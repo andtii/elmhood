@@ -98,3 +98,6 @@ export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
 // Train timetable (GET /trains): the types are compiled straight from the TypeScript protocol
 // package, so there is nothing to mirror by hand.
 export type { TrainCall, TrainBoard, TrainKind } from "../../packages/protocol/src/trains";
+
+// Aircraft (GET /planes), compiled from the TypeScript protocol package like the trains.
+export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";

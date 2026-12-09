@@ -10,6 +10,7 @@ import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
 import { Trains } from './trains/Trains.tsx';
+import { Planes } from './planes/Planes.tsx';
 import { TrainBoard } from './trains/TrainBoard.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
@@ -113,6 +114,7 @@ export const App = component((ctx) => {
                     <RemotePlayers />
                     <Commuters />
                     <Trains />
+                    <Planes />
                     <Cars />
                     <PlatformSign />
                     <Deer />

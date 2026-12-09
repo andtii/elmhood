@@ -30,6 +30,7 @@ const ports = devPorts();
 const proxy = {
     '/ws': { target: `ws://127.0.0.1:${ports.server}`, ws: true },
     '/trains': { target: `http://127.0.0.1:${ports.server}` },
+    '/planes': { target: `http://127.0.0.1:${ports.server}` },
     '/health': { target: `http://127.0.0.1:${ports.server}` },
 };
 

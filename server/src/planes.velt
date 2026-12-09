@@ -1,0 +1,208 @@
+// Aircraft over Älmhult, published to clients as JSON on GET /planes (see
+// packages/protocol/src/planes.ts).
+//
+// Source: adsb.lol (https://api.adsb.lol), a free community ADS-B feed with no key. The server
+// asks for everything within RADIUS_NM of the station once per REFRESH_MS, for all players
+// together, and only while someone has asked for /planes in the last IDLE_MS: with nobody
+// playing it makes no requests at all. On failures it backs off (REFRESH_MS doubling up to
+// MAX_BACKOFF_MS) and keeps serving the last list for a while.
+//
+// Routes (where a flight comes from and goes to) come from adsbdb (https://www.adsbdb.com, free,
+// no key), one lookup per callsign, cached for ROUTE_TTL_MS (unknown ones too), at most
+// ROUTES_PER_REFRESH new lookups per refresh.
+import { delay } from "velt/time";
+import { Plane, PlaneSky, PlaneRoute } from "./protocol";
+
+const LAT = 56.5509;
+const LON = 14.1369;
+const RADIUS_NM = 40;                       // ~74 km: planes low on the horizon included
+const URL_POINT = `https://api.adsb.lol/v2/point/${LAT}/${LON}/${RADIUS_NM}`;
+const REFRESH_MS: number = 15000;
+const IDLE_MS: number = 60000;
+const MAX_BACKOFF_MS: number = 600000;
+const STALE_MS: number = 120000;            // drop a list this old (clients would only guess)
+const ROUTE_URL = "https://api.adsbdb.com/v0/callsign/";
+const ROUTE_TTL_MS: number = 12 * 3600000;
+const ROUTES_PER_REFRESH = 2;
+const FT = 0.3048;
+const KT = 0.514444;
+
+// ---- adsb.lol response (readsb's aircraft.json fields; only the ones we use) ----
+export type AdsbAc = {
+  hex: string;
+  flight?: string;
+  t?: string;
+  category?: string;
+  lat?: number;
+  lon?: number;
+  alt_geom?: number;
+  gs?: number;
+  track?: number;
+  geom_rate?: number;
+  baro_rate?: number;
+  seen_pos?: number;
+};
+export type AdsbReply = { ac?: AdsbAc[]; now?: number };
+
+// ---- adsbdb callsign reply (only the fields we use) ----
+type DbAirline = { name?: string; iata?: string; icao?: string };
+type DbAirport = { iata_code?: string; icao_code?: string; municipality?: string; name?: string; latitude?: number; longitude?: number };
+type DbFlightRoute = { airline?: DbAirline; origin: DbAirport; destination: DbAirport };
+type DbBody = { flightroute: DbFlightRoute };
+export type DbReply = { response: DbBody };
+
+type CachedRoute = { ok: bool; route: PlaneRoute; at: number };
+let routes: Map<string, CachedRoute> = new Map<string, CachedRoute>();
+const NO_ROUTE: PlaneRoute = { airline: "", from: "", fromCity: "", fromLat: 0, fromLon: 0, to: "", toCity: "", toLat: 0, toLon: 0 };
+
+function code(a: DbAirport): string {
+  const iata = a.iata_code ?? "";
+  return iata != "" ? iata : (a.icao_code ?? "");
+}
+
+/** An adsbdb callsign reply -> our route. */
+export function toRoute(r: DbReply): PlaneRoute {
+  const f = r.response.flightroute;
+  const al = f.airline;
+  return {
+    airline: al == null ? "" : (al.name ?? ""),
+    from: code(f.origin),
+    fromCity: f.origin.municipality ?? (f.origin.name ?? ""),
+    fromLat: f.origin.latitude ?? 0,
+    fromLon: f.origin.longitude ?? 0,
+    to: code(f.destination),
+    toCity: f.destination.municipality ?? (f.destination.name ?? ""),
+    toLat: f.destination.latitude ?? 0,
+    toLon: f.destination.longitude ?? 0,
+  };
+}
+
+/** Look up a callsign's route (unknown callsigns and odd replies are cached as unknown). */
+async function lookUp(call: string, now: number) {
+  let entry: CachedRoute = { ok: false, route: NO_ROUTE, at: now };
+  try {
+    const res = await fetch(ROUTE_URL + call, { headers: { "accept": "application/json", "user-agent": "elmhood-game-server" } });
+    const text = await res.text();
+    if (res.ok) {
+      entry = { ok: true, route: toRoute(JSON.parse<DbReply>(text)), at: now };
+    } else if (res.status == 429 || res.status >= 500) {
+      entry = { ok: false, route: NO_ROUTE, at: now - ROUTE_TTL_MS + 600000 };   // try again in 10 min
+    }
+  } catch (e) {
+    void e;                                // "unknown callsign" comes back as a plain string: no route
+  }
+  routes.set(call, entry);
+}
+
+/** Give the planes their cached routes, looking up at most ROUTES_PER_REFRESH new callsigns. */
+async function addRoutes(planes: Plane[], now: number) {
+  let asked = 0;
+  for (const p of planes) {
+    if (p.call == "") {
+      continue;
+    }
+    const c = routes.get(p.call);
+    if ((c == null || now - c.at > ROUTE_TTL_MS) && asked < ROUTES_PER_REFRESH) {
+      asked = asked + 1;
+      await lookUp(p.call, now);
+    }
+    const e = routes.get(p.call);
+    if (e != null && e.ok) {
+      p.route = e.route;
+    }
+  }
+  if (routes.size > 5000) {
+    routes = new Map<string, CachedRoute>();
+  }
+}
+
+let sky: PlaneSky = { source: "none", now: 0, updated: 0, note: "starting", planes: [] };
+let lastAsked: number = 0;
+
+/** The sky as sent to a client, stamped with the server clock. Counts as a player asking. */
+export function currentSky(): PlaneSky {
+  const now = Date.now();
+  lastAsked = now;
+  const s = sky.clone();
+  s.now = now;
+  if (now - s.updated > STALE_MS) {
+    s.planes = [];
+  }
+  return s;
+}
+
+/** adsb.lol aircraft -> our planes: only airborne ones with a position, height and speed. */
+export function toPlanes(list: AdsbAc[], now: number): Plane[] {
+  const out: Plane[] = [];
+  for (const a of list) {
+    if (a.lat == null || a.lon == null || a.alt_geom == null || a.gs == null) {
+      continue;
+    }
+    const alt = (a.alt_geom ?? 0) * FT;
+    const gs = (a.gs ?? 0) * KT;
+    if (gs < 15) {
+      continue;                             // on the ground (or a balloon): not in the sky
+    }
+    const rate = a.geom_rate ?? a.baro_rate ?? 0;
+    const seen = a.seen_pos ?? 0;
+    out.push({
+      id: a.hex.trim().toLowerCase(),
+      call: (a.flight ?? "").trim(),
+      type: a.t ?? "",
+      cat: a.category ?? "",
+      lat: a.lat ?? 0,
+      lon: a.lon ?? 0,
+      alt,
+      gs,
+      trk: a.track ?? 0,
+      vs: rate * FT / 60,
+      at: now - seen * 1000,
+    });
+  }
+  return out;
+}
+
+async function refresh() {
+  const res = await fetch(URL_POINT, { headers: { "accept": "application/json", "user-agent": "elmhood-game-server" } });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`adsb.lol ${res.status}: ${text.slice(0, 120)}`);
+  }
+  const reply = JSON.parse<AdsbReply>(text);
+  const now = Date.now();
+  const planes = toPlanes(reply.ac ?? [], now);
+  await addRoutes(planes, now);
+  sky = { source: "live", now, updated: now, note: "adsb.lol + adsbdb", planes };
+}
+
+/** Wait after `fails` failures in a row: REFRESH_MS, doubling, at most MAX_BACKOFF_MS. */
+export function backoff(fails: number): number {
+  let w = REFRESH_MS;
+  for (let i = 0; i < fails; i++) {
+    w = w * 2;
+    if (w >= MAX_BACKOFF_MS) {
+      return MAX_BACKOFF_MS;
+    }
+  }
+  return w;
+}
+
+/** Fetches the planes every REFRESH_MS while players are asking for them, forever. */
+export async function planeLoop() {
+  let fails = 0;
+  while (true) {
+    if (Date.now() - lastAsked > IDLE_MS) {
+      await delay(2000);                    // nobody playing: no requests
+      continue;
+    }
+    try {
+      await refresh();
+      fails = 0;
+    } catch (e) {
+      fails = fails + 1;
+      console.log(`planes: adsb.lol failed (${fails} in a row): ${e.message}`);
+      sky.note = `adsb.lol failed: ${e.message}`;
+    }
+    await delay(backoff(fails));
+  }
+}
