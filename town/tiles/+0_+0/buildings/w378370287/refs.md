@@ -30,8 +30,8 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 
 ## Known gaps / guesses
 
-- The lettering on the café's round sign and on the A-board was not legible, so they are left
-  blank.
+- The café is Harabas: its name was read from a zoomed view, and is drawn on the round sign and the
+  window. The A-board and the window posters are left plain.
 - The flower boxes and benches on the pavement are not modelled. They are street furniture for
   `tile.tsx`.
 - The back was not seen.
