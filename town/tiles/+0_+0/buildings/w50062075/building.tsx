@@ -140,7 +140,8 @@ export default component<BuildingDetailProps>((ctx) => {
             const pos = geo.getAttribute('position');
             const uv = new Float32Array(pos.count * 2);
             const along = (i: number) => (pos.getX(i) - at(a - w / 2, y, 0.09)[0]) * (tu * c - tv * s) + (pos.getZ(i) - at(a - w / 2, y, 0.09)[2]) * (tu * s + tv * c);
-            for (let i = 0; i < pos.count; i++) { uv[i * 2] = along(i) / w; uv[i * 2 + 1] = (pos.getY(i) - (y0 + y)) / h; }
+            // 'along' runs right to left as seen from outside, so u is mirrored to read the right way
+            for (let i = 0; i < pos.count; i++) { uv[i * 2] = 1 - along(i) / w; uv[i * 2 + 1] = (pos.getY(i) - (y0 + y)) / h; }
             geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
             signs.push({ geo, tex });
         };
