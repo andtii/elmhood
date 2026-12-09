@@ -238,9 +238,9 @@ async function enter(p: P, at: XZ, yaw: number) {
     log(`${p.name} is in at ${at[0].toFixed(1)}, ${at[1].toFixed(1)} after ${((Date.now() - t) / 1000).toFixed(0)} s (${st.tilesLoaded} tiles, ${st.fps} fps)`);
 }
 
-/** Hold W toward `target` until the player stops (no progress for 1.5 s of game time after
- *  moving), is 1 m past the target (slid round it, or walked through), or `sim` s of game time
- *  pass; the track. Game time is physics ticks (60 a second): a slow page runs fewer ticks per
+/** Hold W toward `target` until the player stops getting nearer it (no 2 cm of progress along
+ *  the way in 0.5 s of game time: pressed against something it may still slide a little), is 1 m
+ *  past it (slid round it, or walked through), or `sim` s of game time pass; the track. Game time is physics ticks (60 a second): a slow page runs fewer ticks per
  *  second (at most 4 a frame), so wall-clock time says nothing about how far it got. */
 async function walk(p: P, target: XZ, sim = 8): Promise<Player[]> {
     await p.page.keyboard.down('KeyW');
@@ -249,15 +249,17 @@ async function walk(p: P, target: XZ, sim = 8): Promise<Player[]> {
             const e = (window as unknown as { __elmhood: Probe }).__elmhood;
             const track: Player[] = [];
             const t0 = e.physics().ticks, w0 = performance.now();
-            let still = t0, ref = e.player();
-            const s0 = ref ?? { x: tx, z: tz }, l = Math.hypot(tx - s0.x, tz - s0.z) || 1;
+            let still = t0, best = -Infinity;
+            const s0 = e.player() ?? { x: tx, z: tz }, l = Math.hypot(tx - s0.x, tz - s0.z) || 1;
             const dx = (tx - s0.x) / l, dz = (tz - s0.z) / l;
             const f = () => {
                 const me = e.player(), t = e.physics().ticks;
                 if (me) track.push(me);
-                if (me && ref && Math.hypot(me.x - ref.x, me.z - ref.z) > 0.05) { ref = me; still = t; }
-                const past = !!me && (me.x - tx) * dx + (me.z - tz) * dz > 1;
-                if (past || t - t0 > limit * 60 || performance.now() - w0 > wall || (track.length > 5 && t - still > 90)) done(track);
+                // how far along the way to the target (negative before it, positive past it)
+                const along = me ? (me.x - tx) * dx + (me.z - tz) * dz : -Infinity;
+                if (along > best + 0.02) { best = along; still = t; }
+                const past = along > 1;
+                if (past || t - t0 > limit * 60 || performance.now() - w0 > wall || (track.length > 5 && t - still > 30)) done(track);
                 else requestAnimationFrame(f);
             };
             requestAnimationFrame(f);
@@ -474,7 +476,7 @@ async function finish(code: number) {
     clearTimeout(watchdog);
     const failed = code !== 0 || results.some((r) => !r.ok) || pages.some((p) => p.errors.length);
     for (const p of pages) {
-        writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
+        if (!p.closed) writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
         // the game's canvas (the HUD is DOM, not in it)
         if (failed && !p.closed) await picture(p, true).then((r) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(r.png!, 'base64'))).catch((e) => log(`${p.name}: no picture (${(e as Error).message})`));
     }
@@ -501,15 +503,18 @@ try {
         browsers.push(b);
         return b;
     };
-    const browser = await launch();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see newPage), everything that walks and plays
     if (want('load')) {
-        const d = await newPage(browser, 'desktop', false); pages.push(d);
+        const own = await launch();
+        const d = await newPage(own, 'desktop', false); pages.push(d);
         await checkLoad(d, runs.tree!);
-        await d.ctx.close(); d.closed = true;
+        // closing just the page waits a long time for the busy renderer; the browser goes at once
+        writeFileSync(join(OUT, `${d.name}-console.log`), d.console.join('\n') + '\n');
+        d.closed = true;
+        await own.close();
     }
-    const a = await newPage(browser, 'ann', true); pages.push(a);
+    const a = await newPage(await launch(), 'ann', true); pages.push(a);
     if (PROFILE) await profile(a, true);
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, true);
     if (PROFILE) await profile(a, false);
