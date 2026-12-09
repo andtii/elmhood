@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
+import { renderTown } from '../../tools/scripts/mapimage.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -37,7 +38,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes()],
+    plugins: [sigx(), watchTown(), devNotes(), mapImage()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -94,4 +95,31 @@ function devNotes(): Plugin {
         });
     };
     return { name: 'elmhood:dev-notes', configureServer: mw, configurePreviewServer: mw };
+}
+
+/**
+ * The town map's picture (src/map/, drawn by tools/scripts/mapimage.ts from town/tiles): written
+ * into the build under map/, and served from memory by `pnpm dev` (drawn on the first request,
+ * again after a tile.gen.json changes). Nothing is committed.
+ */
+function mapImage(): Plugin {
+    let files: Map<string, Buffer> | null = null;
+    return {
+        name: 'elmhood:map-image',
+        configureServer(server) {
+            server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) files = null; });
+            server.middlewares.use('/map/', (req, res, next) => {
+                const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
+                files ??= renderTown(root);
+                const buf = files.get(name);
+                if (!buf) return next();
+                res.setHeader('content-type', name.endsWith('.json') ? 'application/json' : 'image/png');
+                res.setHeader('cache-control', 'no-cache');
+                res.end(buf);
+            });
+        },
+        generateBundle() {
+            for (const [name, source] of renderTown(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+        },
+    };
 }

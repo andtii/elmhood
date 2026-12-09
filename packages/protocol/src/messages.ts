@@ -46,7 +46,15 @@ export type ClientMessage =
   | { type: 'game'; action: GameAction; game?: number; target?: number } // kurragömma
   | ClaimMsg | BodiesMsg | ReleaseMsg               // loose physics bodies (bodies.ts)
   | { type: 'signal'; to: number; data: string }    // voice chat: WebRTC signaling for player `to` (voice.ts)
+  | { type: 'map'; open: boolean }                  // the town map is open: send the roster (1 Hz) until closed
   | { type: 'bye' };
+
+/** One player on the town map: where they are, rounded to a metre. `look` as in Entity. */
+export type RosterPlayer = { id: number; name: string; look: string; x: number; z: number };
+/** Every player in the town, about once a second, only to clients with the map open. `hidden`:
+ *  you are in a running round of kurragömma, so the list holds only you. Players in a running
+ *  round are left out of everyone else's list. */
+export type RosterMsg = { type: 'roster'; players: RosterPlayer[]; hidden: boolean };
 
 export type ServerMessage =
   | { type: 'welcome'; id: number; tickHz: number; roads?: number }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic
@@ -54,4 +62,5 @@ export type ServerMessage =
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | CarsMsg                                         // car traffic near you (cars.ts)
   | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim
+  | RosterMsg                                       // the town map: every player (only while your map is open)
   | { type: 'error'; message: string };

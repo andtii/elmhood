@@ -13,11 +13,13 @@
 //   5. props     one picks up a ball, cone or crate (R) and throws it: the other sees it carried,
 //                thrown, and where it lands
 //   6. cars      both see the server's cars at the same places at the same server time
+//   7. map       B goes far away; A opens the town map, sees B on it (not in its interest area),
+//                and taps "Go to" B: A lands on the ground beside B
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -140,6 +142,8 @@ type Probe = {
     physics(): { tickMs: number; ticks: number; bodies: number };
     go(x: number, z: number, yaw: number): void;
     draw(on: boolean): void;
+    map(): { open: boolean; hidden: boolean; roster: [number, string, number, number][]; drawn: [number, number, number][] };
+    ground(x: number, z: number): number | null;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -530,6 +534,50 @@ async function checkCars(a: P, b: P) {
     }
 }
 
+/** A spot for B far from A (beyond the interest area, so only the town map's roster knows it):
+ *  the street side of the first address 600..900 m from the station square, in name order. */
+function farSpot(): { at: XZ; yaw: number; label: string } {
+    const d = JSON.parse(readFileSync(join(ROOT, 'town/addresses.gen.json'), 'utf8')) as { addresses: { a: string; sx: number; sz: number; yaw: number }[] };
+    const a = [...d.addresses].sort((p, q) => (p.a < q.a ? -1 : p.a > q.a ? 1 : 0))
+        .find((q) => { const m = Math.hypot(q.sx - HOME[0], q.sz - HOME[1]); return m > 600 && m < 900; });
+    if (!a) throw new Error('no address 600..900 m from the station square for the map check');
+    return { at: [a.sx, a.sz], yaw: a.yaw, label: a.a };
+}
+
+/** B goes far away; A opens the town map (the map button), finds B in the people list, taps
+ *  "Go to": A must land on the ground a few metres from B. */
+async function checkMap(a: P, b: P) {
+    try {
+        const far = farSpot();
+        await place(b, far.at, far.yaw);
+        const idB = await probe(b, (e) => e.state().id);
+        const pb = (await probe(b, (e) => e.player()))!;
+        await a.page.locator('.map-hint').tap({ timeout: 10000 });
+        const seen = await until('B on A\'s town map', 15000, () => probe(a, (e, id) => {
+            const m = e.map(), r = m.roster.find((q) => q[0] === id);
+            const near = e.peers().some((q) => q[0] === id); // B must not be in A's interest area
+            return m.open && r && m.drawn.some((d) => d[0] === id) && !near ? r : null;
+        }, idB));
+        const off = Math.hypot(seen[2] - pb.x, seen[3] - pb.z);
+        if (off > 2) throw new Error(`A's map shows B ${off.toFixed(1)} m from where B is`);
+        await a.page.locator('.map-people-btn').tap();
+        await a.page.locator(`.map-person[data-id="${idB}"]`).tap({ timeout: 10000 });
+        await a.page.locator('.map-go').tap({ timeout: 10000 });
+        const landed = await until('A to land beside B', 60000, () => probe(a, (e) => {
+            const s = e.state(), me = e.player(), m = e.map();
+            if (s.travelling || !me || m.open) return null;
+            const g = e.ground(me.x, me.z);
+            return g == null ? null : { ...me, above: me.y - g };
+        }), 500);
+        const gap = Math.hypot(landed.x - pb.x, landed.z - pb.z);
+        const ok = gap > 1 && gap < 8 && landed.above > -0.2 && landed.above < 2;
+        report('map', ok, `B jumped to ${far.label} (${Math.hypot(pb.x - HOME[0], pb.z - HOME[1]).toFixed(0)} m off); A's town map showed B ${off.toFixed(1)} m from where B is; `
+            + `A tapped Go to: landed ${gap.toFixed(2)} m from B (must be 1..8), body centre ${landed.above.toFixed(2)} m above the ground (must be -0.2..2)`);
+    } catch (e) {
+        report('map', false, (e as Error).message);
+    }
+}
+
 // ---------------------------------------------------------------- main
 
 mkdirSync(OUT, { recursive: true });
@@ -570,7 +618,7 @@ try {
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, true);
     if (PROFILE) await profile(a, false);
     if (want('solid')) { await checkSolid(a, runs.lamp!, false); await checkSolid(a, runs.wall!, false); }
-    if (want('players') || want('props') || want('cars')) {
+    if (want('players') || want('props') || want('cars') || want('map')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
@@ -578,6 +626,7 @@ try {
         else await enterAlone(b, a, runs.wall!.from, runs.wall!.yaw);
         if (want('props')) await checkProps(a, b);
         if (want('cars')) await checkCars(a, b);
+        if (want('map')) await checkMap(a, b);
     }
     await finish(0);
 } catch (e) {

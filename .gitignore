@@ -14,3 +14,6 @@ deploy/cloudflare/.wrangler/
 
 # pnpm check:browser: screenshots and console logs
 browser-check-out/
+
+# node tools/scripts/mapimage.ts: the town map picture, to look at (the build makes its own)
+map-out/
