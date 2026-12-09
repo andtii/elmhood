@@ -100,4 +100,6 @@ test('robots.txt: the list page and the pictures are allowed, the event pages ar
 test('we say who we are', () => {
     assert.ok(USER_AGENT.startsWith('ElmhoodBot/'));
     assert.ok(USER_AGENT.includes('https://elmhood.com'));
+    // a header value: ASCII only (fetch in a browser or a Worker rejects or re-encodes the rest)
+    assert.match(USER_AGENT, /^[\x20-\x7e]+$/);
 });

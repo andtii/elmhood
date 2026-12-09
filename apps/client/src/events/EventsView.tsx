@@ -10,7 +10,7 @@ import type { TownEvent } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { serverNow } from '../trains/timetable.ts';
-import { byDay, groups, isOn, longDate, styleOf, timeLabel, topCategories, whenOf, WHEN_LABEL, parts, shortDay, shortMonth, styleOfCategory, type When } from './format.ts';
+import { byDay, groups, isOn, longDate, styleOf, timeLabel, topCategories, whenOf, WHEN_LABEL, parts, shortDay, shortMonth, styleOfCategory, statusOf, type When } from './format.ts';
 import { currentEvents, eventsData, eventsUi, pictureUrl } from './store.ts';
 import { closeEvents, openEvents, zoomFrom as from } from './actions.ts';
 import './events.css';
@@ -51,7 +51,7 @@ export const EventsView = component((ctx) => {
 
     const detail = (e: TownEvent, now: number) => {
         const s = styleOf(e);
-        const sample = eventsData.source !== 'live';
+        const sample = eventsData.source === 'sample';
         return (
             <article class="ev-detail" style={`--c:${s.colour}`} aria-label={e.title}>
                 {ui.narrow && <button class="ev-back" onClick={() => { ui.sel = ''; }}>‹ Alla evenemang</button>}
@@ -88,7 +88,7 @@ export const EventsView = component((ctx) => {
         const shown = all.filter((e) => (ui.when === 'all' || whenOf(e, now) === ui.when) && (!ui.cat || e.categories.includes(ui.cat)));
         const sel = shown.find((e) => e.id === ui.sel) ?? (ui.narrow ? undefined : shown[0]);
         const days = byDay(shown, now);
-        const sample = eventsData.source !== 'live';
+        const st = statusOf(eventsData.source, eventsData.from);
         const style = `--t:${from.t}px;--r:${from.r}px;--b:${from.b}px;--l:${from.l}px`;
         let n = 0;
         return (
@@ -98,7 +98,7 @@ export const EventsView = component((ctx) => {
                     <div class="ev-title">
                         <small>Stortorget · Älmhult</small>
                         <h1>På gång i Älmhult</h1>
-                        <p class={sample ? 'ev-src sample' : 'ev-src'}>{sample ? 'Exempel – inga riktiga evenemang ännu' : `Från ${eventsData.from}s evenemangskalender`}</p>
+                        <p class={st.kind === 'live' || st.kind === 'loading' ? 'ev-src' : 'ev-src warn'}>{st.line}</p>
                     </div>
                     <button class="ev-close" aria-label="Stäng" title="Stäng (Esc)" onClick={closeEvents}>
                         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -120,7 +120,7 @@ export const EventsView = component((ctx) => {
                 </nav>
                 <div class="ev-body">
                     <ol class="ev-list" aria-label="Evenemang">
-                        {days.length === 0 && <li class="ev-empty">{all.length ? 'Inget som passar filtret.' : 'Inga evenemang just nu. Titta in igen snart!'}</li>}
+                        {days.length === 0 && <li class={st.kind === 'down' ? 'ev-empty warn' : 'ev-empty'}>{all.length ? 'Inget som passar filtret.' : <><b>{st.empty}</b>{st.emptySub && <span>{st.emptySub}</span>}</>}</li>}
                         {days.map((d) => (
                             <li class="ev-day">
                                 <h3>{d.label}</h3>

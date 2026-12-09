@@ -1,10 +1,11 @@
 // The town's upcoming events for the billboard and the events view: polled from our own game
 // server (GET /events, see packages/protocol/src/events.ts) every POLL_MS while the player is near
 // Stortorget or the view is open, and the page is visible. The server reads the calendar for
-// everyone together, so the browser never calls the source. Without a server (offline play) the
-// made-up sample is shown, marked as such.
+// everyone together, so the browser never calls the source. Only real events: when the calendar
+// can't be read (`down`) or our server doesn't answer (`offline`) the billboard says so, with no
+// events, and asks again a minute later (the server decides when the calendar is read).
 import { signal } from 'sigx';
-import { EVENTS_PATH, CALENDAR_FROM, CALENDAR_PAGE, sampleEvents, upcoming, type TownEvent } from '@elmhood/protocol';
+import { EVENTS_PATH, CALENDAR_FROM, CALENDAR_PAGE, upcoming, type TownEvent } from '@elmhood/protocol';
 import { SERVER_URL } from '../config.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { me } from '../state.ts';
@@ -17,7 +18,7 @@ const url = SERVER_URL.replace(/^ws/, 'http').replace(/\/ws$/, EVENTS_PATH);
 
 export const eventsData = signal({
     events: [] as TownEvent[],
-    source: 'none' as string,       // 'live', 'sample', or 'none' before the first answer
+    source: 'none' as string,       // 'live', 'sample' (tests), 'loading', 'down', 'offline', or 'none' before the first answer
     note: '',
     from: CALENDAR_FROM,
     link: CALENDAR_PAGE,
@@ -48,13 +49,14 @@ async function poll() {
         eventsData.note = b.note ?? '';
         eventsData.from = b.from || CALENDAR_FROM;
         eventsData.link = b.link || CALENDAR_PAGE;
-        last = Date.now();
+        // not read yet, or can't be: ask again in a minute
+        last = eventsData.source === 'live' || eventsData.source === 'sample' ? Date.now() : Date.now() - POLL_MS + 60000;
     } catch {
-        // no server: the sample, said to be one; try again in a minute
-        if (eventsData.source === 'none' || eventsData.source === 'offline') {
-            eventsData.events = sampleEvents(serverNow());
+        // no answer from our server: say so (a list we have stays); try again in a minute
+        if (eventsData.source !== 'live') {
+            eventsData.events = [];
             eventsData.source = 'offline';
-            eventsData.note = 'the game server did not answer: sample events';
+            eventsData.note = 'the game server did not answer';
         }
         last = Date.now() - POLL_MS + 60000;
     } finally {

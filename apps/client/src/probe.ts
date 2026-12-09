@@ -22,7 +22,7 @@
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
 //                            overlap check
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
-//                            the screen has drawn, the source ('live', 'sample', 'offline') and how
+//                            the screen has drawn, the source ('live', 'sample', 'loading', 'down', 'offline') and how
 //                            many events are upcoming
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
