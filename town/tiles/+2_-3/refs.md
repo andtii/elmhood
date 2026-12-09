@@ -9,7 +9,7 @@ Hand-placed things in `tile.tsx` (geometry in `park.ts`, board faces in `boards.
   - `w802866051`, the fire pit (`leisure=firepit`), mapped as a small area south of the pitch;
   - `w1558506102`, Hundleksparken (`leisure=dog_park`, `barrier=fence`).
 - **The first tee of Älmhult Discgolfpark.**
-  - Position: the owner's own pin (56.545511, 14.145919), at the pitch's north-west corner.
+  - Position: the owner's own pin (56.544995, 14.145970), in the wood about 5 m east of the north–south path. Moved there on 2026-12-09; the first pin (56.545511, 14.145919, at the pitch's north-west corner) was wrong.
   - Look: a photo the owner shared in chat of the board at the tee. It was looked at only, not committed. It shows a person in front and text added on top; neither is modelled.
 
 ## Modelled
