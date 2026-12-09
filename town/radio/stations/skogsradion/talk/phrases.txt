@@ -1,0 +1,101 @@
+# Skogsradion 91,5: Louise's own versions of the live-talk clips (packages/protocol/src/radioTalk.ts).
+# Format: key | text. Repeating a key gives variants; the player picks one.
+# The meaning must stay exactly the same as the default (the sky text comes from SMHI's real
+# weather). time.* and temp.* are not overridden: they stay the default.
+
+# ---------- the sky ----------
+sky.clear | Det är klart och soligt. Ljuset ligger stilla på sjön.
+sky.clear | Det är klart och soligt.
+sky.mostlyclear | Det är nästan helt klart.
+sky.mostlyclear | Det är nästan helt klart. Bara ett moln här och där.
+sky.variable | Det är växlande molnighet. Ljuset kommer och går mellan träden.
+sky.variable | Det är växlande molnighet.
+sky.halfclear | Det är halvklart.
+sky.halfclear | Det är halvklart. Lite sol, lite moln.
+sky.cloudy | Det är molnigt.
+sky.cloudy | Det är molnigt. Ett mjukt, grått ljus.
+sky.overcast | Det är mulet. En bra dag att gå långsamt.
+sky.overcast | Det är mulet.
+sky.fog | Det är dimmigt. Kör försiktigt, och gå sakta.
+sky.fog | Det är dimmigt. Sjön har försvunnit en stund, så kör försiktigt.
+sky.lightshowers | Det kommer lätta regnskurar.
+sky.lightshowers | Det kommer lätta regnskurar. Mossan tycker om det.
+sky.showers | Det kommer regnskurar.
+sky.showers | Det kommer regnskurar. Ställ dig under en gran.
+sky.heavyshowers | Det kommer kraftiga regnskurar. Stanna under tak en stund.
+sky.heavyshowers | Det kommer kraftiga regnskurar.
+sky.thundershowers | Det kommer åskskurar. Håll dig borta från de höga träden.
+sky.thundershowers | Det kommer åskskurar.
+sky.lightsleetshowers | Det kommer lätta byar av snöblandat regn.
+sky.sleetshowers | Det kommer byar av snöblandat regn.
+sky.sleetshowers | Det kommer byar av snöblandat regn. Ta på mössan.
+sky.heavysleetshowers | Det kommer kraftiga byar av snöblandat regn. Stanna inne om du kan.
+sky.heavysleetshowers | Det kommer kraftiga byar av snöblandat regn.
+sky.lightsnowshowers | Det kommer lätta snöbyar.
+sky.lightsnowshowers | Det kommer lätta snöbyar. Titta upp en stund.
+sky.snowshowers | Det kommer snöbyar.
+sky.snowshowers | Det kommer snöbyar. Skogen blir tyst då.
+sky.heavysnowshowers | Det kommer kraftiga snöbyar. Kör försiktigt.
+sky.heavysnowshowers | Det kommer kraftiga snöbyar.
+sky.lightrain | Det regnar lätt.
+sky.lightrain | Det regnar lätt. Lyssna på det mot taket.
+sky.rain | Det regnar.
+sky.rain | Det regnar. Skogen dricker.
+sky.heavyrain | Det regnar kraftigt. Stanna inne en stund, om du kan.
+sky.heavyrain | Det regnar kraftigt.
+sky.thunder | Det åskar. Håll dig inomhus, och räkna sekunderna.
+sky.thunder | Det åskar.
+sky.lightsleet | Det kommer lite snöblandat regn.
+sky.sleet | Det kommer snöblandat regn.
+sky.sleet | Det kommer snöblandat regn. Gå försiktigt.
+sky.heavysleet | Det kommer kraftigt snöblandat regn. Kör försiktigt.
+sky.heavysleet | Det kommer kraftigt snöblandat regn.
+sky.lightsnow | Det snöar lätt.
+sky.lightsnow | Det snöar lätt. Små, små flingor.
+sky.snow | Det snöar.
+sky.snow | Det snöar. Granarna får vita kappor.
+sky.heavysnow | Det snöar kraftigt. Kör försiktigt, och ta det lugnt.
+sky.heavysnow | Det snöar kraftigt.
+sky.clear.night | Det är stjärnklart. Titta upp, om du kan.
+sky.clear.night | Det är stjärnklart.
+sky.mostlyclear.night | Det är nästan stjärnklart.
+sky.mostlyclear.night | Det är nästan stjärnklart. Några stjärnor mellan molnen.
+
+# ---------- wind ----------
+wind.fresh | Och det blåser friskt. Tallarna susar.
+wind.fresh | Och det blåser friskt.
+wind.hard | Det blåser hårt. Håll i mössan.
+wind.hard | Det blåser hårt. Skogen knakar.
+wind.storm | Det är storm. Stanna inne om du kan.
+wind.storm | Det är storm. Stanna inne, och håll dig borta från träden.
+
+# ---------- greetings (night: the day it leads to) ----------
+greet.morning.sun | God morgon, Älmhult. Det är söndag. Ingen brådska i dag.
+greet.morning.mon | God morgon, Älmhult. Det är måndag. Ta det lugnt in i veckan.
+greet.morning.tue | God morgon. Det är tisdag, och det här är Skogsradion.
+greet.morning.wed | God morgon, Älmhult. Det är onsdag. Halvvägs, och det är bra så.
+greet.morning.thu | God morgon. Det är torsdag. Andas in, andas ut.
+greet.morning.fri | God morgon, Älmhult. Det är fredag. Snart vilar vi.
+greet.morning.sat | God morgon. Det är lördag, och skogen vaknar sakta.
+greet.day.sun | Hej, Älmhult. En stilla söndag på Skogsradion.
+greet.day.mon | Hej, Älmhult. Det är måndag. Ta en paus med oss.
+greet.day.tue | Hej. Det är tisdag, och du lyssnar på Skogsradion.
+greet.day.wed | Hej, Älmhult. En lugn onsdag här.
+greet.day.thu | Hej. Det är torsdag. Sänk axlarna en stund.
+greet.day.fri | Hej, Älmhult. Det är fredag. Det mesta kan vänta nu.
+greet.day.sat | Hej. En långsam lördag, på Skogsradion.
+greet.evening.sun | God kväll, Älmhult. Söndagskväll. Låt veckan komma när den kommer.
+greet.evening.mon | God kväll. Det är måndagskväll på Skogsradion.
+greet.evening.tue | God kväll, Älmhult. En stilla tisdagskväll.
+greet.evening.wed | God kväll. Onsdagskväll. Det mörknar i skogen.
+greet.evening.thu | God kväll, Älmhult. Torsdagskväll, och allt blir lugnare.
+greet.evening.fri | God kväll. Fredagskväll. Du behöver inte göra något alls.
+greet.evening.sat | God kväll, Älmhult. Lördagskväll på Skogsradion.
+greet.night.sun | Du lyssnar sent. Natten mot söndag. Sov när du vill.
+greet.night.mon | Natten mot måndag. Skogen sover. Kanske du också, snart.
+greet.night.tue | Du lyssnar sent, natten mot tisdag. Vi är kvar här.
+greet.night.wed | Natten mot onsdag, på Skogsradion. Allt är stilla.
+greet.night.thu | Du lyssnar sent. Natten mot torsdag. Andas lugnt.
+greet.night.fri | Natten mot fredag. Älmhult sover, och vi spelar tyst.
+greet.night.sat | Du lyssnar sent, natten mot lördag. Ingen brådska.
+

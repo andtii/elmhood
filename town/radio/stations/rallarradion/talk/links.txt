@@ -1,0 +1,36 @@
+# Rallarradion 88,7: DJ Brage's idents and links (ElevenLabs eleven_v3, Brage's voice).
+# One clip per line: key | text. A repeated key is a variant.
+# Brage is calm and deep-voiced: few audio tags, short sentences, room to breathe.
+# Links never state a time, temperature, weather, date or a specific song: those come from other clips.
+
+# ---------- idents (2-6 s) ----------
+ident.01 | Rallarradion, åttioåtta komma sju.
+ident.02 | Det här är Rallarradion. Sånger om rälsen, skogen och sjön.
+ident.03 | Du lyssnar på Rallarradion, åttioåtta komma sju, i Älmhult.
+ident.04 | Rallarradion. Musik med grus under skorna.
+ident.05 | Brage här, på Rallarradion.
+ident.06 | Åttioåtta komma sju. Rallarradion. Sätt dig ner en stund.
+ident.07 | Rallarradion. Från banvallen till ditt hjärta.
+ident.08 | [softly] Rallarradion. Här har vi tid.
+
+# ---------- links (10-25 s) ----------
+link.01 | När rälsen lades här vid Möckeln sägs det att rallarna fick en extra kopp kaffe för varje sliper de bar över myren. En av dem bar så många att han till slut fick sova i kaffepannan. [pause] Det är i alla fall vad min morfar sa. Och han ljög aldrig när han hade kaffe i handen.
+link.02 | Jag stod på spången över spåren alldeles nyss och tittade på folk. Några gick mot torget, några mot stationen, och en sprang. Det är alltid någon som springer på spången. Jag tror att broar gör så med oss. De får oss att tro att vi är sena. Ta det lugnt där ute.
+link.03 | Har ni varit inne i vänthallen på stationen? Där sitter en vägg full med lappar. Folk skriver vad de önskar sig. En ville ha en båt på Möckeln. En annan ville ha fler bänkar. Någon skrev bara: mer korv. Gå in och sätt upp en lapp ni också. Det kostar ingenting att önska.
+link.04 | Borta på Stortorget står den där stora skärmen på sin släpvagn och lyser. Den berättar vad som händer i stan, bild efter bild, och den blir aldrig trött. Jag har stått och tittat på den längre än jag vill erkänna. Gå fram och kika. Det kanske finns något där för dig.
+link.05 | En lyssnare berättade att ett rådjur stod och tittade på henne mitt i ett villakvarter. Hon tittade tillbaka. Ingen av dem rörde sig. Till slut gick rådjuret sin väg, och hon sa att hon kände sig lite bortvald. [laughs] Så är det med rådjur. De har alltid något viktigare för sig.
+link.06 | Om gräsmattan i parken ser ut som om någon har plöjt den, så var det inte kommunen. Det var vildsvinen. De kommer i små sällskap, suggor och kultingar, och bökar efter något gott. Gå lugnt förbi. De är inte farliga om man låter dem vara. Men de tycker inte om att bli störda mitt i maten. Det gör inte jag heller.
+link.07 | Kajorna i träden har en egen tidtabell. De sitter i en trädkrona och pratar en stund, och så flyger alla på en gång till nästa träd. Ingen vet vem som bestämmer. Det påminner mig om ett gammalt rallarlag. Mycket prat, och plötsligt är alla på väg.
+link.08 | Ute på gräsmattorna sitter kaninerna och tuggar. Kommer man för nära sätter de sig upp, tittar på en, och så är de borta i tre hopp. Min farmor sa att en kanin aldrig springer ifrån dig. Den springer till något bättre. Jag har tänkt på det många gånger.
+link.09 | Om du har lyckats gå vilse i Älmhult, och det är ett litet konststycke, så öppna kartan. Där ser du hela stan, sjön, skogen och alla som är ute och går. Du kan till och med hoppa bort till någon du känner. På min tid fick man gå. Men det var i och för sig trevligt det också.
+link.10 | Jag hör att det spelas kurragömma i stan igen. Det är bra. När jag var liten gömde vi oss i godsmagasinet vid stationen, och en gång hittade de inte min kusin förrän han hade somnat bland potatissäckarna. Så om du gömmer dig nu, sitt still. [pause] Och somna inte.
+link.11 | Har ni märkt att bilarna stannar vid övergångsstället när man står där? Snällt folk i den här stan. Men stå inte och vela för länge. Jag såg en bil som väntade så länge på en man som inte kunde bestämma sig, att föraren till slut klev ur och följde honom över. Gå när du får gå. Och vinka gärna tack.
+link.12 | Titta upp ibland. Högt över Älmhult går flygplanen, på väg till platser vi bara kan gissa. Ibland drar de en vit strimma efter sig. Jag brukar tänka att någon där uppe tittar ner på Möckeln just nu och undrar vem som bor här. Vi gör det. Vi hälsar.
+link.13 | Till er som går över Stortorget just nu: stanna en sekund. Titta på husen, på folket, på duvorna. Det är er stad. Och till dig som står och väntar på tåget: det kommer. Det har alltid kommit. Det är det fina med räls.
+link.14 | Förr hade varje bit av banan sin banvakt. Han gick sin sträcka med en lykta och en hammare och knackade på rälsen för att höra om den var hel. En hel räls sjunger, sa de. En spräckt räls hostar. [pause] Jag tänker på det ibland, när jag själv hostar.
+link.15 | Ni som går omkring i stan, säg hej till varandra. Man vet aldrig vem det är som går där. Det kan vara någon som har kommit långväga, eller någon som bor tre hus bort och som du aldrig har pratat med. Ett hej kostar ingenting. Och det värmer mer än man tror.
+link.16 | Det berättas att stationsklockan i Älmhult en gång gick tre minuter fel ett helt år, och att hela stan ställde sig efter den. Folk kom tre minuter för sent till allting, men eftersom alla gjorde det märkte ingen något. Jag vet inte om det är sant. Men det låter som Småland.
+link.17 | Skogen runt Älmhult är stor och tålmodig. Den var här före rälsen, och den kommer att vara kvar när vi har glömt varför vi byggde den. Gå in en bit ibland och lyssna. Det är samma tystnad som rallarna hörde när de lade ner spadarna för dagen. [pause] Den har inte ändrat sig.
+link.18 | Tågen som går genom Älmhult har bråttom. Till Malmö, till Stockholm, till någon som väntar. Men här på Rallarradion har vi inte bråttom. Här får varje sång ta den tid den behöver. Sätt dig ner. Det går ett tåg till sen.
+link.19 | En rallare kom in på stationen och frågade stinsen hur lång tid det tog med tåget till Stockholm. Ett ögonblick, sa stinsen, och letade i sina papper. Tack så mycket, sa rallaren, och gick nöjd därifrån. [laughs] Den har jag berättat i många år. Den blir inte bättre. Men den blir inte sämre heller.
+link.20 | Om ni vill att Rallarradion ska spela något särskilt, eller om ni tycker att stan saknar något, gå in i vänthallen och skriv en lapp på väggen. Jag läser dem. Någon har skrivit att jag pratar för långsamt. [pause] Jag har tänkt på saken. Länge.

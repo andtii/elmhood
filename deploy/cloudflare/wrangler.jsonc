@@ -11,7 +11,7 @@
     "directory": "../../apps/client/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/ws", "/trains", "/planes", "/buses", "/events", "/health", "/notes", "/api/*"]
+    "run_worker_first": ["/ws", "/trains", "/planes", "/buses", "/events", "/health", "/notes", "/weather", "/api/*", "/radio/songs/*"]
   },
 
   // one game server for the whole town: a single instance (one shared world)
@@ -31,6 +31,10 @@
   // set-up-accounts.sh; the deploy finds it by name and refuses one outside the EU. (Without the
   // database or the JOIN_KEY secret, accounts are off and players join as before.)
   "d1_databases": [{ "binding": "DB", "database_name": "elmhood", "jurisdiction": "eu" }],
+
+  // the radio's songs (/radio/songs/*, src/worker.ts): made once by set-up-radio.sh, filled by
+  // `pnpm radio upload`. The deploy needs the bucket to exist.
+  "r2_buckets": [{ "binding": "RADIO", "bucket_name": "elmhood-radio" }],
 
   // rate limits for /api (approximate, per Cloudflare location): new guests per address, tokens and profile changes per session
   "ratelimits": [

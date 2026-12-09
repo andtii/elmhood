@@ -1,0 +1,103 @@
+# Rallarradion 88,7: Brage's own words for the live talk (weather, wind, greetings).
+# One clip per line: key | text. A repeated key is a variant (the player picks one).
+# Keys and their default texts: packages/protocol/src/radioTalk.ts. time.* and temp.* stay default.
+# The sky text comes from SMHI's real forecast: keep each line's meaning exactly as the key says.
+
+# ---------- sky ----------
+sky.clear | Det är klart och soligt. En bra dag att gå längs banvallen.
+sky.clear | Det är klart och soligt, och Möckeln glittrar.
+sky.clear.night | Det är stjärnklart. Rallarna hittade hem efter de stjärnorna.
+sky.clear.night | Det är stjärnklart, så titta upp en stund.
+sky.mostlyclear | Det är nästan helt klart.
+sky.mostlyclear | Det är nästan helt klart, bara ett och annat moln som tittar förbi.
+sky.mostlyclear.night | Det är nästan stjärnklart.
+sky.mostlyclear.night | Det är nästan stjärnklart, bara några moln som har gått vilse.
+sky.variable | Det är växlande molnighet. Lite sol, lite moln, som livet.
+sky.variable | Det är växlande molnighet.
+sky.halfclear | Det är halvklart. Halva himlen åt oss, halva åt molnen.
+sky.halfclear | Det är halvklart.
+sky.cloudy | Det är molnigt, men skogen bryr sig inte.
+sky.cloudy | Det är molnigt.
+sky.overcast | Det är mulet. Ett bra läge för en kopp kaffe och en historia.
+sky.overcast | Det är mulet över Älmhult.
+sky.fog | Det är dimmigt, så kör försiktigt. I sådan dimma såg banvakten inte sina egna stövlar.
+sky.fog | Det är dimmigt, så kör försiktigt.
+sky.lightshowers | Det kommer lätta regnskurar. Inget en rallare hade brytt sig om.
+sky.lightshowers | Det kommer lätta regnskurar.
+sky.showers | Det kommer regnskurar, så ha jackan nära till hands.
+sky.showers | Det kommer regnskurar.
+sky.heavyshowers | Det kommer kraftiga regnskurar. Ställ dig under taket på perrongen om du kan.
+sky.heavyshowers | Det kommer kraftiga regnskurar.
+sky.thundershowers | Det kommer åskskurar. Håll dig borta från de höga träden.
+sky.thundershowers | Det kommer åskskurar.
+sky.lightsleetshowers | Det kommer lätta byar av snöblandat regn.
+sky.lightsleetshowers | Det kommer lätta byar av snöblandat regn, så se var du sätter fötterna.
+sky.sleetshowers | Det kommer byar av snöblandat regn, så se var du sätter fötterna.
+sky.sleetshowers | Det kommer byar av snöblandat regn.
+sky.heavysleetshowers | Det kommer kraftiga byar av snöblandat regn. Ett riktigt rallarväder.
+sky.heavysleetshowers | Det kommer kraftiga byar av snöblandat regn, så kör försiktigt.
+sky.lightsnowshowers | Det kommer lätta snöbyar. Lite puder över banvallen.
+sky.lightsnowshowers | Det kommer lätta snöbyar.
+sky.snowshowers | Det kommer snöbyar, så kör försiktigt.
+sky.snowshowers | Det kommer snöbyar.
+sky.heavysnowshowers | Det kommer kraftiga snöbyar. Då får snöplogen jobba.
+sky.heavysnowshowers | Det kommer kraftiga snöbyar, så kör försiktigt.
+sky.lightrain | Det regnar lätt. Skogen tackar.
+sky.lightrain | Det regnar lätt.
+sky.rain | Det regnar. Ett bra tillfälle att sitta inne och lyssna.
+sky.rain | Det regnar.
+sky.heavyrain | Det regnar kraftigt, så stanna under tak om du kan.
+sky.heavyrain | Det regnar kraftigt.
+sky.thunder | Det åskar. Ta det lugnt och håll dig inomhus.
+sky.thunder | Det åskar.
+sky.lightsleet | Det kommer lite snöblandat regn.
+sky.lightsleet | Det kommer lite snöblandat regn. Varken det ena eller det andra, som min far brukade säga.
+sky.sleet | Det kommer snöblandat regn. Varken det ena eller det andra, som min far brukade säga.
+sky.sleet | Det kommer snöblandat regn.
+sky.heavysleet | Det kommer kraftigt snöblandat regn, så kör försiktigt.
+sky.heavysleet | Det kommer kraftigt snöblandat regn.
+sky.lightsnow | Det snöar lätt. Fint över granarna.
+sky.lightsnow | Det snöar lätt.
+sky.snow | Det snöar. Spåren blir vita och stan blir tyst.
+sky.snow | Det snöar.
+sky.heavysnow | Det snöar kraftigt, så kör försiktigt och ta god tid på dig.
+sky.heavysnow | Det snöar kraftigt.
+
+# ---------- wind ----------
+wind.fresh | Och det blåser friskt.
+wind.fresh | Och det blåser friskt i granarna.
+wind.hard | Det blåser hårt, så håll i mössan.
+wind.hard | Det blåser hårt. Det knakar i skogen.
+wind.storm | Det är storm, så stanna inne om du kan.
+wind.storm | Det är storm. Stanna inne om du kan, och låt skogen sköta sig själv.
+
+# ---------- greetings (night: the coming day) ----------
+greet.morning.sun | God morgon Älmhult. Det är söndag, och ingen har bråttom.
+greet.morning.mon | God morgon Älmhult, och välkommen till en ny måndag på Rallarradion.
+greet.morning.tue | God morgon Älmhult, och trevlig tisdag.
+greet.morning.wed | God morgon Älmhult. Det är onsdag, halvvägs genom veckan.
+greet.morning.thu | God morgon Älmhult, och trevlig torsdag från Rallarradion.
+greet.morning.fri | God morgon Älmhult. Det är fredag, och det känns i rälsen.
+greet.morning.sat | God morgon Älmhult, och trevlig lördag. Sätt på kaffet.
+greet.day.sun | Hej Älmhult, och trevlig söndag. Brage här, på Rallarradion.
+greet.day.mon | Hej Älmhult, och trevlig måndag.
+greet.day.tue | Hej Älmhult. Det är tisdag, och Brage är med dig.
+greet.day.wed | Hej Älmhult, och trevlig onsdag från Rallarradion.
+greet.day.thu | Hej Älmhult, och trevlig torsdag.
+greet.day.fri | Hej Älmhult. Det är fredag, och helgen rullar snart in på spår ett.
+greet.day.sat | Hej Älmhult, och trevlig lördag.
+greet.evening.sun | God kväll Älmhult. En lugn söndagskväll på Rallarradion.
+greet.evening.mon | God kväll Älmhult, en vanlig måndagskväll. Det får bli en historia eller två.
+greet.evening.tue | God kväll Älmhult, och välkommen till tisdagskvällen.
+greet.evening.wed | God kväll Älmhult. Onsdagskväll, och lampan är tänd här hos Brage.
+greet.evening.thu | God kväll Älmhult, en vanlig torsdagskväll vid banvallen.
+greet.evening.fri | God kväll Älmhult. Det är fredagskväll, och veckan är lagd till handlingarna.
+greet.evening.sat | God kväll Älmhult, en lördagskväll på Rallarradion.
+greet.night.sun | Du lyssnar sent, natten mot söndag. Brage är vaken med dig.
+greet.night.mon | Du lyssnar sent, natten mot måndag. Ta det lugnt, veckan väntar.
+greet.night.tue | Natten mot tisdag, och du lyssnar fortfarande. Det är bra.
+greet.night.wed | Du lyssnar sent, natten mot onsdag. Bara du, jag och nattåget.
+greet.night.thu | Natten mot torsdag på Rallarradion. Du är inte ensam om att vara vaken.
+greet.night.fri | Du lyssnar sent, natten mot fredag.
+greet.night.sat | Natten mot lördag i Älmhult. Brage här, och vi har ingen brådska.
+

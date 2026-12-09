@@ -1,0 +1,80 @@
+# Källaren 99,1 — DJ Sam's own versions of the live-talk clips
+# Format: key | text   (a repeated key is a variant; the player picks one)
+# The facts stay exact: the sky text is chosen from SMHI's weather. time.* and temp.* stay default.
+
+# ---------- sky ----------
+sky.clear | Det är klart och soligt. Solbrillor på, även här nere i källaren.
+sky.clear | Det är klart och soligt. Gå ut en sväng.
+sky.mostlyclear | Det är nästan helt klart. Nåt litet moln, bara.
+sky.mostlyclear | Det är nästan helt klart. Inte illa.
+sky.variable | Det är växlande molnighet. Himlen kan inte bestämma sig.
+sky.variable | Det är växlande molnighet. Lite sol, lite moln, lite som livet.
+sky.halfclear | Det är halvklart. Glaset är halvfullt, typ.
+sky.cloudy | Det är molnigt. Grått och lugnt, som vi gillar det.
+sky.overcast | Det är mulet. Ett grått tak över hela stan.
+sky.overcast | Det är mulet. Perfekt för lo-fi.
+sky.fog | Det är dimmigt, så kör försiktigt.
+sky.fog | Det är dimmigt. Kör försiktigt, och gå inte vilse vid sjön.
+sky.lightshowers | Det kommer lätta regnskurar. Luvan upp.
+sky.showers | Det kommer regnskurar. Ställ dig under taket vid stationen.
+sky.heavyshowers | Det kommer kraftiga regnskurar. Spring mellan taken.
+sky.thundershowers | Det kommer åskskurar. Håll dig inne en stund.
+sky.lightsleetshowers | Det kommer lätta byar av snöblandat regn. Blött och kallt, på en gång.
+sky.sleetshowers | Det kommer byar av snöblandat regn. Mössa och tålamod.
+sky.heavysleetshowers | Det kommer kraftiga byar av snöblandat regn. Ingen dag för vita skor.
+sky.lightsnowshowers | Det kommer lätta snöbyar. Lite puder över betongen.
+sky.snowshowers | Det kommer snöbyar. Gatlyktorna får sällskap.
+sky.heavysnowshowers | Det kommer kraftiga snöbyar. Ta det lugnt där ute.
+sky.lightrain | Det regnar lätt. Knappt så man märker det.
+sky.rain | Det regnar. Bra läge för en kopp te och lite beats.
+sky.rain | Det regnar. Stanna i källaren en stund.
+sky.heavyrain | Det regnar kraftigt. Ingen idé att springa, du blir blöt ändå.
+sky.thunder | Det åskar. Himlen kör sina egna trummor.
+sky.lightsleet | Det kommer lite snöblandat regn. Varken eller, typ.
+sky.sleet | Det kommer snöblandat regn. Halt och blött, ta det lugnt.
+sky.heavysleet | Det kommer kraftigt snöblandat regn. Ingen idé att ha bråttom.
+sky.lightsnow | Det snöar lätt. Fint under lyktorna.
+sky.snow | Det snöar. Stan blir lite tystare.
+sky.heavysnow | Det snöar kraftigt. Gå försiktigt där ute.
+sky.clear.night | Det är stjärnklart. Titta upp en sekund.
+sky.clear.night | Det är stjärnklart. Bästa ljusshowen i stan, gratis.
+sky.mostlyclear.night | Det är nästan stjärnklart. Några moln, massor av stjärnor.
+
+# ---------- wind ----------
+wind.fresh | Och det blåser friskt.
+wind.fresh | Och det blåser friskt, så dra upp dragkedjan.
+wind.hard | Det blåser hårt, håll i mössan.
+wind.hard | Det blåser hårt. Håll i mössan, och i varandra.
+wind.storm | Det är storm, så stanna inne om du kan.
+wind.storm | Det är storm. Stanna inne om du kan, Källaren håller dig sällskap.
+
+# ---------- greetings (night: the coming day) ----------
+greet.morning.sun | God morgon Älmhult. Söndag. Ingen har bråttom i dag.
+greet.morning.mon | God morgon Älmhult. Måndag. Vi tar den tillsammans.
+greet.morning.tue | God morgon Älmhult. Tisdag, och Källaren är vaken. Nästan.
+greet.morning.wed | God morgon Älmhult. Onsdag. Halvvägs, typ.
+greet.morning.thu | God morgon Älmhult, och trevlig torsdag. Sam här.
+greet.morning.fri | God morgon Älmhult. Fredag. Ni vet vad det betyder.
+greet.morning.sat | God morgon Älmhult. Lördag. Sov du länge? Bra.
+greet.day.sun | Hej Älmhult. Söndag i Källaren, lugnt och fint.
+greet.day.mon | Hej Älmhult, och trevlig måndag. Sam här, på nittionio komma ett.
+greet.day.tue | Hej Älmhult. Tisdag. Lugnt läge i Källaren.
+greet.day.wed | Hej Älmhult, och trevlig onsdag.
+greet.day.thu | Hej Älmhult. Torsdag. Nästan helg. Nästan.
+greet.day.fri | Hej Älmhult. Det är fredag. Ni förtjänar det.
+greet.day.sat | Hej Älmhult, trevlig lördag. Ut och gå.
+greet.evening.sun | God kväll Älmhult. En söndagskväll i Källaren.
+greet.evening.mon | God kväll Älmhult. Måndagskväll. Ni klarade det.
+greet.evening.tue | God kväll Älmhult. Tisdagskväll, sätt dig ner en stund.
+greet.evening.wed | God kväll Älmhult. Onsdagskväll i Källaren.
+greet.evening.thu | God kväll Älmhult. Torsdagskväll, och helgen ligger och väntar.
+greet.evening.fri | God kväll Älmhult. Fredagskväll. Nu kör vi.
+greet.evening.sat | God kväll Älmhult. Lördagskväll, och ni hittade ner hit.
+greet.night.sun | Du lyssnar sent. Natten mot söndag, i Källaren.
+greet.night.mon | Natten mot måndag. Du är vaken, jag är vaken. Det räcker.
+greet.night.tue | Du lyssnar sent, natten mot tisdag. Bra sällskap.
+greet.night.wed | Natten mot onsdag, och Källaren är öppen.
+greet.night.thu | Du lyssnar sent, natten mot torsdag. Stan sover, vi gör inte det.
+greet.night.fri | Natten mot fredag. Snart helg. Sov lite om du kan.
+greet.night.sat | Natten mot lördag i Källaren. Det här är vår tid.
+

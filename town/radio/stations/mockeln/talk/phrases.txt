@@ -1,0 +1,103 @@
+# Möckeln FM 94,3 — DJ Tobbe's own words for the live talk (weather, greetings).
+# One clip per line: key | text. A repeated key is a variant; the player picks one.
+# The facts must stay exact: the sky line is chosen from SMHI's real weather.
+# time.* and temp.* are not overridden: they stay the default texts.
+
+# ---------- the sky ----------
+sky.clear | Det är klart och soligt, så ta fram solglasögonen och dansskorna!
+sky.clear | Klart och soligt! Möckeln glittrar som en spegelboll.
+sky.mostlyclear | Det är nästan helt klart, bara ett och annat litet moln som har gått vilse.
+sky.mostlyclear | Nästan helt klart på himlen, och det tackar vi för.
+sky.variable | Det är växlande molnighet, alltså lite sol, lite moln, lite av varje, precis som en bra dansbandsspelning.
+sky.variable | Växlande molnighet, himlen kan inte bestämma sig. Det kan inte jag heller.
+sky.halfclear | Det är halvklart. Eller halvmolnigt, beroende på hur glad man är. Jag är glad!
+sky.cloudy | Det är molnigt, men det gör ingenting, vi har ju dragspel.
+sky.cloudy | Molnigt över Älmhult, så skruva upp radion lite extra.
+sky.overcast | Det är mulet, helt grått där uppe. Perfekt väder för en kopp kaffe och en tryckare.
+sky.overcast | Mulet över hela stan. Möckeln och himlen har samma färg i dag.
+sky.fog | Det är dimmigt, så kör försiktigt, och tuta i tvåstegstakt om ni måste.
+sky.fog | Dimmigt över sjön och stan, så kör försiktigt och håll utkik efter älgar.
+sky.lightshowers | Det kommer lätta regnskurar, så ta med paraplyet, men lämna humöret hemma. Nej, tvärtom!
+sky.lightshowers | Lätta regnskurar då och då. Lite vatten har ingen dött av, det vet Möckeln.
+sky.showers | Det kommer regnskurar, så spring mellan husen och dansa i pölarna.
+sky.showers | Regnskurar över Älmhult. Gummistövlarna på, och sen tvåsteg!
+sky.heavyshowers | Det kommer kraftiga regnskurar, så ställ er under ett tak och vänta ut dom.
+sky.heavyshowers | Kraftiga regnskurar, ordentligt med vatten. Möckeln blir visst lite större i dag.
+sky.thundershowers | Det kommer åskskurar, så håll er inomhus när det mullrar.
+sky.thundershowers | Åskskurar på gång! Trummisen i himlen har fått spelglädje.
+sky.lightsleetshowers | Det kommer lätta byar av snöblandat regn. Varken eller, typiskt Småland.
+sky.lightsleetshowers | Lätta byar av snöblandat regn, så dra upp blixtlåset ända upp.
+sky.sleetshowers | Det kommer byar av snöblandat regn, så ta på er mössan och gå lite fortare.
+sky.heavysleetshowers | Det kommer kraftiga byar av snöblandat regn. Blött, kallt och rakt i ansiktet. Stanna gärna inne och dansa i köket.
+sky.lightsnowshowers | Det kommer lätta snöbyar, lite pudersocker över Älmhult.
+sky.lightsnowshowers | Lätta snöbyar, så det blir lite vitt här och var.
+sky.snowshowers | Det kommer snöbyar, så det kan bli vitt rätt snabbt, kör försiktigt.
+sky.snowshowers | Snöbyar över stan! Fram med vantarna.
+sky.heavysnowshowers | Det kommer kraftiga snöbyar, så ta det lugnt på vägarna och fram med snöskyffeln.
+sky.lightrain | Det regnar lätt, bara lite duggregn. Det räknas knappt i Småland.
+sky.lightrain | Det regnar lätt, så ta en jacka med luva.
+sky.rain | Det regnar. Bra för skogen, bra för sjön, och bra för oss som sitter inne med radion.
+sky.rain | Det regnar i Älmhult, så dansa inomhus i dag.
+sky.heavyrain | Det regnar kraftigt, det står som spön i backen, så håll er torra om ni kan.
+sky.heavyrain | Det regnar kraftigt! Möckeln behöver ingen mer påfyllning nu, tack.
+sky.thunder | Det åskar, så håll er inne och dra ur sladden till allt utom radion.
+sky.thunder | Det åskar över Älmhult! Det mullrar nästan lika mycket som basen på en dansbandsgala.
+sky.lightsleet | Det kommer lite snöblandat regn. Inte snö, inte regn, bara lite blött.
+sky.sleet | Det kommer snöblandat regn, så skorna blir blöta och vägarna hala, kör försiktigt.
+sky.sleet | Snöblandat regn över stan. Det är Smålands specialitet.
+sky.heavysleet | Det kommer kraftigt snöblandat regn, slaskigt och halt, så ta det lugnt därute.
+sky.lightsnow | Det snöar lätt, små flingor som dansar tvåsteg på vägen ner.
+sky.lightsnow | Det snöar lätt över Älmhult. Mysigt, va?
+sky.snow | Det snöar, så kör försiktigt och kom ihåg att sopa av bilen.
+sky.snow | Det snöar! Snart ligger hela stan under ett vitt täcke.
+sky.heavysnow | Det snöar kraftigt, så stanna inne om ni kan, och plogbilarna, vi tänker på er!
+sky.heavysnow | Det snöar kraftigt över Älmhult, rejäla mängder, så ta det väldigt lugnt på vägarna.
+sky.clear.night | Det är stjärnklart, så titta upp, det är gratis.
+sky.clear.night | Stjärnklart över Möckeln, perfekt för en promenad till sjön.
+sky.mostlyclear.night | Det är nästan stjärnklart, bara några små moln som står i vägen.
+sky.mostlyclear.night | Nästan stjärnklart i natt, så ta en titt upp när ni går hem.
+
+# ---------- wind ----------
+wind.fresh | Och det blåser friskt, så håll i hatten när ni dansar.
+wind.fresh | Och det blåser friskt, det blir vågor på Möckeln.
+wind.hard | Det blåser hårt, håll i mössan och i varandra.
+wind.hard | Det blåser hårt därute, så gå inte och ställ er på bryggan.
+wind.storm | Det är storm, så stanna inne om du kan. Dansa i vardagsrummet i stället.
+wind.storm | Det är storm över Älmhult, stanna inne om du kan, och håll dig borta från stora träd.
+
+# ---------- greetings: morning ----------
+greet.morning.sun | God morgon Älmhult, och trevlig söndag! Sov ni ut, eller dansade ni för länge i går?
+greet.morning.mon | God morgon Älmhult, och trevlig måndag! Upp och hoppa, Möckeln FM är redan vaken.
+greet.morning.tue | God morgon Älmhult, och trevlig tisdag! Tobbe här, med kaffe i ena handen och dragspel i den andra.
+greet.morning.wed | God morgon Älmhult, och trevlig onsdag! Lilla lördag i dag, kom ihåg det.
+greet.morning.thu | God morgon Älmhult, och trevlig torsdag! Nästan helg, ett steg fram och ett steg bak.
+greet.morning.fri | God morgon Älmhult, och trevlig fredag! Putsa dansskorna, för i kväll händer det.
+greet.morning.sat | God morgon Älmhult, och trevlig lördag! Det är lördag på riktigt i dag, inte bara på Möckeln FM.
+
+# ---------- greetings: day ----------
+greet.day.sun | Hej Älmhult, och trevlig söndag! En lugn dag vid sjön, med Möckeln FM.
+greet.day.mon | Hej Älmhult, och trevlig måndag! Måndagen blir bättre med lite tvåsteg, lova det.
+greet.day.tue | Hej Älmhult, och trevlig tisdag! Tobbe och Möckeln FM håller er sällskap.
+greet.day.wed | Hej Älmhult, och trevlig onsdag! Halva veckan är gjord, bra jobbat!
+greet.day.thu | Hej Älmhult, och trevlig torsdag! Snart helg, och det hörs på musiken.
+greet.day.fri | Hej Älmhult, och trevlig fredag! Fredagsfika, fredagsmys och fredagsdans.
+greet.day.sat | Hej Älmhult, och trevlig lördag! Ni vet vad Möckeln FM tycker om lördagar.
+
+# ---------- greetings: evening ----------
+greet.evening.sun | God kväll Älmhult, en lugn söndagskväll med Tobbe på Möckeln FM.
+greet.evening.mon | God kväll Älmhult, en vanlig måndagskväll, men inte på Möckeln FM!
+greet.evening.tue | God kväll Älmhult, en tisdagskväll som vi gör till lördagskväll.
+greet.evening.wed | God kväll Älmhult, onsdagskväll, lilla lördag, så dansa lite lagom.
+greet.evening.thu | God kväll Älmhult, torsdagskväll, och helgen står och knackar på dörren.
+greet.evening.fri | God kväll Älmhult, det är fredagskväll, och Möckeln FM har kommit igång!
+greet.evening.sat | God kväll Älmhult, det är lördagskväll på riktigt! Det här är vår kväll!
+
+# ---------- greetings: night (the day it leads to) ----------
+greet.night.sun | Du lyssnar sent, natten mot söndag. Tobbe är också vaken, vi håller varandra sällskap.
+greet.night.mon | Du lyssnar sent, natten mot måndag. Sov gott snart, Älmhult, Möckeln FM vakar.
+greet.night.tue | Du lyssnar sent, natten mot tisdag. Vi tar en tryckare innan läggdags.
+greet.night.wed | Du lyssnar sent, natten mot onsdag, med Tobbe på Möckeln FM.
+greet.night.thu | Du lyssnar sent, natten mot torsdag. Bara du, jag och sjön.
+greet.night.fri | Du lyssnar sent, natten mot fredag. Snart är det helg, Älmhult!
+greet.night.sat | Du lyssnar sent, natten mot lördag, och Möckeln FM dansar vidare.
+

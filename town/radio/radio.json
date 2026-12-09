@@ -1,0 +1,19 @@
+{
+  "about": "Settings shared by every station. See README.md.",
+  "tts": {
+    "provider": "elevenlabs",
+    "model": "eleven_v3",
+    "language": "sv",
+    "format": "mp3_44100_128"
+  },
+  "voices": {
+    "ads": { "voice": "oPbMxng4aMCRuLNmbBtV", "voiceName": "Anton (ElevenLabs Voice Library)" },
+    "news": { "voice": "zyfJspwEDo0sxPeFmtsn", "voiceName": "Malin (ElevenLabs Voice Library)" }
+  },
+  "audio": { "loudnessLufs": -16, "truePeakDb": -1.5, "aacKbps": 128, "opusKbps": 96 },
+  "weather": {
+    "source": "SMHI open data, point forecast snow1g (CC BY 4.0)",
+    "url": "https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/14.137/lat/56.551/data.json"
+  },
+  "ads": { "maxSecondsPerHour": 120, "sameAdGapMinutes": 30, "label": "Reklam" }
+}

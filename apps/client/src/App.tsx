@@ -50,6 +50,7 @@ import { Corner } from './hud/Corner.tsx';
 import { Dock } from './hud/Dock.tsx';
 import { Menu } from './hud/Menu.tsx';
 import { Help } from './hud/Help.tsx';
+import { Radio, RadioPanel, NowPlaying } from './radio/Radio.tsx';
 import { CalmWatch, Hints, PhotoExit } from './hud/Calm.tsx';
 import { view } from './hud/view.ts';
 import './hud/hud.css';
@@ -112,7 +113,7 @@ const Replaced = component(() => () => (
 
 // The HUD, by zones (the design: one slot per thing, nothing placed by hand): A top left you
 // (hud/Corner.tsx), B top centre one banner (games, halls), C top right the toolbar
-// (hud/Dock.tsx), D under it the one open panel (boards, games, menu, help: hud/panels.ts),
+// (hud/Dock.tsx), D under it the one open panel (boards, games, radio, menu, help: hud/panels.ts),
 // E bottom centre one prompt, F bottom left the voice chip. `calm` fades A, C and F while walking,
 // `photo` hides everything (hud/view.ts). tools/scripts/hud-overlap.ts checks no two overlap.
 const Hud = component(() => () => (
@@ -125,6 +126,9 @@ const Hud = component(() => () => (
         <TrainBoard />
         <BusBoard />
         <Lekar />
+        <Radio />
+        <RadioPanel />
+        <NowPlaying />
         <Menu />
         <Help />
         <EmoteWheel />

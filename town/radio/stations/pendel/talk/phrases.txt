@@ -1,0 +1,78 @@
+# Pendel 104 — DJ Saga's own words for the live talk (weather, greetings).
+# Format: key | text. A repeated key is a variant (one is picked). time.* and temp.* stay default.
+# The facts must stay exact: the sky text is chosen from SMHI's real weather symbol.
+
+# ---------- sky ----------
+sky.clear | Det är klart och soligt, så ta fram solglasögonen på perrongen.
+sky.clear | [cheerful] Det är klart och soligt, perfekt pendlarväder!
+sky.mostlyclear | Det är nästan helt klart, bara några moln som också verkar vara på väg någonstans.
+sky.mostlyclear | Det är nästan helt klart, riktigt fint att vänta på tåget i.
+sky.variable | Det är växlande molnighet, lite som tidtabellen.
+sky.halfclear | Det är halvklart, eller halvmulet, beroende på vilket humör du är på.
+sky.cloudy | Det är molnigt, så det får bli musiken som lyser upp.
+sky.overcast | Det är mulet, men här på Pendel hundrafyra lyser neonet ändå.
+sky.fog | Det är dimmigt, så kör försiktigt, och håll utkik efter strålkastarna.
+sky.fog | Det är dimmigt, så kör försiktigt. Tåget hittar fram ändå, det har räls.
+sky.lightshowers | Det kommer lätta regnskurar, så stå under taket på perrongen.
+sky.showers | Det kommer regnskurar, så ta med paraplyet till tåget.
+sky.heavyshowers | Det kommer kraftiga regnskurar, så spring över gångbron i dag.
+sky.thundershowers | Det kommer åskskurar, så vänta gärna inne i vänthallen en stund.
+sky.lightsleetshowers | Det kommer lätta byar av snöblandat regn, så ta på dig vantarna.
+sky.sleetshowers | Det kommer byar av snöblandat regn, och det kan bli halt på perrongen.
+sky.heavysleetshowers | Det kommer kraftiga byar av snöblandat regn, så gå försiktigt till tåget.
+sky.lightsnowshowers | Det kommer lätta snöbyar, lite strössel över perrongen.
+sky.snowshowers | Det kommer snöbyar, så räkna med lite extra tid till stationen.
+sky.heavysnowshowers | Det kommer kraftiga snöbyar, så ta det lugnt där ute.
+sky.lightrain | Det regnar lätt, inget som stoppar en riktig pendlare.
+sky.rain | Det regnar, så det är en bra dag för en fönsterplats.
+sky.heavyrain | Det regnar kraftigt, så håll dig under taket tills tåget rullar in.
+sky.thunder | Det åskar, så stanna inne om du kan.
+sky.lightsleet | Det kommer lite snöblandat regn, så mössan på.
+sky.sleet | Det kommer snöblandat regn, ett riktigt slaskväder.
+sky.heavysleet | Det kommer kraftigt snöblandat regn, så kör försiktigt.
+sky.lightsnow | Det snöar lätt, och perrongen ser ut som ett vykort.
+sky.snow | Det snöar, så ge snöröjarna och tågen lite extra tålamod.
+sky.heavysnow | Det snöar kraftigt, så räkna med förseningar och ta det lugnt.
+sky.clear.night | Det är stjärnklart, perfekt för en promenad över gångbron.
+sky.clear.night | Det är stjärnklart, och perrongen lyser ikapp med himlen.
+sky.mostlyclear.night | Det är nästan stjärnklart.
+sky.mostlyclear.night | Det är nästan stjärnklart, så titta upp när du väntar på tåget.
+
+# ---------- wind ----------
+wind.fresh | Och det blåser friskt, så håll i kaffemuggen.
+wind.fresh | Och det blåser friskt på perrongen.
+wind.hard | Det blåser hårt, håll i mössan, och i biljetten.
+wind.hard | Det blåser hårt, så stå en bit från spårkanten.
+wind.storm | Det är storm, så stanna inne om du kan, och kolla trafikläget innan du går.
+wind.storm | Det är storm. Stanna inne om du kan, tågen får klara sig utan dig ett tag.
+
+# ---------- greetings ----------
+greet.morning.sun | God morgon Älmhult, och trevlig söndag! Färre pendlare i dag, så ta det lugnt.
+greet.morning.mon | [cheerful] God morgon Älmhult, det är måndag och Saga är på plats på Pendel hundrafyra!
+greet.morning.tue | God morgon Älmhult, och trevlig tisdag! Kaffet i handen, nu kör vi.
+greet.morning.wed | God morgon Älmhult, det är onsdag, halvvägs till helgen!
+greet.morning.thu | God morgon Älmhult, och trevlig torsdag! Snart framme vid helgen.
+greet.morning.fri | [excited] God morgon Älmhult, det är fredag! Veckans sista pendling.
+greet.morning.sat | God morgon Älmhult, och trevlig lördag! Sov ut, tågen klarar sig.
+greet.day.sun | Hej Älmhult, och trevlig söndag från Pendel hundrafyra!
+greet.day.mon | Hej Älmhult, och trevlig måndag! Veckan har lämnat perrongen.
+greet.day.tue | Hej Älmhult, trevlig tisdag från Saga på Pendel hundrafyra!
+greet.day.wed | Hej Älmhult, och trevlig onsdag! Mitt i veckan, mitt på spåret.
+greet.day.thu | Hej Älmhult, och trevlig torsdag! Helgen syns redan på avgångsskylten.
+greet.day.fri | Hej Älmhult, och trevlig fredag! Helgtåget går snart.
+greet.day.sat | Hej Älmhult, och trevlig lördag på Pendel hundrafyra!
+greet.evening.sun | God kväll Älmhult, en lugn söndagskväll. Ladda batterierna inför veckan.
+greet.evening.mon | God kväll Älmhult! Måndagen är avklarad, bra jobbat.
+greet.evening.tue | God kväll Älmhult, en vanlig tisdagskväll på Pendel hundrafyra.
+greet.evening.wed | God kväll Älmhult! Onsdagskväll, och halva veckan ligger bakom oss.
+greet.evening.thu | God kväll Älmhult, en torsdagskväll med lite fredagskänsla.
+greet.evening.fri | [cheerful] God kväll Älmhult, och trevlig fredagskväll! Nu är det helg.
+greet.evening.sat | God kväll Älmhult, lördagskväll på Pendel hundrafyra!
+greet.night.sun | Du lyssnar sent, natten mot söndag. Saga håller dig sällskap.
+greet.night.mon | Du lyssnar sent, natten mot måndag. Ställ väckarklockan, tåget väntar inte.
+greet.night.tue | Du lyssnar sent, natten mot tisdag, på Pendel hundrafyra.
+greet.night.wed | Du lyssnar sent, natten mot onsdag. Nattlinjen rullar vidare.
+greet.night.thu | Du lyssnar sent, natten mot torsdag. Vi är vakna med dig.
+greet.night.fri | Du lyssnar sent, natten mot fredag. Bara en pendling kvar!
+greet.night.sat | Du lyssnar sent, natten mot lördag. Ingen väckarklocka i morgon.
+

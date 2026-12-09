@@ -1,0 +1,21 @@
+{
+  "id": "skogsradion",
+  "name": "Skogsradion",
+  "freq": "91,5",
+  "color": "#2F7A6B",
+  "sound": "Ambient, lo-fi, mjuka instrumentala. Nästan inget prat. Bra under röstchatt.",
+  "dj": {
+    "name": "Louise",
+    "about": "Lugn, mjuk, nästan viskande. Säger bara det nödvändiga, ofta något om naturen.",
+    "voice": "kpTdKfohzvarfFPnwuHW",
+    "voiceName": "Louise (ElevenLabs Voice Library)",
+    "model": "eleven_v3"
+  },
+  "ads": false,
+  "clock": ["ident", "report", "song", "song", "song", "song", "link", "song", "song", "song", "song", "ident", "song", "song", "song"],
+  "rotation": { "noRepeatHours": 4, "boost": { "night": ["sleep"] } },
+  "talk": {
+    "intro": ["{title}.", "Här är {title}, av {artist}."],
+    "outro": ["Det var {title}.", "{artist}. {title}."]
+  }
+}
