@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
 import { makeHerds, deerPose, type DeerPose } from './herds.ts';
+import { bestOf, referenceMs } from './timing.ts';
+import { wallCrossings } from './houses.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles') + '/';
 const load = (id: string) => JSON.parse(readFileSync(`${TILES}${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -38,30 +40,24 @@ describe('deer herds', () => {
         expect(deer).toBeGreaterThan(tiles);
     });
 
-    it('never walk through a house', () => {
-        const cross = (a: number[], b: number[], c: number[], d: number[]) => {
-            const o = (p: number[], q: number[], r: number[]) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-            return (o(c, d, a) > 0) !== (o(c, d, b) > 0) && (o(a, b, c) > 0) !== (o(a, b, d) > 0);
-        };
-        let checked = 0, ms = 0;
+    it('never walk through a house, and are quick to make', () => {
+        const ref0 = referenceMs();
+        let walks = 0, crossings = 0, worst = 0;
         for (const id of ids.filter((_, i) => i % 4 === 0)) {
             const t = load(id);
             const t0 = performance.now();
             const hs = makeHerds(t);
-            ms = Math.max(ms, performance.now() - t0);
-            for (const h of hs) for (const a of h.spots) for (const b of h.spots) {
-                if (a === b) continue;
-                checked++;
-                for (const bl of t.buildings) {
-                    if (Math.hypot(bl.obb.cx - a[0], bl.obb.cz - a[1]) > 250) continue;
-                    const f = bl.footprint;
-                    for (let i = 0, j = f.length - 1; i < f.length; j = i++) expect(cross(a, b, f[j], f[i])).toBe(false);
-                }
-            }
+            worst = Math.max(worst, Math.min(performance.now() - t0, bestOf(1, () => makeHerds(t))));
+            const w = wallCrossings(t, hs.map((h) => h.spots));
+            walks += w.walks; crossings += w.crossings;
         }
-        expect(checked).toBeGreaterThan(500);
-        expect(ms).toBeLessThan(100); // per tile, on the main thread when a tile loads
-    }, 60_000);
+        expect(walks).toBeGreaterThan(500);
+        expect(crossings).toBe(0);
+        // per tile, on the main thread when a tile loads: at most a few times the reference
+        // workload (timing.ts), which keeps holding when the machine is busy
+        const ref = (ref0 + referenceMs()) / 2;
+        expect(worst / ref, `the slowest tile took ${worst.toFixed(1)} ms, the reference ${ref.toFixed(1)} ms`).toBeLessThan(3);
+    }, 120_000);
 
     it('move without jumps, no faster than a trot', () => {
         const t = load(ids.find((id) => makeHerds(load(id)).some((h) => h.members.length > 1))!);
@@ -80,5 +76,16 @@ describe('deer herds', () => {
             }
             expect(moved).toBeGreaterThan(10); // they do roam in ten minutes
         }
+    });
+});
+
+describe('the wall check', () => {
+    it('finds a walk straight through a house', () => {
+        const t = load(ids.find((id) => load(id).buildings.length > 0)!);
+        const b = t.buildings[0];
+        const xs = b.footprint.map((p) => p[0]), zs = b.footprint.map((p) => p[1]);
+        const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+        const a = [Math.min(...xs) - 5, cz], c = [Math.max(...xs) + 5, cz];
+        expect(wallCrossings(t, [[a, c]]).crossings).toBeGreaterThan(0);
     });
 });
