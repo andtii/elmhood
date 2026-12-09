@@ -3,7 +3,8 @@
    LED screen's night blue. No backdrop blur and one clip-path animation: cheap on a phone. */
 
 .ev-prompt { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); pointer-events: auto; animation: ev-prompt-in 0.25s ease-out; }
-.ev-prompt.chip { background: #F2C14E; color: #2E3A5C; padding: 0 14px; }
+/* .chip (hud.css, loaded after this file) sets position: relative: keep the prompt absolute */
+.ev-prompt.chip { position: absolute; background: #F2C14E; color: #2E3A5C; padding: 0 14px; }
 .ev-prompt.chip:hover { background: #f6cf6c; }
 .ev-prompt.chip kbd { background: #2E3A5C1f; }
 .ev-prompt.touch { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #F2C14E; color: #2E3A5C; font: 700 16px Nunito, system-ui, sans-serif; box-shadow: 0 6px 18px #0004; white-space: nowrap; }
