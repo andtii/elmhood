@@ -62,3 +62,21 @@ export function loudness(slant: number, cat = ''): number {
     const l = 1 / (1 + (slant / 4000) ** 2);
     return cat === 'A1' || cat === 'A7' ? l * 0.6 : l;
 }
+
+/** Great-circle distance in km. */
+export function km(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const a = Math.sin(((lat2 - lat1) * RAD) / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(((lon2 - lon1) * RAD) / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+/**
+ * Whether a route is believable for a plane here: the way from `from` past the plane to `to` is
+ * at most a fifth (plus 300 km) longer than flying straight. Route databases go stale (a flight
+ * number reused on another route), and a wrong destination is worse than none.
+ */
+export function routeFits(p: Pick<Plane, 'lat' | 'lon' | 'route'>): boolean {
+    const r = p.route;
+    if (!r || !r.from || !r.to) return false;
+    const direct = km(r.fromLat, r.fromLon, r.toLat, r.toLon);
+    return km(r.fromLat, r.fromLon, p.lat, p.lon) + km(p.lat, p.lon, r.toLat, r.toLon) <= direct * 1.2 + 300;
+}

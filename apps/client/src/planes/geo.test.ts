@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeAt, toWorld, loudness, curveDrop, CONVERGENCE, type Place } from './geo.ts';
+import { placeAt, toWorld, loudness, curveDrop, routeFits, CONVERGENCE, type Place } from './geo.ts';
 import type { Plane } from '@elmhood/protocol';
 
 const plane = (o: Partial<Plane>): Plane => ({ id: 'x', call: '', type: '', cat: 'A3', lat: 56.5509334, lon: 14.1369001, alt: 10000, gs: 200, trk: 0, vs: 0, at: 0, ...o });
@@ -30,5 +30,12 @@ describe('planes geo', () => {
     it('lets far planes sink below the horizon', () => {
         expect(curveDrop(74000)).toBeGreaterThan(300);
         expect(curveDrop(1000)).toBeLessThan(0.1);
+    });
+    it('trusts a route only if the plane is anywhere near the way', () => {
+        const route = { airline: 'SAS', from: 'CPH', fromCity: 'Copenhagen', fromLat: 55.618, fromLon: 12.656, to: 'ARN', toCity: 'Stockholm', toLat: 59.652, toLon: 17.919 };
+        expect(routeFits(plane({ lat: 56.6, lon: 14.2, route }))).toBe(true);
+        const stale = { ...route, from: 'MAN', fromLat: 53.35, fromLon: -2.28, to: 'AMS', toLat: 52.31, toLon: 4.76 };
+        expect(routeFits(plane({ lat: 56.6, lon: 14.2, route: stale }))).toBe(false);
+        expect(routeFits(plane({}))).toBe(false);
     });
 });

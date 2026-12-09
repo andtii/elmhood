@@ -21,6 +21,21 @@ export type Plane = {
     trk: number;         // track over ground, degrees clockwise from north
     vs: number;          // vertical speed, m/s (+ climbing)
     at: number;          // when the position was valid, epoch ms (server clock)
+    route?: PlaneRoute;  // from the callsign (adsbdb), when known
+};
+
+/** Where a flight is going, looked up once per callsign. Routes in the database can be stale:
+ *  clients check that the plane is anywhere near the way from `from` to `to` before trusting it. */
+export type PlaneRoute = {
+    airline: string;     // "SAS", "" unknown
+    from: string;        // IATA code ("ARN"), or ICAO when there is no IATA code
+    fromCity: string;    // "Stockholm"
+    fromLat: number;
+    fromLon: number;
+    to: string;
+    toCity: string;
+    toLat: number;
+    toLon: number;
 };
 
 export type PlaneSky = {

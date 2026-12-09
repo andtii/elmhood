@@ -1,5 +1,5 @@
 // The planes list without the network: turning an adsb.lol reply into planes, and the backoff.
-import { toPlanes, backoff, AdsbReply } from "../src/planes";
+import { toPlanes, backoff, toRoute, AdsbReply, DbReply } from "../src/planes";
 
 const FIXTURE = `{"ac":[
   {"hex":"4AC9E1","type":"adsb_icao","flight":"SAS1417 ","r":"SE-ROH","t":"A20N","alt_baro":36000,"alt_geom":36650,
@@ -28,4 +28,18 @@ export function test_backoff() {
   assertEq(backoff(1), 30000.0);
   assertEq(backoff(3), 120000.0);
   assertEq(backoff(10), 600000.0);
+}
+
+const ROUTE = `{"response":{"flightroute":{"callsign":"KLM60A","airline":{"name":"KLM Royal Dutch Airlines","icao":"KLM","iata":"KL"},
+  "origin":{"iata_code":"MAN","icao_code":"EGCC","latitude":53.34938,"longitude":-2.27952,"municipality":"Manchester","name":"Manchester Airport"},
+  "destination":{"iata_code":"","icao_code":"EHAM","latitude":52.3086,"longitude":4.76389,"name":"Amsterdam Airport Schiphol"}}}}`;
+
+export function test_route() {
+  const r = toRoute(JSON.parse<DbReply>(ROUTE));
+  assertEq(r.airline, "KLM Royal Dutch Airlines");
+  assertEq(r.from, "MAN");
+  assertEq(r.fromCity, "Manchester");
+  assertEq(r.to, "EHAM");                        // no IATA code: the ICAO one
+  assertEq(r.toCity, "Amsterdam Airport Schiphol");
+  assert(Math.abs(r.toLat - 52.3086) < 0.0001);
 }

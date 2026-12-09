@@ -6,8 +6,12 @@
 // together, and only while someone has asked for /planes in the last IDLE_MS: with nobody
 // playing it makes no requests at all. On failures it backs off (REFRESH_MS doubling up to
 // MAX_BACKOFF_MS) and keeps serving the last list for a while.
+//
+// Routes (where a flight comes from and goes to) come from adsbdb (https://www.adsbdb.com, free,
+// no key), one lookup per callsign, cached for ROUTE_TTL_MS (unknown ones too), at most
+// ROUTES_PER_REFRESH new lookups per refresh.
 import { delay } from "velt/time";
-import { Plane, PlaneSky } from "./protocol";
+import { Plane, PlaneSky, PlaneRoute } from "./protocol";
 
 const LAT = 56.5509;
 const LON = 14.1369;
@@ -17,6 +21,9 @@ const REFRESH_MS: number = 15000;
 const IDLE_MS: number = 60000;
 const MAX_BACKOFF_MS: number = 600000;
 const STALE_MS: number = 120000;            // drop a list this old (clients would only guess)
+const ROUTE_URL = "https://api.adsbdb.com/v0/callsign/";
+const ROUTE_TTL_MS: number = 12 * 3600000;
+const ROUTES_PER_REFRESH = 2;
 const FT = 0.3048;
 const KT = 0.514444;
 
@@ -36,6 +43,78 @@ export type AdsbAc = {
   seen_pos?: number;
 };
 export type AdsbReply = { ac?: AdsbAc[]; now?: number };
+
+// ---- adsbdb callsign reply (only the fields we use) ----
+type DbAirline = { name?: string; iata?: string; icao?: string };
+type DbAirport = { iata_code?: string; icao_code?: string; municipality?: string; name?: string; latitude?: number; longitude?: number };
+type DbFlightRoute = { airline?: DbAirline; origin: DbAirport; destination: DbAirport };
+type DbBody = { flightroute: DbFlightRoute };
+export type DbReply = { response: DbBody };
+
+type CachedRoute = { ok: bool; route: PlaneRoute; at: number };
+let routes: Map<string, CachedRoute> = new Map<string, CachedRoute>();
+const NO_ROUTE: PlaneRoute = { airline: "", from: "", fromCity: "", fromLat: 0, fromLon: 0, to: "", toCity: "", toLat: 0, toLon: 0 };
+
+function code(a: DbAirport): string {
+  const iata = a.iata_code ?? "";
+  return iata != "" ? iata : (a.icao_code ?? "");
+}
+
+/** An adsbdb callsign reply -> our route. */
+export function toRoute(r: DbReply): PlaneRoute {
+  const f = r.response.flightroute;
+  const al = f.airline;
+  return {
+    airline: al == null ? "" : (al.name ?? ""),
+    from: code(f.origin),
+    fromCity: f.origin.municipality ?? (f.origin.name ?? ""),
+    fromLat: f.origin.latitude ?? 0,
+    fromLon: f.origin.longitude ?? 0,
+    to: code(f.destination),
+    toCity: f.destination.municipality ?? (f.destination.name ?? ""),
+    toLat: f.destination.latitude ?? 0,
+    toLon: f.destination.longitude ?? 0,
+  };
+}
+
+/** Look up a callsign's route (unknown callsigns and odd replies are cached as unknown). */
+async function lookUp(call: string, now: number) {
+  let entry: CachedRoute = { ok: false, route: NO_ROUTE, at: now };
+  try {
+    const res = await fetch(ROUTE_URL + call, { headers: { "accept": "application/json", "user-agent": "elmhood-game-server" } });
+    const text = await res.text();
+    if (res.ok) {
+      entry = { ok: true, route: toRoute(JSON.parse<DbReply>(text)), at: now };
+    } else if (res.status == 429 || res.status >= 500) {
+      entry = { ok: false, route: NO_ROUTE, at: now - ROUTE_TTL_MS + 600000 };   // try again in 10 min
+    }
+  } catch (e) {
+    void e;                                // "unknown callsign" comes back as a plain string: no route
+  }
+  routes.set(call, entry);
+}
+
+/** Give the planes their cached routes, looking up at most ROUTES_PER_REFRESH new callsigns. */
+async function addRoutes(planes: Plane[], now: number) {
+  let asked = 0;
+  for (const p of planes) {
+    if (p.call == "") {
+      continue;
+    }
+    const c = routes.get(p.call);
+    if ((c == null || now - c.at > ROUTE_TTL_MS) && asked < ROUTES_PER_REFRESH) {
+      asked = asked + 1;
+      await lookUp(p.call, now);
+    }
+    const e = routes.get(p.call);
+    if (e != null && e.ok) {
+      p.route = e.route;
+    }
+  }
+  if (routes.size > 5000) {
+    routes = new Map<string, CachedRoute>();
+  }
+}
 
 let sky: PlaneSky = { source: "none", now: 0, updated: 0, note: "starting", planes: [] };
 let lastAsked: number = 0;
@@ -91,7 +170,9 @@ async function refresh() {
   }
   const reply = JSON.parse<AdsbReply>(text);
   const now = Date.now();
-  sky = { source: "live", now, updated: now, note: "adsb.lol", planes: toPlanes(reply.ac ?? [], now) };
+  const planes = toPlanes(reply.ac ?? [], now);
+  await addRoutes(planes, now);
+  sky = { source: "live", now, updated: now, note: "adsb.lol + adsbdb", planes };
 }
 
 /** Wait after `fails` failures in a row: REFRESH_MS, doubling, at most MAX_BACKOFF_MS. */
