@@ -143,6 +143,18 @@ async function carStopsForPlayer(A: Browser, B: Browser): Promise<{ ok: boolean;
         if (cb && cb[4] === 0) stoppedB = true;
         if (stoppedA && stoppedB && i >= 20) break;
     }
+    const stopShot = opt('--stop-shot');
+    if (stopShot && stoppedB) { // B looks at the waiting car from behind: its brake lights are on
+        const c = (await B.call(`window.__traffic.cars().find((c) => c[0] === ${id}) ?? null`)) as Car | null;
+        if (c) {
+            const [, cx, cz, yaw] = c;
+            const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+            await B.call(`window.__traffic.teleport(${cx - fx * 9 + fz * 1.5}, ${cz - fz * 9 - fx * 1.5}, ${yaw}), true`);
+            await sleep(2500);
+            const r = (await B.cdp('Page.captureScreenshot', { format: 'png' })) as { result?: { data?: string } };
+            if (r.result?.data) { writeFileSync(stopShot, Buffer.from(r.result.data, 'base64')); console.log(`screenshot of the waiting car: ${stopShot}`); }
+        }
+    }
     const ok = stoppedA && stoppedB && closest > 3.5;
     const what = `car ${id} came to ${closest.toFixed(1)} m (centre to the player), stopped for A: ${stoppedA}, for B: ${stoppedB}${gone ? ', then left the area' : ''}`;
     return { ok, msg: `${ok ? 'OK' : 'FAIL'}: a car stops for a player in its lane: ${what}` };

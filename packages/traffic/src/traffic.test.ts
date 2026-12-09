@@ -116,8 +116,9 @@ test('walking a route crosses paths and stops at the end of the trip', () => {
 });
 
 /** Runs a traffic sim with a client view that hears only the batches, and checks they agree. */
-function run(g: Graph, players: Spot[], seconds: number, check: (tr: Traffic, now: number) => void = () => {}) {
+function run(g: Graph, players: Spot[], seconds: number, check: (tr: Traffic, now: number) => void = () => {}, busy = -1) {
   const tr = new Traffic(g, 99);
+  tr.fixedBusy = busy;
   const views = players.map(() => new CarView(g));
   const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
   let now = 1.8e12, bytes = 0, worst = 0;
@@ -175,7 +176,7 @@ test('traffic on a grid town: cars appear unseen, follow each other, never meet 
       seen.add(c.id);
       for (const p of players) if (Math.hypot(c.x - p.x, c.z - p.z) < SPAWN_HIDDEN - 1 && c.cur.step == 0 && c.seg.s > 3.01) spawnedNear++;
     }
-  });
+  }, 2); // twice the rush hour: a crowded town tests following and junctions hardest
   assert.ok(tr.cars.size > 40, `the town fills up (${tr.cars.size} cars)`);
   assert.equal(spawnedNear, 0, 'no car appears in plain view');
   assert.ok(worst < 1e-6, `clients follow the server exactly (worst ${worst})`);
@@ -267,7 +268,7 @@ test('the real town: two minutes of traffic around the station', { skip: !exists
 
 test('a fixed run gives fixed numbers (the Velt server tests expect the same)', () => {
   // server/tests/traffic.test.velt asserts these too: the compiled simulation is this one
-  assert.deepEqual(gridSummary(), [1911738051, 112, 4246, 22297, 6175986]);
+  assert.deepEqual(gridSummary(), [1973406570, 32, 988, 7615, 1756706]);
 });
 
 test('a bad time or distance never hangs: nothing moves', () => {

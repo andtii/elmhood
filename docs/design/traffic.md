@@ -1,8 +1,9 @@
 # Car traffic in Elmhood
 
-Lane `core:traffic`. Status: stages 1 and 2 done. Cars drive the road graph, the same for
+Lane `core:traffic`. Status: stages 1 to 3 done. Cars drive the road graph, the same for
 everyone; they stop for players, props and at zebra crossings, give way at junctions, and
-animals step out of their way. Stage 3 is to come. "Measured" at the end gives the numbers.
+animals step out of their way. How many there are follows the road class and the time of day,
+and they come out of and turn in at driveways. "Measured" at the end gives the numbers.
 
 Ambient cars drive the town's streets. Every player sees the same cars at the same places, and
 the cars react to players: they stop for someone standing in the road. Players can't drive yet,
@@ -133,15 +134,30 @@ Cars exist only on **active tiles**: tiles within 2 of some player. That is the 
 interest area plus a ring around it where cars can appear unseen. No players means no cars and no
 CPU.
 
-- Each active tile has a target count: the lane length of its roads × a density per road kind ×
-  the time-of-day factor (stage 3; stage 1 uses a constant).
-- **Spawning** happens on tiles below target (stage 1: 3 cars per lane-km, at most 400 cars, at
-  most 4 new cars per tick): at least 120 m from every player, or at a dead end (later a garage)
-  at least 50 m from every player, so a car can come out of a side street near you. A new car
-  starts at the speed of its lane (no faster than lets it stop before the lane's end), and it
-  never starts inside another car's gap.
-- **Despawning** happens when a car reaches the end of its trip, or drives onto a tile that is no
-  longer active (nobody can see it there).
+- **How many:** each active tile has a target count: the lane length of its roads × cars per
+  lane-km for the road class (primary 8, secondary 6, tertiary 4, unclassified 2.5, residential
+  1.5, living street 0.5) × how busy the roads are now. Busy is 1.0 in the weekday rush hours
+  (07:30 and 16:30, Swedish time), about 0.6 at midday, 0.1 at night, and a flatter day peaking
+  at 0.6 at weekends (`packages/traffic/src/clock.ts`). Swedish time comes from the server clock
+  with the EU summer-time rule worked out in code, since the Velt server has no time zone data.
+  A tile's fraction of a car rounds up or down by a fixed hash of the tile, so the town as a
+  whole gets the right count even at night, when every tile wants less than one car. The
+  whole active area never holds more than the sum of its tiles' targets.
+- **Spawning** happens on tiles below target (at most 400 cars, at most 4 new cars per tick),
+  more often on bigger roads: at least 120 m from every player, or at a dead end or a garage at
+  least 50 m from every player, so a car can come out of a side street or a driveway near you.
+  A **garage** is a node where a drivable service road (a driveway, a car park) joins the
+  network. A car coming out of one starts from a standstill, and only with no other car within
+  40 m. Elsewhere a new car starts at the speed of its lane (no faster than lets it stop before
+  the lane's end), and it never starts inside another car's gap.
+- **Despawning** happens when a car reaches the end of its trip: a dead end, or a garage it
+  turns in at (each garage it passes is a route choice with weight 2, against 6 × (1 + road
+  class) for straight on, so most trips end within a kilometre or two). It also happens when a
+  car drives onto a tile that is no longer active. When the traffic thins out (evening), and
+  there are more than 1.2 × the target, up to 2 cars per tick that are more than 200 m from
+  every player leave.
+- `--traffic-busy <percent>` on the server holds the traffic at that share of the rush hour,
+  for testing at any hour.
 - The server ticks at 10 Hz. Its cost is O(cars): each lane keeps its cars sorted by `s`, so
   finding the leader is a neighbour lookup.
 
@@ -194,10 +210,16 @@ CPU.
   the same segments draw a car at the same place to the nanometre.
 - `?traffic=off` turns the client's traffic off (for measuring).
 - **Models:** 4 low-poly types (small hatchback, estate, saloon, van) in 8 plain colours, about
-  150 triangles each. There is one `InstancedMesh` per type with an instance colour, so all cars
-  take 4 draw calls. They live in `apps/client/src/traffic/models.ts`, the traffic area, because
-  they are engine content driven by the sim, not a hand-made vehicle asset. A detailed vehicle
+  150 triangles each. There are two `InstancedMesh`es per type (the painted body with an instance
+  colour, and the trim), so all cars take 8 draw calls, plus up to 12 for lamps that are on.
+  They live in `apps/client/src/traffic/models.ts`, the traffic area, because they are engine
+  content driven by the sim, not a hand-made vehicle asset. A detailed vehicle
   from `assets/vehicles/<name>/` can replace a type later.
+- **Lights:** brake lights are on while a car slows down or stands; indicators blink from 35 m
+  before a turn until the car has turned (`CarView.signals`, from the segment and the route, so
+  every client shows the same). They blink on the server clock, so a car's indicator blinks in
+  step on every screen. Lamps are three more instanced meshes per car type with an unlit
+  material, drawn only while they are on.
 - **Collisions:** one kinematic cuboid per car within 80 m of the player, posed in the loop's
   `pre` phase by the same segment evaluation, and registered as a carrier, so the existing rules
   apply. A car pushes the player out of its nearer long side or up onto it, and never down. Loose
@@ -221,8 +243,8 @@ CPU.
 2. Stopping for players (corridor, zebra crossings), props (wait, then creep on and nudge), animals stepping
    out of the way, full junction rules (right of way, roundabouts, deadlock breaking). The headless
    check also covers a car stopping for a player in the road.
-3. Density by time of day and road type, garages, polish (indicators, brake lights, headlights at
-   night), and measurements.
+3. Density by time of day and road type, garages, brake lights and indicators, and measurements.
+   Headlights wait for the game to have night: it has no day and night lighting yet.
 
 ## Measured (stage 1)
 
@@ -260,3 +282,16 @@ The same machine, again busy with other builds (load average 60–95):
 Frame and physics times from the headless browsers were noise at that load: the same page
 measured 0.5–4.5 ms of physics tick with and without traffic from one run to the next, so they
 are left out. `traffic-bench.ts` measures the client's traffic work directly instead.
+
+## Measured (stage 3)
+
+The same machine, load average 90–120:
+
+| What | Number | From |
+|---|---|---|
+| Cars in the grid test town (25 active tiles) after 10 minutes | 40 at 07:45 on a Wednesday, 9 at 07:45 on a Sunday, 3 at 03:00: the targets exactly | `packages/traffic` tests |
+| Cars in the real town around the station | 80 in the rush hour, 63 at 09:00 on a Friday (157 before, at a flat 3 per lane-km) | `traffic-bench.ts`, the real-town test |
+| Server tick (Velt, real town, 09:00 Friday) | 0.25 ms for 63 cars | `server/tests/traffic.test.velt` |
+| Client traffic work per frame | 64 µs for 32 cars and 20 animals, lights included | `traffic-bench.ts` |
+| Bytes received per player | 926–951 B/s at rush-hour density | `traffic-check.ts --gpu` |
+| A car stops for a player | centre 4.8–5.1 m from them, on both clients; brake lights on while it waits | the same (`--stop-shot`) |

@@ -178,10 +178,15 @@ async function tickLoop(world: shared<Mutex<World>>) {
 /**
  * Serves the game on `port` (0 = any free port): WebSocket `/ws`, health on `/`. `town`: the
  * directory with roads.gen.json for car traffic ("" = no traffic, "auto" = find it).
+ * `busy` (0..1) holds the traffic at that share of the rush hour; -1 follows Swedish local time.
  */
-export async function startServer(port: number, host: string = "127.0.0.1", town: string = ""): Promise<HttpServer> {
+export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1): Promise<HttpServer> {
   const w0 = new World();
-  w0.traffic = await loadTraffic(await findTown(town));
+  const tr = await loadTraffic(await findTown(town));
+  if (tr != null) {
+    tr.fixedBusy = busy;
+  }
+  w0.traffic = tr;
   const world = shared(new Mutex<World>(w0));
   const ids = shared(0);
   spawn(tickLoop(world));

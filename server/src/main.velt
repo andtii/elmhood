@@ -9,6 +9,7 @@ function parser(): ArgParser {
     .option("port", { short: "p", default: "8080", help: "Port to serve on" })
     .option("host", { default: "127.0.0.1", help: "Address to listen on (0.0.0.0: every interface)" })
     .option("town", { default: "auto", help: "Directory with roads.gen.json for car traffic (auto: ../town or ./town; none: no cars)" })
+    .option("traffic-busy", { default: "-1", help: "Hold car traffic at this percentage of the rush hour (testing); -1: follow the time of day" })
     .positional("command", "serve");
 }
 
@@ -18,7 +19,8 @@ async function main() {
     case "serve": {
       const host = opts.getOr("host", "127.0.0.1");
       const town = opts.getOr("town", "auto");
-      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town);
+      const busy = (opts.getInt("traffic-busy") ?? -1) as number;
+      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100);
       console.log(`elmhood server on ws://${host}:${server.port}/ws`);
       break;
     }

@@ -4,8 +4,8 @@
 // per car type (painted body, trim), rewritten every frame; no allocation per frame.
 import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
-import { Color, Euler, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import type { CarPose } from '@elmhood/traffic';
+import { Color, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { BRAKE, LEFT, RIGHT, type CarPose } from '@elmhood/traffic';
 import { me, teleport } from '../state.ts';
 import { serverNow, startTimetable } from '../trains/timetable.ts';
 import { renderTime } from '../physics/loop.ts';
@@ -17,19 +17,21 @@ import { pruneHeights } from './heights.ts';
 
 /** Draw cars within this distance of the player (m); the server sends the 3×3 tiles around us. */
 const VIEW = 420;
+/** Indicators: on and off for this long each (ms). */
+const BLINK_MS = 400;
 
 class Pool {
     mesh: InstancedMesh;
     n = 0;
-    constructor(private geo: BufferGeometry, private mat: Material, private root: Group, cap: number, private painted: boolean) {
+    constructor(private geo: BufferGeometry, private mat: Material, private root: Group, cap: number, private painted: boolean, private shadows = true) {
         this.mesh = this.make(cap);
     }
     private make(cap: number) {
         const m = new InstancedMesh(this.geo, this.mat, cap);
         m.count = 0;
         m.frustumCulled = false;
-        m.castShadow = true;
-        m.receiveShadow = true;
+        m.castShadow = this.shadows;
+        m.receiveShadow = this.shadows;
         if (this.painted) m.setColorAt(0, new Color(1, 1, 1));
         this.root.add(m);
         return m;
@@ -77,6 +79,12 @@ export const Cars = component((ctx) => {
     const models = carModels();
     const bodies = models.map((m) => new Pool(m.body, bodyMat, root, 16, true));
     const trims = models.map((m) => new Pool(m.trim, trimMat, root, 16, false));
+    // lamps that light up (unlit material, drawn only while on): brake lights, indicators
+    const lampMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    const brakes = models.map((m) => new Pool(m.brake, lampMat, root, 16, false, false));
+    const lefts = models.map((m) => new Pool(m.left, lampMat, root, 8, false, false));
+    const rights = models.map((m) => new Pool(m.right, lampMat, root, 8, false, false));
+    const lamps = [...brakes, ...lefts, ...rights];
 
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
     const ground = newGround();
@@ -88,6 +96,8 @@ export const Cars = component((ctx) => {
         if (!view) return;
         const rt = renderTime();
         const t = rt !== null && Number.isFinite(rt) ? rt : serverNow();
+        // indicators blink on the server clock, so every client blinks a car's in step
+        const blink = Math.floor(t / BLINK_MS) % 2 === 0;
         const px = me.position.x, pz = me.position.z;
         for (const id of view.cars.keys()) {
             if (!view.pose(id, t, pose)) continue;
@@ -98,9 +108,14 @@ export const Cars = component((ctx) => {
             carMatrix(pose, ground, m, q, e, v, one);
             bodies[type].push(m, paintOf(pose.kind));
             trims[type].push(m, null);
+            const lit = view.signals(id, pose.v);
+            if (lit & BRAKE) brakes[type].push(m, null);
+            if (blink && (lit & LEFT)) lefts[type].push(m, null);
+            if (blink && (lit & RIGHT)) rights[type].push(m, null);
         }
         for (const p of bodies) p.flush();
         for (const p of trims) p.flush();
+        for (const p of lamps) p.flush();
         if (++frames % 600 === 0) pruneHeights();
     });
 
@@ -125,8 +140,9 @@ export const Cars = component((ctx) => {
     }
 
     ctx.onUnmounted(() => {
-        for (const p of [...bodies, ...trims]) p.dispose();
+        for (const p of [...bodies, ...trims, ...brakes, ...lefts, ...rights]) p.dispose();
         trimMat.dispose();
+        lampMat.dispose();
     });
     return () => <primitive object={root} />;
 });
