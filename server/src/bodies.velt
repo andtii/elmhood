@@ -42,6 +42,9 @@ type Rate = { tokens: number; at: number };
 /** A positioned client: where it is (for interest and hand-overs). */
 export type Near = { id: i64; tile: Tile; x: number; z: number };
 
+/** Where a body at rest lies (`Bodies.resting`). */
+export type Resting = { x: number; z: number };
+
 /** The answer to a claim. */
 export type ClaimResult = { granted: bool; owner: i64; error: string };
 
@@ -73,6 +76,15 @@ export class Bodies {
 
   count(): i64 {
     return this.recs.size as i64;
+  }
+
+  /** Appends where every body at rest lies (cars stop for the ones in the road). Changes nothing. */
+  resting(out: Resting[]) {
+    for (const [_id, r] of this.recs) {
+      if (r.hasState && r.state.sleep == 1) {
+        out.push({ x: r.state.x, z: r.state.z });
+      }
+    }
   }
 
   ownerOf(id: i64): i64 {

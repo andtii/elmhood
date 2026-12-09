@@ -2,7 +2,7 @@
 // server tests run `gridSummary` and compare it with the same numbers, which shows the server's
 // compiled simulation behaves exactly like the TypeScript one.
 import { buildGraph, type RoadsJson, type RoadsNode, type RoadsEdge } from './graph.ts';
-import { Traffic, type Spot } from './sim.ts';
+import { Traffic, type Spot, type Thing } from './sim.ts';
 
 function nid(i: number, j: number): string { return `n${i}_${j}`; }
 
@@ -35,11 +35,13 @@ export function gridRoads(n: number, step: number, x0: number, z0: number): Road
 export function gridSummary(): number[] {
   const g = buildGraph(gridRoads(8, 110, -400, 400));
   const tr = new Traffic(g, 99);
-  const players: Spot[] = [{ id: 1, x: 0, z: 0 }, { id: 2, x: 150, z: -60 }];
+  const players: Spot[] = [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }, { id: 2, x: 150, z: -60, vx: 1.2, vz: 0 }];
+  // player 2 stands in a street (x = 150), and a ball lies in another: cars stop for both
+  const props: Thing[] = [{ x: -68.4, z: 100, r: 0.4 }];
   let now = 1800000000000;
   for (let i = 0; i < 90 * 15; i++) {
     now += 1000 / 15;
-    tr.step(now, players);
+    tr.step(now, players, props);
     tr.batches(players);
   }
   let lanes = 0, mm = 0;

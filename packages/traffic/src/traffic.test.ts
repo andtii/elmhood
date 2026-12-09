@@ -165,7 +165,7 @@ function noCrashes(tr: Traffic) {
 
 test('traffic on a grid town: cars appear unseen, follow each other, never meet in a junction, and clients agree', () => {
   const g = buildGraph(gridRoads(8, 110, -400, 400));
-  const players: Spot[] = [{ id: 1, x: 0, z: 0 }, { id: 2, x: 150, z: -60 }];
+  const players: Spot[] = [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }, { id: 2, x: 150, z: -60, vx: 0, vz: 0 }];
   let spawnedNear = 0;
   const seen = new Set<number>();
   const { tr, bytesPerSecond, worst } = run(g, players, 240, (t) => {
@@ -195,17 +195,13 @@ test('a car closes up on a slower one and never runs into it', () => {
     ],
   });
   const tr = new Traffic(g, 3);
-  const players: Spot[] = [{ id: 1, x: 2000, z: 0 }];
+  const players: Spot[] = [{ id: 1, x: 2000, z: 0, vx: 0, vz: 0 }];
   let now = 1.8e12;
-  const cars = tr.cars as unknown as Map<number, unknown>;
-  const mk = (id: number, s: number, v: number) => cars.set(id, {
-    id, kind: 16, len: 4.6, seg: { id, t: now, lane: 0, step: 0, s, v, a: 0, vt: v, kind: 16 } as CarSeg,
-    cur: { lane: 0, step: 0, s, prev: -1, ended: false }, segD: 0, v, x: 0, z: -s, tile: tileKey(0, -s), holds: [], holdSteps: [], ver: 1,
-  });
-  mk(1, 200, 13.9);
-  mk(2, 10, 13.9);
+  tr.spawning = false;
+  tr.place(1, 16, now, 0, 200, 13.9);
+  tr.place(2, 16, now, 0, 10, 13.9);
   // the players' tiles must be active for the cars to stay: put the player near them
-  players[0].x = 0; players[0].z = -300;
+  players[0].x = 30; players[0].z = -300; // beside the road, not in it
   let minGap = Infinity;
   for (let i = 0; i < 15 * 40; i++) {
     now += 1000 / 15;
@@ -226,8 +222,8 @@ test('a car closes up on a slower one and never runs into it', () => {
 test('no players, no cars', () => {
   const g = buildGraph(gridRoads(4, 100, 0, 0));
   const tr = new Traffic(g, 1);
-  tr.step(1.8e12, [{ id: 1, x: 0, z: 0 }]);
-  for (let i = 1; i < 60; i++) tr.step(1.8e12 + i * 100, [{ id: 1, x: 0, z: 0 }]);
+  tr.step(1.8e12, [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }]);
+  for (let i = 1; i < 60; i++) tr.step(1.8e12 + i * 100, [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }]);
   assert.ok(tr.cars.size > 0);
   tr.step(1.8e12 + 7000, []);
   assert.equal(tr.cars.size, 0);
@@ -236,18 +232,18 @@ test('no players, no cars', () => {
 test('a client hears new cars once, then only changes, and drops cars that left its area', () => {
   const g = buildGraph(gridRoads(8, 110, -400, 400));
   const tr = new Traffic(g, 5);
-  const p: Spot[] = [{ id: 1, x: 0, z: 0 }];
+  const p: Spot[] = [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }];
   let now = 1.8e12;
   for (let i = 0; i < 15 * 30; i++) { now += 1000 / 15; tr.step(now, p); tr.batches(p); }
   // a second client arriving hears every car in its area at once
-  const q: Spot[] = [...p, { id: 2, x: 0, z: 0 }];
+  const q: Spot[] = [...p, { id: 2, x: 0, z: 0, vx: 0, vz: 0 }];
   now += 1000 / 15;
   tr.step(now, q);
   const first = tr.batches(q).find((b) => b.client == 2)!;
   const inArea = [...tr.cars.values()].filter((c) => Math.max(Math.abs(Math.floor(c.x / 250)), Math.abs(Math.floor(-c.z / 250))) <= 1);
   assert.equal(first.list.length, inArea.length);
   // then it moves far away: everything it knew is gone
-  const r: Spot[] = [p[0], { id: 2, x: 2000, z: 0 }];
+  const r: Spot[] = [p[0], { id: 2, x: 2000, z: 0, vx: 0, vz: 0 }];
   now += 1000 / 15;
   tr.step(now, r);
   const later = tr.batches(r).find((b) => b.client == 2)!;
@@ -258,7 +254,7 @@ const ROADS = join(import.meta.dirname, '..', '..', '..', 'town', 'roads.gen.jso
 test('the real town: two minutes of traffic around the station', { skip: !existsSync(ROADS) }, () => {
   const g = buildGraph(JSON.parse(readFileSync(ROADS, 'utf8')) as RoadsJson);
   assert.ok(g.paths.length > 5000);
-  const players: Spot[] = [{ id: 1, x: 0, z: 0 }, { id: 2, x: 30, z: -200 }];
+  const players: Spot[] = [{ id: 1, x: 0, z: 0, vx: 0, vz: 0 }, { id: 2, x: 30, z: -200, vx: 0, vz: 0 }];
   const t0 = performance.now();
   const { tr, bytesPerSecond, worst } = run(g, players, 120, noCrashes);
   const ms = (performance.now() - t0) / (120 * 15);
@@ -271,7 +267,7 @@ test('the real town: two minutes of traffic around the station', { skip: !exists
 
 test('a fixed run gives fixed numbers (the Velt server tests expect the same)', () => {
   // server/tests/traffic.test.velt asserts these too: the compiled simulation is this one
-  assert.deepEqual(gridSummary(), [1911738051, 133, 4331, 27632, 7017975]);
+  assert.deepEqual(gridSummary(), [1911738051, 112, 4246, 22297, 6175986]);
 });
 
 test('a bad time or distance never hangs: nothing moves', () => {

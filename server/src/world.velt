@@ -7,9 +7,12 @@ import { WebSocket } from "velt/net/websocket";
 import { EntityState, Entity, MAX_LOOK, GameInfo, BodyOut } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { Tile, tileOf, tileDistance } from "./grid";
-import { Bodies, Near, ClaimResult } from "./bodies";
-import { Traffic, Spot } from "../../packages/traffic/src/sim";
+import { Bodies, Near, ClaimResult, Resting } from "./bodies";
+import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
+
+/** How big a loose prop is to cars (m): they keep clear of it by this much more. */
+const PROP_RADIUS: number = 0.4;
 
 const MAX_NAME: usize = 20;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
@@ -130,10 +133,16 @@ export class World {
     const spots: Spot[] = [];
     for (const [id, m] of this.members) {
       if (m.hasState) {
-        spots.push({ id: id as number, x: m.state.x, z: m.state.z });
+        spots.push({ id: id as number, x: m.state.x, z: m.state.z, vx: m.state.vx, vz: m.state.vz });
       }
     }
-    tr.step(now, spots);
+    const rest: Resting[] = [];
+    this.bodies.resting(rest);
+    const props: Thing[] = [];
+    for (const b of rest) {
+      props.push({ x: b.x, z: b.z, r: PROP_RADIUS });
+    }
+    tr.step(now, spots, props);
     for (const b of tr.batches(spots)) {
       const m = this.members.get(b.client as i64);
       if (m != null) {
