@@ -1,6 +1,7 @@
 // Real aircraft over Älmhult in the sky (data from our game server, see sky.ts), with contrails
 // high up and a faint rumble while one is overhead (sound.ts). Look up at one and a tag follows
-// it: flight number, type, where it comes from and goes to (when the route is believable).
+// it: flight number, type, where it comes from and goes to (when the route is believable). The tag
+// only shows for planes high enough to be against the sky (TAG_SKY).
 //
 // Planes are kilometres away and the camera sees 1200 m, so a plane further than NEAR is drawn
 // on a sphere NEAR metres around the camera, in its true direction, scaled down by the same
@@ -19,7 +20,8 @@ import { closeRumble, setRumble } from './sound.ts';
 
 const MAX = 96;
 const TAG_ANGLE = 0.2;            // radians: the tag shows for the plane this close to where you look
-const TAG_PITCH = 0.12;           // ...and only while you look up
+const TAG_PITCH = 0.2;            // ...only while you look up (about 11°)
+const TAG_SKY = 0.26;             // ...and only for a plane at least 15° up, against the sky, not over houses and trees
 const NEAR = 1000;               // metres: real place inside this, projected onto it beyond
 const TRAIL = 8;                 // contrail length, in plane lengths (it fades out along it)
 const MIN_SIZE = 50;             // metres at NEAR: about 3°, bigger than life so planes are fun to spot
@@ -101,7 +103,9 @@ export const Planes = component((ctx) => {
         let best = -1, bestA = TAG_ANGLE;
         if (Math.asin(Math.max(-1, Math.min(1, fwd.y))) > TAG_PITCH) {
             for (let i = 0; i < n; i++) {
-                const a = fwd.angleTo(dir.copy(shown[i]!.at).sub(cam.position));
+                dir.copy(shown[i]!.at).sub(cam.position);
+                if (dir.y < Math.tan(TAG_SKY) * Math.hypot(dir.x, dir.z)) continue;   // too low: may be behind a roof
+                const a = fwd.angleTo(dir);
                 if (a < bestA) { bestA = a; best = i; }
             }
         }
