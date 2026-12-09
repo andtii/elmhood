@@ -1,0 +1,29 @@
+/* The radio's HUD (Radio.tsx). Zone B: the now-playing banner; zone D: the panel (on .hud-menu). */
+.radio-now { position: absolute; top: var(--banner-top); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(520px, calc(100vw - 24px)); padding: 7px 14px; border-radius: 999px; background: #2E3A5Cf2; color: #F6EFE4; font: 15px Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; box-shadow: 0 4px 16px #0004; pointer-events: auto; animation: radio-in 0.25s ease-out; }
+.radio-now b { font: 600 15px Fredoka, Nunito, sans-serif; }
+.radio-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--st, #F2C14E); flex-shrink: 0; box-shadow: 0 0 0 3px #F6EFE426; }
+.radio-freq { opacity: 0.7; font-size: 13px; }
+.radio-what { overflow: hidden; text-overflow: ellipsis; opacity: 0.95; }
+@keyframes radio-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+
+.radio-list { display: flex; flex-direction: column; gap: 6px; }
+.radio-row { display: flex; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 14px; background: #F6EFE414; color: inherit; text-align: left; cursor: pointer; font: 14px Nunito, sans-serif; }
+.radio-row:hover { background: #F6EFE426; }
+.radio-row.on { background: #F6EFE4; color: #2E3A5C; }
+.radio-logo { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: var(--st); color: #fff; font: 700 18px Fredoka, Nunito, sans-serif; }
+.radio-names { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.radio-names b { font: 600 15px Fredoka, Nunito, sans-serif; }
+.radio-names small { font: 400 12px Nunito, sans-serif; opacity: 0.7; }
+.radio-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.85; font-size: 13px; }
+.radio-talk { font-size: 11px; color: #F2C14E; }
+.radio-row.on .radio-talk { color: #C9503A; }
+.radio-progress { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: 0.85; }
+.radio-progress i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--st) calc(var(--p) * 100%), #F6EFE426 0); }
+.radio-next { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.radio-next span { opacity: 0.8; }
+.radio-bottom { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.radio-off { min-width: 52px; height: 36px; border: 0; border-radius: 10px; background: #F6EFE41a; color: inherit; font: 600 14px Nunito, sans-serif; cursor: pointer; }
+.radio-off:disabled { opacity: 0.4; cursor: default; }
+.radio-vol { display: flex; align-items: center; gap: 6px; flex: 1; }
+.radio-vol input { flex: 1; accent-color: #F2C14E; }
+.radio-credit { font-size: 11px; opacity: 0.6; }

@@ -18,3 +18,5 @@ export * from './look.ts';
 export * from './events.ts';
 export * from './eventSample.ts';
 export * from './radioTalk.ts';
+export * from './radio.ts';
+export * from './weather.ts';

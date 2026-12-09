@@ -1,5 +1,5 @@
 // The menu (zone D): everything that isn't on screen all the time. A card under the toolbar on a
-// desktop, a sheet from the bottom on a phone. The keys (T, B, L, K, E, F, V, P, H, F3) work
+// desktop, a sheet from the bottom on a phone. The keys (T, B, L, Y, K, E, F, V, P, H, F3) work
 // without it; the menu shows them so people learn them.
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
@@ -10,6 +10,7 @@ import { toggleWheel } from '../emotes/state.ts';
 import { voiceHud, toggleMute, toggleOpenMic } from '../voice/mic.ts';
 import { busPlan, BUSES_OFF } from '../buses/store.ts';
 import { play } from '../games/state.ts';
+import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { closePanel, isOpen, openPanel } from './panels.ts';
 import { setCalm, toggleDebug, togglePhoto, view } from './view.ts';
@@ -63,6 +64,7 @@ export const Menu = component(() => {
                     <Tile icon="games" label="Lekar" k="L" badge={gamesBadge()} onClick={() => openPanel('lekar')} />
                     <Tile icon="figure" label="Figur" k="K" onClick={act(openCreator)} />
                     <Tile icon="smile" label="Hälsa" k="E" onClick={act(() => toggleWheel(true))} />
+                    {!RADIO_OFF && <Tile icon="radio" label="Radio" k="Y" badge={stationById(radio.station)?.name ?? ''} onClick={() => openPanel('radio')} />}
                     <Tile icon="home" label="Till torget" onClick={act(resetPosition)} />
                 </div>
                 <div class="menu-rows">

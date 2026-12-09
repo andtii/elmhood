@@ -1,10 +1,21 @@
 # Radio in Elmhood
 
-Lane `core:radio` (proposed). Status: **design draft**. Built so far: the content folder
-(`town/radio/`: stations, every song to make in Suno, DJ scripts, ads), the live-talk phrase
-engine (`packages/protocol/src/radioTalk.ts`, tested) and `pnpm radio` (status, clips, say, add,
-report). Nothing plays in the game yet. Questions for the owner are marked **(?)** and collected at
-the end.
+Lane `core:radio` (proposed). Status: **stage 1 playing, talk only until songs are added**. Built
+so far: the content folder (`town/radio/`: stations, every song to make in Suno, DJ scripts, ads),
+every DJ and ad clip voiced (`town/radio/voice/`), the live-talk phrase engine
+(`packages/protocol/src/radioTalk.ts`), the schedule (`radio.ts`) and the weather (`weather.ts`,
+`GET /weather`), all tested, `pnpm radio` (status, clips, say, add, report, manifest), and in the
+game the player, the panel, the now-playing banner and Y (`apps/client/src/radio/`). Questions for
+the owner are marked **(?)** and collected at the end.
+
+**What stage 1 does differently from the plan below**, for now: voice clips and ads are decoded
+whole and started on the AudioContext's clock (short files, exact timing, no range requests);
+songs stream through `<audio>`. There are no beds yet, so a report's slot (as long as the DJ's
+longest report) ends in a short silence, and with no songs a station plays its clock round after
+round as talk (a report at most every 10 minutes, ads at most 2 minutes an hour). Hours are filled
+with whatever still fits (songs are tried in the day's order), and the rest of the hour is silence
+until beds arrive. Song files are served in `pnpm dev` from `data/radio/songs/`; on elmhood.com
+they need R2 (or the build) first: see the questions.
 
 A handful of made-up local stations play original songs (written by the owner in Suno), with
 idents, DJ links and fake local ads between them, the way the radio in a GTA game does. You tune in
@@ -116,7 +127,7 @@ game server's container is never woken. In `pnpm dev` a Vite middleware serves `
 
 ## Programming: what is on air at time t
 
-Pure, tested: `packages/protocol/src/radio.ts` (shared, so the server can answer "what's on" for a
+Pure, tested: `packages/protocol/src/radio.ts` (`hourPlan`, `plays`, `onAir`; shared, so the server can answer "what's on" for a
 future `/radio` status or the Lokalen news without a browser).
 
 **Hour blocks.** Each station's day is cut into fixed hours of Swedish local time (the same clock as
@@ -172,10 +183,12 @@ ligger som gröt över Möckeln..."), with variants picked by the hour, and fall
 sentence in `radioTalk.ts`. Time and temperature are never reworded: they are facts.
 
 **The weather.** SMHI's open point forecast for Älmhult (`snow1g`, CC BY 4.0, no key, hourly rows
-ten days ahead). The game server fetches it for everyone together, like `/trains` and `/events`:
-every 30 minutes while someone has asked in the last 10, failures doubling to an hour, the last
-good forecast kept 6 hours. It answers `GET /weather` with the rows from three hours ago to twelve
-ahead (a new game path: listed in the three places of AGENTS.md section 15). `weatherAt(forecast,
+ten days ahead). `GET /weather` answers with the rows from three hours ago to twelve ahead, from one
+cache for everyone (`packages/protocol/src/weather.ts`): SMHI is asked at most every 30 minutes and
+only while someone asks, failures wait a minute doubling to an hour, the last good forecast is kept
+6 hours, and the reply is always 200 (no rows: the DJ says the time only). On elmhood.com the
+Worker's Durable Object answers it (a `WORKER_PATHS` entry, like `/notes`: no container woken), in
+dev a Vite middleware. The client asks only while the radio plays, every 15 minutes. `weatherAt(forecast,
 t)` takes the row that covers `t`, so every client says the same thing for the same report. The
 same feed can later drive the game's own sky (rain, snow, fog).
 

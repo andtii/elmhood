@@ -26,11 +26,14 @@
 //  10. events    A walks up to the event billboard on Stortorget: its button shows, the events
 //                view opens with the server's events (the sample: no feed in CI), an event links
 //                out, the player can't walk while it is open, and it closes
+//  11. radio     (after players) A and B tune in to Möckeln FM: both load the manifest, start the
+//                same file that began at the same server time, the clip is fetched and decoded;
+//                then off
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events,radio] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -167,6 +170,8 @@ type Probe = {
     who(): { me: { pid: string; name: string; look: string }; others: { id: number; pid: string; name: string; look: string }[] };
     hud(): { vw: number; vh: number; boxes: Box[] };
     events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
+    radio(): { station: string; blocked: boolean; loaded: boolean; src: string | null; at: number | null; started: boolean; pos: number | null; t: number };
+    tune(id: string): void;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -684,6 +689,32 @@ async function checkEvents(a: P) {
     }
 }
 
+/** The radio: A and B tune in to the same station and play the same file from the same server
+ *  time (the schedule is computed in each page from the manifest and the server clock); a key
+ *  press is the gesture that lets the page's audio start. Then both turn it off. */
+async function checkRadio(a: P, b: P) {
+    try {
+        for (const p of [a, b]) { await probe(p, (e) => e.tune('mockeln')); await p.page.keyboard.press('Shift'); }
+        const both = await until('both pages to play the same item of Möckeln FM', 30000, async () => {
+            const [ra, rb] = [await probe(a, (e) => e.radio()), await probe(b, (e) => e.radio())];
+            return ra.loaded && rb.loaded && ra.src && ra.started && rb.started && ra.src === rb.src && ra.at === rb.at ? [ra, rb] : null;
+        }, 250);
+        const [ra, rb] = both;
+        // where each page is in the item, as its own speakers have it, against the shared schedule
+        const off = [ra, rb].map((r) => Math.abs(r.pos! - (r.t - r.at!) / 1000));
+        for (const p of [a, b]) await probe(p, (e) => e.tune(''));
+        const quiet = await until('the radio to turn off', 10000, async () => {
+            const [x, y] = [await probe(a, (e) => e.radio()), await probe(b, (e) => e.radio())];
+            return !x.src && !y.src && !x.station && !y.station;
+        });
+        const ok = off.every((d) => d < 0.3) && quiet;
+        report('radio', ok, `both tuned in to Möckeln FM: playing ${ra.src} from server time ${ra.at} (sound ${ra.blocked ? 'held back by the browser' : 'on'}), `
+            + `each ${off.map((d) => d.toFixed(3)).join(' / ')} s off the schedule (must be < 0.3); turned off`);
+    } catch (e) {
+        report('radio', false, (e as Error).message);
+    }
+}
+
 type Who = Awaited<ReturnType<Probe['who']>>;
 
 /** A third player joins with A's name, from Node (no page): POST /api/join through the preview,
@@ -814,7 +845,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    if (want('players') || want('props') || want('cars') || want('map') || want('identity')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('radio')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
@@ -823,6 +854,7 @@ try {
         if (want('identity')) await checkIdentity(a, b);
         if (want('props')) await checkProps(a, b);
         if (want('cars')) await checkCars(a, b);
+        if (want('radio')) await checkRadio(a, b);
         if (want('map')) await checkMap(a, b);
     }
     if (want('events')) await checkEvents(a);

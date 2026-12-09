@@ -23,6 +23,7 @@ const PATHS = {
     down: 'M12 5v14M5 12l7 7 7-7',
     hand: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4a12 12 0 0 1 0 16',
     close: 'M6 6l12 12M18 6L6 18',
+    radio: 'M4 9h16v11H4zM7 9l10-5M9 12.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM14 13h3M14 16.5h3',
 } as const;
 
 export type IconName = keyof typeof PATHS;

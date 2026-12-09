@@ -4,7 +4,10 @@
 //   pnpm radio clips [--station s] [--missing] every voice clip a station needs, with its text
 //   pnpm radio say [--station s | --all] [--ads] [--only <key prefix>] [--dry-run] [--yes] [--limit n]
 //                                             render missing or changed clips with ElevenLabs
-//   pnpm radio add <file> --song <id>       a song you made in Suno: kept in data/radio/songs/, status → made
+//   pnpm radio add <file> --song <id>       a song you made in Suno: kept in data/radio/songs/, status → made,
+//                                             its length and file name written into the song's .md
+//   pnpm radio manifest                       town/radio/manifest.json: what the game plays (every clip
+//                                             with its length, the songs that are made, the ads)
 //   pnpm radio report [--station s] [--at <ISO time>] [--render]
 //                                             what the DJ says now from SMHI's forecast; --render
 //                                             renders those clips and stitches data/radio/report-<s>.mp3
@@ -16,9 +19,10 @@
 // adds the key itself (a Claude cloud session), ELEVENLABS_API_KEY=proxy-injected and
 // NODE_USE_ENV_PROXY=1 (Node's fetch ignores HTTPS_PROXY without it).
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
+import { REPORT_PAUSE } from '../../packages/protocol/src/radio.ts';
 import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, type Song } from './radioContent.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -27,7 +31,7 @@ const OUT = join(ROOT, 'data', 'radio');
 const CONFIRM_OVER = 1500;     // characters: ask for --yes above this
 
 type Station = { id: string; name: string; dj: { voice: string; model?: string; name: string }; talk?: { intro?: string[]; outro?: string[] }; ads?: boolean };
-type Config = { tts: { model: string; language: string; format: string }; voices: { ads: { voice: string } }; weather: { url: string } };
+type Config = { tts: { model: string; language: string; format: string }; voices: { ads: { voice: string } }; weather: { url: string }; ads: { maxSecondsPerHour: number; sameAdGapMinutes: number } };
 
 const config: Config = JSON.parse(readFileSync(join(RADIO, 'radio.json'), 'utf8'));
 const args = process.argv.slice(2);
@@ -69,7 +73,7 @@ function ads(): Ad[] {
 
 // ---------- rendered clips ----------
 
-type Index = Record<string, { hash: string; chars: number; at: string }>;
+type Index = Record<string, { hash: string; chars: number; at: string; dur?: number }>;
 const dirOf = (group: string) => join(RADIO, 'voice', group);
 const readIndex = (group: string): Index => { try { return JSON.parse(readFileSync(join(dirOf(group), 'index.json'), 'utf8')); } catch { return {}; } };
 const writeIndex = (group: string, idx: Index) => { mkdirSync(dirOf(group), { recursive: true }); writeFileSync(join(dirOf(group), 'index.json'), JSON.stringify(idx, null, 1) + '\n'); };
@@ -124,11 +128,19 @@ async function render(jobs: Job[]) {
         byGroup.set(j.group, idx);
         mkdirSync(dirOf(j.group), { recursive: true });
         writeFileSync(join(dirOf(j.group), `${j.key}.mp3`), await tts(j.voice, j.model, j.text));
-        idx[j.key] = { hash: j.hash, chars: chars(j.text), at: new Date().toISOString() };
+        idx[j.key] = { hash: j.hash, chars: chars(j.text), at: new Date().toISOString(), dur: seconds(join(dirOf(j.group), `${j.key}.mp3`)) };
         writeIndex(j.group, idx);       // after every clip: a stopped run resumes where it was
         if (++done % 10 === 0 || done === jobs.length) console.log(`  ${done}/${jobs.length}`);
     }
     for (const [g, idx] of byGroup) writeIndex(g, idx);
+}
+
+/** An audio file's length in seconds, to the millisecond (ffprobe). */
+function seconds(file: string): number {
+    const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8' });
+    const d = Number(out.trim());
+    if (!(d > 0)) throw new Error(`no length for ${file}`);
+    return Math.round(d * 1000) / 1000;
 }
 
 // ---------- commands ----------
@@ -202,14 +214,66 @@ function add() {
     mkdirSync(dir, { recursive: true });
     const to = join(dir, `${id}${extname(file).toLowerCase() || '.mp3'}`);
     copyFileSync(file, to);
-    const md = readFileSync(song.file, 'utf8');
-    if (song.status === 'todo' || song.status === 'idea') writeFileSync(song.file, md.replace(/^status:\s*\w+/m, 'status: made'));
-    console.log(`${song.title} (${song.artist}) → ${to}; status: made. Commit the .md change; keep the audio file safe.`);
+    const dur = seconds(to), audio = basename(to);
+    let md = readFileSync(song.file, 'utf8');
+    if (song.status === 'todo' || song.status === 'idea') md = md.replace(/^status:\s*\w+/m, 'status: made');
+    // the length and file go in the frontmatter, so the manifest can be made where the audio isn't
+    for (const [k, v] of [['duration', String(dur)], ['audio', audio]] as const) {
+        md = new RegExp(`^${k}:.*$`, 'm').test(md) ? md.replace(new RegExp(`^${k}:.*$`, 'm'), `${k}: ${v}`) : md.replace(/^status:.*$/m, (l) => `${l}\n${k}: ${v}`);
+    }
+    writeFileSync(song.file, md);
+    console.log(`${song.title} (${song.artist}) → ${to}; ${dur} s, status: made. Run \`pnpm radio say --station ${song.station}\` (its intro and outro), then \`pnpm radio manifest\`, and commit.`);
 }
 
-const commands: Record<string, () => unknown> = { status, clips, say, add, report: reportCmd };
+/** town/radio/manifest.json: the stations, every rendered clip and its length, the songs that are made, the ads. */
+function manifest() {
+    const lengths = (group: string) => {
+        const idx = readIndex(group), out: Record<string, number> = {};
+        let changed = false;
+        for (const key of Object.keys(idx).sort()) {
+            const f = join(dirOf(group), `${key}.mp3`);
+            if (!existsSync(f)) continue;
+            if (!(idx[key].dur! > 0)) { idx[key].dur = seconds(f); changed = true; }
+            out[key] = idx[key].dur!;
+        }
+        if (changed) writeIndex(group, idx);
+        return out;
+    };
+    const max = (clips: Record<string, number>, prefix: string) =>
+        Math.max(0, ...Object.entries(clips).filter(([k]) => k.startsWith(prefix)).map(([, d]) => d));
+    const stations = stationIds().map((id) => {
+        const st = JSON.parse(readFileSync(join(RADIO, 'stations', id, 'station.json'), 'utf8'));
+        const clips = lengths(id);
+        // the longest report this DJ can say: one of each kind of sentence, with the pauses between
+        const parts = ['greet.', 'time.', 'temp.', 'sky.', 'wind.'].map((p) => max(clips, p)).filter((d) => d > 0);
+        const report = Math.ceil((parts.reduce((a, b) => a + b, 0) + REPORT_PAUSE * (parts.length - 1)) * 2) / 2;
+        const made = songs(id).filter((s) => s.status !== 'todo' && s.status !== 'idea');
+        const playable = made.filter((s) => s.duration! > 0 && s.audio);
+        for (const s of made) if (!playable.includes(s)) console.log(`  ${s.id}: status ${s.status} but no duration/audio in its .md: run pnpm radio add again`);
+        return {
+            id, name: st.name, freq: st.freq, color: st.color, dj: st.dj.name, ads: st.ads !== false, clock: st.clock,
+            clips, report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags })),
+        };
+    });
+    const adLen = lengths('ads');
+    const num = (v: unknown) => (typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
+    const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined);
+    const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+    const adList = ads().filter((a) => adLen[`ad.${a.id}`] > 0).map((a) => ({
+        id: a.id, kind: a.kind, dur: adLen[`ad.${a.id}`],
+        advertiser: str(a.meta.advertiser), link: str(a.meta.link)?.startsWith('https://') ? str(a.meta.link) : undefined,
+        from: str(a.meta.from), to: str(a.meta.to), stations: list(a.meta.stations), dayparts: list(a.meta.dayparts),
+        maxPerHour: num(a.meta.maxPerHour), weight: num(a.meta.weight),
+    }));
+    const out = { v: 1, stations, ads: adList, adSeconds: config.ads.maxSecondsPerHour, adGap: config.ads.sameAdGapMinutes * 60 };
+    writeFileSync(join(RADIO, 'manifest.json'), JSON.stringify(out) + '\n');
+    for (const st of stations) console.log(`${st.id.padEnd(14)} ${Object.keys(st.clips).length} clips, ${st.songs.length} songs, report ${st.report} s`);
+    console.log(`ads            ${adList.length}\n→ town/radio/manifest.json`);
+}
+
+const commands: Record<string, () => unknown> = { status, clips, say, add, report: reportCmd, manifest };
 if (!commands[cmd]) {
-    console.log('pnpm radio status | clips | say | add | report   (see the top of tools/scripts/radio.ts)');
+    console.log('pnpm radio status | clips | say | add | report | manifest   (see the top of tools/scripts/radio.ts)');
     process.exit(1);
 }
 await commands[cmd]();

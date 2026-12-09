@@ -106,3 +106,18 @@ test('town/radio: stations, songs, ads and talk files are well-formed', () => {
         }
     }
 });
+
+test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manifest` after rendering)', () => {
+    const m = JSON.parse(readFileSync(join(RADIO, 'manifest.json'), 'utf8'));
+    const mp3s = (group: string) => readdirSync(join(RADIO, 'voice', group)).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort();
+    const ids = readdirSync(join(RADIO, 'stations')).filter((d) => existsSync(join(RADIO, 'stations', d, 'station.json'))).sort();
+    assert.deepEqual(m.stations.map((s: { id: string }) => s.id), ids);
+    for (const st of m.stations) {
+        assert.deepEqual(Object.keys(st.clips).sort(), mp3s(st.id), `${st.id}: clips in the manifest vs town/radio/voice/${st.id}/`);
+        for (const [k, d] of Object.entries(st.clips)) assert.ok((d as number) > 0.2 && (d as number) < 60, `${st.id}/${k}: ${d} s`);
+        assert.ok(st.report > 5 && st.report < 40, `${st.id}: report slot ${st.report} s`);
+        const json = JSON.parse(readFileSync(join(RADIO, 'stations', st.id, 'station.json'), 'utf8'));
+        assert.deepEqual([st.name, st.clock], [json.name, json.clock], `${st.id}: station.json changed since the manifest`);
+    }
+    assert.deepEqual(m.ads.map((a: { id: string }) => `ad.${a.id}`).sort(), mp3s('ads'));
+});

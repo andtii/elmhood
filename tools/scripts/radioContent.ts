@@ -64,14 +64,16 @@ export function parseClipLines(txt: string): Map<string, string[]> {
     return out;
 }
 
-export type Song = { id: string; title: string; artist: string; station: string; status: string; tags: string[]; file: string };
+/** `file` is the .md; `audio` (under data/radio/songs/) and `duration` (s) are written by `pnpm radio add`. */
+export type Song = { id: string; title: string; artist: string; station: string; status: string; tags: string[]; file: string; audio?: string; duration?: number };
 
 export function songFrom(md: string, file: string): Song | null {
     const { meta } = parseFrontmatter(md);
     const s = (k: string) => (typeof meta[k] === 'string' ? (meta[k] as string) : '');
     if (!s('id') || !s('title')) return null;
     return { id: s('id'), title: s('title'), artist: s('artist'), station: s('station'), status: s('status') || 'todo',
-        tags: Array.isArray(meta.tags) ? meta.tags : [], file };
+        tags: Array.isArray(meta.tags) ? meta.tags : [], file,
+        ...(s('audio') ? { audio: s('audio') } : {}), ...(Number(s('duration')) > 0 ? { duration: Number(s('duration')) } : {}) };
 }
 
 /** "Det var {artist} med {title}!" filled in. */
