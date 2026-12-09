@@ -22,7 +22,7 @@ const C = {
     loco: new Color('#17181a'), brass: new Color('#b08d3c'), red: new Color('#7a2320'), wheel: new Color('#2a2324'),
 };
 const DECK = 0.16;          // deck top above the ground (the island's kerb height)
-const EAST_Y = 3.7, WEST_Y = 2.75; // roof underside at the east (bus) and west (car park) edges
+const EAST_Y = 4.35, WEST_Y = 3.4; // roof underside at the east (bus) and west (car park) edges: 3.1 m clear under the fascia
 const MAST_R = 0.24, MAST_UP = 2.4;
 
 // the OSM ring: west edge 0 -> 1, east edge 2 -> 3 -> 4
