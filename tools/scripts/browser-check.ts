@@ -134,22 +134,56 @@ type Probe = {
     props(): { id: number; kind: string; x: number; y: number; z: number; owner: number; remote: boolean }[];
     physics(): { tickMs: number; ticks: number; bodies: number };
 };
-type P = { name: string; ctx: BrowserContext; page: Page; console: string[]; errors: string[]; gl?: string; cdp?: CDPSession; closed?: boolean };
+/** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
+ *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
+ *  on-screen controls, a nearer tile radius and a smaller shadow map. */
+type P = {
+    name: string; touch: boolean; console: string[]; errors: string[];
+    browser?: Browser; ctx: BrowserContext; page: Page; gl?: string; cdp?: CDPSession; closed?: boolean;
+};
 
-/** A page in its own browser context (its own storage). `touch`: a touch screen, so the client
- *  takes its touch path (device.ts: a phone at this size): on-screen controls, a nearer tile
- *  radius and a smaller shadow map, which software WebGL draws several times faster. */
-async function newPage(browser: Browser, name: string, touch: boolean): Promise<P> {
+const player = (name: string, touch: boolean): P => ({ name, touch, console: [], errors: [] } as unknown as P);
+
+let chromiumP: typeof import('playwright-core').chromium | null = null;
+const browsers = new Set<Browser>();
+/** One browser per page, like two people's computers: a second page in the same headless browser
+ *  gets no animation frames while the first one draws, and a new browser is much quicker than
+ *  reloading a busy page (the old one takes up to a minute to unload). */
+async function launch(): Promise<Browser> {
+    chromiumP ??= (await import('playwright-core')).chromium;
+    const b = await chromiumP.launch({
+        headless: !argv.includes('--headed'),
+        executablePath: opt('--chromium'),
+        // no GPU on CI runners: software WebGL, the same locally so the runs compare
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    });
+    browsers.add(b);
+    return b;
+}
+
+/** Close `p`'s browser, if it has one. */
+async function close(p: P) {
+    if (!p.browser) return;
+    const b = p.browser;
+    p.browser = undefined; p.cdp = undefined; p.closed = true;
+    browsers.delete(b);
+    await b.close().catch(() => {});
+}
+
+/** A fresh browser and page for `p`, its storage set up as a returning player's. */
+async function open(p: P) {
+    await close(p);
+    p.browser = await launch();
     // touch pages are small too: software WebGL's cost is mostly pixels
-    const ctx = await browser.newContext({ viewport: touch ? { width: 320, height: 180 } : { width: 640, height: 360 }, deviceScaleFactor: 1, hasTouch: touch });
+    const ctx = await p.browser.newContext({ viewport: p.touch ? { width: 320, height: 180 } : { width: 640, height: 360 }, deviceScaleFactor: 1, hasTouch: p.touch });
     // a returning player: named, with a figure (no creator), and no saved position
     await ctx.addInitScript((n: string) => {
         localStorage.setItem('elmhood:name', n);
         localStorage.setItem('elmhood:look', '{}');
         localStorage.removeItem('elmhood:pos');
-    }, name);
+    }, p.name);
     const page = await ctx.newPage();
-    const p: P = { name, ctx, page, console: [], errors: [] };
+    p.ctx = ctx; p.page = page; p.closed = false;
     page.on('console', (m) => {
         const line = `[${since()}] ${m.type()}: ${m.text()}`;
         p.console.push(line);
@@ -158,7 +192,6 @@ async function newPage(browser: Browser, name: string, touch: boolean): Promise<
     page.on('pageerror', (e) => { p.console.push(`[${since()}] uncaught: ${e.stack ?? e.message}`); p.errors.push(`uncaught: ${e.message}`); });
     page.on('response', (r) => { if (r.status() >= 400) p.errors.push(`HTTP ${r.status()} ${r.url()}`); });
     page.on('crash', () => p.errors.push('the page crashed'));
-    return p;
 }
 
 const probe = <T>(p: P, fn: (e: Probe, arg: unknown) => T, arg?: unknown): Promise<T> =>
@@ -204,6 +237,7 @@ async function profile(p: P, on: boolean) {
 /** Open the game at (x, z) facing `yaw`, join, and wait until the player stands there. */
 async function enter(p: P, at: XZ, yaw: number) {
     const t = Date.now();
+    await open(p);
     const q = new URLSearchParams({ probe: '1', deer: 'calm', pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
     await p.page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
     if (!p.gl) {
@@ -242,19 +276,21 @@ async function enter(p: P, at: XZ, yaw: number) {
  *  the way in 0.5 s of game time: pressed against something it may still slide a little), is 1 m
  *  past it (slid round it, or walked through), or `sim` s of game time pass; the track. Game time is physics ticks (60 a second): a slow page runs fewer ticks per
  *  second (at most 4 a frame), so wall-clock time says nothing about how far it got. */
-async function walk(p: P, target: XZ, sim = 8): Promise<Player[]> {
+async function walk(p: P, target: XZ, sim = 8, peer = -1): Promise<(Player & { peer?: number })[]> {
     await p.page.keyboard.down('KeyW');
     try {
-        return await p.page.evaluate(([limit, wall, tx, tz]) => new Promise<Player[]>((done) => {
+        return await p.page.evaluate(([limit, wall, tx, tz, pid]) => new Promise<(Player & { peer?: number })[]>((done) => {
             const e = (window as unknown as { __elmhood: Probe }).__elmhood;
-            const track: Player[] = [];
+            const track: (Player & { peer?: number })[] = [];
             const t0 = e.physics().ticks, w0 = performance.now();
             let still = t0, best = -Infinity;
             const s0 = e.player() ?? { x: tx, z: tz }, l = Math.hypot(tx - s0.x, tz - s0.z) || 1;
             const dx = (tx - s0.x) / l, dz = (tz - s0.z) / l;
             const f = () => {
                 const me = e.player(), t = e.physics().ticks;
-                if (me) track.push(me);
+                // `peer`: how far the other player is, as this page shows them
+                const q = pid >= 0 ? e.peers().find((r) => r[0] === pid) : undefined;
+                if (me) track.push(q ? { ...me, peer: Math.hypot(q[1] - me.x, q[3] - me.z) } : me);
                 // how far along the way to the target (negative before it, positive past it)
                 const along = me ? (me.x - tx) * dx + (me.z - tz) * dz : -Infinity;
                 if (along > best + 0.02) { best = along; still = t; }
@@ -263,7 +299,7 @@ async function walk(p: P, target: XZ, sim = 8): Promise<Player[]> {
                 else requestAnimationFrame(f);
             };
             requestAnimationFrame(f);
-        }), [sim, 180000 * SLOW, target[0], target[1]] as const);
+        }), [sim, 180000 * SLOW, target[0], target[1], peer] as const);
     } finally {
         await p.page.keyboard.up('KeyW');
     }
@@ -384,12 +420,14 @@ async function checkPlayers(a: P, b: P) {
     report('players', true, `each page sees the other where it is (A shows B ${seen.da.toFixed(2)} m off, B shows A ${seen.db.toFixed(2)} m off; ${seen.gap.toFixed(1)} m apart)`);
     // B walks straight at A's back
     const pa = (await probe(a, (e) => e.player()))!;
-    const track = await walk(b, [pa.x, pa.z]);
+    const track = await walk(b, [pa.x, pa.z], 8, ids[0]);
+    // B's own page decides how B meets A, from where it shows A: measured there
     let closest = Infinity;
-    for (const q of track) closest = Math.min(closest, Math.hypot(q.x - pa.x, q.z - pa.z));
+    for (const q of track) if (q.peer !== undefined) closest = Math.min(closest, q.peer);
     const pa2 = (await probe(a, (e) => e.player()))!;
-    const ok = closest > 0.4 && closest < 1.2;
-    report('players', ok, `B walked into A: closest ${closest.toFixed(2)} m centre to centre (two 0.3 m capsules: must stay in 0.4..1.2)${closest <= 0.4 ? ' (walked through)' : closest >= 1.2 ? ' (stopped short)' : ''}; A was moved ${Math.hypot(pa2.x - pa.x, pa2.z - pa.z).toFixed(2)} m`);
+    // two 0.3 m capsules touch at 0.6 m; the crowd rules let them overlap a little (crowd.ts)
+    const ok = closest > 0.3 && closest < 1.2;
+    report('players', ok, `B walked into A: closest ${closest.toFixed(2)} m centre to centre on B's page (must stay in 0.3..1.2)${closest <= 0.3 ? ' (walked through)' : closest >= 1.2 ? ' (stopped short)' : ''}; A was moved ${Math.hypot(pa2.x - pa.x, pa2.z - pa.z).toFixed(2)} m on A's page`);
 }
 
 const tiles = new Map<string, TileLike>();
@@ -467,7 +505,6 @@ async function checkCars(a: P, b: P) {
 
 mkdirSync(OUT, { recursive: true });
 const pages: P[] = [];
-const browsers: Browser[] = [];
 const watchdog = setTimeout(() => { log('browser-check: timed out after 10 minutes'); finish(2); }, 600000);
 let finishing = false;
 async function finish(code: number) {
@@ -476,9 +513,9 @@ async function finish(code: number) {
     clearTimeout(watchdog);
     const failed = code !== 0 || results.some((r) => !r.ok) || pages.some((p) => p.errors.length);
     for (const p of pages) {
-        if (!p.closed) writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
+        writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
         // the game's canvas (the HUD is DOM, not in it)
-        if (failed && !p.closed) await picture(p, true).then((r) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(r.png!, 'base64'))).catch((e) => log(`${p.name}: no picture (${(e as Error).message})`));
+        if (failed && !p.closed && p.page) await picture(p, true).then((r) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(r.png!, 'base64'))).catch((e) => log(`${p.name}: no picture (${(e as Error).message})`));
     }
     for (const w of writeLog) { try { w(); } catch { /* best effort */ } }
     if (!argv.includes('--keep')) { for (const b of browsers) await b.close().catch(() => {}); stopAll(); }
@@ -490,31 +527,14 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => finish(1
 try {
     for (const k of ['tree', 'lamp', 'wall'] as const) if (!runs[k]) throw new Error(`browser-targets found no clear run at a ${k} in tile +0_+0`);
     await serve();
-    const { chromium } = await import('playwright-core');
-    // one browser per player, like two people's computers: a second page in the same headless
-    // browser gets no animation frames while the first one draws
-    const launch = async () => {
-        const b = await chromium.launch({
-            headless: !argv.includes('--headed'),
-            executablePath: opt('--chromium'),
-            // no GPU on CI runners: software WebGL, the same locally so the runs compare
-            args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-        });
-        browsers.push(b);
-        return b;
-    };
     // the load check as most players see it (a desktop browser); then, in pages with a touch
-    // screen (the lighter renderer, see newPage), everything that walks and plays
+    // screen (the lighter renderer, see P), everything that walks and plays
     if (want('load')) {
-        const own = await launch();
-        const d = await newPage(own, 'desktop', false); pages.push(d);
+        const d = player('desktop', false); pages.push(d);
         await checkLoad(d, runs.tree!);
-        // closing just the page waits a long time for the busy renderer; the browser goes at once
-        writeFileSync(join(OUT, `${d.name}-console.log`), d.console.join('\n') + '\n');
-        d.closed = true;
-        await own.close();
+        await close(d);
     }
-    const a = await newPage(await launch(), 'ann', true); pages.push(a);
+    const a = player('ann', true); pages.push(a);
     if (PROFILE) await profile(a, true);
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, true);
     if (PROFILE) await profile(a, false);
@@ -522,7 +542,7 @@ try {
     if (want('players') || want('props') || want('cars')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await enter(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
-        const b = await newPage(await launch(), 'bo', true); pages.push(b);
+        const b = player('bo', true); pages.push(b);
         if (want('players')) await checkPlayers(a, b);
         else await enterAlone(b, a, runs.wall!.from, runs.wall!.yaw);
         if (want('props')) await checkProps(a, b);
