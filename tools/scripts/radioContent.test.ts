@@ -28,10 +28,11 @@ test('clip lines: key | text, comments, variants', () => {
     assert.deepEqual([...m], [['sky.fog', ['Dimma!', 'Dimmigt.']], ['ident.01', ['Möckeln FM!']]]);
 });
 
-test('a station needs every live-talk clip, its links, and intros and outros for made songs', () => {
+test('a station needs every live-talk clip, its links, and intros and outros for planned songs', () => {
     const songs = [
         { id: 's-01', title: 'Låt', artist: 'Bandet', station: 's', status: 'made', tags: [], file: '' },
         { id: 's-02', title: 'Inte än', artist: 'X', station: 's', status: 'todo', tags: [], file: '' },
+        { id: 's-03', title: 'Kanske', artist: 'Y', station: 's', status: 'idea', tags: [], file: '' },
     ];
     const clips = stationClips({
         phrases: 'sky.fog | Dimma över sjön.\nsky.fog | Tät dimma.\n',
@@ -47,7 +48,8 @@ test('a station needs every live-talk clip, its links, and intros and outros for
     assert.equal(byKey.has('other.01'), false);
     assert.equal(byKey.get('song.s-01.intro'), 'Här är Bandet med Låt!');
     assert.equal(byKey.get('song.s-01.outro~2'), 'Låt!');
-    assert.equal([...byKey.keys()].some((k) => k.startsWith('song.s-02')), false);
+    assert.equal(byKey.get('song.s-02.intro'), 'Här är X med Inte än!');
+    assert.equal([...byKey.keys()].some((k) => k.startsWith('song.s-03')), false);
     assert.equal(new Set(clips.map((c) => c.key)).size, clips.length, 'unique keys');
     assert.ok(clips.length >= allTalkPhrases().length + 2);
 });

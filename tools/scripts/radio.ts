@@ -230,7 +230,7 @@ function add() {
         md = new RegExp(`^${k}:.*$`, 'm').test(md) ? md.replace(new RegExp(`^${k}:.*$`, 'm'), `${k}: ${v}`) : md.replace(/^status:.*$/m, (l) => `${l}\n${k}: ${v}`);
     }
     writeFileSync(song.file, md);
-    console.log(`${song.title} (${song.artist}) → ${to}; ${dur} s, status: made.\nNext: pnpm radio say --station ${song.station} (its intro and outro), pnpm radio upload, pnpm radio manifest, and commit.`);
+    console.log(`${song.title} (${song.artist}) → ${to}; ${dur} s, status: made.\nNext: pnpm radio upload, pnpm radio manifest, and commit (its DJ intro and outro are voiced already; pnpm radio status shows any missing).`);
 }
 
 /** town/radio/manifest.json: the stations, every rendered clip and its length, the songs that are made, the ads. */
