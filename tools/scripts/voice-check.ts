@@ -4,9 +4,14 @@
 // Web Audio level of A's voice, the distance gain, and the resulting output level.
 //
 //   pnpm server & pnpm dev          (this checkout's ports, .worktree.json)
-//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep]
+//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--webkit [--touch]]
 //
-// Needs Chrome (or Edge); talks to it over the DevTools protocol, no extra packages.
+// Needs Chrome (or Edge, or Chrome for Testing); talks to it over the DevTools protocol.
+// --webkit: B (the listener, and the push-to-talk sender later) is Playwright's WebKit instead
+// of a second Chrome, the closest thing to Safari on an iPad without one (install it once with
+// `pnpm exec playwright-core install webkit`). --touch gives that page a touch screen. WebKit's
+// fake microphone is its own test tone, and desktop WebKit doesn't hold an AudioContext back
+// until a touch the way iOS does, so the iPad's autoplay rules are not reproduced here.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,7 +58,24 @@ function toneWav(): string {
 }
 const TONE = toneWav();
 
-type Browser = { proc: ChildProcess; call: (expr: string) => Promise<unknown>; cdp: (method: string, params: object) => Promise<unknown>; close: () => void; dir: string };
+type Browser = { proc: ChildProcess | null; call: (expr: string) => Promise<unknown>; cdp: (method: string, params: object) => Promise<unknown>; nav: (url: string) => Promise<unknown>; close: () => void; dir: string };
+
+/** Playwright's WebKit as a Browser (call and nav only: no DevTools protocol). */
+async function launchWebkit(name: string): Promise<Browser> {
+    const { webkit } = await import('playwright-core');
+    const browser = await webkit.launch({ headless: true });
+    const touch = argv.includes('--touch');
+    const ctx = await browser.newContext({ permissions: ['microphone'], viewport: { width: 800, height: 600 }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => console.log(`${name}: page error: ${e}`));
+    return {
+        proc: null, dir: '',
+        call: (expr) => page.evaluate(expr),
+        cdp: () => Promise.reject(new Error(`${name}: no DevTools protocol in WebKit`)),
+        nav: (url) => page.goto(url),
+        close: () => { browser.close().catch(() => {}); },
+    };
+}
 
 async function launch(name: string, port: number, fakeUi = true): Promise<Browser> {
     const dir = mkdtempSync(join(tmpdir(), `voice-check-${name}-`));
@@ -83,7 +105,7 @@ async function launch(name: string, port: number, fakeUi = true): Promise<Browse
         return m.result?.result?.value;
     };
     await send('Emulation.setFocusEmulationEnabled', { enabled: true }); // headless pages are never focused, which stalls getUserMedia
-    return { proc, dir, call, cdp: send, close: () => { try { ws.send(JSON.stringify({ id: next++, method: 'Browser.close', params: {} })); } catch { /* gone */ } } };
+    return { proc, dir, call, cdp: send, nav: (url) => send('Page.navigate', { url }), close: () => { try { ws.send(JSON.stringify({ id: next++, method: 'Browser.close', params: {} })); } catch { /* gone */ } } };
 }
 
 async function joinForm(b: Browser, name: string) {
@@ -92,7 +114,7 @@ async function joinForm(b: Browser, name: string) {
 }
 
 async function joinGame(b: Browser, name: string, x: number, z: number) {
-    await b.cdp('Page.navigate', { url: `${CLIENT}/?pos=${x},${z},0&deer=calm` });
+    await b.nav(`${CLIENT}/?pos=${x},${z},0&deer=calm`);
     await joinForm(b, name);
     // a saved figure (any: it is sanitized), so the figure creator doesn't open first
     await b.call(`localStorage.setItem('elmhood:look', '{}'), location.reload(), true`);
@@ -131,6 +153,7 @@ async function cleanup() {
     for (const b of browsers.splice(0)) {
         b.close();
         await sleep(1000);
+        if (!b.proc) continue; // Playwright closes its own
         if (process.platform === 'win32') { try { execFileSync('taskkill', ['/PID', String(b.proc.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ } }
         else b.proc.kill();
         await sleep(500);
@@ -142,15 +165,18 @@ async function cleanup() {
 const watchdog = setTimeout(() => { console.error('voice-check: timed out'); cleanup().then(() => process.exit(2)); }, 600000);
 try {
     const A = await launch('ann', 9311); browsers.push(A);
-    const B = await launch('bo', 9312); browsers.push(B);
+    const B = argv.includes('--webkit') ? await launchWebkit('bo') : await launch('bo', 9312); browsers.push(B);
     await joinGame(A, 'ann', 74, -60);
     await joinGame(B, 'bo', 76, -60);
     await A.call(`window.__voice.toggleOpenMic(), true`);
-    console.log(`client ${CLIENT}; A (ann) open mic with the fake device; B (bo) listens at x=76`);
+    console.log(`client ${CLIENT}; A (ann) open mic with the fake device; B (bo, ${argv.includes('--webkit') ? 'WebKit' : 'Chrome'}) listens at x=76`);
     let call: Record<string, unknown> = {};
     for (let i = 0; i < 60; i++) { await sleep(500); call = (await B.call(probe(500))) as Record<string, unknown>; if (call.state === 'connected' && (call.bytes as number) > 0) break; }
     console.log(`call: ${JSON.stringify(call)}`);
-    if (call.state !== 'connected') throw new Error('no call between A and B');
+    if (call.state !== 'connected') {
+        const hud = 'JSON.stringify({ me: window.__voice.me.position, hud: window.__voice.hud, calls: [...window.__voice.peers.values()].map((p) => p.pc.connectionState) })';
+        throw new Error(`no call between A and B\nA: ${await A.call(hud)}\nB: ${await B.call(hud)}`);
+    }
     console.log(`B audio context: ${await B.call('window.__voice.listener.context.state')}`);
     // B faces north (-z) and A stands 2 m west: A's voice must sit on B's left (listener-local x < 0),
     // in front/behind ~0; the HRTF panner turns that into the left/right ear difference
