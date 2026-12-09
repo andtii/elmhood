@@ -106,8 +106,6 @@ jobs:
       # the headless shell is all the check uses; --with-deps: its system libraries
       - run: pnpm exec playwright-core install --with-deps --only-shell chromium
       - run: pnpm check:browser
-        env:
-          BROWSER_CHECK_PROFILE: 1
       - name: Upload screenshots and console logs
         if: failure()
         uses: actions/upload-artifact@v4
