@@ -2,9 +2,11 @@
 # Refuse to push changes outside this branch's lane (see AGENTS.md).
 # Install once per clone: git config core.hooksPath tools/scripts/hooks (pnpm wt new does it).
 #
-# Pushes that only update the claims branch (pnpm claim / pnpm wt) are not lane work: skip them.
+# Pushes that only update the claims branch (pnpm claim / pnpm wt) or only delete branches (a
+# merged lane branch, pushed with `git push origin --delete <branch>`) are not lane work: skip them.
 only_claims=yes
-while read -r _local_ref _local_sha remote_ref _remote_sha; do
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac   # all zeros: a deletion
   [ "$remote_ref" = "refs/heads/claims" ] || only_claims=no
 done
 [ "$only_claims" = yes ] && exit 0
