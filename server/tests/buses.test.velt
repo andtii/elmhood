@@ -1,0 +1,75 @@
+// The live bus feeds without the network: GTFS-RT protocol buffers decoded by hand (buses.velt).
+// Fixtures: tiny FeedMessages encoded with the field numbers of gtfs-realtime.proto.
+import { hexDecode } from "velt/encoding";
+import { decodeVehicles, decodeUpdates, mergeVehicles, Pb } from "../src/buses";
+
+// VehiclePositions: T1 near the station, T9 in Växjö (unknown trip), T2 far away but a town trip.
+const VP = "0a0b0a03322e301890e0e0c906124e0a02653122480a1c0a025431120830373a31303a30301a0832303236313230392a02523112140d6e34624215d93d62411d0000b9422d0000084128f4e0e0c906420c0a056275732d3112036c626c124e0a02653222480a1c0a025439120830373a30303a30301a0832303236313230392a02523912140d1984634215aaf16c411d000000002d0000084128f4e0e0c906420c0a056275732d3912036c626c124e0a02653322480a1c0a025432120830363a35303a30301a0832303236313230392a02523212140dcdcc624215666666411d000020412d0000084128eae0e0c906420c0a056275732d3212036c626c";
+// TripUpdates: T1 (+120 s at a Växjö stop, then +180 s and a time at town stop S1), T2 (only -60 s
+// at an earlier stop), T3 (canceled, trip delay 30 s), T9 (not a town trip).
+const TU = "0a0b0a03322e301890e0e0c90612480a0275311a420a1c0a025431120830373a31303a30301a0832303236313230392a025231120f0801120808781090e0e0c90622015812110805120908b40110d4fde0c90622025331123a0a0275321a340a1c0a025432120830363a35303a30301a0832303236313230392a025232121408011a0d08c4ffffffffffffffff01100022015912280a0275331a220a1e0a025433120830383a30303a30301a08323032363132303920032a025233281e12330a0275341a2d0a1c0a025439120830383a30303a30301a0832303236313230392a025239120d0801120508e707100022025331";
+
+function known(): Set<string> {
+  const s = new Set<string>();
+  s.add("T1");
+  s.add("T2");
+  s.add("T3");
+  return s;
+}
+
+function near(a: number, b: number, eps: number): bool {
+  return Math.abs(a - b) < eps;
+}
+
+export function test_vehicles() {
+  const vs = decodeVehicles(hexDecode(VP), known());
+  assertEq(vs.length as i64, 2);
+  const a = vs[0];
+  assertEq(a.trip, "T1");
+  assertEq(a.route, "R1");
+  assertEq(a.start, "07:10:00");
+  assertEq(a.date, "20261209");
+  assertEq(a.vehicle, "bus-1");
+  assert(near(a.lat, 56.5512, 0.00001));
+  assert(near(a.lon, 14.1401, 0.00001));
+  assert(near(a.bearing, 92.5, 0.001));
+  assert(near(a.speed, 8.5, 0.001));
+  assertEq(a.t, 1765290100000);
+  assertEq(vs[1].trip, "T2");             // far away, but one of the town's trips
+}
+
+export function test_updates() {
+  const stops = new Set<string>();
+  stops.add("S1");
+  const us = decodeUpdates(hexDecode(TU), known(), stops);
+  assertEq(us.length as i64, 3);
+  assertEq(us[0].trip, "T1");
+  assertEq(us[0].stop, "S1");
+  assertEq(us[0].time, 1765293780000);
+  assertEq(us[0].delay, 180);
+  assertEq(us[1].trip, "T2");
+  assertEq(us[1].stop, "");
+  assertEq(us[1].delay, -60);
+  assertEq(us[2].trip, "T3");
+  assertEq(us[2].canceled, true);
+  assertEq(us[2].delay, 30);
+}
+
+export function test_truncated_input_is_safe() {
+  const b = hexDecode(VP);
+  const cut = b.slice(0, (b.length as i64) - 7);
+  const vs = decodeVehicles(cut, known());
+  assert((vs.length as i64) <= 2);
+  const p = new Pb([255, 255], 0, 2);
+  p.varint();
+  assertEq(p.bad, true);
+}
+
+export function test_merge_keeps_recent() {
+  const old = decodeVehicles(hexDecode(VP), known());
+  const now = 1765290100000 + 60000;
+  const merged = mergeVehicles(old, [old[0]], now);
+  assertEq(merged.length as i64, 2);        // T2 kept: seen a minute ago
+  const later = mergeVehicles(old, [old[0]], now + 3600000);
+  assertEq(later.length as i64, 1);
+}

@@ -101,3 +101,5 @@ export type { TrainCall, TrainBoard, TrainKind } from "../../packages/protocol/s
 
 // Aircraft (GET /planes), compiled from the TypeScript protocol package like the trains.
 export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
+// Buses (GET /buses): live positions and delays, types from the TypeScript protocol package.
+export type { BusVehicle, BusUpdate, BusLive } from "../../packages/protocol/src/buses";

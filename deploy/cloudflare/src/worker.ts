@@ -1,6 +1,6 @@
 // elmhood.com on Cloudflare: one Worker.
 //   - Static assets (the built client, apps/client/dist) are served by Cloudflare directly.
-//   - /ws, /trains, /planes and /health go to the game server: the Velt binary in a Cloudflare Container,
+//   - /ws, /trains, /planes, /buses and /health go to the game server: the Velt binary in a Cloudflare Container,
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 import { DurableObject } from 'cloudflare:workers';
 
@@ -9,12 +9,14 @@ interface Env {
     ASSETS: Fetcher;
     /** optional secret: `wrangler secret put TRAFIKVERKET_API_KEY` (live train timetable) */
     TRAFIKVERKET_API_KEY?: string;
+    /** optional secret: `wrangler secret put TRAFIKLAB_RT_KEY` (live bus positions, GTFS Regional Realtime) */
+    TRAFIKLAB_RT_KEY?: string;
     /** id of the deployed game-server build (`wrangler deploy --var SERVER_BUILD:…`, see build.sh) */
     SERVER_BUILD?: string;
 }
 
 const PORT = 8080;
-const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/health']);
+const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/health']);
 
 export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
@@ -41,7 +43,7 @@ export class GameServer extends DurableObject<Env> {
         // the deployed server build or the secret changed since. Without this a deploy that
         // changes the server never reaches players while anyone stays connected. Only a SHA-256
         // fingerprint is stored, never the key.
-        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}`);
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -50,7 +52,8 @@ export class GameServer extends DurableObject<Env> {
             await this.ctx.storage.put('keyFingerprint', fp);
             const env: Record<string, string> = {};
             if (this.env.TRAFIKVERKET_API_KEY) env.TRAFIKVERKET_API_KEY = this.env.TRAFIKVERKET_API_KEY;
-            // lite: 1/16 vCPU, 256 MiB (raise to 'basic' for more players); internet: Trafikverket API
+            if (this.env.TRAFIKLAB_RT_KEY) env.TRAFIKLAB_RT_KEY = this.env.TRAFIKLAB_RT_KEY;
+            // lite: 1/16 vCPU, 256 MiB (raise to 'basic' for more players); internet: Trafikverket and Trafiklab APIs
             c.start({ image: c.images.base, instance: 'lite', enableInternet: true, env });
         }
         // sleep when nobody is connected for a while (billing stops while asleep)

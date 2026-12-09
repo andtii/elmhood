@@ -12,6 +12,9 @@ import { RemotePlayers } from './net/RemotePlayers.tsx';
 import { Trains } from './trains/Trains.tsx';
 import { Planes } from './planes/Planes.tsx';
 import { TrainBoard } from './trains/TrainBoard.tsx';
+import { Buses } from './buses/Buses.tsx';
+import { BusStops } from './buses/BusStops.tsx';
+import { BusBoard } from './buses/BusBoard.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
@@ -79,10 +82,11 @@ const Hud = component(() => () => (
             {hud.connected ? `${hud.players} online` : 'offline'} · tile {hud.tile} · {hud.pos} · {hud.fps} fps
             <button class="reset" title="Forget the saved position and go back to the town centre" onClick={() => resetPosition()}>↺ Town centre</button>
         </div>
-        {!TOUCH && !hud.locked && <div class="help">Click to steer with the mouse · Enter go to address · W walk · A/D turn · S turn round · Shift run · Space jump · V camera · E emotes · R pick up / throw · F fly (Space/C up/down) · Q hold to talk · Esc release mouse</div>}
+        {!TOUCH && !hud.locked && <div class="help">Click to steer with the mouse · Enter go to address · W walk · A/D turn · S turn round · Shift run · Space jump · V camera · E emotes · R pick up / throw · F fly (Space/C up/down) · Q hold to talk · T trains · B buses · Esc release mouse</div>}
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
         <TrainBoard />
+        <BusBoard />
         <Lekar />
         <FigureButton />
         <EmoteWheel />
@@ -115,6 +119,8 @@ export const App = component((ctx) => {
                     <Commuters />
                     <Trains />
                     <Planes />
+                    <Buses />
+                    <BusStops />
                     <Cars />
                     <PlatformSign />
                     <Deer />

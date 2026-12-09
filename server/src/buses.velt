@@ -1,0 +1,474 @@
+// Live buses near Älmhult, published to clients as JSON on GET /buses (see
+// packages/protocol/src/buses.ts). The timetable itself is town/buses.json, which every client
+// reads; this only adds where the buses really are and how late they run.
+//
+// Data: Trafiklab's GTFS Regional realtime feeds for Länstrafiken Kronoberg ("krono"),
+// VehiclePositions.pb (GPS) and TripUpdates.pb (delay predictions), protocol buffers decoded here
+// by hand (only the fields we use). They need a free "GTFS Regional Realtime" key from
+// https://developer.trafiklab.se: set TRAFIKLAB_RT_KEY in the environment, or put the line
+// `TRAFIKLAB_RT_KEY=...` in server/.env (git-ignored). Without a key the reply says
+// source "timetable" and clients drive the buses on schedule.
+//
+// Quota: a Bronze key allows 30 000 calls a month. We poll VehiclePositions every POLL_MS and
+// TripUpdates every second time, only while someone asked for /buses in the last IDLE_MS and not
+// at night (when no buses run): at most ~0.75 calls a minute.
+import { readFile, exists } from "velt/fs";
+import { delay } from "velt/time";
+import { utf8DecodeLossy } from "velt/encoding";
+import { BusVehicle, BusUpdate, BusLive } from "./protocol";
+
+const OPERATOR = "krono";
+const RT = "https://opendata.samtrafiken.se/gtfs-rt";
+const POLL_MS: number = 120000;
+const IDLE_MS: number = 300000;
+const KEEP_MS: number = 600000;      // a vehicle not seen for this long is dropped
+
+// Around the town (tile area of town/grid.json plus ~600 m), in WGS84 degrees.
+const LAT_MIN: number = 56.516;
+const LAT_MAX: number = 56.587;
+const LON_MIN: number = 14.094;
+const LON_MAX: number = 14.181;
+
+/** Trip and stop ids of town/buses.json (only the fields we read). */
+type TownStop = { id: string };
+type TownTrip = { id: string };
+type TownBuses = { stops: TownStop[]; trips: TownTrip[] };
+
+let trips: Set<string> = new Set<string>();
+let stops: Set<string> = new Set<string>();
+let live: BusLive = { source: "timetable", now: 0, updated: 0, note: "starting", vehicles: [], updates: [] };
+let lastAsked: number = 0;
+
+/** The reply to GET /buses, stamped with the server clock. Wakes the poller up. */
+export function currentLive(): BusLive {
+  const now = Date.now();
+  lastAsked = now;
+  const b = live.clone();
+  b.now = now;
+  return b;
+}
+
+// ---------- protocol buffers ----------
+
+/** A reader over `buf[pos..end)`. Malformed input sets `bad` and stops; nothing throws. */
+export class Pb {
+  buf: u8[];
+  pos: i64;
+  end: i64;
+  bad: bool;
+
+  constructor(buf: u8[], pos: i64, end: i64) {
+    this.buf = buf;
+    this.pos = pos;
+    this.end = end;
+    this.bad = false;
+  }
+
+  more(): bool {
+    return !this.bad && this.pos < this.end;
+  }
+
+  varint(): i64 {
+    let r: i64 = 0;
+    let shift: i64 = 0;
+    while (this.pos < this.end) {
+      const b = this.buf[this.pos] as i64;
+      this.pos += 1;
+      if (shift < 63) {
+        r = r | ((b & 127) << shift);
+      }
+      if ((b & 128) == 0) {
+        return r;
+      }
+      shift += 7;
+    }
+    this.fail();
+    return 0;
+  }
+
+  fail() {
+    this.bad = true;
+    this.pos = this.end;
+  }
+
+  /** A length-delimited field as a reader of its own. */
+  sub(): Pb {
+    const n = this.varint();
+    if (n < 0 || this.pos + n > this.end) {
+      this.fail();
+      return new Pb(this.buf, this.end, this.end);
+    }
+    const p = new Pb(this.buf, this.pos, this.pos + n);
+    this.pos += n;
+    return p;
+  }
+
+  str(): string {
+    const p = this.sub();
+    if (p.end <= p.pos) {
+      return "";
+    }
+    return utf8DecodeLossy(this.buf.slice(p.pos, p.end));
+  }
+
+  /** fixed32 as an IEEE float. */
+  float32(): number {
+    if (this.pos + 4 > this.end) {
+      this.fail();
+      return 0;
+    }
+    const b0 = this.buf[this.pos] as i64;
+    const b1 = this.buf[this.pos + 1] as i64;
+    const b2 = this.buf[this.pos + 2] as i64;
+    const b3 = this.buf[this.pos + 3] as i64;
+    this.pos += 4;
+    const bits = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+    const sign: number = ((bits >> 31) & 1) == 1 ? -1 : 1;
+    const exp = (bits >> 23) & 255;
+    const man = bits & 8388607;
+    if (exp == 0) {
+      return sign * (man as number) * Math.pow(2, -149);
+    }
+    if (exp == 255) {
+      return 0;
+    }
+    return sign * (1 + (man as number) / 8388608) * Math.pow(2, (exp - 127) as number);
+  }
+
+  /** Skips a field of wire type `wt`. */
+  skip(wt: i64) {
+    if (wt == 0) {
+      this.varint();
+    } else if (wt == 1) {
+      this.pos += 8;
+    } else if (wt == 2) {
+      this.sub();
+    } else if (wt == 5) {
+      this.pos += 4;
+    } else {
+      this.fail();
+    }
+    if (this.pos > this.end) {
+      this.fail();
+    }
+  }
+}
+
+/** A zigzag-free int32 varint as signed (negative values arrive as 64-bit two's complement). */
+function int32(v: i64): number {
+  const w = v & 4294967295;
+  return (w >= 2147483648 ? w - 4294967296 : w) as number;
+}
+
+/** GTFS-RT TripDescriptor (the fields we use). */
+export type RtTrip = { trip: string; route: string; start: string; date: string; canceled: bool };
+
+function readTrip(p: Pb): RtTrip {
+  const t: RtTrip = { trip: "", route: "", start: "", date: "", canceled: false };
+  while (p.more()) {
+    const key = p.varint();
+    const f = key >> 3;
+    const wt = key & 7;
+    if (f == 1 && wt == 2) {
+      t.trip = p.str();
+    } else if (f == 2 && wt == 2) {
+      t.start = p.str();
+    } else if (f == 3 && wt == 2) {
+      t.date = p.str();
+    } else if (f == 4 && wt == 0) {
+      t.canceled = p.varint() == 3;    // schedule_relationship CANCELED
+    } else if (f == 5 && wt == 2) {
+      t.route = p.str();
+    } else {
+      p.skip(wt);
+    }
+  }
+  return t;
+}
+
+/** FeedMessage -> its entities' payloads: (field number, reader) for vehicle (4) / trip_update (3). */
+function entities(buf: u8[], want: i64): Pb[] {
+  const out: Pb[] = [];
+  const msg = new Pb(buf, 0, buf.length as i64);
+  while (msg.more()) {
+    const key = msg.varint();
+    if (key >> 3 == 2 && (key & 7) == 2) {
+      const ent = msg.sub();
+      while (ent.more()) {
+        const k = ent.varint();
+        if (k >> 3 == want && (k & 7) == 2) {
+          out.push(ent.sub());
+        } else {
+          ent.skip(k & 7);
+        }
+      }
+    } else {
+      msg.skip(key & 7);
+    }
+  }
+  return out;
+}
+
+/** VehiclePositions.pb -> the buses near the town or on one of its trips. */
+export function decodeVehicles(buf: u8[], known: Set<string>): BusVehicle[] {
+  const out: BusVehicle[] = [];
+  for (const p of entities(buf, 4)) {
+    const v: BusVehicle = { trip: "", route: "", start: "", date: "", vehicle: "", lat: 0, lon: 0, bearing: -1, speed: -1, t: 0 };
+    while (p.more()) {
+      const key = p.varint();
+      const f = key >> 3;
+      const wt = key & 7;
+      if (f == 1 && wt == 2) {
+        const t = readTrip(p.sub());
+        v.trip = t.trip;
+        v.route = t.route;
+        v.start = t.start;
+        v.date = t.date;
+      } else if (f == 2 && wt == 2) {
+        const pos = p.sub();
+        while (pos.more()) {
+          const k = pos.varint();
+          const g = k >> 3;
+          if (g == 1 && (k & 7) == 5) {
+            v.lat = pos.float32();
+          } else if (g == 2 && (k & 7) == 5) {
+            v.lon = pos.float32();
+          } else if (g == 3 && (k & 7) == 5) {
+            v.bearing = pos.float32();
+          } else if (g == 5 && (k & 7) == 5) {
+            v.speed = pos.float32();
+          } else {
+            pos.skip(k & 7);
+          }
+        }
+      } else if (f == 5 && wt == 0) {
+        v.t = (p.varint() as number) * 1000;
+      } else if (f == 8 && wt == 2) {
+        const d = p.sub();
+        while (d.more()) {
+          const k = d.varint();
+          if (k >> 3 == 1 && (k & 7) == 2) {
+            v.vehicle = d.str();
+          } else {
+            d.skip(k & 7);
+          }
+        }
+      } else {
+        p.skip(wt);
+      }
+    }
+    if (p.bad || v.lat == 0) {
+      continue;
+    }
+    const near = v.lat >= LAT_MIN && v.lat <= LAT_MAX && v.lon >= LON_MIN && v.lon <= LON_MAX;
+    if (near || known.has(v.trip)) {
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+/** StopTimeEvent: (delay s or none, time epoch s or 0). */
+type Ev = { has: bool; delay: number; time: number };
+
+function readEvent(p: Pb): Ev {
+  const e: Ev = { has: false, delay: 0, time: 0 };
+  while (p.more()) {
+    const k = p.varint();
+    if (k >> 3 == 1 && (k & 7) == 0) {
+      e.delay = int32(p.varint());
+      e.has = true;
+    } else if (k >> 3 == 2 && (k & 7) == 0) {
+      e.time = p.varint() as number;
+    } else {
+      p.skip(k & 7);
+    }
+  }
+  return e;
+}
+
+/** TripUpdates.pb -> for each trip of the town: the prediction at its first stop in town. */
+export function decodeUpdates(buf: u8[], known: Set<string>, townStops: Set<string>): BusUpdate[] {
+  const out: BusUpdate[] = [];
+  for (const p of entities(buf, 3)) {
+    let trip: RtTrip = { trip: "", route: "", start: "", date: "", canceled: false };
+    let found = false;
+    const u: BusUpdate = { trip: "", stop: "", time: 0, delay: 0, canceled: false };
+    let lastDelay: number = 0;
+    let tripDelay: number = 0;
+    let hasTripDelay = false;
+    while (p.more()) {
+      const key = p.varint();
+      const f = key >> 3;
+      const wt = key & 7;
+      if (f == 1 && wt == 2) {
+        trip = readTrip(p.sub());
+        if (!known.has(trip.trip)) {
+          break;
+        }
+      } else if (f == 2 && wt == 2 && !found) {
+        const s = p.sub();
+        let stop = "";
+        let arr: Ev = { has: false, delay: 0, time: 0 };
+        let dep: Ev = { has: false, delay: 0, time: 0 };
+        while (s.more()) {
+          const k = s.varint();
+          const g = k >> 3;
+          if (g == 4 && (k & 7) == 2) {
+            stop = s.str();
+          } else if (g == 2 && (k & 7) == 2) {
+            arr = readEvent(s.sub());
+          } else if (g == 3 && (k & 7) == 2) {
+            dep = readEvent(s.sub());
+          } else {
+            s.skip(k & 7);
+          }
+        }
+        const e = arr.has || arr.time > 0 ? arr : dep;
+        if (e.has) {
+          lastDelay = e.delay;
+        }
+        if (townStops.has(stop)) {
+          found = true;
+          u.stop = stop;
+          u.time = e.time * 1000;
+          u.delay = e.has ? e.delay : lastDelay;
+        }
+      } else if (f == 5 && wt == 0) {
+        tripDelay = int32(p.varint());
+        hasTripDelay = true;
+      } else {
+        p.skip(wt);
+      }
+    }
+    if (p.bad || !known.has(trip.trip)) {
+      continue;
+    }
+    u.trip = trip.trip;
+    u.canceled = trip.canceled;
+    if (!found) {
+      u.delay = hasTripDelay ? tripDelay : lastDelay;
+    }
+    out.push(u);
+  }
+  return out;
+}
+
+// ---------- polling ----------
+
+async function apiKey(): Promise<string> {
+  const env = process.env.TRAFIKLAB_RT_KEY;
+  if (env != null && env.trim() != "") {
+    return env.trim();
+  }
+  for (const path of [".env", "server/.env"]) {
+    if (await exists(path)) {
+      try {
+        const text = await readFile(path);
+        for (const line of text.split("\n")) {
+          const l = line.trim();
+          if (l.startsWith("TRAFIKLAB_RT_KEY=")) {
+            return l.slice(17).trim().replaceAll("\"", "");
+          }
+        }
+      } catch (e) {
+        continue;
+      }
+    }
+  }
+  return "";
+}
+
+async function loadTown(dir: string) {
+  const path = `${dir}/buses.json`;
+  if (dir == "" || !(await exists(path))) {
+    console.log(`buses: no ${path}: only buses inside the town box are passed on`);
+    return;
+  }
+  try {
+    const t = JSON.parse<TownBuses>(await readFile(path));
+    const ts = new Set<string>();
+    for (const x of t.trips) {
+      ts.add(x.id);
+    }
+    const ss = new Set<string>();
+    for (const x of t.stops) {
+      ss.add(x.id);
+    }
+    trips = ts;
+    stops = ss;
+    console.log(`buses: ${ts.size} trips, ${ss.size} stops from ${path}`);
+  } catch (e) {
+    console.log(`buses: could not read ${path}: ${e.message}`);
+  }
+}
+
+async function getFeed(key: string, name: string): Promise<u8[]> {
+  const res = await fetch(`${RT}/${OPERATOR}/${name}.pb?key=${key}`, { headers: { "accept-encoding": "gzip" } });
+  if (!res.ok) {
+    throw new Error(`Trafiklab ${name} HTTP ${res.status}`);
+  }
+  const b = await res.bytes();
+  const out: u8[] = [];
+  for (let i: i64 = 0; i < b.length as i64; i++) {
+    out.push(b[i] as u8);
+  }
+  return out;
+}
+
+/** Hours (UTC) with buses in Älmhult: about 05:00-24:00 Swedish time. */
+function serviceHours(now: number): bool {
+  const h = new Date(now).getUTCHours();
+  return h >= 3 && h != 23;
+}
+
+/** Merges fresh vehicles into the kept list (a bus missing from one poll stays for KEEP_MS). */
+export function mergeVehicles(old: BusVehicle[], fresh: BusVehicle[], now: number): BusVehicle[] {
+  const out: BusVehicle[] = [];
+  const seen = new Set<string>();
+  for (const v of fresh) {
+    out.push(v);
+    seen.add(`${v.vehicle}|${v.trip}`);
+  }
+  for (const v of old) {
+    if (!seen.has(`${v.vehicle}|${v.trip}`) && now - v.t < KEEP_MS) {
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+/** Polls the realtime feeds while someone is looking, forever. `town`: the town/ directory. */
+export async function busLoop(town: string) {
+  await loadTown(town);
+  const key = await apiKey();
+  if (key == "") {
+    console.log("buses: no TRAFIKLAB_RT_KEY: buses run on the timetable only");
+    live = { source: "timetable", now: 0, updated: Date.now(), note: "timetable only: no TRAFIKLAB_RT_KEY set on the server", vehicles: [], updates: [] };
+    return;
+  }
+  console.log("buses: live positions from Trafiklab GTFS Regional (krono)");
+  let round: i64 = 0;
+  let due: number = 0;
+  while (true) {
+    const now = Date.now();
+    if (now >= due && now - lastAsked < IDLE_MS && serviceHours(now)) {
+      due = now + POLL_MS;
+      try {
+        const vs = decodeVehicles(await getFeed(key, "VehiclePositions"), trips);
+        let ups = live.updates;
+        if (round % 2 == 0) {
+          ups = decodeUpdates(await getFeed(key, "TripUpdates"), trips, stops);
+        }
+        round += 1;
+        live = { source: "live", now, updated: now, note: "Trafiklab GTFS Regional realtime (Länstrafiken Kronoberg)", vehicles: mergeVehicles(live.vehicles, vs, now), updates: ups };
+      } catch (e) {
+        console.log(`buses: realtime failed: ${e.message}`);
+        if (now - live.updated > KEEP_MS) {
+          live = { source: "timetable", now, updated: now, note: `timetable only: Trafiklab failed (${e.message})`, vehicles: [], updates: [] };
+        }
+      }
+    }
+    await delay(5000);
+  }
+}
