@@ -495,9 +495,11 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | `GET /weather`: SMHI's forecast, one cache for everyone (pure, tested) | `packages/protocol/src/weather.ts`; answered by the Worker's Durable Object (`WORKER_PATHS`) and a Vite middleware |
 | The player, the panel (zone D), the now-playing banner (zone B), Y | `apps/client/src/radio/` (`store.ts`, `player.ts`, `Radio.tsx`, `radio.css`) |
 | Serving `/radio/`: copied into the build, served from `town/radio` (songs from `data/radio/songs`) in dev | `radioFiles()` in `apps/client/vite.config.ts` |
+| Songs on elmhood.com: the R2 bucket `elmhood-radio` (binding `RADIO`), answered by the Worker at `/radio/songs/*` | `deploy/cloudflare/src/worker.ts` (`SONGS_ROUTE`), made once by `deploy/cloudflare/set-up-radio.sh`, filled by `pnpm radio upload` |
 
 - Like trains, the radio is not a network thing: every client computes what each station plays from the manifest and the server clock (`serverNow()`), so everyone tuned to a station hears the same thing at the same moment. A station's hour depends only on the hour and the manifest.
 - The radio is off until the player picks a station (Y, or the menu's Radio). Y goes to the next station, then off. The choice and the volume are kept in localStorage (`elmhood:radio`). `?radio=off` hides it.
+- A new song: `pnpm radio add <file> --song <id>` (mp3 at the radio's loudness, its length into the song's `.md`), `pnpm radio say --station <id>` (its intro and outro), `pnpm radio upload` (to R2: `wrangler login` needed), `pnpm radio manifest`, commit. The audio itself is never committed.
 - After changing anything in `town/radio/` that is voiced: `pnpm radio say --station <id>` (needs `ELEVENLABS_API_KEY`; costs characters, asks above 1 500), then `pnpm radio manifest`, and commit the clips, their `index.json` and the manifest. `pnpm test` fails when the manifest and the clips disagree.
 - No holidays or celebrations of any kind (Christmas, New Year, midsummer, …) in songs, talk or ads: the owner's choice.
 - Dev: `?probe=1` adds `__elmhood.radio()` and `__elmhood.tune(id)`. The browser check's `radio` step uses them (section 17).

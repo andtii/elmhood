@@ -35,9 +35,13 @@ celebrations**: no Christmas, New Year, midsummer, Easter or other holiday songs
 2. In Suno: Custom mode. Paste the **Style** block into "Style of Music", the **Lyrics** block into
    "Lyrics", the title into "Title". (Instrumentals: turn on Instrumental.) Generate until a take is
    good, and download it.
-3. `pnpm radio add ~/Downloads/<file>.mp3 --song mockeln-01`: keeps the file in
-   `data/radio/songs/` and sets `status: made`. Commit the changed `.md`. **Keep your downloads**:
-   until stage 1 uploads originals to R2, your computer is the only copy.
+3. `pnpm radio add ~/Downloads/<file>.mp3 --song mockeln-01` (mp3 or wav): makes an mp3 at the
+   radio's loudness in `data/radio/songs/`, writes its length and file name into the song's `.md`
+   and sets `status: made`. It plays in `pnpm dev` from then on.
+   Then `pnpm radio say --station mockeln` (the DJ's intro and outro for it), `pnpm radio upload`
+   (to the R2 bucket elmhood.com plays songs from; `wrangler login` once), `pnpm radio manifest`,
+   and commit the `.md`, the new clips and the manifest. The audio is never committed: **keep your
+   downloads**.
 4. Write the Suno model and plan in the song's Notes (the rights record: songs made on a paid plan
    are yours to use publicly).
 

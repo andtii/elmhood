@@ -6,6 +6,7 @@
 //                                             render missing or changed clips with ElevenLabs
 //   pnpm radio add <file> --song <id>       a song you made in Suno: kept in data/radio/songs/, status → made,
 //                                             its length and file name written into the song's .md
+//   pnpm radio upload [--again]               the made songs to the R2 bucket elmhood.com plays them from
 //   pnpm radio manifest                       town/radio/manifest.json: what the game plays (every clip
 //                                             with its length, the songs that are made, the ads)
 //   pnpm radio report [--station s] [--at <ISO time>] [--render]
@@ -14,12 +15,13 @@
 //
 // Clips go to town/radio/voice/<station>/<key>.mp3 (committed: small, and paid for) with an
 // index.json of what each was rendered from; a clip is rendered again only when its text, voice or
-// model changes. Song audio stays out of git (data/radio/songs/, later R2).
+// model changes. Song audio stays out of git: data/radio/songs/ here, R2 for elmhood.com.
 // Key: ELEVENLABS_API_KEY in the environment or server/.env (git-ignored). Where a network proxy
 // adds the key itself (a Claude cloud session), ELEVENLABS_API_KEY=proxy-injected and
 // NODE_USE_ENV_PROXY=1 (Node's fetch ignores HTTPS_PROXY without it).
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, extname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
 import { REPORT_PAUSE } from '../../packages/protocol/src/radio.ts';
@@ -31,7 +33,8 @@ const OUT = join(ROOT, 'data', 'radio');
 const CONFIRM_OVER = 1500;     // characters: ask for --yes above this
 
 type Station = { id: string; name: string; dj: { voice: string; model?: string; name: string }; talk?: { intro?: string[]; outro?: string[] }; ads?: boolean };
-type Config = { tts: { model: string; language: string; format: string }; voices: { ads: { voice: string } }; weather: { url: string }; ads: { maxSecondsPerHour: number; sameAdGapMinutes: number } };
+type Config = { tts: { model: string; language: string; format: string }; voices: { ads: { voice: string } }; weather: { url: string };
+    ads: { maxSecondsPerHour: number; sameAdGapMinutes: number }; audio: { loudnessLufs: number; truePeakDb: number } };
 
 const config: Config = JSON.parse(readFileSync(join(RADIO, 'radio.json'), 'utf8'));
 const args = process.argv.slice(2);
@@ -204,7 +207,8 @@ async function reportCmd() {
     console.log(`→ ${out}`);
 }
 
-// Stage 1 adds the rest: loudness, trim (--in/--out), encode, upload to R2, the manifest.
+/** A song from Suno (mp3 or wav): at the radio's loudness, mp3 192 kb/s without tags, named
+ *  `<id>-<hash of the audio>.mp3` (a new mix is a new name: browsers cache songs for a year). */
 function add() {
     const file = args[1], id = opt('song');
     if (!file || !existsSync(file) || !id) { console.log('pnpm radio add <file> --song <id>'); process.exit(1); }
@@ -212,8 +216,12 @@ function add() {
     if (!song) { console.log(`no song with id ${id} in town/radio/stations/*/songs/`); process.exit(1); }
     const dir = join(OUT, 'songs');
     mkdirSync(dir, { recursive: true });
-    const to = join(dir, `${id}${extname(file).toLowerCase() || '.mp3'}`);
-    copyFileSync(file, to);
+    const tmp = join(dir, `${id}.tmp.mp3`);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-map', '0:a:0', '-map_metadata', '-1',
+        '-af', `loudnorm=I=${config.audio.loudnessLufs}:TP=${config.audio.truePeakDb}`, '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '192k', '-id3v2_version', '0', tmp]);
+    const hash = createHash('sha256').update(readFileSync(tmp)).digest('hex').slice(0, 10);
+    const to = join(dir, `${id}-${hash}.mp3`);
+    renameSync(tmp, to);
     const dur = seconds(to), audio = basename(to);
     let md = readFileSync(song.file, 'utf8');
     if (song.status === 'todo' || song.status === 'idea') md = md.replace(/^status:\s*\w+/m, 'status: made');
@@ -222,7 +230,7 @@ function add() {
         md = new RegExp(`^${k}:.*$`, 'm').test(md) ? md.replace(new RegExp(`^${k}:.*$`, 'm'), `${k}: ${v}`) : md.replace(/^status:.*$/m, (l) => `${l}\n${k}: ${v}`);
     }
     writeFileSync(song.file, md);
-    console.log(`${song.title} (${song.artist}) → ${to}; ${dur} s, status: made. Run \`pnpm radio say --station ${song.station}\` (its intro and outro), then \`pnpm radio manifest\`, and commit.`);
+    console.log(`${song.title} (${song.artist}) → ${to}; ${dur} s, status: made.\nNext: pnpm radio say --station ${song.station} (its intro and outro), pnpm radio upload, pnpm radio manifest, and commit.`);
 }
 
 /** town/radio/manifest.json: the stations, every rendered clip and its length, the songs that are made, the ads. */
@@ -271,9 +279,31 @@ function manifest() {
     console.log(`ads            ${adList.length}\n→ town/radio/manifest.json`);
 }
 
-const commands: Record<string, () => unknown> = { status, clips, say, add, report: reportCmd, manifest };
+/** The made songs' files to the R2 bucket elmhood.com plays them from (/radio/songs/*: the
+ *  Worker), each once: data/radio/uploaded.json remembers what went up. Needs `wrangler login`. */
+function upload() {
+    const BUCKET = 'elmhood-radio', log = join(OUT, 'uploaded.json');
+    const done: Record<string, string> = existsSync(log) ? JSON.parse(readFileSync(log, 'utf8')) : {};
+    let sent = 0, missing = 0;
+    for (const s of stationIds().flatMap(songs)) {
+        if (!s.audio || s.status === 'todo' || s.status === 'idea') continue;
+        if (done[s.audio] && !flag('again')) continue;
+        const f = join(OUT, 'songs', s.audio);
+        if (!existsSync(f)) { console.log(`  ${s.id}: ${s.audio} isn't on this computer (pnpm radio add it here)`); missing++; continue; }
+        console.log(`  ${s.id}: ${s.audio} → r2://${BUCKET}/songs/`);
+        execFileSync('pnpm', ['exec', 'wrangler', 'r2', 'object', 'put', `${BUCKET}/songs/${s.audio}`, `--file=${f}`,
+            '--content-type=audio/mpeg', '--cache-control=public, max-age=31536000, immutable', '--remote'],
+            { cwd: join(ROOT, 'deploy', 'cloudflare'), stdio: 'inherit' });
+        done[s.audio] = new Date().toISOString();
+        writeFileSync(log, JSON.stringify(done, null, 1) + '\n');
+        sent++;
+    }
+    console.log(`${sent} uploaded${missing ? `, ${missing} not on this computer` : ''}.`);
+}
+
+const commands: Record<string, () => unknown> = { status, clips, say, add, report: reportCmd, manifest, upload };
 if (!commands[cmd]) {
-    console.log('pnpm radio status | clips | say | add | report | manifest   (see the top of tools/scripts/radio.ts)');
+    console.log('pnpm radio status | clips | say | add | report | manifest | upload   (see the top of tools/scripts/radio.ts)');
     process.exit(1);
 }
 await commands[cmd]();
