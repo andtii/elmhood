@@ -26,6 +26,7 @@ import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { touchProp } from '../physics/props/registry.ts';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
+import * as movers from '../physics/movers.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 
@@ -109,6 +110,8 @@ export const Player = component((ctx) => {
             b.moveTo(x, h == null ? p.y + dy : Math.max(p.y + dy, h + FOOT), z, dt);
         } else {
             want.x = fwd.x * a * speed; want.z = fwd.z * a * speed; want.jump = intent.jump;
+            b.movers = movers.pool;
+            b.nMovers = movers.gather(b.curr.x, b.curr.z);
             b.step(dt, want);
             me.yaw += b.turned;
             if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);

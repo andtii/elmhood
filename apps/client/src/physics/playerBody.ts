@@ -7,9 +7,12 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { PLAYER, newMotor, stepMotor, afterMove, land, leave, knock, walkable, type Ground, type MotorConfig } from './motor.ts';
 import { carrierOf, carryPoint, pushOut, velocityAt, yawDelta, type Carrier } from './carriers.ts';
 import { count } from './debug.ts';
+import { crowd, type CrowdOut, type Mover } from './crowd.ts';
+import { PLAYER_QUERY_GROUPS } from './groups.ts';
 
 export const HALF = 0.55, RADIUS = 0.3;          // capsule: 1.7 m tall
 export const FOOT = HALF + RADIUS;               // capsule centre above the feet
+export const HEIGHT = 2 * FOOT;
 const PROBE = 0.12;                              // m: how far below the capsule the ground still counts
 /** Highest kerb or stair the player steps up without jumping (m). */
 export const STEP_HEIGHT = 0.4;
@@ -40,6 +43,13 @@ export class PlayerBody {
     impact = 0;
     /** called for every collider the controller ran into this tick (loose props get kicked) */
     onTouch: ((collider: RAPIER.Collider, vel: Vector3) => void) | null = null;
+    /** other people near us this tick, `movers[0..nMovers)` (filled by the caller, crowd.ts) */
+    movers: Mover[] = [];
+    nMovers = 0;
+    /** mover contacts so far (ticks × movers touched) */
+    bumped = 0;
+    private readonly crowdOut: CrowdOut = { px: 0, pz: 0, touching: 0 };
+    private readonly feet = new Vector3();
 
     private offFor = 0;
     private readonly hits: Carrier[] = [];
@@ -95,7 +105,7 @@ export class PlayerBody {
     probe(): { n: Ground; handle: number; gap: number } | null {
         const col = this.collider;
         const hit = this.world.castShape(col.translation(), PlayerBody.ident, PlayerBody.down, col.shape, 0, PROBE, true,
-            this.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, col);
+            this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS, col);
         if (!hit) return null;
         let { x, y, z } = hit.normal1;
         if (y < 0) { x = -x; y = -y; z = -z; }
@@ -153,9 +163,22 @@ export class PlayerBody {
         }
         // 4. the motor, then the character controller
         stepMotor(motor, { wantX: want.x, wantZ: want.z, jump: want.jump }, this.ground, dt, this.wanted, this.cfg);
+        // people in the way: give way, get shoved (crowd.ts); the controller keeps it out of walls
+        let pushX = 0, pushZ = 0;
+        if (this.nMovers > 0) {
+            // on a train, motor velocities are relative to it and the others' are not
+            if (this.riding) velocityAt(this.riding, centre, cv); else cv.set(0, 0, 0);
+            const c = crowd(motor, this.feet.set(centre.x, centre.y - FOOT, centre.z), RADIUS, HEIGHT, this.movers, this.nMovers, dt, this.crowdOut, cv.x, cv.z);
+            if (c.touching) {
+                pushX = c.px; pushZ = c.pz;
+                this.wanted.x = motor.vx * dt + c.px;
+                this.wanted.z = motor.vz * dt + c.pz;
+                this.bumped += c.touching;
+            }
+        }
         // standing: close the gap to the ground the probe measured (the controller keeps its offset)
         if (motor.grounded && g) this.wanted.y = Math.min(this.wanted.y, -g.gap);
-        this.controller.computeColliderMovement(col, this.wanted);
+        this.controller.computeColliderMovement(col, this.wanted, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
         const m = this.controller.computedMovement();
         let mx = m.x, my = m.y, mz = m.z;
         // Rapier's autostep misses kerbs when walking slowly or starting next to one (it takes the
@@ -167,6 +190,8 @@ export class PlayerBody {
         }
         this.got.x = mx; this.got.y = my; this.got.z = mz;
         col.setTranslation({ x: centre.x + mx, y: centre.y + my, z: centre.z + mz });
+        // the push-out is a displacement, not motion: keep it out of what the motor learns
+        this.wanted.x -= pushX; this.wanted.z -= pushZ; this.got.x -= pushX; this.got.z -= pushZ;
         afterMove(motor, this.wanted, this.got, dt);
         if (motor.impact > 0) { this.impact = Math.max(this.impact, motor.impact); motor.impact = 0; }
         this.vel.set(motor.vx, motor.vy, motor.vz);
@@ -193,18 +218,18 @@ export class PlayerBody {
         const reach = Math.max(wh, STEP_REACH) / wh;
         const restore = () => col.setTranslation(from);
         mv.x = 0; mv.y = STEP_HEIGHT; mv.z = 0;
-        kcc.computeColliderMovement(col, mv);
+        kcc.computeColliderMovement(col, mv, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
         const up = kcc.computedMovement().y;
         if (up < 0.05) return null;
         col.setTranslation({ x: from.x, y: from.y + up, z: from.z });
         mv.x = this.wanted.x * reach; mv.y = 0; mv.z = this.wanted.z * reach;
-        kcc.computeColliderMovement(col, mv);
+        kcc.computeColliderMovement(col, mv, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
         const a = kcc.computedMovement();
         const ax = a.x, az = a.z;
         if (Math.hypot(ax, az) < Math.min(wh, STEP_REACH) * 0.5) { restore(); return null; }
         col.setTranslation({ x: from.x + ax, y: from.y + up, z: from.z + az });
         mv.x = 0; mv.y = -(up + 0.05); mv.z = 0;
-        kcc.computeColliderMovement(col, mv);
+        kcc.computeColliderMovement(col, mv, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
         const down = kcc.computedMovement().y;
         const rise = up + down;
         col.setTranslation({ x: from.x + ax, y: from.y + rise, z: from.z + az });
