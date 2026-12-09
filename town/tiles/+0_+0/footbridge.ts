@@ -298,6 +298,43 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         paths.west = [at(add(WEST, unit(WEST, EAST), 1.0), deckY), at(add(WEST_TURN, unit(WEST_TURN, WEST), 0.6), deckY), at(top, deckY), at(WEST_FOOT, h(...WEST_FOOT)), at(add(WEST_FOOT, d, 1.5), h(...WEST_FOOT))];
     }
 
+    /** A square shaft (centre c, half side r) clad in dark tiles from y0 to y1, with a stainless
+     *  lift door at the bottom on the face that looks most along `door`. */
+    const tiles = (c: XZ, r: number, y0: number, y1: number, door: XZ) => {
+        const T = 0.3, G = 0.012, GROUT = new Color('#55595b');
+        beam(deck, [c[0] - r + 0.01, c[1]], [c[0] + r - 0.01, c[1]], y0, y0, 2 * r - 0.02, y1 - y0, GROUT);
+        const faces: [XZ, XZ, XZ][] = [   // left corner, right corner, outward normal
+            [[c[0] - r, c[1] + r], [c[0] + r, c[1] + r], [0, 1]], [[c[0] + r, c[1] + r], [c[0] + r, c[1] - r], [1, 0]],
+            [[c[0] + r, c[1] - r], [c[0] - r, c[1] - r], [0, -1]], [[c[0] - r, c[1] - r], [c[0] - r, c[1] + r], [-1, 0]],
+        ];
+        const doorFace = faces.reduce((best, f) => (f[2][0] * door[0] + f[2][1] * door[1] > best[2][0] * door[0] + best[2][1] * door[1] ? f : best));
+        const cols = Math.round((2 * r) / T), rows = Math.floor((y1 - y0) / T);
+        const d0 = Math.floor(cols * 0.35) / cols, d1 = 1 - d0, dy = y0 + Math.round(2.4 / T) * T;
+        for (const f of faces) {
+            const [a, b, n] = f, nn: V3 = [n[0], 0, n[1]];
+            for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+                const u0 = i / cols, u1 = (i + 1) / cols, ya = y0 + j * T + G, yb = y0 + (j + 1) * T - G;
+                if (f === doorFace && u0 >= d0 - 1e-6 && u1 <= d1 + 1e-6 && yb < dy) continue;
+                const k = Math.sin(i * 12.9898 + j * 78.233 + n[0] * 3 + n[1] * 7) * 43758.5453;
+                const v = 0.9 + 0.12 * (k - Math.floor(k));
+                const col = new Color(0.16 * v, 0.18 * v, 0.19 * v);
+                const P = (u: number, y: number): V3 => {
+                    const q = lerp(a, b, u + (u === u0 ? G / (2 * r) : -G / (2 * r)));
+                    return [q[0] + n[0] * 0.01, y, q[1] + n[1] * 0.01];
+                };
+                deck.quad(P(u0, ya), P(u1, ya), P(u1, yb), P(u0, yb), col, nn);
+            }
+            if (f === doorFace) {   // stainless doors with a frame, set in the tiles
+                const P = (u: number, y: number, o: number): V3 => { const q = lerp(a, b, u); return [q[0] + n[0] * o, y, q[1] + n[1] * o]; };
+                steel.quad(P(d0, y0, 0.005), P(d1, y0, 0.005), P(d1, dy, 0.005), P(d0, dy, 0.005), STAINLESS, nn);
+                steel.quad(P(0.498, y0, 0.012), P(0.502, y0, 0.012), P(0.502, dy, 0.012), P(0.498, dy, 0.012), STEEL, nn);
+                const fr = (u0: number, u1: number, ya: number, yb: number) =>
+                    steel.quad(P(u0, ya, 0.03), P(u1, ya, 0.03), P(u1, yb, 0.03), P(u0, yb, 0.03), STEEL, nn);
+                fr(d0 - 0.02, d0, y0, dy + 0.05); fr(d1, d1 + 0.02, y0, dy + 0.05); fr(d0 - 0.02, d1 + 0.02, dy, dy + 0.05);
+            }
+        }
+    };
+
     // ---- lift towers at both ends, where OSM's lift passages end -----------------------------
     for (const [from, to] of [[EAST, LIFT_EAST], [WEST, LIFT_WEST]] as [XZ, XZ][]) {
         const d = unit(from, to);
@@ -314,9 +351,12 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         }
         beam(steel, [c[0] - 1.5, c[1]], [c[0] + 1.5, c[1]], g1, g1, 3.0, 0.35, ROOF);
         const corners: XZ[] = [[c[0] - 1.3, c[1] - 1.3], [c[0] + 1.3, c[1] - 1.3], [c[0] + 1.3, c[1] + 1.3], [c[0] - 1.3, c[1] + 1.3]];
+        // station side: a solid shaft of dark tiles up to the deck, the glass box on top of it
+        const tiled = to === LIFT_EAST, gb = tiled ? deckY - 0.3 : g0;
+        if (tiled) tiles(c, 1.32, g0, gb, d);
         for (let i = 0; i < 4; i++) {
             const a = corners[i], b = corners[(i + 1) % 4];
-            glass.quad([a[0], g0, a[1]], [b[0], g0, b[1]], [b[0], g1, b[1]], [a[0], g1, a[1]], STEEL);
+            glass.quad([a[0], gb, a[1]], [b[0], gb, b[1]], [b[0], g1, b[1]], [a[0], g1, a[1]], STEEL);
         }
         beam(walk, [c[0] - 1.3, c[1]], [c[0] + 1.3, c[1]], g0, g0, 2.6, g1 - g0, STEEL); // solid shaft
     }
