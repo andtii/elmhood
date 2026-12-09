@@ -102,7 +102,7 @@ greet.night.fri | Du lyssnar sent, natten mot fredag. Snart är det helg, Älmhu
 greet.night.sat | Du lyssnar sent, natten mot lördag, och Möckeln FM dansar vidare.
 
 # ---------- special days ----------
-day.nyarsdagen | God fortsättning och gott nytt år, Älmhult! Tobbe här, lite trött, men glad.
+day.nyarsdagen | Gott nytt år, Älmhult! Tobbe här, lite trött, men glad.
 day.fettisdagen | Det är fettisdagen! Har du ätit din semla? Jag har ätit tre. Fyra.
 day.alla_hjartans | Glad alla hjärtans dag, Älmhult! Bjud upp någon på en tryckare i dag.
 day.langfredagen | Det är långfredag i Älmhult, en lugn dag, så vi tar det lite stillsamt på Möckeln FM.

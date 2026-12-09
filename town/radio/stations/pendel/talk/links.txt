@@ -1,0 +1,35 @@
+# Pendel 104 — DJ Saga: idents and song-independent links.
+# Format: key | text. ElevenLabs eleven_v3, Saga's voice. Lines starting with # are comments.
+# Links never say a time, temperature, weather, date or a song: those come from other clips.
+
+# ---------- idents (2–6 s) ----------
+ident.01 | Pendel hundrafyra. I tid, som alltid.
+ident.02 | Du lyssnar på Pendel hundrafyra, pendlarnas kanal!
+ident.03 | [cheerful] Pendel hundrafyra komma noll. Nästa avgång: mer musik!
+ident.04 | Saga här, på Pendel hundrafyra.
+ident.05 | Pendel hundrafyra. Alltid på rätt spår.
+ident.06 | Tåg, tempo och morgonkaffe. Pendel hundrafyra!
+ident.07 | [excited] Hundrafyra komma noll, det här är Pendel!
+ident.08 | Pendel hundrafyra. Vi stannar vid alla stationer.
+
+# ---------- links (10–25 s) ----------
+link.01 | [cheerful] Ni som går över Stortorget just nu: titta upp mot den stora skärmen. Där rullar allt som händer i stan, en sak i taget. Jag stod och tittade på den så länge att jag nästan missade ett tåg. Nästan. Saga missar aldrig ett tåg.
+link.02 | Har ni varit inne i vänthallen på stationen? Där finns idéväggen, full med lappar. Vem som helst kan sätta upp en önskan för spelet. Jag satte upp en egen: "Fler tåg, tack." Någon har skrivit under: "Och färre förseningar." [laughs] Touché.
+link.03 | [laughs] En lyssnare frågade om jag kan hela tidtabellen utantill. Svaret är nej. Jag kan bara avgångarna som faktiskt går. De inställda har jag förträngt. Det här är Pendel hundrafyra, och vi är i tid. Åtminstone vi.
+link.04 | Ni som står uppe på gångbron och tittar ner på spåren: vinka till lokföraren! Det är bästa utsikten i Älmhult. Härifrån ser man tågen mot Malmö, tågen mot Stockholm, och ibland ett rådjur som också verkar vänta på tåget.
+link.05 | Ett meddelande från trafikredaktionen, som är jag: det har setts vildsvin på gräsmattorna i stan igen. De bökar, de grymtar, och de bryr sig inte ett dugg om din tidtabell. Ta en liten omväg. Vildsvinen har alltid förtur.
+link.06 | Har ni sett kajorna? De sitter i trädtopparna och väntar, och så plötsligt lyfter hela flocken och flyger till nästa träd. Precis som pendlare när någon ropar ut spårbyte. Ingen vet varför, alla bara springer. Jag känner igen mig.
+link.07 | [whispers] Någon spelar kurragömma i stan just nu. Jag säger inte var. [pause] Okej, en sak: du som gömmer dig bakom pelaren på perrongen, vi ser dig. [laughs] Lycka till! Och kom ihåg, tåget väntar inte på den som räknar till hundra.
+link.08 | Jag vill ge en eloge till alla bilar i stan som stannar vid övergångsställena. Ni är fantastiska. Det är lite som när tåget kommer in exakt i tid: det borde vara självklart, men man blir ändå lite rörd varje gång.
+link.09 | Ser ni flygplanen där uppe? De drar förbi högt över Möckeln på väg till någon storstad. Och vi här nere tar tåget. Det är helt okej. Inget flygplan i världen stannar vid Älmhults station och säger välkommen hem. Det gör bara tåget.
+link.10 | [cheerful] Tips till er som är nya i stan: öppna kartan! Där ser ni hela Älmhult, och alla andra som är ute och rör sig just nu. Leta upp någon, hoppa dit och säg hej. Det är som en perrong, fast utan förseningar.
+link.11 | En liten historia. En man frågade mig en gång vilket spår tåget mot Malmö går från. Jag sa spår ett. Han frågade om jag var säker. Jag sa: jag är Saga från Pendel hundrafyra. Han tog spår två ändå. [laughs] Han är fortfarande på väg mot Stockholm.
+link.12 | Kaninerna på gräsmattorna, har ni sett dem? De sitter helt stilla, och så plötsligt: hopp, hopp, hopp, borta. Jag tror att de övar inför rusningstrafiken. Sitta still, vänta, och sedan springa allt vad man kan när dörrarna öppnas.
+link.13 | Till alla som pendlar: ni gör ett fantastiskt jobb. Ni kliver upp, ni hinner, ni sitter där med kaffet och tittar ut över skogen. Det är inte alltid lätt att vara pendlare. Men ni är världens bästa. Och det här är er kanal.
+link.14 | [sighs] Jag har en bekännelse. Jag har en tidtabell på kylskåpet. Inte för att jag behöver den. Bara för att den är så fin. Alla de där raderna, alla avgångar, ordning och reda. Vissa har tavlor på väggen. Jag har tidtabellen.
+link.15 | Ett rådjur stod vid stationen förut och tittade på avgångsskylten, helt lugnt. Jag tror att det väntade på regionaltåget. Eller så undrade det varför vi människor har så bråttom hela tiden. Bra fråga, faktiskt. Ta det lugnt där ute.
+link.16 | Har du en idé om hur Älmhult kunde bli ännu bättre? Gå in i vänthallen, skriv en lapp och sätt upp den på idéväggen. Vill du att Saga ska få ett eget lok? Skriv det! Jag läser varenda lapp. [pause] Nästan varenda.
+link.17 | Ni som går omkring i stan just nu: hälsa på varandra! Det är fler här än man tror. Någon vid busshållplatsen, någon på torget, någon uppe på gångbron. Ni lyssnar alla på samma station. Det gör er nästan till ett pendlargäng.
+link.18 | Enligt min helt ovetenskapliga undersökning finns det tre saker som får en pendlare att le: ett tåg i tid, en ledig fönsterplats, och bra musik på Pendel hundrafyra. Två av dem kan jag inte lova. Den tredje fixar jag.
+link.19 | [excited] Kolla in skärmen på Stortorget! Där står vad som händer i stan, en sak i taget. Gå fram till den så kan du öppna hela listan och läsa mer. Pendel hundrafyra tycker att du ska ut och hitta på något!
+link.20 | En lyssnare undrade varför jag alltid säger "i tid, som alltid" när tågen faktiskt är sena ibland. Svaret är enkelt. Jag pratar om mig själv. Jag är alltid i tid. Tågen får göra som de vill. [laughs] Pendel hundrafyra.
