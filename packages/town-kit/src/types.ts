@@ -18,7 +18,9 @@ export type GenTile = {
   id: string; tx: number; ty: number;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   terrain: { step: number; n: number; origin: XZ; heights: number[] }[];
-  areas: { id: string; kind: string; ring: XZ[]; holes?: XZ[][] }[];
+  /** platforms only: top = the surface height at each ring corner (rail top + 0.5); land[k] = the edge
+   *  from corner k to k+1 is the town side (away from the tracks) */
+  areas: { id: string; kind: string; ring: XZ[]; holes?: XZ[][]; top?: number[]; land?: boolean[] }[];
   roads: { edge: string; kind: string; width: number; pts: XZ[]; layer?: number; bridge?: boolean; tunnel?: boolean; surface?: string; name?: string }[];
   rails: { way: string; kind: string; pts: XZ[] }[];
   buildings: GenBuilding[];

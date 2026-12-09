@@ -1,11 +1,19 @@
 // Height lookup across all loaded tiles (bilinear over each tile's sample grid).
 import type { GenTile } from '@elmhood/town-kit';
 import { TILE_SIZE, tileId, tileOfWorld } from '@elmhood/protocol';
+import { platformTopIn } from './ground/platformTop.ts';
 
 const grids = new Map<string, GenTile['terrain'][0]>();
+const tiles = new Map<string, GenTile>();
 
-export function registerTerrain(t: GenTile) { grids.set(t.id, t.terrain[0]); }
-export function unregisterTerrain(id: string) { grids.delete(id); }
+export function registerTerrain(t: GenTile) { grids.set(t.id, t.terrain[0]); tiles.set(t.id, t); }
+export function unregisterTerrain(id: string) { grids.delete(id); tiles.delete(id); }
+
+/** The surface of a railway platform at (x, z) in a loaded tile (ground/platforms.ts), else null. */
+export function platformTopAt(x: number, z: number): number | null {
+    const t = tileOfWorld(x, z), tile = tiles.get(tileId(t.tx, t.ty));
+    return tile ? platformTopIn(tile, x, z) : null;
+}
 
 export function heightAt(x: number, z: number): number | null {
     const t = tileOfWorld(x, z);

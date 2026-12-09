@@ -33,7 +33,13 @@ export type RailNet = {
   grade(x: number, z: number, h: number): number;
   /** Distance to the nearest track centreline (Infinity beyond 40 m). */
   distance(x: number, z: number): number;
+  /** Rail-top height of the nearest track (NaN beyond 40 m). */
+  top(x: number, z: number): number;
 };
+
+/** A platform's surface above the rail top (Swedish standard 0.55 m over rail head; 0.5 here,
+ *  matching the slab the client drew at bed + 0.75 before platform tops were written). */
+export const PLATFORM_TOP = 0.5;
 
 export const EXTENT_PAD = 400;           // metres beyond the grid area that tracks are kept
 const RAIL_ABOVE_GROUND = 0.65;          // top of rail above the (enveloped, smoothed) ground
@@ -178,7 +184,7 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect): RailNet {
   const crossings = osm.points.filter((p) => p.tags.railway === 'level_crossing' || p.tags.railway === 'crossing').map((p) => p.p);
   const platRings = platforms.map((p) => p.outer).concat(osm.areas.filter((a) => a.tags.railway === 'platform' && !a.tags.ref).map((a) => a.outer));
   const grade = (x: number, z: number, h: number) => {
-    const n = all.nearest(x, z, 40);
+    const n = all.nearest(x, z, 70);
     if (!n) return h;
     const g = bed(n, x, z, h);
     // level crossings: the road surface meets the rail head
@@ -190,7 +196,23 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect): RailNet {
   };
   const bed = (n: { d: number; y: number }, x: number, z: number, h: number) => {
     const R = n.y;
-    if (n.d < 16 && platRings.some((r) => pointInRing([x, z], r) || ringDist([x, z], r) < 1.5)) return R - 0.25;
+    // platforms stand on the bed; the land beside a side platform meets its top without a step
+    let dr = Infinity;
+    for (const r of platRings) {
+      if (pointInRing([x, z], r)) { if (n.d < 16) return R - 0.25; dr = 0; break; }
+      dr = Math.min(dr, ringDist([x, z], r));
+    }
+    if (dr < 1.5 && n.d < dr + 3) return R - 0.25;          // between the platform edge and its track
+    if (dr < 30 && n.d > dr + 3) {
+      // the land side of a side platform (the platform lies between here and the track): level with
+      // the platform top for 4 m, then easing (1:8 or gentler) to the ground
+      const top = R + PLATFORM_TOP - 0.02;
+      const L = Math.min(26, Math.max(6, Math.abs(h - top) * 8));
+      if (dr <= 4) return top;
+      if (dr < 4 + L) { const u = smoothstep((dr - 4) / L); return top * (1 - u) + h * u; }
+      return h;
+    }
+    if (n.d > 40) return h;
     if (n.d <= 2.2) return R - 0.25;
     if (n.d <= 3.2) return R - 0.25 - 0.55 * ((n.d - 2.2) / 1.0);
     const foot = R - 0.8;
@@ -200,9 +222,10 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect): RailNet {
     return foot * (1 - u) + h * u;
   };
   const distance = (x: number, z: number) => all.nearest(x, z, 40)?.d ?? Infinity;
+  const top = (x: number, z: number) => all.nearest(x, z, 40)?.y ?? NaN;
 
   const nodeList = [...nodes.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { nodes: nodeList, edges, stops, portals, grade, distance };
+  return { nodes: nodeList, edges, stops, portals, grade, distance, top };
 }
 
 function trackNumber(t: Record<string, string>): string | undefined {
