@@ -175,15 +175,32 @@ clients disagreeing by 100 ms of interpolation would jam into each other. Instea
   a moment later, shoves that player a few steps along. Velocities of others come from their
   positions over real time (`physics/track.ts`; a jump over 60 m/s is a teleport).
 - `physics/movers.ts` gathers everyone the player can bump into, once per tick, into a pool that
-  only grows: other players now, animals and commuters can add themselves the same way.
+  only grows.
+
+## Animals and commuters (stage d3)
+
+Deer, boar and the IKEA commuters move by the shared clock, like other players by the network:
+the same rules apply (`physics/capsules.ts` is the kinematic-capsule set both use).
+
+- Their layers draw outside `<Physics>`, so each frame they write the ones within 30 m of the
+  player into a feed (`physics/feeds.ts`: plain data, pools that only grow); `MoverBodies.tsx`
+  turns every feed into capsules each tick and reports them as movers. Velocities come from the
+  positions over the frame times, so two ticks in one frame don't read as standing still.
+- Deer and boar are two overlapping capsules along the body, in front of and behind its centre
+  (sizes per species in `Deer.tsx` / `Boars.tsx`, from the models: deer radius 0.23 m and
+  1.5 m high, boar 0.26 m and 0.95 m, young ones scaled down); commuters are the size of a
+  player.
+- They react to the player as before (deer and boar look up and run off; `?deer=calm` lets you
+  walk up and bump into them). A commuter walking into you nudges you aside; a ball kicked at a
+  boar bounces off.
 
 ## Performance budget
 
 Per frame on a mid-range phone: physics ≤ 2 ms (world step + KCC + train poses). Static
 colliders are already per-tile trimeshes; dynamic bodies use primitive shapes only, sleep after
 ~1 s at rest, and exist only on loaded tiles (≤ 40 per tile, few awake). Trains: ≤ ~40 kinematic
-cuboids near the player. Other players: one kinematic capsule each within 40 m, and the crowd
-maths only for those within 3 m. No per-frame allocation in the loop.
+cuboids near the player. Other players: one kinematic capsule each within 40 m; deer and boar
+two each, commuters one, within 30 m; the crowd maths only for those within 3 m. No per-frame allocation in the loop.
 
 ## Stages
 
@@ -198,5 +215,7 @@ maths only for those within 3 m. No per-frame allocation in the loop.
   post, bench, signs, waste basket and bike rack from four sides); (2) other players
   (`crowd.test.ts`: the shove maths; in a real world you can't walk or run through a standing
   player, a glancing run slides round them, a sprinter shoves you along at most a few m/s with
-  your feet on the ground, a ball bounces off them); (3) deer, boar and commuters; (4) pick up
-  and throw.
+  your feet on the ground, a ball bounces off them); (3) deer, boar and commuters
+  (`capsules.test.ts`: the capsule set follows its feed, reports movers with their velocity,
+  substeps; the player stops at a deer side-on, a walking commuter nudges you aside, a ball
+  bounces off a boar); (4) pick up and throw.

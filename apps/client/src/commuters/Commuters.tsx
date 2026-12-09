@@ -13,6 +13,8 @@ import { randomLook } from '../kuller/look.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { rng } from '../world/nature/rand.ts';
 import { prepRoute, tripPose, tripsAt, type Pose, type Route, type RouteSpec, type Trip } from './schedule.ts';
+import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
+import { RADIUS, HEIGHT } from '../physics/playerBody.ts';
 
 const VIEW = 170;          // metres: draw commuters this close to the player
 const MAX = 48;            // figures at most
@@ -42,6 +44,7 @@ export const Commuters = component((ctx) => {
     let loading = false;
     const live = new Map<string, { trip: Trip; a: Avatar }>();
     const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, visible: false };
+    const solid = feed('commuters');
     let since = 1;
 
     async function loadRoutes() {
@@ -87,18 +90,21 @@ export const Commuters = component((ctx) => {
         const dt = Math.min(rawDt, 0.1);
         since += dt;
         if (since > 0.5) { since = 0; refresh(); }
+        solid.n = 0; solid.t = performance.now();
         if (!live.size) return;
         const t = serverNow();
         for (const e of live.values()) {
             tripPose(e.trip, t, pose);
             e.a.group.visible = pose.visible;
             if (!pose.visible) continue;
+            // people: solid near the player, the size of a player (physics/MoverBodies.tsx)
+            if (Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < FEED_RANGE) feedPush(solid, e.trip.id, pose.x, pose.y, pose.z, RADIUS, HEIGHT);
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
             e.a.update(dt, pose.speed, pose.speed > 0 ? 'walk' : 'idle', 0);
         }
     });
 
-    ctx.onUnmounted(() => { for (const e of live.values()) { root.remove(e.a.group); e.a.dispose(); } live.clear(); });
+    ctx.onUnmounted(() => { solid.n = 0; for (const e of live.values()) { root.remove(e.a.group); e.a.dispose(); } live.clear(); });
     return () => <primitive object={root} />;
 });
