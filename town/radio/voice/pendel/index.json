@@ -1834,5 +1834,293 @@
   "chars": 218,
   "at": "2026-12-09T21:58:45.027Z",
   "dur": 15.882
+ },
+ "song.pendel-01.intro": {
+  "hash": "d15409cbe5f4d79b",
+  "chars": 32,
+  "at": "2026-12-09T23:13:41.744Z",
+  "dur": 3.004
+ },
+ "song.pendel-01.intro~2": {
+  "hash": "c2d370db088baa5a",
+  "chars": 36,
+  "at": "2026-12-09T23:13:43.012Z",
+  "dur": 3.709
+ },
+ "song.pendel-01.intro~3": {
+  "hash": "2b6d7b95c9c170de",
+  "chars": 48,
+  "at": "2026-12-09T23:13:44.344Z",
+  "dur": 3.631
+ },
+ "song.pendel-01.outro": {
+  "hash": "f595d172a5306f91",
+  "chars": 33,
+  "at": "2026-12-09T23:13:45.222Z",
+  "dur": 2.586
+ },
+ "song.pendel-01.outro~2": {
+  "hash": "863a6b9cc628bf39",
+  "chars": 45,
+  "at": "2026-12-09T23:13:47.176Z",
+  "dur": 5.329
+ },
+ "song.pendel-01.outro~3": {
+  "hash": "ce602285c69b8098",
+  "chars": 37,
+  "at": "2026-12-09T23:13:48.039Z",
+  "dur": 3.082
+ },
+ "song.pendel-02.intro": {
+  "hash": "f3b8b6c222973a47",
+  "chars": 39,
+  "at": "2026-12-09T23:13:48.870Z",
+  "dur": 2.691
+ },
+ "song.pendel-02.intro~2": {
+  "hash": "a30e39752fff9954",
+  "chars": 43,
+  "at": "2026-12-09T23:13:50.438Z",
+  "dur": 4.833
+ },
+ "song.pendel-02.intro~3": {
+  "hash": "61b7301ca9b887e0",
+  "chars": 55,
+  "at": "2026-12-09T23:13:51.666Z",
+  "dur": 3.866
+ },
+ "song.pendel-02.outro": {
+  "hash": "efd7b4eabe94a1c1",
+  "chars": 40,
+  "at": "2026-12-09T23:13:52.837Z",
+  "dur": 2.926
+ },
+ "song.pendel-02.outro~2": {
+  "hash": "c531cc9cd3fe2a61",
+  "chars": 52,
+  "at": "2026-12-09T23:13:54.303Z",
+  "dur": 4.441
+ },
+ "song.pendel-02.outro~3": {
+  "hash": "6c87e351b749c3a9",
+  "chars": 44,
+  "at": "2026-12-09T23:13:55.493Z",
+  "dur": 3.239
+ },
+ "song.pendel-03.intro": {
+  "hash": "ceff44a3c4da5494",
+  "chars": 43,
+  "at": "2026-12-09T23:13:56.662Z",
+  "dur": 2.847
+ },
+ "song.pendel-03.intro~2": {
+  "hash": "01f14208bf514b10",
+  "chars": 47,
+  "at": "2026-12-09T23:13:58.169Z",
+  "dur": 4.598
+ },
+ "song.pendel-03.intro~3": {
+  "hash": "7bd9eaca54a5de08",
+  "chars": 59,
+  "at": "2026-12-09T23:13:59.283Z",
+  "dur": 3.631
+ },
+ "song.pendel-03.outro": {
+  "hash": "da2de6df17d29181",
+  "chars": 44,
+  "at": "2026-12-09T23:14:00.561Z",
+  "dur": 3.318
+ },
+ "song.pendel-03.outro~2": {
+  "hash": "7343b1d0f6939c05",
+  "chars": 56,
+  "at": "2026-12-09T23:14:02.332Z",
+  "dur": 4.989
+ },
+ "song.pendel-03.outro~3": {
+  "hash": "3fa85390c24c2799",
+  "chars": 48,
+  "at": "2026-12-09T23:14:03.443Z",
+  "dur": 3.396
+ },
+ "song.pendel-04.intro": {
+  "hash": "03117d6c20b4e829",
+  "chars": 37,
+  "at": "2026-12-09T23:14:04.361Z",
+  "dur": 2.351
+ },
+ "song.pendel-04.intro~2": {
+  "hash": "9353f881041d5012",
+  "chars": 41,
+  "at": "2026-12-09T23:14:05.742Z",
+  "dur": 3.788
+ },
+ "song.pendel-04.intro~3": {
+  "hash": "71bb4779bc49a53c",
+  "chars": 53,
+  "at": "2026-12-09T23:14:06.882Z",
+  "dur": 3.788
+ },
+ "song.pendel-04.outro": {
+  "hash": "5e748fecb18ea5b0",
+  "chars": 38,
+  "at": "2026-12-09T23:14:07.942Z",
+  "dur": 2.847
+ },
+ "song.pendel-04.outro~2": {
+  "hash": "fa50dc36c76fa9e8",
+  "chars": 50,
+  "at": "2026-12-09T23:14:09.462Z",
+  "dur": 3.709
+ },
+ "song.pendel-04.outro~3": {
+  "hash": "acf2338e68291e91",
+  "chars": 42,
+  "at": "2026-12-09T23:14:10.638Z",
+  "dur": 3.161
+ },
+ "song.pendel-05.intro": {
+  "hash": "50661601809290d3",
+  "chars": 38,
+  "at": "2026-12-09T23:14:11.310Z",
+  "dur": 1.881
+ },
+ "song.pendel-05.intro~2": {
+  "hash": "8181f3b9a334ac80",
+  "chars": 42,
+  "at": "2026-12-09T23:14:12.533Z",
+  "dur": 3.631
+ },
+ "song.pendel-05.intro~3": {
+  "hash": "381f91248a37051f",
+  "chars": 54,
+  "at": "2026-12-09T23:14:13.729Z",
+  "dur": 3.082
+ },
+ "song.pendel-05.outro": {
+  "hash": "58f50e96bfaef84f",
+  "chars": 39,
+  "at": "2026-12-09T23:14:14.736Z",
+  "dur": 2.586
+ },
+ "song.pendel-05.outro~2": {
+  "hash": "33a238e74ad5e554",
+  "chars": 51,
+  "at": "2026-12-09T23:14:16.114Z",
+  "dur": 4.127
+ },
+ "song.pendel-05.outro~3": {
+  "hash": "5bcc5c1e46c97e4e",
+  "chars": 43,
+  "at": "2026-12-09T23:14:17.276Z",
+  "dur": 2.508
+ },
+ "song.pendel-06.intro": {
+  "hash": "fb6490532549e659",
+  "chars": 38,
+  "at": "2026-12-09T23:14:18.424Z",
+  "dur": 3.082
+ },
+ "song.pendel-06.intro~2": {
+  "hash": "d9914cfcc7c31c1d",
+  "chars": 42,
+  "at": "2026-12-09T23:14:20.020Z",
+  "dur": 4.362
+ },
+ "song.pendel-06.intro~3": {
+  "hash": "52420d84368a1d92",
+  "chars": 54,
+  "at": "2026-12-09T23:14:21.486Z",
+  "dur": 3.788
+ },
+ "song.pendel-06.outro": {
+  "hash": "2978e66c9482f24f",
+  "chars": 39,
+  "at": "2026-12-09T23:14:22.691Z",
+  "dur": 3.004
+ },
+ "song.pendel-06.outro~2": {
+  "hash": "01439c3a25dfbb62",
+  "chars": 51,
+  "at": "2026-12-09T23:14:24.188Z",
+  "dur": 5.564
+ },
+ "song.pendel-06.outro~3": {
+  "hash": "569ecc176f8bd9fd",
+  "chars": 43,
+  "at": "2026-12-09T23:14:25.567Z",
+  "dur": 3.004
+ },
+ "song.pendel-07.intro": {
+  "hash": "fbfac7034945e0a9",
+  "chars": 47,
+  "at": "2026-12-09T23:14:26.668Z",
+  "dur": 3.004
+ },
+ "song.pendel-07.intro~2": {
+  "hash": "be844757f98cbf45",
+  "chars": 51,
+  "at": "2026-12-09T23:14:28.292Z",
+  "dur": 4.833
+ },
+ "song.pendel-07.intro~3": {
+  "hash": "fd148c9db5a6a68c",
+  "chars": 63,
+  "at": "2026-12-09T23:14:29.662Z",
+  "dur": 4.284
+ },
+ "song.pendel-07.outro": {
+  "hash": "2d5ba627e0a756c7",
+  "chars": 48,
+  "at": "2026-12-09T23:14:30.967Z",
+  "dur": 2.769
+ },
+ "song.pendel-07.outro~2": {
+  "hash": "58bb1be49f2b3575",
+  "chars": 60,
+  "at": "2026-12-09T23:14:32.549Z",
+  "dur": 5.068
+ },
+ "song.pendel-07.outro~3": {
+  "hash": "d73281faa506ead8",
+  "chars": 52,
+  "at": "2026-12-09T23:14:33.983Z",
+  "dur": 3.239
+ },
+ "song.pendel-08.intro": {
+  "hash": "a31c0cd8e2a9d7b5",
+  "chars": 42,
+  "at": "2026-12-09T23:14:35.201Z",
+  "dur": 3.239
+ },
+ "song.pendel-08.intro~2": {
+  "hash": "fffb7ea4718c26fe",
+  "chars": 46,
+  "at": "2026-12-09T23:14:36.500Z",
+  "dur": 3.788
+ },
+ "song.pendel-08.intro~3": {
+  "hash": "8ef702ce192e28a1",
+  "chars": 58,
+  "at": "2026-12-09T23:14:37.792Z",
+  "dur": 3.553
+ },
+ "song.pendel-08.outro": {
+  "hash": "13f4334dbf88f959",
+  "chars": 43,
+  "at": "2026-12-09T23:14:38.659Z",
+  "dur": 3.082
+ },
+ "song.pendel-08.outro~2": {
+  "hash": "f928bc710b87d8d6",
+  "chars": 55,
+  "at": "2026-12-09T23:14:40.016Z",
+  "dur": 4.833
+ },
+ "song.pendel-08.outro~3": {
+  "hash": "0dcf31242dcff1ae",
+  "chars": 47,
+  "at": "2026-12-09T23:14:41.040Z",
+  "dur": 3.709
  }
 }
