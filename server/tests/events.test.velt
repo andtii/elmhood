@@ -2,6 +2,8 @@
 // package tests (packages/protocol/src/events.test.ts, same fixture), the refresh rule, the
 // backoff, and what is served when the feed fails.
 import { readFile } from "velt/fs";
+import { startServer } from "../src/server";
+import { EventBoard } from "../src/protocol";
 import { backoff, shouldFetch, liveBoard, afterFailure, boardAt, sampleBoard, REFRESH_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS } from "../src/events";
 
 const LA: number = 1796839200000;           // 2026-12-09T18:00:00Z, the fixture's first event
@@ -78,4 +80,18 @@ export async function test_board_at_drops_past_events() {
   assertEq(s.source, "sample");
   assert(s.events.length > 10);
   assert(s.events[0].end >= LA);
+}
+
+export async function test_served_on_get_events() {
+  // no EVENTS_ICS_URL in the tests: the sample, made for now, said to be one
+  const server = await startServer(0);
+  const res = await fetch(`http://127.0.0.1:${server.port}/events`);
+  assertEq(res.status as i64, 200);
+  assertEq(res.headers.get("access-control-allow-origin") ?? "", "*");
+  const b = JSON.parse<EventBoard>(await res.text());
+  assertEq(b.source, "sample");
+  assertEq(b.from, "Älmhults kommun");
+  assert(b.events.length > 10);
+  assert(b.events[0].end >= b.now);
+  server.close();
 }

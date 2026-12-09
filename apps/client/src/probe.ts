@@ -21,6 +21,9 @@
 //   __elmhood.ground(x, z)   the ground height there (null: not loaded)
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
 //                            overlap check
+//   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
+//                            the screen has drawn, the source ('live', 'sample', 'offline') and how
+//                            many events are upcoming
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -36,6 +39,7 @@ import { mapState, roster } from './map/store.ts';
 import { mapProbe } from './map/Map.tsx';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
+import { currentEvents, eventsData, eventsUi } from './events/store.ts';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -94,6 +98,7 @@ export function installProbe() {
         },
         ground: (x: number, z: number) => heightAt(x, z),
         hud: () => hudBoxes(),
+        events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
     };
 }
