@@ -6,9 +6,10 @@ import type { Tags } from './osm.ts';
 export type StreetFix = { tags: Tags; seen: string };
 
 export const STREET_FIXES: Record<string, StreetFix> = {
-    // Södra Torggatan along Stortorget (Harabas, Klippcenter, S:a Torggatan 4): one driving lane
-    // with a row of parallel-parked cars along each kerb.
-    w70011382: { tags: { 'parking:both': 'lane', 'parking:both:orientation': 'parallel' }, seen: 'Street View, 4 S:a Torggatan looking east, May 2026' },
+    // Södra Torggatan along Stortorget (Harabas, Klippcenter, S:a Torggatan 4): a marked bay of
+    // parallel-parked cars along each kerb (~2.3 m) and between them room for two cars to pass
+    // (~5.5 m): about 10 m kerb to kerb.
+    w70011382: { tags: { width: '10', 'parking:both': 'lane', 'parking:both:orientation': 'parallel' }, seen: 'Street View, S:a Torggatan by the kiosks looking west, and 4 S:a Torggatan looking east, May 2026' },
     // Stationsplan past Sydresor and the station: one-way, but a full-width carriageway (two cars
     // side by side), about 5.5 m kerb to kerb.
     w69879254: { tags: { width: '5.5' }, seen: 'Street View, Stationsplan by Sydresor looking south, May 2026' },

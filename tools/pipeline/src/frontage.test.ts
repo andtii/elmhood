@@ -66,9 +66,9 @@ test('a street without a pavement is paved at road level up to a shop, not up to
     assert.equal(frontageStrips({ edges: [bare], buildings: [block('y', 9, 'yes')], builtUp: [], keep: [] }).length, 0);
 });
 
-test('a block of flats keeps its front lawn; only a narrow strip at the wall is paved', () => {
-    assert.equal(frontageStrips({ edges: [street()], buildings: [block('f', edge0 + 7, 'apartments')], builtUp: [town], keep: [] }).length, 0);
-    assert.equal(frontageStrips({ edges: [street()], buildings: [block('f', edge0 + 2, 'apartments')], builtUp: [town], keep: [] }).length, 1);
+test('a block of flats in town is paved up to its door, unless listed as having a front garden', () => {
+    assert.equal(frontageStrips({ edges: [street()], buildings: [block('f', edge0 + 7, 'apartments')], builtUp: [town], keep: [] }).length, 1);
+    assert.equal(frontageStrips({ edges: [street()], buildings: [block('f', edge0 + 7, 'apartments')], builtUp: [town], keep: [], gardens: new Set(['f']) }).length, 0);
 });
 
 test('flats with a shop inside are a shopfront: paved up to the door', () => {

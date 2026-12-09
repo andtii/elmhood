@@ -16,6 +16,7 @@ import { seeded } from './rng.ts';
 import { RAW, TILES, ROADS_FILE, ADDRESSES_FILE, TOWN } from './paths.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet } from './rail.ts';
+import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 
@@ -67,6 +68,7 @@ const frontage = frontageStrips({
   builtUp: land.filter((l) => l.kind === 'residential' || l.kind === 'commercial' || l.kind === 'industrial').map((l) => l.area),
   keep: land.filter((l) => ['grass', 'water', 'pitch', 'cemetery', 'forest', 'sand'].includes(l.kind)).map((l) => l.area),
   // what makes a shopfront: a shop, café, restaurant, office, craft or public service inside
+  gardens: new Set(Object.keys(FRONT_GARDENS)),
   shops: osm.points.filter((p) => p.tags.shop || p.tags.office || p.tags.craft
     || ['cafe', 'restaurant', 'fast_food', 'bar', 'pub', 'bank', 'pharmacy', 'dentist', 'doctors', 'clinic', 'library',
       'townhall', 'post_office', 'ice_cream', 'hairdresser', 'theatre', 'cinema', 'arts_centre', 'marketplace'].includes(p.tags.amenity ?? '')).map((p) => p.p),
@@ -178,6 +180,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       if (e.oneway) piece.oneway = true;
       if (e.roundabout) piece.roundabout = true;
       if (e.sidewalk) piece.sidewalk = e.sidewalk;
+      if (e.parking) piece.parking = e.parking;
       if (e.name) piece.name = e.name;
       if (e.layer) piece.layer = e.layer;
       if (e.bridge) piece.bridge = true;
