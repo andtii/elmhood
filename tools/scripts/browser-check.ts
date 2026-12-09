@@ -198,12 +198,13 @@ async function walk(p: P, ms = 20000): Promise<Player[]> {
             const e = (window as unknown as { __elmhood: Probe }).__elmhood;
             const track: Player[] = [];
             const t0 = performance.now();
-            let still = t0, ref = e.player();
+            let still = t0, stillFrames = 0, ref = e.player();
             const f = () => {
                 const me = e.player(), t = performance.now();
                 if (me) track.push(me);
-                if (me && ref && Math.hypot(me.x - ref.x, me.z - ref.z) > 0.05) { ref = me; still = t; }
-                if (t - t0 > limit || (track.length > 5 && t - still > 1500)) done(track);
+                if (me && ref && Math.hypot(me.x - ref.x, me.z - ref.z) > 0.05) { ref = me; still = t; stillFrames = 0; } else stillFrames++;
+                // stopped: no progress for 1.5 s and 15 frames (a slow frame is not a stop)
+                if (t - t0 > limit || (track.length > 5 && t - still > 1500 && stillFrames >= 15)) done(track);
                 else requestAnimationFrame(f);
             };
             requestAnimationFrame(f);
@@ -224,40 +225,44 @@ const frameTimes = (p: P, ms: number) => p.page.evaluate((limit) => new Promise<
     requestAnimationFrame(f);
 }), ms);
 
-/** A PNG of what the page shows, base64. Straight from the DevTools protocol: Playwright's own
- *  screenshot waits for steady frames, which a busy software renderer may not give it. */
-async function screenshot(p: P, ms = 30000): Promise<string> {
-    const cdp = await p.ctx.newCDPSession(p.page);
-    try {
-        const r = await Promise.race([
-            cdp.send('Page.captureScreenshot', { format: 'png' }),
-            sleep(ms * SLOW).then(() => { throw new Error(`no screenshot in ${ms * SLOW / 1000} s`); }),
-        ]);
-        return r.data;
-    } finally {
-        await cdp.detach().catch(() => {});
-    }
-}
-
-/** Does the page show a picture? Spread of brightness and number of distinct colours in a screenshot. */
-async function picture(p: P): Promise<{ spread: number; colours: number }> {
-    const png = await screenshot(p);
-    return p.page.evaluate(async (b64) => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${b64}`;
-        await img.decode();
-        const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d')!;
-        g.drawImage(img, 0, 0);
-        const d = g.getImageData(0, 0, img.width, img.height).data;
-        let s = 0, s2 = 0, n = 0;
-        const seen = new Set<number>();
-        for (let i = 0; i < d.length; i += 16) {
-            const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            s += l; s2 += l * l; n++;
-            seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
-        }
-        return { spread: Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)), colours: seen.size };
-    }, png);
+/**
+ * What the game's canvas shows: its brightness spread, how many distinct colours, and (with
+ * `png`) a PNG of it, base64. Read in the page with gl.readPixels from an animation frame that
+ * runs after the game's own (frame callbacks run in the order they were asked for, and the game
+ * asked first), while the drawing buffer still holds the frame. A browser screenshot would need
+ * the compositor, and the headless shell never finishes one of a software-rendered WebGL page.
+ */
+async function picture(p: P, png = false): Promise<{ spread: number; colours: number; png?: string }> {
+    const r = p.page.evaluate((withPng) => new Promise<{ spread: number; colours: number; png?: string }>((done, fail) => {
+        const c = document.querySelector('canvas');
+        const gl = c?.getContext('webgl2') as WebGL2RenderingContext | null;
+        if (!c || !gl) { fail(new Error('no WebGL canvas')); return; }
+        requestAnimationFrame(async () => {
+            const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, d = new Uint8Array(w * h * 4);
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+            let s = 0, s2 = 0, n = 0;
+            const seen = new Set<number>();
+            for (let i = 0; i < d.length; i += 16) {
+                const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                s += l; s2 += l * l; n++;
+                seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
+            }
+            const out: { spread: number; colours: number; png?: string } = { spread: Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)), colours: seen.size };
+            if (withPng) { // rows bottom-up in GL: flip them
+                const img = new ImageData(w, h);
+                for (let y = 0; y < h; y++) img.data.set(d.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+                const oc = new OffscreenCanvas(w, h);
+                oc.getContext('2d')!.putImageData(img, 0, 0);
+                const blob = await oc.convertToBlob({ type: 'image/png' });
+                const bytes = new Uint8Array(await blob.arrayBuffer());
+                let bin = '';
+                for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+                out.png = btoa(bin);
+            }
+            done(out);
+        });
+    }), png);
+    return Promise.race([r, sleep(30000 * SLOW).then(() => { throw new Error(`${p.name}: no frame to read in ${30 * SLOW} s`); })]);
 }
 
 // ---------------------------------------------------------------- checks
@@ -411,7 +416,8 @@ async function finish(code: number) {
     const failed = code !== 0 || results.some((r) => !r.ok) || pages.some((p) => p.errors.length);
     for (const p of pages) {
         writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
-        if (failed) await screenshot(p, 20000).then((b) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(b, 'base64'))).catch((e) => log(`${p.name}: ${(e as Error).message}`));
+        // the game's canvas (the HUD is DOM, not in it)
+        if (failed) await picture(p, true).then((r) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(r.png!, 'base64'))).catch((e) => log(`${p.name}: no picture (${(e as Error).message})`));
     }
     for (const w of writeLog) { try { w(); } catch { /* best effort */ } }
     if (!argv.includes('--keep')) { await browser?.close().catch(() => {}); stopAll(); }
@@ -426,9 +432,6 @@ try {
     const { chromium } = await import('playwright-core');
     browser = await chromium.launch({
         headless: !argv.includes('--headed'),
-        // the full browser in its new headless mode: the old headless shell never finishes a
-        // screenshot of a software-rendered WebGL page
-        channel: opt('--chromium') ? undefined : 'chromium',
         executablePath: opt('--chromium'),
         // no GPU on CI runners: software WebGL, the same locally so the runs compare
         args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
