@@ -59,11 +59,14 @@ export function newCursor(): Cursor { return { lane: 0, step: 0, s: 0, prev: -1,
 
 /**
  * Moves a cursor `d` metres along car `seed`'s route. At the end of a trip it stops at the end
- * of the last path and sets `ended`.
+ * of the last path and sets `ended`. A distance that isn't a number moves nothing (a bad time
+ * must not hang the caller), and one call crosses at most MAX_WALK paths.
  */
+export const MAX_WALK = 100000;
 export function walk(g: Graph, seed: number, c: Cursor, d: number) {
+  if (!(d > -1e9 && d < 1e9)) return;
   let s = c.s + d;
-  for (;;) {
+  for (let k = 0; k < MAX_WALK; k++) {
     const len = g.paths[c.lane].len;
     if (s <= len) break;
     const nx = pick(g, c.lane, seed, c.step);
@@ -79,14 +82,15 @@ export function walk(g: Graph, seed: number, c: Cursor, d: number) {
 /** A point on a path at arc length `s` (clamped to the path). */
 export type XZ = { x: number; z: number };
 
+/** Before the path's start or past its end, the point is on the line of its first or last piece. */
 export function pointOn(g: Graph, lane: number, s: number, out: XZ): XZ {
   const p = g.paths[lane];
   const cum = p.cum;
   const n = cum.length;
-  if (s <= 0) { out.x = p.xs[0]; out.z = p.zs[0]; return out; }
-  if (s >= p.len) { out.x = p.xs[n - 1]; out.z = p.zs[n - 1]; return out; }
   let lo = 0, hi = n - 1;
-  while (hi - lo > 1) {
+  if (s <= 0) hi = 1;
+  else if (s >= p.len) lo = n - 2;
+  else while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
     if (cum[mid] <= s) lo = mid; else hi = mid;
   }
@@ -96,10 +100,13 @@ export function pointOn(g: Graph, lane: number, s: number, out: XZ): XZ {
   return out;
 }
 
-/** The point `ds` metres ahead (ds > 0) or behind (ds < 0) of a cursor along the car's route. */
+/**
+ * The point `ds` metres ahead (ds > 0) or behind (ds < 0) of a cursor along the car's route.
+ * Behind the start of its path it is on the path's first piece extended backwards, not on the
+ * path the car came from: that depends on the segment alone, so every client gets the same point.
+ */
 export function pointAlong(g: Graph, seed: number, c: Cursor, ds: number, out: XZ): XZ {
   let lane = c.lane, step = c.step, s = c.s + ds;
-  if (s < 0 && c.prev >= 0) { lane = c.prev; s += g.paths[lane].len; }
   for (let k = 0; k < 4 && s > g.paths[lane].len; k++) {
     const nx = pick(g, lane, seed, step);
     if (nx < 0) break;

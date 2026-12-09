@@ -1,7 +1,7 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
-import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type BodiesOutMsg, type OwnMsg, type DenyMsg } from '@elmhood/protocol';
+import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
@@ -32,6 +32,21 @@ const toBodies = (m: BodiesOutMsg | OwnMsg | DenyMsg | null) => {
     if (bodyListener) bodyListener(m);
     else if (bodyQueue.length < 500) bodyQueue.push(m);
 };
+/** Car traffic (traffic/store.ts): segment messages, and `null` when the connection starts over. */
+export type CarListener = (m: CarsMsg | null) => void;
+let carListener: CarListener | null = null;
+const carQueue: (CarsMsg | null)[] = [];
+let roadsHash = 0;
+/** The server's lane graph hash from `welcome` (0: the server has no traffic). */
+export const serverRoads = () => roadsHash;
+export function onCarMessages(fn: CarListener | null) {
+    carListener = fn;
+    if (fn) for (const m of carQueue.splice(0)) fn(m);
+}
+const toCars = (m: CarsMsg | null) => {
+    if (carListener) carListener(m);
+    else if (carQueue.length < 5000) carQueue.push(m);
+};
 /** Our client id from the server (-1 until welcomed). */
 export const clientId = () => myId;
 /** Send a client message built by a protocol codec (bodies.ts); dropped while offline. */
@@ -59,6 +74,7 @@ export function connect(name: string) {
         hud.players = 0;
         myId = -1;
         toBodies(null);
+        toCars(null);
         setTimeout(() => connect(name), retry);
         retry = Math.min(retry * 2, 15000);
     };
@@ -103,7 +119,8 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); break;
+        case 'welcome': myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null); break;
+        case 'cars': toCars(m); break;
         case 'error': console.warn('server:', m.message); if (performance.now() - lastGameAction < 3000) play.note = m.message; break;
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
         case 'signal': signaling.onSignal?.(m.from, m.data); break;

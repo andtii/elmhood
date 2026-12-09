@@ -40,8 +40,7 @@ export class CarView {
       if (old !== undefined && this.pose(s.id, now, this.tmp)) {
         ex = this.tmp.x; ez = this.tmp.z;
       }
-      const prev = old !== undefined ? this.prevFor(old, s.lane) : -1;
-      const car: ViewCar = { seg: s, cur: { lane: s.lane, step: s.step, s: s.s, prev, ended: false }, d: 0, ex: 0, ez: 0, eAt: now };
+      const car: ViewCar = { seg: s, cur: { lane: s.lane, step: s.step, s: s.s, prev: -1, ended: false }, d: 0, ex: 0, ez: 0, eAt: now };
       this.cars.set(s.id, car);
       if (old !== undefined && this.pose(s.id, now, this.tmp)) {
         const dx = ex - this.tmp.x, dz = ez - this.tmp.z;
@@ -50,16 +49,10 @@ export class CarView {
     }
   }
 
-  private prevFor(old: ViewCar, lane: number): number {
-    if (old.cur.lane == lane) return old.cur.prev;
-    for (const n of this.g.paths[old.cur.lane].next) if (n == lane) return old.cur.lane;
-    return -1;
-  }
-
   /** Where car `id` is at server time `t` (ms), without the blending: what the server has. */
   exact(id: number, t: number, out: CarPose): boolean {
     const c = this.cars.get(id);
-    if (c === undefined) return false;
+    if (c === undefined || !Number.isFinite(t)) return false;
     const s = c.seg;
     travel(s.v, s.a, s.vt, (t - s.t) / 1000, this.tr);
     if (this.tr.d < c.d) { // earlier than last asked: start again from the segment

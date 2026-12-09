@@ -273,3 +273,35 @@ test('a fixed run gives fixed numbers (the Velt server tests expect the same)', 
   // server/tests/traffic.test.velt asserts these too: the compiled simulation is this one
   assert.deepEqual(gridSummary(), [1911738051, 133, 4331, 27632, 7017975]);
 });
+
+test('a bad time or distance never hangs: nothing moves', () => {
+  const g = buildGraph(gridRoads(3, 100, 0, 0));
+  const lane = g.paths.findIndex((p) => !p.conn && p.next.length > 0);
+  const c = { lane, step: 0, s: 1, prev: -1, ended: false };
+  walk(g, 7, c, NaN);
+  walk(g, 7, c, Infinity);
+  assert.deepEqual([c.lane, c.s], [lane, 1]);
+  const view = new CarView(g);
+  view.apply([{ id: 3, t: 1000, lane, step: 0, s: 1, v: 10, a: 0, vt: 10, kind: 0 }], [], 1000);
+  const p: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
+  assert.equal(view.exact(3, NaN, p), false);
+  assert.equal(view.exact(3, 2000, p), true);
+});
+
+test('a car\'s pose depends on its segment alone, not on what the client saw before', () => {
+  const g = buildGraph(gridRoads(3, 100, 0, 0));
+  const lane = g.paths.findIndex((p) => !p.conn && p.next.length > 0);
+  const conn = g.paths[lane].next[0];
+  const before: CarSeg = { id: 9, t: 0, lane, step: 0, s: g.paths[lane].len - 20, v: 10, a: 0, vt: 10, kind: 0 };
+  const after: CarSeg = { id: 9, t: 2100, lane: conn, step: 1, s: 0.3, v: 6, a: 2, vt: 10, kind: 0 };
+  const a = new CarView(g), b = new CarView(g);
+  a.apply([before], [], 0);
+  const pa: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 }, pb = { ...pa };
+  for (let t = 0; t <= 2000; t += 100) a.exact(9, t, pa); // a has followed the car onto the connector
+  a.apply([after], [], 2100);
+  b.apply([after], [], 2100); // b only ever heard the new segment
+  for (const t of [2000, 2100, 2150, 2400]) {
+    a.exact(9, t, pa); b.exact(9, t, pb);
+    assert.deepEqual([pa.x, pa.z, pa.yaw], [pb.x, pb.z, pb.yaw], `at ${t}`);
+  }
+});

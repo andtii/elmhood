@@ -1,6 +1,8 @@
 # Car traffic in Elmhood
 
-Lane `core:traffic`. Status: (1) in progress.
+Lane `core:traffic`. Status: stage 1 done (cars drive the road graph, the same for everyone,
+without reacting to players yet); stages 2 and 3 to come. "Measured" at the end gives the
+numbers.
 
 Ambient cars drive the town's streets. Every player sees the same cars at the same places, and
 the cars react to players: they stop for someone standing in the road. Players can't drive yet,
@@ -48,8 +50,8 @@ imports them, and the Velt server compiles the same files. Both sides build the 
 `town/roads.gen.json` with the same code. Both use the same segment evaluation and the same route
 choice, so they agree by construction.
 
-The server reads `town/roads.gen.json` at startup (`--town <dir>`, defaulting to the checkout's
-`town/`). The deploy copies the file next to the binary, and it is part of the server build id, so
+The server reads `town/roads.gen.json` at startup (`--town <dir>`; the default `auto` tries
+`../town` and then `./town`, and `none` turns traffic off). The deploy copies the file next to the binary, and it is part of the server build id, so
 a road change restarts the server. The graph has a hash. The server sends it in `welcome`, and a
 client whose own graph hashes differently shows no traffic rather than wrong traffic.
 
@@ -60,18 +62,23 @@ client whose own graph hashes differently shows no traffic rather than wrong tra
   aren't driven, but where one joins the network it is a **garage**: a place cars come out of
   and disappear into. `track` is not used.
 - A two-way edge gives two lanes, each offset to the right of the centre line by a quarter of the
-  road width (1.63 m for 2 × 3.25 m). One-way edges give one lane on the centre line, in OSM
-  direction (the pipeline already reverses `oneway=-1`). Roundabouts are one-way.
+  road width, at least 1.4 m (1.63 m for 2 × 3.25 m). One-way edges give one lane on the centre
+  line, in OSM direction (the pipeline already reverses `oneway=-1`). Roundabouts are one-way.
 - At a node, every incoming lane connects to the outgoing lanes of the other edges, with no
-  U-turns except at dead ends. A **connector** is a curve from the incoming lane (trimmed back
-  from the node by up to 6 m) to the outgoing lane (trimmed likewise). The curve is a quadratic
-  Bézier sampled into a polyline. Lanes and connectors are both polylines with cumulative lengths,
-  and `pose(s)` is a binary search plus a lerp.
+  U-turns except at dead ends. A **connector** is a curve from the incoming lane to the outgoing
+  lane. Lanes are trimmed back from a junction by half the widest road there plus 3 m (4–10 m),
+  and by 1.5 m where a road only bends. The curve is a quadratic Bézier sampled into a polyline.
+  Lanes and connectors are both polylines with cumulative lengths, and `pointOn(s)` is a binary
+  search plus a lerp.
+- Two connectors **conflict** when they cross or pass within 2.2 m of each other, or leave the
+  same lane for different lanes, or enter the same lane from different lanes.
+- Geometry uses only + − × ÷ and `sqrt` (correctly rounded everywhere), never `sin`, `atan2` or
+  `hypot`, so the client and the Velt server build bit-identical graphs.
 - Speeds: the edge's `maxspeed`. On a connector, the speed that keeps lateral acceleration under
-  2.5 m/s² for its tightest radius (a 90° town corner: about 15–20 km/h).
-- Heights: the server works in x/z only. The client puts the wheels on `heightAt`, and pitch
-  comes from the height at the front and back axles (bridges: the deck height from the road
-  mesh's ray).
+  2.5 m/s² for its radius (a 90° town corner: about 15–20 km/h).
+- Heights: the server works in x/z only. The client puts the wheels on the graded road surface
+  where the tile has one (road pieces with heights) and on `heightAt` otherwise, and pitch comes
+  from the height at the front and back axles.
 
 ## Routes
 
@@ -79,13 +86,13 @@ A car has a `seed`. At the end of each lane it takes the connector that
 `pick(seed, step, options)` gives, where `step` counts the lanes driven. `pick` is an integer
 hash (exact in doubles, no 32-bit tricks), weighted towards straight on and towards bigger roads.
 Clients run the same `pick`, so routes are never sent: a segment names the lane and the step, and
-the client walks ahead as far as it needs. A lane that ends at a dead end or a garage ends the
-car's trip: it slows down, turns in and is gone.
+the client walks ahead as far as it needs. A lane that ends at a dead end (later also a garage)
+ends the car's trip: it slows down and is gone.
 
 ## Motion segments
 
 ```
-seg = { id, t, lane, step, s, v, a, vt }   // t: server ms; s: m along lane; v: m/s; a: m/s²;
+seg = { id, t, lane, step, s, v, a, vt, kind }   // t: server ms; s: m along lane; v: m/s; a: m/s²;
                                             // the speed moves from v towards vt at |a| and stays there
 s(τ) = s + v·τ + ½·a·τ²  until v + a·τ reaches vt, then  + vt·(τ − τ1)
 ```
@@ -94,29 +101,31 @@ The server sim keeps exactly this state per car and computes its position with t
 so the server and the clients never drift. At each 10 Hz tick the driver model looks ahead and
 picks a new (a, vt) only when the current one no longer fits. The look-ahead covers the speed
 limit of the next lanes, curve speed on connectors, the car ahead (a gap of 2 m + 1.2 s × v),
-junction rules, players, props and the end of the trip. There is hysteresis: a target within
-1 m/s of the current one, or the same sign of acceleration within 0.5 m/s², keeps the segment. A
-new segment starts from the car's exact current (s, v), so it continues the old one without a
-jump. Cars only brake at ≤ 4 m/s² (comfortable), ≤ 8 m/s² in an emergency, and accelerate at
-≤ 2 m/s².
+junction rules, players, props and the end of the trip. Each constraint gives the braking it
+needs and the speed it allows. A car brakes once it needs 1.8 m/s² or more, speeds up at 2 m/s²
+only when it is well below what it is allowed, and eases off at 1.2 m/s² when it is above it, so
+it keeps a segment for seconds at a time. Following uses the leader's braking target, so a queue
+brakes once rather than in steps. A new segment starts from the car's exact current (s, v), so it
+continues the old one without a jump. Cars brake at up to 8 m/s² only when a gap closes faster
+than planned. All segment values are rounded to the millimetre, so the server and the clients
+hold the same numbers.
 
 ## Wire
 
 Server → client, relayed by interest like bodies (3×3 tiles around the player):
 
-- `cars {t, list: Seg[]}`: new or changed segments for cars in your area, including every car
-  that just came into it. Clients keep the newest per id (`t` decides).
-- `carsGone {ids}`: cars that left your area or ended their trip.
+- `cars {t, c, gone}`: `c` is a flat number array, 9 per car (`id, dt, lane, step, s, v, a, vt,
+  kind`, with `dt` the segment's time relative to `t`), holding new or changed segments for cars
+  in your area, including every car that just came into it. `gone` lists cars that left your
+  area or ended their trip. Clients keep the newest segment per id (`t` decides).
 - `welcome` gains `roads` (the graph hash).
 
-`Seg` is flat (`id, t, lane, step, s, v, a, vt, kind`). `kind` packs model and colour. The codec
-lives in one module per side, as for bodies, and quantises to the same fields a binary encoding
-would use later (s in cm, v in cm/s, a in cm/s²; about 16 bytes per car). No client → server
-traffic messages exist in stage 1. The cars react to the `state` messages players already send.
+`kind` packs model and colour. The codec (`packages/protocol/src/cars.ts`) is shared by the server
+and the client. A car costs about 45 bytes of JSON. No client → server traffic messages exist in
+stage 1. The cars react to the `state` messages players already send.
 
-**Bandwidth**, estimated: a car near a player changes segment every 3–4 s, one message is ~90
-bytes of JSON, so 30 cars ≈ 0.8 KB/s per player, plus ~3 KB once when you arrive. Each PR states
-what it measured.
+**Bandwidth**, estimated: a car near a player changes segment every 3–4 s, so 30 cars ≈ 0.5 KB/s
+per player, plus a few KB once when you arrive. "Measured" below has the real numbers.
 
 ## Where cars live: active tiles
 
@@ -126,9 +135,11 @@ CPU.
 
 - Each active tile has a target count: the lane length of its roads × a density per road kind ×
   the time-of-day factor (stage 3; stage 1 uses a constant).
-- **Spawning** happens on tiles below target: on the outer ring (out of everyone's interest), or
-  at a garage that is at least 60 m from every player, so a car can come out of a driveway near
-  you. A new car starts at the speed of its lane, and it never starts inside another car's gap.
+- **Spawning** happens on tiles below target (stage 1: 3 cars per lane-km, at most 400 cars, at
+  most 4 new cars per tick): at least 120 m from every player, or at a dead end (later a garage)
+  at least 50 m from every player, so a car can come out of a side street near you. A new car
+  starts at the speed of its lane (no faster than lets it stop before the lane's end), and it
+  never starts inside another car's gap.
 - **Despawning** happens when a car reaches the end of its trip, or drives onto a tile that is no
   longer active (nobody can see it there).
 - The server ticks at 10 Hz. Its cost is O(cars): each lane keeps its cars sorted by `s`, so
@@ -141,7 +152,8 @@ CPU.
 - **Following:** cars use a constant time gap, with braking that starts early enough to stop
   behind a car that brakes at 8 m/s².
 - **Junctions:** a connector reserves the junction's conflict area. A car may enter the junction
-  only when no conflicting connector is occupied or reserved, and it yields to traffic from the
+  only when no conflicting connector is occupied or reserved and its out-lane has room (stage 1).
+  Stage 2 adds right of way: a car yields to traffic from the
   right (högerregeln) unless it is on the bigger road (primary > secondary > tertiary >
   unclassified > residential). Roundabout traffic has priority. If cars wait in a deadlock, the
   oldest waiter goes. No two cars cross through each other.
@@ -172,7 +184,10 @@ CPU.
 - `apps/client/src/traffic/`: the segment store (newest segment per car, gone ids), drawing,
   colliders. Each frame and each physics tick, a car's pose comes from its segment at the sim
   clock's time (`renderTime()`), like trains. A segment that arrives late and disagrees with the
-  shown pose by under 1.5 m is blended in over 300 ms; anything bigger snaps.
+  shown pose by under 3 m is blended in over 300 ms; anything bigger snaps. The pose depends only
+  on the segment (before a lane's start it extends the lane's first line), so two clients holding
+  the same segments draw a car at the same place to the nanometre.
+- `?traffic=off` turns the client's traffic off (for measuring).
 - **Models:** 4 low-poly types (small hatchback, estate, saloon, van) in 8 plain colours, about
   150 triangles each. There is one `InstancedMesh` per type with an instance colour, so all cars
   take 4 draw calls. They live in `apps/client/src/traffic/models.ts`, the traffic area, because

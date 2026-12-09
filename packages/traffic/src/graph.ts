@@ -36,6 +36,8 @@ export type Graph = {
   nodeX: number[]; nodeZ: number[];
   /** traffic edges meeting at each node */
   nodeDeg: number[];
+  /** the road edge id (roads.gen.json) of each lane's `edge` */
+  edgeIds: string[];
   /** lanes (not connectors) by tile key of their midpoint */
   tileLanes: Map<number, number[]>;
   /** lane length (m) by tile key, for the density target */
@@ -294,7 +296,9 @@ export function buildGraph(roads: RoadsJson): Graph {
     if (list === undefined) tileLanes.set(p.tile, [i]); else list.push(i);
     tileLength.set(p.tile, (tileLength.get(p.tile) ?? 0) + p.len);
   }
-  return { paths, nodeX, nodeZ, nodeDeg, tileLanes, tileLength, hash: h };
+  const edgeIds: string[] = [];
+  for (const E of edges) edgeIds.push(E.e.id);
+  return { paths, nodeX, nodeZ, nodeDeg, edgeIds, tileLanes, tileLength, hash: h };
 }
 
 function prevLaneOf(paths: Path[], conn: number, lanesIn: number[]): number {
