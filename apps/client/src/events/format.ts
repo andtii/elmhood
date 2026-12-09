@@ -113,6 +113,30 @@ export function topCategories(events: TownEvent[], max = 6): string[] {
 }
 
 /**
+ * Where the list stands, in words for the screen and the view. Only `live` shows the calendar's
+ * events; `sample` (the tests' made-up events) says so; when the calendar can't be reached (`down`,
+ * or our server didn't answer: `offline`) the billboard says that plainly, with no events.
+ */
+export type Status = {
+    kind: 'live' | 'sample' | 'down' | 'loading';
+    /** the view's line under its title */
+    line: string;
+    /** the screen's bottom edge */
+    foot: string;
+    /** the screen's and the view's text when there are no events */
+    empty: string;
+    emptySub: string;
+};
+export function statusOf(source: string, from: string): Status {
+    if (source === 'live') return { kind: 'live', line: `Från ${from}s evenemangskalender`, foot: `Källa: ${from}`, empty: 'Inga evenemang just nu', emptySub: 'Titta in igen snart!' };
+    if (source === 'sample') return { kind: 'sample', line: 'Exempel – påhittade evenemang, inte kommunens', foot: 'EXEMPEL · inte riktiga evenemang', empty: 'Inga evenemang just nu', emptySub: 'Titta in igen snart!' };
+    if (source === 'down' || source === 'offline') {
+        return { kind: 'down', line: `${from}s evenemangskalender går inte att nå just nu`, foot: 'Kalendern går inte att nå just nu', empty: 'Kalendern går inte att nå just nu', emptySub: `Evenemangen finns hos ${from}. Vi försöker igen snart.` };
+    }
+    return { kind: 'loading', line: 'Hämtar evenemangen…', foot: `Källa: ${from}`, empty: 'Hämtar evenemangen…', emptySub: '' };
+}
+
+/**
  * What the LED screen shows, slide by slide: each of the next `n` events on its own, with an
  * overview of the next four after every fourth. Empty list: one "nothing planned" slide.
  */

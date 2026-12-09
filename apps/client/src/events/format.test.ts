@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TownEvent } from '@elmhood/protocol';
-import { byDay, clock, dayLabel, groups, isOn, longDate, slides, styleOf, timeLabel, topCategories, whenOf } from './format.ts';
+import { byDay, clock, dayLabel, groups, isOn, longDate, slides, statusOf, styleOf, timeLabel, topCategories, whenOf } from './format.ts';
 
 const Z = (s: string) => Date.parse(s);
 const ev = (title: string, start: string, end: string | null, categories: string[] = [], allDay = false): TownEvent => ({
@@ -61,5 +61,22 @@ describe('events: Swedish dates', () => {
         expect(s.map((x) => x.kind)).toEqual(['list', 'event', 'event', 'event', 'event', 'list', 'event', 'event']);
         expect(slides([])).toEqual([{ kind: 'none' }]);
         expect(slides(l.slice(0, 1)).map((x) => x.kind)).toEqual(['event']);
+    });
+});
+
+describe('statusOf', () => {
+    it('says plainly when the calendar can\'t be reached, and never calls that an example', () => {
+        const from = 'Älmhults kommun';
+        expect(statusOf('live', from).line).toBe('Från Älmhults kommuns evenemangskalender');
+        for (const s of ['down', 'offline']) {
+            const st = statusOf(s, from);
+            expect(st.kind).toBe('down');
+            expect(st.foot).toBe('Kalendern går inte att nå just nu');
+            expect(st.line).toBe('Älmhults kommuns evenemangskalender går inte att nå just nu');
+            expect(`${st.line} ${st.foot} ${st.empty} ${st.emptySub}`).not.toMatch(/exempel|påhitt/i);
+        }
+        expect(statusOf('sample', from).foot).toMatch(/^EXEMPEL/);
+        expect(statusOf('loading', from).kind).toBe('loading');
+        expect(statusOf('none', from).kind).toBe('loading');
     });
 });

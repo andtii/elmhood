@@ -16,7 +16,7 @@ export const ALMHULT_SITE = 'https://www.almhult.se';
 export const ALMHULT_LIST = '/upplevgora/evenemang.118.html?page=4';
 export const ALMHULT_PAGE = 'https://www.almhult.se/upplevgora/evenemang.118.html';
 /** Who we are, to the kommun's web server. */
-export const USER_AGENT = 'ElmhoodBot/1.0 (+https://elmhood.com; the game server of Elmhood, a 3D model of Älmhult; reads the events list at most every 30 minutes)';
+export const USER_AGENT = 'ElmhoodBot/1.0 (+https://elmhood.com; the game server of Elmhood, a 3D model of Almhult, Sweden; reads the events list at most every 30 minutes)';
 
 const DAY = 86400000;
 const HOUR = 3600000;

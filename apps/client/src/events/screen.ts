@@ -3,7 +3,7 @@
 // square; a dot pattern over everything so it reads as an LED wall.
 import type { TownEvent } from '@elmhood/protocol';
 import { SCREEN_PX } from './place.ts';
-import { clock, dayLabel, parts, shortDay, shortMonth, styleOf, timeLabel, type Slide } from './format.ts';
+import { clock, dayLabel, parts, shortDay, shortMonth, styleOf, timeLabel, type Slide, type Status } from './format.ts';
 
 const NAVY = '#0d1630', INK = '#f6efe4', GOLD = '#f2c14e', SOFT = '#aab4d4';
 const FONT = 'Fredoka, Nunito, system-ui, sans-serif';
@@ -51,7 +51,7 @@ function wrap(g: CanvasRenderingContext2D, s: string, max: number, lines: number
     return out.slice(0, lines);
 }
 
-function header(g: CanvasRenderingContext2D, now: number, sample: boolean, from: string) {
+function header(g: CanvasRenderingContext2D, now: number, st: Status) {
     const W = SCREEN_PX.w;
     g.fillStyle = '#182448'; g.fillRect(0, 0, W, 74);
     g.fillStyle = GOLD; g.font = `600 38px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
@@ -61,8 +61,8 @@ function header(g: CanvasRenderingContext2D, now: number, sample: boolean, from:
     g.textAlign = 'left';
     // the source along the bottom edge
     g.fillStyle = '#182448'; g.fillRect(0, SCREEN_PX.h - 46, W, 46);
-    g.font = `500 24px ${FONT}`; g.fillStyle = sample ? GOLD : SOFT;
-    g.fillText(sample ? 'EXEMPEL · inte riktiga evenemang' : `Källa: ${from}`, 30, SCREEN_PX.h - 23);
+    g.font = `500 24px ${FONT}`; g.fillStyle = st.kind === 'live' || st.kind === 'loading' ? SOFT : GOLD;
+    g.fillText(st.foot, 30, SCREEN_PX.h - 23);
     g.textAlign = 'right'; g.fillStyle = SOFT;
     g.fillText('Gå fram till skärmen för alla evenemang', W - 30, SCREEN_PX.h - 23);
     g.textAlign = 'left';
@@ -138,20 +138,20 @@ function listSlide(g: CanvasRenderingContext2D, list: TownEvent[], now: number) 
 }
 
 /** Draw `slide` (or a quiet "nothing planned") on the screen's canvas. */
-export function drawSlide(g: CanvasRenderingContext2D, slide: Slide, now: number, sample: boolean, from: string, index: number, count: number, pictureOf: PictureOf = () => null) {
+export function drawSlide(g: CanvasRenderingContext2D, slide: Slide, now: number, st: Status, index: number, count: number, pictureOf: PictureOf = () => null) {
     const W = SCREEN_PX.w, H = SCREEN_PX.h;
     const bg = g.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, NAVY); bg.addColorStop(1, '#1b2a57');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.textBaseline = 'middle';
-    header(g, now, sample, from);
+    header(g, now, st);
     if (slide.kind === 'event') eventSlide(g, slide.e, now, pictureOf);
     else if (slide.kind === 'list') listSlide(g, slide.events, now);
     else {
-        g.fillStyle = INK; g.font = `600 56px ${FONT}`; g.textAlign = 'center';
-        g.fillText('Inga evenemang just nu', W / 2, H / 2 - 20);
-        g.fillStyle = SOFT; g.font = `500 34px ${FONT}`;
-        g.fillText('Titta in igen snart!', W / 2, H / 2 + 40);
+        g.fillStyle = st.kind === 'down' ? GOLD : INK; g.font = `600 56px ${FONT}`; g.textAlign = 'center';
+        g.fillText(fit(g, st.empty, W - 80), W / 2, H / 2 - 20);
+        g.fillStyle = SOFT; g.font = `500 32px ${FONT}`;
+        g.fillText(fit(g, st.emptySub, W - 80), W / 2, H / 2 + 40);
         g.textAlign = 'left';
     }
     // where in the loop we are

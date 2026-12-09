@@ -18,7 +18,7 @@ import { mapState } from '../map/store.ts';
 import { SCREEN, SCREEN_PX, SPOT, canOpen } from './place.ts';
 import { FACE, buildTrailer, trailerCollider } from './model.ts';
 import { drawSlide } from './screen.ts';
-import { slides } from './format.ts';
+import { slides, statusOf } from './format.ts';
 import { currentEvents, eventsData, eventsUi, pictureOf, screenOnPage, watchEvents } from './store.ts';
 
 const SLIDE_S = 7;
@@ -84,7 +84,7 @@ export const Billboard = component((ctx) => {
         const now = serverNow();
         const list = slides(currentEvents(now));
         index = advance ? (index + 1) % list.length : Math.min(Math.max(index, 0), list.length - 1);
-        drawSlide(g2, list[index], now, eventsData.source !== 'live', eventsData.from, index, list.length, pictureOf);
+        drawSlide(g2, list[index], now, statusOf(eventsData.source, eventsData.from), index, list.length, pictureOf);
         tex.needsUpdate = true;
         eventsUi.drawn++;
     };

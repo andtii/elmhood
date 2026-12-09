@@ -4,6 +4,11 @@
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 //   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
+//   - /events (the event billboard's list and pictures) is answered by that Durable Object too: it
+//     reads Älmhults kommun's calendar page itself (packages/protocol/src/eventsFeed.ts), because
+//     the container's connections to www.almhult.se time out and the Worker's fetch gets through.
+//     The game server answers /events in `pnpm dev` and the tests, and here when EVENTS_ICS_URL
+//     names an iCalendar feed.
 //   - /api/* (who is playing: POST /api/join) is answered by the Worker itself from D1 (players.ts).
 //     It signs join tokens with JOIN_KEY; the game server checks them with the same key, which the
 //     Durable Object hands to the container. Without the DB binding or the key, accounts are off:
@@ -12,6 +17,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
+import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
+import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
 import { d1PlayerStore, ensureSchema } from './players.ts';
 
 interface Env {
@@ -45,6 +52,9 @@ const PORT = 8080;
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
 const WORKER_PATHS = new Set(['/notes']);
+/** The Durable Object answers /events itself, from the kommun's calendar page; an iCalendar feed
+ *  (or a source named on purpose) is the game server's. */
+const eventsHere = (env: Env) => !env.EVENTS_ICS_URL && ['', 'auto', 'almhult'].includes((env.EVENTS_SOURCE ?? '').trim().toLowerCase());
 /** answered by the Worker itself (accounts, D1) */
 const API_ROUTE = '/api/*';
 
@@ -90,9 +100,11 @@ async function api(request: Request, env: Env): Promise<Response> {
 export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
     private limiter = new PostLimiter();
+    private feed: EventsFeed | null = null;
 
     override async fetch(request: Request): Promise<Response> {
         if (WORKER_PATHS.has(new URL(request.url).pathname)) return this.notes(request);
+        if (new URL(request.url).pathname === EVENTS_PATH && eventsHere(this.env)) return this.events(request);
         try {
             this.starting ??= this.start().finally(() => { this.starting = null; });
             await this.starting;
@@ -116,6 +128,46 @@ export class GameServer extends DurableObject<Env> {
             remove: async (id) => { await storage.delete(`note:${id}`); },
         };
         return handleNotes(request, store, this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
+    }
+
+    private eventsFeed(): EventsFeed {
+        const storage = this.ctx.storage;
+        this.feed ??= new EventsFeed({
+            fetch: (url, init) => fetch(url, init),
+            store: {
+                get: <T>(key: string) => storage.get<T>(key),
+                put: (key, value) => storage.put(key, value),
+                delete: async (key) => { await storage.delete(key); },
+            },
+        });
+        return this.feed;
+    }
+
+    /** GET /events: the board, read from the calendar's site at most every 30 min while asked;
+     *  GET /events?img=<id>: a picture the feed holds. */
+    private async events(request: Request): Promise<Response> {
+        const feed = this.eventsFeed();
+        const cors = { 'access-control-allow-origin': '*' };
+        const img = new URL(request.url).searchParams.get('img');
+        if (img) {
+            const p = await feed.picture(img);
+            if (!p) return new Response('no such picture\n', { status: 404, headers: { ...cors, 'cache-control': 'no-store' } });
+            return new Response(p.bytes, { headers: { ...cors, 'content-type': p.type, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
+        }
+        // a refresh (every 30 min at most) is awaited before the reply: a Durable Object is not
+        // promised to finish work after it has answered
+        const work: Promise<unknown>[] = [];
+        const board = await feed.board(Date.now(), (p) => { work.push(p); });
+        await Promise.all(work);
+        // the pictures: one at a time from the alarm, while someone is looking
+        if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + IMAGE_GAP_MS);
+        return new Response(JSON.stringify(board), { headers: { ...cors, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+
+    /** The next picture of the events' list, then the next alarm while more are wanted. */
+    override async alarm() {
+        const wait = await this.eventsFeed().nextPicture(Date.now());
+        if (wait !== null) await this.ctx.storage.setAlarm(Date.now() + wait);
     }
 
     private async start() {

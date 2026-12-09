@@ -4,7 +4,7 @@
 import { readFile } from "velt/fs";
 import { startServer } from "../src/server";
 import { EventBoard } from "../src/protocol";
-import { backoff, shouldFetch, liveBoard, siteBoard, afterFailure, boardAt, sampleBoard, sourceOf, imageType, withImages, Pictures, REFRESH_MS, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS, IMAGE_MAX_BYTES } from "../src/events";
+import { backoff, shouldFetch, liveBoard, siteBoard, afterFailure, boardAt, sampleBoard, loadingBoard, downBoard, sourceOf, imageType, withImages, Pictures, REFRESH_MS, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS, IMAGE_MAX_BYTES } from "../src/events";
 import { parseList, robotsAllows, ALMHULT_LIST } from "../../packages/protocol/src/almhult";
 
 const LA: number = 1796839200000;           // 2026-12-09T18:00:00Z, the fixture's first event
@@ -159,9 +159,22 @@ export async function test_failure_keeps_then_falls_back() {
   assertEq(kept.events.length as i64, live.events.length);
   assertEq(kept.note, "kept from 60 min ago: HTTP 503");
   const old = afterFailure(live, LA + KEEP_MS + 1, "HTTP 503");
-  assertEq(old.source, "sample");
-  assertEq(old.note, "sample: the calendar failed (HTTP 503)");
-  assert(old.events.length > 10);
+  assertEq(old.source, "down");
+  assertEq(old.note, "the calendar can't be read: HTTP 503");
+  assertEq(old.events.length as i64, 0);
+}
+
+export function test_only_real_events_unless_the_sample_is_asked_for() {
+  // before the first read and when the calendar can't be read: no events, never the sample
+  const l = boardAt(loadingBoard(LA), LA + 1000);
+  assertEq(l.source, "loading");
+  assertEq(l.events.length as i64, 0);
+  const d = boardAt(downBoard(LA, "the calendar can't be read: connect timeout"), LA + 1000);
+  assertEq(d.source, "down");
+  assertEq(d.events.length as i64, 0);
+  assertEq(d.note, "the calendar can't be read: connect timeout");
+  // a failure with nothing live to keep: down
+  assertEq(afterFailure(loadingBoard(LA), LA, "HTTP 503").source, "down");
 }
 
 export async function test_board_at_drops_past_events() {

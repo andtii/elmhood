@@ -10,11 +10,17 @@
 //   ics      an iCalendar feed (RFC 5545) named by EVENTS_ICS_URL (an https URL, or a file path
 //            for testing); `auto` takes it when EVENTS_ICS_URL is set.
 //   sample   made-up events that say so (packages/protocol/src/eventSample.ts): the tests and
-//            the browser check, which run without the network.
+//            the browser check, which run without the network. Only when asked for.
+//
+// On elmhood.com the Worker's Durable Object answers /events itself, by the same rules
+// (packages/protocol/src/eventsFeed.ts): the container's connections to www.almhult.se time out.
+// Only with EVENTS_ICS_URL set does /events reach this server there.
 //
 // The server reads the source for every player together, and only while someone has asked for
 // /events in the last IDLE_MS (with nobody playing it makes no requests). Failures wait longer,
-// doubling (backoff); the last good list is served for KEEP_MS more, then the sample.
+// doubling (backoff); the last good list is served for KEEP_MS more. Only real events: before the
+// first read the board is `loading`, and when the calendar can't be read it is `down` (no events,
+// and why), never the sample.
 //
 // Pictures (almhult): after a refresh the pictures of listed events not yet held are fetched one
 // at a time, IMAGE_GAP_MS apart, at most IMAGES_PER_ROUND a refresh, and kept in memory (at most
@@ -38,16 +44,26 @@ export const ROBOTS_MS: number = 24 * 3600000;
 export const KEEP_MS: number = 6 * 3600000;
 export const IMAGES_PER_ROUND: number = 24;
 export const IMAGE_GAP_MS: number = 3000;
-export const IMAGE_MAX_BYTES: i64 = 600000;
+export const IMAGE_MAX_BYTES: i64 = 120000;
 export const IMAGES_MAX_BYTES: i64 = 8000000;
 const MAX_BYTES: i64 = 4000000;            // a feed or page larger than this is refused
 
-let board: EventBoard = sampleBoard(0, "starting");
+let board: EventBoard = loadingBoard(0);
 let lastAsked: number = 0;
 
 /** The made-up events at `now`, with why they are shown. */
 export function sampleBoard(now: number, note: string): EventBoard {
   return { source: "sample", now, updated: now, note, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: sampleEvents(now) };
+}
+
+/** The board before the calendar has been read. */
+export function loadingBoard(now: number): EventBoard {
+  return { source: "loading", now, updated: 0, note: "the calendar has not been read yet", from: CALENDAR_FROM, link: CALENDAR_PAGE, events: [] };
+}
+
+/** The board when the calendar can't be read: no events, and why. */
+export function downBoard(now: number, why: string): EventBoard {
+  return { source: "down", now, updated: now, note: why, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: [] };
 }
 
 /** The board for a client at `now`: past events dropped (the sample made afresh). */
@@ -119,7 +135,7 @@ export function siteBoard(html: string, now: number): EventBoard {
 
 /**
  * After a failed read at `now`: the board to serve. The last live list while it is younger than
- * KEEP_MS (with the failure in its note), else the sample.
+ * KEEP_MS (with the failure in its note), else `down`: no events, never made-up ones.
  */
 export function afterFailure(b: EventBoard, now: number, why: string): EventBoard {
   if (b.source == "live" && now - b.updated < KEEP_MS) {
@@ -127,7 +143,7 @@ export function afterFailure(b: EventBoard, now: number, why: string): EventBoar
     kept.note = `kept from ${Math.round((now - b.updated) / 60000)} min ago: ${why}`;
     return kept;
   }
-  return sampleBoard(now, `sample: the calendar failed (${why})`);
+  return downBoard(now, `the calendar can't be read: ${why}`);
 }
 
 // ---- pictures
@@ -297,7 +313,7 @@ export async function eventLoop(opt: string = "sample") {
   }
   const site = source == "almhult";
   console.log(site ? "events: reading Älmhults kommun's calendar page (www.almhult.se)" : "events: reading the calendar feed in EVENTS_ICS_URL");
-  board = sampleBoard(Date.now(), "sample events until the calendar has been read");
+  board = loadingBoard(Date.now());
   let fails = 0;
   let due: number = 0;
   let robots = "";
