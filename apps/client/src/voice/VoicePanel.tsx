@@ -4,6 +4,7 @@ import { component } from 'sigx';
 import { VOICE } from '../config.ts';
 import { TOUCH } from '../device.ts';
 import { setHeld, toggleMute, toggleOpenMic, voiceHud } from './mic.ts';
+import { VOICE_DEBUG, VoiceDebug } from './VoiceDebug.tsx';
 import './voice.css';
 
 const KEY = VOICE.talkKey.replace(/^Key/, '');
@@ -44,6 +45,7 @@ export const VoicePanel = component((ctx) => {
                     {v.peers > 0 && <span class="voice-peers" title="Players you can hear and who can hear you">🔊 {v.peers}</span>}
                 </div>
                 {v.message && <div class="voice-msg">{v.message}</div>}
+                {VOICE_DEBUG && <VoiceDebug />}
             </div>
         );
     };

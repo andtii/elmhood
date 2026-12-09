@@ -17,5 +17,8 @@
     "check:scope": "node tools/scripts/check-scope.ts",
     "pr:watch": "node tools/scripts/pr-watch.ts",
     "release": "node tools/scripts/release.ts"
+  },
+  "devDependencies": {
+    "playwright-core": "~1.65.2"
   }
 }
