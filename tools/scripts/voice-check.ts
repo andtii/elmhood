@@ -84,7 +84,7 @@ async function launch(name: string, port: number, fakeUi = true): Promise<Browse
         '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${TONE}`, ...(fakeUi ? ['--use-fake-ui-for-media-stream'] : []),
         '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
         '--no-first-run', '--no-default-browser-check', '--window-size=800,600', 'about:blank',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', detached: process.platform !== 'win32' }); // own process group: its helpers go with it
     let target: { webSocketDebuggerUrl: string } | undefined;
     for (let i = 0; i < 150 && !target; i++) {
         await sleep(200);
@@ -155,7 +155,7 @@ async function cleanup() {
         await sleep(1000);
         if (!b.proc) continue; // Playwright closes its own
         if (process.platform === 'win32') { try { execFileSync('taskkill', ['/PID', String(b.proc.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ } }
-        else b.proc.kill();
+        else { try { process.kill(-b.proc.pid!, 'SIGTERM'); } catch { /* gone */ } } // the group: on macOS helpers outlive the main process
         await sleep(500);
         rmSync(b.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); // the throwaway profile
     }
@@ -237,6 +237,7 @@ try {
     const lat: string[] = [];
     for (let i = 0; i < 5; i++) {
         const heard = A.call(HEARD) as Promise<{ start: number; heard: number }>;
+        heard.catch(() => {}); // still awaited below; a failure there must not end the process before cleanup
         await sleep(400);
         const pressed = (await B.call('(() => { const t = Date.now(); window.__voice.setHeld(true); return t; })()')) as number;
         const h = await heard;
