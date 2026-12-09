@@ -2,7 +2,8 @@
 // Exposed as `window.__elmhood` only with `?probe=1` in the URL (and in `pnpm dev`), so the built
 // client the check loads is the one that deploys. Nothing here changes the game: every hook reads.
 //
-//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, carry, fps
+//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, travelling
+//                            (a ?pos= jump not landed yet), carry, fps
 //   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
 //   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
 //   __elmhood.serverNow()    the server clock (ms)
@@ -26,7 +27,7 @@ export function installProbe() {
     (window as unknown as { __elmhood: unknown }).__elmhood = {
         state: () => ({
             joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
-            tilesLoaded: hud.tilesLoaded, arrived: travel.arrived && !travel.target, carry: hud.carry, fps: hud.fps,
+            tilesLoaded: hud.tilesLoaded, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
         }),
         player: () => {
             const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;

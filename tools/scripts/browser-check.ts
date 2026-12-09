@@ -124,7 +124,7 @@ async function serve() {
 
 type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
-    state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; arrived: boolean; carry: string; fps: number };
+    state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
     player(): Player | null;
     peers(): [number, number, number, number][];
     serverNow(): number;
@@ -180,7 +180,7 @@ async function enter(p: P, at: XZ, yaw: number) {
     await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, async () => {
         const r = await probe(p, (e, a) => {
             const s = e.state(), me = e.player(), [x, z] = a as XZ;
-            return { s, me, ok: s.connected && s.id >= 0 && s.arrived && !!me && Math.hypot(me.x - x, me.z - z) < 1.5, ticks: e.physics().ticks };
+            return { s, me, ok: s.connected && s.id >= 0 && !s.travelling && !!me && Math.hypot(me.x - x, me.z - z) < 1.5, ticks: e.physics().ticks };
         }, at);
         if (!r.ok && Date.now() > next) { next += 10000; log(`${p.name} waiting to spawn: ${JSON.stringify(r)}`); }
         return r.ok;
@@ -224,9 +224,24 @@ const frameTimes = (p: P, ms: number) => p.page.evaluate((limit) => new Promise<
     requestAnimationFrame(f);
 }), ms);
 
+/** A PNG of what the page shows, base64. Straight from the DevTools protocol: Playwright's own
+ *  screenshot waits for steady frames, which a busy software renderer may not give it. */
+async function screenshot(p: P, ms = 30000): Promise<string> {
+    const cdp = await p.ctx.newCDPSession(p.page);
+    try {
+        const r = await Promise.race([
+            cdp.send('Page.captureScreenshot', { format: 'png' }),
+            sleep(ms * SLOW).then(() => { throw new Error(`no screenshot in ${ms * SLOW / 1000} s`); }),
+        ]);
+        return r.data;
+    } finally {
+        await cdp.detach().catch(() => {});
+    }
+}
+
 /** Does the page show a picture? Spread of brightness and number of distinct colours in a screenshot. */
 async function picture(p: P): Promise<{ spread: number; colours: number }> {
-    const png = await p.page.screenshot({ type: 'png' });
+    const png = await screenshot(p);
     return p.page.evaluate(async (b64) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
@@ -242,7 +257,7 @@ async function picture(p: P): Promise<{ spread: number; colours: number }> {
             seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
         }
         return { spread: Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)), colours: seen.size };
-    }, png.toString('base64'));
+    }, png);
 }
 
 // ---------------------------------------------------------------- checks
@@ -396,7 +411,7 @@ async function finish(code: number) {
     const failed = code !== 0 || results.some((r) => !r.ok) || pages.some((p) => p.errors.length);
     for (const p of pages) {
         writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
-        if (failed) await p.page.screenshot({ path: join(OUT, `${p.name}.png`), timeout: 20000 }).catch((e) => log(`${p.name}: no screenshot (${(e as Error).message.split('\n')[0]})`));
+        if (failed) await screenshot(p, 20000).then((b) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(b, 'base64'))).catch((e) => log(`${p.name}: ${(e as Error).message}`));
     }
     for (const w of writeLog) { try { w(); } catch { /* best effort */ } }
     if (!argv.includes('--keep')) { await browser?.close().catch(() => {}); stopAll(); }
