@@ -66,13 +66,16 @@ function report(name: string, ok: boolean, msg: string) {
     log(`${ok ? 'OK  ' : 'FAIL'} ${name}: ${msg}`);
 }
 
+/** Thrown by a wait's condition to stop waiting at once (a page error: waiting on can't help). */
+class Abort extends Error {}
+
 /** Wait until `fn` returns a truthy value (checked every `every` ms), or throw `what` after `ms`. */
 async function until<T>(what: string, ms: number, fn: () => Promise<T> | T, every = 250): Promise<NonNullable<T>> {
     ms *= SLOW;
     const end = Date.now() + ms;
     let last: unknown;
     for (;;) {
-        try { const v = await fn(); if (v) return v as NonNullable<T>; } catch (e) { last = e; }
+        try { const v = await fn(); if (v) return v as NonNullable<T>; } catch (e) { if (e instanceof Abort) throw e; last = e; }
         if (Date.now() > end) throw new Error(`timed out after ${ms / 1000} s waiting for ${what}${last ? ` (last error: ${String(last).slice(0, 300)})` : ''}`);
         await sleep(every);
     }
@@ -258,6 +261,9 @@ async function enter(p: P, at: XZ, yaw: number) {
     await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
     let next = Date.now() + 10000;
     await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, async () => {
+        // an uncaught error while the game starts: it won't start, say why at once
+        const fatal = p.errors.find((e) => e.startsWith('uncaught'));
+        if (fatal) throw new Abort(`${p.name} did not start: ${fatal}`);
         const r = await probe(p, (e, a) => {
             const s = e.state(), me = e.player(), [x, z] = a as XZ;
             return { s, me, ok: s.connected && s.id >= 0 && !s.travelling && !!me && Math.hypot(me.x - x, me.z - z) < 1.5, ticks: e.physics().ticks };
@@ -534,7 +540,9 @@ async function finish(code: number) {
     if (finishing) return;
     finishing = true;
     clearTimeout(watchdog);
-    const failed = code !== 0 || results.some((r) => !r.ok) || pages.some((p) => p.errors.length);
+    for (const p of pages) for (const e of p.errors) report('errors', false, `${p.name}: ${e}`);
+    if (!pages.some((p) => p.errors.length)) report('errors', true, `no uncaught errors or console errors on ${pages.length} page(s) (allowed: ${ALLOWED.map((x) => x.why).join('; ')})`);
+    const failed = code !== 0 || results.some((r) => !r.ok);
     for (const p of pages) {
         writeFileSync(join(OUT, `${p.name}-console.log`), p.console.join('\n') + '\n');
         // the game's canvas (the HUD is DOM, not in it)
@@ -571,10 +579,8 @@ try {
         if (want('props')) await checkProps(a, b);
         if (want('cars')) await checkCars(a, b);
     }
-    for (const p of pages) for (const e of p.errors) report('errors', false, `${p.name}: ${e}`);
-    if (!pages.some((p) => p.errors.length)) report('errors', true, `no uncaught errors or console errors on ${pages.length} page(s) (allowed: ${ALLOWED.map((x) => x.why).join('; ')})`);
     await finish(0);
 } catch (e) {
-    report('run', false, (e as Error).stack ?? String(e));
+    report('run', false, e instanceof Abort ? e.message : (e as Error).stack ?? String(e));
     await finish(1);
 }
