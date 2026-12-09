@@ -7,6 +7,7 @@
 import { PositionalAudio, type AudioListener } from 'three';
 import type { VoiceSignal } from '@elmhood/protocol';
 import { VOICE } from '../config.ts';
+import { vlog } from './diag.ts';
 
 const LEVEL_SIZE = 2048; // samples per level reading: ~43 ms at 48 kHz, so short syllables are caught at 10 Hz
 
@@ -22,6 +23,8 @@ export class Peer {
     level = 0;
     loudAt = -1e9;
     closed = false;
+    /** The received audio track (for the voice report). */
+    remoteTrack: MediaStreamTrack | null = null;
     private sender: RTCRtpSender | null = null;
     private el: HTMLAudioElement | null = null;
     private analyser: AnalyserNode | null = null;
@@ -43,8 +46,10 @@ export class Peer {
             if (c) this.send({ k: 'ice', c: { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } });
         };
         this.pc.ontrack = (e) => this.onTrack(e);
+        this.pc.oniceconnectionstatechange = () => vlog(`#${id} ice ${this.pc.iceConnectionState}`);
         this.pc.onconnectionstatechange = () => {
             const s = this.pc.connectionState;
+            vlog(`#${id} ${s}`);
             if (s === 'connected') { this.up = true; this.onState(this, 'up'); }
             else if (s === 'failed' || (s === 'closed' && !this.closed)) this.onState(this, 'failed');
         };
@@ -95,6 +100,7 @@ export class Peer {
             }
         } catch (e) {
             console.warn(`voice: call with #${this.id}:`, e);
+            vlog(`#${this.id} ${s.k} failed: ${(e as Error)?.name ?? e}`);
             this.onState(this, 'failed');
         }
     }
@@ -113,6 +119,8 @@ export class Peer {
 
     private onTrack(e: RTCTrackEvent) {
         if (this.audio || this.closed) return;
+        vlog(`#${this.id} track in${e.track.muted ? ' (muted)' : ''}`);
+        this.remoteTrack = e.track;
         const stream = e.streams[0] ?? new MediaStream([e.track]);
         // Chrome feeds a remote WebRTC stream into Web Audio only while a media element also
         // plays it; the element is muted, the sound comes out of the panner
@@ -152,7 +160,8 @@ export class Peer {
     close() {
         if (this.closed) return;
         this.closed = true;
-        this.pc.onicecandidate = null; this.pc.ontrack = null; this.pc.onconnectionstatechange = null;
+        this.pc.onicecandidate = null; this.pc.ontrack = null; this.pc.onconnectionstatechange = null; this.pc.oniceconnectionstatechange = null;
+        this.remoteTrack = null;
         this.pc.close();
         if (this.audio) {
             this.audio.removeFromParent();

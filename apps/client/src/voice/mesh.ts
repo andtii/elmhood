@@ -14,6 +14,7 @@ import { remotes, myIdNow, signaling } from '../net/net.ts';
 import { Peer } from './peer.ts';
 import { acceptCall, retryDelay, selectPeers, type Candidate } from './select.ts';
 import { micSink, micTrack, voiceHud } from './mic.ts';
+import { vlog } from './diag.ts';
 
 export const peers = new Map<number, Peer>();
 /** Ids of the players heard speaking right now (RemotePlayers shows an indicator). */
@@ -42,6 +43,7 @@ function countConnected() {
 function hangUp(id: number, tell: boolean, backOff: boolean) {
     const p = peers.get(id);
     if (!p) return;
+    vlog(`#${id} hang up${tell ? '' : ' (they did)'}${backOff ? ', retry later' : ''}`);
     p.close();
     peers.delete(id);
     speaking.delete(id);
@@ -59,6 +61,7 @@ function open(id: number, initiator: boolean): Peer {
         if (state === 'up') { retry.delete(q.id); countConnected(); } else hangUp(q.id, true, true);
     });
     peers.set(id, p);
+    vlog(`#${id} ${initiator ? 'calling' : 'answering'} at ${distanceTo(id).toFixed(0)} m`);
     return p;
 }
 
@@ -97,11 +100,13 @@ function onSignal(from: number, data: string) {
     }
     const s = decodeSignal(data);
     if (!s || !listener) return;
+    if (s.k !== 'ice') vlog(`#${from} ${s.k} in`);
     const p = peers.get(from);
     if (s.k === 'bye') { if (p) hangUp(from, false, true); return; }
     if (p) { p.onSignal(s); return; }
     if (s.k !== 'offer') return; // a late answer / candidate for a call already gone
     if (from > myIdNow() || !acceptCall(distanceTo(from), wanted.has(from), peers.size, VOICE)) {
+        vlog(`#${from} offer declined (${from > myIdNow() ? 'they have the higher id' : `${distanceTo(from).toFixed(0)} m, ${peers.size} calls`})`);
         signaling.send(from, encodeSignal({ k: 'bye' }));
         return;
     }

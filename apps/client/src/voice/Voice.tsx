@@ -13,6 +13,8 @@ import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { voiceGain } from './gain.ts';
 import { peers, selectTick, speaking, startMesh, stopMesh } from './mesh.ts';
 import { micSink, micTrack, setHeld, shutdownMic, toggleOpenMic, voiceHud, voiceUnsupported } from './mic.ts';
+import { keepAudioRunning } from './unlock.ts';
+import { vlog, voiceDiag } from './diag.ts';
 
 const EAR = 1.6;        // m above the feet: listener and speakers
 const LEVEL_EVERY = 0.1; // s between level meter samples
@@ -25,11 +27,12 @@ export const Voice = component((ctx) => {
     const listener = new AudioListener();
     listener.name = 'voice-listener';
     const ac = listener.context;
-    // autoplay rules: the context may start suspended; any gesture resumes it
-    const resume = () => { if (ac.state === 'suspended') ac.resume().catch(() => {}); };
-    window.addEventListener('pointerdown', resume);
-    window.addEventListener('keydown', resume);
-    resume();
+    // autoplay rules: the context may start suspended (and iOS interrupts it); gestures resume it
+    const stopUnlock = keepAudioRunning(ac);
+    const onState = () => vlog(`audio ${ac.state}`);
+    ac.addEventListener('statechange', onState);
+    voiceDiag.ac = ac;
+    vlog(`audio ${ac.state}`);
 
     // our own level meter, for the speaking indicator and the HUD
     const local = ac.createAnalyser();
@@ -84,8 +87,9 @@ export const Voice = component((ctx) => {
 
     ctx.onUnmounted(() => {
         clearInterval(timer);
-        window.removeEventListener('pointerdown', resume);
-        window.removeEventListener('keydown', resume);
+        stopUnlock();
+        ac.removeEventListener('statechange', onState);
+        voiceDiag.ac = null;
         stopMesh();
         shutdownMic();
         micSink.onStream = () => {};
