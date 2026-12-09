@@ -2,31 +2,25 @@
 
 ## Sources
 
-- OSM footprint `w698769036` (`shop`, no name).
-  - It is the building at the "Live! Älmhult" pin on Google Maps (Handelsvägen 6, Älmhults Handelsplats).
-- Photos on the Google Maps place page, looked at only, never downloaded or traced:
-  - the front: grey horizontal sheet metal, big yellow "Live!" letters, a dark entrance with glass doors;
-  - a side: light panel walls with an outside steel stair and roll-up doors.
+- OSM footprint `w698769036` (`shop`, no name), at the "Live! Älmhult" pin on Google Maps.
+- Google Street View, June 2024, from Handelsvägen north of the building, looking south.
+- Photos on the Google Maps place page.
+- All of these were looked at only, through the browser. Nothing was downloaded, traced or committed (AGENTS.md §5).
 
 ## Modelled
 
-- Walls 9.5 m tall:
-  - the south-west faces in dark grey sheet metal with horizontal grooves;
-  - the others in light panels with vertical seams.
-- A dark entrance block on the front, with:
-  - glass doors and a glass strip above;
-  - a canopy;
-  - "Live!" on it.
-- Big yellow "Live!" letters on the sheet metal beside the entrance block.
-- On the back (north-east):
-  - three roll-up doors;
-  - a steel stair with a landing, a railing and a door on the upper level.
+- A long light panel hall, 7 m tall, with vertical seams.
+- On the north-west front:
+  - a taller grey entrance block with the yellow "Live!" letters and glass doors;
+  - a light canopy on posts along the front;
+  - a band of windows.
 
 ## Guessed
 
-- Which face is the front: south-west, towards IKEA and the parking.
-- The entrance's place along the front, the height, and the stair's side.
+- The entrance block's width and height.
+- The window band.
 
 ## Known gaps
 
-- No windows on the side faces, no fire exits, and no plant on the roof.
+- The back and the fenced yard on the north-east side aren't modelled.
+- There are no other tenants' signs.
