@@ -140,6 +140,13 @@ export function footprintUV(g: { footprint: [number, number][]; obb: { cx: numbe
     let area = 0;
     for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; }
     if (area > 0) ring.reverse();
+    // drop corners that barely turn (under ~3°), so a straight front is one wall
+    for (let i = 0; i < ring.length && ring.length > 3;) {
+        const p = ring[(i + ring.length - 1) % ring.length], q = ring[i], r = ring[(i + 1) % ring.length];
+        const ax = q[0] - p[0], az = q[1] - p[1], bx = r[0] - q[0], bz = r[1] - q[1];
+        const sin = (ax * bz - az * bx) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1), cos = ax * bx + az * bz;
+        if (Math.abs(sin) < 0.05 && cos > 0) ring.splice(i, 1); else i++;
+    }
     return ring;
 }
 
@@ -270,4 +277,13 @@ export function frustum(m: MeshBuilder, f: LocalFrame, cu: number, cv: number, s
         m.quad(f.P(...a0, y0), f.P(...b0, y0), f.P(...b1, y1), f.P(...a1, y1), col, nrm);
         m.quad(f.P(...b0, y0), f.P(...a0, y0), f.P(...a1, y1), f.P(...b1, y1), col, [-nrm[0], -nrm[1], -nrm[2]]);
     }
+}
+
+/** One wall per edge of a ring from footprintUV (each facing out), so a building's walls follow its footprint. */
+export function ringWalls(m: MeshBuilder, f: LocalFrame, ring: [number, number][]) {
+    return ring.map((p, i) => {
+        const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        const tu = (q[0] - p[0]) / L, tv = (q[1] - p[1]) / L;
+        return new TileWall(m, f, p[0], p[1], tu, tv, -tv, tu, L);
+    });
 }
