@@ -104,6 +104,11 @@ sets `status: made`; steps 1–5 come with stage 1.
 
 ### Where the files live
 
+**Voice clips** (DJ talk, idents, links, ads: ~1 600 files, ~45 KB each, ~70 MB) are rendered once
+and **committed** in `town/radio/voice/`, so they are never paid for twice; the client build copies
+them as static assets (well within Cloudflare's 25 MiB per file). **Songs** are larger and stay out
+of git:
+
 A Cloudflare **R2** bucket (`elmhood-radio`): free egress, 10 GB free (≈ 1 000 songs in both
 formats). The Worker answers `/radio/*` itself from an R2 binding (a `WORKER_PATHS` entry, like
 `/notes`), with `Range` support and `Cache-Control: public, max-age=31536000, immutable`, so the

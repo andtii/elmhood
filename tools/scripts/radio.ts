@@ -9,8 +9,9 @@
 //                                             what the DJ says now from SMHI's forecast; --render
 //                                             renders those clips and stitches data/radio/report-<s>.mp3
 //
-// Clips go to data/radio/voice/<station>/<key>.mp3 (git-ignored) with an index.json of what each
-// was rendered from; a clip is rendered again only when its text, voice or model changes.
+// Clips go to town/radio/voice/<station>/<key>.mp3 (committed: small, and paid for) with an
+// index.json of what each was rendered from; a clip is rendered again only when its text, voice or
+// model changes. Song audio stays out of git (data/radio/songs/, later R2).
 // Key: ELEVENLABS_API_KEY in the environment or server/.env (git-ignored). Where a network proxy
 // adds the key itself (a Claude cloud session), ELEVENLABS_API_KEY=proxy-injected and
 // NODE_USE_ENV_PROXY=1 (Node's fetch ignores HTTPS_PROXY without it).
@@ -69,7 +70,7 @@ function ads(): Ad[] {
 // ---------- rendered clips ----------
 
 type Index = Record<string, { hash: string; chars: number; at: string }>;
-const dirOf = (group: string) => join(OUT, 'voice', group);
+const dirOf = (group: string) => join(RADIO, 'voice', group);
 const readIndex = (group: string): Index => { try { return JSON.parse(readFileSync(join(dirOf(group), 'index.json'), 'utf8')); } catch { return {}; } };
 const writeIndex = (group: string, idx: Index) => { mkdirSync(dirOf(group), { recursive: true }); writeFileSync(join(dirOf(group), 'index.json'), JSON.stringify(idx, null, 1) + '\n'); };
 const isFresh = (idx: Index, group: string, key: string, hash: string) => idx[key]?.hash === hash && existsSync(join(dirOf(group), `${key}.mp3`));
