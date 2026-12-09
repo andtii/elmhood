@@ -58,8 +58,12 @@ function attrs(osmTags: Tags, way: string): Omit<RoadEdge, 'id' | 'way' | 'from'
   const oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === '-1' || t.junction === 'roundabout' || kind === 'motorway';
   const lanes = num(t.lanes) ?? (drivable ? (oneway || kind === 'service' || kind === 'track' ? 1 : 2) : 0);
   const [pl, pr] = drivable ? parkingLanes(t) : [0, 0];
-  // a mapped width is the whole carriageway; otherwise the lanes plus any parking lanes
-  const width = num(t.width) ?? (WIDTH[kind] ?? Math.max(lanes, 1) * LANE_W) + pl + pr;
+  // A mapped width is the whole carriageway. Otherwise the lanes plus any parking lanes; on an
+  // unmarked residential street the parked cars share the carriageway with the traffic, which
+  // passes in one lane between them (Street View: Handverksgatan 21, parking:both=lane, ~7 m).
+  const base = WIDTH[kind] ?? Math.max(lanes, 1) * LANE_W;
+  const shared = (kind === 'residential' || t.lane_markings === 'no') && (pl || pr);
+  const width = num(t.width) ?? (shared ? Math.max(base, LANE_W + pl + pr) : base + pl + pr);
   const maxspeed = num(t.maxspeed) ?? SPEED[kind] ?? 0;
   const e: Omit<RoadEdge, 'id' | 'way' | 'from' | 'to' | 'pts'> = { kind, drivable, lanes, oneway, maxspeed, width };
   if (t.name) e.name = t.name;

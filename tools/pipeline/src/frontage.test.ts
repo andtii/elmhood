@@ -8,7 +8,7 @@ const town = { outer: [[-200, -200], [200, -200], [200, 200], [-200, 200]] as XZ
 // a street along +x at z = 0, 7 m wide, pavements both sides
 const street = (over: object = {}) => ({ id: 'w1:0', drivable: true, kind: 'residential', sidewalk: 'both', width: 7, pts: [[0, 0], [40, 0]] as XZ[], ...over });
 // a building whose wall faces the street at z = zWall (right of travel along +x is +z)
-const block = (id: string, zWall: number, kind = 'apartments') => ({ id, kind, footprint: [[5, zWall], [35, zWall], [35, zWall + 10], [5, zWall + 10]] as XZ[] });
+const block = (id: string, zWall: number, kind = 'retail') => ({ id, kind, footprint: [[5, zWall], [35, zWall], [35, zWall + 10], [5, zWall + 10]] as XZ[] });
 const edge0 = 3.5 + STREET.kerb + STREET.pavement;
 const zs = (ring: XZ[]) => ring.map((p) => p[1]);
 
@@ -50,4 +50,28 @@ test('a canopy does not stop the paving: it runs on under it to the wall', () =>
     const s = frontageStrips({ edges: [street()], buildings: [canopy, block('b', 12)], builtUp: [town], keep: [] });
     assert.equal(s.length, 1);
     assert.ok(Math.max(...zs(s[0].ring)) >= 12);
+});
+
+test('a pedestrian street is paved at path level up to the facades', () => {
+    const s = frontageStrips({ edges: [street({ kind: 'pedestrian', drivable: false, sidewalk: undefined, width: 5 })], buildings: [block('b', 8)], builtUp: [town], keep: [] });
+    assert.equal(s.length, 1);
+    assert.equal(s[0].level, 'walk');
+});
+
+test('a street without a pavement is paved at road level up to a shop, not up to a barn', () => {
+    const bare = street({ sidewalk: undefined });
+    const shop = frontageStrips({ edges: [bare], buildings: [block('s', 9, 'retail')], builtUp: [], keep: [] });
+    assert.equal(shop.length, 1);
+    assert.equal(shop[0].level, 'road');
+    assert.equal(frontageStrips({ edges: [bare], buildings: [block('y', 9, 'yes')], builtUp: [], keep: [] }).length, 0);
+});
+
+test('a block of flats keeps its front lawn; only a narrow strip at the wall is paved', () => {
+    assert.equal(frontageStrips({ edges: [street()], buildings: [block('f', edge0 + 7, 'apartments')], builtUp: [town], keep: [] }).length, 0);
+    assert.equal(frontageStrips({ edges: [street()], buildings: [block('f', edge0 + 2, 'apartments')], builtUp: [town], keep: [] }).length, 1);
+});
+
+test('flats with a shop inside are a shopfront: paved up to the door', () => {
+    const s = frontageStrips({ edges: [street()], buildings: [block('f', edge0 + 7, 'apartments')], builtUp: [town], keep: [], shops: [[20, edge0 + 9]] });
+    assert.equal(s.length, 1);
 });

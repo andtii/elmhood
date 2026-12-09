@@ -66,6 +66,10 @@ const frontage = frontageStrips({
   buildings: [...buildingsByTile.values()].flat(),
   builtUp: land.filter((l) => l.kind === 'residential' || l.kind === 'commercial' || l.kind === 'industrial').map((l) => l.area),
   keep: land.filter((l) => ['grass', 'water', 'pitch', 'cemetery', 'forest', 'sand'].includes(l.kind)).map((l) => l.area),
+  // what makes a shopfront: a shop, café, restaurant, office, craft or public service inside
+  shops: osm.points.filter((p) => p.tags.shop || p.tags.office || p.tags.craft
+    || ['cafe', 'restaurant', 'fast_food', 'bar', 'pub', 'bank', 'pharmacy', 'dentist', 'doctors', 'clinic', 'library',
+      'townhall', 'post_office', 'ice_cream', 'hairdresser', 'theatre', 'cinema', 'arts_centre', 'marketplace'].includes(p.tags.amenity ?? '')).map((p) => p.p),
 });
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
 // carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
@@ -205,7 +209,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   const frontHere = frontage.filter((fr) => bboxHits(fr.ring, b, 0));
   for (const fr of frontHere) {
     const ring = clipPolygon(fr.ring, b);
-    if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', road: fr.road, ...(fr.level === 'road' ? { level: 'road' } : {}), ring });
+    if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', road: fr.road, ...(fr.level !== 'pavement' ? { level: fr.level } : {}), ring });
   }
   // railway platforms as raised areas
   for (const a of osm.areas) if (a.tags.railway === 'platform' && bboxHits(a.outer, b, 0)) {

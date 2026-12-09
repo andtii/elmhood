@@ -9,13 +9,24 @@
 // paved samples become strip polygons. A ray that first crosses another drivable road, mapped
 // grass or water stops there (that ground is what OSM says it is).
 import { STREET, FRONTAGE, streetEdges, type XZ } from '@elmhood/protocol';
+
+/** Streets without a pavement are paved up to these buildings only (shops, flats, offices,
+ *  public buildings), never up to houses, sheds or barns along a road. */
+const TOWN_KINDS = new Set(['retail', 'commercial', 'apartments', 'office', 'civic', 'public', 'government', 'hotel',
+  'school', 'train_station', 'church', 'kiosk', 'supermarket', 'bank', 'townhall', 'library']);
+/** Streets that get frontage paving without a pavement: not service roads or tracks. */
+const STREETS = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'road']);
 import { pointInRing } from './osm.ts';
 
-/** level 'pavement': raised behind a kerb; 'road': a living street's shared surface, at road level. */
-export type FrontageStrip = { id: string; road: string; level: 'pavement' | 'road'; ring: XZ[] };
+/** level 'pavement': raised behind a kerb; 'road': at road level, part of the street's surface
+ *  (living streets, streets without a pavement); 'walk': at path level beside a pedestrian street. */
+export type FrontageStrip = { id: string; road: string; level: 'pavement' | 'road' | 'walk'; ring: XZ[] };
 
 type Edge = { id: string; drivable: boolean; tunnel?: boolean; kind: string; surface?: string; sidewalk?: string; width: number; pts: XZ[] };
 type Building = { id: string; kind?: string; footprint: XZ[] };
+/** Building kinds that are shopfronts by themselves. */
+const FRONT_KINDS = new Set(['retail', 'commercial', 'office', 'civic', 'public', 'government', 'hotel', 'train_station',
+  'church', 'kiosk', 'supermarket', 'bank', 'townhall', 'library', 'school']);
 type Area = { outer: XZ[]; holes: XZ[][] };
 
 export type FrontageInput = {
@@ -24,6 +35,8 @@ export type FrontageInput = {
     builtUp: Area[];
     /** ground the strip never crosses: mapped grass, parks, water */
     keep: Area[];
+    /** shop / café / office points: a building with one inside is a shopfront */
+    shops?: XZ[];
 };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -67,12 +80,25 @@ class Bins<T> {
 
 export function frontageStrips(inp: FrontageInput): FrontageStrip[] {
     const bins = new Bins<Building>(25);
+    // shopfronts: by kind, or with a shop / café / office point inside
+    const front = new Set<string>();
+    {
+        const pts = new Bins<XZ>(25);
+        for (const p of inp.shops ?? []) pts.add(p, [p]);
+        for (const b of inp.buildings) {
+            if (FRONT_KINDS.has(b.kind ?? '')) { front.add(b.id); continue; }
+            let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+            for (const [x, z] of b.footprint) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+            for (const p of pts.near(x0, z0, x1, z1)) if (pointInRing(p, b.footprint)) { front.add(b.id); break; }
+        }
+    }
     // canopies and carports are open below: a ray goes on under them to the wall behind
     for (const b of inp.buildings) if (b.kind !== 'roof' && b.kind !== 'carport') bins.add(b, b.footprint);
     // other carriageways as quads, so a ray stops at the next street
     type Band = { edge: string; ring: XZ[] };
     const bands = new Bins<Band>(25);
     const drive = inp.edges.filter((e) => e.drivable && !e.tunnel && e.pts.length > 1);
+    const walk = inp.edges.filter((e) => e.kind === 'pedestrian' && !e.tunnel && e.pts.length > 1);
     for (const e of drive) for (let i = 0; i + 1 < e.pts.length; i++) {
         const [ax, az] = e.pts[i], [bx, bz] = e.pts[i + 1], L = Math.hypot(bx - ax, bz - az);
         if (L < 1e-6) continue;
@@ -87,17 +113,21 @@ export function frontageStrips(inp: FrontageInput): FrontageStrip[] {
     const isBuiltUp = (p: XZ) => [...builtUp.near(p[0], p[1], p[0], p[1])].some((a) => inArea(p, a));
 
     const out: FrontageStrip[] = [];
-    for (const e of drive) {
+    for (const e of [...drive, ...walk]) {
         const mid = e.pts[Math.floor(e.pts.length / 2)];
         const built = isBuiltUp(mid) || isBuiltUp(e.pts[0]);
-        // a living street (gångfartsområde) has no kerb: its paving runs at road level from the
-        // carriageway edge to the house fronts; other streets from their raised pavement's edge
-        const living = e.kind === 'living_street' && built;
-        const { pave } = streetEdges(e, built);
-        if (!pave && !living) continue;
-        const sides = living || pave === 'both' ? [1, -1] : pave === 'right' ? [1] : [-1];
-        const level: FrontageStrip['level'] = living ? 'road' : 'pavement';
-        const edge0 = living ? e.width / 2 : e.width / 2 + STREET.kerb + STREET.pavement;
+        // A street with a raised pavement: paved from the pavement's edge. A pedestrian street
+        // (gågata): at path level from its edge. A living street (gångfartsområde), or a street
+        // without a pavement: at road level from the carriageway edge; the latter only up to town
+        // buildings.
+        const { pave } = e.drivable ? streetEdges(e, built) : { pave: null };
+        const living = e.kind === 'living_street';
+        const pedestrian = e.kind === 'pedestrian';
+        const bare = !pave && !living && !pedestrian && STREETS.has(e.kind);
+        if (!pave && !living && !pedestrian && !bare) continue;
+        const sides = pave === 'right' ? [1] : pave === 'left' ? [-1] : [1, -1];
+        const level: FrontageStrip['level'] = pave ? 'pavement' : pedestrian ? 'walk' : 'road';
+        const edge0 = pave ? e.width / 2 + STREET.kerb + STREET.pavement : e.width / 2;
         const tMax = edge0 + FRONTAGE.maxGap;
         for (const side of sides) {
             // samples along the whole edge: [pavement-edge point, wall point] or null
@@ -112,12 +142,15 @@ export function frontageStrips(inp: FrontageInput): FrontageStrip[] {
                     if (k === 0 && i > 0) continue;        // shared with the previous segment's last sample
                     const s = (L * k) / n, ox = ax + tx * s, oz = az + tz * s;
                     const ex = ox + nx * tMax, ez = oz + nz * tMax;
-                    let wall = Infinity, kind: string | undefined;
+                    let wall = Infinity, hitB: Building | undefined;
                     for (const b of bins.near(ox, oz, ex, ez)) {
                         const t = rayRing(ox, oz, nx, nz, b.footprint, tMax);
-                        if (t < wall) { wall = t; kind = b.kind; }
+                        if (t < wall) { wall = t; hitB = b; }
                     }
-                    let ok = wall - edge0 >= FRONTAGE.minGap && wall < Infinity && !FRONTAGE.gardenKinds.has(kind ?? '');
+                    const kind = hitB?.kind ?? '', shopfront = !!hitB && front.has(hitB.id);
+                    const reach = shopfront ? FRONTAGE.maxGap : FRONTAGE.plainGap;
+                    let ok = wall - edge0 >= FRONTAGE.minGap && wall - edge0 <= reach && !FRONTAGE.gardenKinds.has(kind)
+                        && (!bare || shopfront || TOWN_KINDS.has(kind));
                     if (ok) for (const bd of bands.near(ox + nx * edge0, oz + nz * edge0, ox + nx * wall, oz + nz * wall)) {
                         if (bd.edge === e.id) continue;
                         const t = rayRing(ox, oz, nx, nz, bd.ring, wall);
