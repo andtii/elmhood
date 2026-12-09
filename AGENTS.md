@@ -42,7 +42,8 @@ git fetch origin && git rebase origin/main
 pnpm check:scope && pnpm test
 git push -u origin tile/+0_+0
 gh pr create --base main --fill
-#    -> CI runs: lane scope, pnpm test, typecheck, client build, server velt test.
+#    -> CI runs: lane scope, pnpm test, typecheck, client build, server velt test, and the
+#       browser check (the built game played in headless Chromium, section 17).
 
 # 4. stay with the pull request until it is merged: watch it and act on every line
 pnpm pr:watch                                # exits 0 once merged (see "Roles" below)
@@ -184,7 +185,7 @@ export default component<TileLayerProps>((ctx) => {
 - [ ] Notable street furniture and signs are in `tile.tsx`.
 - [ ] Nothing floats or sinks: buildings sit on `base`, and props use `heightAt`.
 - [ ] `pnpm dev` loads the tile with no console errors, and frame rate is no worse than with the generated tile.
-- [ ] `pnpm test` and `pnpm check:scope` pass, the branch is rebased on `origin/main`, and the pull request's CI is green.
+- [ ] `pnpm test` and `pnpm check:scope` pass, the branch is rebased on `origin/main`, and the pull request's CI is green, the `browser check` job included (section 17).
 - [ ] Pipeline problems you found (wrong footprint, height or missing building) are in your claim's notes for a core agent (`pnpm claim <id> --note "…"`).
 - [ ] You watched the pull request (`pnpm pr:watch`) and answered every failure, conflict and comment until it was merged.
 - [ ] After merge: `pnpm wt remove <id>` (removes the worktree and releases the claim).
@@ -201,6 +202,7 @@ export default component<TileLayerProps>((ctx) => {
 | `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town |
+| `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 | `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
 
@@ -350,3 +352,22 @@ export default component<TileLayerProps>((ctx) => {
 - GTFS shapes follow the road centre line, and buses drive 1.7 m to the right of it. A bus stops with its front door at the stop and stands at least 14 s there. It waits 2.5 min at the first stop of a trip that starts in town. Two buses at one stop queue in timetable order. Hops too short for whole-minute GTFS times are stretched to at most 75 km/h.
 - Stops: `pnpm buses` matches each stop to the map's sign (OSM `highway=bus_stop`, tile props) within 25 m, and the client hangs a name plate on it. A stop with no sign on the map gets a pole of its own.
 - Dev: `?buses=7.5` pretends it is always 07:30 on the next Tuesday–Thursday; `?buses=off` hides them. The client exposes `window.__buses` and `window.__busViews()` for check scripts.
+
+## 17. Browser check (core area `ci`)
+
+Every pull request's CI plays the game in a real browser before it can be released: the `browser
+check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the `ok` check that
+`main` requires needs it.
+
+| What it checks | How |
+|---|---|
+| load | a desktop page of the built client (`pnpm build`, served by `vite preview`) joins the Velt server: no uncaught errors, no console errors (except a short allow-list in the script, each with its reason), a WebGL canvas that draws a picture; frame time is printed, not gated (software WebGL). The checks below run in pages with a touch screen (the client's lighter path), one browser per player, without drawing |
+| walk, solid | W walks the player; the player walks straight at a town tree, a street lamp and a building wall in the station tile and must reach each one and stay outside it (`browser-targets.ts` picks them from `tile.gen.json` with a clear, level 3 m run up) |
+| players | a second page joins: each sees the other where the other is, and one walking into the other stops at them |
+| props | one picks up a ball, cone or crate (R) and throws it (R): the other page sees it carried, then lying where the thrower has it |
+| cars | the server runs at full rush hour (`--traffic-busy 100`); both pages show the same cars at the same places at the same server time |
+
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
+- The page hooks it uses are `window.__elmhood`, only with `?probe=1` in the URL (always in `pnpm dev`): `apps/client/src/probe.ts`. They read (player, peers, props, cars, server clock, physics cost), except `go(x, z, yaw)`, which makes the same jump as a `?pos=` link or the address search, so the check moves between its spots without reloading the page, and `draw(on)`, which stops and restarts drawing frames (everything else runs): software WebGL draws the town at about a frame a second, so only the desktop page draws, for its picture. Deterministic: fixed spots from `tile.gen.json`, `?deer=calm`, a returning player (name and figure saved, no saved position), every wait on a condition with a time limit.
+- A change that breaks a check fails the job with a line saying what happened (`FAIL solid: the town tree at 72.2, -51.8: walked from 3 m away, closest 0.03 m (must stay in 0.35..1.4) (walked into it)`). If a tile change leaves no clear run at a tree, lamp or wall, `browser-targets.test.ts` (in `pnpm test`) fails first.

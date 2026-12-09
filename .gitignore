@@ -11,3 +11,6 @@ deploy/cloudflare/.wrangler/
 
 # Per-worktree dev ports and owner (written by pnpm wt new)
 .worktree.json
+
+# pnpm check:browser: screenshots and console logs
+browser-check-out/

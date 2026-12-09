@@ -1,6 +1,10 @@
-// Dev-only hooks for headless checks (exposed as window.__physics by physics/loop.ts in
+// Hooks for headless checks (exposed as window.__physics by physics/loop.ts in
 // `pnpm dev`), and cheap event counters. No dependencies, so plain modules and tests can use it.
 import type RAPIER from '@dimforge/rapier3d-compat';
+
+/** The read-only probe hooks (src/probe.ts) are on: `?probe=1` in the URL, or `pnpm dev`. */
+export const PROBE: boolean = !!import.meta.env?.DEV
+    || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('probe') === '1');
 
 export const debug: {
     place?: (x: number, y: number, z: number) => void;

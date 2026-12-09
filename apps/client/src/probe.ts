@@ -1,0 +1,74 @@
+// Hooks for the in-browser check (tools/scripts/browser-check.ts, `pnpm check:browser`).
+// Exposed as `window.__elmhood` only with `?probe=1` in the URL (and in `pnpm dev`), so the built
+// client the check loads is the one that deploys. Every hook only reads, except `go`, which makes
+// the same jump as a ?pos= link or the address search, and `draw`, which pauses drawing.
+//
+//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, travelling
+//                            (a ?pos= jump not landed yet), carry, fps
+//   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
+//   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
+//   __elmhood.serverNow()    the server clock (ms)
+//   __elmhood.cars(t?)       every known car at server time t (default now): [id, x, z, yaw, v],
+//                            and carsHeard(): server time of the newest car message handled
+//   __elmhood.props()        loose props: id, kind, x, y, z, owner (0: nobody), remote
+//   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
+//   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
+//                            state().travelling until then; the server takes one jump a second)
+//   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
+//                            WebGL draws the town at about a frame a second; the check only needs
+//                            pictures from one page, and runs the rest without drawing
+import { component } from 'sigx';
+import { useThree } from '@sigx/three';
+import { hud, me, travel, teleport } from './state.ts';
+import { clientId, remotes } from './net/net.ts';
+import { serverNow } from './trains/timetable.ts';
+import { traffic } from './traffic/store.ts';
+import { debug, stats } from './physics/loop.ts';
+import { PROBE } from './physics/debug.ts';
+import type { CarPose } from '@elmhood/traffic';
+
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/** Whether frames are drawn (`draw`), and how to apply it to the mounted canvas. */
+const drawing = { on: true, apply: null as null | (() => void) };
+
+/** In the canvas when the probe is on: lets `draw(false)` skip the renderer's draw call (the
+ *  frame loop calls gl.render once a frame after every useFrame). */
+export const ProbeDraw = component((ctx) => {
+    const gl = useThree().gl!;
+    const render = gl.render;
+    drawing.apply = () => { gl.render = drawing.on ? render : () => {}; };
+    drawing.apply();
+    ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; });
+    return () => null;
+});
+
+export function installProbe() {
+    if (!PROBE) return;
+    const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
+    (window as unknown as { __elmhood: unknown }).__elmhood = {
+        state: () => ({
+            joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
+            tilesLoaded: hud.tilesLoaded, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
+        }),
+        player: () => {
+            const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;
+            return p ? { x: r3(p.p.x), y: r3(p.p.y), z: r3(p.p.z), yaw: r3(me.yaw) } : null;
+        },
+        peers: () => [...remotes].filter(([, r]) => r.kind === 'player' && r.samples.length)
+            .map(([id, r]) => { const e = r.samples[r.samples.length - 1].e; return [id, r3(e.x), r3(e.y), r3(e.z)]; }),
+        serverNow,
+        cars: (t?: number) => {
+            const view = traffic.view;
+            const out: number[][] = [];
+            if (!view) return out;
+            for (const id of view.cars.keys()) if (view.exact(id, t ?? serverNow(), pose)) out.push([id, pose.x, pose.z, pose.yaw, pose.v]);
+            return out;
+        },
+        carsHeard: () => traffic.lastT,
+        props: () => debug.props?.() ?? [],
+        physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
+        go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },
+        draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
+    };
+}
