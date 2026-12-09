@@ -35,7 +35,9 @@ that joins the platform 1 stair halfway up.
     at its first landing;
   - a straight stair down to the island platform;
   - a landing and a covered stair, with a canopy at its foot, down on the IKEA side.
-- Lift towers at the ends of the lift passages, with glazed passages to the deck.
+- Lift towers at the ends of the lift passages, with glazed passages to the deck. The station side's
+  lift has a solid shaft of dark tiles up to the deck, a stainless lift door at the bottom (on the
+  side away from the bridge), and the glazed box on top; the IKEA side's is glazed all the way.
 - Everything you can walk on or bump into has a collider: decks, stair ramps, glass and lift
   shafts. A headless test walked all four routes down and back up with the real player body.
 - `buildFootbridge(h).paths` gives walking routes (deck → foot); `commuters.ts` builds the
@@ -45,14 +47,14 @@ that joins the platform 1 stair halfway up.
 
 - The truss height (2.6 m), the bay spacing, the stair widths, the tower layout and the colours.
   They come from the reference page's look, not from measurements.
-- The lift towers are simple glazed boxes. The IKEA side's lift has a solid tiled shaft and a
-  glass box at the top in reality; neither is modelled yet.
+- The tile size (30 cm), colour and the side of the station lift's door are guessed from the
+  owner's look at Street View; the IKEA-side lift is still a simple glazed box.
 - The platform stair is glazed here; in reality its flights look like open steel stairs.
 
 ### Known gaps
 
 - There are no photos of the IKEA side yet, so that stair and landing are the least certain.
-- There are no lift doors or interiors, no lighting and no signs.
+- Only the station-side lift has a ground door; there are no lift interiors, no lighting and no signs.
 
 ## Street furniture (`props.ts`, pieces in `furniture.ts`)
 
