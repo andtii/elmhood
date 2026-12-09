@@ -84,10 +84,27 @@ function dateTile(g: CanvasRenderingContext2D, x: number, y: number, w: number, 
     g.textAlign = 'left';
 }
 
-function eventSlide(g: CanvasRenderingContext2D, e: TownEvent, now: number) {
+/** `pic` cover-fitted into a rounded box. */
+function picture(g: CanvasRenderingContext2D, pic: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number) {
+    const k = Math.max(w / pic.width, h / pic.height), sw = w / k, sh = h / k;
+    g.save();
+    g.beginPath(); g.roundRect(x, y, w, h, 22); g.clip();
+    g.drawImage(pic, (pic.width - sw) / 2, (pic.height - sh) / 2, sw, sh, x, y, w, h);
+    g.restore();
+}
+
+/** An event's picture, loaded (or null): drawn when there is one. */
+export type PictureOf = (e: TownEvent) => (CanvasImageSource & { width: number; height: number }) | null;
+
+function eventSlide(g: CanvasRenderingContext2D, e: TownEvent, now: number, pictureOf: PictureOf) {
     const W = SCREEN_PX.w, top = 100;
-    dateTile(g, 34, top + 6, 230, 260, e, now);
-    const x = 300, max = W - x - 34;
+    const pic = pictureOf(e);
+    // with a picture: the picture on the left (16:10), a small date tile on its corner
+    if (pic) {
+        picture(g, pic, 34, top + 6, 400, 250);
+        dateTile(g, 46, top + 6 + 250 - 130, 106, 118, e, now);
+    } else dateTile(g, 34, top + 6, 230, 260, e, now);
+    const x = pic ? 466 : 300, max = W - x - 34;
     const s = styleOf(e);
     g.fillStyle = s.colour; g.font = `600 30px ${FONT}`;
     g.fillText(fit(g, `${s.icon}  ${(e.categories[0] ?? 'Evenemang').toUpperCase()}`, max), x, top + 24);
@@ -121,14 +138,14 @@ function listSlide(g: CanvasRenderingContext2D, list: TownEvent[], now: number) 
 }
 
 /** Draw `slide` (or a quiet "nothing planned") on the screen's canvas. */
-export function drawSlide(g: CanvasRenderingContext2D, slide: Slide, now: number, sample: boolean, from: string, index: number, count: number) {
+export function drawSlide(g: CanvasRenderingContext2D, slide: Slide, now: number, sample: boolean, from: string, index: number, count: number, pictureOf: PictureOf = () => null) {
     const W = SCREEN_PX.w, H = SCREEN_PX.h;
     const bg = g.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, NAVY); bg.addColorStop(1, '#1b2a57');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.textBaseline = 'middle';
     header(g, now, sample, from);
-    if (slide.kind === 'event') eventSlide(g, slide.e, now);
+    if (slide.kind === 'event') eventSlide(g, slide.e, now, pictureOf);
     else if (slide.kind === 'list') listSlide(g, slide.events, now);
     else {
         g.fillStyle = INK; g.font = `600 56px ${FONT}`; g.textAlign = 'center';

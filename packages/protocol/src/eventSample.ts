@@ -85,6 +85,7 @@ export function sampleEvents(now: number): TownEvent[] {
                 categories: [p.cat],
                 description: p.text,
                 url: CALENDAR_PAGE,
+                image: '',
             });
         }
     }

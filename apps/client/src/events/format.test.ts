@@ -4,7 +4,7 @@ import { byDay, clock, dayLabel, groups, isOn, longDate, slides, styleOf, timeLa
 
 const Z = (s: string) => Date.parse(s);
 const ev = (title: string, start: string, end: string | null, categories: string[] = [], allDay = false): TownEvent => ({
-    id: title, title, start: Z(start), end: end ? Z(end) : Z(start), allDay, place: '', address: '', categories, description: '', url: '',
+    id: title, title, start: Z(start), end: end ? Z(end) : Z(start), allDay, place: '', address: '', categories, description: '', url: '', image: '',
 });
 // Wednesday 9 December 2026, 14:00 in Sweden
 const NOW = Z('2026-12-09T13:00:00Z');

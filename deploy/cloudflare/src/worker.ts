@@ -21,8 +21,11 @@ interface Env {
     TRAFIKVERKET_API_KEY?: string;
     /** optional secret: `wrangler secret put TRAFIKLAB_RT_KEY` (live bus positions, GTFS Regional Realtime) */
     TRAFIKLAB_RT_KEY?: string;
-    /** optional: an iCalendar feed of the town's events for the billboard (server/src/events.velt);
-     *  a var or a secret. Without it the billboard shows made-up sample events. */
+    /** optional: where the billboard's events come from (server/src/events.velt): almhult (the
+     *  default: Älmhults kommun's calendar page), ics, sample or auto; a var */
+    EVENTS_SOURCE?: string;
+    /** optional: an iCalendar feed of the town's events for the billboard, used instead of the
+     *  kommun's page when set; a var or a secret */
     EVENTS_ICS_URL?: string;
     /** id of the deployed game-server build (`wrangler deploy --var SERVER_BUILD:…`, see build.sh) */
     SERVER_BUILD?: string;
@@ -123,7 +126,7 @@ export class GameServer extends DurableObject<Env> {
         // fingerprint is stored, never the key.
         // a new JOIN_KEY restarts the server too: everyone reconnects with a token under the new key
         const keys = accountsOn(this.env) ? this.env.JOIN_KEY! : '';
-        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${keys}`);
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -134,6 +137,7 @@ export class GameServer extends DurableObject<Env> {
             if (this.env.TRAFIKVERKET_API_KEY) env.TRAFIKVERKET_API_KEY = this.env.TRAFIKVERKET_API_KEY;
             if (this.env.TRAFIKLAB_RT_KEY) env.TRAFIKLAB_RT_KEY = this.env.TRAFIKLAB_RT_KEY;
             if (this.env.EVENTS_ICS_URL) env.EVENTS_ICS_URL = this.env.EVENTS_ICS_URL;
+            if (this.env.EVENTS_SOURCE) env.EVENTS_SOURCE = this.env.EVENTS_SOURCE;
             // join tokens: only with the database too, or nobody could get a token to join with
             if (accountsOn(this.env)) {
                 env.JOIN_KEY = this.env.JOIN_KEY!;

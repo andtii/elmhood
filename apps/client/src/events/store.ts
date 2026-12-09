@@ -79,6 +79,31 @@ export function watchEvents(): () => void {
 /** Fetch now (opening the view with a list older than a minute). */
 export function refreshEvents() { if (!busy && Date.now() - last > 60000) void poll(); }
 
+const base = url.slice(0, url.length - EVENTS_PATH.length);
+/** An event's picture on our server ("" none): the server fetches and keeps them, so the
+ *  browser never asks the calendar's site. */
+export const pictureUrl = (e: TownEvent) => typeof e.image === 'string' && e.image.startsWith(`${EVENTS_PATH}?img=`) ? base + e.image : '';
+
+const pictures = new Map<string, HTMLImageElement | null>();
+/** An event's picture once it has loaded (null until then, or without one); asking starts the
+ *  load, and a finished load counts as new data (the screen redraws). CORS-clean, so the screen's
+ *  canvas stays usable as a texture. */
+export function pictureOf(e: TownEvent): HTMLImageElement | null {
+    const u = pictureUrl(e);
+    if (!u) return null;
+    const have = pictures.get(u);
+    if (have !== undefined) return have && have.complete && have.naturalWidth > 0 ? have : null;
+    if (pictures.size > 120) pictures.clear();
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => { eventsData.version++; };
+    img.onerror = () => { pictures.set(u, null); };
+    pictures.set(u, img);
+    img.src = u;
+    return null;
+}
+
 /** The screen's rectangle on the page (CSS px) right now, for the view's opening zoom; null when
  *  it is behind the camera or the billboard isn't placed. Set by the mounted billboard. */
 export const screenOnPage: { rect: (() => { x: number; y: number; w: number; h: number } | null) | null } = { rect: null };

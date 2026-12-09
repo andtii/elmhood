@@ -26,6 +26,7 @@ export type TownEvent = {
     categories: string[];  // as the source names them ("Filmer", "Jul och högtider")
     description: string;   // at most DESC_MAX characters, paragraphs separated by "\n"
     url: string;           // the event's official page (https only), "" none
+    image: string;         // our server's copy of its picture ("/events?img=<id>"), "" none
 };
 
 export type EventBoard = {
@@ -303,6 +304,7 @@ function finish(d: Draft): TownEvent | null {
         categories: d.categories.slice(0, 4),
         description: cap(desc, DESC_MAX),
         url,
+        image: '',
     };
 }
 

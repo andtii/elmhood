@@ -4,7 +4,8 @@
 import { readFile } from "velt/fs";
 import { startServer } from "../src/server";
 import { EventBoard } from "../src/protocol";
-import { backoff, shouldFetch, liveBoard, afterFailure, boardAt, sampleBoard, REFRESH_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS } from "../src/events";
+import { backoff, shouldFetch, liveBoard, siteBoard, afterFailure, boardAt, sampleBoard, sourceOf, imageType, withImages, Pictures, REFRESH_MS, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS, IMAGE_MAX_BYTES } from "../src/events";
+import { parseList, robotsAllows, ALMHULT_LIST } from "../../packages/protocol/src/almhult";
 
 const LA: number = 1796839200000;           // 2026-12-09T18:00:00Z, the fixture's first event
 
@@ -56,6 +57,99 @@ export function test_backoff() {
   assertEq(backoff(1), 120000.0);
   assertEq(backoff(2), 240000.0);
   assertEq(backoff(30), MAX_BACKOFF_MS);
+  // the kommun's site: never sooner than the refresh, doubling to 4 h
+  assertEq(backoff(0, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS), 1800000.0);
+  assertEq(backoff(1, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS), 3600000.0);
+  assertEq(backoff(9, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS), 14400000.0);
+  assertEq(SITE_REFRESH_MS, 1800000.0);
+}
+
+export function test_source() {
+  assertEq(sourceOf("auto", false), "almhult");
+  assertEq(sourceOf("auto", true), "ics");
+  assertEq(sourceOf("ics", false), "sample");
+  assertEq(sourceOf("almhult", true), "almhult");
+  assertEq(sourceOf(" Sample ", true), "sample");
+}
+
+export async function test_site_page_parsed_like_the_client() {
+  const html = await readFile("../packages/protocol/src/almhult.fixture.html");
+  const b = siteBoard(html, LA - 3600000);
+  assertEq(b.source, "live");
+  assertEq(b.note, "13 events on almhult.se");
+  assertEq(b.events.length as i64, 13);
+  const la = b.events[2];
+  assertEq(la.title, "Love Actually");
+  assertEq(la.start, LA);
+  assertEq(la.id, "6aec003b69a907380d9b0ab8@1796839200000");
+  assertEq(la.place, "Folkets Hus");
+  assertEq(la.url, "https://www.almhult.se/upplevgora/evenemang/visaevenemang.4144.html?sv.target=12.18df5c9518529a085143c844&sv.12.18df5c9518529a085143c844.route=/event&id=6aec003b69a907380d9b0ab8");
+  assertEq(la.image, "");
+  const gala = b.events[12];
+  assertEq(gala.title, "Nyårskonsert – <Gala>");
+  assertEq(gala.start, 1798824600000.0);        // 2027-01-01T17:30Z
+  let threw = false;
+  try {
+    siteBoard("<html>Sidan finns inte</html>", LA);
+  } catch (e) {
+    threw = true;
+  }
+  assert(threw);
+}
+
+export async function test_robots_of_the_site() {
+  const robots = await readFile("../packages/protocol/src/almhult.robots.txt");
+  assert(robotsAllows(robots, ALMHULT_LIST));
+  assert(!robotsAllows(robots, "/upplevgora/evenemang/visaevenemang.4144.html?sv.target=12.18df5c9518529a085143c844"));
+  assert(robotsAllows(robots, "/appresource/4.7cb9704d17ccb2a94c9787/12.18df5c9518529a085143c84a/image?token=x"));
+  assert(!robotsAllows("User-agent: *\nDisallow: /\n", ALMHULT_LIST));
+}
+
+function bytesOf(v: number[]): Uint8Array {
+  const b = new Uint8Array(v.length);
+  for (let i = 0; i < v.length; i++) {
+    b[i] = v[i] as u8;
+  }
+  return b;
+}
+
+const WEBP: number[] = [82, 73, 70, 70, 10, 0, 0, 0, 87, 69, 66, 80, 1, 2];
+
+export function test_picture_types() {
+  assertEq(imageType(bytesOf(WEBP)), "image/webp");
+  assertEq(imageType(bytesOf([255, 216, 255, 224])), "image/jpeg");
+  assertEq(imageType(bytesOf([137, 80, 78, 71, 13, 10, 26, 10])), "image/png");
+  assertEq(imageType(bytesOf([60, 104, 116, 109, 108, 62])), "");     // "<html>": an error page
+  assertEq(imageType(bytesOf([])), "");
+}
+
+export async function test_pictures_kept_for_listed_events_only() {
+  const html = await readFile("../packages/protocol/src/almhult.fixture.html");
+  const items = parseList(html);
+  const pics = new Pictures();
+  pics.listed(items);
+  // one picture per event (the advent calendar is listed four times), the new year's concert has none
+  assertEq(pics.ids.length as i64, 9);
+  const want = pics.missing(3);
+  assertEq(want.length as i64, 3);
+  assertEq(want[0], "6b06b7a149299e35629984ec");
+  assert(pics.keep(want[0], bytesOf(WEBP)));
+  assert(!pics.keep(want[0], bytesOf(WEBP)));                          // held already
+  assert(!pics.keep(want[1], bytesOf([60, 104, 116, 109, 108, 62])));  // not a picture
+  assert(!pics.keep("ffffffffffffffffffffffff", bytesOf(WEBP)));       // not listed
+  assertEq(pics.bytes, 14);
+  assertEq(pics.missing(50).length as i64, 8);
+  // too large: not kept
+  assert(!pics.keep(want[1], new Uint8Array((IMAGE_MAX_BYTES + 1) as number)));
+  // the board points at our copy once it is here
+  const b = withImages(siteBoard(html, LA - 3600000), pics);
+  assertEq(b.events[0].image, "/events?img=6b06b7a149299e35629984ec");
+  assertEq(b.events[2].image, "");
+  // the event leaves the list: its picture goes
+  pics.listed([items[2]]);
+  assertEq(pics.held.size as i64, 0);
+  assertEq(pics.bytes, 0);
+  assertEq(pics.missing(5)[0], "6aec003b69a907380d9b0ab8");
 }
 
 export async function test_failure_keeps_then_falls_back() {
@@ -66,7 +160,7 @@ export async function test_failure_keeps_then_falls_back() {
   assertEq(kept.note, "kept from 60 min ago: HTTP 503");
   const old = afterFailure(live, LA + KEEP_MS + 1, "HTTP 503");
   assertEq(old.source, "sample");
-  assertEq(old.note, "sample: the calendar feed failed (HTTP 503)");
+  assertEq(old.note, "sample: the calendar failed (HTTP 503)");
   assert(old.events.length > 10);
 }
 
@@ -93,5 +187,9 @@ export async function test_served_on_get_events() {
   assertEq(b.from, "Älmhults kommun");
   assert(b.events.length > 10);
   assert(b.events[0].end >= b.now);
+  // a picture we don't hold
+  const pic = await fetch(`http://127.0.0.1:${server.port}/events?img=6aec003b69a907380d9b0ab8`);
+  assertEq(pic.status as i64, 404);
+  await pic.text();
   server.close();
 }
