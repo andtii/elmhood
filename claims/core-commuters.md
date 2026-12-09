@@ -6,3 +6,4 @@
 - scope: apps/, server/, packages/, tools/ (this area only)
 
 Notes:
+- 2026-12-09: maintainer let core/client (44dc) change Commuters.tsx platformTop to use the platform's own top (platforms.ts helper), with the platform-top pipeline change
