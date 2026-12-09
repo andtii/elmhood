@@ -1,4 +1,5 @@
-// Hand-placed things for tile +0_+0 (the station area).
+// Hand-placed things for tile +0_+0 (the station area): the footbridge, and the street furniture
+// in props.ts (flagpoles at Kommunhuset).
 //
 // The glazed footbridge over the tracks at the south end of the station (Älmhult resecentrum,
 // glazed 2016): a covered dark steel truss bridge with clear glass sides and a timber-slat ceiling,
@@ -16,6 +17,7 @@ import { Collider } from '@sigx/three-rapier';
 import { DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { buildFootbridge } from './footbridge.ts';
+import { buildProps } from './props.ts';
 
 export default component<TileLayerProps>((ctx) => {
     const fb = buildFootbridge(ctx.props.heightAt);
@@ -34,8 +36,14 @@ export default component<TileLayerProps>((ctx) => {
         root.add(m);
     });
     const col = fb.collider;
+    // street furniture (props.ts): flagpoles and the like, one vertex-coloured mesh
+    const propGeo = buildProps(ctx.props.heightAt);
+    const propMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: DoubleSide });
+    const props = new Mesh(propGeo, propMat);
+    props.castShadow = props.receiveShadow = true;
+    root.add(props);
 
-    ctx.onUnmounted(() => { geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); });
+    ctx.onUnmounted(() => { geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); propGeo.dispose(); propMat.dispose(); });
     return () => (
         <group>
             <primitive object={root} />
