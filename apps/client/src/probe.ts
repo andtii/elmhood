@@ -1,6 +1,7 @@
-// Read-only hooks for the in-browser check (tools/scripts/browser-check.ts, `pnpm check:browser`).
+// Hooks for the in-browser check (tools/scripts/browser-check.ts, `pnpm check:browser`).
 // Exposed as `window.__elmhood` only with `?probe=1` in the URL (and in `pnpm dev`), so the built
-// client the check loads is the one that deploys. Nothing here changes the game: every hook reads.
+// client the check loads is the one that deploys. Every hook only reads, except `go`, which makes
+// the same jump as a ?pos= link or the address search.
 //
 //   __elmhood.state()        joined, connected, our id, players online, tiles loaded, travelling
 //                            (a ?pos= jump not landed yet), carry, fps
@@ -11,7 +12,9 @@
 //                            and carsHeard(): server time of the newest car message handled
 //   __elmhood.props()        loose props: id, kind, x, y, z, owner (0: nobody), remote
 //   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
-import { hud, me, travel } from './state.ts';
+//   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
+//                            state().travelling until then; the server takes one jump a second)
+import { hud, me, travel, teleport } from './state.ts';
 import { clientId, remotes } from './net/net.ts';
 import { serverNow } from './trains/timetable.ts';
 import { traffic } from './traffic/store.ts';
@@ -46,5 +49,6 @@ export function installProbe() {
         carsHeard: () => traffic.lastT,
         props: () => debug.props?.() ?? [],
         physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
+        go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },
     };
 }

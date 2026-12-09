@@ -2,8 +2,9 @@
 // server, serves the built client with `vite preview` (which forwards /ws and /trains to the
 // server), and plays it in headless Chromium (playwright-core's, software WebGL):
 //
-//   1. load      the page loads and joins: no uncaught errors, no console errors (except the
-//                allow-list below), a WebGL canvas that draws a picture; frame time is reported
+//   1. load      a desktop page loads and joins: no uncaught errors, no console errors (except
+//                the allow-list below), a WebGL canvas that draws a picture; frame time is
+//                reported. The checks after it run in touch pages (the lighter renderer, see P)
 //   2. walk      W walks the player forward
 //   3. solid     the player can't walk through a town tree, a street lamp or a building wall
 //                (picked from the station tile by browser-targets.ts)
@@ -13,7 +14,8 @@
 //                thrown, and where it lands
 //   6. cars      both see the server's cars at the same places at the same server time
 //
-// On a failure each page's screenshot and console log go to the output folder.
+// Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
+// On a failure each page's canvas (PNG) and console log go to the output folder.
 //
 //   pnpm check:browser [--headed] [--no-build] [--only load,walk,...] [--out <dir>] [--slow <k>] [--keep]
 //
@@ -21,7 +23,7 @@
 //
 // Ports: the client on 6180 + slot, the server on 9080 + slot (slot from .worktree.json, 0 in
 // the main checkout and CI), so it never meets this checkout's `pnpm dev` / `pnpm server`.
-// The page hooks it reads are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
+// The page hooks it uses are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -133,6 +135,7 @@ type Probe = {
     carsHeard(): number;
     props(): { id: number; kind: string; x: number; y: number; z: number; owner: number; remote: boolean }[];
     physics(): { tickMs: number; ticks: number; bodies: number };
+    go(x: number, z: number, yaw: number): void;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -272,6 +275,22 @@ async function enter(p: P, at: XZ, yaw: number) {
     log(`${p.name} is in at ${at[0].toFixed(1)}, ${at[1].toFixed(1)} after ${((Date.now() - t) / 1000).toFixed(0)} s (${st.tilesLoaded} tiles, ${st.fps} fps)`);
 }
 
+/** Put `p`'s player at (x, z) facing `yaw`: a jump in the open page (__elmhood.go, the same as a
+ *  ?pos= link; no reload), or `enter` when it has no page yet. Waits until it stands there. */
+async function place(p: P, at: XZ, yaw: number) {
+    if (!p.page || p.closed) return enter(p, at, yaw);
+    const t = Date.now();
+    await probe(p, (e, a) => { const [x, z, y] = a as number[]; e.go(x, z, y); }, [at[0], at[1], yaw]);
+    await until(`${p.name} to land at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 60000, () => probe(p, (e, a) => {
+        const s = e.state(), me = e.player(), [x, z] = a as XZ;
+        return !s.travelling && !!me && Math.hypot(me.x - x, me.z - z) < 1.5;
+    }, at));
+    // a moment on the ground before it walks
+    const n = await probe(p, (e) => e.physics().ticks);
+    await until(`${p.name}'s physics to tick`, 60000, () => probe(p, (e, n0) => e.physics().ticks > (n0 as number) + 20, n));
+    log(`${p.name} jumped to ${at[0].toFixed(1)}, ${at[1].toFixed(1)} in ${((Date.now() - t) / 1000).toFixed(0)} s`);
+}
+
 /** Hold W toward `target` until the player stops getting nearer it (no 2 cm of progress along
  *  the way in 0.5 s of game time: pressed against something it may still slide a little), is 1 m
  *  past it (slid round it, or walked through), or `sim` s of game time pass; the track. Game time is physics ticks (60 a second): a slow page runs fewer ticks per
@@ -379,7 +398,7 @@ async function checkLoad(a: P, at: Run) {
 
 /** Walk straight at a tree, lamp or wall: the player must reach it and stay outside it. */
 async function checkSolid(a: P, run: Run, walkCheck: boolean) {
-    await enter(a, run.from, run.yaw);
+    await place(a, run.from, run.yaw);
     const start = await probe(a, (e) => e.player());
     const track = await walk(a, run.at);
     const end = track[track.length - 1] ?? start!;
@@ -451,7 +470,7 @@ async function checkProps(a: P, b: P) {
     if (!prop || !spot) { report('props', false, `no ball, cone or crate with room beside it among A's ${list.length} props`); return; }
     const what = `the ${prop.kind} ${prop.id} at ${prop.x.toFixed(1)}, ${prop.z.toFixed(1)}`;
     try {
-        await enterAlone(a, b, spot.from, spot.yaw);
+        await place(a, spot.from, spot.yaw);
         const idA = await probe(a, (e) => e.state().id);
         await until(`B to know ${what}`, 30000, () => probe(b, (e, id) => e.props().some((q) => q.id === id), prop.id));
         await a.page.keyboard.press('KeyR', { delay: 100 });
@@ -541,7 +560,7 @@ try {
     if (want('solid')) { await checkSolid(a, runs.lamp!, false); await checkSolid(a, runs.wall!, false); }
     if (want('players') || want('props') || want('cars')) {
         // A stands at the wall (where the solid runs end), B joins behind it
-        if (!want('solid')) { await enter(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
+        if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
         if (want('players')) await checkPlayers(a, b);
         else await enterAlone(b, a, runs.wall!.from, runs.wall!.yaw);
