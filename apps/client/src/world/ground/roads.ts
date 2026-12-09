@@ -7,17 +7,17 @@ import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './materials.ts';
-import { STREET } from '@elmhood/protocol';
+import { STREET, MAJOR_ROADS, BUILT_UP_LAND, GRAVEL_SURFACES, streetEdges } from '@elmhood/protocol';
 
 type Grid = GenTile['terrain'][0];
 export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; name?: string; h?: number[] };
 
 export const DRIVE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
     'living_street', 'service', 'road', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
-const MAJOR = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
-const KERBED = new Set([...MAJOR, 'residential', 'unclassified', 'road']);
-const BUILT_UP = new Set(['residential', 'commercial', 'industrial', 'retail']);
-const GRAVEL = new Set(['gravel', 'fine_gravel', 'dirt', 'compacted', 'unpaved', 'ground', 'grass', 'earth', 'sand']);
+// which roads get kerbs and pavements is shared with the pipeline (protocol frontage.ts)
+const MAJOR = MAJOR_ROADS;
+const BUILT_UP = BUILT_UP_LAND;
+const GRAVEL = GRAVEL_SURFACES;
 const PAVERS = new Set(['paving_stones', 'paved', 'concrete', 'sett', 'pebblestone', 'cobblestone', 'concrete:plates']);
 
 // heights above the terrain surface, metres
@@ -54,11 +54,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         if (!DRIVE.has(r.kind)) continue;
         const mid = r.pts[Math.floor(r.pts.length / 2)];
         const built = inBuiltUp(mid) || inBuiltUp(r.pts[0]);
-        const sw = r.sidewalk;
-        const tagged = sw === 'both' || sw === 'left' || sw === 'right';
-        const kerb = KERBED.has(r.kind) && !GRAVEL.has(r.surface ?? '') && (tagged || built);
-        let pave: Info['pave'] = null;
-        if (kerb) pave = tagged ? (sw as Info['pave']) : sw === undefined && built && r.kind !== 'unclassified' ? 'both' : null;
+        const { kerb, pave } = streetEdges(r, built);
         const cls = GRAVEL.has(r.surface ?? '') ? 1 : r.surface === 'sett' || r.surface === 'paving_stones' || r.surface === 'pebblestone' ? 2 : 0;
         const a = r.pts[0], b = r.pts[r.pts.length - 1];
         drive.push({ r, i: drive.length, way: r.edge.split(':')[0], kerb, pave, cls, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), o: a });
@@ -86,6 +82,13 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         fc.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
     }
     parking.forEach((a, k) => fc.stampPolygon(a.ring, a.holes, nDrive + k));
+    // frontage paving from the pipeline (protocol frontage.ts): the strip between a street's
+    // pavement and the house fronts. A living street's strips are part of its shared surface.
+    type Paved = GenTile['areas'][0] & { road?: string; level?: string };
+    const pavedAreas = (t.areas as Paved[]).filter((a) => a.kind === 'paved');
+    const byEdge = new Map(drive.map((d) => [d.r.edge, d.i]));
+    let loose = nDrive + parking.length + 1; // a strip whose street is drawn in the next tile: its own owner
+    for (const a of pavedAreas) if (a.level === 'road') fc.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? loose++);
     const fp = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET * 0.6);
     let anyPave = false;
     for (const d of drive) {
@@ -95,6 +98,12 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         if (d.pave === 'both') fp.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
         else if (d.pave === 'right') fp.stampBand(p, 0, w, d.i, 'flat', 'flat', 0.3);
         else fp.stampBand(p, -w, 0, d.i, 'flat', 'flat', 0.3);
+    }
+    // raised frontage strips: paved like the pavement of their street, so the slabs run the same way
+    for (const a of pavedAreas) {
+        if (a.level === 'road') continue;
+        fp.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? loose++);
+        anyPave = true;
     }
     if (anyPave) fp.subtract(fc, KERB_W);
 

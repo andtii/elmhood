@@ -16,6 +16,7 @@ import { seeded } from './rng.ts';
 import { RAW, TILES, ROADS_FILE, ADDRESSES_FILE, TOWN } from './paths.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet } from './rail.ts';
+import { frontageStrips } from './frontage.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 
 const TERRAIN_STEP = 5; // metres between terrain samples
@@ -59,6 +60,13 @@ for (const a of osm.areas) {
   buildingsByTile.get(id)!.push(b);
 }
 const land = landAreas(osm.areas);
+// Paving from the drawn pavement up to the house fronts in town (frontage.ts), town-wide once.
+const frontage = frontageStrips({
+  edges: roads.edges,
+  buildings: [...buildingsByTile.values()].flat(),
+  builtUp: land.filter((l) => l.kind === 'residential' || l.kind === 'commercial' || l.kind === 'industrial').map((l) => l.area),
+  keep: land.filter((l) => ['grass', 'water', 'pitch', 'cemetery', 'forest', 'sand'].includes(l.kind)).map((l) => l.area),
+});
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
 // carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
 type Prop = { id: string; kind: string; p: XZ; a?: number; h?: number };
@@ -193,6 +201,12 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     const holes = area.holes.map((h) => clipPolygon(cleanRing(h, false), b)).filter((h) => h.length > 2);
     areas.push(holes.length ? { id: area.id, kind, ring, holes } : { id: area.id, kind, ring });
   }
+  // frontage paving (drawn as pavement by the client, owned by its street for the slab direction)
+  const frontHere = frontage.filter((fr) => bboxHits(fr.ring, b, 0));
+  for (const fr of frontHere) {
+    const ring = clipPolygon(fr.ring, b);
+    if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', road: fr.road, ...(fr.level === 'road' ? { level: 'road' } : {}), ring });
+  }
   // railway platforms as raised areas
   for (const a of osm.areas) if (a.tags.railway === 'platform' && bboxHits(a.outer, b, 0)) {
     const ring = clipPolygon(cleanRing(a.outer), b);
@@ -242,6 +256,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       if (!pointInRing(p, area.outer) || area.holes.some((h) => pointInRing(p, h))) continue;
       if (landHere.some((o) => o.kind !== kind && o.kind !== 'residential' && o.kind !== 'grass' && pointInRing(p, o.area.outer))) continue;
       if (nearBuilding(p, buildings, 4) || nearRoad(p, roads, 3.5) || railNet.distance(p[0], p[1]) < 7) continue;
+      if (frontHere.some((fr) => pointInRing(p, fr.ring))) continue;
       if (!ground.ok(p[0], p[1])) { m.scatter.dropped++; continue; }
       trees.push([p[0], p[1], scale, park ? 'p' : 'g']);
     }

@@ -2,6 +2,7 @@
 // It drives road meshes now and car navigation / AI traffic later, so lane, direction and
 // speed data is kept even though the walking game does not need it yet.
 import type { OsmData, Tags, XZ } from './osm.ts';
+import { STREET_FIXES } from './street-fixes.ts';
 
 export type RoadNode = { id: string; x: number; z: number; deg: number; control?: string };
 export type RoadEdge = {
@@ -10,6 +11,8 @@ export type RoadEdge = {
   lanes: number; oneway: boolean; maxspeed: number; width: number;
   surface?: string; layer?: number; bridge?: boolean; tunnel?: boolean; roundabout?: boolean;
   sidewalk?: string;
+  /** kerbside parking lanes inside the carriageway width: sides with parked cars */
+  parking?: 'both' | 'left' | 'right';
   pts: XZ[];
 };
 export type RoadGraph = { nodes: RoadNode[]; edges: RoadEdge[] };
@@ -25,15 +28,38 @@ const SPEED: Record<string, number> = { motorway: 110, trunk: 80, primary: 50, s
 const WIDTH: Record<string, number> = { footway: 2, path: 1.5, cycleway: 2.5, pedestrian: 5,
   steps: 2, bridleway: 2, track: 3, service: 3.5, living_street: 5 };
 const LANE_W = 3.25;
+/** Kerbside parking lane widths by orientation (parallel / diagonal / perpendicular), metres. */
+const PARK_W: Record<string, number> = { parallel: 2.0, diagonal: 4.5, perpendicular: 5.0 };
+
+/** Parking lanes on the carriageway from the OSM parking:* tags (both the new parking:<side>
+ *  scheme and the older parking:lane:<side>): [left width, right width]. On-kerb, separate,
+ *  street-side and no parking take no carriageway. */
+function parkingLanes(t: Tags): [number, number] {
+  const side = (s: 'left' | 'right') => {
+    const v = t[`parking:${s}`] ?? t['parking:both'];
+    const o = t[`parking:${s}:orientation`] ?? t['parking:both:orientation'];
+    if (v === 'lane') return PARK_W[o ?? 'parallel'] ?? PARK_W.parallel;
+    const old = t[`parking:lane:${s}`] ?? t['parking:lane:both'];
+    if (old && old in PARK_W) {
+      const pos = t[`parking:lane:${s}:${old}`] ?? t[`parking:lane:both:${old}`];
+      return pos === 'on_kerb' || pos === 'street_side' || pos === 'separate' ? 0 : PARK_W[old];
+    }
+    return 0;
+  };
+  return [side('left'), side('right')];
+}
 
 const num = (v?: string) => { const n = parseFloat(v ?? ''); return Number.isFinite(n) ? n : undefined; };
 
-function attrs(t: Tags): Omit<RoadEdge, 'id' | 'way' | 'from' | 'to' | 'pts'> {
+function attrs(osmTags: Tags, way: string): Omit<RoadEdge, 'id' | 'way' | 'from' | 'to' | 'pts'> {
+  const t: Tags = { ...osmTags, ...(STREET_FIXES[way]?.tags ?? {}) };
   const kind = t.highway;
   const drivable = DRIVABLE.has(kind);
   const oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === '-1' || t.junction === 'roundabout' || kind === 'motorway';
   const lanes = num(t.lanes) ?? (drivable ? (oneway || kind === 'service' || kind === 'track' ? 1 : 2) : 0);
-  const width = num(t.width) ?? WIDTH[kind] ?? Math.max(lanes, 1) * LANE_W;
+  const [pl, pr] = drivable ? parkingLanes(t) : [0, 0];
+  // a mapped width is the whole carriageway; otherwise the lanes plus any parking lanes
+  const width = num(t.width) ?? (WIDTH[kind] ?? Math.max(lanes, 1) * LANE_W) + pl + pr;
   const maxspeed = num(t.maxspeed) ?? SPEED[kind] ?? 0;
   const e: Omit<RoadEdge, 'id' | 'way' | 'from' | 'to' | 'pts'> = { kind, drivable, lanes, oneway, maxspeed, width };
   if (t.name) e.name = t.name;
@@ -43,6 +69,7 @@ function attrs(t: Tags): Omit<RoadEdge, 'id' | 'way' | 'from' | 'to' | 'pts'> {
   if (t.tunnel && t.tunnel !== 'no') e.tunnel = true;
   if (t.junction === 'roundabout') e.roundabout = true;
   if (t.sidewalk) e.sidewalk = t.sidewalk;
+  if (pl || pr) e.parking = pl && pr ? 'both' : pl ? 'left' : 'right';
   return e;
 }
 
@@ -71,7 +98,7 @@ export function buildRoadGraph(osm: OsmData): RoadGraph {
     return rn;
   };
   for (const w of ways) {
-    const a = attrs(w.tags);
+    const a = attrs(w.tags, w.id);
     let ids = w.nodes.filter((n) => osm.nodePos.has(n));
     if (w.tags.oneway === '-1') ids = ids.slice().reverse(); // store edges in driving direction
     let start = 0, k = 0;
