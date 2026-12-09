@@ -426,6 +426,9 @@ try {
     const { chromium } = await import('playwright-core');
     browser = await chromium.launch({
         headless: !argv.includes('--headed'),
+        // the full browser in its new headless mode: the old headless shell never finishes a
+        // screenshot of a software-rendered WebGL page
+        channel: opt('--chromium') ? undefined : 'chromium',
         executablePath: opt('--chromium'),
         // no GPU on CI runners: software WebGL, the same locally so the runs compare
         args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
