@@ -25,8 +25,12 @@ export function streetEdges(r: { kind: string; surface?: string; sidewalk?: stri
 export const FRONTAGE = {
     /** Sample spacing along the street, metres. */
     step: 1.0,
-    /** A facade further than this beyond the drawn pavement keeps the ground in front of it (a front garden, a yard). */
+    /** A shopfront (shops, cafés, offices, public buildings) is paved up to the door when its facade is
+     *  no further than this beyond the drawn pavement; further back keeps its ground (a yard). */
     maxGap: 10,
+    /** Other buildings (blocks of flats, ...) often have front lawns behind a hedge: only a narrow strip
+     *  this wide is paved (Street View, Handverksgatan 20 vs Södra Torggatan). */
+    plainGap: 3,
     /** Strips narrower than this are not worth drawing. */
     minGap: 0.3,
     /** How far the strip runs on under the wall, so no seam shows at its foot. */

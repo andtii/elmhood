@@ -9,4 +9,10 @@ export const STREET_FIXES: Record<string, StreetFix> = {
     // Södra Torggatan along Stortorget (Harabas, Klippcenter, S:a Torggatan 4): one driving lane
     // with a row of parallel-parked cars along each kerb.
     w70011382: { tags: { 'parking:both': 'lane', 'parking:both:orientation': 'parallel' }, seen: 'Street View, 4 S:a Torggatan looking east, May 2026' },
+    // Stationsplan past Sydresor and the station: one-way, but a full-width carriageway (two cars
+    // side by side), about 5.5 m kerb to kerb.
+    w69879254: { tags: { width: '5.5' }, seen: 'Street View, Stationsplan by Sydresor looking south, May 2026' },
+    // Norra Parkgatan along the park: one-way, with a row of parallel-parked cars along the
+    // right-hand kerb (the houses' side).
+    w69879260: { tags: { 'parking:right': 'lane', 'parking:right:orientation': 'parallel' }, seen: 'Street View, 5 Norra Parkgatan looking north-west, May 2026' },
 };

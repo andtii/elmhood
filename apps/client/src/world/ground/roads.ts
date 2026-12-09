@@ -3,6 +3,7 @@
 // paved pavements behind the kerb, footways / paths / tracks as ribbons just above the ground,
 // and crisp road markings (centre / edge / lane lines, zebra crossings).
 import type { GenTile, XZ } from '@elmhood/town-kit';
+import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
@@ -101,7 +102,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     }
     // raised frontage strips: paved like the pavement of their street, so the slabs run the same way
     for (const a of pavedAreas) {
-        if (a.level === 'road') continue;
+        if (a.level === 'road' || a.level === 'walk') continue;
         fp.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? loose++);
         anyPave = true;
     }
@@ -167,6 +168,19 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         else if (s === 'asphalt' || (r.kind === 'footway' && !GRAVEL.has(s)) || r.kind === 'cycleway') { c = C.asphaltWalk; type = SURF.asphalt; }
         else { c = r.kind === 'track' || r.kind === 'bridleway' ? C.track : C.gravel; type = SURF.gravel; }
         ribbon(surface, g, r.pts, r.width, PATH_LIFT, c, type);
+    }
+    // frontage paving beside a pedestrian street: flat, at path level, in the street's own stone
+    const roadById = new Map(roads.map((r) => [r.edge, r]));
+    for (const a of pavedAreas) {
+        if (a.level !== 'walk') continue;
+        const s = roadById.get(a.road ?? '')?.surface ?? '';
+        const c = s === 'paving_stones' || s === 'sett' ? C.pavers : C.slabs;
+        const ring = a.ring.map(([x, z]) => new Vector2(x, z));
+        const ids = a.ring.map(([x, z]) => {
+            const [nx, ny, nz] = normal(g, x, z);
+            return surface.v(x, H(x, z) + PATH_LIFT * 0.6, z, nx, ny, nz, c, x, z, SURF.slabs, 0.85);
+        });
+        for (const [i, j, k] of ShapeUtils.triangulateShape(ring, [])) surface.triUp(ids[i], ids[j], ids[k], true);
     }
 
     // --- markings
