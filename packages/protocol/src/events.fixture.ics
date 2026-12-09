@@ -1,0 +1,56 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Limepark AB//Cruncho Events ICS//EN
+BEGIN:VEVENT
+UID:4c26ce24-0318-42d6-bacc-d1f8de5154e3
+SEQUENCE:0
+DTSTAMP:20261209T184919Z
+DTSTART:20261209T180000Z
+DTEND:20261209T201500Z
+SUMMARY:Love Actually
+LOCATION:Folkets Hus\nSkolgatan 18\, 343 31 Älmhult
+GEO:56.557049;14.142983
+DESCRIPTION:Länk till evenemanget:\n\nhttps://www.almhult.se/upplevgora/ev
+ enemang/visaevenemang.4144.html?sv.target=12.18df5c9518529a085143c844&sv.1
+ 2.18df5c9518529a085143c844.route=/event&id=6aec003b69a907380d9b0ab8
+END:VEVENT
+BEGIN:VEVENT
+UID:local-time-1
+DTSTART;TZID=Europe/Stockholm:20261210T193000
+DURATION:PT1H30M
+SUMMARY:Stand up\, med gäster
+LOCATION:Folkets Hus, Skolgatan 18
+CATEGORIES:Humor och standup,Scen\, teater
+CATEGORIES:Humor och standup
+DESCRIPTION:Första raden.\n\n\n\nAndra stycket   med  mellanrum.
+URL:https://example.org/standup
+BEGIN:VALARM
+ACTION:DISPLAY
+SUMMARY:Not the event's title
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:summer-day
+DTSTART;VALUE=DATE:20270612
+SUMMARY:Midsommarfest
+LOCATION:Stortorget
+END:VEVENT
+BEGIN:VEVENT
+UID:cancelled
+DTSTART:20261211T120000Z
+SUMMARY:Inställt evenemang
+STATUS:CANCELLED
+END:VEVENT
+BEGIN:VEVENT
+UID:no-title
+DTSTART:20261211T120000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:bad-link
+DTSTART:20261212T090000
+SUMMARY:Loppis
+URL:javascript:alert(1)
+DESCRIPTION:Mer på http://example.org (ingen https)
+END:VEVENT
+END:VCALENDAR

@@ -12,6 +12,7 @@ import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from
 import { trainLoop, currentBoard } from "./trains";
 import { planeLoop, currentSky } from "./planes";
 import { busLoop, currentLive } from "./buses";
+import { eventLoop, currentEvents } from "./events";
 
 async function sendQuietly(ws: WebSocket, text: string) {
   try {
@@ -264,11 +265,18 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   spawn(trainLoop());
   spawn(planeLoop());
   spawn(busLoop(townDir));
+  spawn(eventLoop());
   return await serve({ port, host }, async (req) => {
     const path = new URL(req.url).pathname;
     if (path === "/buses") {
       // live bus positions and delays (buses.velt); the timetable is town/buses.json
       return new Response(JSON.stringify(currentLive()), {
+        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
+      });
+    }
+    if (path === "/events") {
+      // upcoming events in town for the billboard (events.velt): one feed read per refresh for everyone
+      return new Response(JSON.stringify(currentEvents()), {
         headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
       });
     }

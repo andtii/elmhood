@@ -15,3 +15,5 @@ export * from './names.ts';
 export * from './jointoken.ts';
 export * from './accounts.ts';
 export * from './look.ts';
+export * from './events.ts';
+export * from './eventSample.ts';
