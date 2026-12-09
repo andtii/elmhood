@@ -53,7 +53,13 @@ for (const arg of positionals) {
 if (o['no-deploy']) process.exit(0);
 
 // 2. Wait for CI on main.
-run('git', ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+// Another checkout of the same clone may be fetching at this moment ("cannot lock ref"): retry.
+for (let i = 1; ; i++) {
+  const r = spawnSync('git', ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main'], { encoding: 'utf8' });
+  if (r.status === 0) break;
+  if (i === 5) fail(`git fetch failed: ${(r.stderr || r.stdout).trim().split('\n')[0]}`);
+  await sleep(3000);
+}
 const sha = run('git', ['rev-parse', 'origin/main']);
 const s7 = sha.slice(0, 7);
 console.log(`main ${s7}: ${run('git', ['log', '-1', '--format=%s', sha])}`);
