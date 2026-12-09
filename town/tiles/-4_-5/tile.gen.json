@@ -17,15 +17,15 @@
   ],
   "roads": [
     {"edge":"w1491082908:0","kind":"service","width":3.5,"lanes":1,"pts":[[-817.18,1178.27],[-785.21,1092.94],[-774.83,1087.2],[-766.26,1090.35],[-761.73,1101.45],[-779.67,1151.96]]},
-    {"edge":"w1491082910:1","kind":"service","width":3.5,"lanes":1,"pts":[[-750,1026.75],[-776.63,1020.95],[-809.61,1004.27],[-827.49,1007.72],[-837.49,1027.64],[-824.61,1042.99],[-753.71,1063.56],[-750,1060.26]]},
+    {"edge":"w1491082910:1","kind":"service","width":3.5,"lanes":1,"pts":[[-740.25,1028.87],[-776.63,1020.95],[-809.61,1004.27],[-827.49,1007.72],[-837.49,1027.64],[-824.61,1042.99],[-753.71,1063.56],[-740.25,1051.57]]},
     {"edge":"w1491082911:0","kind":"service","width":3.5,"lanes":1,"pts":[[-900.77,1145.92],[-875.47,1125.56]]},
     {"edge":"w1491082911:1","kind":"service","width":3.5,"lanes":1,"pts":[[-875.47,1125.56],[-839.61,1135.49],[-822.21,1122.36],[-830.57,1097.22],[-859.58,1090.17],[-870.78,1105.37],[-875.47,1125.56]]},
-    {"edge":"w50059488:5","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-791.81,1250],[-771.1,1206.97],[-766.69,1197.81]],"name":"Spångatan","surface":"asphalt"},
-    {"edge":"w50059600:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-970.56,1118.91],[-1000,1106.6]],"name":"Drivågatan","surface":"asphalt"},
-    {"edge":"w507835364:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-750,1203.69],[-766.69,1197.81]],"name":"Drivågatan","surface":"asphalt"},
-    {"edge":"w507835364:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-766.69,1197.81],[-817.18,1178.27]],"name":"Drivågatan","surface":"asphalt"},
-    {"edge":"w507835364:2","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-817.18,1178.27],[-900.77,1145.92]],"name":"Drivågatan","surface":"asphalt"},
-    {"edge":"w507835364:3","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-900.77,1145.92],[-970.56,1118.91]],"name":"Drivågatan","surface":"asphalt"}
+    {"edge":"w50059488:5","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-797.23,1261.25],[-771.1,1206.97],[-766.69,1197.81]],"unmarked":true,"name":"Spångatan","surface":"asphalt"},
+    {"edge":"w50059600:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-970.56,1118.91],[-1011.25,1101.9]],"unmarked":true,"name":"Drivågatan","surface":"asphalt"},
+    {"edge":"w507835364:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-738.75,1207.66],[-766.69,1197.81]],"unmarked":true,"name":"Drivågatan","surface":"asphalt"},
+    {"edge":"w507835364:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-766.69,1197.81],[-817.18,1178.27]],"unmarked":true,"name":"Drivågatan","surface":"asphalt"},
+    {"edge":"w507835364:2","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-817.18,1178.27],[-900.77,1145.92]],"unmarked":true,"name":"Drivågatan","surface":"asphalt"},
+    {"edge":"w507835364:3","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-900.77,1145.92],[-970.56,1118.91]],"unmarked":true,"name":"Drivågatan","surface":"asphalt"}
   ],
   "rails": [],
   "buildings": [

@@ -14,8 +14,10 @@
     {"id":"r9717128","kind":"forest","ring":[[1000,1250],[1000,1500],[750,1500],[750,1305.14],[779.75,1250]]}
   ],
   "roads": [
-    {"edge":"w1193175758:0","kind":"primary","width":3.25,"lanes":1,"pts":[[756.41,1250],[750,1261.02]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w47270922:0","kind":"primary","width":3.25,"lanes":1,"pts":[[750,1269.6],[761.47,1250]],"oneway":true,"surface":"asphalt"}
+    {"edge":"w1193175758:0","kind":"primary","width":3.25,"lanes":1,"pts":[[762.01,1240.38],[745.51,1268.73],[740.38,1278]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w414263658:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[738.75,1492.85],[739.45,1493.44],[742.43,1495.96],[745.41,1498.48],[748.4,1501.01],[751.38,1503.53]],"name":"Elmiers Väg","surface":"asphalt"},
+    {"edge":"w414263658:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[756.91,1508.72],[759.33,1511.25]],"name":"Elmiers Väg","surface":"asphalt"},
+    {"edge":"w47270922:0","kind":"primary","width":3.25,"lanes":1,"pts":[[740.38,1286.91],[749.17,1271.02],[767.1,1240.38]],"oneway":true,"surface":"asphalt"}
   ],
   "rails": [],
   "buildings": [],

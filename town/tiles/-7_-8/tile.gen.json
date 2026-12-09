@@ -16,8 +16,9 @@
   "roads": [
     {"edge":"w1349805896:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1523.39,1823.78],[-1523.08,1831.84],[-1523.87,1842.36],[-1525.25,1853.3],[-1506.85,1865.88],[-1500,1868.8]]},
     {"edge":"w1349805897:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1645.66,1813.33],[-1646.93,1827.85],[-1651.92,1856.6]]},
-    {"edge":"w70376105:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1635.14,1750],[-1645.66,1813.33]],"name":"Svanstigen"},
-    {"edge":"w70376109:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1510.63,1750],[-1523.39,1823.78]],"name":"Transtigen"}
+    {"edge":"w70376102:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1756.03,1738.75],[-1761.25,1773]],"name":"Storkstigen"},
+    {"edge":"w70376105:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1633.27,1738.75],[-1645.66,1813.33]],"name":"Svanstigen"},
+    {"edge":"w70376109:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1508.69,1738.75],[-1523.39,1823.78]],"name":"Transtigen"}
   ],
   "rails": [],
   "buildings": [

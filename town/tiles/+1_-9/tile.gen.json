@@ -17,19 +17,19 @@
   ],
   "roads": [
     {"edge":"w1193175757:0","kind":"primary","width":6.5,"lanes":2,"pts":[[358.58,2206.15],[396.81,2077.29]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w1193175759:0","kind":"primary","width":6.5,"lanes":2,"pts":[[412.79,2000],[411.95,2002.6],[389.74,2075.07]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w1193175760:0","kind":"primary","width":3.25,"lanes":1,"pts":[[389.74,2075.07],[361.56,2169.1],[351.59,2204.66],[342.96,2239.83],[340.49,2250]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w1193175761:0","kind":"primary","width":3.25,"lanes":1,"pts":[[396.81,2077.29],[417.55,2003.61],[418.68,2000]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w4451998:8","kind":"tertiary","width":6.5,"lanes":2,"pts":[[250,2035.28],[273.83,2039.95],[289.4,2044.34]],"name":"Södra Ringvägen","surface":"asphalt"},
+    {"edge":"w1193175759:0","kind":"primary","width":6.5,"lanes":2,"pts":[[416.4,1988.75],[411.95,2002.6],[389.74,2075.07]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w1193175760:0","kind":"primary","width":3.25,"lanes":1,"pts":[[389.74,2075.07],[361.56,2169.1],[351.59,2204.66],[342.96,2239.83],[338.15,2259.63]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w1193175761:0","kind":"primary","width":3.25,"lanes":1,"pts":[[396.81,2077.29],[417.55,2003.61],[421.71,1990.38]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w4451998:8","kind":"tertiary","width":6.5,"lanes":2,"pts":[[238.75,2033.13],[239.39,2033.2],[273.83,2039.95],[289.4,2044.34]],"name":"Södra Ringvägen","surface":"asphalt"},
     {"edge":"w4451998:9","kind":"tertiary","width":6.5,"lanes":2,"pts":[[289.4,2044.34],[291.22,2044.86]],"name":"Södra Ringvägen","surface":"asphalt"},
     {"edge":"w4451998:10","kind":"tertiary","width":6.5,"lanes":2,"pts":[[291.22,2044.86],[320.42,2053.09],[327.92,2055.67]],"name":"Södra Ringvägen","surface":"asphalt"},
     {"edge":"w4451998:11","kind":"tertiary","width":6.5,"lanes":2,"pts":[[327.92,2055.67],[383.79,2073.21],[389.74,2075.07]],"name":"Södra Ringvägen","surface":"asphalt"},
     {"edge":"w4451998:12","kind":"tertiary","width":6.5,"lanes":2,"pts":[[389.74,2075.07],[396.81,2077.29]],"name":"Södra Ringvägen","surface":"asphalt"},
-    {"edge":"w47270923:0","kind":"primary","width":3.25,"lanes":1,"pts":[[347.34,2250],[349.66,2240.27],[358.58,2206.15]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w47270923:0","kind":"primary","width":3.25,"lanes":1,"pts":[[345.05,2259.63],[349.66,2240.27],[358.58,2206.15]],"oneway":true,"surface":"asphalt"},
     {"edge":"w515300254:0","kind":"service","width":3.5,"lanes":1,"pts":[[291.22,2044.86],[291.31,2054.86],[289.92,2072.96]],"surface":"asphalt"},
     {"edge":"w515300254:1","kind":"service","width":3.5,"lanes":1,"pts":[[289.92,2072.96],[286.83,2082.47],[288.86,2092.05],[292.39,2100.16],[300.27,2103.06],[305.24,2101.8],[308.28,2096.41],[311.36,2087.06],[308.48,2080.44],[300.61,2076.06],[289.92,2072.96]],"surface":"asphalt"},
-    {"edge":"w515305599:0","kind":"track","width":3,"lanes":1,"pts":[[298.58,2000],[296.85,2005.86],[294.08,2022.24],[291.66,2038.05],[289.4,2044.34]]},
-    {"edge":"w515305601:0","kind":"track","width":3,"lanes":1,"pts":[[327.92,2055.67],[338.09,2007.87],[339.21,2000]]}
+    {"edge":"w515305599:0","kind":"track","width":3,"lanes":1,"pts":[[301.61,1990.5],[301.23,1991.01],[296.85,2005.86],[294.08,2022.24],[291.66,2038.05],[289.4,2044.34]]},
+    {"edge":"w515305601:0","kind":"track","width":3,"lanes":1,"pts":[[327.92,2055.67],[338.09,2007.87],[340.08,1993.89],[340.45,1990.5]]}
   ],
   "rails": [],
   "buildings": [

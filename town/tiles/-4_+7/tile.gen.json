@@ -16,11 +16,13 @@
     {"id":"w551287527","kind":"forest","ring":[[-851.43,-2000],[-871.19,-1978.69],[-892.07,-2000]]}
   ],
   "roads": [
-    {"edge":"w300933291:0","kind":"residential","width":3.25,"lanes":1,"pts":[[-870.29,-1965.04],[-854.88,-1989.33],[-842.91,-1998.07],[-837.49,-2000]],"name":"Bökhult","surface":"compacted"},
-    {"edge":"w300933291:0","kind":"residential","width":3.25,"lanes":1,"pts":[[-760.03,-2000],[-750,-1996.27]],"name":"Bökhult","surface":"compacted"},
-    {"edge":"w400590035:8","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-904.47,-2000],[-870.29,-1965.04]],"name":"Ljungbyvägen","surface":"asphalt"},
-    {"edge":"w400590035:9","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-870.29,-1965.04],[-750,-1838.66]],"name":"Ljungbyvägen","surface":"asphalt"},
-    {"edge":"w751001460:0","kind":"track","width":3,"lanes":1,"pts":[[-1000,-1782.12],[-911.98,-1772.26],[-843.85,-1793.21],[-815.97,-1804.25],[-762.79,-1828.97],[-750,-1834.16]]}
+    {"edge":"w300933291:0","kind":"residential","width":3.25,"lanes":1,"pts":[[-870.29,-1965.04],[-854.88,-1989.33],[-842.91,-1998.07],[-810.47,-2009.62]],"name":"Bökhult","surface":"compacted"},
+    {"edge":"w300933291:0","kind":"residential","width":3.25,"lanes":1,"pts":[[-789.3,-2009.62],[-779.16,-2007.12],[-743.5,-1993.85],[-740.37,-1993.06]],"name":"Bökhult","surface":"compacted"},
+    {"edge":"w300933291:1","kind":"residential","width":3.25,"lanes":1,"pts":[[-740.37,-1843.16],[-746.91,-1835.41]],"name":"Bökhult","surface":"compacted"},
+    {"edge":"w400590035:8","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-915.47,-2011.25],[-870.29,-1965.04]],"name":"Ljungbyvägen","surface":"asphalt"},
+    {"edge":"w400590035:9","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-870.29,-1965.04],[-746.91,-1835.41]],"name":"Ljungbyvägen","surface":"asphalt"},
+    {"edge":"w400590035:10","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-746.91,-1835.41],[-738.75,-1826.81]],"name":"Ljungbyvägen","surface":"asphalt"},
+    {"edge":"w751001460:0","kind":"track","width":3,"lanes":1,"pts":[[-1009.5,-1783.19],[-911.98,-1772.26],[-843.85,-1793.21],[-815.97,-1804.25],[-762.79,-1828.97],[-746.91,-1835.41]]}
   ],
   "rails": [],
   "buildings": [],

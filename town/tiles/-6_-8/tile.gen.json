@@ -17,19 +17,21 @@
   "roads": [
     {"edge":"w1349805895:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1420.54,1787.52],[-1420.15,1795.84],[-1430.61,1829.33]]},
     {"edge":"w1349805896:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1500,1868.8],[-1477.32,1878.46],[-1460.98,1884.83],[-1446.28,1889.31],[-1433.92,1897.2],[-1420.97,1910.22],[-1418.21,1911.57]]},
-    {"edge":"w394628507:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1425.36,1930.82],[-1450.9,2000]],"name":"Ormakullavägen","surface":"compacted"},
+    {"edge":"w394628507:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1425.36,1930.82],[-1454.86,2010.72]],"name":"Ormakullavägen","surface":"compacted"},
+    {"edge":"w394628507:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1454.86,2010.72],[-1455.03,2011.25]],"name":"Ormakullavägen","surface":"compacted"},
     {"edge":"w394628509:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1363.42,1913.6],[-1367.93,1917.16],[-1374.41,1920.53],[-1380.61,1921.94],[-1404.98,1917.83],[-1412.9,1917.65],[-1419.13,1920.28]],"name":"Ormakullavägen"},
     {"edge":"w394628509:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1419.13,1920.28],[-1425.36,1930.82]],"name":"Ormakullavägen"},
     {"edge":"w394633354:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1419.13,1920.28],[-1418.21,1911.57]]},
     {"edge":"w394633354:1","kind":"path","width":1.5,"lanes":0,"pts":[[-1418.21,1911.57],[-1408.27,1872.3]]},
-    {"edge":"w50059483:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1250,1935.47],[-1277.75,1932.23]],"name":"Södra Ringvägen","surface":"asphalt"},
+    {"edge":"w50059483:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1238.75,1936.79],[-1277.75,1932.23]],"name":"Södra Ringvägen","surface":"asphalt"},
     {"edge":"w50059483:2","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1277.75,1932.23],[-1344.19,1924.46],[-1356.59,1920.2],[-1363.42,1913.6]],"name":"Södra Ringvägen","surface":"asphalt"},
-    {"edge":"w50059487:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1363.42,1913.6],[-1367.85,1899.8],[-1365.66,1881.48],[-1336.01,1778.68],[-1328.04,1750]],"name":"Västra Ringvägen","surface":"asphalt"},
-    {"edge":"w50059488:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1277.75,1932.23],[-1277.33,1921.74]],"name":"Spångatan","surface":"asphalt"},
-    {"edge":"w50059488:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1277.33,1921.74],[-1277.13,1918.98],[-1275.63,1911.39],[-1268.8,1894.18],[-1258.9,1880.45],[-1250,1870.17]],"name":"Spångatan","surface":"asphalt"},
+    {"edge":"w50059487:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1363.42,1913.6],[-1367.85,1899.8],[-1365.66,1881.48],[-1336.01,1778.68],[-1324.91,1738.75]],"name":"Västra Ringvägen","surface":"asphalt"},
+    {"edge":"w50059488:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1277.75,1932.23],[-1277.33,1921.74]],"unmarked":true,"name":"Spångatan","surface":"asphalt"},
+    {"edge":"w50059488:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1277.33,1921.74],[-1277.13,1918.98],[-1275.63,1911.39],[-1268.8,1894.18],[-1258.9,1880.45],[-1247.76,1867.58],[-1238.75,1860.07]],"unmarked":true,"name":"Spångatan","surface":"asphalt"},
     {"edge":"w701243655:10","kind":"path","width":1.5,"lanes":0,"pts":[[-1317.45,1750],[-1324.24,1775.75],[-1337.86,1824.82],[-1353.97,1877.17],[-1358.4,1893.11],[-1358.95,1900.67],[-1355.39,1907.3],[-1349.75,1912.33],[-1341.47,1915.25],[-1332.06,1916.33],[-1310.79,1918.08],[-1292.05,1920.55],[-1277.33,1921.74]]},
     {"edge":"w701243655:11","kind":"path","width":1.5,"lanes":0,"pts":[[-1277.33,1921.74],[-1268.18,1921.53],[-1261.1,1922.75],[-1250,1925.11]]},
-    {"edge":"w70376111:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1414.13,1750],[-1420.54,1787.52]],"name":"Ejderstigen"}
+    {"edge":"w70376109:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1508.69,1738.75],[-1511.25,1753.56]],"name":"Transtigen"},
+    {"edge":"w70376111:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1412.21,1738.75],[-1420.54,1787.52]],"name":"Ejderstigen"}
   ],
   "rails": [],
   "buildings": [

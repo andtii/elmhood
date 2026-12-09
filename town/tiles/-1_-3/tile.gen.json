@@ -34,16 +34,23 @@
     {"id":"w70149697:0:r1720","kind":"paved","road":"w70149697:0","ring":[[-11.43,510.54],[-11.26,509.56],[-11.08,508.58],[-10.91,507.59],[-10.74,506.61],[-10.56,505.63],[-10.39,504.65],[-10.22,503.67],[-10.05,502.68],[-9.87,501.7],[-9.7,500.72],[-9.58,500],[-1.44,500],[-1.47,500.15],[-1.64,501.13],[-1.82,502.11],[-2,503.09],[-2.18,504.07],[-2.35,505.05],[-2.53,506.04],[-2.71,507.02],[-2.88,508],[-3.06,508.98],[-3.24,509.96],[-3.41,510.94],[-3.59,511.92]]}
   ],
   "roads": [
-    {"edge":"w1061627872:1","kind":"service","width":3.5,"lanes":1,"pts":[[-250,663.3],[-232.93,666.07]]},
-    {"edge":"w156847484:3","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-203.01,500],[-208.77,532.52]],"name":"Stallgatan","surface":"asphalt"},
-    {"edge":"w156847484:4","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-208.77,532.52],[-210.78,545.11],[-232.93,666.07]],"name":"Stallgatan","surface":"asphalt"},
-    {"edge":"w156847484:5","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-232.93,666.07],[-247.9,750]],"name":"Stallgatan","surface":"asphalt"},
-    {"edge":"w343246598:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-4.72,664.47],[0,643.24]],"sidewalk":"no","name":"Björnstigen","surface":"asphalt"},
+    {"edge":"w1061627872:1","kind":"service","width":3.5,"lanes":1,"pts":[[-259.75,661.71],[-232.93,666.07]]},
+    {"edge":"w1494300779:0","kind":"service","width":3.5,"lanes":1,"pts":[[-158.11,490.25],[-146.7,496.98],[-132.87,498.8],[-120.91,492.36],[-119.8,490.25]]},
+    {"edge":"w156847484:2","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-200.77,488.75],[-201.88,493.63]],"unmarked":true,"name":"Stallgatan","surface":"asphalt"},
+    {"edge":"w156847484:3","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-201.88,493.63],[-208.77,532.52]],"unmarked":true,"name":"Stallgatan","surface":"asphalt"},
+    {"edge":"w156847484:4","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-208.77,532.52],[-210.78,545.11],[-232.93,666.07]],"unmarked":true,"name":"Stallgatan","surface":"asphalt"},
+    {"edge":"w156847484:5","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-232.93,666.07],[-249.91,761.25]],"unmarked":true,"name":"Stallgatan","surface":"asphalt"},
+    {"edge":"w343246598:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-4.72,664.47],[0.1,642.79]],"sidewalk":"no","unmarked":true,"name":"Björnstigen","surface":"asphalt"},
+    {"edge":"w343246598:1","kind":"residential","width":6.5,"lanes":2,"pts":[[0.1,642.79],[8.39,606.21],[11.25,598.58]],"sidewalk":"no","unmarked":true,"name":"Björnstigen","surface":"asphalt"},
     {"edge":"w552126064:3","kind":"path","width":1.5,"lanes":0,"pts":[[-250,538.58],[-233.88,536.04],[-221.11,533.77],[-208.77,532.52]],"surface":"asphalt"},
-    {"edge":"w69879249:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-123.59,750],[-121.01,741.52],[-116.26,737.91],[-63.23,750]],"name":"Pilgatan"},
-    {"edge":"w69879253:3","kind":"residential","width":6.5,"lanes":2,"pts":[[0,526.31],[-9.78,524.54],[-13.19,522.24],[-15.57,519.15]],"sidewalk":"both","name":"Jonsgatan","surface":"asphalt"},
-    {"edge":"w70011383:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-15.57,519.15],[-17.18,514.45],[-16.7,509.61]],"sidewalk":"both","name":"Knutsgatan","surface":"asphalt"},
-    {"edge":"w70149697:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-16.7,509.61],[-15,500]],"sidewalk":"both","name":"Knutsgatan","surface":"asphalt"}
+    {"edge":"w69879246:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-61.91,761.25],[-59.98,750.74]],"sidewalk":"left","unmarked":true,"name":"Fredsgatan","surface":"asphalt"},
+    {"edge":"w69879249:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-127,761.25],[-121.01,741.52],[-116.26,737.91],[-59.98,750.74]],"name":"Pilgatan"},
+    {"edge":"w69879249:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-59.98,750.74],[-21.98,758.66]],"name":"Pilgatan"},
+    {"edge":"w69879253:2","kind":"residential","width":6.5,"lanes":2,"pts":[[11.25,528.4],[8.79,527.9]],"sidewalk":"both","unmarked":true,"name":"Jonsgatan","surface":"asphalt"},
+    {"edge":"w69879253:3","kind":"residential","width":6.5,"lanes":2,"pts":[[8.79,527.9],[-9.78,524.54],[-13.19,522.24],[-15.57,519.15]],"sidewalk":"both","unmarked":true,"name":"Jonsgatan","surface":"asphalt"},
+    {"edge":"w70011383:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-15.57,519.15],[-17.18,514.45],[-16.7,509.61]],"sidewalk":"both","unmarked":true,"name":"Knutsgatan","surface":"asphalt"},
+    {"edge":"w70149697:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-16.7,509.61],[-13.02,488.75]],"sidewalk":"both","unmarked":true,"name":"Knutsgatan","surface":"asphalt"},
+    {"edge":"w70369738:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-201.88,493.63],[-205.44,488.75]],"unmarked":true,"name":"Västra Stallgatan","surface":"asphalt"}
   ],
   "rails": [
     {"way":"w300708707","kind":"rail","pts":[[-147.31,750],[-135.76,710.4],[-106.41,601.22],[-91.91,520.26],[-88.71,500]]},

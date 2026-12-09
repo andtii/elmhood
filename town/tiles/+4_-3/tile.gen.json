@@ -15,19 +15,20 @@
     {"id":"w1452612621","kind":"forest","ring":[[1250,500],[1250,508.92],[1239.66,500.23],[1239.58,500]]}
   ],
   "roads": [
-    {"edge":"w1067540283:0","kind":"service","width":3.5,"lanes":1,"pts":[[1232.08,500],[1240.81,524.33]],"name":"Torvströvägen"},
-    {"edge":"w1193175752:0","kind":"primary","width":6.5,"lanes":2,"pts":[[1250,585.39],[1244.87,590.62]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w1067540283:0","kind":"service","width":3.5,"lanes":1,"pts":[[1228.59,490.25],[1240.81,524.33]],"name":"Torvströvägen"},
+    {"edge":"w1193175752:0","kind":"primary","width":6.5,"lanes":2,"pts":[[1261.25,573.94],[1244.87,590.62]],"oneway":true,"surface":"asphalt"},
     {"edge":"w1193175756:0","kind":"primary","width":6.5,"lanes":2,"pts":[[1244.87,590.62],[1152.81,688.75],[1101.4,748.52]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w1193175758:0","kind":"primary","width":3.25,"lanes":1,"pts":[[1101.4,748.52],[1100.19,750]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w1193175758:0","kind":"primary","width":3.25,"lanes":1,"pts":[[1101.4,748.52],[1092.35,759.63]],"oneway":true,"surface":"asphalt"},
     {"edge":"w299120688:8","kind":"path","width":2,"lanes":0,"pts":[[1002.61,750],[1001.82,744.3],[1001.93,735.5],[1000,725.12]],"surface":"dirt"},
-    {"edge":"w378376096:0","kind":"primary_link","width":3.25,"lanes":1,"pts":[[1246.99,593.99],[1250,591.91]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w388796669:0","kind":"primary","width":3.25,"lanes":1,"pts":[[1246.99,593.99],[1250,590.96]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w378376096:0","kind":"primary_link","width":3.25,"lanes":1,"pts":[[1246.99,593.99],[1259.63,585.25]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w388796669:0","kind":"primary","width":3.25,"lanes":1,"pts":[[1246.99,593.99],[1259.63,581.29]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w47270922:0","kind":"primary","width":3.25,"lanes":1,"pts":[[1097.99,759.63],[1104.77,751.27]],"oneway":true,"surface":"asphalt"},
     {"edge":"w515300260:0","kind":"footway","width":2,"lanes":0,"pts":[[1045.06,750],[1041.2,744.81],[1030.49,714.53],[1024.76,699.07]]},
     {"edge":"w515300260:1","kind":"footway","width":2,"lanes":0,"pts":[[1024.76,699.07],[1015.94,675.25],[1006.06,653.36],[1003.71,635.18],[1002.4,609.44],[1002.91,596.64]]},
     {"edge":"w515300260:2","kind":"footway","width":2,"lanes":0,"pts":[[1002.91,596.64],[1007.21,587.73],[1022.09,573.37],[1049.86,553.34],[1071.06,536.38],[1074.67,526.99],[1074.83,513.96],[1070.85,500]]},
     {"edge":"w553030138:0","kind":"footway","width":2,"lanes":0,"pts":[[1013.37,750],[1014,747.67],[1013.82,742.44],[1014.01,727.23],[1015.29,720.36],[1024.76,699.07]]},
     {"edge":"w553030139:0","kind":"footway","width":2,"lanes":0,"pts":[[1002.91,596.64],[1000,598.87]]},
-    {"edge":"w595592528:0","kind":"primary","width":6.5,"lanes":2,"pts":[[1105.86,750],[1156.36,691.05],[1246.99,593.99]],"oneway":true,"surface":"asphalt"}
+    {"edge":"w595592528:0","kind":"primary","width":6.5,"lanes":2,"pts":[[1104.77,751.27],[1156.36,691.05],[1246.99,593.99]],"oneway":true,"surface":"asphalt"}
   ],
   "rails": [],
   "buildings": [

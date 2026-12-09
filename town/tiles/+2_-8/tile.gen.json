@@ -15,8 +15,8 @@
     {"id":"w541524187","kind":"forest","ring":[[500,2000],[500,1911.31],[525.55,1819.22],[619.36,2000]]}
   ],
   "roads": [
-    {"edge":"w1193175761:0","kind":"primary","width":3.25,"lanes":1,"pts":[[500,1771.56],[508.53,1750]],"oneway":true,"surface":"asphalt"},
-    {"edge":"w39789258:0","kind":"primary","width":3.25,"lanes":1,"pts":[[503.91,1750],[500,1759.49]],"oneway":true,"surface":"asphalt"}
+    {"edge":"w1193175761:0","kind":"primary","width":3.25,"lanes":1,"pts":[[490.38,1795.87],[494.86,1784.55],[510.92,1743.97],[512.5,1740.38]],"oneway":true,"surface":"asphalt"},
+    {"edge":"w39789258:0","kind":"primary","width":3.25,"lanes":1,"pts":[[507.88,1740.38],[490.38,1782.83]],"oneway":true,"surface":"asphalt"}
   ],
   "rails": [
     {"way":"w456851265","kind":"rail","pts":[[513.95,1750],[639.66,2000]]}

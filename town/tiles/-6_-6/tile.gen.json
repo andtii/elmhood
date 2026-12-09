@@ -23,12 +23,12 @@
     {"edge":"w394633353:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1429.81,1281.92],[-1438.78,1342.37]],"surface":"unpaved"},
     {"edge":"w394633355:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1443.34,1279.98],[-1446.91,1261.2],[-1444.95,1250]],"surface":"unpaved"},
     {"edge":"w394633358:0","kind":"path","width":1.5,"lanes":0,"pts":[[-1337.13,1253.17],[-1319.06,1276.86],[-1314.4,1285.34],[-1318.04,1316.6],[-1318.3,1326]],"surface":"unpaved"},
-    {"edge":"w50059487:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1274.16,1500],[-1258.97,1396.55]],"name":"Västra Ringvägen","surface":"asphalt"},
+    {"edge":"w50059487:1","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1275.81,1511.25],[-1258.97,1396.55]],"name":"Västra Ringvägen","surface":"asphalt"},
     {"edge":"w50059487:2","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1258.97,1396.55],[-1258.13,1389]],"name":"Västra Ringvägen","surface":"asphalt"},
-    {"edge":"w50059487:3","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1258.13,1389],[-1257.83,1386.21],[-1250,1313.06]],"name":"Västra Ringvägen","surface":"asphalt"},
+    {"edge":"w50059487:3","kind":"unclassified","width":6.5,"lanes":2,"pts":[[-1258.13,1389],[-1257.83,1386.21],[-1242.05,1238.75]],"name":"Västra Ringvägen","surface":"asphalt"},
     {"edge":"w552126061:8","kind":"path","width":1.5,"lanes":0,"pts":[[-1251.64,1250],[-1266.47,1388.3]],"surface":"asphalt"},
     {"edge":"w552126061:9","kind":"path","width":1.5,"lanes":0,"pts":[[-1266.47,1388.3],[-1268.76,1401.68],[-1270.86,1421.12],[-1276.82,1463.61],[-1282.48,1500]],"surface":"asphalt"},
-    {"edge":"w552126062:0","kind":"service","width":3.5,"lanes":1,"pts":[[-1250,1396.77],[-1250.4,1396.85]],"name":"Ormakullavägen"},
+    {"edge":"w552126062:0","kind":"service","width":3.5,"lanes":1,"pts":[[-1240.25,1394.34],[-1242.26,1395.13],[-1250.4,1396.85]],"name":"Ormakullavägen"},
     {"edge":"w552126062:1","kind":"service","width":3.5,"lanes":1,"pts":[[-1250.4,1396.85],[-1252.53,1397.3],[-1258.97,1396.55]],"name":"Ormakullavägen"},
     {"edge":"w701243655:9","kind":"path","width":1.5,"lanes":0,"pts":[[-1250,1393.41],[-1250.4,1396.85]]},
     {"edge":"w701243655:10","kind":"path","width":1.5,"lanes":0,"pts":[[-1250.4,1396.85],[-1257.19,1448.47],[-1264.15,1500]]},
@@ -37,7 +37,8 @@
     {"edge":"w70376121:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1258.13,1389],[-1266.47,1388.3]],"name":"Sparvgatan","surface":"unpaved"},
     {"edge":"w70376121:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1266.47,1388.3],[-1326.44,1379.18]],"name":"Sparvgatan","surface":"unpaved"},
     {"edge":"w70376121:2","kind":"residential","width":6.5,"lanes":2,"pts":[[-1326.44,1379.18],[-1439.02,1396.46],[-1449.09,1396.91]],"name":"Sparvgatan","surface":"unpaved"},
-    {"edge":"w70376121:3","kind":"residential","width":6.5,"lanes":2,"pts":[[-1449.09,1396.91],[-1457.78,1395.99],[-1500,1390.11]],"name":"Sparvgatan","surface":"unpaved"}
+    {"edge":"w70376121:3","kind":"residential","width":6.5,"lanes":2,"pts":[[-1449.09,1396.91],[-1457.78,1395.99],[-1511.25,1388.54]],"name":"Sparvgatan","surface":"unpaved"},
+    {"edge":"w70376126:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1443.06,1239.24],[-1442.99,1238.75]],"name":"Ugglestigen"}
   ],
   "rails": [],
   "buildings": [
