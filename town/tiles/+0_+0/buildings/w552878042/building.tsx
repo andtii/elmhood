@@ -84,8 +84,8 @@ export default component<BuildingDetailProps>((ctx) => {
         east.block(a - 0.02, a + 0.02, sy + 0.42, sy + 0.46, 0, 1.0, C.black);
         east.block(a - 0.025, a + 0.025, sy - 0.32, sy + 0.32, 0.25, 0.95, C.black);
         const style = { bg: null, fg: '#f2efe6', font: 'Georgia, serif', weight: '600', italic: true, lines: [{ text: 'Konst &' }, { text: 'hantverk' }] };
-        signs.add([east.at(a - 0.03, sy, 0.3), east.at(a - 0.03, sy, 0.9)], 0.45, style);
-        signs.add([east.at(a + 0.03, sy, 0.9), east.at(a + 0.03, sy, 0.3)], 0.45, style);
+        signs.add([east.at(a - 0.03, sy - 0.24, 0.3), east.at(a - 0.03, sy - 0.24, 0.9)], 0.45, style);
+        signs.add([east.at(a + 0.03, sy - 0.24, 0.9), east.at(a + 0.03, sy - 0.24, 0.3)], 0.45, style);
     }
     // ---- the south gable (a runs east from the west corner) ----
     {

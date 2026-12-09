@@ -65,7 +65,7 @@ export default component<BuildingDetailProps>((ctx) => {
         back.done();
         steps(front, a0 + 0.1, a1 - 0.1, ground(0, VS + 1.0), y(PL + 0.45) - 0.02, C.step, 0.32, 0.15);
         front.block(a1 + 0.2, a1 + 0.55, y(PL + 3.05), y(PL + 3.3), 0, 0.03, C.numberPlate);
-        signs.add([front.at(a1 + 0.22, y(PL + 3.175), 0.035), front.at(a1 + 0.53, y(PL + 3.175), 0.035)], 0.22, { bg: null, fg: '#ffffff', font: 'Arial, sans-serif', weight: '700', lines: [{ text: '3' }] });
+        signs.add([front.at(a1 + 0.22, y(PL + 3.065), 0.035), front.at(a1 + 0.53, y(PL + 3.065), 0.035)], 0.22, { bg: null, fg: '#ffffff', font: 'Arial, sans-serif', weight: '700', lines: [{ text: '3' }] });
     }
     {
         // Tidsbutiken: the shop window, the sign box, the clock and its lamps
@@ -73,7 +73,7 @@ export default component<BuildingDetailProps>((ctx) => {
         front.window(a, y(PL + 0.45), 3.2, 2.3, shop);
         awning(body, front, a, 3.4, y(PL + 2.95), C.awning, 0.5, 0.2, 0.1);
         front.block(a - 1.75, a + 1.75, y(PL + 3.05), y(PL + 4.0), 0, 0.2, C.signBox);
-        signs.add([front.at(a - 1.55, y(PL + 3.55), 0.21), front.at(a + 1.55, y(PL + 3.55), 0.21)], 0.6, { bg: null, fg: '#7c7c7a', font: '"Brush Script MT", "Segoe Script", cursive', weight: '700', italic: true, lines: [{ text: 'Tidsbutiken' }] });
+        signs.add([front.at(a - 1.55, y(PL + 3.2), 0.21), front.at(a + 1.55, y(PL + 3.2), 0.21)], 0.65, { bg: null, fg: '#7c7c7a', font: '"Brush Script MT", "Segoe Script", cursive', weight: '700', italic: true, lines: [{ text: 'Tidsbutiken' }] });
         wallFan(front, a, y(PL + 4.2), 0.48, 0, Math.PI * 2, 0.04, new Color('#c9c3b8'), 20);
         wallFan(front, a, y(PL + 4.2), 0.42, 0, Math.PI * 2, 0.06, C.signBox, 20);
         front.block(a - 0.02, a + 0.02, y(PL + 4.2), y(PL + 4.52), 0.07, 0.08, C.iron);
