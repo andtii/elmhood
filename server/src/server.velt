@@ -10,6 +10,7 @@ import { ClaimResult } from "./bodies";
 import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
 import { planeLoop, currentSky } from "./planes";
+import { busLoop, currentLive } from "./buses";
 
 async function sendQuietly(ws: WebSocket, text: string) {
   try {
@@ -183,7 +184,8 @@ async function tickLoop(world: shared<Mutex<World>>) {
  */
 export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1): Promise<HttpServer> {
   const w0 = new World();
-  const tr = await loadTraffic(await findTown(town));
+  const townDir = await findTown(town);
+  const tr = await loadTraffic(townDir);
   if (tr != null) {
     tr.fixedBusy = busy;
   }
@@ -193,8 +195,15 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   spawn(tickLoop(world));
   spawn(trainLoop());
   spawn(planeLoop());
+  spawn(busLoop(townDir));
   return await serve({ port, host }, async (req) => {
     const path = new URL(req.url).pathname;
+    if (path === "/buses") {
+      // live bus positions and delays (buses.velt); the timetable is town/buses.json
+      return new Response(JSON.stringify(currentLive()), {
+        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
+      });
+    }
     if (path === "/trains") {
       // train timetable (trains.velt); fetched by browsers on another port, hence CORS
       return new Response(JSON.stringify(currentBoard()), {

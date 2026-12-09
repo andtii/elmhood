@@ -10,6 +10,7 @@
     "test": "pnpm -r --if-present test && node --test tools/scripts/*.test.ts",
     "fetch": "pnpm --filter pipeline fetch",
     "build-tile": "pnpm --filter pipeline build-tile",
+    "buses": "node tools/scripts/buses.ts",
     "server": "node tools/scripts/server.ts",
     "claim": "node tools/scripts/claim.ts",
     "wt": "node tools/scripts/worktree.ts",

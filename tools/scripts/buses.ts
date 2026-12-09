@@ -1,0 +1,77 @@
+// `pnpm buses`: rebuild town/buses.json, the bus timetable every client reads, from Trafiklab's
+// GTFS Regional feed for Länstrafiken Kronoberg ("krono"). Run it after a timetable change
+// (mid-December and mid-August) and commit the result. See packages/protocol/src/buses.ts.
+//
+//   pnpm buses                    download (TRAFIKLAB_GTFS_KEY, else the Mobility Database mirror)
+//   pnpm buses --zip krono.zip    use a GTFS zip you already have
+//
+// Key: a free "GTFS Regional Static" key from https://developer.trafiklab.se, in the environment
+// or as TRAFIKLAB_GTFS_KEY=... in server/.env (git-ignored). Without one it uses the copy that the
+// Mobility Database keeps of the same feed (https://files.mobilitydatabase.org/mdb-3242/latest.zip,
+// refreshed daily-ish). The data is CC0 (Trafiklab / Samtrafiken).
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { buildTimetable, unzip } from './busgtfs.ts';
+
+const ROOT = resolve(import.meta.dirname, '..', '..');
+const OUT = join(ROOT, 'town', 'buses.json');
+const OPERATOR = 'krono';
+const MIRROR = 'https://files.mobilitydatabase.org/mdb-3242/latest.zip';
+
+function envKey(name: string): string {
+    const v = process.env[name]?.trim();
+    if (v) return v;
+    for (const f of [join(ROOT, 'server', '.env'), join(ROOT, '.env')]) {
+        if (!existsSync(f)) continue;
+        for (const line of readFileSync(f, 'utf8').split('\n')) {
+            const m = new RegExp(`^\\s*${name}\\s*=\\s*"?([^"\\s]*)"?`).exec(line);
+            if (m && m[1]) return m[1];
+        }
+    }
+    return '';
+}
+
+async function download(): Promise<Buffer> {
+    const key = envKey('TRAFIKLAB_GTFS_KEY');
+    const url = key ? `https://opendata.samtrafiken.se/gtfs/${OPERATOR}/${OPERATOR}.zip?key=${encodeURIComponent(key)}` : MIRROR;
+    console.log(`buses: downloading ${key ? `Trafiklab GTFS Regional (${OPERATOR})` : MIRROR}`);
+    const r = await fetch(url, { headers: { 'accept-encoding': 'gzip' } });
+    if (!r.ok) throw new Error(`download failed: HTTP ${r.status}`);
+    return Buffer.from(await r.arrayBuffer());
+}
+
+const argv = process.argv.slice(2);
+const zi = argv.indexOf('--zip');
+const zip = zi >= 0 ? readFileSync(argv[zi + 1]) : await download();
+const files = unzip(zip, (n) => /^(feed_info|stops|routes|trips|stop_times|shapes|calendar|calendar_dates)\.txt$/.test(n));
+const text = (n: string) => files.get(n)?.toString('utf8');
+const need = (n: string) => { const t = text(n); if (t == null) throw new Error(`GTFS zip has no ${n}`); return t; };
+
+const grid = JSON.parse(readFileSync(join(ROOT, 'town', 'grid.json'), 'utf8'));
+const T = grid.tileSize;
+const area = { minX: grid.area.txMin * T, maxX: (grid.area.txMax + 1) * T, minZ: -(grid.area.tyMax + 1) * T, maxZ: -grid.area.tyMin * T };
+// keep dates from yesterday on (Swedish date), so a trip running past midnight is still there
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(Date.now() - 86400000)).replaceAll('-', '');
+
+// the map's bus stop signs (OSM highway=bus_stop, tile props): a stop's name plate goes on its sign
+const poles: { x: number; z: number; a: number }[] = [];
+for (const id of readdirSync(join(ROOT, 'town', 'tiles'))) {
+    const f = join(ROOT, 'town', 'tiles', id, 'tile.gen.json');
+    if (!existsSync(f)) continue;
+    for (const pr of JSON.parse(readFileSync(f, 'utf8')).props ?? []) {
+        if (pr.kind === 'bus_stop') poles.push({ x: pr.p[0], z: pr.p[1], a: pr.a ?? 0 });
+    }
+}
+
+const tt = buildTimetable({
+    feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
+    stopTimes: need('stop_times.txt'), shapes: need('shapes.txt'), calendar: text('calendar.txt'), calendarDates: text('calendar_dates.txt'),
+}, { origin: grid.origin, area, today, poles });
+
+writeFileSync(OUT, JSON.stringify(tt) + '\n');
+const lines = [...new Set(tt.routes.map((r) => r.short))].sort((a, b) => Number(a) - Number(b));
+console.log(`buses: ${tt.trips.length} trips on lines ${lines.join(', ')}; ${tt.stops.length} stops, ${tt.shapes.length} shapes, `
+    + `${tt.dates[0]}..${tt.dates[tt.dates.length - 1]}; feed ${tt.feed}`);
+console.log(`buses: ${tt.stops.filter((x) => x.pole.length).length} of ${tt.stops.length} stops have a sign on the map (${poles.length} signs)`);
+console.log(`buses: wrote ${OUT} (${(readFileSync(OUT).length / 1024).toFixed(0)} KiB)`);

@@ -1,0 +1,169 @@
+// Bus stops: a name plate ("Älmhult station  B") under the sign of every stop in the timetable.
+// Most stops already have their sign on the map (OSM highway=bus_stop, drawn by the tile props);
+// `pnpm buses` matched them (BusStop.pole) and the plate goes on that pole. A stop the map lacks
+// gets a pole and sign of its own, facing along the road. All plates share one canvas atlas.
+// Built lazily for stops near the player (their tile's terrain must be loaded for the height).
+import { component } from 'sigx';
+import { useFrame } from '@sigx/three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { me } from '../state.ts';
+import { heightAt } from '../world/terrain.ts';
+import { busPlan, startBuses, BUSES_OFF } from './store.ts';
+import { project, pointAt, type Prepared } from './plan.ts';
+
+const NEAR = 300, FAR = 420;            // build within / drop beyond (m)
+const PLATE_W = 0.62, PLATE_H = 0.2, PLATE_Y = 1.74;   // under the map's sign plate (2.3 m ± 0.35)
+const COLS = 4, CELL_W = 256, CELL_H = 64;
+
+type Sign = { key: string; x: number; z: number; a: number; own: boolean; label: string; cell: number };
+
+/** One sign per pole (several GTFS stops may share one, e.g. the station's platforms). */
+function signsOf(p: Prepared): Sign[] {
+    const by = new Map<string, { x: number; z: number; a: number; own: boolean; name: string; codes: string[] }>();
+    for (const s of p.tt.stops) {
+        let x = s.x, z = s.z, a = 0, own = true;
+        if (s.pole.length === 3) { [x, z, a] = s.pole; own = false; }
+        else {
+            // our own sign: the plate faces along the nearest bus shape (traffic sees it coming)
+            let best = Infinity;
+            const o = { x: 0, z: 0, dx: 0, dz: -1 };
+            for (const l of p.lines) {
+                const pr = project(l, s.x, s.z);
+                if (pr.off < best) { best = pr.off; pointAt(l, pr.s, o); }
+            }
+            a = Math.atan2(o.dx, o.dz);
+        }
+        const key = `${x.toFixed(1)},${z.toFixed(1)}`;
+        const e = by.get(key);
+        if (e) { if (s.code && !e.codes.includes(s.code)) e.codes.push(s.code); }
+        else by.set(key, { x, z, a, own, name: s.name, codes: s.code ? [s.code] : [] });
+    }
+    return [...by.entries()].map(([key, e], cell) => ({
+        key, x: e.x, z: e.z, a: e.a, own: e.own, cell,
+        label: e.codes.length && e.codes.length <= 3 ? `${e.name}  ${e.codes.sort().join(' ')}` : e.name,
+    }));
+}
+
+function atlas(signs: Sign[]): CanvasTexture {
+    const rows = Math.ceil(signs.length / COLS);
+    const c = document.createElement('canvas');
+    c.width = COLS * CELL_W; c.height = Math.max(1, rows) * CELL_H;
+    const g = c.getContext('2d')!;
+    for (const s of signs) {
+        const x0 = (s.cell % COLS) * CELL_W, y0 = Math.floor(s.cell / COLS) * CELL_H;
+        g.fillStyle = '#ffffff';
+        g.fillRect(x0, y0, CELL_W, CELL_H);
+        g.strokeStyle = '#1f6b3a';
+        g.lineWidth = 6;
+        g.strokeRect(x0 + 3, y0 + 3, CELL_W - 6, CELL_H - 6);
+        g.fillStyle = '#16301f';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        let fs = 34;
+        g.font = `bold ${fs}px system-ui, sans-serif`;
+        while (fs > 14 && g.measureText(s.label).width > CELL_W - 20) { fs -= 2; g.font = `bold ${fs}px system-ui, sans-serif`; }
+        g.fillText(s.label, x0 + CELL_W / 2, y0 + CELL_H / 2 + 1);
+    }
+    const t = new CanvasTexture(c);
+    t.colorSpace = SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+}
+
+/** The plate, both faces (text reads the right way from both sides), in the sign's frame (+z front). */
+function plateGeometry(s: Sign, rows: number): BufferGeometry {
+    const u0 = (s.cell % COLS) / COLS, u1 = u0 + 1 / COLS;
+    const v1 = 1 - Math.floor(s.cell / COLS) / rows, v0 = v1 - 1 / rows;
+    const hw = PLATE_W / 2, y0 = PLATE_Y - PLATE_H / 2, y1 = PLATE_Y + PLATE_H / 2;
+    const zf = 0.065, zb = 0.015;
+    const pos = [-hw, y0, zf, hw, y0, zf, hw, y1, zf, -hw, y1, zf, hw, y0, zb, -hw, y0, zb, -hw, y1, zb, hw, y1, zb];
+    const uv = [u0, v0, u1, v0, u1, v1, u0, v1, u0, v0, u1, v0, u1, v1, u0, v1];
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    g.computeVertexNormals();
+    return g;
+}
+
+const GALV = new Color('#a9adb0'), YELLOW = new Color('#f4d23a'), GREEN = new Color('#1f7a3d'), WHITE = new Color('#f5f5f0');
+
+/** A pole with the yellow bus stop sign (like the map's, world/props/furniture.ts), +z front. */
+function poleGeometry(): BufferGeometry {
+    const m = new MeshBuilder();
+    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) => {
+        const p = (x: number, y: number, z: number): V3 => [x, y, z];
+        m.quad(p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1), c, [0, 1, 0]);
+        m.quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0), c, [0, 0, -1]);
+        m.quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1), c, [0, 0, 1]);
+        m.quad(p(x0, y0, z0), p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), c, [-1, 0, 0]);
+        m.quad(p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z1), p(x1, y1, z0), c, [1, 0, 0]);
+    };
+    box(-0.035, 0.035, -0.2, 2.68, -0.035, 0.035, GALV);
+    box(-0.3, 0.3, 1.95, 2.65, 0.035, 0.05, YELLOW);
+    // green disc with a white bus on the front
+    const cx = 0, cy = 2.35, r = 0.22, z = 0.052;
+    for (let i = 0; i < 16; i++) {
+        const a0 = (i / 16) * Math.PI * 2, a1 = ((i + 1) / 16) * Math.PI * 2;
+        m.tri([cx, cy, z], [cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, z], [cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, z], GREEN, [0, 0, 1]);
+    }
+    m.quad([-0.13, 2.28, z + 0.002], [0.13, 2.28, z + 0.002], [0.13, 2.43, z + 0.002], [-0.13, 2.43, z + 0.002], WHITE, [0, 0, 1]);
+    return m.geometry();
+}
+
+export const BusStops = component((ctx) => {
+    startBuses();
+    const root = new Group();
+    root.name = 'bus-stops';
+    let signs: Sign[] | null = null;
+    let tex: CanvasTexture | null = null, rows = 1;
+    const plateMat = new MeshBasicMaterial({ toneMapped: false });
+    const poleMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
+    let poleGeo: BufferGeometry | null = null;
+    const built = new Map<string, { g: Group; plate: BufferGeometry }>();
+    let tick = 0;
+
+    useFrame(() => {
+        if (BUSES_OFF || (tick++ & 15)) return;         // a few times a second is plenty
+        const p = busPlan();
+        if (!p) return;
+        if (!signs) {
+            signs = signsOf(p);
+            rows = Math.max(1, Math.ceil(signs.length / COLS));
+            tex = atlas(signs);
+            plateMat.map = tex;
+            plateMat.needsUpdate = true;
+        }
+        const mx = me.position.x, mz = me.position.z;
+        for (const s of signs) {
+            const d = Math.hypot(s.x - mx, s.z - mz);
+            const have = built.get(s.key);
+            if (have && d > FAR) {
+                root.remove(have.g); have.plate.dispose(); built.delete(s.key);
+            } else if (!have && d < NEAR) {
+                const y = heightAt(s.x, s.z);
+                if (y == null) continue;
+                const g = new Group();
+                g.position.set(s.x, y, s.z);
+                g.rotation.y = s.a;
+                const plate = plateGeometry(s, rows);
+                g.add(new Mesh(plate, plateMat));
+                if (s.own) {
+                    poleGeo ??= poleGeometry();
+                    const pole = new Mesh(poleGeo, poleMat);
+                    pole.castShadow = true;
+                    g.add(pole);
+                }
+                root.add(g);
+                built.set(s.key, { g, plate });
+            }
+        }
+    });
+
+    ctx.onUnmounted(() => {
+        for (const b of built.values()) b.plate.dispose();
+        tex?.dispose(); plateMat.dispose(); poleMat.dispose(); poleGeo?.dispose();
+    });
+    return () => <primitive object={root} />;
+});

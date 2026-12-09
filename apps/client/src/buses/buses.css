@@ -1,0 +1,5 @@
+/* the bus hint sits left of the train hint (the right-hand column holds other buttons) */
+.trains-hint.buses-hint { right: 74px; }
+@media (pointer: coarse) { .trains-hint.buses-hint { right: 96px; } }
+.trains.buses { background: #10261ae6; }
+.trains.buses td:nth-child(2) { color: #b6e27a; }

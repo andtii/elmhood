@@ -333,3 +333,20 @@ export default component<TileLayerProps>((ctx) => {
 - Dev builds expose `window.__planes` (the instanced meshes and the camera) for checks.
 
 **A new game server HTTP path** (like `/trains` or `/planes`) must be listed in three places, or it works in `pnpm dev` and returns the client's `index.html` on elmhood.com: `GAME_PATHS` in `deploy/cloudflare/src/worker.ts`, `assets.run_worker_first` in `deploy/cloudflare/wrangler.jsonc`, and the proxy in `apps/client/vite.config.ts`. `tools/scripts/gamepaths.test.ts` checks them against the paths `server/src/server.velt` answers, and `pnpm release` checks `/trains` and `/planes` on the live site.
+
+## 16. Buses (core area `buses`)
+
+| What | Where |
+|---|---|
+| Timetable snapshot: stops, the part of each route inside the town, trips, the days they run | `town/buses.json`, made by `pnpm buses` (`tools/scripts/buses.ts`, pure logic in `busgtfs.ts`) |
+| Types for the timetable and for `GET /buses` | `packages/protocol/src/buses.ts`; WGS84 → world without proj4 in `sweref.ts` |
+| Live positions and delays, `GET /buses` | `server/src/buses.velt` (GTFS-RT protocol buffers decoded by hand) |
+| Where each bus is at a moment (pure, tested) | `apps/client/src/buses/plan.ts` |
+| Drawing buses, stop name plates, the departure board (key B) | `apps/client/src/buses/` (`Buses.tsx`, `BusStops.tsx`, `BusBoard.tsx`, `models.ts`) |
+
+- Data: Trafiklab's GTFS Regional feed for Länstrafiken Kronoberg (`krono`, CC0). Älmhult has town lines 1–3 and regional lines (31, 123, 130, 148, 149, 157, 562). Run `pnpm buses` after a timetable change (mid-December, mid-August) and commit `town/buses.json`. It downloads with `TRAFIKLAB_GTFS_KEY` (static key) or, without one, from the Mobility Database mirror. `--zip <file>` uses a zip you already have.
+- Like trains, buses are not network entities: every client computes positions from the timetable, the live delays and the server clock. A GPS fix on the trip's shape inside the town gives the delay; otherwise the TripUpdates prediction does; otherwise the bus runs on time. Trips match the realtime feed by `trip_id`, or by route and start time when the feed version has changed.
+- Live data needs a free Trafiklab "GTFS Regional Realtime" key in `TRAFIKLAB_RT_KEY` or `server/.env`. Without one the board says TIDTABELL. The server polls only while someone has asked for `/buses` in the last 5 minutes and buses are running (every 2 minutes, TripUpdates every second poll), which keeps a Bronze key (30 000 calls a month) within its quota. Deploy: `bash deploy/cloudflare/set-trafiklab-key.sh`.
+- GTFS shapes follow the road centre line, and buses drive 1.7 m to the right of it. A bus stops with its front door at the stop and stands at least 14 s there. It waits 2.5 min at the first stop of a trip that starts in town. Two buses at one stop queue in timetable order. Hops too short for whole-minute GTFS times are stretched to at most 75 km/h.
+- Stops: `pnpm buses` matches each stop to the map's sign (OSM `highway=bus_stop`, tile props) within 25 m, and the client hangs a name plate on it. A stop with no sign on the map gets a pole of its own.
+- Dev: `?buses=7.5` pretends it is always 07:30 on the next Tuesday–Thursday; `?buses=off` hides them. The client exposes `window.__buses` and `window.__busViews()` for check scripts.

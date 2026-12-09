@@ -17,17 +17,19 @@ file "$here/bin/elmhood-server"
 # The road graph the server drives its cars on (the image's /app/town, found by --town auto).
 mkdir -p "$here/bin/town"
 cp "$root/town/roads.gen.json" "$here/bin/town/roads.gen.json"
+# The bus timetable's trip and stop ids: the server keeps the live bus data for those trips.
+cp "$root/town/buses.json" "$here/bin/town/buses.json"
 
 # The build id the Worker compares to restart a running game server when the server changed
 # (src/worker.ts). From git: the trees the server is built from (server/ and the shared
 # packages it imports), the road graph and the Dockerfile, so client-only deploys don't
 # disconnect anyone. Outside git: the hashes of the binary and the road graph (may restart on
 # every deploy).
-inputs="server packages/protocol packages/traffic town/roads.gen.json deploy/cloudflare/Dockerfile"
+inputs="server packages/protocol packages/traffic town/roads.gen.json town/buses.json deploy/cloudflare/Dockerfile"
 if build=$(cd "$root" && git rev-parse $(printf 'HEAD:%s ' $inputs) 2>/dev/null) && [ -z "$(cd "$root" && git status --porcelain -- $inputs)" ]; then
   build="$(echo "$build" | shasum | cut -c1-40)"
 else
-  build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" | shasum -a 256 | cut -c1-40)"
+  build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" "$here/bin/town/buses.json" | shasum -a 256 | cut -c1-40)"
 fi
 echo "$build" > "$here/bin/server-build"
 echo "== server build id: $build"

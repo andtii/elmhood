@@ -8,3 +8,5 @@ export * from './voice.ts';
 export * from './street.ts';
 export * from './cars.ts';
 export * from './frontage.ts';
+export * from './buses.ts';
+export * from './sweref.ts';
