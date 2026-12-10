@@ -20,7 +20,7 @@ export default detail('Carlqvist Bil', (s) => {
     const gy = s.gnd(street, a);
     street.door(a, gy + 0.08, 1.7, 2.15, { colour: DARK, casing: TRIM, glazed: 0.85, double: true, sash: DARK, crown: false });
     street.block(a - 1.4, a + 1.4, gy + 2.45, gy + 2.6, 0, 1.2, TRIM);
-    s.signs.add([street.at(a - 2.0, EAVE - 0.35, 0.05), street.at(a + 2.0, EAVE - 0.35, 0.05)], 0.6, { bg: '#1d3557', fg: '#ffffff', weight: '800', lines: [{ text: 'CARLQVIST BIL' }] });
+    s.signs.add([street.at(a - 2.0, EAVE - 0.62, 0.05), street.at(a + 2.0, EAVE - 0.62, 0.05)], 0.5, { bg: '#1d3557', fg: '#ffffff', weight: '800', lines: [{ text: 'CARLQVIST BIL' }] });
     const o = win(TRIM, 3);
     for (let x = 1.8; x < street.len - 1.2; x += 2.5) if (Math.abs(x - a) > 2.4) street.window(x, 1.05, 2.1, 1.1, o);
     const back = s.near(423, -663).w;
