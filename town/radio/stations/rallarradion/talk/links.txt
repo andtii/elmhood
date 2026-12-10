@@ -5,7 +5,7 @@
 
 # ---------- idents (2-6 s) ----------
 ident.01 | Rallarradion, åttioåtta komma sju.
-ident.02 | Det här är Rallarradion. Sånger om rälsen, skogen och sjön.
+ident.02 | Det här är Rallarradion. Sånger om skogen, sjön och småstaden.
 ident.03 | Du lyssnar på Rallarradion, åttioåtta komma sju, i Älmhult.
 ident.04 | Rallarradion. Musik med grus under skorna.
 ident.05 | Brage här, på Rallarradion.
@@ -33,4 +33,21 @@ link.16 | Det berättas att stationsklockan i Älmhult en gång gick tre minuter
 link.17 | Skogen runt Älmhult är stor och tålmodig. Den var här före rälsen, och den kommer att vara kvar när vi har glömt varför vi byggde den. Gå in en bit ibland och lyssna. Det är samma tystnad som rallarna hörde när de lade ner spadarna för dagen. [pause] Den har inte ändrat sig.
 link.18 | Tågen som går genom Älmhult har bråttom. Till Malmö, till Stockholm, till någon som väntar. Men här på Rallarradion har vi inte bråttom. Här får varje sång ta den tid den behöver. Sätt dig ner. Det går ett tåg till sen.
 link.19 | En rallare kom in på stationen och frågade stinsen hur lång tid det tog med tåget till Stockholm. Ett ögonblick, sa stinsen, och letade i sina papper. Tack så mycket, sa rallaren, och gick nöjd därifrån. [laughs] Den har jag berättat i många år. Den blir inte bättre. Men den blir inte sämre heller.
-link.20 | Om ni vill att Rallarradion ska spela något särskilt, eller om ni tycker att stan saknar något, gå in i vänthallen och skriv en lapp på väggen. Jag läser dem. Någon har skrivit att jag pratar för långsamt. [pause] Jag har tänkt på saken. Länge.
+link.20 | Älmhult var inte mycket mer än några gårdar när järnvägen kom. Sen blev det en station, och runt stationen ett samhälle. Nittonhundraett blev Älmhult köping och lämnade Stenbrohults socken. [pause] Stan är yngre än sjön, yngre än skogen och yngre än de flesta stenmurar här omkring. Men den har hunnit med en del.
+
+# ---------- Älmhult: history, places, stories ----------
+link.21 | I Råshult, alldeles utanför stan, föddes en pojke år sjuttonhundrasju. Hans far var präst och hade en trädgård full av växter. Pojken hette Carl, och han blev Linné, han som gav namn åt världens växter. [pause] Gå ut till Råshult en dag. Hagarna ser ut ungefär som när han sprang där.
+link.22 | Stenbrohults kyrka ligger vid Möckeln, där Linnés far var präst. Det sägs att lille Carl satt i kyrkbänken och tittade på blommorna i stället för att lyssna på predikan. Jag vet inte om det är sant. [pause] Men det skulle förklara mycket.
+link.23 | Titta på Älmhults vapen någon gång. Två almlöv och en liten blomma, linnean. Almen för namnet, för Älmhult betyder en dunge av almar. Och linnean för pojken från Råshult. [pause] Mer än så behövs inte för att säga vem man är.
+link.24 | Alla stenmurar i skogarna här omkring. Har ni tänkt på dem? Varenda sten är lyft av någon. En bonde, en dräng, ett barn. De röjde åkrar i mager jord och lade stenarna i rader. Murarna står kvar, och de som byggde dem minns ingen. [pause] Lägg handen på en sten någon gång. Den minns.
+link.25 | På artonhundratalet lämnade många smålänningar sina gårdar och reste till Amerika. Jorden räckte inte till. De byggde nya liv där borta, i Minnesota och Illinois. I en del hus där hänger fortfarande ett fotografi av en röd stuga i Småland. [pause] Hej där borta. Vi har inte glömt er.
+link.26 | Vi bor i Sagobygden, Älmhult, Ljungby och Alvesta. Här har folk berättat om troll och jättar och skogsrån i hundratals år. Det sägs att jättarna kastade stenblocken som ligger ute i skogen. [pause] Jag har aldrig sett en jätte. Men jag har sett stenarna. Döm själva.
+link.27 | En pojke från Agunnaryd, inte långt härifrån, sålde tändstickor till grannarna när han var liten. Sen pennor och fröer, från cykeln. Han döpte sin firma efter sig själv, gården Elmtaryd och socknen. Det blev IKEA. [pause] Det är vad som händer när en smålänning får tag på en ask tändstickor.
+link.28 | När det första varuhuset öppnade här i Älmhult, nittonhundrafemtioåtta, kom folk från hela landet. Det sägs att kön ringlade långt ut på gatan. I dag är huset ett museum. [pause] Jag tycker om tanken. Ett hus som var början på något, och som nu får vila och berätta.
+link.29 | Helge å rinner genom Möckeln. Den kommer norrifrån, vilar en stund i sjön och fortsätter sedan söderut genom Skåne, ända ner till havet vid Åhus. [pause] Lägg en pinne i ån, och om några veckor ligger den kanske på en strand vid Hanöbukten. Om den inte bestämmer sig för att stanna. Det har hänt förr.
+link.30 | Ute vid Pjätteryd mäter de snödjupet varje morgon och skriver upp det. Så har det gjorts i många år. [pause] Jag tycker om sådant. Att någon varje dag ser efter hur mycket vinter som ligger på marken, och berättar det för oss andra.
+link.31 | Gärdsgårdarna, ni vet. Granstörar och vidjor, lagda på snedden, utan en enda spik. Förr kunde varje bonde bygga en, och den höll i trettio år. [pause] Det finns folk som lever hela livet utan att bygga något som håller i trettio år. Jag tänker på det när jag går förbi en gärdsgård.
+link.32 | När isen lägger sig på Möckeln sjunger den. Det låter som valar, eller som någon som slår på en jättelik sträng långt bort. Min morfar sa att det var sjön som pratade i sömnen. [pause] Gå aldrig ut på isen om du inte vet att den bär. Lyssna från stranden. Det räcker.
+link.33 | Ostkaka är småländsk mat. Mjölk som ystas och bakas i ugnen, med sylt och grädde till. Förr var det kalasmat, när det fanns mjölk över. [pause] Smålänningar slänger ingenting. Inte mjölk, inte bröd och inte en historia. Det är därför jag har så många.
+link.34 | Om våren kommer tranorna till fälten här omkring. Man hör dem innan man ser dem, ett rop som låter mycket äldre än vi. [pause] Det sägs att den som hör tranan första gången på året ska stanna och lyssna, så blir året gott. Jag har alltid stannat. Det har gått rätt bra.
+link.35 | Det bor folk från många länder i Älmhult nu. De kom för jobben, och många stannade. Jag gick över torget häromdagen och hörde fem språk på en minut. [pause] Rallarna kom också långväga ifrån en gång. De byggde banan, och en del av dem stannade. Så har den här stan alltid vuxit. Med folk som kom, och stannade.
