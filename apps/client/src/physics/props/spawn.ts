@@ -60,6 +60,22 @@ export function inside(ring: XZ[], x: number, z: number): boolean {
     return r;
 }
 
+/** How far a prop's middle must stay from a wall (m): half its widest footprint and a little
+ *  (kinds.ts sizes). A body that starts in a wall is pushed out by the physics, often onto the roof. */
+export const CLEAR: Record<PropKind, number> = { ball: 0.25, bin: 0.6, crate: 0.55, cone: 0.4 };
+
+/** The point of ring's edges nearest (x, z), and how far it is. */
+export function nearestEdge(ring: XZ[], x: number, z: number): { d: number; at: XZ } {
+    let d = Infinity, at: XZ = ring[0];
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, az] = ring[j], [bx, bz] = ring[i], dx = bx - ax, dz = bz - az;
+        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const px = ax + u * dx, pz = az + u * dz, e = Math.hypot(x - px, z - pz);
+        if (e < d) { d = e; at = [px, pz]; }
+    }
+    return { d, at };
+}
+
 /** Nearest road vertex to (x, z) within `max` m (not tunnels or steps), or null. */
 function nearestRoad(t: GenTile, x: number, z: number, max: number): XZ | null {
     let best: XZ | null = null, bd = max * max;
@@ -119,6 +135,15 @@ export function spawnsFor(t: GenTile): Spawn[] {
         || t.buildings.some((b) => inside(b.footprint, x, z))
         || t.areas.some((a) => a.kind === 'water' && inside(a.ring, x, z));
     const ground = streetGround(t);
+    /** The wall nearest (x, z) closer than r, if any. */
+    const wallNear = (x: number, z: number, r: number) => {
+        let near: { d: number; at: XZ } | null = null;
+        for (const b of t.buildings) {
+            const e = nearestEdge(b.footprint, x, z);
+            if (e.d < r && (!near || e.d < near.d)) near = e;
+        }
+        return near;
+    };
     const add = (kind: PropKind, x: number, z: number, key: string) => {
         // off carriageways, crossings and rails (cones belong on car parks' asphalt)
         if (kind !== 'cone') {
@@ -126,7 +151,20 @@ export function spawnsFor(t: GenTile): Spawn[] {
             if (!q) return;
             [x, z] = q;
         }
-        if (!blocked(x, z)) want.push({ kind, x, z, yaw: rand(key + 'yaw') * Math.PI * 2 });
+        if (blocked(x, z)) return;
+        // clear of walls: step straight out from the nearest one, and give up if that isn't enough
+        const w = wallNear(x, z, CLEAR[kind]);
+        if (w) {
+            const k = w.d > 1e-6 ? (CLEAR[kind] + 0.05) / w.d : 0;
+            if (!k) return;
+            x = w.at[0] + (x - w.at[0]) * k; z = w.at[1] + (z - w.at[1]) * k;
+            if (blocked(x, z) || wallNear(x, z, CLEAR[kind])) return;
+            if (kind !== 'cone') {
+                const q = ground.place([x, z]);   // still off the street where it moved to
+                if (!q || Math.hypot(q[0] - x, q[1] - z) > 0.05) return;
+            }
+        }
+        want.push({ kind, x, z, yaw: rand(key + 'yaw') * Math.PI * 2 });
     };
     // balls: pitches, some lawns
     for (const a of t.areas) {
