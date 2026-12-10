@@ -6,6 +6,7 @@ import { LocalFrame, frameBox, type GenTile } from '@elmhood/town-kit';
 import type { Species, TreeInst } from '../../../apps/client/src/world/nature/placement.ts';
 import { hashXZ, rng } from '../../../apps/client/src/world/nature/rand.ts';
 import type { Build } from './furniture.ts';
+import { BOX, PINES } from './ikeagatan.ts';
 
 type XZ = [number, number];
 
@@ -60,6 +61,12 @@ export function treesOf(t: GenTile, b: Build): TreeInst[] {
     plant('maple', along([[-42.1, -126], [-53.3, -60]], 11, 0), 0.62);
     // and the old lindens at its north end
     plant('linden', [[-32.6, -192], [-36.6, -171], [-39.6, -150]], 1.0);
+    // birches in the bend of IKEAgatan, and the small pines in their boxes by the office
+    plant('birch', along([[-218, -34], [-211, -27.5]], 2.3, 0), 0.6);
+    for (const [x, z] of PINES) {
+        const r = rng(hashXZ(x, z, 7)), k = 0.3 + r() * 0.06;
+        out.push({ sp: 'pine', x, y: b.heightAt(x, z) + BOX - 0.05, z, yaw: r() * Math.PI * 2, s: k, sy: k * 0.9, hsl: [0.27, 0.35, 0.5] });
+    }
     return out;
 }
 
