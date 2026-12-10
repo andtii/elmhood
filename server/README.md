@@ -1,30 +1,30 @@
 # server
 
-A WebSocket chat: a server that broadcasts to every connected client, and a terminal client.
+Elmhood's multiplayer server, in Velt. How to run it and what each feature does: `AGENTS.md` in the
+repository root.
 
 ```sh
-velt build
-./target/velt/server serve --port 8080
-./target/velt/server connect ann       # --url ws://127.0.0.1:8080/chat; type lines, /quit
-./target/velt/server connect bo
-velt test
+pnpm run server  # from the repository root: on this checkout's port
+velt test        # here: the tests, some with clients against a server on port 0
 ```
-
-Protocol: one JSON object per text message.
-
-| Direction | Messages |
-|---|---|
-| client → server | `{"type":"join","name"}` · `{"type":"say","text"}` · `{"type":"leave"}` |
-| server → client | `joined {name}` · `message {from, text}` · `left {name}` · `error {message}` |
-
-Names are trimmed, 1–20 characters and unique. A malformed message gets an `error` reply and the
-connection stays open.
 
 | File | What |
 |---|---|
-| `src/protocol.velt` | message unions, decoders, how the client shows a message |
-| `src/room.velt` | `Room`: members, names, sockets (behind a `Mutex` in the server) |
-| `src/server.velt` | `startChat(port)`: std/http + WebSocket upgrade, one `session` task per client |
-| `src/client.velt` | terminal client: a spawned task prints, the stdin loop sends |
-| `src/main.velt` | `serve` / `connect` subcommands |
-| `tests/*.test.velt` | `velt test`: the protocol, and two clients against a server on port 0 |
+| `src/main.velt` | command line options |
+| `src/server.velt` | HTTP paths, WebSocket sessions, the tick loop |
+| `src/protocol.velt` | decodes the messages |
+| `src/world.velt` | who is in the town and where, what each client hears (behind a `Mutex`) |
+| `src/bodies.velt`, `chat.velt`, `hideseek.velt`, `bikes.velt` | one feature each, kept inside `World` |
+| `src/traffic.velt` | finds the road graph and starts the car traffic |
+| `src/trains.velt`, `buses.velt`, `planes.velt`, `events.velt` | the outside world: fetched, kept, served over HTTP |
+| `src/token.velt` | join tokens and keys |
+
+## Shared with the client
+
+The messages, their limits, the grid and the traffic simulation are TypeScript in `packages/`,
+which Velt compiles: import them (`from "../../packages/protocol/src/messages"`), never write them
+again here. Such a file must be TypeScript that Velt understands: no browser or Node API, no
+`unknown`, no regular expressions.
+
+A TypeScript `number` is an f64. Ids are `i64` inside the server: convert where a message comes in
+(`as i64`) or goes out (`as number`). `decodeClient` lets only whole numbers through as ids.

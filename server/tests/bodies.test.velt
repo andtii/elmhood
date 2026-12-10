@@ -3,7 +3,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { delay } from "velt/time";
 import { Bodies, Near, Resting, idTile } from "../src/bodies";
-import { Tile } from "../src/grid";
+import type { TileCoord } from "../../packages/protocol/src/grid";
 import { Body } from "../src/protocol";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
@@ -11,15 +11,15 @@ import { decodeServer } from "../src/protocol";
 // body ids: tile (0, 0) index 1 and 2
 const BALL: i64 = (64 << 17) | (64 << 10) | 1;
 const BIN: i64 = (64 << 17) | (64 << 10) | 2;
-const HOME: Tile = { tx: 0, ty: 0 };
-const EAST: Tile = { tx: 3, ty: 0 };
+const HOME: TileCoord = { tx: 0, ty: 0 };
+const EAST: TileCoord ={ tx: 3, ty: 0 };
 
 function at(id: i64, seq: number, x: number, sleep: number): Body {
   return { id: id as number, seq, x, y: 140, z: -20, qx: 0, qy: 0, qz: 0, qw: 1, vx: 1, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, sleep };
 }
 
 function near(id: i64, x: number): Near {
-  return { id, tile: { tx: Math.floor(x / 250) as i64, ty: 0 }, x, z: -20 };
+  return { id, tile: { tx: Math.floor(x / 250), ty: 0 }, x, z: -20 };
 }
 
 export function test_body_ids_name_their_tile() {

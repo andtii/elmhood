@@ -6,9 +6,11 @@
 // gets it from the NAME_BLOCKLIST secret (deploy/cloudflare/set-name-blocklist.sh), parsed with
 // parseBlocklist below.
 
+import { NAME_MAX } from './limits.ts';
+
 export const NAME = {
     minLength: 2,
-    maxLength: 20,
+    maxLength: NAME_MAX,
     maxDigits: 4,
 } as const;
 

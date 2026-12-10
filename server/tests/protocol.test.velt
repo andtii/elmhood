@@ -25,6 +25,23 @@ export function test_hello_and_state() {
 export function test_bad_messages() {
   assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "signal", "map", "chat", "bike", "bye" at $.type`);
   assertEq(clientError(`{"type":"hello","name":5,"version":2}`), "expected string at $.name");
+  // an action the protocol doesn't have
+  assert(clientError(`{"type":"game","action":"fly"}`).includes("$.action"));
+  assert(clientError(`{"type":"chat","action":"shout"}`).includes("$.action"));
+}
+
+export function test_ids_are_whole_numbers() {
+  assertEq(clientError(`{"type":"signal","to":1.5,"data":"x"}`), "expected a whole number at $.to");
+  assertEq(clientError(`{"type":"signal","to":1e300,"data":"x"}`), "expected a whole number at $.to");
+  assertEq(clientError(`{"type":"claim","id":0.5}`), "expected a whole number at $.id");
+  assertEq(clientError(`{"type":"game","action":"join","game":1.5}`), "expected a whole number at $.game");
+  assertEq(clientError(`{"type":"game","action":"found","target":1.5}`), "expected a whole number at $.target");
+  assertEq(clientError(`{"type":"chat","action":"join","chat":1.5}`), "expected a whole number at $.chat");
+  assertEq(clientError(`{"type":"bike","action":"take","bike":1.5,"slot":0,"x":0,"y":0,"z":0,"yaw":0}`), "expected a whole number at $.bike");
+  assertEq(clientError(`{"type":"hello","version":2.5}`), "expected a whole number at $.version");
+  // and the fields that may be left out
+  assertEq(clientError(`{"type":"game","action":"create"}`), "");
+  assertEq(clientError(`{"type":"chat","action":"start"}`), "");
 }
 
 export function test_signal() {
@@ -34,7 +51,7 @@ export function test_signal() {
     assertEq(s.to, 7);
     assertEq(s.data, `{"sdp":"v=0"}`);
   }
-  assertEq(clientError(`{"type":"signal","to":"bo","data":"x"}`), "expected i64 at $.to");
+  assertEq(clientError(`{"type":"signal","to":"bo","data":"x"}`), "expected number at $.to");
   assertEq(clientError(`{"type":"signal","to":7,"data":{"sdp":"v=0"}}`), "expected string at $.data");
   assertEq(clientError(`{"type":"signal","data":"x"}`), `expected field "to" at $`);
 }

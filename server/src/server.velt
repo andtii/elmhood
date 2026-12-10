@@ -81,7 +81,7 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         console.log(`+ ${j.name} (#${id}${who.pid == "" ? "" : ` ${who.pid}`})`);
         const roads = world.with((w) => w.roadsHash());
-        await reply(ws, { type: "welcome", id, tickHz: TICK_HZ, roads, pid: who.pid, name: j.name });
+        await reply(ws, { type: "welcome", id: id as number, tickHz: TICK_HZ, roads, pid: who.pid, name: j.name });
         return true;
       }
       case "state": {
@@ -121,7 +121,7 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         return true;
       }
       case "game": {
-        const err = world.with((w) => w.game(id, msg.action, msg.game ?? -1, msg.target ?? -1, Date.now(), Math.random()));
+        const err = world.with((w) => w.game(id, msg.action, (msg.game ?? -1) as i64, (msg.target ?? -1) as i64, Date.now(), Math.random()));
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }
@@ -129,15 +129,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       }
       case "claim": {
         const now = performance.now();
-        const bodyId = msg.id;
+        const bodyId = msg.id as i64;
         const r: ClaimResult = world.with((w) => w.claimBody(id, bodyId, now));
         if (r.error != "") {
           await reply(ws, { type: "error", message: r.error });
         }
         if (r.granted) {
-          await reply(ws, { type: "own", id: bodyId, owner: id });
+          await reply(ws, { type: "own", id: msg.id, owner: id as number });
         } else {
-          await reply(ws, { type: "deny", id: bodyId, owner: r.owner });
+          await reply(ws, { type: "deny", id: msg.id, owner: r.owner as number });
         }
         return true;
       }
@@ -162,11 +162,11 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       case "signal": {
         // voice chat signaling: forwarded verbatim to the one named player, never stored
         const now = performance.now();
-        const route = world.with((w) => w.routeSignal(id, msg.to, msg.data.length, now));
+        const route = world.with((w) => w.routeSignal(id, msg.to as i64, msg.data.length, now));
         if (route.type === "refused") {
           await reply(ws, { type: "error", message: route.error });
         } else {
-          await reply(route.socket, { type: "signal", from: id, data: msg.data });
+          await reply(route.socket, { type: "signal", from: id as number, data: msg.data });
         }
         return true;
       }
@@ -182,13 +182,13 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       case "chat": {
         // chat with those standing near (chat.velt): a line goes to those in the chat, and is not kept
         const now = performance.now();
-        const r: ChatResult = world.with((w) => w.chat(id, msg.action, msg.chat ?? -1, msg.text ?? "", now));
+        const r: ChatResult = world.with((w) => w.chat(id, msg.action, (msg.chat ?? -1) as i64, msg.text ?? "", now));
         if (r.error != "") {
           await reply(ws, { type: "error", message: r.error, code: "chat" });
         }
         const sends: Promise<void>[] = [];
         for (const s of r.to) {
-          sends.push(reply(s, { type: "chat", chat: r.chat, from: id, text: r.text }));
+          sends.push(reply(s, { type: "chat", chat: r.chat as number, from: id as number, text: r.text }));
         }
         await Promise.all(sends);
         return true;
@@ -196,7 +196,7 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       case "bike": {
         // bicycles (bikes.velt): everybody hears at the next tick; this client at once when refused
         const now = performance.now();
-        const list: Bike[] = world.with((w) => w.bike(id, msg.action, msg.bike, msg.slot, msg.x, msg.y, msg.z, msg.yaw, now));
+        const list: Bike[] = world.with((w) => w.bike(id, msg.action, msg.bike as i64, msg.slot as i64, msg.x, msg.y, msg.z, msg.yaw, now));
         if (list.length > 0) {
           await reply(ws, { type: "bikes", list });
         }

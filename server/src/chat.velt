@@ -55,7 +55,7 @@ export class Chats {
   list(): ChatInfo[] {
     const out: ChatInfo[] = [];
     for (const [cid, list] of this.chats) {
-      out.push({ id: cid, members: list.clone() });
+      out.push({ id: cid as number, members: list.map((m) => m as number) });
     }
     return out;
   }

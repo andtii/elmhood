@@ -1,8 +1,8 @@
 // Physics bodies on the wire (loose props now; docs/design/physics.md "Wire format"). Every
 // message about a body is flat: ids, a sequence number and numbers, no nested objects, no
 // strings beyond the message type. Units and ranges are fixed here so a later binary encoding
-// can quantise each field without changing the game code: only this module (and its server
-// mirror, server/src/bodies.velt) know how bodies are written.
+// can quantise each field without changing the game code: only this module knows how bodies are
+// written.
 //
 // Written as plain TypeScript that the Velt server compiles too (like trainSample.ts).
 //

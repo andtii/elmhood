@@ -17,6 +17,7 @@ Every branch belongs to exactly one lane. The branch name sets the lane, and `pn
 - **Only one core agent per area at a time.** In `packages/town-kit`, put a new component in a **new file** instead of growing a shared one.
 - **Never edit `*.gen.json`.** The pipeline writes these files deterministically. To change them, fix `tools/pipeline` (core lane) and run `pnpm build-tile <id>`. A core branch may change `*.gen.json` only if the same branch also changes `tools/pipeline/`.
 - No shared lists. The client finds tiles, `building.tsx` files and `tile.tsx` files by their paths (`apps/client/src/world/tileIndex.ts`), so adding content never touches a shared file.
+- **What the server and the client both know is written once, in `packages/`.** Velt compiles TypeScript: the messages (`packages/protocol/src/messages.ts`), their limits (`limits.ts`) and the grid are the same files on both sides. Never write a message type or a shared number again in `server/`. Such a file must be TypeScript that Velt understands (no browser or Node API, no `unknown`, no regular expressions): `server/README.md`.
 - Never edit or release someone else's claim, and never edit another tile's folder. If you need something from another lane, add it to your claim's notes (`pnpm claim <id> --note "…"`) or ask the human.
 
 ## 2. Workflow: one worktree per lane

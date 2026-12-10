@@ -70,7 +70,7 @@ export async function test_a_player_gets_cars() {
     }
     const msg = decodeServer(m.text);
     if (msg.type === "welcome") {
-      roads = msg.roads;
+      roads = msg.roads ?? 0;
       await at(ws, 0, 0);
     }
     if (msg.type === "cars") {

@@ -202,7 +202,7 @@ async function listen(ws: WebSocket, ms: number): Promise<Heard> {
     const msg = decodeServer(m.text);
     switch (msg.type) {
       case "welcome": {
-        h.id = msg.id;
+        h.id = msg.id as i64;
         break;
       }
       case "chats": {

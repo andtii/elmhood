@@ -5,7 +5,7 @@
 // where E/N are SWEREF 99 TM (EPSG:3006). Tiles are TILE_SIZE squares indexed in map
 // terms: tx grows east, ty grows north. Ids look like "+3_-2" so they sort and read well.
 //
-// Mirrored in server/src/grid.velt: keep both in step.
+// The Velt server compiles this file too.
 
 export const TILE_SIZE = 250;
 
