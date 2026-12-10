@@ -1,0 +1,203 @@
+// Chat between players who stand close to each other. One starts a chat with somebody near, others
+// join it by standing near anyone in it, and whoever walks away from the rest (CHAT_LEAVE metres)
+// has left. Plain synchronous state, kept inside World behind its Mutex. It knows only who is in
+// which chat: the lines go straight to those in it and are never kept.
+import { ChatInfo } from "./protocol";
+import { Pos } from "./hideseek";
+import { CHAT_MAX_PLAYERS, CHAT_START_NEAR, CHAT_JOIN_NEAR, CHAT_SLACK, CHAT_LEAVE, CHAT_BURST, CHAT_RATE } from "../../packages/protocol/src/chat";
+
+type Tokens = { left: number; at: number };
+
+function contains(list: i64[], id: i64): bool {
+  for (const x of list) {
+    if (x == id) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Metres between two players, or -1 when the place of either is unknown. */
+function apart(pos: Map<i64, Pos>, a: i64, b: i64): number {
+  const p = pos.get(a);
+  const q = pos.get(b);
+  if (p == null || q == null) {
+    return -1;
+  }
+  return Math.hypot(p.x - q.x, p.z - q.z);
+}
+
+export class Chats {
+  private chats: Map<i64, i64[]> = new Map<i64, i64[]>(); // chat -> who is in it, in the order they came
+  private tokens: Map<i64, Tokens> = new Map<i64, Tokens>();
+  private nextId: i64 = 1;
+
+  count(): i64 {
+    return this.chats.size as i64;
+  }
+
+  /** The chat `id` is in, or -1. */
+  chatOf(id: i64): i64 {
+    for (const [cid, list] of this.chats) {
+      if (contains(list, id)) {
+        return cid;
+      }
+    }
+    return -1;
+  }
+
+  /** Who is in chat `cid` (empty: no such chat). */
+  members(cid: i64): i64[] {
+    const list = this.chats.get(cid);
+    return list == null ? [] : list.clone();
+  }
+
+  list(): ChatInfo[] {
+    const out: ChatInfo[] = [];
+    for (const [cid, list] of this.chats) {
+      out.push({ id: cid, members: list.clone() });
+    }
+    return out;
+  }
+
+  /** Metres from `id` to the nearest of chat `cid`, or -1. */
+  private distance(id: i64, cid: i64, pos: Map<i64, Pos>): number {
+    let best: number = -1;
+    for (const m of this.members(cid)) {
+      const d = apart(pos, id, m);
+      if (d >= 0 && (best < 0 || d < best)) {
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * `id` starts a chat. Somebody must stand near (`pos`: everyone who can chat and where). When one
+   * of those near is in a chat already, `id` joins that one.
+   */
+  start(id: i64, pos: Map<i64, Pos>): string | null {
+    if (this.chatOf(id) >= 0) {
+      return "du är redan med i en chatt";
+    }
+    let near: i64 = -1;
+    let nearest: number = CHAT_START_NEAR + CHAT_SLACK;
+    for (const [cid, list] of this.chats) {
+      const d = this.distance(id, cid, pos);
+      if (d >= 0 && d <= nearest && list.length < (CHAT_MAX_PLAYERS as usize)) {
+        nearest = d;
+        near = cid;
+      }
+    }
+    if (near >= 0) {
+      return this.join(id, near, pos);
+    }
+    let someone = false;
+    for (const o of pos.keys()) {
+      const d = o == id ? -1 : apart(pos, id, o);
+      if (d >= 0 && d <= CHAT_START_NEAR + CHAT_SLACK) {
+        someone = true;
+      }
+    }
+    if (!someone) {
+      return "gå fram till någon för att chatta";
+    }
+    const list: i64[] = [];
+    list.push(id);
+    this.chats.set(this.nextId, list);
+    this.nextId += 1;
+    return null;
+  }
+
+  join(id: i64, cid: i64, pos: Map<i64, Pos>): string | null {
+    const list = this.chats.get(cid);
+    if (list == null) {
+      return "chatten är slut";
+    }
+    if (contains(list, id)) {
+      return null;
+    }
+    if (this.chatOf(id) >= 0) {
+      return "du är redan med i en chatt";
+    }
+    if (list.length >= (CHAT_MAX_PLAYERS as usize)) {
+      return "chatten är full";
+    }
+    const d = this.distance(id, cid, pos);
+    if (d < 0 || d > CHAT_JOIN_NEAR + CHAT_SLACK) {
+      return "gå närmare för att vara med";
+    }
+    list.push(id);
+    this.chats.set(cid, list.clone());
+    return null;
+  }
+
+  /** `id` leaves its chat (or disconnects); the last one out ends it. */
+  leave(id: i64) {
+    const cid = this.chatOf(id);
+    if (cid < 0) {
+      return;
+    }
+    const rest: i64[] = [];
+    for (const m of this.members(cid)) {
+      if (m != id) {
+        rest.push(m);
+      }
+    }
+    if (rest.length == 0) {
+      this.chats.delete(cid);
+    } else {
+      this.chats.set(cid, rest);
+    }
+  }
+
+  /** `id` has left the town. */
+  forget(id: i64) {
+    this.leave(id);
+    this.tokens.delete(id);
+  }
+
+  /** Whether `id` may send a line at `now` (ms): a few at once, then CHAT_RATE a second. */
+  allow(id: i64, now: number): bool {
+    const t = this.tokens.get(id);
+    const had = t == null ? CHAT_BURST as number : Math.min(CHAT_BURST as number, t.left + ((now - t.at) / 1000) * CHAT_RATE);
+    const ok = had >= 1;
+    this.tokens.set(id, { left: ok ? had - 1 : had, at: now });
+    return ok;
+  }
+
+  /**
+   * Puts out everybody who has walked away: farther than CHAT_LEAVE from everyone else in the chat
+   * (somebody alone in one: from every player), or who can't chat now (`pos` doesn't have them).
+   */
+  tick(pos: Map<i64, Pos>) {
+    if (this.chats.size == 0) {
+      return;
+    }
+    const gone: i64[] = [];
+    for (const list of this.chats.values()) {
+      for (const id of list) {
+        let near = false;
+        if (pos.has(id)) {
+          if (list.length > 1) {
+            for (const o of list) {
+              const d = o == id ? -1 : apart(pos, id, o);
+              near = near || (d >= 0 && d <= CHAT_LEAVE);
+            }
+          } else {
+            for (const o of pos.keys()) {
+              const d = o == id ? -1 : apart(pos, id, o);
+              near = near || (d >= 0 && d <= CHAT_LEAVE);
+            }
+          }
+        }
+        if (!near) {
+          gone.push(id);
+        }
+      }
+    }
+    for (const id of gone) {
+      this.leave(id);
+    }
+  }
+}

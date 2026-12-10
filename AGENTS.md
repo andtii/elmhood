@@ -399,13 +399,14 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | map | the second player jumps far away (beyond the first one's interest area); the first opens the town map (the map button), sees the second on it, taps it in the people list and "Go to": it must land on the ground 1..8 m from them |
 | identity | with a fresh `JOIN_KEY`: each page sees the other's name, public id and figure; a third player joining with the same name is shown as "ann 2"; the second changes clothes in the wardrobe (K) and the first sees them; the second reloads and comes back as the same player in the same clothes |
 | hud | no two HUD pieces overlap and none is past the window's edge (`tools/scripts/hud-overlap.ts`): the desktop page at 1280 × 720 and 1024 × 640, a touch page at 390 × 844 and 844 × 390 |
+| chat | one starts a chat from the prompt, the other joins it from theirs; a line shows in the other's panel and over its writer's head, typing w's doesn't walk, a line behind a closed panel is counted on the button; the open panel meets no other HUD piece at 390 × 844 and 844 × 390; jumping away ends it (section 31) |
 | events | the desktop page stands in front of the event billboard on Stortorget and its button must show inside the window; the touch page walks up to it: its button shows, the events view opens with the server's sample events (no feed in CI), an event links out (https), holding W doesn't move the player while it is open, and it closes (section 22) |
 | places | the touch page stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at noon, closed at 23 and on Sunday, its tag says until when it is open, and its door opens for the player and stays shut at night; on a street of houses the bins are out on collection day only (section 25) |
 | radio | both pages tune in to Möckeln FM: each loads the manifest, fetches and starts the same file that began at the same server time, within 0.3 s of the schedule; then both turn it off. Songs are silent stand-ins of their manifest length (`ELMHOOD_RADIO_STANDIN`, `tools/scripts/silentMp3.ts`): the real ones are in R2, not on the runner (section 23) |
 | ambience | the town's sounds play after a key press; the menu's "Omgivning" slider at the bottom silences them, at the top sets the gain to 1 (section 26) |
 | folk | at a fixed weekday lunch hour: both pages have at least four of the same townsfolk near the square, at the same places at the same server time, and nobody stands inside a building (section 27) |
 
-- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,sky,context,walk,solid,players,props,cars,map,identity,hud,events,radio,ambience,folk` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,sky,context,walk,solid,players,props,cars,map,identity,chat,hud,events,radio,ambience,folk` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
 - A `hud` failure names the two pieces and where they are (`FAIL hud: ann at 390 × 844: … .voice.touch (10,52 351×46) overlaps .map-hint (137,58 71×33) by 71×33 px`). A piece is an outermost absolutely positioned, visible element in `.hud` or `.touch` (`apps/client/src/hud/boxes.ts`); `data-hud-free` keeps one out (a tag that follows something in the world).
 - The page hooks it uses are `window.__elmhood`, only with `?probe=1` in the URL (always in `pnpm dev`): `apps/client/src/probe.ts`. They read (player, peers, props, cars, server clock, physics cost, the town map, the ground height), except `go(x, z, yaw)`, which makes the same jump as a `?pos=` link or the address search, so the check moves between its spots without reloading the page, and `draw(on)`, which stops and restarts drawing frames (everything else runs): software WebGL draws the town at about a frame a second, so only the desktop page draws, for its picture. Deterministic: fixed spots from `tile.gen.json`, `?deer=calm`, a returning player (name and figure saved, no saved position), every wait on a condition with a time limit.
@@ -479,15 +480,15 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 | The layout by zones: A you (top left), B one banner (top centre), C the toolbar (top right), D one open panel (under the toolbar; a bottom sheet for the menu on a phone), E one prompt (bottom centre), F the voice chip (bottom left) | `apps/client/src/App.tsx` (`Hud`), `apps/client/src/hud/hud.css` |
 | You and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |
 | The performance overlay (Prestanda in the menu, `?perf=1`): fps, hitches and what made them, what is drawn, ms by system, "Kopiera rapport" | `apps/client/src/meter/` (`Meter.tsx`, `meter.ts`; the frames' arithmetic in `frames.ts`, pure, tested) |
-| The toolbar: search, map, menu, and one button for what is here (departures at the station, buses at a stop; pure, tested) | `apps/client/src/hud/Dock.tsx`, `context.ts` |
-| The one panel slot: trains, buses, games, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
+| The toolbar: search, map, menu, and one button for what is here (the chat you are in, else departures at the station, buses at a stop; pure, tested) | `apps/client/src/hud/Dock.tsx`, `context.ts` |
+| The one panel slot: trains, buses, games, chat, radio, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
 | The menu (everything not on screen) and help (H: every key, or what the fingers do) | `apps/client/src/hud/Menu.tsx`, `Help.tsx` |
 | Calm mode (the corners fade while you walk; the rule is pure, tested), photo mode (P), the first-visit hints | `apps/client/src/hud/Calm.tsx`, `calm.ts`, `view.ts` |
 | Touch: joystick, Hoppa, Spring, Prata (hold), Hälsa round the bottom right corner; pick up / throw as a prompt | `apps/client/src/touch/TouchControls.tsx`, `touch.css` |
 | The overlap check | `apps/client/src/hud/boxes.ts`, `tools/scripts/hud-overlap.ts`, `hud` in `browser-check.ts` (section 17) |
 
 - A feature gets a slot, not a position: a panel opens with `openPanel('<id>')` (add the id to `PanelId`), a toolbar or menu entry goes in `Dock.tsx` / `Menu.tsx`, a banner uses `top: var(--banner-top)`, a prompt `bottom: var(--prompt-bottom)`. Never place a HUD piece with its own pixel offset: the `hud` browser check fails when two pieces meet.
-- Only search, the map and the menu are always on screen. Everything else is in the menu, and its key works without it (T, B, L, K, E, F, V, P, H, F3). Labels are Swedish.
+- Only search, the map and the menu are always on screen. Everything else is in the menu, and its key works without it (T, B, L, C, K, E, F, V, P, H, F3). Labels are Swedish.
 - Calm mode is on by default and can be turned off in the menu (`elmhood:calm` in localStorage). It never hides the touch controls, a prompt, a banner or an open panel, nor the voice chip while you talk.
 
 ## 22. Event billboard (core area `billboard`)
@@ -700,3 +701,23 @@ Content workflow: `town/folk/README.md`.
 - Each person keeps one voice (of 20, a little higher or lower each). At most two talk at once; a voice carries 22 m. All of it goes through `ambienceBus()` (section 26): the "Omgivning" volume, the ducking and the muffling in halls hold for it.
 - Children are heard through sounds, not voiced lines (the voice service won't design child voices). No holidays or celebrations in any line.
 - `?folk=off` silences it (`?ambience=off` does too). `?probe=1` adds `__elmhood.townsound()`.
+
+## 31. Chat (core area `chat`)
+
+| What | Where |
+|---|---|
+| The numbers (how near, how many, how long a line) and `cleanChat`: shared by the server and the client, pure, tested | `packages/protocol/src/chat.ts` |
+| Who is in which chat: start, join, leave, walking away, lines a second (pure, tested) | `server/src/chat.velt`; in the world: `chat` and `chatTick` in `world.velt`; tests in `server/tests/chat.test.velt` |
+| What the prompt offers, names in words, wrapping a bubble's text (pure, tested) | `apps/client/src/chat/rules.ts` |
+| This client's chats, lines, unread count, muted players | `apps/client/src/chat/store.ts` |
+| The prompt (zone E), the panel (zone D), C | `apps/client/src/chat/Chat.tsx`, `chat.css` |
+| The bubbles over people's heads | `apps/client/src/chat/speech.ts`, shown by `net/RemotePlayers.tsx` |
+
+- Stand within 6 m of somebody and "Chatta med …" shows (C, or a tap): that starts a chat with you in it. Everyone within 8 m of anybody in it is offered to join, at any time; nobody has to let them in. A chat holds 20. Whoever is in a chat that isn't yours has "• • •" over their head.
+- You walk on while you chat. Farther than 40 m from everyone else in it (a jump too) you have left it; alone in one, it lasts while any player is within 40 m. The last one out ends it. A reload or a lost connection leaves it.
+- **Nothing is stored.** The server passes a line on to those in the chat at that moment and keeps none; somebody who joins sees only what is written after. The client keeps its lines until it enters another chat or reloads.
+- Lines are one line of at most 200 characters, cleaned by the server (`cleanChat`: no control or zero-width characters, nothing that turns text round), five at once and then 0.7 a second. They are drawn as text, never as HTML. There is no word filter; tapping a name in the panel hides what that player writes (until the page is reloaded).
+- No chat during kurragömma: whoever plays a running round is put out of theirs, and is neither offered nor near to anybody (it would give hiders away).
+- Wire: `chat {action: start | join | leave | say, chat?, text?}` to the server; `chats {list}` (the chats with anybody in your interest area, when that changes), `chat {chat, from, text}` and `error` with code `chat` from it. Who somebody is comes from their `Peer`.
+- In a chat Enter writes (instead of searching: `/` still does), and Enter on an empty line or Esc goes back to walking. While flying C is still down.
+- `?probe=1` adds `__elmhood.chat()` and `__elmhood.said(id)`.

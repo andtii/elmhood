@@ -3,8 +3,10 @@
 import { component } from 'sigx';
 import { loadIndex, search, type Hit } from './index.ts';
 import { hoursText } from '@elmhood/protocol';
+import { gameKey } from '../hud/panels.ts';
 import { placeTime } from '../places/store.ts';
 import { teleport } from '../state.ts';
+import { chat, openChat } from '../chat/store.ts';
 
 /** For the toolbar: open the box, and whether it is open. */
 export const searchUi = { open: () => {}, isOpen: () => false };
@@ -34,6 +36,8 @@ export const Search = component((ctx) => {
 
     const onKey = (e: KeyboardEvent) => {
         if (st.open) return;
+        // in a chat Enter writes a line
+        if (e.key === 'Enter' && chat.mine && gameKey(e)) { e.preventDefault(); openChat(); return; }
         if ((e.key === 'Enter' || e.key === '/') && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); open(); }
     };
     window.addEventListener('keydown', onKey);

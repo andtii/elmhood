@@ -55,7 +55,12 @@ export type ClientMessage =
   | ClaimMsg | BodiesMsg | ReleaseMsg               // loose physics bodies (bodies.ts)
   | { type: 'signal'; to: number; data: string }    // voice chat: WebRTC signaling for player `to` (voice.ts)
   | { type: 'map'; open: boolean }                  // the town map is open: send the roster (1 Hz) until closed
+  | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
   | { type: 'bye' };
+
+/** A chat between players standing together (server/src/chat.velt): who is in it, by client id. */
+export type ChatInfo = { id: number; members: number[] };
+export type ChatAction = 'start' | 'join' | 'leave' | 'say';
 
 /** One player on the town map: where they are, rounded to a metre. `look` as in Entity. */
 export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number };
@@ -70,5 +75,7 @@ export type ServerMessage =
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | CarsMsg                                         // car traffic near you (cars.ts)
   | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim
+  | { type: 'chats'; list: ChatInfo[] }             // every chat in your interest area (yours too), when that changes
+  | { type: 'chat'; chat: number; from: number; text: string }   // a line in your chat
   | RosterMsg                                       // the town map: every player (only while your map is open)
-  | { type: 'error'; message: string; code?: 'auth' | 'replaced' };  // auth: the join token was refused (get a new one); replaced: we joined again elsewhere
+  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' };  // chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere

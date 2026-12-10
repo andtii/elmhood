@@ -22,6 +22,10 @@
 //                B changes clothes in the wardrobe (K: sun hat, hoodie, skirt) and A sees them;
 //                B reloads the page and comes back as the same player (same id and clothes, A
 //                sees one B)
+//      chat      (after players) A, standing by B, starts a chat from the prompt and B joins it from
+//                its own; a line B writes shows in A's panel and over B's head, B doesn't walk
+//                while typing w's; a line that comes while B's panel is closed is counted; the
+//                open panel fits a phone held upright and sideways; jumping away leaves the chat
 //   9. hud       no two HUD pieces overlap and none is past the window's edge (hud-overlap.ts):
 //                the desktop page at 1280 × 720 and 1024 × 640, a touch page held upright
 //                (390 × 844) and sideways (844 × 390)
@@ -43,7 +47,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,hud,events,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -192,6 +196,8 @@ type Probe = {
     folkDrawn(): [string, number, number][];
     folkAt(ms: number | null): void;
     environment(): { hour: number };
+    chat(): { id: number; members: number[]; offer: string; unread: number; lines: [number, string][] };
+    said(id: number): string;
     sky(q: string): void;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
@@ -1046,6 +1052,80 @@ async function checkIdentity(a: P, b: P) {
     }
 }
 
+/** A and B stand together and chat: A starts it, B joins, they write to each other, and B jumps away. */
+async function checkChat(a: P, b: P) {
+    const was = [a, b].map((p) => p.page.viewportSize());
+    try {
+        // a phone held upright: the prompts and the panel are where a player sees them
+        for (const p of [a, b]) await p.page.setViewportSize({ width: 390, height: 844 });
+        await place(b, runs.wall!.from, runs.wall!.yaw);
+        const [ida, idb] = await Promise.all([a, b].map((p) => probe(p, (e) => e.state().id)));
+        const chats = () => Promise.all([a, b].map((p) => probe(p, (e) => e.chat())));
+        await until('both to be offered a chat', 30000, async () => (await chats()).every((c) => c.offer === 'start'));
+        await a.page.locator('.chat-prompt').tap({ timeout: 10000 * SLOW });
+        const cid = await until('A to be in a chat and B to be offered to join it', 15000, async () => {
+            const [ca, cb] = await chats();
+            return cb!.offer === 'join' && ca!.members.length === 1 ? ca!.id : 0;
+        });
+        await b.page.locator('.chat-prompt').tap({ timeout: 10000 * SLOW });
+        await until('A and B to be in the same chat', 15000, async () =>
+            (await chats()).every((c) => c.id === cid && c.members.length === 2));
+        report('chat', true, `A started chat ${cid} from the prompt, B was offered it and joined`);
+
+        // B writes: w's in it must not walk
+        const line = 'www hej ann 👋 ska vi gå till stationen?';
+        const p0 = (await probe(b, (e) => e.player()))!;
+        await b.page.locator('.chat-write input').tap({ timeout: 10000 * SLOW });
+        await b.page.keyboard.type(line, { delay: 20 });
+        await b.page.keyboard.press('Enter');
+        const said = await until('A to hear what B wrote, over B\'s head too', 15000, async () => {
+            const [ca, head] = await Promise.all([probe(a, (e) => e.chat()), probe(a, (e, id) => e.said(id as number), idb)]);
+            const l = ca.lines.find((q) => q[0] === idb);
+            return l && head ? { l: l[1], head } : null;
+        });
+        const p1 = (await probe(b, (e) => e.player()))!;
+        const moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+        const dom = await a.page.locator('.chat-line').last().innerText();
+        report('chat', said.l === line && said.head === line && dom.includes(line) && moved < 0.2,
+            `B wrote "${line}": A's panel shows "${dom.replace(/\s+/g, ' ')}", over B's head "${said.head}"; B moved ${moved.toFixed(2)} m while typing (must be < 0.2)`);
+
+        await a.page.screenshot({ path: join(OUT, 'chat-phone.png'), timeout: 20000 }).catch((e) => log(`chat: no screenshot (${(e as Error).message.split('\n')[0]})`));
+        // the panel fits, beside everything else
+        for (const [w, h] of TOUCH_SIZES) {
+            await a.page.setViewportSize({ width: w, height: h });
+            await sleep(500);
+            const { vw, vh, boxes } = await probe(a, (e) => e.hud());
+            const bad = hudProblems(boxes, vw, vh);
+            if (!boxes.some((q) => q.name.includes('chat-panel'))) bad.push('the chat panel does not show');
+            report('chat', bad.length === 0, `the open panel at ${vw} × ${vh}: ${boxes.length} pieces${bad.length ? `; ${bad.join('; ')}` : ', none overlapping or past an edge'}`);
+        }
+        await a.page.setViewportSize({ width: 390, height: 844 });
+
+        // B closes the panel: what A writes is counted on the toolbar's button, which opens it again
+        await b.page.locator('.chat-x').tap({ timeout: 10000 * SLOW });
+        await a.page.locator('.chat-write input').tap({ timeout: 10000 * SLOW });
+        await a.page.keyboard.type('ja!');
+        await a.page.keyboard.press('Enter');
+        await until('B to have an unread line', 15000, () => probe(b, (e) => e.chat().unread === 1));
+        await b.page.locator('.dock-chat').tap({ timeout: 10000 * SLOW });
+        const back = await until('B\'s panel to be open again', 10000, async () => {
+            const c = await probe(b, (e) => e.chat());
+            return c.unread === 0 && await b.page.locator('.chat-panel').isVisible() ? c : null;
+        });
+        report('chat', back.lines.some((l) => l[0] === ida && l[1] === 'ja!'), 'A answered while B\'s panel was closed: one unread line on B\'s button, which opens the panel with it');
+
+        // far away B is out of it, and so is A, who has nobody near any more
+        await place(b, farSpot().at, 0);
+        await until('the chat to end when B has jumped away', 20000, async () => (await chats()).every((c) => c.id === 0));
+        await place(b, runs.wall!.from, runs.wall!.yaw);
+        report('chat', true, 'B jumped far away: the chat is over for both');
+    } catch (e) {
+        report('chat', false, (e as Error).message);
+    } finally {
+        for (const [i, p] of [a, b].entries()) if (was[i]) await p.page.setViewportSize(was[i]!).catch(() => {});
+    }
+}
+
 // ---------------------------------------------------------------- main
 
 mkdirSync(OUT, { recursive: true });
@@ -1095,13 +1175,14 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('radio') || want('folk')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('chat') || want('radio') || want('folk')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
         if (want('players')) await checkPlayers(a, b);
         else await enterAlone(b, a, runs.wall!.from, runs.wall!.yaw);
         if (want('identity')) await checkIdentity(a, b);
+        if (want('chat')) await checkChat(a, b);
         if (want('props')) await checkProps(a, b);
         if (want('cars')) await checkCars(a, b);
         if (want('radio')) await checkRadio(a, b);

@@ -1,0 +1,40 @@
+/* Chat (Chat.tsx): the prompt in zone E, the panel in zone D (hud/hud.css). On a touch screen the
+   panel keeps to the top, clear of the keyboard and of the buttons round the bottom right corner. */
+.chat-prompt { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; min-height: 44px; max-width: min(420px, calc(100vw - 24px)); padding: 0 16px; border: 0; border-radius: 999px; background: #2E3A5Cf2; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; box-shadow: 0 0 0 3px #F2C14E88; pointer-events: auto; cursor: pointer; }
+/* over the pick-up button, which has the prompt's place on a touch screen */
+.chat-prompt.up { bottom: calc(var(--prompt-bottom) + 60px); }
+.chat-prompt span { overflow: hidden; text-overflow: ellipsis; }
+.chat-prompt svg, .chat-prompt kbd { flex-shrink: 0; }
+
+.chat-panel { position: absolute; top: var(--panel-top); right: var(--edge-r); z-index: 3; width: min(340px, calc(100vw - 20px)); height: min(420px, calc(100% - var(--panel-top) - 80px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: #1d2742f2; color: #F6EFE4; font: 15px/1.35 Nunito, system-ui, sans-serif; box-shadow: 0 14px 40px #0006; }
+.touch-ui .chat-panel { height: min(280px, calc(100% - var(--panel-top) - 196px - env(safe-area-inset-bottom))); }
+@media (max-height: 500px) {
+  .touch-ui .chat-panel { right: calc(172px + env(safe-area-inset-right)); width: 300px; height: calc(100% - var(--panel-top) - 12px); }
+}
+.chat-leave { margin-left: auto; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: #F6EFE41a; color: inherit; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; }
+.menu-head .x.chat-x { margin-left: 0; }
+.chat-who { display: flex; flex-wrap: wrap; gap: 6px; max-height: 62px; overflow-y: auto; flex-shrink: 0; }
+.chat-who button { border: 0; border-radius: 999px; padding: 3px 10px; background: #F6EFE422; color: inherit; font: 600 13px Nunito, system-ui, sans-serif; cursor: pointer; }
+.chat-who button.muted { opacity: 0.55; text-decoration: line-through; }
+.chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; touch-action: pan-y; }
+.chat-log p { margin: 0; overflow-wrap: anywhere; }
+.chat-what { align-self: center; max-width: 90%; text-align: center; font-size: 13px; opacity: 0.7; }
+.chat-line { max-width: 88%; padding: 6px 11px; border-radius: 14px 14px 14px 4px; background: #F6EFE41f; -webkit-user-select: text; user-select: text; }
+.chat-line b { display: block; font-size: 12px; color: #F2C14E; }
+.chat-line.own { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: #F2C14E; color: #2E3A5C; }
+.chat-note { flex-shrink: 0; padding: 4px 10px; border-radius: 8px; background: #C9503A; font-size: 13px; }
+.chat-write { display: flex; gap: 8px; flex-shrink: 0; }
+/* 16 px: a smaller field makes iOS zoom in on it */
+.chat-write input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 2px solid transparent; border-radius: 12px; outline: none; background: #F6EFE4; color: #2E3A5C; font: 16px Nunito, system-ui, sans-serif; }
+.chat-write input:focus { border-color: #F2C14E; }
+.chat-write button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: #F2C14E; color: #2E3A5C; cursor: pointer; }
+.chat-write button:disabled { opacity: 0.45; cursor: default; }
+.chat-go { flex-shrink: 0; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; background: #F2C14E; color: #2E3A5C; font: 600 15px Nunito, system-ui, sans-serif; cursor: pointer; }
+/* the toolbar's chat button: how many lines are waiting */
+.chip .count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #C9503A; color: #fff; font: 700 12px/18px Nunito, system-ui, sans-serif; text-align: center; }
+.touch-ui .chip .count { position: absolute; top: -5px; right: -5px; }
+/* a phone on its side: the panel has the middle, so the prompts go in what is left beside it */
+@media (max-height: 500px) {
+  .app:has(.touch-ui .chat-panel) .tprompt,
+  .touch-ui:has(.chat-panel) :is(.ev-prompt, .lk-join, .hall-hint, .hall-write-btn) { left: calc((100% - 472px - env(safe-area-inset-right)) / 2); }
+}

@@ -4,8 +4,10 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, MAX_LOOK, GameInfo, BodyOut, RosterPlayer } from "./protocol";
+import { EntityState, Entity, Peer, MAX_LOOK, GameInfo, BodyOut, RosterPlayer, ChatInfo } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
+import { Chats } from "./chat";
+import { cleanChat } from "../../packages/protocol/src/chat";
 import { Tile, tileOf, tileDistance } from "./grid";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
@@ -45,6 +47,7 @@ type Member = {
   signalAt: number;
   mapOpen: bool; // the town map is open: send the roster
   rosterAt: number; // ms (performance.now) of the last roster sent
+  chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
 };
 
 /** Car segments one client has not heard yet (traffic). */
@@ -59,6 +62,24 @@ export const ROSTER_EVERY: number = 1000;
 
 /** One roster for one client with the map open (`hidden`: it plays a running kurragömma round). */
 export type RosterOutgoing = { socket: WebSocket; players: RosterPlayer[]; hidden: bool };
+
+/** What a chat message led to: why it is refused ("" if it isn't), and for a line: what goes to whom. */
+export type ChatResult = { error: string; chat: i64; text: string; to: WebSocket[] };
+/** The chats round one client, after a change. */
+export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
+
+/** Who is in which chat, as one short string to compare. */
+function chatsKey(list: ChatInfo[]): string {
+  let key = "";
+  for (const c of list) {
+    key += `${c.id}:`;
+    for (const m of c.members) {
+      key += `${m},`;
+    }
+    key += ";";
+  }
+  return key;
+}
 
 /** One outgoing snapshot: who to send it to, what they can see, and who of those they hear of first. */
 export type Outgoing = { socket: WebSocket; entities: Entity[]; peers: Peer[] };
@@ -94,6 +115,7 @@ function finite(v: number): bool {
 export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
   private hideseek: HideSeek = new HideSeek();
+  private chats: Chats = new Chats();
   /** loose physics bodies (bodies.velt) */
   bodies: Bodies = new Bodies();
   /** car traffic (packages/traffic), null without a road graph */
@@ -227,6 +249,7 @@ export class World {
       signalAt: 0,
       mapOpen: false,
       rosterAt: 0,
+      chatsHeard: "",
     });
     return { error: "", name: name.clone(), replaced, replacedId };
   }
@@ -270,6 +293,7 @@ export class World {
     }
     const name = m.name.clone();
     this.hideseek.leave(id, Date.now());
+    this.chats.forget(id);
     this.members.delete(id);
     for (const o of this.members.values()) {
       o.known.delete(id);
@@ -406,6 +430,94 @@ export class World {
       }
     }
     return `unknown game action ${action}`;
+  }
+
+  /** Where everyone who can chat is: not those in a running kurragömma round (a chat would give
+   *  away who hides near). */
+  private chatPositions(): Map<i64, Pos> {
+    const pos = new Map<i64, Pos>();
+    for (const [id, m] of this.members) {
+      if (m.hasState && !this.hideseek.playing(id)) {
+        pos.set(id, { x: m.state.x, z: m.state.z });
+      }
+    }
+    return pos;
+  }
+
+  /** A chat action from `id` (start | join | leave | say); `now`: performance.now (ms). */
+  chat(id: i64, action: string, cid: i64, text: string, now: number): ChatResult {
+    const none: ChatResult = { error: "", chat: -1, text: "", to: [] };
+    if (!this.members.has(id)) {
+      return { error: "say hello first", chat: -1, text: "", to: [] };
+    }
+    if (action == "leave") {
+      this.chats.leave(id);
+      return none;
+    }
+    if (action == "start" || action == "join") {
+      if (this.hideseek.playing(id)) {
+        return { error: "ingen chatt under kurragömma", chat: -1, text: "", to: [] };
+      }
+      const pos = this.chatPositions();
+      const err = action == "start" ? this.chats.start(id, pos) : this.chats.join(id, cid, pos);
+      return err == null ? none : { error: err, chat: -1, text: "", to: [] };
+    }
+    if (action != "say") {
+      return { error: `unknown chat action ${action}`, chat: -1, text: "", to: [] };
+    }
+    const mine = this.chats.chatOf(id);
+    if (mine < 0) {
+      return { error: "du är inte med i någon chatt", chat: -1, text: "", to: [] };
+    }
+    if (!this.chats.allow(id, now)) {
+      return { error: "du skriver för fort, vänta lite", chat: -1, text: "", to: [] };
+    }
+    const line = cleanChat(text);
+    if (line == "") {
+      return none;
+    }
+    const to: WebSocket[] = [];
+    for (const oid of this.chats.members(mine)) {
+      const o = this.members.get(oid);
+      if (o != null) {
+        to.push(o.socket);
+      }
+    }
+    return { error: "", chat: mine, text: line, to };
+  }
+
+  /**
+   * Puts out of their chat those who have walked away, and lists what each client must hear: the
+   * chats with anybody in its interest area (and its own), only when they have changed.
+   */
+  chatTick(): ChatsOutgoing[] {
+    const out: ChatsOutgoing[] = [];
+    if (this.chats.count() > 0) {
+      this.chats.tick(this.chatPositions());
+    }
+    const all = this.chats.list();
+    for (const [id, m] of this.members) {
+      if (all.length == 0 && m.chatsHeard == "") {
+        continue;
+      }
+      const seen: ChatInfo[] = [];
+      for (const c of all) {
+        let near = false;
+        for (const oid of c.members) {
+          const o = this.members.get(oid);
+          near = near || oid == id || (o != null && m.hasState && o.hasState && tileDistance(m.tile, o.tile) <= INTEREST);
+        }
+        if (near) {
+          seen.push({ id: c.id, members: c.members.clone() });
+        }
+      }
+      const key = chatsKey(seen);
+      if (key != m.chatsHeard) {
+        m.chatsHeard = key;
+        out.push({ socket: m.socket, list: seen });
+      }
+    }
+    return out;
   }
 
   /** Moves the games on and lists them (sent with every snapshot). */

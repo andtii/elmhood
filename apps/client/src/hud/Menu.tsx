@@ -1,5 +1,5 @@
 // The menu (zone D): everything that isn't on screen all the time. A card under the toolbar on a
-// desktop, a sheet from the bottom on a phone. The keys (T, B, L, Y, K, E, F, V, P, H, F3) work
+// desktop, a sheet from the bottom on a phone. The keys (T, B, L, C, Y, K, E, F, V, P, H, F3) work
 // without it; the menu shows them so people learn them.
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
@@ -10,6 +10,7 @@ import { toggleWheel } from '../emotes/state.ts';
 import { voiceHud, toggleMute, toggleOpenMic } from '../voice/mic.ts';
 import { busPlan, BUSES_OFF } from '../buses/store.ts';
 import { play } from '../games/state.ts';
+import { chat, openChat } from '../chat/store.ts';
 import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambience/store.ts';
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
 import { Icon, type IconName } from './icons.tsx';
@@ -76,6 +77,7 @@ export const Menu = component(() => {
                     <Tile icon="train" label="Tåg" k="T" onClick={() => openPanel('trains')} />
                     {!BUSES_OFF && busPlan() && <Tile icon="bus" label="Buss" k="B" onClick={() => openPanel('buses')} />}
                     <Tile icon="games" label="Lekar" k="L" badge={gamesBadge()} onClick={() => openPanel('lekar')} />
+                    <Tile icon="chat" label="Chatt" k="C" badge={chat.mine ? `${chat.mine.members.length} med` : ''} onClick={openChat} />
                     <Tile icon="figure" label="Figur" k="K" onClick={act(openCreator)} />
                     <Tile icon="smile" label="Hälsa" k="E" onClick={act(() => toggleWheel(true))} />
                     {!RADIO_OFF && <Tile icon="radio" label="Radio" k="Y" badge={stationById(radio.station)?.name ?? ''} onClick={() => openPanel('radio')} />}

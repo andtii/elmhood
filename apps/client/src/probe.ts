@@ -41,6 +41,8 @@
 //   __elmhood.places(t?)    the shop fronts drawn near the player, open or not, how far their doors are open, and the time of the week
 //                            they go by ({ day: 0 = Monday, min }); t: go by that time from now on
 //                            (null: the town's again); tag: the one shown over the place you look at
+//   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
+//                            its lines [from, text], and what hangs over player `id`'s head: said(id)
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
@@ -59,6 +61,7 @@ import { redrawn } from './world/redraw.ts';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
+import { chat, speechOf } from './chat/store.ts';
 import { radio, tune } from './radio/store.ts';
 import { environment, setOverrides } from './sky/environment.ts';
 import { folk, folkDrawn, state as folkState } from './townsfolk/state.ts';
@@ -145,6 +148,8 @@ export function installProbe() {
             return { time: { ...placeTime() }, near: shopProbe.near.map((p) => ({ ...p, door: shopProbe.door(p.id) })), tag: tagProbe.text, routine: { ...routineProbe } };
         },
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
+        chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
+        said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
         redrawn: () => ({ ...redrawn }),
         radio: () => {

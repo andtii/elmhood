@@ -34,6 +34,7 @@ import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Birds } from './wildlife/Birds.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { Lekar } from './games/Lekar.tsx';
+import { Chat } from './chat/Chat.tsx';
 import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 import { PhysicsLoop } from './physics/loop.ts';
@@ -124,7 +125,7 @@ const Replaced = component(() => () => (
 
 // The HUD, by zones (the design: one slot per thing, nothing placed by hand): A top left you
 // (hud/Corner.tsx), B top centre one banner (games, halls), C top right the toolbar
-// (hud/Dock.tsx), D under it the one open panel (boards, games, radio, menu, help: hud/panels.ts),
+// (hud/Dock.tsx), D under it the one open panel (boards, games, chat, radio, menu, help: hud/panels.ts),
 // E bottom centre one prompt, F bottom left the voice chip. `calm` fades A, C and F while walking,
 // `photo` hides everything (hud/view.ts). tools/scripts/hud-overlap.ts checks no two overlap.
 const Hud = component(() => () => (
@@ -138,6 +139,7 @@ const Hud = component(() => () => (
         <TrainBoard />
         <BusBoard />
         <Lekar />
+        <Chat />
         <Radio />
         <RadioPanel />
         <NowPlaying />
