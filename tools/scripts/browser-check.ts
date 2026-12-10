@@ -640,6 +640,26 @@ async function checkMap(a: P, b: P) {
     }
 }
 
+/** The billboard's button on a desktop page: placed in front of the screen, the button shows
+ *  inside the window (the desktop button is also a `.chip`, whose position: relative once pushed
+ *  it above the page's top edge, where nobody could see it). */
+async function checkEventsPrompt(d: P) {
+    try {
+        const v = viewpoint(4);
+        await place(d, [v.x, v.z], v.yaw);
+        const box = await until('the billboard\'s button to show on the desktop page', 30000, async () => {
+            if (!(await probe(d, (x) => x.events().near))) return null;
+            return d.page.locator('.ev-prompt').boundingBox();
+        });
+        const size = d.page.viewportSize()!;
+        const inside = box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height;
+        report('events', inside, `desktop page in front of the screen: button at ${box.x.toFixed(0)},${box.y.toFixed(0)} `
+            + `${box.width.toFixed(0)}×${box.height.toFixed(0)} in a ${size.width} × ${size.height} window (must be inside it)`);
+    } catch (e) {
+        report('events', false, `desktop page: ${(e as Error).message}`);
+    }
+}
+
 /** The event billboard on Stortorget: A walks up to its screen, the button shows, A opens the
  *  events (the server's sample: no feed and no network in CI), sees them, picks one (its page
  *  links out), can't walk while the view is open, and closes it. */
@@ -829,11 +849,12 @@ try {
     await serve();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays
-    if (want('load') || want('hud')) {
+    if (want('load') || want('hud') || want('events')) {
         const d = player('desktop', false); pages.push(d);
         if (want('load')) await checkLoad(d, runs.tree!);
         else await enter(d, runs.tree!.from, runs.tree!.yaw);
         if (want('hud')) await checkHud(d, DESKTOP_SIZES);
+        if (want('events')) await checkEventsPrompt(d);
         await close(d);
     }
     const a = player('ann', true); pages.push(a);
