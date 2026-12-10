@@ -16,7 +16,7 @@ import { searchUi } from '../search/Search.tsx';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
-import { chat, chatInput, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted } from './store.ts';
+import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted, unhide } from './store.ts';
 import './chat.css';
 
 /** Everyone in sight who can chat: not those hiding in a round of kurragömma. */
@@ -67,6 +67,7 @@ const Panel = component((ctx) => {
     };
     return () => {
         const mine = chat.mine;
+        const elsewhere = hiddenElsewhere();
         const last = chat.lines[chat.lines.length - 1]?.key ?? 0;
         if (last !== shown) { shown = last; setTimeout(() => { if (log) log.scrollTop = log.scrollHeight; }, 0); }
         return (
@@ -80,8 +81,13 @@ const Panel = component((ctx) => {
                 {mine && mine.members.length > 1 && (
                     <div class="chat-who">{mine.members.filter((id) => id !== play.myId).map((id) => (
                         <button class={isMuted(id) ? 'muted' : ''} title={isMuted(id) ? `Visa det ${nameOf(id)} skriver` : `Dölj det ${nameOf(id)} skriver`} onClick={() => toggleMuted(id)}>
-                            {nameOf(id)}{isMuted(id) ? ' (tystad)' : ''}
+                            {nameOf(id)}{isMuted(id) ? ' (dold)' : ''}
                         </button>
+                    ))}</div>
+                )}
+                {elsewhere.length > 0 && (
+                    <div class="chat-who chat-hidden"><span>Dolda:</span>{elsewhere.map((h) => (
+                        <button title={`Visa det ${h.name} skriver igen`} aria-label={`Visa det ${h.name} skriver igen`} onClick={() => unhide(h.key)}>{h.name} <b>Visa</b></button>
                     ))}</div>
                 )}
                 <div class="chat-log" role="log" aria-live="polite" ref={(el: HTMLElement) => { log = el; }}>

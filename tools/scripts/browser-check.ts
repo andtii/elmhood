@@ -145,6 +145,8 @@ function stopAll() {
 
 /** The join key of this run (a fresh one each time). */
 const JOIN_KEY = randomBytes(24).toString('base64url');
+/** What the chat's word filter stops here (the real list is never in the repo). */
+const BAD_WORD = 'blorf';
 
 async function serve() {
     if (!argv.includes('--no-build')) {
@@ -158,7 +160,7 @@ async function serve() {
     // the rush hour all day, so there are cars whatever the time
     // accounts on, as on elmhood.com: the preview's /api/join signs join tokens with this key
     // (apps/client/vite.config.ts, devAccounts) and the server checks them with it
-    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY });
+    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY, NAME_BLOCKLIST: BAD_WORD });
     start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT,
         // songs as silent stand-ins of their length: the real ones live in R2, not on the runner
         { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1', ELMHOOD_FOLK_STANDIN: '1' });
@@ -1113,6 +1115,29 @@ async function checkChat(a: P, b: P) {
             return c.unread === 0 && await b.page.locator('.chat-panel').isVisible() ? c : null;
         });
         report('chat', back.lines.some((l) => l[0] === ida && l[1] === 'ja!'), 'A answered while B\'s panel was closed: one unread line on B\'s button, which opens the panel with it');
+
+        // a word on the private list goes to nobody; A hides B by public id and shows B again
+        const writes = async (p: P, text: string) => {
+            await p.page.locator('.chat-write input').tap({ timeout: 10000 * SLOW });
+            await p.page.keyboard.type(text);
+            await p.page.keyboard.press('Enter');
+        };
+        const has = (p: P, text: string) => probe(p, (e, t) => e.chat().lines.some((l) => l[1] === t), text);
+        await writes(b, `din b.l.0.r.f`);
+        const note = await b.page.locator('.chat-note').innerText({ timeout: 15000 * SLOW });
+        await a.page.locator('.chat-who button', { hasText: 'bo' }).tap({ timeout: 10000 * SLOW });
+        const kept = await a.page.evaluate(() => localStorage.getItem('elmhood:chat-hidden') ?? '');
+        const pidb = (await probe(b, (e) => e.who())).me.pid;
+        await writes(b, 'ser du mig?');
+        await until('B to have the line back', 15000, () => has(b, 'ser du mig?'));
+        await sleep(500);
+        const hid = !(await has(a, 'ser du mig?'));
+        await a.page.locator('.chat-who button.muted').tap({ timeout: 10000 * SLOW });
+        await writes(b, 'och nu?');
+        await until('A to see B\'s lines again', 15000, () => has(a, 'och nu?'));
+        const stopped = !(await has(a, 'din b.l.0.r.f')) && !(await has(b, 'din b.l.0.r.f'));
+        report('chat', stopped && note.includes('går inte att skriva') && hid && kept.includes(pidb),
+            `a filtered line reached ${stopped ? 'nobody' : 'SOMEBODY'} and B was told "${note}"; hidden, B's line ${hid ? 'did not show' : 'SHOWED'} for A, who keeps ${kept} (must have B's pid ${pidb}); shown again, the next one did`);
 
         // far away B is out of it, and so is A, who has nobody near any more
         await place(b, farSpot().at, 0);

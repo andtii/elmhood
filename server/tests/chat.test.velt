@@ -6,6 +6,7 @@ import { decodeServer, ChatInfo } from "../src/protocol";
 import { Chats } from "../src/chat";
 import { Pos } from "../src/hideseek";
 import { cleanChat, CHAT_BURST, CHAT_MAX_PLAYERS } from "../../packages/protocol/src/chat";
+import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { delay } from "velt/time";
 
 function at(x: number, z: number): Pos {
@@ -280,5 +281,106 @@ export async function test_chat_on_a_server() {
 
   await ann.close();
   await cy.close();
+  server.close();
+}
+
+export function test_word_filter() {
+  // made-up words; more in packages/protocol/src/wordfilter.test.ts
+  const f = new WordFilter("# a list\nblorf\n=trak");
+  assertEq(f.size(), 2);
+  for (const bad of ["din BLÖRF!", "b l o r f", "b.l.0.r.f", "вlοrf", "𝓫𝓵𝓸𝓻𝓯", "blooorf", "en trak"]) {
+    assert(f.hit(bad));
+  }
+  for (const fine of ["hej på dig! 👋", "kontrakt", "bl orflig", ""]) {
+    assert(!f.hit(fine));
+  }
+  assert(!new WordFilter("").hit("blorf"));
+}
+
+export async function test_a_filtered_line_reaches_nobody() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [], "sample", "blorf\n=trak");
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await stand(ann, 10, -10);
+  await stand(bo, 13, -10);
+  await delay(200);
+  await ann.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  await bo.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  for (const text of ["du är en b.l.ö.r.f", "kontrakt", "Trak!"]) {
+    await ann.send(JSON.stringify({ type: "chat", action: "say", text }));
+  }
+  await delay(200);
+  const a = await listen(ann, 1500);
+  const b = await listen(bo, 1500);
+  // only the line without a listed word goes out; only the writer hears of the others
+  assertEq(a.lines.length as i64, 1);
+  assertEq(b.lines.length as i64, 1);
+  assertEq(b.lines[0], `${a.id}: kontrakt`);
+  assertEq(a.errors.length as i64, 2);
+  assertEq(a.errors[0], "chat det där går inte att skriva här");
+  assertEq(a.errors[1], "chat det där går inte att skriva här");
+  assertEq(b.errors.length as i64, 0);
+  await ann.close();
+  await bo.close();
+  server.close();
+}
+
+/** Whether `ws` is told who player `id` is, within `ms`. */
+async function hearsWho(ws: WebSocket, id: i64, ms: number): Promise<bool> {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type == "snapshot") {
+      for (const p of msg.peers ?? []) {
+        if (p.id == id) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+export async function test_who_writes_from_beyond_sight() {
+  // a chat in a long row: the last one is two tiles from the first, who must know whose line it is
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const all: WebSocket[] = [];
+  let x: number = 249;
+  let i: i64 = 1;
+  while (i <= 9) {
+    const ws = await connectWebSocket(url);
+    await hello(ws, `p${i}`);
+    await stand(ws, x, -10);
+    await delay(150);
+    await ws.send(JSON.stringify({ type: "chat", action: i == 2 ? "start" : "join", chat: 1 }));
+    if (i == 2) {
+      await all[0].send(JSON.stringify({ type: "chat", action: "start" }));
+    }
+    await delay(150);
+    if (i > 1) {
+      x += 25;
+      await ws.send(JSON.stringify({ type: "teleport", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+      await delay(100);
+    }
+    x += 10;
+    all.push(ws);
+    i += 1;
+  }
+  // (the last stood at 504 when it came, 529 now: never in the first one's nine tiles)
+  assertEq(x, 539);
+  assert(await hearsWho(all[0], 9, 3000));
+  for (const ws of all) {
+    await ws.close();
+  }
   server.close();
 }

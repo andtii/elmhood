@@ -8,6 +8,7 @@ import { EntityState, Entity, Peer, MAX_LOOK, GameInfo, BodyOut, RosterPlayer, C
 import { HideSeek, Pos } from "./hideseek";
 import { Chats } from "./chat";
 import { cleanChat } from "../../packages/protocol/src/chat";
+import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { Tile, tileOf, tileDistance } from "./grid";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
@@ -116,6 +117,8 @@ export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
   private hideseek: HideSeek = new HideSeek();
   private chats: Chats = new Chats();
+  /** the words a chat line may not hold (none without a list) */
+  words: WordFilter = new WordFilter("");
   /** loose physics bodies (bodies.velt) */
   bodies: Bodies = new Bodies();
   /** car traffic (packages/traffic), null without a road graph */
@@ -476,6 +479,9 @@ export class World {
     if (line == "") {
       return none;
     }
+    if (this.words.hit(line)) {
+      return { error: "det där går inte att skriva här", chat: -1, text: "", to: [] };
+    }
     const to: WebSocket[] = [];
     for (const oid of this.chats.members(mine)) {
       const o = this.members.get(oid);
@@ -622,15 +628,21 @@ export class World {
       }
       const seen: Entity[] = [];
       const peers: Peer[] = [];
+      const chat = this.chats.chatOf(id);
       for (const [oid, o] of this.members) {
-        if (!o.hasState || tileDistance(m.tile, o.tile) > INTEREST) {
+        if (!o.hasState) {
           continue;
         }
-        const s = o.state;
-        seen.push({
-          id: oid, kind: s.kind.clone(),
-          x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
-        });
+        if (tileDistance(m.tile, o.tile) <= INTEREST) {
+          const s = o.state;
+          seen.push({
+            id: oid, kind: s.kind.clone(),
+            x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
+          });
+        } else if (chat < 0 || this.chats.chatOf(oid) != chat) {
+          // (a chat can reach farther: its players hear who writes)
+          continue;
+        }
         // who it is: once, and again after a change
         if ((m.known.get(oid) ?? 0) != o.rev) {
           m.known.set(oid, o.rev);

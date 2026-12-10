@@ -3,7 +3,7 @@
 import { ArgParser } from "velt/cli";
 import { args } from "velt/process";
 import { startServer } from "./server";
-import { joinKeys } from "./token";
+import { joinKeys, blockedWords } from "./token";
 
 function parser(): ArgParser {
   return new ArgParser("elmhood-server", "Multiplayer server for the Älmhult town.")
@@ -23,7 +23,8 @@ async function main() {
       const town = opts.getOr("town", "auto");
       const busy = (opts.getInt("traffic-busy") ?? -1) as number;
       const keys = await joinKeys();
-      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100, keys, opts.getOr("events", "auto"));
+      const words = await blockedWords();
+      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100, keys, opts.getOr("events", "auto"), words);
       console.log(`elmhood server on ws://${host}:${server.port}/ws`);
       break;
     }

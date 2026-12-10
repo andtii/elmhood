@@ -22,3 +22,4 @@ export * from './radio.ts';
 export * from './weather.ts';
 export * from './places.ts';
 export * from './chat.ts';
+export * from './wordfilter.ts';
