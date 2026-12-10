@@ -1,0 +1,17 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-3_+4",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[-575.76,-1153.36],"a":-0.128,"s":["shared"]},
+    {"p":[-538.49,-1199.27],"a":2.499,"s":["shared"]},
+    {"p":[-529.39,-1207.03],"a":-0.665,"s":["shared"]},
+    {"p":[-587.2,-1172.6],"names":[{"n":"Paradisvägen","a":-1.854},{"n":"Pomonavägen","a":2.46}]},
+    {"p":[-520.41,-1021.77],"names":[{"n":"Kastanjevägen","a":0.45},{"n":"Häggstigen","a":-0.847}]},
+    {"p":[-516.46,-1244.31],"names":[{"n":"Astrakanvägen","a":2.222},{"n":"Paradisvägen","a":0.647}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

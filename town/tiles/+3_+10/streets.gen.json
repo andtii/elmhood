@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+3_+10",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[994.53,-2671.68],"a":-2.396,"s":["shared"]},
+    {"p":[804.06,-2517.36],"names":[{"n":"Fiskevägen","a":0.733},{"n":"Mörtstigen","a":-0.759}]},
+    {"p":[844.35,-2553.65],"names":[{"n":"Gäddstigen","a":-0.705},{"n":"Fiskevägen","a":-2.408}]},
+    {"p":[894.81,-2599.49],"names":[{"n":"Abborrstigen","a":-0.677},{"n":"Fiskevägen","a":-2.46}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

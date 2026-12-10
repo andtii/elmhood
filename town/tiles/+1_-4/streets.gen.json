@@ -1,0 +1,13 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+1_-4",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[276.53,930.37],"names":[{"n":"Elmiers Väg","a":2.384},{"n":"Östergatan","a":1.002}]},
+    {"p":[319.12,972.21],"names":[{"n":"Radhusvägen","a":0.888},{"n":"Elmiers Väg","a":-0.756}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

@@ -72,7 +72,7 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = 
 
     // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
     const trees = placeTrees(t);
-    for (const part of [buildTrees(t, trees), buildBarriers(t, gaps), buildProps(t), buildRailTile(t)]) {
+    for (const part of [buildTrees(t, trees), buildBarriers(t, gaps), buildProps(t, streets?.signs), buildRailTile(t)]) {
         if (!part) continue;
         root.add(part.object);
         if ('collider' in part && part.collider) colliders.push(part.collider);

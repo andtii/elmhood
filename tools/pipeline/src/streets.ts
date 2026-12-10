@@ -22,12 +22,12 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0; // + 0: no -0
 export const yawOf = (dx: number, dz: number) => r3(Math.atan2(dx, dz));
 
 /** Road classes that carry traffic, as packages/traffic's graph.ts ranks them. */
-const RANK: Record<string, number> = { motorway: 7, trunk: 6, primary: 5, primary_link: 4, secondary: 4, secondary_link: 3,
+export const RANK: Record<string, number> = { motorway: 7, trunk: 6, primary: 5, primary_link: 4, secondary: 4, secondary_link: 3,
   tertiary: 3, tertiary_link: 2, unclassified: 2, residential: 1, road: 1, living_street: 0 };
 /** Streets of this class and up have priority over smaller ones that meet them. */
 const MAIN = 3;
 
-function project(p: XZ, a: XZ, b: XZ) {
+export function project(p: XZ, a: XZ, b: XZ) {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
   const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
   const q: XZ = [a[0] + u * dx, a[1] + u * dz];

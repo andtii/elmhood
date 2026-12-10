@@ -1,0 +1,13 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-7_+0",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[-1580.02,-168.91],"a":-1.942,"s":["speed40"]},
+    {"p":[-1526.95,-172.44],"names":[{"n":"Mistelvägen","a":-1.314},{"n":"Svanabodavägen","a":-2.902}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}
