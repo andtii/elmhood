@@ -6,6 +6,7 @@ import type { GenTile, XZ } from '@elmhood/town-kit';
 import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
+import { mergedTriangles } from './merge.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './surf.ts';
 import { layIron } from './iron.ts';
@@ -32,6 +33,7 @@ const PATH_LIFT = 0.03;
 const PAVE_W = STREET.pavement;
 const FILLET = STREET.fillet;
 const MERGE = 5; // field cells per terrain cell
+const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
 const C = {
     asphalt: tint('#5b5c5e'), asphaltWalk: tint('#66676a'), gravel: tint('#8e8573'), track: tint('#867961'),
@@ -137,11 +139,9 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             }
             return v;
         };
-        const segs = polygonise(fc, MERGE, ({ pts, owner }) => {
-            const cls = owner >= 0 && owner < nDrive ? drive[owner].cls : 0;
-            const ids = pts.map(([x, z]) => vert(x, z, cls));
-            for (let k = 1; k + 1 < ids.length; k++) surface.triUp(ids[0], ids[k], ids[k + 1], true);
-        }, -1);
+        mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : 0) },
+            (a, b, c, cls) => surface.triUp(vert(a[0], a[1], cls), vert(b[0], b[1], cls), vert(c[0], c[1], cls), true));
+        const segs = polygonise(fc, MERGE);
         edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed) => {
             if (kerbed) {
                 // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
@@ -172,10 +172,11 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             }
             return v;
         };
-        const segs = polygonise(fp, MERGE, ({ pts, owner }) => {
-            const ids = pts.map(([x, z]) => vert(x, z, owner));
-            for (let k = 1; k + 1 < ids.length; k++) surface.triUp(ids[0], ids[k], ids[k + 1], true);
-        }, -0.5);
+        // a pavement slopes down to a crossing: small pieces there
+        const bends = (x: number, z: number, S: number) => dips.some((d) => Math.hypot(x + S / 2 - d.q[0], z + S / 2 - d.q[1]) < d.w / 2 + S + 2);
+        mergedTriangles(fp, { cells: MERGE, whole: -0.5, kind: (o) => Math.max(0, o + 1), bends },
+            (a, b, c, k) => surface.triUp(vert(a[0], a[1], k - 1), vert(b[0], b[1], k - 1), vert(c[0], c[1], k - 1), true));
+        const segs = polygonise(fp, MERGE);
         edges(segs, fp, () => 0, (a, b, na, nb) => skirt(surface, g, a, b, na, nb, PAVE_TOP, C.kerb, SURF.granite, true));
     }
 
