@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { me } from '../state.ts';
 import { onTick } from '../physics/loop.ts';
-import { carModels } from '../traffic/models.ts';
+import { carModels, modelOf } from '../traffic/models.ts';
 import { nearby, type Parked } from './nearby.ts';
 import type { Stall } from './parked.ts';
 
@@ -36,7 +36,7 @@ export const ParkedColliders = component((ctx) => {
             if ((p.x - px) ** 2 + (p.z - pz) ** 2 > RANGE * RANGE) continue;
             const have = solid.get(p.stall);
             if (have?.kind === p.kind) { keep.add(p.stall); continue; }
-            const model = carModels()[(p.kind >> 4) % carModels().length];
+            const model = carModels()[modelOf(p.kind, p.stall.seed)]!;
             const hx = model.width / 2, hy = model.height / 2 - 0.1, hz = model.len / 2;
             if (within(p, hx, hz)) continue;
             if (have) world.removeCollider(have.c, false);

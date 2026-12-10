@@ -7,7 +7,7 @@ import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from '
 import type { V3 } from '@elmhood/town-kit';
 
 /** What a surface is (material.ts). */
-export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7;
+export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7, PLATE = 8, SIGN = 9;
 /** How a part moves: with the body, rolling, rolling and steering, steering only, or fixed to the axle. */
 export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4;
 
@@ -17,7 +17,8 @@ export const surface = (c: string, rough = 0.6, metal = 0, kind = PLAIN): Surfac
 /** Where a part turns: the wheel's middle (x, height = radius, z), and how. */
 type Part = { x: number; y: number; z: number; how: number };
 const STILL: Part = { x: 0, y: 0, z: 0, how: BODY };
-type Tri = { p: [V3, V3, V3]; s: Surface; part: Part };
+type Tri = { p: [V3, V3, V3]; s: Surface; part: Part; uv?: [V2, V2, V2] };
+type V2 = [number, number];
 
 /** Faces meeting at less than this are one smooth surface. */
 const SMOOTH = Math.cos(38 * Math.PI / 180);
@@ -34,12 +35,18 @@ export class VehicleBuilder {
     part: Part = STILL;
 
     /** A triangle facing `out`. */
-    tri(a: V3, b: V3, c: V3, s: Surface, out: V3) {
+    tri(a: V3, b: V3, c: V3, s: Surface, out: V3, uv?: [V2, V2, V2]) {
         const n = normalOf([a, b, c]);
         const flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0;
-        this.lists[this.into].push({ p: flip ? [a, c, b] : [a, b, c], s, part: this.part });
+        this.lists[this.into].push({ p: flip ? [a, c, b] : [a, b, c], s, part: this.part, uv: uv && flip ? [uv[0], uv[2], uv[1]] : uv });
     }
     quad(a: V3, b: V3, c: V3, d: V3, s: Surface, out: V3) { this.tri(a, b, c, s, out); this.tri(a, c, d, s, out); }
+
+    /** A quad with a picture on it (a number plate, a sign): corners from the bottom left, as seen from in front of it. */
+    sheet([a, b, c, d]: [V3, V3, V3, V3], s: Surface, out: V3) {
+        this.tri(a, b, c, s, out, [[0, 0], [1, 0], [1, 1]]);
+        this.tri(a, c, d, s, out, [[0, 0], [1, 1], [0, 1]]);
+    }
 
     /** An axis-aligned box, without its underside unless asked. */
     box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: Surface, bottom = false) {
@@ -101,14 +108,15 @@ export class VehicleBuilder {
             list.forEach((t, i) => { for (const p of t.p) { const k = key(p, t); let l = at.get(k); if (!l) at.set(k, (l = [])); l.push(faces[i]!); } });
             list.forEach((t, i) => {
                 const f = faces[i]!, fl = Math.hypot(...f) || 1;
-                for (const p of t.p) {
+                t.p.forEach((p, corner) => {
+                    const [px, py] = t.uv?.[corner] ?? [t.part.x, t.part.y];
                     let x = 0, y = 0, z = 0;
                     for (const n of at.get(key(p, t))!) {
                         const nl = Math.hypot(...n) || 1;
                         if ((n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) / (nl * fl) >= SMOOTH) { x += n[0]; y += n[1]; z += n[2]; }
                     }
                     const l = Math.hypot(x, y, z) || 1;
-                    const row = [...p, ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, Math.round(t.s.rough * 255), Math.round(t.s.metal * 255), t.part.x, t.part.y, t.part.z, t.part.how];
+                    const row = [...p, ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, Math.round(t.s.rough * 255), Math.round(t.s.metal * 255), px, py, t.part.z, t.part.how];
                     const k = row.map((v) => Math.round(v * 5000)).join();
                     let v = seen.get(k);
                     if (v === undefined) {
@@ -116,10 +124,10 @@ export class VehicleBuilder {
                         pos.push(...p); nrm.push(row[3]!, row[4]!, row[5]!, 0);
                         col.push(...[t.s.c.r, t.s.c.g, t.s.c.b].map((q) => Math.round(q * 65535)), 65535);
                         surf.push(t.s.kind, Math.round(t.s.rough * 255), Math.round(t.s.metal * 255), 0);
-                        part.push(t.part.x, t.part.y, t.part.z, t.part.how);
+                        part.push(px, py, t.part.z, t.part.how);
                     }
                     index.push(v);
-                }
+                });
             });
         }
         const g = new BufferGeometry();
@@ -140,13 +148,13 @@ export class VehicleBuilder {
 export function archEdge(y0: number, z0: number, z1: number, axles: readonly number[], wy: number, r: number, steps = 10): [number, number][] {
     const out: [number, number][] = [[z0, y0]];
     for (const a of [...axles].sort((p, q) => p - q)) {
-        const dy = y0 - wy, half = Math.sqrt(Math.max(0, r * r - dy * dy));
-        const from = Math.atan2(dy, -half), to = Math.atan2(dy, half);
-        const sweep = from < to ? from + Math.PI * 2 - to : from - to;
+        // straight up to the axle's height, round, and down
+        out.push([a - r, y0]);
         for (let k = 0; k <= steps; k++) {
-            const t = from - (sweep * k) / steps;
-            out.push([a + Math.cos(t) * r, k === 0 || k === steps ? y0 : wy + Math.sin(t) * r]);
+            const t = Math.PI * (1 - k / steps), nudge = k === 0 ? 0.002 : k === steps ? -0.002 : 0;
+            out.push([a + Math.cos(t) * r + nudge, wy + Math.sin(t) * r]);
         }
+        out.push([a + r, y0]);
     }
     out.push([z1, y0]);
     return out;

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { MODELS, carLength } from '@elmhood/traffic';
+import { carModels, modelOf, paintOf } from '../traffic/models.ts';
+import { busModels } from '../buses/models.ts';
+
+describe('vehicles', () => {
+    it('are small enough, far ones much smaller, and as long as the simulation has them', () => {
+        const cars = carModels();
+        expect(cars.length).toBe(MODELS * 2);
+        for (const geo of [...cars.map((m) => m.geo), ...Object.values(busModels()).map((m) => m.body)]) {
+            const [, near] = geo.userData.near as number[], [, far] = geo.userData.far as number[];
+            expect(near! / 3).toBeLessThan(4000);
+            expect(far! / 3).toBeLessThan(400);
+            expect([...geo.getAttribute('position').array].every(Number.isFinite)).toBe(true);
+            geo.computeBoundingBox();
+            expect(geo.boundingBox!.min.y).toBeCloseTo(0, 2);   // on the road
+        }
+        cars.forEach((m, i) => {
+            expect(m.len).toBe(carLength((i >> 1) * 16));
+            expect(m.geo.userData.far[1] / 3).toBeLessThan(220);
+            expect(Math.abs(m.geo.boundingBox!.max.z - m.len / 2)).toBeLessThan(0.1);
+        });
+    });
+    it('every car has one shape and one paint for good, of its own length', () => {
+        const seen = new Set<number>(), paints = new Set<string>();
+        for (let id = 1; id < 400; id++) {
+            const kind = (id % MODELS) * 16 + id % 8, m = modelOf(kind, id);
+            expect(m >> 1).toBe(id % MODELS);
+            expect(modelOf(kind, id)).toBe(m);
+            seen.add(m);
+            paints.add(paintOf(kind, id).getHexString());
+        }
+        expect(seen.size).toBe(8);
+        expect(paints.size).toBeGreaterThan(9);
+    });
+});

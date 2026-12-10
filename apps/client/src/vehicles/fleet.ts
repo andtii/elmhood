@@ -25,7 +25,7 @@ class Pool {
         for (const [k, a] of Object.entries(model.attributes)) this.geo.setAttribute(k, a);
         this.geo.setIndex(model.index);
         this.geo.setAttribute('iCar', (this.car = dynamic(cap, 4)));
-        this.geo.setAttribute('iBody', (this.body = dynamic(cap, 3)));
+        this.geo.setAttribute('iBody', (this.body = dynamic(cap, 4)));
         this.geo.setAttribute('iPaint', (this.paint = dynamic(cap, 3)));
         const [from, count] = model.userData[near ? 'near' : 'far'] as [number, number], far = model.userData.far as [number, number];
         this.geo.setDrawRange(from, count);
@@ -45,13 +45,13 @@ class Pool {
     }
 
     restart() { this.n = 0; this.all = true; }
-    push(m: Matrix4, paint: Color, spin: number, steer: number, lamps: number, snow: number, up: number, pitch: number, roll: number) {
+    push(m: Matrix4, paint: Color, spin: number, steer: number, lamps: number, snow: number, up: number, pitch: number, roll: number, seed: number) {
         const i = this.n;
         if (i === this.cap) return;
         this.n++;
         this.mesh.setMatrixAt(i, m);
         this.car.setXYZW(i, spin, steer, lamps, snow);
-        this.body.setXYZ(i, up, pitch, roll);
+        this.body.setXYZW(i, up, pitch, roll, seed);
         this.paint.setXYZ(i, paint.r, paint.g, paint.b);
     }
     /** What has been pushed since `restart` is parked. */
@@ -88,9 +88,9 @@ export class Fleet {
         for (const p of [...this.near, ...this.far]) this.root.add(p.mesh);
     }
 
-    /** One vehicle this frame: its place, paint, wheels' turn and steering (radians), lamps, snow on it, and how its body hangs. */
-    push(model: number, near: boolean, m: Matrix4, paint: Color, spin: number, steer: number, lamps: number, snow: number, up: number, pitch: number, roll: number) {
-        (near ? this.near : this.far)[model]!.push(m, paint, spin, steer, lamps, snow, up, pitch, roll);
+    /** One vehicle this frame: its place, paint, wheels' turn and steering (radians), lamps, snow on it, how its body hangs, and a number of its own, 0..1 (its plate). */
+    push(model: number, near: boolean, m: Matrix4, paint: Color, spin: number, steer: number, lamps: number, snow: number, up: number, pitch: number, roll: number, seed: number) {
+        (near ? this.near : this.far)[model]!.push(m, paint, spin, steer, lamps, snow, up, pitch, roll, seed);
     }
     /** The parked ones anew: `write` pushes them all. */
     park(write: () => void) {
