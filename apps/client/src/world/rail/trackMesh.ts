@@ -7,7 +7,7 @@
 // emits the pieces whose midpoint lies inside it, so tracks continue seamlessly across tiles.
 // Draw calls per tile: ballast, rails, sleepers, masts, cantilevers, wires (6).
 import {
-    BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4,
+    BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, LineBasicMaterial, LineSegments, Matrix4,
     MeshStandardMaterial, Mesh, Quaternion, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
@@ -82,6 +82,48 @@ const sleeperGeo = (() => {
     }
     return geo(P, N, C);
 })();
+
+/** The same from farther off: a plain block, then only its top. */
+const sleeperFar = (() => {
+    const P: number[] = [], N: number[] = [], C: number[] = [], conc = [0.265, 0.26, 0.25];
+    box(P, N, C, -1.3, -0.21, -0.145, 1.3, 0, 0.145, conc, 0.04);
+    const top = 6 * 3, side = 12 * 3;      // the top face comes first; the bottom (the next) is never seen
+    const cut = (A: number[]) => [...A.slice(0, top), ...A.slice(side)];
+    return { block: geo(cut(P), cut(N), cut(C)), slab: geo(P.slice(0, top), N.slice(0, top), C.slice(0, top)) };
+})();
+/** Sleepers are drawn in pieces of track this long (m), each as its camera distance (m) asks. */
+const SLEEPER_CELL = 50, SLEEPER_LOD = { block: 55, slab: 110, none: 320 };
+
+/** A tile's sleepers: a station yard has seven thousand, so only those near the camera are detailed. */
+function sleeperMeshes(list: Matrix4[], into: { dispose(): void }[]): LOD[] {
+    const cells = new Map<string, Matrix4[]>();
+    for (const m of list) {
+        const k = `${Math.floor(m.elements[12] / SLEEPER_CELL)},${Math.floor(m.elements[14] / SLEEPER_CELL)}`;
+        const c = cells.get(k);
+        if (c) c.push(m); else cells.set(k, [m]);
+    }
+    return [...cells.values()].map((c) => {
+        const lod = new LOD(), centre = new Vector3(), local = new Matrix4();
+        for (const m of c) centre.add(_v.setFromMatrixPosition(m));
+        lod.position.copy(centre.divideScalar(c.length));
+        lod.name = 'sleepers';
+        const near = new InstancedMesh(sleeperGeo, sleeperMat, c.length);
+        c.forEach((m, i) => near.setMatrixAt(i, local.copy(m).setPosition(m.elements[12] - centre.x, m.elements[13] - centre.y, m.elements[14] - centre.z)));
+        const far = [near, new InstancedMesh(sleeperFar.block, sleeperMat, 0), new InstancedMesh(sleeperFar.slab, sleeperMat, 0)];
+        [0, SLEEPER_LOD.block, SLEEPER_LOD.slab].forEach((d, i) => {
+            const im = far[i];
+            im.instanceMatrix = near.instanceMatrix;
+            im.count = c.length;
+            im.receiveShadow = true;
+            im.computeBoundingSphere();
+            lod.addLevel(im, d);
+            into.push(im);
+        });
+        lod.addLevel(new Group(), SLEEPER_LOD.none);
+        return lod;
+    });
+}
+const _v = new Vector3();
 
 /** H-beam mast, unit height (scaled per instance), with a foundation block. */
 const mastGeo = (() => {
@@ -288,13 +330,7 @@ export function buildRailTile(t: GenTile): { object: Group; collider: Trimesh | 
         m.name = 'rails'; m.receiveShadow = true;
         root.add(m); disposables.push(rg);
     }
-    if (sleepers.length) {
-        const im = new InstancedMesh(sleeperGeo, sleeperMat, sleepers.length);
-        sleepers.forEach((m, i) => im.setMatrixAt(i, m));
-        im.computeBoundingSphere();
-        im.name = 'sleepers'; im.receiveShadow = true;
-        root.add(im); disposables.push(im);
-    }
+    if (sleepers.length) root.add(...sleeperMeshes(sleepers, disposables));
     if (masts.length) {
         const mi = new InstancedMesh(mastGeo, steelMat, masts.length);
         const ci = new InstancedMesh(cantileverGeo, steelMat, masts.length);

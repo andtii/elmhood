@@ -19,6 +19,7 @@
     "wt": "node tools/scripts/worktree.ts",
     "deploy:cloudflare": "pnpm --filter @elmhood/deploy-cloudflare run deploy",
     "check:scope": "node tools/scripts/check-scope.ts",
+    "perf": "node tools/scripts/perf.ts",
     "check:browser": "node tools/scripts/browser-check.ts",
     "pr:watch": "node tools/scripts/pr-watch.ts",
     "release": "node tools/scripts/release.ts"

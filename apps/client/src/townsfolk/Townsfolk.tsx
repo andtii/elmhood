@@ -32,6 +32,8 @@ const BUDGET = PHONE ? { figures: 16, near: 60, view: 160 } : TOUCH ? { figures:
 const SPARE = 12;
 /** Beyond this a figure's animation runs every other frame (m). */
 const DETAIL = 35;
+/** Within this a figure throws a shadow (m). */
+const SHADOW = TOUCH ? 22 : 40;
 /** Furthest a person steps aside (m), and from how far ahead (m). */
 const ASIDE = 0.4, AHEAD = 2.4;
 /** Somebody on a bicycle slows down over this far (m). */
@@ -248,6 +250,7 @@ export const Townsfolk = component((ctx) => {
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.y = e.k.yaw + e.turn;
                 g.scale.setScalar(size);
+                if (e.figure.mesh) e.figure.mesh.castShadow = e.d < SHADOW;
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
                 const f = e.figure, up = brolly && !hello;

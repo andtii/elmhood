@@ -38,6 +38,7 @@
 //   __elmhood.places(t?)    the shop fronts drawn near the player, open or not, how far their doors are open, and the time of the week
 //                            they go by ({ day: 0 = Monday, min }); t: go by that time from now on
 //                            (null: the town's again); tag: the one shown over the place you look at
+//   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -63,12 +64,16 @@ import { pretend, placeTime } from './places/store.ts';
 import { tagProbe } from './places/PlaceTag.tsx';
 import { shopProbe } from './places/Shops.tsx';
 import { routineProbe } from './places/Routine.tsx';
+import { makePerf } from './perf.ts';
+import type { Scene, WebGLRenderer } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Whether frames are drawn (`draw`), and how to apply it to the mounted canvas. */
 const drawing = { on: true, apply: null as null | (() => void) };
+/** Counts what frames draw (perf.ts), for the mounted canvas. */
+let perf: ReturnType<typeof makePerf> | null = null;
 
 /** In the canvas when the probe is on: lets `draw(false)` skip the renderer's draw call (the
  *  frame loop calls gl.render once a frame after every useFrame). */
@@ -80,7 +85,8 @@ export const ProbeDraw = component((ctx) => {
     const others: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
     drawing.apply = () => { gl.render = drawing.on ? render : others; };
     drawing.apply();
-    ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; });
+    perf = makePerf(gl as unknown as WebGLRenderer, three.scene as unknown as Scene);
+    ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; perf = null; });
     return () => null;
 });
 
@@ -130,6 +136,7 @@ export function installProbe() {
             return { time: { ...placeTime() }, near: shopProbe.near.map((p) => ({ ...p, door: shopProbe.door(p.id) })), tag: tagProbe.text, routine: { ...routineProbe } };
         },
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
+        perf: () => perf,
         radio: () => {
             const p = radioPlayer.current();
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };

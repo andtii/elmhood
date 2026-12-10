@@ -14,6 +14,8 @@ export const Boars = animalLayer({
     material: boarMaterial,
     size: 1.05,
     body: { r: 0.25, h: 0.9, along: 0.25 },  // barrel 0.46 m wide, 1.1 m long, crest at 0.9 m
+    view: 220,
+    far: 0.15,
     alert: 9,
     flee: 3,
     fleeSpeed: 3.5,

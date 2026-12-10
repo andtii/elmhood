@@ -12,6 +12,8 @@ export const Deer = animalLayer({
     material: deerMaterial,
     size: 1.15,
     body: { r: 0.2, h: 1.3, along: 0.2 },    // slim barrel 0.3 m wide, 1 m long; head up to 1.3 m
+    view: 260,
+    far: 0.13,
     alert: 25,
     flee: 9,
     fleeSpeed: 9,
