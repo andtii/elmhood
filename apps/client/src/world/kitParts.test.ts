@@ -6,6 +6,8 @@ import {
     frustum, hipRoof, latticeRail, mansardFace, outbuilding, pavilionRoof, recess, ringWalls, scallopGable, shopfront,
     spiralStair, steps, wallMaker, windowWithSill, type TileWall,
     barePole, bigDoor, chimney, endFace, gambrel, glassFront, makeSite, plainWindow, stoop, windowRow, type GenBuilding,
+    armchairs, bed, beds, bench, bikeHoops, bollard, bowl, cafeTable, carpetRack, compost, dryer, greenhouse, grill, hedge, lampPost, lathe, litterBin,
+    patio, picnicTable, pickets, placeChance, blooming, playhouse, refuseHouse, sandbox, shrubs, sortingBin, summer, swings, trampoline, treePit, woodpile, type Yard,
 } from '@elmhood/town-kit';
 
 const c = new Color('#888');
@@ -109,5 +111,72 @@ describe('town-kit parts', () => {
         w.holes.push([4, 5, 4, 5]);
         w.done();
         for (let i = 1; i < m.pos.length; i += 3) expect(m.pos[i]).toBeLessThanOrEqual(140.51);
+    });
+});
+
+describe('town-kit yard pieces', () => {
+    const at = (fn: (b: Yard) => void, month = 6) => {
+        const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: () => 140, month };
+        fn(b);
+        expect(b.m.triangles).toBeGreaterThan(0);
+        for (let i = 0; i < b.m.pos.length; i += 3) {
+            expect(Number.isFinite(b.m.pos[i] + b.m.pos[i + 1] + b.m.pos[i + 2])).toBe(true);
+            expect(Math.hypot(b.m.pos[i] - 100, b.m.pos[i + 2] + 50)).toBeLessThan(15);
+            expect(b.m.pos[i + 1]).toBeGreaterThanOrEqual(139.4);
+            expect(b.m.pos[i + 1]).toBeLessThan(146);
+        }
+        return b;
+    };
+    const pieces: [string, (b: Yard) => void][] = [
+        ['bench', (b) => bench(b, 100, -50, 0.4, 1.8, undefined, true)],
+        ['armchairs', (b) => armchairs(b, 100, -50, 0.4)],
+        ['litterBin', (b) => litterBin(b, 100, -50, 0)],
+        ['sortingBin', (b) => sortingBin(b, 100, -50, 0)],
+        ['bollard', (b) => bollard(b, 100, -50)],
+        ['treePit', (b) => treePit(b, 100, -50, 0)],
+        ['bed', (b) => bed(b, 100, -50, 0, 3, 1)],
+        ['lampPost', (b) => lampPost(b, 100, -50, 0)],
+        ['bikeHoops', (b) => bikeHoops(b, 100, -50, 0, 4, 1)],
+        ['cafeTable', (b) => cafeTable(b, 100, -50, 0)],
+        ['picnicTable', (b) => picnicTable(b, 100, -50, 0)],
+        ['hedge', (b) => hedge(b, [[96, -50], [104, -50], [104, -46]])],
+        ['pickets', (b) => pickets(b, [[96, -50], [104, -50]])],
+        ['patio', (b) => patio(b, 100, -50, 0, new Color('#c33'))],
+        ['trampoline', (b) => trampoline(b, 100, -50, new Color('#2a5'))],
+        ['swings', (b) => swings(b, 100, -50, 0)],
+        ['sandbox', (b) => sandbox(b, 100, -50, 0)],
+        ['dryer', (b) => dryer(b, 100, -50)],
+        ['carpetRack', (b) => carpetRack(b, 100, -50, 0)],
+        ['playhouse', (b) => playhouse(b, 100, -50, 0, new Color('#b33'))],
+        ['greenhouse', (b) => greenhouse(b, 100, -50, 0)],
+        ['beds', (b) => beds(b, 100, -50, 0)],
+        ['woodpile', (b) => woodpile(b, 100, -50, 0)],
+        ['compost', (b) => compost(b, 100, -50, 0)],
+        ['grill', (b) => grill(b, 100, -50)],
+        ['shrubs', (b) => shrubs(b, [96, -50], [104, -50], 5, 0.55, new Color('#c9537d'))],
+        ['refuseHouse', (b) => refuseHouse(b, 100, -50, 0, new Color('#7a1f1c'))],
+        ['bowl', (b) => bowl(b, 100, -50, 1)],
+    ];
+    for (const [name, fn] of pieces) it(`${name} draws on the ground where it is put`, () => { at(fn); });
+
+    it('a turned shape closes in a point', () => {
+        const m = new MeshBuilder();
+        lathe(m, f, 0, 0, [[0.3, 0], [0.3, 0.5], [0, 0.8]], c, 8);
+        expect(m.triangles).toBe(8 * 2 + 8);
+    });
+
+    it('placeChance is the same for the same place and between 0 and 1', () => {
+        const a = placeChance(12.5, -40, 3);
+        expect(placeChance(12.5, -40, 3)).toBe(a);
+        expect(a).toBeGreaterThanOrEqual(0);
+        expect(a).toBeLessThan(1);
+    });
+
+    it('summer and blooming follow the month', () => {
+        const b = (month: number): Yard => ({ m: new MeshBuilder(), solid: new MeshBuilder(), y: () => 0, month });
+        expect(summer(b(7))).toBe(true);
+        expect(summer(b(12))).toBe(false);
+        expect(blooming(b(4))).toBe(true);
+        expect(blooming(b(1))).toBe(false);
     });
 });
