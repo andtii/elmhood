@@ -14,6 +14,8 @@
 //   - /radio/* (the radio's manifest and voice clips) are static assets of the client build, except
 //     /radio/songs/*: the owner's songs, too big for git, from the R2 bucket `elmhood-radio`
 //     (set-up-radio.sh, `pnpm radio upload`), answered by the Worker itself with range requests.
+//   - /folk/* (the townsfolk's voices and sounds): the manifest is a static asset of the build, the
+//     clips (too many for git) come from the same bucket under folk/ (`pnpm folk upload`).
 //   - /api/* (who is playing: POST /api/join) is answered by the Worker itself from D1 (players.ts).
 //     It signs join tokens with JOIN_KEY; the game server checks them with the same key, which the
 //     Durable Object hands to the container. Without the DB binding or the key, accounts are off:
@@ -52,7 +54,7 @@ interface Env {
     GUEST_LIMIT?: RateLimit;
     JOIN_LIMIT?: RateLimit;
     PROFILE_LIMIT?: RateLimit;
-    /** the radio's songs: the R2 bucket `elmhood-radio` (set-up-radio.sh) */
+    /** the radio's songs and the townsfolk's clips: the R2 bucket `elmhood-radio` (set-up-radio.sh) */
     RADIO?: R2Bucket;
 }
 
@@ -69,19 +71,36 @@ const API_ROUTE = '/api/*';
 const SONGS_ROUTE = '/radio/songs/*';
 /** a song's file name as `pnpm radio add` makes it: `<song id>-<content hash>.<ext>` */
 const SONG_FILE = /^[a-z0-9][a-z0-9-]{0,80}\.(mp3|m4a|ogg)$/;
+/** the townsfolk's voices and sounds: the manifest from the build, the clips from R2 */
+const FOLK_ROUTE = '/folk/*';
+/** a clip's path under /folk/ as `pnpm folk` names it (tools/scripts/folkContent.ts) */
+const FOLK_CLIP = /^(voice\/[a-z]+|sfx)\/[a-z.]+(-\d+|\.[0-9a-f]{6})\.mp3$/;
 
-/** /radio/songs/<file> from R2, with range requests (media elements seek with them). The name
- *  carries the file's hash, so a song never changes under its name: cached for a year. */
-async function song(request: Request, env: Env): Promise<Response> {
+/** /radio/songs/<file>: the name carries the file's hash, so a song never changes under its name. */
+function song(request: Request, env: Env): Promise<Response> {
     const name = new URL(request.url).pathname.slice(SONGS_ROUTE.length - 1);
-    if (!env.RADIO || !SONG_FILE.test(name) || (request.method !== 'GET' && request.method !== 'HEAD')) return new Response('Finns inte.', { status: 404 });
-    const obj = await env.RADIO.get(`songs/${name}`, { range: request.headers, onlyIf: request.headers });
+    if (!SONG_FILE.test(name)) return Promise.resolve(new Response('Finns inte.', { status: 404 }));
+    return fromR2(request, env, `songs/${name}`, 'public, max-age=31536000, immutable');
+}
+
+/** /folk/<voice or sfx>/<key>.mp3 from R2; anything else under /folk/ (the manifest) is the build's.
+ *  A clip voiced again keeps its name, so it is cached for a day, not for ever. */
+function folk(request: Request, env: Env): Promise<Response> {
+    const name = new URL(request.url).pathname.slice(FOLK_ROUTE.length - 1);
+    if (!FOLK_CLIP.test(name)) return env.ASSETS.fetch(request);
+    return fromR2(request, env, `folk/${name}`, 'public, max-age=86400');
+}
+
+/** An object of the R2 bucket, with range requests (media elements seek with them). */
+async function fromR2(request: Request, env: Env, key: string, cache: string): Promise<Response> {
+    if (!env.RADIO || (request.method !== 'GET' && request.method !== 'HEAD')) return new Response('Finns inte.', { status: 404 });
+    const obj = await env.RADIO.get(key, { range: request.headers, onlyIf: request.headers });
     if (!obj) return new Response('Finns inte.', { status: 404 });
     const headers = new Headers();
     obj.writeHttpMetadata(headers);
     headers.set('etag', obj.httpEtag);
     headers.set('accept-ranges', 'bytes');
-    headers.set('cache-control', 'public, max-age=31536000, immutable');
+    headers.set('cache-control', cache);
     if (!('body' in obj)) return new Response(null, { status: 304, headers });   // If-None-Match matched
     const r = obj.range as { offset?: number; length?: number; suffix?: number } | undefined;
     if (r && request.headers.has('range')) {
@@ -267,6 +286,7 @@ export default {
         }
         if (url.pathname.startsWith(API_ROUTE.slice(0, -1))) return api(request, env);
         if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env);
+        if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
         return env.ASSETS.fetch(request);
     },

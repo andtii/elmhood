@@ -22,7 +22,8 @@
     "perf": "node tools/scripts/perf.ts",
     "check:browser": "node tools/scripts/browser-check.ts",
     "pr:watch": "node tools/scripts/pr-watch.ts",
-    "release": "node tools/scripts/release.ts"
+    "release": "node tools/scripts/release.ts",
+    "folk": "node tools/scripts/folk.ts"
   },
   "devDependencies": {
     "playwright-core": "~1.65.2"

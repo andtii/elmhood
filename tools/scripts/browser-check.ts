@@ -157,7 +157,7 @@ async function serve() {
     start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY });
     start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT,
         // songs as silent stand-ins of their length: the real ones live in R2, not on the runner
-        { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1' });
+        { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1', ELMHOOD_FOLK_STANDIN: '1' });
     await until(`the server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 300);
     await until(`the client on ${CLIENT}`, 60000, async () => (await fetch(CLIENT)).ok, 300);
     log(`server :${SERVER_PORT}, client ${CLIENT}`);

@@ -1,0 +1,169 @@
+{
+  "about": "What the townsfolk say and the sounds around them. Lines are voiced with `pnpm folk say`, sounds made with `pnpm folk sfx`, then `pnpm folk manifest`. See README.md. No holidays or celebrations of any kind.",
+  "tts": { "model": "eleven_v3", "language": "sv", "format": "mp3_44100_128" },
+  "share": 0.35,
+  "min": 2,
+  "voices": [
+    { "id": "robert", "voice": "Cu8zBLZATMEvxva2xzc3", "name": "Robert", "sex": "m", "age": "old" },
+    { "id": "bob", "voice": "3oOq4NcOkMs6ZBMnnDkp", "name": "Bob", "sex": "m", "age": "mid" },
+    { "id": "stefan", "voice": "tJVXwQliT1gkYUnkFGiV", "name": "Stefan Karlsson", "sex": "m", "age": "mid" },
+    { "id": "musse", "voice": "0oe9LiHizZD1FLmUxQjL", "name": "Musse", "sex": "m", "age": "mid" },
+    { "id": "niklas", "voice": "09QCNBNMGAQv9kxVeKaK", "name": "Niklas", "sex": "m", "age": "young" },
+    { "id": "erik", "voice": "njwuv7Q1d4N9viz5Km60", "name": "Erik", "sex": "m", "age": "young" },
+    { "id": "filip", "voice": "ISDDl0xPNLMD73L5PQj4", "name": "Filip", "sex": "m", "age": "young" },
+    { "id": "ola", "voice": "Vo4adEN1y46b0ufuysRe", "name": "Ola", "sex": "m", "age": "mid" },
+    { "id": "peter", "voice": "oJEeOXECH9V31Oci9WHK", "name": "Peter", "sex": "m", "age": "mid" },
+    { "id": "henrik", "voice": "SrEXuatZsaPiMUKtNYnc", "name": "Henrik", "sex": "m", "age": "mid" },
+    { "id": "stella", "voice": "9fK0keAumlIiFbAVbyo9", "name": "Stella", "sex": "f", "age": "mid" },
+    { "id": "marie", "voice": "QouzJLH7fheAS14WUlAd", "name": "Marie", "sex": "f", "age": "mid" },
+    { "id": "karin", "voice": "2z4pujvcLHrr5ilDhLnD", "name": "Karin", "sex": "f", "age": "mid" },
+    { "id": "signe", "voice": "nUyEO72Kt4m7OfaEnvI7", "name": "Signe", "sex": "f", "age": "mid" },
+    { "id": "olivia", "voice": "cLAH1kXlkAivJHxCW601", "name": "Olivia", "sex": "f", "age": "young" },
+    { "id": "elin", "voice": "dJzZcvlDgItQyHtAWC1J", "name": "Elin", "sex": "f", "age": "young" },
+    { "id": "sanna", "voice": "ZSHzpa6aUvhjzShiBmYw", "name": "Sanna", "sex": "f", "age": "mid" },
+    { "id": "lisa", "voice": "ycdKCM2Fj0Us7dTwCGoM", "name": "Lisa", "sex": "f", "age": "young" },
+    { "id": "angela", "voice": "ydcjeBaRUalXzqZuTB3b", "name": "Angela", "sex": "f", "age": "young" },
+    { "id": "evelina", "voice": "kPdGSxhZAqy4bmPAf9iJ", "name": "Evelina", "sex": "f", "age": "mid" }
+  ],
+  "lines": {
+    "hej": { "about": "a greeting at any time of day", "lines": [
+      "Hej!", "Hejsan!", "Hej hej!", "Tjena!", "Tjenare!", "Hallå där!", "Hej på dig!", "Nämen hej!", "Hej, hej, hej!", "Tja!", "Hejsan hoppsan!", "Nej men tjena!"
+    ] },
+    "hej.morgon": { "about": "05–10", "lines": [
+      "God morgon!", "Morrn!", "Morrn morrn!", "God morgon, god morgon!", "Tidigt ute idag, du med?", "Morrn! [yawns] Ursäkta.", "Har du fått kaffe än?", "Morrn, ute och går?"
+    ] },
+    "hej.dag": { "about": "10–17", "lines": [
+      "Goddag!", "Hej, hur är läget?", "Hej, allt bra?", "Tjena, läget?", "Hej, är det bra med dig?", "Hejsan, ute och går?", "Hej, vad gör du på stan?"
+    ] },
+    "hej.kvall": { "about": "17–23", "lines": [
+      "God kväll!", "Hej, ute en sväng så här dags?", "God kväll, god kväll!", "Hej, på väg hem?", "Kvällspromenad, du med?", "Tjena, sent ute ikväll?"
+    ] },
+    "hej.natt": { "about": "23–05, said low", "lines": [
+      "[whispers] Hej.", "Oj, hej! Du skrämde mig.", "Sent ute, du med?", "Hej... det är tyst i stan nu.", "Kan inte sova, du heller?"
+    ] },
+    "svar": { "about": "waving back to a player who waves, or answering a greeting", "lines": [
+      "Hej hej!", "Hej på dig själv!", "Tjena tjena!", "Hej! [laughs]", "Hej, hej!", "Jo tack, själv då?", "Hallå hallå!", "Hejsan, ha det fint!", "Ja hej!", "Tjenare, tjenare!"
+    ] },
+    "vader.kallt": { "about": "below about −3 °C", "lines": [
+      "Kallt idag, va?", "Brrr, vilken kyla!", "Det nyper i kinderna idag.", "Man fryser ju fast!", "Ta på dig mössan, det är kallt.", "Minusgrader igen, usch.", "Det är så kallt att näsan fryser.", "Glöm inte vantarna idag!"
+    ] },
+    "vader.kyligt": { "about": "−3..8 °C", "lines": [
+      "Lite kyligt idag.", "Lite rått i luften, tycker jag.", "Det är jacka-väder nu.", "Lite friskt ute, va?", "Det börjar bli kyligt på kvällarna.", "Man får klä sig varmt nu."
+    ] },
+    "vader.varmt": { "about": "above about 20 °C", "lines": [
+      "Vilken värme!", "Skönt väder idag!", "Det är ju rena sommaren!", "Dags för en glass, tycker jag.", "Ska du till Möckeln och bada?", "Puh, varmt idag!", "Härligt väder, va?"
+    ] },
+    "vader.regn": { "about": "while it rains", "lines": [
+      "Vilket ruskväder!", "Regnar det igen?", "Man blir ju dyngsur.", "Har du inget paraply?", "Ja, det är ju bra för trädgården i alla fall.", "Usch, vilket regn.", "Det öser ju ner!", "Bäst att skynda hem innan det blir värre."
+    ] },
+    "vader.sno": { "about": "while it snows, or snow on the ground", "lines": [
+      "Titta, det snöar!", "Vad fint med snön.", "Nu blir det skottning igen.", "Snö igen! [laughs]", "Halt på vägarna idag, akta dig!", "Ungarna blir glada i alla fall.", "Gå försiktigt, det är halt.", "Snart får vi ta fram sparken."
+    ] },
+    "vader.blasigt": { "about": "strong wind", "lines": [
+      "Vilken blåst!", "Håll i mössan!", "Det blåser ju kallt idag.", "Paraplyet vände sig ut och in!", "Blåsigt värre idag."
+    ] },
+    "vader.dimma": { "about": "fog", "lines": [
+      "Vilken dimma!", "Man ser ju knappt handen framför sig.", "Tjocka idag, va?", "Dimmigt över Möckeln i morse.", "Lite spöklikt med dimman."
+    ] },
+    "vader.sol": { "about": "clear sky in daylight", "lines": [
+      "Vad skönt med lite sol!", "Äntligen sol!", "Fint väder idag, va?", "Härligt med sol.", "Solen tittar fram!", "Vilken fin dag!"
+    ] },
+    "vader.gratt": { "about": "grey, overcast", "lines": [
+      "Lite grått idag.", "Grått och trist, men vi klarar oss.", "Det är grått, men det är torrt i alla fall.", "Man längtar efter lite sol."
+    ] },
+    "krock": { "about": "the player walks into them", "lines": [
+      "Oj!", "Ursäkta!", "Hoppsan!", "Oj, förlåt!", "Ojdå!", "Aj!", "Oj, oj, oj.", "Förlåt, jag såg dig inte!", "Hoppla!", "Ursäkta mig."
+    ] },
+    "krock.hard": { "about": "the player runs into them", "lines": [
+      "Men hallå!", "Titta dig för!", "Vad håller du på med?", "Aj! Ta det lugnt!", "Hörru, se dig för!", "Men vad i...", "Var är du på väg så bråttom?", "Ingen brådska, va?", "Det finns plats för alla, va!"
+    ] },
+    "prat": { "about": "small talk between two people who stop together", "lines": [
+      "Har du varit på IKEA idag?", "Hur mår ni då?", "Hur går det med huset?", "Har du hört att de ska bygga nytt vid stationen?", "Vi ska ut till sommarstugan i helgen.", "Barnen växer så det knakar.", "Jag var nere vid Möckeln igår, så fint.", "Tåget var sent igen i morse.", "Har du sett vad de gör med torget?", "Jag ska bara handla lite och sen hem.", "Vi har köpt ny soffa. Från IKEA, så klart.", "Hälsa Gunnel!", "Hur var semestern?", "Vi måste ses snart!", "Jobbar du kvar på kontoret?", "Hunden har varit sjuk, stackarn.", "Gräsmattan växer ju som ogräs.", "Har du hunnit fiska nåt i år?", "Ska du på fotbollen på lördag?", "Nya bageriet är jättebra, tycker jag.", "Jag har börjat springa, tro det eller ej.", "Vi funderar på att måla om huset.", "Det är ju så det är.", "Man får ta en dag i taget.", "Ja, och så ska man hinna med allting.", "Ingen ordning på bussarna nuförtiden."
+    ] },
+    "prat.svar": { "about": "short answers and reactions in a chat", "lines": [
+      "Ja, precis.", "Nej men vad roligt!", "Jaså, minsann.", "Ja, det är ju så.", "Jo tack, det rullar på.", "Nej, verkligen?", "Ja, du säger något.", "Mm, mm.", "[laughs] Ja, eller hur!", "Oj, det visste jag inte.", "Ja, det är klart.", "Nä, nu ljuger du!", "Ja, ja, ja.", "Precis så!", "Jo, jo.", "Det låter ju bra.", "Ojojoj.", "[sighs] Ja, du vet hur det är."
+    ] },
+    "hejda": { "about": "goodbye after a chat", "lines": [
+      "Ha det bra!", "Vi ses!", "Ha det!", "Hej då!", "Ha en bra dag nu!", "Vi hörs!", "Sköt om dig!", "Hej, hej, ha det gott!", "Vi syns!", "Ta hand om dig!"
+    ] },
+    "telefon": { "about": "one side of a phone call (commuters, people out walking)", "lines": [
+      "Ja hej, jag sitter på tåget nu.", "Jag är framme om tio minuter.", "Nej, tåget är försenat igen.", "Kan du hämta på förskolan idag?", "Ja, mötet börjar klockan nio.", "Vad sa du? Det är så dåligt med täckning här.", "Ja, jag köper mjölk på vägen hem.", "Hallå? Hallå? Jag hör inte.", "Jag ringer dig sen, okej?", "Ja, ja. Puss, hej!", "Nej, jag hann inte med bussen.", "Har du sett min nyckel nånstans?", "Ja, jag är på stationen nu.", "Vi ses vid IKEA om en kvart.", "Mamma, jag ringer i kväll, jag lovar.", "Ja, jag tar nästa tåg istället."
+    ] },
+    "hund": { "about": "a dog walker talking to the dog", "lines": [
+      "Kom nu!", "Fot!", "Duktig vovve!", "Nej, låt bli!", "Sitt!", "Kom hit!", "Nej, vi ska inte dit.", "Lugn, lugn.", "Ja, du är en fin hund, du.", "Släpp det där!", "Vad har du hittat nu?", "Nu går vi hem.", "Var snäll nu.", "Sch, inte skälla!", "Vill du ha en godis?", "Bra! Duktig!"
+    ] },
+    "hund.folk": { "about": "someone meeting a dog", "lines": [
+      "Åh, vilken fin hund!", "Får jag klappa?", "Vad heter han?", "Hej vovven!", "Vad gammal är hon?", "Han är ju så söt!"
+    ] },
+    "barnvagn": { "about": "a parent with a pram", "lines": [
+      "Sch, sch, sov nu.", "Titta, en hund!", "Ja, vi ska hem nu.", "Ja, ja, snart är vi framme.", "Vad tittar du på, gubben?", "Nu är det mat snart.", "Lilla gumman, ja.", "Sov nu, lilla vän.", "Titta, där går ett tåg!", "Ja, du är trött, du."
+    ] },
+    "barn": { "about": "a grown-up walking with a small child", "lines": [
+      "Håll mig i handen nu.", "Vänta vid övergångsstället!", "Inte springa!", "Kom nu, gubben.", "Snart är vi framme.", "Titta på bilarna först.", "Vi ska bara handla lite.", "Ja, vi kan titta på tågen sen.", "Orkar du gå lite till?", "Vad duktig du är!", "Nej, ingen glass idag.", "Vänta på mig!"
+    ] },
+    "cykel": { "about": "a cyclist coming past", "lines": [
+      "Akta!", "Hallå, cykel kommer!", "Ursäkta, kan jag komma förbi?", "Till höger, tack!", "Pling pling!", "Ursäkta!", "Hoppsan, förlåt!", "Tack!"
+    ] },
+    "jogg": { "about": "a jogger, out of breath", "lines": [
+      "[out of breath] Hej!", "[out of breath] Hej... hej.", "[panting] Tjena!", "[out of breath] Ursäkta!", "[panting] Fint väder... att springa i!", "[out of breath] Bara en kilometer kvar."
+    ] },
+    "butik": { "about": "someone going into or out of a shop", "lines": [
+      "Tack och hej!", "Hej då, ha en bra dag!", "Tack så mycket!", "Har ni öppet till sex?", "Jag glömde ju bröd!", "Hej, hej, tack!", "Det var dyrt, det.", "Fick du allt du skulle ha?"
+    ] },
+    "kafe": { "about": "at a café or a restaurant", "lines": [
+      "En kaffe och en kanelbulle, tack.", "Ska vi ta en fika?", "Den här kanelbullen är jättegod.", "Vill du ha mer kaffe?", "Sitter det nån här?", "Vi tar väl en fika till."
+    ] },
+    "evenemang": { "about": "outside a venue while one of the town's real events is on", "lines": [
+      "Vad kul att det är så mycket folk!", "Ska vi gå in?", "Det börjar snart!", "Har du biljetter?", "Det här har jag sett fram emot.", "Vad bra de var förra gången!", "Kom, vi tar plats längst fram.", "Vilken stämning!", "Jag såg på skärmen på torget att det var idag."
+    ] },
+    "skylt": { "about": "people stopping at the event billboard on Stortorget", "lines": [
+      "Vad händer i helgen?", "Titta, det är konsert på fredag.", "Det där låter kul!", "Ska vi gå på det där?", "Det är visst nåt på biblioteket.", "Står det när det börjar?"
+    ] },
+    "radio": { "about": "the town's radio, now and then", "lines": [
+      "Har du hört Möckeln FM idag?", "Den där låten har fastnat i huvudet!", "Jag lyssnar alltid på Pendelradion på tåget.", "Kvällsbandet spelade min favorit i morse.", "De sa på radion att det blir regn.", "Hörde du vad de sa på Skogsradion?", "Rallarradion spelar bara gamla godingar."
+    ] },
+    "tag": { "about": "commuters on the platform", "lines": [
+      "Det är väl försenat igen.", "Nu kommer det!", "Vilket spår går det från?", "Hinner jag köpa kaffe?", "Står det nåt på skylten?", "Äntligen!", "Är det här Öresundståget?", "Jag hoppas jag får sittplats."
+    ] },
+    "trafik": { "about": "a car comes too close or too fast", "lines": [
+      "Kör inte så fort!", "Oj, den körde fort.", "Hallå, det är övergångsställe!", "Tänk på barnen!", "Typiskt."
+    ] },
+    "spelare": { "about": "said to a player now and then", "lines": [
+      "Är du ny här i stan?", "Fin jacka!", "Vart är du på väg?", "Har vi träffats förut?", "Känner jag dig?", "Välkommen till Älmhult!", "Du ser ut att ha bråttom!", "Snygg mössa!", "Gå inte vilse nu!", "Har du varit nere vid sjön?"
+    ] },
+    "ljud": { "about": "small sounds without words", "lines": [
+      "[sighs] Ja ja.", "[clears throat] Hm.", "[coughs] Ursäkta.", "Hmm.", "Hm, hm, hm.", "[laughs softly] He he.", "Ja ja.", "Nämen.", "Oj oj.", "Ah."
+    ] },
+    "skratt": { "about": "a laugh", "lines": [
+      "[laughs] Haha.", "[laughs] Haha!", "[chuckles] He he he.", "[laughs] Nej men!", "[laughs heartily] Ha ha ha!", "[giggles] Hihi!"
+    ] }
+  },
+  "sfx": {
+    "hund.liten": { "prompt": "A small dog barks two or three times, outdoors on a street", "seconds": 1.6, "n": 6 },
+    "hund.stor": { "prompt": "A big dog gives two deep barks, outdoors on a street", "seconds": 1.6, "n": 6 },
+    "hund.gny": { "prompt": "A dog whines and yips excitedly, outdoors", "seconds": 1.5, "n": 4 },
+    "hund.flamt": { "prompt": "A dog panting happily close by, outdoors", "seconds": 3, "n": 3 },
+    "hund.koppel": { "prompt": "A dog's collar tags and lead jingling as it trots", "seconds": 1.5, "n": 3 },
+    "bebis.joller": { "prompt": "A happy baby babbling and cooing in a pram, outdoors", "seconds": 2.5, "n": 6 },
+    "bebis.grat": { "prompt": "A baby whimpers and cries briefly, then calms down, outdoors", "seconds": 2.5, "n": 4 },
+    "barn.skratt": { "prompt": "A small child giggles happily, outdoors", "seconds": 1.5, "n": 6 },
+    "barn.rop": { "prompt": "A small child shouts happily without words, outdoors", "seconds": 1.5, "n": 4 },
+    "skolgard": { "prompt": "Distant school playground at break time: many children playing, shouting and laughing, no music", "seconds": 20, "n": 3, "loop": true },
+    "hosta": { "prompt": "An adult coughs once or twice, outdoors", "seconds": 1, "n": 5 },
+    "nysa": { "prompt": "An adult sneezes once, outdoors", "seconds": 1, "n": 4 },
+    "skratt.grupp": { "prompt": "A small group of adults laughing together outdoors", "seconds": 2.5, "n": 4 },
+    "applad": { "prompt": "A small crowd applauding and cheering briefly outdoors", "seconds": 3, "n": 3 },
+    "cykelklocka": { "prompt": "A bicycle bell rings twice, close by", "seconds": 1, "n": 6 },
+    "frihjul": { "prompt": "A bicycle rolls past with its freewheel ticking, close by", "seconds": 2.5, "n": 3 },
+    "resvaska": { "prompt": "A rolling suitcase pulled over paving stones, steady, close up", "seconds": 6, "n": 3, "loop": true },
+    "flas": { "prompt": "A jogger breathing rhythmically while running, close up", "seconds": 5, "n": 3, "loop": true },
+    "dorrklocka": { "prompt": "A small shop door bell tinkles as the door opens and closes", "seconds": 1.5, "n": 4 },
+    "nycklar": { "prompt": "A bunch of keys jingling in a hand", "seconds": 1.2, "n": 3 },
+    "kafe": { "prompt": "Outdoor café terrace: cups and saucers clinking, cutlery, quiet conversations in Swedish, no music", "seconds": 20, "n": 3, "loop": true },
+    "sorl.torg": { "prompt": "A small town square with people walking and talking quietly, indistinct murmur, footsteps, no traffic, no music", "seconds": 20, "n": 3, "loop": true },
+    "sorl.perrong": { "prompt": "Small train station platform with people waiting and murmuring, indistinct, no announcements, no train", "seconds": 20, "n": 2, "loop": true },
+    "sorl.evenemang": { "prompt": "A crowd outside a concert venue before the show, excited chatter and laughter, indistinct, no music", "seconds": 20, "n": 2, "loop": true },
+    "vissla": { "prompt": "A man whistles a cheerful little tune while walking outdoors", "seconds": 4, "n": 6 },
+    "nynna": { "prompt": "A woman hums a happy melody softly while walking outdoors", "seconds": 4, "n": 6 }
+  }
+}

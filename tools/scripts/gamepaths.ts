@@ -13,9 +13,10 @@ export function gamePaths(src: GamePathSources) {
     /** paths the Worker answers itself (its Durable Object, not the game server): wrangler and Vite list them too */
     workerOwn: sorted([
         ...quoted(/WORKER_PATHS = new Set\(\[([^\]]*)\]/.exec(src.worker)?.[1] ?? ''),
-        // the Worker's own routes (/api/*: accounts, answered from D1; /radio/songs/*: songs from R2)
+        // the Worker's own routes (/api/*: accounts, answered from D1; /radio/songs/* and /folk/*: from R2)
         ...quoted(/API_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
         ...quoted(/SONGS_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
+        ...quoted(/FOLK_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
     ]),
     wrangler: sorted(quoted(/"run_worker_first":\s*\[([^\]]*)\]/.exec(src.wrangler)?.[1] ?? '')),
     vite: sorted([...(/const proxy = \{([\s\S]*?)\n\};/.exec(src.vite)?.[1] ?? '').matchAll(/^\s*'(\/[a-z]+)':/gm)].map((m) => m[1])),
