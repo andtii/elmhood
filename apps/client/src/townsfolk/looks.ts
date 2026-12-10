@@ -8,6 +8,13 @@ const cache: CharacterLook[] = [];
 export function lookOf(i: number): CharacterLook {
     return cache[i] ??= makeLook(i);
 }
+/** A child's: no beard, often a hat. */
+export function childLook(i: number): CharacterLook {
+    const r = rng(hashStr(`townsfolk-child:${i}`)), look = { ...lookOf(i % LOOKS) };
+    look.accessories = look.accessories.filter((a) => a !== 'beard');
+    if (r() < 0.4) look.hat = 'beanie';
+    return look;
+}
 function makeLook(i: number): CharacterLook {
     const r = rng(hashStr(`townsfolk-look:${i}`));
     const look = randomLook(r);

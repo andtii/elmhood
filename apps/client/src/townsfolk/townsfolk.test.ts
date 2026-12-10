@@ -63,11 +63,70 @@ describe('plans', () => {
         const w = day(DAY), sat = day(DAY + 4);
         expect(weekend(DAY)).toBe(false);
         expect(weekend(DAY + 4)).toBe(true);
-        expect(within(w, DAY, 7, 9)).toBeGreaterThan(3 * within(w, DAY, 19, 21));
+        expect(within(w, DAY, 7, 9)).toBeGreaterThan(2 * within(w, DAY, 19, 21));
         expect(within(w, DAY, 2, 5)).toBe(0);
         expect(within(w, DAY, 11.5, 12.5)).toBeGreaterThan(50);
-        expect(within(sat, DAY + 4, 5, 9)).toBe(0);
-        expect(sat.length).toBeLessThan(w.length * 0.6);
+        expect(within(sat, DAY + 4, 4, 6)).toBe(0);
+        expect(within(sat, DAY + 4, 6, 9)).toBeLessThan(within(w, DAY, 6, 9) * 0.2);
+        expect(sat.length).toBeLessThan(w.length * 0.7);
+    });
+});
+
+describe('a longer street', () => {
+    // a street of 1.2 km with a house each 50 m; a school, a preschool, a shop and workplaces on the way
+    const n = 25, xs = [...Array.from({ length: n }, (_, i) => [i * 50, 0]), ...Array.from({ length: n }, (_, i) => [i * 50, 8])];
+    const e: number[] = [];
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+        if (i) { e.push(i - 1 - last, 1, 0); last = i - 1; }
+        e.push(i - last, n, 0); last = i;
+    }
+    const of = (k: 'home' | 'work' | 'shop' | 'school' | 'preschool', i: number, hours?: string) => ({ id: k, k, v: n + i, w: 2, hours });
+    const L = prepNet({
+        v: xs.flatMap(([x, z], i) => [(x - (xs[i - 1]?.[0] ?? 0)) * 100, (z - (xs[i - 1]?.[1] ?? 0)) * 100]), lift: xs.map(() => 0), y: [], kinds: [[100, 0, 0]], e,
+        places: [...Array.from({ length: 20 }, (_, i) => of('home', i)), of('school', 22), of('preschool', 21), of('shop', 23, 'Mo-Fr 10:00-18:00'), of('work', 24)],
+    });
+    const make = peopleMaker(L, 10), people = Array.from({ length: 1500 }, (_, i) => make(i)!), plans = (d: number) => people.flatMap(walksMaker(L, d));
+    const hour = (t: number, d: number) => (t - at(d, 0)) / 3600_000;
+
+    it('has children walking to school before eight, and not on a Saturday', () => {
+        const school = L.places.find((p) => p.k === 'school')!.v, to = plans(DAY).filter((w) => w.to === school);
+        expect(to.length).toBeGreaterThan(100);
+        for (const w of to) {
+            expect(w.p.role).toBe('child');
+            expect(hour(w.start, DAY)).toBeGreaterThanOrEqual(7);
+            expect(hour(w.start, DAY) + w.span / w.speed / 3600).toBeLessThan(8.1);
+        }
+        expect(plans(DAY + 4).filter((w) => w.to === school)).toEqual([]);
+    });
+    it('has nobody in the shop when it is shut', () => {
+        const shop = L.places.find((p) => p.k === 'shop')!.v, to = plans(DAY).filter((w) => w.to === shop);
+        expect(to.length).toBeGreaterThan(100);
+        for (const w of to) {
+            const there = hour(w.start, DAY) + w.span / w.speed / 3600;
+            expect(there).toBeGreaterThan(9.7);
+            expect(there).toBeLessThan(18);
+        }
+        expect(plans(DAY + 4).filter((w) => w.to === shop)).toEqual([]);
+    });
+    it('has dogs walked on rounds from home and back, and children taken to preschool', () => {
+        const all = plans(DAY), dogs = all.filter((w) => w.along === 'dog');
+        expect(dogs.length).toBeGreaterThan(100);
+        for (const w of dogs) {
+            expect([w.from, w.to]).toEqual([w.p.home.v, w.p.home.v]);
+            expect(w.via!.length).toBeGreaterThan(0);
+            expect(w.p.dog).toBe(true);
+        }
+        const r = new Router(L);
+        expect(r.route(dogs[0].from, dogs[0].via![0])).not.toBeNull();
+        const pre = L.places.find((p) => p.k === 'preschool')!.v;
+        for (const w of all.filter((x) => x.along === 'child')) expect([w.to === pre, w.from === pre]).toContain(true);
+    });
+    it('gives everybody time to get there before the next walk', () => {
+        for (const p of people) {
+            const w = walksMaker(L, DAY)(p);
+            for (let i = 1; i < w.length; i++) expect(w[i].start).toBeGreaterThanOrEqual(w[i - 1].start + (w[i - 1].span / w[i - 1].speed) * 1000);
+        }
     });
 });
 

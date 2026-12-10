@@ -37,7 +37,7 @@ export function folk(t = serverNow()): [string, number, number][] {
     if (!state.town) return out;
     const m = townMoment(t);
     for (const [id, k] of state.town.walkers) {
-        const s = ((m - k.w.start) / 1000) * k.w.p.speed;
+        const s = ((m - k.w.start) / 1000) * k.w.speed;
         if (s < 0 || s > k.path.len) continue;
         pathAt(k.path, s, o);
         out.push([id, r2(o.x), r2(o.z)]);
