@@ -4,6 +4,8 @@
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 //   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
+//     With the GITHUB_TOKEN secret (set-github-token.sh), every note also becomes a GitHub issue in
+//     the milestone "Anslagstavlan", closed when the note is taken down (packages/protocol/src/noteIssues.ts).
 //   - /events (the event billboard's list and pictures) is answered by that Durable Object too: it
 //     reads Älmhults kommun's calendar page itself (packages/protocol/src/eventsFeed.ts), because
 //     the container's connections to www.almhult.se time out and the Worker's fetch gets through.
@@ -20,6 +22,7 @@
 //     /api/join says so (503) and the game runs as before, names taken from `hello`.
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
+import { syncIssues, type IssueStore } from '../../../packages/protocol/src/noteIssues.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
@@ -54,7 +57,16 @@ interface Env {
     PROFILE_LIMIT?: RateLimit;
     /** the radio's songs: the R2 bucket `elmhood-radio` (set-up-radio.sh) */
     RADIO?: R2Bucket;
+    /** optional secret: a fine-grained GitHub token with Issues read/write; notes become issues (set-github-token.sh) */
+    GITHUB_TOKEN?: string;
+    /** optional var: the repository the note issues go to, "owner/name" (default andtii/elmhood) */
+    GITHUB_REPO?: string;
 }
+
+/** Notes are mirrored to GitHub issues after every change, and at most this often otherwise (retries). */
+const ISSUE_RETRY_MS = 10 * 60_000;
+/** A note's request waits this long for GitHub at most; what isn't done is done on a later sync. */
+const ISSUE_WAIT_MS = 8_000;
 
 const PORT = 8080;
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
@@ -160,14 +172,35 @@ export class GameServer extends DurableObject<Env> {
         return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
     }
 
-    private notes(request: Request): Promise<Response> {
+    private lastIssueSync = 0;
+
+    private async notes(request: Request): Promise<Response> {
         const storage = this.ctx.storage;
         const store: NoteStore = {
             all: async () => [...(await storage.list<{ note: Note; token: string }>({ prefix: 'note:' })).values()],
             put: (note, token) => storage.put(`note:${note.id}`, { note, token }),
             remove: async (id) => { await storage.delete(`note:${id}`); },
         };
-        return handleNotes(request, store, this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
+        const res = await handleNotes(request, store, this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
+        // mirror to GitHub: after a note goes up or comes down, and now and then to retry. Awaited
+        // (with a limit) before the reply, because a Durable Object isn't promised to finish work after it.
+        const changed = res.ok && (request.method === 'POST' || request.method === 'DELETE');
+        if (this.env.GITHUB_TOKEN && (changed || Date.now() - this.lastIssueSync > ISSUE_RETRY_MS)) {
+            this.lastIssueSync = Date.now();
+            const notes = (await store.all()).map((x) => x.note);
+            const issues: IssueStore = {
+                issues: async () => new Map([...(await storage.list<number>({ prefix: 'issue:' }))].map(([k, n]) => [k.slice(6), n])),
+                setIssue: (id, n) => storage.put(`issue:${id}`, n),
+                dropIssue: async (id) => { await storage.delete(`issue:${id}`); },
+                milestone: () => storage.get<number>('issues:milestone'),
+                setMilestone: (n) => storage.put('issues:milestone', n),
+            };
+            const cfg = { token: this.env.GITHUB_TOKEN, repo: this.env.GITHUB_REPO || 'andtii/elmhood', fetch: (u: RequestInfo | URL, i?: RequestInit) => fetch(u, i) };
+            const r = await Promise.race([syncIssues(notes, cfg, issues), new Promise<null>((ok) => setTimeout(() => ok(null), ISSUE_WAIT_MS))]);
+            if (r === null) console.warn('note issues: GitHub is slow; the rest on a later sync');
+            else if (r.errors.length) console.warn(`note issues: ${r.errors.join(' | ')}`);
+        }
+        return res;
     }
 
     private eventsFeed(): EventsFeed {

@@ -38,6 +38,11 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
    The deploy binds the database by name (`wrangler.jsonc`) and the Worker creates its tables.
    Without the database or the key, accounts are off and players join with the name they type.
    Optional: `bash set-name-blocklist.sh` uploads the private list of words names may not contain.
+6. **Optional, notes as GitHub issues:** every sticky note on the boards becomes an issue in the
+   milestone "Anslagstavlan" (label `anslagstavlan`), closed when the note is taken down. Make a
+   fine-grained token (only `andtii/elmhood`, Issues: read and write), put
+   `GITHUB_NOTES_TOKEN=github_pat_…` in `server/.env` and run `bash set-github-token.sh`. Without it
+   notes stay in the game only. Notes from before the token get their issues a few at a time.
 
 Tools needed locally: Docker running (wrangler builds the image), Velt 0.6 with the
 `x86_64-unknown-linux-gnu` target (`velt target list`), pnpm.
@@ -89,4 +94,5 @@ docker run --rm -p 18080:8080 elmhood-server:local     # then curl localhost:180
 - `src/worker.ts`: routing, container start, health wait, sleep timeout, secret pass-through, `/api/join`.
 - `src/players.ts`: players and sessions in D1 (tables made on first use).
 - `set-up-accounts.sh`, `set-name-blocklist.sh`: the D1 database and `JOIN_KEY`; the private name blocklist.
+- `set-github-token.sh`: the `GITHUB_TOKEN` secret that mirrors notes to GitHub issues.
 - `Dockerfile`, `build.sh`: image and build. `bin/` is build output (git-ignored).
