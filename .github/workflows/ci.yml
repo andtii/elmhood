@@ -103,8 +103,15 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      # the headless shell is all the check uses; --with-deps: its system libraries
-      - run: pnpm exec playwright-core install --with-deps --only-shell chromium
+      # the headless shell is all the check uses; --with-deps: its system libraries. The runner
+      # image's apt lists go stale ("Unable to locate package fonts-unifont"): refresh them first,
+      # and try once more after a minute if the mirror still has a bad moment
+      - run: |
+          sudo apt-get update -qq
+          pnpm exec playwright-core install --with-deps --only-shell chromium || {
+            sleep 60; sudo apt-get update -qq
+            pnpm exec playwright-core install --with-deps --only-shell chromium
+          }
       - run: pnpm check:browser
       - name: Upload screenshots and console logs
         if: failure()
