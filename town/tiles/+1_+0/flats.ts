@@ -2,7 +2,7 @@
 // 1970s. One builder for all of them, so each house is a page of choices: how many storeys, what
 // its walls are made of, where the stairs and the balconies are, tiled gable roof or flat.
 import { Color } from 'three';
-import { FacadeStyle, downpipe, flatRoof, frameBox, gableRoof, type FacadeVertex, type Wall } from '@elmhood/town-kit';
+import { FacadeStyle, balcony, downpipe, flatRoof, frameBox, gableRoof, glaze, type FacadeVertex, type Wall } from '@elmhood/town-kit';
 import { spread, type Build } from './kit.ts';
 
 export type Flats = {
@@ -23,33 +23,13 @@ export type Flats = {
     chimneys?: number[];
 };
 
-/** A window at little cost: glass set in, one frame, a middle post, a sill. */
+/** A window at little cost: glass set in, one frame, upright posts, a thin sill. */
 export function slimWindow(w: Wall, a: number, sill: number, wd: number, h: number, frame: Color, reveal: Color, posts = 1) {
-    const a0 = a - wd / 2, a1 = a + wd / 2, y1 = sill + h, r = 0.1, t = 0.06, o = -r + 0.02, m = w.m, f = w.f;
-    w.holes.push([a0, a1, sill, y1]);
-    w.pane(a0, a1, sill, y1, -r, Math.abs((a * 7.31 + sill * 3.7 + w.ou) % 1));
-    m.quad(w.at(a0, sill), w.at(a0, y1), w.at(a0, y1, -r), w.at(a0, sill, -r), reveal, f.N(w.tu, w.tv, 0));
-    m.quad(w.at(a1, sill), w.at(a1, y1), w.at(a1, y1, -r), w.at(a1, sill, -r), reveal, f.N(-w.tu, -w.tv, 0));
-    m.quad(w.at(a0, y1), w.at(a1, y1), w.at(a1, y1, -r), w.at(a0, y1, -r), reveal, [0, -1, 0]);
-    w.rect(a0, a1, sill, sill + t, o, frame);
-    w.rect(a0, a1, y1 - t, y1, o, frame);
-    w.rect(a0, a0 + t, sill, y1, o, frame);
-    w.rect(a1 - t, a1, sill, y1, o, frame);
-    for (let i = 1; i <= posts; i++) { const x = a0 + (wd * i) / (posts + 1); w.rect(x - t / 2, x + t / 2, sill, y1, o, frame); }
+    const a0 = a - wd / 2 - 0.04, a1 = a + wd / 2 + 0.04, r = 0.1;
+    glaze(w, a, sill, wd, h, { frame, reveal, cols: posts + 1, fw: 0.06, bar: 0.06, depth: r, seed: Math.abs((a * 7.31 + sill * 3.7 + w.ou) % 1) });
     // the sill: top and front of a thin sheet
-    m.quad(w.at(a0 - 0.04, sill + 0.01, -r), w.at(a1 + 0.04, sill + 0.01, -r), w.at(a1 + 0.04, sill - 0.02, 0.06), w.at(a0 - 0.04, sill - 0.02, 0.06), frame, [0, 1, 0]);
-    w.rect(a0 - 0.04, a1 + 0.04, sill - 0.06, sill - 0.02, 0.06, frame);
-}
-
-/** A balcony: a slab, a closed front with a gap under a handrail, and its sides. */
-export function balcony(w: Wall, a: number, y: number, wd: number, depth: number, slab: Color, front: Color, rail: Color) {
-    const a0 = a - wd / 2, a1 = a + wd / 2;
-    w.block(a0, a1, y - 0.16, y, 0, depth, slab);
-    w.block(a0, a1, y + 0.08, y + 0.85, depth - 0.04, depth, front);
-    w.rect(a0, a1, y + 0.08, y + 0.85, depth - 0.05, front);
-    for (const [s, e] of [[a0, a0 + 0.04], [a1 - 0.04, a1]] as const) w.block(s, e, y + 0.08, y + 0.85, 0, depth, front);
-    w.block(a0, a1, y + 0.98, y + 1.03, depth - 0.05, depth, rail);
-    for (const e of [a0, a1 - 0.05]) w.block(e, e + 0.05, y, y + 1.03, depth - 0.05, depth, rail);
+    w.m.quad(w.at(a0, sill + 0.03, -r), w.at(a1, sill + 0.03, -r), w.at(a1, sill + 0.005, 0.06), w.at(a0, sill + 0.005, 0.06), frame, [0, 1, 0]);
+    w.rect(a0, a1, sill - 0.04, sill + 0.005, 0.06, frame);
 }
 
 const CONCRETE = new Color('#9b978f'), METAL = new Color('#6f7275'), LAMP = new Color('#e9e4d2'), CHIMNEY = new Color('#7d4a3a');
@@ -73,7 +53,7 @@ export function flats(b: Build, o: Flats) {
                 if (hasBalcony && k > 0) {
                     slimWindow(w, a - 0.75, y + 0.1, 0.85, 2.05, o.frame, o.trim, 0);
                     slimWindow(w, a + 0.4, y + 0.8, 1.25, 1.35, o.frame, o.trim, 0);
-                    balcony(w, a, y, 2.9, 1.35, CONCRETE, bal.front, METAL);
+                    balcony(w, a, 2.9, y, { slab: CONCRETE, rail: bal.front, depth: 1.35, railH: 0.95 });
                 } else if (i % 4 === 2 && !hasBalcony) slimWindow(w, a, y + 1.2, 0.7, 0.95, o.frame, o.trim, 0);
                 else slimWindow(w, a, y + 0.85, i % 4 === 1 ? 1.9 : 1.45, 1.3, o.frame, o.trim, i % 4 === 1 ? 2 : 1);
             }
