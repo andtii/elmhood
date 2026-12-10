@@ -19,6 +19,7 @@ import { TrainBoard } from './trains/TrainBoard.tsx';
 import { Buses } from './buses/Buses.tsx';
 import { BusStops } from './buses/BusStops.tsx';
 import { BusBoard } from './buses/BusBoard.tsx';
+import { Shops } from './places/Shops.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
@@ -177,6 +178,7 @@ export const App = component((ctx) => {
                     <BusStops />
                     <Cars />
                     <PlatformSign />
+                    <Shops />
                     <Deer />
                     <Boars />
                     <Rabbits />

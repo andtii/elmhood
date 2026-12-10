@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import town from '../../../../town/places.gen.json';
+import type { TownPlace } from '@elmhood/protocol';
+import { frontsOf, isFront, nearFronts, shopSize, type Front } from './fronts.ts';
+
+const shop = (id: string, x: number, z = 0, over: Partial<TownPlace> = {}): TownPlace =>
+    ({ id, name: id, kind: 'shop', type: 'clothes', x, z, tile: '+0_+0', hours: '24/7', door: { x, z, nx: 0, nz: 1 }, ...over });
+
+test('fronts: places with customers and a door on the street', () => {
+    assert.equal(isFront(shop('a', 0)), true);
+    assert.equal(isFront(shop('a', 0, 0, { door: undefined })), false);
+    assert.equal(isFront(shop('a', 0, 0, { level: 1 })), false);
+    assert.equal(isFront(shop('a', 0, 0, { kind: 'school', type: 'school' })), false);
+    assert.deepEqual(frontsOf([shop('a', 0), shop('b', 1), shop('c', 5)]).map((p) => p.id), ['a', 'c']);   // b shares a's door
+});
+
+test('the nearest ones, nearest first, at most so many', () => {
+    const all = [shop('far', 100), shop('c', 30), shop('a', 10), shop('b', -20), shop('d', 35)] as Front[];
+    const out: Front[] = [];
+    assert.deepEqual(nearFronts(all, 0, 0, 50, 10, out).map((p) => p.id), ['a', 'b', 'c', 'd']);
+    assert.deepEqual(nearFronts(all, 0, 0, 50, 2, out).map((p) => p.id), ['a', 'b']);
+    assert.deepEqual(nearFronts(all, 1000, 0, 50, 2, out), []);
+});
+
+test('the town centre has a good many fronts', () => {
+    const f = frontsOf(town.places as unknown as TownPlace[]);
+    assert.ok(nearFronts(f, 150, -100, 250, 200, []).length >= 25);
+    for (const n of ['Systembolaget', 'Lindex', 'Kagan']) assert.ok(f.some((p) => p.name === n), n);
+});
+
+test('the room for a shop front: the wall, the next shop, the eaves', () => {
+    const ring: [number, number][] = [[-10, 0], [10, 0], [10, -8], [-10, -8]];
+    const a = shop('a', 0, 0, { b: 'w1' }) as Front, b = shop('b', 3, 0, { b: 'w1' }) as Front, end = shop('e', 9.2, 0, { b: 'w1' }) as Front;
+    assert.deepEqual(shopSize(a, ring, 6, [a]), { hw: 2.3, top: 3.05 });
+    assert.equal(shopSize(a, ring, 6, [a, b])!.hw, 1.4);
+    assert.equal(Math.round(shopSize(end, ring, 2.9, [end])!.hw * 10) / 10, 0.7);
+    assert.equal(shopSize(a, ring, 2.5, [a]), null);                                   // too low
+    assert.equal(shopSize({ ...a, kind: 'museum' } as Front, ring, 6, [a]), null);     // not a shop
+});
