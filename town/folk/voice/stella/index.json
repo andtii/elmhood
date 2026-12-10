@@ -1,0 +1,562 @@
+{
+ "barn.5df98b": {
+  "hash": "c030558c64bb",
+  "chars": 13,
+  "dur": 1.248
+ },
+ "barn.a08c0b": {
+  "hash": "500d46b3d452",
+  "chars": 19,
+  "dur": 1.248
+ },
+ "barnvagn.74bad5": {
+  "hash": "b0c6a05d7c27",
+  "chars": 23,
+  "dur": 1.896
+ },
+ "barnvagn.84a907": {
+  "hash": "1d188f4075e4",
+  "chars": 18,
+  "dur": 1.656
+ },
+ "barnvagn.9fb0a9": {
+  "hash": "5e064a76d1e7",
+  "chars": 20,
+  "dur": 1.488
+ },
+ "barnvagn.daaf16": {
+  "hash": "39289b2a4cd6",
+  "chars": 25,
+  "dur": 1.656
+ },
+ "barnvagn.fbbada": {
+  "hash": "04451da4cfa9",
+  "chars": 17,
+  "dur": 2.136
+ },
+ "butik.3683ab": {
+  "hash": "29d6c6de0880",
+  "chars": 15,
+  "dur": 1.488
+ },
+ "butik.b009d2": {
+  "hash": "b94bce942d49",
+  "chars": 13,
+  "dur": 0.936
+ },
+ "cykel.960ee0": {
+  "hash": "b803b029eb97",
+  "chars": 29,
+  "dur": 2.256
+ },
+ "cykel.ad8f96": {
+  "hash": "51e7fc31a84a",
+  "chars": 20,
+  "dur": 1.536
+ },
+ "evenemang.1c3dfa": {
+  "hash": "74bed04f1004",
+  "chars": 34,
+  "dur": 2.592
+ },
+ "evenemang.2bbfc2": {
+  "hash": "02f23375c567",
+  "chars": 17,
+  "dur": 1.248
+ },
+ "evenemang.d49562": {
+  "hash": "cc9eef3cda7d",
+  "chars": 17,
+  "dur": 1.176
+ },
+ "evenemang.f36817": {
+  "hash": "08285007d5fa",
+  "chars": 46,
+  "dur": 3.168
+ },
+ "hej.38bd61": {
+  "hash": "f803a3a5524d",
+  "chars": 8,
+  "dur": 0.768
+ },
+ "hej.70bf09": {
+  "hash": "e31dc8a2eb09",
+  "chars": 10,
+  "dur": 0.768
+ },
+ "hej.837c2d": {
+  "hash": "92b7f27c86c7",
+  "chars": 14,
+  "dur": 1.296
+ },
+ "hej.bc9b8c": {
+  "hash": "68f5becfb4d5",
+  "chars": 4,
+  "dur": 0.504
+ },
+ "hej.dag.130333": {
+  "hash": "2a03478b1b0d",
+  "chars": 20,
+  "dur": 1.8
+ },
+ "hej.dag.9129b1": {
+  "hash": "de13e44bc8ec",
+  "chars": 13,
+  "dur": 1.584
+ },
+ "hej.dag.b1d959": {
+  "hash": "24c144c0552c",
+  "chars": 7,
+  "dur": 0.696
+ },
+ "hej.fe2325": {
+  "hash": "72dd027d6284",
+  "chars": 8,
+  "dur": 0.696
+ },
+ "hej.kvall.0a5af7": {
+  "hash": "42ee21ea1d28",
+  "chars": 21,
+  "dur": 1.632
+ },
+ "hej.kvall.6b2afc": {
+  "hash": "b6b5b6bd736a",
+  "chars": 16,
+  "dur": 1.32
+ },
+ "hej.kvall.d228e8": {
+  "hash": "b881290d4a71",
+  "chars": 30,
+  "dur": 2.232
+ },
+ "hej.morgon.1a4d6a": {
+  "hash": "f5f7f3f40744",
+  "chars": 6,
+  "dur": 0.984
+ },
+ "hej.morgon.2b0c88": {
+  "hash": "722a666747e1",
+  "chars": 11,
+  "dur": 0.984
+ },
+ "hej.morgon.55ccd8": {
+  "hash": "2473dec7b0cf",
+  "chars": 21,
+  "dur": 2.088
+ },
+ "hej.natt.724b7e": {
+  "hash": "4f25f2715fe8",
+  "chars": 17,
+  "dur": 1.968
+ },
+ "hej.natt.7df960": {
+  "hash": "b0067a254aa0",
+  "chars": 15,
+  "dur": 0.744
+ },
+ "hejda.21889a": {
+  "hash": "f734f6309f65",
+  "chars": 17,
+  "dur": 1.032
+ },
+ "hejda.8a9548": {
+  "hash": "6c9506e23ae9",
+  "chars": 7,
+  "dur": 0.552
+ },
+ "hund.6fabac": {
+  "hash": "a9d896f8f485",
+  "chars": 8,
+  "dur": 0.936
+ },
+ "hund.b41f11": {
+  "hash": "dac1094ae824",
+  "chars": 5,
+  "dur": 0.936
+ },
+ "hund.folk.320719": {
+  "hash": "b7414f4b5456",
+  "chars": 11,
+  "dur": 1.128
+ },
+ "hund.folk.372418": {
+  "hash": "7e4017f28275",
+  "chars": 15,
+  "dur": 1.584
+ },
+ "hund.folk.f8af3e": {
+  "hash": "c3b6f1de8126",
+  "chars": 14,
+  "dur": 2.904
+ },
+ "jogg.02ef8a": {
+  "hash": "659367a8eac4",
+  "chars": 27,
+  "dur": 2.496
+ },
+ "jogg.fa4ff2": {
+  "hash": "83579b891a29",
+  "chars": 16,
+  "dur": 2.136
+ },
+ "kafe.65d5c6": {
+  "hash": "8f32f61e19da",
+  "chars": 24,
+  "dur": 1.68
+ },
+ "kafe.7bef43": {
+  "hash": "dca007e7c3a3",
+  "chars": 32,
+  "dur": 2.736
+ },
+ "kafe.b00769": {
+  "hash": "370f182a8eea",
+  "chars": 21,
+  "dur": 1.224
+ },
+ "kafe.b471b8": {
+  "hash": "0b693a68c1b1",
+  "chars": 18,
+  "dur": 1.344
+ },
+ "krock.0c409b": {
+  "hash": "8029dccbc2f2",
+  "chars": 8,
+  "dur": 0.648
+ },
+ "krock.188a9d": {
+  "hash": "4bd1bcbba4e6",
+  "chars": 3,
+  "dur": 0.6
+ },
+ "krock.2cdbfb": {
+  "hash": "3ffa1fbb67e3",
+  "chars": 11,
+  "dur": 1.44
+ },
+ "krock.b39d88": {
+  "hash": "e9c563eca2f0",
+  "chars": 5,
+  "dur": 0.576
+ },
+ "krock.hard.1c1718": {
+  "hash": "2d34af40473f",
+  "chars": 12,
+  "dur": 1.224
+ },
+ "krock.hard.aff62e": {
+  "hash": "744dd3147230",
+  "chars": 10,
+  "dur": 0.672
+ },
+ "krock.hard.ecfdeb": {
+  "hash": "aa1093b82530",
+  "chars": 21,
+  "dur": 1.248
+ },
+ "ljud.671a62": {
+  "hash": "ce7f99ef0899",
+  "chars": 22,
+  "dur": 1.008
+ },
+ "ljud.cab61f": {
+  "hash": "4163b11c7be6",
+  "chars": 3,
+  "dur": 0.624
+ },
+ "prat.30f083": {
+  "hash": "fe9e04bb620f",
+  "chars": 26,
+  "dur": 2.4
+ },
+ "prat.62ebb3": {
+  "hash": "8de2f98070ec",
+  "chars": 28,
+  "dur": 2.544
+ },
+ "prat.71074c": {
+  "hash": "f0db488adb48",
+  "chars": 41,
+  "dur": 2.832
+ },
+ "prat.929054": {
+  "hash": "13189a095df3",
+  "chars": 37,
+  "dur": 2.568
+ },
+ "prat.a8df4a": {
+  "hash": "7863c04f3fb0",
+  "chars": 48,
+  "dur": 2.832
+ },
+ "prat.baef4f": {
+  "hash": "688bee1cd698",
+  "chars": 30,
+  "dur": 2.304
+ },
+ "prat.bf10fe": {
+  "hash": "01479b1a71fd",
+  "chars": 30,
+  "dur": 1.824
+ },
+ "prat.c03624": {
+  "hash": "406958727399",
+  "chars": 19,
+  "dur": 1.968
+ },
+ "prat.f56979": {
+  "hash": "54d657132246",
+  "chars": 13,
+  "dur": 1.968
+ },
+ "prat.svar.0270bc": {
+  "hash": "6c90d1755d53",
+  "chars": 17,
+  "dur": 1.296
+ },
+ "prat.svar.322621": {
+  "hash": "d4d6fdee419c",
+  "chars": 11,
+  "dur": 1.608
+ },
+ "prat.svar.3c8003": {
+  "hash": "ea2f957d0ed5",
+  "chars": 23,
+  "dur": 1.896
+ },
+ "prat.svar.c339c1": {
+  "hash": "00ff92e57276",
+  "chars": 10,
+  "dur": 0.624
+ },
+ "radio.15ff03": {
+  "hash": "a3e3a77095a5",
+  "chars": 34,
+  "dur": 2.856
+ },
+ "radio.c26aaa": {
+  "hash": "ff18fc16b561",
+  "chars": 28,
+  "dur": 1.776
+ },
+ "skratt.718bdb": {
+  "hash": "ce5e64f95a5a",
+  "chars": 14,
+  "dur": 1.176
+ },
+ "skratt.e6ef13": {
+  "hash": "5c4d7748c2b6",
+  "chars": 20,
+  "dur": 1.824
+ },
+ "skylt.d406b4": {
+  "hash": "8034e20e7f7d",
+  "chars": 20,
+  "dur": 1.248
+ },
+ "skylt.faac71": {
+  "hash": "688d82278d11",
+  "chars": 32,
+  "dur": 2.136
+ },
+ "spelare.071728": {
+  "hash": "039d05666abe",
+  "chars": 17,
+  "dur": 1.896
+ },
+ "spelare.562d06": {
+  "hash": "fb6ed419d994",
+  "chars": 22,
+  "dur": 1.536
+ },
+ "spelare.5b8a58": {
+  "hash": "952fb8afa730",
+  "chars": 20,
+  "dur": 1.44
+ },
+ "spelare.84c526": {
+  "hash": "bc9a6a24d58f",
+  "chars": 18,
+  "dur": 1.368
+ },
+ "spelare.e121a2": {
+  "hash": "4ff56ea51c6a",
+  "chars": 23,
+  "dur": 2.208
+ },
+ "spelare.fd7f65": {
+  "hash": "0ba073e889af",
+  "chars": 15,
+  "dur": 1.416
+ },
+ "svar.185280": {
+  "hash": "73089aeaef5c",
+  "chars": 12,
+  "dur": 1.008
+ },
+ "svar.7043f5": {
+  "hash": "6685394e1ef4",
+  "chars": 9,
+  "dur": 0.96
+ },
+ "svar.e06650": {
+  "hash": "f7ad244cacb9",
+  "chars": 7,
+  "dur": 0.96
+ },
+ "tag.158f5c": {
+  "hash": "841df7fa145b",
+  "chars": 25,
+  "dur": 1.968
+ },
+ "tag.bb03e6": {
+  "hash": "e73ee0a7c246",
+  "chars": 14,
+  "dur": 1.152
+ },
+ "telefon.43c178": {
+  "hash": "bfb995f2dc72",
+  "chars": 29,
+  "dur": 2.208
+ },
+ "telefon.5bacbb": {
+  "hash": "74003b9ea1c1",
+  "chars": 31,
+  "dur": 2.424
+ },
+ "telefon.fff5b5": {
+  "hash": "dab9584ad929",
+  "chars": 27,
+  "dur": 1.896
+ },
+ "trafik.a88599": {
+  "hash": "c98f062884ad",
+  "chars": 8,
+  "dur": 1.32
+ },
+ "trafik.b270b4": {
+  "hash": "5b39ee5c1f57",
+  "chars": 17,
+  "dur": 1.896
+ },
+ "vader.blasigt.97f2f0": {
+  "hash": "5c2ef6074ad3",
+  "chars": 30,
+  "dur": 2.64
+ },
+ "vader.blasigt.b3dc63": {
+  "hash": "775fc11f5578",
+  "chars": 13,
+  "dur": 1.728
+ },
+ "vader.blasigt.d9db8e": {
+  "hash": "6562e8354f36",
+  "chars": 25,
+  "dur": 1.584
+ },
+ "vader.dimma.6a8108": {
+  "hash": "66589128fdf2",
+  "chars": 25,
+  "dur": 2.016
+ },
+ "vader.dimma.8803b1": {
+  "hash": "dfe6802dbc64",
+  "chars": 29,
+  "dur": 2.448
+ },
+ "vader.gratt.67a153": {
+  "hash": "11ce2a27c7ce",
+  "chars": 27,
+  "dur": 2.16
+ },
+ "vader.gratt.93cf57": {
+  "hash": "42f7e644c1f0",
+  "chars": 35,
+  "dur": 2.112
+ },
+ "vader.kallt.660c79": {
+  "hash": "785c13cb63ba",
+  "chars": 31,
+  "dur": 2.136
+ },
+ "vader.kallt.f10077": {
+  "hash": "9c598f7798f7",
+  "chars": 24,
+  "dur": 2.064
+ },
+ "vader.kyligt.5adb91": {
+  "hash": "4cd55ea03979",
+  "chars": 35,
+  "dur": 2.16
+ },
+ "vader.kyligt.fd2d4d": {
+  "hash": "c764e14e1eb9",
+  "chars": 17,
+  "dur": 1.464
+ },
+ "vader.regn.348e86": {
+  "hash": "fb46bc182b63",
+  "chars": 21,
+  "dur": 1.848
+ },
+ "vader.regn.45114b": {
+  "hash": "956a8f70a7b8",
+  "chars": 18,
+  "dur": 1.488
+ },
+ "vader.regn.846454": {
+  "hash": "13e73e616b1c",
+  "chars": 41,
+  "dur": 2.544
+ },
+ "vader.regn.8d90ff": {
+  "hash": "eba5d0d96057",
+  "chars": 20,
+  "dur": 1.728
+ },
+ "vader.sno.1d312f": {
+  "hash": "155190c5f920",
+  "chars": 18,
+  "dur": 1.272
+ },
+ "vader.sno.7da7aa": {
+  "hash": "69b4d3561d0b",
+  "chars": 29,
+  "dur": 1.8
+ },
+ "vader.sol.359637": {
+  "hash": "6ee454d5fcd9",
+  "chars": 13,
+  "dur": 1.584
+ },
+ "vader.sol.75da6e": {
+  "hash": "d6be8e2e00c5",
+  "chars": 23,
+  "dur": 1.896
+ },
+ "vader.sol.dbc4e7": {
+  "hash": "fb0720f4a041",
+  "chars": 16,
+  "dur": 1.368
+ },
+ "vader.varmt.233565": {
+  "hash": "954742bcef83",
+  "chars": 30,
+  "dur": 2.544
+ },
+ "vader.varmt.8556ff": {
+  "hash": "6b0692416c09",
+  "chars": 18,
+  "dur": 1.104
+ },
+ "vader.varmt.ac29c5": {
+  "hash": "7284fa924387",
+  "chars": 24,
+  "dur": 1.608
+ },
+ "vader.varmt.de56e1": {
+  "hash": "9c3cf67ee05f",
+  "chars": 16,
+  "dur": 1.872
+ }
+}

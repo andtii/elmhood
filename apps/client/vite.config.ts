@@ -45,7 +45,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), devWeather()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -271,6 +271,41 @@ function radioFiles(): Plugin {
             // the clips as they are (mp3, ~45 KB each), without the render index
             cpSync(join(town, 'voice'), join(outDir, 'radio', 'voice'), { recursive: true, filter: (f) => !f.endsWith('index.json') });
             cpSync(join(town, 'manifest.json'), join(outDir, 'radio', 'manifest.json'));
+        },
+    };
+}
+
+/** /folk/: the townsfolk's voices and sounds (town/folk, apps/client/src/folksound): served from the
+ *  town in dev and preview, copied into the build. Small mp3s, each fetched whole the first time it is heard. */
+function folkFiles(): Plugin {
+    const town = root + 'town/folk';
+    let outDir = '';
+    const file = (rel: string) => {
+        let d: string;
+        try { d = decodeURIComponent(rel); } catch { return null; }
+        if (!/^\/(manifest\.json|(voice\/[a-z]+|sfx)\/[a-z.]+(-\d+|\.[0-9a-f]{6})\.mp3)$/.test(d)) return null;
+        const f = join(town, d);
+        return existsSync(f) && statSync(f).isFile() ? f : null;
+    };
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, next: () => void) => void) => void } }) => {
+        server.middlewares.use('/folk/', (req, res, next) => {
+            const f = file((req.url ?? '').replace(/\?.*$/, ''));
+            if (!f) return next();
+            res.setHeader('content-type', f.endsWith('.json') ? 'application/json' : 'audio/mpeg');
+            res.setHeader('content-length', String(statSync(f).size));
+            res.setHeader('cache-control', 'no-cache');
+            createReadStream(f).pipe(res);
+        });
+    };
+    return {
+        name: 'elmhood:folk-files',
+        configureServer: mw,
+        configurePreviewServer: mw,
+        configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+        writeBundle() {
+            if (!existsSync(join(town, 'manifest.json'))) return;
+            for (const d of ['voice', 'sfx']) if (existsSync(join(town, d))) cpSync(join(town, d), join(outDir, 'folk', d), { recursive: true, filter: (f) => !f.endsWith('index.json') });
+            cpSync(join(town, 'manifest.json'), join(outDir, 'folk', 'manifest.json'));
         },
     };
 }

@@ -47,6 +47,7 @@ import { Cars } from './traffic/Cars.tsx';
 import { CarColliders } from './traffic/CarColliders.tsx';
 import { Voice } from './voice/Voice.tsx';
 import { Ambience } from './ambience/Ambience.tsx';
+import { FolkSounds } from './folksound/FolkSounds.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 import { TownMap } from './map/Map.tsx';
 import { ProbeDraw } from './probe.ts';
@@ -197,6 +198,7 @@ export const App = component((ctx) => {
                     <Birds />
                     <Voice />
                     <Ambience />
+                    <FolkSounds />
                     <Stats />
                     <MeterProbe />
                     {PROBE && <ProbeDraw />}

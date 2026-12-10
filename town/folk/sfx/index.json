@@ -1,0 +1,422 @@
+{
+ "applad-1": {
+  "hash": "4ce9eb23baa6",
+  "dur": 2.952
+ },
+ "applad-2": {
+  "hash": "b0e520828687",
+  "dur": 2.916
+ },
+ "applad-3": {
+  "hash": "f4058183be52",
+  "dur": 2.772
+ },
+ "barn.rop-1": {
+  "hash": "d3f8d9bc5e2f",
+  "dur": 1.548
+ },
+ "barn.rop-2": {
+  "hash": "10c9c597821b",
+  "dur": 1.548
+ },
+ "barn.rop-3": {
+  "hash": "a9a86f96268b",
+  "dur": 1.548
+ },
+ "barn.rop-4": {
+  "hash": "589e97409622",
+  "dur": 1.44
+ },
+ "barn.skratt-1": {
+  "hash": "131c6267e893",
+  "dur": 1.368
+ },
+ "barn.skratt-2": {
+  "hash": "4fc681e813e3",
+  "dur": 1.404
+ },
+ "barn.skratt-3": {
+  "hash": "6d995b4f8f7c",
+  "dur": 1.44
+ },
+ "barn.skratt-4": {
+  "hash": "d3b0d2669396",
+  "dur": 1.44
+ },
+ "barn.skratt-5": {
+  "hash": "759cc4a5ba6d",
+  "dur": 1.404
+ },
+ "barn.skratt-6": {
+  "hash": "eabaebd0d407",
+  "dur": 1.476
+ },
+ "bebis.grat-1": {
+  "hash": "3d563c8acdf9",
+  "dur": 2.412
+ },
+ "bebis.grat-2": {
+  "hash": "406f758b3845",
+  "dur": 2.52
+ },
+ "bebis.grat-3": {
+  "hash": "00359842186b",
+  "dur": 2.196
+ },
+ "bebis.grat-4": {
+  "hash": "961fc5cbef1d",
+  "dur": 2.34
+ },
+ "bebis.joller-1": {
+  "hash": "6276ba583f51",
+  "dur": 2.448
+ },
+ "bebis.joller-2": {
+  "hash": "3a18fdc0e0f8",
+  "dur": 2.52
+ },
+ "bebis.joller-3": {
+  "hash": "1e6d98d46080",
+  "dur": 2.196
+ },
+ "bebis.joller-4": {
+  "hash": "223903ca509f",
+  "dur": 2.52
+ },
+ "bebis.joller-5": {
+  "hash": "ec16c112fc8d",
+  "dur": 2.196
+ },
+ "bebis.joller-6": {
+  "hash": "01cb9a0c8abd",
+  "dur": 2.196
+ },
+ "cykelklocka-1": {
+  "hash": "8dadda1e63ca",
+  "dur": 0.684
+ },
+ "cykelklocka-2": {
+  "hash": "411f2708321e",
+  "dur": 0.936
+ },
+ "cykelklocka-3": {
+  "hash": "8b7930a74eb9",
+  "dur": 1.044
+ },
+ "cykelklocka-4": {
+  "hash": "139dd27e320d",
+  "dur": 0.612
+ },
+ "cykelklocka-5": {
+  "hash": "07332f6825f0",
+  "dur": 1.044
+ },
+ "cykelklocka-6": {
+  "hash": "5631970d2293",
+  "dur": 0.792
+ },
+ "dorrklocka-1": {
+  "hash": "d75fd15f6ee4",
+  "dur": 1.26
+ },
+ "dorrklocka-2": {
+  "hash": "e9f48af5e2cb",
+  "dur": 1.548
+ },
+ "dorrklocka-3": {
+  "hash": "8ca8b8581d74",
+  "dur": 1.548
+ },
+ "dorrklocka-4": {
+  "hash": "a8dc6830b1dd",
+  "dur": 1.548
+ },
+ "flas-1": {
+  "hash": "19a79ab49b99",
+  "dur": 5.04
+ },
+ "flas-2": {
+  "hash": "12b5c6fb95d9",
+  "dur": 5.04
+ },
+ "flas-3": {
+  "hash": "37e4f07cc691",
+  "dur": 5.04
+ },
+ "frihjul-1": {
+  "hash": "3fc17977a663",
+  "dur": 2.268
+ },
+ "frihjul-2": {
+  "hash": "d0225c6b6e68",
+  "dur": 2.232
+ },
+ "frihjul-3": {
+  "hash": "588c555f98f2",
+  "dur": 1.944
+ },
+ "hosta-1": {
+  "hash": "8253416828d5",
+  "dur": 0.828
+ },
+ "hosta-2": {
+  "hash": "7f933d1854f7",
+  "dur": 1.008
+ },
+ "hosta-3": {
+  "hash": "d26ed6cf40a4",
+  "dur": 1.008
+ },
+ "hosta-4": {
+  "hash": "c96fbf382171",
+  "dur": 1.044
+ },
+ "hosta-5": {
+  "hash": "175020dd6e69",
+  "dur": 0.972
+ },
+ "hund.flamt-1": {
+  "hash": "2fd1bda980e6",
+  "dur": 2.952
+ },
+ "hund.flamt-2": {
+  "hash": "9748e95592d3",
+  "dur": 2.916
+ },
+ "hund.flamt-3": {
+  "hash": "a0119a802088",
+  "dur": 2.988
+ },
+ "hund.gny-1": {
+  "hash": "9a1309ed09cc",
+  "dur": 1.08
+ },
+ "hund.gny-2": {
+  "hash": "b0292ba0a563",
+  "dur": 1.44
+ },
+ "hund.gny-3": {
+  "hash": "1f6b127ac822",
+  "dur": 1.26
+ },
+ "hund.gny-4": {
+  "hash": "dbf8497dace2",
+  "dur": 1.224
+ },
+ "hund.koppel-1": {
+  "hash": "06626309e5f2",
+  "dur": 1.404
+ },
+ "hund.koppel-2": {
+  "hash": "e71ab6aabb6c",
+  "dur": 1.332
+ },
+ "hund.koppel-3": {
+  "hash": "3568ee8d8606",
+  "dur": 1.332
+ },
+ "hund.liten-1": {
+  "hash": "ac816d8468bd",
+  "dur": 1.44
+ },
+ "hund.liten-2": {
+  "hash": "1a2678ff0c47",
+  "dur": 1.44
+ },
+ "hund.liten-3": {
+  "hash": "1d2a181d00be",
+  "dur": 1.548
+ },
+ "hund.liten-4": {
+  "hash": "88afccc9d1ed",
+  "dur": 1.656
+ },
+ "hund.liten-5": {
+  "hash": "c61c51ddcbfc",
+  "dur": 1.368
+ },
+ "hund.liten-6": {
+  "hash": "b50d30ca8b36",
+  "dur": 1.116
+ },
+ "hund.stor-1": {
+  "hash": "8f230f4adfb2",
+  "dur": 1.512
+ },
+ "hund.stor-2": {
+  "hash": "0a8296e8528c",
+  "dur": 1.404
+ },
+ "hund.stor-3": {
+  "hash": "d360655869e2",
+  "dur": 1.332
+ },
+ "hund.stor-4": {
+  "hash": "3c39f98a291c",
+  "dur": 0.828
+ },
+ "hund.stor-5": {
+  "hash": "81479149d2b4",
+  "dur": 1.476
+ },
+ "hund.stor-6": {
+  "hash": "bbb3d222a13a",
+  "dur": 1.26
+ },
+ "kafe-1": {
+  "hash": "55ce9c63cd60",
+  "dur": 20.052
+ },
+ "kafe-2": {
+  "hash": "e7397eae775c",
+  "dur": 20.052
+ },
+ "kafe-3": {
+  "hash": "d8cbe46fe528",
+  "dur": 20.052
+ },
+ "nycklar-1": {
+  "hash": "6451c11324f6",
+  "dur": 1.116
+ },
+ "nycklar-2": {
+  "hash": "370a5a04bbe9",
+  "dur": 1.152
+ },
+ "nycklar-3": {
+  "hash": "22a9bf0f5420",
+  "dur": 1.188
+ },
+ "nynna-1": {
+  "hash": "19d0bad68c3c",
+  "dur": 3.924
+ },
+ "nynna-2": {
+  "hash": "edf032dbb439",
+  "dur": 3.78
+ },
+ "nynna-3": {
+  "hash": "95b10b4590c6",
+  "dur": 4.068
+ },
+ "nynna-4": {
+  "hash": "ceda6f75f757",
+  "dur": 4.068
+ },
+ "nynna-5": {
+  "hash": "2a01c7db6413",
+  "dur": 3.6
+ },
+ "nynna-6": {
+  "hash": "1398221d1d55",
+  "dur": 3.996
+ },
+ "nysa-1": {
+  "hash": "d170fea524ba",
+  "dur": 0.972
+ },
+ "nysa-2": {
+  "hash": "19c01cf3fcc0",
+  "dur": 0.756
+ },
+ "nysa-3": {
+  "hash": "02536bf4296e",
+  "dur": 0.972
+ },
+ "nysa-4": {
+  "hash": "5e9e0f346aa8",
+  "dur": 0.792
+ },
+ "resvaska-1": {
+  "hash": "9aa7474f1a09",
+  "dur": 6.048
+ },
+ "resvaska-2": {
+  "hash": "2519df675ffa",
+  "dur": 6.048
+ },
+ "resvaska-3": {
+  "hash": "eacdb573e311",
+  "dur": 6.048
+ },
+ "skolgard-1": {
+  "hash": "83ecc9838189",
+  "dur": 20.052
+ },
+ "skolgard-2": {
+  "hash": "dc1c1a5c0146",
+  "dur": 20.052
+ },
+ "skolgard-3": {
+  "hash": "b0df812e583d",
+  "dur": 20.052
+ },
+ "skratt.grupp-1": {
+  "hash": "62167d231632",
+  "dur": 2.124
+ },
+ "skratt.grupp-2": {
+  "hash": "39b827df1c06",
+  "dur": 2.34
+ },
+ "skratt.grupp-3": {
+  "hash": "0af116daba6c",
+  "dur": 2.232
+ },
+ "skratt.grupp-4": {
+  "hash": "cbac834d1b84",
+  "dur": 2.376
+ },
+ "sorl.evenemang-1": {
+  "hash": "f4c9272ecb28",
+  "dur": 20.052
+ },
+ "sorl.evenemang-2": {
+  "hash": "bc30a12ffb38",
+  "dur": 20.052
+ },
+ "sorl.perrong-1": {
+  "hash": "50420011a879",
+  "dur": 20.052
+ },
+ "sorl.perrong-2": {
+  "hash": "cc6f56984a2b",
+  "dur": 20.052
+ },
+ "sorl.torg-1": {
+  "hash": "2faa67e3932d",
+  "dur": 20.052
+ },
+ "sorl.torg-2": {
+  "hash": "8156086465a6",
+  "dur": 20.052
+ },
+ "sorl.torg-3": {
+  "hash": "fec0e53c420f",
+  "dur": 20.052
+ },
+ "vissla-1": {
+  "hash": "df4895955980",
+  "dur": 3.78
+ },
+ "vissla-2": {
+  "hash": "c856a90ff054",
+  "dur": 3.744
+ },
+ "vissla-3": {
+  "hash": "7aa1a9a6a195",
+  "dur": 4.068
+ },
+ "vissla-4": {
+  "hash": "d73c547cc509",
+  "dur": 3.888
+ },
+ "vissla-5": {
+  "hash": "b1054831b5c8",
+  "dur": 3.96
+ },
+ "vissla-6": {
+  "hash": "a5c5a2287334",
+  "dur": 3.96
+ }
+}

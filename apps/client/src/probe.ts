@@ -36,6 +36,8 @@
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.ambience()     the town's sounds: whether audio runs, the master gain now and the one it
 //                            glides to, the layers playing, moving things heard (cars, buses, trains), bird songs and other one-shots so far
+//   __elmhood.townsound()    the townsfolk's own sounds (folksound/): manifest loaded, people heard near, lines said,
+//                            clips played and the last few, loops going (crowd, café, schoolyard, suitcases ...)
 //   __elmhood.places(t?)    the shop fronts drawn near the player, open or not, how far their doors are open, and the time of the week
 //                            they go by ({ day: 0 = Monday, min }); t: go by that time from now on
 //                            (null: the town's again); tag: the one shown over the place you look at
@@ -61,6 +63,9 @@ import { environment, setOverrides } from './sky/environment.ts';
 import { folk, folkDrawn, state as folkState } from './townsfolk/state.ts';
 import { radioPlayer } from './radio/Radio.tsx';
 import { ambienceProbe } from './ambience/Ambience.tsx';
+import { folkProbe } from './folksound/FolkSounds.tsx';
+import { folk as folkSound } from './folksound/manifest.ts';
+import { folkNear } from './folksound/near.ts';
 import { pretend, placeTime } from './places/store.ts';
 import { tagProbe } from './places/PlaceTag.tsx';
 import { shopProbe } from './places/Shops.tsx';
@@ -154,5 +159,9 @@ export function installProbe() {
         folkAt: (ms: number | null) => { folkState.off = ms === null; folkState.fixed = ms; },
         folk: (t?: number) => folk(t),
         folkDrawn: () => folkDrawn(),
+        townsound: () => {
+            const o = folkProbe.out;
+            return { loaded: !!folkSound.manifest, near: folkNear.n, said: folkProbe.said, played: o?.played ?? 0, last: o?.last ?? [], loops: o?.looping ?? [] };
+        },
     };
 }

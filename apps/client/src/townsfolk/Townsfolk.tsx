@@ -25,6 +25,7 @@ import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
 import type { Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
+import { folkNear, nearPush } from '../folksound/near.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
 const BUDGET = PHONE ? { figures: 16, near: 60, view: 160 } : TOUCH ? { figures: 20, near: 70, view: 200 } : { figures: 32, near: 90, view: 260 };
@@ -50,6 +51,8 @@ type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh
 
 /** A player passing nearer than this is glanced at; one who waves nearer than that is waved back to (m). */
 const GLANCE = 5, WAVE = 12;
+/** Who is passed on to the folk sounds (m). */
+const HEARD = 45;
 /** How long a wave lasts (ms). */
 const WAVING = 1700;
 
@@ -162,7 +165,7 @@ export const Townsfolk = component((ctx) => {
 
     useTimedFrame('bybor', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
-        solid.n = 0; solid.t = performance.now();
+        solid.n = 0; solid.t = performance.now(); folkNear.n = 0;
         const town = state.off ? null : state.town;
         if (!town) { // after the first rush of loading
             if (list.length) { for (const e of list) dropFigure(e); list.length = 0; seen.clear(); pawns.flush(); }
@@ -265,6 +268,9 @@ export const Townsfolk = component((ctx) => {
                 if (brolly) pawns.umbrella(m, e.k.w.p.id);
             }
             if (e.d < FEED_RANGE && size > 0.9) feedPush(solid, e.k.w.id, e.x, e.y, e.z, RADIUS, HEIGHT);
+            // for the folk sounds (folksound/): who is near, what they have along, how they move
+            if (e.d < HEARD && size > 0.5) nearPush(e.k.w.id, e.k.w.p.id, e.x, e.y, e.z, e.d, e.k.yaw, e.speed, e.k.w.p.role === 'child', e.k.w.along ?? null,
+                !!e.k.w.bike, !!e.k.pause && e.speed === 0 && Math.abs(e.s - e.k.pause.s) < 0.05, e.wave, e.s, p.len);
         }
         pawns.flush();
     });
@@ -272,7 +278,7 @@ export const Townsfolk = component((ctx) => {
     state.drawn = () => list.map((e) => [e.k.w.id, e.x, e.z]);
     ctx.onUnmounted(() => {
         state.drawn = null;
-        solid.n = 0;
+        solid.n = 0; folkNear.n = 0;
         for (const e of seen.values()) if (e.figure) discard(e.figure);
         for (const s of spare) discard(s);
         seen.clear();

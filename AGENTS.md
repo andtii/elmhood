@@ -673,3 +673,25 @@ Design and stages: `docs/design/townsfolk.md`.
 - A `MeshBuilder`'s triangles go out wide ones first, so `lod.ts` can leave out what is narrower than a pixel (a sill across the square) by drawing fewer of them; nothing is needed in a tile for it. A hand-made mesh made any other way is drawn whole at any distance: use `MeshBuilder`. `geometry()` empties its builder: call it once, and `trimesh()` before it.
 - **No long tasks when a tile loads.** What takes more than a few ms goes in `tileWork.ts` (it runs in a worker: numbers in and out, nothing that needs `document`, no materials, imports included) or is a step of its own in `assembleTile` (`tileMeshes.ts`). `inSlots([...])` runs steps over several frames, about a quarter of a frame's time each; while the player has no ground to stand on yet, longer.
 - What repeats (sleepers, animals, people) is instanced, has a coarse version for far off, and throws no shadow there. An instanced mesh that covers the whole town (`frustumCulled = false`) must leave out what the camera doesn't see itself.
+## 30. Townsfolk voices (core area `townsfolk-sound`)
+
+Content workflow: `town/folk/README.md`.
+
+| What | Where |
+|---|---|
+| The voices, every line by category, every sound and its prompt | `town/folk/folk.json` |
+| The clips, made once with ElevenLabs and committed (~2 400 lines by 20 voices, ~100 sounds), each folder with an `index.json` | `town/folk/voice/<voice>/`, `town/folk/sfx/` |
+| What the game plays, with lengths | `town/folk/manifest.json`, written by `pnpm folk manifest` (never by hand) |
+| The content tool: status, say (voice lines), sfx (make sounds), manifest; which voice says which line (pure, tested; also checks the manifest matches the clips) | `tools/scripts/folk.ts` (`pnpm folk`), `folkContent.ts` |
+| When people make a sound, and which (pure, tested) | `apps/client/src/folksound/rules.ts` |
+| Who is near, written by the townsfolk each frame | `apps/client/src/folksound/near.ts` (`nearPush` in `townsfolk/Townsfolk.tsx`) |
+| Clips and loops on the soundscape's bus; a passing car's radio | `apps/client/src/folksound/out.ts`, `carRadio.ts` |
+| Ten updates a second: greetings, bumps, chats, dogs, prams, bicycles, doors, cafés, schoolyards, crowds | `apps/client/src/folksound/FolkSounds.tsx`; picking clips: `manifest.ts` |
+| Serving `/folk/`: from `town/folk` in dev, copied into the build | `folkFiles()` in `apps/client/vite.config.ts` |
+
+- Local to each client, like the emote sounds: nothing goes over the network, and chance decides who says what. Who is near comes from the townsfolk as drawn (section 27), the commuters and animals (physics feeds), the cars (section 14) and the places (section 25).
+- People greet you when you come up in front of them (by the hour, or about the weather from `environment`, or a word to you), wave back with a word, say "oj!" or "titta dig för!" when you bump or run into them, chat in pairs when two stand together, say hello passing each other, answer phones, cough, whistle; joggers puff and say hello out of breath.
+- Dogs bark at deer, boar and rabbits within 25 m, at each other, now and then at nothing, and their owners hush them. Prams babble (and now and then cry), children giggle, a bicycle rings for a player in its way, shop doors tinkle (`town/places.gen.json`), cafés clatter while open, schoolyards are loud at break on weekdays, a crowd murmurs (the platform, the square, an event the calendar lists), and about one car in five passes with its radio on its station's schedule (section 23).
+- Each person keeps one voice (of 20, a little higher or lower each). At most two talk at once; a voice carries 22 m. All of it goes through `ambienceBus()` (section 26): the "Omgivning" volume, the ducking and the muffling in halls hold for it.
+- Children are heard through sounds, not voiced lines (the voice service won't design child voices). No holidays or celebrations in any line.
+- `?folk=off` silences it (`?ambience=off` does too). `?probe=1` adds `__elmhood.townsound()`.
