@@ -11,7 +11,7 @@ import type { Trimesh } from '../tileMeshes.ts';
 import { cutLine, type Gap } from './gaps.ts';
 
 type XZ = [number, number];
-const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6 });
+export const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6 });
 const restMat = vegetationMaterial({ ambient: 0.45 });
 
 const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
@@ -83,23 +83,20 @@ function posts(pts: XZ[], spacing: number): XZ[] {
     return out;
 }
 
-export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; collider: Trimesh | null; dispose(): void } | null {
-    const list = (t.barriers ?? []).flatMap((b) => cutLine(b.pts as XZ[], gaps).map((pts) => ({ ...b, pts })));
-    if (!list.length) return null;
-    const g = t.terrain[0];
-    const H = (p: XZ) => sampleGrid(g, p[0], p[1]);
-    const hedge = new Geo(), rest = new Geo();
-    const col = { v: [] as number[], i: [] as number[] };
+export type Barrier = NonNullable<GenTile['barriers']>[0] & { /** what its colours come from (default: its id and place) */ seed?: string };
 
+/** Adds hedges to `hedge` (hedgeMat), the rest to `rest` (plain colours), and their boxes to `col`. `step`: the hedges' pieces, metres. */
+export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], hedge: Geo, rest: Geo, col: { v: number[]; i: number[] }, step = 0.8) {
+    const H = (p: XZ) => sampleGrid(g, p[0], p[1]);
     for (const b of list) {
-        const r = rng(hashStr(b.id + b.pts[0].join()));
+        const r = rng(hashStr(b.seed ?? b.id + b.pts[0].join()));
         const h = b.h;
         if (b.kind === 'hedge') {
             const hw = Math.min(0.6, 0.3 + h * 0.15);
             const base = hsl(0.22 + r() * 0.05, 0.3, 0.7 + r() * 0.12);
             // smooth, position-based wobble so neighbouring pieces meet without steps
             const wob = (p: XZ) => 0.5 * Math.sin(p[0] * 1.7 + p[1] * 0.9) + 0.5 * Math.sin(p[0] * 0.63 - p[1] * 2.1);
-            for (const [a, c] of pieces(b.pts, 0.8)) {
+            for (const [a, c] of pieces(b.pts, step)) {
                 const ya = H(a), yc = H(c);
                 const ta = h * (1 + 0.05 * wob(a)), tc = h * (1 + 0.05 * wob(c));
                 obox(hedge, null, a, c, ya - 0.2, yc - 0.2, ya + ta, yc + tc, hw, base.clone().multiplyScalar(0.6), 'world', base);
@@ -139,6 +136,14 @@ export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; co
             for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, hw);
         }
     }
+}
+
+export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; collider: Trimesh | null; dispose(): void } | null {
+    const list = (t.barriers ?? []).flatMap((b) => cutLine(b.pts as XZ[], gaps).map((pts) => ({ ...b, pts })));
+    if (!list.length) return null;
+    const hedge = new Geo(), rest = new Geo();
+    const col = { v: [] as number[], i: [] as number[] };
+    addBarriers(t.terrain[0], list, hedge, rest, col);
 
     const root = new Group();
     root.name = 'barriers';

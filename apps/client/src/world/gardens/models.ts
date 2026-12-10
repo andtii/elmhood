@@ -1,0 +1,212 @@
+// The things in the gardens: small models of plain coloured boxes and tubes, the front at +z, put
+// together into one mesh per tile (gardens.ts). Cheap: 12 to 300 triangles each.
+import { Color, type BufferGeometry } from 'three';
+import { Geo, hex, type V3 } from '../nature/geo.ts';
+import { rng } from '../nature/rand.ts';
+import { carModels, PAINT } from '../../traffic/models.ts';
+import type { ThingKind } from './plan.ts';
+
+const WHITE = hex('#e9e7e0'), WOOD = hex('#94683f'), GREY = hex('#8d8f90'), DARK = hex('#2b2d2f'), EARTH = hex('#4b3626');
+const STEEL = hex('#a9adb0'), GLASS = hex('#b9d3cf'), ROOF = hex('#3a3b3d'), LEAF = hex('#4d7a35');
+const WALLS = ['#84291c', '#84291c', '#e6d296', '#f1eee4', '#8f9ba0'].map(hex);
+const PLAY = ['#d0453a', '#e2b23a', '#3f7fb5', '#5f9a55', '#f1eee4'].map(hex);
+const BLOOM = ['#d9487f', '#e8c43c', '#8a5bb8', '#e8793a', '#f3f0f4', '#c8324a'].map(hex);
+
+const at = <T>(list: readonly T[], v: number) => list[Math.floor(v * list.length) % list.length];
+const dim = (c: Color, k: number) => c.clone().multiplyScalar(k);
+
+/** A pitched roof, ridge along x. */
+function roof(g: Geo, x: number, z: number, y: number, h: number, c: Color) {
+    for (const s of [1, -1]) {
+        const n: V3 = [0, z, s * h];
+        const p: V3[] = [[-x, y, s * z], [x, y, s * z], [x, y + h, 0], [-x, y + h, 0]];
+        g.fan(s > 0 ? p : p.reverse(), n, c);
+        const u: V3[] = [[-x, y - 0.03, s * z], [-x, y + h - 0.03, 0], [x, y + h - 0.03, 0], [x, y - 0.03, s * z]];
+        g.fan(s > 0 ? u : u.reverse(), [0, -z, -s * h], dim(c, 0.6));
+    }
+}
+function gables(g: Geo, x: number, z: number, y: number, h: number, c: Color) {
+    g.fan([[x, y, z], [x, y, -z], [x, y + h, 0]], [1, 0, 0], c);
+    g.fan([[-x, y, -z], [-x, y, z], [-x, y + h, 0]], [-1, 0, 0], c);
+}
+function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
+    const pts: V3[] = [];
+    for (let i = 0; i < n; i++) { const a = (-i / n) * Math.PI * 2; pts.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+    if (!inner) return g.fan(pts, [0, 1, 0], c);
+    for (let i = 0; i < n; i++) {
+        const p = pts[i], q = pts[(i + 1) % n], k = inner / r;
+        g.fan([p, q, [q[0] * k, y + 0.02, q[2] * k], [p[0] * k, y + 0.02, p[2] * k]], [0, 1, 0], c);
+    }
+}
+function append(g: Geo, b: BufferGeometry, tint: Color) {
+    const p = b.getAttribute('position'), n = b.getAttribute('normal'), c = b.getAttribute('color');
+    for (let i = 0; i < p.count; i++) g.idx.push(g.vert([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], 0, 0, new Color(c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b)));
+}
+
+const BUILD: Record<Exclude<ThingKind, 'tree'>, (g: Geo, v: number) => void> = {
+    shed(g, v) {
+        const w = at(WALLS, v), x = 1.5, z = 1.1;
+        g.box([-x, -0.4, -z], [x, 2, z], w);
+        gables(g, x, z, 2, 0.75, w);
+        roof(g, x + 0.2, z + 0.2, 1.88, 0.9, ROOF);
+        for (const e of [-x, x - 0.1]) g.box([e, 0, z], [e + 0.1, 1.95, z + 0.03], WHITE);
+        g.box([-0.55, 0, z], [0.35, 1.8, z + 0.03], dim(w, 0.7));
+        g.box([-0.63, 1.8, z], [0.43, 1.9, z + 0.04], WHITE);
+        g.box([0.75, 1, z], [1.2, 1.5, z + 0.04], WHITE);
+        g.box([0.8, 1.05, z], [1.15, 1.45, z + 0.05], DARK);
+    },
+    playhouse(g, v) {
+        const w = at(WALLS, v);
+        g.box([-0.8, -0.3, -0.7], [0.8, 1.15, 0.5], w);
+        gables(g, 0.8, 0.6, 1.15, 0.6, w);
+        roof(g, 0.95, 0.85, 1.05, 0.8, at(PLAY, v * 7 % 1));
+        g.box([-0.8, -0.3, 0.5], [0.8, 0.1, 1], WOOD);
+        g.box([-0.2, 0.1, 0.5], [0.3, 1, 0.53], at(PLAY, v * 3 % 1));
+        g.box([-0.65, 0.5, 0.5], [-0.35, 0.8, 0.53], DARK);
+        g.box([0.45, 0.5, 0.5], [0.68, 0.8, 0.53], DARK);
+    },
+    trampoline(g, v) {
+        const r = 1.55, y = 0.75, pad = v < 0.6 ? hex('#3a6ea8') : hex('#4c8a4a');
+        ring(g, r - 0.25, y, 16, DARK);
+        ring(g, r, y, 16, pad, r - 0.28);
+        for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+            g.tube([x, -0.2, z], [x, 2.4, z], 0.03, 0.03, 5, dim(STEEL, 0.5));
+        }
+        for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2, b = ((i + 1) / 16) * Math.PI * 2;
+            g.tube([Math.cos(a) * r, 2.38, Math.sin(a) * r], [Math.cos(b) * r, 2.38, Math.sin(b) * r], 0.02, 0.02, 4, dim(STEEL, 0.5));
+            g.tube([Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(b) * r, y, Math.sin(b) * r], 0.04, 0.04, 4, pad);
+        }
+    },
+    swing(g, v) {
+        const c = v < 0.5 ? WOOD : hex('#a83b32');
+        g.tube([-1.3, 2, 0], [1.3, 2, 0], 0.05, 0.05, 6, c);
+        for (const x of [-1.3, 1.3]) for (const z of [-0.75, 0.75]) g.tube([x * 1.1, -0.2, z], [x, 2, 0], 0.05, 0.05, 5, c);
+        for (const x of [-0.5, 0.5]) {
+            for (const d of [-0.2, 0.2]) g.tube([x + d, 0.45, 0.05], [x + d, 2, 0], 0.012, 0.012, 4, DARK);
+            g.box([x - 0.22, 0.42, -0.07], [x + 0.22, 0.46, 0.17], DARK);
+        }
+    },
+    table(g, v) {
+        // a wooden deck with a table, chairs and sometimes a parasol
+        const c = v < 0.5 ? WOOD : WHITE;
+        g.box([-1.6, -0.5, -1.3], [1.6, 0.08, 1.3], v < 0.7 ? dim(WOOD, 0.85) : GREY);
+        g.box([-0.75, 0.72, -0.45], [0.75, 0.77, 0.45], c);
+        for (const x of [-0.65, 0.65]) for (const z of [-0.35, 0.35]) g.box([x - 0.03, 0.08, z - 0.03], [x + 0.03, 0.72, z + 0.03], c);
+        for (const [x, s] of [[-0.4, -1], [0.4, -1], [-0.4, 1], [0.4, 1]]) {
+            g.box([x - 0.23, 0.45, s * 0.8 - 0.22], [x + 0.23, 0.5, s * 0.8 + 0.22], c);
+            g.box([x - 0.23, 0.5, s * 1.02 - 0.03], [x + 0.23, 0.95, s * 1.02 + 0.03], c);
+            for (const e of [-0.19, 0.19]) g.box([x + e - 0.02, 0.08, s * 0.8 - 0.02], [x + e + 0.02, 0.45, s * 0.8 + 0.02], c);
+        }
+        if (v > 0.45) {
+            const p = at([WHITE, hex('#b5553f'), hex('#5c7f66'), hex('#c9b074')], v * 11 % 1);
+            g.tube([0, 0, 0], [0, 2.5, 0], 0.025, 0.025, 5, WOOD);
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2, b = ((i + 1) / 8) * Math.PI * 2, m = (a + b) / 2;
+                const A: V3 = [Math.cos(a) * 1.4, 2.15, Math.sin(a) * 1.4], B: V3 = [Math.cos(b) * 1.4, 2.15, Math.sin(b) * 1.4];
+                g.fan([A, [0, 2.6, 0], B], [Math.cos(m) * 0.4, 1, Math.sin(m) * 0.4], i % 2 ? p : dim(p, 0.92));
+                g.fan([A, B, [0, 2.56, 0]], [0, -1, 0], dim(p, 0.55));
+            }
+        }
+    },
+    greenhouse(g) {
+        const x = 1.25, z = 0.95;
+        g.box([-x, -0.4, -z], [x, 0.25, z], GREY);
+        g.box([-x + 0.04, 0.25, -z + 0.04], [x - 0.04, 1.6, z - 0.04], GLASS);
+        gables(g, x - 0.04, z - 0.04, 1.6, 0.6, GLASS);
+        roof(g, x, z, 1.6, 0.62, dim(GLASS, 1.1));
+        for (const e of [-x, -x / 3, x / 3, x]) for (const s of [-1, 1]) g.box([e - 0.03, 0.25, s * z - 0.02], [e + 0.03, 1.6, s * z + 0.02], WHITE);
+        for (const s of [-1, 1]) g.box([-x, 1.57, s * z - 0.03], [x, 1.63, s * z + 0.03], WHITE);
+        g.box([-x - 0.02, 2.18, -0.03], [x + 0.02, 2.24, 0.03], WHITE);
+    },
+    grill(g, v) {
+        if (v < 0.6) {
+            g.blob([0, 0.8, 0], [0.28, 0.24, 0.28], 1, 0, () => 0.5, () => DARK);
+            for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.28; g.tube([Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3], [Math.cos(a) * 0.12, 0.7, Math.sin(a) * 0.12], 0.015, 0.015, 4, STEEL); }
+        } else {
+            g.box([-0.55, 0.1, -0.25], [0.55, 0.85, 0.25], DARK);
+            g.box([-0.38, 0.85, -0.25], [0.38, 1.1, 0.25], dim(STEEL, 0.6));
+        }
+    },
+    sandbox(g) {
+        for (const s of [-1, 1]) { g.box([-0.8, -0.2, s * 0.75 - 0.08], [0.8, 0.22, s * 0.75 + 0.08], WOOD); g.box([s * 0.75 - 0.08, -0.2, -0.8], [s * 0.75 + 0.08, 0.22, 0.8], WOOD); }
+        g.box([-0.7, -0.2, -0.7], [0.7, 0.13, 0.7], hex('#d8c08a'));
+        g.tube([0.2, 0.13, 0.1], [0.2, 0.33, 0.1], 0.1, 0.13, 7, PLAY[0]);
+    },
+    dryer(g) {
+        // the rotary clothes line
+        g.tube([0, -0.1, 0], [0, 1.9, 0], 0.03, 0.03, 5, STEEL);
+        const tip = (i: number): V3 => [Math.cos(i * Math.PI / 2) * 1.2, 1.95, Math.sin(i * Math.PI / 2) * 1.2];
+        for (let i = 0; i < 4; i++) {
+            g.tube([0, 1.4, 0], tip(i), 0.02, 0.02, 4, STEEL);
+            for (const k of [0.6, 0.8, 1]) { const a = tip(i), b = tip(i + 1); g.tube([a[0] * k, 1.4 + 0.55 * k, a[2] * k], [b[0] * k, 1.4 + 0.55 * k, b[2] * k], 0.006, 0.006, 3, WHITE); }
+        }
+    },
+    woodpile(g, v) {
+        const r = rng(v * 1e6);
+        for (let y = 0; y < 4; y++) for (let x = -4; x <= 4; x++) {
+            const c = dim(hex('#a5794c'), 0.75 + r() * 0.4), px = x * 0.24 + (y % 2) * 0.11, py = 0.14 + y * 0.22;
+            g.box([px - 0.11, py - 0.105, -0.25], [px + 0.11, py + 0.105, 0.22 + r() * 0.06], c);
+        }
+        g.box([-1.2, 1, -0.3], [1.3, 1.05, 0.42], ROOF);
+    },
+    bush(g, v) {
+        const r = rng(v * 1e6), c = LEAF.clone().offsetHSL((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.08);
+        for (let i = 0; i < 2; i++) g.blob([(r() - 0.5) * 0.5, 0.4 + r() * 0.15, (r() - 0.5) * 0.5], [0.45, 0.45 + r() * 0.15, 0.45], 1, 0.16, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
+        if (v > 0.55) for (let i = 0; i < 5; i++) { const a = r() * 6.28, y = 0.3 + r() * 0.5, k = 0.52; g.box([Math.cos(a) * k - 0.04, y, Math.sin(a) * k - 0.04], [Math.cos(a) * k + 0.04, y + 0.08, Math.sin(a) * k + 0.04], at(BLOOM, v * 9 % 1)); }
+    },
+    flowers(g, v) {
+        const r = rng(v * 1e6);
+        g.box([-0.75, -0.2, -0.22], [0.75, 0.06, 0.22], EARTH);
+        const c = at(BLOOM, v), c2 = at(BLOOM, v * 5 % 1);
+        for (let i = 0; i < 8; i++) {
+            const x = (r() - 0.5) * 1.35, z = (r() - 0.5) * 0.34, h = 0.16 + r() * 0.22;
+            g.box([x - 0.09, 0.05, z - 0.08], [x + 0.09, h, z + 0.08], LEAF);
+            g.box([x - 0.07, h, z - 0.07], [x + 0.07, h + 0.07, z + 0.07], r() < 0.6 ? c : c2);
+        }
+    },
+    beds(g, v) {
+        const r = rng(v * 1e6);
+        for (const z of [-0.65, 0.65]) {
+            g.box([-1, -0.2, z - 0.4], [1, 0.35, z + 0.4], WOOD);
+            g.box([-0.93, 0.3, z - 0.33], [0.93, 0.37, z + 0.33], EARTH);
+            for (let i = 0; i < 10; i++) { const x = -0.8 + (i % 5) * 0.4, zz = z + (i < 5 ? -0.16 : 0.16), h = 0.12 + r() * 0.2; g.box([x - 0.09, 0.36, zz - 0.09], [x + 0.09, 0.36 + h, zz + 0.09], LEAF.clone().offsetHSL((r() - 0.5) * 0.08, 0, 0)); }
+        }
+    },
+    bins(g) {
+        [hex('#2f5a38'), hex('#4b3b2e')].forEach((c, i) => {
+            const x = (i - 0.5) * 0.7;
+            g.box([x - 0.26, 0.06, -0.3], [x + 0.26, 0.95, 0.28], DARK);
+            g.box([x - 0.28, 0.95, -0.33], [x + 0.28, 1.03, 0.32], c);
+        });
+    },
+    mailbox(g, v) {
+        const c = at([hex('#26282a'), hex('#2f5a38'), WHITE, hex('#a83b32')], v);
+        g.tube([0, -0.2, 0], [0, 0.95, 0], 0.035, 0.035, 5, dim(STEEL, 0.6));
+        g.box([-0.2, 0.95, -0.14], [0.2, 1.27, 0.14], c);
+        g.box([-0.22, 1.27, -0.16], [0.22, 1.3, 0.18], dim(c, 0.75));
+        g.box([-0.14, 1.15, 0.14], [0.14, 1.18, 0.15], DARK);
+    },
+    car(g, v) {
+        const m = at(carModels(), v);
+        append(g, m.body, at(PAINT, v * 13 % 1));
+        append(g, m.trim, new Color(1, 1, 1));
+    },
+};
+
+/** What you bump into: half width, height, half depth (none: walk through it). */
+export const SOLID: Partial<Record<ThingKind, readonly [number, number, number]>> = {
+    shed: [1.5, 2.6, 1.1], playhouse: [0.8, 1.6, 0.6], trampoline: [1.3, 0.75, 1.3], table: [0.75, 0.77, 0.45], greenhouse: [1.25, 2, 0.95],
+    woodpile: [1.1, 1.1, 0.3], bins: [0.6, 1, 0.3], mailbox: [0.15, 1.25, 0.12], car: [0.88, 1.4, 2.1], beds: [1, 0.36, 1.05],
+};
+
+const cache = new Map<string, Geo>();
+
+/** A thing's model, in one of eight colourings. */
+export function thingModel(kind: Exclude<ThingKind, 'tree'>, v: number): Geo {
+    const k = Math.floor(v * 8) % 8, key = `${kind}${k}`;
+    let g = cache.get(key);
+    if (!g) { g = new Geo(); BUILD[kind](g, (k + 0.5) / 8); cache.set(key, g); }
+    return g;
+}

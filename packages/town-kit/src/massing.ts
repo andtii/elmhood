@@ -126,6 +126,8 @@ export type BuildingOptions = {
   roofColour?: Color;
   /** a point on the nearest street: the front door goes on the wall facing it */
   street?: XZ;
+  /** whether something stands at a point outside, so the door can't open there */
+  taken?: (x: number, z: number) => boolean;
   /** explicit front-door edge index into the footprint (-1: no door) */
   doorEdge?: number;
   /** door position along the door edge, 0..1 (default: deterministic 0.35..0.65) */
@@ -152,7 +154,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   return {
     style, base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
-    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, opts.street, opts.details?.site?.taken),
+    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, opts.street, opts.taken ?? opts.details?.site?.taken),
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
   };
 }

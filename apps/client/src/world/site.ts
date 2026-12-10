@@ -1,0 +1,87 @@
+// What stands where in a tile, for placing things that must keep clear of it: the houses' porches
+// and gardens. Pure.
+import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
+import { distToLine } from './nature/clearings.ts';
+
+type Box = { x0: number; x1: number; z0: number; z1: number };
+const boxOf = (ring: readonly XZ[]): Box => {
+    const b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+    for (const [x, z] of ring) { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); }
+    return b;
+};
+const meets = (b: Box, x: number, z: number, r: number) => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r;
+
+export function inRing(ring: readonly XZ[], x: number, z: number) {
+    let on = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, az] = ring[i], [bx, bz] = ring[j];
+        if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) on = !on;
+    }
+    return on;
+}
+
+/** Ground that isn't lawn. */
+const OPEN = /^(grass|residential|farmland)$/;
+
+type Part<T> = { it: T; box: Box };
+
+export class Site {
+    constructor(
+        readonly houses: Part<GenBuilding>[], readonly roads: Part<GenTile['roads'][0]>[], readonly areas: Part<GenTile['areas'][0]>[],
+        readonly barriers: Part<NonNullable<GenTile['barriers']>[0]>[], readonly points: Part<XZ>[],
+    ) {}
+
+    /** The same, only what is within `r` metres of a point: quicker to ask. */
+    near(x: number, z: number, r: number): Site {
+        const f = <T>(l: Part<T>[]) => l.filter((p) => meets(p.box, x, z, r));
+        return new Site(f(this.houses), f(this.roads), f(this.areas), f(this.barriers), f(this.points));
+    }
+    /** Whether a point is in a building (but `own`). */
+    inHouse(x: number, z: number, own = '') {
+        return this.houses.some(({ it, box }) => it.id !== own && meets(box, x, z, 0) && inRing(it.footprint, x, z));
+    }
+    /** Whether a point is within `gap` metres of a road or path's edge. */
+    onRoad(x: number, z: number, gap: number, paths = true) {
+        return this.roads.some(({ it, box }) => (paths || it.width > 2) && meets(box, x, z, it.width / 2 + gap) && distToLine([x, z], it.pts) < it.width / 2 + gap);
+    }
+    /** In a building (but `own`) or on a street: no porch or door there. */
+    taken(x: number, z: number, own = '') {
+        return this.inHouse(x, z, own) || this.onRoad(x, z, 0.3, false);
+    }
+    /** On paving, parking, water, a pitch, in a wood: nobody's lawn. */
+    onArea(x: number, z: number) {
+        return this.areas.some(({ it, box }) => meets(box, x, z, 0) && inRing(it.ring, x, z) && !it.holes?.some((h) => inRing(h, x, z)));
+    }
+    /** Within `r` metres of a hedge, fence or wall on the map. */
+    atBarrier(x: number, z: number, r: number) {
+        return this.barriers.some(({ it, box }) => meets(box, x, z, r) && distToLine([x, z], it.pts) < r);
+    }
+    /** Within `r` metres of a tree, lamp, bench, bin. */
+    atPoint(x: number, z: number, r: number) {
+        return this.points.some(({ it }) => Math.abs(it[0] - x) < r && Math.hypot(it[0] - x, it[1] - z) < r);
+    }
+    /** The nearest point of a street or path within 60 m: where the front door looks. */
+    street(x: number, z: number): XZ | undefined {
+        let best: XZ | undefined, bd = 60 * 60;
+        for (const { it, box } of this.roads) {
+            if (it.kind === 'steps' || !meets(box, x, z, 60)) continue;
+            const p = it.pts;
+            for (let i = 0; i + 1 < p.length; i++) {
+                const [ax, az] = p[i], dx = p[i + 1][0] - ax, dz = p[i + 1][1] - az, l2 = dx * dx + dz * dz || 1;
+                const s = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+                const qx = ax + s * dx, qz = az + s * dz, d = (qx - x) ** 2 + (qz - z) ** 2;
+                if (d < bd) { bd = d; best = [qx, qz]; }
+            }
+        }
+        return best;
+    }
+}
+
+export function siteOf(t: GenTile): Site {
+    const part = <T>(l: readonly T[], ring: (it: T) => readonly XZ[]) => l.map((it) => ({ it, box: boxOf(ring(it)) }));
+    return new Site(
+        part(t.buildings, (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
+        part(t.areas.filter((a) => !OPEN.test(a.kind)), (a) => a.ring), part(t.barriers ?? [], (b) => b.pts),
+        part([...t.trees.map(([x, z]): XZ => [x, z]), ...t.props.map((p) => p.p)], (p) => [p]),
+    );
+}
