@@ -28,9 +28,26 @@ link.11 | Kaninerna på gräsmattorna. Har ni sett dem? De sitter helt still och
 link.12 | Det här är Källaren. Vi har inga tävlingar, inga jinglar som skriker och ingen som pratar för fort. Bara beats och en kille som pratar lågt. Vill du ha nåt annat finns det andra kanaler. Men du stannar. Jag vet. Bra val.
 link.13 | En hälsning till dig som precis klev av tåget och inte riktigt vet åt vilket håll du ska. Gå över bron. Sen ner. Sen vet du. Stan är inte så stor, man hittar till slut. Välkommen hem. Eller välkommen hit.
 link.14 | Folk frågar varför det heter Källaren. [pause] För att det är där man har sina bästa grejer. Gamla skivor. Mormors sylt. Och en kille med en mikrofon. Det är ungefär allt.
-link.15 | Skärmen på Stortorget visar vad som händer i stan. Konserter, loppis, sånt. Gå dit och läs. Och om det inte finns nåt för dig, sätt dig på en bänk och lyssna på oss. Det räknas också som ett evenemang. Typ.
+link.15 | Älmhult betyder en dunge med almar. Det är vad stan heter. En liten skog. [pause] Ganska fint, faktiskt. Hela stan uppkallad efter några träd som stod här innan nån av oss. Respekt till almarna.
 link.16 | Jag såg ett gäng som stod och snackade vid stationen nyss. Fem pers, ingen hade bråttom. Det är så det ska vara. Om ni hör det här: ni ser bra ut. Ni ser ut som ett skivomslag. Fortsätt med det.
 link.17 | En sak om Möckeln. Sjön bryr sig inte. Den har legat där sen isen drog sig undan, och den har sett allt. Du kan gå dit och säga vad som helst. Den skvallrar inte. Ganska ovanligt i en liten stad.
 link.18 | Ni som bär omkring på en boll, en kon eller en låda genom stan. Jag ser er. Vad är planen? [laughs] Det finns ingen plan. Det gillar jag. Kasta den till nån. Det är så vänskaper börjar.
 link.19 | Litet tips från Källaren. Ställ dig på perrongen när ett tåg drar förbi utan att stanna. Känn suset. Det är det närmaste en flygtur man kommer i den här stan. Gratis. Håll avstånd bara. Jag vill ha kvar mina lyssnare.
-link.20 | Har du nåt du vill säga till stan? Skriv en lapp på väggen i vänthallen. Jag läser dem. Kanske inte alla. Men de bra. [whispers] Och de konstiga. Särskilt de konstiga.
+link.20 | Linné föddes alldeles här utanför. Råshult. Han gick runt och gav namn åt allting. Varenda blomma, varenda skalbagge. [pause] Jag gör samma sak, fast med folk på torget. Killen med kepsen. Tjejen med hunden. Vi är inte så olika, jag och Linné.
+
+# ---------- Älmhult: places, food, people ----------
+link.21 | Det är folk från hela världen i den här stan. Sätt dig på bussen och du hör fem språk. Alla kom hit för en möbelfirma, och sen blev de kvar. [pause] Älmhult är en liten stad som är större inuti. Lite som en garderob man fått ihop rätt.
+link.22 | Stenmurarna i skogen. Nån bar varenda sten. [pause] Det är Smålands äldsta beat, om du tänker efter. Sten, sten, sten, paus. Sten, sten, sten. Hela landskapet är en loop.
+link.23 | Nattbad i Möckeln på sommaren. Vattnet är svart, himlen blir aldrig riktigt mörk, och nån skriker när de hoppar i. Det är alltid nån som skriker. [softly] Ibland är det jag.
+link.24 | Kantareller. Alla i den här stan har ett ställe. Ingen säger var. [whispers] Fråga inte mig heller. Jag har lovat skogen. Det är det enda hemliga sällskap jag är med i.
+link.25 | Loppis i en lada utanför stan. En back med vinyl, tio spänn styck. Halva är dansband. Andra halvan är också dansband. [pause] Men längst ner, där ingen orkar leta, låg en gammal funkplatta. Leta längst ner. Alltid längst ner.
+link.26 | Älmevallen när strålkastarna är tända. Älmhults IF, sen nittonhundranitton. Lite folk på läktaren, korv, termos, nån som skriker på domaren. [pause] Det är fint. Det är som en spelning. Fast alla kan texten.
+link.27 | Ostkaka. Varken ost eller kaka. [pause] Det är Smålands sätt att säga: vi bestämmer själva vad saker heter. Respekt.
+link.28 | Helge å rinner genom Möckeln och vidare ner till havet. Den har inte bråttom. Den tar omvägar. Den hänger kvar i sjön ett tag. [pause] Lite som jag. Fast jag kommer aldrig fram till havet.
+link.29 | Sätt dig i Haganäsparken en kväll. Folk kastar frisbee mot korgar och missar. Om och om igen. Ingen blir sur. [pause] Det mest avslappnade jag har sett i den här stan. Förutom mig.
+link.30 | Smålänningar sparar. Det är inget skämt. Påsar, snöre, sylt. [softly] Min mormor hade en påse full med påsar. Jag ärvde den. Jag öppnar den aldrig. Den är min grej nu.
+link.31 | Det finns sagor om jättar här. Sagobygden kallas det. Jättarna kastade stenblocken som ligger i skogen, säger de. [pause] Jag tror på det. Kolla stenarna. Ingen människa orkar lyfta sånt. Inte ens rallarna.
+link.32 | Tranorna kommer till fälten på våren. Och de dansar. På riktigt. Hoppar, bugar, slår med vingarna. [pause] Bättre moves än på nån klubb jag har varit på. Och de har inget att bevisa.
+link.33 | Gärdsgårdarna. Trästörar på snedden, kilometer efter kilometer. Ingen spik. [pause] Det är design. Smålänningar har alltid kunnat bygga saker utan instruktioner. Okej. Nästan alltid.
+link.34 | Möbelfirman började här. Första varuhuset står kvar, det är museum nu. [pause] Gå dit en dag. Kolla hur gamla vardagsrum såg ut. Din mormors soffa står garanterat där. Säg hej till den.
+link.35 | Vintern här är mörk. Riktigt mörk. Men det är då gatlyktorna har sin show. Snö i ljuset, ingen ute. [softly] Det är Källarens årstid. Vi ses där ute.

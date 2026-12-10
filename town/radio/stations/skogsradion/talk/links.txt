@@ -26,4 +26,14 @@ link.08 | Bilarna stannar vid övergångsstället. De väntar på dig. Ta den ti
 link.09 | [calm] Vildsvinen bökar i gräset vid parken. Låt dem vara. De vet vad de håller på med.
 link.10 | Öppna kartan ibland. Se hur liten stan är, och hur stor skogen är runt omkring.
 link.11 | En kanin satt helt stilla på en gräsmatta nyss. Den lyssnade. Kanske på oss.
-link.12 | [softly] Skärmen på torget visar vad som händer i stan. Här händer ingenting. Det är meningen.
+link.12 | Linnean är en liten blomma med två klockor. Den växer i mossan, i skuggan. Linné tyckte att den liknade honom. Liten, och lätt att gå förbi.
+link.13 | [calm] Helge å rinner genom Möckeln. Den tar sin tid. Gör som ån.
+link.14 | Stenmurarna i skogen var åkrar en gång. Nu växer mossan där. Den hade tålamod.
+link.15 | [softly] Om våren ropar tranorna på fälten. Ett av de äldsta ljuden som finns.
+link.16 | Det sägs att isen på Möckeln sjunger när den lägger sig. Lyssna från stranden. Inte från isen.
+link.17 | Råshult, alldeles utanför stan. Hagar, gärdsgårdar, ängsblommor. Där började Linné titta. Börja där du också.
+link.18 | [calm] I skogen får alla gå. Plocka några blåbär. Lämna resten till fåglarna.
+link.19 | Almarna gav stan sitt namn. En dunge av almar. Lägg handen mot en stam någon gång. Den har stått här länge.
+link.20 | [softly] Kantarellerna kommer när de vill. Man kan inte skynda på dem. Inte mycket annat heller.
+link.21 | Under granarna är det alltid lite tystare. Gå in en bit. Stanna.
+link.22 | Skogen börjar några minuter från torget. Det är lätt att glömma. Gå dit.
