@@ -29,7 +29,8 @@ export interface IssueStore {
     setMilestone(n: number): Promise<void>;
 }
 
-export type SyncResult = { opened: number[]; closed: number[]; errors: string[] };
+/** `more`: notes are still waiting (errors, or more than SYNC_BATCH to do): sync again later. */
+export type SyncResult = { opened: number[]; closed: number[]; errors: string[]; more: boolean };
 
 /**
  * Text from the game, safe to put in an issue: @names and #numbers can't ping GitHub users or
@@ -93,12 +94,15 @@ async function milestoneNumber(cfg: IssueConfig, store: IssueStore): Promise<num
  * SYNC_BATCH of each at most. Errors are collected, not thrown: the notes work without GitHub.
  */
 export async function syncIssues(notes: Note[], cfg: IssueConfig, store: IssueStore): Promise<SyncResult> {
-    const res: SyncResult = { opened: [], closed: [], errors: [] };
+    const res: SyncResult = { opened: [], closed: [], errors: [], more: false };
     let map: Map<string, number>;
-    try { map = await store.issues(); } catch (e) { res.errors.push((e as Error).message); return res; }
+    try { map = await store.issues(); } catch (e) { res.errors.push((e as Error).message); res.more = true; return res; }
     const live = new Set(notes.map((n) => n.id));
+    const gone = [...map].filter(([id]) => !live.has(id));
+    const waiting = notes.filter((n) => !map.has(n.id));
+    res.more = gone.length > SYNC_BATCH || waiting.length > SYNC_BATCH;
 
-    for (const [noteId, issue] of [...map].filter(([id]) => !live.has(id)).slice(0, SYNC_BATCH)) {
+    for (const [noteId, issue] of gone.slice(0, SYNC_BATCH)) {
         try {
             await gh(cfg, 'POST', `/issues/${issue}/comments`, { body: 'Lappen togs ner i spelet.' });
             await gh(cfg, 'PATCH', `/issues/${issue}`, { state: 'closed' });
@@ -107,10 +111,10 @@ export async function syncIssues(notes: Note[], cfg: IssueConfig, store: IssueSt
         } catch (e) { res.errors.push((e as Error).message); }
     }
 
-    const fresh = notes.filter((n) => !map.has(n.id)).sort((a, b) => a.at - b.at).slice(0, SYNC_BATCH);
-    if (!fresh.length) return res;
+    const fresh = waiting.sort((a, b) => a.at - b.at).slice(0, SYNC_BATCH);
+    if (!fresh.length) { res.more ||= res.errors.length > 0; return res; }
     let milestone: number;
-    try { milestone = await milestoneNumber(cfg, store); } catch (e) { res.errors.push((e as Error).message); return res; }
+    try { milestone = await milestoneNumber(cfg, store); } catch (e) { res.errors.push((e as Error).message); res.more = true; return res; }
     for (const note of fresh) {
         try {
             const r = await gh<{ number: number }>(cfg, 'POST', '/issues', {
@@ -125,5 +129,34 @@ export async function syncIssues(notes: Note[], cfg: IssueConfig, store: IssueSt
             if (/milestone/i.test(msg)) await store.setMilestone(0);
         }
     }
+    res.more ||= res.errors.length > 0;
     return res;
+}
+
+/**
+ * One sync at a time. A Durable Object lets the next request in while one waits on GitHub, and a
+ * sync goes on after its request has stopped waiting; two syncs side by side would both see a note
+ * without an issue and open two. `run` while a sync runs asks for one more after it (which sees
+ * that sync's issues) and resolves when that is done, with its result.
+ */
+export class SerialSync {
+    private running: Promise<SyncResult> | null = null;
+    private again = false;
+    private readonly once: () => Promise<SyncResult>;
+    constructor(once: () => Promise<SyncResult>) { this.once = once; }
+
+    get busy() { return this.running !== null; }
+
+    run(): Promise<SyncResult> {
+        if (this.running) { this.again = true; return this.running; }
+        this.running = (async () => {
+            let last: SyncResult;
+            do {
+                this.again = false;
+                try { last = await this.once(); } catch (e) { last = { opened: [], closed: [], errors: [(e as Error).message], more: true }; }
+            } while (this.again);
+            return last;
+        })().finally(() => { this.running = null; });
+        return this.running;
+    }
 }
