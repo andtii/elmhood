@@ -9,6 +9,7 @@ export * from './shop-light.ts';
 export * from './doors.ts';
 export * from './parts/index.ts';
 export * from './wings.ts';
+export * from './yard.ts';
 export * from './roofs.ts';
 export * from './house-look.ts';
 export * from './house-details.ts';
