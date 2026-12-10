@@ -91,6 +91,22 @@ export function makePerf(gl: WebGLRenderer, scene: Scene) {
             });
             return out.sort((a, b) => b[1] - a[1]);
         },
+        /** The textures, by what they are on and their size: [what, MB (without mipmaps), how many], most first. */
+        textures(): [string, number, number][] {
+            const seen = new Set<unknown>(), by = new Map<string, [string, number, number]>();
+            scene.traverse((o) => {
+                const m = (o as { material?: Material | Material[] }).material;
+                for (const x of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(x)) {
+                    const t = v as { isTexture?: boolean; image?: { width?: number; height?: number } } | null;
+                    if (!t?.isTexture || seen.has(t)) continue;
+                    seen.add(t);
+                    const w = t.image?.width ?? 0, h = t.image?.height ?? 0, what = `${label(o)} / ${o.name} ${w}x${h}`, r = by.get(what) ?? [what, 0, 0];
+                    r[1] += w * h * 4 / 1e6; r[2]++;
+                    by.set(what, r);
+                }
+            });
+            return [...by.values()].sort((a, b) => b[1] - a[1]);
+        },
         wide() {
             const sum = [0, 0, 0, 0, 0, 0, 0];
             scene.traverse((o) => { const g = (o as { geometry?: BufferGeometry }).geometry, w = g?.userData.wide as number[] | undefined; if (g && w && label(o) === 'hand-made') { w.forEach((v, i) => { sum[i] += v / 3; }); sum[6] += g.index!.count / 3; } });
