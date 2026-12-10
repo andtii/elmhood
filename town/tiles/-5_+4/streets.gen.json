@@ -11,6 +11,7 @@
     {"p":[-1155.54,-1235.79],"names":[{"n":"Krusbärsvägen","a":-0.873},{"n":"Smultronvägen","a":-2.448}]},
     {"p":[-1102.54,-1191.19],"names":[{"n":"Krusbärsvägen","a":2.285},{"n":"Hallonvägen","a":0.694}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1410464829","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1081.22,-1209.85,-2.46]]},
     {"id":"garage:w1410464830","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1073.88,-1215.3,-2.46]]},

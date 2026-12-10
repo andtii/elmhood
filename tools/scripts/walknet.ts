@@ -32,6 +32,8 @@ export type NetTile = {
     barriers?: { pts: XZ[] }[];
     /** road signs (streets.gen.json) */
     signs?: { p: XZ }[];
+    /** what else stands in the street (streets.gen.json) */
+    things?: { k: string; p: XZ; a: number }[];
 };
 
 /** No line comes nearer a wall than this (m). */
@@ -175,6 +177,10 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[])
         for (const r of t.rails) for (let i = 0; i + 1 < r.pts.length; i++) addLine(rails, { a: r.pts[i], b: r.pts[i + 1] });
         for (const [x, z] of t.trees) posts.add([x, z], x, z, x, z);
         for (const p of t.props) if (!/crossing|zebra|_|school|bank|clinic|dentist|library|police|pharmacy/.test(p.kind) || p.kind === 'waste_basket' || p.kind === 'bus_stop') posts.add(p.p, p.p[0], p.p[1], p.p[0], p.p[1]);
+        for (const s of t.things ?? []) for (const u of s.k === 'shelter' || s.k === 'rack' ? [-1.5, -0.5, 0.5, 1.5] : [0]) {
+            const p: XZ = [s.p[0] + Math.cos(s.a) * u, s.p[1] - Math.sin(s.a) * u];
+            posts.add(p, p[0], p[1], p[0], p[1]);
+        }
         for (const s of t.signs ?? []) posts.add(s.p, s.p[0], s.p[1], s.p[0], s.p[1]);
         for (const r of t.roads) if (r.h) {
             const l = graded.get(r.edge) ?? [];
@@ -492,7 +498,7 @@ export function readTown(root: string): { roads: Roads; tiles: NetTile[]; places
         const f = join(root, 'town/tiles', id, 'tile.gen.json');
         if (!existsSync(f)) continue;
         const streets = join(root, 'town/tiles', id, 'streets.gen.json');
-        tiles.push({ ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? { signs: JSON.parse(readFileSync(streets, 'utf8')).signs } : {}) } as NetTile);
+        tiles.push({ ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? (({ signs, things }) => ({ signs, things }))(JSON.parse(readFileSync(streets, 'utf8'))) : {}) } as NetTile);
     }
     const { places } = JSON.parse(readFileSync(join(root, 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] };
     return { roads, tiles, places };

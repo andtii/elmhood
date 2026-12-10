@@ -12,6 +12,9 @@
     {"p":[-1453.67,1390.74],"names":[{"n":"Sparvgatan","a":3.036},{"n":"Domherrestigen","a":1.384}]},
     {"p":[-1320,1374.44],"names":[{"n":"Bofinkstigen","a":1.419},{"n":"Sparvgatan","a":-0.151}]}
   ],
+  "things": [
+    {"k":"shelter","p":[-1252.02,1385.5],"a":-1.678}
+  ],
   "bays": [],
   "aprons": [],
   "dips": []

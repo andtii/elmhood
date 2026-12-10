@@ -77,11 +77,12 @@ export class Site {
     }
 }
 
-export function siteOf(t: GenTile): Site {
+/** `standing`: what else keeps its place clear (bus shelters, bicycle stands, parked cars). */
+export function siteOf(t: GenTile, standing: readonly XZ[] = []): Site {
     const part = <T>(l: readonly T[], ring: (it: T) => readonly XZ[]) => l.map((it) => ({ it, box: boxOf(ring(it)) }));
     return new Site(
         part(t.buildings, (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
         part(t.areas.filter((a) => !OPEN.test(a.kind)), (a) => a.ring), part(t.barriers ?? [], (b) => b.pts),
-        part([...t.trees.map(([x, z]): XZ => [x, z]), ...t.props.map((p) => p.p)], (p) => [p]),
+        part([...t.trees.map(([x, z]): XZ => [x, z]), ...t.props.map((p) => p.p), ...standing], (p) => [p]),
     );
 }

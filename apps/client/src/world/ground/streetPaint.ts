@@ -7,6 +7,7 @@ import { sampleGrid } from '../terrain.ts';
 import type { SurfaceBuilder, Tint } from './builder.ts';
 import type { Field } from './field.ts';
 import type { Sign } from '../props/signs.ts';
+import type { Thing } from '../props/streetThings.ts';
 import { tint } from './builder.ts';
 import { SURF } from './materials.ts';
 
@@ -17,7 +18,7 @@ export type Bays = { id: string; kind: 'perpendicular' | 'diagonal' | 'parallel'
     /** what brings the cars here, and the bays none can stand in (parking/) */
     use?: 'home' | 'shop' | 'work' | 'station' | 'mixed'; no?: number[]; at: [number, number, number][] };
 
-export type StreetData = { signs: Sign[]; id: string; paint: (Hold | Sym | Line)[]; bays: Bays[]; dips: XZ[];
+export type StreetData = { signs: Sign[]; things: Thing[]; id: string; paint: (Hold | Sym | Line)[]; bays: Bays[]; dips: XZ[];
     /** asphalt between a parking strip and its street */
     aprons: { id: string; ring: XZ[] }[];
 };

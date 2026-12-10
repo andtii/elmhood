@@ -6,6 +6,7 @@
   "signs": [
     {"p":[47.97,1007.83],"names":[{"n":"Sölvegatan","a":-0.567},{"n":"Frodegatan","a":-2.132}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1409139897","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[90.06,1038.56,-0.507]]},
     {"id":"garage:w1409143239","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[152.18,1152.49,-1.094]]},

@@ -6,6 +6,7 @@
   "signs": [
     {"p":[-980.21,768.77],"names":[{"n":"Örtvägen","a":2.651},{"n":"Klöxhultsvägen","a":1.596}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1156883072","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-980.65,790.46,-1.553]]},
     {"id":"garage:w1156883091","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-965.37,894.32,1.247]]}

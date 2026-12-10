@@ -15,6 +15,7 @@
     {"p":[-728.99,-1453.34],"names":[{"n":"Äppelvägen","a":0.203},{"n":"Päronvägen","a":-1.387}]},
     {"p":[-647.78,-1470.07],"names":[{"n":"Plommonvägen","a":-1.363},{"n":"Äppelvägen","a":-2.938}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1420051929","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-629.49,-1251.79,2.083]]},
     {"id":"garage:w1420051948","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-653.96,-1256.12,-0.981]]},

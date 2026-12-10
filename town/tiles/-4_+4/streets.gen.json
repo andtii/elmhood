@@ -4,6 +4,7 @@
   "osm": "2026-12-08T14:51:33Z",
   "paint": [],
   "signs": [],
+  "things": [],
   "bays": [
     {"id":"garage:w1410464860","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-983.46,-1155.69,2.265]]},
     {"id":"garage:w1410664631","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-949.92,-1170.6,0.954]]},

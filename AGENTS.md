@@ -642,9 +642,12 @@ Design and stages: `docs/design/townsfolk.md`.
 | What is painted on each tile's streets: `town/tiles/<id>/streets.gen.json`, made by `pnpm build-streets` (a few seconds; needs no terrain and touches no `tile.gen.json`) | `tools/pipeline/src/streets.ts` (pure, tested), `build-streets.ts` |
 | Who gives way where (OSM's nodes; ways into roundabouts; smaller streets into tertiary and bigger ones), the bays of car parks and strips, cycle lanes, BUSS, where kerbs are lowered | the same |
 | Which signs stand where (give way and stop, limits where they change, one way, paths, parking, the town limit) and the street names on corners: `signs` in the same file | `tools/pipeline/src/signs.ts` (pure, tested) |
+| Bus shelters, refuge islands, bollards and barriers across paths, bicycle stands (`things` in the same file; drawn with the tile's furniture, with bicycles in the stands) | `tools/pipeline/src/street-things.ts` (pure, tested), `apps/client/src/world/props/streetThings.ts` |
+| Manhole covers and drains, from the tile's own roads (nothing in the data) | `apps/client/src/world/ground/iron.ts` (pure part tested) |
 | Drawing the signs: one texture for the whole town, merged per tile | `apps/client/src/world/props/signs.ts` |
 | Drawing it, in the tile's one markings mesh | `apps/client/src/world/ground/streetPaint.ts`, called from `roads.ts` (which draws the lines and zebras that follow from the roads themselves) |
 
+- A tile with a `tile.tsx` gets no shelters, stands or barriers from the pipeline: whoever furnishes it by hand places them.
 - **Parked cars** (`apps/client/src/parking/`): which bay has a car, and which car, follows from the bay, the date and the hour (`parked.ts`, pure, tested), so everyone sees the same. A bay's `use` (home, shop, work, station, mixed) says how full it is when; `no` lists the bays no car can stand in (the traffic passes, a lamp or tree stands there). Car parks OSM doesn't tag, and strips to keep free: `tools/pipeline/src/parking-fixes.ts`. Nobody sees a car come or go: that happens beyond 60 m. `?parked=off` hides them (the browser check does).
 - Zebra crossings stand where the tile's `crossing` props put them, because cars stop there (section 14): don't move them.
 - Bay positions (`bays`): x, z and the yaw of a car standing in it (its nose along (sin, cos)).

@@ -110,6 +110,23 @@ export class Field {
         this.merge(box, owner);
     }
 
+    /** Fills the strips up to about 2 m wide between two surfaces whose owners are `from` or more
+     *  (car parks mapped a little apart): too narrow to draw as anything but slivers of kerb. */
+    closeGaps(from: number) {
+        const { n, d, owner } = this, was = d.slice(), whose = owner.slice();
+        const at = (i: number, j: number) => (i >= 0 && j >= 0 && i < n && j < n && was[j * n + i] < 0 && whose[j * n + i] >= from ? whose[j * n + i] : -1);
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+            const k = j * n + i;
+            if (was[k] < 0 || was[k] > 1.1) continue;
+            for (const [di, dj] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+                const a = Math.max(at(i + di, j + dj), at(i + 2 * di, j + 2 * dj)), b = Math.max(at(i - di, j - dj), at(i - 2 * di, j - 2 * dj));
+                if (a < 0 || b < 0) continue;
+                d[k] = -0.25; owner[k] = a;
+                break;
+            }
+        }
+    }
+
     /** Field = max(field, -other + off): removes other's interior (grown by `off`) from this one. */
     subtract(other: Field, off: number) {
         for (let k = 0; k < this.d.length; k++) {

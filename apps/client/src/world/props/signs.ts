@@ -12,7 +12,7 @@ export type Sign = { p: XZ; a: number; s: string[] } | { p: XZ; names: { n: stri
 
 const CELL = 160, COLS = 6;
 /** The atlas: every sign's front, and the grey backs of the five shapes. */
-const FRONTS = ['yield', 'stop', 'roundabout', 'shared', 'divided', 'parking', 'oneway', 'noentry', 'living', 'town', 'crossing', 'bus_stop',
+const FRONTS = ['yield', 'stop', 'roundabout', 'shared', 'divided', 'parking', 'oneway', 'noentry', 'living', 'town', 'crossing', 'bus_stop', 'keepright',
     'speed30', 'speed40', 'speed50', 'speed60', 'speed70', 'speed80', 'speed100'] as const;
 type Shape = 'tri' | 'oct' | 'disc' | 'square' | 'wide';
 const SHAPES: Shape[] = ['tri', 'oct', 'disc', 'square', 'wide'];
@@ -82,6 +82,7 @@ function face(g: Ctx, k: string) {
         case 'living': blue(g, s); walker(g, 42, c + 4, 1.3, WHITE); walker(g, 70, c + 12, 0.8, WHITE); g.fillStyle = WHITE; g.beginPath(); g.moveTo(92, c + 30); g.lineTo(92, c - 6); g.lineTo(114, c - 28); g.lineTo(136, c - 6); g.lineTo(136, c + 30); g.fill(); break;
         case 'town': blue(g, s); g.fillStyle = WHITE; g.beginPath(); for (const [x, y] of [[22, 112], [22, 84], [44, 70], [58, 82], [58, 60], [70, 60], [76, 42], [82, 60], [94, 60], [94, 78], [116, 66], [138, 84], [138, 112]]) g.lineTo(x, y); g.fill(); break;
         case 'crossing': blue(g, s); g.fillStyle = WHITE; g.beginPath(); g.moveTo(c, 24); g.lineTo(CELL - 20, CELL - 30); g.lineTo(20, CELL - 30); g.fill(); walker(g, c, c + 14, 1.25, BLACK); stroke(g, 5, BLACK, [[52, CELL - 38], [66, CELL - 38]], [[94, CELL - 38], [108, CELL - 38]]); break;
+        case 'keepright': blue(g, s); arrow(g, 42, 42, 118, 118, 18, WHITE); break;
         case 'bus_stop': blue(g, s); g.fillStyle = WHITE; g.beginPath(); g.roundRect(26, 50, 108, 58, 10); g.fill(); g.fillStyle = BLUE; for (let i = 0; i < 4; i++) g.fillRect(34 + i * 24, 58, 19, 20);
             g.fillStyle = WHITE; for (const x of [52, 108]) { g.beginPath(); g.arc(x, 108, 13, 0, 7); g.fill(); g.strokeStyle = BLUE; g.lineWidth = 4; g.stroke(); } break;
     }
@@ -176,7 +177,7 @@ export function buildSigns(t: GenTile, signs: Sign[]): { objects: Object3D[]; po
         } else {
             const sizes = s.s.map((k) => SIZE[shapeOf(k)]);
             const hs = s.s.map((k, i) => (shapeOf(k) === 'wide' ? sizes[i] * 0.66 : sizes[i]) * 0.95);
-            top = y + CLEAR + hs.reduce((a, b) => a + b, 0);
+            top = y + (s.s[0] === 'keepright' ? 0.75 : CLEAR) + hs.reduce((a, b) => a + b, 0);
             let at = top;
             s.s.forEach((k, i) => {
                 at -= hs[i] / 2;
