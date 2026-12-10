@@ -29,6 +29,8 @@ const SPARE = 12;
 const DETAIL = 35;
 /** Furthest a person steps aside (m), and from how far ahead (m). */
 const ASIDE = 0.4, AHEAD = 2.4;
+/** Somebody on a bicycle slows down over this far (m). */
+const BRAKE = 4;
 /** Held up longer than this, they go home another way: gone (ms). */
 const PATIENCE = 90_000;
 
@@ -79,14 +81,14 @@ export const Townsfolk = component((ctx) => {
     }
     function discard(f: Figure) { f.with?.dispose(); f.a.dispose(); }
     function takeFigure(e: Seen): boolean {
-        const { p, along } = e.k.w, child = p.role === 'child';
+        const { p } = e.k.w, along = e.k.w.bike ? 'bike' : e.k.w.along, child = p.role === 'child';
         // whoever has company brings their own
         const kind = `${child ? 'child' : 'grown'} ${p.look}${along ? ` ${along} ${p.id}` : ''}`;
         const i = spare.findIndex((s) => s.kind === kind);
         if (i >= 0) e.figure = spare.splice(i, 1)[0];
         else {
             const a = makeKullerAvatar(child ? childLook(p.look) : lookOf(p.look), undefined, (p.id % 97) / 97, child);
-            e.figure = { kind, a, with: along ? makeCompany(along, p.id) : null };
+            e.figure = { kind, a, with: along ? makeCompany(along, p.id, a, child) : null };
             if (e.figure.with) a.group.add(e.figure.with.group);
         }
         root.add(e.figure.a.group);
@@ -106,6 +108,19 @@ export const Townsfolk = component((ctx) => {
         if (e.d < 6) round(me.position.x, me.position.z);
         if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) round(o.x, o.z);
         return out > ASIDE ? ASIDE : out < -ASIDE ? -ASIDE : out;
+    }
+
+    /** How far to the right (m) somebody on a bicycle keeps for a car passing from behind. */
+    function keepIn(e: Seen, x: number, z: number, fx: number, fz: number): number {
+        if (e.d > 60) return 0;
+        for (let i = 0; i < nCars; i++) {
+            const c = cars[i], dx = c.x - x, dz = c.z - z;
+            if (c.hx * fx + c.hz * fz < 0.5) continue;
+            const ahead = dx * fx + dz * fz;
+            if (ahead < -16 || ahead > 5 || Math.abs(dz * fx - dx * fz) > 3.5) continue;
+            return 0.45;
+        }
+        return 0;
     }
 
     useFrame((_, rawDt) => {
@@ -129,13 +144,17 @@ export const Townsfolk = component((ctx) => {
         for (const [id, k] of town.walkers) {
             let s = town.along(k, t);
             // held up at the kerb
-            let held = false;
+            let held = false, slow = 1;
+            const brake = k.w.bike ? BRAKE : 0.5;
             for (const c of k.path.cross) {
-                if (s < c.from - 0.5 || s >= c.from) continue;
+                if (s < c.from - brake || s >= c.from) continue;
                 held = !roadClear(c.x, c.z, cars, nCars);
+                // a bicycle comes to a stop over the last few metres
+                if (held && k.w.bike) slow = Math.max(0, Math.min(1, (c.from - 0.4 - s) / BRAKE));
+                else if (held) slow = 0;
                 break;
             }
-            if (held) k.lag += dt * 1000;
+            if (held) k.lag += dt * 1000 * (1 - slow);
             else if (k.lag > 0) k.lag = Math.max(0, k.lag - dt * 350);
             if (k.lag !== 0) s = town.along(k, t);
             const gone = s < 0 || s >= k.path.len || k.lag > PATIENCE;
@@ -151,9 +170,9 @@ export const Townsfolk = component((ctx) => {
             const fresh = !e;
             if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
-            e.speed = held ? 0 : k.w.speed * (k.lag > 0 ? 1.35 : 1);
+            e.speed = k.w.speed * (held ? slow : k.lag > 0 ? 1.35 : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
-            const want = held ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
+            const want = k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
             e.x = spot.x - fz * k.side; e.z = spot.z + fx * k.side;
             e.y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
@@ -172,17 +191,17 @@ export const Townsfolk = component((ctx) => {
             // in and out of doors
             const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR));
             if (e.figure) {
-                const g = e.figure.a.group, anim = e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
+                const g = e.figure.a.group, anim = e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.y = e.k.yaw;
                 g.scale.setScalar(size);
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
-                if (step) { e.figure.a.update(step, e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
+                if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
             } else {
-                const bob = e.speed > 0 ? 0.03 * Math.abs(Math.sin(e.s * 4)) : 0;
+                const bob = e.speed > 0 && !e.k.w.bike ? 0.03 * Math.abs(Math.sin(e.s * 4)) : 0;
                 const tall = e.k.w.p.role === 'child' ? size * 0.7 : size;
                 m.makeRotationY(e.k.yaw).scale(scale.set(tall, tall, tall)).setPosition(e.x, e.y + bob, e.z);
-                pawns.push(m, e.k.w.p.look);
+                pawns.push(m, e.k.w.p.look, e.k.w.bike);
             }
             if (e.d < FEED_RANGE && size > 0.9) feedPush(solid, e.k.w.id, e.x, e.y, e.z, RADIUS, HEIGHT);
         }

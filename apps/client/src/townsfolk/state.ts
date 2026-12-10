@@ -21,7 +21,7 @@ let asked = false;
 export function loadTown() {
     if (asked || state.off) return;
     asked = true;
-    void import('virtual:walknet').then((m) => { state.town = new Town(prepNet(m.default)); });
+    void import('virtual:walknet').then((m) => { state.town = new Town(prepNet(m.default.walk), prepNet(m.default.ride)); });
 }
 
 /** The moment the townsfolk are at, at real server time `now`. */

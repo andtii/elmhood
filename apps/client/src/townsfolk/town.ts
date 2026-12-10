@@ -3,6 +3,7 @@
 import { dayOf } from './clock.ts';
 import { Router, type Net } from './net.ts';
 import { byStart, peopleMaker, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
+import { mountAt, ridePath, type Mount } from './ride.ts';
 import { layPath, pathAt, type Path, type Spot } from './walk.ts';
 import { LOOKS } from './looks.ts';
 
@@ -22,7 +23,12 @@ export class Town {
     readonly people: Person[] = [];
     readonly walkers = new Map<string, Walker>();
     private readonly net: Net;
+    private readonly ride: Net;
     private readonly router: Router;
+    private readonly rider: Router;
+    /** where the one whose route is being looked up gets on and off their bicycle */
+    private on: Mount | null = null;
+    private off: Mount | null = null;
     private day = NaN;
     private walks: Walk[] = [];
     /** the day's walks being planned, person by person (null: planned) */
@@ -37,8 +43,10 @@ export class Town {
     /** walks that have no route, or have ended: not asked again */
     private over = new Set<string>();
 
-    constructor(net: Net) {
+    constructor(net: Net, ride: Net) {
         this.net = net;
+        this.ride = ride;
+        this.rider = new Router(ride);
         this.router = new Router(net);
         this.person = peopleMaker(net, LOOKS);
     }
@@ -87,9 +95,18 @@ export class Town {
             const w = this.looking;
             this.stops = [...(w.via ?? []), w.to];
             this.found = [w.from];
+            if (w.bike) {
+                this.on = mountAt(this.net, this.ride, w.from);
+                this.off = mountAt(this.net, this.ride, w.to);
+                if (!this.on || !this.off) { this.looking = null; this.over.add(w.id); return true; }
+                this.found = [this.on.a];
+                this.stops = [this.off.b];
+                this.rider.begin(this.on.a, this.off.b);
+                return true;
+            }
             this.router.begin(w.from, this.stops[0]);
         }
-        const w = this.looking, leg = this.router.go(LOOK);
+        const w = this.looking, leg = (w.bike ? this.rider : this.router).go(LOOK);
         if (leg === false) return true;
         if (leg) {
             for (let i = 1; i < leg.length; i++) this.found.push(leg[i]);
@@ -99,7 +116,9 @@ export class Town {
         this.looking = null;
         const route = this.found;
         if (!leg || route.length < 2) { this.over.add(w.id); return true; }
-        const k: Walker = { w, path: layPath(this.net, this.router, route, w.p.lane), lag: 0, side: 0, yaw: NaN };
+        const path = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, w.p.lane);
+        if (!path) { this.over.add(w.id); return true; }
+        const k: Walker = { w, path, lag: 0, side: 0, yaw: NaN };
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
         else this.walkers.set(w.id, k);
         return true;

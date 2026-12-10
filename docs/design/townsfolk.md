@@ -46,6 +46,15 @@ nothing is committed and it can't go stale.
 Costs are whole centimetres and the search only compares integers, so every browser finds the same
 route.
 
+## The cycling network
+
+`tools/scripts/ridenet.ts` builds a second, smaller network the same way: the middle line of every street and
+cycle path one may cycle on, with how far to the right of it one keeps. One-way streets and
+roundabouts lead one way. The last metres before a bigger street (or where a path meets one) are
+marked: there a cyclist brakes for a car that is coming. About a quarter of those who work, and some
+school children, cycle where it is further than 450 m, up to 3 km. A cyclist rides from the door to the nearest
+street, along it, and to the other door. Cars don't know about them, so they keep in for a car from behind.
+
 ## Who they are and what they do
 
 A fixed population (6 000, about as many as really live in the town) lives in the town's homes: more in blocks of flats than in
@@ -98,7 +107,7 @@ back to the same place:
 ## Stages
 
 1. (done) The network, residents, workers and errands, waiting for cars, drawing.
-2. (done) Dog walkers, joggers, prams, school children. Cyclists: next.
+2. (done) Dog walkers, joggers, prams, school children, cyclists.
 3. Places: opening hours and doors from `core:places`; in and out of open shops.
 4. Reactions: glances, waving back, the billboard, a few people by the venue of a listed event.
 5. Weather and season: fewer people and umbrellas in rain, warm clothes in winter, hurrying in snow.

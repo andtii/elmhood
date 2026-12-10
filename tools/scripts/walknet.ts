@@ -13,11 +13,12 @@ import { STREET } from '../../packages/protocol/src/street.ts';
 import type { TownPlace } from '../../packages/protocol/src/places.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
+import { buildRideNet } from './ridenet.ts';
 import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
 
-type XZ = [number, number];
+export type XZ = [number, number];
 type RoadsNode = { id: string; x: number; z: number; control?: string };
-type RoadsEdge = { id: string; from: string; to: string; kind: string; drivable: boolean; width: number; surface?: string; sidewalk?: string; layer?: number; bridge?: boolean; tunnel?: boolean; roundabout?: boolean; pts: XZ[] };
+export type RoadsEdge = { id: string; from: string; to: string; kind: string; drivable: boolean; oneway?: boolean; width: number; surface?: string; sidewalk?: string; layer?: number; bridge?: boolean; tunnel?: boolean; roundabout?: boolean; pts: XZ[] };
 export type Roads = { nodes: RoadsNode[]; edges: RoadsEdge[] };
 export type NetTile = {
     id: string;
@@ -59,10 +60,10 @@ const CENTRE: XZ = [200, -200];
 
 // ---------------------------------------------------------------- geometry
 
-const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const unit = (a: XZ, b: XZ): XZ => { const d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
 
-function project(p: XZ, a: XZ, b: XZ) {
+export function project(p: XZ, a: XZ, b: XZ) {
     const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
     const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
     const q: XZ = [a[0] + dx * t, a[1] + dz * t];
@@ -93,10 +94,10 @@ function offset(pts: XZ[], off: number): XZ[] {
         return [p[0] + (nx * off) / cos, p[1] + (nz * off) / cos];
     });
 }
-const length = (pts: XZ[]) => pts.reduce((s, p, i) => s + (i ? dist(pts[i - 1], p) : 0), 0);
+export const length = (pts: XZ[]) => pts.reduce((s, p, i) => s + (i ? dist(pts[i - 1], p) : 0), 0);
 
 /** The polyline without its first `a` and last `b` metres. */
-function trim(pts: XZ[], a: number, b: number): XZ[] {
+export function trim(pts: XZ[], a: number, b: number): XZ[] {
     const L = length(pts), from = a, to = L - b;
     const out: XZ[] = [];
     let s = 0;
@@ -113,7 +114,7 @@ function trim(pts: XZ[], a: number, b: number): XZ[] {
 }
 
 /** Things by the 20 m cells their boxes touch. */
-class Cells<T> {
+export class Cells<T> {
     private m = new Map<number, T[]>();
     private static key(i: number, j: number) { return (i + 2000) * 4096 + (j + 2000); }
     add(v: T, x0: number, z0: number, x1: number, z1: number) {
@@ -499,7 +500,8 @@ export function readTown(root: string): { roads: Roads; tiles: NetTile[]; places
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
     const t0 = Date.now(), { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
-    const net = buildWalkNet(roads, tiles, places), kinds: Record<string, number> = {};
+    const net = buildWalkNet(roads, tiles, places), kinds: Record<string, number> = {}, ride = buildRideNet(roads, tiles);
     for (const p of net.places) kinds[p.k] = (kinds[p.k] ?? 0) + 1;
+    console.log(`cycling: ${ride.lift.length} vertices, ${ride.e.length / 3} edges, ${JSON.stringify(ride).length} bytes`);
     console.log(`${net.lift.length} vertices, ${net.e.length / 3} edges, ${JSON.stringify(net).length} bytes, ${Date.now() - t0} ms`, kinds);
 }
