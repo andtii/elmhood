@@ -60,10 +60,15 @@ class Outline {
     private z0 = 0;
     /** samples along the cell's side; their ids come first */
     private s = 0;
+    /** the pieces themselves, and their area */
+    private pieces: V[][] = [];
+    private squares: number[] = [];
+    private area = 0;
 
     start(key: number, x0: number, z0: number, cells: number) {
         this.key = key; this.x0 = x0; this.z0 = z0; this.s = cells + 1;
         for (const v of this.used) this.outs[v] = 0;
+        this.pieces.length = this.squares.length = this.area = 0;
         this.used.length = 0;
         if (this.px.length) { this.at.clear(); this.px.length = this.pz.length = 0; }
         return this;
@@ -84,10 +89,13 @@ class Outline {
     /** The whole square between four samples: (i, j) of the cell and the next ones. */
     square(i: number, j: number) {
         const a = j * this.s + i, d = a + this.s;
+        this.squares.push(a); this.area += FIELD_RES * FIELD_RES;
         this.edge(a, a + 1); this.edge(a + 1, d + 1); this.edge(d + 1, d); this.edge(d, a);
     }
 
     add(p: V[]) {
+        this.pieces.push(p);
+        for (let k = 0, j = p.length - 1; k < p.length; j = k++) this.area += (p[j]![0] * p[k]![1] - p[k]![0] * p[j]![1]) / 2;
         let first = -1, last = -1, two = -1, three = false;
         // less than three different vertices: nothing
         const ids: number[] = [];
@@ -109,8 +117,21 @@ class Outline {
         for (let k = 0; k < ids.length; k++) this.edge(ids[k]!, ids[k + 1 < ids.length ? k + 1 : 0]!);
     }
 
-    /** What is left, as triangles. */
+    /** What is left, as triangles. Where the outline can't be cut in triangles (it touches itself,
+     *  in a few places in the town), the pieces' own. */
     triangles(emit: (a: XZ, b: XZ, c: XZ) => void) {
+        const out: XZ[] = [];
+        let area = 0;
+        this.cut((a, b, c) => { out.push(a, b, c); area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2; });
+        if (Math.abs(area - this.area) < 0.02) { for (let k = 0; k < out.length; k += 3) emit(out[k]!, out[k + 1]!, out[k + 2]!); return; }
+        for (const id of this.squares) {
+            const at = (v: number): XZ => [this.x(v), this.z(v)], a = at(id), c = at(id + this.s + 1);
+            emit(a, at(id + 1), c); emit(a, c, at(id + this.s));
+        }
+        for (const p of this.pieces) for (let k = 1; k + 1 < p.length; k++) emit([p[0]![0], p[0]![1]], [p[k]![0], p[k]![1]], [p[k + 1]![0], p[k + 1]![1]]);
+    }
+
+    private cut(emit: (a: XZ, b: XZ, c: XZ) => void) {
         const { out, outs } = this;
         const loops: XZ[][] = [], holes: XZ[][] = [];
         for (const from of this.used) while (outs[from]!) {
@@ -124,7 +145,8 @@ class Outline {
             }
             const loop: XZ[] = [];
             for (let k = 0, n = all.length; k < n; k++) {
-                const a = all[k ? k - 1 : n - 1]!, p = all[k]!, b = all[k + 1 < n ? k + 1 : 0]!;
+                // from the last one kept: of two in a corner, nearly the same, one stays
+                const a = loop[loop.length - 1] ?? all[n - 1]!, p = all[k]!, b = all[k + 1 < n ? k + 1 : 0]!;
                 const dx = b[0] - a[0], dz = b[1] - a[1], ax = p[0] - a[0], az = p[1] - a[1], cross = ax * dz - az * dx, l2 = dx * dx + dz * dz;
                 // on the way from the one to the other
                 if (l2 < 1e-12 || cross * cross > STRAIGHT * STRAIGHT * l2 || ax * (b[0] - p[0]) + az * (b[1] - p[1]) < 0) loop.push(p);
@@ -215,6 +237,8 @@ export function mergedTriangles(f: Field, o: MergeOptions, tri: (a: XZ, b: XZ, c
             };
             if (!rim || least >= -rim) halves(0, p);
             else if (most < -rim) halves(2, p);
+            // deep at two opposite corners only: the two sides would lap over each other
+            else if (p.filter((v, k) => v[2] < -rim !== p[(k + 1) % p.length]![2] < -rim).length > 2) halves(0, p);
             else {
                 halves(0, clip(p, (v) => -rim - v[2]));
                 halves(2, clip(p, (v) => v[2] + rim));

@@ -54,10 +54,29 @@ describe('mergedTriangles', () => {
         const f = town();
         for (const { p } of merged(f, { rim: 1, whole: -1 })) {
             const at = p.map(([x, z]) => -f.at(x, z));
-            if (Math.min(...at) < 0.9) expect(Math.max(...at)).toBeLessThan(1.15);
+            if (Math.min(...at) < 0.9) expect(Math.max(...at)).toBeLessThan(1.25);
         }
     });
     it('leaves the pieces small where the ground bends', () => {
         expect(merged(town(), { bends: () => true }).length).toBeGreaterThan(merged(town()).length * 1.5);
+    });
+    it('covers any ground once: no holes, nothing twice, down to its corners', () => {
+        // circles and bands all over, meeting every way; and a corner with two vertices a hair apart
+        for (let q = 0; q < 8; q++) {
+            const f = new Field(0, 0, 50, () => q % 2 === 0, 3);
+            for (let k = 0; k < 9; k++) {
+                const x = (k * 17.3 + q * 5.1) % 50, z = (k * 11.7 + q * 8.3) % 50;
+                if (k % 2) f.stampPolygon([[x, z], [x + 9.4, z + 0.0005], [x + 9.4004, z + 0.0009], [x + 8, z + 7.3], [x - 1, z + 6]], undefined, k);
+                else f.stampBand([[x, z], [x + 8, z + 5], [x + 3, z + 14]], -1.6, 1.6, k, 'round', 'round');
+            }
+            let small = 0;
+            polygonise(f, 5, ({ pts }) => { small += area(pts); }, -1);
+            const ts = merged(f, { rim: 1, whole: -1 });
+            expect(Math.abs(ts.reduce((s, t) => s + area(t.p), 0) - small), `${q}`).toBeLessThan(0.1);
+            for (let k = 0; k < 120; k++) {
+                const x = 0.03 + (k * 7.13) % 49.9, z = 0.07 + (k * 3.37) % 49.9, v = f.at(x, z);
+                if (Math.abs(x % 5 - z % 5) > 0.01 && Math.abs(v) > 0.25) expect(covers(ts, x, z), `${q}: ${x}, ${z}: ${v}`).toBe(v < 0 ? 1 : 0);
+            }
+        }
     });
 });
