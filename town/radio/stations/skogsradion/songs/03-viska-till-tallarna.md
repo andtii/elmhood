@@ -48,8 +48,8 @@ här finns ingen brådska, ingen dans
 här är det ingen som ska vänta
 
 [Pre-Chorus]
-Och långt bort går ett tåg
-som ett minne genom skog
+Och långt bort ropar en trana
+som ett minne över mossen
 
 [Chorus]
 Viska till tallarna

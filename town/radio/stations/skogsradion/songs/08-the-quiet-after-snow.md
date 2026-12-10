@@ -29,7 +29,7 @@ nordic folk ambient, soft breathy female vocal, felt piano, fingerpicked guitar,
 [Verse 1]
 The pines are bending, heavy and white
 The lake lies sleeping under the ice
-I left the station, the last train gone
+I closed the door, the fire low
 And walked the old road, the long way home
 
 [Chorus]
