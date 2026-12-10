@@ -34,6 +34,9 @@
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.ambience()     the town's sounds: whether audio runs, the master gain now and the one it
 //                            glides to, the layers playing, moving things heard (cars, buses, trains), bird songs and other one-shots so far
+//   __elmhood.places(t?)    the shop fronts drawn near the player, open or not, and the time of the week
+//                            they go by ({ day: 0 = Monday, min }); t: go by that time from now on
+//                            (null: the town's again)
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -55,6 +58,8 @@ import { environment } from './sky/environment.ts';
 import { folk, folkDrawn, state as folkState } from './townsfolk/state.ts';
 import { radioPlayer } from './radio/Radio.tsx';
 import { ambienceProbe } from './ambience/Ambience.tsx';
+import { pretend, placeTime } from './places/store.ts';
+import { shopProbe } from './places/Shops.tsx';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -114,6 +119,10 @@ export function installProbe() {
         ground: (x: number, z: number) => heightAt(x, z),
         hud: () => hudBoxes(),
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
+        places: (t?: { day: number; min: number } | null) => {
+            if (t !== undefined) pretend.time = t;
+            return { time: { ...placeTime() }, near: shopProbe.near.map((p) => ({ ...p })) };
+        },
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
         radio: () => {
             const p = radioPlayer.current();

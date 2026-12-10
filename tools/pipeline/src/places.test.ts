@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseHours, type TownPlace } from '@elmhood/protocol';
-import { buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
+import { spreadDoors, buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
 import { PLACES_FILE, TILES } from './paths.ts';
 import { pointInRing, type XZ } from './osm.ts';
 
@@ -43,6 +43,20 @@ test('the door: on the street side, near the point, facing out, whichever way th
   // never through a wall shared with the neighbour
   const next = box('n', 0, 10);
   assert.notEqual(doorOf(node({}, 4, 9), a, [a, next], [street], [])!.nz, 1);
+});
+
+test('doors close together on a wall are moved apart, and stay on it', () => {
+  const a = box('a', 0, 0), at = (id: string, x: number): TownPlace => ({ id, name: id, kind: 'shop', type: 'clothes', x, z: 8, tile: '+0_+0', b: 'a', hours: 'off', door: { x, z: 10, nx: 0, nz: 1 } });
+  const two = [at('p', 10), at('q', 11)], lone = { ...at('r', 3), door: { x: 20, z: 5, nx: 1, nz: 0 } };
+  spreadDoors([...two, lone], [a]);
+  assert.ok(Math.abs(two[1].door!.x - two[0].door!.x - 3.4) < 0.1, JSON.stringify(two.map((p) => p.door)));
+  assert.deepEqual(two.map((p) => p.door!.z), [10, 10]);
+  assert.equal(lone.door.x, 20);
+  // more of them than the wall has room for: evenly along it
+  const many = Array.from({ length: 10 }, (_, i) => at(`m${i}`, 19));
+  spreadDoors(many, [a]);
+  for (const p of many) assert.ok(p.door!.x > 0.5 && p.door!.x < 19.5);
+  for (let i = 1; i < 10; i++) assert.ok(Math.abs(many[i].door!.x - many[i - 1].door!.x) > 1.5);
 });
 
 test('a place gets its hours, its address and its tile', () => {

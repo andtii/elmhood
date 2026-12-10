@@ -117,6 +117,43 @@ export function doorOf(s: PlaceSource, b: PlaceBuilding, buildings: PlaceBuildin
   return best;
 }
 
+/** Doors nearer each other than this on one wall are moved apart, so every shop has a front of its own. */
+const APART = 3.4;
+
+/** Moves doors along their walls until the ones on a wall are APART from each other (as far as the wall goes). */
+export function spreadDoors(places: TownPlace[], buildings: PlaceBuilding[]): void {
+  const walls = new Map<string, { a: XZ; u: XZ; len: number; on: { p: TownPlace; d: number }[] }>();
+  const byId = new Map(buildings.map((b) => [b.id, b]));
+  for (const p of places) {
+    const ring = p.b && p.door && !p.level ? byId.get(p.b)?.footprint : undefined;
+    if (!ring) continue;
+    const at: XZ = [p.door!.x, p.door!.z];
+    let i = 0;
+    for (let k = 1; k < ring.length; k++) if (onSegment(at, ring[k], ring[(k + 1) % ring.length]).d < onSegment(at, ring[i], ring[(i + 1) % ring.length]).d) i = k;
+    const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const key = `${p.b}:${i}`, u: XZ = [(c[0] - a[0]) / len, (c[1] - a[1]) / len];
+    if (!walls.has(key)) walls.set(key, { a, u, len, on: [] });
+    walls.get(key)!.on.push({ p, d: (at[0] - a[0]) * u[0] + (at[1] - a[1]) * u[1] });
+  }
+  for (const { a, u, len, on } of walls.values()) {
+    if (on.length < 2) continue;
+    on.sort((x, y) => x.d - y.d || (x.p.id < y.p.id ? -1 : 1));
+    const end = Math.min(APART / 2, len / (2 * on.length)), gap = Math.min(APART, (len - 2 * end) / (on.length - 1));
+    const before = on.map((o) => o.d);
+    for (let round = 0; round < 500; round++) {
+      for (let i = 1; i < on.length; i++) {
+        const short = gap - (on[i].d - on[i - 1].d);
+        if (short > 0) { on[i].d += short / 2; on[i - 1].d -= short / 2; }
+      }
+      for (const o of on) o.d = Math.max(end, Math.min(len - end, o.d));
+    }
+    on.forEach((o, i) => {
+      if (Math.abs(o.d - before[i]) < 0.05) return;
+      o.p.door = { ...o.p.door!, x: r2(a[0] + u[0] * o.d), z: r2(a[1] + u[1] * o.d) };
+    });
+  }
+}
+
 export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], streets: Street[], entrances: XZ[], inArea: (p: XZ) => boolean): TownPlace[] {
   const out: TownPlace[] = [];
   for (const s of sources) {
@@ -137,5 +174,6 @@ export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], 
     Object.assign(place, hoursFor(k.kind, k.type, t.opening_hours));
     out.push(place);
   }
+  spreadDoors(out, buildings);
   return out.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
 }

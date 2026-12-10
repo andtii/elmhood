@@ -34,6 +34,8 @@
 //  13. folk      (after players) the townsfolk at a fixed hour: some near the square, the same people
 //                at the same places on both pages, and nobody inside a building. They are off
 //                (?townsfolk=off) during every other step, so nobody walks into a run
+//      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
+//                noon, closed that night and on Sunday
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
@@ -178,6 +180,7 @@ type Probe = {
     events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
     radio(): { station: string; blocked: boolean; loaded: boolean; src: string | null; at: number | null; started: boolean; pos: number | null; t: number };
     tune(id: string): void;
+    places(t?: { day: number; min: number } | null): { time: { day: number; min: number }; near: { id: string; name: string; open: boolean }[] };
     ambience(): { running: boolean; volume: number; target: number; layers: string[]; shots: number };
     folk(t?: number): [string, number, number][];
     folkDrawn(): [string, number, number][];
@@ -748,6 +751,30 @@ async function checkFolk(a: P, b: P) {
     }
 }
 
+/** The shop fronts: A goes to Systembolaget, and it is open on a Wednesday at noon, closed that
+ *  night and on Sunday (the places go by the time of the week the check gives them). */
+async function checkPlaces(a: P) {
+    const name = 'Systembolaget';
+    try {
+        const { places } = JSON.parse(readFileSync(join(ROOT, 'town/places.gen.json'), 'utf8')) as { places: { name: string; door?: { x: number; z: number; nx: number; nz: number } }[] };
+        const d = places.find((p) => p.name === name)!.door!;
+        await place(a, [d.x + 5 * d.nx, d.z + 5 * d.nz], Math.atan2(d.nx, d.nz));
+        const at = (day: number, hour: number) => until(`${name}'s front to be drawn`, 30000, async () => {
+            const r = await probe(a, (e, t) => e.places(t as { day: number; min: number }), { day, min: hour * 60 });
+            // the front follows within half a second: look again after a moment
+            await sleep(1500);
+            const s = await probe(a, (e) => e.places());
+            return s.time.day === r.time.day && s.near.find((p) => p.name === name);
+        });
+        const noon = await at(2, 12), night = await at(2, 23), sunday = await at(6, 12);
+        const n = (await probe(a, (e) => e.places(null))).near.length;
+        report('places', noon.open && !night.open && !sunday.open,
+            `${n} shop fronts drawn near ${name}: it is ${[noon, night, sunday].map((p) => (p.open ? 'open' : 'closed')).join(' / ')} on Wednesday at noon / at 23 / on Sunday at noon (must be open / closed / closed)`);
+    } catch (e) {
+        report('places', false, (e as Error).message);
+    }
+}
+
 /** The radio: A and B tune in to the same station and play the same file from the same server
  *  time (the schedule is computed in each page from the manifest and the server clock); a key
  *  press is the gesture that lets the page's audio start. Then both turn it off. */
@@ -950,6 +977,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkAmbience(a);
     }
+    if (want('places')) await checkPlaces(a);
     if (want('events')) await checkEvents(a);
     await finish(0);
 } catch (e) {
