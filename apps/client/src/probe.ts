@@ -27,6 +27,7 @@
 //   __elmhood.radio()        the radio: station, sound held back, manifest loaded, the file playing
 //                            (src, its start in server ms), whether it was started on the speakers, where
 //                            they are in it (s), server time
+//   __elmhood.environment()  the time of day, daylight and weather the town shows (sky/environment.ts)
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
@@ -45,6 +46,7 @@ import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
 import { radio, tune } from './radio/store.ts';
+import { environment } from './sky/environment.ts';
 import { radioPlayer } from './radio/Radio.tsx';
 import type { CarPose } from '@elmhood/traffic';
 
@@ -110,6 +112,7 @@ export function installProbe() {
             const p = radioPlayer.current();
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };
         },
+        environment: () => ({ ...environment }),
         tune: (id: string) => tune(id),
     };
 }

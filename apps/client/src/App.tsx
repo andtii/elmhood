@@ -8,6 +8,7 @@ import { connect, takeOver } from './net/net.ts';
 import { fetchJoin } from './net/join.ts';
 import { savedLook } from './kuller/look.ts';
 import { encodeLook } from './kuller/lookCode.ts';
+import { EnvironmentTick } from './sky/Environment.tsx';
 import { Sky } from './world/Sky.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
@@ -150,6 +151,7 @@ export const App = component((ctx) => {
         {hud.joined && creator.first ? <Creator /> : hud.joined ? (
             <>
                 <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
+                    <EnvironmentTick />
                     <Sky />
                     {/* paused: physics/loop.ts steps the world in a fixed order (docs/design/physics.md) */}
                     <Physics gravity={[0, -9.81, 0]} paused>

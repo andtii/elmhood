@@ -1,22 +1,54 @@
-// `GET /weather`: Älmhult's weather for the radio's DJs (docs/design/radio.md, "Live talk"), from
-// SMHI's open point forecast (snow1g, CC BY 4.0, no key). Answered on elmhood.com by the Worker's
+// `GET /weather`: Älmhult's weather, for the sky, the ground and the radio's DJs
+// (docs/design/radio.md, "Live talk"), from SMHI's open data (CC BY 4.0, no key): the point
+// forecast (snow1g) and, for the snow on the ground, the snow depth measured every morning at the
+// nearest station that does (Pjätteryd, 10 km away). Answered on elmhood.com by the Worker's
 // Durable Object (no game server container needed) and in dev by a Vite middleware, with this cache:
-// one request to SMHI for everyone at most every 30 minutes, and only while someone asks.
-// Failures wait 1 minute, doubling to an hour; the last good forecast is kept 6 hours. The reply is
-// always 200: with no forecast it has no rows, and the DJ says the time only.
+// one request to SMHI for everyone at most every 30 minutes (the snow depth every 3 hours), and only
+// while someone asks. Failures wait 1 minute, doubling to an hour; the last good forecast is kept
+// 6 hours. The reply is always 200: with no forecast it has no rows, and the DJ says the time only.
 
 export const WEATHER_PATH = '/weather';
 export const SMHI_URL = 'https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/14.137/lat/56.551/data.json';
+/** Snow depth (parameter 8, metres, once a day at 06 UTC) at Pjätteryd. */
+export const SNOW_URL = 'https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/8/station/64380/period/latest-months/data.json';
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const FRESH = 30 * MIN, KEEP = 6 * HOUR, FIRST_WAIT = MIN, MAX_WAIT = HOUR;
+/** Hours already gone that are kept: the ground is wet or white from what fell in them. */
+const BACK = 24 * HOUR, SNOW_FRESH = 3 * HOUR, SNOW_KEEP = 3 * 24 * HOUR;
 
-export type ForecastRow = { time: string; data: { air_temperature: number; symbol_code: number; wind_speed: number } };
+export type ForecastData = {
+    /** °C */
+    air_temperature: number;
+    /** 1..27 (Wsymb2) */
+    symbol_code: number;
+    /** m/s */
+    wind_speed: number;
+    /** degrees, where the wind comes from */
+    wind_from_direction?: number;
+    /** octas, 0..8 */
+    cloud_area_fraction?: number;
+    /** mm in the hour up to the row's time */
+    precipitation_amount_mean?: number;
+    /** percent of it that is snow or ice; -9 when none falls */
+    precipitation_frozen_part?: number;
+    /** km */
+    visibility_in_air?: number;
+    /** percent */
+    relative_humidity?: number;
+};
+export type ForecastRow = { time: string; data: ForecastData };
+/** The snow on the ground when it was last measured: depth in metres, at this epoch ms. */
+export type SnowDepth = { depth: number; at: number };
+export type WeatherReply = { timeSeries: ForecastRow[]; snow?: SnowDepth | null; source?: string };
 type SmhiRow = { time?: string; data?: Record<string, unknown> };
 
+const EXTRA = ['wind_from_direction', 'cloud_area_fraction', 'precipitation_amount_mean', 'precipitation_frozen_part',
+    'visibility_in_air', 'relative_humidity'] as const;
+
 /**
- * SMHI's rows from 3 h before `now` to 12 h after, with only what the radio uses, in SMHI's own
- * shape (so `weatherAt` in radioTalk.ts reads both).
+ * SMHI's rows from 24 h before `now` (as far as they go) to 12 h after, with only what the game
+ * uses, in SMHI's own shape (so `weatherAt` in radioTalk.ts reads both).
  */
 export function trimForecast(smhi: unknown, now: number, ahead = 12 * HOUR): { timeSeries: ForecastRow[] } {
     const rows = (smhi as { timeSeries?: SmhiRow[] })?.timeSeries;
@@ -24,17 +56,34 @@ export function trimForecast(smhi: unknown, now: number, ahead = 12 * HOUR): { t
     if (!Array.isArray(rows)) return { timeSeries: out };
     for (const r of rows) {
         const t = Date.parse(r?.time ?? ''), d = r?.data ?? {};
-        if (!Number.isFinite(t) || t < now - 3 * HOUR || t > now + ahead) continue;
+        if (!Number.isFinite(t) || t < now - BACK || t > now + ahead) continue;
         const temp = d.air_temperature, sym = d.symbol_code, wind = d.wind_speed;
         if (typeof temp !== 'number' || typeof sym !== 'number') continue;
-        out.push({ time: new Date(t).toISOString(), data: { air_temperature: temp, symbol_code: sym, wind_speed: typeof wind === 'number' ? wind : 0 } });
+        const data: ForecastData = { air_temperature: temp, symbol_code: sym, wind_speed: typeof wind === 'number' ? wind : 0 };
+        for (const k of EXTRA) { const v = d[k]; if (typeof v === 'number') data[k] = v; }
+        out.push({ time: new Date(t).toISOString(), data });
     }
     return { timeSeries: out };
+}
+
+/** The newest value in SMHI's snow depth reply, or null (none, or older than three days). */
+export function lastSnow(smhi: unknown, now: number): SnowDepth | null {
+    const vals = (smhi as { value?: { date?: number; value?: string }[] })?.value;
+    if (!Array.isArray(vals)) return null;
+    let best: SnowDepth | null = null;
+    for (const v of vals) {
+        const at = v?.date, depth = Number.parseFloat(v?.value ?? '');
+        if (typeof at !== 'number' || !Number.isFinite(depth) || depth < 0 || at > now || at < now - SNOW_KEEP) continue;
+        if (!best || at > best.at) best = { depth, at };
+    }
+    return best;
 }
 
 /** The forecast for everyone: fetched on demand, cached, backed off. */
 export class WeatherCache {
     private rows: ForecastRow[] = [];
+    private snow: SnowDepth | null = null;
+    private snowNext = 0;
     private got = -Infinity;
     private next = 0;
     private wait = FIRST_WAIT;
@@ -44,20 +93,31 @@ export class WeatherCache {
     private readonly clock: () => number;
     private readonly url: string;
 
-    constructor(get: (url: string) => Promise<Response> = (u) => fetch(u, { headers: { accept: 'application/json' } }), clock: () => number = Date.now, url = SMHI_URL) {
+    constructor(get: (url: string) => Promise<Response> = (u) => fetch(u, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) }), clock: () => number = Date.now, url = SMHI_URL) {
         this.get = get;
         this.clock = clock;
         this.url = url;
     }
 
+    private async refreshSnow(now: number) {
+        if (now < this.snowNext) return;
+        this.snowNext = now + SNOW_FRESH;
+        try {
+            const res = await this.get(SNOW_URL);
+            if (res.ok) this.snow = lastSnow(await res.json(), now) ?? this.snow;
+        } catch { /* the last one stays; tried again in three hours */ }
+    }
+
     private async refresh(now: number) {
+        const snow = this.refreshSnow(now);
         try {
             const res = await this.get(this.url);
             if (!res.ok) throw new Error(`SMHI ${res.status}`);
             // keep a day ahead, so a forecast kept for hours still covers the next 12
             const rows = trimForecast(await res.json(), now, 24 * HOUR).timeSeries;
             if (!rows.length) throw new Error('SMHI: no rows');
-            this.rows = rows;
+            // SMHI's reply starts at this hour: the hours before it are the ones we already had
+            this.rows = [...this.rows.filter((r) => r.time < rows[0].time), ...rows];
             this.got = now;
             this.next = now + FRESH;
             this.wait = FIRST_WAIT;
@@ -65,6 +125,7 @@ export class WeatherCache {
             this.next = now + this.wait;
             this.wait = Math.min(MAX_WAIT, this.wait * 2);
         }
+        await snow;
     }
 
     async reply(): Promise<Response> {
@@ -74,7 +135,10 @@ export class WeatherCache {
             await this.pending;
         }
         const rows = now - this.got <= KEEP ? trimForecast({ timeSeries: this.rows }, now).timeSeries : [];
-        return new Response(JSON.stringify({ timeSeries: rows, source: 'SMHI (CC BY 4.0)' }), {
+        if (now - this.got > KEEP) this.rows = [];
+        const snow = this.snow && now - this.snow.at <= SNOW_KEEP ? this.snow : null;
+        const body: WeatherReply = { timeSeries: rows, snow, source: 'SMHI (CC BY 4.0)' };
+        return new Response(JSON.stringify(body), {
             headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300' },
         });
     }

@@ -1,14 +1,15 @@
 // The radio's state (docs/design/radio.md): the station you listen to and its volume, kept in
 // localStorage (`elmhood:radio`), the manifest (/radio/manifest.json, fetched the first time the
-// radio is used) and the weather the DJs talk about (/weather, polled only while the radio plays).
+// radio is used). The weather the DJs talk about is the client's shared forecast (sky/environment.ts).
 // What each station plays comes from the shared schedule (@elmhood/protocol radio.ts) and the server
 // clock, so everyone tuned to a station hears the same thing.
 import { signal } from 'sigx';
 import {
-    hourPlan, plays, weatherAt, RADIO_MANIFEST, WEATHER_PATH,
+    hourPlan, plays, weatherAt, RADIO_MANIFEST,
     type RadioItem, type RadioManifest, type RadioPlay, type RadioStation, type Weather,
 } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
+import { forecast } from '../sky/environment.ts';
 
 const KEY = 'elmhood:radio';
 const HOUR = 3_600_000;
@@ -36,7 +37,6 @@ export const radio = signal({
     banner: 0,
     /** bumped every second while the radio or its panel is on, for the HUD */
     tick: 0,
-    weather: 0,
 });
 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ station: radio.station, volume: radio.volume })); } catch { /* private mode */ } };
@@ -59,7 +59,7 @@ export function tune(id: string) {
     if (id === radio.station) return;
     radio.station = id;
     save();
-    if (id) { radio.banner++; void loadManifest(); pollWeather(); }
+    if (id) { radio.banner++; void loadManifest(); }
 }
 
 export function setVolume(v: number) {
@@ -77,20 +77,8 @@ export async function nextStation() {
 
 // ---------- the weather ----------
 
-let forecast: unknown = null;
-let weatherTimer = 0;
-function pollWeather() {
-    if (weatherTimer) return;
-    const get = () => {
-        if (!radio.station || document.hidden) return;
-        fetch(WEATHER_PATH).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) { forecast = j; radio.weather++; } }).catch(() => {});
-    };
-    get();
-    weatherTimer = window.setInterval(get, 15 * 60_000);
-}
 /** The weather at a moment, from SMHI via /weather: null without a forecast (the DJ says the time only). */
-export const weatherNow = (at: number): Weather | null => (forecast ? weatherAt(forecast, at) : null);
-if (radio.station) pollWeather();
+export const weatherNow = (at: number): Weather | null => { const f = forecast(); return f ? weatherAt(f, at) : null; };
 
 // ---------- the schedule ----------
 
