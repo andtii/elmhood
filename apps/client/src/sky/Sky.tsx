@@ -153,7 +153,10 @@ export const Sky = component((ctx) => {
         s.target.updateMatrixWorld();
     });
 
-    ctx.onUnmounted(() => { env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); gl.shadowMap.autoUpdate = true; });
+    // the graphics card was taken and given back: what was baked is gone
+    gl.domElement.addEventListener('webglcontextrestored', bake);
+
+    ctx.onUnmounted(() => { gl.domElement.removeEventListener('webglcontextrestored', bake); env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); gl.shadowMap.autoUpdate = true; });
 
     return () => (
         <>

@@ -40,12 +40,14 @@ export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData
 export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], streets?: StreetData): { objs: TileObjects; steps: (() => void)[] } {
     const root = new Group();
     root.name = `tile ${t.id}`;
-    const colliders = [...work.colliders];
+    const colliders = work.colliders;
     const disposables: { dispose(): void }[] = [];
-    const { gardens } = work;
+    const { gardens, mass } = work;
+    work.mass = null;
     const mesh = (p: Packed | null, material: Material, name: string, shadow: boolean) => {
         if (!p) return;
         const g = unpack(p), m = new Mesh(g, material);
+        p.attributes = {}; p.index = null;   // (the geometry's now, to let go of: letGo.ts)
         m.name = name;
         m.receiveShadow = true;
         m.castShadow = shadow;
@@ -82,7 +84,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
     ];
-    return { objs: { root, colliders, mass: work.mass, dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
+    return { objs: { root, colliders, mass, dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
 }
 
 /** A tile all at once, here and now. */
