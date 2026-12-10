@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import type { ForecastData, WeatherReply } from '@elmhood/protocol';
+import { daylightOf, moonAt, sunAt } from './sun.ts';
+import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
+import { falls, fogOf, weatherFrom, weatherOverride } from './weather.ts';
+
+const at = (s: string) => Date.parse(s);
+
+describe('the sun over Älmhult', () => {
+    // sunrise and sunset from the almanac (timeanddate.com's method), good to a few minutes
+    const rises = (day: string, from: number, to: number) => {
+        let prev = sunAt(at(day) + from * 60_000).elevation;
+        for (let m = from + 1; m <= to; m++) {
+            const h = sunAt(at(day) + m * 60_000).elevation;
+            if (prev < -0.27 !== h < -0.27) return m;      // its upper edge on the horizon
+            prev = h;
+        }
+        return NaN;
+    };
+    it('sets at half past three in December and at ten in June', () => {
+        // 15:33 CET on 21 December, 21:59 CEST on 21 June (UTC minutes), give or take ten minutes
+        expect(Math.abs(rises('2026-12-21T00:00Z', 12 * 60, 18 * 60) - (14 * 60 + 33))).toBeLessThan(10);
+        expect(Math.abs(rises('2026-12-21T00:00Z', 5 * 60, 10 * 60) - (7 * 60 + 30))).toBeLessThan(10);
+        expect(Math.abs(rises('2026-06-21T00:00Z', 15 * 60, 23 * 60) - (19 * 60 + 53))).toBeLessThan(10);
+    });
+    it('stands 57 degrees up in the south at midsummer noon and 10 at midwinter', () => {
+        const j = sunAt(at('2026-06-21T11:05Z')), d = sunAt(at('2026-12-21T11:02Z'));
+        expect(j.elevation).toBeCloseTo(56.9, 0);
+        expect(d.elevation).toBeCloseTo(10.1, 0);
+        expect(Math.abs(j.azimuth - 180)).toBeLessThan(3);
+        expect(sunAt(at('2026-06-21T05:00Z')).azimuth).toBeLessThan(100);      // in the east in the morning
+        expect(sunAt(at('2026-06-21T17:00Z')).azimuth).toBeGreaterThan(260);   // in the west in the evening
+    });
+    it('fades daylight through dusk', () => {
+        expect(daylightOf(-8)).toBe(0);
+        expect(daylightOf(10)).toBe(1);
+        expect(daylightOf(0)).toBeCloseTo(0.5);
+    });
+});
+
+describe('the moon', () => {
+    it('is full and new when it should be', () => {
+        expect(moonAt(at('2026-01-03T10:03Z')).lit).toBeGreaterThan(0.98);   // full moon
+        expect(moonAt(at('2026-01-18T19:52Z')).lit).toBeLessThan(0.02);      // new moon
+        expect(moonAt(at('2026-12-24T01:28Z')).lit).toBeGreaterThan(0.98);   // full moon
+    });
+});
+
+describe('the URL overrides', () => {
+    const p = (q: string) => parseOverrides(new URLSearchParams(q));
+    it('read a time, a date and a weather, and ignore anything else', () => {
+        expect(p('time=16.5&date=2026-06-21')).toMatchObject({ hour: 16.5, date: '2026-06-21' });
+        expect(p('time=16:30').hour).toBe(16.5);
+        expect(p('weather=snow').weather?.snowCover).toBe(1);
+        for (const q of ['', 'time=&date=&weather=', 'time=24', 'time=x', 'date=2026-02-30', 'date=today', 'weather=frogs', 'time=-1'])
+            expect(p(q)).toEqual({ hour: null, date: null, weather: null });
+    });
+    it('show that Swedish hour on that day, summer time or not', () => {
+        const now = at('2026-12-10T08:15Z');
+        expect(shownTime(now, p(''))).toBe(now);
+        expect(shownTime(now, p('time=16.5'))).toBe(at('2026-12-10T15:30Z'));
+        expect(shownTime(now, p('time=12&date=2026-06-21'))).toBe(at('2026-06-21T10:00Z'));
+        expect(shownTime(now, p('date=2026-12-24'))).toBe(at('2026-12-24T08:15Z'));
+    });
+});
+
+const row = (h: number, d: Partial<ForecastData> = {}) => ({ time: new Date(at('2026-12-10T00:00Z') + h * 3_600_000).toISOString(), data: { air_temperature: 2, symbol_code: 6, wind_speed: 3, cloud_area_fraction: 8, precipitation_amount_mean: 0, precipitation_frozen_part: -9, visibility_in_air: 30, ...d } });
+const hours = (n: number, d: (h: number) => Partial<ForecastData>): WeatherReply => ({ timeSeries: Array.from({ length: n }, (_, h) => row(h, d(h))) });
+const T = (h: number) => at('2026-12-10T00:00Z') + h * 3_600_000;
+
+describe('the weather', () => {
+    it('moves from hour to hour', () => {
+        const w = weatherFrom(hours(6, (h) => ({ air_temperature: h, wind_from_direction: h < 3 ? 350 : 10 })), T(2.5))!;
+        expect(w.airTemperature).toBeCloseTo(2.5);
+        expect(w.windDirection).toBeCloseTo(0);      // the short way, through north
+        expect(w).toMatchObject({ cloudCover: 1, rain: 0, snowfall: 0, wetness: 0, snowCover: 0, fog: 0 });
+        expect(weatherFrom({ timeSeries: [] }, T(1))).toBeNull();
+        expect(weatherFrom(hours(3, () => ({})), T(30))).toBeNull();
+    });
+    it('rains, and the ground stays wet for a while after', () => {
+        // the rain falls in the hour up to 03:00
+        const r = hours(12, (h) => (h === 3 ? { precipitation_amount_mean: 1.2, precipitation_frozen_part: 0, symbol_code: 19 } : {}));
+        const rain = weatherFrom(r, T(2.5))!, after = weatherFrom(r, T(3.3))!, later = weatherFrom(r, T(11))!;
+        expect(rain.rain).toBeGreaterThan(0.4);
+        expect(rain.snowfall).toBe(0);
+        expect(after.rain).toBe(0);
+        expect(after.wetness).toBeGreaterThan(0.5);
+        expect(later.wetness).toBeLessThan(0.1);
+    });
+    it('snows when it is cold, and the snow stays until it melts', () => {
+        const r = hours(12, (h) => ({ air_temperature: -4, ...(h >= 2 && h < 8 ? { precipitation_amount_mean: 0.8, precipitation_frozen_part: 100, symbol_code: 26 } : {}) }));
+        expect(weatherFrom(r, T(1.5))!).toMatchObject({ rain: 0, wetness: 0 });
+        expect(weatherFrom(r, T(5))!.snowfall).toBeGreaterThan(0.4);
+        expect(weatherFrom(r, T(11))!.snowCover).toBe(1);
+        const warm = hours(24, () => ({ air_temperature: 6 }));
+        warm.snow = { depth: 0.04, at: T(-1) };
+        expect(weatherFrom(warm, T(0.1))!.snowCover).toBe(1);
+        expect(weatherFrom(warm, T(20))!.snowCover).toBe(0);
+    });
+    it('is foggy when you cannot see', () => {
+        expect(fogOf(0.1)).toBe(1);
+        expect(fogOf(20)).toBe(0);
+        expect(weatherFrom(hours(3, () => ({ visibility_in_air: 0.2 })), T(1))!.fog).toBeGreaterThan(0.8);
+    });
+    it('knows rain from snow by the row, the symbol or the temperature', () => {
+        expect(falls(row(0, { precipitation_amount_mean: 1, precipitation_frozen_part: 50 }).data)).toEqual({ mm: 1, frozen: 0.5 });
+        expect(falls(row(0, { symbol_code: 16 }).data)).toEqual({ mm: 0.1, frozen: 1 });
+        expect(falls(row(0, { precipitation_amount_mean: 0.5, air_temperature: -3 }).data)).toEqual({ mm: 0.5, frozen: 1 });
+        expect(falls(row(0).data)).toEqual({ mm: 0, frozen: 0 });
+    });
+});
+
+describe('the environment', () => {
+    it('has the hour, the date and the daylight of the moment', () => {
+        updateEnvironment(0.016, at('2026-12-10T15:30Z'));
+        expect(environment).toMatchObject({ now: at('2026-12-10T15:30Z'), hour: 16.5, date: '2026-12-10', weekday: 4, daylight: 0 });
+        expect(environment.sunElevation).toBeLessThan(-6);
+        updateEnvironment(0.016, at('2026-06-20T22:30Z'));
+        expect(environment).toMatchObject({ hour: 0.5, date: '2026-06-21', weekday: 7 });
+        for (const v of Object.values(environment)) expect(v).not.toBeNaN();
+        for (const k of Object.keys(weatherOverride('snow')!)) expect(environment).toHaveProperty(k);
+    });
+});

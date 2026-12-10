@@ -517,3 +517,18 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 - After changing anything in `town/radio/` that is voiced (a song's title or artist too): `pnpm radio say --station <id>` (needs `ELEVENLABS_API_KEY`; costs characters, asks above 1 500), then `pnpm radio manifest`, and commit the clips, their `index.json` and the manifest. `pnpm test` fails when the manifest and the clips disagree.
 - No holidays or celebrations of any kind (Christmas, New Year, midsummer, …) in songs, talk or ads: the owner's choice.
 - Dev: `?probe=1` adds `__elmhood.radio()` and `__elmhood.tune(id)`. The browser check's `radio` step uses them (section 17).
+
+## 24. Sky, light and weather (core area `sky`)
+
+| What | Where |
+|---|---|
+| `environment`: the hour, date, daylight and weather it is in Älmhult now, for every part of the client (sky, sounds, people, shops) | `apps/client/src/sky/environment.ts`, updated once a frame by `<EnvironmentTick>` (`Environment.tsx`), first in the canvas |
+| Where the sun and the moon stand (pure, tested) | `apps/client/src/sky/sun.ts` |
+| How hard it rains or snows, how wet or white the ground is, from SMHI's hours (pure, tested) | `apps/client/src/sky/weather.ts` |
+| `GET /weather`: SMHI's forecast, the hours gone, the measured snow depth | `packages/protocol/src/weather.ts` |
+
+- **One clock, one weather poller.** `environment` is a plain object: read its fields each tick, never write them, never poll `/weather` yourself (`forecast()` has SMHI's rows). Its `now` is the real shared clock; its `hour`, `date` and `weekday` are Swedish.
+- Everyone sees the same weather: it comes from the shared forecast and the server clock, and eases from one state to the next over about 20 s. Without a forecast it is a fair day.
+- Dev, in any build: `?time=16.5` (or `16:30`; stands still), `?date=2026-06-21`, `?weather=clear|cloudy|rain|snow|winter|fog` (`winter`: a white town under a clear sky). `__elmhood.environment()` (`?probe=1`) reads it all.
+- The weather here is the hour's, interpolated; what fell in the hours gone is kept by `/weather`'s cache (24 h), so the ground is wet after rain. The snow on the ground starts from the depth SMHI measured that morning at Pjätteryd, then follows the forecast.
+- No celebrations: only light, weather and season.
