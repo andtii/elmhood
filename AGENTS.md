@@ -209,7 +209,8 @@ trunk colliders and the animals agree on every client. The client loads every ti
 |---|---|
 | `pnpm dev` | Client dev server (Vite), on this checkout's port; proxies the game server paths to its `pnpm server` |
 | `pnpm server` | Velt multiplayer server, on this checkout's port |
-| `pnpm fetch` | Download raw OSM and terrain data (to `data/raw/`, git-ignored) |
+| `pnpm run fetch [osm] [places] [dem]` | Download raw OSM and terrain data (to `data/raw/`, git-ignored). With `run`: plain `pnpm fetch` is pnpm's own command |
+| `pnpm build-places` | Regenerate `town/places.gen.json` (section 25) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
 | `pnpm test` | All tests (workspace packages plus `tools/scripts/*.test.ts`) |
 | `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
@@ -532,3 +533,15 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 - Dev, in any build: `?time=16.5` (or `16:30`; stands still), `?date=2026-06-21`, `?weather=clear|cloudy|rain|snow|winter|fog` (`winter`: a white town under a clear sky). `__elmhood.environment()` (`?probe=1`) reads it all.
 - The weather here is the hour's, interpolated; what fell in the hours gone is kept by `/weather`'s cache (24 h), so the ground is wet after rain. The snow on the ground starts from the depth SMHI measured that morning at Pjätteryd, then follows the forecast.
 - No celebrations: only light, weather and season.
+
+## 25. Places and opening hours (core area `places`)
+
+| What | Where |
+|---|---|
+| The town's shops, cafés, restaurants, library, schools, churches, sports halls and offices: `town/places.gen.json` | `tools/pipeline/src/places.ts` (pure, tested), `build-places.ts`; left-out ones in `places-fixes.ts` |
+| Reading opening hours: `townTime(ms)`, `isOpen(place, time)`, `openState`, `hoursText` ("Öppet till 18"), `placeWord` ("Frisör"), usual hours per kind (pure, tested) | `packages/protocol/src/places.ts` |
+
+- The places are OpenStreetMap's (© OpenStreetMap contributors, ODbL). To refresh them: `pnpm run fetch places`, `pnpm build-places`, commit `town/places.gen.json`. It reads the committed tiles and roads, so it never changes a tile.
+- One place per line: `id` (OSM), `name`, `kind` (`PlaceKind`), `type` (OSM's word), `x`/`z`, `tile`, `b` (the building it sits in), `door` (a point on that building's wall and the unit normal out of it: stand at `x + 1.2 nx, z + 1.2 nz`), `level`, `address`, `hours` (OSM syntax) and `guessed` (OSM has no hours: the usual ones for its kind).
+- A door is where OSM maps an entrance, else the wall nearest the place's point and a street, never a wall against another building. To move one, map the entrance in OSM.
+- Only ordinary weeks: public holidays in `opening_hours` (`PH`) are ignored, and nothing shows holiday hours.

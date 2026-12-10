@@ -1,0 +1,141 @@
+// The town's places: which OSM objects are one, what kind, which building each sits in and where
+// its door is. Pure; build-places.ts reads the files and writes town/places.gen.json.
+import { hoursFor, tileId, tileOfWorld, type PlaceKind, type TownPlace } from '@elmhood/protocol';
+import { centroid, pointInRing, signedArea, type Tags, type XZ } from './osm.ts';
+import { PLACE_SKIP } from './places-fixes.ts';
+
+/** An OSM object: where it is, and its outline when it is an area. */
+export type PlaceSource = { id: string; tags: Tags; p: XZ; ring?: XZ[] };
+export type PlaceBuilding = { id: string; kind: string; footprint: XZ[]; area: number; address?: string; tile: string };
+export type Street = { pts: XZ[] };
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0; // + 0: never -0
+
+const SHOP: Record<string, PlaceKind> = {
+  supermarket: 'grocery', convenience: 'grocery', kiosk: 'grocery', bakery: 'cafe',
+  hairdresser: 'hair', beauty: 'hair', cosmetics: 'hair', massage: 'hair', travel_agency: 'office', funeral_directors: 'office',
+  car_repair: 'service', repair: 'service',
+};
+/** Not places to go to: closed down, unknown, or left out on purpose (fireworks, weapons). */
+const SHOP_SKIP = new Set(['vacant', 'yes', 'pyrotechnics', 'weapons']);
+const AMENITY: Record<string, PlaceKind> = {
+  cafe: 'cafe', ice_cream: 'cafe', restaurant: 'restaurant', pub: 'restaurant', bar: 'restaurant', fast_food: 'fastfood',
+  bank: 'bank', pharmacy: 'pharmacy', clinic: 'health', doctors: 'health', dentist: 'health', hospital: 'health', veterinary: 'health',
+  library: 'library', cinema: 'culture', theatre: 'culture', arts_centre: 'culture', community_centre: 'culture',
+  events_venue: 'culture', social_facility: 'culture', school: 'school', kindergarten: 'preschool', place_of_worship: 'church',
+  fuel: 'fuel', townhall: 'public', police: 'public', fire_station: 'public', post_office: 'public',
+  driving_school: 'service', car_rental: 'service', car_wash: 'service', vehicle_inspection: 'service', recycling: 'service',
+};
+const TOURISM: Record<string, PlaceKind> = { museum: 'museum', hotel: 'hotel', hostel: 'hotel', caravan_site: 'hotel' };
+const LEISURE: Record<string, PlaceKind> = { sports_centre: 'sport', fitness_centre: 'sport', swimming_pool: 'sport' };
+
+/** What kind of place an object's tags make it, or null. Only named ones are places. */
+export function placeKind(t: Tags): { kind: PlaceKind; type: string } | null {
+  if (!t.name) return null;
+  const s = t.shop;
+  if (t.amenity && AMENITY[t.amenity]) return { kind: AMENITY[t.amenity], type: t.amenity };
+  if (s) return SHOP_SKIP.has(s) ? null : { kind: SHOP[s] ?? 'shop', type: s };
+  if (t.tourism && TOURISM[t.tourism]) return { kind: TOURISM[t.tourism], type: t.tourism };
+  if (t.leisure && LEISURE[t.leisure]) return { kind: LEISURE[t.leisure], type: t.leisure };
+  if (t.healthcare && t.healthcare !== 'counselling') return { kind: 'health', type: t.healthcare };
+  if (t.craft) return { kind: 'service', type: t.craft };
+  if (t.office) return { kind: 'office', type: t.office };
+  return null;
+}
+
+/** Nearest point of a segment to p, and how far along it is (0..1). */
+function onSegment(p: XZ, a: XZ, b: XZ) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1;
+  const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L));
+  const x = a[0] + u * dx, z = a[1] + u * dz;
+  return { x, z, d: Math.hypot(p[0] - x, p[1] - z) };
+}
+
+function ringDistance(p: XZ, ring: XZ[]): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) best = Math.min(best, onSegment(p, ring[i], ring[(i + 1) % ring.length]).d);
+  return best;
+}
+
+/** The building a place sits in: itself, the one round its point, the largest one on its grounds,
+ *  or the nearest wall within 12 m. */
+export function buildingOf(s: PlaceSource, buildings: PlaceBuilding[]): PlaceBuilding | undefined {
+  const id = s.id.replace(/\.\d+$/, '');
+  const self = buildings.find((b) => b.id === s.id || b.id.replace(/\.\d+$/, '') === id);
+  if (self) return self;
+  if (s.ring) {
+    const inside = buildings.filter((b) => pointInRing(centroid(b.footprint), s.ring!) && b.area > 60);
+    if (inside.length) return inside.reduce((m, b) => (b.area > m.area ? b : m));
+  }
+  const near = buildings.filter((b) => Math.abs(b.footprint[0][0] - s.p[0]) + Math.abs(b.footprint[0][1] - s.p[1]) < 400);
+  const round = near.filter((b) => pointInRing(s.p, b.footprint));
+  if (round.length) return round.reduce((m, b) => (b.area < m.area ? b : m));
+  let best: PlaceBuilding | undefined, bd = 12;
+  for (const b of near) { const d = ringDistance(s.p, b.footprint); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+
+const DOOR_HALF = 0.8;
+
+/**
+ * Where a place's door is, on its building's wall: at a mapped entrance, else the wall that is
+ * nearest the place's point and a street. A wall against another building gets none.
+ */
+export function doorOf(s: PlaceSource, b: PlaceBuilding, buildings: PlaceBuilding[], streets: Street[], entrances: XZ[]): TownPlace['door'] {
+  const ring = b.footprint, sign = Math.sign(signedArea(ring));
+  const near = buildings.filter((o) => o.id !== b.id && Math.abs(o.footprint[0][0] - s.p[0]) + Math.abs(o.footprint[0][1] - s.p[1]) < 400);
+  const toStreet = (p: XZ) => {
+    let best = 60;
+    for (const st of streets) for (let i = 0; i < st.pts.length - 1; i++) {
+      const d = onSegment(p, st.pts[i], st.pts[i + 1]).d;
+      if (d < best) best = d;
+    }
+    return best;
+  };
+  // the whole building (or its grounds), not one spot in it
+  const own = s.id === b.id || (s.ring !== undefined && pointInRing(centroid(ring), s.ring));
+  let best: TownPlace['door'], bestCost = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], c = ring[(i + 1) % ring.length];
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (len < 2 * DOOR_HALF) continue;
+    const ux = (c[0] - a[0]) / len, uz = (c[1] - a[1]) / len, nx = uz * sign, nz = -ux * sign;
+    const along = (p: XZ) => Math.max(DOOR_HALF, Math.min(len - DOOR_HALF, (p[0] - a[0]) * ux + (p[1] - a[1]) * uz));
+    const tries: { u: number; cost: number }[] = entrances
+      .filter((e) => onSegment(e, a, c).d < 0.6)
+      .map((e) => ({ u: along(e), cost: -8 }));
+    tries.push({ u: own ? len / 2 : along(s.p), cost: own ? -Math.min(len, 12) * 0.2 : 0 });
+    for (const t of tries) {
+      const x = a[0] + ux * t.u, z = a[1] + uz * t.u, out: XZ = [x + nx * 1.5, z + nz * 1.5];
+      if (near.some((o) => pointInRing(out, o.footprint) && o.kind !== 'roof')) continue;
+      if (pointInRing(out, ring)) continue; // a notch in the wall
+      const cost = t.cost + toStreet([x + nx * 3, z + nz * 3]) * 0.5 + (own ? 0 : Math.hypot(x - s.p[0], z - s.p[1]));
+      if (cost < bestCost) { bestCost = cost; best = { x: r2(x), z: r2(z), nx: r3(nx), nz: r3(nz) }; }
+    }
+  }
+  return best;
+}
+
+export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], streets: Street[], entrances: XZ[], inArea: (p: XZ) => boolean): TownPlace[] {
+  const out: TownPlace[] = [];
+  for (const s of sources) {
+    const k = placeKind(s.tags);
+    if (!k || PLACE_SKIP[s.id] || !inArea(s.p)) continue;
+    const t = s.tags, b = buildingOf(s, buildings);
+    const tile = b?.tile ?? (() => { const c = tileOfWorld(s.p[0], s.p[1]); return tileId(c.tx, c.ty); })();
+    const place: TownPlace = { id: s.id, name: t.name, ...k, x: s.p[0], z: s.p[1], tile, hours: '' };
+    if (b) {
+      place.b = b.id;
+      const door = doorOf(s, b, buildings, streets, entrances);
+      if (door) place.door = door;
+    }
+    const level = parseFloat(t.level ?? '');
+    if (level > 0) place.level = level;
+    if (t['addr:street'] && t['addr:street'] !== 'undefined' && t['addr:housenumber']) place.address = `${t['addr:street']} ${t['addr:housenumber']}`;
+    else if (b?.address) place.address = b.address;
+    Object.assign(place, hoursFor(k.kind, k.type, t.opening_hours));
+    out.push(place);
+  }
+  return out.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+}
