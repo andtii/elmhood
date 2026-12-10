@@ -183,12 +183,15 @@ export function lampPost(b: Yard, x: number, z: number, angle: number) {
     return f;
 }
 
-/** A parked bicycle: wheels along u, centred at (u, v), leaning a little. */
+/** A parked bicycle: wheels along u, centred at (u, v), both on the ground, leaning a little. */
 export function bicycle(b: Yard, f: LocalFrame, u: number, v: number, col: Color, lean = 0.06) {
-    const m = b.m, R = 0.33, P = (du: number, y: number, dv = 0) => f.P(u + du, v + dv + y * lean, y);
+    const m = b.m, R = 0.33, TYRE = 0.02;
+    const ground = (du: number) => { const [x, , z] = f.P(u + du, v, 0); return b.y(x, z) - f.base; };
+    const rear = ground(-0.52), front = ground(0.52);
+    const P = (du: number, y: number, dv = 0) => f.P(u + du, v + dv + y * lean, y + rear + (front - rear) * ((du + 0.52) / 1.04));
     for (const w of [-0.52, 0.52]) for (let i = 0; i < 8; i++) {
         const t = (i / 8) * Math.PI * 2, t1 = ((i + 1) / 8) * Math.PI * 2;
-        bar(m, P(w + Math.cos(t) * R, R + Math.sin(t) * R), P(w + Math.cos(t1) * R, R + Math.sin(t1) * R), 0.02, BLACK);
+        bar(m, P(w + Math.cos(t) * (R - TYRE), R + Math.sin(t) * (R - TYRE)), P(w + Math.cos(t1) * (R - TYRE), R + Math.sin(t1) * (R - TYRE)), TYRE, BLACK);
     }
     for (const [p, q] of [[[-0.52, R], [-0.12, 0.3]], [[-0.12, 0.3], [-0.22, 0.82]], [[-0.22, 0.82], [-0.52, R]], [[-0.12, 0.3], [0.36, 0.78]], [[-0.2, 0.72], [0.36, 0.78]], [[0.36, 0.98], [0.52, R]]] as const)
         bar(m, P(p[0], p[1]), P(q[0], q[1]), 0.02, col);

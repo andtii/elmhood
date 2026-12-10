@@ -28,6 +28,8 @@ const post = new Set<TickFn>();
 export const clock = new SimClock();
 /** Cost of the physics ticks (ms, smoothed): the whole tick, and the world step alone. */
 export const stats = { tickMs: 0, stepMs: 0, ticks: 0, bodies: 0, props: 0, awake: 0 };
+/** The physics world while it runs, for questions to it (what is under a wheel). */
+export const sim = { world: null as RAPIER.World | null };
 let handle: { alpha(): number } | null = null;
 export { debug, count } from './debug.ts';
 
@@ -51,6 +53,7 @@ export const PhysicsLoop = component((ctx) => {
     const h = useFixedUpdate((dt) => {
         const world = rapier.world;
         if (!world) return;
+        sim.world = world;
         const t0 = performance.now();
         clock.tick(dt * 1000, serverNow());
         for (const fn of pre) fn(dt, world);
@@ -73,6 +76,6 @@ export const PhysicsLoop = component((ctx) => {
         debug.onTick = onTick;
         (window as unknown as { __physics: unknown }).__physics = { me, stats, clock, debug };
     }
-    ctx.onUnmounted(() => { if (handle === h) handle = null; clock.t = NaN; });
+    ctx.onUnmounted(() => { if (handle === h) handle = null; clock.t = NaN; sim.world = null; });
     return () => null;
 });

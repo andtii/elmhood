@@ -78,7 +78,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
         part(() => buildBarriers(t, gaps)),
-        part(() => buildProps(t, streets?.signs, streets?.things)),
+        part(() => buildProps(t, streets?.signs, streets?.things, work.stands)),
         part(() => buildRailTile(t)),
         part(() => buildGardens(t, gardens)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)

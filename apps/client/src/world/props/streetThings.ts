@@ -2,8 +2,9 @@
 // tools/pipeline/src/street-things.ts): bus shelters, refuge islands, bollards and barriers,
 // bicycle stands; and bicycles in the stands. Models face +z, like the rest of the furniture.
 import { DoubleSide, MeshStandardMaterial, type BufferGeometry } from 'three';
-import { hashString, type XZ } from '@elmhood/town-kit';
+import type { XZ } from '@elmhood/town-kit';
 import { bicycle } from '../../townsfolk/company.ts';
+import { PAINTS } from '../../bikes/stands.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 
 export type Thing = { k: 'shelter' | 'island' | 'bollard' | 'block' | 'hoop' | 'rack'; p: XZ; a: number };
@@ -51,7 +52,7 @@ export function thingModels(): Record<string, BufferGeometry> {
     for (const y of [0.55, 1.0]) hoop.tube([-0.6, y, 0], [0.6, y, 0], 0.03, 0.03, 6, GALV);
     return {
         shelter: shelter.geometry(), shelterPanes: panes.geometry(), island: island.geometry(), bollard: bollard.geometry(), block: block.geometry(), hoop: hoop.geometry(),
-        ...Object.fromEntries(BIKES.map((c, i) => [`bike${i}`, bicycle(c, false)])),
+        ...Object.fromEntries(PAINTS.map((c, i) => [`bike${i}`, bicycle(c, false)])),
     };
 }
 
@@ -64,16 +65,3 @@ export const THING_SOLID: Record<Thing['k'], [number, number, number, number, nu
     hoop: [[0, 0, 0.62, 0.05, 1.05]],
     rack: [],
 };
-
-const BIKES = ['#31564a', '#2E3A5C', '#7a2f2a', '#8fa7b5'];
-/** The bicycles in a stand of five hoops at `p` facing `a`: which model, where and which way. */
-export function bikesIn(p: XZ, a: number): { k: string; x: number; z: number; a: number }[] {
-    const out: { k: string; x: number; z: number; a: number }[] = [];
-    for (let i = 0; i < 5; i++) {
-        const h = hashString(`${p[0]},${p[1]}:${i}`);
-        if (h % 100 > 45) continue;
-        const x = (i - 2) * 0.75 + 0.22, z = 0.12;
-        out.push({ k: `bike${(h >>> 8) % BIKES.length}`, x: p[0] + x * Math.cos(a) + z * Math.sin(a), z: p[1] - x * Math.sin(a) + z * Math.cos(a), a: a + ((h >>> 12) % 2 ? Math.PI : 0) + (((h >>> 16) % 11) - 5) * 0.012 });
-    }
-    return out;
-}
