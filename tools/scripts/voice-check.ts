@@ -3,7 +3,7 @@
 // by step. For each distance it prints what B receives: RTP bytes and level from getStats, the
 // Web Audio level of A's voice, the distance gain, and the resulting output level.
 //
-//   pnpm server & pnpm dev          (this checkout's ports, .worktree.json)
+//   pnpm run server & pnpm dev          (this checkout's ports, .worktree.json)
 //   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--webkit [--touch]]
 //
 // Needs Chrome (or Edge, or Chrome for Testing); talks to it over the DevTools protocol.

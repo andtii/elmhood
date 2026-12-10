@@ -5,7 +5,7 @@
 // second). Then one steps into the lane of a car coming its way: the car must stop short of
 // them on both clients. Last, frame and physics tick times with and without traffic.
 //
-//   pnpm server & pnpm dev          (this checkout's ports, .worktree.json)
+//   pnpm run server & pnpm dev          (this checkout's ports, .worktree.json)
 //   node tools/scripts/traffic-check.ts [--chrome <path>] [--at x,z] [--seconds 30] [--keep]
 //
 // Needs Chrome (or Edge); talks to it over the DevTools protocol, no extra packages.

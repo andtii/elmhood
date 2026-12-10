@@ -51,7 +51,8 @@ export default defineConfig({
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
     server: { port: ports.client, proxy, fs: { allow: [root] } },
     preview: { port: ports.client, proxy },
-    optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'] },
+    // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
+    optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
 
 /**

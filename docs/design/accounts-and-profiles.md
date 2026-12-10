@@ -194,7 +194,7 @@ The other option: the Worker reads the cookie on the `/ws` upgrade and adds an
 | | Signed token in `hello` | Worker-injected header |
 |---|---|---|
 | Server trusts | a signature (cryptography) | the network path (only the DO can reach the container) |
-| Local dev (`pnpm dev` proxies straight to `pnpm server`, no Worker) | works with a dev key; `velt test` can mint tokens | needs a fake header in dev, and the dev server trusts any header |
+| Local dev (`pnpm dev` proxies straight to `pnpm run server`, no Worker) | works with a dev key; `velt test` can mint tokens | needs a fake header in dev, and the dev server trusts any header |
 | Profile change mid-game | new token, sent over the open socket | needs a reconnect, or a second channel |
 | Extra request per connect | one `POST /api/join` (~1 D1 query) | none |
 | Velt support | spike: works (section 5.4) | reading request headers works too |

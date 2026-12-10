@@ -71,7 +71,7 @@ export function pushHint(pushOutput: string): string {
 }
 
 // Dev ports. The main checkout is slot 0 (client 5180, server 8080); each worktree gets the
-// lowest free slot >= 1, so several worktrees can run `pnpm dev` + `pnpm server` side by side.
+// lowest free slot >= 1, so several worktrees can run `pnpm dev` + `pnpm run server` side by side.
 export const CLIENT_PORT_BASE = 5180;
 export const SERVER_PORT_BASE = 8080;
 export const MAX_SLOT = 99;

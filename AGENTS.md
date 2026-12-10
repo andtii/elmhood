@@ -104,7 +104,7 @@ it is merged. Nobody else fixes it for you.
 
 **Running things side by side.** Each worktree has its own ports: the main checkout uses client
 5180 / server 8080, a worktree in slot *n* uses 5180+*n* / 8080+*n* (see `.worktree.json`).
-`pnpm dev` and `pnpm server` pick them up, and the dev client reaches its own server through the
+`pnpm dev` and `pnpm run server` pick them up, and the dev client reaches its own server through the
 Vite proxy (`/ws`, `/trains`, `/planes`, `/health`), so two agents' servers never meet. Stop what you started (note the
 PID when you start a process, and stop only that PID). Only one agent per worktree, and only one
 worktree per lane.
@@ -213,8 +213,8 @@ trunk colliders and the animals agree on every client. The client loads every ti
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Client dev server (Vite), on this checkout's port; proxies the game server paths to its `pnpm server` |
-| `pnpm server` | Velt multiplayer server, on this checkout's port |
+| `pnpm dev` | Client dev server (Vite), on this checkout's port; proxies the game server paths to its `pnpm run server` |
+| `pnpm run server` | Velt multiplayer server, on this checkout's port. With `run`: plain `pnpm server` is pnpm's own command and exits silently |
 | `pnpm run fetch [osm] [places] [dem]` | Download raw OSM and terrain data (to `data/raw/`, git-ignored). With `run`: plain `pnpm fetch` is pnpm's own command |
 | `pnpm build-places` | Regenerate `town/places.gen.json` (section 25) |
 | `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
@@ -290,7 +290,7 @@ trunk colliders and the animals agree on every client. The client loads every ti
 | Signaling relay: `signal {to, data}` in, `signal {from, data}` out | `server/src/server.velt`, `World.routeSignal` in `world.velt`; codec in `packages/protocol/src/voice.ts` |
 | Keeping the AudioContext running (touch gestures, Safari's `interrupted`): tested | `apps/client/src/voice/unlock.ts` |
 | On-screen voice report for phones and tablets: `?voice=debug` in any build (calls, ICE path, RTP, Web Audio level, mic, events) | `apps/client/src/voice/VoiceDebug.tsx`, `diag.ts` |
-| Two-browser check (headless Chrome, fake mic; `--webkit` makes the listener Playwright's WebKit) | `node tools/scripts/voice-check.ts` with `pnpm server` and `pnpm dev` running |
+| Two-browser check (headless Chrome, fake mic; `--webkit` makes the listener Playwright's WebKit) | `node tools/scripts/voice-check.ts` with `pnpm run server` and `pnpm dev` running |
 
 - Audio goes peer to peer (WebRTC). The server only relays the connection setup to the one named player, and it stores nothing. It refuses unknown ids, players outside each other's interest area, data over 16 KB and more than 50 signals/s per sender.
 - A client calls the nearest 8 players within 60 m and hangs up beyond 80 m. The lower id always makes the offer, so offers never collide. A callee declines (`bye`) when the caller is out of its range or it is full. A call that has not connected within 20 s is hung up. A declined, failed or timed-out call is retried after 3 s, doubling up to 60 s.
@@ -327,7 +327,7 @@ trunk colliders and the animals agree on every client. The client loads every ti
 | The `cars` message codec | `packages/protocol/src/cars.ts` |
 | Running the simulation, sending cars by interest | `server/src/traffic.velt`, `world.velt` (`trafficTick`), `server.velt`; tests in `server/tests/traffic.test.velt` |
 | Segment store, drawing (4 instanced models), wheels on the road, kinematic car colliders | `apps/client/src/traffic/` (`store.ts`, `Cars.tsx`, `models.ts`, `ground.ts`, `heights.ts`, `CarColliders.tsx`) |
-| Two-browser check: both players see the same cars, a car stops for a player in its lane, bytes per second, frame and physics time with and without traffic | `node tools/scripts/traffic-check.ts` with `pnpm server` and `pnpm dev` running |
+| Two-browser check: both players see the same cars, a car stops for a player in its lane, bytes per second, frame and physics time with and without traffic | `node tools/scripts/traffic-check.ts` with `pnpm run server` and `pnpm dev` running |
 | Without a browser: a running server's cars and road graph hash (`--url https://elmhood.com`), and the client's traffic work per frame | `node tools/scripts/traffic-live.ts`, `node tools/scripts/traffic-bench.ts` |
 | Hours of the real town's traffic with players standing and walking about; fails when a car stands longer than 180 s | `node tools/scripts/traffic-soak.ts`; the rules in `packages/traffic/src/gridlock.test.ts` |
 
@@ -456,7 +456,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 | `PUT /api/profile`: a new look and/or name for the cookie's player, a fresh token back; the `look` message carries that token to the game server | `packages/protocol/src/accounts.ts` (`handleProfile`, tested); `server/src/world.velt` (`setIdentity`), tests in `server/tests/identity.test.velt` |
 | Setup on Cloudflare (D1 in the EU, the `JOIN_KEY` secret), the private name blocklist | `deploy/cloudflare/set-up-accounts.sh`, `set-name-blocklist.sh` |
 
-- The server takes names only from tokens the Worker signed with `JOIN_KEY`. Without a key it runs in **dev mode**: the name from `hello`, no pid (`pnpm server`, the Velt tests), and says so at start. Put `JOIN_KEY=<anything>` in `server/.env` to run `pnpm dev` + `pnpm server` with real tokens: both read it. The browser check always does, with a fresh key.
+- The server takes names only from tokens the Worker signed with `JOIN_KEY`. Without a key it runs in **dev mode**: the name from `hello`, no pid (`pnpm run server`, the Velt tests), and says so at start. Put `JOIN_KEY=<anything>` in `server/.env` to run `pnpm dev` + `pnpm run server` with real tokens: both read it. The browser check always does, with a fresh key.
 - On elmhood.com accounts are on only with both the D1 binding `DB` and the `JOIN_KEY` secret; with either missing, `/api/join` answers `{ off: true }`, the container gets no key, and players join as before. A new `JOIN_KEY` restarts the game server (everyone reconnects with a new token).
 - A player is a `pid` (`p_` and 10 characters): public, stable for the cookie, what other clients and later blocks refer to. Connection ids (`id`) still change on every connect and stay what voice signaling, bodies and games use.
 - The 15 Hz snapshot carries positions only. Who an entity is (`Peer`: pid, name, guest, look) comes in the snapshot's `peers` the first time a client sees it and again after a change; the client keeps them in `peers` (`net.ts`) for the connection. A second connection with the same pid replaces the first, which gets `error` code `replaced` and does not reconnect by itself.
