@@ -1,0 +1,254 @@
+// Builds a vehicle's geometry: triangles with a surface each (colour, how it shines, what lights it)
+// and, for the wheels, the axle they turn round (material.ts does the turning). A vehicle has two
+// models in one set of vertices, told apart by their range of the index: the near one (wheels in
+// full) and the far one, which also throws the near one's shadow.
+// Vehicle frame: -z forward (like the players at yaw 0), x to the right, y up from the road.
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import type { V3 } from '@elmhood/town-kit';
+
+/** What a surface is (material.ts). */
+export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7;
+/** How a part moves: with the body, rolling, rolling and steering, steering only, or fixed to the axle. */
+export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4;
+
+export type Surface = { c: Color; kind: number; rough: number; metal: number };
+export const surface = (c: string, rough = 0.6, metal = 0, kind = PLAIN): Surface => ({ c: new Color(c), kind, rough, metal });
+
+/** Where a part turns: the wheel's middle (x, height = radius, z), and how. */
+type Part = { x: number; y: number; z: number; how: number };
+const STILL: Part = { x: 0, y: 0, z: 0, how: BODY };
+type Tri = { p: [V3, V3, V3]; s: Surface; part: Part };
+
+/** Faces meeting at less than this are one smooth surface. */
+const SMOOTH = Math.cos(38 * Math.PI / 180);
+
+const normalOf = ([a, b, c]: [V3, V3, V3]): V3 => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+};
+
+export class VehicleBuilder {
+    private lists: { near: Tri[]; both: Tri[]; far: Tri[] } = { near: [], both: [], far: [] };
+    /** which model what comes next belongs to */
+    into: 'near' | 'both' | 'far' = 'both';
+    part: Part = STILL;
+
+    /** A triangle facing `out`. */
+    tri(a: V3, b: V3, c: V3, s: Surface, out: V3) {
+        const n = normalOf([a, b, c]);
+        const flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0;
+        this.lists[this.into].push({ p: flip ? [a, c, b] : [a, b, c], s, part: this.part });
+    }
+    quad(a: V3, b: V3, c: V3, d: V3, s: Surface, out: V3) { this.tri(a, b, c, s, out); this.tri(a, c, d, s, out); }
+
+    /** An axis-aligned box, without its underside unless asked. */
+    box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: Surface, bottom = false) {
+        this.quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], s, [0, 1, 0]);
+        if (bottom) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], s, [0, -1, 0]);
+        this.quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], s, [0, 0, -1]);
+        this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], s, [0, 0, 1]);
+        this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], s, [-1, 0, 0]);
+        this.quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], s, [1, 0, 0]);
+    }
+
+    /**
+     * A box whose sides are cut away over the wheels: `axles` are the wheels' z and `r` the arch's
+     * radius round the wheel's middle at height `wy`. Behind each arch is a dark well `deep` metres in.
+     */
+    hull(hx: number, y0: number, y1: number, z0: number, z1: number, s: Surface, axles: readonly number[], wy: number, r: number, deep: number, dark: Surface) {
+        this.quad([-hx, y1, z0], [hx, y1, z0], [hx, y1, z1], [-hx, y1, z1], s, [0, 1, 0]);
+        this.quad([-hx, y0, z0], [hx, y0, z0], [hx, y1, z0], [-hx, y1, z0], s, [0, 0, -1]);
+        this.quad([-hx, y0, z1], [hx, y0, z1], [hx, y1, z1], [-hx, y1, z1], s, [0, 0, 1]);
+        const edge = archEdge(y0, z0, z1, axles, wy, r);
+        const ix = hx - deep;
+        this.quad([-ix, y0, z0], [ix, y0, z0], [ix, y0, z1], [-ix, y0, z1], dark, [0, -1, 0]);
+        for (const sx of [-1, 1]) {
+            const x = sx * hx, i = sx * ix;
+            for (let k = 0; k + 1 < edge.length; k++) {
+                const [za, ya] = edge[k]!, [zb, yb] = edge[k + 1]!;
+                if (zb - za < 1e-5) continue;
+                this.quad([x, ya, za], [x, yb, zb], [x, y1, zb], [x, y1, za], s, [sx, 0, 0]);
+                // the well's roof and back wall
+                if (ya > y0 + 1e-4 || yb > y0 + 1e-4) {
+                    this.quad([x, ya, za], [x, yb, zb], [i, yb, zb], [i, ya, za], dark, [0, wy - (ya + yb) / 2, axles.reduce((m, v) => Math.abs(v - za) < Math.abs(m - za) ? v : m, axles[0]!) - (za + zb) / 2]);
+                    this.quad([i, y0, za], [i, y0, zb], [i, yb, zb], [i, ya, za], dark, [sx, 0, 0]);
+                } else this.quad([x, y0, za], [x, y0, zb], [i, y0, zb], [i, y0, za], dark, [0, -1, 0]);
+            }
+        }
+    }
+
+    /** A wheel standing on the road at (x, z), in full and, for far off, as a plain disc. */
+    wheel(x: number, z: number, w: WheelSpec, steers: boolean) {
+        const was = this.into;
+        this.part = { x, y: w.r, z, how: steers ? STEERS_ROLLING : ROLLS };
+        this.into = 'far';
+        farWheel(this, x, z, w);
+        this.into = 'near';
+        nearWheel(this, x, z, w, steers);
+        this.into = was;
+        this.part = STILL;
+    }
+
+    /** The vertices; `userData.near` and `userData.far` are the models' [start, count] in the index. */
+    geometry(): BufferGeometry {
+        const { near, both, far } = this.lists;
+        const pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], part: number[] = [], index: number[] = [];
+        const seen = new Map<string, number>();
+        for (const list of [near, both, far]) {
+            const at = new Map<string, V3[]>();
+            const faces = list.map((t) => normalOf(t.p));
+            const key = (p: V3, t: Tri) => `${p.map((v) => Math.round(v * 2000)).join()},${t.part.how},${t.part.x},${t.part.z}`;
+            list.forEach((t, i) => { for (const p of t.p) { const k = key(p, t); let l = at.get(k); if (!l) at.set(k, (l = [])); l.push(faces[i]!); } });
+            list.forEach((t, i) => {
+                const f = faces[i]!, fl = Math.hypot(...f) || 1;
+                for (const p of t.p) {
+                    let x = 0, y = 0, z = 0;
+                    for (const n of at.get(key(p, t))!) {
+                        const nl = Math.hypot(...n) || 1;
+                        if ((n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) / (nl * fl) >= SMOOTH) { x += n[0]; y += n[1]; z += n[2]; }
+                    }
+                    const l = Math.hypot(x, y, z) || 1;
+                    const row = [...p, ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, Math.round(t.s.rough * 255), Math.round(t.s.metal * 255), t.part.x, t.part.y, t.part.z, t.part.how];
+                    const k = row.map((v) => Math.round(v * 5000)).join();
+                    let v = seen.get(k);
+                    if (v === undefined) {
+                        seen.set(k, (v = pos.length / 3));
+                        pos.push(...p); nrm.push(row[3]!, row[4]!, row[5]!, 0);
+                        col.push(...[t.s.c.r, t.s.c.g, t.s.c.b].map((q) => Math.round(q * 65535)), 65535);
+                        surf.push(t.s.kind, Math.round(t.s.rough * 255), Math.round(t.s.metal * 255), 0);
+                        part.push(t.part.x, t.part.y, t.part.z, t.part.how);
+                    }
+                    index.push(v);
+                }
+            });
+        }
+        const g = new BufferGeometry();
+        g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+        g.setAttribute('normal', new BufferAttribute(Int8Array.from(nrm), 4, true));
+        g.setAttribute('color', new BufferAttribute(Uint16Array.from(col), 4, true));
+        g.setAttribute('aSurf', new BufferAttribute(Uint8Array.from(surf), 4));
+        g.setAttribute('aPart', new Float32BufferAttribute(part, 4));
+        g.setIndex(index);
+        g.userData.near = [0, (near.length + both.length) * 3];
+        g.userData.far = [near.length * 3, (both.length + far.length) * 3];
+        this.lists = { near: [], both: [], far: [] };
+        return g;
+    }
+}
+
+/** A side's lower edge from z0 to z1, [z, y]: straight but for a round arch over each wheel. */
+export function archEdge(y0: number, z0: number, z1: number, axles: readonly number[], wy: number, r: number, steps = 10): [number, number][] {
+    const out: [number, number][] = [[z0, y0]];
+    for (const a of [...axles].sort((p, q) => p - q)) {
+        const dy = y0 - wy, half = Math.sqrt(Math.max(0, r * r - dy * dy));
+        const from = Math.atan2(dy, -half), to = Math.atan2(dy, half);
+        const sweep = from < to ? from + Math.PI * 2 - to : from - to;
+        for (let k = 0; k <= steps; k++) {
+            const t = from - (sweep * k) / steps;
+            out.push([a + Math.cos(t) * r, k === 0 || k === steps ? y0 : wy + Math.sin(t) * r]);
+        }
+    }
+    out.push([z1, y0]);
+    return out;
+}
+
+export type WheelSpec = {
+    /** radius, width over the tyre(s), radius of the rim */
+    r: number; w: number; rim: number;
+    spokes: number;
+    /** a lorry's wheel: 'out' a hub that sticks out (steered axle), 'in' a deep dish (driven axle, twin tyres) */
+    lorry?: 'out' | 'in';
+};
+
+const TYRE = surface('#191a1b', 0.92), TREAD = surface('#121314', 0.96), GROOVE = surface('#222325', 0.96), WALL = surface('#232426', 0.88);
+const ALLOY = surface('#b9bec2', 0.3, 0.7), BARREL = surface('#3b3e41', 0.5, 0.5), BEHIND = surface('#0c0d0e', 0.9), DISC = surface('#85898c', 0.28, 0.85);
+const CALIPER = surface('#4a4c4e', 0.6, 0.3), STEEL = surface('#a7acaf', 0.4, 0.5), NUT = surface('#5b5f62', 0.45, 0.6), HUBCAP = surface('#c3c8cb', 0.35, 0.5);
+
+/** Points round the wheel at (x, z): `n` of them at radius `q`. */
+function ring(x: number, z: number, r: number, q: number, n: number, turn = 0): V3[] {
+    return Array.from({ length: n }, (_, i) => { const a = ((i + turn) / n) * Math.PI * 2; return [x, r + Math.sin(a) * q, z + Math.cos(a) * q]; });
+}
+
+/** A disc on the vehicle's side, where far bodies have no arches. */
+function farWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec) {
+    const sx = Math.sign(x), xo = x + sx * (w.w / 2 + 0.03), n = 8;
+    const out = ring(xo, z, w.r, w.r, n), rim = ring(xo + sx * 0.01, z, w.r, w.rim * 1.05, 6);
+    for (let i = 0; i < n; i++) b.tri([xo, w.r, z], out[i]!, out[(i + 1) % n]!, TYRE, [sx, 0, 0]);
+    for (let i = 0; i < 6; i++) b.tri([xo + sx * 0.01, w.r, z], rim[i]!, rim[(i + 1) % 6]!, i % 2 ? BARREL : STEEL, [sx, 0, 0]);
+}
+
+function nearWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec, steers: boolean) {
+    const sx = Math.sign(x), N = 20, face = x + sx * w.w / 2;
+    /** `d` metres in from the tyre's outer face */
+    const at = (d: number) => face - sx * d;
+    const turning = b.part;
+    /** a band from (depth d0, radius q0) to (d1, q1) */
+    const band = (d0: number, q0: number, d1: number, q1: number, s: (i: number) => Surface, back = false) => {
+        // square to the profile from (d0, q0) to (d1, q1), on the side seen from outside
+        const k = (q1 < q0 ? -1 : 1) * (back ? -1 : 1), outX = (q1 - q0) * k, outR = q1 === q0 ? 1 : (d1 - d0) * k;
+        const p = ring(at(d0), z, w.r, q0, N), q = ring(at(d1), z, w.r, q1, N);
+        for (let i = 0; i < N; i++) {
+            const j = (i + 1) % N, a = ((i + 0.5) / N) * Math.PI * 2;
+            b.quad(p[i]!, p[j]!, q[j]!, q[i]!, s(i), [sx * outX, Math.sin(a) * outR, Math.cos(a) * outR]);
+        }
+    };
+    const fill = (d: number, q: number, s: Surface, n = N) => {
+        const p = ring(at(d), z, w.r, q, n);
+        for (let i = 0; i < n; i++) b.tri([at(d), w.r, z], p[i]!, p[(i + 1) % n]!, s, [sx, 0, 0]);
+    };
+    const tread = (i: number) => (i % 2 ? TREAD : GROOVE);
+    const bevel = w.r * 0.05, tyre = w.lorry === 'in' ? w.w * 0.46 : w.w;
+    band(bevel * 2, w.r, tyre - bevel, w.r, tread);
+    band(0, w.r - bevel * 1.6, bevel * 2, w.r, () => TYRE);              // the shoulder
+    band(bevel * 0.4, w.rim, 0, w.r - bevel * 1.6, (i) => (i % 10 < 2 ? WALL : TYRE));
+    if (w.lorry === 'in') {                                           // the inner of the twins
+        band(tyre - bevel, w.r, tyre + 0.01, w.r - bevel * 1.5, () => TYRE, true);
+        band(w.w - tyre, w.r, w.w, w.r, tread);
+        band(w.w - tyre - bevel, w.r - bevel * 1.5, w.w - tyre, w.r, () => TYRE);
+    }
+    if (w.lorry) {
+        const dish = w.lorry === 'in' ? 0.17 : 0.06;
+        band(0.02, w.rim * 0.9, bevel * 0.4, w.rim, () => STEEL);
+        band(dish, w.rim * 0.82, 0.02, w.rim * 0.9, () => BARREL);
+        fill(dish, w.rim * 0.82, STEEL);
+        // hand holes, the hub and its nuts
+        for (let k = 0; k < 8; k++) dot(k / 8, w.rim * 0.66, w.rim * 0.09, dish - 0.004, BEHIND);
+        const hub = w.lorry === 'in' ? dish - 0.1 : -0.03, q = w.rim * 0.3;
+        band(hub + 0.03, q, dish, q * 1.1, () => NUT);
+        band(hub, q * 0.75, hub + 0.03, q, () => NUT);
+        fill(hub, q * 0.75, NUT);
+        for (let k = 0; k < 10; k++) dot(k / 10, w.rim * 0.46, 0.022, dish - 0.02, NUT);
+        return;
+    }
+    // the rim's edge and barrel, and what is behind the spokes: a brake disc that doesn't turn
+    band(0.012, w.rim * 0.93, bevel * 0.4, w.rim, () => ALLOY);
+    band(0.075, w.rim * 0.88, 0.012, w.rim * 0.93, () => BARREL);
+    b.part = { ...turning, how: steers ? STEERS : AXLE };
+    fill(0.08, w.rim * 0.9, BEHIND, 12);
+    {
+        const p = ring(at(0.072), z, w.r, w.rim * 0.4, 14), q = ring(at(0.072), z, w.r, w.rim * 0.74, 14);
+        for (let i = 0; i < 14; i++) b.quad(p[i]!, p[(i + 1) % 14]!, q[(i + 1) % 14]!, q[i]!, DISC, [sx, 0, 0]);
+        // the caliper, behind the disc's middle
+        b.quad([at(0.066), w.r - 0.05, z + w.rim * 0.48], [at(0.066), w.r - 0.05, z + w.rim * 0.82], [at(0.066), w.r + 0.07, z + w.rim * 0.78], [at(0.066), w.r + 0.07, z + w.rim * 0.46], CALIPER, [sx, 0, 0]);
+    }
+    b.part = turning;
+    const cap = w.spokes > 6 ? HUBCAP : ALLOY;
+    for (let k = 0; k < w.spokes; k++) {
+        const a = (k / w.spokes) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), wide = (w.rim * 2.1) / w.spokes;
+        const p = (q: number, t: number, d: number): V3 => [at(d), w.r + sn * q + cs * t, z + cs * q - sn * t];
+        const q0 = w.rim * 0.14, q1 = w.rim * 0.92, t0 = wide * 0.22, t1 = wide * (w.spokes > 6 ? 0.36 : 0.26);
+        b.quad(p(q0, -t0, 0.012), p(q0, t0, 0.012), p(q1, t1, 0.018), p(q1, -t1, 0.018), cap, [sx, 0, 0]);
+        for (const s of [-1, 1]) b.quad(p(q0, s * t0, 0.012), p(q1, s * t1, 0.018), p(q1, s * t1, 0.05), p(q0, s * t0, 0.05), BARREL, [0, cs * s, -sn * s]);
+    }
+    band(0.004, w.rim * 0.13, 0.02, w.rim * 0.2, () => cap);
+    fill(0.004, w.rim * 0.13, BARREL, 10);
+
+    /** A small disc on the wheel's face, `turn` of the way round at radius `q`. */
+    function dot(turn: number, q: number, size: number, d: number, s: Surface) {
+        const a = turn * Math.PI * 2, cy = w.r + Math.sin(a) * q, cz = z + Math.cos(a) * q;
+        for (let i = 0; i < 6; i++) {
+            const g = (i / 6) * Math.PI * 2, h = ((i + 1) / 6) * Math.PI * 2;
+            b.tri([at(d), cy, cz], [at(d), cy + Math.sin(g) * size, cz + Math.cos(g) * size], [at(d), cy + Math.sin(h) * size, cz + Math.cos(h) * size], s, [sx, 0, 0]);
+        }
+    }
+}

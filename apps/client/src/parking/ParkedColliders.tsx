@@ -32,6 +32,7 @@ export const ParkedColliders = component((ctx) => {
         const px = me.position.x, pz = me.position.z, keep = new Set<Stall>();
         for (const p of nearby) {
             if (keep.size >= MOST) break;
+            if (p.stall.car !== undefined) continue;   // (a garden's: solid already)
             if ((p.x - px) ** 2 + (p.z - pz) ** 2 > RANGE * RANGE) continue;
             const have = solid.get(p.stall);
             if (have?.kind === p.kind) { keep.add(p.stall); continue; }

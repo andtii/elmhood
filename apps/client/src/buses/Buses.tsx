@@ -2,12 +2,13 @@
 // plan.ts and store.ts). Every client computes the same bus at the same place from the timetable,
 // the live delays and the shared server clock; nothing is streamed per frame.
 //
-// A handful of buses are on the road at once, so each visible bus is its own small group: the
-// body (shared geometry, figureMaterial), the door openings (shown while it stands at a stop) and
-// two destination signs with a canvas texture of its own ("1 Handelsområdet").
+// A handful of buses are on the road at once, so each visible bus has a small group of its own: the
+// door openings (shown while it stands at a stop) and two destination signs with a canvas texture of its own ("1 Handelsområdet"),
+// on its body, which moves on its springs (vehicles/ride.ts). The buses themselves are drawn
+// together (vehicles/fleet.ts).
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { environment } from '../sky/environment.ts';
 import { beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
@@ -15,6 +16,9 @@ import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
 import { figureMaterial } from '../kuller/material.ts';
+import { Fleet, NEAR } from '../vehicles/fleet.ts';
+import { BRAKING, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
+import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
 import { headAt, poseOf, pointAt, runsAt, schedOf, type BusPose, type Prepared, type Run } from './plan.ts';
@@ -61,23 +65,30 @@ function signTexture(line: string, head: string, w: number, h: number): CanvasTe
     return t;
 }
 
-/** Head and tail lamps, the saloon's light: unlit, as bright as they are drawn. */
-const lampMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+/** How far a bus lets its right side down at a stop (radians). */
+const KNEEL = 0.035;
+
+let fleetOf: Fleet | null = null;
+const busFleet = () => fleetOf ??= new Fleet('bus', [busModels().town.body, busModels().regional.body], vehicleMaterial, { near: 8, far: 16 });
+const WHITE = new Color(1, 1, 1);
 
 class BusView {
     group = new Group();
+    /** what moves with the body */
+    private sprung = new Group();
+    readonly ride = newRide();
+    private kneel = 0;
+    private springs: Springs;
     doors: Mesh;
-    private lamps: Mesh;
     private beam: Mesh;
     private tex: CanvasTexture;
     private mat: MeshBasicMaterial;
+    was = 0;                 // speed the frame before (brake lights)
     shown = 0;               // display delay (s), eased towards the live one
     seen = 0;                // frame stamp
 
     constructor(public model: BusModel, line: string, head: string) {
-        const body = new Mesh(model.body, figureMaterial);
-        body.castShadow = true;
-        body.receiveShadow = true;
+        this.springs = { ...BUS, base: model.axles[1] - model.axles[0], r: model.wheelR };
         this.doors = new Mesh(model.doors, figureMaterial);
         this.doors.visible = false;
         this.tex = signTexture(line, head, model.signFront.w, model.signFront.h);
@@ -90,14 +101,26 @@ class BusView {
         sideSign.scale.set(model.signSide.w, model.signSide.h, 1);
         sideSign.position.set(model.width / 2 + 0.02, model.signSide.y, model.signSide.z);
         sideSign.rotation.y = Math.PI / 2;    // faces +x (the door side)
-        this.lamps = new Mesh(model.lamps, lampMat);
         this.beam = new Mesh(model.beam, beamMaterial());
-        this.lamps.visible = this.beam.visible = false;
-        this.group.add(body, this.doors, front, sideSign, this.lamps, this.beam);
+        this.beam.visible = false;
+        this.sprung.add(this.doors, front, sideSign);
+        this.group.add(this.sprung, this.beam);
     }
 
-    /** Lights on or off. */
-    night(on: boolean, beam: boolean) { this.lamps.visible = on; this.beam.visible = beam; }
+    night(beam: boolean) { this.beam.visible = beam; }
+
+    /** Where it is now (time `t`, ms): its wheels turn and its body follows; `stands`: at a stop, let down towards the kerb. */
+    move(t: number, yaw: number, slope: number, v: number, stands: boolean) {
+        const g = this.group, r = this.ride;
+        const dt = Math.max(0, Math.min(0.1, (t - r.t) / 1000));
+        this.kneel += ((stands ? KNEEL : 0) - this.kneel) * (1 - Math.exp(-2.5 * dt));
+        g.rotation.set(slope, yaw, 0, 'YXZ');
+        g.updateMatrix();
+        ride(r, this.springs, t, g.position.x, g.position.z, yaw, v, g.position.y, slope, -this.kneel);
+        // (as the shader does with the body: vehicles/material.ts)
+        this.sprung.position.set(r.roll * SPRUNG_AT, r.up, -r.pitch * SPRUNG_AT);
+        this.sprung.rotation.set(r.pitch, 0, r.roll);
+    }
 
     dispose() {
         this.tex.dispose();
@@ -112,6 +135,8 @@ export const Buses = component((ctx) => {
     startBuses();
     const root = new Group();
     root.name = 'buses';
+    const fleet = busFleet();
+    root.add(fleet.root);
     const views = liveBuses;
     const runs: Run[] = [];
     const pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
@@ -189,10 +214,15 @@ export const Buses = component((ctx) => {
             const g = v.group;
             g.position.set(cx, (ya + yb) / 2 + ROAD_LIFT, cz);
             // model front is -z: yaw so that -z points from rear to front axle
-            if (len > 0.01) g.rotation.set(Math.atan2(ya - yb, len), Math.atan2(-dx, -dz), 0, 'YXZ');
-            v.night(dark, light.night > 0.05);
+            const yaw = len > 0.01 ? Math.atan2(-dx, -dz) : g.rotation.y, slope = len > 0.01 ? Math.atan2(ya - yb, len) : g.rotation.x;
+            v.move(t, yaw, slope, pose.v, pose.standing && pose.stop >= 0);
+            v.night(light.night > 0.05);
+            const r = v.ride, brakes = pose.standing || pose.v < v.was - 0.004;
+            v.was = pose.v;
+            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, (dark ? NIGHT : 0) + (brakes ? BRAKING : 0), 0, r.up, r.pitch, r.roll);
             v.doors.visible = pose.standing && pose.stop >= 0;
         }
+        fleet.flush();
         for (const [k, v] of views) {
             if (v.seen === frame) continue;
             root.remove(v.group);
@@ -209,6 +239,7 @@ export const Buses = component((ctx) => {
     ctx.onUnmounted(() => {
         for (const v of views.values()) v.dispose();
         views.clear();
+        root.remove(fleet.root);
     });
     return () => <primitive object={root} />;
 });

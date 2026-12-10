@@ -334,7 +334,8 @@ trunk colliders and the animals agree on every client. The client loads every ti
 | Lane graph from `town/roads.gen.json`, routes, motion segments, the simulation, the client's segment view: shared by the server and the client, pure, tested | `packages/traffic/src/` (`graph.ts`, `motion.ts`, `sim.ts`, `view.ts`) |
 | The `cars` message codec | `packages/protocol/src/cars.ts` |
 | Running the simulation, sending cars by interest | `server/src/traffic.velt`, `world.velt` (`trafficTick`), `server.velt`; tests in `server/tests/traffic.test.velt` |
-| Segment store, drawing (4 instanced models), wheels on the road, kinematic car colliders | `apps/client/src/traffic/` (`store.ts`, `Cars.tsx`, `models.ts`, `ground.ts`, `heights.ts`, `CarColliders.tsx`) |
+| Segment store, drawing, wheels on the road, kinematic car colliders | `apps/client/src/traffic/` (`store.ts`, `Cars.tsx`, `models.ts`, `ground.ts`, `heights.ts`, `CarColliders.tsx`) |
+| Cars' and buses' models and how they are drawn, driving and parked: building them, near and far (`builder.ts`), one material that turns the wheels, sways the body and lights the lamps (`material.ts`), one draw call per model (`fleet.ts`), wheels' turning and steering and the springs (`ride.ts`, pure, tested) | `apps/client/src/vehicles/`; the cars themselves in `traffic/models.ts`, the buses in `buses/models.ts` |
 | Two-browser check: both players see the same cars, a car stops for a player in its lane, bytes per second, frame and physics time with and without traffic | `node tools/scripts/traffic-check.ts` with `pnpm run server` and `pnpm dev` running |
 | Without a browser: a running server's cars and road graph hash (`--url https://elmhood.com`), and the client's traffic work per frame | `node tools/scripts/traffic-live.ts`, `node tools/scripts/traffic-bench.ts` |
 | Hours of the real town's traffic with players standing and walking about; fails when a car stands longer than 180 s | `node tools/scripts/traffic-soak.ts`; the rules in `packages/traffic/src/gridlock.test.ts` |
@@ -347,6 +348,8 @@ trunk colliders and the animals agree on every client. The client loads every ti
 - How many cars there are follows the road class (cars per lane-km, `densityOf` in `graph.ts`) and Swedish local time (`clock.ts`: rush hours 07:30 and 16:30 on weekdays, quiet nights, flatter weekends). Cars also come out of and turn in at garages (where a drivable service road joins). Brake lights and indicators come from each car's segment and route (`CarView.signals`), so they show the same everywhere. Server: `--traffic-busy <percent>` holds the traffic at that share of the rush hour for testing.
 - The server finds the road graph with `--town` (`auto`: `../town` or `./town`; `none`: no cars). The deploy copies `town/roads.gen.json` into the image. The graph's hash goes out in `welcome`; a client whose graph differs shows no cars.
 - Cars near the player (80 m) are kinematic carriers, like trains: they push you aside if you step in front of one too late to stop. Dev: `?traffic=off` turns the client's traffic off; dev builds expose `window.__traffic` for the check script.
+
+- Cars and buses are instanced: a new part of a vehicle goes into its model (and only its near one if it can't be seen from 40 m), and what differs from one to the next into what `Fleet.push` takes, never a mesh of its own. Wheels turn by the distance driven and steer by the bend; the body dips, leans and bobs on its springs (`ride.ts`), the wheels stay on the road, and the colliders don't move with the body.
 
 ## 15. Planes (core area `planes`)
 

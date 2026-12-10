@@ -1,9 +1,8 @@
 // The things in the gardens: small models of plain coloured boxes and tubes, the front at +z, put
 // together into one mesh per tile (gardens.ts). Cheap: 12 to 300 triangles each.
-import { Color, type BufferGeometry } from 'three';
+import { Color } from 'three';
 import { Geo, hex, type V3 } from '../nature/geo.ts';
 import { rng } from '../nature/rand.ts';
-import { carModels, PAINT } from '../../traffic/models.ts';
 import type { ThingKind } from './plan.ts';
 
 const WHITE = hex('#e9e7e0'), WOOD = hex('#94683f'), GREY = hex('#8d8f90'), DARK = hex('#2b2d2f'), EARTH = hex('#4b3626');
@@ -38,14 +37,7 @@ function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
         g.fan([p, q, [q[0] * k, y + 0.02, q[2] * k], [p[0] * k, y + 0.02, p[2] * k]], [0, 1, 0], c);
     }
 }
-function append(g: Geo, b: BufferGeometry, tint: Color) {
-    const p = b.getAttribute('position'), n = b.getAttribute('normal'), c = b.getAttribute('color');
-    const k = g.count, idx = b.index;
-    for (let i = 0; i < p.count; i++) g.vert([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], 0, 0, new Color(c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b));
-    for (let i = 0; i < (idx ?? p).count; i++) g.idx.push(k + (idx ? idx.getX(i) : i));
-}
-
-const BUILD: Record<Exclude<ThingKind, 'tree'>, (g: Geo, v: number) => void> = {
+const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => void> = {
     shed(g, v) {
         const w = at(WALLS, v), x = 1.5, z = 1.1;
         g.box([-x, -0.4, -z], [x, 2, z], w);
@@ -190,11 +182,6 @@ const BUILD: Record<Exclude<ThingKind, 'tree'>, (g: Geo, v: number) => void> = {
         g.box([-0.22, 1.27, -0.16], [0.22, 1.3, 0.18], dim(c, 0.75));
         g.box([-0.14, 1.15, 0.14], [0.14, 1.18, 0.15], DARK);
     },
-    car(g, v) {
-        const m = at(carModels(), v);
-        append(g, m.body, at(PAINT, v * 13 % 1));
-        append(g, m.trim, new Color(1, 1, 1));
-    },
 };
 
 /** What you bump into: half width, height, half depth (none: walk through it). */
@@ -206,7 +193,7 @@ export const SOLID: Partial<Record<ThingKind, readonly [number, number, number]>
 const cache = new Map<string, Geo>();
 
 /** A thing's model, in one of eight colourings. */
-export function thingModel(kind: Exclude<ThingKind, 'tree'>, v: number): Geo {
+export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car'>, v: number): Geo {
     const k = Math.floor(v * 8) % 8, key = `${kind}${k}`;
     let g = cache.get(key);
     if (!g) { g = new Geo(); BUILD[kind](g, (k + 0.5) / 8); cache.set(key, g); }
