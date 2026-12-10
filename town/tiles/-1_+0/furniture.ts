@@ -117,3 +117,82 @@ export function standSign(b: Build, x: number, z: number, angle: number, w: numb
     frameBox(b.solid, f, -w / 2, w / 2, -0.1, 0.1, -0.1, h, YELLOW);
     return f;
 }
+
+/** A thin box between two points in space, for tubes and bars. */
+function tube(m: MeshBuilder, a: V3, b: V3, r: number, col: Color) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d) || 1;
+    // two directions across it
+    const h = Math.hypot(d[0], d[2]);
+    const p: V3 = h > 1e-4 ? [-d[2] / h, 0, d[0] / h] : [1, 0, 0];
+    const q: V3 = [(d[1] * p[2] - d[2] * p[1]) / L, (d[2] * p[0] - d[0] * p[2]) / L, (d[0] * p[1] - d[1] * p[0]) / L];
+    const c = (e: V3, s: number, t: number): V3 => [e[0] + (p[0] * s + q[0] * t) * r, e[1] + (p[1] * s + q[1] * t) * r, e[2] + (p[2] * s + q[2] * t) * r];
+    for (const [s0, t0, s1, t1] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]] as const) {
+        const n: V3 = [p[0] * (s0 + s1) + q[0] * (t0 + t1), p[1] * (s0 + s1) + q[1] * (t0 + t1), p[2] * (s0 + s1) + q[2] * (t0 + t1)];
+        m.quad(c(a, s0, t0), c(a, s1, t1), c(b, s1, t1), c(b, s0, t0), col, n);
+    }
+}
+
+const TYRE = new Color('#1c1c1d'), CHROME = new Color('#b9bdc0'), SADDLE = new Color('#2b2522');
+
+/** A parked bicycle in frame f: wheels along u, centred at (u, v), leaning a little. */
+export function bicycle(m: MeshBuilder, f: LocalFrame, u: number, v: number, col: Color, lean = 0.06) {
+    const P = (du: number, y: number, dv = 0) => f.P(u + du, v + dv + y * lean, y);
+    const R = 0.33;
+    for (const w of [-0.52, 0.52]) {
+        for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2, b = ((i + 1) / 8) * Math.PI * 2;
+            tube(m, P(w + Math.cos(a) * R, R + Math.sin(a) * R), P(w + Math.cos(b) * R, R + Math.sin(b) * R), 0.018, TYRE);
+        }
+    }
+    for (const [a, b] of [[[-0.52, R], [-0.12, 0.3]], [[-0.12, 0.3], [-0.22, 0.82]], [[-0.22, 0.82], [-0.52, R]], [[-0.12, 0.3], [0.36, 0.78]], [[-0.2, 0.72], [0.36, 0.78]], [[0.36, 0.95], [0.52, R]]] as const)
+        tube(m, P(a[0], a[1]), P(b[0], b[1]), 0.018, col);
+    tube(m, P(0.34, 1.0, -0.27), P(0.34, 1.0, 0.27), 0.014, CHROME);
+    const [sx, sy, sz] = P(-0.24, 0.88);
+    frameBox(m, new LocalFrame(sx, sz, f.angle, sy), -0.13, 0.1, -0.07, 0.07, -0.02, 0.03, SADDLE);
+}
+
+/** A bike rack along u: `n` places `gap` apart, with a bike in those `taken` says. */
+export function bikeRack(b: Build, x: number, z: number, angle: number, n: number, taken: (i: number) => Color | null, gap = 0.62) {
+    const f = spot(b, x, z, angle), L = (n - 1) * gap;
+    for (const v of [-0.3, 0.3]) frameBox(b.m, f, -L / 2 - 0.2, L / 2 + 0.2, v - 0.02, v + 0.02, 0.04, 0.08, STEEL);
+    for (let i = 0; i < n; i++) {
+        const u = -L / 2 + i * gap, [px, , pz] = f.P(u, 0, 0);
+        tube(b.m, f.P(u, -0.3, 0.08), f.P(u, 0.05, 0.5), 0.014, STEEL);
+        tube(b.m, f.P(u, 0.05, 0.5), f.P(u, 0.3, 0.08), 0.014, STEEL);
+        const c = taken(i);
+        if (c) bicycle(b.m, new LocalFrame(px, pz, angle + Math.PI / 2, b.heightAt(px, pz) + 0.02), 0, 0.12, c, i % 2 ? 0.06 : -0.06);
+    }
+    frameBox(b.solid, f, -L / 2 - 0.2, L / 2 + 0.2, -0.6, 0.6, -0.2, 0.75, STEEL);
+}
+
+/** A low steel hoop rail along u, `w` wide. */
+export function hoopRail(b: Build, x: number, z: number, angle: number, w: number) {
+    const f = spot(b, x, z, angle);
+    for (const s of [-1, 1]) tube(b.m, f.P((s * w) / 2, 0, -0.1), f.P((s * w) / 2, 0, 0.95), 0.03, STEEL);
+    for (const y of [0.5, 0.95]) tube(b.m, f.P(-w / 2, 0, y), f.P(w / 2, 0, y), 0.03, STEEL);
+    frameBox(b.solid, f, -w / 2, w / 2, -0.05, 0.05, -0.2, 0.98, STEEL);
+}
+
+const BOLLARD = new Color('#1e1f21'), BLUE = new Color('#2b62a8'), REFLEX = new Color('#f0c419');
+
+/** A black road bollard with a blue and yellow reflector. */
+export function bollard(b: Build, x: number, z: number) {
+    const f = spot(b, x, z, 0.2);
+    frameBox(b.m, f, -0.08, 0.08, -0.08, 0.08, -0.1, 0.9, BOLLARD);
+    frameBox(b.m, f, -0.085, 0.085, -0.085, 0.085, 0.5, 0.62, BLUE);
+    frameBox(b.m, f, -0.085, 0.085, -0.085, 0.085, 0.62, 0.74, REFLEX);
+    frameBox(b.solid, f, -0.1, 0.1, -0.1, 0.1, -0.2, 0.95, BOLLARD);
+}
+
+/** A black finger post: returns one frame per blade (u along it, outwards from the post). */
+export function fingerPost(b: Build, x: number, z: number, blades: readonly number[]) {
+    const f = spot(b, x, z, 0);
+    frameBox(b.m, f, -0.05, 0.05, -0.05, 0.05, -0.1, 3.3, BOLLARD);
+    frameBox(b.m, f, -0.09, 0.09, -0.09, 0.09, 3.3, 3.42, BOLLARD);
+    frameBox(b.solid, f, -0.08, 0.08, -0.08, 0.08, -0.1, 2.5, BOLLARD);
+    return blades.map((a, i) => {
+        const g = new LocalFrame(x, z, a, b.heightAt(x, z) + 2.95 - i * 0.24);
+        frameBox(b.m, g, 0.05, 1.15, -0.02, 0.02, 0, 0.19, BOLLARD);
+        return g;
+    });
+}

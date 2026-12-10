@@ -1,13 +1,16 @@
 // Hand-placed things for tile -1_+0, the IKEA quarter west of the station: the IKEA Museum's
-// square with its giant yellow clock, concrete sofas, flower tubs and banners. The pieces are in
-// furniture.ts; what they are modelled on is in refs.md.
+// square with its giant yellow clock, concrete sofas, flower tubs and banners; the bikes at the
+// goods shed and the crossing on Västergatan; the trees OSM doesn't have (trees.ts). The pieces are
+// in furniture.ts; what they are modelled on is in refs.md.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { Group, Mesh, MeshStandardMaterial } from 'three';
+import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import { MeshBuilder, Signs, type LocalFrame } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
-import { bannerPost, concreteSofa, flowerTub, giantClock, standSign, type Build } from './furniture.ts';
+import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
+import { bannerPost, bikeRack, bollard, concreteSofa, fingerPost, flowerTub, giantClock, hoopRail, standSign, type Build } from './furniture.ts';
+import { treesOf } from './trees.ts';
 import { ikeaLogo } from './ikea.ts';
 
 /** The museum's front runs along this direction (radians, from east towards south); outwards is +v. */
@@ -41,11 +44,35 @@ function museumSquare(b: Build, signs: Signs, flowers: boolean) {
     return hands;
 }
 
+const BIKES = ['#1d1f22', '#7a1f1c', '#2f4a6b', '#8f9497', '#3b5a41', '#d8d4c8'].map((c) => new Color(c));
+
+/** The goods shed's bike racks and the crossing where Västergatan meets the footbridge's path. */
+function vastergatan(b: Build, signs: Signs) {
+    // racks under the shed's eave, along its Västergatan side
+    const SHED = 1.7539, [ux, uz] = [Math.cos(SHED), Math.sin(SHED)];
+    for (let r = 0; r < 4; r++) {
+        const u = -18 + r * 9.5, x = -49.26 + u * ux - 7.9 * uz, z = -6.07 + u * uz + 7.9 * ux;
+        bikeRack(b, x, z, SHED, 9, (i) => ((i * 7 + r * 5) % 10 < 6 ? BIKES[(i * 5 + r) % BIKES.length] : null));
+    }
+    hoopRail(b, -64.7, -46.6, 1.74, 2.4);
+    hoopRail(b, -65.3, -43.6, 1.74, 2.4);
+    for (let i = 0; i < 4; i++) bollard(b, -65.6 - i * 0.22, -37.6 + i * 1.35);
+    const blades = fingerPost(b, -64.6, -35.2, [0.1, 0.1, 0.1, -1.35, -1.35]);
+    const words = ['CENTRUM', 'TURISTINFORMATION', 'BIBLIOTEK', 'IKEA MUSEUM', 'HANDELSPLATS'];
+    for (const [i, f] of blades.entries()) {
+        const text = { bg: null, fg: '#e8e6df', weight: '600', lines: [{ text: words[i] }] };
+        signs.add([f.P(0.1, 0.03, 0.02), f.P(1.12, 0.03, 0.02)], 0.15, text);
+        signs.add([f.P(1.12, -0.03, 0.02), f.P(0.1, -0.03, 0.02)], 0.15, text);
+    }
+}
+
 export default component<TileLayerProps>((ctx) => {
     const month = Number(environment.date.slice(5, 7));
     const b: Build = { m: new MeshBuilder(), solid: new MeshBuilder(), heightAt: ctx.props.heightAt };
     const signs = new Signs();
     const hands = museumSquare(b, signs, month >= 5 && month <= 10);
+    vastergatan(b, signs);
+    const trees = buildTrees(ctx.props.tile, treesOf(ctx.props.tile, b));
     // the giant clock shows the town's time
     hands.set(environment.hour);
     const tick = setInterval(() => hands.set(environment.hour), 10_000);
@@ -56,8 +83,9 @@ export default component<TileLayerProps>((ctx) => {
     const root = new Group();
     root.name = 'tile -1_+0';
     root.add(mesh, hands.root, ...signs.meshes);
+    if (trees) root.add(trees.object);
     const col = b.solid.trimesh();
-    ctx.onUnmounted(() => { clearInterval(tick); hands.dispose(); geo.dispose(); mat.dispose(); signs.dispose(); });
+    ctx.onUnmounted(() => { clearInterval(tick); hands.dispose(); trees?.dispose(); geo.dispose(); mat.dispose(); signs.dispose(); });
     return () => (
         <group>
             <primitive object={root} />
