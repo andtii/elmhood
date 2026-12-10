@@ -6,7 +6,9 @@ station: kallaren
 also: []
 tags: [winter, evening, night]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: kallaren-08-c326775d77.mp3
+duration: 200.64
 ---
 
 # Dark at Three — Woolly Hat Society

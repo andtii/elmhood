@@ -6,7 +6,9 @@ station: kallaren
 also: []
 tags: [day, evening]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: kallaren-04-e37b613956.mp3
+duration: 191.2
 ---
 
 # Raised on Gravel Roads — Gravel Road Kids

@@ -6,7 +6,9 @@ station: kallaren
 also: []
 tags: [lofi, night, summer, instrumental]
 length: "2:30–3:00"
-status: todo
+status: made
+audio: kallaren-05-04e88e2e39.mp3
+duration: 194.8
 ---
 
 # Möckeln i natt — Bryggljus

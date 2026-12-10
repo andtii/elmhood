@@ -6,7 +6,9 @@ station: kallaren
 also: []
 tags: [lofi, night, winter, instrumental]
 length: "2:30–3:00"
-status: todo
+status: made
+audio: kallaren-03-cf05d4bc56.mp3
+duration: 194.56
 ---
 
 # Gatlyktor i snön — Kall Perrong
