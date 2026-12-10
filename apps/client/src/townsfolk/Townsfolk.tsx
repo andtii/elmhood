@@ -3,8 +3,11 @@
 // kerb while a car comes, and has them step aside for the player and for each other.
 import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
-import { Group, Matrix4, Vector3 } from 'three';
+import { Group, Matrix4, Vector3, type Mesh, type SkinnedMesh } from 'three';
 import type { CarPose } from '@elmhood/traffic';
+import { environment } from '../sky/environment.ts';
+import { FB } from '../kuller/figure.ts';
+import { poseAt, remotes } from '../net/net.ts';
 import { PHONE, TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { serverNow } from '../trains/timetable.ts';
@@ -14,10 +17,12 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { HEIGHT, RADIUS } from '../physics/playerBody.ts';
-import { makeCompany, type Company } from './company.ts';
+import { figureOf, makeCompany, type Company } from './company.ts';
 import { childLook, lookOf } from './looks.ts';
 import { Pawns } from './pawns.ts';
-import { loadTown, state, townMoment } from './state.ts';
+import { gatherForEvents, loadTown, state, townMoment } from './state.ts';
+import { GRIP, makeUmbrella } from './umbrella.ts';
+import { chance, dressed, umbrella, wearAt } from './mood.ts';
 import type { Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
 
@@ -35,9 +40,16 @@ const BRAKE = 4;
 const PATIENCE = 90_000;
 
 /** Somebody near enough to draw this frame. */
-type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; speed: number; figure: Figure | null; used: number };
+type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; speed: number; figure: Figure | null; used: number;
+    /** waves from this moment (performance.now(); 0: doesn't), at a player at x, z; turned towards somebody (radians) */
+    wave: number; wx: number; wz: number; turn: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
-type Figure = { kind: string; a: Avatar; with: Company | null };
+type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
+
+/** A player passing nearer than this is glanced at; one who waves nearer than that is waved back to (m). */
+const GLANCE = 5, WAVE = 12;
+/** How long a wave lasts (ms). */
+const WAVING = 1700;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -82,13 +94,14 @@ export const Townsfolk = component((ctx) => {
     function discard(f: Figure) { f.with?.dispose(); f.a.dispose(); }
     function takeFigure(e: Seen): boolean {
         const { p } = e.k.w, along = e.k.w.bike ? 'bike' : e.k.w.along, child = p.role === 'child';
+        const wear = wearAt(environment.airTemperature), look = p.look;
         // whoever has company brings their own
-        const kind = `${child ? 'child' : 'grown'} ${p.look}${along ? ` ${along} ${p.id}` : ''}`;
+        const kind = `${child ? 'child' : 'grown'} ${wear} ${look}${along ? ` ${along} ${p.id}` : ''}`;
         const i = spare.findIndex((s) => s.kind === kind);
         if (i >= 0) e.figure = spare.splice(i, 1)[0];
         else {
-            const a = makeKullerAvatar(child ? childLook(p.look) : lookOf(p.look), undefined, (p.id % 97) / 97, child);
-            e.figure = { kind, a, with: along ? makeCompany(along, p.id, a, child) : null };
+            const a = makeKullerAvatar(dressed(child ? childLook(look) : lookOf(look), wear, kind), undefined, (p.id % 97) / 97, child);
+            e.figure = { kind, a, with: along ? makeCompany(along, p.id, a, child) : null, mesh: figureOf(a), umbrella: null };
             if (e.figure.with) a.group.add(e.figure.with.group);
         }
         root.add(e.figure.a.group);
@@ -108,6 +121,28 @@ export const Townsfolk = component((ctx) => {
         if (e.d < 6) round(me.position.x, me.position.z);
         if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) round(o.x, o.z);
         return out > ASIDE ? ASIDE : out < -ASIDE ? -ASIDE : out;
+    }
+
+    const waving = new Map<number | string, boolean>(), other = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
+    /** Players who start waving are waved back to by whoever is near and sees it. */
+    function waves(ms: number) {
+        const one = (id: number | string, x: number, z: number, anim: string) => {
+            const on = anim === 'wave';
+            if (on && !waving.get(id)) for (const e of list) {
+                if (ms < e.wave + 4000 || (e.x - x) ** 2 + (e.z - z) ** 2 > WAVE * WAVE) continue;
+                // not behind their back, unless close by
+                const dx = x - e.x, dz = z - e.z, fx = -Math.sin(e.k.yaw), fz = -Math.cos(e.k.yaw);
+                if (dx * fx + dz * fz < -3) continue;
+                e.wave = ms + 350 + 700 * chance(e.k.w.id); e.wx = x; e.wz = z;
+            }
+            if (on !== (waving.get(id) ?? false)) { if (on) waving.set(id, true); else waving.delete(id); }
+        };
+        one('me', me.position.x, me.position.z, me.anim);
+        for (const [id, r] of remotes) {
+            if (r.kind !== 'player' || !r.samples.length) continue;
+            poseAt(r, ms, other);
+            one(id, other.x, other.z, other.anim);
+        }
     }
 
     /** How far to the right (m) somebody on a bicycle keeps for a car passing from behind. */
@@ -136,9 +171,11 @@ export const Townsfolk = component((ctx) => {
         const now = serverNow(), t = townMoment(now), px = me.position.x, pz = me.position.z;
         frame++;
         since += dt;
-        if (since > 0.5) { since = 0; town.refresh(t, px, pz, BUDGET.view); }
+        if (since > 0.5) { since = 0; gatherForEvents(t); town.refresh(t, px, pz, BUDGET.view); }
         town.step(t);
         carsNow(now);
+        const ms = performance.now();
+        waves(ms);
 
         list.length = 0;
         for (const [id, k] of town.walkers) {
@@ -154,9 +191,13 @@ export const Townsfolk = component((ctx) => {
                 else if (held) slow = 0;
                 break;
             }
+            const known = seen.get(id), busy = !!known && ms > known.wave && ms < known.wave + WAVING;
+            // stops to wave
+            if (busy && !k.w.bike) { held = true; slow = 0; }
             if (held) k.lag += dt * 1000 * (1 - slow);
             else if (k.lag > 0) k.lag = Math.max(0, k.lag - dt * 350);
             if (k.lag !== 0) s = town.along(k, t);
+            const pausing = !!k.pause && s >= k.pause.s && s < k.pause.s + 0.01;
             const gone = s < 0 || s >= k.path.len || k.lag > PATIENCE;
             if (!gone) pathAt(k.path, s, spot);
             const d = gone ? Infinity : Math.hypot(spot.x - px, spot.z - pz);
@@ -168,15 +209,26 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
-            e.speed = k.w.speed * (held ? slow : k.lag > 0 ? 1.35 : 1);
+            e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1.35 : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
             const want = k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
             e.x = spot.x - fz * k.side; e.z = spot.z + fx * k.side;
             e.y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
-            k.yaw = fresh || Number.isNaN(k.yaw) ? spot.yaw : k.yaw + wrap(spot.yaw - k.yaw) * Math.min(1, dt * 6);
+            const yaw = pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
+            k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrap(yaw - k.yaw) * Math.min(1, dt * 6);
+            // a wave is turned to all the way, a player passing with a glance
+            let to = 0;
+            if (d < WAVE + 10 && !k.w.bike) {
+                if (busy) to = wrap(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
+                else if (d < GLANCE) {
+                    const a = wrap(Math.atan2(e.x - px, e.z - pz) - k.yaw);
+                    if (Math.abs(a) < 1.9) to = Math.max(-0.65, Math.min(0.65, a));
+                }
+            }
+            e.turn += (to - e.turn) * Math.min(1, dt * 5);
             list.push(e);
         }
         for (const [id, e] of seen) if (e.used !== frame) { dropFigure(e); seen.delete(id); }
@@ -190,18 +242,24 @@ export const Townsfolk = component((ctx) => {
             else if (!e.figure && !made && i < BUDGET.figures && e.d < BUDGET.near) made = takeFigure(e);
             // in and out of doors
             const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR));
+            const brolly = (environment.rain > 0.12 || environment.snowfall > 0.3) && umbrella(e.k.w.p.id, e.k.w, environment.rain, environment.snowfall);
             if (e.figure) {
-                const g = e.figure.a.group, anim = e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
+                const g = e.figure.a.group, hello = ms > e.wave && ms < e.wave + WAVING, anim = hello ? 'wave' : e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
                 g.position.set(e.x, e.y, e.z);
-                g.rotation.y = e.k.yaw;
+                g.rotation.y = e.k.yaw + e.turn;
                 g.scale.setScalar(size);
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
+                const f = e.figure, up = brolly && !hello;
+                if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
+                if (f.umbrella) f.umbrella.visible = up;
+                if (up && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
             } else {
                 const bob = e.speed > 0 && !e.k.w.bike ? 0.03 * Math.abs(Math.sin(e.s * 4)) : 0;
                 const tall = e.k.w.p.role === 'child' ? size * 0.7 : size;
                 m.makeRotationY(e.k.yaw).scale(scale.set(tall, tall, tall)).setPosition(e.x, e.y + bob, e.z);
                 pawns.push(m, e.k.w.p.look, e.k.w.bike);
+                if (brolly) pawns.umbrella(m, e.k.w.p.id);
             }
             if (e.d < FEED_RANGE && size > 0.9) feedPush(solid, e.k.w.id, e.x, e.y, e.z, RADIUS, HEIGHT);
         }

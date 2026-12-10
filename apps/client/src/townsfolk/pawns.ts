@@ -1,9 +1,10 @@
-// People too far away for a figure of their own: all of them in three draw calls, a body and a
-// head each and the bicycles, in the colours of their look.
+// People too far away for a figure of their own: all of them in four draw calls at most, a body and a
+// head each, the bicycles and the umbrellas, in the colours of their look.
 import { CapsuleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, SphereGeometry, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { figureMaterial } from '../kuller/material.ts';
 import { bicycle, SADDLE } from './company.ts';
+import { BROLLY, umbrellaShape } from './umbrella.ts';
 import { lookOf } from './looks.ts';
 
 const WHITE = new Color('#ffffff');
@@ -20,6 +21,8 @@ export class Pawns {
     private readonly head: InstancedMesh;
     private readonly bike: InstancedMesh;
     private bikes = 0;
+    private readonly brolly: InstancedMesh;
+    private brollies = 0;
     private readonly up = new Matrix4();
     private readonly jackets = new Map<number, Color>();
     private readonly skins = new Map<number, Color>();
@@ -40,6 +43,7 @@ export class Pawns {
         };
         this.body = make(body); this.head = make(head);
         this.bike = make(bicycle('#3a4a52', false));
+        this.brolly = make(umbrellaShape(WHITE));
     }
     push(m: Matrix4, look: number, rides = false) {
         if (this.n >= this.cap) return;
@@ -58,13 +62,19 @@ export class Pawns {
         this.body.setColorAt(this.n, j); this.head.setColorAt(this.n, s);
         this.n++;
     }
+    /** An umbrella over somebody pushed at `m`. */
+    umbrella(m: Matrix4, seed: number) {
+        if (this.brollies >= this.cap) return;
+        this.brolly.setMatrixAt(this.brollies, m);
+        this.brolly.setColorAt(this.brollies++, BROLLY[seed % BROLLY.length]);
+    }
     flush() {
-        for (const m of [this.body, this.head, this.bike]) {
-            m.count = m === this.bike ? this.bikes : this.n;
+        for (const m of [this.body, this.head, this.bike, this.brolly]) {
+            m.count = m === this.bike ? this.bikes : m === this.brolly ? this.brollies : this.n;
             m.instanceMatrix.needsUpdate = true;
             m.instanceColor!.needsUpdate = true;
         }
-        this.n = this.bikes = 0;
+        this.n = this.bikes = this.brollies = 0;
     }
-    dispose() { for (const m of [this.body, this.head, this.bike]) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); } }
+    dispose() { for (const m of [this.body, this.head, this.bike, this.brolly]) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); } }
 }

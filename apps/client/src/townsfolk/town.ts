@@ -2,17 +2,26 @@
 // from the day's plans, with a route looked up for each, a little every frame. No drawing here.
 import { dayOf } from './clock.ts';
 import { Router, type Net } from './net.ts';
-import { byStart, peopleMaker, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
+import { byStart, guests, peopleMaker, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
 import { mountAt, ridePath, type Mount } from './ride.ts';
 import { layPath, pathAt, type Path, type Spot } from './walk.ts';
+import { facing, look, type Pause } from './gather.ts';
+import { hurry, staysIn } from './mood.ts';
+import type { Weather } from '../sky/weather.ts';
 import { LOOKS } from './looks.ts';
 
 /** Somebody on their way. */
 export type Walker = {
-    w: Walk; path: Path;
+    w: Walk; path: Path; pause: Pause | null;
     /** this client's own: ms behind the shared walk (held up by a car), m stepped aside to the right, where they face */
     lag: number; side: number; yaw: number;
 };
+
+/** How far (m) walker k is at moment t, without what this client holds them up (`lag`). */
+export function wayAt(k: Pick<Walker, 'w' | 'pause'>, t: number, lag = 0): number {
+    const v = (k.w.speed * k.w.hurry) / 1000, ms = t - k.w.start - lag, s = ms * v, p = k.pause;
+    return !p || s < p.s ? s : Math.max(p.s, (ms - p.ms) * v);
+}
 
 /** The longest anybody can be under way (ms). */
 const LONGEST = 45 * 60_000;
@@ -22,13 +31,19 @@ const PLAN = 150, LOOK = 500;
 export class Town {
     readonly people: Person[] = [];
     readonly walkers = new Map<string, Walker>();
-    private readonly net: Net;
+    readonly net: Net;
     private readonly ride: Net;
     private readonly router: Router;
     private readonly rider: Router;
     /** where the one whose route is being looked up gets on and off their bicycle */
     private on: Mount | null = null;
     private off: Mount | null = null;
+    /** what it is like outside at moment t */
+    weather: ((t: number) => Weather) | null = null;
+    /** guests of what is on in town, by event */
+    private guests = new Map<string, Walk[]>();
+    /** where on the route looked up now they stop (a point of it; -1: nowhere) */
+    private turn = -1;
     private day = NaN;
     private walks: Walk[] = [];
     /** the day's walks being planned, person by person (null: planned) */
@@ -82,7 +97,19 @@ export class Town {
             if (!w.via && w.near > view + d * 0.4 + 60) continue;
             this.todo.push(w);
         }
+        for (const l of this.guests.values()) for (const w of l) {
+            if (t < w.start || w === this.looking || this.walkers.has(w.id) || this.over.has(w.id)) continue;
+            const v = w.via![0];
+            w.near = Math.hypot(net.x[v] - x, net.z[v] - z);
+            if (w.near < view + 100) this.todo.push(w);
+        }
         this.todo.sort((a, b) => b.near! - a.near!);
+    }
+
+    /** What is on in town: people gather at vertex `v` from `start` to `end`. */
+    gather(on: { key: string; v: number; door: number; start: number; end: number }[]) {
+        for (const key of this.guests.keys()) if (!on.some((e) => e.key === key)) this.guests.delete(key);
+        for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end));
     }
 
     /** A little of the work: plans the day, or looks up the next person's route. False when there is
@@ -92,7 +119,12 @@ export class Town {
         if (!this.looking) {
             this.looking = this.todo.pop() ?? null;
             if (!this.looking) return false;
-            const w = this.looking;
+            const w = this.looking, air = this.weather?.(w.start);
+            if (air) {
+                if (staysIn(w, air)) { this.looking = null; this.over.add(w.id); return true; }
+                w.hurry = hurry(w, air);
+            }
+            this.turn = -1;
             this.stops = [...(w.via ?? []), w.to];
             this.found = [w.from];
             if (w.bike) {
@@ -111,6 +143,7 @@ export class Town {
         if (leg) {
             for (let i = 1; i < leg.length; i++) this.found.push(leg[i]);
             const here = this.stops.shift()!;
+            if (w.until && this.turn < 0) this.turn = this.found.length - 1;
             if (this.stops.length) { this.router.begin(here, this.stops[0]); return true; }
         }
         this.looking = null;
@@ -118,7 +151,14 @@ export class Town {
         if (!leg || route.length < 2) { this.over.add(w.id); return true; }
         const path = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, w.p.lane);
         if (!path) { this.over.add(w.id); return true; }
-        const k: Walker = { w, path, lag: 0, side: 0, yaw: NaN };
+        let pause = w.bike || w.along === 'child' ? null : look(w.id, path);
+        if (w.until && this.turn > 0) {
+            const s = Math.max(1, path.cum[this.turn] - (w.back ?? 0)), o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
+            pathAt(path, s, o);
+            const v = w.via![0];
+            pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw: facing(o.x, o.z, this.net.x[v], this.net.z[v]) };
+        }
+        const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN };
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
         else this.walkers.set(w.id, k);
         return true;
@@ -142,7 +182,7 @@ export class Town {
 
     /** How far along (m) walker k is at moment t. */
     along(k: Walker, t: number): number {
-        return ((t - k.w.start - k.lag) / 1000) * k.w.speed;
+        return wayAt(k, t, k.lag);
     }
 
     /** Index of the first walk starting at or after t. */

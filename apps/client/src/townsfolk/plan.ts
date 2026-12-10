@@ -35,9 +35,13 @@ export type Person = {
 };
 /** A walk from door to door (network vertices). */
 export type Walk = {
-    id: string; p: Person; from: number; to: number; start: number;
-    /** m/s */
-    speed: number;
+    id: string; p: Person; from: number; to: number;     start: number;
+    /** the day's number, and whether it can't wait for better weather */
+    day: number; must?: boolean;
+    /** m/s, and how much quicker in this weather */
+    speed: number; hurry: number;
+    /** stands where it goes by way of until this moment (ms), `back` m short of it */
+    until?: number; back?: number;
     /** by way of these vertices (a round: home again) */
     via?: number[];
     along?: Along;
@@ -113,8 +117,9 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
         const r = rng(hashStr(`${p.id}:${day}`));
         // when they are free again (hour), and where they are
         let busy = 0, where = p.home.v;
-        const add = (to: number, start: number, span: number, speed: number, along?: Along, via?: number[]) => {
-            const w: Walk = { id: `${p.id}.${day}.${out.length}`, p, from: where, to, start: at(day, start), speed, span, near: 0 };
+        const add = (to: number, start: number, span: number, speed: number, along?: Along, via?: number[], must = false) => {
+            const w: Walk = { id: `${p.id}.${day}.${out.length}`, p, from: where, to, start: at(day, start), day, speed, hurry: 1, span, near: 0 };
+            if (must) w.must = true;
             if (along) w.along = along;
             else if (p.bikes && !via && span > FAR) { w.bike = true; w.speed = 3.1 + p.speed; }
             if (via) w.via = via;
@@ -124,9 +129,9 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
             where = to;
         };
         /** goes to `v`, setting off at `h` or as soon as the last thing is over; stays `stay` hours */
-        const go = (v: number, h: number, stay: number, along?: Along) => {
+        const go = (v: number, h: number, stay: number, along?: Along, must = false) => {
             if (v === where) return;
-            add(v, Math.max(h, busy), away(net, where, v), p.speed, along);
+            add(v, Math.max(h, busy), away(net, where, v), p.speed, along, undefined, must);
             busy += stay;
         };
         /** goes to one of `list` that is open by the time they are there, and for some minutes yet */
@@ -157,7 +162,7 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
                 via.push(v);
                 span += d;
             }
-            if (via.length) add(where, start, span + away(net, v, where), speed, along, via);
+            if (via.length) add(where, start, span + away(net, v, where), speed, along, via, along === 'dog');
         };
         const mid = () => (r() + r()) / 2;
 
@@ -165,8 +170,8 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
             if (!free && p.work) {
                 // there just before eight
                 const d = away(net, where, p.work.v);
-                go(p.work.v, Math.max(7, 7.9 - r() * 0.3 - (d * 1.4) / p.speed / 3600), 4);
-                go(p.home.v, 13.6 + r() * 1.9, 0.5);
+                go(p.work.v, Math.max(7, 7.9 - r() * 0.3 - (d * 1.4) / p.speed / 3600), 4, undefined, true);
+                go(p.home.v, 13.6 + r() * 1.9, 0.5, undefined, true);
             } else busy = 9.5;
             // out to a friend's
             if (r() < (free ? 0.5 : 0.35)) {
@@ -179,15 +184,15 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
         else if (p.jogs && r() < 0.5 && (free || r() < 0.4)) round((free ? 8.5 : 5.9) + r() * 0.8, 900, 2.5 + r() * 0.6);
 
         if (!free && p.work && r() < 0.85) {
-            if (p.preschool) go(p.preschool.v, 6.7 + r() * 0.9, 0.12, 'child');
-            go(p.work.v, p.preschool ? busy : Math.max(busy, 6.4 + 2.5 * mid()), 1);
+            if (p.preschool) go(p.preschool.v, 6.7 + r() * 0.9, 0.12, 'child', true);
+            go(p.work.v, p.preschool ? busy : Math.max(busy, 6.4 + 2.5 * mid()), 1, undefined, true);
             if (r() < 0.5) {
                 outing(11.4 + r() * 1.2, r() < 0.5 ? food : errands, 0.2 + r() * 0.3, undefined, 900);
                 go(p.work.v, busy, 1);
             }
             const home = 15.4 + 2.6 * mid();
-            if (p.preschool) { go(p.preschool.v, home, 0.12); go(p.home.v, busy, 0, 'child'); }
-            else { if (r() < 0.4) outing(home, shops, 0.15 + r() * 0.3); go(p.home.v, Math.max(busy, home), 0); }
+            if (p.preschool) { go(p.preschool.v, home, 0.12); go(p.home.v, busy, 0, 'child', true); }
+            else { if (r() < 0.4) outing(home, shops, 0.15 + r() * 0.3); go(p.home.v, Math.max(busy, home), 0, undefined, true); }
         } else {
             // out before lunch, or after it, or both; often to two places
             const along = p.pram ? 'pram' : undefined;
@@ -208,6 +213,24 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
         if (r() < (free ? 0.035 : 0.02)) { outing(Math.max(busy + 0.5, 18.5 + r() * 2), food, 1.5 + r() * 2.5); go(p.home.v, busy, 0); }
         return out;
     };
+}
+
+/** The guests of something that is on at vertex `v` from `start` to `end`: from home, to stand about there, and home again. `key`: what it is. */
+export function guests(net: Net, person: (id: number) => Person | null, key: string, v: number, start: number, end: number): Walk[] {
+    const homes = net.places.filter((p) => p.k === 'home' && away(net, p.v, v) < 900), out: Walk[] = [];
+    if (!homes.length) return out;
+    const r = rng(hashStr(`event:${key}`)), n = 7 + Math.floor(r() * 6);
+    for (let i = 0; i < n; i++) {
+        const p = person(Math.floor(r() * POPULATION)), home = homes[Math.floor(r() * homes.length)];
+        const come = start - (r() * 15 - 3) * 60_000, leave = end + r() * 5 * 60_000;
+        if (!p || p.role === 'child') continue;
+        const span = away(net, home.v, v);
+        out.push({
+            id: `e${key}.${i}`, p: { ...p, home, lane: r() * 1.1 - 0.5 }, from: home.v, to: home.v, via: [v], day: 0, must: true, speed: p.speed, hurry: 1,
+            start: come - ((span * 1.4) / p.speed) * 1000, until: leave, back: 0.8 + i * 0.7, span: span * 2, near: 0,
+        });
+    }
+    return out;
 }
 
 /** Walks by when they set off. */

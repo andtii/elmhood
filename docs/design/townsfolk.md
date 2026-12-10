@@ -1,6 +1,6 @@
 # Townsfolk in Elmhood
 
-Lane `core:townsfolk`. Status: stage 2.
+Lane `core:townsfolk`. Status: done.
 
 People who live in Älmhult walk about the town: to work, to lunch, to the shops, to school and
 home again. Every player sees the same person at the same place. No celebrations of any kind:
@@ -102,12 +102,29 @@ back to the same place:
 - **Waiting for cars.** Before a crossing, a person waits while a car is about to pass it. Cars are the
   same for everyone, so clients mostly agree. Afterwards the person walks a third faster until the lost time is made up.
 - **Stepping aside** for a player or for someone coming the other way: up to 0.6 m.
-- **Glances and waves** (stage 4).
+- **Glances and waves.** Within 5 m somebody turns a little towards the player. A player who waves within 12 m is
+  waved back to, by everyone who can see it; they stop for it and catch up afterwards.
+
+## Stops on the way
+
+Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
+
+- **The billboard.** Two in five of those who pass in front of the screen on Stortorget stop for 5–14 s and look.
+- **Events.** When the town's calendar lists something that is on at a place the game knows (a named place, or Stortorget),
+  7–12 people walk there from their homes shortly before it starts, stand outside until it ends, and walk home. Only from the real calendar,
+  only with hours, and never a celebration.
+
+## Weather and season
+
+The forecast at the time a walk starts decides whether it happens, so clients agree: the harder it rains or snows, the fewer
+leave home, and whoever stays in does so all day. Work, school and the dog hold people back less, snow on the ground keeps
+cyclists home. They walk up to a fifth quicker in it. Clothes follow the air temperature (cold below 5 °C, warm above 17 °C). Umbrellas
+go up when it rains.
 
 ## Stages
 
 1. (done) The network, residents, workers and errands, waiting for cars, drawing.
 2. (done) Dog walkers, joggers, prams, school children, cyclists.
-3. Places: opening hours and doors from `core:places`; in and out of open shops.
-4. Reactions: glances, waving back, the billboard, a few people by the venue of a listed event.
-5. Weather and season: fewer people and umbrellas in rain, warm clothes in winter, hurrying in snow.
+3. (done) Places: opening hours and doors from `core:places`; in and out of open shops.
+4. (done) Reactions: glances, waving back, the billboard, a few people by the venue of a listed event.
+5. (done) Weather and season: fewer people and umbrellas in rain, warm clothes in winter, hurrying in snow.
