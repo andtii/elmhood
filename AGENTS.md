@@ -388,8 +388,9 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | events | the desktop page stands in front of the event billboard on Stortorget and its button must show inside the window; the touch page walks up to it: its button shows, the events view opens with the server's sample events (no feed in CI), an event links out (https), holding W doesn't move the player while it is open, and it closes (section 22) |
 | radio | both pages tune in to Möckeln FM: each loads the manifest, fetches and starts the same file that began at the same server time, within 0.3 s of the schedule; then both turn it off (section 23) |
 | ambience | the town's sounds play after a key press; the menu's "Omgivning" slider at the bottom silences them, at the top sets the gain to 1 (section 26) |
+| folk | at a fixed weekday lunch hour: both pages have at least four of the same townsfolk near the square, at the same places at the same server time, and nobody stands inside a building (section 27) |
 
-- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars,map,identity,hud,events,radio,ambience` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars,map,identity,hud,events,radio,ambience,folk` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
 - A `hud` failure names the two pieces and where they are (`FAIL hud: ann at 390 × 844: … .voice.touch (10,52 351×46) overlaps .map-hint (137,58 71×33) by 71×33 px`). A piece is an outermost absolutely positioned, visible element in `.hud` or `.touch` (`apps/client/src/hud/boxes.ts`); `data-hud-free` keeps one out (a tag that follows something in the world).
 - The page hooks it uses are `window.__elmhood`, only with `?probe=1` in the URL (always in `pnpm dev`): `apps/client/src/probe.ts`. They read (player, peers, props, cars, server clock, physics cost, the town map, the ground height), except `go(x, z, yaw)`, which makes the same jump as a `?pos=` link or the address search, so the check moves between its spots without reloading the page, and `draw(on)`, which stops and restarts drawing frames (everything else runs): software WebGL draws the town at about a frame a second, so only the desktop page draws, for its picture. Deterministic: fixed spots from `tile.gen.json`, `?deer=calm`, a returning player (name and figure saved, no saved position), every wait on a condition with a time limit.
@@ -566,3 +567,21 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 - Everything stays quiet enough for talk: the loudest layer is about −30 dBFS at full volume.
 - No celebrations here either: no carols, no festive bells (the owner's choice).
 - `?ambience=off` keeps it silent; `?time=`, `?date=` and `?weather=` (section 24) give the sound of any moment (`?time=4.5&date=2026-05-15`: the dawn chorus). `?probe=1` adds `__elmhood.ambience()`.
+
+## 27. Townsfolk (core area `townsfolk`)
+
+Design and stages: `docs/design/townsfolk.md`.
+
+| What | Where |
+|---|---|
+| The walking network: pavements, footways, corners, crossings, doors, built from `town/` into a lazy chunk (`virtual:walknet`); never committed | `tools/scripts/walknet.ts` (tested; run it to see what it finds), `walkNet()` in `apps/client/vite.config.ts` |
+| The network in the client and the route search (pure, tested) | `apps/client/src/townsfolk/net.ts` |
+| Who lives here and which walks they take on a day (pure, tested) | `apps/client/src/townsfolk/plan.ts`, `clock.ts` |
+| One walk along its route, waiting for cars (pure, tested) | `apps/client/src/townsfolk/walk.ts` |
+| Who is near the player now; drawing them | `apps/client/src/townsfolk/town.ts`, `Townsfolk.tsx`, `pawns.ts`, `looks.ts` |
+
+- Like the commuters, townsfolk are not network entities: 6 000 residents, their homes, errands and looks come from seeds, and their places from the server clock. Keep it that way: no `Math.random` in anything that decides where somebody is.
+- Their hour is the town's (`?time=`, `?date=`: section 24). Under `?time=` they live through the 20 minutes from that hour, over and over. `?townsfolk=off` hides them.
+- Cars don't see townsfolk: townsfolk wait at the kerb (each client by its own cars, which are the same for all) and catch up after.
+- The browser check turns them off for every step but `folk`, so nobody walks into a run.
+- No celebrations: ordinary days only.

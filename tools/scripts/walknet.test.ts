@@ -1,0 +1,56 @@
+// The townsfolk's walking network (walknet.ts), built from the real town.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { buildWalkNet, inRing, readTown, type NetTile } from './walknet.ts';
+import { prepNet, Router } from '../../apps/client/src/townsfolk/net.ts';
+
+const { roads, tiles } = readTown(resolve(import.meta.dirname, '..', '..'));
+const json = buildWalkNet(roads, tiles);
+const net = prepNet(json);
+
+test('nobody is led into a building', () => {
+    // by 25 m cells
+    const cells = new Map<string, NetTile['buildings']>();
+    const key = (x: number, z: number) => `${Math.floor(x / 25)},${Math.floor(z / 25)}`;
+    for (const t of tiles) for (const b of t.buildings) {
+        if (b.kind === 'roof' || b.kind === 'carport') continue;
+        const xs = b.footprint.map((p) => p[0]), zs = b.footprint.map((p) => p[1]);
+        for (let x = Math.floor(Math.min(...xs) / 25) * 25; x <= Math.max(...xs); x += 25) for (let z = Math.floor(Math.min(...zs) / 25) * 25; z <= Math.max(...zs); z += 25) {
+            const l = cells.get(key(x, z));
+            if (l) l.push(b); else cells.set(key(x, z), [b]);
+        }
+    }
+    const bad: string[] = [];
+    for (let a = 0; a < net.n; a++) for (let k = net.first[a]; k < net.first[a + 1]; k++) {
+        const b = net.to[k];
+        if (b < a) continue;
+        const l = Math.hypot(net.x[b] - net.x[a], net.z[b] - net.z[a]), n = Math.max(1, Math.ceil(l / 0.5));
+        for (let i = 0; i <= n; i++) {
+            const x = net.x[a] + ((net.x[b] - net.x[a]) * i) / n, z = net.z[a] + ((net.z[b] - net.z[a]) * i) / n;
+            for (const h of cells.get(key(x, z)) ?? []) if (inRing([x, z], h.footprint)) bad.push(`${h.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        }
+    }
+    assert.deepEqual(bad.slice(0, 5), []);
+});
+
+test('the town has homes, work, shops, food and schools, and one can walk between all of them', () => {
+    const of = (k: string) => net.places.filter((p) => p.k === k);
+    for (const [k, n] of [['home', 1500], ['work', 100], ['shop', 30], ['food', 3], ['school', 15]] as const) assert.ok(of(k).length >= n, `${of(k).length} of ${k}`);
+    // every place hangs together with the first one
+    const seen = new Uint8Array(net.n), stack = [net.places[0].v];
+    seen[stack[0]] = 1;
+    while (stack.length) { const v = stack.pop()!; for (let k = net.first[v]; k < net.first[v + 1]; k++) if (!seen[net.to[k]]) { seen[net.to[k]] = 1; stack.push(net.to[k]); } }
+    assert.ok(net.places.every((p) => seen[p.v]));
+    const r = new Router(net), home = of('home');
+    for (let i = 0; i < 20; i++) {
+        const a = home[i * 70].v, shop = of('shop')[i].v;
+        assert.ok(r.route(a, shop), `home ${a} to shop ${shop}`);
+    }
+});
+
+test('it is the same every time, and not too big to load on a phone', () => {
+    const again = JSON.stringify(buildWalkNet(roads, tiles));
+    assert.equal(JSON.stringify(json), again);
+    assert.ok(again.length < 1_200_000, `${again.length} bytes`);
+});

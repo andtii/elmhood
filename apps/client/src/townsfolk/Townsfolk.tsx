@@ -1,0 +1,190 @@
+// Draws the townsfolk near the player (docs/design/townsfolk.md): the nearest as Kuller figures, the
+// rest as simple ones (pawns.ts). On top of the shared walk each client holds people up at the
+// kerb while a car comes, and has them step aside for the player and for each other.
+import { component } from 'sigx';
+import { useFrame } from '@sigx/three';
+import { Group, Matrix4, Vector3 } from 'three';
+import type { CarPose } from '@elmhood/traffic';
+import { PHONE, TOUCH } from '../device.ts';
+import { me } from '../state.ts';
+import { serverNow } from '../trains/timetable.ts';
+import { traffic } from '../traffic/store.ts';
+import { heightAt } from '../world/terrain.ts';
+import { makeKullerAvatar } from '../kuller/avatar.ts';
+import type { Avatar } from '../player/avatar.ts';
+import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
+import { HEIGHT, RADIUS } from '../physics/playerBody.ts';
+import { LOOKS, lookOf } from './looks.ts';
+import { Pawns } from './pawns.ts';
+import { loadTown, state, townMoment } from './state.ts';
+import type { Walker } from './town.ts';
+import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
+
+/** How many get a figure, how near (m), and how far people are drawn at all. */
+const BUDGET = PHONE ? { figures: 16, near: 60, view: 160 } : TOUCH ? { figures: 20, near: 70, view: 200 } : { figures: 32, near: 90, view: 260 };
+/** Figures kept for the next person who looks like that. */
+const SPARE = 12;
+/** Beyond this a figure's animation runs every other frame (m). */
+const DETAIL = 35;
+/** Furthest a person steps aside (m), and from how far ahead (m). */
+const ASIDE = 0.4, AHEAD = 2.4;
+/** Held up longer than this, they go home another way: gone (ms). */
+const PATIENCE = 90_000;
+
+/** Somebody near enough to draw this frame. */
+type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; speed: number; figure: Avatar | null; look: number; used: number };
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export const Townsfolk = component((ctx) => {
+    const root = new Group();
+    root.name = 'townsfolk';
+    const pawns = new Pawns(root, 200);
+    const seen = new Map<string, Seen>();
+    const list: Seen[] = [];
+    const spare: { look: number; a: Avatar }[] = [];
+    const cars: Car[] = [];
+    let nCars = 0, carsAt = -1;
+    const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
+    const spot: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
+    const m = new Matrix4(), scale = new Vector3();
+    const solid = feed('townsfolk');
+    let since = 1, frame = 0, waited = 0;
+
+    /** The cars near the player, looked up ten times a second at most. */
+    function carsNow(now: number) {
+        if (now - carsAt < 100) return;
+        carsAt = now;
+        nCars = 0;
+        const view = traffic.view;
+        if (!view || traffic.mismatch) return;
+        for (const id of view.cars.keys()) {
+            if (!view.exact(id, now, pose)) continue;
+            if (Math.hypot(pose.x - me.position.x, pose.z - me.position.z) > BUDGET.view + 40) continue;
+            const c = cars[nCars] ??= { x: 0, z: 0, hx: 0, hz: 0, v: 0 };
+            nCars++;
+            c.x = pose.x; c.z = pose.z; c.hx = -Math.sin(pose.yaw); c.hz = -Math.cos(pose.yaw); c.v = pose.v;
+        }
+    }
+
+    function dropFigure(e: Seen) {
+        if (!e.figure) return;
+        root.remove(e.figure.group);
+        spare.push({ look: e.look, a: e.figure });
+        e.figure = null;
+        if (spare.length > SPARE) spare.shift()!.a.dispose();
+    }
+    function takeFigure(e: Seen): boolean {
+        const i = spare.findIndex((s) => s.look === e.look);
+        const a = i >= 0 ? spare.splice(i, 1)[0].a : makeKullerAvatar(lookOf(e.look), undefined, (e.k.w.p.id % 97) / 97);
+        e.figure = a;
+        root.add(a.group);
+        return i < 0;
+    }
+
+    /** How far aside (m, to the right) somebody at (x, z) walking along (fx, fz) goes for who is ahead. */
+    function aside(e: Seen, x: number, z: number, fx: number, fz: number): number {
+        let out = 0;
+        const round = (ox: number, oz: number) => {
+            const dx = ox - x, dz = oz - z, ahead = dx * fx + dz * fz;
+            if (ahead < -0.3 || ahead > AHEAD) return;
+            const right = -dx * fz + dz * fx;
+            if (Math.abs(right) > 0.8) return;
+            out += (0.8 - Math.abs(right)) * (right > 0.05 ? -1 : 1);
+        };
+        if (e.d < 6) round(me.position.x, me.position.z);
+        if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) round(o.x, o.z);
+        return out > ASIDE ? ASIDE : out < -ASIDE ? -ASIDE : out;
+    }
+
+    useFrame((_, rawDt) => {
+        const dt = Math.min(rawDt, 0.1);
+        solid.n = 0; solid.t = performance.now();
+        const town = state.off ? null : state.town;
+        if (!town) { // after the first rush of loading
+            if (list.length) { for (const e of list) dropFigure(e); list.length = 0; seen.clear(); pawns.flush(); }
+            waited += dt;
+            if (waited > 4) loadTown();
+            return;
+        }
+        const now = serverNow(), t = townMoment(now), px = me.position.x, pz = me.position.z;
+        frame++;
+        since += dt;
+        if (since > 0.5) { since = 0; town.refresh(t, px, pz, BUDGET.view); }
+        town.step(t);
+        carsNow(now);
+
+        list.length = 0;
+        for (const [id, k] of town.walkers) {
+            let s = town.along(k, t);
+            // held up at the kerb
+            let held = false;
+            for (const c of k.path.cross) {
+                if (s < c.from - 0.5 || s >= c.from) continue;
+                held = !roadClear(c.x, c.z, cars, nCars);
+                break;
+            }
+            if (held) k.lag += dt * 1000;
+            else if (k.lag > 0) k.lag = Math.max(0, k.lag - dt * 350);
+            if (k.lag !== 0) s = town.along(k, t);
+            const gone = s < 0 || s >= k.path.len || k.lag > PATIENCE;
+            if (!gone) pathAt(k.path, s, spot);
+            const d = gone ? Infinity : Math.hypot(spot.x - px, spot.z - pz);
+            let e = seen.get(id);
+            if (d > BUDGET.view) {
+                if (e) { dropFigure(e); seen.delete(id); }
+                continue;
+            }
+            const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
+            if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
+            const fresh = !e;
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, look: k.w.p.look % LOOKS, used: 0 });
+            e.k = k; e.d = d; e.s = s; e.used = frame;
+            e.speed = held ? 0 : k.w.p.speed * (k.lag > 0 ? 1.35 : 1);
+            const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
+            const want = held ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
+            k.side += (want - k.side) * Math.min(1, dt * 2.5);
+            e.x = spot.x - fz * k.side; e.z = spot.z + fx * k.side;
+            e.y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
+            k.yaw = fresh || Number.isNaN(k.yaw) ? spot.yaw : k.yaw + wrap(spot.yaw - k.yaw) * Math.min(1, dt * 6);
+            list.push(e);
+        }
+        for (const [id, e] of seen) if (e.used !== frame) { dropFigure(e); seen.delete(id); }
+
+        // the nearest get a figure; the list is nearly in order from the last frame on, and short
+        list.sort((a, b) => a.d - b.d);
+        let made = false;
+        for (let i = 0; i < list.length; i++) {
+            const e = list[i], p = e.k.path;
+            if (i >= BUDGET.figures + 3 || e.d > BUDGET.near + 8) dropFigure(e);
+            else if (!e.figure && !made && i < BUDGET.figures && e.d < BUDGET.near) made = takeFigure(e);
+            // in and out of doors
+            const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR));
+            if (e.figure) {
+                const g = e.figure.group;
+                g.position.set(e.x, e.y, e.z);
+                g.rotation.y = e.k.yaw;
+                g.scale.setScalar(size);
+                if (e.d < DETAIL) e.figure.update(dt, e.speed, e.speed > 0 ? 'walk' : 'idle', 0);
+                else if ((frame + i) % 2 === 0) e.figure.update(dt * 2, e.speed, e.speed > 0 ? 'walk' : 'idle', 0);
+            } else {
+                const bob = e.speed > 0 ? 0.03 * Math.abs(Math.sin(e.s * 4)) : 0;
+                m.makeRotationY(e.k.yaw).scale(scale.set(size, size, size)).setPosition(e.x, e.y + bob, e.z);
+                pawns.push(m, e.look);
+            }
+            if (e.d < FEED_RANGE && size > 0.9) feedPush(solid, e.k.w.id, e.x, e.y, e.z, RADIUS, HEIGHT);
+        }
+        pawns.flush();
+    });
+
+    state.drawn = () => list.map((e) => [e.k.w.id, e.x, e.z]);
+    ctx.onUnmounted(() => {
+        state.drawn = null;
+        solid.n = 0;
+        for (const e of seen.values()) e.figure?.dispose();
+        for (const s of spare) s.a.dispose();
+        seen.clear();
+        pawns.dispose();
+    });
+    return () => <primitive object={root} />;
+});

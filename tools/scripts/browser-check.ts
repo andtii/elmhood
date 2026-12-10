@@ -31,11 +31,14 @@
 //                then off
 //  12. ambience  the town's sounds play once there was a gesture, and follow the menu's
 //                "Omgivning" volume: off at the slider's bottom, loud at its top
+//  13. folk      (after players) the townsfolk at a fixed hour: some near the square, the same people
+//                at the same places on both pages, and nobody inside a building. They are off
+//                (?townsfolk=off) during every other step, so nobody walks into a run
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events,radio,ambience] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -50,6 +53,7 @@ import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core'
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
+import { inRing } from './walknet.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
 
@@ -175,6 +179,9 @@ type Probe = {
     radio(): { station: string; blocked: boolean; loaded: boolean; src: string | null; at: number | null; started: boolean; pos: number | null; t: number };
     tune(id: string): void;
     ambience(): { running: boolean; volume: number; target: number; layers: string[]; shots: number };
+    folk(t?: number): [string, number, number][];
+    folkDrawn(): [string, number, number][];
+    folkAt(ms: number | null): void;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -286,7 +293,7 @@ async function profile(p: P, on: boolean) {
 async function enter(p: P, at: XZ, yaw: number) {
     const t = Date.now();
     await open(p);
-    const q = new URLSearchParams({ probe: '1', deer: 'calm', pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
+    const q = new URLSearchParams({ probe: '1', deer: 'calm', townsfolk: 'off', pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
     await p.page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
     if (!p.gl) {
         p.gl = await p.page.evaluate(() => {
@@ -712,6 +719,35 @@ async function checkEvents(a: P) {
     }
 }
 
+/** When the townsfolk are looked at: a weekday lunch hour (Swedish winter time). */
+const FOLK_AT = Date.UTC(2026, 11, 8, 11, 5);
+
+/** The townsfolk: A and B see the same people at the same places, none of them inside a building. */
+async function checkFolk(a: P, b: P) {
+    try {
+        for (const p of [a, b]) await probe(p, (e, ms) => e.folkAt(ms as number), FOLK_AT);
+        const near = (l: [string, number, number][], me: Player) => l.filter((f) => Math.hypot(f[1] - me.x, f[2] - me.z) < 150);
+        let last = '';
+        const same = await until('both to show at least 4 of the same townsfolk', 90000, async () => {
+            const [me, t] = await probe(a, (e) => [e.player()!, e.serverNow()] as const);
+            const [fa, fb, drawn] = [await probe(a, (e, x) => e.folk(x as number), t), await probe(b, (e, x) => e.folk(x as number), t), await probe(a, (e) => e.folkDrawn())];
+            const pairs = near(fa, me).flatMap((f) => { const g = fb.find((x) => x[0] === f[0]); return g ? [[f, g] as const] : []; });
+            last = `A has ${near(fa, me).length}, B ${near(fb, me).length}, both ${pairs.length}; A draws ${drawn.length}`;
+            return pairs.length >= 4 && drawn.length >= 4 ? { pairs, drawn } : null;
+        }, 500).catch((e) => { throw new Error(`${(e as Error).message} (${last})`); });
+        const off = Math.max(...same.pairs.map(([f, g]) => Math.hypot(f[1] - g[1], f[2] - g[2])));
+        const inside = same.drawn.filter(([, x, z]) => {
+            const f = join(ROOT, 'town', 'tiles', tileIdAt([x, z]), 'tile.gen.json');
+            return existsSync(f) && (JSON.parse(readFileSync(f, 'utf8')) as { buildings: { kind: string; footprint: XZ[] }[] }).buildings.some((h) => h.kind !== 'roof' && h.kind !== 'carport' && inRing([x, z], h.footprint));
+        });
+        report('folk', off < 0.05 && !inside.length, `${last}: the same people at most ${off.toFixed(2)} m apart (must be under 0.05), ${inside.length ? `inside a building: ${inside.map((f) => f.join(' ')).join('; ')}` : 'nobody inside a building'}`);
+    } catch (e) {
+        report('folk', false, (e as Error).message);
+    } finally {
+        for (const p of [a, b]) await probe(p, (e) => e.folkAt(null)).catch(() => {});
+    }
+}
+
 /** The radio: A and B tune in to the same station and play the same file from the same server
  *  time (the schedule is computed in each page from the manifest and the server clock); a key
  *  press is the gesture that lets the page's audio start. Then both turn it off. */
@@ -892,7 +928,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('radio')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('radio') || want('folk')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
@@ -902,6 +938,7 @@ try {
         if (want('props')) await checkProps(a, b);
         if (want('cars')) await checkCars(a, b);
         if (want('radio')) await checkRadio(a, b);
+        if (want('folk')) await checkFolk(a, b);
         if (want('map')) await checkMap(a, b);
     }
     if (want('ambience')) {
