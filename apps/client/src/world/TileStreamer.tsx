@@ -1,6 +1,8 @@
 // Loads tiles near the player and unloads distant ones (with hysteresis). A tile is made ready
 // first (madeTiles.ts: in a worker, then a little every frame), and shows when all of it is.
 import { component } from 'sigx';
+import { Vector3 } from 'three';
+import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { tiles, useTimedFrame } from '../meter/timing.ts';
 import { TILE_SIZE, tileBounds, tileId, tileOfWorld, parseTileId } from '@elmhood/protocol';
@@ -9,6 +11,7 @@ import { Tile } from './Tile.tsx';
 import { hud, me, travel } from '../state.ts';
 import { makeTile, takeMade, unmake } from './madeTiles.ts';
 import { heightAt } from './terrain.ts';
+import { fitTrees } from './nature/trees.ts';
 import { runSlots, slotTime } from './slots.ts';
 import { LOAD_RADIUS, UNLOAD_RADIUS } from '../config.ts';
 
@@ -63,6 +66,7 @@ export const TileStreamer = component((ctx) => {
     };
 
     let last = performance.now();
+    const three = useThree(), eye = new Vector3();
     useTimedFrame('rutor', (_, dt) => {
         acc += dt;
         if (acc > 0.25) { acc = 0; update(); }
@@ -70,6 +74,7 @@ export const TileStreamer = component((ctx) => {
         // until there is ground to stand on, that comes first
         runSlots(slotTime(now - last, !!travel.target || heightAt(me.position.x, me.position.z) == null));
         last = now;
+        if (three.camera) fitTrees(three.camera.getWorldPosition(eye));
     });
     ctx.onUnmounted(() => { gone = true; });
 

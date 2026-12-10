@@ -665,6 +665,7 @@ Design and stages: `docs/design/townsfolk.md`.
 |---|---|
 | Measuring: draw calls and triangles by what draws them, CPU per frame by part, memory, stalls when tiles load | `pnpm perf` (`tools/scripts/perf.ts`, reading traces and profiles in `perf-read.ts`), counting in the page with `apps/client/src/perf.ts` |
 | Making a tile: ground, gardens' plan, buildings and their collision meshes in a worker (pure), the rest step by step | `apps/client/src/world/tileWork.ts` (`tile.worker.ts`, `tileWorker.ts`), `madeTiles.ts`, `slots.ts` |
+| Which of a tree's three models is drawn (in full, coarse, one mesh), by how far the camera is from that tree (pure part tested); a tile that places trees with `buildTrees` gets it too | `sortTrees` and `fitTrees` in `apps/client/src/world/nature/trees.ts` |
 | How much of hand-made content is drawn from where the camera is (pure part tested) | `apps/client/src/world/lod.ts`; the order it goes by is made in `packages/town-kit/src/mesh-builder.ts` |
 
 - **Geometry and memory are what costs**, on phones first: not pixels, and hardly the JavaScript. Before and after a change that adds things to draw: `pnpm perf --page phone --spots square,street` (`--gpu` on a machine with a graphics card, for its time), and put the numbers in the pull request.
