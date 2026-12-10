@@ -40,7 +40,9 @@ function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
 }
 function append(g: Geo, b: BufferGeometry, tint: Color) {
     const p = b.getAttribute('position'), n = b.getAttribute('normal'), c = b.getAttribute('color');
-    for (let i = 0; i < p.count; i++) g.idx.push(g.vert([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], 0, 0, new Color(c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b)));
+    const k = g.count, idx = b.index;
+    for (let i = 0; i < p.count; i++) g.vert([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], 0, 0, new Color(c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b));
+    for (let i = 0; i < (idx ?? p).count; i++) g.idx.push(k + (idx ? idx.getX(i) : i));
 }
 
 const BUILD: Record<Exclude<ThingKind, 'tree'>, (g: Geo, v: number) => void> = {
