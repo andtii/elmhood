@@ -82,7 +82,7 @@ describe('summarizeStats', () => {
             { id: 'I', type: 'inbound-rtp', kind: 'audio', bytesReceived: 5000, packetsReceived: 50, packetsLost: 2, audioLevel: 0.12 },
             { id: 'O', type: 'outbound-rtp', kind: 'audio', bytesSent: 7000 },
         ]));
-        expect(s).toEqual({ path: 'srflx/prflx udp', rttMs: 42, bytesIn: 5000, bytesOut: 7000, packetsIn: 50, packetsLost: 2, levelIn: 0.12 });
+        expect(s).toEqual({ path: 'srflx/prflx udp', via: 'direct', rttMs: 42, bytesIn: 5000, bytesOut: 7000, packetsIn: 50, packetsLost: 2, levelIn: 0.12 });
     });
     test('Safari: no transport selection, the nominated succeeded pair is used', () => {
         const s = summarizeStats(report([
@@ -94,6 +94,17 @@ describe('summarizeStats', () => {
         expect(s.path).toBe('host/srflx udp');
         expect(s.bytesIn).toBe(0);
         expect(Number.isNaN(s.levelIn)).toBe(true);
+    });
+    test('a relay at either end means the call goes through the relay', () => {
+        const via = (local: string, remote: string) => summarizeStats(report([
+            { id: 'T', type: 'transport', selectedCandidatePairId: 'P' },
+            { id: 'P', type: 'candidate-pair', state: 'succeeded', localCandidateId: 'L', remoteCandidateId: 'R' },
+            { id: 'L', type: 'local-candidate', candidateType: local, protocol: 'udp', ...(local === 'relay' ? { relayProtocol: 'tls' } : {}) },
+            { id: 'R', type: 'remote-candidate', candidateType: remote },
+        ]));
+        expect([via('relay', 'srflx').via, via('host', 'relay').via, via('relay', 'relay').via, via('srflx', 'srflx').via]).toEqual(['relay', 'relay', 'relay', 'direct']);
+        const lines = formatCall({ id: 1, initiator: true, conn: 'connected', ice: 'connected', signaling: 'stable', ageS: 1, audio: true, trackMuted: false, rms: 0, gain: 1, speaking: false, stats: via('relay', 'srflx') });
+        expect(lines[1]).toBe('  path VIA RELAY (relay/srflx tls)');
     });
     test('no pair yet', () => {
         expect(summarizeStats(report([])).path).toBe('');
@@ -109,10 +120,10 @@ describe('voice report', () => {
     });
     test('a connected call shows the path, bytes and level', () => {
         const lines = formatCall({ id: 9, initiator: true, conn: 'connected', ice: 'connected', signaling: 'stable', ageS: 12, audio: true, trackMuted: false, rms: 0.0812, gain: 1, speaking: true,
-            stats: { path: 'host/host udp', rttMs: 3, bytesIn: 20480, bytesOut: 512, packetsIn: 200, packetsLost: 0, levelIn: 0.2 } });
+            stats: { path: 'host/host udp', via: 'direct', rttMs: 3, bytesIn: 20480, bytesOut: 512, packetsIn: 200, packetsLost: 0, levelIn: 0.2 } });
         expect(lines.join('\n')).toBe([
             '#9 calling 12s: conn connected, ice connected, sig stable',
-            '  path host/host udp, rtt 3 ms',
+            '  path direct (host/host udp), rtt 3 ms',
             '  in 20.0k 200 pkts, lost 0, webrtc level 0.200; out 512B',
             '  web audio rms 0.081 x gain 1.00, SPEAKING',
         ].join('\n'));

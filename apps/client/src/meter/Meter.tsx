@@ -3,6 +3,7 @@
 // nothing of it runs while it is off.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
+import { copy } from '../copy.ts';
 import { hud, me } from '../state.ts';
 import { view, setPerfSmall } from '../hud/view.ts';
 import { Icon } from '../hud/icons.tsx';
@@ -39,17 +40,6 @@ function draw(c: HTMLCanvasElement) {
             if (acc < per) most = 0;
         }
     }
-}
-
-async function copy(text: string): Promise<boolean> {
-    try { await navigator.clipboard.writeText(text); return true; } catch { /* not allowed: the old way */ }
-    const t = document.createElement('textarea');
-    t.value = text;
-    document.body.append(t);
-    t.select();
-    const ok = document.execCommand('copy');
-    t.remove();
-    return ok;
 }
 
 const Panel = component((ctx) => {

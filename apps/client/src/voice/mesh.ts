@@ -15,6 +15,7 @@ import { Peer } from './peer.ts';
 import { acceptCall, retryDelay, selectPeers, type Candidate } from './select.ts';
 import { micSink, micTrack, voiceHud } from './mic.ts';
 import { vlog } from './diag.ts';
+import { ice } from './ice.ts';
 
 export const peers = new Map<number, Peer>();
 /** Ids of the players heard speaking right now (RemotePlayers shows an indicator). */
@@ -68,7 +69,7 @@ function open(id: number, initiator: boolean): Peer {
 /** Re-evaluate the peer set: call players that came into range, hang up on those that left. */
 export function selectTick() {
     const myId = myIdNow();
-    if (!listener || myId < 0) return;
+    if (!listener || myId < 0 || !ice.ready()) return; // calls wait for the ICE servers
     const now = performance.now();
     let n = 0;
     for (const id of remotes.keys()) {
@@ -90,6 +91,13 @@ export function selectTick() {
         if (peers.has(id) || id < myId || (retry.get(id)?.at ?? 0) > now) continue;
         open(id, true).call().catch((e) => { console.warn('voice: call failed', e); hangUp(id, true, true); });
     }
+}
+
+/** A call that comes before we have the ICE servers waits for them, and what follows it behind it. */
+let held: Promise<void> | null = null;
+function signalIn(from: number, data: string) {
+    if (!held && !ice.ready()) held = ice.whenReady().finally(() => { held = null; });
+    if (held) held.then(() => onSignal(from, data)); else onSignal(from, data);
 }
 
 function onSignal(from: number, data: string) {
@@ -116,7 +124,8 @@ function onSignal(from: number, data: string) {
 /** Start the mesh with the scene's audio listener (Voice.tsx). */
 export function startMesh(l: AudioListener) {
     listener = l;
-    signaling.onSignal = onSignal;
+    signaling.onSignal = signalIn;
+    ice.ready(); // asks for them now, before the first call
     micSink.onTrack = (t) => { for (const p of peers.values()) p.setTrack(t); };
 }
 

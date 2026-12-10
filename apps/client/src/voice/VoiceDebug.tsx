@@ -1,16 +1,19 @@
 // The on-screen voice report, shown with ?voice=debug (production too): the AudioContext, the
 // mic, every call (connection and ICE state, the network path, RTP in and out, the voice level in
 // Web Audio and its distance gain), nearby players, and the latest call events (diag.ts). Made for
-// testing on a phone or tablet, where there is no console: take a screenshot.
+// testing on a phone or tablet, where there is no console: take a screenshot or copy it.
+// ?voice=relay shows it too, and makes every call go through the relay (ice.ts).
 import { component, signal } from 'sigx';
+import { copy } from '../copy.ts';
 import { VOICE } from '../config.ts';
 import { me } from '../state.ts';
 import { myIdNow, remotes } from '../net/net.ts';
 import { peers, speaking } from './mesh.ts';
 import { micTrack, voiceHud } from './mic.ts';
+import { ice, RELAY_ONLY } from './ice.ts';
 import { formatCall, summarizeStats, voiceDiag, voiceLog, type StatsSummary } from './diag.ts';
 
-export const VOICE_DEBUG = new URLSearchParams(location.search).get('voice') === 'debug';
+export const VOICE_DEBUG = new URLSearchParams(location.search).get('voice') === 'debug' || RELAY_ONLY;
 
 const EVERY = 1000;
 
@@ -34,6 +37,7 @@ async function report(): Promise<string> {
         `audio ${ac ? `${ac.state}, ${ac.sampleRate} Hz` : 'none'}${session ? `, session ${session}` : ''}`,
         `mic ${v.mic}${v.message ? ` (${v.message})` : ''}; held ${v.held}, open ${v.openMic}, muted ${v.muted}, talking ${v.talking}, loud ${v.speaking}`
             + (t ? `; track ${t.readyState}${t.enabled ? ' enabled' : ' disabled'}${t.muted ? ' MUTED' : ''}` : ''),
+        `ice servers: ${ice.state}${RELAY_ONLY ? ', calls through the relay only' : ''}`,
         `calls ${peers.size} (${v.peers} connected); players within ${VOICE.dropRadius * 2} m: ${nearby()}`,
     ];
     const now = performance.now();
@@ -52,7 +56,7 @@ async function report(): Promise<string> {
 }
 
 export const VoiceDebug = component((ctx) => {
-    const st = signal({ text: 'voice report: starting…' });
+    const st = signal({ text: 'voice report: starting…', copied: '' });
     let busy = false;
     const timer = window.setInterval(() => {
         if (busy) return;
@@ -60,5 +64,14 @@ export const VoiceDebug = component((ctx) => {
         report().then((text) => { st.text = text; }, (e) => { st.text = `voice report failed: ${e}`; }).finally(() => { busy = false; });
     }, EVERY);
     ctx.onUnmounted(() => clearInterval(timer));
-    return () => <pre class="voice-debug">{st.text}</pre>;
+    const take = async () => {
+        st.copied = await copy(st.text) ? 'Kopierat' : 'Gick inte';
+        window.setTimeout(() => { st.copied = ''; }, 2000);
+    };
+    return () => (
+        <div class="voice-debug" data-hud-free>
+            <button onClick={take}>{st.copied || 'Kopiera rapport'}</button>
+            <pre>{st.text}</pre>
+        </div>
+    );
 });

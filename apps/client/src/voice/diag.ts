@@ -20,8 +20,10 @@ export function vlog(msg: string, now: Date = new Date()) {
 
 /** What getStats says about one call's audio and its network path. */
 export type StatsSummary = {
-    /** Selected candidate pair, local/remote candidate type and protocol ("host/srflx udp"), '' if none yet. */
+    /** Selected candidate pair, local/remote candidate type and protocol ("host/srflx udp"; to the relay: "relay/srflx tls"), '' if none yet. */
     path: string;
+    /** How the sound goes between the two: '' while there is no path yet. */
+    via: '' | 'direct' | 'relay';
     /** Round trip time over the selected pair, ms (NaN if unknown). */
     rttMs: number;
     bytesIn: number;
@@ -39,7 +41,7 @@ const num = (v: unknown) => (typeof v === 'number' ? v : NaN);
 
 /** Reduces an RTCStatsReport to what the voice report shows. */
 export function summarizeStats(report: StatsLike): StatsSummary {
-    const out: StatsSummary = { path: '', rttMs: NaN, bytesIn: 0, bytesOut: 0, packetsIn: 0, packetsLost: 0, levelIn: NaN };
+    const out: StatsSummary = { path: '', via: '', rttMs: NaN, bytesIn: 0, bytesOut: 0, packetsIn: 0, packetsLost: 0, levelIn: NaN };
     let selected: Stat | undefined, fallback: Stat | undefined;
     report.forEach((s) => {
         if (s.type === 'inbound-rtp' && s.kind === 'audio') {
@@ -61,7 +63,8 @@ export function summarizeStats(report: StatsLike): StatsSummary {
     if (pair) {
         const l = report.get(String(pair.localCandidateId)) as Stat | undefined;
         const r = report.get(String(pair.remoteCandidateId)) as Stat | undefined;
-        out.path = `${l?.candidateType ?? '?'}/${r?.candidateType ?? '?'} ${l?.protocol ?? ''}`.trim();
+        out.path = `${l?.candidateType ?? '?'}/${r?.candidateType ?? '?'} ${l?.relayProtocol ?? l?.protocol ?? ''}`.trim();
+        out.via = l?.candidateType === 'relay' || r?.candidateType === 'relay' ? 'relay' : 'direct';
         out.rttMs = num(pair.currentRoundTripTime) * 1000;
     }
     return out;
@@ -95,7 +98,7 @@ export function formatCall(c: CallDiag): string[] {
     const s = c.stats;
     const lines = [
         `#${c.id} ${c.initiator ? 'calling' : 'answering'} ${c.ageS.toFixed(0)}s: conn ${c.conn}, ice ${c.ice}, sig ${c.signaling}`,
-        `  path ${s?.path || 'none yet'}${s && Number.isFinite(s.rttMs) ? `, rtt ${s.rttMs.toFixed(0)} ms` : ''}`,
+        `  path ${s?.via ? `${s.via === 'relay' ? 'VIA RELAY' : 'direct'} (${s.path})` : 'none yet'}${s && Number.isFinite(s.rttMs) ? `, rtt ${s.rttMs.toFixed(0)} ms` : ''}`,
         `  in ${s ? `${kb(s.bytesIn)} ${s.packetsIn} pkts, lost ${s.packetsLost}, webrtc level ${f3(s.levelIn)}` : '-'}; out ${s ? kb(s.bytesOut) : '-'}`,
         `  web audio ${c.audio ? `rms ${f3(c.rms)} x gain ${f2(c.gain)}${c.speaking ? ', SPEAKING' : ''}` : 'not wired (no track yet)'}${c.trackMuted ? ', track muted' : ''}`,
     ];
