@@ -3,6 +3,7 @@
 import { Color } from 'three';
 import { MeshBuilder } from '@elmhood/town-kit';
 import { SignSheet } from './kit.ts';
+import { buildYards } from './yards.ts';
 import { Spot, aBoard, cafeTable, graniteWall, parasol, picnicTable, schoolgirl, shrub, terraceRail, type HeightAt } from './furniture.ts';
 
 type P = readonly [number, number];
@@ -49,5 +50,17 @@ export function buildProps(heightAt: HeightAt) {
     parasol(at(summer, esp(29.6, 6.4)), CREAM);
     aBoard(at(soft, esp(11.6, 1.0), -0.35, 0.94), RED);
     aBoard(at(soft, esp(16.4, 1.0), -0.35, 0.94), LIGHT);
+    // ---- Göinge Bil's sign by Danska vägen ----
+    {
+        const k = at(solid, [403, -455.4], -0.4, -0.9);
+        k.box(-0.15, 0.15, -0.75, 0.75, -0.3, 5.6, new Color('#2a55a0'));
+        for (const e of [1, -1]) {
+            signs.add(k.p(e * 0.17, e * 0.7, 4.9), k.p(e * 0.17, -e * 0.7, 4.9), 0.4, { text: 'VOLVO', fg: '#eef1f4', weight: '700' });
+            signs.add(k.p(e * 0.17, e * 0.7, 3.4), k.p(e * 0.17, -e * 0.7, 3.4), 0.34, { text: 'RENAULT', fg: '#f4d33a', weight: '700' });
+            signs.add(k.p(e * 0.17, e * 0.7, 2.0), k.p(e * 0.17, -e * 0.7, 2.0), 0.3, { text: 'GÖINGE BIL', fg: '#ffffff', weight: '600' });
+        }
+    }
+
+    buildYards(solid, soft, summer, heightAt);
     return { solid, soft, summer, signs };
 }
