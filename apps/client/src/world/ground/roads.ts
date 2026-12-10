@@ -117,6 +117,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         if (a.surface === 'sett') cobbled.add(owner);
         if (a.level === 'island') fc.cutPolygon(a.ring, owner);
         fp.stampPolygon(a.ring, a.holes, owner);
+        if (a.level === 'island') fp.ownPolygon(a.ring, owner);
         anyPave = true;
     }
     if (anyPave) fp.subtract(fc, KERB_W);

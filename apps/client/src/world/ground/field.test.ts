@@ -87,5 +87,8 @@ describe('Field.cutPolygon', () => {
         f.cutPolygon(rect(32, 26, 39, 36), 8);
         expect(f.at(36, 33)).toBeGreaterThan(0);
         expect(f.ownerAt(36, 33)).not.toBe(8);
+        // and it can be told whose the island itself is
+        f.ownPolygon(rect(12, 10, 20, 18), 9);
+        expect([f.ownerAt(16, 14), f.ownerAt(24, 14)]).toEqual([9, 0]);
     });
 });

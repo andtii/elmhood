@@ -106,6 +106,17 @@ export class Field {
         }
     }
 
+    /** Makes a polygon (a cobbled island) `owner`'s all over, whatever else is stamped there. */
+    ownPolygon(ring: XZ[], owner: number) {
+        const box = this.polygon(ring, undefined);
+        if (!box) return;
+        for (let j = box.j0; j <= box.j1; j++) for (let i = box.i0; i <= box.i1; i++) {
+            const k = j * this.n + i;
+            if (this.tmp[k] < FIELD_RES) this.owner[k] = owner;
+            this.tmp[k] = FAR;
+        }
+    }
+
     /** A polygon's signed distance, negative inside, into the scratch buffer. */
     private polygon(ring: XZ[], holes: XZ[][] | undefined) {
         let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;

@@ -62,7 +62,7 @@ const FRAG_COLOUR = /* glsl */`
     } else if (t > 3.5 && t < 4.5) {
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
     } else if (t > 6.5) {
-        diffuseColor.rgb *= mix(vec3(0.84, 0.78, 0.68), vec3(1.04), smoothstep(0.38, 0.6, texture2D(uMacro, vWxz * 0.14).b)); // earth between the stones
+        diffuseColor.rgb *= mix(vec3(0.95, 0.91, 0.84), vec3(1.03), smoothstep(0.3, 0.65, texture2D(uMacro, vWxz * 0.14).b)); // earth between the stones
     }
     diffuseColor.rgb *= lum * 2.0 * tone;
     #ifdef WORLD_SHADING
