@@ -387,7 +387,7 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | identity | with a fresh `JOIN_KEY`: each page sees the other's name, public id and figure; a third player joining with the same name is shown as "ann 2"; the second changes clothes in the wardrobe (K) and the first sees them; the second reloads and comes back as the same player in the same clothes |
 | hud | no two HUD pieces overlap and none is past the window's edge (`tools/scripts/hud-overlap.ts`): the desktop page at 1280 × 720 and 1024 × 640, a touch page at 390 × 844 and 844 × 390 |
 | events | the desktop page stands in front of the event billboard on Stortorget and its button must show inside the window; the touch page walks up to it: its button shows, the events view opens with the server's sample events (no feed in CI), an event links out (https), holding W doesn't move the player while it is open, and it closes (section 22) |
-| places | the touch page stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at noon, closed at 23 and on Sunday (section 25) |
+| places | the touch page stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at noon, closed at 23 and on Sunday, and its tag says until when it is open (section 25) |
 | radio | both pages tune in to Möckeln FM: each loads the manifest, fetches and starts the same file that began at the same server time, within 0.3 s of the schedule; then both turn it off (section 23) |
 | ambience | the town's sounds play after a key press; the menu's "Omgivning" slider at the bottom silences them, at the top sets the gain to 1 (section 26) |
 | folk | at a fixed weekday lunch hour: both pages have at least four of the same townsfolk near the square, at the same places at the same server time, and nobody stands inside a building (section 27) |
@@ -552,6 +552,9 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 |---|---|
 | The town's shops, cafés, restaurants, library, schools, churches, sports halls and offices: `town/places.gen.json` | `tools/pipeline/src/places.ts` (pure, tested), `build-places.ts`; left-out ones in `places-fixes.ts` |
 | Shop fronts: an ÖPPET / STÄNGT plate, and on generated buildings windows, a door and a sign with the name; open ones lit in the dark, closed ones with the blind down | `apps/client/src/places/Shops.tsx`, the pictures in `atlas.ts`, which and how large in `fronts.ts` (pure, tested) |
+| The windows of hand-made shops at night: lit while open, dark when closed (the building material's shader, `fShops`) | `packages/town-kit/src/shop-light.ts` |
+| The tag over the place you look at (name, what it is, until when it is open); which one that is in `lookedAt` (`fronts.ts`, pure, tested) | `apps/client/src/places/PlaceTag.tsx` |
+| Places in the search (by name, and by what they are: "frisör") and on the town map (a green dot: open) | `apps/client/src/search/index.ts`, `map/Map.tsx` |
 | Reading opening hours: `townTime(ms)`, `isOpen(place, time)`, `openState`, `hoursText` ("Öppet till 18"), `placeWord` ("Frisör"), usual hours per kind (pure, tested) | `packages/protocol/src/places.ts` |
 
 - **The clock.** Everything goes by `placeTime()` (`apps/client/src/places/store.ts`): the town's hour and weekday (`environment`, section 24), so `?time=20&date=2026-12-12` shows any moment. `?places=off` turns the drawing off. `__elmhood.places()` (`?probe=1`) lists the fronts drawn near the player.

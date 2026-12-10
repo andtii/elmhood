@@ -2,6 +2,8 @@
 // open, type, arrows + Enter to go.
 import { component } from 'sigx';
 import { loadIndex, search, type Hit } from './index.ts';
+import { hoursText } from '@elmhood/protocol';
+import { placeTime } from '../places/store.ts';
 import { teleport } from '../state.ts';
 
 /** For the toolbar: open the box, and whether it is open. */
@@ -66,7 +68,7 @@ export const Search = component((ctx) => {
                     <ul>
                         {st.results.map((h, i) => (
                             <li class={i === st.sel ? 'sel' : ''} onMousedown={() => go(h)}>
-                                <span>{h.label}</span><small>{h.detail}</small>
+                                <span>{h.label}</span><small>{h.place ? `${h.detail} · ${hoursText(h.place, placeTime())}` : h.detail}</small>
                             </li>
                         ))}
                         {st.q && !st.results.length && <li class="none">No match</li>}

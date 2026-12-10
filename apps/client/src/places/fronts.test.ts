@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import town from '../../../../town/places.gen.json';
 import type { TownPlace } from '@elmhood/protocol';
-import { frontsOf, isFront, nearFronts, shopSize, type Front } from './fronts.ts';
+import { frontsOf, isFront, lookedAt, nearFronts, shopSize, type Front } from './fronts.ts';
 
 const shop = (id: string, x: number, z = 0, over: Partial<TownPlace> = {}): TownPlace =>
     ({ id, name: id, kind: 'shop', type: 'clothes', x, z, tile: '+0_+0', hours: '24/7', door: { x, z, nx: 0, nz: 1 }, ...over });
@@ -37,4 +37,13 @@ test('the room for a shop front: the wall, the next shop, the eaves', () => {
     assert.equal(Math.round(shopSize(end, ring, 2.9, [end])!.hw * 10) / 10, 0.7);
     assert.equal(shopSize(a, ring, 2.5, [a]), null);                                   // too low
     assert.equal(shopSize({ ...a, kind: 'museum' } as Front, ring, 6, [a]), null);     // not a shop
+});
+
+test('the place you look at: near, ahead, from the street side', () => {
+    const a = shop('a', 0), b = shop('b', 5), list = [a, b, shop('far', 0, -60)];    // doors face +z
+    assert.equal(lookedAt(list, 0, 6, 0, 9, 0, -1)?.id, 'a');
+    assert.equal(lookedAt(list, 5, 6, 5, 9, 0, -1)?.id, 'b');
+    assert.equal(lookedAt(list, 0, 6, 0, 9, 0, 1), null);        // looking away
+    assert.equal(lookedAt(list, 0, -6, 0, -9, 0, 1), null);      // from behind the wall
+    assert.equal(lookedAt(list, 0, 30, 0, 33, 0, -1), null);     // too far
 });

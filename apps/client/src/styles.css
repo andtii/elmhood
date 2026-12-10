@@ -44,6 +44,20 @@ canvas { touch-action: none; }
 .plane-tag b { font-size: 14px; letter-spacing: 0.02em; }
 .plane-tag small { opacity: 0.75; font-size: 11px; }
 
+/* the place you look at (places/PlaceTag.tsx) */
+.place-tag {
+    position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 6px 12px; border-radius: 10px;
+    background: rgba(20, 28, 40, 0.78); color: #fff;
+    font: 13px/1.3 system-ui, sans-serif; white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.place-tag b { font-size: 15px; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; }
+.place-tag span { opacity: 0.8; font-size: 12px; }
+.place-tag small { font-size: 12px; font-weight: 600; color: #f0a79c; }
+.place-tag.open small { color: #9fe0ac; }
+
 /* halls (hall/HallHud.tsx): the room's name, the board hint, a note card, writing a note, @mention ping */
 .hall-name { position: absolute; top: calc(var(--banner-top) + 40px); left: 50%; transform: translateX(-50%); background: #0006; padding: 4px 12px; border-radius: 8px; font-weight: 600; letter-spacing: .04em; }
 .hall-hint { position: absolute; bottom: var(--prompt-bottom); left: 50%; transform: translateX(-50%); background: #0008; padding: 8px 14px; border-radius: 10px; white-space: nowrap; }

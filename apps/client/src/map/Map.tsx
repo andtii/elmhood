@@ -3,10 +3,12 @@
 //
 // The picture is drawn at build time from the gen files (tools/scripts/mapimage.ts): a small
 // overview of the whole town, and 500 m chunks at 1 m per pixel loaded only when zoomed in.
-// Labels (streets, places) come from town/addresses.gen.json and are drawn here, crisp at any
+// Labels (streets, places) come from town/addresses.gen.json and town/places.gen.json and are drawn here, crisp at any
 // zoom. Players come from the roster (store.ts), which the server sends about once a second
 // only while the map is open; players near us move with the snapshots instead.
 import { component } from 'sigx';
+import { isOpen, type TownPlace } from '@elmhood/protocol';
+import { loadPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
 import { playing } from '../games/state.ts';
@@ -21,7 +23,7 @@ type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
     chunk: { size: number; mpp: number; cols: number; rows: number; files: string[] };
 };
-type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number };
+type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number; place?: TownPlace };
 type Sel = { kind: 'spot'; x: number; z: number } | { kind: 'player'; id: number; name: string };
 type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
 
@@ -43,12 +45,19 @@ let labelsP: Promise<Label[]> | null = null;
 const SETTLEMENT = new Set(['town', 'locality', 'neighbourhood', 'hamlet', 'suburb', 'village', 'quarter']);
 const LANDMARK = new Set(['train_station', 'church', 'chapel', 'supermarket', 'school', 'college', 'civic']);
 function loadLabels(): Promise<Label[]> {
-    labelsP ??= import('../../../../town/addresses.gen.json').then((m) => {
+    labelsP ??= Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, towns]) => {
         const d = (m.default ?? m) as unknown as {
             streets: { s: string; x: number; z: number; yaw: number; len: number }[];
             places: { n: string; kind: string; x: number; z: number }[];
         };
         const out: Label[] = [];
+        // shops, cafés …: from close up, with a dot that says whether they are open
+        const mapped = new Set(d.places.map((p) => p.n));
+        for (const p of towns) {
+            if (mapped.has(p.name)) continue;                       // a landmark below
+            const main = p.kind === 'grocery' || p.kind === 'library';
+            out.push({ text: p.name, x: p.x, z: p.z, angle: 0, tier: main ? 3 : 4, font: '600 11px Nunito, system-ui, sans-serif', colour: '#6b4a2a', minScale: main ? 0.9 : p.kind === 'office' || p.kind === 'service' ? 3 : 1.8, place: p });
+        }
         for (const p of d.places) {
             if (p.kind === 'municipality') continue;
             const big = SETTLEMENT.has(p.kind) || p.kind === 'train_station' || p.n === 'IKEA Älmhult';
@@ -57,6 +66,7 @@ function loadLabels(): Promise<Label[]> {
                 text: p.n, x: p.x, z: p.z, angle: 0, tier: big ? 0 : mid ? 1 : 3,
                 font: big ? '700 13px Nunito, system-ui, sans-serif' : '600 11px Nunito, system-ui, sans-serif',
                 colour: big ? '#2c2c34' : '#6b4a2a', minScale: big ? 0 : mid ? 0.5 : 1.3,
+                place: towns.find((q) => q.name === p.n),
             });
         }
         for (const s of d.streets) {
@@ -278,7 +288,7 @@ export const TownMap = component((ctx) => {
     }
 
     function drawLabels(g: CanvasRenderingContext2D, w: number, h: number) {
-        const boxes: [number, number, number, number][] = [];
+        const boxes: [number, number, number, number][] = [], time = placeTime();
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
         for (const l of labels) {
             if (view.scale < l.minScale) continue;
@@ -294,6 +304,10 @@ export const TownMap = component((ctx) => {
             g.translate(sx, sy); g.rotate(l.angle);
             g.lineWidth = 3; g.strokeStyle = '#ffffffd0'; g.strokeText(l.text, 0, 0);
             g.fillStyle = l.colour; g.fillText(l.text, 0, 0);
+            if (l.place) {
+                g.beginPath(); g.arc(-tw / 2 - 6, 0, 3, 0, Math.PI * 2);
+                g.fillStyle = isOpen(l.place, time) ? '#2f9a50' : '#b5aca4'; g.fill();
+            }
             g.restore();
         }
     }

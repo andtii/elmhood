@@ -70,3 +70,29 @@ export function shopSize(p: Front, ring: XZ[], eaves: number, others: Front[]): 
     const top = Math.min(3.05, eaves - 0.15);
     return hw >= 0.7 && top >= 2.6 ? { hw, top } : null;
 }
+
+// ---------- which place you look at ----------
+
+/** How near a place's tag shows, and how near where you look (cosine of the angle). */
+const LOOK_FAR = 16, LOOK_COS = Math.cos(0.4);
+
+/**
+ * The place whose door the camera looks at, from outside it: near the player, in front of the
+ * camera, the one nearest the middle of the view. (cx, cz) the camera, (fx, fz) the way it looks
+ * on the map.
+ */
+export function lookedAt(list: TownPlace[], px: number, pz: number, cx: number, cz: number, fx: number, fz: number): TownPlace | null {
+    let best: TownPlace | null = null, bestScore = -Infinity;
+    for (const p of list) {
+        const d = p.door;
+        if (!d) continue;
+        const dx = d.x - px, dz = d.z - pz, dist = Math.hypot(dx, dz);
+        if (dist > LOOK_FAR || dx * d.nx + dz * d.nz > 0.5) continue;        // too far, or behind its wall
+        const vx = d.x - cx, vz = d.z - cz, v = Math.hypot(vx, vz) || 1;
+        const c = (vx * fx + vz * fz) / v;
+        if (c < LOOK_COS) continue;
+        const score = c - dist * 0.004;
+        if (score > bestScore) { bestScore = score; best = p; }
+    }
+    return best;
+}

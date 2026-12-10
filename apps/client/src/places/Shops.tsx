@@ -13,7 +13,7 @@ import {
     MeshStandardMaterial, Raycaster, Vector3, type Intersection,
 } from 'three';
 import { isOpen } from '@elmhood/protocol';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { detailLoaders, tileData } from '../world/tileIndex.ts';
@@ -26,7 +26,7 @@ const FAR = 85, MAX = NAMES;             // metres, shops
 const EVERY = 0.5;                       // seconds between looks
 const PLATE_W = 0.4, PLATE_H = 0.2, PLATE_Y = 1.55, ASIDE = 1.1;   // beside a hand-made door
 const KICK = 0.45, GLASS_TOP = 2.3, DOOR_HW = 0.55, DOOR_TOP = 2.15, THICK = 0.06;
-const POOL_D = 3.2;
+const POOL_D = 3.2, REACH = 4;            // metres: light out from the wall; a hand-made shop's windows either side of its door
 const QUADS = MAX * 5;                   // a name, two windows, the door's glass, a plate
 const BOARD = ['#23404f', '#5a2a2c', '#2e4632', '#3b3350', '#5a4620', '#2b2d30'];
 const FRAME = ['#2d3133', '#3a2c22', '#e6e2d6', '#26332b'];
@@ -193,7 +193,7 @@ export const Shops = component((ctx) => {
 
     function draw(dark: number) {
         const t = placeTime(), day = 0.95 - 0.75 * dark;
-        let pools = 0, n = 0;
+        let pools = 0, n = 0, lights = 0;
         q = 0;
         shopProbe.near.length = 0;
         for (const p of near) {
@@ -215,13 +215,18 @@ export const Shops = component((ctx) => {
                 }
                 pic(-DOOR_HW, DOOR_HW, 0.06, DOOR_TOP, THICK + 0.01, inside, glass * 0.85);
                 pic(-PLATE_W / 2, PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, THICK + 0.03, plate, plateK);
-            } else pic(ASIDE - PLATE_W / 2, ASIDE + PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, 0.04, plate, plateK);
+            } else {
+                // a hand-made building's own windows (the building material lights them)
+                if (lights < MAX_SHOPS) shopUniforms.uShops.value[lights++].set(s.x, s.y, s.z, open ? REACH : -REACH);
+                pic(ASIDE - PLATE_W / 2, ASIDE + PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, 0.04, plate, plateK);
+            }
             if (open && dark > 0.05) {
                 const w = s.shop ? s.shop.hw + 1 : 2;
                 const on = (r: number, o: number): V3 => { const v = at(p, s, r, 0, o); v[1] = (heightAt(v[0], v[2]) ?? s.y) + 0.2; return v; };
                 put(poolGeo, pools++, on(-w, POOL_D), on(w, POOL_D), on(w, 0.05), on(-w, 0.05), [0, 0, 1, 1], 0.42 * dark, 0.33 * dark, 0.21 * dark);
             }
         }
+        shopUniforms.uShopCount.value = lights;
         geo.setDrawRange(0, q * 6);
         poolGeo.setDrawRange(0, pools * 6);
         for (const b of [geo, poolGeo]) for (const a of ['position', 'uv', 'color']) b.attributes[a].needsUpdate = true;
@@ -241,6 +246,7 @@ export const Shops = component((ctx) => {
     });
 
     ctx.onUnmounted(() => {
+        shopUniforms.uShopCount.value = 0;
         frames.geometry.dispose(); frameMat.dispose(); geo.dispose(); mat.dispose(); atlas.texture.dispose();
         poolGeo.dispose(); poolMat.dispose(); poolTex.dispose();
     });
