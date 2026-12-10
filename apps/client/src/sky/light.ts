@@ -1,0 +1,137 @@
+// What the light is like for a sun height, a moon and a weather: the colours of the sky, the sun's
+// or the moon's light, the light from all round, the fog. Pure and tested: Sky.tsx applies it.
+//
+// Sky and fog colours are what you see on screen (the dome is not tone mapped); night is dark
+// blue and as bright as it has to be to find your way, not as dark as it really is.
+import { Color } from 'three';
+
+/** Colours at sun heights (degrees): straight up, along the horizon, near the sun; overcast up and along. */
+const SKY: [h: number, zenith: string, horizon: string, glow: string, glowK: number, greyUp: string, greyAlong: string][] = [
+    [-16, '#070d1b', '#121d33', '#24365c', 0, '#10151f', '#1a212e'],
+    [-9, '#0b1630', '#1e2f50', '#4a4468', 0.35, '#141b27', '#222b3a'],
+    [-5, '#16305a', '#4d5f86', '#b06a5a', 0.7, '#242d3c', '#3a4453'],
+    [-2, '#28497c', '#93899c', '#e88a52', 0.95, '#3f4a59', '#5b6672'],
+    [1, '#3c6ba5', '#d3b49c', '#ffa860', 1, '#5e6975', '#7f8890'],
+    [6, '#4b82bf', '#d2cfc4', '#ffcf92', 0.7, '#808b96', '#a3abb0'],
+    [15, '#4788c9', '#c3d7e5', '#fff0d2', 0.4, '#929da7', '#bac2c7'],
+    [40, '#3d7ec6', '#bcd7eb', '#ffffff', 0.3, '#9ba6b0', '#c8cfd3'],
+];
+/** The sun's own colour at its height. */
+const SUN: [h: number, colour: string][] = [[-1, '#ff6a2a'], [2, '#ff9a55'], [7, '#ffcf98'], [16, '#ffe8c6'], [35, '#fff1dc']];
+const MOONLIGHT = new Color('#9fb6e6');
+
+type Row = { h: number; zenith: Color; horizon: Color; glow: Color; glowK: number; greyUp: Color; greyAlong: Color };
+const rows: Row[] = SKY.map(([h, z, o, g, k, u, a]) => ({ h, zenith: new Color(z), horizon: new Color(o), glow: new Color(g), glowK: k, greyUp: new Color(u), greyAlong: new Color(a) }));
+const suns = SUN.map(([h, c]) => ({ h, c: new Color(c) }));
+
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+export const smooth = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+export type LightIn = {
+    /** degrees above the horizon */
+    sun: number; moon: number;
+    /** 0..1 */
+    moonLit: number; cloud: number; fog: number; rain: number; snowfall: number; snowCover: number;
+};
+
+export class Light {
+    zenith = new Color(); horizon = new Color(); glow = new Color(); fog = new Color();
+    glowK = 0;
+    /** 0 day .. 1 night: stars, street lamps, lit windows */
+    night = 0;
+    /** how grey the sky is, 0..1 */
+    grey = 0;
+    stars = 0;
+    /** metres */
+    fogNear = 180; fogFar = 900;
+    /** the directional light: the sun's, or the moon's at night */
+    moonlight = false;
+    key = new Color(); keyIntensity = 0;
+    /** how dark its shadows are, 0..1: none under a grey sky or a sun on the horizon */
+    shadow = 0;
+    /** image-based light from the dome, and a fill from above and below */
+    envIntensity = 0.75; fillIntensity = 0.15;
+    fillUp = new Color(); fillDown = new Color();
+    /** light on the plants' shaded side (their materials' own ambient): 1 at noon */
+    plants = new Color();
+    /** light on figures, cars, buses (drawn flat, not tone mapped): 1 at noon */
+    figures = new Color();
+}
+
+const NIGHT_PLANTS = new Color('#8ea6da'), NIGHT_FIGURES = new Color('#7f93c8');
+const WHITE = new Color(1, 1, 1), DAY_UP = new Color('#dfeaf3'), DAY_DOWN = new Color('#5f6b4a'), NIGHT_UP = new Color('#8fa8dc'), NIGHT_DOWN = new Color('#3c4762'), SNOW_DOWN = new Color('#b9c4d0');
+
+export function lightAt(q: LightIn, out: Light): Light {
+    let i = 0;
+    while (i < rows.length - 2 && q.sun > rows[i + 1].h) i++;
+    const a = rows[i], b = rows[i + 1], k = clamp((q.sun - a.h) / (b.h - a.h));
+    out.zenith.lerpColors(a.zenith, b.zenith, k);
+    out.horizon.lerpColors(a.horizon, b.horizon, k);
+    out.glow.lerpColors(a.glow, b.glow, k);
+
+    const falling = Math.max(q.rain, q.snowfall);
+    out.grey = Math.max(smooth(q.cloud, 0.6, 1), smooth(q.fog, 0.1, 0.6), smooth(falling, 0, 0.3));
+    const day = smooth(q.sun, -6, 8);
+    out.night = 1 - smooth(q.sun, -5, 1);
+    // under thick cloud dusk comes a little earlier
+    out.night = Math.max(out.night, (1 - smooth(q.sun, -2, 5)) * out.grey);
+    out.stars = (1 - smooth(q.sun, -12, -5)) * (1 - out.grey);
+    out.glowK = mix(a.glowK, b.glowK, k) * (1 - out.grey);
+    out.horizon.lerp(tmp.lerpColors(a.greyAlong, b.greyAlong, k), out.grey);
+    out.zenith.lerp(tmp.lerpColors(a.greyUp, b.greyUp, k), out.grey);
+    // snow and fog throw light about: a paler sky
+    out.fog.copy(out.horizon);
+
+    const haze = Math.max(q.fog, q.rain * 0.22, q.snowfall * 0.5);
+    out.fogNear = 180 * Math.pow(0.01, haze);
+    out.fogFar = 900 * Math.pow(0.07, haze);
+
+    // the sun until it has set, then the moon: whichever it is has no light at the change
+    const through = (1 - 0.94 * out.grey) * (1 - 0.35 * smooth(q.cloud, 0.2, 0.7));
+    const sunK = smooth(q.sun, -0.8, 13);
+    out.moonlight = q.sun < -1;
+    if (!out.moonlight) {
+        let s = 0;
+        while (s < suns.length - 2 && q.sun > suns[s + 1].h) s++;
+        out.key.lerpColors(suns[s].c, suns[s + 1].c, clamp((q.sun - suns[s].h) / (suns[s + 1].h - suns[s].h)));
+        out.keyIntensity = 3.4 * sunK * through;
+        out.shadow = smooth(q.sun, 2, 9) * (1 - out.grey);
+    } else {
+        out.key.copy(MOONLIGHT);
+        out.keyIntensity = 0.5 * q.moonLit * smooth(q.moon, 2, 18) * smooth(-q.sun, 2, 9) * through;
+        out.shadow = 0.7 * smooth(out.keyIntensity, 0.08, 0.3);
+    }
+
+    // a grey sky gives little sun and much light from all round
+    out.envIntensity = mix(0.75, 0.9, 1 - sunK) * (1 + 0.5 * out.grey * day);
+    out.fillIntensity = mix(1.8, 0.15 + 0.5 * out.grey + 0.25 * (1 - sunK), day);
+    out.fillUp.lerpColors(NIGHT_UP, DAY_UP, day);
+    out.fillDown.lerpColors(NIGHT_DOWN, DAY_DOWN, day).lerp(SNOW_DOWN, q.snowCover * 0.6 * day);
+
+    const lit = day * mix(mix(0.72, 1, sunK), 0.82, out.grey);
+    out.plants.copy(NIGHT_PLANTS).multiplyScalar(0.24).lerp(WHITE, lit);
+    out.figures.copy(NIGHT_FIGURES).multiplyScalar(0.68).lerp(WHITE, lit);
+    return out;
+}
+const tmp = new Color();
+
+/** The share of homes' windows that are lit at an hour (Swedish time), 0..1. */
+const AWAKE: [h: number, share: number][] = [[0, 0.12], [2, 0.05], [5, 0.06], [6.5, 0.4], [9, 0.3], [15, 0.35], [17, 0.6], [19.5, 0.68], [21.5, 0.6], [23, 0.28], [24, 0.12]];
+export function litShare(hour: number): number {
+    let i = 0;
+    while (i < AWAKE.length - 2 && hour > AWAKE[i + 1][0]) i++;
+    const [h0, a] = AWAKE[i], [h1, b] = AWAKE[i + 1];
+    return mix(a, b, clamp((hour - h0) / (h1 - h0)));
+}
+
+/** Has the light changed so much since `was` that the image-based light should be baked again? */
+export class BakedLook {
+    private v: number[] | null = null;
+    changed(sun: number, l: Light): boolean {
+        const now = [sun / 0.8, l.zenith.r * 40, l.horizon.r * 40, l.horizon.b * 40, l.grey * 12];
+        if (this.v && now.every((x, i) => Math.abs(x - this.v![i]) < 1)) return false;
+        this.v = now;
+        return true;
+    }
+}

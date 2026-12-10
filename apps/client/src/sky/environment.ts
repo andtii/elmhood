@@ -66,6 +66,12 @@ export function shownTime(now: number, o: Overrides): number {
 
 export const overrides = parseOverrides(new URLSearchParams(typeof location === 'undefined' ? '' : location.search));
 
+/** Show another hour, date or weather from now on (the probe's `sky` hook, for checks). */
+export function setOverrides(q: string) {
+    Object.assign(overrides, parseOverrides(new URLSearchParams(q)));
+    settled = false; nextLook = 0; dayNo = NaN;
+}
+
 export const environment: Environment = {
     now: 0, hour: 12, date: '1970-01-01', weekday: 4, sunElevation: 30, daylight: 1, ...fairWeather(6),
 };

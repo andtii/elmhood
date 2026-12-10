@@ -12,6 +12,7 @@ import { component } from 'sigx';
 import { useFrame, useThree } from '@sigx/three';
 import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, Euler } from 'three';
 import { me } from '../state.ts';
+import { environment } from '../sky/environment.ts';
 import { planeSky, serverNow, watchPlanes } from './sky.ts';
 import { curveDrop, hasContrail, lengthOf, loudness, placeAt, routeFits, type Place } from './geo.ts';
 import type { Plane } from '@elmhood/protocol';
@@ -68,6 +69,7 @@ export const Planes = component((ctx) => {
     useFrame((_, dt) => {
         const cam = three.camera;
         if (!cam) return;
+        trailMat.opacity = 0.08 + 0.72 * environment.daylight;   // lit by the sun
         const t = serverNow();
         let n = 0, nt = 0, loud = 0;
         for (const p of planeSky.planes) {

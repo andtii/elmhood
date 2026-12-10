@@ -378,6 +378,7 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | What it checks | How |
 |---|---|
 | load | a desktop page of the built client (`pnpm build`, served by `vite preview`) joins the Velt server: no uncaught errors, no console errors (except a short allow-list in the script, each with its reason), a WebGL canvas that draws a picture; frame time is printed, not gated (software WebGL). The checks below run in pages with a touch screen (the client's lighter path), one browser per player, without drawing |
+| sky | the desktop page on a snowy December evening (`__elmhood.sky`): darker than noon but not black, and a frame costs at most twice noon's plus 100 ms; its pictures are `sky-noon.png` and `sky-night.png`. All other checks run at noon in June, fair weather |
 | walk, solid | W walks the player; the player walks straight at a town tree, a street lamp and a building wall in the station tile and must reach each one and stay outside it (`browser-targets.ts` picks them from `tile.gen.json` with a clear, level 3 m run up) |
 | players | a second page joins: each sees the other where the other is, and one walking into the other stops at them |
 | props | one picks up a ball, cone or crate (R) and throws it (R): the other page sees it carried, then lying where the thrower has it |
@@ -390,7 +391,7 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | ambience | the town's sounds play after a key press; the menu's "Omgivning" slider at the bottom silences them, at the top sets the gain to 1 (section 26) |
 | folk | at a fixed weekday lunch hour: both pages have at least four of the same townsfolk near the square, at the same places at the same server time, and nobody stands inside a building (section 27) |
 
-- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars,map,identity,hud,events,radio,ambience,folk` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,sky,walk,solid,players,props,cars,map,identity,hud,events,radio,ambience,folk` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
 - A `hud` failure names the two pieces and where they are (`FAIL hud: ann at 390 × 844: … .voice.touch (10,52 351×46) overlaps .map-hint (137,58 71×33) by 71×33 px`). A piece is an outermost absolutely positioned, visible element in `.hud` or `.touch` (`apps/client/src/hud/boxes.ts`); `data-hud-free` keeps one out (a tag that follows something in the world).
 - The page hooks it uses are `window.__elmhood`, only with `?probe=1` in the URL (always in `pnpm dev`): `apps/client/src/probe.ts`. They read (player, peers, props, cars, server clock, physics cost, the town map, the ground height), except `go(x, z, yaw)`, which makes the same jump as a `?pos=` link or the address search, so the check moves between its spots without reloading the page, and `draw(on)`, which stops and restarts drawing frames (everything else runs): software WebGL draws the town at about a frame a second, so only the desktop page draws, for its picture. Deterministic: fixed spots from `tile.gen.json`, `?deer=calm`, a returning player (name and figure saved, no saved position), every wait on a condition with a time limit.
@@ -528,12 +529,20 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | `environment`: the hour, date, daylight and weather it is in Älmhult now, for every part of the client (sky, sounds, people, shops) | `apps/client/src/sky/environment.ts`, updated once a frame by `<EnvironmentTick>` (`Environment.tsx`), first in the canvas |
 | Where the sun and the moon stand (pure, tested) | `apps/client/src/sky/sun.ts` |
 | How hard it rains or snows, how wet or white the ground is, from SMHI's hours (pure, tested) | `apps/client/src/sky/weather.ts` |
+| The sky dome (gradient, sun, moon in its phase, stars, clouds): one shader | `apps/client/src/sky/dome.ts` |
+| What the light is like for a sun height and a weather: sky colours, sun and moon light, fog, how dark the night is (pure, tested) | `apps/client/src/sky/light.ts` |
+| Applying it: the one directional light (sun by day, moon by night), its shadows, the image-based light, fog | `apps/client/src/sky/Sky.tsx` |
+| Light for the materials that don't follow the scene's lights (plants, figures, cars) | `apps/client/src/sky/materials.ts` |
+| Lit windows, sky reflected in glass: uniforms shared by every building | `buildingUniforms` in `packages/town-kit/src/building-material.ts` |
 | `GET /weather`: SMHI's forecast, the hours gone, the measured snow depth | `packages/protocol/src/weather.ts` |
 
 - **One clock, one weather poller.** `environment` is a plain object: read its fields each tick, never write them, never poll `/weather` yourself (`forecast()` has SMHI's rows). Its `now` is the real shared clock; its `hour`, `date` and `weekday` are Swedish.
 - Everyone sees the same weather: it comes from the shared forecast and the server clock, and eases from one state to the next over about 20 s. Without a forecast it is a fair day.
 - Dev, in any build: `?time=16.5` (or `16:30`; stands still), `?date=2026-06-21`, `?weather=clear|cloudy|rain|snow|winter|fog` (`winter`: a white town under a clear sky). `__elmhood.environment()` (`?probe=1`) reads it all.
 - The weather here is the hour's, interpolated; what fell in the hours gone is kept by `/weather`'s cache (24 h), so the ground is wet after rain. The snow on the ground starts from the depth SMHI measured that morning at Pjätteryd, then follows the forecast.
+- Night is as dark as it can be while you can still find your way. A new material that lights itself (unlit, or with an ambient of its own) must take its light from `sky/materials.ts`, or it glows at night.
+- Windows: which ones are lit comes from the building's seed and the hour (`litShare`), the same for everyone. In the shader `fLit` is how lit the room behind the glass is and `uNight` how much it shows.
+- The image-based light is baked from the dome only when the sky has changed (about every five minutes), and the shadow map isn't drawn when there are no shadows to see (grey days, dark nights).
 - No celebrations: only light, weather and season.
 
 ## 25. Places and opening hours (core area `places`)

@@ -5,6 +5,8 @@
 //   1. load      a desktop page loads and joins: no uncaught errors, no console errors (except
 //                the allow-list below), a WebGL canvas that draws a picture; frame time is
 //                reported. The checks after it run in touch pages that do not draw (see P)
+//      sky       the same page on a snowy December evening: dark but not black, and a frame
+//                costs no more than twice noon's (the pages otherwise stay at noon in June)
 //   2. walk      W walks the player forward
 //   3. solid     the player can't walk through a town tree, a street lamp or a building wall
 //                (picked from the station tile by browser-targets.ts)
@@ -182,6 +184,8 @@ type Probe = {
     folk(t?: number): [string, number, number][];
     folkDrawn(): [string, number, number][];
     folkAt(ms: number | null): void;
+    environment(): { hour: number };
+    sky(q: string): void;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -289,11 +293,14 @@ async function profile(p: P, on: boolean) {
     log(`${p.name} profile: ${(total / 1000).toFixed(1)} s sampled; top self time:\n  ${[...by].sort((x, y) => y[1] - x[1]).slice(0, 40).map(([k, ms]) => `${ms.toFixed(0).padStart(7)} ms  ${k}`).join('\n  ')}`);
 }
 
+/** Midday in June, fair weather: the pictures compare from run to run. The sky check changes it. */
+const NOON = { time: '13', date: '2026-06-21', weather: 'clear' };
+
 /** Open the game at (x, z) facing `yaw`, join, and wait until the player stands there. */
 async function enter(p: P, at: XZ, yaw: number) {
     const t = Date.now();
     await open(p);
-    const q = new URLSearchParams({ probe: '1', deer: 'calm', townsfolk: 'off', pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
+    const q = new URLSearchParams({ probe: '1', deer: 'calm', townsfolk: 'off', ...NOON, pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
     await p.page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
     if (!p.gl) {
         p.gl = await p.page.evaluate(() => {
@@ -405,11 +412,17 @@ const frameTimes = (p: P, ms: number) => p.page.evaluate((limit) => new Promise<
  * asked first), while the drawing buffer still holds the frame. A browser screenshot would need
  * the compositor, and the headless shell never finishes one of a software-rendered WebGL page.
  */
-async function picture(p: P, png = false): Promise<{ spread: number; colours: number; png?: string }> {
-    const r = p.page.evaluate((withPng) => new Promise<{ spread: number; colours: number; png?: string }>((done, fail) => {
+async function picture(p: P, png = false): Promise<{ mean: number; spread: number; colours: number; png?: string }> {
+    const r = p.page.evaluate((withPng) => new Promise<{ mean: number; spread: number; colours: number; png?: string }>((done, fail) => {
         const c = document.querySelector('canvas');
         const gl = c?.getContext('webgl2') as WebGL2RenderingContext | null;
         if (!c || !gl) { fail(new Error('no WebGL canvas')); return; }
+        // software WebGL lags behind by many frames: let it catch up, then draw one to look at
+        const e = (window as unknown as { __elmhood?: Probe }).__elmhood;
+        e?.draw(false);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        e?.draw(true);
         requestAnimationFrame(async () => {
             const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, d = new Uint8Array(w * h * 4);
             gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
@@ -420,7 +433,7 @@ async function picture(p: P, png = false): Promise<{ spread: number; colours: nu
                 s += l; s2 += l * l; n++;
                 seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
             }
-            const out: { spread: number; colours: number; png?: string } = { spread: Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)), colours: seen.size };
+            const out: { mean: number; spread: number; colours: number; png?: string } = { mean: s / n, spread: Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)), colours: seen.size };
             if (withPng) { // rows bottom-up in GL: flip them
                 const img = new ImageData(w, h);
                 for (let y = 0; y < h; y++) img.data.set(d.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
@@ -434,8 +447,9 @@ async function picture(p: P, png = false): Promise<{ spread: number; colours: nu
             }
             done(out);
         });
+        }));
     }), png);
-    return Promise.race([r, sleep(60000 * SLOW).then(() => { throw new Error(`${p.name}: no frame to read in ${60 * SLOW} s`); })]);
+    return Promise.race([r, sleep(90000 * SLOW).then(() => { throw new Error(`${p.name}: no frame to read in ${90 * SLOW} s`); })]);
 }
 
 // ---------------------------------------------------------------- checks
@@ -480,6 +494,49 @@ async function checkLoad(a: P, at: Run) {
     const ok = canvas === 1 && webgl && pic.spread > 8 && pic.colours > 24;
     report('load', ok, `desktop page: ${canvas} canvas, WebGL ${webgl ? 'yes' : 'NO'}, picture: brightness spread ${pic.spread.toFixed(1)} (>8), ${pic.colours} colours (>24); `
         + `${s.tilesLoaded} tiles; frames (software WebGL, not gated): median ${ft.median.toFixed(1)} ms, p95 ${ft.p95.toFixed(1)} ms over ${ft.frames} frames; physics tick ${s.physics.tickMs.toFixed(2)} ms, ${s.physics.bodies} bodies`);
+}
+
+/** What one frame costs to draw (ms, the best of `n`): software WebGL draws behind the page's back,
+ *  so frame times say nothing; this draws one frame at a time and waits until it is done. */
+const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
+    const e = (window as unknown as { __elmhood: Probe }).__elmhood;
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!, px = new Uint8Array(4);
+    const done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    let best = Infinity;
+    for (let i = 0; i < count; i++) {
+        e.draw(false);
+        await frame(); done();
+        const t = performance.now();
+        e.draw(true);
+        await frame(); done();     // the game's own frame ran just before
+        best = Math.min(best, performance.now() - t);
+    }
+    return best;
+}, n);
+
+/** A snowy December evening on the same page and spot (sky/environment.ts): it must be dark but not
+ *  black, with something to see, and a frame must not cost much more than at noon. */
+async function checkSky(a: P) {
+    const size = a.page.viewportSize()!;
+    await a.page.setViewportSize({ width: 320, height: 180 });    // what is gated doesn't need more
+    const show = async (q: string, hour: number) => {
+        await probe(a, (e, s) => { e.draw(false); e.sky(s as string); }, q);
+        await until(`the sky to show "${q}"`, 60000, () => probe(a, (e, h) => Math.abs(e.environment().hour - (h as number)) < 0.1, hour));
+        await sleep(3500);          // the image-based light follows within 3 s
+        await probe(a, (e) => e.draw(true));
+        await frameCost(a, 1);
+        return { pic: await picture(a, true), ms: await frameCost(a) };
+    };
+    const day = await show(new URLSearchParams(NOON).toString(), 13);
+    const night = await show('time=20&date=2026-12-21&weather=snow', 20);
+    writeFileSync(join(OUT, 'sky-noon.png'), Buffer.from(day.pic.png!, 'base64'));
+    writeFileSync(join(OUT, 'sky-night.png'), Buffer.from(night.pic.png!, 'base64'));
+    const dark = night.pic.mean < day.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
+    report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (noon ${day.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
+    report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
+    await probe(a, (e, s) => e.sky(s as string), new URLSearchParams(NOON).toString());
+    await a.page.setViewportSize(size);
 }
 
 /** Walk straight at a tree, lamp or wall: the player must reach it and stay outside it. */
@@ -916,10 +973,11 @@ try {
     await serve();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays
-    if (want('load') || want('hud') || want('events')) {
+    if (want('load') || want('sky') || want('hud') || want('events')) {
         const d = player('desktop', false); pages.push(d);
         if (want('load')) await checkLoad(d, runs.tree!);
         else await enter(d, runs.tree!.from, runs.tree!.yaw);
+        if (want('sky')) await checkSky(d);
         if (want('hud')) await checkHud(d, DESKTOP_SIZES);
         if (want('events')) await checkEventsPrompt(d);
         await close(d);
