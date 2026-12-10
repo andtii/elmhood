@@ -48,7 +48,7 @@
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
 // Ports: the client on 6180 + slot, the server on 9080 + slot (slot from .worktree.json, 0 in
-// the main checkout and CI), so it never meets this checkout's `pnpm dev` / `pnpm server`.
+// the main checkout and CI), so it never meets this checkout's `pnpm dev` / `pnpm run server`.
 // The page hooks it uses are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

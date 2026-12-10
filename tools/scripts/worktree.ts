@@ -151,7 +151,7 @@ function cmdNew(a: Args) {
     '',
     `Worktree ready${resume ? ' (resumed)' : ''}: ${dir}`,
     `  branch   ${lane.branch}${lane.claim ? `   claimed by ${agent}` : ''}`,
-    `  ports    client http://localhost:${info.clientPort}  server :${info.serverPort}  (pnpm dev / pnpm server there)`,
+    `  ports    client http://localhost:${info.clientPort}  server :${info.serverPort}  (pnpm dev / pnpm run server there)`,
     '',
     'Next:',
     `  cd ${dir}`,

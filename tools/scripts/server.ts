@@ -1,6 +1,6 @@
-// `pnpm server`: run the Velt game server on this checkout's server port (8080 in the main
+// `pnpm run server`: run the Velt game server on this checkout's server port (8080 in the main
 // checkout, 8080 + slot in a worktree made by `pnpm wt new`, see .worktree.json).
-// Extra arguments go to the server: `pnpm server --host 0.0.0.0`. ELMHOOD_SERVER_PORT overrides.
+// Extra arguments go to the server: `pnpm run server --host 0.0.0.0`. ELMHOOD_SERVER_PORT overrides.
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
