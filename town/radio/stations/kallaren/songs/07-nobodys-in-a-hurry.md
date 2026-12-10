@@ -6,7 +6,9 @@ station: kallaren
 also: []
 tags: [summer, day, evening]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: kallaren-07-ae94bbf1cd.mp3
+duration: 176
 ---
 
 # Nobody's in a Hurry — The Bench Committee

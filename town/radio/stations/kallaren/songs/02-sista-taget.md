@@ -6,7 +6,9 @@ station: kallaren
 also: [pendel]
 tags: [night, evening]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: kallaren-02-c751be2d48.mp3
+duration: 156.76
 ---
 
 # Sista tåget — Nattlinjen

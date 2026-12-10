@@ -6,7 +6,9 @@ station: kallaren
 also: [skogsradion]
 tags: [night, evening]
 length: "3:10–3:40"
-status: todo
+status: made
+audio: kallaren-06-5120a2d4c3.mp3
+duration: 212
 ---
 
 # Skogsbrynet — Mossa

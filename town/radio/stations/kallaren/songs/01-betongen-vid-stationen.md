@@ -6,7 +6,9 @@ station: kallaren
 also: []
 tags: [night, evening]
 length: "3:10–3:40"
-status: todo
+status: made
+audio: kallaren-01-d0507be076.mp3
+duration: 216
 ---
 
 # Betongen vid stationen — Spår Tre
