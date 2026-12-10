@@ -22,7 +22,7 @@ export default detail('Älmhults Veterinärklinik', (s) => {
     barRail(front, a - 1.2, a - 1.16, FL, 0.95, 0.9, WHITE, 1, 1);
     front.block(a - 1.2, a + 1.2, FL + 2.5, FL + 2.62, 0, 1.3, WHITE);
     for (const x of [a - 3.4, a + 3.4]) if (x > 1 && x < front.len - 1) front.window(x, FL + 0.8, 1.5, 1.3, win(WHITE, 2));
-    s.signs.add([front.at(a - 2.4, EAVE - 0.2, 0.06), front.at(a + 2.4, EAVE - 0.2, 0.06)], 0.62, { bg: '#f4f2ea', fg: '#2f6b4f', weight: '700', lines: [{ text: 'Älmhults' }, { text: 'Veterinärklinik' }] });
+    s.signs.on(front, a, EAVE - 0.2, 4.8, 0.5, 0.06, { bg: '#f4f2ea', fg: '#2f6b4f', text: 'Älmhults Veterinärklinik' });
     for (const w of walls) if (w !== front) row(w, Math.max(2, Math.round(w.len / 3.6)), FL + 0.85, 1.4, 1.25, win(WHITE, 2));
     for (const w of walls) w.done();
 });

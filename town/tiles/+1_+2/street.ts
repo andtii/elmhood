@@ -1,7 +1,7 @@
 // What stands along the streets by Folkets Hus and Danska vägen: the chain fence round the forecourt,
 // parked bicycles, the fences and the shops' sign pylon. World coordinates, ground from heightAt.
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, frameBox, type Signs } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, frameBox, type SignSheet } from '@elmhood/town-kit';
 
 type HeightAt = (x: number, z: number) => number;
 type P2 = readonly [number, number];
@@ -61,7 +61,7 @@ function bicycle(m: MeshBuilder, heightAt: HeightAt, x: number, z: number, angle
     frameBox(m, f, 0.28, 0.33, -0.28, 0.28, 1.0, 1.03, DARK);
 }
 
-export function buildStreet(m: MeshBuilder, solid: MeshBuilder, signs: Signs, heightAt: HeightAt) {
+export function buildStreet(m: MeshBuilder, solid: MeshBuilder, signs: SignSheet, heightAt: HeightAt) {
     // the forecourt of Folkets Hus towards Skolgatan, open in front of the entrance
     chainFence(m, solid, heightAt, [413.1, -725.6], [418.8, -738.4]);
     const bikes = ['#7c2f2c', '#2f5568', '#3c3f41', '#54683f', '#8c8f90'].map((c) => new Color(c));
@@ -84,8 +84,10 @@ export function buildStreet(m: MeshBuilder, solid: MeshBuilder, signs: Signs, he
     ];
     for (const [y, h, bg, fg, lines] of boards) {
         frameBox(m, f, -0.85, 0.85, -0.07, 0.07, y, y + h, new Color(bg));
-        const style = { bg, fg, weight: '700', lines: lines.map((text) => ({ text })) };
-        signs.add([f.P(0.85, -0.08, y), f.P(-0.85, -0.08, y)], h, style);
-        signs.add([f.P(-0.85, 0.08, y), f.P(0.85, 0.08, y)], h, style);
+        for (const [i, text] of lines.entries()) {
+            const y0 = y + h * (1 - (i + 1) / lines.length), k = h / lines.length;
+            signs.add(f.P(0.85, -0.08, y0), f.P(-0.85, -0.08, y0), k, { bg, fg, text });
+            signs.add(f.P(-0.85, 0.08, y0), f.P(0.85, 0.08, y0), k, { bg, fg, text });
+        }
     }
 }

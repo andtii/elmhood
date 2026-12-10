@@ -22,8 +22,8 @@ export default detail('Amigos Pizzeria', (s) => {
     const { w: front, a } = door;
     front.door(a, 0.06, 1.15, 2.15, { colour: BLACK, casing: BLACK, glazed: 0, crown: false, casingW: 0.06 });
     for (const x of [a - 1.75, a + 1.75]) if (x > 0.7 && x < front.len - 0.7) front.window(x, 1.0, 1.1, 1.15, win(WHITE, 1, { seed: 0.9 }));
-    s.signs.add([front.at(a - 0.28, 1.35, -0.06), front.at(a + 0.28, 1.35, -0.06)], 0.56, badge('A', 'AMIGOS', '#e8e2d2'));
-    s.signs.add([front.at(a - 1.9, 2.75, 0.03), front.at(a + 1.9, 2.75, 0.03)], 0.62, { bg: null, fg: '#a3262a', weight: '800', lines: [{ text: 'AMIGOS PIZZERIA' }] });
+    s.marks.add([front.at(a - 0.28, 1.35, -0.06), front.at(a + 0.28, 1.35, -0.06)], 0.56, badge('A', 'AMIGOS', '#e8e2d2'));
+    s.signs.add(front.at(a - 1.9, 2.75, 0.03), front.at(a + 1.9, 2.75, 0.03), 0.62, { fg: '#a3262a', weight: '800', text: 'AMIGOS PIZZERIA' });
     // the terrace side: glass doors in the red wall, a red canopy over them
     const gy = s.gnd(notch, notch.len / 2, 1.5);
     const deck = Math.max(gy, -0.5) + 0.06;

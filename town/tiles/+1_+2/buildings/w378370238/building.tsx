@@ -30,7 +30,7 @@ export default detail('Folkets Hus', (s) => {
     stoop(s, front, a, FL, 5.0);
     for (const e of [a - 2.5, a + 2.5]) front.block(e - 0.03, e + 0.03, FL + 0.5, FL + 0.56, 0.2, 2.2, RED);
     for (const e of [a - 2.5, a + 2.5]) for (const d of [0.25, 1.2, 2.1]) front.block(e - 0.025, e + 0.025, s.gnd(front, e, d), FL + 0.56, d, d + 0.05, RED);
-    s.signs.add([front.at(a - 3.1, 3.12, 1.95), front.at(a + 3.1, 3.12, 1.95)], 0.72, { bg: null, fg: '#f2efe6', weight: '800', spacing: 0.06, lines: [{ text: 'FOLKETS HUS' }] });
+    s.signs.add(front.at(a - 3.1, 3.12, 1.95), front.at(a + 3.1, 3.12, 1.95), 0.72, { fg: '#f2efe6', weight: '800', text: 'FOLKETS HUS' });
     // the tall windows, in white frames, at the south corner, both round it
     const tall = (w: TileWall, x: number) => {
         w.holes.push([x - 0.75, x + 0.75, 1.1, 5.7]);
@@ -50,7 +50,7 @@ export default detail('Folkets Hus', (s) => {
     const ca = Math.max(1.2, Math.min(c.w.len - 1.2, c.a));
     c.w.door(ca, s.gnd(c.w, ca) + 0.06, 1.7, 2.2, { colour: RED, casing: DARK, glazed: 0.6, double: true, sash: DARK, crown: false });
     c.w.block(ca - 1.15, ca + 1.15, 2.1, 2.25, 0, 1.4, DARK);
-    s.signs.add([c.w.at(ca - 3.6, 2.6, 0.05), c.w.at(ca - 0.2, 2.6, 0.05)], 0.8, { bg: '#1c1a1c', fg: '#f3c64a', weight: '800', lines: [{ text: 'FOLKAN BIO' }] });
+    s.signs.add(c.w.at(ca - 3.6, 2.6, 0.05), c.w.at(ca - 0.2, 2.6, 0.05), 0.8, { bg: '#1c1a1c', fg: '#f3c64a', weight: '800', text: 'FOLKAN BIO' });
     // film posters by it
     for (const [i, bg] of ['#32465c', '#7a3b2e', '#3f5740'].entries()) c.w.block(ca - 3.4 - i * 1.2, ca - 2.5 - i * 1.2, 0.3, 1.6, 0, 0.05, col(bg));
     // office windows on the other sides, the hall's east end left blind

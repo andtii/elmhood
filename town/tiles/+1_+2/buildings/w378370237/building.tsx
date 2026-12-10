@@ -18,7 +18,7 @@ export default detail('Danska vägen 5', (s) => {
         const { w, a } = s.near(x, z);
         const a0 = Math.max(0.3, a - half), a1 = Math.min(w.len - 0.3, a + half);
         shopfront(m, w, a0, a1, { y0: 0.02, glassTop: 2.5, band0: 2.65, band1: 3.4, frame: DARK, band: col(band), panel: PLINTH, bay: 2.3, doors: [a], bandOut: 0.3 });
-        s.signs.add([w.at(Math.max(a0, a - 2.6), 2.7, 0.33), w.at(Math.min(a1, a + 2.6), 2.7, 0.33)], 0.64, { bg: null, fg, weight: '800', lines: [{ text }] });
+        s.signs.add(w.at(Math.max(a0, a - 2.6), 2.7, 0.33), w.at(Math.min(a1, a + 2.6), 2.7, 0.33), 0.64, { fg, weight: '800', text });
         return w;
     };
     const east = shop(417.27, -531, 9, '#e9e7e0', '#c22f2a', 'FÄRGLAND');

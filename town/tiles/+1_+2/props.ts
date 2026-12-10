@@ -2,7 +2,7 @@
 // Pizzeria, flagpoles, the bus shelter and the benches on Skolgatan. What only stands out in
 // summer is built apart (summer). World coordinates, ground from heightAt.
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, Signs, frameBox, type V3 } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, SignSheet, frameBox, type V3 } from '@elmhood/town-kit';
 
 import { buildStreet } from './street.ts';
 
@@ -93,7 +93,7 @@ export function buildProps(heightAt: HeightAt) {
     bench(m, heightAt, 417.6, -726.4, 1.96, ORANGE);
     bench(m, heightAt, 421, -729.4, 1.96, ORANGE);
 
-    const signs = new Signs();
+    const signs = new SignSheet();
     buildStreet(m, solid, signs, heightAt);
 
     return { signs, props: m.geometry(), glass: glass.geometry(), summer: summer.geometry(), collider: solid.trimesh() };

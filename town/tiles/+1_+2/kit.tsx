@@ -4,7 +4,7 @@
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
-    FacadeStyle, LocalFrame, MeshBuilder, Signs, createBuildingMaterial, footprintUV, frameBox, ringWalls,
+    FacadeStyle, LocalFrame, MeshBuilder, SignSheet, Signs, createBuildingMaterial, footprintUV, frameBox, glaze, ringWalls,
     type FacadeVertex, type GenBuilding, type TileWall, type V3, type Wall, type WindowOptions,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../apps/client/src/world/detail.ts';
@@ -16,7 +16,8 @@ export type Site = ReturnType<typeof makeSite>;
 export function makeSite(g: GenBuilding, heightAt: (x: number, z: number) => number) {
     const f = LocalFrame.of(g);
     const m = new MeshBuilder();
-    const signs = new Signs();
+    /** text signs, all in one draw call, and drawn ones (badges) */
+    const signs = new SignSheet(), marks = new Signs();
     const ring = footprintUV(g);
     const walls: TileWall[] = ringWalls(m, f, ring);
     /** ground height at (u, v) above the base */
@@ -35,7 +36,7 @@ export function makeSite(g: GenBuilding, heightAt: (x: number, z: number) => num
     };
     /** ground in front of wall w at a */
     const gnd = (w: TileWall, a: number, out = 0.4) => ground(...w.uv(a, out));
-    return { g, f, m, signs, ring, walls, ground, gnd, low, near };
+    return { g, f, m, signs, marks, ring, walls, ground, gnd, low, near };
 }
 
 /** A building.tsx's default export: `build` fills the site's MeshBuilder and signs. */
@@ -48,8 +49,9 @@ export function detail(name: string, build: (s: Site) => void) {
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.name = name;
         const group = new Group();
-        group.add(mesh, ...s.signs.meshes);
-        ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); s.signs.dispose(); });
+        const sheet = s.signs.build();
+        group.add(mesh, ...(sheet ? [sheet] : []), ...s.marks.meshes);
+        ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); s.signs.dispose(); s.marks.dispose(); });
         return () => <primitive object={group} />;
     });
 }
@@ -118,15 +120,11 @@ export function bigDoor(w: TileWall, a: number, y: number, wd: number, h: number
     w.holes.push([a - wd / 2, a + wd / 2, y, y + h]);
     w.block(a - wd / 2, a + wd / 2, y, y + h, -0.14, -0.1, colour);
     for (let k = 1; k * 0.55 < h; k++) w.block(a - wd / 2, a + wd / 2, y + k * 0.55, y + k * 0.55 + 0.025, -0.1, -0.095, line);
-    for (const e of [a - wd / 2 - 0.08, a + wd / 2]) w.block(e, e + 0.08, y, y + h + 0.08, 0, 0.04, line);
-    w.block(a - wd / 2, a + wd / 2, y + h, y + h + 0.08, 0, 0.04, line);
+    for (const e of [a - wd / 2 - 0.08, a + wd / 2]) w.block(e, e + 0.08, y, y + h + 0.08, -0.14, 0.04, line);
+    for (const k of [y + h, y - 0.08]) w.block(a - wd / 2, a + wd / 2, k, k + 0.08, -0.14, 0.04, line);
 }
 
 /** A showroom front along wall w: glass from y0 to y1 in bays of `bay`, dark frames. */
 export function glassFront(w: TileWall, a0: number, a1: number, y0: number, y1: number, frame: Color, bay = 2.2) {
-    const n = Math.max(1, Math.round((a1 - a0) / bay)), b = (a1 - a0) / n;
-    w.holes.push([a0, a1, y0, y1]);
-    for (let i = 0; i < n; i++) w.pane(a0 + i * b, a0 + (i + 1) * b, y0, y1, -0.08, 0.1 + ((i * 0.37) % 0.35));
-    for (let i = 0; i <= n; i++) { const x = Math.min(a1 - 0.07, a0 + i * b); w.block(x, x + 0.07, y0, y1, -0.08, 0.02, frame); }
-    for (const y of [y0, y1 - 0.07]) w.block(a0, a1, y, y + 0.07, -0.08, 0.02, frame);
+    glaze(w, (a0 + a1) / 2, y0, a1 - a0, y1 - y0, { frame, cols: Math.max(1, Math.round((a1 - a0) / bay)), bar: 0.07, depth: 0.1 });
 }
