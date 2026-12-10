@@ -3,10 +3,10 @@
 import { clamp01, ramp, type Air } from './air.ts';
 import type { Place } from './sense.ts';
 
-export const LAYERS = ['air', 'town', 'leaves', 'wind', 'water', 'rails', 'crickets', 'room'] as const;
+export const LAYERS = ['air', 'town', 'leaves', 'wind', 'water', 'rails', 'crickets', 'room', 'rain', 'roof'] as const;
 export type Layer = typeof LAYERS[number];
 export type Levels = Record<Layer, number>;
-export const silence = (): Levels => ({ air: 0, town: 0, leaves: 0, wind: 0, water: 0, rails: 0, crickets: 0, room: 0 });
+export const silence = (): Levels => ({ air: 0, town: 0, leaves: 0, wind: 0, water: 0, rails: 0, crickets: 0, room: 0, rain: 0, roof: 0 });
 
 /** How much goes on in town at a Swedish hour, 0..1: quiet at night, a steady day. */
 export function bustle(hour: number): number {
@@ -26,15 +26,25 @@ export function mix(p: Place, a: Air, out: Levels): Levels {
     const conifers = p.woods * 0.6; // spruces and pines sough all year
     const leaf = Math.max(p.trees * leafiness(a.doy), conifers, p.trees * 0.15);
     out.air = 0.35 + 0.4 * w;
-    out.town = (0.15 + 0.85 * Math.max(p.town, p.homes * 0.35)) * bustle(a.hour) * (1 - 0.6 * p.woods);
+    out.town = (0.15 + 0.85 * Math.max(p.town, p.homes * 0.35)) * (0.4 * bustle(a.hour) + 0.6 * p.traffic) * (1 - 0.6 * p.woods);
     out.leaves = leaf * (0.12 + 0.88 * Math.pow(w, 0.9));
     out.wind = w < 0.15 ? 0 : Math.pow(w, 1.6) * (1 - 0.4 * p.town);
     out.water = p.water * (0.45 + 0.55 * w) * (1 - 0.8 * ramp(a.temp, 0, -8)); // ice on the lake
     out.rails = p.rails;
     out.crickets = cricketing(a) * clamp01(0.25 + p.trees + p.homes * 0.5) * (1 - 0.7 * p.town);
     out.room = p.hall;
+    const rain = Math.pow(clamp01(a.rain), 0.6);
+    out.rain = rain * (1 - p.hall);
+    out.roof = rain * p.hall;
     return out;
 }
+
+/** How still snow makes the town, 0..1: what lies on the ground soaks sound up, falling snow too. */
+export const snowHush = (a: Air) => clamp01(Math.max(a.snow, a.snowfall * 0.6));
+/** The gain of everything in that stillness. */
+export const hushGain = (hush: number) => 1 - 0.35 * hush;
+/** The highest pitch (Hz) heard outdoors: dull in snow, duller from inside a hall. */
+export const brightness = (hall: number, hush: number) => (hall ? 700 : 20000 * Math.pow(0.22, hush));
 
 /** How far down the soundscape goes for what must stay clear: a voice, the radio, your own mic. */
 export function duck(voice: boolean, radio: boolean, talking: boolean): number {

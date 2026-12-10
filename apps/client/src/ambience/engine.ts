@@ -3,18 +3,23 @@
 // heard, and everything that moves by itself (gusts, lapping water) is driven by slow noise on the
 // audio thread, so nothing runs per frame.
 import { ambienceBus, type Bus } from './bus.ts';
-import { LAYERS, silence, type Layer, type Levels } from './mix.ts';
+import { brightness, LAYERS, silence, type Layer, type Levels } from './mix.ts';
 import { songLength, type Song } from './songs.ts';
 
 /** Each layer's gain at level 1: the whole soundscape stays well under voices and the radio. */
-const GAIN: Record<Layer, number> = { air: 0.05, town: 0.16, leaves: 0.14, wind: 0.22, water: 0.2, rails: 0.02, crickets: 0.09, room: 0.1 };
+const GAIN: Record<Layer, number> = { air: 0.05, town: 0.16, leaves: 0.14, wind: 0.22, water: 0.2, rails: 0.02, crickets: 0.09, room: 0.1, rain: 0.2, roof: 0.14 };
 const QUIET = 0.004;      // below this a layer is off
 const LINGER = 6;         // s it stays after it faded out
 const GLIDE = 0.8;        // s: how fast levels follow (time constant)
 const MAX_SHOTS = 10;
 
 type Running = { gain: GainNode; pan: StereoPannerNode; stop: () => void; level: number; offAt: number };
-type Noise = { pink: AudioBuffer; brown: AudioBuffer; slow: AudioBuffer; cricket: AudioBuffer };
+type Mover = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; sources: AudioScheduledSourceNode[]; stamp: number };
+/** Something that moves and sounds all the while: a car, a bus, a train. */
+export type MoverKind = 'car' | 'bus' | 'train' | 'squeal';
+/** A puff of noise: at `t` s, `d` long, through a filter at `f` Hz. */
+export type Grain = { t: number; d: number; f: number; q: number; g: number; low?: boolean };
+type Noise = { pink: AudioBuffer; brown: AudioBuffer; slow: AudioBuffer; cricket: AudioBuffer; drops: AudioBuffer };
 
 /** Blend a buffer's end into its start, so the loop has no click. */
 function seamless(d: Float32Array, fade: number): Float32Array {
@@ -61,7 +66,16 @@ function makeNoise(ac: AudioContext): Noise {
             cricket[0]![i] = cricket[0]![i]! + v * left; cricket[1]![i] = cricket[1]![i]! + v * (1 - left);
         }
     }
-    return { pink: buffer([pink(), pink()], R), brown: buffer([brown(), brown()], R), slow: buffer([slow], S), cricket: buffer(cricket, C) };
+    // raindrops: short ticks at random, some harder than others, in both ears
+    const drops = [0, 1].map(() => {
+        const d = new Float32Array(R * 4);
+        for (let k = 0; k < 900; k++) {
+            const i0 = Math.floor(Math.random() * (d.length - 300)), g = Math.random() ** 3, len = 30 + Math.random() * 200;
+            for (let i = 0; i < len; i++) d[i0 + i] = d[i0 + i]! + g * (Math.random() * 2 - 1) * Math.exp(-5 * i / len);
+        }
+        return d;
+    });
+    return { drops: buffer(drops, R), pink: buffer([pink(), pink()], R), brown: buffer([brown(), brown()], R), slow: buffer([slow], S), cricket: buffer(cricket, C) };
 }
 
 export class AmbienceEngine {
@@ -69,6 +83,9 @@ export class AmbienceEngine {
     private ac: AudioContext;
     private noise: Noise | null = null;
     private running = new Map<Layer, Running>();
+    private movers = new Map<string, Mover>();
+    private stamp = 0;
+    private clips = new Map<string, Promise<AudioBuffer | null>>();
     private shotsOn = 0;
     private lastMaster = 0;
     private lastMuffle = -1;
@@ -91,18 +108,19 @@ export class AmbienceEngine {
         this.bus.master.gain.setTargetAtTime(g, this.ac.currentTime, glide);
     }
 
-    /** Indoors, what is outside sounds dull. */
-    private muffle(hall: number) {
-        if (hall === this.lastMuffle) return;
-        this.lastMuffle = hall;
-        this.bus.outdoors.frequency.setTargetAtTime(hall ? 700 : 20000, this.ac.currentTime, hall ? 0.15 : 0.3);
+    /** What is outside sounds dull indoors, and in snow. */
+    private muffle(f: number) {
+        if (Math.abs(f - this.lastMuffle) < 50) return;
+        this.lastMuffle = f;
+        this.bus.outdoors.frequency.setTargetAtTime(f, this.ac.currentTime, 0.2);
     }
 
-    /** Glide to these levels; `waterPan` places the lake. All to zero when `off`. */
-    set(l: Levels, waterPan: number, off: boolean) {
+    /** Glide to these levels; `waterPan` places the lake, `hush` is the stillness of snow (0..1).
+     *  All to zero when `off`. */
+    set(l: Levels, waterPan: number, hush: number, off: boolean) {
         if (!this.alive) return;
         const t = this.ac.currentTime;
-        this.muffle(l.room);
+        this.muffle(brightness(l.room, hush));
         for (const k of LAYERS) {
             const v = off ? 0 : l[k];
             this.levels[k] = v;
@@ -126,7 +144,7 @@ export class AmbienceEngine {
         const ac = this.ac, N = this.noise ??= makeNoise(ac);
         const gain = ac.createGain(), pan = ac.createStereoPanner();
         gain.gain.value = 0;
-        gain.connect(pan).connect(k === 'room' ? this.bus.master : this.bus.outdoors);
+        gain.connect(pan).connect(k === 'room' || k === 'roof' ? this.bus.master : this.bus.outdoors);
         const sources: AudioScheduledSourceNode[] = [];
         const loop = (b: AudioBuffer, rate = 1) => {
             const s = ac.createBufferSource();
@@ -181,6 +199,14 @@ export class AmbienceEngine {
             case 'crickets':
                 loop(N.cricket).connect(wander(0.5, 1, 0.2)).connect(gain);
                 break;
+            case 'rain': // a steady hiss, and drops on the ground in front of you
+                loop(N.pink).connect(filter('highpass', 1200)).connect(wander(0.45, 0.7, 0.15)).connect(gain);
+                loop(N.drops).connect(filter('lowpass', 5000)).connect(gain);
+                break;
+            case 'roof': // the same from under it: a dull drumming
+                loop(N.pink).connect(filter('lowpass', 600)).connect(wander(0.5, 0.8, 0.15)).connect(gain);
+                loop(N.drops, 0.6).connect(filter('lowpass', 1400)).connect(gain);
+                break;
             case 'room': // ventilation
                 loop(N.brown).connect(filter('lowpass', 320)).connect(gain);
                 break;
@@ -217,7 +243,156 @@ export class AmbienceEngine {
         o.stop(t0 + songLength(s) + 0.1);
     }
 
+    /** One way out for a one-shot: `gain` loud, at `pan`; freed when `last` ends. */
+    private way(gain: number, pan: number, indoors = false): { gain: GainNode; free: (last: AudioScheduledSourceNode) => void } {
+        const g = this.ac.createGain(), p = this.ac.createStereoPanner();
+        g.gain.value = gain;
+        p.pan.value = pan;
+        g.connect(p).connect(indoors ? this.bus.master : this.bus.outdoors);
+        this.shots++;
+        return { gain: g, free: (last) => { last.onended = () => p.disconnect(); } };
+    }
+
+    /** Puffs of noise: a footstep, a bus's doors. `indoors`: not muffled by the hall you are in. */
+    puff(grains: Grain[], gain: number, pan: number, indoors = false) {
+        if (!this.alive || gain < 0.003 || !grains.length) return;
+        const ac = this.ac, N = this.noise ??= makeNoise(ac), t0 = ac.currentTime + 0.02;
+        const out = this.way(gain, pan, indoors);
+        let last: AudioBufferSourceNode | null = null, end = -1;
+        for (const n of grains) {
+            const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(), t = t0 + n.t;
+            s.buffer = N.pink;
+            f.type = n.low ? 'lowpass' : 'bandpass'; f.frequency.value = n.f; f.Q.value = n.q;
+            e.gain.setValueAtTime(0, t);
+            e.gain.linearRampToValueAtTime(n.g, t + Math.min(0.01, n.d * 0.2));
+            e.gain.setTargetAtTime(0, t + Math.min(0.01, n.d * 0.2), n.d / 4);
+            s.connect(f).connect(e).connect(out.gain);
+            s.start(t, Math.random() * 4);
+            s.stop(t + n.d);
+            if (n.t + n.d > end) { end = n.t + n.d; last = s; }
+        }
+        out.free(last!);
+    }
+
+    /** A church bell struck once: `f` its strike note (Hz), `d` metres off (heard that much later). */
+    bell(f: number, gain: number, pan: number, d: number) {
+        if (!this.alive || gain < 0.002) return;
+        const ac = this.ac, t = ac.currentTime + 0.02 + d / 340;
+        const out = this.way(gain, pan), lp = ac.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 600 + 4500 * Math.exp(-d / 200);
+        lp.connect(out.gain);
+        // hum, prime, the minor third that makes it a bell, fifth, octave, and what rings off first
+        let last: OscillatorNode | null = null;
+        for (const [r, g, ring] of [[0.5, 0.35, 9], [1, 0.5, 6], [1.19, 0.4, 5], [1.5, 0.22, 3.5], [2, 0.5, 3], [2.66, 0.18, 1.5], [4.1, 0.12, 0.6]] as const) {
+            const o = ac.createOscillator(), e = ac.createGain();
+            o.frequency.value = f * r;
+            e.gain.setValueAtTime(0, t);
+            e.gain.linearRampToValueAtTime(g * 0.3, t + 0.006);
+            e.gain.setTargetAtTime(0, t + 0.006, ring / 4);
+            o.connect(e).connect(lp);
+            o.start(t);
+            o.stop(t + ring);
+            last ??= o; // the hum rings longest
+        }
+        out.free(last!);
+    }
+
+    /** Plays recorded clips one after the other (`chime`: two notes first), as a loudspeaker outdoors would. */
+    async say(urls: string[], gain: number, pan: number) {
+        if (!this.alive) return;
+        const ac = this.ac;
+        const bufs = await Promise.all(urls.map((u) => {
+            let b = this.clips.get(u);
+            if (!b) this.clips.set(u, b = fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((d) => ac.decodeAudioData(d)).catch(() => { this.clips.delete(u); return null; }));
+            return b;
+        }));
+        if (!this.alive || bufs.some((b) => !b)) return;
+        const out = this.way(gain, pan), hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), echo = ac.createDelay(0.5), eg = ac.createGain();
+        hp.type = 'highpass'; hp.frequency.value = 350;
+        lp.type = 'lowpass'; lp.frequency.value = 4200;
+        hp.connect(lp).connect(out.gain);
+        // the next loudspeaker down the platform
+        echo.delayTime.value = 0.11; eg.gain.value = 0.25;
+        lp.connect(echo).connect(eg).connect(out.gain);
+        let t = ac.currentTime + 0.1, last: AudioScheduledSourceNode | null = null;
+        for (const f of [659, 523]) {
+            const o = ac.createOscillator(), e = ac.createGain();
+            o.type = 'triangle'; o.frequency.value = f;
+            e.gain.setValueAtTime(0, t);
+            e.gain.linearRampToValueAtTime(0.35, t + 0.02);
+            e.gain.setTargetAtTime(0, t + 0.1, 0.25);
+            o.connect(e).connect(hp);
+            o.start(t); o.stop(t + 1.4);
+            t += 0.6;
+        }
+        t += 0.7;
+        for (const b of bufs) {
+            const s = ac.createBufferSource();
+            s.buffer = b;
+            s.connect(hp);
+            s.start(t);
+            t += b!.duration + 0.06;
+            last = s;
+        }
+        if (last) out.free(last);
+    }
+
+    /** Where a moving thing's sound is now: call every update, then `sweep` drops the ones not heard of. */
+    move(key: string, kind: MoverKind, gain: number, pan: number, bright: number) {
+        if (!this.alive || gain < 0.003) return;
+        const ac = this.ac, t = ac.currentTime;
+        let m = this.movers.get(key);
+        if (!m) {
+            const N = this.noise ??= makeNoise(ac);
+            const filter = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(), sources: AudioScheduledSourceNode[] = [];
+            g.gain.value = 0; p.pan.value = pan;
+            filter.type = kind === 'squeal' ? 'bandpass' : 'lowpass';
+            filter.frequency.value = bright; filter.Q.value = kind === 'squeal' ? 25 : 0.5;
+            filter.connect(g).connect(p).connect(this.bus.outdoors);
+            const noise = (b: AudioBuffer, level: number) => {
+                const s = ac.createBufferSource(), l = ac.createGain();
+                s.buffer = b; s.loop = true; l.gain.value = level;
+                s.connect(l).connect(filter);
+                s.start(0, Math.random() * 4);
+                sources.push(s);
+            };
+            const engine = (f: number, level: number) => {
+                const o = ac.createOscillator(), l = ac.createGain();
+                o.type = 'sawtooth'; o.frequency.value = f; l.gain.value = level;
+                o.connect(l).connect(filter);
+                o.start();
+                sources.push(o);
+            };
+            if (kind === 'car') { noise(N.pink, 0.6); noise(N.brown, 0.5); }
+            else if (kind === 'bus') { noise(N.brown, 0.7); engine(38, 0.14); engine(57.5, 0.08); }
+            else if (kind === 'train') { noise(N.brown, 0.8); noise(N.pink, 0.45); }
+            else noise(N.pink, 2);
+            this.movers.set(key, m = { gain: g, pan: p, filter, sources, stamp: 0 });
+        }
+        m.stamp = this.stamp;
+        m.gain.gain.setTargetAtTime(gain, t, 0.12);
+        m.pan.pan.setTargetAtTime(pan, t, 0.1);
+        m.filter.frequency.setTargetAtTime(bright, t, 0.15);
+    }
+
+    /** Fade out the moving things `move` was not called for since the last sweep. */
+    sweep() {
+        const t = this.ac.currentTime;
+        for (const [k, m] of this.movers) {
+            if (m.stamp === this.stamp) continue;
+            m.gain.gain.setTargetAtTime(0, t, 0.15);
+            for (const s of m.sources) s.stop(t + 1);
+            m.sources[0]!.onended = () => m.pan.disconnect();
+            this.movers.delete(k);
+        }
+        this.stamp++;
+    }
+
+    /** How many moving things sound now. */
+    get moving() { return this.movers.size; }
+
     dispose() {
+        this.sweep(); this.sweep();
         this.setMaster(0, 0.05);
         for (const r of this.running.values()) r.stop();
         this.running.clear();

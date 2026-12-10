@@ -19,9 +19,11 @@ export type Place = {
     rails: number;
     /** inside a hall, 0 or 1 */
     hall: number;
+    /** cars driving within earshot, 0..1 (townSounds.ts) */
+    traffic: number;
 };
 
-export const nowhere = (): Place => ({ town: 0, homes: 0, trees: 0, woods: 0, water: 0, waterX: 0, waterZ: 0, rails: 0, hall: 0 });
+export const nowhere = (): Place => ({ town: 0, homes: 0, trees: 0, woods: 0, water: 0, waterX: 0, waterZ: 0, rails: 0, hall: 0, traffic: 0 });
 
 const TREE_EAR = 45, HOUSE_EAR = 90;
 export const WATER_EAR = 70;

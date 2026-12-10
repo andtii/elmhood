@@ -16,9 +16,11 @@ export type Air = {
     snowfall: number;
     snow: number;
     temp: number;
+    /** how wet the ground is, 0..1 */
+    wet: number;
 };
 
-export const newAir = (): Air => ({ hour: 12, doy: 1, sun: 0, rising: false, wind: 3, rain: 0, snowfall: 0, snow: 0, temp: 12 });
+export const newAir = (): Air => ({ hour: 12, doy: 1, sun: 0, rising: false, wind: 3, rain: 0, snowfall: 0, snow: 0, temp: 12, wet: 0 });
 
 export const clamp01 = (v: number) => (v > 0 ? (v < 1 ? v : 1) : 0);
 /** 0 at `a`, 1 at `b` (either way round), smooth in between. */
@@ -44,5 +46,6 @@ export function airOf(e: Environment, out: Air): Air {
     out.snowfall = e.snowfall;
     out.snow = e.snowCover;
     out.temp = e.airTemperature;
+    out.wet = e.wetness;
     return out;
 }
