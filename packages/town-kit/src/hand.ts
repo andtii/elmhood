@@ -149,6 +149,17 @@ export class Wall {
   plain(a0: number, a1: number, y0: number, y1: number, col: Color) {
     this.surfaces.push({ a0, a1, y0, top: () => y1, breaks: [], col, fv: () => NO_FV });
   }
+  /** Brickwork in this colour (courses and mortar from the building material), openings cut out at done(). */
+  brick(a0: number, a1: number, y0: number, y1: number, col: Color, seed = 0.5) {
+    const fv = (a: number, y: number): FacadeVertex => [a, y, this.len, -1, FacadeStyle.Brick, 3, y1, seed];
+    this.surfaces.push({ a0, a1, y0, top: () => y1, breaks: [], col, fv });
+  }
+  /** Cladding panels `pw` x `ph` metres (terracotta, fibre cement) from the surface's lower left corner, openings cut out at done(). */
+  panels(a0: number, a1: number, y0: number, y1: number, col: Color, pw = 1.2, ph = 0.6, seed = 0.5) {
+    // the joints count from a0 and y0; y0 keeps its height for the shade at the foot of the wall
+    const fv = (a: number, y: number): FacadeVertex => [a - a0, y - y0 + Math.ceil(Math.max(y0, 0) / ph) * ph, pw, ph, FacadeStyle.Panels, 3, y1 - y0 + Math.ceil(Math.max(y0, 0) / ph) * ph, seed];
+    this.surfaces.push({ a0, a1, y0, top: () => y1, breaks: [], col, fv });
+  }
   /** Boarded gable triangle over [a0, a1] from y0 to the apex (aApex, yApex). */
   gable(a0: number, a1: number, y0: number, aApex: number, yApex: number, col: Color, seed = 0.5) {
     const fv = (a: number, y: number): FacadeVertex => [a, y, -this.len, -1, FacadeStyle.Boards, 3, yApex, seed];
@@ -165,7 +176,8 @@ export class Wall {
         const x0 = xs[i], x1 = xs[i + 1];
         if (x1 - x0 < 1e-4) continue;
         const xm = (x0 + x1) / 2;
-        const cut = holes.filter((h) => h[0] <= xm && h[1] >= xm).sort((p, q) => p[2] - q[2]);
+        // an opening above this surface's top doesn't cut it
+        const cut = holes.filter((h) => h[0] <= xm && h[1] >= xm && h[2] < Math.min(s.top(x0), s.top(x1))).sort((p, q) => p[2] - q[2]);
         let y = s.y0;
         const piece = (ya: number, yb0: number, yb1: number) => {
           // quad from y = ya (both sides) up to yb0 at x0 and yb1 at x1
