@@ -5,7 +5,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, Signs, frameBox } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, SignSheet, frameBox } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, lampHalos, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
@@ -19,7 +19,7 @@ import { park } from './park.ts';
 export default component<TileLayerProps>((ctx) => {
     const { heightAt, tile } = ctx.props;
     const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: pavedWest(heightAt), month: Number(environment.date.slice(5, 7)) };
-    const signs = new Signs();
+    const signs = new SignSheet();
     const lamps = esplanaden(b, signs);
     b.y = (x, z) => groundWest(heightAt, x, z);
     park(b);
@@ -40,7 +40,8 @@ export default component<TileLayerProps>((ctx) => {
     const halos = lampHalos(lamps);
     const root = new Group();
     root.name = 'tile +1_+0';
-    root.add(mesh, halos, ...signs.meshes);
+    const sheet = signs.build();
+    root.add(mesh, halos, ...(sheet ? [sheet] : []));
     if (trees) root.add(trees.object);
     const col = b.solid.trimesh();
     addLamps('esplanaden', lamps);

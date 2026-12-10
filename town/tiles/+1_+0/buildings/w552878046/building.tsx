@@ -4,7 +4,7 @@
 // bare grey gable faces the green plot to the south. See refs.md.
 import { component } from 'sigx';
 import { Color } from 'three';
-import { TileWall, awning, barRail, clipU, downpipe, flatRoof, frameBox, gableRoof, type SignStyle } from '@elmhood/town-kit';
+import { TileWall, awning, barRail, clipU, downpipe, flatRoof, frameBox, gableRoof, type SignOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { glazing, handBuilding, plainWindow, spread, windowRow } from '../../kit.ts';
 
@@ -19,19 +19,19 @@ const C = {
 const SHOP = 3.05, F1 = 3.5, STOREY = 2.8, EAVE = F1 + 2 * STOREY + 0.2, DEEP = 1.35;
 const END = -31.95;   // the narrow north end of the house lies beyond this u
 
-type Shop = { a0: number; a1: number; doors?: number[]; band?: Color; sign?: [number, number, SignStyle] };
-const word = (text: string, bg: string, fg: string, font?: string): SignStyle => ({ bg, fg, font, lines: [{ text }] });
+type Shop = { a0: number; a1: number; doors?: number[]; band?: Color; sign?: [number, number, SignOptions] };
+const word = (text: string, bg: string, fg: string, font?: string): SignOptions => ({ bg, fg, font, text });
 const SHOPS: Shop[] = [
-    { a0: 0.4, a1: 9.2, doors: [4.3, 7.46], band: C.dark, sign: [1.2, 4.4, word('Synoptik', '#1f2022', '#f2f2f0')] },
-    { a0: 9.6, a1: 16.6, doors: [11.3], band: C.dark, sign: [11.6, 5.2, word('Handelsbanken', '#1f2022', '#5f86ff')] },
+    { a0: 0.4, a1: 9.2, doors: [4.3, 7.46], band: C.dark, sign: [1.45, 3.9, word('Synoptik', '#1f2022', '#f2f2f0')] },
+    { a0: 9.6, a1: 16.6, doors: [11.3], band: C.dark, sign: [12.25, 3.9, word('Handelsbanken', '#1f2022', '#5f86ff')] },
     { a0: 17, a1: 20.4, doors: [18.6], band: C.red },
     { a0: 20.8, a1: 26.6, doors: [21.84], band: C.stone, sign: [23, 2.6, word('FONUS', '#4a4b4e', '#f0efe9')] },
-    { a0: 27, a1: 37, doors: [30.37], band: C.green, sign: [28.6, 5.6, word('SYSTEMBOLAGET', '#00663d', '#ffd200')] },
+    { a0: 27, a1: 37, doors: [30.37], band: C.green, sign: [29.45, 3.9, word('SYSTEMBOLAGET', '#00663d', '#ffd200')] },
     { a0: 37.5, a1: 45.2, doors: [41] },
     { a0: 45.6, a1: 52.4, doors: [48.8], band: C.dark },
     { a0: 52.8, a1: 59.6, doors: [57] },
     { a0: 60, a1: 63.1, doors: [61.88], band: C.dark, sign: [60.2, 2.7, word('LÅSAKUTTEN', '#1f2022', '#ffd23c')] },
-    { a0: 63.3, a1: 72.6, doors: [64.38], band: C.white, sign: [64.6, 5.4, word('Länsförsäkringar', '#dcdad4', '#005aa0')] },
+    { a0: 63.3, a1: 72.6, doors: [64.38], band: C.white, sign: [65.35, 3.9, word('Länsförsäkringar', '#dcdad4', '#005aa0')] },
 ];
 
 export default component<BuildingDetailProps>((ctx) => {
@@ -54,7 +54,7 @@ export default component<BuildingDetailProps>((ctx) => {
             if (s.band) front.block(s.a0, s.a1, 2.75, 3.4, 0, 0.32, s.band);
             if (s.sign) {
                 const [at, len, style] = s.sign;
-                signs.add([front.at(at, 2.82, 0.34), front.at(at + len, 2.82, 0.34)], 0.5, style);
+                signs.on(front, at + len / 2, 2.82, len, 0.5, 0.34, style);
             }
         }
         for (const [a, wd] of [[49, 5.6], [68.6, 6.6]] as const) awning(body, front, a, wd, 2.75, C.blue, 1.0, 0.45, 0.22);

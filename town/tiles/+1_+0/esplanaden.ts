@@ -2,7 +2,8 @@
 // black bowls of flowers, the armchairs, bins, bike hoops and the tall lamp posts with the town's
 // banners (refs.md). All but a few of these things stand in tile +0_+0's square, which begins at
 // x = 250; the ground there is worked out below.
-import type { Signs } from '@elmhood/town-kit';
+import { Color } from 'three';
+import { frameBox, type LocalFrame, type MeshBuilder, type SignSheet } from '@elmhood/town-kit';
 import type { Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { armchairs, bed, bench, bikeHoops, bollard, bowl, cafeTable, lampPost, litterBin, sortingBin, summer, treePit, type Yard } from './furniture.ts';
 import type { UV } from './kit.ts';
@@ -34,7 +35,7 @@ export const pavedWest = (heightAt: (x: number, z: number) => number) => (x: num
 /** The street trees: north along the street from the crossing. */
 export const STREET_TREES: UV[] = [-40, -25.5, -11.5, 10, 23.5, 37].map((s) => street(s, 6.2));
 
-export function esplanaden(b: Yard, signs: Signs): Lamp[] {
+export function esplanaden(b: Yard, signs: SignSheet): Lamp[] {
     for (const [x, z] of STREET_TREES) treePit(b, x, z, ANGLE);
     for (const [i, [s, w]] of ([[-34.5, 6.4], [-31.2, 6.4], [-19.6, 6.4], [-16.4, 6.4], [14.4, 6.2], [19, 6.2], [47.5, 6], [53, 6.3]] as UV[]).entries()) bowl(b, ...street(s, w), i);
     // seats behind the bowls, facing the street; a pair by the bank facing each other
@@ -58,24 +59,24 @@ export function esplanaden(b: Yard, signs: Signs): Lamp[] {
     const lamps: Lamp[] = [];
     for (const s of [-48, -22.5, 20.8, 44]) {
         const [x, z] = street(s, 5.1), f = lampPost(b, x, z, ANGLE + Math.PI / 2);
-        for (const k of [-0.015, 0.015]) {
-            const ends = k > 0 ? [0.1, 0.76] : [0.76, 0.1];
-            signs.add(ends.map((u) => f.P(u, k, 2.78)), 1.55, { bg: '#f2efe6', fg: '#3b3d40', weight: '600', lines: [{ text: ' ', size: 1.2 }, { text: 'Upplev', size: 0.7 }, { text: 'Älmhult', size: 0.7 }, { text: ' ', size: 1.6 }], draw: dots });
-        }
+        banner(b.m, f, signs);
         lamps.push({ x, y: f.base + 5.3, z, r: 15, k: 0.8 });
     }
     return lamps;
 }
 
-/** The banner's scatter of dots and its red foot. */
-function dots(c: CanvasRenderingContext2D, w: number, h: number) {
-    c.fillStyle = '#b5322c';
-    c.fillRect(0, h * 0.88, w, h * 0.12);
-    const cols = ['#b5322c', '#e0a52e', '#5c8a4a', '#3f7fa8'];
-    for (let i = 0; i < 12; i++) {
-        c.fillStyle = cols[i % 4];
-        c.beginPath();
-        c.arc(w * (0.14 + 0.24 * (i % 4)), h * (i < 4 ? 0.1 : 0.62 + 0.09 * Math.floor(i / 4)), w * (0.05 + 0.03 * ((i * 5) % 3)), 0, 7);
-        c.fill();
+const CLOTH = new Color('#f2efe6'), RED = new Color('#b5322c'), DOTS = ['#b5322c', '#e0a52e', '#5c8a4a', '#3f7fa8'].map((c) => new Color(c));
+
+/** "Upplev Älmhult" on a lamp post's banner, both sides: pale cloth, a scatter of dots, a red foot. */
+function banner(m: MeshBuilder, f: LocalFrame, signs: SignSheet) {
+    frameBox(m, f, 0.1, 0.76, -0.01, 0.01, 2.96, 4.33, CLOTH);
+    frameBox(m, f, 0.1, 0.76, -0.01, 0.01, 2.78, 2.96, RED);
+    for (const s of [-1, 1]) {
+        const [l, r] = s > 0 ? [0.12, 0.74] : [0.74, 0.12];
+        for (const [i, text] of ['Upplev', 'Älmhult'].entries()) signs.add(f.P(l, s * 0.016, 3.86 - i * 0.2), f.P(r, s * 0.016, 3.86 - i * 0.2), 0.2, { text, fg: '#3b3d40', weight: '600' });
+        for (let i = 0; i < 12; i++) {
+            const u = 0.19 + 0.16 * (i % 4), y = i < 4 ? 4.2 : 3.48 - 0.15 * Math.floor(i / 4 - 1), q = 0.035 + 0.015 * ((i * 5) % 3);
+            m.quad(f.P(u - q, s * 0.014, y), f.P(u, s * 0.014, y - q), f.P(u + q, s * 0.014, y), f.P(u, s * 0.014, y + q), DOTS[i % 4], f.N(0, s, 0));
+        }
     }
 }

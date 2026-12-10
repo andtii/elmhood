@@ -28,7 +28,7 @@ const STONE = new Color('#8d8a84'), BRICK = new Color('#7d4436'), METAL = new Co
 export function casedWindow(w: Wall, a: number, sill: number, wd: number, h: number, frame: Color, casing: Color) {
     slimWindow(w, a, sill, wd, h, frame, casing, wd > 0.8 ? 1 : 0);
     const a0 = a - wd / 2, a1 = a + wd / 2, c = 0.11, o = 0.03;
-    if (wd > 0.8) w.rect(a0, a1, sill + h * 0.64, sill + h * 0.64 + 0.05, -0.075, frame);
+    if (wd > 0.8) w.rect(a0, a1, sill + h * 0.64, sill + h * 0.64 + 0.05, -0.065, frame);
     w.rect(a0 - c, a0, sill - c, sill + h + c, o, casing);
     w.rect(a1, a1 + c, sill - c, sill + h + c, o, casing);
     w.rect(a0, a1, sill + h, sill + h + c, o, casing);
