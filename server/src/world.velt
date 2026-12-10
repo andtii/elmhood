@@ -7,6 +7,7 @@ import { WebSocket } from "velt/net/websocket";
 import { EntityState, Entity, Peer, MAX_LOOK, GameInfo, BodyOut, RosterPlayer, ChatInfo } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { Chats } from "./chat";
+import { Bikes, Bike } from "./bikes";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { Tile, tileOf, tileDistance } from "./grid";
@@ -48,6 +49,7 @@ type Member = {
   signalAt: number;
   mapOpen: bool; // the town map is open: send the roster
   rosterAt: number; // ms (performance.now) of the last roster sent
+  bikesHeard: bool; // this client has been told of every bicycle away from home
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
 };
 
@@ -68,6 +70,9 @@ export type RosterOutgoing = { socket: WebSocket; players: RosterPlayer[]; hidde
 export type ChatResult = { error: string; chat: i64; text: string; to: WebSocket[] };
 /** The chats round one client, after a change. */
 export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
+
+/** The bicycles one client must hear of. */
+export type BikesOutgoing = { socket: WebSocket; list: Bike[] };
 
 /** Who is in which chat, as one short string to compare. */
 function chatsKey(list: ChatInfo[]): string {
@@ -117,6 +122,7 @@ export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
   private hideseek: HideSeek = new HideSeek();
   private chats: Chats = new Chats();
+  private bikes: Bikes = new Bikes();
   /** the words a chat line may not hold (none without a list) */
   words: WordFilter = new WordFilter("");
   /** loose physics bodies (bodies.velt) */
@@ -252,6 +258,7 @@ export class World {
       signalAt: 0,
       mapOpen: false,
       rosterAt: 0,
+      bikesHeard: false,
       chatsHeard: "",
     });
     return { error: "", name: name.clone(), replaced, replacedId };
@@ -297,6 +304,10 @@ export class World {
     const name = m.name.clone();
     this.hideseek.leave(id, Date.now());
     this.chats.forget(id);
+    if (m.hasState) {
+      this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
+    }
+    this.bikes.forget(id);
     this.members.delete(id);
     for (const o of this.members.values()) {
       o.known.delete(id);
@@ -388,6 +399,10 @@ export class World {
         return "teleporting too often";
       }
       m.lastTeleport = now;
+      if (m.hasState) {
+        // a jump takes no bicycle along
+        this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, now);
+      }
     } else if (m.hasState) {
       const dt = (now - m.at) / 1000;
       const d = Math.hypot(s.x - m.state.x, s.y - m.state.y, s.z - m.state.z);
@@ -521,6 +536,47 @@ export class World {
       if (key != m.chatsHeard) {
         m.chatsHeard = key;
         out.push({ socket: m.socket, list: seen });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * `id` gets on a bicycle (`take`) or off the one they ride (`leave`, in place `slot` or loose at
+   * x, y, z). Everybody hears what came of it (bikeTick); when it is refused: what this client has
+   * to be told, because it has shown something else already.
+   */
+  bike(id: i64, action: string, bike: i64, slot: i64, x: number, y: number, z: number, yaw: number, now: number): Bike[] {
+    const m = this.members.get(id);
+    if (m == null || !m.hasState) {
+      return [];
+    }
+    const at: Pos = { x: m.state.x, z: m.state.z };
+    const why = action == "take" ? this.bikes.take(id, bike, at, now) : this.bikes.leaveAt(id, slot, x, y, z, yaw, at, now);
+    if (why == "") {
+      return [];
+    }
+    const out: Bike[] = [this.bikes.get(bike)];
+    const mine = this.bikes.riddenBy(id);
+    if (mine != 0 && mine != bike) {
+      out.push(this.bikes.get(mine));
+    }
+    return out;
+  }
+
+  /** Sends bicycles home that nobody is near, and lists what each client must hear of them. */
+  bikeTick(now: number): BikesOutgoing[] {
+    const out: BikesOutgoing[] = [];
+    this.bikes.tick(this.positions(), now);
+    const changes = this.bikes.changes();
+    for (const m of this.members.values()) {
+      if (!m.bikesHeard) {
+        m.bikesHeard = true;
+        if (this.bikes.count() > 0) {
+          out.push({ socket: m.socket, list: this.bikes.list() });
+        }
+      } else if (changes.length > 0) {
+        out.push({ socket: m.socket, list: changes.clone() });
       }
     }
     return out;

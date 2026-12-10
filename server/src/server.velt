@@ -4,12 +4,12 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing } from "./world";
+import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing } from "./world";
 import { checkToken } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
 import { ClaimResult } from "./bodies";
-import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
+import { decodeClient, Bike, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
 import { planeLoop, currentSky } from "./planes";
 import { busLoop, currentLive } from "./buses";
@@ -193,6 +193,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         await Promise.all(sends);
         return true;
       }
+      case "bike": {
+        // bicycles (bikes.velt): everybody hears at the next tick; this client at once when refused
+        const now = performance.now();
+        const list: Bike[] = world.with((w) => w.bike(id, msg.action, msg.bike, msg.slot, msg.x, msg.y, msg.z, msg.yaw, now));
+        if (list.length > 0) {
+          await reply(ws, { type: "bikes", list });
+        }
+        return true;
+      }
       case "bye":
         return false;
     }
@@ -255,6 +264,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const chats: ChatsOutgoing[] = world.with((w) => w.chatTick());
     for (const c of chats) {
       sends.push(reply(c.socket, { type: "chats", list: c.list }));
+    }
+    const bikes: BikesOutgoing[] = world.with((w) => w.bikeTick(t));
+    for (const b of bikes) {
+      sends.push(reply(b.socket, { type: "bikes", list: b.list }));
     }
     await Promise.all(sends);
   }

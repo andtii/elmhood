@@ -87,6 +87,7 @@ export type ClientMessage =
   | { type: "signal"; to: i64; data: string }
   | { type: "map"; open: bool }
   | { type: "chat"; action: string; chat?: i64; text?: string } // start | join | leave | say
+  | { type: "bike"; action: string; bike: i64; slot: i64; x: number; y: number; z: number; yaw: number } // take | leave (bikes.velt)
   | { type: "bye" };
 
 export type ServerMessage =
@@ -100,6 +101,7 @@ export type ServerMessage =
   | { type: "roster"; players: RosterPlayer[]; hidden: bool }
   | { type: "chats"; list: ChatInfo[] }
   | { type: "chat"; chat: i64; from: i64; text: string }
+  | { type: "bikes"; list: Bike[] }
   | { type: "error"; message: string; code?: string }; // code "auth": the join token was refused, fetch a new one; "replaced": the same player joined again elsewhere; "chat": why a chat message was refused
 
 /** A message that is not valid JSON or not part of the protocol. */
@@ -124,6 +126,10 @@ export function decodeServer(text: string): ServerMessage {
 // Loose physics bodies: flat records, compiled straight from the client's codec (bodies.velt).
 import type { Body, BodyOut } from "../../packages/protocol/src/bodies";
 export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
+
+// Bicycles (bikes.velt), compiled from the TypeScript protocol package.
+import type { Bike } from "../../packages/protocol/src/bikes";
+export type { Bike } from "../../packages/protocol/src/bikes";
 
 // Train timetable (GET /trains): the types are compiled straight from the TypeScript protocol
 // package, so there is nothing to mirror by hand.

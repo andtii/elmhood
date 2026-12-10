@@ -24,3 +24,4 @@ export * from './weather.ts';
 export * from './places.ts';
 export * from './chat.ts';
 export * from './wordfilter.ts';
+export * from './bikes.ts';
