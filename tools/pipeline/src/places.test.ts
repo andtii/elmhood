@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseHours, type TownPlace } from '@elmhood/protocol';
-import { spreadDoors, buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
+import { snapDoors, spreadDoors, buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
 import { PLACES_FILE, TILES } from './paths.ts';
 import { pointInRing, type XZ } from './osm.ts';
 
@@ -85,10 +85,22 @@ test('town/places.gen.json: every building exists in its tile, doors are on thei
     if (!p.door) continue;
     const { x, z, nx, nz } = p.door;
     assert.ok(Math.abs(Math.hypot(nx, nz) - 1) < 0.01);
+    // a hand-detailed building's own door may stand in or out of the footprint
+    const own = existsSync(join(TILES, p.tile, 'buildings', p.b, 'building.tsx'));
+    const by = (d: number) => pointInRing([x + nx * d, z + nz * d], ring);
+    if (own && (by(-3) || by(0) || by(3))) continue;
     assert.ok(pointInRing([x - nx * 0.1, z - nz * 0.1], ring) && !pointInRing([x + nx * 0.1, z + nz * 0.1], ring), `${p.name}: its door is on the wall`);
   }
   for (const name of ['Coop Älmhult', 'Systembolaget', 'Älmhults Bibliotek', 'Lindex']) {
     const p = places.find((q) => q.name === name);
     assert.ok(p?.door && !p.guessed, name);
   }
+});
+
+test('a place in a hand-detailed building gets its nearest real door, one each', () => {
+  const place = (id: string, x: number): TownPlace => ({ id, name: id, kind: 'shop', type: 'x', x, z: 0, tile: '+0_+0', hours: '', b: 'w1', door: { x, z: 0, nx: 0, nz: 1 } });
+  const real = (x: number, glazed = 0.8) => ({ x, z: 0.1, nx: 0, nz: 1, glazed });
+  const places = [place('a', 0), place('b', 3), place('far', 40)];
+  snapDoors(places, new Map([['w1', [real(1), real(2, 0), real(4.5)]]]));
+  assert.deepEqual(places.map((p) => p.door!.x), [1, 4.5, 40]);
 });

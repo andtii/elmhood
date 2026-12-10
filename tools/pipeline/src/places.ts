@@ -154,7 +154,31 @@ export function spreadDoors(places: TownPlace[], buildings: PlaceBuilding[]): vo
   }
 }
 
-export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], streets: Street[], entrances: XZ[], inArea: (p: XZ) => boolean): TownPlace[] {
+/** A door a hand-detailed building has (hand-doors.ts): the middle of it, the way out, how much of it is glass. */
+export type RealDoor = { x: number; z: number; nx: number; nz: number; glazed: number };
+/** A place's door moves at most this far to a real one (m); one of wood is dearer by as many metres as WOOD. */
+const SNAP = 9, WOOD = 2;
+
+/** Gives the places in hand-detailed buildings the real doors nearest the ones found for them, one each. */
+export function snapDoors(places: TownPlace[], doors: Map<string, RealDoor[]>): void {
+  const pairs: { p: TownPlace; d: RealDoor; cost: number }[] = [];
+  for (const p of places) {
+    if (!p.door || p.level || !p.b) continue;
+    for (const d of doors.get(p.b) ?? []) {
+      const cost = Math.hypot(d.x - p.door.x, d.z - p.door.z) + (d.glazed >= 0.4 ? 0 : WOOD);
+      if (cost <= SNAP) pairs.push({ p, d, cost });
+    }
+  }
+  pairs.sort((a, b) => a.cost - b.cost || (a.p.id < b.p.id ? -1 : 1));
+  const done = new Set<unknown>();
+  for (const { p, d } of pairs) {
+    if (done.has(p) || done.has(d)) continue;
+    done.add(p).add(d);
+    p.door = { x: r2(d.x), z: r2(d.z), nx: r3(d.nx), nz: r3(d.nz) };
+  }
+}
+
+export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], streets: Street[], entrances: XZ[], inArea: (p: XZ) => boolean, realDoors: Map<string, RealDoor[]> = new Map()): TownPlace[] {
   const out: TownPlace[] = [];
   for (const s of sources) {
     const k = placeKind(s.tags);
@@ -175,5 +199,6 @@ export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], 
     out.push(place);
   }
   spreadDoors(out, buildings);
+  snapDoors(out, realDoors);
   return out.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
 }

@@ -2,7 +2,8 @@
 // hours, buildings and doors (places.ts).
 //   node src/fetch.ts places && node src/build-places.ts      (pnpm fetch places, pnpm build-places)
 // Reads data/raw/places.json (Overpass) and the committed tiles and roads, so it needs neither
-// the terrain nor a rebuild of the tiles. Deterministic.
+// the terrain nor a rebuild of the tiles; a place in a hand-detailed building gets one of the doors
+// that building has (hand-doors.ts). Deterministic.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadGrid, frame } from './proj.ts';
@@ -10,6 +11,7 @@ import { centroid, type Tags, type XZ } from './osm.ts';
 import { PLACES_FILE, RAW, ROADS_FILE, TILES } from './paths.ts';
 import { buildPlaces, type PlaceBuilding, type PlaceSource } from './places.ts';
 import { writeLines } from './lines.ts';
+import { handDoors } from './hand-doors.ts';
 
 type Geom = { lat: number; lon: number }[];
 type Raw = { type: string; id: number; tags?: Tags; lat?: number; lon?: number; geometry?: Geom;
@@ -42,8 +44,9 @@ for (const e of raw.elements) {
 }
 
 const s = grid.tileSize, a = grid.area;
-const places = buildPlaces(sources, buildings, read(ROADS_FILE).edges, entrances, ([x, z]) =>
-  x >= a.txMin * s && x < (a.txMax + 1) * s && z > -(a.tyMax + 1) * s && z <= -a.tyMin * s);
+const inArea = ([x, z]: XZ) => x >= a.txMin * s && x < (a.txMax + 1) * s && z > -(a.tyMax + 1) * s && z <= -a.tyMin * s;
+const build = (doors?: Awaited<ReturnType<typeof handDoors>>) => buildPlaces(sources, buildings, read(ROADS_FILE).edges, entrances, inArea, doors);
+const places = build(await handDoors(new Set(build().map((p) => p.b!))));
 writeFileSync(PLACES_FILE, writeLines({
   generated: 'tools/pipeline - do not edit', osm: raw.osm3s?.timestamp_osm_base ?? 'unknown',
   licence: '© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)',

@@ -6,3 +6,4 @@ export * from './massing.ts';
 export * from './building-material.ts';
 export * from './hand.ts';
 export * from './shop-light.ts';
+export * from './doors.ts';

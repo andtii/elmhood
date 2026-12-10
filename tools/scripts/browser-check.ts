@@ -827,9 +827,20 @@ async function checkPlaces(a: P) {
         await at(2, 12);
         // looking at its door: its tag says until when
         const tag = await until('the tag over it', 20000, async () => { const t = (await probe(a, (e) => e.places())).tag; return t.startsWith(`${name}:`) && t; });
+        // up to its door: it opens for us, shuts behind us, and stays shut at night
+        const door = async () => (await probe(a, (e) => e.places())).near.find((p) => p.name === name)?.door ?? 0;
+        const step = (m: number) => place(a, [d.x + m * d.nx, d.z + m * d.nz], Math.atan2(d.nx, d.nz));
+        await step(1.2);
+        await until(`${name}'s door to open for a customer`, 15000, async () => await door() === 1);
+        await step(6);
+        await until(`${name}'s door to shut behind them`, 15000, async () => await door() === 0);
+        await at(2, 23);
+        await step(1.2);
+        await sleep(3000);
+        const shut = await door() === 0;
         const n = (await probe(a, (e) => e.places(null))).near.length;
-        report('places', noon.open && !night.open && !sunday.open && tag === `${name}: Öppet till 18`,
-            `${n} shop fronts drawn near ${name}: it is ${[noon, night, sunday].map((p) => (p.open ? 'open' : 'closed')).join(' / ')} on Wednesday at noon / at 23 / on Sunday at noon (must be open / closed / closed); looking at its door: "${tag}"`);
+        report('places', noon.open && !night.open && !sunday.open && tag === `${name}: Öppet till 18` && shut,
+            `${n} shop fronts drawn near ${name}: it is ${[noon, night, sunday].map((p) => (p.open ? 'open' : 'closed')).join(' / ')} on Wednesday at noon / at 23 / on Sunday at noon (must be open / closed / closed); looking at its door: "${tag}"; the door opens for a customer, at night it stays ${shut ? 'shut' : 'OPEN'}`);
     } catch (e) {
         report('places', false, (e as Error).message);
     }
