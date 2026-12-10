@@ -537,6 +537,9 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | Lit windows, sky reflected in glass: uniforms shared by every building | `buildingUniforms` in `packages/town-kit/src/building-material.ts` |
 | Street lamps: their light on everything round them, their glow; platforms' and halls' lights | `apps/client/src/sky/lamps.ts` (pure parts tested), `worldShading.ts` |
 | Headlights: lamps, the light on the road, the glare | `apps/client/src/sky/headlights.ts`, used by `traffic/Cars.tsx` and `buses/Buses.tsx` |
+| Rain and snow in the air, moved by the graphics card alone | `apps/client/src/sky/Precipitation.tsx` |
+| Snow on the ground, roofs and trees, wet ground, puddles: on every lit material | `apps/client/src/sky/worldShading.ts` |
+| The season by date (leaves, autumn colours, dull winter grass; pure, tested) | `apps/client/src/sky/season.ts`; drawn by `world/nature/materials.ts` (crowns) and `world/ground/materials.ts` (grass) |
 | `GET /weather`: SMHI's forecast, the hours gone, the measured snow depth | `packages/protocol/src/weather.ts` |
 
 - **One clock, one weather poller.** `environment` is a plain object: read its fields each tick, never write them, never poll `/weather` yourself (`forecast()` has SMHI's rows). Its `now` is the real shared clock; its `hour`, `date` and `weekday` are Swedish.
@@ -548,6 +551,9 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 - The image-based light is baked from the dome only when the sky has changed (about every five minutes), and the shadow map isn't drawn when there are no shadows to see (grey days, dark nights).
 - **Lamps are not light sources** (each would cost every pixel of the town). `addLamps(key, list)` / `removeLamps(key)` put them in a 320 m map of light round the player, which every lit surface reads: any number of lamps costs one texture read. To light a place up at night, add a lamp there.
 - `worldShading.ts` patches three's shader chunks, so what it does reaches every lit material in the town, whoever made it. It must be imported before any material is compiled (first in `main.tsx`), and it acts only where there is fog, so not in the wardrobe's preview.
+- **Snow and wet** come from the same patch: a material says in its `color_fragment` how much snow lies on it (`wxSnow`; the streets are ploughed, 0.42) and whether puddles form (`wxPuddle`), or opts out with `defines.NO_WEATHER` (animals, cars). Nothing in a hall gets either (`shelter`). Toon-shaded things (figures, buses) never do.
+- **Trees** follow the date: each broad-leaved tree turns and sheds in its own time (by its place), its leaf cards becoming bare twigs; pines and spruces stay green. Crowns sway with the wind. `?date=2026-10-15` for autumn colours.
+- Rain and snow are drawn only round the camera, as many drops as it falls hard, none inside a hall.
 - No celebrations: only light, weather and season.
 
 ## 25. Places and opening hours (core area `places`)

@@ -17,7 +17,8 @@ import { setBeams } from './headlights.ts';
 import { ground, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { updateLamps } from './lamps.ts';
-import { figureLight, light, plantLight, windSway } from './materials.ts';
+import { figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
+import { seasonOf } from './season.ts';
 import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
 
 const SUN_DIST = 220;
@@ -62,7 +63,7 @@ export const Sky = component((ctx) => {
     const pmrem = new PMREMGenerator(gl);
     let env: WebGLRenderTarget | null = null;
     const look = new BakedLook();
-    let sway = 0;
+    let sway = 0, seasonDay = '';
     let bakeIn = 0, frames = 0;
 
     const fog = new Fog('#c7d5df', 180, 900);
@@ -112,6 +113,11 @@ export const Sky = component((ctx) => {
         buildingUniforms.uNight.value = l.night;
         buildingUniforms.uLitShare.value = litShare(e.hour);
         buildingUniforms.uGlassLight.value = (l.zenith.g + l.horizon.g) * 0.5 / 0.42;
+        if (e.date !== seasonDay) {
+            seasonDay = e.date;
+            const n = seasonOf(e.date);
+            seasonLook.value.set(n.leaves, n.autumn, n.fresh, n.dull);
+        }
         sway = (sway + dt * (0.8 + e.wind * 0.07)) % 1000;
         windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
         ground.x = e.snowCover; ground.y = Math.max(e.wetness, e.rain * 0.9);

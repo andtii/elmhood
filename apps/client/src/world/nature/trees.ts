@@ -5,6 +5,7 @@ import { Color, Group, InstancedMesh, LOD, Matrix4, Quaternion, Vector3, type Bu
 import type { GenTile } from '@elmhood/town-kit';
 import { vegetationMaterial } from './materials.ts';
 import { barkTexture, leafTexture } from './textures.ts';
+import { seasonLook } from '../../sky/materials.ts';
 import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 
@@ -12,10 +13,12 @@ import type { TreeInst } from './placement.ts';
 export const TREE_LOD_DISTANCE = 240;
 
 const mats = {
-    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true }),
+    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards' }),
     solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6 }),
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
+    /** the distant model of a tree that sheds its leaves */
+    lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'low' }),
 };
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): { object: LOD; dispose(): void } | null {
@@ -52,8 +55,11 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): { object: LO
         if (!list) continue;
         const md = models[sp];
         make(md.trunk, mats.bark, list, false, near);
+        const broad = sp !== 'spruce' && sp !== 'pine';
         make(md.crown, md.crownKind === 'cards' ? mats.leaves : mats.solid, list, true, near);
-        make(md.low, mats.low, list, true, far);
+        // bare twigs throw next to no shadow (and the shadow map can't tell them from leaves)
+        if (broad && seasonLook.value.x < 0.35) for (const im of meshes.slice(-1)) im.castShadow = false;
+        make(md.low, broad ? mats.lowBroad : mats.low, list, true, far);
     }
     const lod = new LOD();
     lod.name = 'trees';

@@ -4,7 +4,8 @@ import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
 import { lampFalloff, platformLamps, splat } from './lamps.ts';
 import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
-import { falls, fogOf, weatherFrom, weatherOverride } from './weather.ts';
+import { seasonOf } from './season.ts';
+import { falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
 
 const at = (s: string) => Date.parse(s);
 
@@ -189,5 +190,39 @@ describe('the lamps', () => {
         expect(ls.length).toBe(7);
         for (const l of ls) { expect(l.z).toBeCloseTo(3, 0); expect(l.x).toBeGreaterThan(0); expect(l.x).toBeLessThan(100); expect(l.y).toBe(154); }
         expect(platformLamps([[0, 0], [5, 0], [5, 5]], 150)).toEqual([]);
+    });
+});
+
+describe('the season', () => {
+    it('has leaves in summer, colours in October, bare trees in winter', () => {
+        expect(seasonOf('2026-07-10')).toEqual({ leaves: 1, autumn: 0, fresh: 0, dull: 0 });
+        expect(seasonOf('2026-12-21')).toMatchObject({ leaves: 0, autumn: 1, fresh: 0 });
+        expect(seasonOf('2026-02-10')).toMatchObject({ leaves: 0, autumn: 0, dull: 1 });
+        const oct = seasonOf('2026-10-15'), may = seasonOf('2026-05-12');
+        expect(oct.autumn).toBeGreaterThan(0.8);
+        expect(oct.leaves).toBeGreaterThan(0.8);
+        expect(may.leaves).toBeGreaterThan(0.5);
+        expect(may.fresh).toBe(1);
+    });
+    it('changes a little a day', () => {
+        let was = seasonOf('2026-01-01');
+        for (let t = Date.parse('2026-01-02'); t <= Date.parse('2026-12-31'); t += 86_400_000) {
+            const n = seasonOf(new Date(t).toISOString().slice(0, 10));
+            for (const k of ['leaves', 'dull'] as const) expect(Math.abs(n[k] - was[k])).toBeLessThan(0.06);
+            was = n;
+        }
+        // and nothing jumps at New Year
+        const end = seasonOf('2026-12-31'), start = seasonOf('2027-01-01');
+        expect(Math.abs(end.dull - start.dull)).toBeLessThan(0.2);
+        expect(end.leaves).toBe(start.leaves);
+    });
+});
+
+describe('the wind', () => {
+    it('blows away from where it comes from', () => {
+        const w = windVector(5, 270, { x: 0, z: 0 });      // from the west: to the east
+        expect(w.x).toBeCloseTo(5);
+        expect(w.z).toBeCloseTo(0);
+        expect(windVector(5, 0, { x: 0, z: 0 }).z).toBeCloseTo(5);   // from the north: to the south
     });
 });

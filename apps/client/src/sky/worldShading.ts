@@ -90,7 +90,7 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 ) {
             diffuseColor.rgb *= 1.0 - 0.45 * pool;
         #endif
         diffuseColor.rgb *= 1.0 - wet * ( 0.12 + 0.2 * clamp( up, 0.0, 1.0 ) );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.74, 0.79, 0.86 ) * ( 0.94 + 0.06 * f ), snow );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.94, 0.92, 0.89 ) * ( 0.94 + 0.06 * f ), snow );
     }
 }
 #endif

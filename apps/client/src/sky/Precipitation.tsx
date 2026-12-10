@@ -13,7 +13,7 @@ import { environment } from './environment.ts';
 import { light } from './materials.ts';
 import { windVector } from './weather.ts';
 
-const DROPS = TOUCH ? 900 : 1800, FLAKES = TOUCH ? 1200 : 2400;
+const DROPS = TOUCH ? 1400 : 2600, FLAKES = TOUCH ? 1800 : 3200;
 
 // where a particle is: its own spot in the box, carried along by `uDrift` (how far the rain or
 // snow has moved since the start, wrapped), then wrapped to the box round the camera
@@ -96,7 +96,7 @@ export const Precipitation = component((ctx) => {
     rainGeo.setAttribute('end', new Float32BufferAttribute(Array.from({ length: DROPS * 2 }, (_, i) => i % 2), 1));
     const fl = new Float32BufferAttribute(seeds(FLAKES, 1), 3);
     snowGeo.setAttribute('seed', fl); snowGeo.setAttribute('position', fl);
-    const ru = uniforms(new Vector3(26, 16, 26)), su = uniforms(new Vector3(26, 15, 26));
+    const ru = uniforms(new Vector3(22, 14, 22)), su = uniforms(new Vector3(20, 12, 20));
     const mat = (vertexShader: string, fragmentShader: string, u: ReturnType<typeof uniforms>) =>
         new ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, transparent: true, depthWrite: false, toneMapped: false });
     const rainMat = mat(RAIN_VERT, RAIN_FRAG, ru), snowMat = mat(SNOW_VERT, SNOW_FRAG, su);
