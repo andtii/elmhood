@@ -28,6 +28,8 @@ const I_OR_L = 1;
 const STROKE = 33;
 /** What a character folds into that comes between words. */
 const GAP = 0;
+/** å, ä and ö. */
+const AA = 229, AE = 228, OE = 246;
 
 /** Characters that don't show, or only add to the one before: accents, joiners, skin colours. */
 function unseen(c: number): boolean {
@@ -60,9 +62,11 @@ function isDigit(c: number): boolean {
     return c >= ZERO && c <= NINE;
 }
 
-/** A folded line: its characters without the gaps, and which word each of them is in. */
+/** A folded line: its characters without the gaps, and which word each of them is in. `own`: the
+ *  same characters with å, ä and ö as letters of their own, for words that count only whole. */
 class Folded {
     chars: number[] = [];
+    own: number[] = [];
     word: number[] = [];
 }
 
@@ -80,7 +84,7 @@ class Listed {
         this.length = chars.length;
         this.whole = whole;
         let digits = true;
-        for (let c = 0; c < 128; c++) this.fits.push(0);
+        for (let c = 0; c < 256; c++) this.fits.push(0);
         for (let k = 0; k < chars.length; k++) {
             const c = chars[k]!;
             const bit = 1 << k;
@@ -102,7 +106,8 @@ export class WordFilter {
     private list: Listed[] = [];
 
     /** `list`: words separated by commas or new lines; one that starts with `=` counts only as a
-     *  whole word, every other one anywhere; lines that start with # are comments. */
+     *  whole word, its å, ä and ö being letters of their own (with =hora one can still write
+     *  "höra"), every other one anywhere; lines that start with # are comments. */
     constructor(list: string) {
         for (const row of ALIKE) {
             let letter = -1;
@@ -118,7 +123,7 @@ export class WordFilter {
                 if (w == '' || w.startsWith('#')) continue;
                 const whole = w.startsWith('=');
                 const f = this.fold(whole ? w.slice(1) : w);
-                if (f.chars.length > 1 && f.chars.length <= MAX_WORD) this.list.push(new Listed(f.chars, whole));
+                if (f.chars.length > 1 && f.chars.length <= MAX_WORD) this.list.push(new Listed(whole ? f.own : f.chars, whole));
             }
         }
     }
@@ -153,6 +158,7 @@ export class WordFilter {
             }
             const shape = alphabet(c);
             if (shape != GAP) raw.push(shape);
+            else if (c == AA || c == AE || c == OE) raw.push(c);
             else if (c == 124) raw.push(I_OR_L);
             else if (c == STROKE) raw.push(STROKE);
             else if (isDigit(c) || isLetter(c)) raw.push(c);
@@ -179,7 +185,8 @@ export class WordFilter {
                 let k = c;
                 if (c == STROKE) k = I_OR_L;
                 else if (isDigit(c) && (!digits || end - i == 1)) k = c == ONE ? I_OR_L : this.alike.get(c) ?? c;
-                out.chars.push(k);
+                out.own.push(k);
+                out.chars.push(k == AA || k == AE || k == OE ? this.alike.get(k) ?? k : k);
                 out.word.push(word);
             }
             word += 1;
@@ -193,13 +200,14 @@ export class WordFilter {
 function startsAt(w: Listed, f: Folded, i: number): boolean {
     const last = 1 << (w.length - 1);
     // bit k of `at`: the word up to its k-th letter leads up to here, each letter once or drawn out
-    let at = w.fits[f.chars[i]!]! & 1;
+    const chars = w.whole ? f.own : f.chars;
+    let at = w.fits[chars[i]!]! & 1;
     let j = i;
     while (at != 0) {
         j += 1;
         if ((at & last) != 0 && counts(w, f, i, j)) return true;
         if (j >= f.chars.length) return false;
-        at = (at | (at << 1)) & w.fits[f.chars[j]!]!;
+        at = (at | (at << 1)) & w.fits[chars[j]!]!;
     }
     return false;
 }

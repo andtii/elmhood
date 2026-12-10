@@ -22,8 +22,14 @@ test('a listed word, anywhere in a word', () => {
 });
 
 test('with = only as a word of its own', () => {
-    for (const s of ['trak', 'en trak.', 'TRAK!', 't r a k', 'trååååk']) assert.equal(f.hit(s), true, s);
+    for (const s of ['trak', 'en trak.', 'TRAK!', 't r a k', 'traaaak', 'tràk', 'tr4k']) assert.equal(f.hit(s), true, s);
     for (const s of ['trakt', 'kontrakt', 'traak', 'tra k', 'en tra kar', '11', 'kl 11', 'illa', 'i l']) assert.equal(f.hit(s), false, s);
+});
+
+test('å, ä and ö are letters of their own in a whole word', () => {
+    const g = new WordFilter('=blor\n=snår\nträf');
+    for (const s of ['blor', 'blór', 'snår', 'SNÅR', 'traf', 'träf', 'xtråfx']) assert.equal(g.hit(s), true, s);
+    for (const s of ['blör', 'Blör', 'snar', 'snär']) assert.equal(g.hit(s), false, s);
 });
 
 test('case and accents', () => {
