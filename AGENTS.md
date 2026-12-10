@@ -167,6 +167,8 @@ export default component<BuildingDetailProps>((ctx) => {
 
 **`refs.md`.** List the references you used: Mapillary image links (`https://www.mapillary.com/app/?pKey=…`), your own photos (commit them in the same folder, keep them small, and state the licence), and OSM/Lantmäteriet notes. You may *look at* Google Street View, but **never scrape, download, trace or commit Street View imagery**. Also note what you modelled, what you guessed, and any known gaps.
 
+**The houses nobody has detailed** (`packages/town-kit/src/house-look.ts`, `wings.ts`, `roofs.ts`, `house-details.ts`): their type (low, storey and a half, two storeys), colours, roofs over L and T shaped plans, chimney, porch, dormers and downpipes come from the building's id, and its tile's data is refined as it loads (`refineBuildings` in `tileIndex.ts`). Hand-made buildings get the pipeline's data as it is.
+
 ## 6. Hand-placed props: `tile.tsx`
 
 `town/tiles/<id>/tile.tsx` adds things the pipeline does not create, such as benches, signs, fences, statues, bike racks and extra trees:

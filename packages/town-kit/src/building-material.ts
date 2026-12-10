@@ -132,6 +132,8 @@ float fGlass = 0.0;
 float fRough = -1.0;
 {
   float fStyle = floor(vFB.x + 0.5);
+  bool brickHouse = fStyle == 13.0; // a house without boards and casings
+  if (brickHouse) fStyle = 1.0;
   if (fStyle == 10.0) {
     // hand-modelled window pane: dark interior, a light curtain on some, sky reflection (FRAG_REFLECT)
     float seed = vFB.w;
@@ -145,6 +147,24 @@ float fRough = -1.0;
     fRough = 0.08;
     fShare = uLitShare;
     if (uNight > 0.01) fRoom(seed, gp, 1.0 - 0.45 * clamp(curtain, 0.0, 1.0));
+  } else if (fStyle == 11.0 || fStyle == 12.0) {
+    // roofs: u along the ridge, v up the slope
+    vec2 q = vFUV;
+    float px = max(fwidth(q.x), fwidth(q.y)), fine = 1.0 - smoothstep(0.03, 0.12, px);
+    float mottle = 0.88 + 0.24 * fNoise(q * vec2(0.5, 0.35) + vFB.w * 50.0);
+    vec3 col = diffuseColor.rgb * mottle;
+    if (fStyle == 11.0) {
+      // pantiles: waves across, each course lapping the one below
+      float row = floor(q.y / 0.36), fy = fract(q.y / 0.36);
+      float wave = sin(q.x / 0.23 * 6.2832);
+      float tile = fH2(vec2(floor(q.x / 0.23), row));
+      col *= 1.0 + fine * (0.11 * wave + (tile - 0.5) * 0.14 - 0.3 * (1.0 - smoothstep(0.0, 0.18, fy)));
+    } else {
+      float t = fract(q.x / 0.6);
+      col *= 1.0 + fine * (0.25 * fBox(t, 0.0, 0.05, px) - 0.3 * fBox(t, 0.05, 0.1, px));
+    }
+    diffuseColor.rgb = col;
+    fRough = fStyle == 11.0 ? 0.85 : 0.5;
   } else if (fStyle > 0.5) {
     float u = vFUV.x, v = vFUV.y, L = vFC.x, doorU = vFC.y;
     float lvH = max(vFB.y, 2.2), top = vFB.z, seed = vFB.w;
@@ -155,7 +175,7 @@ float fRough = -1.0;
     float Lw = abs(L);
     vec3 wall = diffuseColor.rgb;
     vec3 col = wall;
-    bool wood = fStyle == 1.0 || fStyle == 7.0 || fStyle == 8.0 || fStyle == 9.0;
+    bool wood = fStyle == 1.0 && !brickHouse || fStyle == 7.0 || fStyle == 8.0 || fStyle == 9.0;
     bool boardsOnly = fStyle == 9.0 || fStyle > 13.5; // hand-made walls
     bool metal = fStyle == 4.0;
     vec3 trim = vec3(0.80, 0.78, 0.72);
@@ -180,8 +200,9 @@ float fRough = -1.0;
       float side = fBox(t, 0.3, 0.38, fw.x / 0.3);
       col *= 1.0 + (0.07 * rib - 0.15 * side) * fine;
     } else {
-      bool brick = wall.r > 1.6 * wall.g && wall.r > 0.12;
-      if (brick && !gable) {
+      // brown to yellow: brick; near white: plaster
+      bool brick = brickHouse ? wall.r > 1.25 * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12;
+      if (brick && (!gable || brickHouse)) {
         col = fBricks(wall, u, v, fw, seed);
       } else {
         col *= 0.94 + 0.12 * fNoise(vec2(u, v) * 1.1) + 0.04 * (fNoise(vec2(u, v) * 9.0) - 0.5) * fine;
@@ -237,6 +258,11 @@ float fRough = -1.0;
       dw = 0.9; dh = min(1.95, top - 0.2); dy = 0.05;
     }
 
+    if (brickHouse) {
+      corner = 0.0; casing = 0.0; ww += 0.35; frame = 0.08; mull = fract(seed * 3.1) > 0.5 ? 1.0 : 0.0;
+      trim = vec3(0.80, 0.78, 0.72); casingCol = trim;
+      frameCol = fract(seed * 6.3) < 0.5 ? vec3(0.8, 0.78, 0.72) : vec3(0.07, 0.035, 0.018);
+    }
     if (boardsOnly) {
       // hand-modelled walls: cladding + weathering only, windows/doors/trim are real geometry
     } else if (gable) {
@@ -412,6 +438,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-6';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-7';
   return mat;
 }

@@ -8,6 +8,9 @@ import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import type { Gap } from './nature/gaps.ts';
+import { distToLine } from './nature/clearings.ts';
+import { sampleGrid } from './terrain.ts';
+import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
 import { buildRailTile } from './rail/trackMesh.ts';
 
@@ -58,15 +61,21 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = 
     disposables.push(...ground.disposables);
 
     // Generated buildings, merged into one mesh
-    const mb = new MeshBuilder();
-    for (const b of t.buildings) if (!skipBuildings.has(b.id)) addBuilding(mb, b, { street: nearestStreet(t, b.obb.cx, b.obb.cz) });
+    const mb = new MeshBuilder(), solid = new MeshBuilder();
+    const taken = takenAt(t), groundAt = (x: number, z: number) => sampleGrid(g, x, z);
+    for (const b of t.buildings) if (!skipBuildings.has(b.id)) {
+        const opts = { street: nearestStreet(t, b.obb.cx, b.obb.cz) };
+        // a shop's own front stands at its door (places/Shops.tsx): no porch there
+        addBuilding(mb, b, { ...opts, details: { solid, site: { taken: (x, z) => taken(x, z, b.id), groundAt }, bare: places.list.some((p) => p.b === b.id) } });
+        addBuilding(solid, b, opts); // what you bump into: the house itself, and its porch
+    }
     if (mb.triangles) {
         const bg = mb.geometry();
         const bm = new Mesh(bg, buildingMaterial);
         bm.castShadow = bm.receiveShadow = true;
         bm.name = 'buildings';
         root.add(bm);
-        colliders.push(mb.trimesh());
+        colliders.push(solid.trimesh());
         disposables.push(bg);
     }
 
@@ -83,6 +92,30 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = 
     if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees)));
 
     return { root, colliders, dispose: () => disposables.forEach((d) => d.dispose()) };
+}
+
+/** Whether a point is in a building (but `own`) or on a street of the tile: no porch or door there. */
+function takenAt(t: GenTile) {
+    const boxes = t.buildings.map((b) => {
+        const xs = b.footprint.map((p) => p[0]), zs = b.footprint.map((p) => p[1]);
+        return { b, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    });
+    const streets = t.roads.filter((r) => !r.tunnel && r.width > 2);
+    return (x: number, z: number, own: string) => {
+        for (const { b, x0, x1, z0, z1 } of boxes) {
+            if (b.id !== own && x > x0 && x < x1 && z > z0 && z < z1 && inRing(b.footprint, x, z)) return true;
+        }
+        return streets.some((r) => distToLine([x, z], r.pts) < r.width / 2 + 0.3);
+    };
+}
+
+function inRing(ring: readonly XZ[], x: number, z: number) {
+    let on = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, az] = ring[i], [bx, bz] = ring[j];
+        if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) on = !on;
+    }
+    return on;
 }
 
 /** Closest point on a (non-tunnel) road of the tile, so the front door can face the street. */

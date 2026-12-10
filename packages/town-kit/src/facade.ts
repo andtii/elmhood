@@ -29,6 +29,12 @@ export const FacadeStyle = {
   Brick: 14,
   /** hand-modelled wall of cladding panels (Wall.panels): edgeLen and doorU are a panel's size */
   Panels: 15,
+  /** roof tiles: u along the ridge, v up the slope */
+  Tiles: 11,
+  /** roof of folded sheet metal */
+  Sheet: 12,
+  /** a house of brick or plaster: House's windows and door without the boards and casings */
+  BrickHouse: 13,
 } as const;
 export type FacadeStyle = (typeof FacadeStyle)[keyof typeof FacadeStyle];
 
@@ -62,7 +68,7 @@ export function facadeStyle(b: Pick<GenBuilding, 'kind' | 'area' | 'levels' | 'r
 
 /** Number of storeys the facade shows (tags often say 1 for 1.5-2 storey houses). */
 export function facadeLevels(b: Pick<GenBuilding, 'levels' | 'height'>, style: number) {
-  if (style === FacadeStyle.Church || style === FacadeStyle.Industrial || style >= FacadeStyle.Garage) return 1;
+  if (style === FacadeStyle.Church || style === FacadeStyle.Industrial || style >= FacadeStyle.Garage && style !== FacadeStyle.BrickHouse) return 1;
   return Math.max(1, b.levels, Math.floor(b.height / 2.9));
 }
 
@@ -77,9 +83,10 @@ function ringArea(r: XZ[]) {
 
 /**
  * Index of the footprint edge that gets the front door: the edge facing `street` (if given),
- * weighted by length, otherwise the longest edge. -1 if no edge is long enough.
+ * weighted by length, otherwise the longest edge. -1 if no edge is long enough. `taken`: whether
+ * something else stands at a point outside, so no door can open there.
  */
-export function doorEdge(ring: XZ[], street?: XZ): number {
+export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number) => boolean): number {
   const s = Math.sign(ringArea(ring));
   let cx = 0, cz = 0;
   for (const [x, z] of ring) { cx += x; cz += z; }
@@ -90,8 +97,9 @@ export function doorEdge(ring: XZ[], street?: XZ): number {
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
     if (len < 2.2) continue;
     let score = len;
+    const ox = (dz * s) / len, oz = (-dx * s) / len; // outward unit normal
+    if (taken && [0.35, 0.5, 0.65].some((t) => taken(ax + dx * t + ox * 0.8, az + dz * t + oz * 0.8))) continue;
     if (street) {
-      const ox = (dz * s) / len, oz = (-dx * s) / len; // outward unit normal
       let tx = street[0] - (ax + bx) / 2, tz = street[1] - (az + bz) / 2;
       const tl = Math.hypot(tx, tz) || 1;
       tx /= tl; tz /= tl;
