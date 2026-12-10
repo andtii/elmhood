@@ -6,7 +6,19 @@
   "signs": [
     {"p":[47.97,1007.83],"names":[{"n":"Sölvegatan","a":-0.567},{"n":"Frodegatan","a":-2.132}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1409139897","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[90.06,1038.56,-0.507]]},
+    {"id":"garage:w1409143239","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[152.18,1152.49,-1.094]]},
+    {"id":"garage:w1409143241","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[141.11,1113.84,-1.134]]},
+    {"id":"garage:w1409143242","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[124.1,1070.94,-1.148]]},
+    {"id":"garage:w1409143249","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[49.29,1160.06,2.659]]},
+    {"id":"garage:w1409146337","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[243.22,1121.13,-1.111]]},
+    {"id":"garage:w1409146339","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[177.89,1138.65,2.02]]},
+    {"id":"garage:w1409146340","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[160.38,1113.83,2.046]]},
+    {"id":"garage:w1409146341","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[153.91,1089.33,2.002]]},
+    {"id":"garage:w1409241348","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[219.12,1080.77,-1.116]]},
+    {"id":"garage:w1409147564","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[4.13,1037.04,-2.123]]}
+  ],
   "aprons": [],
   "dips": []
 }

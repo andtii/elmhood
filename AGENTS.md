@@ -643,6 +643,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | Drawing the signs: one texture for the whole town, merged per tile | `apps/client/src/world/props/signs.ts` |
 | Drawing it, in the tile's one markings mesh | `apps/client/src/world/ground/streetPaint.ts`, called from `roads.ts` (which draws the lines and zebras that follow from the roads themselves) |
 
+- **Parked cars** (`apps/client/src/parking/`): which bay has a car, and which car, follows from the bay, the date and the hour (`parked.ts`, pure, tested), so everyone sees the same. A bay's `use` (home, shop, work, station, mixed) says how full it is when; `no` lists the bays no car can stand in (the traffic passes, a lamp or tree stands there). Car parks OSM doesn't tag, and strips to keep free: `tools/pipeline/src/parking-fixes.ts`. Nobody sees a car come or go: that happens beyond 60 m. `?parked=off` hides them (the browser check does).
 - Zebra crossings stand where the tile's `crossing` props put them, because cars stop there (section 14): don't move them.
-- Bay positions (`bays`: x, z and the yaw of a car standing in it) are for drawing the lines, and for whatever stands in them.
+- Bay positions (`bays`): x, z and the yaw of a car standing in it (its nose along (sin, cos)).
 - After a change to roads, buildings or OSM data, run `pnpm build-streets` too.

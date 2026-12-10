@@ -16,7 +16,9 @@
     {"p":[-1202.54,1042.96],"names":[{"n":"Västra Ringvägen","a":1.373},{"n":"Drivågatan","a":-0.221}]},
     {"p":[-1230.26,1125.9],"names":[{"n":"Västra Ringvägen","a":-1.735},{"n":"Fågelvägen","a":2.992}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1156883084","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1024.6,1061.17,1.418]]}
+  ],
   "aprons": [],
   "dips": []
 }

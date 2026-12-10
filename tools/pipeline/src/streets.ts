@@ -15,7 +15,11 @@ export type Sym = { k: 'bike' | 'walk' | 'bus'; p: XZ; a: number };
 /** A painted line; dash / gap in metres (0: solid). */
 export type Line = { k: 'line'; pts: XZ[]; w: number; dash: number; gap: number };
 /** A row of parking bays: at = [x, z, yaw of a car standing in it], each `w` wide and `l` long. */
-export type Bays = { id: string; kind: 'perpendicular' | 'diagonal' | 'parallel'; w: number; l: number; unpainted?: boolean; private?: boolean; at: [number, number, number][] };
+export type Bays = { id: string; kind: 'perpendicular' | 'diagonal' | 'parallel'; w: number; l: number; unpainted?: boolean; private?: boolean;
+  /** what brings the cars here (how full it is at which hour); in which bays none can stand (indices) */
+  use?: Use; no?: number[];
+  at: [number, number, number][] };
+export type Use = 'home' | 'shop' | 'work' | 'station' | 'mixed';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0; // + 0: no -0
@@ -140,8 +144,8 @@ function crossing(pts: XZ[], p: XZ, tx: number, tz: number): boolean {
 export const BAY_W = 2.5, BAY_L = 5, PARALLEL_L = 6, PARALLEL_W = 2;
 const AISLE = 2.9; // half the drivable strip between two rows
 
-type Box = { c: XZ; ux: number; uz: number; hu: number; hv: number };
-const corners = (b: Box, inset: number): XZ[] => ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([i, j]) => {
+export type Box = { c: XZ; ux: number; uz: number; hu: number; hv: number };
+export const corners = (b: Box, inset: number): XZ[] => ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([i, j]) => {
   const u = (b.hu - inset) * i, v = (b.hv - inset) * j;
   return [b.c[0] + b.ux * u - b.uz * v, b.c[1] + b.uz * u + b.ux * v];
 });
@@ -191,14 +195,118 @@ function slice(ring: XZ[], ux: number, uz: number, u: number): [number, number] 
   return vs.length < 2 ? null : [Math.min(...vs), Math.max(...vs)];
 }
 
-export type ParkingInput = { areas: OsmArea[]; roads: RoadEdge[]; buildings: XZ[][] };
+export type ParkingInput = {
+  areas: OsmArea[]; roads: RoadEdge[]; buildings: XZ[][];
+  /** parking aisles that may lie in no mapped car park: they get rows of their own (way ids) */
+  aisles?: Set<string>;
+  /** areas in which no bay may be (lawns, water) */
+  soft?: XZ[][];
+  /** strips no bay may touch */
+  free?: { pts: XZ[]; r: number }[];
+};
+
+const boxExtent = (pts: XZ[], pad: number) => [Math.min(...pts.map((p) => p[0])) - pad, Math.max(...pts.map((p) => p[0])) + pad, Math.min(...pts.map((p) => p[1])) - pad, Math.max(...pts.map((p) => p[1])) + pad];
+const hits = (pts: XZ[], [x0, x1, z0, z1]: number[]) => { const [a, b, c, d] = boxExtent(pts, 0); return b >= x0 && a <= x1 && d >= z0 && c <= z1; };
+
+type Straight = { a: XZ; b: XZ; L: number };
+/** An aisle's straight stretches: nodes it hardly bends at join them. */
+function straights(e: RoadEdge): Straight[] {
+  const out: Straight[] = [];
+  let from = e.pts[0];
+  for (let i = 1; i < e.pts.length; i++) {
+    const p = e.pts[i], n = e.pts[i + 1];
+    if (n) {
+      const d1 = Math.atan2(p[1] - from[1], p[0] - from[0]), d2 = Math.atan2(n[1] - p[1], n[0] - p[0]);
+      if (Math.abs(Math.atan2(Math.sin(d2 - d1), Math.cos(d2 - d1))) < 0.06) continue;
+    }
+    out.push({ a: from, b: p, L: Math.hypot(p[0] - from[0], p[1] - from[1]) });
+    from = p;
+  }
+  return out;
+}
+
+/** Bays on both sides of an aisle's straight stretches, longest first; `paved` gets the ground of each run of them, from the aisle's middle out. */
+function rowsAlong(segs: Straight[], free: (b: Box, inset: number) => boolean, add: (b: Box, yaw: number) => void, paved?: (ring: XZ[]) => void) {
+  for (const s of segs.slice().sort((p, q) => q.L - p.L || p.a[0] - q.a[0] || p.a[1] - q.a[1])) {
+    const n = Math.floor(s.L / BAY_W);
+    if (n < 2) continue;
+    const tx = (s.b[0] - s.a[0]) / s.L, tz = (s.b[1] - s.a[1]) / s.L, lead = (s.L - n * BAY_W) / 2;
+    const on = (u: number, v: number): XZ => [r2(s.a[0] + tx * u - tz * v), r2(s.a[1] + tz * u + tx * v)];
+    for (const side of [1, -1]) {
+      let run = -1, far = 0;
+      const flush = (k: number) => {
+        if (run >= 0) paved?.([on(lead + run * BAY_W - 0.8, 0), on(lead + k * BAY_W + 0.8, 0), on(lead + k * BAY_W + 0.8, far), on(lead + run * BAY_W - 0.8, far)]);
+        run = -1; far = 0;
+      };
+      for (let k = 0; k < n; k++) {
+        let ok = false;
+        for (const gap of [0, 0.6, 1.2]) {
+          const off = (AISLE + gap + BAY_L / 2) * side, u = lead + (k + 0.5) * BAY_W;
+          const b: Box = { c: [s.a[0] + tx * u - tz * off, s.a[1] + tz * u + tx * off], ux: -tz, uz: tx, hu: BAY_L / 2, hv: BAY_W / 2 };
+          if (!free(b, 0.3)) continue;
+          add(b, Math.atan2(-tz * side, tx * side));
+          far = side * Math.max(Math.abs(far), Math.abs(off) + BAY_L / 2 + 1); // meets the row behind it
+          ok = true;
+          break;
+        }
+        if (ok && run < 0) run = k; else if (!ok) flush(k);
+      }
+      flush(n);
+    }
+  }
+}
+
+/** Bays at the kerb of streets OSM says cars park along, where they leave the traffic room (`clear`). */
+export function kerbside(g: RoadGraph, crossings: XZ[], clear: (b: Box) => boolean): Bays[] {
+  const out: Bays[] = [];
+  for (const e of g.edges) {
+    if (!e.parking || !(e.kind in RANK) || e.tunnel || e.bridge) continue;
+    const L = lengthOf(e.pts), others = g.edges.filter((o) => o !== e && o.drivable && o.way !== e.way && o.name !== e.name && hits(o.pts, boxExtent(e.pts, 15)));
+    for (const [side, s] of [['right', 1], ['left', -1]] as const) {
+      if (e.parking !== 'both' && e.parking !== side) continue;
+      const r: Bays = { id: `kerb:${e.id}:${side}`, kind: 'parallel', w: PARALLEL_W, l: PARALLEL_L, unpainted: true, use: 'mixed', at: [] };
+      for (let d = 9; d < L - 9; d += PARALLEL_L) {
+        const q = along(e.pts, d), off = (e.width / 2 - 1.1) * s;
+        const b: Box = { c: [q.p[0] - q.tz * off, q.p[1] + q.tx * off], ux: q.tx, uz: q.tz, hu: PARALLEL_L / 2, hv: PARALLEL_W / 2 };
+        // 10 m from crossings and junctions, as the law says; not across a driveway
+        if (crossings.some((c) => Math.hypot(c[0] - b.c[0], c[1] - b.c[1]) < 11)) continue;
+        if (others.some((o) => lineDist(b.c, o.pts) < o.width / 2 + (o.kind === 'service' ? 4.5 : 10))) continue;
+        if (!clear(b)) continue;
+        const f = e.oneway ? 1 : s;
+        r.at.push([r2(b.c[0]), r2(b.c[1]), r3(Math.atan2(q.tx * f, q.tz * f))]);
+      }
+      if (r.at.length) out.push(r);
+    }
+  }
+  return out;
+}
+
+/** In front of garages: one car before the door, where there is room. */
+export function garageFronts(buildings: { id: string; kind: string; obb: { cx: number; cz: number; angle: number; len: number; wid: number } }[], g: RoadGraph, clear: (b: Box) => boolean): Bays[] {
+  const out: Bays[] = [];
+  const roads = g.edges.filter((e) => e.drivable && !e.tunnel && e.kind !== 'track');
+  for (const h of buildings) {
+    if (h.kind !== 'garage') continue;
+    const { cx, cz, angle, len, wid } = h.obb;
+    let best: { d: number; b: Box } | null = null;
+    for (const [a, half] of [[angle, len / 2], [angle + Math.PI, len / 2], [angle + Math.PI / 2, wid / 2], [angle - Math.PI / 2, wid / 2]]) {
+      const dx = Math.cos(a), dz = Math.sin(a), b: Box = { c: [cx + dx * (half + 3.2), cz + dz * (half + 3.2)], ux: dx, uz: dz, hu: 2.5, hv: 1.2 };
+      const d = Math.min(...roads.map((e) => lineDist([cx + dx * (half + 6), cz + dz * (half + 6)], e.pts)));
+      if (d < 14 && (!best || d < best.d - 0.01)) best = { d, b };
+    }
+    if (!best || !clear(best.b)) continue;
+    out.push({ id: `garage:${h.id}`, kind: 'perpendicular', w: 2.4, l: 5, unpainted: true, private: true, use: 'home', at: [[r2(best.b.c[0]), r2(best.b.c[1]), r3(Math.atan2(-best.b.ux, -best.b.uz))]] });
+  }
+  return out;
+}
 
 /** The bays of every mapped car park and parking strip, and the asphalt between a strip and its street
  *  (OSM draws the strip some way off the carriageway's edge). */
-export function bays({ areas, roads, buildings }: ParkingInput): { rows: Bays[]; aprons: { id: string; ring: XZ[] }[] } {
+export function bays({ areas, roads, buildings, aisles, soft = [], free: strips = [] }: ParkingInput): { rows: Bays[]; aprons: { id: string; ring: XZ[] }[] } {
   const aprons: { id: string; ring: XZ[] }[] = [];
   const out: Bays[] = [];
   const taken: Box[] = [];
+  const kept = (b: Box) => strips.some((k) => [b.c, ...corners(b, 0)].some((p) => lineDist(p, k.pts) < k.r));
   const drive = roads.filter((e) => e.drivable && !e.tunnel && e.kind !== 'track');
   for (const a of areas) {
     const ring = a.outer, t = a.tags;
@@ -212,7 +320,7 @@ export function bays({ areas, roads, buildings }: ParkingInput): { rows: Bays[];
     const inside = (p: XZ) => pointInRing(p, ring) && !a.holes.some((h) => pointInRing(p, h));
     const free = (b: Box, inset: number) => {
       const cs = corners(b, inset);
-      if (!cs.every(inside)) return false;
+      if (!cs.every(inside) || kept(b)) return false;
       const probes = [...cs, b.c, ...cs.map((p, i): XZ => [(p[0] + cs[(i + 1) % 4][0]) / 2, (p[1] + cs[(i + 1) % 4][1]) / 2])];
       for (const e of near) {
         const w = e.kind === 'service' ? Math.max(e.width / 2, 2.2) : e.width / 2;
@@ -292,37 +400,8 @@ export function bays({ areas, roads, buildings }: ParkingInput): { rows: Bays[];
 
     // a lot: rows on both sides of its aisles
     const r = row('perpendicular', BAY_W, BAY_L);
-    const segs: { a: XZ; b: XZ; L: number }[] = [];
-    for (const e of near) {
-      if (e.kind !== 'service') continue;
-      // straight stretches: nodes the aisle hardly bends at join them
-      let from = e.pts[0];
-      for (let i = 1; i < e.pts.length; i++) {
-        const p = e.pts[i], n = e.pts[i + 1];
-        if (n) {
-          const d1 = Math.atan2(p[1] - from[1], p[0] - from[0]), d2 = Math.atan2(n[1] - p[1], n[0] - p[0]);
-          if (Math.abs(Math.atan2(Math.sin(d2 - d1), Math.cos(d2 - d1))) < 0.06) continue;
-        }
-        segs.push({ a: from, b: p, L: Math.hypot(p[0] - from[0], p[1] - from[1]) });
-        from = p;
-      }
-    }
-    segs.sort((p, q) => q.L - p.L || p.a[0] - q.a[0] || p.a[1] - q.a[1]);
-    for (const s of segs) {
-      const n = Math.floor(s.L / BAY_W);
-      if (n < 2) continue;
-      const tx = (s.b[0] - s.a[0]) / s.L, tz = (s.b[1] - s.a[1]) / s.L, lead = (s.L - n * BAY_W) / 2;
-      for (const side of [1, -1]) for (let k = 0; k < n; k++) {
-        const u = lead + (k + 0.5) * BAY_W;
-        for (const gap of [0, 0.6, 1.2]) {
-          const off = (AISLE + gap + BAY_L / 2) * side;
-          const b: Box = { c: [s.a[0] + tx * u - tz * off, s.a[1] + tz * u + tx * off], ux: -tz, uz: tx, hu: BAY_L / 2, hv: BAY_W / 2 };
-          if (!free(b, 0.3)) continue;
-          add(r, b, Math.atan2(-tz * side, tx * side));
-          break;
-        }
-      }
-    }
+    const segs = near.filter((e) => e.kind === 'service').flatMap(straights);
+    rowsAlong(segs, free, (b, yaw) => add(r, b, yaw));
     if (!r.at.length) {
       // no aisle mapped: rows along the long side, 6 m apart
       const { ux, uz, u0, u1, v0, v1 } = box, W = v1 - v0;
@@ -336,6 +415,23 @@ export function bays({ areas, roads, buildings }: ParkingInput): { rows: Bays[];
         if (free(b, 0.4)) add(r, b, Math.atan2(-uz * s, ux * s));
       }
     }
+    if (r.at.length) out.push(r);
+  }
+  // aisles OSM has in no car park: rows along them, on asphalt of their own
+  const lotRings = areas.map((a) => a.outer);
+  for (const e of drive) {
+    if (!aisles?.has(e.way)) continue;
+    const ex = boxExtent(e.pts, 12);
+    const houses = buildings.filter((b) => hits(b, ex)), land = soft.filter((b) => hits(b, ex)), lots = lotRings.filter((b) => hits(b, ex));
+    const roadsNear = roads.filter((o) => hits(o.pts, ex));
+    const free = (b: Box, inset: number) => {
+      const cs = corners(b, inset), probes = [...cs, b.c, ...cs.map((p, i): XZ => [(p[0] + cs[(i + 1) % 4][0]) / 2, (p[1] + cs[(i + 1) % 4][1]) / 2])];
+      if (kept(b) || taken.some((o) => Math.hypot(o.c[0] - b.c[0], o.c[1] - b.c[1]) < 8 && overlaps(o, b))) return false;
+      for (const r of [...houses, ...land, ...lots]) if (probes.some((p) => pointInRing(p, r))) return false;
+      return roadsNear.every((o) => probes.every((p) => lineDist(p, o.pts) > (o.drivable ? Math.max(o.width / 2, 2.2) + (o.kind === 'service' ? 0 : 2.4) : 1)));
+    };
+    const r: Bays = { id: `aisle:${e.id}`, kind: 'perpendicular', w: BAY_W, l: BAY_L, at: [] };
+    rowsAlong(straights(e), free, (b, yaw) => { taken.push(b); r.at.push([r2(b.c[0]), r2(b.c[1]), r3(yaw)]); }, (ring) => aprons.push({ id: `apron:${r.id}`, ring }));
     if (r.at.length) out.push(r);
   }
   return { rows: out, aprons };

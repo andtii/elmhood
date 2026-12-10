@@ -7,7 +7,12 @@
     {"p":[444.32,1109.73],"a":-1.206,"s":["shared"]},
     {"p":[434.71,1098.62],"a":0.68,"s":["town"]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1409192416","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[276.37,1006.2,2.849]]},
+    {"id":"garage:w1409239435","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[335.89,1079.15,2.113]]},
+    {"id":"garage:w1409241350","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[278.08,1035.98,-0.571]]},
+    {"id":"garage:w1409241351","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[291.07,1046.84,-1.029]]}
+  ],
   "aprons": [],
   "dips": []
 }

@@ -11,7 +11,9 @@
     {"p":[393.7,-1176.88],"names":[{"n":"Lundgatan","a":2.932},{"n":"Kvistgatan","a":1.172}]},
     {"p":[307.71,-1108.77],"names":[{"n":"Gemönsvägen","a":1.678},{"n":"Västra Backgatan","a":-0.637}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1448219410","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[472.19,-1172.22,-1.578]]}
+  ],
   "aprons": [],
   "dips": []
 }

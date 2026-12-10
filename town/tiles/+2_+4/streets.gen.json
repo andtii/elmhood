@@ -18,7 +18,9 @@
     {"p":[522.17,-1064.46],"names":[{"n":"Växjövägen","a":1.183},{"n":"Östra Backgatan","a":-0.278}]},
     {"p":[505.85,-1053.03],"names":[{"n":"Växjövägen","a":-1.879},{"n":"Västra Backgatan","a":2.938}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1425001659","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[554.28,-1035.95,-0.237]]}
+  ],
   "aprons": [],
   "dips": []
 }

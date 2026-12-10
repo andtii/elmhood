@@ -1,0 +1,26 @@
+// Car parks OSM does not tag as one, and where no bay may be though there is room.
+import type { XZ } from './osm.ts';
+import type { Use } from './streets.ts';
+
+/** Areas (OSM id) that are car parks: what their cars are there for, and how it is known. */
+export const LOT_FIXES: Record<string, { use: Use; seen: string }> = {
+  w343319388: { use: 'station', seen: 'IKEA: mapped as landuse=construction with parking aisles; the car park west of the museum' },
+  w1424673758: { use: 'station', seen: 'IKEA: mapped as landuse=construction; the car park north of the museum' },
+};
+
+/** What the cars of a mapped car park are there for, where the buildings round it don't tell. */
+export const LOT_USE: Record<string, Use> = {
+  w1409336374: 'station', // the station's west car park: commuters and IKEA
+  w343321679: 'work',  // IKEA's offices, Hallandsvägen
+};
+
+/** Strips kept free of bays: half-width r along pts (what stands there, and who put it there). */
+export const KEEP_FREE: { pts: XZ[]; r: number; why: string }[] = [
+  { pts: [[-183, -140], [-178, -172]], r: 2, why: 'birches in IKEA\'s car park (tile -1_+0)' },
+  { pts: [[-202.2, -136.4], [-209.6, -105.4], [-208.3, -108.1], [-218.7, -96.1]], r: 2, why: 'birches in IKEA\'s car park (tile -1_+0)' },
+  { pts: [[-168, -220], [-168, -60]], r: 10, why: 'the forecourt of IKEA Museum (tile -1_+0)' },
+];
+/** Footways (OSM id) with planting beside them: metres to each side kept free. */
+export const KEEP_FREE_WAYS: Record<string, number> = { w1491071442: 3 };
+/** Nothing of a fixed car park is paved east of here: the museum's forecourt. */
+export const PAVED_WEST_OF = -178;
