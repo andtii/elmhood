@@ -23,3 +23,10 @@ From the Mapillary photos listed in `buildings/w438027514/refs.md` and `building
 - Young maples in the grass along Västergatan ([638266548447087](https://www.mapillary.com/app/?pKey=638266548447087)) and the old lindens at its north end ([225070703868162](https://www.mapillary.com/app/?pKey=225070703868162)), by alexander2010.
 - The birch alley along the footway through IKEA's car park and birches between the rows of cars
   ([135138818549407](https://www.mapillary.com/app/?pKey=135138818549407), cnbg, March 2019). There are more rows than these in reality.
+
+## Round the IKEA office (`ikeagatan.ts`)
+
+From the Mapillary photos listed in `buildings/w343319382/refs.md` and `buildings/w343319384/refs.md`:
+the small pines in green boxes, the variegated hedge and the yellow pavement sign by Västergatan; the
+dark sign and the two bare flagpoles at the west entrance; the transformer hut and the young birches
+in the bend of IKEAgatan. The bike rack stands where the photo has bikes against the wall.

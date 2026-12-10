@@ -10,6 +10,7 @@ import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
 import { bannerPost, bikeRack, bollard, concreteSofa, fingerPost, flowerTub, giantClock, hoopRail, standSign, type Build } from './furniture.ts';
+import { ikeagatan } from './ikeagatan.ts';
 import { treesOf } from './trees.ts';
 import { ikeaLogo } from './ikea.ts';
 
@@ -72,6 +73,7 @@ export default component<TileLayerProps>((ctx) => {
     const signs = new Signs();
     const hands = museumSquare(b, signs, month >= 5 && month <= 10);
     vastergatan(b, signs);
+    ikeagatan(b, signs, BIKES);
     const trees = buildTrees(ctx.props.tile, treesOf(ctx.props.tile, b));
     // the giant clock shows the town's time
     hands.set(environment.hour);

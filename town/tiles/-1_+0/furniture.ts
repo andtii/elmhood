@@ -196,3 +196,46 @@ export function fingerPost(b: Build, x: number, z: number, blades: readonly numb
         return g;
     });
 }
+
+/** A clipped hedge through world points, `w` wide and `h` high, its leaves in two shades. */
+export function hedge(b: Build, pts: readonly (readonly [number, number])[], w: number, h: number, dark: Color, light: Color) {
+    for (let k = 0; k + 1 < pts.length; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 0.7));
+        const angle = Math.atan2(bz - az, bx - ax), s = L / n / 2;
+        for (let i = 0; i < n; i++) {
+            const t = (i + 0.5) / n, f = spot(b, ax + (bx - ax) * t, az + (bz - az) * t, angle);
+            const bump = 0.06 * Math.sin(i * 2.7 + ax), top = h + bump, hw = w / 2 + bump * 0.5, c = (i * 7 + k) % 5 < 2 ? light : dark;
+            for (const v of [-1, 1]) {
+                b.m.quad(f.P(-s, v * hw, -0.15), f.P(s, v * hw, -0.15), f.P(s, v * hw, top - 0.15), f.P(-s, v * hw, top - 0.15), c, f.N(0, v, 0));
+                b.m.quad(f.P(-s, v * hw, top - 0.15), f.P(s, v * hw, top - 0.15), f.P(s, v * (hw - 0.12), top), f.P(-s, v * (hw - 0.12), top), light, f.N(0, v * 0.7, 0.7));
+            }
+            b.m.quad(f.P(-s, -hw + 0.12, top), f.P(s, -hw + 0.12, top), f.P(s, hw - 0.12, top), f.P(-s, hw - 0.12, top), light, [0, 1, 0]);
+            for (const e of [-1, 1]) if (e < 0 ? i === 0 : i === n - 1) b.m.quad(f.P(e * s, -hw, -0.15), f.P(e * s, hw, -0.15), f.P(e * s, hw - 0.12, top), f.P(e * s, -hw + 0.12, top), dark, f.N(e, 0, 0));
+        }
+        const f = spot(b, (ax + bx) / 2, (az + bz) / 2, angle);
+        frameBox(b.solid, f, -L / 2, L / 2, -w / 2, w / 2, -1, h, dark);
+    }
+}
+
+/** A bare white flagpole. */
+export function flagpole(b: Build, x: number, z: number, h = 9) {
+    const f = spot(b, x, z, 0.3);
+    for (let i = 0; i < 3; i++) frameBox(b.m, f, -0.06 + i * 0.012, 0.06 - i * 0.012, -0.06 + i * 0.012, 0.06 - i * 0.012, (i * h) / 3 - 0.1, ((i + 1) * h) / 3, WHITE);
+    frameBox(b.m, f, -0.07, 0.07, -0.07, 0.07, h, h + 0.12, STEEL);
+    frameBox(b.solid, f, -0.07, 0.07, -0.07, 0.07, -0.1, 3, WHITE);
+}
+
+/** A square planter box for a small tree. */
+export function treeBox(b: Build, x: number, z: number, angle: number, s: number, h: number, colour: Color) {
+    const f = spot(b, x, z, angle);
+    frameBox(b.m, f, -s / 2, s / 2, -s / 2, s / 2, -0.1, h, colour);
+    frameBox(b.m, f, -s / 2 + 0.06, s / 2 - 0.06, -s / 2 + 0.06, s / 2 - 0.06, h, h + 0.02, SEAT);
+    frameBox(b.solid, f, -s / 2, s / 2, -s / 2, s / 2, -0.2, h, colour);
+}
+
+/** A folding yellow pavement sign, its two boards meeting at the top. */
+export function pavementSign(b: Build, x: number, z: number, angle: number) {
+    const f = spot(b, x, z, angle);
+    for (const s of [-1, 1]) for (const k of [1, -1]) b.m.quad(f.P(-0.32, s * 0.3, 0.02), f.P(0.32, s * 0.3, 0.02), f.P(0.32, 0, 1.15), f.P(-0.32, 0, 1.15), YELLOW, f.N(0, s * k, 0.25 * k));
+    frameBox(b.solid, f, -0.32, 0.32, -0.25, 0.25, -0.1, 1.1, YELLOW);
+}
