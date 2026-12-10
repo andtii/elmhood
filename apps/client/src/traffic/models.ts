@@ -11,6 +11,10 @@ import { MODELS, COLOURS, carLength } from '@elmhood/traffic';
 export type CarModel = {
     body: BufferGeometry; trim: BufferGeometry;
     brake: BufferGeometry; left: BufferGeometry; right: BufferGeometry;
+    /** head and tail lamps lit (at night) */
+    lamps: BufferGeometry;
+    /** the right headlamp: to the side, up, and ahead of the middle */
+    headlamp: V3;
     len: number; width: number; height: number;
 };
 
@@ -44,6 +48,8 @@ const RIM = new Color('#9aa0a4');
 const BUMPER = new Color('#3a3b3d');
 const HEAD = new Color('#fff6d6');
 const TAIL = new Color('#c0201a');
+const HEAD_LIT = new Color('#fff3cf');
+const TAIL_LIT = new Color('#8c120c');
 const BRAKE_LIT = new Color('#ff2a1a');
 const AMBER = new Color('#ffa21a');
 
@@ -123,7 +129,12 @@ function build(s: Shape): CarModel {
         box(side, x0, x1, s.belt - 0.2, s.belt - 0.1, f + 0.02, f + 0.12, AMBER);
         box(side, x0, x1, s.belt - 0.2, s.belt - 0.1, r - 0.12, r - 0.02, AMBER);
     }
-    return { body: body.geometry(), trim: trim.geometry(), brake: brake.geometry(), left: left.geometry(), right: right.geometry(), len: L, width: W, height: s.roof };
+    const lamps = new MeshBuilder();
+    for (const sx of [-1, 1]) {
+        box(lamps, sx * hx * 0.62 - 0.17, sx * hx * 0.62 + 0.17, s.belt - 0.22, s.belt - 0.08, f + 0.03, f + 0.06, HEAD_LIT);
+        box(lamps, sx * hx * 0.7 - 0.14, sx * hx * 0.7 + 0.14, s.belt - 0.24, s.belt - 0.08, r - 0.05, r - 0.03, TAIL_LIT);
+    }
+    return { lamps: lamps.geometry(), headlamp: [hx * 0.62, s.belt - 0.15, f], body: body.geometry(), trim: trim.geometry(), brake: brake.geometry(), left: left.geometry(), right: right.geometry(), len: L, width: W, height: s.roof };
 }
 
 let models: CarModel[] | null = null;

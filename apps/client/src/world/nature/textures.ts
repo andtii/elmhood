@@ -130,3 +130,24 @@ export const barkTexture = (() => {
     t.wrapT = RepeatWrapping;
     return t;
 })();
+
+/** Bare winter twigs, for the cards of a crown that has shed its leaves (one cell, u repeats). */
+export const twigTexture = (() => {
+    const S = 256;
+    const [c, g] = canvas(S, S);
+    const r = rng(31);
+    g.lineCap = 'round';
+    const twig = (x: number, y: number, a: number, len: number, w: number) => {
+        if (len < 7 || w < 0.5) return;
+        const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len;
+        g.strokeStyle = `hsl(${22 + r() * 14}, ${10 + r() * 10}%, ${34 + r() * 14}%)`;
+        g.lineWidth = w;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + x1) / 2 + (r() - 0.5) * len * 0.3, (y + y1) / 2 + (r() - 0.5) * len * 0.3, x1, y1); g.stroke();
+        const n = r() < 0.35 ? 3 : 2;
+        for (let i = 0; i < n; i++) twig(x1, y1, a + (r() - 0.5) * 1.5, len * (0.6 + r() * 0.25), w * 0.68);
+    };
+    for (let i = 0; i < 5; i++) twig(S / 2 + (r() - 0.5) * 30, S / 2 + (r() - 0.5) * 30, (i / 5) * Math.PI * 2 + r() * 0.5, S * 0.17, 3);
+    const t = finish(c);
+    t.wrapS = RepeatWrapping;
+    return t;
+})();

@@ -6,6 +6,7 @@
 //   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { MeshStandardMaterial, Vector4, type Texture } from 'three';
+import { seasonLook } from '../../sky/materials.ts';
 import { detailTexture, macroTexture, DETAIL_PERIOD } from './textures.ts';
 
 export const SURF = { asphalt: 0, slabs: 1, gravel: 2, plain: 3, paint: 4, granite: 5, grass: 6 } as const;
@@ -46,6 +47,11 @@ const FRAG_COLOUR = /* glsl */`
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
     }
     diffuseColor.rgb *= lum * 2.0 * tone;
+    #ifdef WORLD_SHADING
+    // the streets are ploughed: snow stays along the kerb and in patches; paths are trodden
+    wxSnow = t < 0.5 ? mix(0.95, 0.42, smoothstep(0.3, 1.6, vSurf.z)) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    wxPuddle = t < 2.5 ? 1.0 : 0.0;
+    #endif
 }
 `;
 
@@ -61,7 +67,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-2';
     return m;
 }
 
@@ -82,6 +88,9 @@ const TERRAIN_FRAG = /* glsl */`
     float hard = d1.r * 0.6 + d2.r * 0.4;
     diffuseColor.rgb *= mix(hard, grass, green) * 2.0 * (0.84 + 0.32 * mc.r);
     // patches of drier / lusher grass
+    // in winter the grass is dull and straw-coloured
+    float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+    diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), green * uSeason.w * 0.75);
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.85, 0.95, 0.85), vec3(1.15, 1.05, 0.78), smoothstep(0.35, 0.7, mc.g)), green);
 }
 `;
@@ -112,6 +121,7 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = []): MeshStandardMat
     m.onBeforeCompile = (s) => {
         s.uniforms.uDetail = { value: detailTexture() };
         s.uniforms.uMacro = { value: macroTexture() };
+        s.uniforms.uSeason = seasonLook;
         s.uniforms.uCut = { value: segs };
         s.uniforms.uCutW = { value: widths };
         s.uniforms.uCutN = { value: Math.min(cuts.length, MAX_CUTS) };
@@ -119,10 +129,10 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = []): MeshStandardMat
             .replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
         s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uCut[${MAX_CUTS}];\nuniform float uCutW[${MAX_CUTS}];\nuniform int uCutN;\nvarying vec2 vWxz;`)
+            .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uSeason;\nuniform vec4 uCut[${MAX_CUTS}];\nuniform float uCutW[${MAX_CUTS}];\nuniform int uCutN;\nvarying vec2 vWxz;`)
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${CUT_FRAG}`)
             .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}`);
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-terrain';
+    m.customProgramCacheKey = () => 'elmhood-ground-terrain-2';
     return m;
 }

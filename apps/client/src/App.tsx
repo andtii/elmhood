@@ -9,6 +9,7 @@ import { fetchJoin } from './net/join.ts';
 import { savedLook } from './kuller/look.ts';
 import { encodeLook } from './kuller/lookCode.ts';
 import { EnvironmentTick } from './sky/Environment.tsx';
+import { Precipitation } from './sky/Precipitation.tsx';
 import { Sky } from './sky/Sky.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
@@ -169,6 +170,7 @@ export const App = component((ctx) => {
                         <Billboard />
                         <Player />
                     </Physics>
+                    <Precipitation />
                     <RemotePlayers />
                     <Commuters />
                     <Townsfolk />

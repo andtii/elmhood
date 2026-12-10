@@ -74,3 +74,4 @@ export function rabbitLeg(): BufferGeometry {
 }
 
 export const rabbitMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+rabbitMaterial.defines!.NO_WEATHER = '';

@@ -3,6 +3,7 @@ import { component, type Define } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
 import { buildTile } from './tileMeshes.ts';
+import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
@@ -20,6 +21,12 @@ export const Tile = component<Props>((ctx) => {
     // a hall's way in (hall/) opens a gap in the generated fences and rails in front of its door
     const objs = buildTile(t, new Set(details.keys()), hallsOf(t).flatMap((h) => h.gaps ?? []));
     registerTerrain(t);
+    // a hall's ceiling light
+    addLamps(`halls ${t.id}`, hallsOf(t).map((h) => ({
+        x: h.floor.reduce((s, p) => s + p[0], 0) / h.floor.length, z: h.floor.reduce((s, p) => s + p[1], 0) / h.floor.length,
+        y: h.ceilingY + 0.5, r: 9, k: 1.2,
+    })));
+    addLamps(`platforms ${t.id}`, t.areas.filter((a) => a.kind === 'platform' && a.top?.length).flatMap((a) => platformLamps(a.ring, a.top![0])));
 
     const handles: number[] = [];
     const R = rapier.rapier!, world = rapier.world!;
@@ -65,6 +72,8 @@ export const Tile = component<Props>((ctx) => {
     ctx.onUnmounted(() => {
         gone = true;
         unregisterTerrain(t.id);
+        removeLamps(`halls ${t.id}`);
+        removeLamps(`platforms ${t.id}`);
         if (massHandle >= 0) handles.push(massHandle);
         for (const h of handles) { const c = world.getCollider(h); if (c) world.removeCollider(c, false); }
         objs.dispose();

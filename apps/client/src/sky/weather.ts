@@ -92,6 +92,14 @@ function groundAt(rows: { t: number; d: ForecastData }[], snow: WeatherReply['sn
     return { wetness: cm > 0 && t > 0 ? Math.max(wet, 0.5) : wet, snowCover: smooth(cm, 0, 3) };
 }
 
+/** The wind as a speed over the ground (m/s; x east, z south): it blows away from where it comes from. */
+export function windVector(speed: number, from: number, out: { x: number; z: number }) {
+    const a = (from * Math.PI) / 180;
+    out.x = -Math.sin(a) * speed;
+    out.z = Math.cos(a) * speed;
+    return out;
+}
+
 /** `?weather=`: what the sky and the ground look like instead of the forecast. */
 export function weatherOverride(name: string | null): Partial<Weather> | null {
     const dry = { rain: 0, snowfall: 0, snowCover: 0, wetness: 0, fog: 0 };

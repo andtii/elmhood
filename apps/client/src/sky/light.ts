@@ -80,7 +80,6 @@ export function lightAt(q: LightIn, out: Light): Light {
     out.glowK = mix(a.glowK, b.glowK, k) * (1 - out.grey);
     out.horizon.lerp(tmp.lerpColors(a.greyAlong, b.greyAlong, k), out.grey);
     out.zenith.lerp(tmp.lerpColors(a.greyUp, b.greyUp, k), out.grey);
-    // snow and fog throw light about: a paler sky
     out.fog.copy(out.horizon);
 
     const haze = Math.max(q.fog, q.rain * 0.22, q.snowfall * 0.5);
@@ -109,9 +108,11 @@ export function lightAt(q: LightIn, out: Light): Light {
     out.fillUp.lerpColors(NIGHT_UP, DAY_UP, day);
     out.fillDown.lerpColors(NIGHT_DOWN, DAY_DOWN, day).lerp(SNOW_DOWN, q.snowCover * 0.6 * day);
 
+    // snow throws the light back up at everything
+    out.envIntensity *= 1 + 0.35 * q.snowCover * day;
     const lit = day * mix(mix(0.72, 1, sunK), 0.82, out.grey);
     out.plants.copy(NIGHT_PLANTS).multiplyScalar(0.24).lerp(WHITE, lit);
-    out.figures.copy(NIGHT_FIGURES).multiplyScalar(0.68).lerp(WHITE, lit);
+    out.figures.copy(NIGHT_FIGURES).multiplyScalar(0.8).lerp(WHITE, lit);
     return out;
 }
 const tmp = new Color();

@@ -1,7 +1,15 @@
 // How the materials that don't follow the scene's lights by themselves (plants, figures, window
 // glass) learn how light it is: uniforms they all share, set once a frame by Sky.tsx.
-import { Color } from 'three';
+import { Color, Vector2, Vector4 } from 'three';
+import { Light } from './light.ts';
 
+/** The light there is now (light.ts), set once a frame by Sky.tsx. */
+export const light = new Light();
+
+/** The season (season.ts): leaves, autumn, fresh, dull grass. */
+export const seasonLook = { value: new Vector4(1, 0, 0, 0) };
+/** x: seconds (wrapped), y: how far the wind bends a tree top, metres (world/nature/materials.ts). */
+export const windSway = { value: new Vector2() };
 /** Light on plants' shaded side: 1 at noon (world/nature/materials.ts). */
 export const plantLight = { value: new Color(1, 1, 1) };
 /** Light on the flat-shaded figures, cars and buses: 1 at noon (kuller/material.ts). */

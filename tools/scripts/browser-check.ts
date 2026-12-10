@@ -518,25 +518,31 @@ const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
     return best;
 }, n);
 
-/** A snowy December evening on the same page and spot (sky/environment.ts): it must be dark but not
- *  black, with something to see, and a frame must not cost much more than at noon. */
+/** A snowy December evening on the same page and spot (sky/environment.ts): it must be darker than
+ *  the same snow by day (a lawn in June is no brighter than snow under street lamps) but not black,
+ *  with something to see, and a frame must not cost much more than on a clear noon in June. */
 async function checkSky(a: P) {
     const size = a.page.viewportSize()!;
     await a.page.setViewportSize({ width: 320, height: 180 });    // what is gated doesn't need more
     const show = async (q: string, hour: number) => {
         await probe(a, (e, s) => { e.draw(false); e.sky(s as string); }, q);
-        await until(`the sky to show "${q}"`, 60000, () => probe(a, (e, h) => Math.abs(e.environment().hour - (h as number)) < 0.1, hour));
+        await until(`the sky to show "${q}"`, 60000, () => probe(a, (e, want) => {
+            const [h, date] = want as [number, string], now = e.environment();
+            return now.date === date && Math.abs(now.hour - h) < 0.1;
+        }, [hour, new URLSearchParams(q).get('date')]));
         await sleep(3500);          // the image-based light follows within 3 s
         await probe(a, (e) => e.draw(true));
         await frameCost(a, 1);
         return { pic: await picture(a, true), ms: await frameCost(a) };
     };
     const day = await show(new URLSearchParams(NOON).toString(), 13);
+    const snow = await show('time=13&date=2026-12-21&weather=snow', 13);
     const night = await show('time=20&date=2026-12-21&weather=snow', 20);
     writeFileSync(join(OUT, 'sky-noon.png'), Buffer.from(day.pic.png!, 'base64'));
+    writeFileSync(join(OUT, 'sky-snow.png'), Buffer.from(snow.pic.png!, 'base64'));
     writeFileSync(join(OUT, 'sky-night.png'), Buffer.from(night.pic.png!, 'base64'));
-    const dark = night.pic.mean < day.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
-    report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (noon ${day.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
+    const dark = night.pic.mean < snow.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
+    report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (the same snow at 13:00 ${snow.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
     report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
     await probe(a, (e, s) => e.sky(s as string), new URLSearchParams(NOON).toString());
     await a.page.setViewportSize(size);

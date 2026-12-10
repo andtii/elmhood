@@ -98,3 +98,4 @@ export function boarLeg(): BufferGeometry {
 }
 
 export const boarMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+boarMaterial.defines!.NO_WEATHER = '';

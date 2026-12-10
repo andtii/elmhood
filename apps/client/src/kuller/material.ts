@@ -30,9 +30,9 @@ function makeMaterial() {
             // a flat fill instead of the (dim) ambient light: the shade tone
             .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;\n'
                 // in the town (it has fog; the wardrobe has none) it is as light as the hour is
-                + '#ifdef USE_FOG\nreflectedLight.indirectDiffuse *= uFigureLight;\n#endif');
+                + '#ifdef USE_FOG\nreflectedLight.indirectDiffuse *= uFigureLight;\nreflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;\n#endif');
     };
-    m.customProgramCacheKey = () => 'kuller-toon-2';
+    m.customProgramCacheKey = () => 'kuller-toon-3';
     return m;
 }
 
