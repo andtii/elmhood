@@ -1,6 +1,6 @@
 // Loads tiles near the player and unloads distant ones (with hysteresis).
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { tiles, useTimedFrame } from '../meter/timing.ts';
 import { TILE_SIZE, tileBounds, tileId, tileOfWorld, parseTileId } from '@elmhood/protocol';
 import { tileLoaders, tileData } from './tileIndex.ts';
 import { Tile } from './Tile.tsx';
@@ -40,9 +40,9 @@ export const TileStreamer = component((ctx) => {
         }
         want.sort((a, b) => a.d - b.d);
         for (const { id } of want.slice(0, 2)) { // a couple per tick keeps frames smooth
-            pending.add(id);
+            pending.add(id); tiles.coming = pending.size;
             tileLoaders.get(id)!().then((data) => {
-                pending.delete(id);
+                pending.delete(id); tiles.coming = pending.size;
                 if (distToTile(id, me.position.x, me.position.z) > unload) return;
                 tileData.set(id, data);
                 state.ids.push(id);
@@ -52,7 +52,7 @@ export const TileStreamer = component((ctx) => {
         hud.tilesLoaded = state.ids.length;
     };
 
-    useFrame((_, dt) => { acc += dt; if (acc > 0.25) { acc = 0; update(); } });
+    useTimedFrame('rutor', (_, dt) => { acc += dt; if (acc > 0.25) { acc = 0; update(); } });
 
     return () => <group name="tiles">{state.ids.map((id) => <Tile key={id} id={id} />)}</group>;
 });

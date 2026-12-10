@@ -3,7 +3,7 @@
 // library's book return. Two draw calls, rewritten twice a second at most, when something changes.
 // They are solid: their capsules go through the same feeds as people's (physics/feeds.ts).
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import {
     BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, SRGBColorSpace,
 } from 'three';
@@ -254,7 +254,7 @@ export const Routine = component((ctx) => {
         routineProbe.van = isVan;
     }
 
-    useFrame((_, dt) => {
+    useTimedFrame('butiker', (_, dt) => {
         clock += dt;
         if (clock > EVERY) { clock = 0; drawBins(); drawThings(); }
         body.n = 0; body.t = performance.now();

@@ -21,6 +21,7 @@
 //   __elmhood.ground(x, z)   the ground height there (null: not loaded)
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
 //                            overlap check
+//   __elmhood.meter(on, small)  shows the performance overlay (meter/), or not
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
 //                            the screen has drawn, the source ('live', 'sample', 'loading', 'down', 'offline') and how
 //                            many events are upcoming
@@ -65,6 +66,7 @@ import { tagProbe } from './places/PlaceTag.tsx';
 import { shopProbe } from './places/Shops.tsx';
 import { routineProbe } from './places/Routine.tsx';
 import { makePerf } from './perf.ts';
+import { view } from './hud/view.ts';
 import type { Scene, WebGLRenderer } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 
@@ -130,6 +132,7 @@ export function installProbe() {
         },
         ground: (x: number, z: number) => heightAt(x, z),
         hud: () => hudBoxes(),
+        meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         places: (t?: { day: number; min: number } | null) => {
             if (t !== undefined) pretend.time = t;

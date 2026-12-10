@@ -10,7 +10,8 @@
 // gravity, jumps, landings and sliding on steep ground. It rides on carriers (train cars) and
 // is pushed out of their way. Frames draw it interpolated between the last two ticks.
 import { component } from 'sigx';
-import { useFrame, useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
+import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
 import { hud, me, savePosition, travel } from '../state.ts';
@@ -148,7 +149,7 @@ export const Player = component((ctx) => {
     if (PROBE) debug.player = () => body && ({ p: body.collider.translation(), motor: body.motor, riding: !!body.riding, curr: body.curr });
     if (import.meta.env.DEV) debug.place = (x, y, z) => body?.place(x, y, z);
 
-    useFrame((_, rawDt) => {
+    useTimedFrame('du', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);
         if (!body) return;
         const b = body;

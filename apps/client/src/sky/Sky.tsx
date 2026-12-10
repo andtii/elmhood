@@ -2,7 +2,8 @@
 // day and the moon's by night with soft shadows that follow the player, the image-based light
 // baked from the dome, the fog. What each looks like for a sun height and a weather is in light.ts.
 import { component } from 'sigx';
-import { useFrame, useThree, objectRef } from '@sigx/three';
+import { useThree, objectRef } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import {
     ACESFilmicToneMapping, Color, Fog, PMREMGenerator, Scene, Vector3,
     type DirectionalLight, type HemisphereLight, type WebGLRenderTarget, type WebGLRenderer,
@@ -133,7 +134,7 @@ export const Sky = component((ctx) => {
     };
     update(0);
 
-    useFrame((_, dt) => {
+    useTimedFrame('himmel', (_, dt) => {
         update(dt);
         const s = key.current;
         if (!s) return;

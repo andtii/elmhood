@@ -2,7 +2,7 @@
 // `commuters.ts` (found by path, like tile.tsx), people from the shared timetable and the server
 // clock. Only the nearest ones near the player get a figure; the rest are skipped.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
 import { me } from '../state.ts';
 import { heightAt, platformTopAt } from '../world/terrain.ts';
@@ -87,7 +87,7 @@ export const Commuters = component((ctx) => {
         }
     }
 
-    useFrame((_, rawDt) => {
+    useTimedFrame('pendlare', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
         since += dt;
         if (since > 0.5) { since = 0; refresh(); }

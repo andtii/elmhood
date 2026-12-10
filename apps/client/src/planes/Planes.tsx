@@ -9,7 +9,8 @@
 // They are drawn after the sky, so they fly below the clouds.
 // The ground's curve takes far, low planes below the horizon.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, Euler } from 'three';
 import { me } from '../state.ts';
 import { environment } from '../sky/environment.ts';
@@ -66,7 +67,7 @@ export const Planes = component((ctx) => {
         return `<b>${esc(head)}</b><span>${esc(way)}</span><small>${esc(facts)}</small>`;
     };
 
-    useFrame((_, dt) => {
+    useTimedFrame('flyg', (_, dt) => {
         const cam = three.camera;
         if (!cam) return;
         trailMat.opacity = 0.08 + 0.72 * environment.daylight;   // lit by the sun

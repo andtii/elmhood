@@ -5,7 +5,8 @@
 // EventsView.tsx) and where the screen is on the page (for the view's zoom out of the screen).
 // Mounted inside <Physics> (it adds a collider).
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import {
     AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3,
@@ -108,7 +109,7 @@ export const Billboard = component((ctx) => {
 
     const stop = watchEvents();
     let look = 0;
-    useFrame((_, dt) => {
+    useTimedFrame('skylten', (_, dt) => {
         if (!placed) { place(); if (!placed) return; }
         look -= dt;
         if (look > 0) return;

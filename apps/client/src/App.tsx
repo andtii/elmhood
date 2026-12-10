@@ -62,6 +62,7 @@ import { Help } from './hud/Help.tsx';
 import { Radio, RadioPanel, NowPlaying } from './radio/Radio.tsx';
 import { CalmWatch, Hints, PhotoExit } from './hud/Calm.tsx';
 import { view } from './hud/view.ts';
+import { Meter, MeterProbe } from './meter/Meter.tsx';
 import './hud/hud.css';
 
 const Stats = component(() => {
@@ -126,9 +127,10 @@ const Replaced = component(() => () => (
 // E bottom centre one prompt, F bottom left the voice chip. `calm` fades A, C and F while walking,
 // `photo` hides everything (hud/view.ts). tools/scripts/hud-overlap.ts checks no two overlap.
 const Hud = component(() => () => (
-    <div class={`hud${TOUCH ? ' touch-ui' : ''}${view.calm ? ' calm' : ''}${view.photo ? ' photo' : ''}`}>
+    <div class={`hud${TOUCH ? ' touch-ui' : ''}${view.calm ? ' calm' : ''}${view.photo ? ' photo' : ''}${view.perf ? (view.perfSmall ? ' perf perf-small' : ' perf') : ''}`}>
         <CalmWatch />
         <Corner />
+        <Meter />
         <Dock />
         {hud.locked && hud.view === 'first' && <div class="crosshair" />}
         <Search />
@@ -196,6 +198,7 @@ export const App = component((ctx) => {
                     <Voice />
                     <Ambience />
                     <Stats />
+                    <MeterProbe />
                     {PROBE && <ProbeDraw />}
                 </Canvas>
                 {TOUCH && <TouchControls />}

@@ -5,7 +5,8 @@
 // rewritten every frame, and three coarser ones without shadows for those farther off; young ones
 // are the same parts, scaled down and tinted.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, Euler, Frustum, Sphere, type BufferGeometry, type Camera, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { me } from '../state.ts';
@@ -133,7 +134,7 @@ export function animalLayer(S: Species) {
         const p = new Vector3(), scale = new Vector3();
         const solid = feed(S.name);
 
-        useFrame((_, rawDt) => {
+        useTimedFrame('djur', (_, rawDt) => {
             const dt = Math.min(rawDt, 0.1);
             // herds follow the loaded tiles
             sync += dt;

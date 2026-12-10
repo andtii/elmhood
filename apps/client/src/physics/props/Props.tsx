@@ -5,7 +5,7 @@
 // Shared between players by sync.ts: the client that last touched a body owns it and streams it,
 // the others follow (docs/design/physics.md, stage c).
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -122,7 +122,7 @@ export const Props = component((ctx) => {
 
     const m4 = new Matrix4(), pos = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), one = new Vector3(1, 1, 1);
     const n = new Map<PropKind, number>();
-    useFrame(() => {
+    useTimedFrame('föremål', () => {
         const a = alpha();
         for (const k of KIND_LIST) n.set(k, 0);
         for (const p of props.values()) {

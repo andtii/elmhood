@@ -1,0 +1,126 @@
+// The performance overlay's numbers: what a frame takes and what it is spent on, measured in the
+// running game. Started and stopped by Meter.tsx; while stopped nothing of it runs.
+import type { Scene, WebGLRenderer } from 'three';
+import { hud, me } from '../state.ts';
+import { stats as physics } from '../physics/loop.ts';
+import { cause, Frames, HITCH } from './frames.ts';
+import { take, tiles, timing, add } from './timing.ts';
+
+type Three = { gl: unknown; scene: unknown; size: { dpr: number; width: number; height: number }; subscribe(cb: () => void, priority?: number): () => void };
+export type Hitch = { at: number; ms: number; what: string };
+
+export const frames = new Frames();
+/** The last frame that counts, and averages of them where it says so. */
+export const now = {
+    draws: 0, tris: 0, programs: 0, geometries: 0, textures: 0,
+    /** ms a frame: the main thread's, the graphics card's (NaN: the browser doesn't tell) */
+    js: 0, gpu: NaN,
+    hitches: 0,
+    last: [] as Hitch[],
+    /** ms a frame by system, averaged over the last second or two */
+    systems: new Map<string, number>(),
+    since: 0,
+};
+
+let stopIt: (() => void) | null = null;
+let gl: WebGLRenderer | null = null;
+
+type Ext = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
+
+export function start(three: Three) {
+    if (stopIt) return;
+    const r = gl = three.gl as WebGLRenderer, scene = three.scene as Scene;
+    const g = r.getContext() as WebGL2RenderingContext;
+    const ext = g.getExtension('EXT_disjoint_timer_query_webgl2') as Ext | null;
+    const spent = new Map<string, number>(), sums = new Map<string, number>();
+    let last = -1, begin = 0, sumJs = 0, summed = 0, sumFrom = 0, programs = 0;
+    let query: WebGLQuery | null = null;
+
+    // before everything else in a frame: what has happened since this moment in the last one
+    const frame = () => {
+        const t = performance.now();
+        take(spent);
+        const ms = t - last, first = last < 0;
+        last = begin = t;
+        r.info.reset();
+        if (first || document.hidden || ms > 5000) return;
+        frames.push(ms);
+        if (ms > HITCH) {
+            now.hitches++;
+            now.last.push({ at: Date.now(), ms, what: cause(ms, spent, now.programs - programs) });
+            if (now.last.length > 12) now.last.shift();
+        }
+        programs = now.programs;
+        for (const [k, v] of spent) sums.set(k, (sums.get(k) ?? 0) + v);
+        summed++;
+        if (t - sumFrom < 1000) return;
+        now.systems.clear();
+        for (const [k, v] of sums) { now.systems.set(k, v / summed); sums.set(k, 0); }
+        now.js = sumJs / summed + (now.systems.get('fysik') ?? 0);  // the physics runs before `begin`
+        sumJs = summed = 0; sumFrom = t;
+    };
+
+    const render = r.render;
+    const mine: typeof render = (sc, cam) => {
+        if (sc !== scene) { render.call(r, sc, cam); return; }
+        if (query && g.getQueryParameter(query, g.QUERY_RESULT_AVAILABLE)) {
+            if (!g.getParameter(ext!.GPU_DISJOINT_EXT)) {
+                const ms = g.getQueryParameter(query, g.QUERY_RESULT) / 1e6;
+                now.gpu = Number.isNaN(now.gpu) ? ms : now.gpu + (ms - now.gpu) * 0.1;
+            }
+            g.deleteQuery(query); query = null;
+        }
+        const t0 = performance.now(), ask = ext && !query;
+        if (ask) g.beginQuery(ext.TIME_ELAPSED_EXT, query = g.createQuery()!);
+        render.call(r, sc, cam);
+        if (ask) g.endQuery(ext.TIME_ELAPSED_EXT);
+        const t1 = performance.now();
+        add('rita', t1 - t0);
+        sumJs += t1 - begin;
+        const i = r.info;
+        now.draws = i.render.calls; now.tris = i.render.triangles;
+        now.programs = i.programs?.length ?? 0; now.geometries = i.memory.geometries; now.textures = i.memory.textures;
+    };
+    r.render = mine;
+    r.info.autoReset = false;
+    frames.clear();
+    now.hitches = 0; now.last.length = 0; now.gpu = NaN; now.since = Date.now(); now.systems.clear();
+    programs = now.programs = r.info.programs?.length ?? 0;
+    timing.on = true;
+    const unsubscribe = three.subscribe(frame, -2e6);
+    stopIt = () => {
+        timing.on = false;
+        unsubscribe();
+        if (query) g.deleteQuery(query);
+        if (r.render === mine) r.render = render;
+        r.info.autoReset = true;
+        gl = null;
+    };
+}
+
+export function stop() { stopIt?.(); stopIt = null; }
+
+export const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+export const heapMB = () => { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? Math.round(m.usedJSHeapSize / 1e6) : NaN; };
+export const systems = () => [...now.systems].sort((a, b) => b[1] - a[1]);
+
+/** The numbers as text, with what machine they are from, to paste in a message. */
+export function report(): string {
+    const s = frames.summary(), g = gl?.getContext() as WebGL2RenderingContext | undefined;
+    const info = g?.getExtension('WEBGL_debug_renderer_info'), c = g?.canvas as HTMLCanvasElement | undefined;
+    const heap = heapMB();
+    return [
+        `Elmhood prestanda ${new Date().toISOString().slice(0, 16)}Z`,
+        `plats: ruta ${hud.tile}, ${me.position.x.toFixed(0)},${me.position.z.toFixed(0)} (pos=${me.position.x.toFixed(0)},${me.position.z.toFixed(0)},${me.yaw.toFixed(2)})`,
+        `${n1(s.fps)} fps, ${n1(s.avg)} ms; värsta 1 % ${n1(s.worst)} ms, längsta ${n1(s.longest)} ms (${s.frames} bilder)`,
+        `javascript ${n1(now.js)} ms, grafikkort ${Number.isNaN(now.gpu) ? 'okänt' : `${n1(now.gpu)} ms`}`,
+        `hack över ${HITCH} ms: ${s.hitches} på 10 s, ${now.hitches} på ${Math.round((Date.now() - now.since) / 1000)} s`,
+        ...now.last.map((h) => `  ${new Date(h.at).toISOString().slice(11, 19)} ${h.ms.toFixed(0)} ms: ${h.what}`),
+        `ritanrop ${now.draws}, trianglar ${now.tris}, program ${now.programs}, geometrier ${now.geometries}, texturer ${now.textures}`,
+        `system (ms per bild): ${systems().map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}`,
+        `rutor ${hud.tilesLoaded} (på väg ${tiles.coming}), senast ${tiles.last || '-'} ${tiles.ms.toFixed(0)} ms; fysik ${physics.tickMs.toFixed(2)} ms per tick, ${physics.bodies} kroppar${Number.isNaN(heap) ? '' : `; minne ${heap} MB`}`,
+        `skärm ${innerWidth}x${innerHeight} (x${devicePixelRatio}), bild ${c?.width ?? 0}x${c?.height ?? 0}; kärnor ${navigator.hardwareConcurrency ?? '?'}`,
+        `grafikkort: ${(info && g?.getParameter(info.UNMASKED_RENDERER_WEBGL)) || g?.getParameter(g.RENDERER) || '?'}`,
+        `webbläsare: ${navigator.userAgent}`,
+    ].join('\n');
+}

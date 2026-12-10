@@ -6,7 +6,7 @@
 // body (shared geometry, figureMaterial), the door openings (shown while it stands at a stop) and
 // two destination signs with a canvas texture of its own ("1 Handelsområdet").
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { environment } from '../sky/environment.ts';
 import { beamMaterial, lightsOn } from '../sky/headlights.ts';
@@ -119,7 +119,7 @@ export const Buses = component((ctx) => {
     let frame = 0, lastT = 0;
     const queue = new Map<number, number>();      // stop index -> metres taken by buses standing there
 
-    useFrame(() => {
+    useTimedFrame('bussar', () => {
         const p = busPlan();
         if (!p || BUSES_OFF) return;
         frame++;

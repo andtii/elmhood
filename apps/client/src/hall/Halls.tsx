@@ -3,7 +3,8 @@
 // you are inside, so the room feels like a room. The HUD half (writing, reading, @mentions) is
 // HallHud.tsx; both share `hallUi` (notes.ts).
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import {
     BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3,
 } from 'three';
@@ -135,7 +136,7 @@ export const Halls = component((ctx) => {
 
     if (import.meta.env.DEV) (window as unknown as { __halls: unknown }).__halls = { knownHalls, boards, doors, aim, hallUi };
 
-    useFrame((_, dt) => {
+    useTimedFrame('hallar', (_, dt) => {
         // halls of tiles that have loaded since
         for (const id of hallsByTile.keys()) {
             if (seenTiles.has(id) || !tileData.has(id)) continue;

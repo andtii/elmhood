@@ -1,0 +1,8 @@
+/* The performance overlay: zone A, under you (hud.css makes the room: --perf-h). */
+.hud-perf { position: absolute; left: var(--edge-l); top: var(--perf-top); width: 218px; height: var(--perf-h); box-sizing: border-box; overflow: hidden; padding: 3px 8px; border-radius: 8px; background: #000000b3; color: #F6EFE4; font: 11px/14px ui-monospace, Menlo, monospace; text-shadow: none; pointer-events: none; }
+.hud-perf.small { width: 170px; }
+.hud-perf header { display: flex; align-items: center; gap: 6px; height: 26px; }
+.hud-perf b { flex: 1; font-size: 14px; }
+.hud-perf button { display: grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border: 0; border-radius: 6px; background: #F6EFE426; color: inherit; font: 600 11px Nunito, system-ui, sans-serif; pointer-events: auto; cursor: pointer; }
+.hud-perf canvas { display: block; width: 100%; height: 28px; }
+.hud-perf pre { margin: 3px 0 0; font: inherit; white-space: pre; }

@@ -3,7 +3,8 @@
 // see chatter. Everything goes through the menu's "Omgivning" volume and ducks under voices and
 // the radio. Ten light updates a second, nothing per frame, and nothing at all while it is off.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Vector3 } from 'three';
 import { me } from '../state.ts';
 import { hallUi } from '../hall/notes.ts';
@@ -99,7 +100,7 @@ export const Ambience = component((ctx) => {
         }
     };
 
-    useFrame((_, dt) => {
+    useTimedFrame('ljud', (_, dt) => {
         acc += dt;
         if (acc < TICK) return;
         const step = acc;

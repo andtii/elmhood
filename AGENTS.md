@@ -476,7 +476,8 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 |---|---|
 | The design: zones, rules, desktop and phone mockups | the "Elmhood HUD redesign" canvas (ask the owner for the link) |
 | The layout by zones: A you (top left), B one banner (top centre), C the toolbar (top right), D one open panel (under the toolbar; a bottom sheet for the menu on a phone), E one prompt (bottom centre), F the voice chip (bottom left) | `apps/client/src/App.tsx` (`Hud`), `apps/client/src/hud/hud.css` |
-| You and the debug readout (F3, `?debug=1`, always in `pnpm dev`) | `apps/client/src/hud/Corner.tsx` |
+| You and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |
+| The performance overlay (Prestanda in the menu, `?perf=1`): fps, hitches and what made them, what is drawn, ms by system, "Kopiera rapport" | `apps/client/src/meter/` (`Meter.tsx`, `meter.ts`; the frames' arithmetic in `frames.ts`, pure, tested) |
 | The toolbar: search, map, menu, and one button for what is here (departures at the station, buses at a stop; pure, tested) | `apps/client/src/hud/Dock.tsx`, `context.ts` |
 | The one panel slot: trains, buses, games, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
 | The menu (everything not on screen) and help (H: every key, or what the fingers do) | `apps/client/src/hud/Menu.tsx`, `Help.tsx` |
@@ -666,6 +667,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | How much of hand-made content is drawn from where the camera is (pure part tested) | `apps/client/src/world/lod.ts`; the order it goes by is made in `packages/town-kit/src/mesh-builder.ts` |
 
 - **Geometry and memory are what costs**, on phones first: not pixels, and hardly the JavaScript. Before and after a change that adds things to draw: `pnpm perf --page phone --spots square,street` (`--gpu` on a machine with a graphics card, for its time), and put the numbers in the pull request.
+- On a real phone or computer: the performance overlay (section 21). A new system with work every frame uses `useTimedFrame('<its name>', …)` (`apps/client/src/meter/timing.ts`) instead of `useFrame`, and wraps other heavy work in `timed('<name>', …)`: then the overlay tells its time. Both cost one check while it is off.
 - `--off gardens,parked` or `--query lod=off` prices a part by leaving it out; `--hand-made` lists the heaviest hand-made meshes.
 - A `MeshBuilder`'s triangles go out wide ones first, so `lod.ts` can leave out what is narrower than a pixel (a sill across the square) by drawing fewer of them; nothing is needed in a tile for it. A hand-made mesh made any other way is drawn whole at any distance: use `MeshBuilder`. `geometry()` empties its builder: call it once, and `trimesh()` before it.
 - What repeats (sleepers, animals, people) is instanced, has a coarse version for far off, and throws no shadow there. An instanced mesh that covers the whole town (`frustumCulled = false`) must leave out what the camera doesn't see itself.

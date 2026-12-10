@@ -14,6 +14,7 @@ import { SimClock } from './clock.ts';
 import { debug } from './debug.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { me } from '../state.ts';
+import { add, timing } from '../meter/timing.ts';
 
 export const STEP = 1 / 60;
 /** At most this many ticks per frame: a slow device slows the simulation instead of spiralling. */
@@ -62,6 +63,7 @@ export const PhysicsLoop = component((ctx) => {
         stats.tickMs += (t1 - t0 - stats.tickMs) * 0.05;
         stats.stepMs += (s1 - s0 - stats.stepMs) * 0.05;
         stats.ticks++;
+        if (timing.on) add('fysik', t1 - t0);
         stats.bodies = world.bodies.len();
     }, { step: STEP, maxSubSteps: MAX_SUBSTEPS });
     handle = h;

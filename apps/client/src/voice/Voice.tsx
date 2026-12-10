@@ -5,7 +5,8 @@
 // The listener sits at the player, not at the camera: in third person the camera is 4.5 m behind,
 // which would make someone talking right in front of you sound 5+ m away.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { AudioListener, Vector3 } from 'three';
 import { VOICE } from '../config.ts';
 import { me, teleport } from '../state.ts';
@@ -51,7 +52,7 @@ export const Voice = component((ctx) => {
 
     const head = new Vector3();
     let acc = 0;
-    useFrame((_, dt) => {
+    useTimedFrame('röst', (_, dt) => {
         listener.position.set(me.position.x, me.position.y + EAR, me.position.z);
         listener.quaternion.copy(three.camera!.quaternion);
         for (const p of peers.values()) {

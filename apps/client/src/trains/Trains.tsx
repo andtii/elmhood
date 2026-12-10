@@ -4,7 +4,7 @@
 // Car bodies use the figures' two-tone toon material (Kuller style). At the platform the doors
 // slide open a few seconds after the stop and close, after the door signal, before leaving.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
 import { TILE_SIZE } from '@elmhood/protocol';
 import { at } from '../world/rail/railData.ts';
@@ -81,7 +81,7 @@ export const Trains = component((ctx) => {
     const m4 = new Matrix4(), mb = new Matrix4(), rot = new Matrix4();
     const p = new Vector3(), lp = new Vector3();
 
-    useFrame(() => {
+    useTimedFrame('tåg', () => {
         const plans = currentPlans();
         // the physics sim time of this frame (train colliders are there), else the server clock
         const t = renderTime() ?? serverNow();

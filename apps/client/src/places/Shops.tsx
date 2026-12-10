@@ -7,7 +7,8 @@
 // unlit, brightness per vertex) and the pools of light. They are rewritten only when the shops near
 // the player, their open/closed or the light change.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import {
     AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial,
     MeshStandardMaterial, Raycaster, Vector3, type Intersection,
@@ -257,7 +258,7 @@ export const Shops = component((ctx) => {
         for (const b of [geo, poolGeo]) for (const a of ['position', 'uv', 'color']) b.attributes[a].needsUpdate = true;
     }
 
-    useFrame((_, dt) => {
+    useTimedFrame('butiker', (_, dt) => {
         doorSet.update(Math.min(dt, 0.1), doorways, doorsNew);
         doorsNew = false;
         clock += dt;
