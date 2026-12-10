@@ -1,5 +1,6 @@
-// Procedural tree species. Each species has a detailed model (trunk + crown, for nearby tiles)
-// and a cheap one-mesh model (for distant tiles). Models are built once at a reference size
+// Procedural tree species. Each species has a detailed model (trunk + crown, for trees nearby), a
+// coarse one a little way off (the same shape of fewer, larger leaf cards) and a cheap one-mesh
+// model for far away. Models are built once at a reference size
 // (metres) and instanced with per-tree scale / yaw / tint.
 import { Color, Vector3, type BufferGeometry } from 'three';
 import { Geo, hsl, type V3 } from './geo.ts';
@@ -12,6 +13,8 @@ export type Model = {
     trunk: BufferGeometry;       // bark material
     crown: BufferGeometry;       // leaf-card material (broadleaf) or solid conifer material
     crownKind: 'cards' | 'solid';
+    midTrunk: BufferGeometry;    // the same two, coarse
+    midCrown: BufferGeometry;
     low: BufferGeometry;         // solid material, trunk + crown in one
     height: number;              // reference height in metres
 };
@@ -23,6 +26,9 @@ const UV_PINE: [number, number, number, number] = [2 / 3, 0.0, 1, 1.0];
 const CORE_BROAD: [number, number, number, number] = [1 / 6, 0.5, 0.045, 0.15];
 const CORE_BIRCH: [number, number, number, number] = [0.5, 0.5, 0.045, 0.15];
 const CORE_PINE: [number, number] = [5 / 6, 0.5];
+
+/** A coarse crown has one card of a cluster, this much larger. */
+const MID_CARD = 1.55;
 
 const BARK = new Color(1, 1, 1);
 
@@ -37,7 +43,7 @@ type CrownSpec = {
 
 function broadleaf(s: CrownSpec): Model {
     const r = rng(s.seed);
-    const trunk = new Geo(), crown = new Geo(), low = new Geo();
+    const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const C = new Vector3(0, s.centre, 0);
     const u0 = s.birch ? 0.5 : 0, u1 = s.birch ? 1 : 0.5;
 
@@ -56,6 +62,8 @@ function broadleaf(s: CrownSpec): Model {
     if (!s.birch) trunk.tube(lean, [lean[0], s.centre + s.ry * 0.6, lean[2]], s.trunkR * 0.6, s.trunkR * 0.15, 5, BARK, u0, u1, 0.7, 1);
     else trunk.tube(lean, [lean[0] * 1.5, s.centre + s.ry * 0.85, lean[2] * 1.5], s.trunkR * 0.6, s.trunkR * 0.12, 5, BARK, u0, u1, 0.7, 1);
 
+    midTrunk.tube([0, -0.3, 0], [lean[0], s.centre, lean[2]], s.trunkR * 1.1, s.trunkR * 0.4, 4, BARK, u0, u1, 0, 1);
+
     // crown: an inner solid core (fills gaps) + leaf-card clusters near the surface
     const nrm = (p: Vector3) => new Vector3((p.x - C.x) / (s.rx * s.rx), (p.y - C.y) / (s.ry * s.ry) + 0.15 / s.ry, (p.z - C.z) / (s.rx * s.rx)).normalize();
     const shade = (p: Vector3) => {
@@ -65,6 +73,8 @@ function broadleaf(s: CrownSpec): Model {
         return new Color(k, k, k * 0.95);
     };
     crown.blob([0, s.centre, 0], [s.rx * s.coreScale, s.ry * s.coreScale, s.rx * s.coreScale], 1, 0.2, r,
+        (ny) => { const k = 0.3 + 0.25 * (ny * 0.5 + 0.5); return new Color(k, k, k); }, s.core);
+    midCrown.blob([0, s.centre, 0], [s.rx * s.coreScale * 1.1, s.ry * s.coreScale * 1.1, s.rx * s.coreScale * 1.1], 0, 0.1, rng(s.seed + 7),
         (ny) => { const k = 0.3 + 0.25 * (ny * 0.5 + 0.5); return new Color(k, k, k); }, s.core);
     // a few lobes make the silhouette lumpy instead of a perfect ellipsoid
     const lobes: { dir: Vector3; k: number }[] = [];
@@ -98,6 +108,7 @@ function broadleaf(s: CrownSpec): Model {
             }
             const jitter = new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(s.cardSize * 0.35);
             crown.card(p.clone().add(jitter), ex, ey, s.uv, nrm, shade);
+            if (!k) midCrown.card(p.clone().add(jitter), ex.multiplyScalar(MID_CARD), ey.multiplyScalar(MID_CARD), s.uv, nrm, shade);
         }
     }
 
@@ -106,13 +117,14 @@ function broadleaf(s: CrownSpec): Model {
     low.tube([0, -0.3, 0], [0, s.centre, 0], s.trunkR, s.trunkR * 0.6, 5, s.birch ? new Color(0.75, 0.75, 0.72) : new Color(0.12, 0.09, 0.07));
     low.blob([0, s.centre, 0], [s.rx * 0.92, s.ry * 0.92, s.rx * 0.92], 1, 0.12, lr,
         (ny) => { const k = 0.6 + 0.4 * (ny * 0.5 + 0.5); return s.lowCol.clone().multiplyScalar(k); });
-    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'cards', low: low.geometry(), height: s.H };
+    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'cards', midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
 }
 
 function spruce(seed: number): Model {
     const H = 17, r = rng(seed);
-    const trunk = new Geo(), crown = new Geo(), low = new Geo();
+    const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     trunk.tube([0, -0.3, 0], [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, 0, 0.5, 0, 1);
+    midTrunk.tube([0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 4, BARK, 0, 0.5, 0, 0.6);
     const tiers = 10, base = H * 0.1, R0 = H * 0.21;
     const dark = hsl(0.35, 0.4, 0.09), light = hsl(0.3, 0.35, 0.2);
     const ring = 9;
@@ -139,6 +151,17 @@ function spruce(seed: number): Model {
         const under = crown.vert([0, yb + (yt - yb) * 0.25, 0], [0, -1, 0], 0, 0, dark.clone().multiplyScalar(0.6));
         for (let i = 0; i < m; i++) crown.idx.push(under, first + i, first + ((i + 1) % m));
     }
+    // coarse: every other tier, with fewer points, no underside
+    const midR = rng(seed + 9);
+    for (let t = 0; t < tiers; t += 2) {
+        const f = t / tiers, yb = base + (H - base) * f, yt = Math.min(H, base + (H - base) * (t + 3.2) / tiers);
+        const R = R0 * Math.pow(1 - f, 0.9) + 0.25, apex = midCrown.vert([0, yt, 0], [0, 1, 0], 0, 0, light), first = midCrown.count, n = 12, rot = midR() * 6;
+        for (let i = 0; i < n; i++) {
+            const tip = i % 2 === 0, a = rot + (i / n) * Math.PI * 2, rr = R * (tip ? 0.8 + midR() * 0.35 : 0.6);
+            midCrown.vert([Math.cos(a) * rr, yb + (tip ? -0.14 * rr : (yt - yb) * 0.1), Math.sin(a) * rr], [Math.cos(a), tip ? 0.55 : 0.3, Math.sin(a)], 0, 0, tip ? dark.clone().lerp(light, 0.5) : dark);
+        }
+        for (let i = 0; i < n; i++) midCrown.idx.push(apex, first + ((i + 1) % n), first + i);
+    }
     low.tube([0, -0.3, 0], [0, H * 0.15, 0], 0.32, 0.25, 5, new Color(0.1, 0.07, 0.05));
     const lowR = rng(seed + 5);
     const lowCone = (y0: number, y1: number, R: number) => {
@@ -152,16 +175,17 @@ function spruce(seed: number): Model {
     };
     lowCone(base, H * 0.62, R0 + 0.2);
     lowCone(H * 0.45, H, R0 * 0.6);
-    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'solid', low: low.geometry(), height: H };
+    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'solid', midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
 }
 
 function pine(seed: number): Model {
     const H = 17, r = rng(seed);
-    const trunk = new Geo(), crown = new Geo(), low = new Geo();
+    const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const top: V3 = [(r() - 0.5) * 0.8, H * 0.82, (r() - 0.5) * 0.8];
     // grey bark low, orange-brown "fox" bark higher up
     trunk.tube([0, -0.3, 0], [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), 0, 0.5, 0, 0.5, new Color(1.5, 0.8, 0.45));
     trunk.tube([top[0] * 0.4, H * 0.4, top[2] * 0.4], top, 0.2, 0.09, 6, new Color(1.5, 0.8, 0.45), 0, 0.5, 0.5, 1, new Color(1.6, 0.85, 0.45));
+    midTrunk.tube([0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), 0, 0.5, 0, 1, new Color(1.6, 0.85, 0.45));
     const dark = hsl(0.3, 0.38, 0.09), light = hsl(0.24, 0.32, 0.22);
     const clumps = 12;
     for (let i = 0; i < clumps; i++) {
@@ -174,6 +198,7 @@ function pine(seed: number): Model {
         // a needle-tuft clump: dark core + a few mostly flat cards
         const C = new Vector3(...c);
         crown.blob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, (ny) => { const k = 0.45 + 0.3 * Math.max(0, ny); return new Color(k, k, k); }, CORE_PINE);
+        if (i % 2) midCrown.blob(c, [rad * 0.85, rad * 0.45, rad * 0.85], 0, 0.1, rng(seed + 20 + i), (ny) => { const k = 0.45 + 0.3 * Math.max(0, ny); return new Color(k, k, k); }, CORE_PINE);
         const nrm = (p: Vector3) => p.clone().sub(C).divideScalar(rad).add(new Vector3(0, 0.9, 0)).normalize();
         const shade = (p: Vector3) => { const k = 0.8 + 0.4 * Math.max(-0.5, Math.min(1, (p.y - C.y) / rad)); return new Color(k, k, k); };
         for (let k = 0; k < 5; k++) {
@@ -185,11 +210,12 @@ function pine(seed: number): Model {
             const size = rad * (flat ? 1.25 : 1.0) * (0.85 + r() * 0.3);
             const off = new Vector3((r() - 0.5) * rad * 0.6, (r() - 0.5) * rad * 0.3, (r() - 0.5) * rad * 0.6);
             crown.card(C.clone().add(off), t1.multiplyScalar(size), t2.multiplyScalar(size), UV_PINE, nrm, shade);
+            if (k % 2 === 0) midCrown.card(C.clone().add(off), t1.multiplyScalar(1.3), t2.multiplyScalar(1.3), UV_PINE, nrm, shade);
         }
     }
     low.tube([0, -0.3, 0], top, 0.28, 0.1, 5, new Color(0.35, 0.18, 0.1));
     low.blob([top[0], H * 0.84, top[2]], [3.0, 1.6, 3.0], 1, 0.2, rng(seed + 3), (ny) => dark.clone().lerp(light, Math.max(0, ny) * 0.8 + 0.1));
-    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'cards', low: low.geometry(), height: H };
+    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'cards', midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
 }
 
 let models: Record<Species, Model> | undefined;
