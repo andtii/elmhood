@@ -1,0 +1,386 @@
+// Chat between players standing together: who may start, join and stay (chat.velt), and on a real
+// server that a line reaches those in the chat and nobody else.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer, ChatInfo } from "../src/protocol";
+import { Chats } from "../src/chat";
+import { Pos } from "../src/hideseek";
+import { cleanChat, CHAT_BURST, CHAT_MAX_PLAYERS } from "../../packages/protocol/src/chat";
+import { WordFilter } from "../../packages/protocol/src/wordfilter";
+import { delay } from "velt/time";
+
+function at(x: number, z: number): Pos {
+  return { x, z };
+}
+
+export function test_start_needs_somebody_near() {
+  const c = new Chats();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  assertEq(c.start(1, pos), "gå fram till någon för att chatta");
+  pos.set(2, at(50, 0));
+  assertEq(c.start(1, pos), "gå fram till någon för att chatta");
+  pos.set(2, at(4, 0));
+  assertEq(c.start(1, pos), null);
+  assertEq(c.chatOf(1), 1);
+  assertEq(c.chatOf(2), -1);
+  assertEq(c.start(1, pos), "du är redan med i en chatt");
+}
+
+export function test_others_join_by_standing_near_anyone_in_it() {
+  const c = new Chats();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(4, 0));
+  pos.set(3, at(15, 0));
+  pos.set(4, at(100, 0));
+  c.start(1, pos);
+  const cid = c.chatOf(1);
+  assertEq(c.join(3, cid, pos), "gå närmare för att vara med");
+  assertEq(c.join(2, cid, pos), null);
+  // 3 stands too far from 1, not from 2, who is in it now
+  assertEq(c.join(3, cid, pos), null);
+  assertEq(c.join(3, cid, pos), null);
+  assertEq(c.members(cid).length as i64, 3);
+  assertEq(c.join(4, cid, pos), "gå närmare för att vara med");
+  assertEq(c.join(4, 99, pos), "chatten är slut");
+  // starting one beside them is joining theirs
+  pos.set(4, at(5, 2));
+  assertEq(c.start(4, pos), null);
+  assertEq(c.chatOf(4), cid);
+  assertEq(c.count(), 1);
+}
+
+export function test_a_full_chat() {
+  const c = new Chats();
+  const pos = new Map<i64, Pos>();
+  let i: i64 = 1;
+  while (i <= 30) {
+    pos.set(i, at(0, 0));
+    i += 1;
+  }
+  c.start(1, pos);
+  i = 2;
+  while (i <= (CHAT_MAX_PLAYERS as i64)) {
+    assertEq(c.join(i, 1, pos), null);
+    i += 1;
+  }
+  assertEq(c.join(i, 1, pos), "chatten är full");
+  // whoever doesn't fit starts another
+  assertEq(c.start(i, pos), null);
+  assertEq(c.chatOf(i), 2);
+}
+
+export function test_walking_away_leaves() {
+  const c = new Chats();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(4, 0));
+  pos.set(3, at(8, 0));
+  c.start(1, pos);
+  c.join(2, 1, pos);
+  c.join(3, 1, pos);
+  // 3 a bit off, but within reach of 2
+  pos.set(3, at(40, 0));
+  c.tick(pos);
+  assertEq(c.members(1).length as i64, 3);
+  pos.set(3, at(60, 0));
+  c.tick(pos);
+  assertEq(c.chatOf(3), -1);
+  assertEq(c.members(1).length as i64, 2);
+  // the last two part: neither is in it any more, and it is over
+  pos.set(2, at(-90, 0));
+  c.tick(pos);
+  assertEq(c.count(), 0);
+}
+
+export function test_waiting_alone_and_leaving() {
+  const c = new Chats();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(4, 0));
+  c.start(1, pos);
+  // alone in it, waiting for 2 who stands there
+  c.tick(pos);
+  assertEq(c.chatOf(1), 1);
+  c.join(2, 1, pos);
+  c.leave(1);
+  assertEq(c.chatOf(1), -1);
+  assertEq(c.chatOf(2), 1);
+  // 1 can come back
+  assertEq(c.join(1, 1, pos), null);
+  c.forget(1);
+  // nobody left near 2
+  pos.delete(1);
+  c.tick(pos);
+  assertEq(c.count(), 0);
+}
+
+export function test_lines_a_second() {
+  const c = new Chats();
+  let n = 0;
+  while (c.allow(1, 1000) && n < 100) {
+    n += 1;
+  }
+  assertEq(n as number, CHAT_BURST as number);
+  assert(!c.allow(1, 1500));
+  assert(c.allow(1, 4000));
+  assert(c.allow(2, 4000));
+}
+
+export function test_clean_lines() {
+  assertEq(cleanChat("  Hej på\n dig!  👋  "), "Hej på dig! 👋");
+  assertEq(cleanChat("a​b‮c\u0007"), "abc");
+  assertEq(cleanChat(" \n "), "");
+  let long = "";
+  let i = 0;
+  while (i < 300) {
+    long += "ä";
+    i += 1;
+  }
+  let n = 0;
+  for (const ch of cleanChat(long)) {
+    assertEq(ch, "ä");
+    n += 1;
+  }
+  assertEq(n, 200);
+}
+
+async function hello(ws: WebSocket, name: string) {
+  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
+}
+
+async function stand(ws: WebSocket, x: number, z: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+export async function test_no_chat_during_kurragomma() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await stand(ann, 10, -10);
+  await stand(bo, 13, -10);
+  await delay(200);
+  // a chat that is on when a round starts is over for those who play
+  await ann.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  const before = await listen(ann, 300);
+  assertEq(before.list.length as i64, 1);
+  await ann.send(JSON.stringify({ type: "game", action: "create" }));
+  await delay(200);
+  await bo.send(JSON.stringify({ type: "game", action: "join", game: 1 }));
+  await delay(200);
+  await ann.send(JSON.stringify({ type: "game", action: "start" }));
+  await delay(300);
+  await bo.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  const during = await listen(ann, 600);
+  assertEq(during.chats, 1);
+  assertEq(during.list.length as i64, 0);
+  const b = await listen(bo, 1500);
+  assertEq(b.errors.length as i64, 1);
+  assertEq(b.errors[0], "chat ingen chatt under kurragömma");
+  await ann.close();
+  await bo.close();
+  server.close();
+}
+
+type Heard = { id: i64; chats: i64; list: ChatInfo[]; lines: string[]; errors: string[] };
+
+/** What `ws` hears about chats until `ms` have passed. */
+async function listen(ws: WebSocket, ms: number): Promise<Heard> {
+  const h: Heard = { id: -1, chats: 0, list: [], lines: [], errors: [] };
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    switch (msg.type) {
+      case "welcome": {
+        h.id = msg.id;
+        break;
+      }
+      case "chats": {
+        h.chats += 1;
+        h.list = msg.list.clone();
+        break;
+      }
+      case "chat": {
+        h.lines.push(`${msg.from}: ${msg.text}`);
+        break;
+      }
+      case "error": {
+        h.errors.push(`${msg.code ?? ""} ${msg.message}`);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return h;
+}
+
+export async function test_chat_on_a_server() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  const cy = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await hello(cy, "cy");
+  await stand(ann, 10, -10);
+  await stand(bo, 13, -10);
+  await stand(cy, 60, -10);
+  const a0 = await listen(ann, 300);
+  const b0 = await listen(bo, 300);
+  assertEq(a0.chats, 0);
+
+  // a line before there is a chat
+  await ann.send(JSON.stringify({ type: "chat", action: "say", text: "hej" }));
+  await delay(100);
+  await ann.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  const a1 = await listen(ann, 300);
+  assertEq(a1.errors.length as i64, 1);
+  assertEq(a1.errors[0], "chat du är inte med i någon chatt");
+  assertEq(a1.chats, 1);
+  assertEq(a1.list.length as i64, 1);
+  const cid = a1.list[0].id;
+
+  // bo sees it and joins; cy stands too far away
+  await bo.send(JSON.stringify({ type: "chat", action: "join", chat: cid }));
+  await cy.send(JSON.stringify({ type: "chat", action: "join", chat: cid }));
+  await delay(200);
+  await bo.send(JSON.stringify({ type: "chat", action: "say", text: "  hej  ann 👋 " }));
+  await delay(200);
+  const a2 = await listen(ann, 300);
+  const b2 = await listen(bo, 600);
+  const c2 = await listen(cy, 900);
+  assertEq(a2.lines.length as i64, 1);
+  assertEq(a2.lines[0], `${b0.id}: hej ann 👋`);
+  assertEq(b2.lines.length as i64, 1);
+  assertEq(a2.list[0].members.length as i64, 2);
+  // cy knows there is a chat, hears none of it, and was told to come nearer
+  assertEq(c2.lines.length as i64, 0);
+  assertEq(c2.list.length as i64, 1);
+  assertEq(c2.errors.length as i64, 1);
+  assertEq(c2.errors[0], "chat gå närmare för att vara med");
+
+  // bo's window closes: ann is alone in it
+  await bo.close();
+  await delay(200);
+  const a3 = await listen(ann, 300);
+  // (cy is beyond CHAT_LEAVE of ann: nobody is near, so the chat is over)
+  assertEq(a3.list.length as i64, 0);
+
+  await ann.close();
+  await cy.close();
+  server.close();
+}
+
+export function test_word_filter() {
+  // made-up words; more in packages/protocol/src/wordfilter.test.ts
+  const f = new WordFilter("# a list\nblorf\n=trak");
+  assertEq(f.size(), 2);
+  for (const bad of ["din BLÖRF!", "b l o r f", "b.l.0.r.f", "вlοrf", "𝓫𝓵𝓸𝓻𝓯", "blooorf", "en trak"]) {
+    assert(f.hit(bad));
+  }
+  for (const fine of ["hej på dig! 👋", "kontrakt", "bl orflig", ""]) {
+    assert(!f.hit(fine));
+  }
+  assert(!new WordFilter("").hit("blorf"));
+}
+
+export async function test_a_filtered_line_reaches_nobody() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [], "sample", "blorf\n=trak");
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await stand(ann, 10, -10);
+  await stand(bo, 13, -10);
+  await delay(200);
+  await ann.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  await bo.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  for (const text of ["du är en b.l.ö.r.f", "kontrakt", "Trak!"]) {
+    await ann.send(JSON.stringify({ type: "chat", action: "say", text }));
+  }
+  await delay(200);
+  const a = await listen(ann, 1500);
+  const b = await listen(bo, 1500);
+  // only the line without a listed word goes out; only the writer hears of the others
+  assertEq(a.lines.length as i64, 1);
+  assertEq(b.lines.length as i64, 1);
+  assertEq(b.lines[0], `${a.id}: kontrakt`);
+  assertEq(a.errors.length as i64, 2);
+  assertEq(a.errors[0], "chat det där går inte att skriva här");
+  assertEq(a.errors[1], "chat det där går inte att skriva här");
+  assertEq(b.errors.length as i64, 0);
+  await ann.close();
+  await bo.close();
+  server.close();
+}
+
+/** Whether `ws` is told who player `id` is, within `ms`. */
+async function hearsWho(ws: WebSocket, id: i64, ms: number): Promise<bool> {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type == "snapshot") {
+      for (const p of msg.peers ?? []) {
+        if (p.id == id) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+export async function test_who_writes_from_beyond_sight() {
+  // a chat in a long row: the last one is two tiles from the first, who must know whose line it is
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const all: WebSocket[] = [];
+  let x: number = 249;
+  let i: i64 = 1;
+  while (i <= 9) {
+    const ws = await connectWebSocket(url);
+    await hello(ws, `p${i}`);
+    await stand(ws, x, -10);
+    await delay(150);
+    await ws.send(JSON.stringify({ type: "chat", action: i == 2 ? "start" : "join", chat: 1 }));
+    if (i == 2) {
+      await all[0].send(JSON.stringify({ type: "chat", action: "start" }));
+    }
+    await delay(150);
+    if (i > 1) {
+      x += 25;
+      await ws.send(JSON.stringify({ type: "teleport", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+      await delay(100);
+    }
+    x += 10;
+    all.push(ws);
+    i += 1;
+  }
+  // (the last stood at 504 when it came, 529 now: never in the first one's nine tiles)
+  assertEq(x, 539);
+  assert(await hearsWho(all[0], 9, 3000));
+  for (const ws of all) {
+    await ws.close();
+  }
+  server.close();
+}

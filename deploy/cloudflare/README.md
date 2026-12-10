@@ -37,7 +37,8 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
    the D1 database `elmhood` in the EU jurisdiction (if missing) and sets the `JOIN_KEY` secret.
    The deploy binds the database by name (`wrangler.jsonc`) and the Worker creates its tables.
    Without the database or the key, accounts are off and players join with the name they type.
-   Optional: `bash set-name-blocklist.sh` uploads the private list of words names may not contain.
+   Optional: `bash set-name-blocklist.sh` uploads the private list of words names and
+   chat lines may not contain (without it nothing is filtered; a new list restarts the game server).
 
 Tools needed locally: Docker running (wrangler builds the image), Velt 0.6 with the
 `x86_64-unknown-linux-gnu` target (`velt target list`), pnpm.

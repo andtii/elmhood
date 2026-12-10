@@ -14,6 +14,8 @@ import { Sprite } from 'three';
 import { speaking } from '../voice/mesh.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { showBubble, stateTalks } from '../voice/talkFlag.ts';
+import { speechOf } from '../chat/store.ts';
+import { showSpeech } from '../chat/speech.ts';
 
 /** Each remote player's avatar root by id (voice chat hangs their voice on it). */
 export const avatarGroups = new Map<number, Group>();
@@ -71,6 +73,7 @@ export const RemotePlayers = component((ctx) => {
             const hide = hiding.has(id);
             e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
             showTalking(e.a.group, showBubble(speaking.has(id), stateTalks(r), hide)); // after the line above, which shows every Sprite
+            showSpeech(e.a.group, hide ? '' : speechOf(id, now));
         }
         for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); avatarGroups.delete(id); }
     });

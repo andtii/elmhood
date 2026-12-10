@@ -1,5 +1,5 @@
 // Zone C, top right: search, the map and the menu, plus one button for what is here: the
-// departures at the station, the buses at a stop. Everything else is in the menu (Menu.tsx).
+// chat you are in, the departures at the station, the buses at a stop. Everything else is in the menu (Menu.tsx).
 import { component } from 'sigx';
 import { me, HOME } from '../state.ts';
 import { rail } from '../world/rail/railData.ts';
@@ -7,8 +7,9 @@ import { busPlan, BUSES_OFF } from '../buses/store.ts';
 import { mapState, mapToggle } from '../map/store.ts';
 import { searchUi } from '../search/Search.tsx';
 import { play } from '../games/state.ts';
+import { chat, openChat } from '../chat/store.ts';
 import { Icon } from './icons.tsx';
-import { isOpen, togglePanel } from './panels.ts';
+import { closePanel, isOpen, togglePanel } from './panels.ts';
 import { atStation, nearStop } from './context.ts';
 
 /** Someone is gathering players for a game you are not in, or your own game is on. */
@@ -31,12 +32,17 @@ export const Dock = component((ctx) => {
 
     return () => (
         <nav class="hud-tr" aria-label="Verktyg">
-            {ui.here === 'station' && (
+            {chat.mine && (
+                <button class={isOpen('chat') ? 'chip ctx dock-chat on' : 'chip ctx dock-chat'} title="Chatten (C)" aria-label={chat.unread ? `Chatten: ${chat.unread} nya` : 'Chatten'} onClick={() => (isOpen('chat') ? closePanel('chat') : openChat())}>
+                    <Icon name="chat" /><span class="lbl">Chatt</span>{chat.unread > 0 ? <span class="count">{chat.unread > 99 ? '99+' : chat.unread}</span> : <kbd>C</kbd>}
+                </button>
+            )}
+            {!chat.mine && ui.here === 'station' && (
                 <button class={isOpen('trains') ? 'chip ctx on' : 'chip ctx'} title="Avgångar härifrån (T)" aria-label="Avgångar härifrån" onClick={() => togglePanel('trains')}>
                     <Icon name="train" /><span class="lbl">Avgångar</span><kbd>T</kbd>
                 </button>
             )}
-            {ui.here === 'stop' && (
+            {!chat.mine && ui.here === 'stop' && (
                 <button class={isOpen('buses') ? 'chip ctx on' : 'chip ctx'} title={`Bussar från ${ui.stop} (B)`} aria-label={`Bussar från ${ui.stop}`} onClick={() => togglePanel('buses')}>
                     <Icon name="bus" /><span class="lbl">Bussar</span><kbd>B</kbd>
                 </button>

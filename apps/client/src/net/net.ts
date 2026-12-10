@@ -6,6 +6,7 @@ import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel, JUMP_EVERY } from '../state.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
+import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
@@ -114,6 +115,7 @@ export async function connect(name: string, first?: Joined) {
         peers.clear();
         setGames([]);
         clearRoster();
+        resetChat();
         hud.players = 0;
         myId = -1;
         toBodies(null);
@@ -146,6 +148,10 @@ export function sendGame(action: GameAction, game?: number, target?: number) {
     if (action !== 'found') lastGameAction = performance.now();
     send({ type: 'game', action, game, target });
 }
+
+/** Chat (chat/store.ts): who players are, and what it sends. */
+wire.who = (id) => peers.get(id);
+wire.send = (action, chat, text) => send({ type: 'chat', action, chat, text });
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 
@@ -180,9 +186,12 @@ function onMessage(m: ServerMessage) {
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             break;
         case 'roster': onRoster(m); break;
+        case 'chats': onChats(m.list); break;
+        case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':
             console.warn('server:', m.message);
+            if (m.code === 'chat') onChatError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (performance.now() - lastGameAction < 3000) play.note = m.message;
             // a jump too soon after the last: send it again once the server takes one

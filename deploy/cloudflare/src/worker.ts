@@ -48,7 +48,8 @@ interface Env {
     DB?: D1Database;
     /** secret: signs join tokens (set-up-accounts.sh); the game server checks them with it */
     JOIN_KEY?: string;
-    /** secret: the private list of words names may not contain (set-name-blocklist.sh; names.ts) */
+    /** secret: the private list of words names (names.ts) and chat lines (wordfilter.ts, in the
+     *  game server) may not contain (set-name-blocklist.sh) */
     NAME_BLOCKLIST?: string;
     /** rate limits (wrangler.jsonc `ratelimits`): new guests per address, join tokens per session */
     GUEST_LIMIT?: RateLimit;
@@ -237,7 +238,7 @@ export class GameServer extends DurableObject<Env> {
         // fingerprint is stored, never the key.
         // a new JOIN_KEY restarts the server too: everyone reconnects with a token under the new key
         const keys = accountsOn(this.env) ? this.env.JOIN_KEY! : '';
-        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}`);
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}\n${this.env.NAME_BLOCKLIST ?? ''}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -249,6 +250,7 @@ export class GameServer extends DurableObject<Env> {
             if (this.env.TRAFIKLAB_RT_KEY) env.TRAFIKLAB_RT_KEY = this.env.TRAFIKLAB_RT_KEY;
             if (this.env.EVENTS_ICS_URL) env.EVENTS_ICS_URL = this.env.EVENTS_ICS_URL;
             if (this.env.EVENTS_SOURCE) env.EVENTS_SOURCE = this.env.EVENTS_SOURCE;
+            if (this.env.NAME_BLOCKLIST) env.NAME_BLOCKLIST = this.env.NAME_BLOCKLIST;
             // join tokens: only with the database too, or nobody could get a token to join with
             if (accountsOn(this.env)) {
                 env.JOIN_KEY = this.env.JOIN_KEY!;

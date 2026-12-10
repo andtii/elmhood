@@ -62,6 +62,9 @@ export type GameInfo = {
   winner: string;    // "" | "seeker" | "hiders"
 };
 
+/** A chat between players standing together (chat.velt): who is in it. */
+export type ChatInfo = { id: i64; members: i64[] };
+
 /** One player on the town map (rounded to a metre), sent only to clients with the map open. */
 export type RosterPlayer = {
   id: i64;
@@ -83,6 +86,7 @@ export type ClientMessage =
   | { type: "release"; list: Body[] }
   | { type: "signal"; to: i64; data: string }
   | { type: "map"; open: bool }
+  | { type: "chat"; action: string; chat?: i64; text?: string } // start | join | leave | say
   | { type: "bye" };
 
 export type ServerMessage =
@@ -94,7 +98,9 @@ export type ServerMessage =
   | { type: "cars"; t: number; c: number[]; gone: number[] }
   | { type: "signal"; from: i64; data: string }
   | { type: "roster"; players: RosterPlayer[]; hidden: bool }
-  | { type: "error"; message: string; code?: string }; // code "auth": the join token was refused, fetch a new one; "replaced": the same player joined again elsewhere
+  | { type: "chats"; list: ChatInfo[] }
+  | { type: "chat"; chat: i64; from: i64; text: string }
+  | { type: "error"; message: string; code?: string }; // code "auth": the join token was refused, fetch a new one; "replaced": the same player joined again elsewhere; "chat": why a chat message was refused
 
 /** A message that is not valid JSON or not part of the protocol. */
 export class ProtocolError extends Error {}

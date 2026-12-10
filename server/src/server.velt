@@ -4,8 +4,9 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing } from "./world";
+import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing } from "./world";
 import { checkToken } from "./token";
+import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
 import { ClaimResult } from "./bodies";
 import { decodeClient, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
@@ -178,6 +179,20 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "chat": {
+        // chat with those standing near (chat.velt): a line goes to those in the chat, and is not kept
+        const now = performance.now();
+        const r: ChatResult = world.with((w) => w.chat(id, msg.action, msg.chat ?? -1, msg.text ?? "", now));
+        if (r.error != "") {
+          await reply(ws, { type: "error", message: r.error, code: "chat" });
+        }
+        const sends: Promise<void>[] = [];
+        for (const s of r.to) {
+          sends.push(reply(s, { type: "chat", chat: r.chat, from: id, text: r.text }));
+        }
+        await Promise.all(sends);
+        return true;
+      }
       case "bye":
         return false;
     }
@@ -237,6 +252,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
     for (const r of rosters) {
       sends.push(reply(r.socket, { type: "roster", players: r.players, hidden: r.hidden }));
     }
+    const chats: ChatsOutgoing[] = world.with((w) => w.chatTick());
+    for (const c of chats) {
+      sends.push(reply(c.socket, { type: "chats", list: c.list }));
+    }
     await Promise.all(sends);
   }
 }
@@ -248,12 +267,15 @@ async function tickLoop(world: shared<Mutex<World>>) {
  * `keys`: JOIN_KEY (and the previous key while it changes) to check join tokens with; empty: dev
  * mode, names come from `hello`. `events`: where the billboard's events come from (events.velt:
  * almhult, ics, sample or auto); the tests take the sample, which needs no network.
+ * `words`: the private list of words chat lines may not hold (packages/protocol/src/wordfilter.ts).
  */
-export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1, keys: string[] = [], events: string = "sample"): Promise<HttpServer> {
+export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1, keys: string[] = [], events: string = "sample", words: string = ""): Promise<HttpServer> {
   if (keys.length == 0) {
     console.log("join tokens: no JOIN_KEY, dev mode: names come from hello (never like this in production)");
   }
   const w0 = new World();
+  w0.words = new WordFilter(words);
+  console.log(w0.words.size() > 0 ? `chat: ${w0.words.size()} words filtered` : "chat: no NAME_BLOCKLIST, lines are not filtered");
   const townDir = await findTown(town);
   const tr = await loadTraffic(townDir);
   if (tr != null) {

@@ -85,6 +85,14 @@ async function setting(name: string): Promise<string> {
 }
 
 /**
+ * The private list of words that chat lines may not hold (wordfilter.ts): NAME_BLOCKLIST from the
+ * environment or a `.env` file (there on one line, with commas). Empty: no filter.
+ */
+export async function blockedWords(): Promise<string> {
+  return await setting("NAME_BLOCKLIST");
+}
+
+/**
  * The keys join tokens are checked with: JOIN_KEY from the environment or a `.env` file (cwd, or
  * server/.env from the repo root). Empty: dev mode. (A list, so a key change could accept the old
  * key for a while; today a new key restarts the server, see deploy/cloudflare/src/worker.ts.)
