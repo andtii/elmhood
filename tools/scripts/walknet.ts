@@ -53,7 +53,7 @@ const WORK: Record<string, number> = { office: 1, civic: 1, industrial: 0.5, com
 /** What the town's places (town/places.gen.json) are for, and how many they draw. */
 const VISITS: Partial<Record<TownPlace['kind'], [PlaceKind, number]>> = {
     grocery: ['shop', 14], shop: ['shop', 5], pharmacy: ['shop', 6], bank: ['shop', 3], hair: ['shop', 2], health: ['shop', 2], library: ['shop', 6], culture: ['shop', 2], museum: ['shop', 2], service: ['shop', 1], public: ['shop', 1],
-    cafe: ['food', 6], restaurant: ['food', 5], fastfood: ['food', 5], sport: ['sport', 4], school: ['school', 5], preschool: ['preschool', 3],
+    cafe: ['food', 6], restaurant: ['food', 5], fastfood: ['food', 5], sport: ['sport', 4], church: ['venue', 1], hotel: ['venue', 1], school: ['school', 5], preschool: ['preschool', 3],
 };
 /** The middle of the town's centre, between the square and Köpmangatan: its shops draw twice as many. */
 const CENTRE: XZ = [200, -200];
@@ -387,12 +387,6 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[])
             if (!kinds.length) continue;
             const v = wallDoor(b)?.join() ?? -1;
             if (v >= 0) for (const [k, w] of kinds) places.push({ id: b.id, k, v, w, ...(b.name ? { n: b.name } : {}) });
-        }
-        for (const p of t.props) {
-            if (p.kind !== 'bench' || done.has(p.id)) continue;
-            done.add(p.id);
-            const v = doorAt(p.p, '')?.join() ?? -1;
-            if (v >= 0) places.push({ id: p.id, k: 'bench', v, w: 1 });
         }
     }
     // the town's shops, cafés, schools and so on, by their own doors

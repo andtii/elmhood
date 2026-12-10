@@ -125,15 +125,20 @@ export function bicycle(paint: Color | string, detail: boolean): BufferGeometry 
     return g;
 }
 
+/** The skinned figure of an avatar (its bones). */
+export function figureOf(a: Avatar): SkinnedMesh | null {
+    let fig: SkinnedMesh | null = null;
+    a.group.traverse((o) => { if (o instanceof SkinnedMesh) fig ??= o; });
+    return fig;
+}
+
 /** A bicycle, with `rider` on it: their feet go round and their hands hold on. */
 function makeBike(seed: number, rider: Avatar, child: boolean): Company {
     const m = new Mesh(bicycle(PAINT[seed % PAINT.length], true), figureMaterial);
     m.castShadow = true;
     const size = child ? 0.75 : 1, up = SADDLE * size;
     m.scale.setScalar(size);
-    let fig: SkinnedMesh | null = null;
-    rider.group.traverse((o) => { if (o instanceof SkinnedMesh) fig ??= o; });
-    const body = fig as SkinnedMesh | null, bones: Bone[] = body?.skeleton.bones ?? [];
+    const body = figureOf(rider), bones: Bone[] = body?.skeleton.bones ?? [];
     if (body) { body.position.y = up; body.position.z = 0.16 * size; }
     let turn = seed % 6;
     return {

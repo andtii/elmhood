@@ -595,6 +595,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | The network in the client and the route search (pure, tested) | `apps/client/src/townsfolk/net.ts` |
 | Who lives here and which walks they take on a day (pure, tested) | `apps/client/src/townsfolk/plan.ts`, `clock.ts` |
 | The cycling network: the middle of streets and cycle paths and how far to the right one keeps (in the same chunk); the way from door to door on a bicycle (pure, tested) | `tools/scripts/ridenet.ts`; `apps/client/src/townsfolk/ride.ts` |
+| What they do and wear in the weather; who stops at the billboard or gathers outside an event (pure, tested); umbrellas | `apps/client/src/townsfolk/mood.ts`, `gather.ts`; `umbrella.ts` |
 | What somebody has along: a dog, a pram, a small child, a bicycle | `apps/client/src/townsfolk/company.ts` |
 | One walk along its route, waiting for cars (pure, tested) | `apps/client/src/townsfolk/walk.ts` |
 | Who is near the player now; drawing them | `apps/client/src/townsfolk/town.ts`, `Townsfolk.tsx`, `pawns.ts`, `looks.ts` |
@@ -603,5 +604,8 @@ Design and stages: `docs/design/townsfolk.md`.
 - Their hour is the town's (`?time=`, `?date=`: section 24). Under `?time=` they live through the 20 minutes from that hour, over and over. `?townsfolk=off` hides them.
 - Homes, work places and benches come from the tiles; shops, cafés, schools and sports grounds from `town/places.gen.json` (section 25), with their doors and opening hours: people go there only while it is open.
 - Cars don't see townsfolk: townsfolk wait at the kerb, cyclists brake where they meet a bigger street and keep in for a car from behind (each client by its own cars, which are the same for all) and catch up after.
+- They glance at a player who passes, wave back (G, the emote wheel) when they can see it, and stop on the way to look at the billboard. Waves and glances are each client's own; the stop is part of the shared walk.
+- In rain and snow fewer are out (least those going to work, school or out with the dog), they hurry and put umbrellas up; below 5 °C they wear hats, scarves and jackets, above 17 °C t-shirts. All from `environment` and the forecast (section 24).
+- People gather outside an event that the town's calendar really lists (`source` `live`), never at a celebration (`FESTIVE` in `gather.ts`).
 - The browser check turns them off for every step but `folk`, so nobody walks into a run.
 - No celebrations: ordinary days only.
