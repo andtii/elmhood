@@ -1,10 +1,10 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
-import { PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
+import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
-import { hud, me, travel, JUMP_EVERY } from '../state.ts';
+import { hud, me, travel } from '../state.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';

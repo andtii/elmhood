@@ -2,7 +2,7 @@
 // turned into moving trains by every client the same way (deterministic: timetable + server
 // clock), so all players see the same train at the same place without streaming positions.
 //
-// Mirrored in server/src/protocol.velt (TrainCall / TrainBoard): keep both in step.
+// The Velt server compiles these types too.
 
 /** HTTP path on the game server (same host and port as the WebSocket). */
 export const TRAINS_PATH = '/trains';

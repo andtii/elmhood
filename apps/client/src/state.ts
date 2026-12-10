@@ -2,6 +2,7 @@
 // changing values live here; per-frame data (exact positions) lives in plain objects.
 import { signal } from 'sigx';
 import { Vector3 } from 'three';
+import { JUMP_EVERY } from '@elmhood/protocol';
 
 export const hud = signal({
     name: localStorage.getItem('elmhood:name') ?? '',
@@ -71,8 +72,7 @@ export const travel = {
     lastJump: -1e9,
 };
 
-/** The server refuses a second jump within a second of the last (world.velt): ms still to wait. */
-export const JUMP_EVERY = 1000;
+/** The server refuses a second jump within JUMP_EVERY of the last (world.velt): ms still to wait. */
 export const jumpWait = () => Math.max(0, travel.lastJump + JUMP_EVERY + 100 - performance.now());
 
 export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside') {

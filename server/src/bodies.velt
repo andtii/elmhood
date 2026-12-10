@@ -11,16 +11,16 @@
 // values.
 import { Body, BodyOut } from "./protocol";
 import { bodyProblem, moveProblem, newerSeq, HOLD_MS, SILENT_MS, MAX_LIST, MAX_OWNED, MAX_RATE } from "../../packages/protocol/src/bodies";
-import { Tile, tileOf, tileDistance } from "./grid";
+import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 
 /** Clients receive bodies within this many tiles of themselves (as snapshots). */
-export const BODY_INTEREST: i64 = 1;
+export const BODY_INTEREST: number = 1;
 
 /** Grid area bodies can belong to (town/grid.json). */
-const TX_MIN: i64 = -8;
-const TX_MAX: i64 = 7;
-const TY_MIN: i64 = -10;
-const TY_MAX: i64 = 12;
+const TX_MIN: number = -8;
+const TX_MAX: number = 7;
+const TY_MIN: number = -10;
+const TY_MAX: number = 12;
 
 type Rec = {
   hasState: bool;
@@ -29,7 +29,7 @@ type Rec = {
   ownerSince: number; // ms
   lastUpdate: number; // ms of the owner's last accepted update (or the grant)
   ver: i64;          // bumps on every change clients must hear
-  tile: Tile;
+  tile: TileCoord;
   granted: bool;     // the owner has not sent an update since it was given the body
 };
 
@@ -40,7 +40,7 @@ const TAKEOVER_SLACK: number = 50;
 type Rate = { tokens: number; at: number };
 
 /** A positioned client: where it is (for interest and hand-overs). */
-export type Near = { id: i64; tile: Tile; x: number; z: number };
+export type Near = { id: i64; tile: TileCoord; x: number; z: number };
 
 /** Where a body at rest lies (`Bodies.resting`). */
 export type Resting = { x: number; z: number };
@@ -52,8 +52,8 @@ export type ClaimResult = { granted: bool; owner: i64; error: string };
 export type BodyBatch = { client: i64; list: BodyOut[] };
 
 /** The spawn tile of a body id (tile 7 + 7 bits, index 10 bits). */
-export function idTile(id: i64): Tile {
-  return { tx: ((id >> 17) & 127) - 64, ty: ((id >> 10) & 127) - 64 };
+export function idTile(id: i64): TileCoord {
+  return { tx: (((id >> 17) & 127) - 64) as number, ty: (((id >> 10) & 127) - 64) as number };
 }
 
 function emptyBody(id: i64): Body {
@@ -122,7 +122,7 @@ export class Bodies {
    * `client` (standing on tile `at`) touched body `id` and wants to own it. Granted when nobody
    * owns it, the owner has held it HOLD_MS, or the owner has been silent SILENT_MS.
    */
-  claim(client: i64, id: i64, now: number, at: Tile): ClaimResult {
+  claim(client: i64, id: i64, now: number, at: TileCoord): ClaimResult {
     if (id < 0 || id >= 16777216) {
       return { granted: false, owner: 0, error: "bad body id" };
     }
@@ -186,7 +186,7 @@ export class Bodies {
     r.state = b;
     r.hasState = true;
     r.lastUpdate = now;
-    r.tile = tileOf(b.x, b.z);
+    r.tile = tileOfWorld(b.x, b.z);
     r.ver += 1;
     return "";
   }

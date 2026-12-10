@@ -1,118 +1,64 @@
-// Wire protocol: one JSON object per WebSocket text message.
-// Mirror of packages/protocol/src/messages.ts: keep both in step.
+// Wire protocol: one JSON object per WebSocket text message. The messages are defined once, in
+// packages/protocol/src/messages.ts (and bodies.ts, cars.ts, bikes.ts), which this server compiles
+// like the client does; this file only decodes them.
+//
+// Ids are `number` on the wire (TypeScript has no other) and i64 inside the server: World and what
+// it holds convert at their edge. decodeClient lets only whole numbers through.
+import type { ClientMessage, ServerMessage } from "../../packages/protocol/src/messages";
 
-export const PROTOCOL_VERSION: i64 = 2;
-export const TICK_HZ: i64 = 15;
-
-/** What a client reports about the entity it controls (kind: player | vehicle | npc). */
-export type EntityState = {
-  kind: string;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  anim: string;
-  talk?: bool; // voice chat: speaking right now (sent only while true)
-};
-
-/** Where an entity is, 15 times a second. Who it is comes once, in a Peer. */
-export type Entity = {
-  id: i64;
-  kind: string;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  anim: string;
-  talk?: bool; // omitted unless true
-};
-
-/**
- * Who an entity is: sent with the first snapshot that shows it to a client, and again when it
- * changes (a new look). `pid`: the player's public id (stable across visits; "" in dev mode),
- * `name`: unique among the players online, `guest`: not signed in.
- */
-export type Peer = {
-  id: i64;
-  pid: string;
-  name: string;
-  guest: bool;
-  look: string;
-};
-
-/** Longest look code accepted (the figure's CharacterLook as a short code, see the client). */
-export const MAX_LOOK: usize = 16;
-
-/** A game of kurragömma (hideseek.velt), as every client sees it. `left`: ms until the phase ends (0 in the lobby). */
-export type GameInfo = {
-  id: i64;
-  host: i64;
-  hostName: string;
-  phase: string;     // "lobby" | "counting" | "seeking" | "over"
-  players: i64[];
-  seeker: i64;       // -1 in the lobby
-  found: i64[];
-  left: number;
-  winner: string;    // "" | "seeker" | "hiders"
-};
-
-/** A chat between players standing together (chat.velt): who is in it. */
-export type ChatInfo = { id: i64; members: i64[] };
-
-/** One player on the town map (rounded to a metre), sent only to clients with the map open. */
-export type RosterPlayer = {
-  id: i64;
-  pid: string; // public id (as in Peer; "" in dev mode)
-  name: string;
-  look: string;
-  x: number;
-  z: number;
-};
-
-export type ClientMessage =
-  | { type: "hello"; version: i64; token?: string; name?: string; look?: string } // token from POST /api/join; name only in dev mode
-  | { type: "look"; token?: string; look?: string } // a fresh join token after a profile change; look alone only in dev mode
-  | { type: "state"; state: EntityState }
-  | { type: "teleport"; state: EntityState }
-  | { type: "game"; action: string; game?: i64; target?: i64 } // create | join | start | found | leave
-  | { type: "claim"; id: i64 }
-  | { type: "bodies"; list: Body[] }
-  | { type: "release"; list: Body[] }
-  | { type: "signal"; to: i64; data: string }
-  | { type: "map"; open: bool }
-  | { type: "chat"; action: string; chat?: i64; text?: string } // start | join | leave | say
-  | { type: "bike"; action: string; bike: i64; slot: i64; x: number; y: number; z: number; yaw: number } // take | leave (bikes.velt)
-  | { type: "bye" };
-
-export type ServerMessage =
-  | { type: "welcome"; id: i64; tickHz: i64; roads: number; pid: string; name: string }
-  | { type: "snapshot"; t: number; entities: Entity[]; games: GameInfo[]; peers?: Peer[] }
-  | { type: "bodies"; list: BodyOut[] }
-  | { type: "own"; id: i64; owner: i64 }
-  | { type: "deny"; id: i64; owner: i64 }
-  | { type: "cars"; t: number; c: number[]; gone: number[] }
-  | { type: "signal"; from: i64; data: string }
-  | { type: "roster"; players: RosterPlayer[]; hidden: bool }
-  | { type: "chats"; list: ChatInfo[] }
-  | { type: "chat"; chat: i64; from: i64; text: string }
-  | { type: "bikes"; list: Bike[] }
-  | { type: "error"; message: string; code?: string }; // code "auth": the join token was refused, fetch a new one; "replaced": the same player joined again elsewhere; "chat": why a chat message was refused
+export { PROTOCOL_VERSION, TICK_HZ } from "../../packages/protocol/src/messages";
+export type { ClientMessage, ServerMessage, EntityKind, EntityState, Entity, Peer, GameInfo, GamePhase, GameWinner, GameAction, ChatInfo, ChatAction, RosterPlayer } from "../../packages/protocol/src/messages";
+export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
+export type { Bike } from "../../packages/protocol/src/bikes";
+// the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
+export type { TrainCall, TrainBoard, TrainKind } from "../../packages/protocol/src/trains";
+export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
+export type { BusVehicle, BusUpdate, BusLive } from "../../packages/protocol/src/buses";
+export type { TownEvent, EventBoard } from "../../packages/protocol/src/events";
 
 /** A message that is not valid JSON or not part of the protocol. */
 export class ProtocolError extends Error {}
 
-export function decodeClient(text: string): ClientMessage {
+/** Refuses an id (or the like) that is not a whole number. */
+function whole(v: number, field: string) {
+  if (!(Math.floor(v) == v && v > -9e15 && v < 9e15)) {
+    throw new ProtocolError(`expected a whole number at $.${field}`);
+  }
+}
+
+function parseClient(text: string): ClientMessage {
   try {
     return JSON.parse<ClientMessage>(text);
   } catch (e) {
     throw new ProtocolError(e.message.clone());
   }
+}
+
+export function decodeClient(text: string): ClientMessage {
+  const m = parseClient(text);
+  switch (m.type) {
+    case "hello":
+      whole(m.version, "version");
+      break;
+    case "game":
+      whole(m.game ?? 0, "game");
+      whole(m.target ?? 0, "target");
+      break;
+    case "claim":
+      whole(m.id, "id");
+      break;
+    case "signal":
+      whole(m.to, "to");
+      break;
+    case "chat":
+      whole(m.chat ?? 0, "chat");
+      break;
+    case "bike":
+      whole(m.bike, "bike");
+      whole(m.slot, "slot");
+      break;
+  }
+  return m;
 }
 
 export function decodeServer(text: string): ServerMessage {
@@ -122,22 +68,3 @@ export function decodeServer(text: string): ServerMessage {
     throw new ProtocolError(e.message.clone());
   }
 }
-
-// Loose physics bodies: flat records, compiled straight from the client's codec (bodies.velt).
-import type { Body, BodyOut } from "../../packages/protocol/src/bodies";
-export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
-
-// Bicycles (bikes.velt), compiled from the TypeScript protocol package.
-import type { Bike } from "../../packages/protocol/src/bikes";
-export type { Bike } from "../../packages/protocol/src/bikes";
-
-// Train timetable (GET /trains): the types are compiled straight from the TypeScript protocol
-// package, so there is nothing to mirror by hand.
-export type { TrainCall, TrainBoard, TrainKind } from "../../packages/protocol/src/trains";
-
-// Aircraft (GET /planes), compiled from the TypeScript protocol package like the trains.
-export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
-// Buses (GET /buses): live positions and delays, types from the TypeScript protocol package.
-export type { BusVehicle, BusUpdate, BusLive } from "../../packages/protocol/src/buses";
-// Events (GET /events) for the billboard on Stortorget, types from the TypeScript protocol package.
-export type { TownEvent, EventBoard } from "../../packages/protocol/src/events";

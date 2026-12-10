@@ -4,13 +4,14 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, MAX_LOOK, GameInfo, BodyOut, RosterPlayer, ChatInfo } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { Chats } from "./chat";
 import { Bikes, Bike } from "./bikes";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
-import { Tile, tileOf, tileDistance } from "./grid";
+import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
+import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
@@ -18,15 +19,13 @@ import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
 /** How big a loose prop is to cars (m): they keep clear of it by this much more. */
 const PROP_RADIUS: number = 0.4;
 
-const MAX_NAME: usize = 20;
 /** A player may change their look (or name) once in this many ms. */
 export const LOOK_EVERY: number = 5000;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
-export const INTEREST: i64 = 1;
+export const INTEREST: number = 1;
 
-// Voice signaling (WebRTC offer/answer/ICE, relayed verbatim to one player): size cap and a
-// token bucket per sender. A full mesh of 8 peers trickles ~200 messages when it forms.
-export const MAX_SIGNAL: usize = 16384;
+// Voice signaling (WebRTC offer/answer/ICE, relayed verbatim to one player): a token bucket per
+// sender. A full mesh of 8 peers trickles ~200 messages when it forms.
 const SIGNAL_BURST: number = 200;
 const SIGNAL_RATE: number = 50; // tokens per second
 
@@ -44,7 +43,7 @@ type Member = {
   at: number; // ms timestamp of the last accepted state
   lastTeleport: number;
   lastLook: number; // ms (performance.now) of the last accepted look change
-  tile: Tile;
+  tile: TileCoord;
   signalTokens: number;
   signalAt: number;
   mapOpen: bool; // the town map is open: send the roster
@@ -131,7 +130,7 @@ export class World {
   traffic: Traffic | null = null;
 
   /** Where client `id` is (its tile), or null before its first state. */
-  tileOf(id: i64): Tile | null {
+  tileOf(id: i64): TileCoord | null {
     const m = this.members.get(id);
     return m == null || !m.hasState ? null : m.tile;
   }
@@ -219,8 +218,8 @@ export class World {
    */
   join(id: i64, who: Who, socket: WebSocket): Joined {
     const clean = who.name.trim();
-    if (clean === "" || clean.length > MAX_NAME) {
-      return { error: `name must be 1-${MAX_NAME} characters`, name: "", replaced: null, replacedId: -1 };
+    if (clean === "" || clean.length > NAME_MAX) {
+      return { error: `name must be 1-${NAME_MAX} characters`, name: "", replaced: null, replacedId: -1 };
     }
     if (this.members.has(id)) {
       return { error: "already joined", name: "", replaced: null, replacedId: -1 };
@@ -265,7 +264,7 @@ export class World {
   }
 
   /** `name`, or with the lowest number from 2 up that makes it unique among the players online
-   *  (case ignored), shortened to fit MAX_NAME. */
+   *  (case ignored), shortened to fit NAME_MAX. */
   freeName(name: string): string {
     if (!this.nameTaken(name)) {
       return name;
@@ -274,8 +273,8 @@ export class World {
     while (true) {
       const tail = ` ${n}`;
       let base = name;
-      if (base.length + tail.length > MAX_NAME) {
-        base = base.slice(0, (MAX_NAME - tail.length) as i64).trim();
+      if (base.length + tail.length > NAME_MAX) {
+        base = base.slice(0, (NAME_MAX - tail.length) as i64).trim();
       }
       const candidate = `${base}${tail}`;
       if (!this.nameTaken(candidate)) {
@@ -358,7 +357,7 @@ export class World {
     let changed = clean != m.look;
     m.look = clean;
     const wanted = who.name.trim();
-    if (wanted != "" && wanted.length <= MAX_NAME && wanted != m.asked) {
+    if (wanted != "" && wanted.length <= NAME_MAX && wanted != m.asked) {
       // a new name: unique among the others online (this player's own old name doesn't count)
       m.name = "";
       m.name = this.freeName(wanted);
@@ -395,7 +394,7 @@ export class World {
       if (this.hideseek.playing(id)) {
         return "inga hopp under kurragömma";
       }
-      if (now - m.lastTeleport < 1000) {
+      if (now - m.lastTeleport < JUMP_EVERY) {
         return "teleporting too often";
       }
       m.lastTeleport = now;
@@ -413,7 +412,7 @@ export class World {
     m.state = s;
     m.hasState = true;
     m.at = now;
-    m.tile = tileOf(s.x, s.z);
+    m.tile = tileOfWorld(s.x, s.z);
     return null;
   }
 
@@ -525,8 +524,8 @@ export class World {
       for (const c of all) {
         let near = false;
         for (const oid of c.members) {
-          const o = this.members.get(oid);
-          near = near || oid == id || (o != null && m.hasState && o.hasState && tileDistance(m.tile, o.tile) <= INTEREST);
+          const o = this.members.get(oid as i64);
+          near = near || oid as i64 == id || (o != null && m.hasState && o.hasState && tileDistance(m.tile, o.tile) <= INTEREST);
         }
         if (near) {
           seen.push({ id: c.id, members: c.members.clone() });
@@ -653,7 +652,7 @@ export class World {
     const everyone: RosterPlayer[] = [];
     for (const [oid, o] of this.members) {
       if (o.hasState && !this.hideseek.playing(oid)) {
-        everyone.push({ id: oid, pid: o.pid.clone(), name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z) });
+        everyone.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z) });
       }
     }
     for (const id of due) {
@@ -665,7 +664,7 @@ export class World {
       if (this.hideseek.playing(id)) {
         const self: RosterPlayer[] = [];
         if (m.hasState) {
-          self.push({ id, pid: m.pid.clone(), name: m.name.clone(), look: m.look.clone(), x: Math.round(m.state.x), z: Math.round(m.state.z) });
+          self.push({ id: id as number, pid: m.pid.clone(), name: m.name.clone(), look: m.look.clone(), x: Math.round(m.state.x), z: Math.round(m.state.z) });
         }
         out.push({ socket: m.socket, players: self, hidden: true });
       } else {
@@ -692,7 +691,7 @@ export class World {
         if (tileDistance(m.tile, o.tile) <= INTEREST) {
           const s = o.state;
           seen.push({
-            id: oid, kind: s.kind.clone(),
+            id: oid as number, kind: s.kind.clone(),
             x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
           });
         } else if (chat < 0 || this.chats.chatOf(oid) != chat) {
@@ -702,7 +701,7 @@ export class World {
         // who it is: once, and again after a change
         if ((m.known.get(oid) ?? 0) != o.rev) {
           m.known.set(oid, o.rev);
-          peers.push({ id: oid, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
+          peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
         }
       }
       out.push({ socket: m.socket, entities: seen, peers });

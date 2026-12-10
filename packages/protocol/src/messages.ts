@@ -1,7 +1,9 @@
 // Wire protocol: one JSON object per WebSocket text message.
 // Entity-based so players, player-driven vehicles and server NPCs (traffic) share one path.
 //
-// Mirrored in server/src/protocol.velt: keep both in step.
+// The only definition of the messages: the Velt server compiles this file too
+// (server/src/protocol.velt), so keep it to types and constants Velt understands. Ids are whole
+// numbers; the server refuses others.
 
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
 import type { CarsMsg } from './cars.ts';
@@ -35,16 +37,15 @@ export type Entity = EntityState & { id: number };
  */
 export type Peer = { id: number; pid: string; name: string; guest: boolean; look: string };
 
-/** Longest look code the server accepts. */
-export const MAX_LOOK = 16;
-
 /** A game of kurragömma (server/src/hideseek.velt). `left`: ms until the phase ends (0 in the lobby). */
 export type GameInfo = {
   id: number; host: number; hostName: string;
-  phase: 'lobby' | 'counting' | 'seeking' | 'over';
-  players: number[]; seeker: number; found: number[];
-  left: number; winner: '' | 'seeker' | 'hiders';
+  phase: GamePhase;
+  players: number[]; seeker: number; found: number[]; // seeker: -1 in the lobby
+  left: number; winner: GameWinner;
 };
+export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'over';
+export type GameWinner = '' | 'seeker' | 'hiders';
 export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave';
 
 export type ClientMessage =

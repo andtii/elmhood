@@ -2,8 +2,7 @@
 // string of a 'signal' message (messages.ts) and never looks inside, so only clients decode them,
 // and a client must treat every field as untrusted.
 
-/** Largest `data` the server relays (server/src/world.velt MAX_SIGNAL). */
-export const MAX_SIGNAL = 16384;
+import { MAX_SIGNAL } from './limits.ts';
 
 export type IceCandidate = { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null };
 

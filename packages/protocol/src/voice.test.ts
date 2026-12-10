@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeSignal, encodeSignal, MAX_SIGNAL, type VoiceSignal } from './voice.ts';
+import { decodeSignal, encodeSignal, type VoiceSignal } from './voice.ts';
+import { MAX_SIGNAL } from './limits.ts';
 
 test('every signal kind round-trips', () => {
   const all: VoiceSignal[] = [

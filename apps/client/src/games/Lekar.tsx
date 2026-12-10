@@ -2,17 +2,13 @@
 // game, kurragömma: make a game (your figure starts to glow), others walk up and join, you start
 // it. One random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
 import { component } from 'sigx';
-import type { GameInfo } from '@elmhood/protocol';
+import { HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { play, myGame, secondsLeft, endsAt, counting } from './state.ts';
-
-const FIND = 2.5;   // metres: the seeker finds someone by walking up to them
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import './lekar.css';
-
-const JOIN_NEAR = 8; // metres from a waiting host to offer "Gå med"
 
 export const nameOf = (id: number) => (id === play.myId ? hud.name || 'du' : remotes.get(id)?.name ?? '…');
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -24,10 +20,10 @@ function whereIs(id: number) {
     return e ? { x: e.x, z: e.z } : null;
 }
 
-/** The nearest waiting game whose host is within JOIN_NEAR metres. */
+/** The nearest waiting game whose host is within HIDE_JOIN_NEAR metres. */
 export function joinable(): GameInfo | null {
     if (myGame()) return null;
-    let best: GameInfo | null = null, bd = JOIN_NEAR;
+    let best: GameInfo | null = null, bd: number = HIDE_JOIN_NEAR;
     for (const g of play.games) {
         if (g.phase !== 'lobby') continue;
         const p = whereIs(g.host);
@@ -105,7 +101,7 @@ export const Lekar = component((ctx) => {
         for (const id of g.players) {
             if (id === play.myId || g.found.includes(id) || now - (reported.get(id) ?? -1e9) < 1000) continue;
             const p = whereIs(id);
-            if (p && Math.hypot(p.x - me.position.x, p.z - me.position.z) <= FIND) { reported.set(id, now); sendGame('found', g.id, id); }
+            if (p && Math.hypot(p.x - me.position.x, p.z - me.position.z) <= HIDE_FIND_NEAR) { reported.set(id, now); sendGame('found', g.id, id); }
         }
     }, 250);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey); clearInterval(timer); document.body.classList.remove('lk-blind'); });
