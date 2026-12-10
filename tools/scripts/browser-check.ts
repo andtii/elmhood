@@ -182,7 +182,7 @@ type Probe = {
     events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
     radio(): { station: string; blocked: boolean; loaded: boolean; src: string | null; at: number | null; started: boolean; pos: number | null; t: number };
     tune(id: string): void;
-    places(t?: { day: number; min: number } | null): { time: { day: number; min: number }; near: { id: string; name: string; open: boolean }[] };
+    places(t?: { day: number; min: number } | null): { time: { day: number; min: number }; near: { id: string; name: string; open: boolean }[]; tag: string };
     ambience(): { running: boolean; volume: number; target: number; layers: string[]; shots: number };
     folk(t?: number): [string, number, number][];
     folkDrawn(): [string, number, number][];
@@ -824,9 +824,12 @@ async function checkPlaces(a: P) {
             return s.time.day === r.time.day && s.near.find((p) => p.name === name);
         });
         const noon = await at(2, 12), night = await at(2, 23), sunday = await at(6, 12);
+        await at(2, 12);
+        // looking at its door: its tag says until when
+        const tag = await until('the tag over it', 20000, async () => { const t = (await probe(a, (e) => e.places())).tag; return t.startsWith(`${name}:`) && t; });
         const n = (await probe(a, (e) => e.places(null))).near.length;
-        report('places', noon.open && !night.open && !sunday.open,
-            `${n} shop fronts drawn near ${name}: it is ${[noon, night, sunday].map((p) => (p.open ? 'open' : 'closed')).join(' / ')} on Wednesday at noon / at 23 / on Sunday at noon (must be open / closed / closed)`);
+        report('places', noon.open && !night.open && !sunday.open && tag === `${name}: Öppet till 18`,
+            `${n} shop fronts drawn near ${name}: it is ${[noon, night, sunday].map((p) => (p.open ? 'open' : 'closed')).join(' / ')} on Wednesday at noon / at 23 / on Sunday at noon (must be open / closed / closed); looking at its door: "${tag}"`);
     } catch (e) {
         report('places', false, (e as Error).message);
     }

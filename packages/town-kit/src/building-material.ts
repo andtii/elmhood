@@ -3,6 +3,7 @@
 // (see massing.ts addWalls, facade.ts FacadeStyle). One material, one draw call per tile.
 // Vertices without facade data (style 0: roofs, soffits) keep plain vertex colour.
 import { BackSide, Color, MeshStandardMaterial, type MeshStandardMaterialParameters } from 'three';
+import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 facadeA;
@@ -53,6 +54,7 @@ void fRoom(float n, vec2 gp, float shade) {
   fLit = shade * (0.5 + 0.5 * smoothstep(0.0, 0.9, gp.y)) * (0.45 + 0.55 * fH1(n * 91.9)) * smoothstep(0.0, 0.02, fShare - h);
 }
 
+${SHOPS_GLSL}
 // Signed distance to a window/door outline: x centred, y up; r = (halfWidth, y0, y1); arch: round top.
 float fSdf(vec2 p, vec3 r, float arch) {
   if (arch > 0.5 && p.y > r.z - r.x) return length(vec2(p.x, p.y - (r.z - r.x))) - r.x;
@@ -337,7 +339,8 @@ if (fRough >= 0.0) roughnessFactor = fRough;
 
 const FRAG_REFLECT = /* glsl */ `
 #include <emissivemap_fragment>
-// places: shop fronts (set fLit, fLitCol for ground-floor glass at vFW)
+// places: shop fronts (shop-light.ts)
+if (fGlass > 0.0 && uNight > 0.01) fShops();
 totalEmissiveRadiance += fLit * uNight * 1.5 * fLitCol;
 if (fGlass > 0.0) {
   vec3 fVd = normalize(vViewPosition);
@@ -357,6 +360,7 @@ export const buildingUniforms = {
   uNight: { value: 0 },
   /** 0..1: the share of homes' windows that are lit (Älmhult's hour) */
   uLitShare: { value: 0 },
+  ...shopUniforms,
 };
 
 export type BuildingMaterialOptions = MeshStandardMaterialParameters & {
@@ -394,6 +398,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-4';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-5';
   return mat;
 }
