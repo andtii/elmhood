@@ -25,6 +25,10 @@ export const FacadeStyle = {
   Boards: 9,
   /** hand-modelled window pane: facadeA.xy = 0..1 across the pane, facadeB.w = seed */
   Glass: 10,
+  /** hand-modelled brick wall (Wall.brick): courses in the wall's colour, mortar between */
+  Brick: 14,
+  /** hand-modelled wall of cladding panels (Wall.panels): edgeLen and doorU are a panel's size */
+  Panels: 15,
 } as const;
 export type FacadeStyle = (typeof FacadeStyle)[keyof typeof FacadeStyle];
 

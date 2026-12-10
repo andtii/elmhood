@@ -53,6 +53,21 @@ describe('town-kit parts', () => {
     };
     for (const [name, fn] of Object.entries(parts)) it(name, () => sound(fn));
 
+    it('brick and panels keep to their own height, and stay whole round a window', () => {
+        for (const kind of ['brick', 'panels'] as const) {
+            const m = new MeshBuilder(), { wall } = wallMaker(m, f), w = wall(-5, 3, 0, 1, 10);
+            w[kind](0, 10, 0, 3, c);
+            w.holes.push([4, 5, 1, 2], [4, 5, 4, 5]);
+            w.done();
+            let area = 0;
+            for (let i = 0; i < m.pos.length; i += 9) {
+                const p = m.pos.slice(i, i + 9), u = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], v = [p[6] - p[0], p[7] - p[1], p[8] - p[2]];
+                area += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+            }
+            expect(area).toBeCloseTo(29, 3);
+        }
+    });
+
     it('a plinth keeps to its own height under a row of upper windows', () => {
         const m = new MeshBuilder(), { wall } = wallMaker(m, f), w = wall(-5, 3, 0, 1, 10);
         w.plain(0, 10, -0.5, 0.5, c);

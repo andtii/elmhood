@@ -55,6 +55,24 @@ void fRoom(float n, vec2 gp, float shade) {
 }
 
 ${SHOPS_GLSL}
+// Bricks (0.25 x 0.077 m with the joints) at (u, v) on a wall of this colour: fades to their mean far away.
+vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed) {
+  float row = floor(v / 0.077);
+  float bx = u / 0.25 + 0.5 * mod(row, 2.0);
+  float bf = 1.0 - smoothstep(0.006, 0.02, max(fw.x, fw.y));
+  float mortar = max(1.0 - fBox(fract(v / 0.077), 0.14, 1.0, fw.y / 0.077), 1.0 - fBox(fract(bx), 0.05, 1.0, fw.x / 0.25));
+  vec3 col = wall * (1.0 + (fH2(vec2(floor(bx), row) + seed) - 0.5) * 0.25 * bf);
+  col = mix(col, vec3(0.32, 0.31, 0.29), mortar * bf * 0.85);
+  return mix(col, wall * 1.05 + 0.02, (1.0 - bf) * 0.25); // far: average of brick + mortar
+}
+// Cladding panels, pw x ph metres, with open joints between them.
+vec3 fPanels(vec3 wall, float u, float v, float pw, float ph, vec2 fw, float seed) {
+  vec2 q = vec2(u / pw, v / ph), w = fw / vec2(pw, ph), hw = 0.006 / vec2(pw, ph);
+  vec2 t = abs(fract(q) - 0.5);
+  vec2 l = clamp((t - (0.5 - hw)) / w + 0.5, 0.0, 1.0) * min(vec2(1.0), 2.0 * hw / w + 0.35);
+  vec3 col = wall * (1.0 + (fH2(floor(q) + seed) - 0.5) * 0.07);
+  return col * (1.0 - 0.6 * max(l.x, l.y) * (1.0 - smoothstep(0.02, 0.12, max(fw.x, fw.y))));
+}
 // Signed distance to a window/door outline: x centred, y up; r = (halfWidth, y0, y1); arch: round top.
 float fSdf(vec2 p, vec3 r, float arch) {
   if (arch > 0.5 && p.y > r.z - r.x) return length(vec2(p.x, p.y - (r.z - r.x))) - r.x;
@@ -138,13 +156,15 @@ float fRough = -1.0;
     vec3 wall = diffuseColor.rgb;
     vec3 col = wall;
     bool wood = fStyle == 1.0 || fStyle == 7.0 || fStyle == 8.0 || fStyle == 9.0;
-    bool boardsOnly = fStyle == 9.0;
+    bool boardsOnly = fStyle == 9.0 || fStyle > 13.5; // hand-made walls
     bool metal = fStyle == 4.0;
     vec3 trim = vec3(0.80, 0.78, 0.72);
     float luma = dot(wall, vec3(0.3, 0.59, 0.11));
 
     // ---- cladding
-    if (wood) {
+    if (fStyle == 14.0) col = fBricks(wall, u, v, fw, seed);
+    else if (fStyle == 15.0) col = fPanels(wall, u, v, Lw, max(doorU, 0.1), fw, seed);
+    else if (wood) {
       // board-and-batten (lockpanel): wide boards with a narrow lit batten and its shadow
       float bw = 0.22;
       float t = mod(u, bw);
@@ -162,13 +182,7 @@ float fRough = -1.0;
     } else {
       bool brick = wall.r > 1.6 * wall.g && wall.r > 0.12;
       if (brick && !gable) {
-        float row = floor(v / 0.077);
-        float bx = u / 0.25 + 0.5 * mod(row, 2.0);
-        float bf = 1.0 - smoothstep(0.006, 0.02, px);
-        float mortar = max(1.0 - fBox(fract(v / 0.077), 0.14, 1.0, fw.y / 0.077), 1.0 - fBox(fract(bx), 0.05, 1.0, fw.x / 0.25));
-        col *= 1.0 + (fH2(vec2(floor(bx), row) + seed) - 0.5) * 0.25 * bf;
-        col = mix(col, vec3(0.32, 0.31, 0.29), mortar * bf * 0.85);
-        col = mix(col, wall * 1.05 + 0.02, (1.0 - bf) * 0.25); // far: average of brick + mortar
+        col = fBricks(wall, u, v, fw, seed);
       } else {
         col *= 0.94 + 0.12 * fNoise(vec2(u, v) * 1.1) + 0.04 * (fNoise(vec2(u, v) * 9.0) - 0.5) * fine;
       }
@@ -398,6 +412,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-5';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-6';
   return mat;
 }
