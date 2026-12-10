@@ -137,7 +137,7 @@
  "hej.morgon.0d66e3": {
   "hash": "0ee801e6a6d5",
   "chars": 23,
-  "dur": 1.032
+  "dur": 1.224
  },
  "hej.morgon.31714e": {
   "hash": "ba847601acb2",
@@ -197,7 +197,7 @@
  "hund.b19d7b": {
   "hash": "a31d8ad5f987",
   "chars": 11,
-  "dur": 1.44
+  "dur": 0.888
  },
  "hund.b63c5d": {
   "hash": "6775c48fa703",
@@ -507,7 +507,7 @@
  "vader.dimma.08fff4": {
   "hash": "fa40f79a8b94",
   "chars": 16,
-  "dur": 0.792
+  "dur": 0.912
  },
  "vader.dimma.6a8108": {
   "hash": "a23a29e103c4",
@@ -597,6 +597,6 @@
  "vader.varmt.8556ff": {
   "hash": "c4b9bfdf438c",
   "chars": 18,
-  "dur": 0.888
+  "dur": 0.984
  }
 }

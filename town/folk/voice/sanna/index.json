@@ -32,7 +32,7 @@
  "barnvagn.fbbada": {
   "hash": "c3aa59d3ed0e",
   "chars": 17,
-  "dur": 1.872
+  "dur": 1.608
  },
  "butik.ef3265": {
   "hash": "df4913b1b486",
@@ -42,7 +42,7 @@
  "butik.f16e2c": {
   "hash": "79978b37cb8b",
   "chars": 22,
-  "dur": 1.776
+  "dur": 1.536
  },
  "butik.fd31c2": {
   "hash": "555e8558759d",
@@ -87,7 +87,7 @@
  "hej.38bd61": {
   "hash": "2dd69e75077a",
   "chars": 8,
-  "dur": 0.744
+  "dur": 0.672
  },
  "hej.b2c7ae": {
   "hash": "e6677e0bf8f8",
@@ -157,12 +157,12 @@
  "hejda.4bd1c9": {
   "hash": "2e0125502f56",
   "chars": 12,
-  "dur": 0.888
+  "dur": 0.912
  },
  "hejda.85814b": {
   "hash": "558a8f58baa5",
   "chars": 11,
-  "dur": 0.6
+  "dur": 0.648
  },
  "hund.525ef4": {
   "hash": "65a301f10456",
@@ -277,7 +277,7 @@
  "prat.3bbed8": {
   "hash": "9d14b0980c8a",
   "chars": 20,
-  "dur": 0.984
+  "dur": 1.128
  },
  "prat.63153a": {
   "hash": "5a15005a34af",
@@ -287,7 +287,7 @@
  "prat.656668": {
   "hash": "848f319a54ca",
   "chars": 14,
-  "dur": 0.888
+  "dur": 0.96
  },
  "prat.71074c": {
   "hash": "5c79191d6129",
@@ -417,7 +417,7 @@
  "svar.8bf55b": {
   "hash": "de4d69e092c4",
   "chars": 17,
-  "dur": 0.912
+  "dur": 1.032
  },
  "tag.a623dc": {
   "hash": "ee0a093ca006",
@@ -572,7 +572,7 @@
  "vader.varmt.13dd72": {
   "hash": "3d6c7b08dc8e",
   "chars": 17,
-  "dur": 1.656
+  "dur": 2.28
  },
  "vader.varmt.de56e1": {
   "hash": "6d507ab2af34",

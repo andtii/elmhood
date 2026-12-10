@@ -673,6 +673,7 @@ Design and stages: `docs/design/townsfolk.md`.
 - A `MeshBuilder`'s triangles go out wide ones first, so `lod.ts` can leave out what is narrower than a pixel (a sill across the square) by drawing fewer of them; nothing is needed in a tile for it. A hand-made mesh made any other way is drawn whole at any distance: use `MeshBuilder`. `geometry()` empties its builder: call it once, and `trimesh()` before it.
 - **No long tasks when a tile loads.** What takes more than a few ms goes in `tileWork.ts` (it runs in a worker: numbers in and out, nothing that needs `document`, no materials, imports included) or is a step of its own in `assembleTile` (`tileMeshes.ts`). `inSlots([...])` runs steps over several frames, about a quarter of a frame's time each; while the player has no ground to stand on yet, longer.
 - What repeats (sleepers, animals, people) is instanced, has a coarse version for far off, and throws no shadow there. An instanced mesh that covers the whole town (`frustumCulled = false`) must leave out what the camera doesn't see itself.
+
 ## 30. Townsfolk voices (core area `townsfolk-sound`)
 
 Content workflow: `town/folk/README.md`.

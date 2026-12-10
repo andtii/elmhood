@@ -167,7 +167,7 @@
  "hund.a569db": {
   "hash": "3db9ca1ba549",
   "chars": 13,
-  "dur": 1.2
+  "dur": 1.176
  },
  "hund.b19d7b": {
   "hash": "b91e44e1dda7",
@@ -187,7 +187,7 @@
  "hund.folk.ac965b": {
   "hash": "15602f3fb346",
   "chars": 18,
-  "dur": 0.624
+  "dur": 0.552
  },
  "hund.folk.ba9d49": {
   "hash": "40aab2013bc7",
@@ -302,7 +302,7 @@
  "prat.656668": {
   "hash": "0cc482716cdd",
   "chars": 14,
-  "dur": 0.864
+  "dur": 0.888
  },
  "prat.ba1042": {
   "hash": "1b2c177b71d2",
@@ -372,7 +372,7 @@
  "skylt.ed98f7": {
   "hash": "307ad5fdbbcd",
   "chars": 24,
-  "dur": 1.176
+  "dur": 1.032
  },
  "skylt.faac71": {
   "hash": "928d71a11c8a",
@@ -532,7 +532,7 @@
  "vader.regn.0997fd": {
   "hash": "4a6e27d7e3f0",
   "chars": 16,
-  "dur": 1.56
+  "dur": 1.464
  },
  "vader.regn.a2f4be": {
   "hash": "c92ea0cc1f70",

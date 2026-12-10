@@ -32,7 +32,7 @@
  "barnvagn.fbbada": {
   "hash": "9862663c809e",
   "chars": 17,
-  "dur": 1.464
+  "dur": 1.416
  },
  "butik.3683ab": {
   "hash": "cee3d5b2f997",
@@ -57,7 +57,7 @@
  "cykel.0c409b": {
   "hash": "7c5909eb30cf",
   "chars": 8,
-  "dur": 0.624
+  "dur": 0.576
  },
  "evenemang.b23e70": {
   "hash": "8c97f26f3da9",
@@ -122,7 +122,7 @@
  "hej.morgon.51d1d1": {
   "hash": "eff955788c5e",
   "chars": 23,
-  "dur": 2.64
+  "dur": 3.144
  },
  "hej.morgon.55ccd8": {
   "hash": "15ee815a4adb",
@@ -182,7 +182,7 @@
  "hund.b63c5d": {
   "hash": "26d41c000671",
   "chars": 14,
-  "dur": 0.696
+  "dur": 0.792
  },
  "hund.folk.372418": {
   "hash": "dd62411537e5",
@@ -332,7 +332,7 @@
  "prat.svar.a87a4e": {
   "hash": "38146f191d5a",
   "chars": 14,
-  "dur": 0.888
+  "dur": 1.224
  },
  "prat.svar.b38c11": {
   "hash": "ff5ded469904",
@@ -482,7 +482,7 @@
  "telefon.e2b286": {
   "hash": "a60bc604d398",
   "chars": 18,
-  "dur": 1.344
+  "dur": 1.584
  },
  "trafik.4edd8d": {
   "hash": "a96887f86880",
@@ -527,7 +527,7 @@
  "vader.dimma.ff8cff": {
   "hash": "ab0caf98e5f1",
   "chars": 13,
-  "dur": 0.912
+  "dur": 1.008
  },
  "vader.gratt.67a153": {
   "hash": "ae8b3188d061",

@@ -132,7 +132,6 @@ export const FolkSounds = component((ctx) => {
 
         // the commuters, with their speed from where they were
         const near: Who[] = [];
-        const still: Who[] = [];
         let platform = 0;
         if (cf) for (let i = 0; i < cf.n; i++) {
             const it: FeedItem = cf.items[i]!;
@@ -145,10 +144,8 @@ export const FolkSounds = component((ctx) => {
             if (w.d < 22) platform++;
             // a few pull suitcases
             if (c.speed > 0.6 && w.d < 14 && hash(it.key) % 3 === 0) out.loop(`case:${it.key}`, loopOf(folk.manifest, 'resvaska', hash(it.key))!, 0.35 * carry(w.d, 14), pan(w.x, w.z), 9000);
-            if (c.speed < 0.2) {
-                still.push(w);
-                if (w.d < 14 && chance(0.0025)) say(w, chance(0.5) ? 'tag' : 'telefon', now);
-            }
+            // waiting for the train
+            if (c.speed < 0.2 && w.d < 14 && chance(0.0025)) say(w, chance(0.5) ? 'tag' : 'telefon', now);
             const b = w.d < 1.2 ? bump(w.d, speed, TOUCH) : null;
             if (b && cool.take(`bump:${w.key}`, now, 4000)) say(w, b, now);
         }

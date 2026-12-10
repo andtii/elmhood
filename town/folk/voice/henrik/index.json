@@ -12,7 +12,7 @@
  "barn.a08c0b": {
   "hash": "2f49cd577011",
   "chars": 19,
-  "dur": 1.008
+  "dur": 0.936
  },
  "barnvagn.6f4576": {
   "hash": "d872c5e82c8d",
@@ -172,7 +172,7 @@
  "hejda.73c4e0": {
   "hash": "0a553ef17e7f",
   "chars": 15,
-  "dur": 0.672
+  "dur": 0.624
  },
  "hund.2e3678": {
   "hash": "c9e15044c280",
@@ -472,7 +472,7 @@
  "svar.124a93": {
   "hash": "6e1263b58958",
   "chars": 18,
-  "dur": 1.056
+  "dur": 1.104
  },
  "svar.185280": {
   "hash": "d564aab152c9",
@@ -507,7 +507,7 @@
  "tag.bb03e6": {
   "hash": "2ecc6a88b1aa",
   "chars": 14,
-  "dur": 1.656
+  "dur": 1.416
  },
  "telefon.43c178": {
   "hash": "27bce633272c",
@@ -552,7 +552,7 @@
  "vader.dimma.6a8108": {
   "hash": "54a9ea037e2e",
   "chars": 25,
-  "dur": 1.92
+  "dur": 2.184
  },
  "vader.dimma.8803b1": {
   "hash": "3f6669d737d3",

@@ -7,7 +7,7 @@
  "barn.ff4341": {
   "hash": "892ab5ee62af",
   "chars": 17,
-  "dur": 0.936
+  "dur": 1.032
  },
  "barnvagn.6f4576": {
   "hash": "6943b6b5724c",
@@ -182,7 +182,7 @@
  "hejda.4bd1c9": {
   "hash": "a4201724380e",
   "chars": 12,
-  "dur": 2.04
+  "dur": 1.272
  },
  "hejda.85814b": {
   "hash": "9c2313730efb",
@@ -217,7 +217,7 @@
  "hund.eac484": {
   "hash": "789bd51e72da",
   "chars": 20,
-  "dur": 1.032
+  "dur": 1.104
  },
  "hund.f3951c": {
   "hash": "9d6b59b1b3d4",
@@ -337,7 +337,7 @@
  "prat.656668": {
   "hash": "6e8f9fbc4ba2",
   "chars": 14,
-  "dur": 1.032
+  "dur": 1.008
  },
  "prat.8522a6": {
   "hash": "a44f00922186",
@@ -387,7 +387,7 @@
  "prat.svar.9bad27": {
   "hash": "4e735ede170b",
   "chars": 17,
-  "dur": 1.224
+  "dur": 1.104
  },
  "prat.svar.b38c11": {
   "hash": "d83a1f9cc0b1",
@@ -402,7 +402,7 @@
  "prat.svar.f58fae": {
   "hash": "dcd5ec4c7894",
   "chars": 17,
-  "dur": 0.792
+  "dur": 1.344
  },
  "radio.15ff03": {
   "hash": "3bdd03d43ba9",
@@ -627,7 +627,7 @@
  "vader.regn.e2abd0": {
   "hash": "cbf036adeab0",
   "chars": 16,
-  "dur": 0.912
+  "dur": 1.008
  },
  "vader.sno.1d312f": {
   "hash": "88e4897870ed",

@@ -3,6 +3,8 @@
 //   pnpm folk status                       clips and sounds wanted, made, missing; characters left to voice
 //   pnpm folk say [--voice id] [--only <category prefix>] [--dry-run] [--yes] [--limit n]
 //                                          voice the missing or changed lines with ElevenLabs
+//   pnpm folk say --redo <file>            voice again the clips listed in <file> (`<voice>/<key>` a line),
+//                                          for takes that came out wrong
 //   pnpm folk sfx [--only <key prefix>] [--dry-run] [--limit n]
 //                                          make the missing or changed sounds with ElevenLabs
 //   pnpm folk manifest                     town/folk/manifest.json: what the game plays, with lengths
@@ -98,6 +100,11 @@ async function pool<T>(items: T[], work: (t: T) => Promise<void>) {
 }
 
 function missingVoice(): VoiceJob[] {
+    const redo = opt('redo');
+    if (redo) {
+        const want = new Set(readFileSync(redo, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean));
+        return voiceJobs(folk).filter((j) => want.has(`${j.voice.id}/${j.key}`));
+    }
     const only = opt('only'), voice = opt('voice'), idx = new Map<string, Index>();
     return voiceJobs(folk).filter((j) => (!only || j.cat.startsWith(only)) && (!voice || j.voice.id === voice)).filter((j) => {
         const dir = `voice/${j.voice.id}`;
