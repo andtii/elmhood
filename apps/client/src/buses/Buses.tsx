@@ -91,11 +91,14 @@ class BusView {
     }
 }
 
+/** The buses being drawn, by run (the sounds they make: ambience/townSounds.ts). */
+export const liveBuses = new Map<string, BusView>();
+
 export const Buses = component((ctx) => {
     startBuses();
     const root = new Group();
     root.name = 'buses';
-    const views = new Map<string, BusView>();
+    const views = liveBuses;
     const runs: Run[] = [];
     const pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
     const A = { x: 0, z: 0, dx: 0, dz: 0 }, B = { ...A };

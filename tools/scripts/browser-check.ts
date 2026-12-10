@@ -739,7 +739,8 @@ async function checkRadio(a: P, b: P) {
 }
 
 /** The town's sounds on A: a key press lets the audio start, layers play; the menu's "Omgivning"
- *  slider all the way down silences them, all the way up makes them louder than the default. */
+ *  slider all the way down silences them, all the way up makes them louder than the default;
+ *  walking makes footsteps. */
 async function checkAmbience(a: P) {
     try {
         await a.page.keyboard.press('Shift');
@@ -755,7 +756,11 @@ async function checkAmbience(a: P) {
         const loud = await until('the sounds to come back at full volume', 10000, async () => { const s = await probe(a, (e) => e.ambience()); return s.volume > 0.95 ? s : null; });
         await slider.fill('0.7');
         await a.page.locator('.dock-menu').dispatchEvent('click');
-        report('ambience', true, `sounds play (${first.layers.join(', ')}; gain ${first.volume.toFixed(2)}); the menu's volume at 0 silenced them, at 1 set the gain to ${loud.volume.toFixed(2)}`);
+        // walking (backwards: it may stand at a wall) makes footsteps
+        await a.page.keyboard.down('KeyS');
+        let steps = 0;
+        try { steps = await until('footsteps while walking', 20000, async () => { const s = await probe(a, (e) => e.ambience()); return s.shots >= loud.shots + 2 ? s.shots - loud.shots : 0; }); } finally { await a.page.keyboard.up('KeyS'); }
+        report('ambience', true, `walking made ${steps} sounds; sounds play (${first.layers.join(', ')}; gain ${first.volume.toFixed(2)}); the menu's volume at 0 silenced them, at 1 set the gain to ${loud.volume.toFixed(2)}`);
     } catch (e) {
         report('ambience', false, `${(e as Error).message}; ${JSON.stringify(await probe(a, (e) => e.ambience()).catch(() => null))}`);
     }

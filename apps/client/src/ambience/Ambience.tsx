@@ -26,6 +26,7 @@ import { nowhere, RAIL_EAR, sense, sounding, tileDist, type Sounding } from './s
 import { KIND, singersIn, SLOT, type Singing } from './singers.ts';
 import { sing } from './songs.ts';
 import { AMBIENCE_OFF, ambienceGain } from './store.ts';
+import { TownSounds } from './townSounds.ts';
 
 const TICK = 0.1;          // s between updates
 const LOOK = 2;            // m walked before looking around again
@@ -46,6 +47,7 @@ export const Ambience = component((ctx) => {
     const place = nowhere(), air = newAir(), levels = silence();
     const near: Sounding[] = [], birds: Singing[] = [];
     const fwd = new Vector3();
+    const town = new TownSounds(engine, place, air);
     const pose: BirdPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flying: false, k: 0 };
     let acc = 0, slow = 1e9, lookX = 1e9, lookZ = 1e9, lookTiles = -1, slot = -1, chat = -1;
 
@@ -100,6 +102,7 @@ export const Ambience = component((ctx) => {
     useFrame((_, dt) => {
         acc += dt;
         if (acc < TICK) return;
+        const step = acc;
         slow += acc; acc = 0;
         const gain = ambienceGain();
         engine.setMaster(document.hidden ? 0 : gain * duck(speaking.size > 0, !!radio.station && !radio.blocked, voiceHud.talking));
@@ -109,8 +112,9 @@ export const Ambience = component((ctx) => {
         three.camera!.getWorldDirection(fwd);
         if (gain > 0) look(x, z);
         engine.set(mix(place, air, levels), panOf(place.waterX * 20, place.waterZ * 20, fwd.x, fwd.z), gain === 0);
-        if (gain === 0 || document.hidden) return;
+        if (gain === 0 || document.hidden) { engine.sweep(); return; }
         const now = serverNow();
+        town.tick(Math.min(step, 0.5), now, fwd.x, fwd.z);
         singers(x, z, now);
         flocks(x, z, now);
     });

@@ -26,7 +26,7 @@ export function mix(p: Place, a: Air, out: Levels): Levels {
     const conifers = p.woods * 0.6; // spruces and pines sough all year
     const leaf = Math.max(p.trees * leafiness(a.doy), conifers, p.trees * 0.15);
     out.air = 0.35 + 0.4 * w;
-    out.town = (0.15 + 0.85 * Math.max(p.town, p.homes * 0.35)) * bustle(a.hour) * (1 - 0.6 * p.woods);
+    out.town = (0.15 + 0.85 * Math.max(p.town, p.homes * 0.35)) * (0.4 * bustle(a.hour) + 0.6 * p.traffic) * (1 - 0.6 * p.woods);
     out.leaves = leaf * (0.12 + 0.88 * Math.pow(w, 0.9));
     out.wind = w < 0.15 ? 0 : Math.pow(w, 1.6) * (1 - 0.4 * p.town);
     out.water = p.water * (0.45 + 0.55 * w) * (1 - 0.8 * ramp(a.temp, 0, -8)); // ice on the lake

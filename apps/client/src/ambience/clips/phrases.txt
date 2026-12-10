@@ -1,0 +1,29 @@
+mot-kopenhamn|Tåget mot Köpenhamn,
+mot-osterport|Tåget mot Österport,
+mot-helsingor|Tåget mot Helsingör,
+mot-hyllie|Tåget mot Hyllie,
+mot-malmo|Tåget mot Malmö,
+mot-lund|Tåget mot Lund,
+mot-hassleholm|Tåget mot Hässleholm,
+mot-helsingborg|Tåget mot Helsingborg,
+mot-kristianstad|Tåget mot Kristianstad,
+mot-karlskrona|Tåget mot Karlskrona,
+mot-osby|Tåget mot Osby,
+mot-vaxjo|Tåget mot Växjö,
+mot-alvesta|Tåget mot Alvesta,
+mot-kalmar|Tåget mot Kalmar,
+mot-emmaboda|Tåget mot Emmaboda,
+mot-nassjo|Tåget mot Nässjö,
+mot-jonkoping|Tåget mot Jönköping,
+mot-linkoping|Tåget mot Linköping,
+mot-norrkoping|Tåget mot Norrköping,
+mot-stockholm|Tåget mot Stockholm,
+mot-goteborg|Tåget mot Göteborg,
+mot-hamburg|Tåget mot Hamburg,
+mot-berlin|Tåget mot Berlin,
+ett-tag|Ett tåg
+spar-1|ankommer till spår ett.
+spar-2|ankommer till spår två.
+spar-3|ankommer till spår tre.
+spar-4|ankommer till spår fyra.
+passerar|Se upp, ett tåg passerar stationen.

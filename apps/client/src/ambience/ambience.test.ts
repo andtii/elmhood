@@ -74,16 +74,17 @@ describe('what is around', () => {
 describe('the mix', () => {
     it('keeps every level in 0..1', () => {
         for (const a of [MAY_DAWN, MAY_NOON, JAN_NOON, JULY_NIGHT, air({ wind: 30, rain: 1 })]) {
-            for (const p of [nowhere(), at({ town: 1, homes: 1, trees: 1, woods: 1, water: 1, rails: 1, hall: 1 })]) {
+            for (const p of [nowhere(), at({ town: 1, homes: 1, trees: 1, woods: 1, water: 1, rails: 1, hall: 1, traffic: 1 })]) {
                 const l = levels(p, a);
                 for (const k of LAYERS) { expect(l[k], k).toBeGreaterThanOrEqual(0); expect(l[k], k).toBeLessThanOrEqual(1); }
             }
         }
     });
     it('hums in town by day, less at night, hardly in the woods', () => {
-        const day = levels(at({ town: 1 }), MAY_NOON).town, night = levels(at({ town: 1 }), air({ hour: 3, sun: -5 })).town;
+        const day = levels(at({ town: 1, traffic: 1 }), MAY_NOON).town, night = levels(at({ town: 1 }), air({ hour: 3, sun: -5 })).town;
         expect(day).toBeGreaterThan(0.9);
         expect(night).toBeLessThan(day * 0.3);
+        expect(levels(at({ town: 1 }), MAY_NOON).town).toBeLessThan(day * 0.5); // no cars about
         expect(levels(at({ woods: 1, trees: 1 }), MAY_NOON).town).toBeLessThan(0.1);
         expect(bustle(17)).toBeGreaterThan(bustle(22));
     });
