@@ -58,13 +58,25 @@ test('folk.json: every voice and category is well formed, and nothing about holi
     for (const [cat, c] of Object.entries(folk.lines)) assert.ok(c.lines.length > 0, cat);
 });
 
-test('town/folk/manifest.json matches the clips that are made', () => {
+test('town/folk/manifest.json matches the clips that are made, and they are all in R2', () => {
     const path = join(FOLK, 'manifest.json');
     if (!existsSync(path)) return;
-    const index = (dir: string): Record<string, { dur: number }> => { try { return JSON.parse(readFileSync(join(FOLK, dir, 'index.json'), 'utf8')); } catch { return {}; } };
-    const want = manifestOf(folk, (p) => {
-        const dir = p.slice(0, p.lastIndexOf('/')), e = index(dir)[p.slice(dir.length + 1, -4)];
-        return e && existsSync(join(FOLK, p)) ? e.dur : null;
-    });
-    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), want, 'run pnpm folk manifest');
+    // the clips are git-ignored (R2): the index says what was made, and how long each is
+    type Index = Record<string, { hash: string; dur: number; up?: string }>;
+    const indexes = new Map<string, Index>();
+    const index = (dir: string): Index => {
+        if (!indexes.has(dir)) { try { indexes.set(dir, JSON.parse(readFileSync(join(FOLK, dir, 'index.json'), 'utf8'))); } catch { indexes.set(dir, {}); } }
+        return indexes.get(dir)!;
+    };
+    const entry = (p: string) => { const dir = p.slice(0, p.lastIndexOf('/')); return index(dir)[p.slice(dir.length + 1, -4)]; };
+    const want = manifestOf(folk, (p) => entry(p)?.dur ?? null);
+    const man = JSON.parse(readFileSync(path, 'utf8')) as typeof want;
+    assert.deepEqual(man, want, 'run pnpm folk manifest');
+    const clips = [...man.voices.flatMap((v) => Object.values(v.lines).flat().map(([k]) => `voice/${v.id}/${k}.mp3`)),
+        ...Object.values(man.sfx).flat().map(([k]) => `sfx/${k}.mp3`)];
+    const notUp = clips.filter((p) => entry(p)!.up !== entry(p)!.hash);
+    assert.deepEqual(notUp.slice(0, 10), [], `${notUp.length} clips the manifest plays are not in R2: pnpm folk upload`);
+    // where the clips are on this computer (the one that made them), every one the manifest plays is there
+    const here = clips.filter((p) => existsSync(join(FOLK, p)));
+    if (here.length) assert.deepEqual(clips.filter((p) => !existsSync(join(FOLK, p))).slice(0, 10), [], 'clips missing on this computer');
 });

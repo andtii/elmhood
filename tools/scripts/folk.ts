@@ -7,11 +7,14 @@
 //                                          for takes that came out wrong
 //   pnpm folk sfx [--only <key prefix>] [--dry-run] [--limit n]
 //                                          make the missing or changed sounds with ElevenLabs
+//   pnpm folk upload                       the clips not yet in R2 to the bucket elmhood.com serves them
+//                                          from (folk/ in elmhood-radio); needs `wrangler login`
 //   pnpm folk manifest                     town/folk/manifest.json: what the game plays, with lengths
 //
-// Clips go to town/folk/voice/<voice>/<key>.mp3 and town/folk/sfx/<key>.mp3 (committed: small, and
-// paid for), each folder with an index.json of what each was made from; a clip is made again only
-// when its words, voice, model or prompt change. Voices are mono 24 kHz 48 kbit/s, trimmed and
+// Clips go to town/folk/voice/<voice>/<key>.mp3 and town/folk/sfx/<key>.mp3, which git ignores (too
+// many): they live in R2, and on the computer that made them. Each folder has an index.json, which
+// is committed: what each clip was made from, its length, and whether that take is in R2 (`up`).
+// A clip is made again only when its words, voice, model or prompt change. Voices are mono 24 kHz 48 kbit/s, trimmed and
 // levelled; loops keep their length (they were made to loop) and are only turned up or down.
 // Key: ELEVENLABS_API_KEY in the environment or server/.env (git-ignored). Where a network proxy
 // adds the key itself (a Claude cloud session), ELEVENLABS_API_KEY=proxy-injected and
@@ -33,14 +36,17 @@ const cmd = args[0] ?? 'status';
 const flag = (name: string) => args.includes(`--${name}`);
 const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 
-type Index = Record<string, { hash: string; chars?: number; dur: number }>;
+/** `up`: the hash of the take that is in R2 (`pnpm folk upload`); a take made since isn't up yet */
+type Index = Record<string, { hash: string; chars?: number; dur: number; up?: string }>;
 const readIndex = (dir: string): Index => { try { return JSON.parse(readFileSync(join(FOLK, dir, 'index.json'), 'utf8')); } catch { return {}; } };
 const writeIndex = (dir: string, idx: Index) => {
     mkdirSync(join(FOLK, dir), { recursive: true });
     const sorted = Object.fromEntries(Object.entries(idx).sort(([a], [b]) => (a < b ? -1 : 1)));
     writeFileSync(join(FOLK, dir, 'index.json'), JSON.stringify(sorted, null, 1) + '\n');
 };
-const fresh = (idx: Index, dir: string, key: string, hash: string) => idx[key]?.hash === hash && existsSync(join(FOLK, dir, `${key}.mp3`));
+/** made from these words or this prompt: on this computer, or in R2 (made elsewhere) */
+const fresh = (idx: Index, dir: string, key: string, hash: string) =>
+    idx[key]?.hash === hash && (existsSync(join(FOLK, dir, `${key}.mp3`)) || idx[key]!.up === hash);
 
 function apiKey(): string {
     const v = process.env.ELEVENLABS_API_KEY?.trim();
@@ -162,11 +168,43 @@ function manifest() {
         const dir = path.slice(0, path.lastIndexOf('/')), key = path.slice(dir.length + 1, -4);
         if (!idx.has(dir)) idx.set(dir, readIndex(dir));
         const e = idx.get(dir)![key];
-        return e && existsSync(join(FOLK, path)) ? e.dur : null;
+        return e ? e.dur : null;
     });
     writeFileSync(join(FOLK, 'manifest.json'), JSON.stringify(m) + '\n');
     const lines = m.voices.reduce((n, v) => n + Object.values(v.lines).reduce((k, l) => k + l.length, 0), 0);
     console.log(`town/folk/manifest.json: ${m.voices.length} voices, ${lines} lines, ${Object.values(m.sfx).reduce((n, l) => n + l.length, 0)} sounds (${m.loops.length} loops).`);
+}
+
+/** Every clip whose take isn't in R2 yet goes up, in batches (each recorded in its index as it lands). */
+function upload() {
+    const BUCKET = 'elmhood-radio', BATCH = 250;
+    const dirs = ['sfx', ...folk.voices.map((v) => `voice/${v.id}`)];
+    const todo: { dir: string; key: string }[] = [];
+    let missing = 0;
+    for (const dir of dirs) for (const [key, e] of Object.entries(readIndex(dir))) {
+        if (e.up === e.hash && !flag('again')) continue;
+        if (!existsSync(join(FOLK, dir, `${key}.mp3`))) { console.log(`  ${dir}/${key}.mp3 isn't on this computer (made elsewhere: upload it there)`); missing++; continue; }
+        todo.push({ dir, key });
+    }
+    console.log(`${todo.length} clips to upload to r2://${BUCKET}/folk/.`);
+    if (flag('dry-run')) return;
+    const list = join(tmpdir(), `folk-upload-${process.pid}.json`);
+    for (let i = 0; i < todo.length; i += BATCH) {
+        const batch = todo.slice(i, i + BATCH);
+        writeFileSync(list, JSON.stringify(batch.map((c) => ({ key: `folk/${c.dir}/${c.key}.mp3`, file: join(FOLK, c.dir, `${c.key}.mp3`) }))));
+        try {
+            execFileSync('pnpm', ['exec', 'wrangler', 'r2', 'bulk', 'put', BUCKET, `--filename=${list}`, '--remote', '--concurrency=16',
+                '--content-type=audio/mpeg', '--cache-control=public, max-age=86400'],
+                { cwd: join(ROOT, 'deploy', 'cloudflare'), stdio: ['ignore', 'ignore', 'inherit'] });
+        } finally { rmSync(list, { force: true }); }
+        for (const dir of new Set(batch.map((c) => c.dir))) {
+            const idx = readIndex(dir);
+            for (const c of batch) if (c.dir === dir) idx[c.key]!.up = idx[c.key]!.hash;
+            writeIndex(dir, idx);
+        }
+        console.log(`  ${Math.min(i + BATCH, todo.length)}/${todo.length}`);
+    }
+    console.log(`${todo.length} uploaded${missing ? `, ${missing} not on this computer` : ''}. Commit the index.json files.`);
 }
 
 function status() {
@@ -174,6 +212,8 @@ function status() {
     console.log(`voices: ${folk.voices.length}, categories: ${Object.keys(folk.lines).length}, lines: ${Object.values(folk.lines).reduce((n, c) => n + c.lines.length, 0)}`);
     console.log(`clips: ${all.length - want.length}/${all.length} voiced, ${want.reduce((n, j) => n + chars(j.text), 0)} characters to go`);
     console.log(`sounds: ${sounds.length - soundsWanted.length}/${sounds.length} made`);
+    const notUp = ['sfx', ...folk.voices.map((v) => `voice/${v.id}`)].reduce((n, d) => n + Object.values(readIndex(d)).filter((e) => e.up !== e.hash).length, 0);
+    console.log(`in R2: ${notUp ? `${notUp} clips not uploaded yet (pnpm folk upload)` : 'all'}`);
 }
 
 switch (cmd) {
@@ -181,5 +221,6 @@ switch (cmd) {
     case 'say': await say(); break;
     case 'sfx': await sfx(); break;
     case 'manifest': manifest(); break;
-    default: console.log('pnpm folk status | say | sfx | manifest  (see tools/scripts/folk.ts)'); process.exitCode = 1;
+    case 'upload': upload(); break;
+    default: console.log('pnpm folk status | say | sfx | upload | manifest  (see tools/scripts/folk.ts)'); process.exitCode = 1;
 }

@@ -275,26 +275,39 @@ function radioFiles(): Plugin {
     };
 }
 
-/** /folk/: the townsfolk's voices and sounds (town/folk, apps/client/src/folksound): served from the
- *  town in dev and preview, copied into the build. Small mp3s, each fetched whole the first time it is heard. */
+/** /folk/: the townsfolk's voices and sounds (town/folk, apps/client/src/folksound). The manifest is
+ *  copied into the build; the clips (git-ignored, in R2 on elmhood.com: the Worker answers them) are
+ *  served from town/folk in dev and preview. The browser check (ELMHOOD_FOLK_STANDIN=1) gets every
+ *  clip the manifest names as silence of its length, so it never needs the clips. */
 function folkFiles(): Plugin {
     const town = root + 'town/folk';
     let outDir = '';
-    const file = (rel: string) => {
-        let d: string;
-        try { d = decodeURIComponent(rel); } catch { return null; }
-        if (!/^\/(manifest\.json|(voice\/[a-z]+|sfx)\/[a-z.]+(-\d+|\.[0-9a-f]{6})\.mp3)$/.test(d)) return null;
-        const f = join(town, d);
-        return existsSync(f) && statSync(f).isFile() ? f : null;
+    const standIn = process.env.ELMHOOD_FOLK_STANDIN === '1';
+    let lengths: Map<string, number> | null = null;
+    /** a clip the manifest names, as silence of its length; null for one it doesn't name */
+    const standInClip = (rel: string) => {
+        if (!lengths) {
+            const man = JSON.parse(readFileSync(join(town, 'manifest.json'), 'utf8')) as { voices: { id: string; lines: Record<string, [string, number][]> }[]; sfx: Record<string, [string, number][]> };
+            lengths = new Map();
+            for (const v of man.voices) for (const l of Object.values(v.lines)) for (const [k, d] of l) lengths.set(`/voice/${v.id}/${k}.mp3`, d);
+            for (const l of Object.values(man.sfx)) for (const [k, d] of l) lengths.set(`/sfx/${k}.mp3`, d);
+        }
+        const d = lengths.get(rel);
+        return d === undefined ? null : silentMp3(d);
     };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, next: () => void) => void) => void } }) => {
         server.middlewares.use('/folk/', (req, res, next) => {
-            const f = file((req.url ?? '').replace(/\?.*$/, ''));
-            if (!f) return next();
-            res.setHeader('content-type', f.endsWith('.json') ? 'application/json' : 'audio/mpeg');
-            res.setHeader('content-length', String(statSync(f).size));
+            let d: string;
+            try { d = decodeURIComponent((req.url ?? '').replace(/\?.*$/, '')); } catch { return next(); }
+            if (!/^\/(manifest\.json|(voice\/[a-z]+|sfx)\/[a-z.]+(-\d+|\.[0-9a-f]{6})\.mp3)$/.test(d)) return next();
+            const stand = standIn && d !== '/manifest.json' ? standInClip(d) : null;
+            const f = join(town, d);
+            if (!stand && !(existsSync(f) && statSync(f).isFile())) return next();
+            res.setHeader('content-type', d.endsWith('.json') ? 'application/json' : 'audio/mpeg');
+            res.setHeader('content-length', String(stand ? stand.length : statSync(f).size));
             res.setHeader('cache-control', 'no-cache');
-            createReadStream(f).pipe(res);
+            if (stand) res.end(stand);
+            else createReadStream(f).pipe(res);
         });
     };
     return {
@@ -303,9 +316,7 @@ function folkFiles(): Plugin {
         configurePreviewServer: mw,
         configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
         writeBundle() {
-            if (!existsSync(join(town, 'manifest.json'))) return;
-            for (const d of ['voice', 'sfx']) if (existsSync(join(town, d))) cpSync(join(town, d), join(outDir, 'folk', d), { recursive: true, filter: (f) => !f.endsWith('index.json') });
-            cpSync(join(town, 'manifest.json'), join(outDir, 'folk', 'manifest.json'));
+            if (existsSync(join(town, 'manifest.json'))) cpSync(join(town, 'manifest.json'), join(outDir, 'folk', 'manifest.json'));
         },
     };
 }

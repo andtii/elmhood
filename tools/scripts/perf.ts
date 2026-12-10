@@ -72,7 +72,7 @@ async function serve() {
     }
     const JOIN_KEY = randomBytes(24).toString('base64url');
     start(join(ROOT, 'server', 'target', 'velt', shell ? 'elmhood-server.exe' : 'elmhood-server'), ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY });
-    start('pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT, { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1' });
+    start('pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT, { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1', ELMHOOD_FOLK_STANDIN: '1' });
     await until('the server', 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok);
     await until('the client', 120000, async () => (await fetch(CLIENT)).ok);
 }
