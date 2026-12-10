@@ -1,10 +1,11 @@
-// Low-poly cars in the town's cosy style, four types (small hatchback, estate, saloon, van) in a
-// few plain colours, built by vehicles/builder.ts and drawn by vehicles/fleet.ts.
+// The cars: eight shapes of no make in particular (vehicles/carBody.ts builds them, vehicles/fleet.ts
+// draws them), in the colours Swedish cars have.
 // Car frame: -z forward (like the players at yaw 0), x to the right, y up from the road.
 import { Color, type BufferGeometry } from 'three';
 import type { V3 } from '@elmhood/town-kit';
-import { MODELS, COLOURS, carLength } from '@elmhood/traffic';
-import { GLASS, HEAD, LEFT_LAMP, PAINT as PAINTED, RIGHT_LAMP, TAIL, VehicleBuilder, surface, type WheelSpec } from '../vehicles/builder.ts';
+import { MODELS, carLength, mix } from '@elmhood/traffic';
+import { VehicleBuilder } from '../vehicles/builder.ts';
+import { carBody, type CarSpec } from '../vehicles/carBody.ts';
 import { vehicleMaterial } from '../vehicles/material.ts';
 import { Fleet } from '../vehicles/fleet.ts';
 
@@ -17,91 +18,97 @@ export type CarModel = {
     wheelR: number;
 };
 
-type Shape = {
-    len: number; width: number;
-    sill: number;       // bottom of the body above the road
-    belt: number;       // top of the body (window line)
-    roof: number;       // roof height
-    hood: number;       // bonnet length from the front bumper to the windscreen's foot
-    boot: number;       // boot length from the rear bumper to the rear window's foot (0: hatch/estate/van)
-    rake: number;       // how far the windscreen leans back (m)
-    rearRake: number;
-    wheel: WheelSpec;
-};
-
 /** The axles are this share of the length from the middle (ground.ts goes by it too). */
 export const AXLES = 0.33;
+const axles = (len: number): [number, number] => [len * (0.5 - AXLES), len * (0.5 + AXLES)];
 
-/** Hatchback, estate, saloon, van (lengths from packages/traffic carLength). */
-const SHAPES: Shape[] = [
-    { len: carLength(0), width: 1.72, sill: 0.32, belt: 0.95, roof: 1.48, hood: 0.85, boot: 0, rake: 0.55, rearRake: 0.25, wheel: { r: 0.31, w: 0.2, rim: 0.2, spokes: 9 } },
-    { len: carLength(16), width: 1.8, sill: 0.32, belt: 0.95, roof: 1.5, hood: 1.0, boot: 0, rake: 0.6, rearRake: 0.12, wheel: { r: 0.33, w: 0.22, rim: 0.225, spokes: 5 } },
-    { len: carLength(32), width: 1.8, sill: 0.3, belt: 0.92, roof: 1.44, hood: 1.15, boot: 0.95, rake: 0.65, rearRake: 0.55, wheel: { r: 0.33, w: 0.22, rim: 0.23, spokes: 7 } },
-    { len: carLength(48), width: 1.95, sill: 0.38, belt: 1.15, roof: 2.25, hood: 0.7, boot: 0, rake: 0.45, rearRake: 0.02, wheel: { r: 0.35, w: 0.23, rim: 0.21, spokes: 9 } },
+const HATCH = carLength(0), ESTATE = carLength(16), SALOON = carLength(32), VAN = carLength(48);
+const saloon: CarSpec = {
+    len: SALOON, width: 1.82, sill: 0.19, axles: axles(SALOON), wheel: { r: 0.33, w: 0.22, rim: 0.235, spokes: 5 },
+    deck: [[0, 0.62], [0.07, 0.73], [0.3, 0.81], [1.2, 0.93], [3.7, 0.99], [4.2, 1.04], [4.62, 1.04], [4.7, 0.97]],
+    cabin: { foot: 1.1, front: [1.95, 1.38], top: [2.6, 1.45], rear: [3.35, 1.39], end: 4.15, inset: 0.23 },
+    panes: [[1.6, 2.5], [2.58, 3.45]], doors: [1.32, 2.54, 3.5], handles: [2.3, 3.25],
+};
+/** Two shapes for each of the simulation's four lengths (packages/traffic carLength). */
+const SPECS: CarSpec[] = [
+    { // a small hatchback
+        len: HATCH, width: 1.74, sill: 0.19, axles: axles(HATCH), wheel: { r: 0.305, w: 0.2, rim: 0.205, spokes: 9 },
+        deck: [[0, 0.63], [0.07, 0.75], [0.25, 0.82], [0.95, 0.93], [3.4, 1.0], [3.9, 0.98]],
+        cabin: { foot: 0.85, front: [1.55, 1.41], top: [2.2, 1.49], rear: [3.35, 1.42], end: 3.8, inset: 0.21 },
+        panes: [[1.28, 2.2], [2.28, 3.1]], doors: [1.05, 2.24, 3.0], handles: [2.0, 2.8],
+    },
+    { // a small car on high wheels
+        len: HATCH, width: 1.79, sill: 0.24, axles: axles(HATCH), wheel: { r: 0.33, w: 0.21, rim: 0.23, spokes: 5 }, cladding: true, darkRoof: true,
+        deck: [[0, 0.7], [0.06, 0.84], [0.22, 0.91], [0.9, 1.0], [3.5, 1.07], [3.9, 1.04]],
+        cabin: { foot: 0.8, front: [1.45, 1.5], top: [2.1, 1.58], rear: [3.3, 1.5], end: 3.78, inset: 0.21 },
+        panes: [[1.22, 2.15], [2.23, 3.05]], doors: [1.02, 2.19, 2.95], handles: [1.95, 2.75],
+    },
+    { // an estate
+        len: ESTATE, width: 1.83, sill: 0.19, axles: axles(ESTATE), wheel: { r: 0.33, w: 0.22, rim: 0.23, spokes: 7 }, rails: true, tallLamps: true,
+        deck: [[0, 0.63], [0.07, 0.76], [0.3, 0.84], [1.15, 0.94], [4.2, 1.0], [4.6, 0.98]],
+        cabin: { foot: 1.05, front: [1.85, 1.41], top: [2.6, 1.49], rear: [4.2, 1.42], end: 4.52, inset: 0.22 },
+        panes: [[1.5, 2.45], [2.53, 3.4], [3.48, 4.12]], doors: [1.28, 2.49, 3.42], handles: [2.25, 3.18],
+    },
+    { // an SUV
+        len: ESTATE, width: 1.9, sill: 0.26, axles: axles(ESTATE), wheel: { r: 0.365, w: 0.24, rim: 0.255, spokes: 5 }, cladding: true, rails: true,
+        deck: [[0, 0.74], [0.06, 0.9], [0.25, 0.98], [1.1, 1.07], [4.2, 1.13], [4.6, 1.1]],
+        cabin: { foot: 1.0, front: [1.72, 1.58], top: [2.5, 1.67], rear: [4.1, 1.59], end: 4.5, inset: 0.21 },
+        panes: [[1.45, 2.4], [2.48, 3.35], [3.43, 3.98]], doors: [1.22, 2.44, 3.38], handles: [2.2, 3.12],
+    },
+    saloon,
+    { ...saloon, taxi: true },
+    { // a van
+        len: VAN, width: 1.98, sill: 0.24, axles: axles(VAN), wheel: { r: 0.345, w: 0.23, rim: 0.21, spokes: 9 }, van: true, tallLamps: true,
+        deck: [[0, 0.74], [0.06, 0.96], [0.2, 1.05], [0.8, 1.18], [5.3, 1.2]],
+        cabin: { foot: 0.72, front: [1.42, 2.06], top: [2.0, 2.22], rear: [5.12, 2.18], end: 5.24, inset: 0.13 },
+        panes: [[1.15, 2.0]], doors: [1.0, 2.1, 3.4], handles: [1.85, 2.2],
+    },
+    { // a pickup
+        len: VAN, width: 1.9, sill: 0.3, axles: axles(VAN), wheel: { r: 0.385, w: 0.25, rim: 0.23, spokes: 5 }, cladding: true, bed: [3.5, 5.22],
+        deck: [[0, 0.78], [0.06, 0.94], [0.25, 1.02], [1.3, 1.1], [3.4, 1.12], [5.3, 1.12]],
+        cabin: { foot: 1.2, front: [1.9, 1.67], top: [2.5, 1.76], rear: [3.22, 1.68], end: 3.42, inset: 0.22 },
+        panes: [[1.65, 2.45], [2.53, 3.12]], doors: [1.45, 2.49, 3.3], handles: [2.25, 3.05],
+    },
 ];
+/** How many of a length's cars have the first of its two shapes. */
+const FIRST = [0.64, 0.58, 0.88, 0.68];
 
-/** Paint colours: white, silver, black, dark blue, red, dark green, beige, light blue. */
-export const PAINT: Color[] = ['#f2f1ec', '#b9bcbf', '#2a2b2e', '#2b3f66', '#a8322c', '#3d5a45', '#d8c9a3', '#8fb3cf']
-    .map((h) => new Color(h));
+/** Paint, and how many of a hundred cars have it. */
+const PAINTS: [string, number][] = [
+    ['#f2f2ee', 17], ['#16171a', 13], ['#24262a', 8], ['#4b4f54', 13], ['#70757a', 9], ['#a9adb0', 12], ['#c3c4c2', 4],
+    ['#1f3050', 7], ['#3d5f86', 4], ['#7d1f22', 4], ['#a3262a', 3], ['#4a4038', 2], ['#b3a58d', 2], ['#2f4438', 2],
+];
+const PAINT = PAINTS.map(([h]) => new Color(h));
+const TOTAL = PAINTS.reduce((n, [, w]) => n + w, 0);
 
-const PAINT_OF = surface('#ffffff', 0.32, 0, PAINTED);
-const WINDOW = surface('#1f2a33', 0.1, 0, GLASS);
-const BUMPER = surface('#3a3b3d', 0.75);
-const DARK = surface('#141516', 0.95);
-const HEADLAMP = surface('#e8ecec', 0.15, 0, HEAD);
-const TAILLAMP = surface('#7d1512', 0.2, 0, TAIL);
-const AMBER = { left: surface('#c9752a', 0.2, 0, LEFT_LAMP), right: surface('#c9752a', 0.2, 0, RIGHT_LAMP) };
-
-function build(s: Shape): CarModel {
+function build(s: CarSpec): CarModel {
     const b = new VehicleBuilder();
-    const L = s.len, W = s.width, hx = W / 2, f = -L / 2, r = L / 2, ax = L * AXLES;
-    // lower body: a box with the corners of the nose and tail cut back a little, open over the wheels
-    b.into = 'far';
-    b.box(-hx, hx, s.sill - 0.08, s.belt, f + 0.08, r - 0.06, PAINT_OF, true);
-    b.into = 'near';
-    b.hull(hx, s.sill - 0.08, s.belt, f + 0.08, r - 0.06, PAINT_OF, [-ax, ax], s.wheel.r, s.wheel.r + 0.065, 0.3, DARK);
-    b.into = 'both';
-    // bumpers
-    b.box(-hx + 0.02, hx - 0.02, s.sill - 0.05, s.sill + 0.22, f, f + 0.12, BUMPER, true);
-    b.box(-hx + 0.02, hx - 0.02, s.sill - 0.05, s.sill + 0.22, r - 0.1, r, BUMPER, true);
-    // the cabin: glass sides on a frustum, painted roof
-    const inset = 0.12;
-    const zf = f + s.hood, zr = r - Math.max(s.boot, 0.12);
-    const tf = zf + s.rake, tr = zr - s.rearRake;
-    const bx = hx - 0.04, tx = hx - inset, yb = s.belt, yt = s.roof - 0.06;
-    b.quad([-bx, yb, zf], [bx, yb, zf], [tx, yt, tf], [-tx, yt, tf], WINDOW, [0, s.rake, -1]);    // windscreen
-    b.quad([-bx, yb, zr], [bx, yb, zr], [tx, yt, tr], [-tx, yt, tr], WINDOW, [0, s.rearRake, 1]); // rear window
-    for (const sx of [-1, 1]) {
-        b.quad([sx * bx, yb, zf], [sx * bx, yb, zr], [sx * tx, yt, tr], [sx * tx, yt, tf], WINDOW, [sx, inset, 0]);
-        // a dark B-pillar band so the side reads as two windows
-        const zm = (zf + zr) / 2 - 0.1;
-        b.quad([sx * (bx + 0.005), yb, zm - 0.06], [sx * (bx + 0.005), yb, zm + 0.06], [sx * (tx + 0.005), yt, zm + 0.06], [sx * (tx + 0.005), yt, zm - 0.06], BUMPER, [sx, 0, 0]);
-    }
-    // roof (painted), a slab on top of the glass
-    b.box(-tx, tx, yt, s.roof, tf, tr, PAINT_OF);
-    // lamps: head and tail lights, and the indicators at the four corners
-    for (const sx of [-1, 1]) {
-        b.box(sx * hx * 0.62 - 0.17, sx * hx * 0.62 + 0.17, s.belt - 0.22, s.belt - 0.08, f + 0.05, f + 0.09, HEADLAMP);
-        b.box(sx * hx * 0.7 - 0.14, sx * hx * 0.7 + 0.14, s.belt - 0.24, s.belt - 0.08, r - 0.08, r - 0.04, TAILLAMP);
-        const amber = sx < 0 ? AMBER.left : AMBER.right;
-        const x0 = sx < 0 ? -hx - 0.005 : hx - 0.07, x1 = sx < 0 ? -hx + 0.07 : hx + 0.005;
-        b.box(x0, x1, s.belt - 0.2, s.belt - 0.1, f + 0.05, f + 0.12, amber);
-        b.box(x0, x1, s.belt - 0.2, s.belt - 0.1, r - 0.12, r - 0.045, amber);
-    }
-    for (const sx of [-1, 1]) for (const z of [-ax, ax]) b.wheel(sx * (hx - 0.015 - s.wheel.w / 2), z, s.wheel, z < 0);
-    return { geo: b.geometry(), headlamp: [hx * 0.62, s.belt - 0.15, f], len: L, width: W, height: s.roof, wheelR: s.wheel.r };
+    carBody(b, s);
+    return { geo: b.geometry(), headlamp: [s.width * 0.34, s.deck[1]![1] - 0.12, -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
 }
 
 let models: CarModel[] | null = null;
 
-/** The car models by type (kind >> 4). */
+/** The car models, two for each of the simulation's types (`kind >> 4`). */
 export function carModels(): CarModel[] {
-    if (!models) models = SHAPES.slice(0, MODELS).map(build);
+    if (!models) models = SPECS.map(build);
     return models;
 }
+
+const draw = (kind: number, id: number, salt: number) => (mix(id % 999983, kind * 4 + salt) % 9973) / 9973;
+/** Which model car `id` (or a parking bay's seed) of this `kind` is: everyone sees the same. */
+export function modelOf(kind: number, id: number): number {
+    const t = (kind >> 4) % MODELS;
+    return t * 2 + (draw(kind, id, 0) < FIRST[t]! ? 0 : 1);
+}
+export function paintOf(kind: number, id: number): Color {
+    let left = draw(kind, id, 1) * TOTAL, i = 0;
+    while (i < PAINTS.length - 1 && (left -= PAINTS[i]![1]) >= 0) i++;
+    return PAINT[i]!;
+}
+/** Its number plate's draw. */
+export const seedOf = (kind: number, id: number) => draw(kind, id, 2);
 
 let fleet: Fleet | null = null;
 /** Every car drawn, driving and parked. */
 export const carFleet = (): Fleet => fleet ??= new Fleet('cars', carModels().map((m) => m.geo), vehicleMaterial, { near: 80, far: 340 });
-
-export function paintOf(kind: number): Color { return PAINT[kind % 16 % COLOURS]; }

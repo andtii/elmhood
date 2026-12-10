@@ -14,9 +14,9 @@ import { environment } from '../sky/environment.ts';
 import { Glare, beamGeometry, beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic } from './store.ts';
-import { AXLES, carFleet, carModels, paintOf } from './models.ts';
+import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf } from './models.ts';
 import { NEAR } from '../vehicles/fleet.ts';
-import { BRAKING, NIGHT, TO_LEFT, TO_RIGHT } from '../vehicles/material.ts';
+import { BRAKING, DRIVING, NIGHT, TO_LEFT, TO_RIGHT } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
 import { pruneHeights } from './heights.ts';
@@ -93,7 +93,7 @@ export const Cars = component((ctx) => {
             const dx = pose.x - px, dz = pose.z - pz;
             if (dx * dx + dz * dz > VIEW * VIEW) continue;
             if (!carGround(id, pose, ground)) continue;
-            const type = (pose.kind >> 4) % models.length;
+            const type = modelOf(pose.kind, id);
             carMatrix(pose, ground, m, q, e, v, one);
             const d2 = dx * dx + dz * dz;
             let r = still;
@@ -103,8 +103,8 @@ export const Cars = component((ctx) => {
                 ride(r, springs[type], t, pose.x, pose.z, pose.yaw, pose.v, ground.y, ground.pitch);
             }
             const lit = view.signals(id, pose.v);
-            const lamps = (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
-            fleet.push(type, d2 < NEAR * NEAR, m, paintOf(pose.kind), r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll);
+            const lamps = DRIVING + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
+            fleet.push(type, d2 < NEAR * NEAR, m, paintOf(pose.kind, id), r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seedOf(pose.kind, id));
             if (dark) {
                 if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
                 // the glare of lamps that point our way (-z is forward)

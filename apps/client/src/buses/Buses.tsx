@@ -17,7 +17,7 @@ import { heightAt } from '../world/terrain.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
-import { BRAKING, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
+import { BRAKING, DRIVING, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
@@ -219,7 +219,7 @@ export const Buses = component((ctx) => {
             v.night(light.night > 0.05);
             const r = v.ride, brakes = pose.standing || pose.v < v.was - 0.004;
             v.was = pose.v;
-            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, (dark ? NIGHT : 0) + (brakes ? BRAKING : 0), 0, r.up, r.pitch, r.roll);
+            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0), 0, r.up, r.pitch, r.roll, 0);
             v.doors.visible = pose.standing && pose.stop >= 0;
         }
         fleet.flush();

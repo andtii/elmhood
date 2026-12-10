@@ -5,16 +5,18 @@ import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { carFleet, carModels, paintOf } from '../traffic/models.ts';
+import { carFleet, modelOf, paintOf, seedOf } from '../traffic/models.ts';
 import { NEAR } from '../vehicles/fleet.ts';
 import { gardenCars } from './parked.ts';
 import { OFF, nearby, refresh } from './nearby.ts';
 
 /** Look round again after the player has moved this far (m), or this long (s). */
 const STEP = 12, EVERY = 20;
+/** How willingly snow lies on a car that has stood a while (sky/worldShading.ts). */
+const SNOW = 0.9;
 
 export const ParkedCars = component((ctx) => {
-    const fleet = carFleet(), types = carModels().length;
+    const fleet = carFleet();
     let ax = NaN, az = NaN, tiles = -1, left = 0;
 
     // (a tile that has just loaded brings its own, and its gardens theirs a little later)
@@ -35,7 +37,8 @@ export const ParkedCars = component((ctx) => {
         for (const c of nearby) {
             // some have been left with the wheels turned
             const u = c.stall.seed % 97 / 97, steer = u < 0.4 ? (u - 0.2) * 2.4 : 0;
-            fleet.push((c.kind >> 4) % types, c.d2 < NEAR * NEAR, c.m, paintOf(c.kind), u * 6, steer, 0, 0, 0, 0, 0);
+            const id = c.stall.seed;
+            fleet.push(modelOf(c.kind, id), c.d2 < NEAR * NEAR, c.m, paintOf(c.kind, id), u * 6, steer, 0, SNOW, 0, 0, 0, seedOf(c.kind, id));
         }
     };
 
