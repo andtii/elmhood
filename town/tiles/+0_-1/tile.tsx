@@ -1,13 +1,19 @@
-// Hand-placed things for tile +0_-1: the bus terminal south of Älmhult station and the
-// Hallandsvägen bridge over Knutsgatan. Geometry in terminal.ts. A departure display at the north
+// Hand-placed things for tile +0_-1: the bus terminal south of Älmhult station, the Hallandsvägen
+// bridge over Knutsgatan (terminal.ts) and what stands along the streets (street.ts) and in the yards (yards.ts). A departure display at the north
 // end of the shelter island shows the next buses from "Älmhult station" (the same data as the B
 // board: timetable, live delays when the server has a Trafiklab key), redrawn every 15 s.
 import { component } from 'sigx';
-import { CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { Collider } from '@sigx/three-rapier';
+import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { LocalFrame, MeshBuilder, SignSheet, frameBox, placeChance, type GenTile, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { buses, busNow, busPlan, busDelays, startBuses, BUSES_OFF } from '../../../apps/client/src/buses/store.ts';
 import { departures } from '../../../apps/client/src/buses/plan.ts';
+import { environment } from '../../../apps/client/src/sky/environment.ts';
+import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
+import { STREET_TREES, corners, esplanaden, hallandsvagen } from './street.ts';
 import { BOARD, buildTerminal } from './terminal.ts';
+import { esplanadenYard, knutsgatan, smallGardens, southLawns, torggatan } from './yards.ts';
 
 export default component<TileLayerProps>((ctx) => {
     const heightAt = ctx.props.heightAt;
@@ -19,6 +25,24 @@ export default component<TileLayerProps>((ctx) => {
     const solid = new Mesh(t.solid, solidMat), glass = new Mesh(t.glass, glassMat);
     solid.castShadow = solid.receiveShadow = true;
     root.add(solid, glass);
+
+    // the streets' furniture: one mesh, its signs, the street trees, and one collider
+    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: paved(heightAt, ctx.props.tile), month: Number(environment.date.slice(5, 7)) };
+    const signs = new SignSheet();
+    esplanaden(b);
+    hallandsvagen(b, signs);
+    corners(b);
+    for (const yard of [torggatan, esplanadenYard, knutsgatan, southLawns, smallGardens]) yard(b);
+    const trees = buildTrees(ctx.props.tile, STREET_TREES.map(([x, z]) => {
+        const s = 0.45 * (0.9 + 0.2 * placeChance(x, z)), y = b.y(x, z);
+        frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
+        return { sp: 'linden', x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * 1.4, hsl: [0.21 + 0.04 * placeChance(x, z, 2), 0.4, 0.66] };
+    }));
+    const streetGeo = b.m.geometry(), streetMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const streetMesh = new Mesh(streetGeo, streetMat);
+    streetMesh.castShadow = streetMesh.receiveShadow = true;
+    const sheet = signs.build(), collider = b.solid.trimesh();
+    root.add(streetMesh, ...(sheet ? [sheet] : []), ...(trees ? [trees.object] : []));
 
     // "BUSS" painted at the entry of each bay, read by the driver pulling in
     const tc = document.createElement('canvas');
@@ -100,7 +124,29 @@ export default component<TileLayerProps>((ctx) => {
     ctx.onUnmounted(() => {
         clearInterval(timer); clearInterval(poll);
         t.solid.dispose(); t.glass.dispose(); solidMat.dispose(); glassMat.dispose();
+        streetGeo.dispose(); streetMat.dispose(); signs.dispose(); trees?.dispose();
         screenGeo.dispose(); screenMat.dispose(); tex.dispose(); textGeo.dispose(); textMat.dispose(); textTex.dispose();
     });
-    return () => <primitive object={root} />;
+    return () => (
+        <group>
+            <primitive object={root} />
+            <Collider shape="trimesh" args={[collider.vertices, collider.indices]} />
+        </group>
+    );
 });
+
+const BARK = new Color('#5a4a3c');
+
+/** The ground with the paving on it where there is some (the client's kerb and road lift, ground/roads.ts). */
+function paved(heightAt: (x: number, z: number) => number, tile: GenTile) {
+    const rings = tile.areas.filter((a) => a.kind === 'paved').map((a) => a.ring);
+    const inside = (ring: readonly (readonly [number, number])[], x: number, z: number) => {
+        let on = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const [ax, az] = ring[i], [bx, bz] = ring[j];
+            if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) on = !on;
+        }
+        return on;
+    };
+    return (x: number, z: number) => heightAt(x, z) + (rings.some((r) => inside(r, x, z)) ? 0.18 : 0.03);
+}
