@@ -129,7 +129,7 @@ export function toAnnounce(trains: TrainCall[], now: number, said: Set<string>):
 /** One car's share of the traffic hum, `d` metres off at `v` m/s. */
 export const hum = (d: number, v: number) => carry(d, 260) * Math.min(1, v / 8) * 0.35;
 
-/** How loud a car passing `d` metres away at `v` m/s is, and how bright (Hz). */
-export const carSound = (d: number, v: number) => ({ gain: carry(d, 55) * (0.04 + 0.24 * Math.min(1, v / 16)), bright: 250 + v * 85 });
+/** How loud a car passing `d` metres away at `v` m/s is, and how bright (Hz): tyres hiss on a wet street. */
+export const carSound = (d: number, v: number, wet = 0) => ({ gain: carry(d, 55) * (0.04 + 0.24 * Math.min(1, v / 16)) * (1 + 0.3 * wet), bright: 250 + v * (85 + 170 * wet) });
 /** The same for a train at `v` m/s: standing, its fans. */
 export const trainSound = (d: number, v: number) => ({ gain: carry(d, 260) * (0.1 + 0.5 * Math.min(1, v / 30)), bright: 300 + v * 70 });

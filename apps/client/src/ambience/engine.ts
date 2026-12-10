@@ -3,11 +3,11 @@
 // heard, and everything that moves by itself (gusts, lapping water) is driven by slow noise on the
 // audio thread, so nothing runs per frame.
 import { ambienceBus, type Bus } from './bus.ts';
-import { LAYERS, silence, type Layer, type Levels } from './mix.ts';
+import { brightness, LAYERS, silence, type Layer, type Levels } from './mix.ts';
 import { songLength, type Song } from './songs.ts';
 
 /** Each layer's gain at level 1: the whole soundscape stays well under voices and the radio. */
-const GAIN: Record<Layer, number> = { air: 0.05, town: 0.16, leaves: 0.14, wind: 0.22, water: 0.2, rails: 0.02, crickets: 0.09, room: 0.1 };
+const GAIN: Record<Layer, number> = { air: 0.05, town: 0.16, leaves: 0.14, wind: 0.22, water: 0.2, rails: 0.02, crickets: 0.09, room: 0.1, rain: 0.2, roof: 0.14 };
 const QUIET = 0.004;      // below this a layer is off
 const LINGER = 6;         // s it stays after it faded out
 const GLIDE = 0.8;        // s: how fast levels follow (time constant)
@@ -19,7 +19,7 @@ type Mover = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; 
 export type MoverKind = 'car' | 'bus' | 'train' | 'squeal';
 /** A puff of noise: at `t` s, `d` long, through a filter at `f` Hz. */
 export type Grain = { t: number; d: number; f: number; q: number; g: number; low?: boolean };
-type Noise = { pink: AudioBuffer; brown: AudioBuffer; slow: AudioBuffer; cricket: AudioBuffer };
+type Noise = { pink: AudioBuffer; brown: AudioBuffer; slow: AudioBuffer; cricket: AudioBuffer; drops: AudioBuffer };
 
 /** Blend a buffer's end into its start, so the loop has no click. */
 function seamless(d: Float32Array, fade: number): Float32Array {
@@ -66,7 +66,16 @@ function makeNoise(ac: AudioContext): Noise {
             cricket[0]![i] = cricket[0]![i]! + v * left; cricket[1]![i] = cricket[1]![i]! + v * (1 - left);
         }
     }
-    return { pink: buffer([pink(), pink()], R), brown: buffer([brown(), brown()], R), slow: buffer([slow], S), cricket: buffer(cricket, C) };
+    // raindrops: short ticks at random, some harder than others, in both ears
+    const drops = [0, 1].map(() => {
+        const d = new Float32Array(R * 4);
+        for (let k = 0; k < 900; k++) {
+            const i0 = Math.floor(Math.random() * (d.length - 300)), g = Math.random() ** 3, len = 30 + Math.random() * 200;
+            for (let i = 0; i < len; i++) d[i0 + i] = d[i0 + i]! + g * (Math.random() * 2 - 1) * Math.exp(-5 * i / len);
+        }
+        return d;
+    });
+    return { drops: buffer(drops, R), pink: buffer([pink(), pink()], R), brown: buffer([brown(), brown()], R), slow: buffer([slow], S), cricket: buffer(cricket, C) };
 }
 
 export class AmbienceEngine {
@@ -99,18 +108,19 @@ export class AmbienceEngine {
         this.bus.master.gain.setTargetAtTime(g, this.ac.currentTime, glide);
     }
 
-    /** Indoors, what is outside sounds dull. */
-    private muffle(hall: number) {
-        if (hall === this.lastMuffle) return;
-        this.lastMuffle = hall;
-        this.bus.outdoors.frequency.setTargetAtTime(hall ? 700 : 20000, this.ac.currentTime, hall ? 0.15 : 0.3);
+    /** What is outside sounds dull indoors, and in snow. */
+    private muffle(f: number) {
+        if (Math.abs(f - this.lastMuffle) < 50) return;
+        this.lastMuffle = f;
+        this.bus.outdoors.frequency.setTargetAtTime(f, this.ac.currentTime, 0.2);
     }
 
-    /** Glide to these levels; `waterPan` places the lake. All to zero when `off`. */
-    set(l: Levels, waterPan: number, off: boolean) {
+    /** Glide to these levels; `waterPan` places the lake, `hush` is the stillness of snow (0..1).
+     *  All to zero when `off`. */
+    set(l: Levels, waterPan: number, hush: number, off: boolean) {
         if (!this.alive) return;
         const t = this.ac.currentTime;
-        this.muffle(l.room);
+        this.muffle(brightness(l.room, hush));
         for (const k of LAYERS) {
             const v = off ? 0 : l[k];
             this.levels[k] = v;
@@ -134,7 +144,7 @@ export class AmbienceEngine {
         const ac = this.ac, N = this.noise ??= makeNoise(ac);
         const gain = ac.createGain(), pan = ac.createStereoPanner();
         gain.gain.value = 0;
-        gain.connect(pan).connect(k === 'room' ? this.bus.master : this.bus.outdoors);
+        gain.connect(pan).connect(k === 'room' || k === 'roof' ? this.bus.master : this.bus.outdoors);
         const sources: AudioScheduledSourceNode[] = [];
         const loop = (b: AudioBuffer, rate = 1) => {
             const s = ac.createBufferSource();
@@ -188,6 +198,14 @@ export class AmbienceEngine {
                 break;
             case 'crickets':
                 loop(N.cricket).connect(wander(0.5, 1, 0.2)).connect(gain);
+                break;
+            case 'rain': // a steady hiss, and drops on the ground in front of you
+                loop(N.pink).connect(filter('highpass', 1200)).connect(wander(0.45, 0.7, 0.15)).connect(gain);
+                loop(N.drops).connect(filter('lowpass', 5000)).connect(gain);
+                break;
+            case 'roof': // the same from under it: a dull drumming
+                loop(N.pink).connect(filter('lowpass', 600)).connect(wander(0.5, 0.8, 0.15)).connect(gain);
+                loop(N.drops, 0.6).connect(filter('lowpass', 1400)).connect(gain);
                 break;
             case 'room': // ventilation
                 loop(N.brown).connect(filter('lowpass', 320)).connect(gain);

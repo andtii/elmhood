@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
 import { airOf, dayOfYear, newAir, ramp, type Air } from './air.ts';
 import { environment } from '../sky/environment.ts';
-import { bustle, carry, cricketing, duck, LAYERS, mix, panOf, silence } from './mix.ts';
+import { brightness, bustle, carry, cricketing, duck, hushGain, LAYERS, mix, panOf, silence, snowHush } from './mix.ts';
 import { nowhere, ringDist, sense, sounding, WATER_EAR, type Place } from './sense.ts';
 import { chorus, KIND, singersIn, SLOT, weights, type Singing } from './singers.ts';
 import { sing, songLength, type Species } from './songs.ts';
@@ -98,6 +98,23 @@ describe('the mix', () => {
     it('has crickets on warm summer nights only', () => {
         expect(cricketing(JULY_NIGHT)).toBeGreaterThan(0.8);
         for (const a of [{ ...JULY_NIGHT, sun: 30 }, { ...JULY_NIGHT, doy: 20 }, { ...JULY_NIGHT, temp: 5 }, { ...JULY_NIGHT, rain: 1 }]) expect(cricketing(a)).toBe(0);
+    });
+    it('rains on the ground outside and on the roof inside', () => {
+        const wet = air({ rain: 0.8 });
+        expect(levels(nowhere(), wet).rain).toBeGreaterThan(0.5);
+        expect(levels(nowhere(), wet).roof).toBe(0);
+        expect(levels(at({ hall: 1 }), wet).rain).toBe(0);
+        expect(levels(at({ hall: 1 }), wet).roof).toBeGreaterThan(0.5);
+        expect(levels(nowhere(), air({ rain: 0, snowfall: 1 })).rain).toBe(0);
+    });
+    it('goes still and dull in snow', () => {
+        const white = snowHush(air({ snow: 1 })), bare = snowHush(air());
+        expect(bare).toBe(0);
+        expect(hushGain(white)).toBeLessThan(0.8 * hushGain(bare));
+        expect(snowHush(air({ snowfall: 1 }))).toBeGreaterThan(0.4);
+        expect(brightness(0, bare)).toBe(20000);
+        expect(brightness(0, white)).toBeLessThan(6000);
+        expect(brightness(1, bare)).toBeLessThan(brightness(0, white));
     });
     it('makes room for voices and the radio', () => {
         expect(duck(false, false, false)).toBe(1);

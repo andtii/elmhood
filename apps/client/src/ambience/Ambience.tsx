@@ -21,7 +21,7 @@ import { environment } from '../sky/environment.ts';
 import { airOf, newAir } from './air.ts';
 import { ambienceBus } from './bus.ts';
 import { AmbienceEngine } from './engine.ts';
-import { carry, duck, mix, panOf, silence } from './mix.ts';
+import { carry, duck, hushGain, mix, panOf, silence, snowHush } from './mix.ts';
 import { nowhere, RAIL_EAR, sense, sounding, tileDist, type Sounding } from './sense.ts';
 import { KIND, singersIn, SLOT, type Singing } from './singers.ts';
 import { sing } from './songs.ts';
@@ -105,13 +105,13 @@ export const Ambience = component((ctx) => {
         const step = acc;
         slow += acc; acc = 0;
         const gain = ambienceGain();
-        engine.setMaster(document.hidden ? 0 : gain * duck(speaking.size > 0, !!radio.station && !radio.blocked, voiceHud.talking));
+        engine.setMaster(document.hidden ? 0 : gain * hushGain(snowHush(air)) * duck(speaking.size > 0, !!radio.station && !radio.blocked, voiceHud.talking));
         if (!engine.alive) return;
         if (slow > 1) { slow = 0; airOf(environment, air); }
         const x = me.position.x, z = me.position.z;
         three.camera!.getWorldDirection(fwd);
         if (gain > 0) look(x, z);
-        engine.set(mix(place, air, levels), panOf(place.waterX * 20, place.waterZ * 20, fwd.x, fwd.z), gain === 0);
+        engine.set(mix(place, air, levels), panOf(place.waterX * 20, place.waterZ * 20, fwd.x, fwd.z), snowHush(air), gain === 0);
         if (gain === 0 || document.hidden) { engine.sweep(); return; }
         const now = serverNow();
         town.tick(Math.min(step, 0.5), now, fwd.x, fwd.z);

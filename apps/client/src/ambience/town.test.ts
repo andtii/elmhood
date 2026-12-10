@@ -103,6 +103,7 @@ describe('traffic', () => {
     it('is louder nearer and faster', () => {
         expect(carSound(5, 14).gain).toBeGreaterThan(carSound(40, 14).gain);
         expect(carSound(5, 14).gain).toBeGreaterThan(3 * carSound(5, 0).gain);
+        expect(carSound(5, 14, 1).bright).toBeGreaterThan(2 * carSound(5, 14, 0).bright);
         expect(hum(50, 12)).toBeGreaterThan(hum(50, 0));
         expect(hum(500, 12)).toBe(0);
         expect(trainSound(10, 40).gain).toBeGreaterThan(trainSound(10, 0).gain);

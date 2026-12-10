@@ -18,7 +18,6 @@ import { tileId, tileOfWorld } from '@elmhood/protocol';
 import type { CarPose } from '@elmhood/traffic';
 import type { Air } from './air.ts';
 import type { AmbienceEngine } from './engine.ts';
-import { environment } from '../sky/environment.ts';
 import { carry, panOf } from './mix.ts';
 import type { Place } from './sense.ts';
 import { announcement, carSound, CHURCH, hum, step, stride, strokes, surfaceAt, toAnnounce, trainSound, type Surface } from './town.ts';
@@ -93,7 +92,7 @@ export class TownSounds {
         // (a smooth level: the mix glides after it)
         this.place.traffic = Math.min(1, sum);
         for (let i = 0; i < n; i++) {
-            const c = near[i]!, s = carSound(c.d, c.v);
+            const c = near[i]!, s = carSound(c.d, c.v, this.air.wet);
             this.engine.move(c.key, 'car', s.gain, this.pan(c.x, c.z), s.bright);
         }
     }
@@ -171,14 +170,14 @@ export class TownSounds {
         const p = me.position;
         if (y < -3) this.falling = -y;
         else if (this.falling && Math.abs(y) < 1) { // landed
-            if (me.anim !== 'fly') this.engine.puff(step(this.surface(p.x, p.y, p.z), Math.random, environment.wetness), Math.min(0.35, 0.05 * this.falling), 0, true);
+            if (me.anim !== 'fly') this.engine.puff(step(this.surface(p.x, p.y, p.z), Math.random, this.air.wet), Math.min(0.35, 0.05 * this.falling), 0, true);
             this.falling = 0;
         }
         if (me.anim === 'fly' || v < 0.4 || Math.abs(y) > 2.5) { this.myLeft = 0.2; return; }
         this.myLeft -= v * dt;
         if (this.myLeft > 0) return;
         this.myLeft = stride(v);
-        this.engine.puff(step(this.surface(p.x, p.y, p.z), Math.random, environment.wetness), 0.1 + 0.012 * Math.min(7, v), Math.random() * 0.2 - 0.1, true);
+        this.engine.puff(step(this.surface(p.x, p.y, p.z), Math.random, this.air.wet), 0.1 + 0.012 * Math.min(7, v), Math.random() * 0.2 - 0.1, true);
     }
 
     private walker(key: string, x: number, y: number, z: number, dt: number, budget: number): boolean {
@@ -192,7 +191,7 @@ export class TownSounds {
         w.left -= moved;
         if (w.left > 0) return true;
         w.left = stride(moved / dt);
-        this.engine.puff(step(this.surface(x, y, z), Math.random, environment.wetness), 0.14 * carry(d, WALK_EAR), this.pan(x, z), this.place.hall > 0);
+        this.engine.puff(step(this.surface(x, y, z), Math.random, this.air.wet), 0.14 * carry(d, WALK_EAR), this.pan(x, z), this.place.hall > 0);
         return true;
     }
 
