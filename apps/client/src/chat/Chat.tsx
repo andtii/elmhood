@@ -15,6 +15,7 @@ import { emotes } from '../emotes/state.ts';
 import { searchUi } from '../search/Search.tsx';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
+import { bikeUi } from '../bikes/ui.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
 import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted, unhide } from './store.ts';
 import './chat.css';
@@ -32,7 +33,7 @@ function others(): Spot[] {
 }
 
 /** Another prompt, or something that covers the place, is up. */
-const taken = () => !!joinable() || eventsUi.near || eventsUi.open || !!hallUi.board || !!hallUi.moving || hallUi.writing
+export const promptTaken = () => !!joinable() || eventsUi.near || eventsUi.open || !!hallUi.board || !!hallUi.moving || hallUi.writing
     || mapState.open || emotes.open || searchUi.isOpen();
 
 /** What a tap on the offer does, in words. */
@@ -116,7 +117,7 @@ export const Chat = component((ctx) => {
         const o = !hud.connected || play.myId < 0 || playing() ? null
             : offerFor({ id: play.myId, x: me.position.x, y: me.position.y, z: me.position.z }, others(), chat.list);
         if (JSON.stringify(o) !== JSON.stringify(chat.offer)) chat.offer = o;
-        const p = !!o && !taken() && !isOpen('chat');
+        const p = !!o && !promptTaken() && !isOpen('chat');
         if (p !== ui.prompt) ui.prompt = p;
     };
     const timer = window.setInterval(look, 250);
@@ -132,7 +133,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <button class={TOUCH && hud.carry ? 'chat-prompt up' : 'chat-prompt'} onClick={takeOffer} onPointerDown={(e: Event) => e.stopPropagation()}>
+                <button class={(TOUCH && hud.carry) || bikeUi.prompt ? 'chat-prompt up' : 'chat-prompt'} onClick={takeOffer} onPointerDown={(e: Event) => e.stopPropagation()}>
                     <Icon name="chat" /><span>{offerText()}</span>{!TOUCH && <kbd>C</kbd>}
                 </button>
             )}

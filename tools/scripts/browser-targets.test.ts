@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pickRuns, segDist, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { bikeRun, pickRuns, segDist, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const flat = { step: 10, n: 3, origin: [0, -20] as XZ, heights: Array(9).fill(100) };
@@ -90,4 +90,17 @@ test('standBy finds a clear spot beside something, facing it', () => {
   assert.ok(s);
   assert.ok(Math.abs(Math.hypot(s.from[0] - 12, s.from[1] + 4) - 1.2) < 1e-9);
   assert.ok(wallDist(t.buildings[0], s.from[0], s.from[1]) > 1.2);
+});
+
+test('a stand to ride from has a clear way out, the stand behind', () => {
+  const t = empty();
+  t.props.push({ kind: 'bicycle_parking', p: [5, -5] });
+  t.trees.push([15, -5, 1, 't']);
+  const r = bikeRun(t, [0, 0])!;
+  assert.ok(r && segDist([15, -5], r.from, r.out) > 1);
+  assert.ok(Math.abs(Math.hypot(r.out[0] - r.from[0], r.out[1] - r.from[1]) - 21) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(r.from[0] - 5, r.from[1] + 5) - 1.5) < 1e-9);
+});
+test('the station tile has one', () => {
+  assert.ok(bikeRun(JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike, [74, -60]));
 });

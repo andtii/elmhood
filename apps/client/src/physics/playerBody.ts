@@ -16,6 +16,9 @@ export const HEIGHT = 2 * FOOT;
 const PROBE = 0.12;                              // m: how far below the capsule the ground still counts
 /** Highest kerb or stair the player steps up without jumping (m). */
 export const STEP_HEIGHT = 0.4;
+/** On a bicycle: a kerb, and how steep (rad). */
+export const BIKE_STEP = 0.22, BIKE_SLOPE = (24 * Math.PI) / 180;
+const HAIR = 0.03;
 /** Least horizontal distance taken when stepping up (m): enough to get the capsule's round
  *  bottom over the tread, where the ground probe finds it. */
 const STEP_REACH = 0.15;
@@ -51,6 +54,8 @@ export class PlayerBody {
     private readonly crowdOut: CrowdOut = { px: 0, pz: 0, touching: 0 };
     private readonly feet = new Vector3();
 
+    /** the highest step it takes (m): lower on a bicycle */
+    private climb = STEP_HEIGHT;
     private offFor = 0;
     private readonly hits: Carrier[] = [];
     private readonly wanted = { x: 0, y: 0, z: 0 };
@@ -82,6 +87,13 @@ export class PlayerBody {
         this.curr.set(x, y, z);
         this.prev.copy(this.curr);
         this.reset();
+    }
+
+    /** On a bicycle (`on`) it climbs no stairs and nothing steep. */
+    cycling(on: boolean) {
+        this.climb = on ? BIKE_STEP : STEP_HEIGHT;
+        this.controller.enableAutostep(this.climb, 0.2, false);
+        this.controller.setMaxSlopeClimbAngle(on ? BIKE_SLOPE : this.cfg.maxSlope);
     }
 
     /** Forget all motion (teleports, fly mode). */
@@ -181,9 +193,18 @@ export class PlayerBody {
         this.controller.computeColliderMovement(col, this.wanted, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
         const m = this.controller.computedMovement();
         let mx = m.x, my = m.y, mz = m.z;
+        const wh = Math.hypot(this.wanted.x, this.wanted.z);
+        // now and then the controller stops dead on flat ground for a tick (walking, nobody sees it;
+        // on a bicycle it jerks): try again from a hair higher up
+        if (this.climb === BIKE_STEP && motor.grounded && wh > 0.02 && Math.hypot(mx, mz) < wh * 0.6) {
+            col.setTranslation({ x: centre.x, y: centre.y + HAIR, z: centre.z });
+            this.controller.computeColliderMovement(col, this.wanted, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
+            const n = this.controller.computedMovement();
+            if (Math.hypot(n.x, n.z) > Math.hypot(mx, mz) * 1.2) { mx = n.x; my = n.y + HAIR; mz = n.z; }
+            col.setTranslation(centre);
+        }
         // Rapier's autostep misses kerbs when walking slowly or starting next to one (it takes the
         // edge for a slope): when a move on the ground is blocked, step up, across and down.
-        const wh = Math.hypot(this.wanted.x, this.wanted.z);
         if (motor.grounded && wh > 1e-4 && Math.hypot(mx, mz) < wh * 0.6) {
             const s = this.stepUp(centre, wh);
             if (s) { mx = s.x; my = s.y; mz = s.z; count('stepUp'); }
@@ -209,15 +230,15 @@ export class PlayerBody {
     }
 
     /**
-     * Up STEP_HEIGHT, across the wanted direction (at least STEP_REACH), down onto walkable
-     * ground no higher than STEP_HEIGHT: the displacement from `from`, or null when that does not
+     * Up a step, across the wanted direction (at least STEP_REACH), down onto walkable ground no
+     * higher than that: the displacement from `from`, or null when that does not
      * get further than the blocked move. Leaves the collider where it was.
      */
     private stepUp(from: Vector3, wh: number): { x: number; y: number; z: number } | null {
         const col = this.collider, kcc = this.controller, mv = this.stepMove, out = this.stepOut;
         const reach = Math.max(wh, STEP_REACH) / wh;
         const restore = () => col.setTranslation(from);
-        mv.x = 0; mv.y = STEP_HEIGHT; mv.z = 0;
+        mv.x = 0; mv.y = this.climb; mv.z = 0;
         kcc.computeColliderMovement(col, mv, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
         const up = kcc.computedMovement().y;
         if (up < 0.05) return null;
@@ -235,7 +256,7 @@ export class PlayerBody {
         col.setTranslation({ x: from.x + ax, y: from.y + rise, z: from.z + az });
         const g = this.probe();
         restore();
-        if (rise < 0.01 || rise > STEP_HEIGHT || !g || !walkable(g.n, this.cfg)) return null;
+        if (rise < 0.01 || rise > this.climb || !g || !walkable(g.n, this.cfg)) return null;
         out.x = ax; out.y = rise; out.z = az;
         return out;
     }

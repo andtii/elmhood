@@ -10,6 +10,7 @@ import { letGo } from './letGo.ts';
 import { onRedraw } from './redraw.ts';
 import { inSlots } from './slots.ts';
 import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
+import { addSlots, removeSlots } from '../bikes/store.ts';
 import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
@@ -27,6 +28,7 @@ export const Tile = component<Props>((ctx) => {
     const details = detailLoaders.get(t.id) ?? new Map<string, () => Promise<DetailModule>>();
     const { objs, handles, mass } = takeMade(t.id);
     registerTerrain(t);
+    addSlots(objs.slots);
     let shown = objs;
     const generated = new Group();
     generated.add(objs.root);
@@ -115,6 +117,7 @@ export const Tile = component<Props>((ctx) => {
         gone = true;
         stopRedraw();
         unregisterTerrain(t.id);
+        removeSlots(t.id);
         removeLamps(`halls ${t.id}`);
         removeLamps(`platforms ${t.id}`);
         unmake({ objs: shown, handles, mass: massHandle }, world);

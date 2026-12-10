@@ -1,6 +1,6 @@
 // Street furniture from the tile's props: Swedish street lamps, benches, bins, bike racks,
 // traffic lights, and the road signs (signs.ts). One InstancedMesh per model; models face +z (the prop's `a` yaw).
-import { Color, Euler, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
+import { Color, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
@@ -9,7 +9,6 @@ import type { Trimesh } from '../tileMeshes.ts';
 import { buildSigns, type Sign } from './signs.ts';
 import { THING_SOLID, glass, thingModels, type Thing } from './streetThings.ts';
 import type { Stand } from '../../bikes/stands.ts';
-import { figureMaterial } from '../../kuller/material.ts';
 import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lamps.ts';
 
 /** Camera distance from the tile centre beyond which street furniture is not drawn. */
@@ -106,7 +105,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     if (!t.props.length && !signs.length && !things.length) return null;
     const g = t.terrain[0];
     const M = getModels();
-    type I = { x: number; y: number; z: number; a: number; sy: number; pitch?: number };
+    type I = { x: number; y: number; z: number; a: number; sy: number };
     const per = new Map<string, I[]>();
     const add = (k: string, i: I) => { if (!per.has(k)) per.set(k, []); per.get(k)!.push(i); };
     const lamps: Lamp[] = [];
@@ -118,11 +117,10 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         for (const f of [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]])
             ci.push(k + f[0], k + f[1], k + f[2], k + f[0], k + f[2], k + f[3]);
     };
-    // bicycle stands, and the bicycles in them
+    // bicycle stands (the bicycles in them: bikes/Bikes.tsx)
     for (const s of stands) {
         add('bicycle_parking', { ...s, sy: 1 });
         box(s.x, s.y, s.z, s.a, ...COLLIDE.bicycle_parking);
-        for (const b of s.slots) if (b.paint >= 0) add(`bike${b.paint}`, { ...b, sy: 1 });
     }
     for (const p of t.props) {
         const [x, z] = p.p, a = p.a ?? 0, y = sampleGrid(g, x, z);
@@ -156,10 +154,10 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     const near = new Group();
     near.position.set(-cx, 0, -cz);
     const meshes: InstancedMesh[] = [];
-    const m = new Matrix4(), q = new Quaternion(), pv = new Vector3(), sv = new Vector3(), turn = new Euler();
+    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pv = new Vector3(), sv = new Vector3();
     for (const [k, list] of per) {
-        const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : k === 'shelterPanes' ? glass : k.startsWith('bike') ? figureMaterial : mat, list.length);
-        list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromEuler(turn.set(it.pitch ?? 0, it.a, 0, 'YXZ')), sv.set(1, it.sy, 1))));
+        const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : k === 'shelterPanes' ? glass : mat, list.length);
+        list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), sv.set(1, it.sy, 1))));
         im.castShadow = im.receiveShadow = k !== 'lampGlass' && k !== 'shelterPanes';
         im.computeBoundingSphere();
         im.name = k;

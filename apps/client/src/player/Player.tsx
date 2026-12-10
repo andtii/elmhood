@@ -26,8 +26,15 @@ import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { PROBE } from '../physics/debug.ts';
+import { RiddenBike } from '../bikes/model.ts';
+import { cycleTick } from '../bikes/cycle.ts';
+import { boundAim, wrap, type Ride } from '../bikes/ride.ts';
+import { bikes, freeSlot, leave, nearestBike, take } from '../bikes/store.ts';
+import { clear } from '../bikes/headway.ts';
+import { bikePress, bikeUi } from '../bikes/ui.ts';
 import { touchProp, type Prop } from '../physics/props/registry.ts';
 import { hands } from '../physics/props/hands.ts';
+import { BIKE_REACH } from '@elmhood/protocol';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
 import { voiceHud } from '../voice/mic.ts';
@@ -46,7 +53,8 @@ const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const BIKE_DIST = 5.6;     // m: the camera behind somebody cycling
+const STEER = 0.55;        // rad: A/D or the stick, how far aside you look and the bicycle turns
 // a prop we may move: ours on the network, or nobody's (offline)
 const ours = (p: Prop) => p.net.owner === 0 || p.net.owner === clientId();
 
@@ -55,7 +63,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -85,6 +93,54 @@ export const Player = component((ctx) => {
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3();
     const want = { x: 0, z: 0, jump: false };
 
+    // on a bicycle (bikes/): how it moves, which way we look (it turns there), and its drawing
+    let ride: Ride | null = null, ridden: RiddenBike | null = null;
+    let aim = 0, steering = false, prevYaw = 0, camDist = CAM_DIST, lookIn = 0;
+    /** Turns the player, or on a bicycle where they look. */
+    const turnBy = (a: number) => { if (ride) aim = boundAim(aim + a, ride.yaw); else me.yaw += a; };
+    const getOn = (b: PlayerBody, at: { id: number; x: number; y: number; z: number }) => {
+        if (hands.held) hands.release(hands.held);
+        take(at.id, at.x, at.y, at.z);
+        ride = { v: Math.max(0, -b.motor.vx * Math.sin(me.yaw) - b.motor.vz * Math.cos(me.yaw)), yaw: me.yaw, rate: 0, stuck: 0 };
+        aim = prevYaw = me.yaw; steering = false; turnLeft = 0;
+        ridden = new RiddenBike(at.id);
+        ridden.seat(avatar);
+        b.cycling(true);
+        bikeUi.riding = true;
+    };
+    /** Off the bicycle: `put` it in the stand here, or on its kickstand beside us. */
+    const getOff = (b: PlayerBody, put = false) => {
+        const { x, y, z } = b.curr, s = put ? freeSlot(x, y, z, BIKE_REACH) : null;
+        if (s) leave(s.id, s.x, s.y, s.z, s.a);
+        else {
+            const rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
+            const side = clear(x, y, z, rx, rz, 0.9) ? 0.55 : clear(x, y, z, -rx, -rz, 0.9) ? -0.55 : 0;
+            leave(0, x + rx * side, y, z + rz * side, me.yaw);
+        }
+        putOff();
+    };
+    /** Off it, whatever becomes of it. */
+    const putOff = () => {
+        ride = null;
+        ridden?.unseat(); ridden = null;
+        body?.cycling(false);
+        bikeUi.riding = false; bikeUi.prompt = '';
+    };
+    bikes.putOff = putOff;
+    /** X, the gamepad's RB or the prompt: on it, into the stand, or off it. */
+    const bikeKey = (b: PlayerBody) => {
+        if (bikes.mine) { getOff(b, true); return; }
+        if (playing() || travel.target || flying) return;
+        const at = nearestBike(b.curr.x, b.curr.y, b.curr.z, BIKE_REACH);
+        if (at) getOn(b, at);
+    };
+    /** What the prompt says. */
+    const bikePrompt = (b: PlayerBody) => {
+        const { x, y, z } = b.curr, v = ride ? Math.abs(ride.v) : 0;
+        if (ride) return v < 4 && freeSlot(x, y, z, BIKE_REACH) ? 'park' : v < 1.5 ? 'off' : '';
+        return !flying && !playing() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
+    };
+
     const spawn = () => {
         const h = heightAt(me.position.x, me.position.z);
         if (h == null) return false;
@@ -99,6 +155,7 @@ export const Player = component((ctx) => {
         const b = body!;
         // kurragömma: no jumping to addresses during a round (the server would refuse it too)
         if (travel.target && playing()) { travel.target = null; play.note = 'Inga hopp under kurragömma'; openPanel('lekar'); return; }
+        if (ride && (travel.target || playing())) getOff(b); // no bicycle comes along on a jump
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
             // a jump carries nothing along: what is held drops where it is
@@ -129,6 +186,18 @@ export const Player = component((ctx) => {
             const h = heightAt(x, z);
             b.reset();
             b.moveTo(x, h == null ? p.y + dy : Math.max(p.y + dy, h + FOOT), z, dt);
+        } else if (ride) {
+            const r: Ride = ride;
+            b.movers = movers.pool;
+            b.nMovers = movers.gather(b.curr.x, b.curr.z);
+            prevYaw = r.yaw;
+            cycleTick(r, b, { ahead: intent.ahead, aim, fast: intent.run, brake: intent.up }, ridden?.fit.pitch ?? 0, dt);
+            aim += b.turned; prevYaw += b.turned;
+            me.yaw = r.yaw;
+            if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);
+            b.impact = 0;
+            const p = b.collider.translation();
+            b.rescue(heightAt(p.x, p.z));
         } else {
             want.x = fwd.x * a * speed; want.z = fwd.z * a * speed; want.jump = intent.jump;
             b.movers = movers.pool;
@@ -141,7 +210,7 @@ export const Player = component((ctx) => {
             b.rescue(heightAt(p.x, p.z));
         }
         // hands: carry what is held in front of the chest, pick up or throw on R (props/hands.ts)
-        hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, flying || counting());
+        hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, flying || !!ride || counting());
         intent.jump = false;
     };
     const offTick = onTick('post', tick);
@@ -155,21 +224,29 @@ export const Player = component((ctx) => {
         const b = body;
         hud.locked = lock.isLocked.value;
         if (lock.isLocked.value) {
-            me.yaw -= lock.movement.x * 0.0022;
+            turnBy(-lock.movement.x * 0.0022);
             pitch = Math.max(-1.4, Math.min(1.2, pitch - lock.movement.y * 0.0022));
         }
         if (touch.lookX || touch.lookY) { // a full screen-width drag turns about 180°
             const k = 3.2 / Math.max(innerWidth, 1);
-            me.yaw -= touch.lookX * k;
+            turnBy(-touch.lookX * k);
             pitch = Math.max(-1.4, Math.min(1.2, pitch - touch.lookY * k));
             touch.lookX = 0; touch.lookY = 0;
         }
         if (input.justPressed('view') || touch.viewPressed) hud.view = hud.view === 'first' ? 'third' : 'first';
         // kurragömma: flying is off during a round
         const inRound = playing();
-        if ((input.justPressed('fly') || touch.flyPressed) && !inRound) { flying = !flying; hud.flying = flying; }
+        if ((input.justPressed('fly') || touch.flyPressed) && !inRound) { if (ride) getOff(b); flying = !flying; hud.flying = flying; }
         if (inRound && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
+        if (input.justPressed('bike') || bikePress.pressed) { bikeKey(b); lookIn = 0; }
+        bikePress.pressed = false;
+        lookIn -= dt;
+        if (lookIn <= 0) { // five times a second: a bicycle here, a place for one?
+            lookIn = 0.2;
+            const p = bikePrompt(b);
+            if (bikeUi.prompt !== p) bikeUi.prompt = p;
+        }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
         if (input.justPressed('grab') || touch.grabPressed) hands.press();
         touch.grabPressed = false;
@@ -187,14 +264,16 @@ export const Player = component((ctx) => {
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
         const third = hud.view === 'third';
         // sideways turns the player (and so the camera behind it)
-        me.yaw -= s * TURN * dt;
+        if (!ride) me.yaw -= s * TURN * dt;
+        else if (s) { aim = ride.yaw - s * STEER; steering = true; }
+        else if (steering) { aim = ride.yaw; steering = false; }
         // backwards: in third person turn round once per press and walk the other way
         let ahead = f;
-        if (third && f < -0.3) {
+        if (third && f < -0.3 && !ride) {
             if (!backHeld) turnLeft += Math.PI;
             ahead = -f;
         }
-        backHeld = third && f < -0.3;
+        backHeld = third && f < -0.3 && !ride;
         if (turnLeft > 0) {
             const step = Math.min(turnLeft, TURN_AROUND * dt);
             me.yaw += step; turnLeft -= step;
@@ -217,12 +296,12 @@ export const Player = component((ctx) => {
         if (saveIn <= 0) { savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
-        me.anim = flying ? 'fly' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle';
+        me.anim = flying ? 'fly' : ride ? 'idle' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle';
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') ? 'wave' : null);
         if (picked) { gesture = picked; gestureLeft = emoteSeconds(picked); stillFor = 0; }
-        if (me.anim !== 'idle') { gestureLeft = 0; blowLeft = 0; stillFor = 0; } else stillFor += dt;
+        if (me.anim !== 'idle' || ride) { gestureLeft = 0; blowLeft = 0; stillFor = 0; } else stillFor += dt;
         gestureLeft = Math.max(0, gestureLeft - dt);
         if (blowLeft > 0) blowLeft = Math.max(0, blowLeft - dt);
         else if (stillFor > COLD_AFTER && gestureLeft === 0) { blowLeft = BLOW_TIME; stillFor = 0; }
@@ -231,6 +310,7 @@ export const Player = component((ctx) => {
         if (creator.version !== lookVersion) { // the creator closed: new figure (net/profile.ts tells the others)
             lookVersion = creator.version;
             avatarSlot.remove(avatar.group); avatar.dispose(); avatar = mine(); avatarSlot.add(avatar.group);
+            ridden?.seat(avatar);
         }
 
         // glow while waiting for others to join my game
@@ -239,27 +319,33 @@ export const Player = component((ctx) => {
         if (glow) { glow.group.visible = glowing; glow.group.position.copy(drawn); if (glowing) glow.update(dt); }
 
         avatar.group.position.copy(drawn);
-        avatar.group.rotation.y = me.yaw;
+        const yaw = ride ? prevYaw + wrap(me.yaw - prevYaw) * alpha() : me.yaw;
+        avatar.group.rotation.y = yaw;
         avatar.group.visible = hud.view === 'third';
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
-        if (avatar.group.visible) avatar.update(dt, horiz, me.anim, horiz > 0.05 ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
+        if (ride && ridden) {
+            avatar.update(dt, 0, me.anim, 0);
+            ridden.update(dt, nx, ny, nz, yaw, ride.v);
+        } else if (avatar.group.visible) avatar.update(dt, horiz, me.anim, horiz > 0.05 ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
         showTalking(avatar.group, voiceHud.speaking);
 
         // a hard landing dips the camera, which springs back
         dip *= Math.exp(-7 * dt);
         const cam = three.camera as PerspectiveCamera;
         // the camera swings in behind the way the player faces (and walks)
-        camYaw = third ? camYaw + wrap(me.yaw - camYaw) * Math.min(1, dt * CAM_FOLLOW) : me.yaw;
+        const facing = ride ? aim : me.yaw;
+        camYaw = third || ride ? camYaw + wrap(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
+        camDist += ((ride ? BIKE_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         if (hud.view === 'first') {
             cam.position.set(nx, ny + EYE - dip, nz);
-            cam.rotation.set(pitch, me.yaw, 0, 'YXZ');
+            cam.rotation.set(pitch, ride ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             camTarget.set(nx, ny + 1.5 - dip, nz);
             const cp = Math.cos(pitch);
             cam.position.set(
-                nx + Math.sin(camYaw) * CAM_DIST * cp,
-                ny + CAM_UP - Math.sin(pitch) * CAM_DIST - dip,
-                nz + Math.cos(camYaw) * CAM_DIST * cp,
+                nx + Math.sin(camYaw) * camDist * cp,
+                ny + CAM_UP - Math.sin(pitch) * camDist - dip,
+                nz + Math.cos(camYaw) * camDist * cp,
             );
             const gy = heightAt(cam.position.x, cam.position.z);
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
@@ -269,6 +355,7 @@ export const Player = component((ctx) => {
 
     ctx.onUnmounted(() => {
         offTick();
+        bikes.putOff = () => {};
         canvas.removeEventListener('click', onClick);
         canvas.removeEventListener('pointerdown', onPointer);
         if (body && rapier.world) body.dispose();

@@ -1,16 +1,14 @@
 // The bicycle stands of a tile (mapped ones, and the pipeline's by doors), their places and the
 // bicycles that live there. Pure: heights are found in the tile worker (world/tileWork.ts).
+import { bikeId } from '@elmhood/protocol';
 import { hashString, type GenTile, type XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../world/terrain.ts';
 import type { StreetData } from '../world/ground/streetPaint.ts';
 import { FRONT, REAR, stance, type Under } from './pose.ts';
+import type { Slot } from './store.ts';
 
-/** A place in a stand: where a bicycle stands, which way it faces, how it fits the ground;
- *  `paint`: the colour of the bicycle that lives there (an index into PAINTS), -1: none. */
-export type Slot = { x: number; y: number; z: number; a: number; pitch: number; paint: number };
 export type Stand = { x: number; y: number; z: number; a: number; slots: Slot[] };
 
-export const PAINTS = ['#31564a', '#2E3A5C', '#7a2f2a', '#8fa7b5'];
 const HOOPS = 5;
 
 /** The places in a stand of five hoops at `p` facing `a`, at height 0. */
@@ -19,10 +17,11 @@ export function slotsIn(p: XZ, a: number): Slot[] {
     for (let i = 0; i < HOOPS; i++) {
         const h = hashString(`${p[0]},${p[1]}:${i}`);
         const x = (i - 2) * 0.75 + 0.22, z = 0.12;
+        const px = p[0] + x * Math.cos(a) + z * Math.sin(a), pz = p[1] - x * Math.sin(a) + z * Math.cos(a);
         out.push({
-            x: p[0] + x * Math.cos(a) + z * Math.sin(a), y: 0, z: p[1] - x * Math.sin(a) + z * Math.cos(a),
+            id: bikeId(px, pz), x: px, y: 0, z: pz,
             a: a + ((h >>> 12) % 2 ? Math.PI : 0) + (((h >>> 16) % 11) - 5) * 0.012, pitch: 0,
-            paint: h % 100 > 45 ? -1 : (h >>> 8) % PAINTS.length,
+            bike: h % 100 <= 45,
         });
     }
     return out;

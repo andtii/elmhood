@@ -159,6 +159,19 @@ export function standBy(t: TileLike, at: XZ, dist: number): Run | null {
     return null;
 }
 
+/** For riding a bicycle: a stand (`at`) with `length` m clear straight ahead of somebody who stands
+ *  `back` m from it (`from`) with it behind them, the one nearest `near`; `out`: 1 m short of the end. */
+export function bikeRun(t: TileLike, near: XZ, length = 22, back = 1.5): (Run & { out: XZ }) | null {
+    const stands = t.props.map((p, i) => ({ at: p.p, i, kind: p.kind })).filter((s) => s.kind === 'bicycle_parking')
+        .sort((p, q) => Math.hypot(p.at[0] - near[0], p.at[1] - near[1]) - Math.hypot(q.at[0] - near[0], q.at[1] - near[1]));
+    for (const s of stands)
+        for (const d of DIRS) {
+            const p = (l: number): XZ => [s.at[0] + d[0] * l, s.at[1] + d[1] * l];
+            if (clear(t, p(back), p(back + length), { prop: s.i })) return { what: `the bicycle stand at ${s.at[0].toFixed(1)}, ${s.at[1].toFixed(1)}`, at: s.at, from: p(back), yaw: yawTo(s.at, p(1)), out: p(back + length - 1) };
+        }
+    return null;
+}
+
 /** The id of the tile (x, z) is in, e.g. "+0_-1" (AGENTS.md, coordinates). */
 export function tileIdAt(x: number, z: number): string {
     const s = (n: number) => (n >= 0 ? `+${n}` : String(n));

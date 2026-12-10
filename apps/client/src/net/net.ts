@@ -6,6 +6,7 @@ import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
+import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
@@ -116,6 +117,7 @@ export async function connect(name: string, first?: Joined) {
         setGames([]);
         clearRoster();
         resetChat();
+        resetBikes();
         hud.players = 0;
         myId = -1;
         toBodies(null);
@@ -151,6 +153,8 @@ export function sendGame(action: GameAction, game?: number, target?: number) {
 
 /** Chat (chat/store.ts): who players are, and what it sends. */
 wire.who = (id) => peers.get(id);
+bikes.me = () => myId;
+bikes.send = send;
 wire.send = (action, chat, text) => send({ type: 'chat', action, chat, text });
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
@@ -181,10 +185,11 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null);
+        case 'welcome': resetBikes(); myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null);
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             break;
+        case 'bikes': onBikes(m.list); break;
         case 'roster': onRoster(m); break;
         case 'chats': onChats(m.list); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
