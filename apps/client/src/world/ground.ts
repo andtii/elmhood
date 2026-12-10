@@ -10,6 +10,7 @@ import { buildRoads, DRIVE } from './ground/roads.ts';
 import { buildPlatforms } from './ground/platforms.ts';
 import { surfaceMaterial, markingMaterial, type Cut } from './ground/materials.ts';
 import { buildGraded, type GradedRoad } from './ground/graded.ts';
+import type { StreetData } from './ground/streetPaint.ts';
 import type { Trimesh } from './tileMeshes.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
@@ -74,9 +75,9 @@ function noise(g: CanvasRenderingContext2D, S: number, seed: string, alpha: numb
 export type GroundObjects = { objects: Object3D[]; colliders: Trimesh[]; disposables: { dispose(): void }[]; cuts: Cut[] };
 
 /** Road / pavement / kerb / path / marking / bridge / underpass / platform geometry for one tile. */
-export function buildGround(t: GenTile): GroundObjects {
+export function buildGround(t: GenTile, streets?: StreetData): GroundObjects {
     const surface = new SurfaceBuilder(), marks = new SurfaceBuilder(), struct = new SurfaceBuilder();
-    buildRoads(t, surface, marks);
+    buildRoads(t, surface, marks, streets);
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
     const cuts = buildGraded(t, graded, struct, marks);
