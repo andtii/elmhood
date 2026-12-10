@@ -1,10 +1,11 @@
 // Sticky notes as GitHub issues: every note put up on a notice board in the game becomes an issue
 // in the repository, in the milestone "Anslagstavlan" with the label "anslagstavlan"; when the note
-// is taken down, its issue is closed. Used by the Worker's Durable Object (deploy/cloudflare), which
-// keeps the note -> issue numbers in its storage. Without a token (GITHUB_TOKEN) nothing happens.
+// is taken down, its issue is closed. Run by a GitHub Actions workflow (.github/workflows/
+// notes-issues.yml -> tools/scripts/notes-issues.ts) with the workflow's own token, reading the
+// public /notes list; each issue names its note in a hidden marker, so GitHub itself is the state.
 //
-// `sync` reconciles instead of reacting to single events, so a note whose issue failed (GitHub down,
-// a bad token) gets its issue on a later sync, and a note taken down meanwhile is closed then.
+// `syncIssues` reconciles instead of reacting to single events, so a note whose issue failed gets its
+// issue on a later run, and a note taken down meanwhile is closed then.
 import type { Note } from './notes.ts';
 
 export const NOTE_MILESTONE = 'Anslagstavlan';
@@ -133,30 +134,35 @@ export async function syncIssues(notes: Note[], cfg: IssueConfig, store: IssueSt
     return res;
 }
 
+/** The note an issue was made for, from the hidden marker in its body. */
+export function noteIdOf(body: string | null | undefined): string | null {
+    const m = /<!-- elmhood-note:([A-Za-z0-9_-]{1,40}) -->/.exec(body ?? '');
+    return m ? m[1]! : null;
+}
+
+type GhIssue = { number: number; state: string; body: string | null; pull_request?: unknown };
+
 /**
- * One sync at a time. A Durable Object lets the next request in while one waits on GitHub, and a
- * sync goes on after its request has stopped waiting; two syncs side by side would both see a note
- * without an issue and open two. `run` while a sync runs asks for one more after it (which sees
- * that sync's issues) and resolves when that is done, with its result.
+ * The sync's state read back from GitHub: the issues with the label, matched to their notes by the
+ * marker. An open issue belongs to its note; a closed one only while its note is still up (closed
+ * by hand: it isn't reopened, and the note doesn't get a second issue).
  */
-export class SerialSync {
-    private running: Promise<SyncResult> | null = null;
-    private again = false;
-    private readonly once: () => Promise<SyncResult>;
-    constructor(once: () => Promise<SyncResult>) { this.once = once; }
-
-    get busy() { return this.running !== null; }
-
-    run(): Promise<SyncResult> {
-        if (this.running) { this.again = true; return this.running; }
-        this.running = (async () => {
-            let last: SyncResult;
-            do {
-                this.again = false;
-                try { last = await this.once(); } catch (e) { last = { opened: [], closed: [], errors: [(e as Error).message], more: true }; }
-            } while (this.again);
-            return last;
-        })().finally(() => { this.running = null; });
-        return this.running;
+export async function githubIssueStore(cfg: IssueConfig, liveNotes: Set<string>): Promise<IssueStore> {
+    const map = new Map<string, number>();
+    for (let page = 1; page <= 30; page++) {
+        const list = await gh<GhIssue[]>(cfg, 'GET', `/issues?labels=${NOTE_LABEL}&state=all&per_page=100&page=${page}`);
+        for (const i of list) {
+            const id = i.pull_request ? null : noteIdOf(i.body);
+            if (id && !map.has(id) && (i.state === 'open' || liveNotes.has(id))) map.set(id, i.number);
+        }
+        if (list.length < 100) break;
     }
+    let milestone: number | undefined;
+    return {
+        issues: async () => new Map(map),
+        setIssue: async (id, n) => { map.set(id, n); },
+        dropIssue: async (id) => { map.delete(id); },
+        milestone: async () => milestone,
+        setMilestone: async (n) => { milestone = n || undefined; },
+    };
 }

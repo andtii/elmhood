@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defuse, issueBody, issueTitle, NOTE_LABEL, NOTE_MILESTONE, SerialSync, SYNC_BATCH, syncIssues, type IssueStore } from './noteIssues.ts';
+import { defuse, githubIssueStore, issueBody, issueTitle, noteIdOf, NOTE_LABEL, NOTE_MILESTONE, SYNC_BATCH, syncIssues, type IssueStore } from './noteIssues.ts';
 import type { Note } from './notes.ts';
 
 const note = (id: string, text: string, at = 1000): Note => ({
@@ -101,24 +101,19 @@ test('text from the game cannot ping GitHub users or link issues', () => {
   assert.ok([...issueTitle(note('a', 'x'.repeat(200)))].length <= 'Lapp: '.length + 71);
 });
 
-test('two syncs at once open one issue per note, not two', async () => {
-  const gh = fakeGitHub({ milestones: [{ number: 3, title: NOTE_MILESTONE }], delayMs: 20 }), store = memStore();
-  let notes = [note('a', 'första')];
-  const serial = new SerialSync(() => syncIssues(notes, gh.cfg, store));
-  const first = serial.run();
-  notes = [note('a', 'första'), note('b', 'andra')];   // a second note goes up while the first sync waits on GitHub
-  const second = serial.run();
-  const third = serial.run();
-  await Promise.all([first, second, third]);
-  const posts = gh.calls.filter((c) => c.path === '/issues' && c.method === 'POST');
-  assert.equal(posts.length, 2, 'one issue for a, one for b');
-  assert.deepEqual([...store.map.keys()].sort(), ['a', 'b']);
-  assert.equal(serial.busy, false);
-});
-
-test('without the guard the same race opens a note twice (what SerialSync prevents)', async () => {
-  const gh = fakeGitHub({ milestones: [{ number: 3, title: NOTE_MILESTONE }], delayMs: 20 }), store = memStore();
-  const notes = [note('a', 'x')];
-  await Promise.all([syncIssues(notes, gh.cfg, store), syncIssues(notes, gh.cfg, store)]);
-  assert.equal(gh.calls.filter((c) => c.path === '/issues').length, 2);
+test('the state is read back from GitHub: open issues, and closed ones only while their note is up', async () => {
+  const marker = (id: string) => `> x\n<!-- elmhood-note:${id} -->`;
+  const issues = [
+    { number: 1, state: 'open', body: marker('up') },
+    { number: 2, state: 'open', body: marker('gone') },
+    { number: 3, state: 'closed', body: marker('closedButUp') },
+    { number: 4, state: 'closed', body: marker('closedAndGone') },
+    { number: 5, state: 'open', body: 'no marker' },
+    { number: 6, state: 'open', body: marker('pr'), pull_request: {} },
+  ];
+  const f = (async () => new Response(JSON.stringify(issues), { status: 200 })) as unknown as typeof fetch;
+  const store = await githubIssueStore({ token: 't', repo: 'o/r', fetch: f }, new Set(['up', 'closedButUp', 'new']));
+  assert.deepEqual([...(await store.issues())].sort(), [['closedButUp', 3], ['gone', 2], ['up', 1]]);
+  assert.equal(noteIdOf('<!-- elmhood-note:abc123 -->'), 'abc123');
+  assert.equal(noteIdOf(null), null);
 });

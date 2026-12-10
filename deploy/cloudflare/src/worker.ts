@@ -4,8 +4,6 @@
 //     owned by one Durable Object instance ("town"), so every player shares one world.
 //   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
-//     With the GITHUB_TOKEN secret (set-github-token.sh), every note also becomes a GitHub issue in
-//     the milestone "Anslagstavlan", closed when the note is taken down (packages/protocol/src/noteIssues.ts).
 //   - /events (the event billboard's list and pictures) is answered by that Durable Object too: it
 //     reads Älmhults kommun's calendar page itself (packages/protocol/src/eventsFeed.ts), because
 //     the container's connections to www.almhult.se time out and the Worker's fetch gets through.
@@ -22,7 +20,6 @@
 //     /api/join says so (503) and the game runs as before, names taken from `hello`.
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
-import { SerialSync, syncIssues, type IssueStore } from '../../../packages/protocol/src/noteIssues.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
@@ -57,16 +54,7 @@ interface Env {
     PROFILE_LIMIT?: RateLimit;
     /** the radio's songs: the R2 bucket `elmhood-radio` (set-up-radio.sh) */
     RADIO?: R2Bucket;
-    /** optional secret: a fine-grained GitHub token with Issues read/write; notes become issues (set-github-token.sh) */
-    GITHUB_TOKEN?: string;
-    /** optional var: the repository the note issues go to, "owner/name" (default andtii/elmhood) */
-    GITHUB_REPO?: string;
 }
-
-/** Notes are mirrored to GitHub issues after every change; what failed or is left is retried from the alarm this much later. */
-const ISSUE_RETRY_MS = 10 * 60_000;
-/** A note's request waits this long for GitHub at most; what isn't done is done on a later sync. */
-const ISSUE_WAIT_MS = 8_000;
 
 const PORT = 8080;
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
@@ -172,75 +160,14 @@ export class GameServer extends DurableObject<Env> {
         return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
     }
 
-    /** one sync to GitHub at a time (packages/protocol/src/noteIssues.ts, SerialSync) */
-    private issueSync: SerialSync | null = null;
-    /** the first /notes this run schedules a sync, so notes from before the token get their issues */
-    private issuesPrimed = false;
-
-    private noteStore(): NoteStore {
+    private notes(request: Request): Promise<Response> {
         const storage = this.ctx.storage;
-        return {
+        const store: NoteStore = {
             all: async () => [...(await storage.list<{ note: Note; token: string }>({ prefix: 'note:' })).values()],
             put: (note, token) => storage.put(`note:${note.id}`, { note, token }),
             remove: async (id) => { await storage.delete(`note:${id}`); },
         };
-    }
-
-    private issues(): SerialSync | null {
-        const token = this.env.GITHUB_TOKEN;
-        if (!token) return null;
-        const storage = this.ctx.storage;
-        const store: IssueStore = {
-            issues: async () => new Map([...(await storage.list<number>({ prefix: 'issue:' }))].map(([k, n]) => [k.slice('issue:'.length), n])),
-            setIssue: (id, n) => storage.put(`issue:${id}`, n),
-            dropIssue: async (id) => { await storage.delete(`issue:${id}`); },
-            milestone: () => storage.get<number>('issues:milestone'),
-            setMilestone: (n) => storage.put('issues:milestone', n),
-        };
-        const cfg = { token, repo: this.env.GITHUB_REPO || 'andtii/elmhood', fetch: (u: RequestInfo | URL, i?: RequestInit) => fetch(u, i) };
-        this.issueSync ??= new SerialSync(async () => syncIssues((await this.noteStore().all()).map((x) => x.note), cfg, store));
-        return this.issueSync;
-    }
-
-    /** Asks the alarm to sync the issues `inMs` from now (sooner if it is already due sooner). */
-    private async retryIssues(inMs: number) {
-        const at = Date.now() + inMs, storage = this.ctx.storage;
-        const due = await storage.get<number>('issues:retryAt');
-        if (due === undefined || due > at) await storage.put('issues:retryAt', at);
-        const alarm = await storage.getAlarm();
-        if (alarm === null || alarm > at) await storage.setAlarm(at);
-    }
-
-    /** From the alarm: the issue sync if it is due. Returns ms to the next one, or null. */
-    private async issueAlarm(now: number): Promise<number | null> {
-        const storage = this.ctx.storage;
-        const due = await storage.get<number>('issues:retryAt');
-        const sync = this.issues();
-        if (due === undefined || !sync) return null;
-        if (now < due) return due - now;
-        const r = await sync.run();
-        if (r.errors.length) console.warn(`note issues: ${r.errors.join(' | ')}`);
-        if (!r.more) { await storage.delete('issues:retryAt'); return null; }
-        await storage.put('issues:retryAt', now + ISSUE_RETRY_MS);
-        return ISSUE_RETRY_MS;
-    }
-
-    private async notes(request: Request): Promise<Response> {
-        const res = await handleNotes(request, this.noteStore(), this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
-        const sync = this.issues();
-        if (!sync) return res;
-        // mirror to GitHub after a note goes up or comes down: awaited (up to ISSUE_WAIT_MS) because a
-        // Durable Object isn't promised to finish work after it has answered; the rest goes to the alarm.
-        // A GET never waits on GitHub.
-        if (res.ok && (request.method === 'POST' || request.method === 'DELETE')) {
-            const r = await Promise.race([sync.run(), new Promise<null>((ok) => setTimeout(() => ok(null), ISSUE_WAIT_MS))]);
-            if (r === null || r.more) await this.retryIssues(r === null ? ISSUE_WAIT_MS : ISSUE_RETRY_MS);
-            if (r?.errors.length) console.warn(`note issues: ${r.errors.join(' | ')}`);
-        } else if (!this.issuesPrimed) {
-            this.issuesPrimed = true;
-            await this.retryIssues(1000);
-        }
-        return res;
+        return handleNotes(request, store, this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
     }
 
     private eventsFeed(): EventsFeed {
@@ -277,11 +204,10 @@ export class GameServer extends DurableObject<Env> {
         return new Response(JSON.stringify(board), { headers: { ...cors, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
 
-    /** The next picture of the events' list, and the notes' GitHub sync when due; then the next alarm. */
+    /** The next picture of the events' list, then the next alarm while more are wanted. */
     override async alarm() {
-        const now = Date.now();
-        const waits = [await this.eventsFeed().nextPicture(now), await this.issueAlarm(now)].filter((w): w is number => w !== null);
-        if (waits.length) await this.ctx.storage.setAlarm(Date.now() + Math.min(...waits));
+        const wait = await this.eventsFeed().nextPicture(Date.now());
+        if (wait !== null) await this.ctx.storage.setAlarm(Date.now() + wait);
     }
 
     private async start() {
