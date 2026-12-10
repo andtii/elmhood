@@ -1980,76 +1980,76 @@
   "dur": 20.611
  },
  "song.rallarradion-01.intro": {
-  "hash": "3c5d7ff85a1a7556",
-  "chars": 39,
-  "at": "2026-12-09T23:14:42.627Z",
-  "dur": 4.833
+  "hash": "edd743a6f5591fc9",
+  "chars": 46,
+  "at": "2026-12-10T04:06:12.488Z",
+  "dur": 5.12
  },
  "song.rallarradion-01.intro~2": {
-  "hash": "24fa38a22020e509",
-  "chars": 40,
-  "at": "2026-12-09T23:14:44.185Z",
-  "dur": 5.251
+  "hash": "e776c3dfc83ae2ad",
+  "chars": 47,
+  "at": "2026-12-10T04:06:14.695Z",
+  "dur": 5.84
  },
  "song.rallarradion-01.intro~3": {
-  "hash": "6a284eccdaaeb592",
-  "chars": 53,
-  "at": "2026-12-09T23:14:45.946Z",
-  "dur": 5.251
+  "hash": "dabd245cea4ba6aa",
+  "chars": 60,
+  "at": "2026-12-10T04:06:16.569Z",
+  "dur": 5.84
  },
  "song.rallarradion-01.outro": {
-  "hash": "ee81291056c142b0",
-  "chars": 44,
-  "at": "2026-12-09T23:14:47.490Z",
-  "dur": 4.362
+  "hash": "f311bc7d49c20150",
+  "chars": 51,
+  "at": "2026-12-10T04:06:17.867Z",
+  "dur": 4.96
  },
  "song.rallarradion-01.outro~2": {
-  "hash": "0970e899f547a8b8",
-  "chars": 32,
-  "at": "2026-12-09T23:14:48.696Z",
-  "dur": 4.206
+  "hash": "97149ad715c797b5",
+  "chars": 39,
+  "at": "2026-12-10T04:06:19.427Z",
+  "dur": 4.72
  },
  "song.rallarradion-01.outro~3": {
-  "hash": "eebc9bbc88bb0e42",
-  "chars": 43,
-  "at": "2026-12-09T23:14:49.990Z",
-  "dur": 4.598
+  "hash": "d1cb22c7f647e9b2",
+  "chars": 50,
+  "at": "2026-12-10T04:06:20.736Z",
+  "dur": 4.08
  },
  "song.rallarradion-02.intro": {
-  "hash": "3b3f20d691471908",
+  "hash": "8351f724e73e2aee",
   "chars": 45,
-  "at": "2026-12-09T23:14:51.648Z",
-  "dur": 6.269
+  "at": "2026-12-10T04:06:22.361Z",
+  "dur": 5.28
  },
  "song.rallarradion-02.intro~2": {
-  "hash": "93ca21432185717c",
+  "hash": "b00810cd38624c51",
   "chars": 46,
-  "at": "2026-12-09T23:14:52.765Z",
-  "dur": 4.519
+  "at": "2026-12-10T04:06:23.581Z",
+  "dur": 4.08
  },
  "song.rallarradion-02.intro~3": {
-  "hash": "270ee5c945afdf99",
+  "hash": "1e17c7f0c3569880",
   "chars": 59,
-  "at": "2026-12-09T23:14:54.173Z",
-  "dur": 5.878
+  "at": "2026-12-10T04:06:25.542Z",
+  "dur": 6.8
  },
  "song.rallarradion-02.outro": {
-  "hash": "0ec52422dc295ba3",
+  "hash": "8b45295965891133",
   "chars": 50,
-  "at": "2026-12-09T23:14:55.375Z",
-  "dur": 4.598
+  "at": "2026-12-10T04:06:27.303Z",
+  "dur": 5.2
  },
  "song.rallarradion-02.outro~2": {
-  "hash": "db2ef55e9d03b554",
+  "hash": "1524df5e46e57c56",
   "chars": 38,
-  "at": "2026-12-09T23:14:56.625Z",
-  "dur": 4.754
+  "at": "2026-12-10T04:06:28.640Z",
+  "dur": 3.92
  },
  "song.rallarradion-02.outro~3": {
-  "hash": "f2f269fa12efd111",
+  "hash": "319f3c55071da6f2",
   "chars": 49,
-  "at": "2026-12-09T23:14:58.164Z",
-  "dur": 4.676
+  "at": "2026-12-10T04:06:30.139Z",
+  "dur": 4.96
  },
  "song.rallarradion-03.intro": {
   "hash": "df0ea09269e863fb",
@@ -2088,40 +2088,40 @@
   "dur": 3.971
  },
  "song.rallarradion-04.intro": {
-  "hash": "b414af97319407d8",
-  "chars": 43,
-  "at": "2026-12-09T23:15:07.331Z",
-  "dur": 4.911
+  "hash": "b34d3de8cfc3d33c",
+  "chars": 38,
+  "at": "2026-12-10T04:06:31.865Z",
+  "dur": 5.44
  },
  "song.rallarradion-04.intro~2": {
-  "hash": "f12bc425731aef5a",
-  "chars": 44,
-  "at": "2026-12-09T23:15:09.150Z",
-  "dur": 4.676
+  "hash": "01f927839b339257",
+  "chars": 39,
+  "at": "2026-12-10T04:06:33.412Z",
+  "dur": 4.56
  },
  "song.rallarradion-04.intro~3": {
-  "hash": "6c4f7e31cab95b09",
-  "chars": 57,
-  "at": "2026-12-09T23:15:10.906Z",
-  "dur": 6.766
+  "hash": "39c6ce68515a7ce2",
+  "chars": 52,
+  "at": "2026-12-10T04:06:35.234Z",
+  "dur": 5.28
  },
  "song.rallarradion-04.outro": {
-  "hash": "fa7ea157f6641c43",
-  "chars": 48,
-  "at": "2026-12-09T23:15:12.270Z",
-  "dur": 4.676
+  "hash": "54be0aa04babd2c0",
+  "chars": 43,
+  "at": "2026-12-10T04:06:36.642Z",
+  "dur": 4.24
  },
  "song.rallarradion-04.outro~2": {
-  "hash": "2bfb70a982769abb",
-  "chars": 36,
-  "at": "2026-12-09T23:15:13.404Z",
-  "dur": 4.284
+  "hash": "8aaaa2ea4226e793",
+  "chars": 31,
+  "at": "2026-12-10T04:06:37.791Z",
+  "dur": 3.84
  },
  "song.rallarradion-04.outro~3": {
-  "hash": "31fab30d6a32ffb7",
-  "chars": 47,
-  "at": "2026-12-09T23:15:14.999Z",
-  "dur": 4.598
+  "hash": "0a3b740c504d13d3",
+  "chars": 42,
+  "at": "2026-12-10T04:06:38.901Z",
+  "dur": 3.76
  },
  "song.rallarradion-05.intro": {
   "hash": "5f72b81a92672dd8",
@@ -2160,111 +2160,111 @@
   "dur": 4.284
  },
  "song.rallarradion-06.intro": {
-  "hash": "8c13f1885fd50ff7",
-  "chars": 48,
-  "at": "2026-12-09T23:15:23.991Z",
-  "dur": 4.911
+  "hash": "1084d246da92f46c",
+  "chars": 43,
+  "at": "2026-12-10T04:06:40.486Z",
+  "dur": 5.12
  },
  "song.rallarradion-06.intro~2": {
-  "hash": "6e5cfc6f563f875f",
-  "chars": 49,
-  "at": "2026-12-09T23:15:25.487Z",
-  "dur": 5.878
+  "hash": "579f70afa7fa16a2",
+  "chars": 44,
+  "at": "2026-12-10T04:06:41.950Z",
+  "dur": 4
  },
  "song.rallarradion-06.intro~3": {
-  "hash": "2c8c9f1aff8d3d94",
-  "chars": 62,
-  "at": "2026-12-09T23:15:27.321Z",
-  "dur": 6.766
+  "hash": "7e7aa059675c266f",
+  "chars": 57,
+  "at": "2026-12-10T04:06:43.587Z",
+  "dur": 5.68
  },
  "song.rallarradion-06.outro": {
-  "hash": "295a59b79be72921",
-  "chars": 53,
-  "at": "2026-12-09T23:15:28.739Z",
-  "dur": 5.146
+  "hash": "886375565b705606",
+  "chars": 48,
+  "at": "2026-12-10T04:06:44.954Z",
+  "dur": 4.24
  },
  "song.rallarradion-06.outro~2": {
-  "hash": "811c2eab18e32442",
-  "chars": 41,
-  "at": "2026-12-09T23:15:30.239Z",
-  "dur": 5.146
+  "hash": "e68561b6ffff9dbc",
+  "chars": 36,
+  "at": "2026-12-10T04:06:46.591Z",
+  "dur": 5.12
  },
  "song.rallarradion-06.outro~3": {
-  "hash": "405f62c20c8dc9d7",
-  "chars": 52,
-  "at": "2026-12-09T23:15:31.855Z",
-  "dur": 5.146
+  "hash": "8de2c22912b874cf",
+  "chars": 47,
+  "at": "2026-12-10T04:06:47.786Z",
+  "dur": 3.76
  },
  "song.rallarradion-07.intro": {
-  "hash": "08f67afd2e729c56",
-  "chars": 49,
-  "at": "2026-12-09T23:15:33.418Z",
-  "dur": 5.799
+  "hash": "1e0dbf5f191823ef",
+  "chars": 40,
+  "at": "2026-12-10T04:06:49.583Z",
+  "dur": 5.12
  },
  "song.rallarradion-07.intro~2": {
-  "hash": "52becc0215501472",
-  "chars": 50,
-  "at": "2026-12-09T23:15:34.745Z",
-  "dur": 4.049
+  "hash": "48267a01ec137cf5",
+  "chars": 41,
+  "at": "2026-12-10T04:06:50.872Z",
+  "dur": 4
  },
  "song.rallarradion-07.intro~3": {
-  "hash": "d58bda3bd2754f88",
-  "chars": 63,
-  "at": "2026-12-09T23:15:36.531Z",
-  "dur": 6.426
+  "hash": "54669ab9599da7a9",
+  "chars": 54,
+  "at": "2026-12-10T04:06:52.389Z",
+  "dur": 5.04
  },
  "song.rallarradion-07.outro": {
-  "hash": "eaf5b25d75c27b70",
-  "chars": 54,
-  "at": "2026-12-09T23:15:38.078Z",
-  "dur": 4.049
+  "hash": "69548162d8bd15db",
+  "chars": 45,
+  "at": "2026-12-10T04:06:53.754Z",
+  "dur": 4.32
  },
  "song.rallarradion-07.outro~2": {
-  "hash": "9e2ce06d883a87f2",
-  "chars": 42,
-  "at": "2026-12-09T23:15:39.424Z",
-  "dur": 4.441
+  "hash": "cb8517ca1267fb15",
+  "chars": 33,
+  "at": "2026-12-10T04:06:55.006Z",
+  "dur": 4.24
  },
  "song.rallarradion-07.outro~3": {
-  "hash": "0ee5bbd25b26efed",
-  "chars": 53,
-  "at": "2026-12-09T23:15:40.834Z",
-  "dur": 4.519
+  "hash": "6b10af3ecedc0375",
+  "chars": 44,
+  "at": "2026-12-10T04:06:56.424Z",
+  "dur": 3.76
  },
  "song.rallarradion-08.intro": {
-  "hash": "d719dbc2889a66b0",
-  "chars": 39,
-  "at": "2026-12-09T23:15:42.115Z",
-  "dur": 5.564
+  "hash": "678fc70f164110b7",
+  "chars": 40,
+  "at": "2026-12-10T04:06:58.065Z",
+  "dur": 5.12
  },
  "song.rallarradion-08.intro~2": {
-  "hash": "a1c9430e3daa639b",
-  "chars": 40,
-  "at": "2026-12-09T23:15:43.303Z",
-  "dur": 3.788
+  "hash": "f5f00ccfc0b36c63",
+  "chars": 41,
+  "at": "2026-12-10T04:06:59.824Z",
+  "dur": 5.36
  },
  "song.rallarradion-08.intro~3": {
-  "hash": "efa096ba9f5cfd30",
-  "chars": 53,
-  "at": "2026-12-09T23:15:44.860Z",
-  "dur": 4.676
+  "hash": "af025e91e4d8edf3",
+  "chars": 54,
+  "at": "2026-12-10T04:07:01.619Z",
+  "dur": 5.36
  },
  "song.rallarradion-08.outro": {
-  "hash": "b52761ee352812d1",
-  "chars": 44,
-  "at": "2026-12-09T23:15:46.146Z",
-  "dur": 4.598
+  "hash": "8f9a5907c4a0e94b",
+  "chars": 45,
+  "at": "2026-12-10T04:07:03.256Z",
+  "dur": 4.24
  },
  "song.rallarradion-08.outro~2": {
-  "hash": "83046db14d2c2c37",
-  "chars": 32,
-  "at": "2026-12-09T23:15:47.306Z",
-  "dur": 3.631
+  "hash": "a06006202c03cff4",
+  "chars": 33,
+  "at": "2026-12-10T04:07:04.462Z",
+  "dur": 4.08
  },
  "song.rallarradion-08.outro~3": {
-  "hash": "700fc25b4a814946",
-  "chars": 43,
-  "at": "2026-12-09T23:15:48.461Z",
-  "dur": 4.598
+  "hash": "bf3efcefcffb4f33",
+  "chars": 44,
+  "at": "2026-12-10T04:07:05.939Z",
+  "dur": 4.08
  }
 }
