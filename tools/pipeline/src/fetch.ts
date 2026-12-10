@@ -1,5 +1,5 @@
 // Downloads raw data into data/raw (gitignored). Re-run to refresh.
-//   node src/fetch.ts [osm] [dem]
+//   node src/fetch.ts [osm] [places] [dem]
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -32,7 +32,7 @@ function bbox() {
 async function fetchOsm() {
   const b = bbox();
   const bb = `${b.s},${b.w},${b.n},${b.e}`;
-  const query = `[out:json][timeout:180][bbox:${bb}];
+  await overpass(`[out:json][timeout:180][bbox:${bb}];
 (
   way["building"]; relation["building"];
   way["building:part"];
@@ -51,7 +51,25 @@ async function fetchOsm() {
   node["place"];
 );
 (._;>;);
-out body qt;`;
+out body qt;`, 'osm.json');
+}
+
+// The town's places (places.ts): shops, cafés, services, schools ..., and the mapped entrances of
+// buildings. A file of its own, so refreshing it never moves the town's geometry.
+async function fetchPlaces() {
+  const b = bbox();
+  await overpass(`[out:json][timeout:180][bbox:${b.s},${b.w},${b.n},${b.e}];
+(
+  nwr["shop"]; nwr["amenity"]; nwr["office"]; nwr["craft"]; nwr["healthcare"];
+  nwr["tourism"~"museum|hotel|hostel|caravan_site"];
+  nwr["leisure"~"sports_centre|fitness_centre|swimming_pool"];
+  node["entrance"];
+);
+out geom qt;`, 'places.json');
+}
+
+/** Runs an Overpass query and saves the answer in data/raw. */
+async function overpass(query: string, file: string) {
   for (let round = 0; round < 4; round++) for (const url of OVERPASS) {
     if (round) await new Promise((r) => setTimeout(r, 15000 * round));
     console.log('overpass:', url);
@@ -67,8 +85,8 @@ out body qt;`;
         continue;
       }
       const json = JSON.parse(text);
-      writeFileSync(join(RAW, 'osm.json'), text);
-      console.log(`  ok: ${json.elements.length} elements -> data/raw/osm.json`);
+      writeFileSync(join(RAW, file), text);
+      console.log(`  ok: ${json.elements.length} elements -> data/raw/${file}`);
       return;
     } catch (e) {
       console.warn('  error:', (e as Error).message);
@@ -98,3 +116,4 @@ const what = process.argv.slice(2);
 const all = what.length === 0;
 if (all || what.includes('dem')) await fetchDem();
 if (all || what.includes('osm')) await fetchOsm();
+if (all || what.includes('places')) await fetchPlaces();

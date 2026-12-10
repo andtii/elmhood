@@ -18,6 +18,7 @@ import { clipPolygon, clipPolyline, type Rect } from './clip.ts';
 /** How far beyond its carriageway a street's ground reaches: kerb, pavement, junction fillet. */
 const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
+import { writeLines } from './lines.ts';
 import { RAW, TILES, ROADS_FILE, ADDRESSES_FILE, TOWN } from './paths.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet, PLATFORM_TOP } from './rail.ts';
@@ -512,12 +513,3 @@ function streetLamps() {
   }
   return lampCache;
 }
-
-/** JSON with one array element per line: compact, yet diffs and merges line by line. */
-function writeLines(head: Record<string, unknown>, lists: Record<string, unknown[]>): string {
-  const parts = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
-  for (const [k, arr] of Object.entries(lists))
-    parts.push(arr.length ? `  ${JSON.stringify(k)}: [\n${arr.map((x) => '    ' + JSON.stringify(x)).join(',\n')}\n  ]` : `  ${JSON.stringify(k)}: []`);
-  return `{\n${parts.join(',\n')}\n}\n`;
-}
-

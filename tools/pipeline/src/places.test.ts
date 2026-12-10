@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseHours, type TownPlace } from '@elmhood/protocol';
+import { buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
+import { PLACES_FILE, TILES } from './paths.ts';
+import { pointInRing, type XZ } from './osm.ts';
+
+const box = (id: string, x: number, z: number, w = 20, d = 10): PlaceBuilding =>
+  ({ id, kind: 'retail', tile: '+0_+0', area: w * d, footprint: [[x, z], [x + w, z], [x + w, z + d], [x, z + d]] });
+const node = (tags: Record<string, string>, x: number, z: number, id = 'n1'): PlaceSource => ({ id, tags, p: [x, z] });
+const street = { pts: [[-100, 30], [100, 30]] as XZ[] };
+
+test('what counts as a place', () => {
+  assert.deepEqual(placeKind({ name: 'Coop', shop: 'supermarket' }), { kind: 'grocery', type: 'supermarket' });
+  assert.deepEqual(placeKind({ name: 'Kagan', amenity: 'cafe' }), { kind: 'cafe', type: 'cafe' });
+  assert.deepEqual(placeKind({ name: 'Muff', shop: 'bakery', tourism: 'attraction' }), { kind: 'cafe', type: 'bakery' });
+  assert.equal(placeKind({ shop: 'supermarket' }), null);                     // no name
+  assert.equal(placeKind({ name: 'X', amenity: 'bench' }), null);
+  assert.equal(placeKind({ name: 'X', shop: 'vacant' }), null);
+  assert.equal(placeKind({ name: 'X', shop: 'pyrotechnics' }), null);
+});
+
+test('the building: round the point, else the nearest wall, else none', () => {
+  const a = box('a', 0, 0), b = box('b', 24, 0);
+  assert.equal(buildingOf(node({}, 5, 5), [a, b])?.id, 'a');
+  assert.equal(buildingOf(node({}, 23, 5), [a, b])?.id, 'b');
+  assert.equal(buildingOf(node({}, 5, 40), [a, b]), undefined);
+  // a school's grounds: the largest building on them
+  const grounds: PlaceSource = { id: 'w9', tags: {}, p: [20, 5], ring: [[-5, -5], [60, -5], [60, 20], [-5, 20]] };
+  assert.equal(buildingOf(grounds, [a, box('c', 24, 0, 30)])?.id, 'c');
+});
+
+test('the door: on the street side, near the point, facing out, whichever way the ring runs', () => {
+  const a = box('a', 0, 0);
+  for (const ring of [a.footprint, a.footprint.slice().reverse()]) {
+    const d = doorOf(node({}, 4, 6), { ...a, footprint: ring }, [a], [street], [])!;
+    assert.deepEqual(d, { x: 4, z: 10, nx: 0, nz: 1 });
+  }
+  // a mapped entrance close by wins over the point itself
+  assert.equal(doorOf(node({}, 4, 6), a, [a], [street], [[7, 10]])!.x, 7);
+  // never through a wall shared with the neighbour
+  const next = box('n', 0, 10);
+  assert.notEqual(doorOf(node({}, 4, 9), a, [a, next], [street], [])!.nz, 1);
+});
+
+test('a place gets its hours, its address and its tile', () => {
+  const [p] = buildPlaces([node({ name: 'Boden', shop: 'clothes', 'addr:street': 'Köpmangatan', 'addr:housenumber': '2' }, 4, 6)], [box('a', 0, 0)], [street], [], () => true);
+  assert.equal(p.b, 'a');
+  assert.equal(p.tile, '+0_+0');
+  assert.equal(p.address, 'Köpmangatan 2');
+  assert.equal(p.guessed, true);
+  assert.deepEqual(buildPlaces([node({ name: 'Boden', shop: 'clothes' }, 4, 6)], [], [], [], () => false), []);
+});
+
+test('town/places.gen.json: every building exists in its tile, doors are on their walls, hours can be read', () => {
+  const { places } = JSON.parse(readFileSync(PLACES_FILE, 'utf8')) as { places: TownPlace[] };
+  assert.ok(places.length > 200, `${places.length} places`);
+  assert.equal(new Set(places.map((p) => p.id)).size, places.length);
+  const tiles = new Map<string, Map<string, XZ[]>>();
+  for (const p of places) {
+    assert.ok(parseHours(p.hours), `${p.name}: ${p.hours}`);
+    if (!p.b) continue;
+    if (!tiles.has(p.tile)) {
+      const t = JSON.parse(readFileSync(join(TILES, p.tile, 'tile.gen.json'), 'utf8'));
+      tiles.set(p.tile, new Map(t.buildings.map((b: PlaceBuilding) => [b.id, b.footprint])));
+    }
+    const ring = tiles.get(p.tile)!.get(p.b);
+    assert.ok(ring, `${p.name}: no building ${p.b} in ${p.tile}`);
+    if (!p.door) continue;
+    const { x, z, nx, nz } = p.door;
+    assert.ok(Math.abs(Math.hypot(nx, nz) - 1) < 0.01);
+    assert.ok(pointInRing([x - nx * 0.1, z - nz * 0.1], ring) && !pointInRing([x + nx * 0.1, z + nz * 0.1], ring), `${p.name}: its door is on the wall`);
+  }
+  for (const name of ['Coop Älmhult', 'Systembolaget', 'Älmhults Bibliotek', 'Lindex']) {
+    const p = places.find((q) => q.name === name);
+    assert.ok(p?.door && !p.guessed, name);
+  }
+});
