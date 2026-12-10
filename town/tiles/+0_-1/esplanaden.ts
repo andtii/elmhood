@@ -75,11 +75,11 @@ export function gableFront(h: House, w: CladWall, colour: Color, at: [number, nu
 }
 
 /** The courtyard side: plain windows, balconies on every third column, stair doors. */
-export function backFront(h: House, w: CladWall, paint: [number, Color][], doors: number[], front: Color) {
+export function backFront(h: House, w: CladWall, paint: [number, Color][], doors: number[], front: Color, balconies = true) {
     clad(h, w, paint);
     const cols = spread(0.6, w.len - 0.6, 3.1).filter((a) => !doors.some((d) => Math.abs(d - a) < 1.9));
     cols.forEach((a, i) => {
-        const out = cols.length > 2 && i % 3 === 1;
+        const out = balconies && cols.length > 2 && i % 3 === 1;
         for (let k = 0; k < 3; k++) {
             const y = FL + k * S;
             if (out && k > 0) {
