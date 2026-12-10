@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+1_-3",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[440.17,702.67],"a":-1.759,"s":["shared"]},
+    {"p":[308.13,668.18],"names":[{"n":"Dalgatan","a":1.356},{"n":"Tallgatan","a":-0.212}]},
+    {"p":[394.29,686.25],"names":[{"n":"Östergatan","a":1.351},{"n":"Tallgatan","a":-0.204}]},
+    {"p":[430.34,693.69],"names":[{"n":"Tallgatan","a":2.938},{"n":"Radhusvägen","a":1.353}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

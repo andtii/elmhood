@@ -1,0 +1,16 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-3_+3",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[-718.03,-832.97],"a":-2.412,"s":["shared"]},
+    {"p":[-574.72,-851.05],"a":-2.352,"s":["shared"]},
+    {"p":[-673.02,-751.77],"a":-0.35,"s":["shared"]},
+    {"p":[-609.94,-904.55],"names":[{"n":"Poppelstigen","a":2.294},{"n":"Kastanjevägen","a":0.911}]},
+    {"p":[-569.77,-948.46],"names":[{"n":"Oxelstigen","a":-0.824},{"n":"Kastanjevägen","a":-2.028}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

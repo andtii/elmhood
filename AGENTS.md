@@ -639,6 +639,8 @@ Design and stages: `docs/design/townsfolk.md`.
 |---|---|
 | What is painted on each tile's streets: `town/tiles/<id>/streets.gen.json`, made by `pnpm build-streets` (a few seconds; needs no terrain and touches no `tile.gen.json`) | `tools/pipeline/src/streets.ts` (pure, tested), `build-streets.ts` |
 | Who gives way where (OSM's nodes; ways into roundabouts; smaller streets into tertiary and bigger ones), the bays of car parks and strips, cycle lanes, BUSS, where kerbs are lowered | the same |
+| Which signs stand where (give way and stop, limits where they change, one way, paths, parking, the town limit) and the street names on corners: `signs` in the same file | `tools/pipeline/src/signs.ts` (pure, tested) |
+| Drawing the signs: one texture for the whole town, merged per tile | `apps/client/src/world/props/signs.ts` |
 | Drawing it, in the tile's one markings mesh | `apps/client/src/world/ground/streetPaint.ts`, called from `roads.ts` (which draws the lines and zebras that follow from the roads themselves) |
 
 - Zebra crossings stand where the tile's `crossing` props put them, because cars stop there (section 14): don't move them.

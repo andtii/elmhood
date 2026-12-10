@@ -1,0 +1,17 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+1_+4",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[325.31,-1090.2],"a":2.85,"s":["shared"]},
+    {"p":[299.11,-1100.68],"a":2.777,"s":["shared"]},
+    {"p":[322.96,-1180.4],"names":[{"n":"Lundgatan","a":-0.21},{"n":"Gemönsvägen","a":-1.797}]},
+    {"p":[498.17,-1166.56],"names":[{"n":"Grengatan","a":1.48},{"n":"Lundgatan","a":-0.125}]},
+    {"p":[393.7,-1176.88],"names":[{"n":"Lundgatan","a":2.932},{"n":"Kvistgatan","a":1.172}]},
+    {"p":[307.71,-1108.77],"names":[{"n":"Gemönsvägen","a":1.678},{"n":"Västra Backgatan","a":-0.637}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

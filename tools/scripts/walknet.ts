@@ -1,5 +1,6 @@
 // Builds the townsfolk's walking network (docs/design/townsfolk.md) from the pipeline's output:
-// town/roads.gen.json and every town/tiles/*/tile.gen.json. Pavements on both sides of the
+// town/roads.gen.json and every town/tiles/*/tile.gen.json
+// (with the road signs of streets.gen.json, which people walk round). Pavements on both sides of the
 // streets that have them, footways and paths, corners, crossings, and the doors of homes, shops,
 // offices and schools. Nothing in it goes through a building, a fence, water or the railway.
 //
@@ -29,6 +30,8 @@ export type NetTile = {
     trees: [number, number, number, string?][];
     props: { id: string; kind: string; p: XZ }[];
     barriers?: { pts: XZ[] }[];
+    /** road signs (streets.gen.json) */
+    signs?: { p: XZ }[];
 };
 
 /** No line comes nearer a wall than this (m). */
@@ -172,6 +175,7 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[])
         for (const r of t.rails) for (let i = 0; i + 1 < r.pts.length; i++) addLine(rails, { a: r.pts[i], b: r.pts[i + 1] });
         for (const [x, z] of t.trees) posts.add([x, z], x, z, x, z);
         for (const p of t.props) if (!/crossing|zebra|_|school|bank|clinic|dentist|library|police|pharmacy/.test(p.kind) || p.kind === 'waste_basket' || p.kind === 'bus_stop') posts.add(p.p, p.p[0], p.p[1], p.p[0], p.p[1]);
+        for (const s of t.signs ?? []) posts.add(s.p, s.p[0], s.p[1], s.p[0], s.p[1]);
         for (const r of t.roads) if (r.h) {
             const l = graded.get(r.edge) ?? [];
             r.pts.forEach((p, i) => l.push({ p, h: r.h![i] ?? r.h![r.h!.length - 1] }));
@@ -486,7 +490,9 @@ export function readTown(root: string): { roads: Roads; tiles: NetTile[]; places
     const tiles: NetTile[] = [];
     for (const id of readdirSync(join(root, 'town/tiles')).sort()) {
         const f = join(root, 'town/tiles', id, 'tile.gen.json');
-        if (existsSync(f)) tiles.push(JSON.parse(readFileSync(f, 'utf8')) as NetTile);
+        if (!existsSync(f)) continue;
+        const streets = join(root, 'town/tiles', id, 'streets.gen.json');
+        tiles.push({ ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? { signs: JSON.parse(readFileSync(streets, 'utf8')).signs } : {}) } as NetTile);
     }
     const { places } = JSON.parse(readFileSync(join(root, 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] };
     return { roads, tiles, places };

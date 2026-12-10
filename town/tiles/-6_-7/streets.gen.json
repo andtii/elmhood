@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-6_-7",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[-1317.65,1674.99],"a":-0.634,"s":["shared"]},
+    {"p":[-1374.66,1665.07],"names":[{"n":"Duvstigen","a":1.434},{"n":"Lärkgatan","a":-0.074}]},
+    {"p":[-1395.84,1676.45],"names":[{"n":"Lärkgatan","a":0.11},{"n":"Ejderstigen","a":-1.74}]},
+    {"p":[-1313.49,1675.12],"names":[{"n":"Lärkgatan","a":2.919},{"n":"Västra Ringvägen","a":1.368}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+2_+3",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[549.52,-887.3],"a":1.194,"s":["speed30"]},
+    {"p":[559.45,-877.15],"a":-2.039,"s":["shared"]},
+    {"p":[551.57,-888.26],"names":[{"n":"Östra Björkgatan","a":2.765},{"n":"Vintervägen","a":1.203}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

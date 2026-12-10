@@ -65,7 +65,7 @@ describe('the station tile is solid', () => {
     const cases: [string, (t: GenTile) => [number, number][]][] = [
         ['a town tree', (g) => g.trees.filter((q) => (q[3] ?? 'g')[0] === 't').map((q) => [q[0], q[1]])],
         ['a garden or park tree', (g) => g.trees.filter((q) => 'gp'.includes((q[3] ?? 'g')[0])).map((q) => [q[0], q[1]])],
-        ...['lamp', 'bench', 'give_way', 'crossing', 'bus_stop', 'waste_basket', 'bicycle_parking'].map((k) =>
+        ...['lamp', 'bench', 'crossing', 'bus_stop', 'waste_basket', 'bicycle_parking'].map((k) =>
             [`a ${k.replace("_", " ")}`, (g: GenTile) => g.props.filter((p) => p.kind === k).map((p) => p.p)] as [string, (t: GenTile) => [number, number][]]),
     ];
     for (const [what, pick] of cases) {

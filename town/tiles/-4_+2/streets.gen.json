@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-4_+2",
+  "osm": "2026-12-08T14:51:33Z",
+  "paint": [],
+  "signs": [
+    {"p":[-995.04,-687.9],"names":[{"n":"Hindvägen","a":-2.454},{"n":"Hjortvägen","a":2.344}]},
+    {"p":[-784.65,-674.48],"names":[{"n":"Norregårdsgatan","a":1.888},{"n":"Renvägen","a":0.378}]},
+    {"p":[-801.94,-509.06],"names":[{"n":"Vargstigen","a":-0.139},{"n":"Norregårdsgatan","a":-1.831}]},
+    {"p":[-787.13,-558.91],"names":[{"n":"Järvstigen","a":-0.317},{"n":"Norregårdsgatan","a":-1.863}]}
+  ],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}
