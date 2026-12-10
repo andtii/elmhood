@@ -1,64 +1,44 @@
-// The parked cars, drawn: two InstancedMeshes per car type (the traffic's models), rewritten only
-// when the player has walked on a bit or the hour has changed what stands there.
+// The parked cars, drawn with the traffic's (traffic/models.ts carFleet): put there anew only when
+// the player has walked on a bit or the hour has changed what stands there. Mounted before the
+// traffic, which adds the cars that drive after them in the same frame.
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { Color, Group, InstancedMesh, MeshStandardMaterial } from 'three';
 import { me } from '../state.ts';
-import { TOUCH } from '../device.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { figureMaterial } from '../kuller/material.ts';
-import { carModels, paintOf } from '../traffic/models.ts';
-import { MOST, OFF, nearby, refresh } from './nearby.ts';
+import { carFleet, carModels, paintOf } from '../traffic/models.ts';
+import { NEAR } from '../vehicles/fleet.ts';
+import { gardenCars } from './parked.ts';
+import { OFF, nearby, refresh } from './nearby.ts';
 
 /** Look round again after the player has moved this far (m), or this long (s). */
 const STEP = 12, EVERY = 20;
 
 export const ParkedCars = component((ctx) => {
-    const root = new Group();
-    root.name = 'parked cars';
-    const trimMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    trimMat.defines!.NO_WEATHER = '';
-    const models = carModels();
-    const meshes = models.map((m) => [m.body, m.trim].map((geo, k) => {
-        const mesh = new InstancedMesh(geo, k ? trimMat : figureMaterial, MOST);
-        mesh.count = 0;
-        mesh.frustumCulled = false;
-        mesh.castShadow = !TOUCH;
-        mesh.receiveShadow = true;
-        if (!k) mesh.setColorAt(0, new Color(1, 1, 1));
-        root.add(mesh);
-        return mesh;
-    }));
+    const fleet = carFleet(), types = carModels().length;
     let ax = NaN, az = NaN, tiles = -1, left = 0;
 
+    // (a tile that has just loaded brings its own, and its gardens theirs a little later)
+    const loaded = () => tileData.size * 1000 + gardenCars.size;
     useTimedFrame('parkerade', (_s, dt) => {
         if (OFF) return;
         left -= dt;
         const p = me.position;
-        // (a tile that has just loaded brings its own)
-        if (left > 0 && tiles === tileData.size && Math.hypot(p.x - ax, p.z - az) < STEP) return;
+        if (left > 0 && tiles === loaded() && Math.hypot(p.x - ax, p.z - az) < STEP) return;
         // a tile's ground is there a little after its data
-        left = tiles === tileData.size ? EVERY : 1;
-        ax = p.x; az = p.z; tiles = tileData.size;
+        left = tiles === loaded() ? EVERY : 1;
+        ax = p.x; az = p.z; tiles = loaded();
         refresh(ax, az);
-        const n = models.map(() => 0);
+        fleet.park(write);
+        fleet.flush();
+    });
+    const write = () => {
         for (const c of nearby) {
-            const t = (c.kind >> 4) % models.length, i = n[t]++;
-            meshes[t][0].setMatrixAt(i, c.m);
-            meshes[t][0].setColorAt(i, paintOf(c.kind));
-            meshes[t][1].setMatrixAt(i, c.m);
+            // some have been left with the wheels turned
+            const u = c.stall.seed % 97 / 97, steer = u < 0.4 ? (u - 0.2) * 2.4 : 0;
+            fleet.push((c.kind >> 4) % types, c.d2 < NEAR * NEAR, c.m, paintOf(c.kind), u * 6, steer, 0, 0, 0, 0, 0);
         }
-        meshes.forEach((pair, t) => pair.forEach((mesh) => {
-            mesh.count = n[t];
-            mesh.visible = n[t] > 0;
-            mesh.instanceMatrix.needsUpdate = true;
-            if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        }));
-    });
+    };
 
-    ctx.onUnmounted(() => {
-        for (const pair of meshes) for (const mesh of pair) mesh.dispose();
-        trimMat.dispose();
-    });
-    return () => <primitive object={root} />;
+    ctx.onUnmounted(() => fleet.park(() => {}));
+    return () => null;
 });

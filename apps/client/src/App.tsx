@@ -188,8 +188,8 @@ export const App = component((ctx) => {
                     <Halls />
                     <Buses />
                     <BusStops />
-                    <Cars />
                     <ParkedCars />
+                    <Cars />
                     <PlatformSign />
                     <Shops />
                     <Routine />

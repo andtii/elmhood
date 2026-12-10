@@ -44,7 +44,16 @@ export function shareOf(use: NonNullable<Bays['use']>, w: When): number {
 }
 
 /** A bay: where a car's middle stands, its heading (yaw as the traffic's cars: -z forward), and its draw. */
-export type Stall = { x: number; z: number; yaw: number; use: NonNullable<Bays['use']>; seed: number };
+export type Stall = { x: number; z: number; yaw: number; use: NonNullable<Bays['use']>; seed: number; /** the car that always stands here (in a garden's drive) */ car?: number };
+
+/** The cars in the gardens' drives, by tile (world/gardens/gardens.ts, which makes them solid too). */
+export const gardenCars = new Map<string, Stall[]>();
+
+/** A car in a garden's drive; `v` (0..1) is its draw. */
+export function driveway(c: { x: number; z: number; yaw: number; v: number }): Stall {
+    const seed = hashString(`${c.x},${c.z},${c.v}`);
+    return { x: c.x, z: c.z, yaw: c.yaw, use: 'home', seed, car: carKind(seed) };
+}
 
 /** The bays of one tile a car can stand in. */
 export function stallsOf(rows: Bays[]): Stall[] {

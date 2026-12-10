@@ -6,7 +6,6 @@ import { resolve } from 'node:path';
 import { refineBuildings, type GenTile } from '@elmhood/town-kit';
 import { planGardens } from './plan.ts';
 import { thingModel } from './models.ts';
-import { carModels } from '../../traffic/models.ts';
 import { inRing, siteOf } from '../site.ts';
 import { distToLine } from '../nature/clearings.ts';
 
@@ -72,23 +71,15 @@ describe('gardens', () => {
         expect(bad).toEqual([]);
     }, 60_000);
     it('the models are small', () => {
-        for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'bush', 'flowers', 'beds', 'bins', 'mailbox', 'car'] as const) for (const v of [0.1, 0.5, 0.9]) {
+        for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'bush', 'flowers', 'beds', 'bins', 'mailbox'] as const) for (const v of [0.1, 0.5, 0.9]) {
             const g = thingModel(kind, v);
             expect(g.pos.every(Number.isFinite)).toBe(true);
             expect(g.idx.length / 3, kind).toBeLessThan(720);
         }
     });
 
-    it('a parked car is the triangles of a car in the streets, and nothing joins one thing to the next', () => {
-        const corners = (p: ArrayLike<number>, idx: ArrayLike<number>) => Array.from({ length: idx.length / 3 }, (_, t) =>
-            [0, 1, 2].map((i) => [0, 1, 2].map((j) => p[idx[t * 3 + i] * 3 + j].toFixed(3)).join()).join(' ')).sort();
-        for (let k = 0; k < 8; k++) {
-            const g = thingModel('car', k / 8);
-            const same = carModels().some((m) => JSON.stringify(corners(g.pos, g.idx)) === JSON.stringify(
-                [m.body, m.trim].flatMap((b) => corners(b.getAttribute('position').array, b.index!.array)).sort()));
-            expect(same, `car ${k}`).toBe(true);
-        }
-        for (const kind of new Set(gardens.flat().flatMap((g) => g.things.map((x) => x.kind)))) if (kind !== 'tree') {
+    it('nothing joins one thing to the next', () => {
+        for (const kind of new Set(gardens.flat().flatMap((g) => g.things.map((x) => x.kind)))) if (kind !== 'tree' && kind !== 'car') {
             const g = thingModel(kind, 0.5);
             expect(g.idx.length % 3, kind).toBe(0);   // or the next thing's triangles are out of step
             expect(g.idx.every((i) => i < g.count), kind).toBe(true);

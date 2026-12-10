@@ -6,7 +6,7 @@ import { PHONE, TOUCH } from '../device.ts';
 import { heightAt } from '../world/terrain.ts';
 import { streetData, tileData } from '../world/tileIndex.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
-import { carIn, stallsOf, type Stall, type When } from './parked.ts';
+import { carIn, gardenCars, stallsOf, type Stall, type When } from './parked.ts';
 
 /** `?parked=off`: no parked cars (the browser check's runs). */
 export const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('parked') === 'off';
@@ -19,8 +19,8 @@ export type Parked = { x: number; z: number; kind: number; m: Matrix4; d2: numbe
 
 const byTile = new Map<string, Stall[]>();
 /** what stands in each bay that has been in view: kept while it is */
-const shown = new Map<Stall, number>();
-const poses = new Map<Stall, Matrix4>();
+const shown = new WeakMap<Stall, number>();
+const poses = new WeakMap<Stall, Matrix4>();
 /** nearest first */
 export const nearby: Parked[] = [];
 
@@ -45,20 +45,19 @@ export function refresh(px: number, pz: number) {
     nearby.length = 0;
     if (OFF) return;
     const w = now();
-    for (const id of byTile.keys()) if (!tileData.has(id)) {
-        for (const s of byTile.get(id)!) { shown.delete(s); poses.delete(s); }
-        byTile.delete(id);
-    }
+    for (const id of byTile.keys()) if (!tileData.has(id)) byTile.delete(id);
     for (const [id, t] of tileData) {
         const b = t.bounds;
         if (px < b.minX - VIEW || px > b.maxX + VIEW || pz < b.minZ - VIEW || pz > b.maxZ + VIEW) continue;
         let stalls = byTile.get(id);
         if (!stalls) byTile.set(id, (stalls = stallsOf(streetData.get(id)?.bays ?? [])));
-        for (const s of stalls) {
+        const drives = gardenCars.get(id);
+        for (let i = 0; i < stalls.length + (drives?.length ?? 0); i++) {
+            const s = i < stalls.length ? stalls[i]! : drives![i - stalls.length]!;
             const d2 = (s.x - px) ** 2 + (s.z - pz) ** 2;
             if (d2 > VIEW * VIEW) { shown.delete(s); continue; }
-            let kind = shown.get(s);
-            if (kind === undefined || d2 > UNSEEN * UNSEEN) shown.set(s, (kind = carIn(s, w)));
+            let kind = s.car ?? shown.get(s);
+            if (kind === undefined || (s.car === undefined && d2 > UNSEEN * UNSEEN)) shown.set(s, (kind = carIn(s, w)));
             if (kind < 0) continue;
             let m = poses.get(s) ?? null;
             if (!m) { m = pose(s); if (!m) continue; poses.set(s, m); }
