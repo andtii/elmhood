@@ -1,13 +1,14 @@
 // Street furniture from the tile's props: Swedish street lamps, benches, bins, bike racks,
 // traffic lights, and the road signs (signs.ts). One InstancedMesh per model; models face +z (the prop's `a` yaw).
-import { Color, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
+import { Color, Euler, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
 import { buildSigns, type Sign } from './signs.ts';
-import { THING_SOLID, bikesIn, glass, thingModels, type Thing } from './streetThings.ts';
+import { THING_SOLID, glass, thingModels, type Thing } from './streetThings.ts';
+import type { Stand } from '../../bikes/stands.ts';
 import { figureMaterial } from '../../kuller/material.ts';
 import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lamps.ts';
 
@@ -101,11 +102,11 @@ const COLLIDE: Record<string, [number, number, number]> = {
     signals: [0.08, 0.08, 3.3],
 };
 
-export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = []): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
+export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [], stands: Stand[] = []): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
     if (!t.props.length && !signs.length && !things.length) return null;
     const g = t.terrain[0];
     const M = getModels();
-    type I = { x: number; y: number; z: number; a: number; sy: number };
+    type I = { x: number; y: number; z: number; a: number; sy: number; pitch?: number };
     const per = new Map<string, I[]>();
     const add = (k: string, i: I) => { if (!per.has(k)) per.set(k, []); per.get(k)!.push(i); };
     const lamps: Lamp[] = [];
@@ -117,7 +118,12 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [])
         for (const f of [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]])
             ci.push(k + f[0], k + f[1], k + f[2], k + f[0], k + f[2], k + f[3]);
     };
-    const park = (p: [number, number], a: number) => { for (const b of bikesIn(p, a)) add(b.k, { x: b.x, y: sampleGrid(g, b.x, b.z), z: b.z, a: b.a, sy: 1 }); };
+    // bicycle stands, and the bicycles in them
+    for (const s of stands) {
+        add('bicycle_parking', { ...s, sy: 1 });
+        box(s.x, s.y, s.z, s.a, ...COLLIDE.bicycle_parking);
+        for (const b of s.slots) if (b.paint >= 0) add(`bike${b.paint}`, { ...b, sy: 1 });
+    }
     for (const p of t.props) {
         const [x, z] = p.p, a = p.a ?? 0, y = sampleGrid(g, x, z);
         if (p.kind === 'lamp') {
@@ -128,19 +134,18 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [])
             // its light comes from the head, out over the road; a taller lamp reaches further
             lamps.push({ x: x + Math.sin(a) * 1.75, y: y + h + 0.15, z: z + Math.cos(a) * 1.75, r: 7 + h * 1.9, k: 1 });
             box(x, y, z, a, 0.1, 0.1, h);
-        } else if (M[p.kind]) {
+        } else if (M[p.kind] && p.kind !== 'bicycle_parking') {
             add(p.kind, { x, y, z, a, sy: 1 });
             const c = COLLIDE[p.kind];
             if (c) box(x, y, z, a, c[0], c[1], c[2]);
-            if (p.kind === 'bicycle_parking') park([x, z], a);
         }
     }
     for (const { k, p: [x, z], a } of things) {
+        if (k === 'rack') continue;
         // an island lies on the carriageway, the rest on the ground
         const y = sampleGrid(g, x, z) + (k === 'island' ? 0.06 : 0);
-        add(k === 'rack' ? 'bicycle_parking' : k, { x, y, z, a, sy: 1 });
+        add(k, { x, y, z, a, sy: 1 });
         if (k === 'shelter') add('shelterPanes', { x, y, z, a, sy: 1 });
-        if (k === 'rack') { const c = COLLIDE.bicycle_parking; box(x, y, z, a, c[0], c[1], c[2]); park([x, z], a); }
         const cs = Math.cos(a), sn = Math.sin(a);
         for (const [bx, bz, hx, hz, h] of THING_SOLID[k]) box(x + bx * cs + bz * sn, y, z - bx * sn + bz * cs, a, hx, hz, h);
     }
@@ -151,10 +156,10 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [])
     const near = new Group();
     near.position.set(-cx, 0, -cz);
     const meshes: InstancedMesh[] = [];
-    const m = new Matrix4(), q = new Quaternion(), pv = new Vector3(), sv = new Vector3(), up = new Vector3(0, 1, 0);
+    const m = new Matrix4(), q = new Quaternion(), pv = new Vector3(), sv = new Vector3(), turn = new Euler();
     for (const [k, list] of per) {
         const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : k === 'shelterPanes' ? glass : k.startsWith('bike') ? figureMaterial : mat, list.length);
-        list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), sv.set(1, it.sy, 1))));
+        list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromEuler(turn.set(it.pitch ?? 0, it.a, 0, 'YXZ')), sv.set(1, it.sy, 1))));
         im.castShadow = im.receiveShadow = k !== 'lampGlass' && k !== 'shelterPanes';
         im.computeBoundingSphere();
         im.name = k;

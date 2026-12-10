@@ -17,3 +17,5 @@ export const HELD_GROUPS = groups(0x0004, 0xffff);
 export const PLAYER_GROUPS = groups(0xffff, 0xfffb);
 /** The local player's queries: from every group, against everything but movers and what it carries. */
 export const PLAYER_QUERY_GROUPS = groups(0xffff, 0xfff9);
+/** Looking for the ground: meets everything but the local player's own capsule. */
+export const GROUND_QUERY_GROUPS = groups(0x0004, 0xffff);

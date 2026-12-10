@@ -3,7 +3,7 @@
 // kerb while a car comes, and has them step aside for the player and for each other.
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { Group, Matrix4, Vector3, type Mesh, type SkinnedMesh } from 'three';
+import { Euler, Group, Matrix4, Vector3, type Mesh, type SkinnedMesh } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 import { environment } from '../sky/environment.ts';
 import { FB } from '../kuller/figure.ts';
@@ -17,6 +17,8 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { HEIGHT, RADIUS } from '../physics/playerBody.ts';
+import { stance } from '../bikes/pose.ts';
+import { underOnPath } from '../bikes/wheelGround.ts';
 import { figureOf, makeCompany, type Company } from './company.ts';
 import { childLook, lookOf } from './looks.ts';
 import { Pawns } from './pawns.ts';
@@ -45,7 +47,9 @@ const PATIENCE = 90_000;
 /** Somebody near enough to draw this frame. */
 type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; speed: number; figure: Figure | null; used: number;
     /** waves from this moment (performance.now(); 0: doesn't), at a player at x, z; turned towards somebody (radians) */
-    wave: number; wx: number; wz: number; turn: number };
+    wave: number; wx: number; wz: number; turn: number;
+    /** on a bicycle: how far its front is up (radians) */
+    pitch: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
 type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
 
@@ -69,7 +73,7 @@ export const Townsfolk = component((ctx) => {
     let nCars = 0, carsAt = -1;
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
     const spot: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
-    const m = new Matrix4(), scale = new Vector3();
+    const m = new Matrix4(), scale = new Vector3(), turned = new Euler(0, 0, 0, 'YXZ'), stands = { y: 0, pitch: 0 };
     const solid = feed('townsfolk');
     let since = 1, frame = 0, waited = 0;
 
@@ -214,16 +218,21 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1.35 : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
             const want = k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
             e.x = spot.x - fz * k.side; e.z = spot.z + fx * k.side;
-            e.y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
+            const y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
             const yaw = pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
             k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrap(yaw - k.yaw) * Math.min(1, dt * 6);
+            if (k.w.bike) { // both wheels on the ground, up and down kerbs in a moment
+                stance(underOnPath, e.x, y, e.z, k.yaw, stands);
+                const u = fresh ? 1 : Math.min(1, dt * 18);
+                e.y += (stands.y - e.y) * u; e.pitch += (stands.pitch - e.pitch) * u;
+            } else e.y = y;
             // a wave is turned to all the way, a player passing with a glance
             let to = 0;
             if (d < WAVE + 10 && !k.w.bike) {
@@ -251,7 +260,7 @@ export const Townsfolk = component((ctx) => {
             if (e.figure) {
                 const g = e.figure.a.group, hello = ms > e.wave && ms < e.wave + WAVING, anim = hello ? 'wave' : e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
                 g.position.set(e.x, e.y, e.z);
-                g.rotation.y = e.k.yaw + e.turn;
+                g.rotation.set(e.pitch, e.k.yaw + e.turn, 0, 'YXZ');
                 g.scale.setScalar(size);
                 if (e.figure.mesh) e.figure.mesh.castShadow = e.d < SHADOW;
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
@@ -263,7 +272,7 @@ export const Townsfolk = component((ctx) => {
             } else {
                 const bob = e.speed > 0 && !e.k.w.bike ? 0.03 * Math.abs(Math.sin(e.s * 4)) : 0;
                 const tall = e.k.w.p.role === 'child' ? size * 0.7 : size;
-                m.makeRotationY(e.k.yaw).scale(scale.set(tall, tall, tall)).setPosition(e.x, e.y + bob, e.z);
+                m.makeRotationFromEuler(turned.set(e.pitch, e.k.yaw, 0, 'YXZ')).scale(scale.set(tall, tall, tall)).setPosition(e.x, e.y + bob, e.z);
                 pawns.push(m, e.k.w.p.look, e.k.w.bike);
                 if (brolly) pawns.umbrella(m, e.k.w.p.id);
             }
