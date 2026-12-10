@@ -8,6 +8,7 @@ import { handleJoin, handleProfile, memoryPlayerStore, JOIN_PATH, PROFILE_PATH }
 import { renderTown } from '../../tools/scripts/mapimage.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
+import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 
@@ -45,7 +46,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -105,12 +106,13 @@ function devNotes(): Plugin {
     return { name: 'elmhood:dev-notes', configureServer: mw, configurePreviewServer: mw };
 }
 
-/** JOIN_KEY for dev: the environment, else a `JOIN_KEY=` line in server/.env (the game server reads the same). */
-function devJoinKey(): string {
-    if (process.env.JOIN_KEY?.trim()) return process.env.JOIN_KEY.trim();
+/** A secret for dev: the environment, else a `<name>=` line in server/.env (the game server reads the same). */
+function devSecret(name: string): string {
+    const set = process.env[name]?.trim();
+    if (set) return set;
     try {
-        const line = readFileSync(root + 'server/.env', 'utf8').split('\n').find((l) => l.trim().startsWith('JOIN_KEY='));
-        return line ? line.trim().slice('JOIN_KEY='.length).replace(/["']/g, '').trim() : '';
+        const line = readFileSync(root + 'server/.env', 'utf8').split('\n').find((l) => l.trim().startsWith(`${name}=`));
+        return line ? line.trim().slice(name.length + 1).replace(/["']/g, '').trim() : '';
     } catch { return ''; }
 }
 
@@ -124,7 +126,7 @@ function devAccounts(): Plugin {
     const file = fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url));
     const load = () => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return undefined; } };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
-        const key = devJoinKey();
+        const key = devSecret('JOIN_KEY');
         for (const path of [JOIN_PATH, PROFILE_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
@@ -332,4 +334,18 @@ function devWeather(): Plugin {
         });
     };
     return { name: 'elmhood:dev-weather', configureServer: mw, configurePreviewServer: mw };
+}
+
+/** /api/turn in dev and preview (the ICE servers for voice): what the Worker answers on elmhood.com,
+ *  with the relay when TURN_KEY_ID and TURN_KEY_API_TOKEN are in server/.env, else STUN only. */
+function devTurn(): Plugin {
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        server.middlewares.use(TURN_PATH, async (req, res) => {
+            const r = await handleTurn(new Request(`http://dev${TURN_PATH}`, { method: req.method }), { keyId: devSecret('TURN_KEY_ID'), token: devSecret('TURN_KEY_API_TOKEN') });
+            res.statusCode = r.status;
+            r.headers.forEach((v, k) => res.setHeader(k, v));
+            res.end(await r.text());
+        });
+    };
+    return { name: 'elmhood:dev-turn', configureServer: mw, configurePreviewServer: mw };
 }

@@ -5,6 +5,7 @@ export * from './trainSample.ts';
 export * from './planes.ts';
 export * from './bodies.ts';
 export * from './voice.ts';
+export * from './turn.ts';
 export * from './street.ts';
 export * from './cars.ts';
 export * from './frontage.ts';

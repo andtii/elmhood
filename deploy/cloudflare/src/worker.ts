@@ -20,9 +20,13 @@
 //     It signs join tokens with JOIN_KEY; the game server checks them with the same key, which the
 //     Durable Object hands to the container. Without the DB binding or the key, accounts are off:
 //     /api/join says so (503) and the game runs as before, names taken from `hello`.
+//   - /api/turn (the ICE servers for voice calls) too: with the secrets TURN_KEY_ID and
+//     TURN_KEY_API_TOKEN it gets a player credentials for Cloudflare's TURN relay.
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
-import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
+import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
+import { sha256Hex } from '../../../packages/protocol/src/jointoken.ts';
+import { handleTurn, TURN_PATH } from '../../../packages/protocol/src/turn.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
 import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
@@ -55,6 +59,11 @@ interface Env {
     GUEST_LIMIT?: RateLimit;
     JOIN_LIMIT?: RateLimit;
     PROFILE_LIMIT?: RateLimit;
+    /** relay credentials per address */
+    TURN_LIMIT?: RateLimit;
+    /** secrets: the TURN key voice calls are relayed with (set-turn-key.sh) */
+    TURN_KEY_ID?: string;
+    TURN_KEY_API_TOKEN?: string;
     /** the radio's songs and the townsfolk's clips: the R2 bucket `elmhood-radio` (set-up-radio.sh) */
     RADIO?: R2Bucket;
 }
@@ -127,8 +136,27 @@ function warnAccountsOff(env: Env) {
 const apiError = (error: string, status: number) =>
     new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
+/** GET /api/turn: the relay is for whoever has joined (a session of ours), as it costs money. */
+function turn(request: Request, env: Env): Promise<Response> {
+    const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+    const isPlayer = async () => {
+        const secret = cookieValue(request.headers.get('cookie'), SESSION_COOKIE);
+        if (!secret) return false;
+        await ensureSchema(env.DB!);
+        const p = await d1PlayerStore(env.DB!).bySession(await sha256Hex(secret));
+        return !!p && !((p.bannedUntil ?? 0) > Date.now() / 1000);
+    };
+    return handleTurn(request, {
+        keyId: env.TURN_KEY_ID,
+        token: env.TURN_KEY_API_TOKEN,
+        allow: env.TURN_LIMIT ? async () => (await env.TURN_LIMIT!.limit({ key: ip })).success : undefined,
+        isPlayer: accountsOn(env) ? isPlayer : undefined,
+    });
+}
+
 async function api(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (path === TURN_PATH) return turn(request, env);
     if (path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);

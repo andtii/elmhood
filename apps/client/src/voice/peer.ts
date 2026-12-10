@@ -8,6 +8,7 @@ import { PositionalAudio, type AudioListener } from 'three';
 import type { VoiceSignal } from '@elmhood/protocol';
 import { VOICE } from '../config.ts';
 import { vlog } from './diag.ts';
+import { ice, RELAY_ONLY } from './ice.ts';
 
 const LEVEL_SIZE = 2048; // samples per level reading: ~43 ms at 48 kHz, so short syllables are caught at 10 Hz
 
@@ -40,7 +41,7 @@ export class Peer {
         private track: MediaStreamTrack | null,
         private onState: (p: Peer, s: 'up' | 'failed') => void,
     ) {
-        this.pc = new RTCPeerConnection({ iceServers: VOICE.iceServers });
+        this.pc = new RTCPeerConnection({ iceServers: ice.servers, iceTransportPolicy: RELAY_ONLY ? 'relay' : 'all' });
         this.pc.onicecandidate = (e) => {
             const c = e.candidate;
             if (c) this.send({ k: 'ice', c: { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } });

@@ -54,6 +54,4 @@ export const VOICE = {
     speakHold: 350,
     /** Push-to-talk key (KeyboardEvent.code). V is the camera and T the train board. */
     talkKey: 'KeyQ',
-    /** STUN only: no TURN relay yet (see AGENTS.md, Voice). */
-    iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }] as RTCIceServer[],
 } as const;

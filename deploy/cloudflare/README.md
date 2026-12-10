@@ -39,6 +39,9 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
    Without the database or the key, accounts are off and players join with the name they type.
    Optional: `bash set-name-blocklist.sh` uploads the private list of words names and
    chat lines may not contain (without it nothing is filtered; a new list restarts the game server).
+6. **Voice relay** (calls between players who can't reach each other directly): make a key in the
+   dashboard (Realtime > TURN > Create), put `TURN_KEY_ID=` and `TURN_KEY_API_TOKEN=` in
+   `server/.env`, `bash set-turn-key.sh`. Without it such calls don't connect.
 
 Tools needed locally: Docker running (wrangler builds the image), Velt 0.6 with the
 `x86_64-unknown-linux-gnu` target (`velt target list`), pnpm.
@@ -78,6 +81,7 @@ docker run --rm -p 18080:8080 elmhood-server:local     # then curl localhost:180
     **$2/month on top of the $5**;
   - asleep when nobody plays: proportionally less.
 - `basic` (1/4 vCPU, 1 GiB) if more players need it: ≈ $7/month extra awake 24/7.
+- Voice relay (TURN): 1,000 GB a month free, then $0.05/GB; a relayed call is about 50 MB an hour.
 - Unclear from the docs: whether WebSocket messages proxied through the Durable Object count as
   DO requests (1 M included, then $0.15/M). One player sends ~15 messages/s (~54,000 per playing
   hour), so 1 M covers roughly 18 playing-hours a month; beyond that about $0.008 per
@@ -87,7 +91,8 @@ docker run --rm -p 18080:8080 elmhood-server:local     # then curl localhost:180
 
 - `wrangler.jsonc`: Worker, assets, container (Durable Object scheduling), routes for
   `elmhood.com` and `www.elmhood.com` (www redirects to the apex in `src/worker.ts`).
-- `src/worker.ts`: routing, container start, health wait, sleep timeout, secret pass-through, `/api/join`.
+- `src/worker.ts`: routing, container start, health wait, sleep timeout, secret pass-through, `/api/join`, `/api/turn`.
 - `src/players.ts`: players and sessions in D1 (tables made on first use).
 - `set-up-accounts.sh`, `set-name-blocklist.sh`: the D1 database and `JOIN_KEY`; the private name blocklist.
+- `set-turn-key.sh`: the voice relay's key.
 - `Dockerfile`, `build.sh`: image and build. `bin/` is build output (git-ignored).

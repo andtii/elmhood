@@ -4,9 +4,11 @@
 // Web Audio level of A's voice, the distance gain, and the resulting output level.
 //
 //   pnpm run server & pnpm dev          (this checkout's ports, .worktree.json)
-//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--webkit [--touch]]
+//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--relay] [--webkit [--touch]]
 //
 // Needs Chrome (or Edge, or Chrome for Testing); talks to it over the DevTools protocol.
+// --relay: both browsers may use only the TURN relay (?voice=relay); checks that A is heard by B
+// through it, and nothing else. `pnpm dev` needs TURN_KEY_ID and TURN_KEY_API_TOKEN in server/.env.
 // --webkit: B (the listener, and the push-to-talk sender later) is Playwright's WebKit instead
 // of a second Chrome, the closest thing to Safari on an iPad without one (install it once with
 // `pnpm exec playwright-core install webkit`). --touch gives that page a touch screen. WebKit's
@@ -114,7 +116,7 @@ async function joinForm(b: Browser, name: string) {
 }
 
 async function joinGame(b: Browser, name: string, x: number, z: number) {
-    await b.nav(`${CLIENT}/?pos=${x},${z},0&deer=calm`);
+    await b.nav(`${CLIENT}/?pos=${x},${z},0&deer=calm${argv.includes('--relay') ? '&voice=relay' : ''}`);
     await joinForm(b, name);
     // a saved figure (any: it is sanitized), so the figure creator doesn't open first
     await b.call(`localStorage.setItem('elmhood:look', '{}'), location.reload(), true`);
@@ -161,18 +163,67 @@ async function cleanup() {
     }
     rmSync(dirname(TONE), { recursive: true, force: true });
 }
+/** A's mic as a sound made in the page (a tone going up and down): nothing that Chrome does to a
+ *  fake device's sound can silence it. */
+const PAGE_MIC = `(() => {
+    const ac = window.__voice.listener.context, o = ac.createOscillator(), sweep = ac.createOscillator(), depth = ac.createGain(), level = ac.createGain(), out = ac.createMediaStreamDestination();
+    o.frequency.value = 300; sweep.frequency.value = 2; depth.gain.value = 120; level.gain.value = 0.3;
+    sweep.connect(depth).connect(o.frequency); o.connect(level).connect(out); o.start(); sweep.start();
+    navigator.mediaDevices.getUserMedia = async () => out.stream.clone();
+    return true;
+})()`;
+/** The call went through the relay at both ends, and B heard A. */
+async function relayCheck(A: Browser, B: Browser, call: Record<string, unknown>) {
+    const PATH = `(async () => {
+        const p = [...window.__voice.peers.values()][0];
+        const report = document.querySelector('.voice-debug pre')?.innerText;
+        if (!p) return { local: 'no call', report };
+        const st = await p.pc.getStats();
+        let pair;
+        st.forEach((s) => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = st.get(s.selectedCandidatePairId); });
+        st.forEach((s) => { if (!pair && s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) pair = s; });
+        const l = pair && st.get(pair.localCandidateId);
+        return { local: l?.candidateType ?? 'none', by: l?.relayProtocol, rttMs: Math.round(1000 * pair?.currentRoundTripTime), bytesOut: pair?.bytesSent, bytesIn: pair?.bytesReceived,
+            policy: p.pc.getConfiguration().iceTransportPolicy, report };
+    })()`;
+    // the first seconds of a call are quiet: the mic opens, the jitter buffer fills
+    let heard: Record<string, unknown> = call;
+    for (let i = 0; i < 5; i++) {
+        heard = (await B.call(probe(5000))) as Record<string, unknown>;
+        console.log(`B hears A over 5 s: ${JSON.stringify(heard)}`);
+        if ((heard.peak as number) > 0.02) break;
+    }
+    const ends: Record<string, unknown>[] = [];
+    for (const [name, b] of [['A', A], ['B', B]] as const) {
+        const e = (await b.call(PATH)) as Record<string, unknown>;
+        ends.push(e);
+        console.log(`${name}: ${JSON.stringify({ ...e, report: undefined })}`);
+        console.log(String(e.report ?? '').split('\n').filter((l) => /ice servers|path /.test(l)).join('\n'));
+    }
+    const ok = heard.state === 'connected' && ends.every((e) => e.local === 'relay') && (heard.bytes as number) > 0 && (heard.peak as number) > 0.02;
+    console.log(ok ? 'relay: OK' : 'relay: FAILED');
+    if (!ok) { process.exitCode = 1; for (const e of ends) console.log(`\n${e.report ?? 'no report'}`); }
+}
 // never leave browsers behind, even if a step hangs
 const watchdog = setTimeout(() => { console.error('voice-check: timed out'); cleanup().then(() => process.exit(2)); }, 600000);
-try {
+check: try {
+    if (argv.includes('--relay')) {
+        const r = (await (await fetch(`${CLIENT}/api/turn`)).json()) as { relay?: boolean };
+        if (!r.relay) throw new Error('no relay: /api/turn has STUN only (TURN_KEY_ID and TURN_KEY_API_TOKEN in server/.env?)');
+    }
     const A = await launch('ann', 9311); browsers.push(A);
     const B = argv.includes('--webkit') ? await launchWebkit('bo') : await launch('bo', 9312); browsers.push(B);
     await joinGame(A, 'ann', 74, -60);
     await joinGame(B, 'bo', 76, -60);
+    // without a graphics card drawing holds the page up for seconds at a time; the relay needs no picture
+    if (argv.includes('--relay')) for (const b of [A, B]) await b.call('window.__elmhood.draw(false), true');
+    if (argv.includes('--relay')) await A.call(PAGE_MIC);
     await A.call(`window.__voice.toggleOpenMic(), true`);
     console.log(`client ${CLIENT}; A (ann) open mic with the fake device; B (bo, ${argv.includes('--webkit') ? 'WebKit' : 'Chrome'}) listens at x=76`);
     let call: Record<string, unknown> = {};
     for (let i = 0; i < 60; i++) { await sleep(500); call = (await B.call(probe(500))) as Record<string, unknown>; if (call.state === 'connected' && (call.bytes as number) > 0) break; }
     console.log(`call: ${JSON.stringify(call)}`);
+    if (argv.includes('--relay')) { await relayCheck(A, B, call); break check; }
     if (call.state !== 'connected') {
         const hud = 'JSON.stringify({ me: window.__voice.me.position, hud: window.__voice.hud, calls: [...window.__voice.peers.values()].map((p) => p.pc.connectionState) })';
         throw new Error(`no call between A and B\nA: ${await A.call(hud)}\nB: ${await B.call(hud)}`);
