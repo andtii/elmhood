@@ -87,10 +87,14 @@ export function start(three: Three) {
     now.hitches = 0; now.last.length = 0; now.gpu = NaN; now.since = Date.now(); now.systems.clear();
     programs = now.programs = r.info.programs?.length ?? 0;
     timing.on = true;
+    // the graphics card was taken and given back: the question to it is gone
+    const back = () => { query = null; g.getExtension('EXT_disjoint_timer_query_webgl2'); };
+    r.domElement.addEventListener('webglcontextrestored', back);
     const unsubscribe = three.subscribe(frame, -2e6);
     stopIt = () => {
         timing.on = false;
         unsubscribe();
+        r.domElement.removeEventListener('webglcontextrestored', back);
         if (query) g.deleteQuery(query);
         if (r.render === mine) r.render = render;
         r.info.autoReset = true;

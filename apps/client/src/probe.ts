@@ -55,6 +55,7 @@ import { debug, stats } from './physics/loop.ts';
 import { PROBE } from './physics/debug.ts';
 import { mapState, roster } from './map/store.ts';
 import { mapProbe } from './map/Map.tsx';
+import { redrawn } from './world/redraw.ts';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
@@ -145,6 +146,7 @@ export function installProbe() {
         },
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
         perf: () => perf,
+        redrawn: () => ({ ...redrawn }),
         radio: () => {
             const p = radioPlayer.current();
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };

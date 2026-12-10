@@ -1,7 +1,7 @@
 // What a frame draws, by what draws it: for tools/scripts/perf.ts, through `__elmhood.perf()`
 // (probe.ts, only with ?probe=1). Counts every draw call three makes (the shadow map's too) while
 // on; off, it costs nothing.
-import type { BufferGeometry, Camera, Material, Object3D, Scene, WebGLRenderer } from 'three';
+import type { BufferAttribute, BufferGeometry, Camera, Material, Object3D, Scene, WebGLRenderer } from 'three';
 
 type Row = { draws: number; tris: number; shadowDraws: number; shadowTris: number };
 export type PerfReport = {
@@ -11,6 +11,8 @@ export type PerfReport = {
     programs: number; textures: number; geometries: number;
     /** MB of vertex data and of textures' first levels held by what is in the scene */
     geometryMB: number; textureMB: number;
+    /** MB of the vertex data that the page keeps a copy of */
+    keptMB: number;
     objects: number; materials: number;
     /** vertex data (MB) by label */
     memory: Record<string, number>;
@@ -30,9 +32,17 @@ function labelOf(o: Object3D): string {
     return (tile ? `tile: ${name}` : top && top !== name ? `${top}: ${name}` : name || `(${o.parent?.parent ? 'nested ' : ''}${o.type})`).replace(/[+-]?\d+_[+-]?\d+|\d+/g, '#');
 }
 
+/** The bytes of a geometry's vertices on the graphics card. */
 function bytes(g: BufferGeometry): number {
-    let n = g.index?.array.byteLength ?? 0;
-    for (const a of Object.values(g.attributes)) n += (a as { array: ArrayLike<number> & { byteLength: number } }).array.byteLength;
+    let n = 0;
+    for (const a of [g.index, ...Object.values(g.attributes)] as (BufferAttribute | null)[]) if (a) n += a.count * a.itemSize * a.array.BYTES_PER_ELEMENT;
+    return n;
+}
+
+/** The bytes of them in the page. */
+function kept(g: BufferGeometry): number {
+    let n = 0;
+    for (const a of [g.index, ...Object.values(g.attributes)] as (BufferAttribute | null)[]) n += a?.array.byteLength ?? 0;
     return n;
 }
 
@@ -129,11 +139,11 @@ export function makePerf(gl: WebGLRenderer, scene: Scene) {
             const frames = Math.max(1, gl.info.render.frame - frame0);
             for (const r of Object.values(rows)) { r.draws /= frames; r.tris /= frames; r.shadowDraws /= frames; r.shadowTris /= frames; }
             const geos = new Set<BufferGeometry>(), mats = new Set<Material>(), texs = new Set<unknown>(), memory: Record<string, number> = {};
-            let objects = 0, gm = 0, tm = 0;
+            let objects = 0, gm = 0, km = 0, tm = 0;
             scene.traverse((o) => {
                 objects++;
                 const m = o as Object3D & { geometry?: BufferGeometry; material?: Material | Material[]; instanceMatrix?: { array: { byteLength: number } } };
-                if (m.geometry && !geos.has(m.geometry)) { geos.add(m.geometry); const b = bytes(m.geometry) / 1e6; gm += b; memory[label(o)] = (memory[label(o)] ?? 0) + b; }
+                if (m.geometry && !geos.has(m.geometry)) { geos.add(m.geometry); const b = bytes(m.geometry) / 1e6; gm += b; km += kept(m.geometry) / 1e6; memory[label(o)] = (memory[label(o)] ?? 0) + b; }
                 for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
                     mats.add(x);
                     for (const v of Object.values(x)) {
@@ -142,7 +152,7 @@ export function makePerf(gl: WebGLRenderer, scene: Scene) {
                     }
                 }
             });
-            return { frames, rows, programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, geometryMB: gm, textureMB: tm, objects, materials: mats.size, memory };
+            return { frames, rows, programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, geometryMB: gm, keptMB: km, textureMB: tm, objects, materials: mats.size, memory };
         },
     };
 }

@@ -2,10 +2,12 @@
 import { component, type Define } from 'sigx';
 import { objectRef, useThree } from '@sigx/three';
 import { timed, useTimedFrame } from '../meter/timing.ts';
-import type { Group, PerspectiveCamera } from 'three';
+import { Group, type PerspectiveCamera } from 'three';
 import { useRapier } from '@sigx/three-rapier';
 import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
-import { takeMade, unmake } from './madeTiles.ts';
+import { drawTile, takeMade, unmake } from './madeTiles.ts';
+import { letGo } from './letGo.ts';
+import { onRedraw } from './redraw.ts';
 import { inSlots } from './slots.ts';
 import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { hallsOf } from '../hall/found.ts';
@@ -25,6 +27,9 @@ export const Tile = component<Props>((ctx) => {
     const details = detailLoaders.get(t.id) ?? new Map<string, () => Promise<DetailModule>>();
     const { objs, handles, mass } = takeMade(t.id);
     registerTerrain(t);
+    let shown = objs;
+    const generated = new Group();
+    generated.add(objs.root);
     // a hall's ceiling light
     addLamps(`halls ${t.id}`, hallsOf(t).map((h) => ({
         x: h.floor.reduce((s, p) => s + p[0], 0) / h.floor.length, z: h.floor.reduce((s, p) => s + p[1], 0) / h.floor.length,
@@ -49,7 +54,9 @@ export const Tile = component<Props>((ctx) => {
     };
     let gone = false;
 
-    const loaded = ctx.signal({ list: [] as { key: string; C: Component; gen?: unknown }[] });
+    const loaded = ctx.signal({ list: [] as { key: string; what: string; C: Component; gen?: unknown }[] });
+    /** frames in which to look for new hand-made content, to let go of its vertices once drawn */
+    let fresh = 0;
     const mount = (bid: string, gen: GenTile['buildings'][0], m: DetailModule) => {
         if (gone) return;
         if (typeof m.collider === 'function') {
@@ -58,7 +65,8 @@ export const Tile = component<Props>((ctx) => {
             own.add(bid);
             addMass();
         }
-        timed('handgjort', () => { loaded.list.push({ key: bid, C: m.default, gen }); });
+        timed('handgjort', () => { loaded.list.push({ key: bid, what: bid, C: m.default, gen }); });
+        fresh = 3;
     };
     for (const [bid, load] of details) {
         const gen = t.buildings.find((b) => b.id === bid);
@@ -68,31 +76,55 @@ export const Tile = component<Props>((ctx) => {
         });
     }
     const layer = tileLayerLoaders.get(t.id);
-    layer?.().then((m) => inSlots([() => { if (!gone) timed('handgjort', () => { loaded.list.push({ key: '__tile', C: m.default }); }); }]));
+    layer?.().then((m) => inSlots([() => { if (!gone) timed('handgjort', () => { loaded.list.push({ key: '__tile', what: '__tile', C: m.default }); }); fresh = 3; }]));
 
     // hand-made content: no more of it than shows from where the camera is
     const hand = objectRef<Group>(), three = useThree();
     let since = Math.random() * 0.3;
     useTimedFrame('rutor', (_, dt) => {
+        // (rays find the walls of shops: places/Shops.tsx)
+        if (fresh > 0 && hand.current) { fresh--; letGo(hand.current, (m) => (m.geometry.userData.wide ? 'shape' : 'all')); }
         since += dt;
         if (since < 0.3 || !hand.current) return;
         since = 0;
         fitDetail(hand.current, three.camera as unknown as PerspectiveCamera, three.gl!.domElement!.height);
     });
 
+    // the graphics card has lost everything: draw it all again; what is solid stays as it is
+    let turn = 0;
+    const stopRedraw = onRedraw(async () => {
+        const mine = ++turn;
+        generated.visible = false;
+        if (hand.current) hand.current.visible = false;
+        const objs = await drawTile(t);
+        if (gone || mine !== turn) { objs.dispose(); return; }
+        generated.remove(shown.root);
+        shown.dispose();
+        shown = objs;
+        generated.add(objs.root);
+        generated.visible = true;
+        await inSlots(loaded.list.map(({ what }) => () => {
+            if (gone || mine !== turn) return;
+            loaded.list = loaded.list.map((l) => (l.what === what ? { ...l, key: `${what} ${mine}` } : l));
+            fresh = 3;
+        }));
+        if (hand.current && mine === turn) hand.current.visible = true;
+    });
+
     ctx.onUnmounted(() => {
         gone = true;
+        stopRedraw();
         unregisterTerrain(t.id);
         removeLamps(`halls ${t.id}`);
         removeLamps(`platforms ${t.id}`);
-        unmake({ objs, handles, mass: massHandle }, world);
+        unmake({ objs: shown, handles, mass: massHandle }, world);
     });
 
     return () => (
         <group name={`tile-${t.id}`}>
-            <primitive object={objs.root} />
+            <primitive object={generated} />
             <group ref={hand} name="hand-made">
-                {loaded.list.map(({ key, C, gen }) => key === '__tile'
+                {loaded.list.map(({ key, what, C, gen }) => what === '__tile'
                     ? <C key={key} tile={t} heightAt={heightAt} />
                     : <C key={key} gen={gen} heightAt={heightAt} />)}
             </group>

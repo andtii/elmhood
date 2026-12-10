@@ -43,7 +43,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,hud,events,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -167,6 +167,7 @@ async function serve() {
 
 type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
+    redrawn(): { times: number; busy: number };
     state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
     player(): Player | null;
     peers(): [number, number, number, number][];
@@ -554,6 +555,42 @@ async function checkSky(a: P) {
     report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (the same snow at 13:00 ${snow.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
     report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
     await probe(a, (e, s) => e.sky(s as string), new URLSearchParams(NOON).toString());
+    await a.page.setViewportSize(size);
+}
+
+/** The page loses the graphics card and gets it back (phones do that): it must draw the same town
+ *  again, with the player where they were. */
+async function checkContext(a: P) {
+    const size = a.page.viewportSize()!;
+    await a.page.setViewportSize({ width: 320, height: 180 });
+    const was = await probe(a, (e) => e.player());
+    await probe(a, (e) => e.draw(true));
+    await frameCost(a, 1);
+    const before = await picture(a, true);
+    const times = await probe(a, (e) => e.redrawn().times);
+    const gl = (what: string) => a.page.evaluate((what) => {
+        const w = window as unknown as { __lose?: WEBGL_lose_context };
+        w.__lose ??= document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+        if (what === 'lose') w.__lose.loseContext(); else w.__lose.restoreContext();
+    }, what);
+    await gl('lose');
+    await sleep(1500);
+    await gl('restore');
+    const t0 = Date.now();
+    await sleep(1500);          // some frames of a town half made
+    await probe(a, (e) => e.draw(false));
+    await until('the tiles to be drawn anew', 120000, () => probe(a, (e, n) => { const r = e.redrawn(); return r.times > (n as number) && r.busy === 0; }, times));
+    const s = (Date.now() - t0) / 1000;
+    await sleep(3500);          // the sky's light too
+    await probe(a, (e) => e.draw(true));
+    await frameCost(a, 1);
+    const after = await picture(a, true), is = await probe(a, (e) => e.player());
+    writeFileSync(join(OUT, 'context-before.png'), Buffer.from(before.png!, 'base64'));
+    writeFileSync(join(OUT, 'context-after.png'), Buffer.from(after.png!, 'base64'));
+    const same = Math.abs(after.mean - before.mean) < 12 && after.colours > before.colours * 0.6;
+    report('context', same, `the graphics card lost and given back: drawn anew in ${s.toFixed(1)} s, brightness ${before.mean.toFixed(0)} -> ${after.mean.toFixed(0)} (within 12), ${before.colours} -> ${after.colours} colours`);
+    const moved = Math.hypot(is!.x - was!.x, is!.y - was!.y, is!.z - was!.z);
+    report('context', moved < 0.2, `the player moved ${moved.toFixed(2)} m meanwhile (under 0.2)`);
     await a.page.setViewportSize(size);
 }
 
@@ -1039,11 +1076,12 @@ try {
     await serve();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays
-    if (want('load') || want('sky') || want('hud') || want('events')) {
+    if (want('load') || want('sky') || want('context') || want('hud') || want('events')) {
         const d = player('desktop', false); pages.push(d);
         if (want('load')) await checkLoad(d, runs.tree!);
         else await enter(d, runs.tree!.from, runs.tree!.yaw);
         if (want('sky')) await checkSky(d);
+        if (want('context')) await checkContext(d);
         if (want('hud')) await checkHud(d, DESKTOP_SIZES);
         if (want('events')) await checkEventsPrompt(d);
         await close(d);

@@ -200,7 +200,10 @@ async function measure(kind: string, out: Record<string, unknown>) {
             await pcdp.send('Profiler.start');
             await sleep(4000);
             const { profile } = await pcdp.send('Profiler.stop');
-            const heap = await page.evaluate(() => (performance as unknown as { memory: { usedJSHeapSize: number } }).memory.usedJSHeapSize / 1e6);
+            // what is in use, not what waits to be collected: objects, and the typed arrays apart
+            await pcdp.send('HeapProfiler.collectGarbage');
+            const use = await pcdp.send('Runtime.getHeapUsage') as { usedSize: number; backingStorageSize?: number };
+            const heap = use.usedSize / 1e6, arrays = (use.backingStorageSize ?? NaN) / 1e6;
             const phys = await ev(page, (e) => e.physics());
             const f = framesOf(busy), l = framesOf(load), sys = systemsOf(profile as unknown as Profile, main, lines);
 
@@ -211,7 +214,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
             const tiles = await ev(page, (e) => e.state().tilesLoaded);
             console.log(`\n${kind} ${name} (${tiles} tiles)`);
             console.log(`  draws ${n0(mean('draws'))} + ${n0(mean('shadowDraws'))} shadow   triangles ${n0(mean('tris'))} (most ${n0(worst('tris'))}) + ${n0(mean('shadowTris'))} shadow   programs ${last.programs}  textures ${last.textures}  materials ${last.materials}  objects ${last.objects}`);
-            console.log(`  CPU ${n2(f.perFrame)} ms a frame (${f.frames} frames, longest task ${n1(f.longest)} ms), GC ${n2(f.gcPerFrame)} ms a frame, longest ${n1(f.gcLongest)} ms   physics tick ${n2(phys.tickMs)} ms, ${phys.bodies} bodies   heap ${n0(heap)} MB   vertices ${n0(last.geometryMB)} MB  textures ${n0(last.textureMB)} MB`);
+            console.log(`  CPU ${n2(f.perFrame)} ms a frame (${f.frames} frames, longest task ${n1(f.longest)} ms), GC ${n2(f.gcPerFrame)} ms a frame, longest ${n1(f.gcLongest)} ms   physics tick ${n2(phys.tickMs)} ms, ${phys.bodies} bodies   heap ${n0(heap)} MB + arrays ${n0(arrays)} MB   vertices ${n0(last.geometryMB)} MB (${n0(last.keptMB)} in the page too)  textures ${n0(last.textureMB)} MB`);
             console.log(`  loading: ${n0(l.busy)} ms of CPU, ${l.long.length} tasks over 50 ms (${l.long.slice(0, 8).map(n0).join(', ')}), GC ${n0(l.gc)} ms`);
             const rows: Record<string, { draws: number; tris: number; shadowDraws: number; shadowTris: number }> = {};
             for (const r of drawn) for (const [k, v] of Object.entries(r.rows)) { const t = rows[k] ??= { draws: 0, tris: 0, shadowDraws: 0, shadowTris: 0 }; for (const c of ['draws', 'tris', 'shadowDraws', 'shadowTris'] as const) t[c] += v[c] / drawn.length; }
@@ -219,7 +222,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
                 console.log(`    ${k.padEnd(34)} ${n0(v.tris).padStart(10)} tris ${n1(v.draws).padStart(7)} draws   shadow ${n0(v.shadowTris).padStart(9)} ${n1(v.shadowDraws).padStart(6)}   ${n1(last.memory[k] ?? 0).padStart(6)} MB`);
             const total = sys.reduce((s, [, v]) => s + v, 0);
             console.log(`    CPU by part (%): ${sys.slice(0, 18).map(([k, v]) => `${k} ${n1(v / total * 100)}`).join(', ')}`);
-            out[`${kind} ${name}`] = { tiles, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, textureMB: last.textureMB, heap, cpu: f, load: l, systems: sys, memory: last.memory };
+            out[`${kind} ${name}`] = { tiles, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, keptMB: last.keptMB, textureMB: last.textureMB, heap, arrays, cpu: f, load: l, systems: sys, memory: last.memory };
         }
     } finally {
         await Promise.race([browser.close().catch(() => {}), sleep(4000)]);
