@@ -30,3 +30,13 @@ From the Mapillary photos listed in `buildings/w343319382/refs.md` and `building
 the small pines in green boxes, the variegated hedge and the yellow pavement sign by Västergatan; the
 dark sign and the two bare flagpoles at the west entrance; the transformer hut and the young birches
 in the bend of IKEAgatan. The bike rack stands where the photo has bikes against the wall.
+
+## Köpmangatan and the gardens (`kopmangatan.ts`, pieces in `garden.ts`)
+
+- Saikok's hedges, shrubs and old trees, the young trees on Köpmangatan's other pavement: Mapillary
+  [284776084265195](https://www.mapillary.com/app/?pKey=284776084265195) and [692897853838904](https://www.mapillary.com/app/?pKey=692897853838904).
+  The terrace's tables (May to September) are guessed.
+- The yard behind the Happy Rice block: guessed.
+- Kyrkogatan 4: the hydrangeas by the house and the spirea in the lawn are in the Commons photo
+  listed in `buildings/w552162705/refs.md`; the shed, washing line, trampoline, compost and apple
+  trees are guessed.
