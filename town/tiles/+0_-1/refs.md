@@ -22,3 +22,26 @@
 ## Guessed / gaps
 - Lamp spacing and exact bench positions are estimates from the photos.
 - "BUSS" lettering in the bays and the height-limit sign are not modelled yet.
+
+# The streets and the yards (street.ts, yards.ts)
+
+## References
+- Mapillary by alexander2010, 2023 (CC BY-SA 4.0), looked at only: Norra Esplanaden
+  [by the turret house](https://www.mapillary.com/app/?pKey=702747911662940) and
+  [along no. 1](https://www.mapillary.com/app/?pKey=620710630175123), Hallandsvägen
+  [by the church](https://www.mapillary.com/app/?pKey=1336582803657251) and
+  [the roundabout](https://www.mapillary.com/app/?pKey=1852841088451183),
+  [its road sign](https://www.mapillary.com/app/?pKey=2072866996382877).
+
+## Modelled
+- Norra Esplanaden: the trees in their pits, black bowls of flowers, armchairs and benches, bins,
+  bike hoops, beds and bollards at the crossing, the brown fence along no. 1's garden. The pieces
+  are town-kit's (yard.ts), the same as in tile +1_+0 farther north.
+- The roundabout's flagpoles (bare, always), the blue sign to Tingsryd and IKEA, the sign gantry
+  over Hallandsvägen.
+- Yards: sandboxes, swings, washing lines, carpet racks, picnic tables; café and garden furniture
+  is out from May to September.
+
+## Guessed / gaps
+- Where exactly each bench, bowl and tree stands; what the gantry's boards say; every yard.
+- The lamp posts' banners are left out.
