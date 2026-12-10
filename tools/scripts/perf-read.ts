@@ -80,3 +80,21 @@ export function systemsOf(p: Profile, bundle: string, lines: string[]): [string,
     for (const n of p.nodes) if (!kids.has(n.id)) walk(n, null);
     return [...out].sort((a, b) => b[1] - a[1]);
 }
+
+/** Time (ms) inside each function, what it calls included (once per way down), longest first: the profile's answer to "what took so long". */
+export function inside(p: Profile, bundle: string, lines: string[]): [string, number][] {
+    const byId = new Map(p.nodes.map((n) => [n.id, n])), self = new Map<number, number>(), out = new Map<string, number>();
+    p.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000));
+    const walk = (n: Node, on: Set<string>): number => {
+        const f = n.callFrame, file = f.url.includes(bundle) ? (lines[f.lineNumber] ?? '').replace(/^.*\//, '') : f.url.replace(/^.*\//, '');
+        const key = `${f.functionName || '(anonymous)'} ${file}:${f.lineNumber + 1}`, first = !on.has(key);
+        if (first) on.add(key);
+        let ms = self.get(n.id) ?? 0;
+        for (const c of n.children ?? []) ms += walk(byId.get(c)!, on);
+        if (first) { on.delete(key); out.set(key, (out.get(key) ?? 0) + ms); }
+        return ms;
+    };
+    const kids = new Set(p.nodes.flatMap((n) => n.children ?? []));
+    for (const n of p.nodes) if (!kids.has(n.id)) walk(n, new Set());
+    return [...out].filter(([k]) => !/^\((root|idle|program)/.test(k)).sort((a, b) => b[1] - a[1]);
+}

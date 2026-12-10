@@ -25,3 +25,27 @@ describe('Field.closeGaps', () => {
         expect(f.at(20.6, 15)).toBeGreaterThan(0);
     });
 });
+
+describe('Field.stampPolygon', () => {
+    it('is the distance to the outline, inside negative, whatever the shape', () => {
+        const ring: [number, number][] = [[4.3, 6.1], [17, 3], [33.7, 8.2], [30, 8.2], [36, 31.4], [21.5, 22], [12, 34], [12, 20]];
+        const hole: [number, number][] = [[16, 10], [23, 10], [20, 17.5]];
+        const f = new Field(0, 0, 40, () => true, 3);
+        f.stampPolygon(ring, [hole], 1);
+        let inside = 0;
+        for (let z = 0; z <= 40; z++) for (let x = 0; x <= 40; x++) {
+            let best = Infinity, on = false;
+            for (const r of [ring, hole]) r.forEach(([ax, az], k) => {
+                const [bx, bz] = r[(k + 1) % r.length]!, dx = bx - ax, dz = bz - az;
+                if (az > z !== bz > z && x < ax + ((z - az) * dx) / dz) on = !on;
+                const s = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+                best = Math.min(best, Math.hypot(x - ax - s * dx, z - az - s * dz));
+            });
+            const got = f.d[z * f.n + x]!;
+            if (on) inside++;
+            if (best < 4 || on) expect(got, `${x}, ${z}`).toBeCloseTo(on ? -best : best, 4);
+            else expect(got).toBeGreaterThan(3.9);
+        }
+        expect(inside).toBeGreaterThan(300);
+    });
+});
