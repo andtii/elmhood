@@ -1,0 +1,63 @@
+// The town-kit's parts for hand-made buildings: each builds sound triangles where it is asked to.
+import { describe, expect, it } from 'vitest';
+import { Color } from 'three';
+import {
+    LocalFrame, MeshBuilder, archWindow, awning, barRail, boxDormer, canopy, cylinder, disc, downpipe, flatRoof, footprintUV,
+    frustum, hipRoof, latticeRail, mansardFace, outbuilding, pavilionRoof, recess, ringWalls, scallopGable, shopfront,
+    spiralStair, steps, wallMaker, windowWithSill, type TileWall,
+} from '@elmhood/town-kit';
+
+const c = new Color('#888');
+const f = new LocalFrame(100, -50, 0.3, 140);
+const ring: [number, number][] = [[-5, -3], [5, -3], [5, 3], [-5, 3]];
+const win = { casing: c, sash: c };
+
+/** Draws with `fn` on a wall 10 m wide and checks every corner is a number near the building. */
+function sound(fn: (m: MeshBuilder, w: TileWall) => void) {
+    const m = new MeshBuilder();
+    const { wall } = wallMaker(m, f);
+    const w = wall(-5, 3, 0, 1, 10);
+    fn(m, w);
+    expect(m.triangles).toBeGreaterThan(0);
+    for (let i = 0; i < m.pos.length; i += 3) {
+        expect(Math.hypot(m.pos[i] - 100, m.pos[i + 2] + 50)).toBeLessThan(20);
+        expect(Math.abs(m.pos[i + 1] - 140)).toBeLessThan(20);
+    }
+}
+
+describe('town-kit parts', () => {
+    const uv: [number, number][] = footprintUV({ footprint: [[0, 0], [10, 0], [10, 6], [0, 6]], obb: { cx: 5, cz: 3, angle: 0 } });
+    const parts: Record<string, (m: MeshBuilder, w: TileWall) => void> = {
+        windowWithSill: (_, w) => windowWithSill(w, 3, 1, 1.2, 1.4, win, c),
+        archWindow: (_, w) => archWindow(w, 3, 1, 1.2, 1.4, win, c, c, c),
+        shopfront: (m, w) => shopfront(m, w, 0, 9, { y0: 0, glassTop: 2.6, band0: 2.8, band1: 3.4, frame: c, band: c, panel: c, doors: [1.2], pilaster: { width: 0.5, colour: c, lattice: c } }),
+        steps: (_, w) => steps(w, 2, 4, -0.8, 0.3, c),
+        recess: (m, w) => { recess(m, f, w, 2, 4, 0, 2.5, 1, c, c).done(); },
+        awning: (m, w) => awning(m, w, 4, 3, 2.8, c),
+        canopy: (m, w) => canopy(m, w, 1, 6, 3, 1.5, c, c),
+        barRail: (_, w) => barRail(w, 1, 4, 3, 1, 0.8, c),
+        latticeRail: (m, w) => latticeRail(m, w, 3, 3, 1.2, 1, c),
+        downpipe: (_, w) => downpipe(w, 0.2, 0, 6, c),
+        hipRoof: (m) => hipRoof(m, f, { u0: -5, u1: 5, W: 3, eave: 4, ridge: 6, colour: c, under: c }),
+        flatRoof: (m) => flatRoof(m, f, ring, 4, 0.4, 0.3, c, c, c),
+        mansardFace: (m) => mansardFace(m, f, [-5, 3], [5, 3], [-5, 2], [5, 2], 4, 7, c, c),
+        boxDormer: (m, w) => { boxDormer(m, f, w, 4, 1.4, 5, 1.6, 3, 0.3, c, c).done(); },
+        scallopGable: (m, w) => scallopGable(m, f, w, 5, 6, 6, c, c),
+        pavilionRoof: (m) => pavilionRoof(m, f, ring, 3, [[0, 0, 2]], c, c),
+        outbuilding: (m) => { for (const w of outbuilding(m, f, uv, 0, -0.5, { eave: 2.3, pitch: 0.5, wall: c, trim: c, roof: c, plinth: c, boards: true }).walls) w.done(); },
+        ringWalls: (m) => { for (const w of ringWalls(m, f, ring)) { w.plain(0, w.len, 0, 3, c); w.done(); } },
+        cylinder: (m) => cylinder(m, f, 0, 0, 2, 0, 5, 0, Math.PI, c),
+        disc: (m) => disc(m, f, 0, 0, 2, 5, 0, Math.PI, c),
+        frustum: (m) => frustum(m, f, 0, 0, 2, 1, 0, 3, c),
+        spiralStair: (m) => spiralStair(m, f, 0, 0, 1.2, 0, 5, c),
+    };
+    for (const [name, fn] of Object.entries(parts)) it(name, () => sound(fn));
+
+    it('a plinth keeps to its own height under a row of upper windows', () => {
+        const m = new MeshBuilder(), { wall } = wallMaker(m, f), w = wall(-5, 3, 0, 1, 10);
+        w.plain(0, 10, -0.5, 0.5, c);
+        w.holes.push([4, 5, 4, 5]);
+        w.done();
+        for (let i = 1; i < m.pos.length; i += 3) expect(m.pos[i]).toBeLessThanOrEqual(140.51);
+    });
+});
