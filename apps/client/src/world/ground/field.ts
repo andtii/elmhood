@@ -94,11 +94,11 @@ export class Field {
         const m = this.fillet + 1;
         const box = this.box(x0 - m, z0 - m, x1 + m, z1 + m);
         if (!box) return;
-        // the edges, flat: start, direction, 1 / length squared, extent
+        // the edges, flat: start, direction, length squared, extent
         const E: number[] = [];
         for (const r of [ring, ...(holes ?? [])]) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
             const [ax, az] = r[b], [bx, bz] = r[a], dx = bx - ax, dz = bz - az;
-            E.push(ax, az, dx, dz, 1 / (dx * dx + dz * dz || 1), Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz));
+            E.push(ax, az, dx, dz, dx * dx + dz * dz || 1, Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz));
         }
         const e = Float64Array.from(E), zGap2 = new Float64Array(e.length / 9), { tmp, n } = this;
         const cross: number[] = [];
@@ -107,8 +107,8 @@ export class Field {
             // where the row crosses the outline: inside is where an odd number lies ahead
             cross.length = 0;
             for (let k = 0, q = 0; k < e.length; k += 9, q++) {
-                const az = e[k + 1], bz = az + e[k + 3];
-                if ((az > z) !== (bz > z)) cross.push(e[k] + ((z - az) * e[k + 2]) / e[k + 3]);
+                const az = e[k + 1];
+                if (e[k + 7] <= z && e[k + 8] > z) cross.push(e[k] + ((z - az) * e[k + 2]) / e[k + 3]);
                 const gap = Math.max(e[k + 7] - z, 0, z - e[k + 8]);
                 zGap2[q] = gap * gap;
             }
@@ -125,7 +125,7 @@ export class Field {
                     const ex = x < e[k + 5] ? e[k + 5] - x : x > e[k + 6] ? x - e[k + 6] : 0;
                     if (g + ex * ex >= best2) continue;
                     const px = x - e[k], pz = z - e[k + 1], dx = e[k + 2], dz = e[k + 3];
-                    let s = (px * dx + pz * dz) * e[k + 4];
+                    let s = (px * dx + pz * dz) / e[k + 4];
                     s = s < 0 ? 0 : s > 1 ? 1 : s;
                     const ox = px - s * dx, oz = pz - s * dz, d2 = ox * ox + oz * oz;
                     if (d2 < best2) best2 = d2;
