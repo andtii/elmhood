@@ -10,6 +10,8 @@ import type { Net, Place } from './net.ts';
 export const POPULATION = 6000;
 /** Nobody walks further than this, as the crow flies (m): they drive. */
 export const REACH = 1200;
+/** Those with a bicycle take it further than this, up to so far (m). */
+export const FAR = 450, RIDE = 3000;
 
 export type Role = 'worker' | 'home' | 'child';
 /** Who or what somebody has along. */
@@ -22,6 +24,8 @@ export type Person = {
     dog: boolean; jogs: boolean;
     /** a small child at home: in a pram, or walked to this preschool */
     pram: boolean; preschool: Place | null;
+    /** cycles where it is far */
+    bikes: boolean;
     /** m/s */
     speed: number;
     /** which figure (looks.ts) */
@@ -37,6 +41,8 @@ export type Walk = {
     /** by way of these vertices (a round: home again) */
     via?: number[];
     along?: Along;
+    /** on a bicycle (no `via`) */
+    bike?: boolean;
     /** m as the crow flies, by way of `via` */
     span: number;
     /** about how far from the player now (m): whose route to look up first */
@@ -76,16 +82,18 @@ export function peopleMaker(net: Net, looks: number): (id: number) => Person | n
         while (lo < hi) { const m = (lo + hi) >> 1; if (upTo[m] < u) lo = m + 1; else hi = m; }
         const home = homes[lo], kind = r(), family = r(), pet = r(), jog = r();
         const p: Person = {
-            id, role: 'home', home, work: null, dog: pet < 0.1, jogs: jog < 0.05, pram: false, preschool: null,
+            id, role: 'home', home, work: null, dog: pet < 0.1, jogs: jog < 0.05, pram: false, preschool: null, bikes: false,
             speed: 1.15 + r() * 0.4, look: Math.floor(r() * looks), lane: 0.08 + r() * 0.24,
         };
         if (kind < 0.13) {
             // children go to the nearest school
-            p.work = pickNear(net, schools, home.v, r, 1600);
+            p.work = pickNear(net, schools, home.v, r, 2200);
             p.role = 'child'; p.dog = p.jogs = false;
             p.speed = 1.2 + r() * 0.35;
+            p.bikes = jog < 0.35;
         } else if (kind < 0.65) {
-            p.work = pickNear(net, works, home.v, r);
+            p.bikes = jog > 0.76;
+            p.work = p.bikes ? pickNear(net, works, home.v, r, RIDE, (_, d) => d > FAR) : pickNear(net, works, home.v, r);
             if (p.work) p.role = 'worker';
             if (family < 0.07) p.preschool = pickNear(net, preschools, home.v, r);
         } else if (family < 0.08) p.pram = true;
@@ -108,10 +116,11 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
         const add = (to: number, start: number, span: number, speed: number, along?: Along, via?: number[]) => {
             const w: Walk = { id: `${p.id}.${day}.${out.length}`, p, from: where, to, start: at(day, start), speed, span, near: 0 };
             if (along) w.along = along;
+            else if (p.bikes && !via && span > FAR) { w.bike = true; w.speed = 3.1 + p.speed; }
             if (via) w.via = via;
             out.push(w);
             // there after about the way round the streets (a little more, so walks don't overlap)
-            busy = start + (span * 1.9 + 60) / speed / 3600;
+            busy = start + (span * 1.9 + 60) / w.speed / 3600;
             where = to;
         };
         /** goes to `v`, setting off at `h` or as soon as the last thing is over; stays `stay` hours */

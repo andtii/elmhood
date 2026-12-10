@@ -1,9 +1,11 @@
 // What somebody has along: a dog on a lead, a pram, a small child. Built round the walker's own
 // origin, facing -z, and hung on their figure; on their left or in front, so it stays on the pavement.
-import { BoxGeometry, BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, Quaternion, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
+import { Bone, BoxGeometry, BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, Quaternion, SkinnedMesh, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { figureMaterial } from '../kuller/material.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
+import { FB } from '../kuller/figure.ts';
+import type { Avatar } from '../player/avatar.ts';
 import { childLook } from './looks.ts';
 import type { Along } from './plan.ts';
 
@@ -98,6 +100,57 @@ function makeChild(seed: number): Company {
     return { group, update: (dt, speed) => a.update(dt, speed, speed > 0 ? 'walk' : 'idle', 0), dispose: () => a.dispose() };
 }
 
-export function makeCompany(kind: Along, seed: number): Company {
-    return kind === 'dog' ? makeDog(seed) : kind === 'pram' ? makePram(seed) : makeChild(seed);
+const PAINT = ['#31564a', '#2E3A5C', '#7a2f2a', '#3a3a3f', '#8fa7b5', '#b98a3a'];
+/** Height of the saddle's rider above the ground (m). */
+export const SADDLE = 0.4;
+
+/** A bicycle standing at the origin, facing -z. `detail`: round wheels and all, else a few bars. */
+export function bicycle(paint: Color | string, detail: boolean): BufferGeometry {
+    const dark = '#26304A', p = (x: number, y: number, z: number) => new Vector3(x, y, z);
+    const bar = (a: Vector3, b: Vector3, r: number, c: Color | string) => part(rod(a, b, r), c);
+    const parts = [
+        ...[-0.52, 0.5].map((z) => part(new TorusGeometry(0.3, 0.025, detail ? 6 : 3, detail ? 22 : 10).rotateY(Math.PI / 2).translate(0, 0.325, z), dark)),
+        bar(p(0, 0.3, 0.05), p(0, 0.72, 0.2), 0.02, paint),          // seat tube
+        bar(p(0, 0.3, 0.05), p(0, 0.72, -0.36), 0.022, paint),       // down tube
+        bar(p(0, 0.58, 0.15), p(0, 0.74, -0.36), 0.02, paint),       // top tube
+        bar(p(0, 0.96, -0.3), p(0, 0.325, -0.52), 0.018, paint),     // fork and stem
+        bar(p(0, 0.3, 0.05), p(0, 0.325, 0.5), 0.016, paint),
+        bar(p(0, 0.6, 0.16), p(0, 0.325, 0.5), 0.014, paint),
+        bar(p(-0.27, 0.98, -0.28), p(0.27, 0.98, -0.28), 0.018, dark),
+        part(new BoxGeometry(0.16, 0.06, 0.24).translate(0, 0.75, 0.22), dark),
+    ];
+    if (detail) for (const s of [-1, 1]) parts.push(part(rod(p(s * 0.02, 0.69, 0.3), p(s * 0.08, 0.325, 0.5), 0.01), dark), part(new BoxGeometry(0.06, 0.03, 0.22).translate(s * 0.05, 0.69, 0.46), dark));
+    const g = mergeGeometries(parts.map((x) => x.toNonIndexed()))!;
+    for (const x of parts) x.dispose();
+    return g;
+}
+
+/** A bicycle, with `rider` on it: their feet go round and their hands hold on. */
+function makeBike(seed: number, rider: Avatar, child: boolean): Company {
+    const m = new Mesh(bicycle(PAINT[seed % PAINT.length], true), figureMaterial);
+    m.castShadow = true;
+    const size = child ? 0.75 : 1, up = SADDLE * size;
+    m.scale.setScalar(size);
+    let fig: SkinnedMesh | null = null;
+    rider.group.traverse((o) => { if (o instanceof SkinnedMesh) fig ??= o; });
+    const body = fig as SkinnedMesh | null, bones: Bone[] = body?.skeleton.bones ?? [];
+    if (body) { body.position.y = up; body.position.z = 0.16 * size; }
+    let turn = seed % 6;
+    return {
+        group: m,
+        update(dt, speed) {
+            turn += dt * speed * 1.6;
+            for (const [i, leg] of [[0, FB.legR], [1, FB.legL]] as const) if (bones[leg]) {
+                bones[leg].rotation.x = 0.55 + 0.5 * Math.sin(turn + i * Math.PI);
+                bones[leg].position.y += 0.05 * Math.cos(turn + i * Math.PI);
+            }
+            for (const [s, hand] of [[1, FB.handR], [-1, FB.handL]] as const) bones[hand]?.position.set(s * 0.24 * size, 1 * size - up, -0.44 * size);
+            if (bones[FB.body]) bones[FB.body].rotation.x = -0.12;
+        },
+        dispose() { m.geometry.dispose(); },
+    };
+}
+
+export function makeCompany(kind: Along | 'bike', seed: number, walker: Avatar, child: boolean): Company {
+    return kind === 'bike' ? makeBike(seed, walker, child) : kind === 'dog' ? makeDog(seed) : kind === 'pram' ? makePram(seed) : makeChild(seed);
 }

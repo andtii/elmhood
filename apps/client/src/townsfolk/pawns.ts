@@ -1,10 +1,12 @@
-// People too far away for a figure of their own: all of them in two draw calls, a body and a
-// head each, in the colours of their look.
+// People too far away for a figure of their own: all of them in three draw calls, a body and a
+// head each and the bicycles, in the colours of their look.
 import { CapsuleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, SphereGeometry, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { figureMaterial } from '../kuller/material.ts';
+import { bicycle, SADDLE } from './company.ts';
 import { lookOf } from './looks.ts';
 
+const WHITE = new Color('#ffffff');
 /** Vertex colour: white takes the instance's colour as it is, dark stays dark in any. */
 function shaded(g: BufferGeometry, v: number): BufferGeometry {
     g.deleteAttribute('uv');
@@ -16,6 +18,9 @@ export class Pawns {
     private n = 0;
     private readonly body: InstancedMesh;
     private readonly head: InstancedMesh;
+    private readonly bike: InstancedMesh;
+    private bikes = 0;
+    private readonly up = new Matrix4();
     private readonly jackets = new Map<number, Color>();
     private readonly skins = new Map<number, Color>();
 
@@ -34,9 +39,15 @@ export class Pawns {
             return m;
         };
         this.body = make(body); this.head = make(head);
+        this.bike = make(bicycle('#3a4a52', false));
     }
-    push(m: Matrix4, look: number) {
+    push(m: Matrix4, look: number, rides = false) {
         if (this.n >= this.cap) return;
+        if (rides) {
+            this.bike.setMatrixAt(this.bikes, m);
+            this.bike.setColorAt(this.bikes++, WHITE);
+            m.multiply(this.up.makeTranslation(0, SADDLE, 0.1));
+        }
         let j = this.jackets.get(look), s = this.skins.get(look);
         if (!j || !s) {
             const l = lookOf(look);
@@ -48,12 +59,12 @@ export class Pawns {
         this.n++;
     }
     flush() {
-        for (const m of [this.body, this.head]) {
-            m.count = this.n;
+        for (const m of [this.body, this.head, this.bike]) {
+            m.count = m === this.bike ? this.bikes : this.n;
             m.instanceMatrix.needsUpdate = true;
             m.instanceColor!.needsUpdate = true;
         }
-        this.n = 0;
+        this.n = this.bikes = 0;
     }
-    dispose() { for (const m of [this.body, this.head]) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); } }
+    dispose() { for (const m of [this.body, this.head, this.bike]) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); } }
 }

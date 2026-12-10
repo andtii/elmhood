@@ -16,8 +16,8 @@ export type Path = {
 };
 export type Spot = { x: number; z: number; yaw: number; lift: number; y: number };
 
-/** The path along network vertices `route`, `lane` m to the right of the line. */
-export function layPath(net: Net, router: Pick<Router, 'crossing'>, route: number[], lane: number): Path {
+/** The path along network vertices `route`, `lane` m to the right of the line (by point of the route). */
+export function layPath(net: Pick<Net, 'x' | 'z' | 'lift' | 'y'>, router: Pick<Router, 'crossing'>, route: number[], lane: number | ((k: number) => number)): Path {
     const n = route.length;
     const p: Path = { len: 0, x: new Float64Array(n), z: new Float64Array(n), cum: new Float64Array(n), lift: new Float32Array(n), y: new Float32Array(n), cross: [], i: 0 };
     for (let k = 0; k < n; k++) {
@@ -33,7 +33,8 @@ export function layPath(net: Net, router: Pick<Router, 'crossing'>, route: numbe
             }
             const l = Math.hypot(nx, nz);
             if (l > 0.3) { nx /= l; nz /= l; cos = Math.max(0.6, nx * fx + nz * fz); } else { nx = fx; nz = fz; } // turning back
-            nx *= lane / cos; nz *= lane / cos;
+            const off = typeof lane === 'number' ? lane : lane(k);
+            nx *= off / cos; nz *= off / cos;
         }
         p.x[k] = net.x[v] + nx; p.z[k] = net.z[v] + nz;
         p.lift[k] = net.lift[v]; p.y[k] = net.y[v];

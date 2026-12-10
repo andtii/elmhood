@@ -6,6 +6,7 @@ import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, memoryPlayerStore, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
+import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 
@@ -174,8 +175,8 @@ function mapImage(): Plugin {
 }
 
 /**
- * `virtual:walknet`: the townsfolk's walking network (src/townsfolk/, built by
- * tools/scripts/walknet.ts from town/), imported lazily, so it is a chunk of its own. Built on
+ * `virtual:walknet`: the townsfolk's walking and cycling networks (src/townsfolk/, built by
+ * tools/scripts/walknet.ts and ridenet.ts from town/), imported lazily, so it is a chunk of its own. Built on
  * the first request in dev, again after a .gen.json changes. Nothing is committed.
  */
 function walkNet(): Plugin {
@@ -189,7 +190,7 @@ function walkNet(): Plugin {
             if (!code) {
                 const { roads, tiles, places } = readTown(root);
                 // JSON.parse of a string is read much quicker than the same object as code
-                code = `export default JSON.parse(${JSON.stringify(JSON.stringify(buildWalkNet(roads, tiles, places)))});`;
+                code = `export default JSON.parse(${JSON.stringify(JSON.stringify({ walk: buildWalkNet(roads, tiles, places), ride: buildRideNet(roads, tiles) }))});`;
             }
             return code;
         },
