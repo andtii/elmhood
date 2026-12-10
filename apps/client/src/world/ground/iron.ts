@@ -4,7 +4,7 @@ import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { tint, type SurfaceBuilder, type Tint } from './builder.ts';
 import type { Field } from './field.ts';
-import { SURF } from './materials.ts';
+import { SURF } from './surf.ts';
 
 type Grid = GenTile['terrain'][0];
 export type Street = { pts: XZ[]; width: number; edge: string };

@@ -4,7 +4,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from './builder.ts';
-import { SURF } from './materials.ts';
+import { SURF } from './surf.ts';
 
 type Grid = GenTile['terrain'][0];
 

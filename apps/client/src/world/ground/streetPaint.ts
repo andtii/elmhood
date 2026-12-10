@@ -9,7 +9,7 @@ import type { Field } from './field.ts';
 import type { Sign } from '../props/signs.ts';
 import type { Thing } from '../props/streetThings.ts';
 import { tint } from './builder.ts';
-import { SURF } from './materials.ts';
+import { SURF } from './surf.ts';
 
 export type Hold = { k: 'yield' | 'stop'; id: string; p: XZ; a: number; w: number };
 export type Sym = { k: 'bike' | 'walk' | 'bus'; p: XZ; a: number };

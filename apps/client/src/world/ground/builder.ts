@@ -3,7 +3,7 @@
 // materials.ts): position, normal, color, tuv (metres), surf (type, roughness, edge distance).
 // Triangles flagged `solid` are also collected into a physics trimesh.
 import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute, Color } from 'three';
-import type { Trimesh } from '../tileMeshes.ts';
+import type { Trimesh } from '../packed.ts';
 
 export type Tint = { r: number; g: number; b: number };
 export const tint = (hex: string): Tint => { const c = new Color(hex); return { r: c.r, g: c.g, b: c.b }; };

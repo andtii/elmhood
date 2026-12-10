@@ -9,7 +9,8 @@ import { MeshStandardMaterial, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
 import { detailTexture, macroTexture, DETAIL_PERIOD } from './textures.ts';
 
-export const SURF = { asphalt: 0, slabs: 1, gravel: 2, plain: 3, paint: 4, granite: 5, grass: 6 } as const;
+import type { Cut } from './surf.ts';
+export { SURF, type Cut } from './surf.ts';
 
 const VERT_PARS = /* glsl */`
 attribute vec2 tuv;
@@ -97,7 +98,6 @@ const TERRAIN_FRAG = /* glsl */`
 
 /** Max corridor segments per tile that cut holes into the terrain (trenches, underpasses). */
 export const MAX_CUTS = 64;
-export type Cut = { a: [number, number]; b: [number, number]; hw: number };
 
 const CUT_FRAG = /* glsl */`
 for (int i = 0; i < ${MAX_CUTS}; i++) {
