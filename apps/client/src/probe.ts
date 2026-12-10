@@ -72,9 +72,12 @@ const drawing = { on: true, apply: null as null | (() => void) };
 /** In the canvas when the probe is on: lets `draw(false)` skip the renderer's draw call (the
  *  frame loop calls gl.render once a frame after every useFrame). */
 export const ProbeDraw = component((ctx) => {
-    const gl = useThree().gl!;
+    const three = useThree(), gl = three.gl!;
     const render = gl.render;
-    drawing.apply = () => { gl.render = drawing.on ? render : () => {}; };
+    // only the town's own picture: what else renders (the sky's image-based light is baked through
+    // gl.render too) would come out black, and stay so after draw(true)
+    const others: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
+    drawing.apply = () => { gl.render = drawing.on ? render : others; };
     drawing.apply();
     ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; });
     return () => null;
