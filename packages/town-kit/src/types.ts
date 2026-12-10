@@ -12,6 +12,8 @@ export type GenBuilding = {
   rect: number;
   obb: { cx: number; cz: number; angle: number; len: number; wid: number };
   area: number;
+  /** houses in a row share one look: the row's id (house-look.ts) */
+  row?: string;
 };
 
 export type GenTile = {

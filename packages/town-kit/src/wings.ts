@@ -1,0 +1,123 @@
+// Where a generated building's pitched roof goes. A rectangular house has one ridge over its
+// oriented box; an L, T or U shaped one is cut into rectangles, each with a gable roof of the same
+// slope, whose ridges run into the roof they stand against. Pure, tested.
+import type { GenBuilding, XZ } from './types.ts';
+
+/** One gable roof: ridge along u (angle), walls at v = ±W, from u0 to u1 about (cx, cz). */
+export type RoofPart = {
+  cx: number; cz: number; angle: number;
+  u0: number; u1: number; W: number;
+  /** ridge height above the walls */
+  h: number;
+  /** whether the end at u0 / u1 is a gable out in the open (the others run into another roof) */
+  open: [boolean, boolean];
+};
+
+/** Points this close in one direction are on one line. */
+const SNAP = 0.4;
+
+type Rect = { u0: number; u1: number; v0: number; v1: number };
+const areaOf = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0);
+
+function lines(vals: number[]): number[] {
+  const s = [...vals].sort((a, b) => a - b), out: number[][] = [];
+  for (const v of s) {
+    const g = out[out.length - 1];
+    if (g && v - g[g.length - 1] < SNAP) g.push(v); else out.push([v]);
+  }
+  return out.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
+}
+
+function inside(ring: XZ[], x: number, y: number) {
+  let on = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[j];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) on = !on;
+  }
+  return on;
+}
+
+/** Cuts a right-angled outline into rectangles, the largest first; null if it isn't right-angled. */
+export function cutRects(ring: XZ[]): Rect[] | null {
+  const us = lines(ring.map((p) => p[0])), vs = lines(ring.map((p) => p[1]));
+  if (us.length < 2 || vs.length < 2 || us.length > 9 || vs.length > 9) return null;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const du = Math.abs(b[0] - a[0]), dv = Math.abs(b[1] - a[1]);
+    if (Math.min(du, dv) > Math.max(SNAP, 0.05 * Math.max(du, dv))) return null;
+  }
+  const nu = us.length - 1, nv = vs.length - 1;
+  const free: boolean[][] = Array.from({ length: nu }, (_, i) =>
+    Array.from({ length: nv }, (_, j) => inside(ring, (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)));
+  const out: Rect[] = [];
+  for (;;) {
+    let best: Rect | null = null, at = [0, 0, 0, 0];
+    for (let i0 = 0; i0 < nu; i0++) for (let j0 = 0; j0 < nv; j0++) {
+      let jEnd = nv;
+      for (let i1 = i0; i1 < nu; i1++) {
+        let j = j0;
+        while (j < jEnd && free[i1][j]) j++;
+        jEnd = j;
+        if (jEnd === j0) break;
+        const r = { u0: us[i0], u1: us[i1 + 1], v0: vs[j0], v1: vs[jEnd] };
+        if (!best || areaOf(r) > areaOf(best) + 1e-6) { best = r; at = [i0, i1, j0, jEnd - 1]; }
+      }
+    }
+    if (!best) return out;
+    for (let i = at[0]; i <= at[1]; i++) for (let j = at[2]; j <= at[3]; j++) free[i][j] = false;
+    out.push(best);
+  }
+}
+
+const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+
+/**
+ * The gable roofs over a building, the main one first; null when its outline is too odd for them.
+ * All share the main roof's slope.
+ */
+export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'roof'>): RoofPart[] | null {
+  const { cx, cz, angle, len, wid } = b.obb;
+  const whole: RoofPart = { cx, cz, angle, u0: -len / 2, u1: len / 2, W: wid / 2, h: b.roof.height, open: [true, true] };
+  if (!(b.roof.height > 0)) return null;
+  if (b.rect >= 0.96) return [whole];
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const rects = cutRects(b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ));
+  if (!rects) return b.rect >= 0.72 ? [whole] : null;
+
+  const slope = b.roof.height / (wid / 2);
+  type Placed = { r: Rect; alongU: boolean; W: number; h: number };
+  const placed: Placed[] = [];
+  const out: RoofPart[] = [];
+  const add = (r: Rect, alongU: boolean, h: number, open: [boolean, boolean], ext: [number, number]) => {
+    const mu = (r.u0 + r.u1) / 2, mv = (r.v0 + r.v1) / 2;
+    const half = alongU ? (r.u1 - r.u0) / 2 : (r.v1 - r.v0) / 2, W = alongU ? (r.v1 - r.v0) / 2 : (r.u1 - r.u0) / 2;
+    placed.push({ r, alongU, W, h });
+    out.push({
+      cx: cx + mu * c - mv * s, cz: cz + mu * s + mv * c, angle: alongU ? angle : angle + Math.PI / 2,
+      u0: -half - ext[0], u1: half + ext[1], W, h, open,
+    });
+  };
+  const first = rects[0], lenU = first.u1 - first.u0, lenV = first.v1 - first.v0;
+  const mainW = Math.min(lenU, lenV) / 2;
+  add(first, lenU >= lenV, Math.min(b.roof.height, slope * mainW * 1.15), [true, true], [0, 0]);
+  const k = out[0].h / mainW;
+  for (const r of rects.slice(1)) {
+    if (Math.min(r.u1 - r.u0, r.v1 - r.v0) < 1.2) continue; // a notch: the flat ceiling covers it
+    // the roof it stands against: the one it shares the longest wall with
+    let best: { p: Placed; side: 'u0' | 'u1' | 'v0' | 'v1'; o: number } | null = null;
+    for (const p of placed) {
+      const near = (a: number, z: number) => Math.abs(a - z) < 1e-6;
+      const ov = overlap(r.v0, r.v1, p.r.v0, p.r.v1), ou = overlap(r.u0, r.u1, p.r.u0, p.r.u1);
+      const sides = [['u0', near(r.u0, p.r.u1), ov], ['u1', near(r.u1, p.r.u0), ov], ['v0', near(r.v0, p.r.v1), ou], ['v1', near(r.v1, p.r.v0), ou]] as const;
+      for (const [side, on, o] of sides) if (on && o > 0.5 && (!best || o > best.o)) best = { p, side, o };
+    }
+    if (!best) return b.rect >= 0.72 ? [whole] : null;
+    const alongU = best.side[0] === 'u', lowEnd = best.side[1] === '0';
+    const W = (alongU ? r.v1 - r.v0 : r.u1 - r.u0) / 2, p = best.p;
+    const h = Math.min(k * W, p.h * 0.94);
+    // against a long side the ridge runs on until it meets the other roof's slope
+    const ext = alongU === p.alongU ? 0.02 : (h / p.h) * p.W;
+    add(r, alongU, h, lowEnd ? [false, true] : [true, false], lowEnd ? [ext, 0] : [0, ext]);
+  }
+  return out;
+}

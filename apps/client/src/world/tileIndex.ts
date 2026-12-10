@@ -1,8 +1,9 @@
 // Discovers town content by file convention - no hand-edited registry, so agents adding
 // tiles or buildings never touch a shared file.
-import type { GenTile } from '@elmhood/town-kit';
+import { refineBuildings, type GenTile } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
 import type { StreetData } from './ground/streetPaint.ts';
+import { loadPlaces } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 
 const tiles = import.meta.glob<GenTile>('../../../../town/tiles/*/tile.gen.json', { import: 'default' });
@@ -20,15 +21,17 @@ for (const [p, cs] of Object.entries(clearingFiles)) clearingsByTile.set(idOf(p,
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
 export const streetData = new Map<string, StreetData>();
 
-/** A tile's data, with its clearings already applied (nature/clearings.ts). */
+/** A tile's data, with its clearings already applied (nature/clearings.ts), and its houses of
+ *  different heights, its sheds and its terraces (town-kit's house-look.ts). */
 export const tileLoaders = new Map<string, () => Promise<GenTile>>();
 for (const [p, load] of Object.entries(tiles)) {
     const id = idOf(p, /tiles\/([^/]+)\/tile\.gen\.json$/);
     const streets = streetFiles[p.replace(/tile\.gen\.json$/, 'streets.gen.json')];
     tileLoaders.set(id, async () => {
-        const [t, s] = await Promise.all([load(), streets?.()]);
+        const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => [])]);
         if (s) streetData.set(id, s);
-        return clearTrees(t, clearingsByTile.get(id) ?? []);
+        const tile = clearTrees(t, clearingsByTile.get(id) ?? []), hand = detailLoaders.get(id);
+        return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
     });
 }
 

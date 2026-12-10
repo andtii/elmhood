@@ -1,0 +1,85 @@
+// The generated houses (town-kit's wings.ts, house-look.ts): roofs that cover the house and no more,
+// and a look that every client works out the same.
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { MeshBuilder, addBuilding, cutRects, houseLook, isHouse, refineBuildings, roofParts, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
+
+const TILES = resolve(process.cwd(), '../../town/tiles');
+const tiles = readdirSync(TILES).map((id) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile);
+
+const ringArea = (r: XZ[]) => Math.abs(r.reduce((s, [x, z], i) => { const [p, q] = r[(i + 1) % r.length]; return s + x * q - p * z; }, 0)) / 2;
+
+const house = (over: Partial<GenBuilding> = {}): GenBuilding => ({
+    id: 'w1', kind: 'yes', footprint: [[0, 0], [12, 0], [12, 8], [0, 8]], base: 10, ground: 9.8, height: 3.6, levels: 1,
+    roof: { shape: 'gabled', height: 2.5 }, heightSource: 'default', rect: 1, obb: { cx: 6, cz: 4, angle: 0, len: 12, wid: 8 }, area: 96, ...over,
+});
+
+describe('roofs', () => {
+    it('an L-shaped outline is cut into two rectangles of its own area', () => {
+        const l: XZ[] = [[0, 0], [12, 0], [12, 8], [6, 8], [6, 14], [0, 14]];
+        const rects = cutRects(l)!;
+        expect(rects).toHaveLength(2);
+        expect(rects.reduce((s, r) => s + (r.u1 - r.u0) * (r.v1 - r.v0), 0)).toBeCloseTo(ringArea(l));
+    });
+    it('an outline with slanting walls is not cut', () => {
+        expect(cutRects([[0, 0], [12, 4], [9, 12], [-3, 8]])).toBeNull();
+    });
+    it('a wing gets a lower roof that runs into the main one', () => {
+        const parts = roofParts(house({ footprint: [[0, 0], [14, 0], [14, 14], [9, 14], [9, 8], [0, 8]], rect: 0.72, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 4 } }))!;
+        expect(parts).toHaveLength(2);
+        expect(parts[1].h).toBeLessThan(parts[0].h);
+        expect(parts[1].open.filter(Boolean)).toHaveLength(1);
+    });
+    it("no wing's roof reaches out past its house", () => {
+        for (const t of tiles) for (const b of t.buildings) {
+            const xs = b.footprint.map((p) => p[0]), zs = b.footprint.map((p) => p[1]);
+            const parts = roofParts(b);
+            if (!parts || parts.length < 2) continue; // a slanting outline keeps one roof over its box
+            for (const p of parts) for (const [u, v] of [[p.u0, -p.W], [p.u1, -p.W], [p.u1, p.W], [p.u0, p.W]]) {
+                const x = p.cx + u * Math.cos(p.angle) - v * Math.sin(p.angle), z = p.cz + u * Math.sin(p.angle) + v * Math.cos(p.angle);
+                const slack = b.rect >= 0.96 ? 1 : 0.1 * Math.max(b.obb.len, b.obb.wid) + 1;
+                expect(x, b.id).toBeGreaterThan(Math.min(...xs) - slack);
+                expect(x, b.id).toBeLessThan(Math.max(...xs) + slack);
+                expect(z, b.id).toBeGreaterThan(Math.min(...zs) - slack);
+                expect(z, b.id).toBeLessThan(Math.max(...zs) + slack);
+            }
+        }
+    });
+});
+
+describe('houses', () => {
+    it('look the same every time, and leave the hand-made and the mapped alone', () => {
+        for (const t of tiles.slice(0, 40)) {
+            const before = JSON.stringify(t.buildings);
+            const a = refineBuildings(t.buildings, (id) => id.endsWith('7')), b = refineBuildings(t.buildings, (id) => id.endsWith('7'));
+            expect(a).toEqual(b);
+            expect(JSON.stringify(t.buildings)).toBe(before); // the loaded data is shared
+            a.forEach((h, i) => { if (h.id.endsWith('7') || h.heightSource !== 'default') expect(h).toEqual(t.buildings[i]); });
+        }
+    });
+    it('a row of houses has one look and one ridge', () => {
+        const unit = (i: number) => house({ id: `w${i}`, footprint: [[i * 7, 0], [i * 7 + 7, 0], [i * 7 + 7, 10], [i * 7, 10]], obb: { cx: i * 7 + 3.5, cz: 5, angle: Math.PI / 2, len: 10, wid: 7 }, area: 70 });
+        const row = refineBuildings([unit(0), unit(1), unit(2)]);
+        expect(new Set(row.map((b) => b.row)).size).toBe(1);
+        expect(new Set(row.map((b) => `${b.height} ${houseLook(b).wall.getHexString()}`)).size).toBe(1);
+        for (const b of row) expect(Math.abs(Math.sin(b.obb.angle))).toBeLessThan(0.01);
+    });
+    it('a town has every kind', () => {
+        const looks = tiles.flatMap((t) => refineBuildings(t.buildings).filter(isHouse).map(houseLook));
+        expect(looks.length).toBeGreaterThan(1500);
+        for (const type of ['low', 'attic', 'two']) expect(looks.filter((l) => l.type === type).length / looks.length).toBeGreaterThan(0.12);
+    });
+    it('a house with its things is under 900 triangles, all of them numbers', () => {
+        let most = 0, sum = 0, n = 0;
+        for (const t of tiles) for (const b of refineBuildings(t.buildings).filter(isHouse)) {
+            const m = new MeshBuilder(), solid = new MeshBuilder();
+            addBuilding(m, b, { details: { solid } });
+            expect(m.pos.every(Number.isFinite), b.id).toBe(true);
+            most = Math.max(most, m.triangles); sum += m.triangles; n++;
+        }
+        console.log(`houses: ${n}, ${Math.round(sum / n)} triangles on average, ${most} at most`);
+        expect(most).toBeLessThan(900);
+        expect(sum / n).toBeLessThan(350);
+    });
+});
