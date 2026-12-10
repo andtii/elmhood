@@ -1,0 +1,63 @@
+// Bicycles on the wire: who rides one, and where those stand that aren't at home in their stand.
+// The server (server/src/bikes.velt) decides who gets on and keeps the list; a ridden bicycle is
+// where its rider is, so nothing is sent while somebody rides.
+//
+// A bicycle's id is its home: the place in a stand where it lives. Places in stands have the same
+// ids, so "bicycle 7 stands in place 9" is two numbers, and "at home" is the same number twice.
+//
+// Written as plain TypeScript that the Velt server compiles too (like bodies.ts).
+
+/** How near (m) somebody has to be to get on a bicycle; the server takes it from BIKE_SLACK farther. */
+export const BIKE_REACH = 2.2;
+export const BIKE_SLACK = 4;
+/** A loose bicycle goes home when nobody has been within BIKE_ALONE metres of it for so long (ms);
+ *  one in another stand's place later. */
+export const BIKE_ALONE = 70;
+export const BIKE_HOME_AFTER = 180000;
+export const BIKE_PARKED_HOME_AFTER = 1200000;
+/** Most bicycles away from home at once: the one longest alone goes home for the next. */
+export const MAX_BIKES = 200;
+/** Getting on and off, at most every so often (ms). */
+export const BIKE_EVERY = 250;
+
+/** A bicycle away from home: `rider`: whose it is now (client id, 0: nobody's), `slot`: the place it
+ *  stands in (0: on its kickstand). `slot` = `id`: it has come home (forget about it). */
+export type Bike = { id: number; rider: number; slot: number; x: number; y: number; z: number; yaw: number };
+
+/** Client -> server: get on bicycle `bike`, or leave the one ridden, in place `slot` or (0) loose. */
+export type BikeMsg = { type: 'bike'; action: 'take' | 'leave'; bike: number; slot: number; x: number; y: number; z: number; yaw: number };
+/** Server -> client: bicycles that changed (all that are away from home, for somebody new). */
+export type BikesMsg = { type: 'bikes'; list: Bike[] };
+
+const TILE = 250;
+/** A place is told from another in its tile by the decimetre. */
+const CELLS = 2500;
+const PER_TILE = CELLS * CELLS;
+
+/** The id of the place (and the bicycle that lives) at (x, z). */
+export function bikeId(x: number, z: number): number {
+  const tx = Math.floor(x / TILE);
+  const ty = Math.floor(-z / TILE);
+  const kx = Math.max(0, Math.min(CELLS - 1, Math.floor((x - tx * TILE) * 10)));
+  const kz = Math.max(0, Math.min(CELLS - 1, Math.floor((z + (ty + 1) * TILE) * 10)));
+  return ((tx + 64) * 128 + (ty + 64)) * PER_TILE + kx * CELLS + kz;
+}
+
+/** A whole number that can be a place's id. */
+export function isBikeId(id: number): boolean {
+  return id >= 0 && id < 16384 * PER_TILE && Math.floor(id) == id;
+}
+
+/** Where a place is, to the decimetre: x... */
+export function bikeHomeX(id: number): number {
+  const tile = Math.floor(id / PER_TILE);
+  const k = id - tile * PER_TILE;
+  return (Math.floor(tile / 128) - 64) * TILE + (Math.floor(k / CELLS) + 0.5) / 10;
+}
+/** ...and z. */
+export function bikeHomeZ(id: number): number {
+  const tile = Math.floor(id / PER_TILE);
+  const k = id - tile * PER_TILE;
+  const ty = tile - Math.floor(tile / 128) * 128 - 64;
+  return -(ty + 1) * TILE + (k - Math.floor(k / CELLS) * CELLS + 0.5) / 10;
+}

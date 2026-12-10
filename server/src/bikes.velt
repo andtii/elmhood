@@ -1,0 +1,262 @@
+// Who rides which bicycle, and where those stand that aren't at home in their stand: getting on and
+// off, and the way home for those nobody is near. Plain synchronous state, kept inside World behind
+// its Mutex. Where the stands are the clients know, from the town's data; a bicycle's id is its
+// place there (packages/protocol/src/bikes.ts).
+import type { Bike } from "../../packages/protocol/src/bikes";
+import { bikeHomeX, bikeHomeZ, isBikeId, BIKE_REACH, BIKE_SLACK, BIKE_ALONE, BIKE_HOME_AFTER, BIKE_PARKED_HOME_AFTER, BIKE_EVERY, MAX_BIKES } from "../../packages/protocol/src/bikes";
+import { Pos } from "./hideseek";
+
+export type { Bike } from "../../packages/protocol/src/bikes";
+
+type Rec = {
+  bike: Bike;
+  alone: number; // ms (performance.now) since when nobody has been near it
+};
+
+function copy(b: Bike): Bike {
+  return { id: b.id, rider: b.rider, slot: b.slot, x: b.x, y: b.y, z: b.z, yaw: b.yaw };
+}
+
+function finite(v: number): bool {
+  return v == v && v < 1e6 && v > -1e6;
+}
+
+function anyNear(pos: Map<i64, Pos>, x: number, z: number): bool {
+  for (const p of pos.values()) {
+    if (Math.hypot(p.x - x, p.z - z) < BIKE_ALONE) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export class Bikes {
+  private recs: Map<i64, Rec> = new Map<i64, Rec>(); // those away from home
+  private acted: Map<i64, number> = new Map<i64, number>(); // ms of a client's last action
+  /** what changed since `changes` was last asked */
+  private changed: Bike[] = [];
+  private looked: number = -1e15;
+
+  count(): i64 {
+    return this.recs.size as i64;
+  }
+
+  /** Every bicycle away from home. */
+  list(): Bike[] {
+    const out: Bike[] = [];
+    for (const r of this.recs.values()) {
+      out.push(copy(r.bike));
+    }
+    return out;
+  }
+
+  /** What has changed since the last time. */
+  changes(): Bike[] {
+    const out = this.changed;
+    this.changed = [];
+    return out;
+  }
+
+  /** Bicycle `id` as it is now (at home: its slot is its own id). */
+  get(id: i64): Bike {
+    const r = this.recs.get(id);
+    return r == null ? this.atHome(id) : copy(r.bike);
+  }
+
+  /** The bicycle `client` rides, or 0. */
+  riddenBy(client: i64): i64 {
+    for (const [id, r] of this.recs) {
+      if ((r.bike.rider as i64) == client) {
+        return id;
+      }
+    }
+    return 0;
+  }
+
+  private atHome(id: i64): Bike {
+    const k = id as number;
+    return { id: k, rider: 0, slot: k, x: bikeHomeX(k), y: 0, z: bikeHomeZ(k), yaw: 0 };
+  }
+
+  private home(id: i64) {
+    this.recs.delete(id);
+    this.changed.push(this.atHome(id));
+  }
+
+  private allow(client: i64, now: number): bool {
+    const last = this.acted.get(client);
+    if (last != null && now - last < BIKE_EVERY) {
+      return false;
+    }
+    this.acted.set(client, now);
+    return true;
+  }
+
+  /** `client` (at `at`) gets on bicycle `id`: why not, or "". */
+  take(client: i64, id: i64, at: Pos, now: number): string {
+    if (!this.allow(client, now)) {
+      return "too fast";
+    }
+    if (!isBikeId(id as number) || id == 0) {
+      return "no such bicycle";
+    }
+    if (this.riddenBy(client) != 0) {
+      return "you ride one already";
+    }
+    const r = this.recs.get(id);
+    if (r != null && r.bike.rider != 0) {
+      return "somebody rides it";
+    }
+    const b = this.get(id);
+    if (!(Math.hypot(b.x - at.x, b.z - at.z) <= BIKE_REACH + BIKE_SLACK)) {
+      return "too far away";
+    }
+    if (r == null && (this.recs.size as number) >= MAX_BIKES && !this.makeRoom()) {
+      return "every bicycle is out";
+    }
+    const bike: Bike = { id: b.id, rider: client as number, slot: 0, x: at.x, y: b.y, z: at.z, yaw: 0 };
+    this.recs.set(id, { bike, alone: now });
+    this.changed.push(copy(bike));
+    return "";
+  }
+
+  /** The unridden one that has been alone longest goes home. */
+  private makeRoom(): bool {
+    let best: i64 = 0;
+    let since: number = 1e300;
+    for (const [id, r] of this.recs) {
+      if (r.bike.rider == 0 && r.alone < since) {
+        best = id;
+        since = r.alone;
+      }
+    }
+    if (best == 0) {
+      return false;
+    }
+    this.home(best);
+    return true;
+  }
+
+  /**
+   * `client` (at `at`) gets off: the bicycle stands at (x, y, z) turned `yaw`, in the place `slot`
+   * (0: on its kickstand). Why not, or ""; what is refused stands loose instead.
+   */
+  leaveAt(client: i64, slot: i64, x: number, y: number, z: number, yaw: number, at: Pos, now: number): string {
+    const id = this.riddenBy(client);
+    if (id == 0) {
+      return "you ride no bicycle";
+    }
+    const r = this.recs.get(id);
+    if (r == null) {
+      return "";
+    }
+    if (!(finite(x) && finite(y) && finite(z) && finite(yaw)) || Math.hypot(x - at.x, z - at.z) > BIKE_REACH + BIKE_SLACK) {
+      return "too far away";
+    }
+    let why = "";
+    let into = slot;
+    if (slot != 0) {
+      const sx = bikeHomeX(slot as number);
+      const sz = bikeHomeZ(slot as number);
+      if (!isBikeId(slot as number) || Math.hypot(sx - x, sz - z) > BIKE_REACH + BIKE_SLACK) {
+        into = 0;
+        why = "too far away";
+      } else {
+        for (const [oid, o] of this.recs) {
+          if (oid != id && (o.bike.slot as i64) == slot && o.bike.rider == 0) {
+            into = 0;
+            why = "that place is taken";
+          }
+        }
+      }
+    }
+    this.acted.set(client, now);
+    if (into == id) {
+      this.home(id);
+      return why;
+    }
+    r.bike.rider = 0;
+    r.bike.slot = into as number;
+    r.bike.x = into == 0 ? x : bikeHomeX(into as number);
+    r.bike.y = y;
+    r.bike.z = into == 0 ? z : bikeHomeZ(into as number);
+    r.bike.yaw = yaw;
+    r.alone = now;
+    this.changed.push(copy(r.bike));
+    return why;
+  }
+
+  /** `client` has left the game, or jumped away: what they rode stands where they were. */
+  drop(client: i64, x: number, y: number, z: number, yaw: number, now: number) {
+    this.leaveAt(client, 0, x, y, z, yaw, { x, z }, now);
+  }
+
+  /** `client` is gone. */
+  forget(client: i64) {
+    this.acted.delete(client);
+  }
+
+  /**
+   * Once a second: those nobody has been near for a while go home, when nobody is near there either
+   * and their place is free (or whoever stands in it goes home at the same time).
+   */
+  tick(pos: Map<i64, Pos>, now: number) {
+    if (now - this.looked < 1000) {
+      return;
+    }
+    this.looked = now;
+    const due: i64[] = [];
+    for (const [id, r] of this.recs) {
+      if (r.bike.rider != 0) {
+        const p = pos.get(r.bike.rider as i64);
+        if (p != null) {
+          r.bike.x = p.x;
+          r.bike.z = p.z;
+        }
+        r.alone = now;
+        continue;
+      }
+      if (anyNear(pos, r.bike.x, r.bike.z)) {
+        r.alone = now;
+        continue;
+      }
+      const wait = r.bike.slot == 0 ? BIKE_HOME_AFTER : BIKE_PARKED_HOME_AFTER;
+      if (now - r.alone >= wait && !anyNear(pos, bikeHomeX(id as number), bikeHomeZ(id as number))) {
+        due.push(id);
+      }
+    }
+    // those whose place somebody else's stays in wait; then maybe others wait for them
+    let going = due;
+    let again = going.length > 0;
+    while (again) {
+      again = false;
+      const still: i64[] = [];
+      for (const id of going) {
+        let free = true;
+        for (const [oid, o] of this.recs) {
+          if (oid != id && (o.bike.slot as i64) == id && o.bike.rider == 0 && !has(going, oid)) {
+            free = false;
+          }
+        }
+        if (free) {
+          still.push(id);
+        } else {
+          again = true;
+        }
+      }
+      going = still;
+    }
+    for (const id of going) {
+      this.home(id);
+    }
+  }
+}
+
+function has(list: i64[], id: i64): bool {
+  for (const x of list) {
+    if (x == id) {
+      return true;
+    }
+  }
+  return false;
+}

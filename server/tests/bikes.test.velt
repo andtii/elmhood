@@ -1,0 +1,211 @@
+// Bicycles: who may get on and off (bikes.velt), the way home, and on a real server that everybody
+// hears of it.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { Bikes, Bike } from "../src/bikes";
+import { Pos } from "../src/hideseek";
+import { bikeId, bikeHomeX, BIKE_HOME_AFTER, BIKE_PARKED_HOME_AFTER, MAX_BIKES } from "../../packages/protocol/src/bikes";
+import { delay } from "velt/time";
+
+function at(x: number, z: number): Pos {
+  return { x, z };
+}
+function place(x: number, z: number): i64 {
+  return bikeId(x, z) as i64;
+}
+const NOBODY: Map<i64, Pos> = new Map<i64, Pos>();
+
+export function test_getting_on_and_off() {
+  const b = new Bikes();
+  const a = place(10, -10);
+  const c = place(10.75, -10);
+  assertEq(b.take(1, a, at(40, -10), 0), "too far away");
+  assertEq(b.take(1, a, at(11, -10), 1000), "");
+  assertEq(b.riddenBy(1), a);
+  assertEq(b.changes().length as i64, 1);
+  assertEq(b.take(2, a, at(11, -10), 1000), "somebody rides it");
+  assertEq(b.take(1, c, at(11, -10), 2000), "you ride one already");
+  assertEq(b.take(2, 0, at(11, -10), 2000), "no such bicycle");
+  // off it somewhere else: it stands there, and whoever comes by may take it
+  assertEq(b.leaveAt(1, 0, 100, 140, -50, 1.5, at(100, -50), 3000), "");
+  assertEq(b.riddenBy(1), 0);
+  assertEq(b.get(a).x, 100);
+  assertEq(b.get(a).slot, 0);
+  assertEq(b.take(2, a, at(11, -10), 4000), "too far away");
+  assertEq(b.take(2, a, at(101, -50), 5000), "");
+  // and back in its stand
+  b.changes();
+  assertEq(b.leaveAt(2, a, 10, 140, -10, 0, at(10.5, -10.5), 6000), "");
+  assertEq(b.count(), 0);
+  const heard = b.changes();
+  assertEq(heard.length as i64, 1);
+  assertEq(heard[0].slot, heard[0].id);
+}
+
+export function test_places_in_stands() {
+  const b = new Bikes();
+  const a = place(10, -10);
+  const c = place(10.75, -10);
+  const free = place(50, -10);
+  assertEq(b.take(1, a, at(10, -10), 1000), "");
+  assertEq(b.take(2, c, at(10, -10), 1000), "");
+  assertEq(b.leaveAt(1, free, 50, 140, -10, 0, at(50, -11), 2000), "");
+  assertEq(b.get(a).slot as i64, free);
+  assertEq(b.get(a).x, bikeHomeX(free as number));
+  // taken, so it stands loose beside it
+  assertEq(b.leaveAt(2, free, 50, 140, -10, 0, at(50, -11), 3000), "that place is taken");
+  assertEq(b.riddenBy(2), 0);
+  assertEq(b.get(c).slot, 0);
+  // not a place from afar, nor nonsense
+  assertEq(b.take(2, c, at(50, -10), 4000), "");
+  assertEq(b.leaveAt(2, a, 50, 140, -10, 0, at(50, -11), 5000), "too far away");
+  assertEq(b.take(2, c, at(50, -10), 6000), "");
+  assertEq(b.leaveAt(2, 0, 0 / 0, 140, -10, 0, at(50, -11), 7000), "too far away");
+  assertEq(b.riddenBy(2), c);
+}
+
+export function test_the_way_home() {
+  const b = new Bikes();
+  const a = place(10, -10);
+  b.take(1, a, at(10, -10), 1000);
+  b.leaveAt(1, 0, 300, 140, -10, 0, at(300, -10), 2000);
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(310, -10));
+  // somebody is near: it stays
+  b.tick(pos, 2000 + BIKE_HOME_AFTER);
+  assertEq(b.count(), 1);
+  // they leave, but somebody stands by its stand
+  pos.set(1, at(20, -10));
+  b.tick(pos, 5000 + 2 * BIKE_HOME_AFTER);
+  assertEq(b.count(), 1);
+  pos.set(1, at(1000, -10));
+  b.tick(pos, 7000 + 2 * BIKE_HOME_AFTER);
+  assertEq(b.count(), 0);
+}
+
+export function test_two_in_each_others_places_go_home_together() {
+  const b = new Bikes();
+  const a = place(10, -10);
+  const c = place(50, -10);
+  b.take(1, a, at(10, -10), 1000);
+  b.take(2, c, at(50, -10), 1000);
+  b.leaveAt(1, c, 50, 140, -10, 0, at(50, -10), 2000);
+  b.leaveAt(2, a, 10, 140, -10, 0, at(10, -10), 2000);
+  // one in a stand waits longer than one left about
+  b.tick(NOBODY, 3000 + BIKE_HOME_AFTER);
+  assertEq(b.count(), 2);
+  b.tick(NOBODY, 3000 + BIKE_PARKED_HOME_AFTER);
+  assertEq(b.count(), 0);
+  // and one whose place is taken by one that stays, stays
+  b.take(1, a, at(10, -10), 1e8);
+  b.take(2, c, at(50, -10), 1e8);
+  b.leaveAt(1, 0, 60, 140, -10, 0, at(60, -10), 1e8 + 1000);
+  b.leaveAt(2, a, 10, 140, -10, 0, at(10, -10), 1e8 + 1000);
+  b.tick(NOBODY, 1e8 + 2000 + BIKE_HOME_AFTER);
+  assertEq(b.count(), 2);
+}
+
+export function test_not_too_many_out() {
+  const b = new Bikes();
+  let i: i64 = 0;
+  while (i < (MAX_BIKES as i64)) {
+    const x = (i as number) * 2;
+    b.take(i + 1, place(x, -10), at(x, -10), 1000);
+    b.leaveAt(i + 1, 0, x, 140, -11, 0, at(x, -11), 2000 + (i as number));
+    i += 1;
+  }
+  assertEq(b.count(), MAX_BIKES as i64);
+  assertEq(b.take(1, place(-100, -10), at(-100, -10), 9000), "");
+  assertEq(b.count(), MAX_BIKES as i64);
+  assertEq(b.get(place(0, -10)).slot as i64, place(0, -10));
+}
+
+async function hello(ws: WebSocket, name: string) {
+  await ws.send(JSON.stringify({ type: "hello", version: 2, name }));
+}
+async function stand(ws: WebSocket, x: number, z: number, how: string) {
+  await ws.send(JSON.stringify({ type: how, state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+type Heard = { id: i64; bikes: Bike[] };
+async function listen(ws: WebSocket, ms: number): Promise<Heard> {
+  const h: Heard = { id: -1, bikes: [] };
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    switch (msg.type) {
+      case "welcome": {
+        h.id = msg.id;
+        break;
+      }
+      case "bikes": {
+        for (const b of msg.list) {
+          h.bikes.push({ id: b.id, rider: b.rider, slot: b.slot, x: b.x, y: b.y, z: b.z, yaw: b.yaw });
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return h;
+}
+
+export async function test_bicycles_on_a_server() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await hello(bo, "bo");
+  await stand(ann, 10, -10, "state");
+  await stand(bo, 13, -10, "state");
+  const a0 = await listen(ann, 300);
+  const b0 = await listen(bo, 300);
+  const id = bikeId(10, -10);
+  await ann.send(JSON.stringify({ type: "bike", action: "take", bike: id, slot: 0, x: 0, y: 0, z: 0, yaw: 0 }));
+  await delay(200);
+  // too late: bo hears at once whose it is
+  await bo.send(JSON.stringify({ type: "bike", action: "take", bike: id, slot: 0, x: 0, y: 0, z: 0, yaw: 0 }));
+  const b1 = await listen(bo, 500);
+  assertEq(b1.bikes.length as i64, 2);
+  assertEq(b1.bikes[0].id, id);
+  assertEq(b1.bikes[0].rider as i64, a0.id);
+  assertEq(b1.bikes[1].rider as i64, a0.id);
+  // ann parks it
+  await ann.send(JSON.stringify({ type: "bike", action: "leave", bike: id, slot: 0, x: 11, y: 141, z: -12, yaw: 1 }));
+  const b2 = await listen(bo, 500);
+  assertEq(b2.bikes.length as i64, 1);
+  assertEq(b2.bikes[0].rider, 0);
+  assertEq(b2.bikes[0].z, -12);
+  // bo takes it and jumps away: it stands where bo was; somebody new hears of it
+  await bo.send(JSON.stringify({ type: "bike", action: "take", bike: id, slot: 0, x: 0, y: 0, z: 0, yaw: 0 }));
+  await delay(100);
+  await stand(bo, 900, -900, "teleport");
+  const b3 = await listen(bo, 500);
+  assertEq(b3.bikes.length as i64, 2);
+  assertEq(b3.bikes[0].rider as i64, b0.id);
+  assertEq(b3.bikes[1].rider, 0);
+  assertEq(b3.bikes[1].x, 13);
+  // ann's window closes on the way
+  await ann.send(JSON.stringify({ type: "bike", action: "take", bike: id, slot: 0, x: 0, y: 0, z: 0, yaw: 0 }));
+  await delay(200);
+  await ann.close();
+  const b4 = await listen(bo, 500);
+  assertEq(b4.bikes.length as i64, 2);
+  assertEq(b4.bikes[1].rider, 0);
+  const cy = await connectWebSocket(url);
+  await hello(cy, "cy");
+  await stand(cy, 0, 0, "state");
+  const c = await listen(cy, 400);
+  assertEq(c.bikes.length as i64, 1);
+  assertEq(c.bikes[0].x, 10);
+  await bo.close();
+  await cy.close();
+  server.close();
+}

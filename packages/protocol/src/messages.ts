@@ -5,6 +5,7 @@
 
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
 import type { CarsMsg } from './cars.ts';
+import type { BikeMsg, BikesMsg } from './bikes.ts';
 
 export const PROTOCOL_VERSION = 2;
 export const TICK_HZ = 15;
@@ -56,6 +57,7 @@ export type ClientMessage =
   | { type: 'signal'; to: number; data: string }    // voice chat: WebRTC signaling for player `to` (voice.ts)
   | { type: 'map'; open: boolean }                  // the town map is open: send the roster (1 Hz) until closed
   | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
+  | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
   | { type: 'bye' };
 
 /** A chat between players standing together (server/src/chat.velt): who is in it, by client id. */
@@ -77,5 +79,6 @@ export type ServerMessage =
   | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim
   | { type: 'chats'; list: ChatInfo[] }             // every chat in your interest area (yours too), when that changes
   | { type: 'chat'; chat: number; from: number; text: string }   // a line in your chat
+  | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' };  // chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere
