@@ -2,6 +2,7 @@
 //
 //   tile/<id>       town/tiles/<id>/** (except *.gen.json); claims live on the `claims` branch
 //   core/<area>     anything except town/tiles/**; *.gen.json only if tools/pipeline/ also changed
+//                   (core/places*: town/places.gen.json on its own too, a refresh)
 //   vehicle/<name>  assets/vehicles/<name>/**
 //   main            no lane: caller warns, nothing is a violation
 
@@ -37,7 +38,11 @@ export function checkScope(branch: string, files: string[]): ScopeResult {
   if (kind === 'core') {
     if (!NAME_RE.test(name)) return { lane: 'unknown', violations: paths };
     const pipelineChanged = paths.some((f) => f.startsWith('tools/pipeline/'));
+    // town/places.gen.json also follows OSM and the tiles' hand-made doors (`pnpm run fetch places`,
+    // `pnpm build-places`), so a places lane may refresh it without a pipeline change
+    const places = /^places(-|$)/.test(name);
     const ok = (f: string) => {
+      if (places && f === 'town/places.gen.json') return true;
       if (isGen(f)) return pipelineChanged; // regenerated output must come with a pipeline change
       return !f.startsWith('town/tiles/');
     };
