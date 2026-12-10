@@ -1,12 +1,12 @@
 // What stands along the streets by Folkets Hus and Danska vägen: the chain fence round the forecourt,
 // parked bicycles, the fences and the shops' sign pylon. World coordinates, ground from heightAt.
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, frameBox, type SignSheet } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, frameBox, type SignSheet, type V3 } from '@elmhood/town-kit';
 
 type HeightAt = (x: number, z: number) => number;
 type P2 = readonly [number, number];
 
-const WHITE = new Color('#e9e7e0'), CHAIN = new Color('#55585a'), BROWN = new Color('#5d4938'), YELLOW = new Color('#d9ab4e'), DARK = new Color('#26282a'), TYRE = new Color('#1c1c1d');
+const WHITE = new Color('#e9e7e0'), CHAIN = new Color('#55585a'), BROWN = new Color('#5d4938'), YELLOW = new Color('#d9ab4e'), SAND = new Color('#b3a384'), DARK = new Color('#26282a'), TYRE = new Color('#1c1c1d');
 
 /** Steps of at most `step` metres along a line: each one's frame (u along it), and its length. */
 function along(a: P2, b: P2, step: number, heightAt: HeightAt, each: (f: LocalFrame, len: number, last: boolean) => void) {
@@ -64,6 +64,11 @@ function bicycle(m: MeshBuilder, heightAt: HeightAt, x: number, z: number, angle
 export function buildStreet(m: MeshBuilder, solid: MeshBuilder, signs: SignSheet, heightAt: HeightAt) {
     // the forecourt of Folkets Hus towards Skolgatan, open in front of the entrance
     chainFence(m, solid, heightAt, [413.1, -725.6], [418.8, -738.4]);
+    // its sand, from the steps to the pavement, lying on the ground: s along the front, t out from it
+    {
+        const at = (s: number, t: number): V3 => { const x = 432.19 + s * 0.386 - t * 0.922, z = -735.12 - s * 0.922 - t * 0.386; return [x, heightAt(x, z) + 0.05, z]; };
+        for (let s = -6; s < 6; s++) for (let t = 0.2; t < 13; t++) m.quad(at(s, t), at(s + 1, t), at(s + 1, t + 1), at(s, t + 1), SAND, [0, 1, 0]);
+    }
     const bikes = ['#7c2f2c', '#2f5568', '#3c3f41', '#54683f', '#8c8f90'].map((c) => new Color(c));
     const rack = (x: number, z: number, a: number, at: number[]) => {
         for (const [i, d] of at.entries()) bicycle(m, heightAt, x + Math.cos(a) * d, z + Math.sin(a) * d, a + Math.PI / 2 + (i % 2 ? 0.08 : -0.06), bikes[(i * 2 + at.length) % bikes.length]);
