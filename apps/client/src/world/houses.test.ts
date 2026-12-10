@@ -1,10 +1,11 @@
 // The generated houses (town-kit's wings.ts, house-look.ts): roofs that cover the house and no more,
 // and a look that every client works out the same.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MeshBuilder, addBuilding, cutRects, houseLook, isHouse, refineBuildings, roofParts, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 
+vi.setConfig({ testTimeout: 30_000 }); // every building in town
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const tiles = readdirSync(TILES).map((id) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile);
 

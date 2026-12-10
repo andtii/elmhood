@@ -1,10 +1,11 @@
 // The generated flats, industry, schools and shops (town-kit's block-details.ts): what is on them
 // stays by the building, over its ground, and is the same for everyone.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MeshBuilder, addBuilding, isHouse, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 
+vi.setConfig({ testTimeout: 30_000 }); // every building in town
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const tiles = readdirSync(TILES).map((id) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile);
 const blocks = tiles.flatMap((t) => refineBuildings(t.buildings)).filter((b) => !isHouse(b) && b.area > 60 && b.kind !== 'roof' && b.kind !== 'carport');
