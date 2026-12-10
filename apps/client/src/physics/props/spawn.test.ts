@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
-import { spawnsFor, streetGround, propId, parsePropId, inside, MAX_PER_TILE } from './spawn.ts';
+import { spawnsFor, streetGround, propId, parsePropId, inside, nearestEdge, CLEAR, MAX_PER_TILE } from './spawn.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles') + '/';   // tests run in apps/client
 const tile = (id: string) => JSON.parse(readFileSync(`${TILES}${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -53,6 +53,20 @@ describe('spawnsFor', () => {
         // the town has some of each, and not a flood
         for (const k of ['ball', 'bin', 'crate', 'cone']) expect(kinds.get(k) ?? 0).toBeGreaterThan(3);
         expect(total / ids.length).toBeLessThan(MAX_PER_TILE);
+    });
+
+    it('keeps every prop clear of walls, so the physics never starts it inside one (and pushes it onto the roof)', () => {
+        // the bin by the brick terrace on Knutsgatan (w1408914311) stood 0.25 m from its wall
+        const terrace = tile('+0_-2').buildings.find((b) => b.id === 'w1408914311')!;
+        const byIt = spawnsFor(tile('+0_-2')).filter((p) => nearestEdge(terrace.footprint, p.x, p.z).d < 3);
+        expect(byIt.length).toBeGreaterThan(0);
+        for (const id of ids) {
+            const t = tile(id);
+            for (const p of spawnsFor(t)) for (const b of t.buildings) {
+                const d = nearestEdge(b.footprint, p.x, p.z).d;
+                if (d < CLEAR[p.kind]) throw new Error(`${id}: ${p.kind} at ${p.x.toFixed(2)}, ${p.z.toFixed(2)} is ${d.toFixed(2)} m from ${b.id}`);
+            }
+        }
     });
 });
 
