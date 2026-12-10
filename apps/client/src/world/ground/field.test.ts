@@ -49,3 +49,26 @@ describe('Field.stampPolygon', () => {
         expect(inside).toBeGreaterThan(300);
     });
 });
+
+describe('Field.stampPolygon on an outline', () => {
+    it('has the samples that lie on it, to the last bit, on the side they are', () => {
+        // a sample a rounding error inside counts as ground, and closing gaps makes a metre of it
+        let on = 0;
+        for (let k = 0; k < 400; k++) {
+            const c: [number, number] = [20, 20], u = (k % 23 + 3) / 10, v = (k % 17 + 2) / 10, a = k % 5 + 2, b = k % 3 + 3;
+            const ring: [number, number][] = [[c[0] - u * a, c[1] - v * a], [c[0] + u * b, c[1] + v * b], [c[0] + 12, c[1] - 14 + v]];
+            const f = field();
+            f.stampPolygon(ring, undefined, 1);
+            let best = Infinity, inside = false;
+            ring.forEach(([ax, az], i) => {
+                const [bx, bz] = ring[(i + 1) % 3]!, dx = bx - ax, dz = bz - az;
+                if (az > 20 !== bz > 20 && 20 < ax + ((20 - az) * dx) / dz) inside = !inside;
+                const s = Math.max(0, Math.min(1, ((20 - ax) * dx + (20 - az) * dz) / (dx * dx + dz * dz)));
+                best = Math.min(best, Math.hypot(20 - ax - s * dx, 20 - az - s * dz));
+            });
+            if (best < 1e-12) on++;
+            expect(f.d[20 * f.n + 20]! < 0, `${k}`).toBe(inside && best > 0);
+        }
+        expect(on).toBeGreaterThan(100);
+    });
+});

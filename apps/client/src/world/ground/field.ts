@@ -94,11 +94,11 @@ export class Field {
         const m = this.fillet + 1;
         const box = this.box(x0 - m, z0 - m, x1 + m, z1 + m);
         if (!box) return;
-        // the edges, flat: start, direction, 1 / length squared, extent
+        // the edges, flat: start, direction, length squared, extent
         const E: number[] = [];
         for (const r of [ring, ...(holes ?? [])]) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
             const [ax, az] = r[b], [bx, bz] = r[a], dx = bx - ax, dz = bz - az;
-            E.push(ax, az, dx, dz, 1 / (dx * dx + dz * dz || 1), Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz));
+            E.push(ax, az, dx, dz, dx * dx + dz * dz || 1, Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz));
         }
         const e = Float64Array.from(E), zGap2 = new Float64Array(e.length / 9), { tmp, n } = this;
         const cross: number[] = [];
@@ -107,8 +107,8 @@ export class Field {
             // where the row crosses the outline: inside is where an odd number lies ahead
             cross.length = 0;
             for (let k = 0, q = 0; k < e.length; k += 9, q++) {
-                const az = e[k + 1], bz = az + e[k + 3];
-                if ((az > z) !== (bz > z)) cross.push(e[k] + ((z - az) * e[k + 2]) / e[k + 3]);
+                const az = e[k + 1];
+                if (e[k + 7] <= z && e[k + 8] > z) cross.push(e[k] + ((z - az) * e[k + 2]) / e[k + 3]);
                 const gap = Math.max(e[k + 7] - z, 0, z - e[k + 8]);
                 zGap2[q] = gap * gap;
             }
@@ -125,7 +125,7 @@ export class Field {
                     const ex = x < e[k + 5] ? e[k + 5] - x : x > e[k + 6] ? x - e[k + 6] : 0;
                     if (g + ex * ex >= best2) continue;
                     const px = x - e[k], pz = z - e[k + 1], dx = e[k + 2], dz = e[k + 3];
-                    let s = (px * dx + pz * dz) * e[k + 4];
+                    let s = (px * dx + pz * dz) / e[k + 4];
                     s = s < 0 ? 0 : s > 1 ? 1 : s;
                     const ox = px - s * dx, oz = pz - s * dz, d2 = ox * ox + oz * oz;
                     if (d2 < best2) best2 = d2;
@@ -195,11 +195,11 @@ export type Poly = { pts: XZ[]; owner: number };
 export type Seg = { a: XZ; b: XZ; ka: number; kb: number; owner: number };
 
 /**
- * Marching squares over the field: calls `poly` with convex polygons covering the inside
+ * Marching squares over the field: calls `poly` (if any) with convex polygons covering the inside
  * (d < 0), merging fully-inside terrain cells (`merge` field cells square) into one quad, and
  * returns the contour segments (keyed by grid edge so shared points can be matched).
  */
-export function polygonise(f: Field, merge: number, poly: (p: Poly) => void, mergeBelow = -0.02): Seg[] {
+export function polygonise(f: Field, merge: number, poly: ((p: Poly) => void) | null = null, mergeBelow = -0.02): Seg[] {
     const { n, d, owner, minX, minZ } = f;
     const segs: Seg[] = [];
     const R = FIELD_RES;
@@ -215,19 +215,23 @@ export function polygonise(f: Field, merge: number, poly: (p: Poly) => void, mer
         if (!any) continue;
         if (all) {
             const c = (cj + (merge >> 1)) * n + ci + (merge >> 1);
-            poly({ pts: [[X(ci), Z(cj)], [X(ci + merge), Z(cj)], [X(ci + merge), Z(cj + merge)], [X(ci), Z(cj + merge)]], owner: owner[c] });
+            poly?.({ pts: [[X(ci), Z(cj)], [X(ci + merge), Z(cj)], [X(ci + merge), Z(cj + merge)], [X(ci), Z(cj + merge)]], owner: owner[c] });
             continue;
         }
         // Fully-inside subcells are merged into row runs. A run never crosses the terrain cell's
         // diagonal subcell, so every run lies inside one terrain triangle (stays planar-exact).
         let runStart = -1, runOwner = -1, runJ = -1, runEnd = -1;
         const flush = () => {
-            if (runStart >= 0) poly({ pts: [[X(runStart), Z(runJ)], [X(runEnd + 1), Z(runJ)], [X(runEnd + 1), Z(runJ + 1)], [X(runStart), Z(runJ + 1)]], owner: runOwner });
+            if (runStart >= 0) poly?.({ pts: [[X(runStart), Z(runJ)], [X(runEnd + 1), Z(runJ)], [X(runEnd + 1), Z(runJ + 1)], [X(runStart), Z(runJ + 1)]], owner: runOwner });
             runStart = -1;
         };
         for (let j = cj; j < cj + merge; j++) for (let i = ci; i < ci + merge; i++) {
             if (i === ci) flush();
             const k0 = j * n + i, k1 = k0 + 1, k2 = k0 + n + 1, k3 = k0 + n;
+            if (!poly) { // only the outline: most cells have none of it
+                const a = d[k0] < 0;
+                if (d[k1] < 0 === a && d[k2] < 0 === a && d[k3] < 0 === a) continue;
+            }
             const v = [d[k0], d[k1], d[k2], d[k3]];
             const ins = v.map((x) => x < 0);
             if (!ins[0] && !ins[1] && !ins[2] && !ins[3]) { flush(); continue; }
@@ -238,7 +242,7 @@ export function polygonise(f: Field, merge: number, poly: (p: Poly) => void, mer
             for (let c = 1; c < 4; c++) if (v[c] < v[mi]) mi = c;
             if (ins[0] && ins[1] && ins[2] && ins[3]) {
                 const o = owner[ks[mi]];
-                if (i - ci === j - cj || Math.max(v[0], v[1], v[2], v[3]) >= mergeBelow) { flush(); poly({ pts: [[cx[0], cz[0]], [cx[1], cz[1]], [cx[2], cz[2]], [cx[3], cz[3]]], owner: o }); continue; }
+                if (i - ci === j - cj || Math.max(v[0], v[1], v[2], v[3]) >= mergeBelow) { flush(); poly?.({ pts: [[cx[0], cz[0]], [cx[1], cz[1]], [cx[2], cz[2]], [cx[3], cz[3]]], owner: o }); continue; }
                 if (runStart >= 0 && (o !== runOwner || runEnd !== i - 1)) flush();
                 if (runStart < 0) { runStart = i; runOwner = o; runJ = j; }
                 runEnd = i;
@@ -259,7 +263,7 @@ export function polygonise(f: Field, merge: number, poly: (p: Poly) => void, mer
                     cross.push({ p, key: kLo * 2 + (c === 0 || c === 2 ? 0 : 1), exit: ins[c] });
                 }
             }
-            poly({ pts, owner: owner[ks[mi]] });
+            poly?.({ pts, owner: owner[ks[mi]] });
             // segments: from each exit crossing to the following entry crossing
             for (let a = 0; a < cross.length; a++) if (cross[a].exit) {
                 const b = cross[(a + 1) % cross.length];

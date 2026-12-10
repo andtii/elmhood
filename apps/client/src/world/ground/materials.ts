@@ -50,7 +50,7 @@ const FRAG_COLOUR = /* glsl */`
     diffuseColor.rgb *= lum * 2.0 * tone;
     #ifdef WORLD_SHADING
     // the streets are ploughed: snow stays along the kerb and in patches; paths are trodden
-    wxSnow = t < 0.5 ? mix(0.95, 0.42, smoothstep(0.3, 1.6, vSurf.z)) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    wxSnow = t < 0.5 ? mix(0.95, 0.42, smoothstep(0.25, 1.0, vSurf.z)) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
     wxPuddle = t < 2.5 ? 1.0 : 0.0;
     #endif
 }
