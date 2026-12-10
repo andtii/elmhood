@@ -79,7 +79,7 @@ function makePram(seed: number): Company {
         ...wheels,
         part(new BoxGeometry(0.38, 0.26, 0.66).translate(0, 0.62, -0.72), hood),
         part(new SphereGeometry(0.25, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.78, 0.9, 0.85).translate(0, 0.74, -0.83), hood.clone().multiplyScalar(0.8)),
-        part(new BoxGeometry(0.34, 0.06, 0.3).translate(0, 0.76, -0.52), '#F6EFE4'),
+        part(new BoxGeometry(0.34, 0.06, 0.3).translate(0, 0.75, -0.57), '#F6EFE4'),
         ...[-1, 1].flatMap((s) => [
             part(rod(new Vector3(s * 0.19, 0.95, -0.18), new Vector3(s * 0.19, 0.16, -0.94), 0.014), steel),
             part(rod(new Vector3(s * 0.19, 0.5, -0.5), new Vector3(s * 0.19, 0.16, -0.48), 0.014), steel),
