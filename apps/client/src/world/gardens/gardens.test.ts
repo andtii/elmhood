@@ -1,0 +1,72 @@
+// The gardens: every one in its own plot, clear of houses and streets, with a way in, and the same
+// for everybody; nothing of a hand-made building's.
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { refineBuildings, type GenTile } from '@elmhood/town-kit';
+import { planGardens } from './plan.ts';
+import { thingModel } from './models.ts';
+import { inRing, siteOf } from '../site.ts';
+import { distToLine } from '../nature/clearings.ts';
+
+const TILES = resolve(process.cwd(), '../../town/tiles');
+const tiles = readdirSync(TILES).map((id) => {
+    const t = JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
+    return { ...t, buildings: refineBuildings(t.buildings) };
+});
+let t0 = performance.now(), slowest = 0;
+const gardens = tiles.map((t) => { const s = performance.now(), g = planGardens(t); slowest = Math.max(slowest, performance.now() - s); return g; });
+const spent = performance.now() - t0;
+
+describe('gardens', () => {
+    it('most houses have one', () => {
+        const all = gardens.flat(), n = all.length;
+        const count: Record<string, number> = {};
+        for (const g of all) { for (const x of g.things) count[x.kind] = (count[x.kind] ?? 0) + 1; for (const f of g.fences) count[f.kind] = (count[f.kind] ?? 0) + 1; for (const s of g.strips) count[s.kind] = (count[s.kind] ?? 0) + 1; }
+        console.log(`gardens: ${n} in ${Math.round(spent)} ms, slowest tile ${Math.round(slowest)} ms`, JSON.stringify(count));
+        expect(n).toBeGreaterThan(1800);
+        expect(count.mailbox).toBeGreaterThan(500);
+        expect(count.car).toBeGreaterThan(100);
+    });
+    it('the same every time', () => {
+        for (const i of [0, 50, 120, 200]) expect(planGardens(tiles[i])).toEqual(gardens[i]);
+    });
+    it('nothing stands in a house or on a street', () => {
+        const bad: string[] = [];
+        tiles.forEach((t, i) => {
+            const site = siteOf(t);
+            for (const g of gardens[i]) {
+                for (const x of g.things) if (site.inHouse(x.x, x.z) || site.onRoad(x.x, x.z, 0.2)) bad.push(`${t.id} ${g.id} ${x.kind}`);
+                for (const f of g.fences) for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+                    const x = f.pts[0][0] + (f.pts[1][0] - f.pts[0][0]) * k, z = f.pts[0][1] + (f.pts[1][1] - f.pts[0][1]) * k;
+                    if (site.inHouse(x, z) || site.onRoad(x, z, 0.1)) bad.push(`${t.id} ${g.id} ${f.kind}`);
+                }
+            }
+        });
+        expect(bad).toEqual([]);
+    });
+    it('no hedge or fence across a path or a drive', () => {
+        for (const g of gardens.flat()) for (const s of g.strips) for (const f of g.fences) {
+            for (let k = 0; k <= 1; k += 0.1) expect(distToLine([f.pts[0][0] + (f.pts[1][0] - f.pts[0][0]) * k, f.pts[0][1] + (f.pts[1][1] - f.pts[0][1]) * k], [s.a, s.b]), g.id).toBeGreaterThan(s.w / 2 - 0.35);
+        }
+    });
+    it("one house's things are not in its neighbour's plot", () => {
+        const bad: string[] = [];
+        for (const list of gardens) for (const g of list) for (const x of g.things) {
+            if (x.kind === 'mailbox') continue;
+            for (const o of list) if (o !== g && inRing(o.plot, x.x, x.z)) bad.push(`${g.id} ${x.kind} in ${o.id}`);
+        }
+        expect(bad).toEqual([]);
+    });
+    it('a hand-made building has none', () => {
+        const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;
+        expect(planGardens(tiles[i], (b) => b === id).some((g) => g.id === id)).toBe(false);
+    });
+    it('the models are small', () => {
+        for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'bush', 'flowers', 'beds', 'bins', 'mailbox', 'car'] as const) for (const v of [0.1, 0.5, 0.9]) {
+            const g = thingModel(kind, v);
+            expect(g.pos.every(Number.isFinite)).toBe(true);
+            expect(g.idx.length / 3, kind).toBeLessThan(720);
+        }
+    });
+});

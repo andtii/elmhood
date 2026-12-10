@@ -169,6 +169,8 @@ export default component<BuildingDetailProps>((ctx) => {
 
 **The houses nobody has detailed** (`packages/town-kit/src/house-look.ts`, `wings.ts`, `roofs.ts`, `house-details.ts`): their type (low, storey and a half, two storeys), colours, roofs over L and T shaped plans, chimney, porch, dormers and downpipes come from the building's id, and its tile's data is refined as it loads (`refineBuildings` in `tileIndex.ts`). Hand-made buildings get the pipeline's data as it is.
 
+**Their gardens** (`apps/client/src/world/gardens/`): `plan.ts` (pure, tested) gives every house that isn't hand-made a plot (a box round it, cut half way to the neighbours and at the streets), a hedge, fence or wall along it, a path, a drive and the things in it (shed, trampoline, car, mailbox…), all from its id and clear of what `world/site.ts` says stands there; `models.ts` draws the things, `gardens.ts` merges them into two meshes per tile, near the camera only. A new thing: a `ThingKind`, a model, where it goes. A building with a `building.tsx` has no generated garden: make its own in the tile. `?gardens=off` shows the town without.
+
 ## 6. Hand-placed props: `tile.tsx`
 
 `town/tiles/<id>/tile.tsx` adds things the pipeline does not create, such as benches, signs, fences, statues, bike racks and extra trees:

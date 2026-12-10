@@ -5,13 +5,14 @@
 import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter, Mesh, type Object3D, type BufferGeometry } from 'three';
 import { GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
-import { SurfaceBuilder } from './ground/builder.ts';
-import { buildRoads, DRIVE } from './ground/roads.ts';
+import { SurfaceBuilder, tint } from './ground/builder.ts';
+import { buildRoads, ribbon, DRIVE } from './ground/roads.ts';
 import { buildPlatforms } from './ground/platforms.ts';
-import { surfaceMaterial, markingMaterial, type Cut } from './ground/materials.ts';
+import { surfaceMaterial, markingMaterial, SURF, type Cut } from './ground/materials.ts';
 import { buildGraded, type GradedRoad } from './ground/graded.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import type { Trimesh } from './tileMeshes.ts';
+import type { Strip } from './gardens/plan.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
 
@@ -75,9 +76,20 @@ function noise(g: CanvasRenderingContext2D, S: number, seed: string, alpha: numb
 export type GroundObjects = { objects: Object3D[]; colliders: Trimesh[]; disposables: { dispose(): void }[]; cuts: Cut[] };
 
 /** Road / pavement / kerb / path / marking / bridge / underpass / platform geometry for one tile. */
-export function buildGround(t: GenTile, streets?: StreetData): GroundObjects {
+const SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint('#5e5f61');
+const PAVING = {
+    path: [[SLABS, SURF.slabs], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
+    drive: [[GRAVEL, SURF.gravel], [ASPHALT, SURF.asphalt], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
+} as const;
+
+export function buildGround(t: GenTile, streets?: StreetData, strips: readonly Strip[] = []): GroundObjects {
     const surface = new SurfaceBuilder(), marks = new SurfaceBuilder(), struct = new SurfaceBuilder();
     buildRoads(t, surface, marks, streets);
+    // the gardens' paths and drives
+    for (const s of strips) {
+        const [c, type] = PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
+        ribbon(surface, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type);
+    }
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
     const cuts = buildGraded(t, graded, struct, marks);
