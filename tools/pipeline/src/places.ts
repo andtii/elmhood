@@ -158,23 +158,43 @@ export function spreadDoors(places: TownPlace[], buildings: PlaceBuilding[]): vo
 export type RealDoor = { x: number; z: number; nx: number; nz: number; glazed: number };
 /** A place's door moves at most this far to a real one (m); one of wood is dearer by as many metres as WOOD. */
 const SNAP = 9, WOOD = 2;
+/** Doors closer than this (m) are one doorway. */
+const SAME = 1;
 
-/** Gives the places in hand-detailed buildings the real doors nearest the ones found for them, one each. */
+/** Gives the places in hand-detailed buildings real doors, one each: among those within SNAP of the
+ *  door found for it, the one nearest the place's own point. The found door may be an entrance
+ *  OSM maps for the whole building (a corner), so it can't decide between neighbouring shops. */
 export function snapDoors(places: TownPlace[], doors: Map<string, RealDoor[]>): void {
-  const pairs: { p: TownPlace; d: RealDoor; cost: number }[] = [];
+  const byB = new Map<string, TownPlace[]>();
   for (const p of places) {
-    if (!p.door || p.level || !p.b) continue;
-    for (const d of doors.get(p.b) ?? []) {
-      const cost = Math.hypot(d.x - p.door.x, d.z - p.door.z) + (d.glazed >= 0.4 ? 0 : WOOD);
-      if (cost <= SNAP) pairs.push({ p, d, cost });
-    }
+    if (!p.door || p.level || !p.b || !doors.get(p.b)?.length) continue;
+    byB.set(p.b, [...(byB.get(p.b) ?? []), p]);
   }
-  pairs.sort((a, b) => a.cost - b.cost || (a.p.id < b.p.id ? -1 : 1));
-  const done = new Set<unknown>();
-  for (const { p, d } of pairs) {
-    if (done.has(p) || done.has(d)) continue;
-    done.add(p).add(d);
-    p.door = { x: r2(d.x), z: r2(d.z), nx: r3(d.nx), nz: r3(d.nz) };
+  for (const [b, ps] of [...byB].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+    // one doorway recorded twice is one door
+    const ds: RealDoor[] = [];
+    for (const d of doors.get(b)!) if (!ds.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < SAME)) ds.push(d);
+    const wood = (d: RealDoor) => (d.glazed >= 0.4 ? 0 : WOOD);
+    const may = (p: TownPlace, d: RealDoor) => Math.hypot(d.x - p.door!.x, d.z - p.door!.z) + wood(d) <= SNAP;
+    const cost = (p: TownPlace, d: RealDoor) => Math.hypot(d.x - p.x, d.z - p.z) + wood(d);
+    // first nearest-first, then swaps and moves while they bring the doors nearer the places in all
+    const pairs = ps.flatMap((p) => ds.filter((d) => may(p, d)).map((d) => ({ p, d, c: cost(p, d) })));
+    pairs.sort((x, y) => x.c - y.c || (x.p.id < y.p.id ? -1 : 1));
+    const of = new Map<TownPlace, RealDoor>(), taken = new Set<RealDoor>();
+    for (const { p, d } of pairs) if (!of.has(p) && !taken.has(d)) { of.set(p, d); taken.add(d); }
+    for (let better = true, round = 0; better && round < 50; round++) {
+      better = false;
+      const has = [...of.keys()];
+      for (let i = 0; i < has.length; i++) for (let j = i + 1; j < has.length; j++) {
+        const p = has[i], q = has[j], a = of.get(p)!, c = of.get(q)!;
+        if (may(p, c) && may(q, a) && cost(p, c) + cost(q, a) < cost(p, a) + cost(q, c) - 1e-9) { of.set(p, c); of.set(q, a); better = true; }
+      }
+      for (const p of has) for (const d of ds) {
+        if (taken.has(d) || !may(p, d) || cost(p, d) >= cost(p, of.get(p)!) - 1e-9) continue;
+        taken.delete(of.get(p)!); taken.add(d); of.set(p, d); better = true;
+      }
+    }
+    for (const [p, d] of of) p.door = { x: r2(d.x), z: r2(d.z), nx: r3(d.nx), nz: r3(d.nz) };
   }
 }
 

@@ -104,3 +104,17 @@ test('a place in a hand-detailed building gets its nearest real door, one each',
   snapDoors(places, new Map([['w1', [real(1), real(2, 0), real(4.5)]]]));
   assert.deepEqual(places.map((p) => p.door!.x), [1, 4.5, 40]);
 });
+
+test('neighbouring shops get the real doors nearest their own points, not the door OSM maps for the corner', () => {
+  // Norra Esplanaden 6: the bank's found door is the building's corner entrance, next to the optician's two doors
+  const shop = (id: string, x: number, door: number): TownPlace => ({ id, name: id, kind: 'shop', type: 'x', x, z: -4, tile: '+0_+0', hours: '', b: 'w1', door: { x: door, z: 0, nx: 0, nz: 1 } });
+  const real = (x: number) => ({ x, z: 0, nx: 0, nz: 1, glazed: 0.85 });
+  const optician = shop('optician', 1, 3.2), bank = shop('bank', 8, 0);
+  snapDoors([optician, bank], new Map([['w1', [real(0), real(3.2), real(7)]]]));
+  assert.equal(bank.door!.x, 7);
+  assert.ok(optician.door!.x === 0 || optician.door!.x === 3.2);
+  // one doorway recorded twice is one door: two shops don't both get it
+  const a = shop('a', 0, 0), b = shop('b', 1, 1);
+  snapDoors([a, b], new Map([['w1', [real(0.5), real(0.6), real(9.5)]]]));
+  assert.notEqual(Math.round(a.door!.x), Math.round(b.door!.x));
+});
