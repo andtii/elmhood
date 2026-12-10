@@ -78,7 +78,7 @@ const s7 = sha.slice(0, 7);
 console.log(`main ${s7}: ${run('git', ['log', '-1', '--format=%s', sha])}`);
 let ci = '';
 for (let i = 0; i < 90; i++) {
-  ci = run('gh', ['run', 'list', '--branch', 'main', '--commit', sha, '--json', 'status,conclusion', '--jq', '.[0] // {} | "\\(.status) \\(.conclusion)"']);
+  ci = run('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--commit', sha, '--json', 'status,conclusion', '--jq', '.[0] // {} | "\\(.status) \\(.conclusion)"']);
   if (ci.startsWith('completed')) break;
   await sleep(10_000);
 }
