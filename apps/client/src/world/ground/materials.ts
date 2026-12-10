@@ -3,7 +3,7 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { MeshStandardMaterial, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
@@ -30,13 +30,28 @@ uniform sampler2D uMacro;
 varying vec2 vTuv;
 varying vec3 vSurf;
 varying vec2 vWxz;
+// small granite setts (smågatsten) in rows, each a little lighter or darker, earth and moss in the
+// joints; far off, where a stone is smaller than a pixel, their mean
+float setts(vec2 m) {
+    vec2 p = m / vec2(0.13, 0.11);
+    p.y += 0.18 * sin(p.x * 0.37);
+    float row = floor(p.y);
+    p.x += fract(sin(row * 12.9898) * 43758.5453);
+    vec2 id = floor(p), f = abs(fract(p) - 0.5);
+    float px = max(fwidth(m.x), fwidth(m.y)) / 0.11;
+    float stone = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+    float edge = max(f.x * 1.04, f.y);
+    float joint = smoothstep(0.36 - px * 0.5, 0.47 + px * 0.5, edge);
+    float near = mix(0.42 + 0.2 * stone, 0.24, joint);
+    return mix(near, 0.46, smoothstep(0.35, 1.1, px));
+}
 `;
 const FRAG_COLOUR = /* glsl */`
 {
     vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 mc = texture2D(uMacro, vWxz * 0.019);
     float t = vSurf.x;
-    float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : dt.a;
+    float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv) + 0.1 * (dt.r - 0.5);
     float tone = 0.88 + 0.24 * mc.r;
     if (t < 0.5) {
         // repaired patches and a darker band of grime along the kerb
@@ -46,6 +61,8 @@ const FRAG_COLOUR = /* glsl */`
         tone *= mix(0.8, 1.0, clamp(vSurf.z / 0.7, 0.0, 1.0));
     } else if (t > 3.5 && t < 4.5) {
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
+    } else if (t > 6.5) {
+        diffuseColor.rgb *= mix(vec3(0.84, 0.78, 0.68), vec3(1.04), smoothstep(0.38, 0.6, texture2D(uMacro, vWxz * 0.14).b)); // earth between the stones
     }
     diffuseColor.rgb *= lum * 2.0 * tone;
     #ifdef WORLD_SHADING
@@ -68,7 +85,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-2';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-3';
     return m;
 }
 

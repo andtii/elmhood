@@ -9,7 +9,7 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
 import { withGroundFixes } from './ground-fixes.ts';
-import { AREA_FIXES, BARRIER_FIXES } from './area-fixes.ts';
+import { AREA_FIXES, BARRIER_FIXES, LAMP_FIXES, LAMPS_LEFT_OUT } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
@@ -233,7 +233,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     const ring = clipPolygon(f.ring, b);
     if (ring.length < 3) continue;
     const holes = (f.holes ?? []).map((h) => clipPolygon(h, b)).filter((h) => h.length > 2);
-    areas.push({ id: f.id, kind: f.kind, ring, ...(holes.length ? { holes } : {}) });
+    areas.push({ id: f.id, kind: f.kind, ...(f.level ? { level: f.level } : {}), ...(f.surface ? { surface: f.surface } : {}), ring, ...(holes.length ? { holes } : {}) });
   }
   // railway platforms as raised areas
   for (const a of osm.areas) if (a.tags.railway === 'platform' && bboxHits(a.outer, b, 0)) {
@@ -349,7 +349,9 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       if (q) props.push(near ? { id: p.id, kind, p: q, a: yaw(near.q[0] - q[0], near.q[1] - q[1]) } : { id: p.id, kind, p: q });
     }
   }
+  for (const l of LAMP_FIXES) if (inTile(l.p)) props.push({ id: l.id, kind: 'lamp', p: l.p, a: l.a, h: l.h });
   for (const l of streetLamps().get(id) ?? []) {
+    if (LAMPS_LEFT_OUT[l.id]) continue;
     if (ground.ok(l.p[0], l.p[1])) props.push(l);
     else { m.props.dropped++; if (process.env.PLACE_LOG) console.log(`  lamp ${l.id}: ${ground.why(l.p[0], l.p[1]).join('+')} -> dropped`); }
   }

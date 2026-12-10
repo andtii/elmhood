@@ -72,3 +72,20 @@ describe('Field.stampPolygon on an outline', () => {
         expect(on).toBeGreaterThan(100);
     });
 });
+
+describe('Field.cutPolygon', () => {
+    it('takes a traffic island out of the asphalt, which is its own all round it and nowhere else', () => {
+        const f = field();
+        f.stampPolygon(rect(2, 2, 38, 30), undefined, 0);
+        f.cutPolygon(rect(12, 10, 20, 18), 7);
+        expect(f.at(16, 14)).toBeCloseTo(4);
+        expect(f.at(12, 14)).toBeCloseTo(0);
+        expect(f.at(9, 14)).toBeCloseTo(-3);
+        expect(f.ownerAt(11, 14)).toBe(7);
+        expect(f.ownerAt(8, 14)).toBe(0);
+        // where there is no asphalt, none appears
+        f.cutPolygon(rect(32, 26, 39, 36), 8);
+        expect(f.at(36, 33)).toBeGreaterThan(0);
+        expect(f.ownerAt(36, 33)).not.toBe(8);
+    });
+});

@@ -37,7 +37,7 @@ const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metr
 
 const C = {
     asphalt: tint('#5b5c5e'), asphaltWalk: tint('#66676a'), gravel: tint('#8e8573'), track: tint('#867961'),
-    setts: tint('#77746f'), slabs: tint('#a29e96'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
+    setts: tint('#77746f'), cobbles: tint('#8f8a81'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
     paintWorn: tint('#d8d7cf'),
 };
 
@@ -100,6 +100,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     let loose = nDrive + parking.length + 1; // a strip whose street is drawn in the next tile: its own owner
     for (const a of pavedAreas) if (a.level === 'road') fc.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? loose++);
     const fp = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET * 0.6);
+    const cobbled = new Set<number>();   // owners of the pavements that are setts, not slabs
     let anyPave = false;
     for (const d of drive) {
         if (!d.pave) continue;
@@ -111,8 +112,11 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     }
     // raised frontage strips: paved like the pavement of their street, so the slabs run the same way
     for (const a of pavedAreas) {
-        if (a.level === 'road' || a.level === 'walk') continue;
-        fp.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? loose++);
+        if (a.level === 'road' || a.level === 'walk' || a.level === 'apron') continue;
+        const owner = byEdge.get(a.road ?? '') ?? loose++;
+        if (a.surface === 'sett') cobbled.add(owner);
+        if (a.level === 'island') fc.cutPolygon(a.ring, owner);
+        fp.stampPolygon(a.ring, a.holes, owner);
         anyPave = true;
     }
     if (anyPave) fp.subtract(fc, KERB_W);
@@ -167,7 +171,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
                 const ca = Math.cos(d?.ang ?? 0), sa = Math.sin(d?.ang ?? 0), ox = d?.o[0] ?? 0, oz = d?.o[1] ?? 0;
                 const u = (x - ox) * ca + (z - oz) * sa, w = -(x - ox) * sa + (z - oz) * ca;
                 const [nx, ny, nz] = normal(g, x, z);
-                v = surface.v(x, H(x, z) + ROAD_LIFT + top(x, z), z, nx, ny, nz, C.slabs, u, w, SURF.slabs, 0.85);
+                v = cobbled.has(owner) ? surface.v(x, H(x, z) + ROAD_LIFT + top(x, z), z, nx, ny, nz, C.cobbles, u, w, SURF.setts, 0.9)
+                    : surface.v(x, H(x, z) + ROAD_LIFT + top(x, z), z, nx, ny, nz, C.slabs, u, w, SURF.slabs, 0.85);
                 vmap.set(key, v);
             }
             return v;
@@ -202,6 +207,20 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             return surface.v(x, H(x, z) + PATH_LIFT * 0.6, z, nx, ny, nz, c, x, z, SURF.slabs, 0.85);
         });
         for (const [i, j, k] of ShapeUtils.triangulateShape(ring, [])) surface.triUp(ids[i], ids[j], ids[k], true);
+    }
+
+    // the cobbled ring round a roundabout's island, which long vehicles cut across: up from a low lip
+    for (const a of pavedAreas) {
+        const inner = a.holes?.[0];
+        if (a.level !== 'apron' || inner?.length !== a.ring.length) continue;
+        const at = ([x, z]: XZ, y: number) => surface.v(x, H(x, z) + ROAD_LIFT + y, z, ...normal(g, x, z), C.apron, x, z, SURF.setts, 0.9);
+        a.ring.forEach((p, i) => {
+            const q = a.ring[(i + 1) % a.ring.length], pi = inner[i], qi = inner[(i + 1) % inner.length];
+            const out = (c: XZ, d: XZ): XZ => { const L = Math.hypot(c[0] - d[0], c[1] - d[1]) || 1; return [(c[0] - d[0]) / L, (c[1] - d[1]) / L]; };
+            const v = [at(p, 0.04), at(q, 0.04), at(qi, 0.08), at(pi, 0.08)];
+            surface.triUp(v[0], v[1], v[2], true); surface.triUp(v[0], v[2], v[3], true);
+            skirt(surface, g, p, q, out(p, pi), out(q, qi), ROAD_LIFT + 0.04, C.kerb, SURF.granite, true);
+        });
     }
 
     // --- markings

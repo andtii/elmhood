@@ -89,11 +89,30 @@ export class Field {
 
     /** Stamps a polygon (with holes) as signed distance, negative inside. */
     stampPolygon(ring: XZ[], holes: XZ[][] | undefined, owner: number) {
+        const box = this.polygon(ring, holes);
+        if (box) this.merge(box, owner);
+    }
+
+    /** Takes a polygon (a traffic island) out of what is stamped; what is left round it becomes `owner`'s. */
+    cutPolygon(ring: XZ[], owner: number) {
+        const box = this.polygon(ring, undefined);
+        if (!box) return;
+        const { d, tmp, n } = this;
+        for (let j = box.j0; j <= box.j1; j++) for (let i = box.i0; i <= box.i1; i++) {
+            const k = j * n + i, b = tmp[k];
+            tmp[k] = FAR;
+            if (d[k] < 0 && b < 2 * FIELD_RES) this.owner[k] = owner;
+            if (-b > d[k]) d[k] = -b;
+        }
+    }
+
+    /** A polygon's signed distance, negative inside, into the scratch buffer. */
+    private polygon(ring: XZ[], holes: XZ[][] | undefined) {
         let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
         for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         const m = this.fillet + 1;
         const box = this.box(x0 - m, z0 - m, x1 + m, z1 + m);
-        if (!box) return;
+        if (!box) return null;
         // the edges, flat: start, direction, length squared, extent
         const E: number[] = [];
         for (const r of [ring, ...(holes ?? [])]) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
@@ -134,7 +153,7 @@ export class Field {
                 tmp[j * n + i] = (cross.length - ahead) & 1 ? -best : best;
             }
         }
-        this.merge(box, owner);
+        return box;
     }
 
     /** Fills the strips up to about 2 m wide between two surfaces whose owners are `from` or more

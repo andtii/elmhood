@@ -13,6 +13,11 @@ export type AreaFix = {
   kind: 'bus_station' | 'parking' | 'paved';
   ring: XZ[];
   holes?: XZ[][];
+  /** paved: cobbled, not slabs */
+  surface?: 'sett';
+  /** paved: a traffic island, cut out of the asphalt of the roads round it; or the cobbled ring round a
+   *  roundabout's island (ring and hole, corner for corner), a little above the asphalt */
+  level?: 'island' | 'apron';
   seen: string;
 };
 
@@ -38,7 +43,91 @@ export const AREA_FIXES: AreaFix[] = [
   { id: 'fix:bus-island-ec', kind: 'paved', ring: ISLAND_EC, seen: SEEN },
   { id: 'fix:bus-island-fd', kind: 'paved', ring: ISLAND_FD, seen: SEEN },
   { id: 'fix:bus-shelter-island', kind: 'paved', ring: SHELTER, seen: SEEN },
+  ...roundabout(),
   { id: 'fix:bus-island-b', kind: 'paved', ring: [[64, 13.3], [58.9, 30.7], [54.7, 44.5], [57.6, 45.3], [61.8, 31.5], [66.9, 14.1]], seen: SEEN },
+];
+
+/** The roundabout where Hallandsvägen, Haganäsleden and the Esplanaden streets meet. OSM has the line
+ *  its cars drive and the lanes in and out, so it was a thin ring of road in a lawn. Street View (May
+ *  and June 2026): a ring of asphalt 8 m wide (the inner 2 m a cobbled apron)
+ *  round a cobbled island; a kerbed, cobbled island between the way in and the way out of each street,
+ *  cut through at road level by the crossing; and from Hallandsvägen a second way in, right of the one
+ *  OSM has. Everything is laid out from OSM's own lines: the island of a street fills what its lanes
+ *  leave, the asphalt is bands along them. */
+function roundabout(): AreaFix[] {
+  const seen = 'Street View, the roundabout on Hallandsvägen from all four streets, May and June 2026';
+  const C: XZ = [181.05, 143.4];
+  const arc = (r: number, from = 0, to = 360, step = 7.5): XZ[] => Array.from({ length: Math.round((to - from) / step) + (to - from < 360 ? 1 : 0) }, (_, i) => {
+    const a = ((from + i * step) * Math.PI) / 180;   // from east towards south
+    return [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r];
+  });
+  /** A band along a line, so far out to the left of the way it runs and so far to the right. */
+  const band = (pts: XZ[], left: number, right = left): XZ[] => {
+    const side = (s: number) => pts.map(([x, z], i): XZ => {
+      const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(bx - ax, bz - az);
+      return [x - ((bz - az) / L) * s, z + ((bx - ax) / L) * s];
+    });
+    return [...side(right), ...side(-left).reverse()];
+  };
+  /** A lane in or out, kerb to kerb. */
+  const lane = (pts: XZ[]) => band(pts, 1.7, 1.85);
+  /** The rounded corner between two lanes: a curve from a to b, bent towards c, and the asphalt behind it. */
+  const corner = (a: XZ, c: XZ, b: XZ, inside: XZ): XZ[] => [...Array.from({ length: 11 }, (_, i): XZ => {
+    const t = i / 10, u = 1 - t;
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+  }), inside];
+  const asphalt = (id: string, ring: XZ[], holes?: XZ[][]): AreaFix => ({ id: `fix:roundabout-${id}`, kind: 'bus_station', ring: ring.map(cm), ...(holes ? { holes: holes.map((h) => h.map(cm)) } : {}), seen });
+  const island = (id: string, ring: XZ[]): AreaFix => ({ id: `fix:roundabout-island-${id}`, kind: 'paved', level: 'island', surface: 'sett', ring: ring.map(cm), seen });
+  const cm = ([x, z]: XZ): XZ => [Math.round(x * 100) / 100, Math.round(z * 100) / 100];
+  return [
+    asphalt('ring', arc(18.2), [arc(10)]),
+    // the lanes in and out, as the cars drive them
+    asphalt('e-in', lane([[226, 147.25], [220, 147.2], [214, 146.03], [207.58, 143.64], [200.48, 140.48], [195.08, 137.78]])),
+    asphalt('e-out', lane([[194.4, 150.5], [207.43, 150.65], [216, 149.15], [220, 149.6], [226, 149.9]])),
+    asphalt('n-in', lane([[183.5, 109.05], [180.99, 116.7], [178.85, 122.85], [176.25, 129.08]])),
+    asphalt('n-out', lane([[192.73, 133.81], [190.38, 118.29], [190, 112.55], [189.6, 103.4]])),
+    asphalt('s-in', lane([[176.42, 183.88], [180.12, 173.74], [184.22, 166.76], [189.02, 156.25]])),
+    asphalt('s-out', lane([[169.58, 153.32], [168.79, 161.64], [170.12, 172.76], [171.2, 185.1]])),
+    asphalt('w-in', band([[146.19, 137.34], [155.75, 140.12], [159.25, 141.77], [165.94, 144.67]], 3.35)),
+    asphalt('w-out', band([[173.77, 130.15], [156.62, 130.12], [146.7, 129.82]], 3.35)),
+    asphalt('w-in-right', band([[126, 134.2], [134, 136.6], [143, 141], [149, 145.1], [154.4, 148.5], [161, 152], [168, 156]], 1.8, 2.2)),
+    asphalt('corner-ne', corner([205.7, 140.8], [195.8, 136.6], [192.4, 119.8], [192.5, 137])),
+    asphalt('corner-nw', corner([177.3, 121.6], [174.2, 126.9], [162, 126.9], [178, 132])),
+    asphalt('corner-sw', corner([157.6, 152.8], [165.6, 156.2], [166.8, 163.5], [172, 152])),
+    asphalt('corner-se', corner([185.8, 167.9], [191.5, 154.2], [206, 152.5], [189, 153.5])),
+    // where people cross, through the islands at the level of the road
+    asphalt('e-cross', band([[207.43, 150.65], [207.58, 143.64]], 1.5)),
+    asphalt('n-cross', band([[180.99, 116.7], [190.38, 118.29]], 1.5)),
+    asphalt('s-cross', band([[170.12, 172.76], [180.12, 173.74]], 1.5)),
+    asphalt('w-cross', band([[156.62, 130.12], [156.79, 132.07], [155.75, 140.12], [154.2, 148.3]], 1.5)),
+    island('middle', arc(10)),
+    { id: 'fix:roundabout-apron', kind: 'paved', level: 'apron', surface: 'sett', ring: arc(11.9).map(cm), holes: [arc(10).map(cm)], seen },
+    // Each street's island: between the lane in and the lane out (1.75 m from their middles), from the
+    // ring (18.2 m out) to the crossing, and from the crossing on to where the lanes meet
+    island('e', [[199.2, 141.9], [206, 144.85], [206, 148.9], [198.45, 148.8], [199.05, 146.2], [199.25, 143.6]]),
+    island('e2', [[209, 146.1], [213.2, 147.5], [213.2, 148], [209, 148.6]]),
+    island('n', [[182.25, 118.45], [188.8, 119.55], [190, 127.4], [188.2, 126.65], [185, 125.65], [182, 125.2], [179.75, 125.25], [180.5, 123.45]]),
+    island('n2', [[183.2, 115.65], [188.4, 116.45], [188.25, 112.6], [187.95, 103.5], [187.1, 103.5]]),
+    island('s', [[170.85, 158.4], [170.53, 161.7], [171.7, 171.4], [179.15, 172.1], [182.65, 166], [184.84, 161.2], [182, 161.58], [178, 161.35], [174.5, 160.4]]),
+    island('s2', [[172.05, 174.45], [177.9, 175.05], [174.85, 183.1], [173.9, 187], [173, 187]]),
+    island('w', [[158.2, 133.5], [165.8, 133.5], [164.3, 136.2], [163.35, 139.8], [160.6, 138.65], [157.75, 137.3]]),
+    island('w2', [[155.1, 133.5], [154.85, 136.25], [147.5, 134.1], [147.5, 133.4]]),
+    island('w-right', [[156.45, 144.2], [163.3, 147.25], [164, 149.6], [164.9, 152.1], [156.2, 147.4]]),
+    // the cobbled corner by the petrol station
+    { ...island('corner-ne', [...arc(17, -44, -15, 3), ...arc(20.8, -44, -15, 3).reverse()]), level: undefined },
+  ];
+}
+
+/** Lamps: what the pipeline puts along the streets (build.ts streetLamps) by its id, where it would stand in
+ *  a road OSM does not have; and the ones seen that it does not put. */
+const ROUNDABOUT_LAMPS = 'Street View, the roundabout on Hallandsvägen, May 2026: one tall lamp on the island of each street, none on the ring';
+export const LAMPS_LEFT_OUT: Record<string, string> = { 'lamp-w388796662:1-0': ROUNDABOUT_LAMPS, 'lamp-w388796663:0-0': ROUNDABOUT_LAMPS };
+export type LampFix = { id: string; p: XZ; a: number; h: number; seen: string };
+export const LAMP_FIXES: LampFix[] = [
+  { id: 'fix:lamp-roundabout-e', p: [202.6, 146.4], a: -1.571, h: 9, seen: ROUNDABOUT_LAMPS },
+  { id: 'fix:lamp-roundabout-n', p: [184.6, 121.6], a: 0, h: 9, seen: ROUNDABOUT_LAMPS },
+  { id: 'fix:lamp-roundabout-s', p: [175.6, 166], a: 3.142, h: 9, seen: ROUNDABOUT_LAMPS },
+  { id: 'fix:lamp-roundabout-w', p: [160.4, 136.2], a: 1.571, h: 9, seen: ROUNDABOUT_LAMPS },
 ];
 
 /** Hedges, fences and walls OSM does not map. */
