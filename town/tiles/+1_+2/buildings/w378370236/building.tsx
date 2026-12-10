@@ -34,13 +34,13 @@ export default detail('Danska vägen 9', (s) => {
             w.rect(a - wd / 2 + (wd * i) / n, a - wd / 2 + (wd * (i + 1)) / n, y0 + (h * j) / r, y0 + (h * (j + 1)) / r, 0.035, FOIL[(i * 5 + j * 7 + k * 3) % FOIL.length]);
     };
     for (const [i, a] of [2.2, 5.6, 9.0, 12.6].entries()) film(gable, a, 2.5, 0.55, 1.7, i);
-    s.signs.add([gable.at(gable.len / 2 - 1.6, EAVE + 0.15, 0.06), gable.at(gable.len / 2 + 1.6, EAVE + 0.15, 0.06)], 1.0, { bg: '#1b1c1e', fg: '#e9e9e4', weight: '500', lines: [{ text: 'wellness' }, { text: 'STUDIO', size: 0.6 }] });
+    for (const [y, h, text] of [[0.55, 0.65, 'wellness'], [0.15, 0.4, 'STUDIO']] as const) s.signs.on(gable, gable.len / 2, EAVE + y, 3.2, h, 0.06, { bg: '#1b1c1e', fg: '#e9e9e4', weight: '500', text });
     // the car-park side: the grocer's, then the gym
     const shop = (x: number, z: number, bg: string, fg: string, text: string, wd: number) => {
         const { w, a } = s.near(x, z);
         w.door(a, Math.max(FL - 0.1, s.gnd(w, a) + 0.04), 1.8, 2.15, { colour: DARK, casing: TRIM, glazed: 0.85, double: true, sash: DARK, crown: false });
-        w.block(a - 1.5, a + 1.5, 2.45, 2.55, 0, 1.2, TRIM);
-        s.signs.add([w.at(a - wd / 2, 2.58, 0.07), w.at(a + wd / 2, 2.58, 0.07)], 0.52, { bg, fg, weight: '800', lines: [{ text }] });
+        w.block(a - 1.5, a + 1.5, 2.32, 2.42, 0, 1.2, TRIM);
+        s.signs.add(w.at(a - wd / 2, 2.48, 0.07), w.at(a + wd / 2, 2.48, 0.07), 0.45, { bg, fg, weight: '800', text });
         return a;
     };
     const a1 = shop(479.43, -530.77, '#1f6b3a', '#f6f2df', 'INDO ASIEN LIVS', 4.6);

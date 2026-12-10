@@ -14,7 +14,9 @@ export default component<TileLayerProps>((ctx) => {
     const root = new Group();
     const solid = new Mesh(props, mat), out = new Mesh(summer, mat);
     solid.castShadow = solid.receiveShadow = out.castShadow = out.receiveShadow = true;
-    root.add(solid, out, new Mesh(glass, glassMat), ...signs.meshes);
+    root.add(solid, out, new Mesh(glass, glassMat));
+    const sheet = signs.build();
+    if (sheet) root.add(sheet);
     const season = () => { const month = Number(environment.date.slice(5, 7)); out.visible = month >= 5 && month <= 9; };
     season();
     const timer = window.setInterval(season, 5000);

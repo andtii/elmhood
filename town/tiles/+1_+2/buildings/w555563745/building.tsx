@@ -34,7 +34,7 @@ export default detail('Tandvårdshuset', (s) => {
         for (const y of [FL + 0.85, BELT + 0.75]) row(w, 2, y, 1.3, 1.45, o, 1, w.len - 1);
         if (w === west) {
             w.block(0, w.len, EAVE - 0.1, EAVE + 0.1, 0, 0.06, WHITE);
-            s.signs.add([w.at(c - 1.15, BELT + 0.55, 0.06), w.at(c + 1.15, BELT + 0.55, 0.06)], 1.0, { bg: '#f6f5f0', fg: '#5c6a70', weight: '600', lines: [{ text: 'Tandvårdshuset' }] });
+            s.signs.add(w.at(c - 1.15, BELT + 0.55, 0.06), w.at(c + 1.15, BELT + 0.55, 0.06), 1.0, { bg: '#f6f5f0', fg: '#5c6a70', weight: '600', text: 'Tandvårdshuset' });
             awning(m, w, c, 1.6, EAVE + 2.45, BLUE, 0.4, 0.3, 0.12);
             for (const x of [c - (w.len - 2) / 4, c + (w.len - 2) / 4]) awning(m, w, x, 1.5, BELT + 2.35, BLUE, 0.45, 0.3, 0.12);
             w.block(c - 0.75, c + 0.75, EAVE + 0.85, EAVE + 2.35, 0, 0.04, WHITE);
