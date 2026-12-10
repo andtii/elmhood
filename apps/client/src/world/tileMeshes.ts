@@ -6,6 +6,7 @@ import { buildTrees } from './nature/trees.ts';
 import { placeTrees, trunkColliders } from './nature/placement.ts';
 import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
+import type { StreetData } from './ground/streetPaint.ts';
 import type { Gap } from './nature/gaps.ts';
 import { buildProps } from './props/furniture.ts';
 import { buildRailTile } from './rail/trackMesh.ts';
@@ -16,7 +17,7 @@ export type TileObjects = { root: Object3D; colliders: Trimesh[]; dispose(): voi
 // procedural windows / doors / cladding from per-vertex facade data (one draw call per tile)
 const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', skyHorizon: '#c6dbea' });
 
-export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = []): TileObjects {
+export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = [], streets?: StreetData): TileObjects {
     const root = new Group();
     root.name = `tile ${t.id}`;
     const colliders: Trimesh[] = [];
@@ -42,7 +43,7 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = 
     tg.setIndex(idx);
     tg.computeVertexNormals();
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
-    const ground = buildGround(t);
+    const ground = buildGround(t, streets);
     const tex = paintGround(t);
     tex.flipY = true;
     const tm = terrainMaterial(tex, ground.cuts); // trenches / underpasses cut holes in the terrain

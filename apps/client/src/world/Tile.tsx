@@ -5,7 +5,7 @@ import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
 import { buildTile } from './tileMeshes.ts';
 import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { hallsOf } from '../hall/found.ts';
-import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
+import { detailLoaders, tileLayerLoaders, tileData, streetData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
 import type { Component, DetailModule } from './detail.ts';
 
@@ -19,7 +19,7 @@ export const Tile = component<Props>((ctx) => {
     // Buildings with a hand-made building.tsx replace their generated massing.
     const details = detailLoaders.get(t.id) ?? new Map<string, () => Promise<DetailModule>>();
     // a hall's way in (hall/) opens a gap in the generated fences and rails in front of its door
-    const objs = buildTile(t, new Set(details.keys()), hallsOf(t).flatMap((h) => h.gaps ?? []));
+    const objs = buildTile(t, new Set(details.keys()), hallsOf(t).flatMap((h) => h.gaps ?? []), streetData.get(t.id));
     registerTerrain(t);
     // a hall's ceiling light
     addLamps(`halls ${t.id}`, hallsOf(t).map((h) => ({

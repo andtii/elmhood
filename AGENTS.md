@@ -212,6 +212,7 @@ trunk colliders and the animals agree on every client. The client loads every ti
 | `pnpm server` | Velt multiplayer server, on this checkout's port |
 | `pnpm run fetch [osm] [places] [dem]` | Download raw OSM and terrain data (to `data/raw/`, git-ignored). With `run`: plain `pnpm fetch` is pnpm's own command |
 | `pnpm build-places` | Regenerate `town/places.gen.json` (section 25) |
+| `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
 | `pnpm test` | All tests (workspace packages plus `tools/scripts/*.test.ts`) |
 | `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
@@ -628,3 +629,15 @@ Design and stages: `docs/design/townsfolk.md`.
 - People gather outside an event that the town's calendar really lists (`source` `live`), never at a celebration (`FESTIVE` in `gather.ts`).
 - The browser check turns them off for every step but `folk`, so nobody walks into a run.
 - No celebrations: ordinary days only.
+
+## 28. Streets (core area `streets`)
+
+| What | Where |
+|---|---|
+| What is painted on each tile's streets: `town/tiles/<id>/streets.gen.json`, made by `pnpm build-streets` (a few seconds; needs no terrain and touches no `tile.gen.json`) | `tools/pipeline/src/streets.ts` (pure, tested), `build-streets.ts` |
+| Who gives way where (OSM's nodes; ways into roundabouts; smaller streets into tertiary and bigger ones), the bays of car parks and strips, cycle lanes, BUSS, where kerbs are lowered | the same |
+| Drawing it, in the tile's one markings mesh | `apps/client/src/world/ground/streetPaint.ts`, called from `roads.ts` (which draws the lines and zebras that follow from the roads themselves) |
+
+- Zebra crossings stand where the tile's `crossing` props put them, because cars stop there (section 14): don't move them.
+- Bay positions (`bays`: x, z and the yaw of a car standing in it) are for drawing the lines, and for whatever stands in them.
+- After a change to roads, buildings or OSM data, run `pnpm build-streets` too.

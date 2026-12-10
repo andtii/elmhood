@@ -8,6 +8,7 @@ import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './materials.ts';
+import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { STREET, MAJOR_ROADS, BUILT_UP_LAND, GRAVEL_SURFACES, streetEdges } from '@elmhood/protocol';
 
 type Grid = GenTile['terrain'][0];
@@ -24,7 +25,6 @@ const PAVERS = new Set(['paving_stones', 'paved', 'concrete', 'sett', 'pebblesto
 // heights above the terrain surface, metres
 export const ROAD_LIFT = 0.06;
 export const KERB_H = 0.12;
-const KERB_TOP = ROAD_LIFT + KERB_H + 0.01;
 const PAVE_TOP = ROAD_LIFT + KERB_H;
 const KERB_W = STREET.kerb; // shared with the pipeline, which keeps furniture and trees off the road
 const PATH_LIFT = 0.03;
@@ -40,7 +40,7 @@ const C = {
 
 type Info = { r: Road; i: number; way: string; kerb: boolean; pave: 'both' | 'left' | 'right' | null; cls: number; ang: number; o: XZ };
 
-export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder): Field {
+export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData): Field {
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
@@ -62,7 +62,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     }
     const nDrive = drive.length;
     // car parks and the bus terminal's apron (pipeline area-fixes.ts): asphalt, kerbed
-    const parking = t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station');
+    const parking: { ring: XZ[]; holes?: XZ[][] }[] = [...t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'), ...(streets?.aprons ?? [])];
     const compat = (a: number, b: number) => {
         if (a >= nDrive || b >= nDrive) return true;
         const p = drive[a], q = drive[b];
@@ -83,7 +83,11 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         const w = d.r.width / 2, p = d.r.pts;
         fc.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
     }
-    parking.forEach((a, k) => fc.stampPolygon(a.ring, a.holes, nDrive + k));
+    // one clipped at the tile's edge goes on in the next tile: stamped out past the edge, so no
+    // kerb runs across it there
+    const past = (v: number, lo: number, hi: number) => (v <= lo + 0.01 ? lo - 5 : v >= hi - 0.01 ? hi + 5 : v);
+    const onward = (ring: XZ[]): XZ[] => ring.map(([x, z]) => [past(x, t.bounds.minX, t.bounds.maxX), past(z, t.bounds.minZ, t.bounds.maxZ)]);
+    parking.forEach((a, k) => fc.stampPolygon(onward(a.ring), a.holes, nDrive + k));
     // frontage paving from the pipeline (protocol frontage.ts): the strip between a street's
     // pavement and the house fronts. A living street's strips are part of its shared surface.
     type Paved = GenTile['areas'][0] & { road?: string; level?: string };
@@ -109,6 +113,11 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     }
     if (anyPave) fp.subtract(fc, KERB_W);
 
+    // where people cross, the kerb is lowered and the pavement slopes down to it
+    const zebras = findZebras(t, drive);
+    const dips: Dip[] = [...zebras, ...(streets?.dips ?? []).flatMap((p) => nearestDrive(drive, p) ?? [])];
+    const top = (x: number, z: number) => KERB_H * (1 - 0.85 * dipAt(dips, x, z));
+
     const kerbOf = (o: number) => (o >= nDrive ? true : o >= 0 && drive[o].kerb);
 
     // --- carriageway surface
@@ -132,8 +141,16 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             for (let k = 1; k + 1 < ids.length; k++) surface.triUp(ids[0], ids[k], ids[k + 1], true);
         }, -1);
         edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed) => {
-            if (kerbed) kerbPiece(surface, g, a, b, na, nb);
-            else skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
+            if (kerbed) {
+                // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
+                const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) ? Math.max(1, Math.ceil(L / 0.55)) : 1;
+                const mix = (p: XZ, q: XZ, u: number): XZ => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+                for (let k = 0; k < n; k++) {
+                    const p = mix(a, b, k / n), q = mix(a, b, (k + 1) / n);
+                    kerbPiece(surface, g, p, q, mix(na, nb, k / n), mix(na, nb, (k + 1) / n), top(p[0], p[1]), top(q[0], q[1]));
+                }
+            } else skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
         });
     }
 
@@ -148,7 +165,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
                 const ca = Math.cos(d?.ang ?? 0), sa = Math.sin(d?.ang ?? 0), ox = d?.o[0] ?? 0, oz = d?.o[1] ?? 0;
                 const u = (x - ox) * ca + (z - oz) * sa, w = -(x - ox) * sa + (z - oz) * ca;
                 const [nx, ny, nz] = normal(g, x, z);
-                v = surface.v(x, H(x, z) + PAVE_TOP, z, nx, ny, nz, C.slabs, u, w, SURF.slabs, 0.85);
+                v = surface.v(x, H(x, z) + ROAD_LIFT + top(x, z), z, nx, ny, nz, C.slabs, u, w, SURF.slabs, 0.85);
                 vmap.set(key, v);
             }
             return v;
@@ -185,7 +202,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     }
 
     // --- markings
-    markings(t, drive, fc, compat, marks, g);
+    markings(t, drive, fc, compat, marks, g, zebras);
+    if (streets) paintStreets(t, streets, marks, fc);
     return fc;
 }
 
@@ -271,33 +289,34 @@ export function normal(g: Grid, x: number, z: number): [number, number, number] 
 }
 
 /** Granite kerb along a carriageway edge: road-side face, top, back face down to the ground. */
-function kerbPiece(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ) {
-    const ha = sampleGrid(g, a[0], a[1]), hc = sampleGrid(g, c[0], c[1]);
+function kerbPiece(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, ta: number, tc: number) {
+    const ha = sampleGrid(g, a[0], a[1]) + ROAD_LIFT, hc = sampleGrid(g, c[0], c[1]) + ROAD_LIFT;
+    const ya = ha + ta + 0.01, yc = hc + tc + 0.01;
     const ax2 = a[0] + na[0] * KERB_W, az2 = a[1] + na[1] * KERB_W, cx2 = c[0] + nc[0] * KERB_W, cz2 = c[1] + nc[1] * KERB_W;
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
     const ua = a[0] + a[1], uc = ua + len;
     const K = C.kerb, T = SURF.granite;
     // road-side face
     {
-        const p0 = b.v(a[0], ha + ROAD_LIFT - 0.02, a[1], -na[0], 0, -na[1], K, ua, 0, T, 0.8);
-        const p1 = b.v(c[0], hc + ROAD_LIFT - 0.02, c[1], -nc[0], 0, -nc[1], K, uc, 0, T, 0.8);
-        const p2 = b.v(c[0], hc + KERB_TOP, c[1], -nc[0], 0, -nc[1], K, uc, KERB_H, T, 0.8);
-        const p3 = b.v(a[0], ha + KERB_TOP, a[1], -na[0], 0, -na[1], K, ua, KERB_H, T, 0.8);
+        const p0 = b.v(a[0], ha - 0.02, a[1], -na[0], 0, -na[1], K, ua, 0, T, 0.8);
+        const p1 = b.v(c[0], hc - 0.02, c[1], -nc[0], 0, -nc[1], K, uc, 0, T, 0.8);
+        const p2 = b.v(c[0], yc, c[1], -nc[0], 0, -nc[1], K, uc, tc, T, 0.8);
+        const p3 = b.v(a[0], ya, a[1], -na[0], 0, -na[1], K, ua, ta, T, 0.8);
         b.quadFacing(p0, p1, p2, p3, -(na[0] + nc[0]), -(na[1] + nc[1]), true);
     }
     // top
     {
-        const p0 = b.v(a[0], ha + KERB_TOP, a[1], 0, 1, 0, K, ua, 0, T, 0.75);
-        const p1 = b.v(c[0], hc + KERB_TOP, c[1], 0, 1, 0, K, uc, 0, T, 0.75);
-        const p2 = b.v(cx2, hc + KERB_TOP, cz2, 0, 1, 0, K, uc, KERB_W, T, 0.75);
-        const p3 = b.v(ax2, ha + KERB_TOP, az2, 0, 1, 0, K, ua, KERB_W, T, 0.75);
+        const p0 = b.v(a[0], ya, a[1], 0, 1, 0, K, ua, 0, T, 0.75);
+        const p1 = b.v(c[0], yc, c[1], 0, 1, 0, K, uc, 0, T, 0.75);
+        const p2 = b.v(cx2, yc, cz2, 0, 1, 0, K, uc, KERB_W, T, 0.75);
+        const p3 = b.v(ax2, ya, az2, 0, 1, 0, K, ua, KERB_W, T, 0.75);
         b.triUp(p0, p1, p2, true); b.triUp(p0, p2, p3, true);
     }
     // back face (visible where no pavement follows)
     {
         const ga = sampleGrid(g, ax2, az2), gc = sampleGrid(g, cx2, cz2);
-        const p0 = b.v(ax2, ha + KERB_TOP, az2, na[0], 0, na[1], K, ua, 0, T, 0.85);
-        const p1 = b.v(cx2, hc + KERB_TOP, cz2, nc[0], 0, nc[1], K, uc, 0, T, 0.85);
+        const p0 = b.v(ax2, ya, az2, na[0], 0, na[1], K, ua, 0, T, 0.85);
+        const p1 = b.v(cx2, yc, cz2, nc[0], 0, nc[1], K, uc, 0, T, 0.85);
         const p2 = b.v(cx2, gc - 0.04, cz2, nc[0], 0, nc[1], K, uc, 0.3, T, 0.85);
         const p3 = b.v(ax2, ga - 0.04, az2, na[0], 0, na[1], K, ua, 0.3, T, 0.85);
         b.quadFacing(p0, p1, p2, p3, na[0] + nc[0], na[1] + nc[1], true);
@@ -379,37 +398,48 @@ function inRing(p: XZ, ring: XZ[]) {
 const LINE_W = 0.1;
 const MARK_LIFT = ROAD_LIFT + 0.004;
 
-function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: number) => boolean, mb: SurfaceBuilder, g: Grid) {
-    // zebra crossings first, so lines can stop short of them
-    const zebras: { q: XZ; t: XZ; w: number; piece: number }[] = [];
+type Zebra = { q: XZ; t: XZ; w: number; piece: number };
+
+/** The street a crossing point lies on. */
+function nearestDrive(drive: Info[], p: XZ): Zebra | null {
+    let best: (Zebra & { d: number }) | null = null;
+    for (const d of drive) {
+        if (d.r.kind === 'service' || d.cls === 1) continue;
+        const pts = d.r.pts;
+        for (let i = 0; i + 1 < pts.length; i++) {
+            const pr = project(p, pts[i], pts[i + 1]);
+            const lim = d.r.width / 2 + 1.5;
+            if (pr.d < lim && (!best || pr.d < best.d)) best = { q: pr.q, t: dir(pts[i], pts[i + 1]), w: d.r.width, d: pr.d, piece: d.i };
+        }
+    }
+    return best;
+}
+
+function findZebras(t: GenTile, drive: Info[]): Zebra[] {
+    const zebras: Zebra[] = [];
     const seen = new Set<string>();
     for (const p of t.props) {
         if (p.kind !== 'crossing' && p.kind !== 'zebra') continue; // zebra: a crossing with no room for its sign
         const base = p.id.replace(/[ab]$/, '');
         if (seen.has(base)) continue;
         seen.add(base);
-        let best: { q: XZ; t: XZ; d: number; piece: number } | null = null;
-        for (const d of drive) {
-            if (d.r.kind === 'service' || d.cls === 1) continue;
-            const pts = d.r.pts;
-            for (let i = 0; i + 1 < pts.length; i++) {
-                const pr = project(p.p, pts[i], pts[i + 1]);
-                const lim = d.r.width / 2 + 1.5;
-                if (pr.d < lim && (!best || pr.d < best.d)) best = { q: pr.q, t: dir(pts[i], pts[i + 1]), d: pr.d, piece: d.i };
-            }
-        }
-        if (!best) continue;
-        if (zebras.some((z) => Math.hypot(z.q[0] - best!.q[0], z.q[1] - best!.q[1]) < 3)) continue;
-        const w = drive[best.piece].r.width;
-        zebras.push({ q: best.q, t: best.t, w, piece: best.piece });
-        const n: XZ = [-best.t[1], best.t[0]];
+        const best = nearestDrive(drive, p.p);
+        if (!best || zebras.some((z) => Math.hypot(z.q[0] - best.q[0], z.q[1] - best.q[1]) < 3)) continue;
+        zebras.push(best);
+    }
+    return zebras;
+}
+
+function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: number) => boolean, mb: SurfaceBuilder, g: Grid, zebras: Zebra[]) {
+    for (const z of zebras) {
+        const n: XZ = [-z.t[1], z.t[0]];
         const bar = 0.5, gap = 0.6, len = STREET.zebraLen;
-        const span = w - 0.5, count = Math.max(2, Math.floor((span + gap) / (bar + gap)));
+        const span = z.w - 0.5, count = Math.max(2, Math.floor((span + gap) / (bar + gap)));
         const start = -((count * bar + (count - 1) * gap) / 2) + bar / 2;
         for (let k = 0; k < count; k++) {
             const s = start + k * (bar + gap);
-            const cx = best.q[0] + n[0] * s, cz = best.q[1] + n[1] * s;
-            stripe(mb, g, [cx - best.t[0] * len / 2, cz - best.t[1] * len / 2], [cx + best.t[0] * len / 2, cz + best.t[1] * len / 2], bar / 2, C.paint);
+            const cx = z.q[0] + n[0] * s, cz = z.q[1] + n[1] * s;
+            stripe(mb, g, [cx - z.t[0] * len / 2, cz - z.t[1] * len / 2], [cx + z.t[0] * len / 2, cz + z.t[1] * len / 2], bar / 2, C.paint);
         }
     }
 

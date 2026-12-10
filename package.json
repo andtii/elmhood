@@ -11,6 +11,7 @@
     "fetch": "pnpm --filter pipeline run fetch",
     "build-tile": "pnpm --filter pipeline build-tile",
     "build-places": "pnpm --filter pipeline build-places",
+    "build-streets": "pnpm --filter pipeline build-streets",
     "buses": "node tools/scripts/buses.ts",
     "radio": "node tools/scripts/radio.ts",
     "server": "node tools/scripts/server.ts",
