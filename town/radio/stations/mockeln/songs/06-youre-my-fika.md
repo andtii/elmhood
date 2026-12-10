@@ -6,7 +6,9 @@ station: mockeln
 also: []
 tags: [day]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: mockeln-06-f01215ea52.mp3
+duration: 201.72
 ---
 
 # You're My Fika — Elsa Strand

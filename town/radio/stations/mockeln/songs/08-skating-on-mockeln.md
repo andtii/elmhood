@@ -6,7 +6,9 @@ station: mockeln
 also: [pendel]
 tags: [winter, party]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: mockeln-08-ff04664931.mp3
+duration: 258.8
 ---
 
 # Skating on Möckeln — Neonfjäll
