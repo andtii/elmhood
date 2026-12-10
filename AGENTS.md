@@ -535,6 +535,8 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | Applying it: the one directional light (sun by day, moon by night), its shadows, the image-based light, fog | `apps/client/src/sky/Sky.tsx` |
 | Light for the materials that don't follow the scene's lights (plants, figures, cars) | `apps/client/src/sky/materials.ts` |
 | Lit windows, sky reflected in glass: uniforms shared by every building | `buildingUniforms` in `packages/town-kit/src/building-material.ts` |
+| Street lamps: their light on everything round them, their glow; platforms' and halls' lights | `apps/client/src/sky/lamps.ts` (pure parts tested), `worldShading.ts` |
+| Headlights: lamps, the light on the road, the glare | `apps/client/src/sky/headlights.ts`, used by `traffic/Cars.tsx` and `buses/Buses.tsx` |
 | `GET /weather`: SMHI's forecast, the hours gone, the measured snow depth | `packages/protocol/src/weather.ts` |
 
 - **One clock, one weather poller.** `environment` is a plain object: read its fields each tick, never write them, never poll `/weather` yourself (`forecast()` has SMHI's rows). Its `now` is the real shared clock; its `hour`, `date` and `weekday` are Swedish.
@@ -544,6 +546,8 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 - Night is as dark as it can be while you can still find your way. A new material that lights itself (unlit, or with an ambient of its own) must take its light from `sky/materials.ts`, or it glows at night.
 - Windows: which ones are lit comes from the building's seed and the hour (`litShare`), the same for everyone. In the shader `fLit` is how lit the room behind the glass is and `uNight` how much it shows.
 - The image-based light is baked from the dome only when the sky has changed (about every five minutes), and the shadow map isn't drawn when there are no shadows to see (grey days, dark nights).
+- **Lamps are not light sources** (each would cost every pixel of the town). `addLamps(key, list)` / `removeLamps(key)` put them in a 320 m map of light round the player, which every lit surface reads: any number of lamps costs one texture read. To light a place up at night, add a lamp there.
+- `worldShading.ts` patches three's shader chunks, so what it does reaches every lit material in the town, whoever made it. It must be imported before any material is compiled (first in `main.tsx`), and it acts only where there is fog, so not in the wardrobe's preview.
 - No celebrations: only light, weather and season.
 
 ## 25. Places and opening hours (core area `places`)

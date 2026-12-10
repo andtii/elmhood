@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ForecastData, WeatherReply } from '@elmhood/protocol';
 import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
+import { lampFalloff, platformLamps, splat } from './lamps.ts';
 import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
 import { falls, fogOf, weatherFrom, weatherOverride } from './weather.ts';
 
@@ -164,5 +165,29 @@ describe('the light', () => {
         expect(b.changed(20.1, light({ sun: 20.1 }))).toBe(false);
         expect(b.changed(25, light({ sun: 25 }))).toBe(true);
         expect(b.changed(25, light({ sun: 25, cloud: 1 }))).toBe(true);
+    });
+});
+
+describe('the lamps', () => {
+    it('light the ground most right below, and not at all past their reach', () => {
+        expect(lampFalloff(0, 20)).toBe(1);
+        expect(lampFalloff(8, 20)).toBeLessThan(lampFalloff(4, 20));
+        expect(lampFalloff(20, 20)).toBe(0);
+        // an 8 × 8 map of 4 m texels: the light is round the lamp, with its height and where it is
+        const n = 8, map = new Float32Array(n * n * 4);
+        splat([{ x: 110, y: 157, z: 50, r: 9, k: 1 }, { x: 900, y: 157, z: 50, r: 9, k: 1 }], 100, 40, map, n, 4);
+        const at = (i: number, j: number) => map.slice((j * n + i) * 4, (j * n + i) * 4 + 4);
+        const c = at(2, 2);
+        expect(c[0]).toBeGreaterThan(0.9);
+        expect(c[1] / c[0]).toBeCloseTo(57);          // 157 m up, kept as metres above 100
+        expect(at(7, 7)[0]).toBe(0);
+        expect(at(4, 2)[0]).toBeGreaterThan(0);
+        expect(at(4, 2)[2] / at(4, 2)[0]).toBeCloseTo(110 - 118);   // the lamp is 8 m to the west
+    });
+    it('stand along the middle of a platform', () => {
+        const ls = platformLamps([[0, 0], [100, 0], [100, 6], [0, 6]], 150);
+        expect(ls.length).toBe(7);
+        for (const l of ls) { expect(l.z).toBeCloseTo(3, 0); expect(l.x).toBeGreaterThan(0); expect(l.x).toBeLessThan(100); expect(l.y).toBe(154); }
+        expect(platformLamps([[0, 0], [5, 0], [5, 5]], 150)).toEqual([]);
     });
 });

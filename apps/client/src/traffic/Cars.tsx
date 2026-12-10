@@ -3,13 +3,16 @@
 // at the frame's sim time, so all players see the same car in the same place. Two InstancedMeshes
 // per car type (painted body, trim), rewritten every frame; no allocation per frame.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useFrame, useThree } from '@sigx/three';
 import { Color, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import { BRAKE, LEFT, RIGHT, type CarPose } from '@elmhood/traffic';
 import { me, teleport } from '../state.ts';
 import { serverNow, startTimetable } from '../trains/timetable.ts';
 import { renderTime } from '../physics/loop.ts';
 import { figureMaterial } from '../kuller/material.ts';
+import { environment } from '../sky/environment.ts';
+import { Glare, beamGeometry, beamMaterial, lightsOn } from '../sky/headlights.ts';
+import { light } from '../sky/materials.ts';
 import { traffic, startTraffic } from './store.ts';
 import { carModels, paintOf } from './models.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
@@ -19,6 +22,9 @@ import { pruneHeights } from './heights.ts';
 const VIEW = 420;
 /** Indicators: on and off for this long each (ms). */
 const BLINK_MS = 400;
+/** Headlights light the road within this distance of the player (m). */
+const BEAM = 130;
+const SIDES = [-1, 1] as const;
 
 class Pool {
     mesh: InstancedMesh;
@@ -70,6 +76,7 @@ export function carMatrix(p: CarPose, g: Ground, out: Matrix4, q: Quaternion, e:
 }
 
 export const Cars = component((ctx) => {
+    const three = useThree();
     startTimetable();
     startTraffic();
     const root = new Group();
@@ -84,7 +91,13 @@ export const Cars = component((ctx) => {
     const brakes = models.map((m) => new Pool(m.brake, lampMat, root, 16, false, false));
     const lefts = models.map((m) => new Pool(m.left, lampMat, root, 8, false, false));
     const rights = models.map((m) => new Pool(m.right, lampMat, root, 8, false, false));
-    const lamps = [...brakes, ...lefts, ...rights];
+    // head and tail lamps, lit at night and in bad weather; the headlights' light on the road
+    const nights = models.map((m) => new Pool(m.lamps, lampMat, root, 16, false, false));
+    const beamGeo = beamGeometry(2.2);
+    const beams = new Pool(beamGeo, beamMaterial(), root, 16, false, false);
+    const glare = new Glare();
+    root.add(glare.points);
+    const lamps = [...brakes, ...lefts, ...rights, ...nights, beams];
 
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
     const ground = newGround();
@@ -98,6 +111,8 @@ export const Cars = component((ctx) => {
         const t = rt !== null && Number.isFinite(rt) ? rt : serverNow();
         // indicators blink on the server clock, so every client blinks a car's in step
         const blink = Math.floor(t / BLINK_MS) % 2 === 0;
+        const dark = lightsOn(light.night, light.grey, Math.max(environment.rain, environment.snowfall, environment.fog));
+        const cam = three.camera.position;
         const px = me.position.x, pz = me.position.z;
         for (const id of view.cars.keys()) {
             if (!view.pose(id, t, pose)) continue;
@@ -108,6 +123,16 @@ export const Cars = component((ctx) => {
             carMatrix(pose, ground, m, q, e, v, one);
             bodies[type].push(m, paintOf(pose.kind));
             trims[type].push(m, null);
+            if (dark) {
+                nights[type].push(m, null);
+                if (light.night > 0.05 && dx * dx + dz * dz < BEAM * BEAM) beams.push(m, null);
+                // the glare of lamps that point our way (-z is forward)
+                const ax = cam.x - pose.x, az = cam.z - pose.z;
+                if (-Math.sin(pose.yaw) * ax - Math.cos(pose.yaw) * az > 0.35 * Math.hypot(ax, az)) {
+                    const [hx, hy, hz] = models[type].headlamp;
+                    for (const sx of SIDES) { v.set(sx * hx, hy, hz - 0.05).applyMatrix4(m); glare.add(v.x, v.y, v.z); }
+                }
+            }
             const lit = view.signals(id, pose.v);
             if (lit & BRAKE) brakes[type].push(m, null);
             if (blink && (lit & LEFT)) lefts[type].push(m, null);
@@ -116,6 +141,7 @@ export const Cars = component((ctx) => {
         for (const p of bodies) p.flush();
         for (const p of trims) p.flush();
         for (const p of lamps) p.flush();
+        glare.flush(light.night);
         if (++frames % 600 === 0) pruneHeights();
     });
 
@@ -140,7 +166,9 @@ export const Cars = component((ctx) => {
     }
 
     ctx.onUnmounted(() => {
-        for (const p of [...bodies, ...trims, ...brakes, ...lefts, ...rights]) p.dispose();
+        for (const p of [...bodies, ...trims, ...lamps]) p.dispose();
+        beamGeo.dispose();
+        glare.dispose();
         trimMat.dispose();
         lampMat.dispose();
     });

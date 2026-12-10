@@ -8,6 +8,9 @@
 import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { environment } from '../sky/environment.ts';
+import { beamMaterial, lightsOn } from '../sky/headlights.ts';
+import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
@@ -58,9 +61,14 @@ function signTexture(line: string, head: string, w: number, h: number): CanvasTe
     return t;
 }
 
+/** Head and tail lamps, the saloon's light: unlit, as bright as they are drawn. */
+const lampMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
 class BusView {
     group = new Group();
     doors: Mesh;
+    private lamps: Mesh;
+    private beam: Mesh;
     private tex: CanvasTexture;
     private mat: MeshBasicMaterial;
     shown = 0;               // display delay (s), eased towards the live one
@@ -82,8 +90,14 @@ class BusView {
         sideSign.scale.set(model.signSide.w, model.signSide.h, 1);
         sideSign.position.set(model.width / 2 + 0.02, model.signSide.y, model.signSide.z);
         sideSign.rotation.y = Math.PI / 2;    // faces +x (the door side)
-        this.group.add(body, this.doors, front, sideSign);
+        this.lamps = new Mesh(model.lamps, lampMat);
+        this.beam = new Mesh(model.beam, beamMaterial());
+        this.lamps.visible = this.beam.visible = false;
+        this.group.add(body, this.doors, front, sideSign, this.lamps, this.beam);
     }
+
+    /** Lights on or off. */
+    night(on: boolean, beam: boolean) { this.lamps.visible = on; this.beam.visible = beam; }
 
     dispose() {
         this.tex.dispose();
@@ -114,6 +128,7 @@ export const Buses = component((ctx) => {
         lastT = t;
         const mx = me.position.x, mz = me.position.z;
         const live = busDelays();
+        const dark = lightsOn(light.night, light.grey, Math.max(environment.rain, environment.snowfall, environment.fog));
         queue.clear();
         for (const run of runsAt(p, t, live, runs)) {
             const trip = p.tt.trips[run.trip];
@@ -175,6 +190,7 @@ export const Buses = component((ctx) => {
             g.position.set(cx, (ya + yb) / 2 + ROAD_LIFT, cz);
             // model front is -z: yaw so that -z points from rear to front axle
             if (len > 0.01) g.rotation.set(Math.atan2(ya - yb, len), Math.atan2(-dx, -dz), 0, 'YXZ');
+            v.night(dark, light.night > 0.05);
             v.doors.visible = pose.standing && pose.stop >= 0;
         }
         for (const [k, v] of views) {

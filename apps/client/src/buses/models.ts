@@ -5,10 +5,13 @@
 // Bus frame: -z forward (front at z = -len/2), x to the right, y up from the road.
 import { BufferGeometry, Color } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { beamGeometry } from '../sky/headlights.ts';
 
 export type BusModel = {
     body: BufferGeometry;
     doors: BufferGeometry;          // dark openings over the doors, shown while it stands at a stop
+    lamps: BufferGeometry;          // head and tail lamps, the lit saloon behind the windows (at night)
+    beam: BufferGeometry;           // the headlights' light on the road
     len: number; width: number; height: number;
     signFront: { y: number; z: number; w: number; h: number };
     signSide: { y: number; z: number; w: number; h: number };
@@ -30,6 +33,7 @@ const TYRE = new Color('#1b1b1b');
 const RIM = new Color('#a3a8ab');
 const HEAD = new Color('#fff6d6');
 const TAIL = new Color('#c0201a');
+const SALOON = new Color('#c9b98c');
 const OPEN = new Color('#0e1114');
 const FRAME = new Color('#3b3f42');
 
@@ -121,7 +125,15 @@ function build(s: Spec): BusModel {
         wheel(m, sx * (hx - 0.17), s.axles[0], s.wheelR, 0.3);
         wheel(m, sx * (hx - 0.2), s.axles[1], s.wheelR, 0.38);
     }
+    // lit at night: the lamps, and the saloon's light in the windows
+    const n = new MeshBuilder();
+    for (const sx of [-1, 1]) {
+        box(n, sx * (hx - 0.42) - 0.2, sx * (hx - 0.42) + 0.2, s.floor + 0.42, s.floor + 0.6, f - 0.04, f, HEAD);
+        box(n, sx * (hx - 0.2) - 0.12, sx * (hx - 0.2) + 0.12, s.floor + 0.5, s.floor + 1.1, r, r + 0.035, TAIL);
+        for (let z = f + 0.6; z < r - 1.2; z += 1.55) side(n, sx, hx + 1.5 * e, z, Math.min(z + 0.9, r - 0.5), s.winLo + 0.08, s.winHi - 0.08, SALOON);
+    }
     return {
+        lamps: n.geometry(), beam: beamGeometry(L / 2),
         body: m.geometry(), doors: d.geometry(), len: L, width: s.width, height: s.height,
         signFront: { y: s.height - 0.28, z: zf - 0.004, w: s.width - 0.3, h: 0.26 },
         signSide: { y: s.winHi + 0.2, z: s.doors[0][1] + 0.9, w: 1.6, h: 0.24 },

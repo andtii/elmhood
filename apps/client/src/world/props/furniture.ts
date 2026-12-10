@@ -1,16 +1,19 @@
 // Street furniture from the tile's props: Swedish street lamps, benches, bins, bike racks,
 // traffic lights and signs. One InstancedMesh per model; models face +z (the prop's `a` yaw).
-import { Color, Group, InstancedMesh, LOD, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Color, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
+import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lamps.ts';
 
 /** Camera distance from the tile centre beyond which street furniture is not drawn. */
 export const PROPS_LOD_DISTANCE = 320;
 
 const mat = propMaterial(0.45);
+const glassMat = new MeshBasicMaterial({ toneMapped: false });
+glassMat.color = bulb.value;
 const GALV = hsl(0.58, 0.05, 0.62), DARK = hsl(0.6, 0.05, 0.16), BLACK = hsl(0, 0, 0.07);
 const WOOD = hsl(0.07, 0.42, 0.42), GREEN = hsl(0.38, 0.35, 0.2), WHITE = hsl(0, 0, 0.92);
 const RED = hsl(0.995, 0.75, 0.42), YELLOW = hsl(0.13, 0.95, 0.55), BLUE = hsl(0.6, 0.85, 0.35);
@@ -48,7 +51,9 @@ function getModels() {
         prev = p;
     }
     head.box([-0.16, prev[1] - 0.09, prev[2] - 0.15], [0.16, prev[1] + 0.03, prev[2] + 0.5], hsl(0.58, 0.05, 0.5));
-    head.box([-0.12, prev[1] - 0.11, prev[2] - 0.05], [0.12, prev[1] - 0.09, prev[2] + 0.42], hsl(0.15, 0.2, 0.92)); // diffuser
+    // the diffuser, which glows at night: unlit, drawn slightly proud of the housing
+    const glass = new Geo();
+    glass.box([-0.13, prev[1] - 0.13, prev[2] - 0.08], [0.13, prev[1] - 0.06, prev[2] + 0.45], hsl(0, 0, 1));
 
     // park bench, seat front towards +z
     const bench = new Geo();
@@ -118,7 +123,7 @@ function getModels() {
     }, [[-0.3, -0.35], [0.3, -0.35], [0.3, 0.35], [-0.3, 0.35]]);
 
     return models = {
-        lampPole: pole.geometry(), lampHead: head.geometry(), bench: bench.geometry(), waste_basket: bin.geometry(),
+        lampPole: pole.geometry(), lampHead: head.geometry(), lampGlass: glass.geometry(), bench: bench.geometry(), waste_basket: bin.geometry(),
         bicycle_parking: rack.geometry(), signals: signals.geometry(), stop, give_way: giveWay, crossing, bus_stop: busStop,
     };
 }
@@ -136,6 +141,7 @@ export function buildProps(t: GenTile): { object: LOD; collider: Trimesh | null;
     type I = { x: number; y: number; z: number; a: number; sy: number };
     const per = new Map<string, I[]>();
     const add = (k: string, i: I) => { if (!per.has(k)) per.set(k, []); per.get(k)!.push(i); };
+    const lamps: Lamp[] = [];
     const cv: number[] = [], ci: number[] = [];
     const box = (x: number, y: number, z: number, a: number, hx: number, hz: number, h: number) => {
         const cs = Math.cos(a), sn = Math.sin(a), k = cv.length / 3;
@@ -150,6 +156,9 @@ export function buildProps(t: GenTile): { object: LOD; collider: Trimesh | null;
             const h = p.h ?? 7;
             add('lampPole', { x, y, z, a, sy: h });
             add('lampHead', { x, y: y + h, z, a, sy: 1 });
+            add('lampGlass', { x, y: y + h, z, a, sy: 1 });
+            // its light comes from the head, out over the road; a taller lamp reaches further
+            lamps.push({ x: x + Math.sin(a) * 1.75, y: y + h + 0.15, z: z + Math.cos(a) * 1.75, r: 7 + h * 1.9, k: 1 });
             box(x, y, z, a, 0.1, 0.1, h);
         } else if (M[p.kind]) {
             add(p.kind, { x, y, z, a, sy: 1 });
@@ -164,9 +173,9 @@ export function buildProps(t: GenTile): { object: LOD; collider: Trimesh | null;
     const meshes: InstancedMesh[] = [];
     const m = new Matrix4(), q = new Quaternion(), pv = new Vector3(), sv = new Vector3(), up = new Vector3(0, 1, 0);
     for (const [k, list] of per) {
-        const im = new InstancedMesh(M[k], mat, list.length);
+        const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : mat, list.length);
         list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), sv.set(1, it.sy, 1))));
-        im.castShadow = im.receiveShadow = true;
+        im.castShadow = im.receiveShadow = k !== 'lampGlass';
         im.computeBoundingSphere();
         im.name = k;
         near.add(im);
@@ -177,6 +186,14 @@ export function buildProps(t: GenTile): { object: LOD; collider: Trimesh | null;
     lod.position.set(cx, 0, cz);
     lod.addLevel(near, 0);
     lod.addLevel(new Group(), PROPS_LOD_DISTANCE);
+    let halos: Points | null = null;
+    if (lamps.length) {
+        addLamps(`tile ${t.id}`, lamps);
+        // not in a level of the LOD: a lamp's glow is seen from far off
+        halos = lampHalos(lamps);
+        halos.position.set(-cx, 0, -cz);
+        lod.add(halos);
+    }
     const collider = ci.length ? { vertices: new Float32Array(cv), indices: new Uint32Array(ci) } : null;
-    return { object: lod, collider, dispose: () => meshes.forEach((im) => im.dispose()) };
+    return { object: lod, collider, dispose: () => { meshes.forEach((im) => im.dispose()); halos?.geometry.dispose(); removeLamps(`tile ${t.id}`); } };
 }

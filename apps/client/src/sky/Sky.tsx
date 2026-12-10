@@ -12,8 +12,10 @@ import { me } from '../state.ts';
 import { SHADOW_MAP } from '../config.ts';
 import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
-import { BakedLook, Light, lightAt, litShare, smooth, type LightIn } from './light.ts';
-import { figureLight, plantLight } from './materials.ts';
+import { BakedLook, lightAt, litShare, smooth, type LightIn } from './light.ts';
+import { setBeams } from './headlights.ts';
+import { updateLamps } from './lamps.ts';
+import { figureLight, light, plantLight } from './materials.ts';
 import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
 
 const SUN_DIST = 220;
@@ -28,9 +30,6 @@ function direction(p: SkyPos, out: Vector3, lowest = -90): Vector3 {
     const h = Math.max(p.elevation, lowest) * RAD, az = p.azimuth * RAD;
     return out.set(Math.cos(h) * Math.sin(az), Math.sin(h), -Math.cos(h) * Math.cos(az));
 }
-
-/** The light there is now, for whatever else wants it (lamps, windows). */
-export const light = new Light();
 
 export const Sky = component((ctx) => {
     const three = useThree();
@@ -96,6 +95,8 @@ export const Sky = component((ctx) => {
         buildingUniforms.uNight.value = l.night;
         buildingUniforms.uLitShare.value = litShare(e.hour);
         buildingUniforms.uGlassLight.value = (l.zenith.g + l.horizon.g) * 0.5 / 0.42;
+        setBeams(l.night);
+        updateLamps(me.position.x, me.position.z, l.night);
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
 
         // after the first frames, only when the sky has changed: it costs a few milliseconds

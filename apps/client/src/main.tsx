@@ -1,3 +1,4 @@
+import './sky/worldShading.ts';   // first: it changes how every material is compiled
 import './styles.css';
 import { defineApp } from 'sigx';
 import { App } from './App';
