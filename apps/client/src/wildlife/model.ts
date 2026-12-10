@@ -92,3 +92,4 @@ export function deerLeg(): BufferGeometry {
 }
 
 export const deerMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+deerMaterial.defines!.NO_WEATHER = '';

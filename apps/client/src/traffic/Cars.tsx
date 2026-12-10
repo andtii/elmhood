@@ -83,6 +83,7 @@ export const Cars = component((ctx) => {
     root.name = 'cars';
     const bodyMat = figureMaterial;
     const trimMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
+    trimMat.defines!.NO_WEATHER = '';
     const models = carModels();
     const bodies = models.map((m) => new Pool(m.body, bodyMat, root, 16, true));
     const trims = models.map((m) => new Pool(m.trim, trimMat, root, 16, false));

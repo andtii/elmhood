@@ -1,12 +1,14 @@
 // What the sky does to every lit surface in the town, whatever material it has and whoever made
-// it: the light of the street lamps. Patches three's own shader chunks once, at start, so a tile's
+// it: the light of the street lamps, snow lying on what faces up, wet ground and puddles. Patches three's own shader chunks once, at start, so a tile's
 // or another lane's material needs no changes (and no real light sources: they would cost every
 // pixel of the town, on every phone). It applies only where there is fog, that is, in the town:
 // not in the wardrobe's little scene, nor in anything drawn with `fog: false`.
 //
 // `wxLampLight` (vec3, the lamps' light at this pixel) is there for materials that set their own
-// light after lights_fragment_end (kuller/material.ts).
-import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector4 } from 'three';
+// light after lights_fragment_end (kuller/material.ts). A material can say how the weather takes to
+// it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
+// `defines: { NO_WEATHER: '' }` keeps both off (animals).
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector2, Vector4 } from 'three';
 
 /** The lamp map (lamps.ts): texels on a side, and the metres it covers. */
 export const LAMP_TEXELS = 256, LAMP_SPAN = 320;
@@ -22,17 +24,25 @@ export const lampMap = new Vector4(0, 0, 1 / LAMP_SPAN, 0);
 export const LAMP_Y0 = 100;
 
 // every material gets a copy of its shader's uniforms: these copies are the one shared object
+/** x: snow on the ground, y: how wet it is (0..1). */
+export const ground = new Vector2();
+/** A room's outline (least x, z; most x, z) and its floor and ceiling: dry inside it. */
+export const shelter = new Vector4(), shelterY = new Vector2();
+for (const v of [ground, shelterY] as const) v.clone = () => v;
+shelter.clone = () => shelter;
 lampTexture.clone = () => lampTexture;
 lampMap.clone = () => lampMap;
 
-const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap } };
+const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap }, uGround: { value: ground }, uShelter: { value: shelter }, uShelterY: { value: shelterY } };
 for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong'] as const) Object.assign(ShaderLib[lib].uniforms, uniforms);
 
 ShaderChunk.fog_pars_fragment += /* glsl */`
 #if defined( USE_FOG ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( TOON ) || defined( PHONG ) )
     #define WORLD_SHADING
     uniform sampler2D tLamps;
-    uniform vec4 uLampMap;
+    uniform vec4 uLampMap, uShelter;
+    uniform vec2 uGround, uShelterY;
+    float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
 #endif
 `;
@@ -52,6 +62,35 @@ if ( uLampMap.w > 0.001 ) {
         float k = lm.r * facing * smoothstep( -0.4, 0.6, to.y ) * smoothstep( 0.5, 0.42, max( e.x, e.y ) );
         wxLampLight = vec3( 2.6, 1.8, 0.95 ) * k * uLampMap.w;
         reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight;
+    }
+}
+#endif
+`;
+
+ShaderChunk.normal_fragment_maps += /* glsl */`
+#if defined( WORLD_SHADING ) && ! defined( TOON ) && ! defined( NO_WEATHER )
+if ( uGround.x > 0.01 || uGround.y > 0.01 ) {
+    vec3 gp = cameraPosition - vViewPosition * mat3( viewMatrix );
+    bool dry = gp.y > uShelterY.x && gp.y < uShelterY.y && all( greaterThan( gp.xz, uShelter.xy ) ) && all( lessThan( gp.xz, uShelter.zw ) );
+    if ( ! dry ) {
+        float up = inverseTransformDirection( normal, viewMatrix ).y;
+        // big soft patches, and smaller ones in them
+        vec2 q = gp.xz;
+        float n = 0.5 + 0.25 * sin( q.x * 0.43 + 1.7 * sin( q.y * 0.31 ) ) + 0.25 * sin( q.y * 0.53 + 1.9 * sin( q.x * 0.37 ) );
+        float f = 0.5 + 0.5 * sin( q.x * 2.3 + 2.0 * sin( q.y * 1.9 ) ) * sin( q.y * 2.1 + 2.0 * sin( q.x * 1.7 ) );
+        float lies = uGround.x * wxSnow;
+        float snow = smoothstep( 0.0, 0.3, lies * 1.35 - ( 0.75 * n + 0.25 * f ) ) * smoothstep( 0.3, 0.75, up + 0.12 * ( f - 0.5 ) );
+        float wet = uGround.y * ( 1.0 - snow );
+        #ifdef STANDARD
+            float lie = smoothstep( 0.6, 0.95, up );
+            float pool = wxPuddle * smoothstep( 0.985, 0.998, up ) * smoothstep( 0.62, 0.74, 0.7 * n + 0.3 * f ) * smoothstep( 0.35, 0.8, wet );
+            roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.42 ), wet * lie );
+            roughnessFactor = mix( roughnessFactor, 0.06, pool );
+            roughnessFactor = mix( roughnessFactor, 0.85, snow );
+            diffuseColor.rgb *= 1.0 - 0.45 * pool;
+        #endif
+        diffuseColor.rgb *= 1.0 - wet * ( 0.12 + 0.2 * clamp( up, 0.0, 1.0 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.74, 0.79, 0.86 ) * ( 0.94 + 0.06 * f ), snow );
     }
 }
 #endif

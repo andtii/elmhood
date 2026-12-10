@@ -46,6 +46,11 @@ const FRAG_COLOUR = /* glsl */`
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
     }
     diffuseColor.rgb *= lum * 2.0 * tone;
+    #ifdef WORLD_SHADING
+    // the streets are ploughed: snow stays along the kerb and in patches; paths are trodden
+    wxSnow = t < 0.5 ? mix(0.95, 0.42, smoothstep(0.3, 1.6, vSurf.z)) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    wxPuddle = t < 2.5 ? 1.0 : 0.0;
+    #endif
 }
 `;
 
@@ -61,7 +66,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-2';
     return m;
 }
 

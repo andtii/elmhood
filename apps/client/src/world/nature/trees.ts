@@ -12,8 +12,8 @@ import type { TreeInst } from './placement.ts';
 export const TREE_LOD_DISTANCE = 240;
 
 const mats = {
-    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1 }),
-    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4 }),
+    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true }),
+    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6 }),
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
 };

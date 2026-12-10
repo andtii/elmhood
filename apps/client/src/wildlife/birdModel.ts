@@ -60,3 +60,4 @@ export function birdWing(): BufferGeometry {
 }
 
 export const birdMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: DoubleSide });
+birdMaterial.defines!.NO_WEATHER = '';

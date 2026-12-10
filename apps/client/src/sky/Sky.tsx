@@ -14,8 +14,10 @@ import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
 import { BakedLook, lightAt, litShare, smooth, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
+import { ground, shelter, shelterY } from './worldShading.ts';
+import { knownHalls } from '../hall/Halls.tsx';
 import { updateLamps } from './lamps.ts';
-import { figureLight, light, plantLight } from './materials.ts';
+import { figureLight, light, plantLight, windSway } from './materials.ts';
 import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
 
 const SUN_DIST = 220;
@@ -29,6 +31,20 @@ const BAKE_EVERY = 3;
 function direction(p: SkyPos, out: Vector3, lowest = -90): Vector3 {
     const h = Math.max(p.elevation, lowest) * RAD, az = p.azimuth * RAD;
     return out.set(Math.cos(h) * Math.sin(az), Math.sin(h), -Math.cos(h) * Math.cos(az));
+}
+
+/** No snow or rain on the floor of the hall nearest the player. */
+function shelterHere() {
+    let best = 120;
+    shelterY.set(0, 0);
+    for (const h of knownHalls) {
+        const d = Math.hypot(h.floor[0]![0] - me.position.x, h.floor[0]![1] - me.position.z);
+        if (d >= best) continue;
+        best = d;
+        shelter.set(Infinity, Infinity, -Infinity, -Infinity);
+        for (const [x, z] of h.floor) { shelter.x = Math.min(shelter.x, x); shelter.y = Math.min(shelter.y, z); shelter.z = Math.max(shelter.z, x); shelter.w = Math.max(shelter.w, z); }
+        shelterY.set(h.floorY - 0.5, h.ceilingY + 0.3);
+    }
 }
 
 export const Sky = component((ctx) => {
@@ -46,6 +62,7 @@ export const Sky = component((ctx) => {
     const pmrem = new PMREMGenerator(gl);
     let env: WebGLRenderTarget | null = null;
     const look = new BakedLook();
+    let sway = 0;
     let bakeIn = 0, frames = 0;
 
     const fog = new Fog('#c7d5df', 180, 900);
@@ -95,6 +112,10 @@ export const Sky = component((ctx) => {
         buildingUniforms.uNight.value = l.night;
         buildingUniforms.uLitShare.value = litShare(e.hour);
         buildingUniforms.uGlassLight.value = (l.zenith.g + l.horizon.g) * 0.5 / 0.42;
+        sway = (sway + dt * (0.8 + e.wind * 0.07)) % 1000;
+        windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
+        ground.x = e.snowCover; ground.y = Math.max(e.wetness, e.rain * 0.9);
+        shelterHere();
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }

@@ -6,9 +6,9 @@
 // fake translucency when the sun is behind the leaves, and on double-sided leaf cards the
 // normal is NOT flipped for back faces, so the crown keeps its smooth spherical shading.
 import { Color, DoubleSide, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
-import { plantLight } from '../../sky/materials.ts';
+import { plantLight, windSway } from '../../sky/materials.ts';
 
-type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string };
+type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean };
 
 const AMBIENT_SKY = new Color('#b9cfe6');
 
@@ -25,6 +25,22 @@ export function vegetationMaterial(o: Opts = {}) {
         s.uniforms.uAmbient = { value: AMBIENT_SKY.clone().multiplyScalar(ambient) };
         s.uniforms.uPlantLight = plantLight;
         s.uniforms.uTrans = { value: trans };
+        if (o.sway) {
+            s.uniforms.uSway = windSway;
+            s.vertexShader = s.vertexShader
+                .replace('#include <common>', '#include <common>\nuniform vec2 uSway;')
+                .replace('#include <begin_vertex>', `#include <begin_vertex>
+                #ifdef USE_INSTANCING
+                {
+                    // each tree in its own time; the top bends most, and the leaves flutter
+                    float ph = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.17;
+                    float bend = uSway.y * smoothstep(1.5, 14.0, position.y) * (0.6 + 0.4 * sin(uSway.x * 0.37 + ph));
+                    transformed.x += bend * sin(uSway.x + ph);
+                    transformed.z += bend * 0.7 * cos(uSway.x * 0.83 + ph * 1.7);
+                    transformed += uSway.y * 0.12 * sin(uSway.x * 3.1 + position.yzx * 2.3 + ph);
+                }
+                #endif`);
+        }
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', '#include <common>\nuniform vec3 uAmbient;\nuniform vec3 uPlantLight;\nuniform float uTrans;')
             .replace('#include <normal_fragment_begin>', o.doubleSided
@@ -41,7 +57,7 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg2:${ambient}:${trans}:${!!o.doubleSided}`;
+    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}`;
     return m;
 }
 
