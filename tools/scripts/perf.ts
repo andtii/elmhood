@@ -3,7 +3,7 @@
 // of the client), garbage collection, memory, and the stalls when tiles load.
 //
 //   pnpm perf [--page phone,desktop] [--spots square,stortorget,...] [--no-build] [--off townsfolk,gardens]
-//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>]] [--hand-made] [--profile]
+//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>]] [--hand-made] [--textures] [--profile]
 //
 // The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
 // (--gpu draws them, with the machine's own graphics card, and times it), and times are the main
@@ -189,6 +189,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
                 const shots = opt('--shots');
                 if (shots && GPU) await page.screenshot({ path: join(shots, `${kind}-${name}-${k}.jpg`), type: 'jpeg', quality: 70, scale: 'css' });
             }
+            if (argv.includes('--textures')) for (const [k, mb, n] of (await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { textures(): [string, number, number][] } } }).__elmhood.perf().textures())).slice(0, 25)) console.log(`    ${n1(mb).padStart(8)} MB ${String(n).padStart(4)} ${k}`);
             if (argv.includes('--hand-made')) for (const [k, v] of (await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { handMade(): [string, number][] } } }).__elmhood.perf().handMade())).slice(0, 40)) console.log(`    ${n0(v).padStart(8)} ${k}`);
             if (argv.includes('--hand-made')) console.log(await page.evaluate(() => (window as any).__elmhood.perf().wide()));
             if (GPU) await gpuCosts(page, drawn);
