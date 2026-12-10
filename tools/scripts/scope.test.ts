@@ -61,6 +61,13 @@ test('core lane: gen files only together with a pipeline change', () => {
   assert.deepEqual(checkScope('core/pipeline', [...gen, 'tools/pipeline/src/build-tile.ts']).violations, []);
 });
 
+test('core places lane: refreshes town/places.gen.json on its own, no other gen file', () => {
+  assert.deepEqual(checkScope('core/places-refresh', ['town/places.gen.json']).violations, []);
+  assert.deepEqual(checkScope('core/places', ['town/places.gen.json']).violations, []);
+  assert.deepEqual(checkScope('core/places-refresh', ['town/roads.gen.json']).violations, ['town/roads.gen.json']);
+  assert.deepEqual(checkScope('core/client', ['town/places.gen.json']).violations, ['town/places.gen.json']);
+});
+
 test('vehicle lane', () => {
   const r = checkScope('vehicle/volvo-240', ['assets/vehicles/volvo-240/model.glb', 'assets/vehicles/saab/model.glb', 'apps/client/x.ts']);
   assert.equal(r.lane, 'vehicle:volvo-240');
