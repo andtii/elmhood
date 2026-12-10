@@ -10,6 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { STREET } from '../../packages/protocol/src/street.ts';
+import type { TownPlace } from '../../packages/protocol/src/places.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
@@ -48,10 +49,13 @@ const BARE: Record<string, number> = { living_street: 1.05, service: 1.4, reside
 const OPEN = new Set(['roof', 'carport']);
 const HOMES = new Set(['apartments', 'house', 'detached', 'terrace', 'residential', 'semidetached_house', 'bungalow']);
 const WORK: Record<string, number> = { office: 1, civic: 1, industrial: 0.5, commercial: 0.7, retail: 0.5, supermarket: 0.5, 'retail;yes': 0.5, school: 0.4, kindergarten: 0.4, college: 0.5, hotel: 0.5, warehouse: 0.15, train_station: 0.3, public: 0.6, fire_station: 0.5 };
-const FOODS = /pizz|restaurang|c[eè]dre|saikok|mcdonald|sibylla|caf[eé]|konditori|grill|sushi/i;
+/** What the town's places (town/places.gen.json) are for, and how many they draw. */
+const VISITS: Partial<Record<TownPlace['kind'], [PlaceKind, number]>> = {
+    grocery: ['shop', 14], shop: ['shop', 5], pharmacy: ['shop', 6], bank: ['shop', 3], hair: ['shop', 2], health: ['shop', 2], library: ['shop', 6], culture: ['shop', 2], museum: ['shop', 2], service: ['shop', 1], public: ['shop', 1],
+    cafe: ['food', 6], restaurant: ['food', 5], fastfood: ['food', 5], sport: ['sport', 4], school: ['school', 5], preschool: ['preschool', 3],
+};
 /** The middle of the town's centre, between the square and Köpmangatan: its shops draw twice as many. */
 const CENTRE: XZ = [200, -200];
-const SHOP_PROPS: Record<string, PlaceKind> = { library: 'library', bank: 'shop', pharmacy: 'shop', post_office: 'shop', fast_food: 'food', community_centre: 'library', clinic: 'shop', dentist: 'shop', school: 'school', kindergarten: 'school' };
 
 // ---------------------------------------------------------------- geometry
 
@@ -147,7 +151,7 @@ export function ringDist(a: XZ, b: XZ, ring: XZ[]): number {
 type V = { p: XZ; lift: number; y: number | null };
 type E = { a: number; b: number; k: number; extra: number; x: boolean; door?: boolean };
 
-export function buildWalkNet(roads: Roads, tiles: NetTile[]): NetJson {
+export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[]): NetJson {
     // --- what stands in the way
     const walls = new Cells<Ring>(), water = new Cells<Ring>(), fences = new Cells<Seg>(), rails = new Cells<Seg>(), posts = new Cells<XZ>(), town = new Cells<XZ>();
     const builtUp = new Cells<Ring>(), platforms = new Cells<Ring>(), drive = new Cells<Seg & { w: number; e: RoadsEdge }>();
@@ -377,9 +381,6 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[]): NetJson {
             const floor = b.area * Math.max(1, b.levels);
             const kinds: [PlaceKind, number][] = [];
             if (HOMES.has(b.kind) || (b.kind === 'yes' && !b.name && b.area > 70 && b.area < 500 && inside(builtUp, b.footprint[0]))) kinds.push(['home', b.kind === 'apartments' || b.kind === 'residential' ? Math.max(2, Math.round(floor / 60)) : 2]);
-            if (b.kind === 'retail' || b.kind === 'supermarket' || b.kind === 'retail;yes') kinds.push([FOODS.test(b.name ?? '') ? 'food' : 'shop', Math.max(2, Math.min(20, Math.round(Math.sqrt(floor) / 3)))]);
-            else if (b.kind === 'school' || b.kind === 'kindergarten') kinds.push(['school', Math.max(1, Math.round(floor / 60))]);
-            else if (b.name && FOODS.test(b.name)) kinds.push(['food', 4]);
             const work = WORK[b.kind] ?? (b.name && b.kind === 'yes' ? 0.6 : 0);
             if (work > 0) kinds.push(['work', Math.max(1, Math.min(120, Math.round((floor * work) / 40)))]);
             if (!kinds.length) continue;
@@ -387,14 +388,22 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[]): NetJson {
             if (v >= 0) for (const [k, w] of kinds) places.push({ id: b.id, k, v, w, ...(b.name ? { n: b.name } : {}) });
         }
         for (const p of t.props) {
-            const k = p.kind === 'bench' ? 'bench' : SHOP_PROPS[p.kind];
-            if (!k || done.has(p.id)) continue;
+            if (p.kind !== 'bench' || done.has(p.id)) continue;
             done.add(p.id);
-            // marked inside its building: the building's door
-            const b = k === 'bench' ? undefined : t.buildings.find((x) => inRing(p.p, x.footprint));
-            const v = (b ? wallDoor(b) : doorAt(p.p, ''))?.join() ?? -1;
-            if (v >= 0) places.push({ id: p.id, k, v, w: k === 'bench' ? 1 : 6 });
+            const v = doorAt(p.p, '')?.join() ?? -1;
+            if (v >= 0) places.push({ id: p.id, k: 'bench', v, w: 1 });
         }
+    }
+    // the town's shops, cafés, schools and so on, by their own doors
+    const buildings = new Map(tiles.flatMap((t) => t.buildings.map((b) => [b.id, b] as const)));
+    for (const p of town_) {
+        const what = VISITS[p.kind];
+        if (!what || p.level || p.hours === 'off') continue;
+        const b = p.b ? buildings.get(p.b) : undefined;
+        // at its own door; where there is no way to that, at another wall of its building
+        const at = p.door ? doorAt([p.door.x + p.door.nx * 0.45, p.door.z + p.door.nz * 0.45], p.b ?? '') : null;
+        const v = (at ?? (b ? wallDoor(b) : doorAt([p.x, p.z], '')))?.join() ?? -1;
+        if (v >= 0) places.push({ id: p.id, k: what[0], v, w: what[1], n: p.name, hours: p.hours });
     }
     // lines are cut where doors join them
     const out: E[] = [...doors];
@@ -433,7 +442,7 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[]): NetJson {
         pa = a;
     }
     // a home is only its door
-    for (const p of places) if ((p.k === 'shop' || p.k === 'food' || p.k === 'library') && dist(verts[p.v].p, CENTRE) < 400) p.w *= 2;
+    for (const p of places) if ((p.k === 'shop' || p.k === 'food') && dist(verts[p.v].p, CENTRE) < 400) p.w *= 2;
     for (const p of places) net.places.push({ ...p, id: p.k === 'home' ? '' : p.id, v: num(p.v) });
     return net;
 }
@@ -477,19 +486,20 @@ function largest(edges: E[], n: number): E[] {
 }
 
 /** The whole town's generated data, read from a checkout. */
-export function readTown(root: string): { roads: Roads; tiles: NetTile[] } {
+export function readTown(root: string): { roads: Roads; tiles: NetTile[]; places: TownPlace[] } {
     const roads = JSON.parse(readFileSync(join(root, 'town/roads.gen.json'), 'utf8')) as Roads;
     const tiles: NetTile[] = [];
     for (const id of readdirSync(join(root, 'town/tiles')).sort()) {
         const f = join(root, 'town/tiles', id, 'tile.gen.json');
         if (existsSync(f)) tiles.push(JSON.parse(readFileSync(f, 'utf8')) as NetTile);
     }
-    return { roads, tiles };
+    const { places } = JSON.parse(readFileSync(join(root, 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] };
+    return { roads, tiles, places };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-    const t0 = Date.now(), { roads, tiles } = readTown(resolve(import.meta.dirname, '..', '..'));
-    const net = buildWalkNet(roads, tiles), kinds: Record<string, number> = {};
+    const t0 = Date.now(), { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
+    const net = buildWalkNet(roads, tiles, places), kinds: Record<string, number> = {};
     for (const p of net.places) kinds[p.k] = (kinds[p.k] ?? 0) + 1;
     console.log(`${net.lift.length} vertices, ${net.e.length / 3} edges, ${JSON.stringify(net).length} bytes, ${Date.now() - t0} ms`, kinds);
 }

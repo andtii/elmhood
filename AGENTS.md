@@ -581,11 +581,13 @@ Design and stages: `docs/design/townsfolk.md`.
 | The walking network: pavements, footways, corners, crossings, doors, built from `town/` into a lazy chunk (`virtual:walknet`); never committed | `tools/scripts/walknet.ts` (tested; run it to see what it finds), `walkNet()` in `apps/client/vite.config.ts` |
 | The network in the client and the route search (pure, tested) | `apps/client/src/townsfolk/net.ts` |
 | Who lives here and which walks they take on a day (pure, tested) | `apps/client/src/townsfolk/plan.ts`, `clock.ts` |
+| What somebody has along: a dog, a pram, a small child | `apps/client/src/townsfolk/company.ts` |
 | One walk along its route, waiting for cars (pure, tested) | `apps/client/src/townsfolk/walk.ts` |
 | Who is near the player now; drawing them | `apps/client/src/townsfolk/town.ts`, `Townsfolk.tsx`, `pawns.ts`, `looks.ts` |
 
 - Like the commuters, townsfolk are not network entities: 6 000 residents, their homes, errands and looks come from seeds, and their places from the server clock. Keep it that way: no `Math.random` in anything that decides where somebody is.
 - Their hour is the town's (`?time=`, `?date=`: section 24). Under `?time=` they live through the 20 minutes from that hour, over and over. `?townsfolk=off` hides them.
+- Homes, work places and benches come from the tiles; shops, cafés, schools and sports grounds from `town/places.gen.json` (section 25), with their doors and opening hours: people go there only while it is open.
 - Cars don't see townsfolk: townsfolk wait at the kerb (each client by its own cars, which are the same for all) and catch up after.
 - The browser check turns them off for every step but `folk`, so nobody walks into a run.
 - No celebrations: ordinary days only.

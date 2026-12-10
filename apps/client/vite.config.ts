@@ -187,9 +187,9 @@ function walkNet(): Plugin {
         load(s) {
             if (s !== '\0' + id) return;
             if (!code) {
-                const { roads, tiles } = readTown(root);
+                const { roads, tiles, places } = readTown(root);
                 // JSON.parse of a string is read much quicker than the same object as code
-                code = `export default JSON.parse(${JSON.stringify(JSON.stringify(buildWalkNet(roads, tiles)))});`;
+                code = `export default JSON.parse(${JSON.stringify(JSON.stringify(buildWalkNet(roads, tiles, places)))});`;
             }
             return code;
         },

@@ -1,6 +1,6 @@
 # Townsfolk in Elmhood
 
-Lane `core:townsfolk`. Status: stage 1.
+Lane `core:townsfolk`. Status: stage 2.
 
 People who live in Älmhult walk about the town: to work, to lunch, to the shops, to school and
 home again. Every player sees the same person at the same place. No celebrations of any kind:
@@ -57,8 +57,11 @@ the day, as a list of walks:
 |---|---|
 | Worker | to work 06:30–09:00, half of them out to lunch 11:30–13:00, home 15:30–18:00, some by the shops |
 | At home | one to three errands 09:30–18:30: shops, a café, the library, a bench |
-| School child (stage 2) | to school 07:30–08:20, home 13:30–15:30 |
-| Dog walker, jogger (stage 2) | a loop from home, mornings and evenings |
+| School child | to the nearest school in time for eight, home 13:30–15:30; some out to a friend's |
+| With a small child | the child by the hand to preschool before work and home again after, or out with the pram |
+| Dog owner, jogger | a round from home and back, mornings and evenings |
+
+Shops and cafés draw people only while they are open (their own hours, `town/places.gen.json`).
 
 At weekends nobody goes to work or school and errands are later and fewer. After 19:00 few are out,
 and at night almost none. A person only walks to places within about 1.2 km: the others drive.
@@ -95,7 +98,7 @@ back to the same place:
 ## Stages
 
 1. (done) The network, residents, workers and errands, waiting for cars, drawing.
-2. Dog walkers, joggers, prams, cyclists, school children.
+2. (done) Dog walkers, joggers, prams, school children. Cyclists: next.
 3. Places: opening hours and doors from `core:places`; in and out of open shops.
 4. Reactions: glances, waving back, the billboard, a few people by the venue of a listed event.
 5. Weather and season: fewer people and umbrellas in rain, warm clothes in winter, hurrying in snow.

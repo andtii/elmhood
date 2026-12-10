@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 import { buildWalkNet, inRing, readTown, type NetTile } from './walknet.ts';
 import { prepNet, Router } from '../../apps/client/src/townsfolk/net.ts';
 
-const { roads, tiles } = readTown(resolve(import.meta.dirname, '..', '..'));
-const json = buildWalkNet(roads, tiles);
+const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
+const json = buildWalkNet(roads, tiles, places);
 const net = prepNet(json);
 
 test('nobody is led into a building', () => {
@@ -36,7 +36,7 @@ test('nobody is led into a building', () => {
 
 test('the town has homes, work, shops, food and schools, and one can walk between all of them', () => {
     const of = (k: string) => net.places.filter((p) => p.k === k);
-    for (const [k, n] of [['home', 1500], ['work', 100], ['shop', 30], ['food', 3], ['school', 15]] as const) assert.ok(of(k).length >= n, `${of(k).length} of ${k}`);
+    for (const [k, n] of [['home', 1500], ['work', 100], ['shop', 60], ['food', 15], ['school', 4], ['preschool', 6]] as const) assert.ok(of(k).length >= n, `${of(k).length} of ${k}`);
     // every place hangs together with the first one
     const seen = new Uint8Array(net.n), stack = [net.places[0].v];
     seen[stack[0]] = 1;
@@ -50,7 +50,7 @@ test('the town has homes, work, shops, food and schools, and one can walk betwee
 });
 
 test('it is the same every time, and not too big to load on a phone', () => {
-    const again = JSON.stringify(buildWalkNet(roads, tiles));
+    const again = JSON.stringify(buildWalkNet(roads, tiles, places));
     assert.equal(JSON.stringify(json), again);
     assert.ok(again.length < 1_200_000, `${again.length} bytes`);
 });

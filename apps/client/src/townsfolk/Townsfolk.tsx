@@ -14,7 +14,8 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { HEIGHT, RADIUS } from '../physics/playerBody.ts';
-import { LOOKS, lookOf } from './looks.ts';
+import { makeCompany, type Company } from './company.ts';
+import { childLook, lookOf } from './looks.ts';
 import { Pawns } from './pawns.ts';
 import { loadTown, state, townMoment } from './state.ts';
 import type { Walker } from './town.ts';
@@ -32,7 +33,9 @@ const ASIDE = 0.4, AHEAD = 2.4;
 const PATIENCE = 90_000;
 
 /** Somebody near enough to draw this frame. */
-type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; speed: number; figure: Avatar | null; look: number; used: number };
+type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; speed: number; figure: Figure | null; used: number };
+/** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
+type Figure = { kind: string; a: Avatar; with: Company | null };
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -42,7 +45,7 @@ export const Townsfolk = component((ctx) => {
     const pawns = new Pawns(root, 200);
     const seen = new Map<string, Seen>();
     const list: Seen[] = [];
-    const spare: { look: number; a: Avatar }[] = [];
+    const spare: Figure[] = [];
     const cars: Car[] = [];
     let nCars = 0, carsAt = -1;
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
@@ -69,16 +72,24 @@ export const Townsfolk = component((ctx) => {
 
     function dropFigure(e: Seen) {
         if (!e.figure) return;
-        root.remove(e.figure.group);
-        spare.push({ look: e.look, a: e.figure });
+        root.remove(e.figure.a.group);
+        spare.push(e.figure);
         e.figure = null;
-        if (spare.length > SPARE) spare.shift()!.a.dispose();
+        if (spare.length > SPARE) discard(spare.shift()!);
     }
+    function discard(f: Figure) { f.with?.dispose(); f.a.dispose(); }
     function takeFigure(e: Seen): boolean {
-        const i = spare.findIndex((s) => s.look === e.look);
-        const a = i >= 0 ? spare.splice(i, 1)[0].a : makeKullerAvatar(lookOf(e.look), undefined, (e.k.w.p.id % 97) / 97);
-        e.figure = a;
-        root.add(a.group);
+        const { p, along } = e.k.w, child = p.role === 'child';
+        // whoever has company brings their own
+        const kind = `${child ? 'child' : 'grown'} ${p.look}${along ? ` ${along} ${p.id}` : ''}`;
+        const i = spare.findIndex((s) => s.kind === kind);
+        if (i >= 0) e.figure = spare.splice(i, 1)[0];
+        else {
+            const a = makeKullerAvatar(child ? childLook(p.look) : lookOf(p.look), undefined, (p.id % 97) / 97, child);
+            e.figure = { kind, a, with: along ? makeCompany(along, p.id) : null };
+            if (e.figure.with) a.group.add(e.figure.with.group);
+        }
+        root.add(e.figure.a.group);
         return i < 0;
     }
 
@@ -138,9 +149,9 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, look: k.w.p.look % LOOKS, used: 0 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
-            e.speed = held ? 0 : k.w.p.speed * (k.lag > 0 ? 1.35 : 1);
+            e.speed = held ? 0 : k.w.speed * (k.lag > 0 ? 1.35 : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
             const want = held ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
@@ -161,16 +172,17 @@ export const Townsfolk = component((ctx) => {
             // in and out of doors
             const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR));
             if (e.figure) {
-                const g = e.figure.group;
+                const g = e.figure.a.group, anim = e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.y = e.k.yaw;
                 g.scale.setScalar(size);
-                if (e.d < DETAIL) e.figure.update(dt, e.speed, e.speed > 0 ? 'walk' : 'idle', 0);
-                else if ((frame + i) % 2 === 0) e.figure.update(dt * 2, e.speed, e.speed > 0 ? 'walk' : 'idle', 0);
+                const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
+                if (step) { e.figure.a.update(step, e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
             } else {
                 const bob = e.speed > 0 ? 0.03 * Math.abs(Math.sin(e.s * 4)) : 0;
-                m.makeRotationY(e.k.yaw).scale(scale.set(size, size, size)).setPosition(e.x, e.y + bob, e.z);
-                pawns.push(m, e.look);
+                const tall = e.k.w.p.role === 'child' ? size * 0.7 : size;
+                m.makeRotationY(e.k.yaw).scale(scale.set(tall, tall, tall)).setPosition(e.x, e.y + bob, e.z);
+                pawns.push(m, e.k.w.p.look);
             }
             if (e.d < FEED_RANGE && size > 0.9) feedPush(solid, e.k.w.id, e.x, e.y, e.z, RADIUS, HEIGHT);
         }
@@ -181,8 +193,8 @@ export const Townsfolk = component((ctx) => {
     ctx.onUnmounted(() => {
         state.drawn = null;
         solid.n = 0;
-        for (const e of seen.values()) e.figure?.dispose();
-        for (const s of spare) s.a.dispose();
+        for (const e of seen.values()) if (e.figure) discard(e.figure);
+        for (const s of spare) discard(s);
         seen.clear();
         pawns.dispose();
     });

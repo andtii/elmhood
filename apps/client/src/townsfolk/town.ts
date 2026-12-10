@@ -29,6 +29,9 @@ export class Town {
     private plan: { day: number; walks: Walk[]; next: number; of: (p: Person) => Walk[] } | null = null;
     private readonly person: (id: number) => Person | null;
     private looking: Walk | null = null;
+    /** the vertices that walk goes by, and the route so far */
+    private stops: number[] = [];
+    private found: number[] = [];
     /** walks near the player that still need a route, nearest start first */
     private todo: Walk[] = [];
     /** walks that have no route, or have ended: not asked again */
@@ -60,15 +63,15 @@ export class Town {
             if (this.walkers.has(w.id) || this.over.has(w.id)) continue;
             if (w === this.looking) continue;
             const ax = net.x[w.from], az = net.z[w.from], bx = net.x[w.to], bz = net.z[w.to];
-            const d = Math.hypot(bx - ax, bz - az);
+            const d = w.span;
             // a route at most 3 times the crow's way; done by now at the latest
-            if (((t - w.start) / 1000) * w.p.speed > d * 3 + 150) continue;
+            if (((t - w.start) / 1000) * w.speed > d * 3 + 150) continue;
             // within the ellipse a detour of half the way again could reach
             if (Math.hypot(ax - x, az - z) + Math.hypot(bx - x, bz - z) - 2 * view > d * 1.5 + 60) continue;
             // where they are by now, if they walk straight and somewhat slowly
-            const f = Math.min(1, (((t - w.start) / 1000) * w.p.speed) / (d * 1.4 + 1));
+            const f = Math.min(1, (((t - w.start) / 1000) * w.speed) / (d * 1.4 + 1));
             w.near = Math.hypot(ax + (bx - ax) * f - x, az + (bz - az) * f - z);
-            if (w.near > view + d * 0.4 + 60) continue;
+            if (!w.via && w.near > view + d * 0.4 + 60) continue;
             this.todo.push(w);
         }
         this.todo.sort((a, b) => b.near! - a.near!);
@@ -81,12 +84,21 @@ export class Town {
         if (!this.looking) {
             this.looking = this.todo.pop() ?? null;
             if (!this.looking) return false;
-            this.router.begin(this.looking.from, this.looking.to);
+            const w = this.looking;
+            this.stops = [...(w.via ?? []), w.to];
+            this.found = [w.from];
+            this.router.begin(w.from, this.stops[0]);
         }
-        const w = this.looking, route = this.router.go(LOOK);
-        if (route === false) return true;
+        const w = this.looking, leg = this.router.go(LOOK);
+        if (leg === false) return true;
+        if (leg) {
+            for (let i = 1; i < leg.length; i++) this.found.push(leg[i]);
+            const here = this.stops.shift()!;
+            if (this.stops.length) { this.router.begin(here, this.stops[0]); return true; }
+        }
         this.looking = null;
-        if (!route || route.length < 2) { this.over.add(w.id); return true; }
+        const route = this.found;
+        if (!leg || route.length < 2) { this.over.add(w.id); return true; }
         const k: Walker = { w, path: layPath(this.net, this.router, route, w.p.lane), lag: 0, side: 0, yaw: NaN };
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
         else this.walkers.set(w.id, k);
@@ -111,7 +123,7 @@ export class Town {
 
     /** How far along (m) walker k is at moment t. */
     along(k: Walker, t: number): number {
-        return ((t - k.w.start - k.lag) / 1000) * k.w.p.speed;
+        return ((t - k.w.start - k.lag) / 1000) * k.w.speed;
     }
 
     /** Index of the first walk starting at or after t. */
