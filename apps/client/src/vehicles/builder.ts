@@ -7,14 +7,14 @@ import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from '
 import type { V3 } from '@elmhood/town-kit';
 
 /** What a surface is (material.ts). */
-export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7, PLATE = 8, SIGN = 9;
-/** How a part moves: with the body, rolling, rolling and steering, steering only, or fixed to the axle. */
-export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4;
+export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7, PLATE = 8, SIGN = 9, INSIDE = 10;
+/** How a part moves: with the body, rolling, rolling and steering, steering only, fixed to the axle, or a door's leaf. */
+export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4, SLIDES = 5;
 
 export type Surface = { c: Color; kind: number; rough: number; metal: number };
 export const surface = (c: string, rough = 0.6, metal = 0, kind = PLAIN): Surface => ({ c: new Color(c), kind, rough, metal });
 
-/** Where a part turns: the wheel's middle (x, height = radius, z), and how. */
+/** Where a part turns: the wheel's middle (x, height = radius, z), and how; a door's leaf: how far along it slides (x). */
 type Part = { x: number; y: number; z: number; how: number };
 const STILL: Part = { x: 0, y: 0, z: 0, how: BODY };
 type Tri = { p: [V3, V3, V3]; s: Surface; part: Part; uv?: [V2, V2, V2] };
@@ -41,6 +41,19 @@ export class VehicleBuilder {
         this.lists[this.into].push({ p: flip ? [a, c, b] : [a, b, c], s, part: this.part, uv: uv && flip ? [uv[0], uv[2], uv[1]] : uv });
     }
     quad(a: V3, b: V3, c: V3, d: V3, s: Surface, out: V3) { this.tri(a, b, c, s, out); this.tri(a, c, d, s, out); }
+
+    /** What `draw` draws is a door's leaf, which opens by coming out of the side and sliding `far` metres along it. */
+    slides(far: number, draw: () => void) {
+        this.part = { x: far, y: 0, z: 0, how: SLIDES };
+        draw();
+        this.part = STILL;
+    }
+    /** What `draw` draws are the panes of a bus: between the heights [0] and [1], the seats' backs up to [2]. */
+    paned([lo, hi, seat]: [number, number, number], draw: () => void) {
+        this.part = { x: lo, y: hi, z: seat, how: BODY };
+        draw();
+        this.part = STILL;
+    }
 
     /** A quad with a picture on it (a number plate, a sign): corners from the bottom left, as seen from in front of it. */
     sheet([a, b, c, d]: [V3, V3, V3, V3], s: Surface, out: V3) {

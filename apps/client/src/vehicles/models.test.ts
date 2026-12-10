@@ -9,7 +9,7 @@ describe('vehicles', () => {
         expect(cars.length).toBe(MODELS * 2);
         for (const geo of [...cars.map((m) => m.geo), ...Object.values(busModels()).map((m) => m.body)]) {
             const [, near] = geo.userData.near as number[], [, far] = geo.userData.far as number[];
-            expect(near! / 3).toBeLessThan(4000);
+            expect(near! / 3).toBeLessThan(4400);
             expect(far! / 3).toBeLessThan(400);
             expect([...geo.getAttribute('position').array].every(Number.isFinite)).toBe(true);
             geo.computeBoundingBox();

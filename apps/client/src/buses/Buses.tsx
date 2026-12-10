@@ -2,20 +2,20 @@
 // plan.ts and store.ts). Every client computes the same bus at the same place from the timetable,
 // the live delays and the shared server clock; nothing is streamed per frame.
 //
-// A handful of buses are on the road at once, so each visible bus has a small group of its own: the
-// door openings (shown while it stands at a stop) and two destination signs with a canvas texture of its own ("1 Handelsområdet"),
+// A handful of buses are on the road at once, so each visible bus has a small group of its own: its
+// destination signs with a canvas texture of its own ("1 Handelsområdet"),
 // on its body, which moves on its springs (vehicles/ride.ts). The buses themselves are drawn
 // together (vehicles/fleet.ts).
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { environment } from '../sky/environment.ts';
 import { beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
-import { figureMaterial } from '../kuller/material.ts';
+import { hashString } from '@elmhood/town-kit';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
@@ -36,8 +36,6 @@ const DOOR = 1.8;
 const GAP = 2;
 /** Buses drive this far right of the shape (the road's centre line), m. */
 const KEEP_RIGHT = 1.7;
-
-const plane = new PlaneGeometry(1, 1);
 
 let baysFor: Prepared | null = null, bayList: (Bay | undefined)[] = [];
 const baysOf = (p: Prepared) => { if (baysFor !== p) { baysFor = p; bayList = bayIndex(p); } return bayList; };
@@ -79,7 +77,9 @@ class BusView {
     readonly ride = newRide();
     private kneel = 0;
     private springs: Springs;
-    doors: Mesh;
+    /** are its doors open (the sounds they make), and how far, 0..1 */
+    doors = { visible: false };
+    open = 0;
     private beam: Mesh;
     private tex: CanvasTexture;
     private mat: MeshBasicMaterial;
@@ -87,23 +87,14 @@ class BusView {
     shown = 0;               // display delay (s), eased towards the live one
     seen = 0;                // frame stamp
 
-    constructor(public model: BusModel, line: string, head: string) {
+    constructor(public model: BusModel, line: string, head: string, /** who sits in it */ readonly seed: number) {
         this.springs = { ...BUS, base: model.axles[1] - model.axles[0], r: model.wheelR };
-        this.doors = new Mesh(model.doors, figureMaterial);
-        this.doors.visible = false;
-        this.tex = signTexture(line, head, model.signFront.w, model.signFront.h);
+        this.tex = signTexture(line, head, model.sign.w, model.sign.h);
         this.mat = new MeshBasicMaterial({ map: this.tex, toneMapped: false });
-        const front = new Mesh(plane, this.mat);
-        front.scale.set(model.signFront.w, model.signFront.h, 1);
-        front.position.set(0, model.signFront.y, model.signFront.z);
-        front.rotation.y = Math.PI;           // faces -z (forward)
-        const sideSign = new Mesh(plane, this.mat);
-        sideSign.scale.set(model.signSide.w, model.signSide.h, 1);
-        sideSign.position.set(model.width / 2 + 0.02, model.signSide.y, model.signSide.z);
-        sideSign.rotation.y = Math.PI / 2;    // faces +x (the door side)
+        const signs = new Mesh(model.signs, this.mat);
         this.beam = new Mesh(model.beam, beamMaterial());
         this.beam.visible = false;
-        this.sprung.add(this.doors, front, sideSign);
+        this.sprung.add(signs);
         this.group.add(this.sprung, this.beam);
     }
 
@@ -114,6 +105,8 @@ class BusView {
         const g = this.group, r = this.ride;
         const dt = Math.max(0, Math.min(0.1, (t - r.t) / 1000));
         this.kneel += ((stands ? KNEEL : 0) - this.kneel) * (1 - Math.exp(-2.5 * dt));
+        this.doors.visible = stands;
+        this.open = Math.max(0, Math.min(1, this.open + (stands ? dt : -dt) / 1.6));
         g.rotation.set(slope, yaw, 0, 'YXZ');
         g.updateMatrix();
         ride(r, this.springs, t, g.position.x, g.position.z, yaw, v, g.position.y, slope, -this.kneel);
@@ -203,7 +196,7 @@ export const Buses = component((ctx) => {
                 let k = 0;
                 const sc0 = schedOf(p, run.trip);
                 while (k < sc0.s.length - 1 && sc0.s[k] < pose.s - 1) k++;
-                v = new BusView(m, route.short, headAt(p, trip, k));
+                v = new BusView(m, route.short, headAt(p, trip, k), hashString(run.key) % 1000 / 1000);
                 v.shown = target;
                 views.set(run.key, v);
                 root.add(v.group);
@@ -219,8 +212,7 @@ export const Buses = component((ctx) => {
             v.night(light.night > 0.05);
             const r = v.ride, brakes = pose.standing || pose.v < v.was - 0.004;
             v.was = pose.v;
-            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0), 0, r.up, r.pitch, r.roll, 0);
-            v.doors.visible = pose.standing && pose.stop >= 0;
+            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
         }
         fleet.flush();
         for (const [k, v] of views) {
