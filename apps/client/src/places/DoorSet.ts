@@ -30,6 +30,9 @@ export type Doorway = {
 const FAR = 30;
 const MAX = 8, LOOK = 0.15;              // doors open at once; seconds between looks for people
 
+/** The feeds that are people (the others are animals). */
+const PEOPLE = ['townsfolk', 'commuters'];
+
 const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
 
 /** Is anyone at this door? */
@@ -43,7 +46,10 @@ function someone(d: Doorway): boolean {
         poseAt(r, performance.now(), pose);
         if (at(pose.x, pose.y, pose.z)) return true;
     }
-    for (const f of feeds.values()) for (let i = 0; i < f.n; i++) { const p = f.items[i]; if (at(p.x, p.y, p.z)) return true; }
+    for (const name of PEOPLE) {
+        const f = feeds.get(name);
+        if (f) for (let i = 0; i < f.n; i++) { const p = f.items[i]; if (at(p.x, p.y, p.z)) return true; }
+    }
     return false;
 }
 

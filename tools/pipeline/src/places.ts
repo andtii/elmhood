@@ -2,7 +2,7 @@
 // its door is. Pure; build-places.ts reads the files and writes town/places.gen.json.
 import { hoursFor, tileId, tileOfWorld, type PlaceKind, type TownPlace } from '@elmhood/protocol';
 import { centroid, pointInRing, signedArea, type Tags, type XZ } from './osm.ts';
-import { PLACE_SKIP } from './places-fixes.ts';
+import { OUTDOORS, PLACE_SKIP } from './places-fixes.ts';
 
 /** An OSM object: where it is, and its outline when it is an area. */
 export type PlaceSource = { id: string; tags: Tags; p: XZ; ring?: XZ[] };
@@ -183,7 +183,7 @@ export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], 
   for (const s of sources) {
     const k = placeKind(s.tags);
     if (!k || PLACE_SKIP[s.id] || !inArea(s.p)) continue;
-    const t = s.tags, b = buildingOf(s, buildings);
+    const t = s.tags, b = OUTDOORS[s.id] ? undefined : buildingOf(s, buildings);
     const tile = b?.tile ?? (() => { const c = tileOfWorld(s.p[0], s.p[1]); return tileId(c.tx, c.ty); })();
     const place: TownPlace = { id: s.id, name: t.name, ...k, x: s.p[0], z: s.p[1], tile, hours: '' };
     if (b) {
