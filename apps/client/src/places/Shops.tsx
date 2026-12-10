@@ -13,7 +13,7 @@ import {
     MeshStandardMaterial, Raycaster, Vector3, type Intersection,
 } from 'three';
 import { isOpen } from '@elmhood/protocol';
-import { MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
+import { handDoors, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { detailLoaders, tileData } from '../world/tileIndex.ts';
@@ -21,6 +21,8 @@ import { environment } from '../sky/environment.ts';
 import { loadPlaces, placeTime, PLACES_OFF } from './store.ts';
 import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
+import { doorFor } from './doors.ts';
+import { DoorSet, type Doorway } from './DoorSet.ts';
 
 const FAR = 85, MAX = NAMES;             // metres, shops
 const EVERY = 0.5;                       // seconds between looks
@@ -36,13 +38,15 @@ const ROOM = new Set(['cafe', 'restaurant', 'fastfood', 'hair', 'bank', 'office'
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
+const frameOf = (p: Front) => FRAME[(hash(p.id) >>> 8) % FRAME.length];
+
 /** Where a front is: the wall at its door, the ground there, its drawn shop front (generated
  *  buildings). `sure`: the wall is found (a hand-made one loads later than its tile); `seen`: how
  *  many of the tile's hand-made buildings had loaded when we last looked for it. */
 type Spot = { x: number; y: number; z: number; shop: ShopSize | null; sure: boolean; seen: number };
 
 /** For checks (probe.ts): the fronts drawn. */
-export const shopProbe: { near: { id: string; name: string; open: boolean }[] } = { near: [] };
+export const shopProbe: { near: { id: string; name: string; open: boolean }[]; door: (id: string) => number } = { near: [], door: () => 0 };
 
 function poolTexture(): CanvasTexture {
     const c = document.createElement('canvas');
@@ -92,6 +96,10 @@ export const Shops = component((ctx) => {
     const poolGeo = quads(MAX), poolTex = poolTexture();
     const poolMat = new MeshBasicMaterial({ map: poolTex, vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     add(poolGeo, poolMat, 'shop-light').renderOrder = 2;
+
+    const doorSet = new DoorSet(root, atlas.texture), doorways: Doorway[] = [];
+    let doorsNew = false, doorsKnown = 0;
+    shopProbe.door = (id) => doorSet.openOf(id);
 
     let fronts: Front[] = [];
     loadPlaces().then((list) => { fronts = frontsOf(list); });
@@ -151,7 +159,7 @@ export const Shops = component((ctx) => {
             const h = hash(p.id), { hw, top } = s.shop;
             atlas.name(n++, p.name, BOARD[h % BOARD.length], hw * 4);
             board.set(BOARD[h % BOARD.length]);
-            frame.set(FRAME[(h >>> 8) % FRAME.length]);
+            frame.set(frameOf(p));
             const box = (r0: number, r1: number, h0: number, h1: number, o1: number, c: Color) => {
                 const P = (r: number, y: number, o: number) => at(p, s, r, y, o), { nx, nz } = p.door;
                 m.quad(P(r0, h0, o1), P(r1, h0, o1), P(r1, h1, o1), P(r0, h1, o1), c, [nx, 0, nz]);
@@ -191,11 +199,27 @@ export const Shops = component((ctx) => {
         (uv as Float32Array).set([u0, v0, u1, v0, u1, v1, u0, v1], i * 8);
     }
 
+    /** A shop's door, to open: its drawn front's, or the hand-made building's own (none found: none). */
+    function doorway(p: Front, s: Spot, open: boolean, uv: Uv, light: number) {
+        const { nx, nz } = p.door, f = { id: p.id, px: p.door.x, pz: p.door.z, uv, light, open };
+        if (s.shop) {
+            const [x, y, z] = at(p, s, 0, 0.06, THICK + 0.07);
+            doorways.push({ ...f, x, y, z, nx, nz, w: DOOR_HW * 2, h: DOOR_TOP - 0.06, double: false, colour: new Color(frameOf(p)).getHex() });
+            return;
+        }
+        const d = doorFor(handDoors.values(), s.x, s.y, s.z, nx, nz);
+        if (!d) return;
+        const same = doorways.findIndex((q) => q.x === d.x && q.z === d.z && q.y === d.y);
+        if (same < 0) doorways.push({ ...f, ...d, double: d.double || d.w > 1.4 });
+        else if (open && !doorways[same].open) doorways[same] = { ...doorways[same], ...f, id: doorways[same].id };    // two shops' door: it opens while either is open
+    }
+
     function draw(dark: number) {
         const t = placeTime(), day = 0.95 - 0.75 * dark;
         let pools = 0, n = 0, lights = 0;
         q = 0;
-        shopProbe.near.length = 0;
+        shopProbe.near.length = doorways.length = 0;
+        doorsNew = true;
         for (const p of near) {
             const s = spots.get(p.id);
             if (!s?.sure) continue;
@@ -203,12 +227,13 @@ export const Shops = component((ctx) => {
             shopProbe.near.push({ id: p.id, name: p.name, open });
             const pic = (r0: number, r1: number, h0: number, h1: number, o: number, uv: Uv, k: number) =>
                 put(geo, q++, at(p, s, r0, h0, o), at(p, s, r1, h0, o), at(p, s, r1, h1, o), at(p, s, r0, h1, o), uv, k, k, k);
+            const glass = open ? 0.42 + 0.5 * dark : 0.5 * day, inside = !open ? UV.blind : ROOM.has(p.kind) ? UV.room : UV.inside;
+            doorway(p, s, open, inside, glass);
             const plateK = Math.max(day, open ? 0.75 : 0.3), plate = open ? UV.open : UV.closed;
             if (s.shop) {
                 const { hw, top } = s.shop, f = THICK + 0.12;
                 pic(-hw, hw, top - 0.55, top - 0.05, f, UV.name(n++), open ? Math.max(day, 0.9) : day * 0.8);
                 // the glass: by day darker than the street, in the dark the shop's own light
-                const glass = open ? 0.42 + 0.5 * dark : 0.5 * day, inside = !open ? UV.blind : ROOM.has(p.kind) ? UV.room : UV.inside;
                 if (hw > DOOR_HW + 0.4) {
                     pic(-hw + 0.1, -DOOR_HW - 0.1, KICK + 0.06, GLASS_TOP, THICK + 0.01, inside, glass);
                     pic(DOOR_HW + 0.1, hw - 0.1, KICK + 0.06, GLASS_TOP, THICK + 0.01, inside, glass);
@@ -233,6 +258,8 @@ export const Shops = component((ctx) => {
     }
 
     useFrame((_, dt) => {
+        doorSet.update(Math.min(dt, 0.1), doorways, doorsNew);
+        doorsNew = false;
         clock += dt;
         if (clock < EVERY || !fronts.length) return;
         clock = 0;
@@ -241,12 +268,14 @@ export const Shops = component((ctx) => {
         let set = '', state = `${dark}`;
         for (const p of near) if (spotOf(p)?.sure) { set += `|${p.id}`; state += isOpen(p, t) ? '+' : '-'; }
         if (set !== built) build();
-        if (set !== built || state !== drawn) draw(dark);
+        if (set !== built || state !== drawn || handDoors.size !== doorsKnown) draw(dark);
+        doorsKnown = handDoors.size;
         built = set; drawn = state;
     });
 
     ctx.onUnmounted(() => {
         shopUniforms.uShopCount.value = 0;
+        doorSet.dispose();
         frames.geometry.dispose(); frameMat.dispose(); geo.dispose(); mat.dispose(); atlas.texture.dispose();
         poolGeo.dispose(); poolMat.dispose(); poolTex.dispose();
     });

@@ -14,6 +14,7 @@ import { Color } from 'three';
 import { MeshBuilder, type FacadeVertex, type V3 } from './mesh-builder.ts';
 import { FacadeStyle } from './facade.ts';
 import type { GenBuilding } from './types.ts';
+import { recordDoor } from './doors.ts';
 
 /** A 2D frame on the ground: P(u, v, y) -> world, origin (cx, cz) rotated by `angle`. */
 export class LocalFrame {
@@ -255,6 +256,7 @@ export class Wall {
     this.holes.push([a0, a1, base, top]);
     this.reveal(a0, a1, base, top, rec, o.casing);
     this.casing(a0, a1, base, top, o.casing, cw, o.crown ?? true, false);
+    recordDoor(this.at(a, base, -rec + 0.035), this.n, w, h, o.double ?? false, o.glazed ?? 0, o.colour.getHex());
     const leaves = o.double ? 2 : 1, lw = w / leaves;
     const darker = o.colour.clone().multiplyScalar(0.8);
     for (let i = 0; i < leaves; i++) {

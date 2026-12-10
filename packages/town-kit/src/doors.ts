@@ -1,0 +1,24 @@
+// The doors hand-detailed buildings have built (Wall.door in hand.ts), so the client can open a
+// shop's when somebody walks up to it (apps/client/src/places/doors.ts), and the pipeline can tell
+// where the shops' doors are (tools/pipeline/src/hand-doors.ts). World coordinates.
+import type { V3 } from './mesh-builder.ts';
+
+export type HandDoor = {
+  /** the middle of the threshold, just in front of the door leaf */
+  x: number; y: number; z: number;
+  /** out of the wall */
+  nx: number; nz: number;
+  w: number; h: number;
+  double: boolean;
+  /** how much of the leaf is glass, 0..1 */
+  glazed: number;
+  /** 0xrrggbb */
+  colour: number;
+};
+
+/** By place: a building drawn again (its tile left and came back) replaces its own doors. */
+export const handDoors = new Map<string, HandDoor>();
+
+export function recordDoor(at: V3, n: V3, w: number, h: number, double: boolean, glazed: number, colour: number) {
+  handDoors.set(`${at[0].toFixed(2)},${at[1].toFixed(2)},${at[2].toFixed(2)}`, { x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], w, h, double, glazed, colour });
+}
