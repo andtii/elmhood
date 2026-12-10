@@ -1,13 +1,14 @@
 // The door signal: three soft beeps before the doors close, made with WebAudio (no sound files).
 // Quieter with distance; silent beyond `RANGE` metres or before the page has had a click.
-let ac: AudioContext | null = null;
+import { ambienceBus } from '../ambience/bus.ts';
+
 const RANGE = 90;
 
 export function doorSignal(distance: number) {
     if (distance > RANGE) return;
     try {
-        ac ??= new AudioContext();
-        if (ac.state === 'suspended') void ac.resume();
+        const { ac, outdoors } = ambienceBus();
+        if (ac.state !== 'running') return;
         const t0 = ac.currentTime + 0.02;
         const gain = 0.12 * (1 - distance / RANGE) ** 2;
         for (let i = 0; i < 3; i++) {
@@ -19,7 +20,7 @@ export function doorSignal(distance: number) {
             g.gain.linearRampToValueAtTime(gain, t + 0.02);
             g.gain.setValueAtTime(gain, t + 0.2);
             g.gain.linearRampToValueAtTime(0, t + 0.26);
-            o.connect(g).connect(ac.destination);
+            o.connect(g).connect(outdoors);
             o.start(t); o.stop(t + 0.3);
         }
     } catch { /* no audio: fine */ }

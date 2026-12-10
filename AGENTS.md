@@ -387,8 +387,9 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | hud | no two HUD pieces overlap and none is past the window's edge (`tools/scripts/hud-overlap.ts`): the desktop page at 1280 × 720 and 1024 × 640, a touch page at 390 × 844 and 844 × 390 |
 | events | the desktop page stands in front of the event billboard on Stortorget and its button must show inside the window; the touch page walks up to it: its button shows, the events view opens with the server's sample events (no feed in CI), an event links out (https), holding W doesn't move the player while it is open, and it closes (section 22) |
 | radio | both pages tune in to Möckeln FM: each loads the manifest, fetches and starts the same file that began at the same server time, within 0.3 s of the schedule; then both turn it off (section 23) |
+| ambience | the town's sounds play after a key press; the menu's "Omgivning" slider at the bottom silences them, at the top sets the gain to 1 (section 26) |
 
-- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars,map,identity,hud,events,radio` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 2½ minutes (3 in CI, with setup). `--only load,walk,solid,players,props,cars,map,identity,hud,events,radio,ambience` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
 - A `hud` failure names the two pieces and where they are (`FAIL hud: ann at 390 × 844: … .voice.touch (10,52 351×46) overlaps .map-hint (137,58 71×33) by 71×33 px`). A piece is an outermost absolutely positioned, visible element in `.hud` or `.touch` (`apps/client/src/hud/boxes.ts`); `data-hud-free` keeps one out (a tag that follows something in the world).
 - The page hooks it uses are `window.__elmhood`, only with `?probe=1` in the URL (always in `pnpm dev`): `apps/client/src/probe.ts`. They read (player, peers, props, cars, server clock, physics cost, the town map, the ground height), except `go(x, z, yaw)`, which makes the same jump as a `?pos=` link or the address search, so the check moves between its spots without reloading the page, and `draw(on)`, which stops and restarts drawing frames (everything else runs): software WebGL draws the town at about a frame a second, so only the desktop page draws, for its picture. Deterministic: fixed spots from `tile.gen.json`, `?deer=calm`, a returning player (name and figure saved, no saved position), every wait on a condition with a time limit.
@@ -545,3 +546,23 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 - One place per line: `id` (OSM), `name`, `kind` (`PlaceKind`), `type` (OSM's word), `x`/`z`, `tile`, `b` (the building it sits in), `door` (a point on that building's wall and the unit normal out of it: stand at `x + 1.2 nx, z + 1.2 nz`), `level`, `address`, `hours` (OSM syntax) and `guessed` (OSM has no hours: the usual ones for its kind).
 - A door is where OSM maps an entrance, else the wall nearest the place's point and a street, never a wall against another building. To move one, map the entrance in OSM.
 - Only ordinary weeks: public holidays in `opening_hours` (`PH`) are ignored, and nothing shows holiday hours.
+
+## 26. Sounds of the town (core area `ambience`)
+
+| What | Where |
+|---|---|
+| What is around the player (town, homes, trees, woods, the nearest water, tracks, a hall), from the loaded tiles (pure, tested) | `apps/client/src/ambience/sense.ts` |
+| The season, sun and weather it listens to (pure, tested) | `air.ts`, from the shared environment (section 24) |
+| How loud each layer is there and then, ducking, distance, left and right (pure, tested) | `mix.ts` |
+| Which birds sing when, from which tree (pure, tested); what each sings, as notes | `singers.ts`, `songs.ts` |
+| The sounds themselves: looped layers and one-shots, all synthesized | `engine.ts`; what each is made of: `README.md` |
+| The one way out: master gain, the muffling indoors | `bus.ts` (`ambienceBus()`) |
+| The setting ("Omgivning" in the menu), `elmhood:ambience` in localStorage | `store.ts` |
+| Ten updates a second: look around, set the layers, start the birds | `Ambience.tsx` |
+
+- A new sound of the town connects to `ambienceBus().outdoors` (or `.master` when it is indoors with you), never to the AudioContext's destination: then the menu's volume, the ducking (under a voice you hear, the radio and your own talking) and the muffling in halls all hold for it. Planes and the trains' door signal do so already. The bus is on three's shared AudioContext, the one the voice chat uses, so the autoplay rules are `voice/unlock.ts`'s alone. The radio has its own.
+- A layer's nodes exist only while it can be heard. What moves by itself (gusts, lapping water) is slow noise on the audio thread: no per-frame JavaScript.
+- Birds are derived from each tile's trees and the server clock, in slots of 4 s: people standing together hear the same bird in the same tree. Species by month (blackbird, chaffinch, warbler from spring, the cuckoo in May, owls in winter nights, a few tits and sparrows all year), most at dawn, few in rain and hard wind. The flocks you see (section 10) chatter, more when they fly.
+- Everything stays quiet enough for talk: the loudest layer is about −30 dBFS at full volume.
+- No celebrations here either: no carols, no festive bells (the owner's choice).
+- `?ambience=off` keeps it silent; `?time=`, `?date=` and `?weather=` (section 24) give the sound of any moment (`?time=4.5&date=2026-05-15`: the dawn chorus). `?probe=1` adds `__elmhood.ambience()`.

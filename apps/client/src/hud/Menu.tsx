@@ -10,6 +10,7 @@ import { toggleWheel } from '../emotes/state.ts';
 import { voiceHud, toggleMute, toggleOpenMic } from '../voice/mic.ts';
 import { busPlan, BUSES_OFF } from '../buses/store.ts';
 import { play } from '../games/state.ts';
+import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambience/store.ts';
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { closePanel, isOpen, openPanel } from './panels.ts';
@@ -36,6 +37,19 @@ function Toggle(p: { icon: IconName; label: string; on: boolean; k?: string; onC
             {p.k && <Key k={p.k} />}
             <input type="checkbox" role="switch" checked={p.on} onChange={p.onChange} />
         </label>
+    );
+}
+
+/** The town's sounds (ambience/): on or off, and how loud. */
+function Sounds() {
+    return (
+        <div class="menu-row menu-sounds">
+            <Icon name="sound" />
+            <span>Omgivning</span>
+            <input type="range" min="0" max="1" step="0.05" value={ambience.on ? ambience.volume : 0} aria-label="Omgivning: ljudstyrka"
+                onInput={(e: Event) => setAmbienceVolume(Number((e.target as HTMLInputElement).value))} />
+            <input type="checkbox" role="switch" aria-label="Omgivning" checked={ambience.on} onChange={() => setAmbience(!ambience.on)} />
+        </div>
     );
 }
 
@@ -72,6 +86,7 @@ export const Menu = component(() => {
                     <Toggle icon="calm" label="Lugnt läge: göm knapparna när du går" on={view.calmOn} onChange={() => setCalm(!view.calmOn)} />
                     <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
                     <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />
+                    {!AMBIENCE_OFF && <Sounds />}
                     <Toggle icon="mic" label="Öppen mikrofon" on={voiceHud.openMic} onChange={() => toggleOpenMic()} />
                     <Toggle icon="micOff" label="Stäng av mikrofonen" on={voiceHud.muted} onChange={() => toggleMute()} />
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />
