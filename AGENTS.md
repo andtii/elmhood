@@ -664,10 +664,12 @@ Design and stages: `docs/design/townsfolk.md`.
 | What | Where |
 |---|---|
 | Measuring: draw calls and triangles by what draws them, CPU per frame by part, memory, stalls when tiles load | `pnpm perf` (`tools/scripts/perf.ts`, reading traces and profiles in `perf-read.ts`), counting in the page with `apps/client/src/perf.ts` |
+| Making a tile: ground, gardens' plan, buildings and their collision meshes in a worker (pure), the rest step by step | `apps/client/src/world/tileWork.ts` (`tile.worker.ts`, `tileWorker.ts`), `madeTiles.ts`, `slots.ts` |
 | How much of hand-made content is drawn from where the camera is (pure part tested) | `apps/client/src/world/lod.ts`; the order it goes by is made in `packages/town-kit/src/mesh-builder.ts` |
 
 - **Geometry and memory are what costs**, on phones first: not pixels, and hardly the JavaScript. Before and after a change that adds things to draw: `pnpm perf --page phone --spots square,street` (`--gpu` on a machine with a graphics card, for its time), and put the numbers in the pull request.
 - On a real phone or computer: the performance overlay (section 21). A new system with work every frame uses `useTimedFrame('<its name>', …)` (`apps/client/src/meter/timing.ts`) instead of `useFrame`, and wraps other heavy work in `timed('<name>', …)`: then the overlay tells its time. Both cost one check while it is off.
 - `--off gardens,parked` or `--query lod=off` prices a part by leaving it out; `--hand-made` lists the heaviest hand-made meshes.
 - A `MeshBuilder`'s triangles go out wide ones first, so `lod.ts` can leave out what is narrower than a pixel (a sill across the square) by drawing fewer of them; nothing is needed in a tile for it. A hand-made mesh made any other way is drawn whole at any distance: use `MeshBuilder`. `geometry()` empties its builder: call it once, and `trimesh()` before it.
+- **No long tasks when a tile loads.** What takes more than a few ms goes in `tileWork.ts` (it runs in a worker: numbers in and out, nothing that needs `document`, no materials, imports included) or is a step of its own in `assembleTile` (`tileMeshes.ts`). `inSlots([...])` runs steps over several frames, about a quarter of a frame's time each; while the player has no ground to stand on yet, longer.
 - What repeats (sleepers, animals, people) is instanced, has a coarse version for far off, and throws no shadow there. An instanced mesh that covers the whole town (`frustumCulled = false`) must leave out what the camera doesn't see itself.

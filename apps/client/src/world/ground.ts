@@ -1,18 +1,11 @@
 // Tile ground: terrain draped with a land-use canvas (times shared tiled grass / soil detail),
-// plus real geometry for everything that is not plain ground: carriageways, kerbs, raised
-// pavements, paths, markings, railway track and platforms (see ground/*.ts).
+// painted here, plus real geometry for everything that is not plain ground: carriageways, kerbs,
+// raised pavements, paths, markings, railway track and platforms (ground/shape.ts).
 // Per tile: terrain + surfaces + markings = 3 draw calls.
-import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter, Mesh, type Object3D, type BufferGeometry } from 'three';
+import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter } from 'three';
 import { GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
-import { SurfaceBuilder, tint } from './ground/builder.ts';
-import { buildRoads, ribbon, DRIVE } from './ground/roads.ts';
-import { buildPlatforms } from './ground/platforms.ts';
-import { surfaceMaterial, markingMaterial, SURF, type Cut } from './ground/materials.ts';
-import { buildGraded, type GradedRoad } from './ground/graded.ts';
-import type { StreetData } from './ground/streetPaint.ts';
-import type { Trimesh } from './tileMeshes.ts';
-import type { Strip } from './gardens/plan.ts';
+import { DRIVE } from './ground/roads.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
 
@@ -71,59 +64,4 @@ function noise(g: CanvasRenderingContext2D, S: number, seed: string, alpha: numb
         const r = 2 + rnd() * 10;
         g.fillRect(rnd() * S, rnd() * S, r, r);
     }
-}
-
-export type GroundObjects = { objects: Object3D[]; colliders: Trimesh[]; disposables: { dispose(): void }[]; cuts: Cut[] };
-
-/** Road / pavement / kerb / path / marking / bridge / underpass / platform geometry for one tile. */
-const SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint('#5e5f61');
-const PAVING = {
-    path: [[SLABS, SURF.slabs], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
-    drive: [[GRAVEL, SURF.gravel], [ASPHALT, SURF.asphalt], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
-} as const;
-
-export function buildGround(t: GenTile, streets?: StreetData, strips: readonly Strip[] = []): GroundObjects {
-    const surface = new SurfaceBuilder(), marks = new SurfaceBuilder(), struct = new SurfaceBuilder();
-    buildRoads(t, surface, marks, streets);
-    // the gardens' paths and drives
-    for (const s of strips) {
-        const [c, type] = PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
-        ribbon(surface, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type);
-    }
-    buildPlatforms(t, struct);
-    const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
-    const cuts = buildGraded(t, graded, struct, marks);
-    const objects: Object3D[] = [], colliders: Trimesh[] = [], disposables: { dispose(): void }[] = [];
-    const add = (geo: BufferGeometry | null, mat: typeof surfaceMaterial, name: string, shadow = false) => {
-        if (!geo) return;
-        const m = new Mesh(geo, mat);
-        m.name = name;
-        m.receiveShadow = true;
-        m.castShadow = shadow;
-        objects.push(m);
-        disposables.push(geo);
-    };
-    add(surface.geometry(), surfaceMaterial, 'ground-surfaces');
-    add(struct.geometry(), surfaceMaterial, 'ground-structures', true);
-    add(marks.geometry(), markingMaterial, 'road-markings');
-    for (const b of [surface, struct]) { const tm = b.trimesh(); if (tm) colliders.push(tm); }
-    return { objects, colliders, disposables, cuts };
-}
-
-/** Drops terrain collider triangles that overlap a trench / underpass corridor. */
-export function cutTerrainCollider(pos: Float32Array, idx: number[], cuts: Cut[]): number[] {
-    if (!cuts.length) return idx;
-    const out: number[] = [];
-    const near = (x: number, z: number) => cuts.some((c) => {
-        const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], l2 = dx * dx + dz * dz || 1;
-        const s = Math.max(0, Math.min(1, ((x - c.a[0]) * dx + (z - c.a[1]) * dz) / l2));
-        return Math.hypot(x - c.a[0] - s * dx, z - c.a[1] - s * dz) < c.hw + 1.8;
-    });
-    for (let k = 0; k < idx.length; k += 3) {
-        const [a, b, c] = [idx[k], idx[k + 1], idx[k + 2]];
-        const ax = pos[a * 3], az = pos[a * 3 + 2], bx = pos[b * 3], bz = pos[b * 3 + 2], cx = pos[c * 3], cz = pos[c * 3 + 2];
-        const pts = [[ax, az], [bx, bz], [cx, cz], [(ax + bx + cx) / 3, (az + bz + cz) / 3], [(ax + bx) / 2, (az + bz) / 2], [(bx + cx) / 2, (bz + cz) / 2], [(ax + cx) / 2, (az + cz) / 2]];
-        if (!pts.some(([x, z]) => near(x, z))) out.push(a, b, c);
-    }
-    return out;
 }

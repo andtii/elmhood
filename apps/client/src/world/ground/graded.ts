@@ -6,7 +6,7 @@
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
-import { SURF, type Cut } from './materials.ts';
+import { SURF, type Cut } from './surf.ts';
 import { DRIVE, ROAD_LIFT, normal, type Road } from './roads.ts';
 
 type Grid = GenTile['terrain'][0];

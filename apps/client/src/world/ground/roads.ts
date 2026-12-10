@@ -7,7 +7,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
-import { SURF } from './materials.ts';
+import { SURF } from './surf.ts';
 import { layIron } from './iron.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { STREET, MAJOR_ROADS, BUILT_UP_LAND, GRAVEL_SURFACES, streetEdges } from '@elmhood/protocol';
