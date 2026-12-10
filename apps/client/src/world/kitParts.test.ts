@@ -5,6 +5,7 @@ import {
     CladWall, LocalFrame, MeshBuilder, balcony, barrel, frenchRail, glaze, mansard, archWindow, awning, barRail, boxDormer, canopy, cylinder, disc, downpipe, flatRoof, footprintUV,
     frustum, hipRoof, latticeRail, mansardFace, outbuilding, pavilionRoof, recess, ringWalls, scallopGable, shopfront,
     spiralStair, steps, wallMaker, windowWithSill, type TileWall,
+    barePole, bigDoor, chimney, endFace, gambrel, glassFront, makeSite, plainWindow, stoop, windowRow, type GenBuilding,
 } from '@elmhood/town-kit';
 
 const c = new Color('#888');
@@ -57,6 +58,13 @@ describe('town-kit parts', () => {
         disc: (m) => disc(m, f, 0, 0, 2, 5, 0, Math.PI, c),
         frustum: (m) => frustum(m, f, 0, 0, 2, 1, 0, 3, c),
         spiralStair: (m) => spiralStair(m, f, 0, 0, 1.2, 0, 5, c),
+        windowRow: (_, w) => windowRow(w, 4, 1, 1.1, 1.3, plainWindow(c)),
+        endFace: (m) => endFace(m, f, 5, 1, [[-3, 0], [3, 0], [3, 4], [0, 6], [-3, 4]], c),
+        gambrel: (m) => gambrel(m, f, { u0: -5, u1: 5, W: 3, eave: 4, knee: 5.5, kneeW: 2, ridge: 6.5, colour: c, under: c }),
+        chimney: (m) => chimney(m, f, 1, 0, 5, 7.5, c),
+        barePole: (m) => barePole(m, f, 0, 5, 0),
+        bigDoor: (_, w) => bigDoor(w, 5, 0, 2.5, 2.2, c),
+        glassFront: (_, w) => glassFront(w, 1, 9, 0.2, 2.8, c),
     };
     for (const [name, fn] of Object.entries(parts)) it(name, () => sound(fn));
 
@@ -73,6 +81,26 @@ describe('town-kit parts', () => {
             }
             expect(area).toBeCloseTo(29, 3);
         }
+    });
+
+    it('a site has a wall per footprint edge, finds the wall nearest a point, and a stoop climbs from its ground to the sill', () => {
+        const g: GenBuilding = {
+            id: 'w1', kind: 'house', footprint: [[0, 0], [10, 0], [10, 6], [0, 6]], base: 140, height: 6, levels: 2,
+            roof: { shape: 'flat', height: 0 }, heightSource: 'osm', rect: 1, obb: { cx: 5, cz: 3, angle: 0, len: 10, wid: 6 }, area: 60,
+        };
+        const s = makeSite(g, () => 139.5);
+        expect(s.walls).toHaveLength(4);
+        expect(s.ground(0, 0)).toBeCloseTo(-0.5);
+        expect(s.low).toBeCloseTo(-0.9);
+        const { w, a } = s.near(4, -2);
+        const [x, , z] = w.at(a, 0);
+        expect(Math.hypot(x - 4, z)).toBeLessThan(1e-6);
+        const before = s.m.triangles;
+        stoop(s, w, a, 0.3);
+        expect(s.m.triangles).toBeGreaterThan(before);
+        let top = -Infinity;
+        for (let i = 1; i < s.m.pos.length; i += 3) top = Math.max(top, s.m.pos[i]);
+        expect(top).toBeCloseTo(140.3);
     });
 
     it('a plinth keeps to its own height under a row of upper windows', () => {
