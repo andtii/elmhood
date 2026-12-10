@@ -1,7 +1,7 @@
 // Södra Esplanaden 11: the southern of the yellow brick tower blocks: brick walls with three
 // columns of square windows, glazed corner balconies on the sides, a concrete foot. See refs.md.
-import { balcony, flatRoof, frameBox, glaze } from '@elmhood/town-kit';
-import { col, detail, stoop, windows } from '../../kit.tsx';
+import { balcony, flatRoof, frameBox, glaze, stoop } from '@elmhood/town-kit';
+import { col, detail, windows } from '../../kit.tsx';
 
 const BRICK = col('#b89d74'), CONCRETE = col('#8f918f'), FRAME = col('#e9e8e3'), BAND = col('#4a4d4f'), SLAB = col('#c3c6c5'), RAIL = col('#a9b7b9'), DOOR = col('#5c4632'), DARK = col('#26292b');
 const FIRST = 0.9, STOREY = 2.85, N = 6, TOP = 18.5;

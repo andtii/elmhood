@@ -1,7 +1,7 @@
 // Elmiersgården: cream one-storey wings round a courtyard open to the south, under low red tiled
 // roofs with wide eaves, on the hill above Trädgårdsgatan's corner. See refs.md.
-import { barRail, downpipe, flatRoof, glaze } from '@elmhood/town-kit';
-import { casing, col, detail, gableOver, spread, stoop, windows } from '../../kit.tsx';
+import { barRail, downpipe, flatRoof, glaze, stoop } from '@elmhood/town-kit';
+import { casing, col, detail, gableOver, spread, windows } from '../../kit.tsx';
 
 const CREAM = col('#e6d8b0'), WHITE = col('#f1efe8'), TILE = col('#9a4b36'), FOOT = col('#b0aa9c'), DOOR = col('#6a4630'), SOFFIT = col('#d9d4c6'), IRON = col('#4a4d50');
 const FL = 0.2, EAVE = 3.0, RISE = 2.5;
