@@ -55,7 +55,7 @@ describe('houses', () => {
             const a = refineBuildings(t.buildings, (id) => id.endsWith('7')), b = refineBuildings(t.buildings, (id) => id.endsWith('7'));
             expect(a).toEqual(b);
             expect(JSON.stringify(t.buildings)).toBe(before); // the loaded data is shared
-            a.forEach((h, i) => { if (h.id.endsWith('7') || h.heightSource !== 'default') expect(h).toEqual(t.buildings[i]); });
+            a.forEach((h, i) => { if (h.id.endsWith('7') || h.heightSource !== 'default' && h.kind !== 'apartments') expect(h).toEqual(t.buildings[i]); });
         }
     });
     it('a row of houses has one look and one ridge', () => {

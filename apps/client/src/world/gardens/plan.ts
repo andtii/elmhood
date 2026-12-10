@@ -74,7 +74,7 @@ const MARGIN: readonly XZ[] = [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.
 const small = (b: GenBuilding) => !isHouse(b) && b.area < 70 && /shed|garage|carport|hut|yes|roof/.test(b.kind);
 
 export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t)): Garden[] {
-    const others = t.buildings.filter((b) => !small(b));
+    const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id));
     const out: Garden[] = [];
 
