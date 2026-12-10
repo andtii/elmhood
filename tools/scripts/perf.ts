@@ -3,13 +3,13 @@
 // of the client), garbage collection, memory, and the stalls when tiles load.
 //
 //   pnpm perf [--page phone,desktop] [--spots square,stortorget,...] [--no-build] [--off townsfolk,gardens]
-//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>]] [--hand-made]
+//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>]] [--hand-made] [--profile]
 //
 // The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
 // (--gpu draws them, with the machine's own graphics card, and times it), and times are the main
 // thread's own CPU time, not the clock's, so a busy machine changes them little. CPU times compare
 // between runs on one machine, not with a phone (about four to six times slower).
-// --off and --query price a part of the client by leaving it out. --root measures another checkout
+// --profile: what the main thread is busy with while a spot's tiles load. --off and --query price a part of the client by leaving it out. --root measures another checkout
 // (an older main, with this branch's perf.ts and probe.ts copied in).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ import { join, resolve } from 'node:path';
 import type { CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import type { PerfReport } from '../../apps/client/src/perf.ts';
-import { frames as framesOf, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
+import { frames as framesOf, inside, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
 
 const argv = process.argv.slice(2);
 const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -172,7 +172,12 @@ async function measure(kind: string, out: Record<string, unknown>) {
         for (const name of spots) {
             const [x, z, yaw0] = SPOTS[name]!;
             // the stalls while its tiles load, coming from the spot before
+            if (argv.includes('--profile')) { await pcdp.send('Profiler.enable'); await pcdp.send('Profiler.setSamplingInterval', { interval: 300 }); await pcdp.send('Profiler.start'); }
             const load = await traced(cdp, async () => { await go(page, x, z, yaw0); await settle(page, x, z); });
+            if (argv.includes('--profile')) {
+                const { profile } = await pcdp.send('Profiler.stop');
+                console.log(`\n${kind} ${name}, loading, ms inside:\n${inside(profile as unknown as Profile, main, lines).slice(0, 70).map(([k, v]) => `    ${n0(v).padStart(6)} ${k}`).join('\n')}`);
+            }
             await sleep(2500);
             // what is drawn, looking four ways
             const drawn: PerfReport[] = [];

@@ -94,18 +94,45 @@ export class Field {
         const m = this.fillet + 1;
         const box = this.box(x0 - m, z0 - m, x1 + m, z1 + m);
         if (!box) return;
-        const rings = [ring, ...(holes ?? [])];
-        for (let j = box.j0; j <= box.j1; j++) for (let i = box.i0; i <= box.i1; i++) {
-            const x = this.minX + i * FIELD_RES, z = this.minZ + j * FIELD_RES;
-            let best = Infinity, inside = false;
-            for (const r of rings) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
-                const [ax, az] = r[b], [bx, bz] = r[a];
-                if ((az > z) !== (bz > z) && x < ax + ((z - az) * (bx - ax)) / (bz - az)) inside = !inside;
-                const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-                const s = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-                best = Math.min(best, Math.hypot(x - ax - s * dx, z - az - s * dz));
+        // the edges, flat: start, direction, 1 / length squared, extent
+        const E: number[] = [];
+        for (const r of [ring, ...(holes ?? [])]) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+            const [ax, az] = r[b], [bx, bz] = r[a], dx = bx - ax, dz = bz - az;
+            E.push(ax, az, dx, dz, 1 / (dx * dx + dz * dz || 1), Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz));
+        }
+        const e = Float64Array.from(E), zGap2 = new Float64Array(e.length / 9), { tmp, n } = this;
+        const cross: number[] = [];
+        for (let j = box.j0; j <= box.j1; j++) {
+            const z = this.minZ + j * FIELD_RES;
+            // where the row crosses the outline: inside is where an odd number lies ahead
+            cross.length = 0;
+            for (let k = 0, q = 0; k < e.length; k += 9, q++) {
+                const az = e[k + 1], bz = az + e[k + 3];
+                if ((az > z) !== (bz > z)) cross.push(e[k] + ((z - az) * e[k + 2]) / e[k + 3]);
+                const gap = Math.max(e[k + 7] - z, 0, z - e[k + 8]);
+                zGap2[q] = gap * gap;
             }
-            this.tmp[j * this.n + i] = inside ? -best : best;
+            cross.sort((p, q) => p - q);
+            let ahead = 0, best2 = Infinity;
+            for (let i = box.i0; i <= box.i1; i++) {
+                const x = this.minX + i * FIELD_RES;
+                while (ahead < cross.length && cross[ahead] <= x) ahead++;
+                // one sample on, the outline is at most one sample farther: edges beyond that don't matter
+                best2 = best2 === Infinity ? Infinity : (Math.sqrt(best2) + FIELD_RES) ** 2 + 1e-6;
+                for (let k = 0, q = 0; k < e.length; k += 9, q++) {
+                    const g = zGap2[q];
+                    if (g >= best2) continue;
+                    const ex = x < e[k + 5] ? e[k + 5] - x : x > e[k + 6] ? x - e[k + 6] : 0;
+                    if (g + ex * ex >= best2) continue;
+                    const px = x - e[k], pz = z - e[k + 1], dx = e[k + 2], dz = e[k + 3];
+                    let s = (px * dx + pz * dz) * e[k + 4];
+                    s = s < 0 ? 0 : s > 1 ? 1 : s;
+                    const ox = px - s * dx, oz = pz - s * dz, d2 = ox * ox + oz * oz;
+                    if (d2 < best2) best2 = d2;
+                }
+                const best = Math.sqrt(best2);
+                tmp[j * n + i] = (cross.length - ahead) & 1 ? -best : best;
+            }
         }
         this.merge(box, owner);
     }
