@@ -6,7 +6,9 @@ station: mockeln
 also: [rallarradion]
 tags: [slow, night]
 length: "3:20–3:50"
-status: todo
+status: made
+audio: mockeln-03-205d9088da.mp3
+duration: 218.4
 ---
 
 # Sista tåget till Malmö — Linnea Vass

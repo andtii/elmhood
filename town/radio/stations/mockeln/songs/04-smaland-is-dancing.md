@@ -6,7 +6,9 @@ station: mockeln
 also: [pendel]
 tags: [party, evening]
 length: "3:00–3:20"
-status: todo
+status: made
+audio: mockeln-04-a4d75b0f09.mp3
+duration: 255.92
 ---
 
 # Småland Is Dancing — Glitterfabriken

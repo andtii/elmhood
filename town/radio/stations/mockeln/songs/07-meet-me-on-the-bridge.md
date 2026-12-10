@@ -6,7 +6,9 @@ station: mockeln
 also: []
 tags: [slow, evening, night]
 length: "3:20–3:50"
-status: todo
+status: made
+audio: mockeln-07-65998d3bb3.mp3
+duration: 288
 ---
 
 # Meet Me on the Bridge — Duo Hägring

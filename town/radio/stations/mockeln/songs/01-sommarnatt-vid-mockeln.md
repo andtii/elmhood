@@ -6,7 +6,9 @@ station: mockeln
 also: []
 tags: [summer, evening, party]
 length: "3:00–3:40"
-status: todo
+status: made
+audio: mockeln-01-77f518f5ef.mp3
+duration: 227.92
 ---
 
 # Sommarnatt vid Möckeln — Kvällsbandet

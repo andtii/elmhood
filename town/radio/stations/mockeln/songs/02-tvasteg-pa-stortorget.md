@@ -6,7 +6,9 @@ station: mockeln
 also: []
 tags: [party, summer, evening]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: mockeln-02-87dffec36b.mp3
+duration: 201.96
 ---
 
 # Tvåsteg på Stortorget — Bryggdansarna

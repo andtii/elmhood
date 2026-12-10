@@ -6,7 +6,9 @@ station: mockeln
 also: []
 tags: [party]
 length: "2:50–3:20"
-status: todo
+status: made
+audio: mockeln-05-219a151014.mp3
+duration: 167.92
 ---
 
 # Älgen på perrongen — Göstas Gnistrande Gäng
