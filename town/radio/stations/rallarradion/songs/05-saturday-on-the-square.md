@@ -59,8 +59,8 @@ Saturday on the square, in a little Småland town
 it's a short walk from your heart to your home
 
 [Bridge]
-And when the Stockholm train goes rolling by
-we all wave, though no one sees
+And when the sun goes down on Möckeln
+we all walk home beneath the elms
 You don't have to travel far
 to find what you've been looking for
 

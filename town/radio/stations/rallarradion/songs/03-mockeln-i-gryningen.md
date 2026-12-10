@@ -33,8 +33,8 @@ En lom ropade någonstans bortom vassen
 och hela världen höll sitt andetag igen
 
 [Pre-Chorus]
-Och långt bort på banken gick morgonens första tåg
-ett sus genom skogen som tonade bort som ett andetag
+Och borta vid Stenbrohult ringde en klocka
+ett eko som tonade bort över vik efter vik
 
 [Chorus]
 Möckeln i gryningen, en spegel av himlen
