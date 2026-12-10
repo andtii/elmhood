@@ -832,7 +832,7 @@ async function checkPlaces(a: P) {
         const noon = await at(2, 12), night = await at(2, 23), sunday = await at(6, 12);
         await at(2, 12);
         // looking at its door: its tag says until when
-        const tag = await until('the tag over it', 20000, async () => { const t = (await probe(a, (e) => e.places())).tag; return t.startsWith(`${name}:`) && t; });
+        const tag = await until('the tag over it', 20000, async () => { const t = (await probe(a, (e) => e.places())).tag; return t === `${name}: Öppet till 18` && t; });
         // up to its door: it opens for us, shuts behind us, and stays shut at night
         const door = async () => (await probe(a, (e) => e.places())).near.find((p) => p.name === name)?.door ?? 0;
         const step = (m: number) => place(a, [d.x + m * d.nx, d.z + m * d.nz], Math.atan2(d.nx, d.nz));
@@ -847,6 +847,16 @@ async function checkPlaces(a: P) {
         const n = (await probe(a, (e) => e.places(null))).near.length;
         report('places', noon.open && !night.open && !sunday.open && tag === `${name}: Öppet till 18` && shut,
             `${n} shop fronts drawn near ${name}: it is ${[noon, night, sunday].map((p) => (p.open ? 'open' : 'closed')).join(' / ')} on Wednesday at noon / at 23 / on Sunday at noon (must be open / closed / closed); looking at its door: "${tag}"; the door opens for a customer, at night it stays ${shut ? 'shut' : 'OPEN'}`);
+        // a street of houses: its bins stand by the houses on a Tuesday, by the road on a Thursday, its collection day
+        const bins = async (date: string, ok: (out: number) => boolean) => {
+            await probe(a, (e, q) => e.sky(q as string), `time=9&date=${date}`);
+            return until(`the bins on ${date}`, 30000, async () => { const r = (await probe(a, (e) => e.places())).routine; return r.bins > 0 && ok(r.out) && r; });
+        };
+        await probe(a, (e) => e.sky('time=9&date=2026-06-09'));
+        await place(a, [602, -452], 0);
+        const home = await bins('2026-06-09', (out) => out === 0), away = await bins('2026-06-11', (out) => out > 0);
+        await probe(a, (e, s) => e.sky(s as string), new URLSearchParams(NOON).toString());
+        report('places', true, `wheelie bins: ${home.bins} near the houses of a street, ${home.out} by the road on a Tuesday, ${away.out} on Thursday, its collection day`);
     } catch (e) {
         report('places', false, (e as Error).message);
     }

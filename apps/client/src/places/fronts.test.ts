@@ -5,7 +5,7 @@ import type { TownPlace } from '@elmhood/protocol';
 import { frontsOf, isFront, lookedAt, nearFronts, shopSize, type Front } from './fronts.ts';
 
 const shop = (id: string, x: number, z = 0, over: Partial<TownPlace> = {}): TownPlace =>
-    ({ id, name: id, kind: 'shop', type: 'clothes', x, z, tile: '+0_+0', hours: '24/7', door: { x, z, nx: 0, nz: 1 }, ...over });
+    ({ id, name: id, kind: 'shop', type: 'clothes', x, z, tile: '+0_+0', hours: '24/7', b: 'w1', door: { x, z, nx: 0, nz: 1 }, ...over });
 
 test('fronts: places with customers and a door on the street', () => {
     assert.equal(isFront(shop('a', 0)), true);

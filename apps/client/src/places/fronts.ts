@@ -8,7 +8,7 @@ const FRONT_TYPE = new Set(['travel_agency', 'estate_agent', 'tailor', 'furnitur
 
 export type Front = TownPlace & { door: NonNullable<TownPlace['door']> };
 
-export const isFront = (p: TownPlace): p is Front => !!p.door && !p.level && (FRONT.has(p.kind) || FRONT_TYPE.has(p.type));
+export const isFront = (p: TownPlace): p is Front => !!p.door && !!p.b && !p.level && (FRONT.has(p.kind) || FRONT_TYPE.has(p.type));
 
 /** Two places through one door: the second gets no plate and sign of its own on top of the first's. */
 const APART = 1.4;

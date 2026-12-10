@@ -62,6 +62,7 @@ import { ambienceProbe } from './ambience/Ambience.tsx';
 import { pretend, placeTime } from './places/store.ts';
 import { tagProbe } from './places/PlaceTag.tsx';
 import { shopProbe } from './places/Shops.tsx';
+import { routineProbe } from './places/Routine.tsx';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -126,7 +127,7 @@ export function installProbe() {
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         places: (t?: { day: number; min: number } | null) => {
             if (t !== undefined) pretend.time = t;
-            return { time: { ...placeTime() }, near: shopProbe.near.map((p) => ({ ...p, door: shopProbe.door(p.id) })), tag: tagProbe.text };
+            return { time: { ...placeTime() }, near: shopProbe.near.map((p) => ({ ...p, door: shopProbe.door(p.id) })), tag: tagProbe.text, routine: { ...routineProbe } };
         },
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
         radio: () => {
