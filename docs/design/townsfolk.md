@@ -1,0 +1,101 @@
+# Townsfolk in Elmhood
+
+Lane `core:townsfolk`. Status: stage 1.
+
+People who live in Älmhult walk about the town: to work, to lunch, to the shops, to school and
+home again. Every player sees the same person at the same place. No celebrations of any kind:
+ordinary days only.
+
+## Who decides where people are: a seeded population and the server clock
+
+**Nothing is sent. Every client derives the same residents, the same plan for each of them for the
+day, and the same walk along the same streets, and evaluates it at the server's time.** Like the
+commuters, the trains and the deer.
+
+| | Server simulates (like the cars) | **Seed + clock (like the commuters)** |
+|---|---|---|
+| Same for everyone | yes | yes: the same network, the same integer route search, the same clock |
+| Bandwidth, server CPU | a message per person per change | none |
+| A late joiner | needs state | computes it |
+| Cars stop for them | possible | no: people wait for cars instead |
+| React to a player | the server decides | each client for its own player, as with the animals |
+
+Cars are simulated on the server because a car blocked by a player blocks the car behind it, and
+that must agree. A person held up at a kerb blocks nobody, so a small difference between two
+clients does no harm, and it heals: see "Local deviations".
+
+## The walking network
+
+`tools/scripts/walknet.ts` builds the network from `town/roads.gen.json` and every
+`tile.gen.json`. Vite builds it into a lazy chunk (as it does the town map's picture), so
+nothing is committed and it can't go stale.
+
+- **Lines.** A street with pavements (`streetEdges`, the rule that draws them) gives one line along
+  each pavement. A footway, path or pedestrian street gives its centre line. A street without
+  pavements gives a line along each edge, which costs more. Trunk and primary roads without
+  pavements, tunnels and bridges for feet only give none.
+- **Corners and crossings.** Round each junction, neighbouring lines join at the corner, so going
+  round a block needs no crossing. A crossing joins the two sides of one arm. It is cheap at a
+  zebra crossing, dear elsewhere and dearer the bigger the road, so a route goes by the zebra
+  when there is one nearby.
+- **Clear.** A line that comes within 0.75 m of a building, or enters water, or crosses a fence, is dropped.
+  Then only the largest connected part is kept.
+- **Doors.** A home or a destination joins the network by a straight stretch from its wall to the
+  nearest line, if that stretch is clear. One with no clear stretch is not used.
+
+Costs are whole centimetres and the search only compares integers, so every browser finds the same
+route.
+
+## Who they are and what they do
+
+A fixed population (6 000, about as many as really live in the town) lives in the town's homes: more in blocks of flats than in
+houses. A person has an id, a home, a role, a pace and a look, all from the seed, so the same
+person leaves the same door every day. The Swedish date and the role give each person's plan for
+the day, as a list of walks:
+
+| Role | Weekdays |
+|---|---|
+| Worker | to work 06:30–09:00, half of them out to lunch 11:30–13:00, home 15:30–18:00, some by the shops |
+| At home | one to three errands 09:30–18:30: shops, a café, the library, a bench |
+| School child (stage 2) | to school 07:30–08:20, home 13:30–15:30 |
+| Dog walker, jogger (stage 2) | a loop from home, mornings and evenings |
+
+At weekends nobody goes to work or school and errands are later and fewer. After 19:00 few are out,
+and at night almost none. A person only walks to places within about 1.2 km: the others drive.
+
+## Which people are drawn
+
+Once a day's plans exist (sorted by start), the walks going on now are a slice
+of the list. One whose start, end and possible detour lie nowhere near the player is skipped
+without a search. The rest get a route, those
+probably nearest first, with a little of the search done every frame. The time is the town's
+(`sky/environment.ts`), so `?time=12.5` shows the lunch hour; as that clock stands still, people live
+through the 20 minutes from it, over and over.
+
+| | Phone | Desktop |
+|---|---|---|
+| Kuller figures (one draw call each) | the nearest 16, to 60 m | the nearest 32, to 90 m |
+| Beyond that: simple instanced figures (one draw call for all) | to 160 m | to 260 m |
+| New figures | one a frame | one a frame |
+| Work per frame | 0.5 ms | 0.5 ms |
+
+Figures are pooled and reused. Nothing is allocated per frame. Within 30 m people are solid, the size
+of a player (`physics/feeds.ts`).
+
+## Local deviations
+
+On top of the shared walk each client adds three small things. All of them fade, so everyone comes
+back to the same place:
+
+- **Waiting for cars.** Before a crossing, a person waits while a car is about to pass it. Cars are the
+  same for everyone, so clients mostly agree. Afterwards the person walks a third faster until the lost time is made up.
+- **Stepping aside** for a player or for someone coming the other way: up to 0.6 m.
+- **Glances and waves** (stage 4).
+
+## Stages
+
+1. (done) The network, residents, workers and errands, waiting for cars, drawing.
+2. Dog walkers, joggers, prams, cyclists, school children.
+3. Places: opening hours and doors from `core:places`; in and out of open shops.
+4. Reactions: glances, waving back, the billboard, a few people by the venue of a listed event.
+5. Weather and season: fewer people and umbrellas in rain, warm clothes in winter, hurrying in snow.

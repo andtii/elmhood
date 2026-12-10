@@ -28,6 +28,9 @@
 //                            (src, its start in server ms), whether it was started on the speakers, where
 //                            they are in it (s), server time
 //   __elmhood.environment()  the time of day, daylight and weather the town shows (sky/environment.ts)
+//   __elmhood.folk(t?)       the townsfolk near us at server time t (default now), on their shared walk:
+//                            [id, x, z]; folkDrawn(): where they are drawn now; folkAt(ms): show the
+//                            townsfolk as of that moment (null: none at all)
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.ambience()     the town's sounds: whether audio runs, the master gain now and the one it
 //                            glides to, the layers playing, bird songs and other one-shots so far
@@ -49,6 +52,7 @@ import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
 import { radio, tune } from './radio/store.ts';
 import { environment } from './sky/environment.ts';
+import { folk, folkDrawn, state as folkState } from './townsfolk/state.ts';
 import { radioPlayer } from './radio/Radio.tsx';
 import { ambienceProbe } from './ambience/Ambience.tsx';
 import type { CarPose } from '@elmhood/traffic';
@@ -121,5 +125,8 @@ export function installProbe() {
             const a = ambienceProbe.engine;
             return { running: !!a?.alive, volume: a?.volume ?? 0, target: a?.target ?? 0, layers: a?.layers ?? [], shots: a?.shots ?? 0 };
         },
+        folkAt: (ms: number | null) => { folkState.off = ms === null; folkState.fixed = ms; },
+        folk: (t?: number) => folk(t),
+        folkDrawn: () => folkDrawn(),
     };
 }

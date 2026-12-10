@@ -6,6 +6,7 @@ import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, memoryPlayerStore, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
+import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -42,7 +43,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), radioFiles(), devWeather()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), devWeather()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -168,6 +169,32 @@ function mapImage(): Plugin {
         },
         generateBundle() {
             for (const [name, source] of renderTown(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+        },
+    };
+}
+
+/**
+ * `virtual:walknet`: the townsfolk's walking network (src/townsfolk/, built by
+ * tools/scripts/walknet.ts from town/), imported lazily, so it is a chunk of its own. Built on
+ * the first request in dev, again after a .gen.json changes. Nothing is committed.
+ */
+function walkNet(): Plugin {
+    const id = 'virtual:walknet';
+    let code = '';
+    return {
+        name: 'elmhood:walk-net',
+        resolveId: (s) => (s === id ? '\0' + id : undefined),
+        load(s) {
+            if (s !== '\0' + id) return;
+            if (!code) {
+                const { roads, tiles } = readTown(root);
+                // JSON.parse of a string is read much quicker than the same object as code
+                code = `export default JSON.parse(${JSON.stringify(JSON.stringify(buildWalkNet(roads, tiles)))});`;
+            }
+            return code;
+        },
+        configureServer(server) {
+            server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) code = ''; });
         },
     };
 }

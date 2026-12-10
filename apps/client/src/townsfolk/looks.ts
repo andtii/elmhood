@@ -1,0 +1,20 @@
+// What the townsfolk wear: LOOKS figures, each worn by some of the people.
+import { JACKET, TROUSERS, randomLook, type CharacterLook } from '../kuller/look.ts';
+import { hashStr, rng } from '../world/nature/rand.ts';
+
+export const LOOKS = 72;
+const cache: CharacterLook[] = [];
+
+export function lookOf(i: number): CharacterLook {
+    return cache[i] ??= makeLook(i);
+}
+function makeLook(i: number): CharacterLook {
+    const r = rng(hashStr(`townsfolk-look:${i}`));
+    const look = randomLook(r);
+    look.jacket = JACKET[Math.floor(r() * JACKET.length)].value;
+    look.trousers = TROUSERS[Math.floor(r() * TROUSERS.length)].value;
+    if (r() < 0.15) look.style = 'buzz';
+    if (r() < 0.2) { look.bottom = 'skirt'; look.accessories = look.accessories.filter((a) => a !== 'beard'); }
+    else if (r() < 0.4) look.top = 'hoodie';
+    return look;
+}
