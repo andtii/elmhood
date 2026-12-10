@@ -9,6 +9,7 @@ import { renderTown } from '../../tools/scripts/mapimage.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
+import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -216,15 +217,30 @@ function radioFiles(): Plugin {
         const f = resolve(base, normalize(d).replace(/^([/\\])+/, ''));
         return f.startsWith(resolve(base) + sep) && existsSync(f) && statSync(f).isFile() ? f : null;
     };
+    const standIn = process.env.ELMHOOD_RADIO_STANDIN === '1';
+    const standIns = new Map<string, Buffer>();
+    /** a song the manifest names, as silence of its length; null for a file it doesn't name */
+    const standInSong = (file: string) => {
+        if (!standIns.has(file)) {
+            const man = JSON.parse(readFileSync(join(town, 'manifest.json'), 'utf8')) as { stations: { songs: { file: string; dur: number }[] }[] };
+            const song = man.stations.flatMap((s) => s.songs).find((s) => s.file === file);
+            if (!song) return null;
+            standIns.set(file, silentMp3(song.dur));
+        }
+        return standIns.get(file)!;
+    };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, next: () => void) => void) => void } }) => {
         server.middlewares.use('/radio/', (req, res, next) => {
             const rel = (req.url ?? '').replace(/\?.*$/, '');
-            const f = rel === '/manifest.json' ? inside(town, 'manifest.json')
+            // the browser check (ELMHOOD_RADIO_STANDIN=1): every song is a silent stand-in of its
+            // manifest length, so the check never depends on the song files (R2, not in CI)
+            const stand = standIn && rel.startsWith('/songs/') ? standInSong(rel.slice(7)) : null;
+            const f = stand ? null : rel === '/manifest.json' ? inside(town, 'manifest.json')
                 : rel.startsWith('/voice/') ? inside(join(town, 'voice'), rel.slice(7))
                 : rel.startsWith('/songs/') ? inside(songs, rel.slice(7)) : null;
-            if (!f || f.endsWith('index.json')) return next();
-            const size = statSync(f).size;
-            res.setHeader('content-type', type(f));
+            if (!stand && (!f || f.endsWith('index.json'))) return next();
+            const size = stand ? stand.length : statSync(f!).size;
+            res.setHeader('content-type', stand ? 'audio/mpeg' : type(f!));
             res.setHeader('accept-ranges', 'bytes');
             res.setHeader('cache-control', 'no-cache');
             // media elements ask for ranges (Safari won't play without them)
@@ -236,11 +252,13 @@ function radioFiles(): Plugin {
                 res.statusCode = 206;
                 res.setHeader('content-range', `bytes ${start}-${end}/${size}`);
                 res.setHeader('content-length', String(end - start + 1));
-                createReadStream(f, { start, end }).pipe(res);
+                if (stand) res.end(stand.subarray(start, end + 1));
+                else createReadStream(f!, { start, end }).pipe(res);
                 return;
             }
             res.setHeader('content-length', String(size));
-            createReadStream(f).pipe(res);
+            if (stand) res.end(stand);
+            else createReadStream(f!).pipe(res);
         });
     };
     return {

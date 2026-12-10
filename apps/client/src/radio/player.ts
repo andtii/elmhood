@@ -152,7 +152,11 @@ export class RadioPlayer {
         if (p.at > now) return;                              // loading ahead
         const want = (now - p.at) / 1000;
         if (el.paused) {
-            if (el.readyState >= 1) { el.currentTime = want; l.checked = now; }
+            // seek first, then play: playing before the metadata is in would start the song from
+            // its beginning (heard, and reported as started) until the next tick seeks it
+            if (el.readyState < 1) return;
+            el.currentTime = want;
+            l.checked = now;
             void el.play().catch(() => {});
         } else if (now - (l.checked ?? 0) > DRIFT_EVERY) {
             l.checked = now;
