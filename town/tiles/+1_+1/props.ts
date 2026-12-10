@@ -44,9 +44,9 @@ export function buildProps(heightAt: HeightAt) {
     terrace(5.6, 12.2, 5.2, 7.6, LIGHT);          // Krikor's
     for (const a of [7.2, 10.6]) { cafeTable(at(summer, esp(a, 6.4), -0.35, 0.94)); }
     terrace(22.5, 31, 5.2, 7.6, BLACK);           // Two Guys
-    for (const a of [24, 26.8, 29.6]) cafeTable(at(summer, esp(a, 6.4), -0.35, 0.94), BLACK, true);
-    parasol(at(summer, esp(25.4, 6.6)), CREAM);
-    parasol(at(summer, esp(28.2, 6.6)), CREAM);
+    for (const a of [24, 26.2, 29.6]) cafeTable(at(summer, esp(a, 6.4), -0.35, 0.94), BLACK, true);
+    parasol(at(summer, esp(24, 6.4)), CREAM);
+    parasol(at(summer, esp(29.6, 6.4)), CREAM);
     aBoard(at(soft, esp(11.6, 1.0), -0.35, 0.94), RED);
     aBoard(at(soft, esp(16.4, 1.0), -0.35, 0.94), LIGHT);
     return { solid, soft, summer, signs };
