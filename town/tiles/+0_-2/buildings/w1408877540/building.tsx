@@ -1,7 +1,7 @@
 // Sankt Josefs katolska kapell: a red wooden house with white boards, its steep tiled gable to
 // Södra Esplanaden, where the door is. See refs.md.
-import { downpipe, glaze } from '@elmhood/town-kit';
-import { casing, col, detail, gableOver, proud, spread, stoop } from '../../kit.tsx';
+import { downpipe, glaze, stoop } from '@elmhood/town-kit';
+import { casing, col, detail, gableOver, proud, spread } from '../../kit.tsx';
 
 const RED = col('#7c2a1e'), WHITE = col('#eeece4'), TILE = col('#9c4a32'), STONE = col('#8b8882'), DOOR = col('#4d3524'), IRON = col('#2a2624');
 const FL = 0.35, EAVE = 3.5, H = 5.2;

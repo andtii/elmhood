@@ -1,7 +1,7 @@
 // Södra Esplanaden 28: a house of a storey and a half with a steep blue-grey sheet-metal roof,
 // dark boards in the gables over cream walls. See refs.md.
-import { FacadeStyle, downpipe, glaze } from '@elmhood/town-kit';
-import { casing, chimney, col, detail, gableOver, proud, spread, stoop } from '../../kit.tsx';
+import { FacadeStyle, chimney, downpipe, glaze, stoop } from '@elmhood/town-kit';
+import { casing, col, detail, gableOver, proud, spread } from '../../kit.tsx';
 
 const CREAM = col('#ddd0ae'), DARK = col('#4b3d33'), WHITE = col('#edeae0'), ROOF = col('#5a6d80'), FOOT = col('#827f79'), DOOR = col('#5b3a27');
 const FL = 0.35, EAVE = 3.1, H = 4.4;
@@ -30,5 +30,5 @@ export default detail('Södra Esplanaden 28', (s) => {
     long.block(0.4, 2.4, 2.5, 2.62, 0, 1.0, ROOF);
     stoop(s, long, 1.4, FL);
     downpipe(long, long.len - 0.2, 0, EAVE, WHITE);
-    chimney(s, 1.2, 1.2, EAVE + H - 1, EAVE + H + 0.8, col('#7c3a2a'));
+    chimney(s.m, s.f, 1.2, 1.2, EAVE + H - 1, EAVE + H + 0.8, col('#7c3a2a'));
 });

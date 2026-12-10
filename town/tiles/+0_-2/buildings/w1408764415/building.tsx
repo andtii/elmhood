@@ -1,7 +1,7 @@
 // Södra Esplanaden 26, with Prästbackens Antikhandel: two storeys of red brick with yellow panels
 // framed in white, under a black hipped sheet-metal roof. See refs.md.
-import { awning, downpipe, flatRoof, frameBox, glaze, mansard } from '@elmhood/town-kit';
-import { col, detail, spread, stoop, windows } from '../../kit.tsx';
+import { awning, downpipe, flatRoof, frameBox, glaze, mansard, stoop } from '@elmhood/town-kit';
+import { col, detail, spread, windows } from '../../kit.tsx';
 
 const BRICK = col('#86503f'), YELLOW = col('#dcca92'), WHITE = col('#efede4'), ROOF = col('#222528'), FOOT = col('#85827c'), DOOR = col('#3d2d22'), GREEN = col('#3f5a48');
 const FL = 0.2, UP = 3.1, EAVE = 6.1, TOP = 7.4;
