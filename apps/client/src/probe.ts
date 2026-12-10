@@ -29,6 +29,8 @@
 //                            they are in it (s), server time
 //   __elmhood.environment()  the time of day, daylight and weather the town shows (sky/environment.ts)
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
+//   __elmhood.ambience()     the town's sounds: whether audio runs, the master gain now and the one it
+//                            glides to, the layers playing, bird songs and other one-shots so far
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -48,6 +50,7 @@ import { currentEvents, eventsData, eventsUi } from './events/store.ts';
 import { radio, tune } from './radio/store.ts';
 import { environment } from './sky/environment.ts';
 import { radioPlayer } from './radio/Radio.tsx';
+import { ambienceProbe } from './ambience/Ambience.tsx';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -114,5 +117,9 @@ export function installProbe() {
         },
         environment: () => ({ ...environment }),
         tune: (id: string) => tune(id),
+        ambience: () => {
+            const a = ambienceProbe.engine;
+            return { running: !!a?.alive, volume: a?.volume ?? 0, target: a?.target ?? 0, layers: a?.layers ?? [], shots: a?.shots ?? 0 };
+        },
     };
 }

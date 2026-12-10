@@ -8,7 +8,8 @@ import { Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
-import { birdPose, KINDS, makeFlocks, type BirdPose, type Flock } from './birds.ts';
+import { birdPose, KINDS, makeFlocks, type BirdPose } from './birds.ts';
+import { liveFlocks, scaredFlocks } from './liveFlocks.ts';
 import { birdBody, birdMaterial, birdWing, SIZE, TINT, WING_ROOT } from './birdModel.ts';
 
 const VIEW = 220;      // draw birds within this distance of the player
@@ -49,8 +50,7 @@ export const Birds = component((ctx) => {
     root.name = 'birds';
     const bodyGeo = birdBody(), wingGeo = birdWing();
     const bodies = new Pool(root, bodyGeo, 128), wings = new Pool(root, wingGeo, 256);
-    const flocks = new Map<string, Flock[]>();
-    const scared = new Map<string, { k: number; at: number }>();
+    const flocks = liveFlocks, scared = scaredFlocks;
     let sync = 1;
     const pose: BirdPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flying: false, k: 0 };
     const m = new Matrix4(), part = new Matrix4(), tmp = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
@@ -104,6 +104,6 @@ export const Birds = component((ctx) => {
         bodies.flush(); wings.flush();
     });
 
-    ctx.onUnmounted(() => { bodies.dispose(); wings.dispose(); bodyGeo.dispose(); wingGeo.dispose(); });
+    ctx.onUnmounted(() => { flocks.clear(); scared.clear(); bodies.dispose(); wings.dispose(); bodyGeo.dispose(); wingGeo.dispose(); });
     return () => <primitive object={root} />;
 });

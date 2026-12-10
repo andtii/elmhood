@@ -56,6 +56,8 @@
 .menu-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; border: 0; border-top: 1px solid #F6EFE41a; background: none; color: inherit; font: 600 15px Nunito, sans-serif; text-align: left; cursor: pointer; }
 .menu-row > span { flex: 1; }
 .menu-row input { width: 20px; height: 20px; margin: 0; accent-color: #C9503A; }
+.menu-row input[type=range] { flex: 1.4; min-width: 60px; }
+.menu-sounds { cursor: default; }
 .menu-foot small { padding: 6px 6px 0; font-size: 11px; opacity: 0.6; }
 .help-keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; padding: 0 4px; font-size: 14px; }
 .help-keys dt { text-align: right; }

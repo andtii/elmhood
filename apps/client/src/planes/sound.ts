@@ -1,15 +1,16 @@
-// A faint engine rumble while a plane is overhead, made with WebAudio (no sound files): looped
+// A faint engine rumble while a plane is overhead, made with WebAudio (no sound files), part of
+// the town's sounds (ambience/bus.ts: their volume, muffled indoors): looped
 // brown noise through a low-pass filter. One voice for all planes; its level and brightness
 // follow the loudest plane (geo.ts `loudness`).
-import { keepAudioRunning } from '../voice/unlock.ts';
+import { ambienceBus } from '../ambience/bus.ts';
 
 const MAX_GAIN = 0.12;
 let ac: AudioContext | null = null, gain: GainNode | null = null, lp: BiquadFilterNode | null = null;
-let stop: (() => void) | null = null, src: AudioBufferSourceNode | null = null;
+let src: AudioBufferSourceNode | null = null;
 
 function start() {
-    ac = new AudioContext();
-    stop = keepAudioRunning(ac);
+    const bus = ambienceBus();
+    ac = bus.ac;
     const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     let last = 0;
     for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
@@ -17,7 +18,7 @@ function start() {
     src.buffer = buf; src.loop = true;
     lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 200; lp.Q.value = 0.7;
     gain = ac.createGain(); gain.gain.value = 0;
-    src.connect(lp).connect(gain).connect(ac.destination);
+    src.connect(lp).connect(gain).connect(bus.outdoors);
     src.start();
 }
 
@@ -33,7 +34,7 @@ export function setRumble(level: number) {
 }
 
 export function closeRumble() {
-    stop?.(); stop = null;
-    try { src?.stop(); void ac?.close(); } catch { /* already closed */ }
+    try { src?.stop(); } catch { /* not started */ }
+    gain?.disconnect();
     ac = null; gain = null; lp = null; src = null;
 }

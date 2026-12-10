@@ -29,11 +29,13 @@
 //  11. radio     (after players) A and B tune in to Möckeln FM: both load the manifest, start the
 //                same file that began at the same server time, the clip is fetched and decoded;
 //                then off
+//  12. ambience  the town's sounds play once there was a gesture, and follow the menu's
+//                "Omgivning" volume: off at the slider's bottom, loud at its top
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events,radio] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,walk,...,map,identity,hud,events,radio,ambience] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -172,6 +174,7 @@ type Probe = {
     events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
     radio(): { station: string; blocked: boolean; loaded: boolean; src: string | null; at: number | null; started: boolean; pos: number | null; t: number };
     tune(id: string): void;
+    ambience(): { running: boolean; volume: number; target: number; layers: string[]; shots: number };
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -735,6 +738,29 @@ async function checkRadio(a: P, b: P) {
     }
 }
 
+/** The town's sounds on A: a key press lets the audio start, layers play; the menu's "Omgivning"
+ *  slider all the way down silences them, all the way up makes them louder than the default. */
+async function checkAmbience(a: P) {
+    try {
+        await a.page.keyboard.press('Shift');
+        const first = await until('the town\'s sounds to play', 20000, async () => {
+            const s = await probe(a, (e) => e.ambience());
+            return s.running && s.layers.length > 0 && s.volume > 0.1 ? s : null;
+        });
+        await a.page.locator('.dock-menu').dispatchEvent('click');
+        const slider = a.page.locator('.menu-sounds input[type=range]');
+        await slider.fill('0', { timeout: 10000 * SLOW });
+        await until('the sounds to fade out at volume 0', 10000, async () => { const s = await probe(a, (e) => e.ambience()); return s.target === 0 && s.volume < 0.01; });
+        await slider.fill('1');
+        const loud = await until('the sounds to come back at full volume', 10000, async () => { const s = await probe(a, (e) => e.ambience()); return s.volume > 0.95 ? s : null; });
+        await slider.fill('0.7');
+        await a.page.locator('.dock-menu').dispatchEvent('click');
+        report('ambience', true, `sounds play (${first.layers.join(', ')}; gain ${first.volume.toFixed(2)}); the menu's volume at 0 silenced them, at 1 set the gain to ${loud.volume.toFixed(2)}`);
+    } catch (e) {
+        report('ambience', false, `${(e as Error).message}; ${JSON.stringify(await probe(a, (e) => e.ambience()).catch(() => null))}`);
+    }
+}
+
 type Who = Awaited<ReturnType<Probe['who']>>;
 
 /** A third player joins with A's name, from Node (no page): POST /api/join through the preview,
@@ -877,6 +903,10 @@ try {
         if (want('cars')) await checkCars(a, b);
         if (want('radio')) await checkRadio(a, b);
         if (want('map')) await checkMap(a, b);
+    }
+    if (want('ambience')) {
+        if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+        await checkAmbience(a);
     }
     if (want('events')) await checkEvents(a);
     await finish(0);

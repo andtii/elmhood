@@ -39,6 +39,7 @@ import { Props } from './physics/props/Props.tsx';
 import { Cars } from './traffic/Cars.tsx';
 import { CarColliders } from './traffic/CarColliders.tsx';
 import { Voice } from './voice/Voice.tsx';
+import { Ambience } from './ambience/Ambience.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 import { TownMap } from './map/Map.tsx';
 import { ProbeDraw } from './probe.ts';
@@ -179,6 +180,7 @@ export const App = component((ctx) => {
                     <Rabbits />
                     <Birds />
                     <Voice />
+                    <Ambience />
                     <Stats />
                     {PROBE && <ProbeDraw />}
                 </Canvas>
