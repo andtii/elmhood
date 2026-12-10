@@ -4,7 +4,7 @@
 // gets a pole and sign of its own, facing along the road. All plates share one canvas atlas.
 // Built lazily for stops near the player (their tile's terrain must be loaded for the height).
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
@@ -123,7 +123,7 @@ export const BusStops = component((ctx) => {
     const built = new Map<string, { g: Group; plate: BufferGeometry }>();
     let tick = 0;
 
-    useFrame(() => {
+    useTimedFrame('bussar', () => {
         if (BUSES_OFF || (tick++ & 15)) return;         // a few times a second is plenty
         const p = busPlan();
         if (!p) return;

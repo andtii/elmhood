@@ -2,7 +2,7 @@
 // rest as simple ones (pawns.ts). On top of the shared walk each client holds people up at the
 // kerb while a car comes, and has them step aside for the player and for each other.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Group, Matrix4, Vector3, type Mesh, type SkinnedMesh } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 import { environment } from '../sky/environment.ts';
@@ -160,7 +160,7 @@ export const Townsfolk = component((ctx) => {
         return 0;
     }
 
-    useFrame((_, rawDt) => {
+    useTimedFrame('bybor', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
         solid.n = 0; solid.t = performance.now();
         const town = state.off ? null : state.town;

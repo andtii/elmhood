@@ -3,7 +3,8 @@
 // to a box round the camera), so a frame costs nothing here but a few uniforms. How hard it falls
 // is how many are drawn. None inside a hall.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { BufferGeometry, Color, Float32BufferAttribute, Group, LineSegments, Points, ShaderMaterial, Vector3, type WebGLRenderer } from 'three';
 import { TOUCH } from '../device.ts';
 import { knownHalls } from '../hall/Halls.tsx';
@@ -113,7 +114,7 @@ export const Precipitation = component((ctx) => {
         d.set(wrap(d.x + vx * dt, b.x), wrap(d.y + vy * dt, b.y), wrap(d.z + vz * dt, b.z));
     };
 
-    useFrame((_, dt) => {
+    useTimedFrame('himmel', (_, dt) => {
         const e = environment, p = me.position;
         const wet = e.rain > 0.02, white = e.snowfall > 0.02;
         let inside = false;

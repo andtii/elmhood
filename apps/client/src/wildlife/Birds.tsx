@@ -3,7 +3,7 @@
 // flock flies to another tree with beating wings (jackdaws glide between beats). Walk under the
 // tree a flock sits in and it flies off to its next tree at once (local to this client).
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
@@ -56,7 +56,7 @@ export const Birds = component((ctx) => {
     const m = new Matrix4(), part = new Matrix4(), tmp = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
     const p = new Vector3(), sc = new Vector3(), mirror = new Matrix4().makeScale(-1, 1, 1);
 
-    useFrame((_, rawDt) => {
+    useTimedFrame('djur', (_, rawDt) => {
         sync += Math.min(rawDt, 0.1);
         if (sync > 1) {
             sync = 0;

@@ -1,6 +1,7 @@
 // One loaded tile: generated objects, static colliders, and any hand-detailed content.
 import { component, type Define } from 'sigx';
-import { objectRef, useFrame, useThree } from '@sigx/three';
+import { objectRef, useThree } from '@sigx/three';
+import { timed, tiles, useTimedFrame } from '../meter/timing.ts';
 import type { Group, PerspectiveCamera } from 'three';
 import { useRapier } from '@sigx/three-rapier';
 import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
@@ -22,7 +23,8 @@ export const Tile = component<Props>((ctx) => {
     // Buildings with a hand-made building.tsx replace their generated massing.
     const details = detailLoaders.get(t.id) ?? new Map<string, () => Promise<DetailModule>>();
     // a hall's way in (hall/) opens a gap in the generated fences and rails in front of its door
-    const objs = buildTile(t, new Set(details.keys()), hallsOf(t).flatMap((h) => h.gaps ?? []), streetData.get(t.id));
+    const begun = performance.now();
+    const objs = timed('bygga rutor', () => buildTile(t, new Set(details.keys()), hallsOf(t).flatMap((h) => h.gaps ?? []), streetData.get(t.id)));
     registerTerrain(t);
     // a hall's ceiling light
     addLamps(`halls ${t.id}`, hallsOf(t).map((h) => ({
@@ -47,11 +49,11 @@ export const Tile = component<Props>((ctx) => {
         const m = detailMass.trimesh();
         massHandle = world.createCollider(R.ColliderDesc.trimesh(m.vertices, m.indices)).handle;
     };
-    addMass();
-    for (const c of objs.colliders) {
-        const col = world.createCollider(R.ColliderDesc.trimesh(c.vertices, c.indices));
-        handles.push(col.handle);
-    }
+    timed('kollisionsytor', () => {
+        addMass();
+        for (const c of objs.colliders) handles.push(world.createCollider(R.ColliderDesc.trimesh(c.vertices, c.indices)).handle);
+    });
+    tiles.last = t.id; tiles.ms = performance.now() - begun;
     let gone = false;
 
     const loaded = ctx.signal({ list: [] as { key: string; C: Component; gen?: unknown }[] });
@@ -66,16 +68,16 @@ export const Tile = component<Props>((ctx) => {
                 own.add(bid);
                 addMass();
             }
-            loaded.list.push({ key: bid, C: m.default, gen });
+            timed('handgjort', () => { loaded.list.push({ key: bid, C: m.default, gen }); });
         });
     }
     const layer = tileLayerLoaders.get(t.id);
-    layer?.().then((m) => loaded.list.push({ key: '__tile', C: m.default }));
+    layer?.().then((m) => timed('handgjort', () => { loaded.list.push({ key: '__tile', C: m.default }); }));
 
     // hand-made content: no more of it than shows from where the camera is
     const hand = objectRef<Group>(), three = useThree();
     let since = Math.random() * 0.3;
-    useFrame((_, dt) => {
+    useTimedFrame('rutor', (_, dt) => {
         since += dt;
         if (since < 0.3 || !hand.current) return;
         since = 0;

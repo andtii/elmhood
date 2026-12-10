@@ -9,6 +9,15 @@
   --banner-top: calc(var(--edge-t) + var(--chip) + 12px);
   --panel-top: calc(var(--edge-t) + var(--chip) + 8px);
   --prompt-bottom: 72px;
+  /* A, under you: the performance overlay (meter/), when it is on */
+  --perf-top: var(--panel-top);
+  --perf-h: 216px;
+}
+.hud.perf-small { --perf-h: 32px; }
+/* on a phone held upright it takes the width the banner has: the banner goes below it, and it makes way for a panel */
+@media (max-width: 700px) {
+  .hud.perf { --banner-top: calc(var(--perf-top) + var(--perf-h) + 8px); }
+  .hud.perf:has(> .panel) .hud-perf { display: none; }
 }
 .hud.touch-ui { --chip: 44px; --prompt-bottom: calc(184px + env(safe-area-inset-bottom)); }
 

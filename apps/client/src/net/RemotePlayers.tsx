@@ -1,7 +1,7 @@
 // Draws other players from the network state. Objects are managed imperatively (no
 // re-render per packet); positions are written every frame.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
 import { remotes, poseAt } from './net.ts';
 import { type Avatar } from '../player/avatar.ts';
@@ -36,7 +36,7 @@ export const RemotePlayers = component((ctx) => {
     const hiding = new Set<number>();
     const drop = (e: Entry) => { root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
 
-    useFrame((_, rawDt) => {
+    useTimedFrame('spelare', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
         const now = performance.now();
         hiding.clear();

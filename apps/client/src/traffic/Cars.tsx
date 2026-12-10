@@ -3,7 +3,8 @@
 // at the frame's sim time, so all players see the same car in the same place. Two InstancedMeshes
 // per car type (painted body, trim), rewritten every frame; no allocation per frame.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Color, Euler, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import { BRAKE, LEFT, RIGHT, type CarPose } from '@elmhood/traffic';
 import { me, teleport } from '../state.ts';
@@ -105,7 +106,7 @@ export const Cars = component((ctx) => {
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), one = new Vector3(1, 1, 1);
     let frames = 0;
 
-    useFrame(() => {
+    useTimedFrame('trafik', () => {
         const view = traffic.view;
         if (!view) return;
         const rt = renderTime();

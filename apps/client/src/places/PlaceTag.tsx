@@ -2,7 +2,8 @@
 // "Kafé", "Öppet till 17"). Like the planes' tag it follows something in the world, so it is no
 // HUD piece.
 import { component } from 'sigx';
-import { useFrame, useThree } from '@sigx/three';
+import { useThree } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Vector3 } from 'three';
 import { hoursText, isOpen, placeWord, type TownPlace } from '@elmhood/protocol';
 import { me } from '../state.ts';
@@ -33,7 +34,7 @@ export const PlaceTag = component((ctx) => {
     const fwd = new Vector3(), at = new Vector3();
     const hide = () => { if (shown) { shown = null; tagProbe.text = ''; tag.style.display = 'none'; } };
 
-    useFrame((_, dt) => {
+    useTimedFrame('butiker', (_, dt) => {
         const cam = three.camera;
         if (!cam) return;
         clock += dt;

@@ -2,7 +2,7 @@
 // the Kuller colours. Reads the same timetable as the departure board (key T); redrawn every 15 s.
 // A small two-sided board on two posts, standing on the platform (heightAt), facing along it.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { BoxGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import type { TrainCall } from '@elmhood/protocol';
 import { heightAt } from '../world/terrain.ts';
@@ -88,7 +88,7 @@ export const PlatformSign = component((ctx) => {
     redraw();
     void document.fonts?.load('600 40px Fredoka').then(redraw, () => {});
     let seen = -1, every = 0, placed = false;
-    useFrame((_, dt) => {
+    useTimedFrame('tåg', (_, dt) => {
         every -= dt;
         if (seen !== timetable.version || every <= 0) { seen = timetable.version; every = 15; redraw(); }
         if (!placed) {

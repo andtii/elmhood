@@ -14,7 +14,7 @@ import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambie
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { closePanel, isOpen, openPanel } from './panels.ts';
-import { setCalm, toggleDebug, togglePhoto, view } from './view.ts';
+import { setCalm, toggleDebug, togglePerf, togglePhoto, view } from './view.ts';
 
 const Key = (p: { k: string }) => (TOUCH ? null : <kbd>{p.k}</kbd>);
 
@@ -90,6 +90,7 @@ export const Menu = component(() => {
                     <Toggle icon="mic" label="Öppen mikrofon" on={voiceHud.openMic} onChange={() => toggleOpenMic()} />
                     <Toggle icon="micOff" label="Stäng av mikrofonen" on={voiceHud.muted} onChange={() => toggleMute()} />
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />
+                    <Toggle icon="gauge" label="Prestanda: fps, hack, vad tiden går till" on={view.perf} onChange={togglePerf} />
                 </div>
                 <footer class="menu-foot">
                     <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>Hjälp och tangenter</span><Key k="H" /></button>

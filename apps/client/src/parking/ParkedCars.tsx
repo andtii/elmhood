@@ -1,7 +1,7 @@
 // The parked cars, drawn: two InstancedMeshes per car type (the traffic's models), rewritten only
 // when the player has walked on a bit or the hour has changed what stands there.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
+import { useTimedFrame } from '../meter/timing.ts';
 import { Color, Group, InstancedMesh, MeshStandardMaterial } from 'three';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
@@ -31,7 +31,7 @@ export const ParkedCars = component((ctx) => {
     }));
     let ax = NaN, az = NaN, tiles = -1, left = 0;
 
-    useFrame((_s, dt) => {
+    useTimedFrame('parkerade', (_s, dt) => {
         if (OFF) return;
         left -= dt;
         const p = me.position;

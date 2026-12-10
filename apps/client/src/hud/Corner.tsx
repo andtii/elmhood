@@ -1,5 +1,6 @@
 // Zone A, top left: you (your figure's colours, your name, how many are in town); a click opens
-// the menu. Under it the debug readout (tile, position, fps) when that is on (F3).
+// the menu. Under it the debug readout (tile, position, fps) when that is on (F3;
+// the performance overlay, meter/, takes its place).
 import { component } from 'sigx';
 import { hud } from '../state.ts';
 import { creator } from '../kuller/creatorState.ts';
@@ -18,7 +19,7 @@ export const Corner = component(() => () => {
                 <span class="lbl you-name">{hud.name}</span>
                 <span class="you-count"><span class={hud.connected ? 'dot on' : 'dot'} />{hud.connected ? `${hud.players}` : 'offline'}<span class="lbl"> i stan</span></span>
             </button>
-            {view.debug && <div class="hud-debug">tile {hud.tile} · {hud.pos} · {hud.fps} fps</div>}
+            {view.debug && !view.perf && <div class="hud-debug">tile {hud.tile} · {hud.pos} · {hud.fps} fps</div>}
         </div>
     );
 });
