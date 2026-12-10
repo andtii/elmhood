@@ -9,7 +9,8 @@ import { hashString, parseColour } from './palette.ts';
 /** A number 0..1 from a building's id. */
 export const chance = (id: string, salt: string) => (hashString(`${id}/${salt}`) % 9973) / 9973;
 
-function pick<T>(list: readonly (readonly [T, number])[], r: number): T {
+/** One of a weighted list, for a number 0..1. */
+export function weighted<T>(list: readonly (readonly [T, number])[], r: number): T {
   let u = r * list.reduce((s, e) => s + e[1], 0);
   for (const [v, w] of list) { if (u < w) return v; u -= w; }
   return list[list.length - 1][0];
@@ -54,8 +55,8 @@ export function houseLook(b: GenBuilding): HouseLook {
   const tagged = parseColour(b.colour);
   const brick = !tagged && (type === 'low' ? r < 0.45 : type === 'attic' ? r < 0.12 : r < 0.1);
   const render = !tagged && !brick && type === 'two' && r < 0.35;
-  const wall = new Color(tagged ?? pick(brick ? BRICK : render ? RENDER : WOOD, chance(id, 'wall')));
-  const roof = new Color(parseColour(b.roofColour) ?? pick(ROOF_TILES, chance(id, 'roof')));
+  const wall = new Color(tagged ?? weighted(brick ? BRICK : render ? RENDER : WOOD, chance(id, 'wall')));
+  const roof = new Color(parseColour(b.roofColour) ?? weighted(ROOF_TILES, chance(id, 'roof')));
   const style = brick || render ? FacadeStyle.BrickHouse : FacadeStyle.House;
   const seed = buildingSeed(b.id), luma = wall.r * 0.3 + wall.g * 0.59 + wall.b * 0.11;
   // the same test as the shader's
@@ -129,6 +130,10 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
       if (b.roof.height > 0) b.roof = { ...b.roof, height: r2(Math.min(1.8, b.obb.wid * 0.26)) };
     }
   }
+  // the long narrow blocks of flats of the 1940s and 50s have low gabled roofs (the pipeline guesses flat)
+  for (const b of out) if (!skip(b.id) && b.kind === 'apartments' && b.roof.shape === 'flat' && b.heightSource !== 'osm' && b.heightSource !== 'laser'
+    && b.levels <= 4 && b.rect >= 0.93 && !b.holes?.length && b.obb.wid >= 7 && b.obb.wid <= 15 && b.obb.len > b.obb.wid * 1.3 && chance(b.id, 'gable') < 0.6)
+    b.roof = { ...b.roof, shape: 'gabled', height: r2(b.obb.wid * (0.17 + 0.07 * chance(b.id, 'pitch'))) };
   for (const b of homes) {
     // the ridge of a terrace runs along the row (across the walls the houses share)
     const w = along.get(b);

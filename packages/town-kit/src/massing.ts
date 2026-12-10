@@ -5,10 +5,11 @@ import { Color, ShapeUtils, Vector2 } from 'three';
 import { MeshBuilder, type V3, type FacadeVertex } from './mesh-builder.ts';
 import { type RoofPart } from './wings.ts';
 import type { GenBuilding, XZ } from './types.ts';
-import { wallColour, roofColour } from './palette.ts';
+import { wallColour, roofColour, parseColour } from './palette.ts';
 import { roofParts } from './wings.ts';
 import { addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
+import { addBlockDetails, blockColour } from './block-details.ts';
 import { addHouseDetails, type HouseSite } from './house-details.ts';
 import { FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
 
@@ -203,7 +204,7 @@ const box = (b: GenBuilding): RoofPart => ({ cx: b.obb.cx, cz: b.obb.cz, angle: 
 /** Walls + roof for one generated building, appended to `m`. */
 export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions = {}) {
   const house = isHouse(b) && opts.style === undefined ? houseLook(b) : null;
-  const wall = opts.wallColour ?? house?.wall ?? wallColour(b);
+  const wall = opts.wallColour ?? house?.wall ?? (parseColour(b.colour) || opts.style !== undefined ? null : blockColour(b, facadeStyle(b))) ?? wallColour(b);
   const roof = opts.roofColour ?? house?.roof ?? roofColour(b);
   if (house && !opts.wallColour) opts = { ...opts, style: house.style };
   const sink = opts.sink ?? SINK;
@@ -214,6 +215,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const inner = fac && { ...fac, doorEdge: -1 };
   for (const h of b.holes ?? []) addWalls(m, h, y0, y1, wall, true, inner);
   if (opts.noRoof) return;
+  if (opts.details && !house && fac) addBlockDetails(m, opts.details.solid, b, fac, wall, opts.details.site, opts.details.bare);
   const shape = b.roof.shape;
   const boxy = b.rect >= 0.72 && b.roof.height > 0;
   const details = opts.details;

@@ -62,6 +62,14 @@ describe('gardens', () => {
         const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;
         expect(planGardens(tiles[i], (b) => b === id).some((g) => g.id === id)).toBe(false);
     });
+    it('nothing of a neighbour garden stands in a hand-made building', () => {
+        const bad: string[] = [];
+        for (const t of tiles.filter((_, i) => i % 4 === 0)) for (const b of t.buildings.slice(0, 2)) for (const g of planGardens(t, (id) => id === b.id)) {
+            const at = [...g.things.map((x): [number, number] => [x.x, x.z]), ...g.fences.flatMap((f) => f.pts)];
+            if (inRing(g.plot, b.obb.cx, b.obb.cz) || at.some(([x, z]) => inRing(b.footprint, x, z))) bad.push(`${g.id} over ${b.id}`);
+        }
+        expect(bad).toEqual([]);
+    }, 60_000);
     it('the models are small', () => {
         for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'bush', 'flowers', 'beds', 'bins', 'mailbox', 'car'] as const) for (const v of [0.1, 0.5, 0.9]) {
             const g = thingModel(kind, v);

@@ -247,7 +247,7 @@ float fRough = -1.0;
       frame = 0.07; casing = 0.14; casingCol = wall * 0.85; frameCol = vec3(0.7); mull = 3.0; arch = 1.0;
       dw = 1.8; dh = min(3.2, top - 0.5); dy = 0.0; dArch = 1.0; dCol = vec3(0.06, 0.03, 0.015);
     } else if (fStyle == 6.0) { // office / school
-      plinth = 0.4; sp = 1.6; ww = 1.4; sill = 0.9; wtop = lvH - 0.75; prob = 1.0; frame = 0.05; mull = 0.0;
+      plinth = 0.4; sp = 3.2; ww = 2.5; sill = 0.9; wtop = min(lvH - 0.6, 2.7); prob = 1.0; frame = 0.05; mull = 4.0; // (as block-details.ts)
       frameCol = fract(seed * 4.7) < 0.5 ? vec3(0.05) : vec3(0.7);
       dw = 2.0; dh = 2.4; dy = 0.0; dGlazed = 1.0; dCol = vec3(0.04);
     } else if (fStyle == 7.0) { // garage
@@ -438,6 +438,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-7';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-8';
   return mat;
 }

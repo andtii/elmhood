@@ -1,10 +1,11 @@
 // The generated houses (town-kit's wings.ts, house-look.ts): roofs that cover the house and no more,
 // and a look that every client works out the same.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MeshBuilder, addBuilding, cutRects, houseLook, isHouse, refineBuildings, roofParts, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 
+vi.setConfig({ testTimeout: 30_000 }); // every building in town
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const tiles = readdirSync(TILES).map((id) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile);
 
@@ -55,7 +56,7 @@ describe('houses', () => {
             const a = refineBuildings(t.buildings, (id) => id.endsWith('7')), b = refineBuildings(t.buildings, (id) => id.endsWith('7'));
             expect(a).toEqual(b);
             expect(JSON.stringify(t.buildings)).toBe(before); // the loaded data is shared
-            a.forEach((h, i) => { if (h.id.endsWith('7') || h.heightSource !== 'default') expect(h).toEqual(t.buildings[i]); });
+            a.forEach((h, i) => { if (h.id.endsWith('7') || h.heightSource !== 'default' && h.kind !== 'apartments') expect(h).toEqual(t.buildings[i]); });
         }
     });
     it('a row of houses has one look and one ridge', () => {

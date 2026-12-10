@@ -1,0 +1,52 @@
+// The generated flats, industry, schools and shops (town-kit's block-details.ts): what is on them
+// stays by the building, over its ground, and is the same for everyone.
+import { describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { MeshBuilder, addBuilding, isHouse, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
+
+vi.setConfig({ testTimeout: 30_000 }); // every building in town
+const TILES = resolve(process.cwd(), '../../town/tiles');
+const tiles = readdirSync(TILES).map((id) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile);
+const blocks = tiles.flatMap((t) => refineBuildings(t.buildings)).filter((b) => !isHouse(b) && b.area > 60 && b.kind !== 'roof' && b.kind !== 'carport');
+const draw = (b: GenBuilding, details: boolean, taken?: () => boolean) => {
+    const m = new MeshBuilder(), solid = new MeshBuilder();
+    addBuilding(m, b, details ? { taken, details: { solid, site: { taken } } } : {});
+    return { m, solid };
+};
+/** a row of flats: 40 x 11 m, three storeys */
+const flats: GenBuilding = {
+    id: 'w7', kind: 'apartments', footprint: [[0, 0], [40, 0], [40, 11], [0, 11]], base: 10, ground: 9.5, height: 9, levels: 3,
+    roof: { shape: 'flat', height: 0 }, heightSource: 'default', rect: 1, obb: { cx: 20, cz: 5.5, angle: 0, len: 40, wid: 11 }, area: 440,
+};
+
+describe('blocks', () => {
+    it('are the same every time and cost little', () => {
+        let most = 0, all = 0;
+        for (const b of blocks) {
+            const n = draw(b, true).m.triangles;
+            most = Math.max(most, n); all += n;
+        }
+        for (const b of blocks.slice(0, 60)) expect(draw(b, true).m.pos).toEqual(draw(b, true).m.pos);
+        console.log(`${blocks.length} blocks, ${(all / blocks.length).toFixed(0)} triangles on average, ${most} at most`);
+        expect(all / blocks.length).toBeLessThan(600);
+        expect(most).toBeLessThan(6000);
+    });
+    it('nothing on them is farther than 3 m out, above the roof by more than 4 m, or not a number', () => {
+        const bad: string[] = [];
+        for (const b of blocks) {
+            const xs = b.footprint.map((p) => p[0]), zs = b.footprint.map((p) => p[1]), top = b.base + b.height + b.roof.height + 4;
+            const x0 = Math.min(...xs) - 4, x1 = Math.max(...xs) + 4, z0 = Math.min(...zs) - 4, z1 = Math.max(...zs) + 4, { pos } = draw(b, true).m;
+            for (let i = 0; i < pos.length; i += 3) if (!(pos[i] > x0 && pos[i] < x1 && pos[i + 1] < top && pos[i + 2] > z0 && pos[i + 2] < z1)) { bad.push(b.id); break; }
+        }
+        expect(bad).toEqual([]);
+    });
+    it('flats have balconies and doors, and none where something stands', () => {
+        const ids = [...Array(20)].map((_, i) => ({ ...flats, id: `w${i}` }));
+        const extra = ids.map((b) => draw(b, true).m.triangles - draw(b, false).m.triangles);
+        const blocked = ids.map((b) => draw(b, true, () => true).m.triangles - draw(b, false).m.triangles);
+        expect(extra.filter((n) => n > 300).length).toBeGreaterThan(10);
+        extra.forEach((n, i) => expect(blocked[i]).toBeLessThan(n));
+        expect(draw(ids[0], true).solid.triangles).toBeGreaterThan(0); // the steps
+    });
+});

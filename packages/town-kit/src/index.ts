@@ -12,3 +12,4 @@ export * from './wings.ts';
 export * from './roofs.ts';
 export * from './house-look.ts';
 export * from './house-details.ts';
+export * from './block-details.ts';

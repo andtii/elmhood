@@ -1,0 +1,165 @@
+// What makes a generated block more than a box: balconies and stairwell doors on flats, loading
+// doors on industry, an entrance canopy on schools, offices and shops, and on every flat roof an
+// edge with vents and plant on it. All from the building's id. `solid` gets what you can bump into.
+import { Color } from 'three';
+import type { MeshBuilder } from './mesh-builder.ts';
+import type { GenBuilding, XZ } from './types.ts';
+import type { WallFacade } from './massing.ts';
+import type { HouseSite } from './house-details.ts';
+import { FacadeStyle } from './facade.ts';
+import { LocalFrame, Wall, frameBox } from './hand.ts';
+import { chance, weighted } from './house-look.ts';
+
+const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), CONCRETE = new Color('#a09e98');
+
+const WALLS: Partial<Record<number, readonly (readonly [string, number])[]>> = {
+  [FacadeStyle.Apartments]: [['#e4cf9f', 3], ['#dcd8cc', 3], ['#d8b98a', 2], ['#b8b5ab', 2], ['#a8b09c', 1], ['#8f4a38', 3], ['#b98658', 2]],
+  [FacadeStyle.Industrial]: [['#cfd1d0', 4], ['#9aa0a3', 3], ['#e2dfd6', 3], ['#6b7f92', 2], ['#b3aea0', 2], ['#7d3a32', 1], ['#545b60', 2], ['#7f927f', 1]],
+  [FacadeStyle.Office]: [['#8f4a38', 3], ['#b98658', 3], ['#e0dccf', 3], ['#c8b9a0', 2], ['#a9adad', 2]],
+  [FacadeStyle.Shop]: [['#e0dccf', 3], ['#c8b9a0', 2], ['#a65a44', 2], ['#d8d2c4', 2], ['#8d9499', 2]],
+};
+
+/** The walls' colour of a block nobody has tagged: by what it is. */
+export function blockColour(b: Pick<GenBuilding, 'id'>, style: number): Color | null {
+  const l = WALLS[style];
+  return l ? new Color(weighted(l, chance(b.id, 'wall'))) : null;
+}
+
+type Edge = { i: number; L: number; w: Wall };
+
+/** The footprint's walls, seen from outside: a runs left to right, y up from the floor. */
+function edges(m: MeshBuilder, b: GenBuilding): Edge[] {
+  const ring = b.footprint, f = new LocalFrame(0, 0, 0, b.base);
+  let area = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  const s = Math.sign(area);
+  return ring.map((p, i) => {
+    const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const tu = (q[0] - p[0]) / L, tv = (q[1] - p[1]) / L;
+    return { i, L, w: new Wall(m, f, p[0], p[1], tu, tv, tv * s, -tu * s, L) };
+  });
+}
+
+const inside = (ring: readonly XZ[], x: number, z: number) => {
+  let on = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[j];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) on = !on;
+  }
+  return on;
+};
+
+/** The edge round a flat roof: a metal coping standing a little over it. */
+function coping(walls: Edge[], top: number, h: number, col: Color) {
+  for (const { w, L } of walls) {
+    if (L < 0.3) continue;
+    w.rect(-0.05, L + 0.05, top - 0.12, top + h, 0.06, col);
+    w.m.quad(w.at(-0.05, top + h, 0.06), w.at(L + 0.05, top + h, 0.06), w.at(L, top + h, -0.28), w.at(0, top + h, -0.28), col, [0, 1, 0]);
+    w.m.quad(w.at(0, top, -0.28), w.at(L, top, -0.28), w.at(L, top + h, -0.28), w.at(0, top + h, -0.28), col, [-w.n[0], 0, -w.n[2]]);
+  }
+}
+
+/** Vents, plant and skylights, somewhere on a flat roof. */
+function roofThings(m: MeshBuilder, b: GenBuilding, style: number, wall: Color) {
+  const { cx, cz, angle, len, wid } = b.obb, f = new LocalFrame(cx, cz, angle, b.base), top = b.height;
+  const onRoof = (u: number, v: number, hu: number, hv: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([s, t]) => {
+    const [x, , z] = f.P(u + s * hu, v + t * hv, 0);
+    return inside(b.footprint, x, z) && !b.holes?.some((o) => inside(o, x, z));
+  });
+  const n = Math.min(style === FacadeStyle.Industrial ? 9 : 6, 1 + Math.floor(b.area / 260));
+  for (let i = 0; i < n; i++) {
+    const u = (chance(b.id, `ru${i}`) - 0.5) * (len - 4), v = (chance(b.id, `rv${i}`) - 0.5) * (wid - 4), r = chance(b.id, `rk${i}`);
+    const big = r > 0.8 && b.area > 400, hu = big ? 2.2 : 0.35 + 0.5 * r, hv = big ? 1.5 : 0.35 + 0.3 * r, h = big ? 1.9 : 0.5 + 0.6 * r;
+    if (!onRoof(u, v, hu + 0.6, hv + 0.6)) continue;
+    frameBox(m, f, u - hu, u + hu, v - hv, v + hv, top - 0.1, top + h, big ? wall.clone().multiplyScalar(0.8) : r < 0.4 ? LIGHT : STEEL);
+  }
+  if (style === FacadeStyle.Industrial && len > 24 && b.rect > 0.8) for (const v of wid > 30 ? [-wid / 5, wid / 5] : [0]) {
+    // rows of domed skylights
+    const k = Math.min(10, Math.floor(len / 9));
+    for (let i = 0; i < k; i++) {
+      const u = -len / 2 + (len * (i + 0.5)) / k;
+      if (onRoof(u, v, 1.8, 1.1)) frameBox(m, f, u - 1.4, u + 1.4, v - 0.7, v + 0.7, top - 0.1, top + 0.35, LIGHT);
+    }
+  }
+}
+
+/** The middle of the window bay nearest to `a` along a wall (building-material.ts draws bays `sp` wide). */
+const bayAt = (L: number, a: number, sp: number) => { const bay = L / Math.max(1, Math.floor(L / sp + 0.5)); return (Math.floor(a / bay) + 0.5) * bay; };
+
+export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
+  const style = f.style, id = b.id, walls = edges(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
+  if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, chance(id, 'cop') < 0.5 ? DARK : STEEL); roofThings(m, b, style, wall); }
+  const free = (e: Edge, a: number, out: number) => { const [x, , z] = e.w.at(a, 0, out); return !site.taken?.(x, z); };
+  const rise = (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; };
+  const door = walls.find((e) => e.i === f.doorEdge);
+
+  if (style === FacadeStyle.Apartments) {
+    const levels = Math.round(top / f.levelHeight), lh = f.levelHeight;
+    // stairwell doors along the entrance side, each under a canopy
+    const at: number[] = [];
+    if (door && !bare) {
+      const main = bayAt(door.L, door.L * (f.doorAt ?? 0.5), 2.7), n = Math.max(1, Math.round(door.L / 18));
+      for (let i = 0; i < n; i++) at.push(bayAt(door.L, (door.L * (i + 0.5)) / n, 2.7));
+      if (!at.some((a) => Math.abs(a - main) < 9)) at.push(main); else at[at.findIndex((a) => Math.abs(a - main) < 9)] = main;
+      for (const a of at) {
+        if (a < 1.6 || a > door.L - 1.6 || !free(door, a, 1.4)) continue;
+        const w = door.w;
+        if (a !== main) { // (the shader draws that one's door)
+          w.block(a - 1, a + 1, -0.6, 2.5, 0, 0.06, DARK);
+          w.pane(a - 0.85, a - 0.04, 0.1, 2.35, 0.07, 0.3);
+          w.pane(a + 0.04, a + 0.85, 0.1, 2.35, 0.07, 0.35);
+        }
+        w.block(a - 1.4, a + 1.4, 2.62, 2.78, 0, 1.3, chance(id, 'canopy') < 0.5 ? DARK : CONCRETE);
+        const g = rise(door, a);
+        const n = Math.max(1, Math.ceil(-g / 0.18));
+        if (g > -1.6 && g < 0.1) for (const s of new Set([m, solid]))
+          for (let k = 0; k < n; k++) w.block(a - 1.2, a + 1.2, g - 0.4, 0.02 - (k * Math.max(0, -g)) / n, 0, 1.1 + k * 0.3, CONCRETE, s);
+      }
+    }
+    // balconies, in stacks, on the other long sides (or over the entrances' wall, between the doors)
+    const rail = new Color(weighted([['#e9e7e0', 3], ['#8f9ba0', 2], ['#a65a44', 1], ['#6f8a6a', 1], ['#c9a25a', 1], ['#4b5156', 2]], chance(id, 'rail')));
+    if (levels >= 2 && chance(id, 'balc') < 0.85) for (const e of walls) {
+      if (e.L < 11 || e === door && walls.some((o) => o !== door && o.L > 11 && o.L >= e.L * 0.8)) continue;
+      const n = Math.max(1, Math.round(e.L / 9));
+      for (let i = 0; i < n; i++) {
+        const a = bayAt(e.L, (e.L * (i + 0.5)) / n, 2.7), hw = 1.55;
+        if (a < 2 || a > e.L - 2 || !free(e, a, 1.5) || !free(e, a - 1.5, 1.2) || !free(e, a + 1.5, 1.2) || e === door && at.some((q) => Math.abs(q - a) < 3.2)) continue;
+        for (let k = 1; k < levels; k++) {
+          const y = k * lh + 0.08;
+          e.w.block(a - hw, a + hw, y - 0.16, y, 0, 1.35, LIGHT);
+          e.w.rect(a + 0.72, a + 1.5, y, y + 2.15, 0.02, LIGHT);
+          e.w.pane(a + 0.8, a + 1.42, y + 0.1, y + 2.07, 0.03, chance(id, `bd${e.i}:${i}:${k}`));
+          e.w.block(a - hw, a + hw, y + 0.04, y + 1, 1.28, 1.34, rail);
+          for (const s of [-1, 1]) e.w.block(a + s * hw - 0.03, a + s * hw + 0.03, y + 0.04, y + 1, 0, 1.3, rail);
+        }
+        // the top one has a little roof
+        if (chance(id, 'broof') < 0.5) e.w.block(a - hw - 0.05, a + hw + 0.05, top - 0.25, top - 0.17, 0, 1.4, STEEL);
+      }
+    }
+  } else if (style === FacadeStyle.Industrial) {
+    // loading doors along one long side
+    const long = walls.filter((e) => e !== door && e.L > 14 && free(e, e.L / 2, 3)).sort((p, q) => q.L - p.L)[0];
+    if (long && b.area > 400 && chance(id, 'dock') < 0.8) {
+      const n = Math.min(6, Math.max(2, Math.round(long.L / 14))), dock = chance(id, 'dockh') < 0.5;
+      const col = chance(id, 'dockc') < 0.5 ? LIGHT : new Color('#56789a');
+      for (let i = 0; i < n; i++) {
+        const a = long.L * (0.15 + (0.7 * (i + 0.5)) / n), y = Math.min(0, rise(long, a)) + (dock ? 1.1 : 0.05), h = Math.min(3.4, top - y - 0.6);
+        if (!free(long, a, 2)) continue;
+        long.w.block(a - 1.75, a + 1.75, y - 0.1, y + h + 0.15, 0, 0.08, DARK);
+        long.w.block(a - 1.6, a + 1.6, y, y + h, 0, 0.12, col);
+        for (let k = 1; k < 5; k++) long.w.block(a - 1.6, a + 1.6, y + (h * k) / 5, y + (h * k) / 5 + 0.03, 0, 0.13, DARK);
+        if (dock) { for (const s of [-1, 1]) long.w.block(a + s * 1.4 - 0.15, a + s * 1.4 + 0.15, y - 0.6, y - 0.15, 0, 0.25, DARK); }
+        else long.w.block(a - 2, a + 2, y + h + 0.4, y + h + 0.5, 0, 1.2, STEEL);
+      }
+    }
+  } else if ((style === FacadeStyle.Office || style === FacadeStyle.Shop) && door && !bare) {
+    // a canopy over the entrance, on posts
+    const sp = style === FacadeStyle.Office ? 3.2 : 2.8, a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), sp), hw = Math.min(2.6, a - 0.2, door.L - a - 0.2);
+    if (hw > 1.2 && top > 3.2 && free(door, a, 2.4) && free(door, a - hw, 2.2) && free(door, a + hw, 2.2)) {
+      const y = Math.min(2.95, top - 0.4);
+      door.w.block(a - hw, a + hw, y, y + 0.24, 0, 2.2, chance(id, 'canopy') < 0.5 ? DARK : LIGHT);
+      if (hw > 1.8) for (const s of new Set([m, solid]))
+        for (const d of [-1, 1]) door.w.block(a + d * (hw - 0.3) - 0.06, a + d * (hw - 0.3) + 0.06, -1.2, y, 1.9, 2.02, STEEL, s);
+    }
+  }
+}

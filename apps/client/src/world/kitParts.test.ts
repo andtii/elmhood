@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import {
-    LocalFrame, MeshBuilder, archWindow, awning, barRail, boxDormer, canopy, cylinder, disc, downpipe, flatRoof, footprintUV,
+    CladWall, LocalFrame, MeshBuilder, balcony, barrel, frenchRail, glaze, mansard, archWindow, awning, barRail, boxDormer, canopy, cylinder, disc, downpipe, flatRoof, footprintUV,
     frustum, hipRoof, latticeRail, mansardFace, outbuilding, pavilionRoof, recess, ringWalls, scallopGable, shopfront,
     spiralStair, steps, wallMaker, windowWithSill, type TileWall,
 } from '@elmhood/town-kit';
@@ -30,6 +30,13 @@ describe('town-kit parts', () => {
     const parts: Record<string, (m: MeshBuilder, w: TileWall) => void> = {
         windowWithSill: (_, w) => windowWithSill(w, 3, 1, 1.2, 1.4, win, c),
         archWindow: (_, w) => archWindow(w, 3, 1, 1.2, 1.4, win, c, c, c),
+        glaze: (_, w) => glaze(w, 3, 1, 1.2, 1.4, { frame: c, cols: 2, rows: 2, sill: c }),
+        balcony: (_, w) => balcony(w, 4, 3, 3, { slab: c, rail: c, glass: 1.4 }),
+        'balcony with bars': (_, w) => balcony(w, 4, 3, 3, { slab: c, rail: c, bars: true }),
+        frenchRail: (_, w) => frenchRail(w, 4, 3, 1.4, c),
+        barrel: (_, w) => barrel(w, 4, 3, 1.2, 0, 1.5, c),
+        mansard: (m) => { mansard(m, f, ring, 1, 4, 6, c); },
+        cladWall: (m) => { const w = new CladWall(m, f, -5, 3, 1, 0, 0, 1, 10); w.brick(0, 10, 0, 1, c); w.panels(0, 10, 1, 3, c); w.metal(0, 10, 3, 4, c); w.timber(0, 10, 4, 5, c); w.done(); },
         shopfront: (m, w) => shopfront(m, w, 0, 9, { y0: 0, glassTop: 2.6, band0: 2.8, band1: 3.4, frame: c, band: c, panel: c, doors: [1.2], pilaster: { width: 0.5, colour: c, lattice: c } }),
         steps: (_, w) => steps(w, 2, 4, -0.8, 0.3, c),
         recess: (m, w) => { recess(m, f, w, 2, 4, 0, 2.5, 1, c, c).done(); },
