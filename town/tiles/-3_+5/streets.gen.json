@@ -15,7 +15,21 @@
     {"p":[-728.99,-1453.34],"names":[{"n":"Äppelvägen","a":0.203},{"n":"Päronvägen","a":-1.387}]},
     {"p":[-647.78,-1470.07],"names":[{"n":"Plommonvägen","a":-1.363},{"n":"Äppelvägen","a":-2.938}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1420051929","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-629.49,-1251.79,2.083]]},
+    {"id":"garage:w1420051948","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-653.96,-1256.12,-0.981]]},
+    {"id":"garage:w1420466094","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-553.78,-1276,-0.982]]},
+    {"id":"garage:w1420466100","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-561.85,-1330.33,1.939]]},
+    {"id":"garage:w1420467092","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-537.81,-1467.03,-1.018]]},
+    {"id":"garage:w1420467093","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-514.42,-1450.19,2.156]]},
+    {"id":"garage:w1420467094","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-542.04,-1472.98,-1.044]]},
+    {"id":"garage:w1428319090","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-575.34,-1309.9,-1.002]]},
+    {"id":"garage:w1428319092","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-670.55,-1287.38,-0.96]]},
+    {"id":"garage:w1428319094","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-540.24,-1300,2.173]]},
+    {"id":"garage:w1428319096","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-513.75,-1461.21,2.149]]},
+    {"id":"garage:w1428319097","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-519.01,-1434.9,-1.066]]},
+    {"id":"garage:w1428319095","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-547.01,-1499.69,2.367]]}
+  ],
   "aprons": [],
   "dips": []
 }

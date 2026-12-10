@@ -305,7 +305,7 @@ const NOON = { time: '13', date: '2026-06-21', weather: 'clear' };
 async function enter(p: P, at: XZ, yaw: number) {
     const t = Date.now();
     await open(p);
-    const q = new URLSearchParams({ probe: '1', deer: 'calm', townsfolk: 'off', ...NOON, pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
+    const q = new URLSearchParams({ probe: '1', deer: 'calm', townsfolk: 'off', parked: 'off', ...NOON, pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
     await p.page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
     if (!p.gl) {
         p.gl = await p.page.evaluate(() => {

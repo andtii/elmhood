@@ -11,7 +11,11 @@
     {"p":[-520.41,-1021.77],"names":[{"n":"Kastanjevägen","a":0.45},{"n":"Häggstigen","a":-0.847}]},
     {"p":[-516.46,-1244.31],"names":[{"n":"Astrakanvägen","a":2.222},{"n":"Paradisvägen","a":0.647}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1420051940","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-635.53,-1234.41,-1.018]]},
+    {"id":"garage:w1420051943","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-597.41,-1205.3,2.107]]},
+    {"id":"garage:w1420051951","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-627.67,-1204.02,-0.987]]}
+  ],
   "aprons": [],
   "dips": []
 }

@@ -6,7 +6,10 @@
   "signs": [
     {"p":[-580.63,-713.21],"a":-0.086,"s":["shared"]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1420068549","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-584.33,-543.94,2.995]]},
+    {"id":"garage:w1420070355","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-536.35,-514.22,-0.132]]}
+  ],
   "aprons": [],
   "dips": []
 }

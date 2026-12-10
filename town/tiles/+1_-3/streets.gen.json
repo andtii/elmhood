@@ -9,7 +9,13 @@
     {"p":[394.29,686.25],"names":[{"n":"Östergatan","a":1.351},{"n":"Tallgatan","a":-0.204}]},
     {"p":[430.34,693.69],"names":[{"n":"Tallgatan","a":2.938},{"n":"Radhusvägen","a":1.353}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1409179000","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[252.66,580.86,1.383]]},
+    {"id":"garage:w1409239438","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[310.57,708.71,1.317]]},
+    {"id":"garage:w1409239439","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[302.46,731.57,1.332]]},
+    {"id":"garage:w1409347795","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[347.11,690.09,-0.202]]},
+    {"id":"garage:w1409347797","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[361.33,742.14,-1.795]]}
+  ],
   "aprons": [],
   "dips": []
 }

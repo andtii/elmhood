@@ -9,7 +9,9 @@
     {"p":[-801.94,-509.06],"names":[{"n":"Vargstigen","a":-0.139},{"n":"Norregårdsgatan","a":-1.831}]},
     {"p":[-787.13,-558.91],"names":[{"n":"Järvstigen","a":-0.317},{"n":"Norregårdsgatan","a":-1.863}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1420055491","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-785.46,-505.94,-0.265]]}
+  ],
   "aprons": [],
   "dips": []
 }

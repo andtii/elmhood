@@ -11,7 +11,22 @@
     {"p":[-1155.54,-1235.79],"names":[{"n":"Krusbärsvägen","a":-0.873},{"n":"Smultronvägen","a":-2.448}]},
     {"p":[-1102.54,-1191.19],"names":[{"n":"Krusbärsvägen","a":2.285},{"n":"Hallonvägen","a":0.694}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1410464829","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1081.22,-1209.85,-2.46]]},
+    {"id":"garage:w1410464830","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1073.88,-1215.3,-2.46]]},
+    {"id":"garage:w1410464850","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1158.49,-1125.32,-0.875]]},
+    {"id":"garage:w1410464854","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1100.88,-1054.87,-0.898]]},
+    {"id":"garage:w1410464855","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1118.09,-1081.99,-0.899]]},
+    {"id":"garage:w1410464863","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1011.87,-1177.33,2.265]]},
+    {"id":"garage:w1410464864","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1029.39,-1163.7,-0.877]]},
+    {"id":"garage:w1410464866","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1027.72,-1234.96,0.696]]},
+    {"id":"garage:w1410664658","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1206.77,-1188.54,0.715]]},
+    {"id":"garage:w1410664663","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1080.8,-1027.93,-0.516]]},
+    {"id":"garage:w1410664666","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1069.69,-1045.5,2.54]]},
+    {"id":"garage:w1410664723","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1031.84,-1040.07,3.078]]},
+    {"id":"garage:w1410664726","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1009.49,-1022.56,-0.069]]},
+    {"id":"garage:w1410664727","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1045.46,-1026.81,-0.079]]}
+  ],
   "aprons": [],
   "dips": []
 }

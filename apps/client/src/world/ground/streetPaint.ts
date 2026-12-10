@@ -13,7 +13,9 @@ import { SURF } from './materials.ts';
 export type Hold = { k: 'yield' | 'stop'; id: string; p: XZ; a: number; w: number };
 export type Sym = { k: 'bike' | 'walk' | 'bus'; p: XZ; a: number };
 export type Line = { k: 'line'; pts: XZ[]; w: number; dash: number; gap: number };
-export type Bays = { id: string; kind: 'perpendicular' | 'diagonal' | 'parallel'; w: number; l: number; unpainted?: boolean; private?: boolean; at: [number, number, number][] };
+export type Bays = { id: string; kind: 'perpendicular' | 'diagonal' | 'parallel'; w: number; l: number; unpainted?: boolean; private?: boolean;
+    /** what brings the cars here, and the bays none can stand in (parking/) */
+    use?: 'home' | 'shop' | 'work' | 'station' | 'mixed'; no?: number[]; at: [number, number, number][] };
 
 export type StreetData = { signs: Sign[]; id: string; paint: (Hold | Sym | Line)[]; bays: Bays[]; dips: XZ[];
     /** asphalt between a parking strip and its street */

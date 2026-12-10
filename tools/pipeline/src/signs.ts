@@ -19,6 +19,8 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 export type SignInput = {
   roads: RoadGraph; ways: OsmWay[]; points: OsmPoint[]; holds: Hold[];
   lots: { area: OsmArea; bays: number }[];
+  /** no sign in the middle of a parking bay */
+  bays?: Bays[];
   ground: StreetGround;
   /** what stands in the street already (lamps, benches, trees): signs keep 0.8 m from it */
   standing: XZ[];
@@ -31,6 +33,10 @@ export function signs(input: SignInput): Sign[] {
   const cell = (p: XZ) => `${Math.floor(p[0] / 4)},${Math.floor(p[1] / 4)}`;
   const note = (p: XZ) => { const l = taken.get(cell(p)); if (l) l.push(p); else taken.set(cell(p), [p]); };
   input.standing.forEach(note);
+  const inBay = (p: XZ) => (input.bays ?? []).some((r) => r.at.some(([x, z, a]) => {
+    const dx = p[0] - x, dz = p[1] - z, u = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)), v = Math.abs(dx * Math.cos(a) - dz * Math.sin(a));
+    return Math.abs(dx) < 6 && Math.abs(dz) < 6 && (r.kind === 'parallel' ? u < r.l / 2 && v < r.w / 2 + 0.2 : u < r.l / 2 + 0.1 && v < r.w / 2);
+  }));
   const crowded = (p: XZ) => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
       for (const q of taken.get(cell([p[0] + i * 4, p[1] + j * 4])) ?? []) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.8) return true;
@@ -38,9 +44,9 @@ export function signs(input: SignInput): Sign[] {
   };
   /** Where a pole meant for `want` stands: there, or a step further back along (bx, bz). */
   const stand = (want: XZ, bx: number, bz: number): XZ | null => {
-    for (const d of [0, 1, 2, 3]) {
+    for (const d of [0, 1, 2, 3, 4]) {
       const p = ground.place([r2(want[0] + bx * d), r2(want[1] + bz * d)], { crossingOk: true });
-      if (p && !crowded(p) && Math.hypot(p[0] - want[0], p[1] - want[1]) < 5) { note(p); return p; }
+      if (p && !crowded(p) && !inBay(p) && Math.hypot(p[0] - want[0], p[1] - want[1]) < 5) { note(p); return p; }
     }
     return null;
   };

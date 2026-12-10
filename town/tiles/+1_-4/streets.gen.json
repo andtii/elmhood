@@ -7,7 +7,15 @@
     {"p":[276.53,930.37],"names":[{"n":"Elmiers Väg","a":2.384},{"n":"Östergatan","a":1.002}]},
     {"p":[319.12,972.21],"names":[{"n":"Radhusvägen","a":0.888},{"n":"Elmiers Väg","a":-0.756}]}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:w1409194885","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[251.55,958.04,-2.232]]},
+    {"id":"garage:w1409239437","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[288.35,906.7,-2.328]]},
+    {"id":"garage:w1409239440","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[299.73,754.93,1.361]]},
+    {"id":"garage:w1409239441","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[293.03,780.58,1.261]]},
+    {"id":"garage:w1409239442","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[275.12,823.35,1.026]]},
+    {"id":"garage:w1409347798","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[354.46,766.22,-1.799]]},
+    {"id":"garage:w1409347800","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[333.59,846.84,-2.111]]}
+  ],
   "aprons": [],
   "dips": []
 }
