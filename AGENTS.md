@@ -160,6 +160,7 @@ export default component<BuildingDetailProps>((ctx) => {
 ```
 
 - Start from `addBuilding(m, b)` (the generated massing) or from the lower-level `addWalls`, `addFlatRoof`, `addBoxRoof` and `addPyramidRoof`, then add detail on top. Reusable parts (window, door, facade, roof styles) go into `@elmhood/town-kit` through the core lane, each in a **new file**.
+- **Parts already there** (`packages/town-kit/src/parts/`, one per file, all from `@elmhood/town-kit`): walls `TileWall`, `wallMaker`, `ringWalls`, `footprintUV`, `clipU`, `recess`; openings `windowWithSill`, `archWindow`, `shopfront`, `steps`; roofs `hipRoof`, `flatRoof`, `mansardFace`, `boxDormer`, `scallopGable`, `pavilionRoof`; things on a wall `awning`, `canopy`, `barRail`, `latticeRail`, `downpipe`, `wallFan`; text `Signs`, `badge`; solids `cylinder`, `disc`, `frustum`, `spiralStair`, `outbuilding`. Never import another tile's helpers.
 - Keep the generated footprint and height unless the photos clearly show they are wrong. If they are wrong, write it in `refs.md`, because the fix belongs in the pipeline.
 - Keep it cheap: merge geometry into one or a few meshes, use vertex colours or shared materials, and avoid per-frame work.
 
