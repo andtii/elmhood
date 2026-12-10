@@ -1,0 +1,82 @@
+// Reading Chromium's traces and CPU profiles for perf.ts (pure, tested).
+
+export type TraceEvent = { name: string; ph: string; pid: number; tid: number; ts: number; dur?: number; tdur?: number; args?: { name?: string } };
+export type Frames = { frames: number; busy: number; perFrame: number; longest: number; long: number[]; gc: number; gcPerFrame: number; gcLongest: number };
+
+/** The busiest page's main thread: its tasks' and collections' own CPU time (ms). */
+export function frames(events: TraceEvent[]): Frames {
+    const mains = new Set(events.filter((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain').map((e) => `${e.pid}:${e.tid}`));
+    const busyOf = new Map<string, number>();
+    const cpu = (e: TraceEvent) => (e.tdur ?? e.dur ?? 0) / 1000;
+    for (const e of events) if (e.name === 'RunTask' && e.ph === 'X') { const k = `${e.pid}:${e.tid}`; if (!mains.size || mains.has(k)) busyOf.set(k, (busyOf.get(k) ?? 0) + cpu(e)); }
+    const thread = [...busyOf].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const mine = events.filter((e) => e.ph === 'X' && `${e.pid}:${e.tid}` === thread);
+    const tasks = mine.filter((e) => e.name === 'RunTask').map(cpu).sort((a, b) => b - a);
+    const gcs = mine.filter((e) => e.name === 'MinorGC' || e.name === 'MajorGC').map(cpu);
+    const n = Math.max(1, mine.filter((e) => e.name === 'FireAnimationFrame').length);
+    const busy = tasks.reduce((s, v) => s + v, 0), gc = gcs.reduce((s, v) => s + v, 0);
+    return { frames: n, busy, perFrame: busy / n, longest: tasks[0] ?? 0, long: tasks.filter((v) => v > 50), gc, gcPerFrame: gc / n, gcLongest: Math.max(0, ...gcs) };
+}
+
+/** For each line of a bundle, the source file its first mapped piece comes from (its source map). */
+export function linesOf(map: { sources: string[]; mappings: string }): string[] {
+    const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    let source = 0;
+    let last = '';
+    return map.mappings.split(';').map((line) => {
+        let first: string | null = null;
+        for (const seg of line.split(',')) {
+            const v: number[] = [];
+            let n = 0, shift = 0;
+            for (const c of seg) {
+                const d = B64.indexOf(c);
+                n |= (d & 31) << shift; shift += 5;
+                if (!(d & 32)) { v.push(n & 1 ? -(n >> 1) : n >> 1); n = 0; shift = 0; }
+            }
+            if (v.length >= 4) { source += v[1]!; first ??= map.sources[source] ?? ''; }
+        }
+        return last = first ?? last;
+    });
+}
+
+/** The part of the client a source file belongs to; null for code everything runs through. */
+export function partOf(path: string): string | null {
+    if (/three-rapier|rapier3d/.test(path)) return 'rapier';
+    const m = path.match(/(?:^|\/)src\/([^/]+)(?:\/([^/]+?))?(?:\.[a-z]+)?$/);
+    if (path.includes('node_modules') || !m) return null;
+    if (/packages\//.test(path)) return null;
+    if (m[2] === undefined) return /^(App|state|probe|main)$/.test(m[1]!.replace(/\..*/, '')) ? null : m[1]!;
+    return m[1] === 'sky' || m[1] === 'world' || m[1] === 'physics' ? `${m[1]}/${m[2]}` : m[1]!;
+}
+
+type Node = { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; children?: number[] };
+export type Profile = { nodes: Node[]; samples: number[]; timeDeltas: number[] };
+
+/** Time (ms) by the first part of the client on the way from the frame loop down, longest first. */
+export function systemsOf(p: Profile, bundle: string, lines: string[]): [string, number][] {
+    const byId = new Map(p.nodes.map((n) => [n.id, n])), self = new Map<number, number>();
+    p.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000));
+    const at = (line: number) => lines[line] ?? '';
+    const out = new Map<string, number>();
+    const walk = (n: Node, part: string | null) => {
+        const f = n.callFrame;
+        if (/^\((program|idle|root)\)$/.test(f.functionName)) { if (f.functionName === '(program)') out.set('(browser)', (out.get('(browser)') ?? 0) + (self.get(n.id) ?? 0)); if (f.functionName !== '(root)') return; }
+        if (f.functionName === '(garbage collector)') part = '(gc)';
+        const mine = f.url.includes(bundle) ? partOf(at(f.lineNumber)) : null;
+        // the physics loop runs other parts' ticks: those are theirs
+        if (mine && (part === null || (part.startsWith('physics/loop') && mine !== 'rapier'))) part = mine;
+        if (part === 'probe' || part === null || part === 'three: render') {
+            if (f.functionName === 'renderBufferDirect') part = 'three: draw';
+            else if (/^projectObject$/.test(f.functionName)) part = 'three: cull and sort';
+            else if (/updateMatrixWorld/.test(f.functionName)) part = 'three: matrices';
+            else if (f.functionName === 'renderObject' && part !== 'three: shadow map') part = 'three: draw';
+        }
+        const key = part ?? (f.url.includes(bundle) && at(f.lineNumber).includes('three') ? 'three: other' : 'other');
+        const ms = self.get(n.id) ?? 0;
+        if (ms) out.set(key, (out.get(key) ?? 0) + ms);
+        for (const c of n.children ?? []) walk(byId.get(c)!, part);
+    };
+    const kids = new Set(p.nodes.flatMap((n) => n.children ?? []));
+    for (const n of p.nodes) if (!kids.has(n.id)) walk(n, null);
+    return [...out].sort((a, b) => b[1] - a[1]);
+}

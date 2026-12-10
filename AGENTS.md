@@ -228,6 +228,7 @@ trunk colliders and the animals agree on every client. The client loads every ti
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town |
 | `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |
+| `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 | `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
 
@@ -656,3 +657,15 @@ Design and stages: `docs/design/townsfolk.md`.
 - Zebra crossings stand where the tile's `crossing` props put them, because cars stop there (section 14): don't move them.
 - Bay positions (`bays`): x, z and the yaw of a car standing in it (its nose along (sin, cos)).
 - After a change to roads, buildings or OSM data, run `pnpm build-streets` too.
+
+## 29. Performance (core area `perf`)
+
+| What | Where |
+|---|---|
+| Measuring: draw calls and triangles by what draws them, CPU per frame by part, memory, stalls when tiles load | `pnpm perf` (`tools/scripts/perf.ts`, reading traces and profiles in `perf-read.ts`), counting in the page with `apps/client/src/perf.ts` |
+| How much of hand-made content is drawn from where the camera is (pure part tested) | `apps/client/src/world/lod.ts`; the order it goes by is made in `packages/town-kit/src/mesh-builder.ts` |
+
+- **Geometry and memory are what costs**, on phones first: not pixels, and hardly the JavaScript. Before and after a change that adds things to draw: `pnpm perf --page phone --spots square,street` (`--gpu` on a machine with a graphics card, for its time), and put the numbers in the pull request.
+- `--off gardens,parked` or `--query lod=off` prices a part by leaving it out; `--hand-made` lists the heaviest hand-made meshes.
+- A `MeshBuilder`'s triangles go out wide ones first, so `lod.ts` can leave out what is narrower than a pixel (a sill across the square) by drawing fewer of them; nothing is needed in a tile for it. A hand-made mesh made any other way is drawn whole at any distance: use `MeshBuilder`. `geometry()` empties its builder: call it once, and `trimesh()` before it.
+- What repeats (sleepers, animals, people) is instanced, has a coarse version for far off, and throws no shadow there. An instanced mesh that covers the whole town (`frustumCulled = false`) must leave out what the camera doesn't see itself.

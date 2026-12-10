@@ -22,7 +22,7 @@ class Pool {
     constructor(private root: Group, private geo: InstancedMesh['geometry'], cap: number) { this.mesh = this.make(cap); }
     private make(cap: number) {
         const m = new InstancedMesh(this.geo, birdMaterial, cap);
-        m.count = 0; m.frustumCulled = false; m.castShadow = true;
+        m.count = 0; m.frustumCulled = false; m.castShadow = false;     // up in a crown's shadow
         m.setColorAt(0, new Color(1, 1, 1));
         this.root.add(m);
         return m;

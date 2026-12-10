@@ -13,6 +13,8 @@ export const Rabbits = animalLayer({
     material: rabbitMaterial,
     size: 1.25,
     body: { r: 0.08, h: 0.25, along: 0.06 },
+    view: 130,
+    far: 0.055,
     alert: 12,
     flee: 4,
     fleeSpeed: 7,

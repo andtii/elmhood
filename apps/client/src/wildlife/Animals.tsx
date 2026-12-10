@@ -2,10 +2,11 @@
 // same on every client, from the shared clock); on top of that each client lets its animals react
 // to its own player: they look up when someone comes close and run off when someone comes too
 // close, then wander back. Every species is drawn with three InstancedMeshes (body, head, legs)
-// rewritten every frame; young ones are the same parts, scaled down and tinted.
+// rewritten every frame, and three coarser ones without shadows for those farther off; young ones
+// are the same parts, scaled down and tinted.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
-import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, Euler, type BufferGeometry, type Material } from 'three';
+import { useFrame, useThree } from '@sigx/three';
+import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, Euler, Frustum, Sphere, type BufferGeometry, type Camera, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -13,6 +14,8 @@ import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.ts';
 import { carsAt } from '../traffic/passing.ts';
+import { TOUCH } from '../device.ts';
+import { coarse } from './coarse.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 
 export type Rig = {
@@ -49,11 +52,16 @@ export type Species = {
         dip: number;       // how much the body sinks with the head down
     };
     youngTint?: Color;
+    /** drawn within this distance of the player (m) */
+    view: number;
+    /** how coarse it is from farther off (m, coarse.ts) */
+    far: number;
 };
 
 /** Dev: `?deer=calm` lets you walk right up to the animals (they neither watch nor flee). */
 const CALM = new URLSearchParams(location.search).get('deer') === 'calm';
-const VIEW = 320;        // draw animals within this distance of the player
+/** Within this distance of the player an animal has all its detail, and a shadow (m). */
+const NEAR = TOUCH ? 32 : 48;
 
 /** Local (per-client) state of one animal. */
 type Local = {
@@ -69,10 +77,10 @@ const WHITE = new Color(1, 1, 1);
 class Pool {
     mesh: InstancedMesh;
     n = 0;
-    constructor(private geo: BufferGeometry, private mat: Material, private root: Group, cap: number) { this.mesh = this.make(cap); }
+    constructor(private geo: BufferGeometry, private mat: Material, private root: Group, cap: number, private shadow: boolean) { this.mesh = this.make(cap); }
     private make(cap: number) {
         const m = new InstancedMesh(this.geo, this.mat, cap);
-        m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+        m.count = 0; m.frustumCulled = false; m.castShadow = this.shadow; m.receiveShadow = true;
         m.setColorAt(0, WHITE);
         this.root.add(m);
         return m;
@@ -93,6 +101,7 @@ class Pool {
     }
     flush() {
         this.mesh.count = this.n;
+        this.mesh.visible = this.n > 0;
         this.mesh.instanceMatrix.needsUpdate = true;
         if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
         this.n = 0;
@@ -107,8 +116,12 @@ export function animalLayer(S: Species) {
         const root = new Group();
         root.name = S.name;
         const geos = S.parts();
-        const bodies = new Pool(geos.body, S.material, root, 32), heads = new Pool(geos.head, S.material, root, 32);
-        const legs = new Pool(geos.leg, S.material, root, 128);
+        const far = { body: coarse(geos.body, S.far), head: coarse(geos.head, S.far * 0.7), leg: coarse(geos.leg, S.far * 0.3) };
+        const pools = [geos, far].map((g, i) => ({
+            bodies: new Pool(g.body, S.material, root, 32, i === 0), heads: new Pool(g.head, S.material, root, 32, i === 0),
+            legs: new Pool(g.leg, S.material, root, 128, i === 0),
+        }));
+        const three = useThree(), frustum = new Frustum(), view = new Matrix4(), ball = new Sphere(new Vector3(), 2);
         const tint = S.youngTint ?? WHITE;
 
         const herds = new Map<string, Herd[]>();
@@ -132,6 +145,8 @@ export function animalLayer(S: Species) {
                     herds.delete(id);
                 }
             }
+            const cam = three.camera as unknown as Camera;
+            frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
             const t = serverNow() / 1000;
             const cars = carsAt(Math.floor(t * 1000)); // they step out of the cars' way
             const px = me.position.x, pz = me.position.z, py = me.position.y;
@@ -169,7 +184,7 @@ export function animalLayer(S: Species) {
                         if (o > 0.01) { const f = Math.max(0, o - S.returnSpeed * dt) / o; L.fx *= f; L.fz *= f; }
                     }
                     const x = pose.x + L.fx, z = pose.z + L.fz;
-                    if (Math.hypot(x - px, z - pz) > VIEW) { L.x = x; L.z = z; continue; }
+                    if (Math.hypot(x - px, z - pz) > S.view) { L.x = x; L.z = z; continue; }
                     const ground = heightAt(x, z);
                     if (ground === null) continue;
                     // speed and heading from the actual motion
@@ -206,6 +221,11 @@ export function animalLayer(S: Species) {
                     const by = heightAt(x + Math.sin(L.yaw) * 0.5, z + Math.cos(L.yaw) * 0.5) ?? ground;
                     const slope = Math.atan2(fy - by, 1);
 
+                    // far off, only what the camera sees; near by, also what may throw a shadow into its picture
+                    const close = Math.hypot(x - px, z - pz) < NEAR;
+                    if (!close && !frustum.intersectsSphere((ball.center.set(x, ground + 0.5, z), ball))) continue;
+                    const { bodies, heads, legs } = pools[close ? 0 : 1];
+
                     const c = mem.young ? tint : WHITE;
                     const s = S.size * k;
                     e.set(slope + pitch, L.yaw, 0);
@@ -228,13 +248,13 @@ export function animalLayer(S: Species) {
                     });
                 }
             }
-            bodies.flush(); heads.flush(); legs.flush();
+            for (const q of pools) { q.bodies.flush(); q.heads.flush(); q.legs.flush(); }
         });
 
         ctx.onUnmounted(() => {
             solid.n = 0;
-            bodies.dispose(); heads.dispose(); legs.dispose();
-            geos.body.dispose(); geos.head.dispose(); geos.leg.dispose();
+            for (const q of pools) { q.bodies.dispose(); q.heads.dispose(); q.legs.dispose(); }
+            for (const g of [geos, far]) { g.body.dispose(); g.head.dispose(); g.leg.dispose(); }
         });
         return () => <primitive object={root} />;
     });

@@ -1,5 +1,7 @@
 // One loaded tile: generated objects, static colliders, and any hand-detailed content.
 import { component, type Define } from 'sigx';
+import { objectRef, useFrame, useThree } from '@sigx/three';
+import type { Group, PerspectiveCamera } from 'three';
 import { useRapier } from '@sigx/three-rapier';
 import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
 import { buildTile } from './tileMeshes.ts';
@@ -7,6 +9,7 @@ import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData, streetData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
+import { fitDetail } from './lod.ts';
 import type { Component, DetailModule } from './detail.ts';
 
 type Props = Define.Prop<'id', string, true>;
@@ -69,6 +72,16 @@ export const Tile = component<Props>((ctx) => {
     const layer = tileLayerLoaders.get(t.id);
     layer?.().then((m) => loaded.list.push({ key: '__tile', C: m.default }));
 
+    // hand-made content: no more of it than shows from where the camera is
+    const hand = objectRef<Group>(), three = useThree();
+    let since = Math.random() * 0.3;
+    useFrame((_, dt) => {
+        since += dt;
+        if (since < 0.3 || !hand.current) return;
+        since = 0;
+        fitDetail(hand.current, three.camera as unknown as PerspectiveCamera, three.gl!.domElement!.height);
+    });
+
     ctx.onUnmounted(() => {
         gone = true;
         unregisterTerrain(t.id);
@@ -82,9 +95,11 @@ export const Tile = component<Props>((ctx) => {
     return () => (
         <group name={`tile-${t.id}`}>
             <primitive object={objs.root} />
-            {loaded.list.map(({ key, C, gen }) => key === '__tile'
-                ? <C key={key} tile={t} heightAt={heightAt} />
-                : <C key={key} gen={gen} heightAt={heightAt} />)}
+            <group ref={hand} name="hand-made">
+                {loaded.list.map(({ key, C, gen }) => key === '__tile'
+                    ? <C key={key} tile={t} heightAt={heightAt} />
+                    : <C key={key} gen={gen} heightAt={heightAt} />)}
+            </group>
         </group>
     );
 });

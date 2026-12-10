@@ -1,0 +1,237 @@
+// Where the client's frame time goes. Plays the built client in headless Chromium and prints, at
+// fixed spots, what a frame draws (by what draws it), the main thread's CPU time per frame (by part
+// of the client), garbage collection, memory, and the stalls when tiles load.
+//
+//   pnpm perf [--page phone,desktop] [--spots square,stortorget,...] [--no-build] [--off townsfolk,gardens]
+//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>]] [--hand-made]
+//
+// The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
+// (--gpu draws them, with the machine's own graphics card, and times it), and times are the main
+// thread's own CPU time, not the clock's, so a busy machine changes them little. CPU times compare
+// between runs on one machine, not with a phone (about four to six times slower).
+// --off and --query price a part of the client by leaving it out. --root measures another checkout
+// (an older main, with this branch's perf.ts and probe.ts copied in).
+import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { join, resolve } from 'node:path';
+import type { CDPSession, Page } from 'playwright-core';
+import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+import type { PerfReport } from '../../apps/client/src/perf.ts';
+import { frames as framesOf, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
+
+const argv = process.argv.slice(2);
+const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+const ROOT = resolve(opt('--root') ?? join(import.meta.dirname, '..', '..'));
+const wf = join(ROOT, WORKTREE_FILE);
+const slot = ((existsSync(wf) && parseWorktreeInfo(readFileSync(wf, 'utf8'))) || portsFor(0)).slot;
+const CLIENT_PORT = 6380 + slot, SERVER_PORT = 9280 + slot, CLIENT = `http://127.0.0.1:${CLIENT_PORT}`;
+const GPU = argv.includes('--gpu');
+
+/** x, z, and which way the first picture looks. */
+const SPOTS: Record<string, [number, number, number]> = {
+    square: [74, -60, 0],          // the station square (tile +0_+0), where new players start
+    stortorget: [128, -48, 0],     // the event billboard
+    street: [380, -120, 0],        // Norra Esplanaden's houses and yards (+1_+0)
+    gardens: [602, -452, 0],       // a street of houses nobody has detailed (+2_+1)
+    villas: [-1625, 1375, 0],      // the tile with the most houses (-7_-6)
+    forest: [1125, -1625, 0],      // nothing but trees (+4_+6)
+};
+const PAGES: Record<string, object> = {
+    phone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
+    desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+};
+const pages = (opt('--page') ?? 'phone,desktop').split(',');
+const spots = (opt('--spots') ?? 'square,stortorget,street,gardens,villas,forest').split(',');
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(what: string, ms: number, fn: () => Promise<unknown>, every = 250) {
+    const end = Date.now() + ms;
+    for (;;) {
+        try { if (await fn()) return; } catch { /* not yet */ }
+        if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+        await sleep(every);
+    }
+}
+
+const procs: ChildProcess[] = [];
+function start(cmd: string, args: string[], cwd: string, env: Record<string, string>) {
+    const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore', detached: process.platform !== 'win32' });
+    procs.push(p);
+}
+function stopAll() {
+    for (const p of procs) try { if (process.platform === 'win32') p.kill(); else process.kill(-p.pid!, 'SIGTERM'); } catch { /* gone */ }
+}
+
+async function serve() {
+    const shell = process.platform === 'win32';
+    if (!argv.includes('--no-build')) {
+        // not minified: the profile tells the parts of the client apart by the bundle's source map
+        execFileSync('pnpm', ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false', '--sourcemap', 'true', '--logLevel', 'error'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell });
+        execFileSync('velt', ['build'], { cwd: join(ROOT, 'server'), stdio: ['ignore', 'ignore', 'inherit'], shell });
+    }
+    const JOIN_KEY = randomBytes(24).toString('base64url');
+    start(join(ROOT, 'server', 'target', 'velt', shell ? 'elmhood-server.exe' : 'elmhood-server'), ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY });
+    start('pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT, { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1' });
+    await until('the server', 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok);
+    await until('the client', 120000, async () => (await fetch(CLIENT)).ok);
+}
+
+type Probe = {
+    state(): { connected: boolean; id: number; tilesLoaded: number; travelling: boolean };
+    player(): { x: number; z: number } | null;
+    physics(): { tickMs: number; ticks: number; bodies: number };
+    go(x: number, z: number, yaw: number): void;
+    perf(): { start(): void; stop(): PerfReport } | null;
+};
+const ev = <T>(page: Page, fn: (e: Probe, a: number[]) => T, a: number[] = []): Promise<T> =>
+    page.evaluate(([src, x]) => (0, eval)(`(${src})`)((window as unknown as { __elmhood: unknown }).__elmhood, x), [fn.toString(), a] as const) as Promise<T>;
+
+/** What the page's renderer does while `during` runs: the main thread's tasks and collections. */
+async function traced(cdp: CDPSession, during: () => Promise<void>): Promise<TraceEvent[]> {
+    const events: TraceEvent[] = [];
+    const take = (m: { value: unknown[] }) => { events.push(...m.value as TraceEvent[]); };
+    cdp.on('Tracing.dataCollected', take);
+    await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', '__metadata'], excludedCategories: ['*'] } });
+    await during();
+    const done = new Promise<void>((r) => cdp.once('Tracing.tracingComplete', () => r()));
+    await cdp.send('Tracing.end');
+    await done;
+    cdp.off('Tracing.dataCollected', take);
+    return events;
+}
+
+/** Waits until the player stands at (x, z) and the tiles round it have stopped coming. */
+async function settle(page: Page, x: number, z: number) {
+    await until(`the player at ${x}, ${z}`, 120000, () => ev(page, (e, [px, pz]) => { const s = e.state(), m = e.player(); return s.connected && s.id >= 0 && !s.travelling && !!m && Math.hypot(m.x - px, m.z - pz) < 40; }, [x, z]), 300);
+    let last = -1, same = 0;
+    await until('the tiles', 120000, async () => { const n = await ev(page, (e) => e.state().tilesLoaded); same = n === last ? same + 1 : 0; last = n; return same >= 4; }, 700);
+}
+
+async function go(page: Page, x: number, z: number, yaw: number) {
+    await ev(page, (e, [px, pz, y]) => e.go(px, pz, y), [x, z, yaw]);
+    await sleep(1300);
+}
+
+const n0 = (v: number) => Math.round(v).toLocaleString('en');
+const n1 = (v: number) => v.toFixed(1);
+const n2 = (v: number) => v.toFixed(2);
+
+/** With the machine's graphics card: what a frame costs it, and how much less without each part. */
+async function gpuCosts(page: Page, drawn: PerfReport[]) {
+    const time = (n = 16) => page.evaluate((k) => (window as unknown as { __elmhood: { perf(): { gpu(n: number): Promise<number> } } }).__elmhood.perf().gpu(k), n);
+    const perf = (fn: string, a: unknown) => page.evaluate(([f, x]) => ((window as unknown as { __elmhood: { perf(): Record<string, (v: unknown) => unknown> } }).__elmhood.perf()[f as string]!(x)), [fn, a] as const);
+    const all = await time(40);
+    const ratio = await perf('ratio', null) as number;
+    await perf('pixels', ratio / 2); const quarter = await time(); await perf('pixels', ratio);
+    await perf('shadows', false); await sleep(1500); const flat = await time(); await perf('shadows', true); await sleep(1500);
+    console.log(`  GPU ${all.toFixed(2)} ms a frame; a quarter of the pixels ${quarter.toFixed(2)}; without shadows ${flat.toFixed(2)}`);
+    const rows = drawn.at(-1)!.rows, saved: [string, number][] = [];
+    for (const k of Object.entries(rows).sort((a, b) => b[1].tris + b[1].shadowTris - a[1].tris - a[1].shadowTris).slice(0, 9).map(([k]) => k)) {
+        await perf('hide', k);
+        saved.push([k, -await time()]);
+        await perf('hide', '');
+        saved.at(-1)![1] += await time(); // beside a frame of its own: the machine's speed drifts
+    }
+    console.log(`  GPU ms saved without: ${saved.sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}`);
+}
+
+async function measure(kind: string, out: Record<string, unknown>) {
+    const { chromium } = await import('playwright-core');
+    const browser = await chromium.launch({
+        headless: true, channel: GPU ? 'chromium' : undefined,
+        args: GPU ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    });
+    try {
+        const ctx = await browser.newContext(PAGES[kind]);
+        await ctx.addInitScript(([gpu]) => {
+            localStorage.setItem('elmhood:name', 'perf'); localStorage.setItem('elmhood:look', '{}'); localStorage.removeItem('elmhood:pos');
+            const P = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>;
+            if (!gpu) for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) P[f] = () => {};
+        }, [GPU] as const);
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => console.log(`  uncaught: ${e.message}`));
+        // a browser of its own clock: the same light, weather and people in every run
+        const q = new URLSearchParams({ probe: '1', deer: 'calm', time: '12', date: '2026-06-10', weather: 'clear', ...Object.fromEntries(new URLSearchParams(opt('--query') ?? '')) });
+        for (const f of opt('--off')?.split(',') ?? []) q.set(f, 'off');
+        const [x0, z0] = SPOTS[spots[0]!]!;
+        q.set('pos', `${x0},${z0},0`);
+        const cdp = await browser.newBrowserCDPSession(), pcdp = await ctx.newCDPSession(page);
+        const t0 = Date.now();
+        await page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded' });
+        if (GPU) console.log(`  ${await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2')!; return String(g.getParameter(g.getExtension('WEBGL_debug_renderer_info')!.UNMASKED_RENDERER_WEBGL)); })}`);
+        await page.locator('.join button[type=submit]').click({ timeout: 60000 });
+        await settle(page, x0, z0);
+        console.log(`\n${kind}: in after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+        await sleep(9000);     // the townsfolk's network, the map and the labels come after a while
+
+        const src = await (await fetch(CLIENT)).text();
+        const main = src.match(/assets\/index-[^"']+\.js/)![0];
+        const lines = linesOf(JSON.parse(readFileSync(join(ROOT, 'apps/client/dist', `${main}.map`), 'utf8')));
+
+        for (const name of spots) {
+            const [x, z, yaw0] = SPOTS[name]!;
+            // the stalls while its tiles load, coming from the spot before
+            const load = await traced(cdp, async () => { await go(page, x, z, yaw0); await settle(page, x, z); });
+            await sleep(2500);
+            // what is drawn, looking four ways
+            const drawn: PerfReport[] = [];
+            for (let k = 0; k < 4; k++) {
+                await go(page, x, z, yaw0 + k * Math.PI / 2);
+                await ev(page, (e) => e.perf()!.start());
+                await sleep(700);
+                drawn.push(await ev(page, (e) => e.perf()!.stop()));
+                const shots = opt('--shots');
+                if (shots && GPU) await page.screenshot({ path: join(shots, `${kind}-${name}-${k}.jpg`), type: 'jpeg', quality: 70, scale: 'css' });
+            }
+            if (argv.includes('--hand-made')) for (const [k, v] of (await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { handMade(): [string, number][] } } }).__elmhood.perf().handMade())).slice(0, 40)) console.log(`    ${n0(v).padStart(8)} ${k}`);
+            if (argv.includes('--hand-made')) console.log(await page.evaluate(() => (window as any).__elmhood.perf().wide()));
+            if (GPU) await gpuCosts(page, drawn);
+            // the main thread
+            const busy = await traced(cdp, () => sleep(4000));
+            await pcdp.send('Profiler.enable');
+            await pcdp.send('Profiler.setSamplingInterval', { interval: 500 });
+            await pcdp.send('Profiler.start');
+            await sleep(4000);
+            const { profile } = await pcdp.send('Profiler.stop');
+            const heap = await page.evaluate(() => (performance as unknown as { memory: { usedJSHeapSize: number } }).memory.usedJSHeapSize / 1e6);
+            const phys = await ev(page, (e) => e.physics());
+            const f = framesOf(busy), l = framesOf(load), sys = systemsOf(profile as unknown as Profile, main, lines);
+
+            const sum = (r: PerfReport, k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => Object.values(r.rows).reduce((s, v) => s + v[k], 0);
+            const mean = (k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => drawn.reduce((s, r) => s + sum(r, k), 0) / drawn.length;
+            const worst = (k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => Math.max(...drawn.map((r) => sum(r, k)));
+            const last = drawn.at(-1)!;
+            const tiles = await ev(page, (e) => e.state().tilesLoaded);
+            console.log(`\n${kind} ${name} (${tiles} tiles)`);
+            console.log(`  draws ${n0(mean('draws'))} + ${n0(mean('shadowDraws'))} shadow   triangles ${n0(mean('tris'))} (most ${n0(worst('tris'))}) + ${n0(mean('shadowTris'))} shadow   programs ${last.programs}  textures ${last.textures}  materials ${last.materials}  objects ${last.objects}`);
+            console.log(`  CPU ${n2(f.perFrame)} ms a frame (${f.frames} frames, longest task ${n1(f.longest)} ms), GC ${n2(f.gcPerFrame)} ms a frame, longest ${n1(f.gcLongest)} ms   physics tick ${n2(phys.tickMs)} ms, ${phys.bodies} bodies   heap ${n0(heap)} MB   vertices ${n0(last.geometryMB)} MB  textures ${n0(last.textureMB)} MB`);
+            console.log(`  loading: ${n0(l.busy)} ms of CPU, ${l.long.length} tasks over 50 ms (${l.long.slice(0, 8).map(n0).join(', ')}), GC ${n0(l.gc)} ms`);
+            const rows: Record<string, { draws: number; tris: number; shadowDraws: number; shadowTris: number }> = {};
+            for (const r of drawn) for (const [k, v] of Object.entries(r.rows)) { const t = rows[k] ??= { draws: 0, tris: 0, shadowDraws: 0, shadowTris: 0 }; for (const c of ['draws', 'tris', 'shadowDraws', 'shadowTris'] as const) t[c] += v[c] / drawn.length; }
+            for (const [k, v] of Object.entries(rows).sort((a, b) => b[1].tris + b[1].shadowTris - a[1].tris - a[1].shadowTris).slice(0, 16))
+                console.log(`    ${k.padEnd(34)} ${n0(v.tris).padStart(10)} tris ${n1(v.draws).padStart(7)} draws   shadow ${n0(v.shadowTris).padStart(9)} ${n1(v.shadowDraws).padStart(6)}   ${n1(last.memory[k] ?? 0).padStart(6)} MB`);
+            const total = sys.reduce((s, [, v]) => s + v, 0);
+            console.log(`    CPU by part (%): ${sys.slice(0, 18).map(([k, v]) => `${k} ${n1(v / total * 100)}`).join(', ')}`);
+            out[`${kind} ${name}`] = { tiles, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, textureMB: last.textureMB, heap, cpu: f, load: l, systems: sys, memory: last.memory };
+        }
+    } finally {
+        await Promise.race([browser.close().catch(() => {}), sleep(4000)]);
+    }
+}
+
+const out: Record<string, unknown> = {};
+const quit = (why: string) => { console.log(why); stopAll(); process.exit(1); };
+process.on('SIGINT', () => quit('stopped'));
+process.on('SIGTERM', () => quit('stopped'));
+process.on('unhandledRejection', (e) => quit(String(e)));
+/** At most this long (s), builds and all. */
+setTimeout(() => quit('out of time (--limit)'), Number(opt('--limit') ?? 1500) * 1000);
+try {
+    await serve();
+    for (const p of pages) await measure(p, out);
+    if (opt('--json')) writeFileSync(opt('--json')!, JSON.stringify(out));
+} finally {
+    stopAll();
+}
+process.exit(0);
