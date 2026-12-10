@@ -7,6 +7,7 @@
     {"p":[444.32,1109.73],"a":-1.206,"s":["shared"]},
     {"p":[434.71,1098.62],"a":0.68,"s":["town"]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1409192416","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[276.37,1006.2,2.849]]},
     {"id":"garage:w1409239435","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[335.89,1079.15,2.113]]},

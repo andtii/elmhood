@@ -9,6 +9,7 @@ import { buildBarriers } from './nature/barriers.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import type { Gap } from './nature/gaps.ts';
 import { siteOf } from './site.ts';
+import { clearBays, standingIn } from './standing.ts';
 import { planGardens } from './gardens/plan.ts';
 import { buildGardens, withGardens } from './gardens/gardens.ts';
 import { sampleGrid } from './terrain.ts';
@@ -50,8 +51,10 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = 
     tg.setAttribute('uv', new Float32BufferAttribute(uv, 2));
     tg.setIndex(idx);
     tg.computeVertexNormals();
-    const site = siteOf(t);
+    const site = siteOf(t, streets ? standingIn(streets) : []);
     const gardens = GARDENS_OFF ? [] : planGardens(t, (id) => skipBuildings.has(id), site);
+    // a garage with a car parked before it (parking/) has that one
+    if (streets) clearBays(gardens, streets);
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
     const ground = buildGround(t, streets, gardens.flatMap((q) => q.strips));
     const tex = paintGround(t);
@@ -89,7 +92,7 @@ export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = 
 
     // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
     const trees = placeTrees(withGardens(t, gardens));
-    for (const part of [buildTrees(t, trees), buildBarriers(t, gaps), buildProps(t, streets?.signs), buildRailTile(t), buildGardens(t, gardens)]) {
+    for (const part of [buildTrees(t, trees), buildBarriers(t, gaps), buildProps(t, streets?.signs, streets?.things), buildRailTile(t), buildGardens(t, gardens)]) {
         if (!part) continue;
         root.add(part.object);
         if ('collider' in part && part.collider) colliders.push(part.collider);

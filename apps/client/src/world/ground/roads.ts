@@ -8,6 +8,7 @@ import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './materials.ts';
+import { layIron } from './iron.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { STREET, MAJOR_ROADS, BUILT_UP_LAND, GRAVEL_SURFACES, streetEdges } from '@elmhood/protocol';
 
@@ -88,6 +89,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const past = (v: number, lo: number, hi: number) => (v <= lo + 0.01 ? lo - 5 : v >= hi - 0.01 ? hi + 5 : v);
     const onward = (ring: XZ[]): XZ[] => ring.map(([x, z]) => [past(x, t.bounds.minX, t.bounds.maxX), past(z, t.bounds.minZ, t.bounds.maxZ)]);
     parking.forEach((a, k) => fc.stampPolygon(onward(a.ring), a.holes, nDrive + k));
+    fc.closeGaps(nDrive);
     // frontage paving from the pipeline (protocol frontage.ts): the strip between a street's
     // pavement and the house fronts. A living street's strips are part of its shared surface.
     type Paved = GenTile['areas'][0] & { road?: string; level?: string };
@@ -204,6 +206,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     // --- markings
     markings(t, drive, fc, compat, marks, g, zebras);
     if (streets) paintStreets(t, streets, marks, fc);
+    layIron(t, drive.filter((d) => d.kerb && d.cls === 0 && d.r.kind !== 'service' && !d.r.bridge && !d.r.tunnel).map((d) => ({ pts: d.r.pts, width: d.r.width, edge: d.r.edge })), marks, fc,
+        (p) => !dips.some((d) => Math.hypot(p[0] - d.q[0], p[1] - d.q[1]) < d.w / 2 + 2.5));
     return fc;
 }
 

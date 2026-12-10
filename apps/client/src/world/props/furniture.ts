@@ -7,6 +7,8 @@ import { Geo, hsl, type V3 } from '../nature/geo.ts';
 import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
 import { buildSigns, type Sign } from './signs.ts';
+import { THING_SOLID, bikesIn, glass, thingModels, type Thing } from './streetThings.ts';
+import { figureMaterial } from '../../kuller/material.ts';
 import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lamps.ts';
 
 /** Camera distance from the tile centre beyond which street furniture is not drawn. */
@@ -89,6 +91,7 @@ function getModels() {
     return models = {
         lampPole: pole.geometry(), lampHead: head.geometry(), lampGlass: glass.geometry(), bench: bench.geometry(), waste_basket: bin.geometry(),
         bicycle_parking: rack.geometry(), signals: signals.geometry(),
+        ...thingModels(),
     };
 }
 
@@ -98,8 +101,8 @@ const COLLIDE: Record<string, [number, number, number]> = {
     signals: [0.08, 0.08, 3.3],
 };
 
-export function buildProps(t: GenTile, signs: Sign[] = []): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
-    if (!t.props.length && !signs.length) return null;
+export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = []): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
+    if (!t.props.length && !signs.length && !things.length) return null;
     const g = t.terrain[0];
     const M = getModels();
     type I = { x: number; y: number; z: number; a: number; sy: number };
@@ -114,6 +117,7 @@ export function buildProps(t: GenTile, signs: Sign[] = []): { object: LOD; colli
         for (const f of [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]])
             ci.push(k + f[0], k + f[1], k + f[2], k + f[0], k + f[2], k + f[3]);
     };
+    const park = (p: [number, number], a: number) => { for (const b of bikesIn(p, a)) add(b.k, { x: b.x, y: sampleGrid(g, b.x, b.z), z: b.z, a: b.a, sy: 1 }); };
     for (const p of t.props) {
         const [x, z] = p.p, a = p.a ?? 0, y = sampleGrid(g, x, z);
         if (p.kind === 'lamp') {
@@ -128,7 +132,17 @@ export function buildProps(t: GenTile, signs: Sign[] = []): { object: LOD; colli
             add(p.kind, { x, y, z, a, sy: 1 });
             const c = COLLIDE[p.kind];
             if (c) box(x, y, z, a, c[0], c[1], c[2]);
+            if (p.kind === 'bicycle_parking') park([x, z], a);
         }
+    }
+    for (const { k, p: [x, z], a } of things) {
+        // an island lies on the carriageway, the rest on the ground
+        const y = sampleGrid(g, x, z) + (k === 'island' ? 0.06 : 0);
+        add(k === 'rack' ? 'bicycle_parking' : k, { x, y, z, a, sy: 1 });
+        if (k === 'shelter') add('shelterPanes', { x, y, z, a, sy: 1 });
+        if (k === 'rack') { const c = COLLIDE.bicycle_parking; box(x, y, z, a, c[0], c[1], c[2]); park([x, z], a); }
+        const cs = Math.cos(a), sn = Math.sin(a);
+        for (const [bx, bz, hx, hz, h] of THING_SOLID[k]) box(x + bx * cs + bz * sn, y, z - bx * sn + bz * cs, a, hx, hz, h);
     }
     const signage = buildSigns(t, signs);
     for (const p of signage?.posts ?? []) box(p.x, p.y, p.z, 0, 0.06, 0.06, p.h);
@@ -139,9 +153,9 @@ export function buildProps(t: GenTile, signs: Sign[] = []): { object: LOD; colli
     const meshes: InstancedMesh[] = [];
     const m = new Matrix4(), q = new Quaternion(), pv = new Vector3(), sv = new Vector3(), up = new Vector3(0, 1, 0);
     for (const [k, list] of per) {
-        const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : mat, list.length);
+        const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : k === 'shelterPanes' ? glass : k.startsWith('bike') ? figureMaterial : mat, list.length);
         list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), sv.set(1, it.sy, 1))));
-        im.castShadow = im.receiveShadow = k !== 'lampGlass';
+        im.castShadow = im.receiveShadow = k !== 'lampGlass' && k !== 'shelterPanes';
         im.computeBoundingSphere();
         im.name = k;
         near.add(im);

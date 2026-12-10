@@ -13,6 +13,9 @@
     {"p":[-449.1,-1263.9],"names":[{"n":"Paradisvägen","a":-3.008},{"n":"Aromavägen","a":1.722}]},
     {"p":[-380.6,-1273.3],"names":[{"n":"Paradisvägen","a":-2.938},{"n":"Ljungbyvägen","a":1.8}]}
   ],
+  "things": [
+    {"k":"shelter","p":[-456.2,-1456.8],"a":2.124}
+  ],
   "bays": [
     {"id":"garage:w1410464736","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-434.13,-1288.98,1.797]]},
     {"id":"garage:w1410464737","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-455.1,-1289.55,-1.388]]},

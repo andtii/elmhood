@@ -9,6 +9,7 @@
     {"p":[-851.39,-785.32],"names":[{"n":"Norregårdsgatan","a":-1.056},{"n":"Hjortvägen","a":-2.501}]},
     {"p":[-877.34,-856.15],"names":[{"n":"Norregårdsgatan","a":2.067},{"n":"Gasellvägen","a":0.514}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1425233271","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-788.08,-765.48,0.722]]}
   ],

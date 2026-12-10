@@ -26,6 +26,7 @@
     {"p":[-1057.33,370.3],"names":[{"n":"Västra Ringvägen","a":-1.71},{"n":"Furugatan","a":3.01}]},
     {"p":[-1032.36,286.6],"names":[{"n":"Västra Ringvägen","a":1.41},{"n":"Vallgatan","a":-0.149}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1410646705","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1023.67,433.13,2.887]]}
   ],

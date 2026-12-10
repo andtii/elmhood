@@ -7,6 +7,7 @@
     {"p":[276.53,930.37],"names":[{"n":"Elmiers Väg","a":2.384},{"n":"Östergatan","a":1.002}]},
     {"p":[319.12,972.21],"names":[{"n":"Radhusvägen","a":0.888},{"n":"Elmiers Väg","a":-0.756}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1409194885","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[251.55,958.04,-2.232]]},
     {"id":"garage:w1409239437","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[288.35,906.7,-2.328]]},

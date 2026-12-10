@@ -1,5 +1,5 @@
 // Writes town/tiles/<id>/streets.gen.json: what is painted on each tile's streets (streets.ts) and
-// the signs along them (signs.ts), and where cars can be parked.
+// the signs along them (signs.ts), what else stands in them (street-things.ts), and where cars can be parked.
 //   node src/build-streets.ts      (pnpm build-streets)
 // Reads data/raw/osm.json, the road graph's rules (roads.ts), town/buses.json and the committed tiles, so it needs
 // neither the terrain nor a rebuild of the tiles. A tile with nothing on it gets no file. Deterministic.
@@ -17,6 +17,7 @@ import { spawnsFor } from '../../../apps/client/src/physics/props/spawn.ts';
 import { buildGraph } from '../../../packages/traffic/src/graph.ts';
 import { landAreas } from './land.ts';
 import { KEEP_FREE, KEEP_FREE_WAYS, PAVED_WEST_OF, LOT_FIXES, LOT_USE } from './parking-fixes.ts';
+import { ISLAND, SHELTER, barriers, islands, racks, shelters, type Thing } from './street-things.ts';
 import { bays, busStops, corners, cycling, garageFronts, holds, kerbside, lineDist, lowered, type Box, type Use } from './streets.ts';
 
 const f = frame(loadGrid());
@@ -24,7 +25,7 @@ const osm = loadOsm(f.lonLatToWorld);
 const stamp = (JSON.parse(readFileSync(join(RAW, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
 const ids = readdirSync(TILES).filter((d) => /^[+-]\d+_[+-]\d+$/.test(d)).sort();
-const footprints: XZ[][] = [], standing: XZ[] = [], rails: [XZ, XZ][] = [], props: XZ[] = [], solid: XZ[][] = [];
+const footprints: XZ[][] = [], standing: XZ[] = [], rails: [XZ, XZ][] = [], stands: XZ[] = [], roofs: XZ[] = [], props: XZ[] = [], solid: XZ[][] = [];
 const houses: { id: string; kind: string; footprint: XZ[]; area: number; obb: { cx: number; cz: number; angle: number; len: number; wid: number } }[] = [];
 // the stop and give-way signs of tile.gen.json are drawn from here instead
 const DROPPED = new Set(['stop', 'give_way']);
@@ -34,10 +35,13 @@ for (const id of ids) {
   for (const s of spawnsFor(t)) props.push([s.x, s.z]);
   for (const b of t.barriers ?? []) solid.push(b.pts);
   for (const b of t.buildings) if (b.kind !== 'roof' && b.kind !== 'carport') footprints.push(b.footprint);
+  for (const p of t.props) if (p.kind === 'bicycle_parking') stands.push(p.p);
   for (const p of t.props) if (!DROPPED.has(p.kind)) standing.push(p.p);
   for (const [x, z] of t.trees) standing.push([x, z]);
   for (const r of t.rails) if (r.kind !== 'platform') for (let i = 0; i + 1 < r.pts.length; i++) rails.push([r.pts[i], r.pts[i + 1]]);
 }
+
+const of = (p: XZ) => { const t = tileOfWorld(p[0], p[1]); return tileId(t.tx, t.ty); };
 
 // ---- where cars can be parked
 /** Cars drive here (packages/traffic): within 1.25 m of these lines (half a car and some room). */
@@ -105,6 +109,8 @@ for (const r of park) {
   });
   if (no.length) r.no = no;
 }
+/** How far p is from the nearest lane's middle (at most 6 m). */
+const traffic = (p: XZ) => Math.min(6, ...(lanes.get(`${Math.floor(p[0] / 16)},${Math.floor(p[1] / 16)}`) ?? []).map((l) => lineDist(p, l)));
 const hold = holds(roads, osm.points, osm.ways);
 const ground = new StreetGround({
   bands: roads.edges.filter((e) => e.drivable && !e.tunnel).map((e) => ({ pts: e.pts, width: e.width, street: e.name ?? e.way })),
@@ -117,10 +123,35 @@ for (const r of park) bayCount.set(r.id, (bayCount.get(r.id) ?? 0) + r.at.length
 const sign = signs({ roads, ways: osm.ways, points: osm.points, holds: hold, ground, standing,
   bays: park,
   lots: osm.areas.filter((a) => bayCount.has(a.id) && !(a.id in LOT_FIXES)).map((area) => ({ area, bays: bayCount.get(area.id)! })) });
-const cyc = cycling(osm.ways, roads), bus = busStops(JSON.parse(readFileSync(join(TOWN, 'buses.json'), 'utf8')), roads);
+
+// ---- what else stands in the streets
+const timetable = JSON.parse(readFileSync(join(TOWN, 'buses.json'), 'utf8'));
+const byHand = new Set(ids.filter((id) => existsSync(join(TILES, id, 'tile.tsx'))));
+const inBays = park.flatMap((r) => r.at.map(([x, z, a]): XZ[] => corners({ c: [x, z], ux: Math.sin(a), uz: Math.cos(a), hu: 2.6, hv: 1.3 }, 0)));
+const room = {
+  roads, ground, standing: [...standing, ...sign.map((s) => s.p)],
+  taken: (p: XZ) => byHand.has(of(p)),
+  soft: [...inBays, ...land.filter((l) => l.kind === 'water' || l.kind === 'pitch').map((l) => l.area.outer)],
+};
+for (const a of osm.areas) if (a.tags.amenity === 'shelter') roofs.push(a.outer[0]);
+for (const w of osm.ways) if (w.tags.amenity === 'shelter') roofs.push(w.pts[0]);
+const wait = shelters((timetable.stops as { x: number; z: number; deps: number; pole: number[] }[]).map((s) => ({ p: (s.pole.length === 3 ? [s.pole[0], s.pole[1]] : [s.x, s.z]) as XZ, deps: s.deps })), roofs, room);
+room.soft.push(...wait.map((t) => corners({ c: t.p, ux: Math.cos(t.a), uz: -Math.sin(t.a), hu: SHELTER.w / 2 + 0.5, hv: SHELTER.d / 2 + 0.5 }, 0)));
+const CYCLED_TO = new Set(['grocery', 'library', 'school', 'sport', 'culture', 'pharmacy']);
+const doors = (JSON.parse(readFileSync(join(TOWN, 'places.gen.json'), 'utf8')).places as { kind: string; door?: { x: number; z: number; nx: number; nz: number } }[])
+  .flatMap((p) => (p.door && CYCLED_TO.has(p.kind) ? [p.door] : []));
+const refuge = islands(osm.points, roads, traffic);
+const stood: Thing[] = [...wait, ...refuge, ...barriers(osm.points, osm.ways, roads).filter((t) => !byHand.has(of(t.p)) && traffic(t.p) > 1.6
+  && !sign.some((s) => Math.hypot(s.p[0] - t.p[0], s.p[1] - t.p[1]) < 0.8) && !inBays.some((r) => pointInRing(t.p, r))), ...racks(doors, stands, room)];
+// the far end of a refuge tells which side to pass it on
+for (const t of refuge) {
+  const on = (ISLAND.to - ISLAND.from) / 2 - 0.35;
+  sign.push({ p: [Math.round((t.p[0] + Math.sin(t.a) * on) * 100) / 100, Math.round((t.p[1] + Math.cos(t.a) * on) * 100) / 100], a: t.a, s: ['keepright'] });
+}
+
+const cyc = cycling(osm.ways, roads), bus = busStops(timetable, roads);
 const syms = [...cyc.syms, ...bus], lines = cyc.lines, dips = lowered(osm.points);
 
-const of = (p: XZ) => { const t = tileOfWorld(p[0], p[1]); return tileId(t.tx, t.ty); };
 let files = 0;
 for (const id of ids) {
   const { tx, ty } = parseTileId(id), b = tileBounds(tx, ty);
@@ -131,6 +162,7 @@ for (const id of ids) {
       ...lines.flatMap((l) => clipPolyline(l.pts, b).map((pts) => ({ ...l, pts }))),
     ],
     signs: sign.filter((s) => of(s.p) === id),
+    things: stood.filter((t) => of(t.p) === id),
     bays: park.map(({ no, at, ...r }) => {
       const mine = at.flatMap((p, i) => (of([p[0], p[1]]) === id ? [i] : [])), none = mine.flatMap((i, k) => (no?.includes(i) ? [k] : []));
       return { ...r, ...(none.length ? { no: none } : {}), at: mine.map((i) => at[i]) };
@@ -148,4 +180,4 @@ for (const id of ids) {
 const blocked = park.reduce((s, r) => s + (r.no?.length ?? 0), 0);
 const n = park.reduce((s, r) => s + r.at.length, 0);
 console.log(`streets: ${hold.filter((h) => h.k === 'yield').length} give way, ${hold.filter((h) => h.k === 'stop').length} stop, ${n} bays in ${park.length} rows (${blocked} no car can stand in), `
-  + `${syms.length} symbols, ${lines.length} cycle lines, ${aprons.length} aprons, ${dips.length} lowered kerbs, ${sign.filter((s) => 's' in s).length} signs, ${sign.filter((s) => 'names' in s).length} corners with street names -> ${files} tiles' streets.gen.json`);
+  + `${syms.length} symbols, ${lines.length} cycle lines, ${aprons.length} aprons, ${dips.length} lowered kerbs, ${sign.filter((s) => 's' in s).length} signs, ${sign.filter((s) => 'names' in s).length} corners with street names, ${wait.length} bus shelters, ${refuge.length} island ends, ${stood.length - wait.length - refuge.length} racks and barriers -> ${files} tiles' streets.gen.json`);

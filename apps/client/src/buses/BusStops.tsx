@@ -87,9 +87,9 @@ function plateGeometry(s: Sign, rows: number): BufferGeometry {
     return g;
 }
 
-const GALV = new Color('#a9adb0'), YELLOW = new Color('#f4d23a'), GREEN = new Color('#1f7a3d'), WHITE = new Color('#f5f5f0');
+const GALV = new Color('#a9adb0'), BLUE = new Color('#1457a8'), WHITE = new Color('#f5f5f0');
 
-/** A pole with the yellow bus stop sign (like the map's, world/props/furniture.ts), +z front. */
+/** A pole with the blue bus stop sign (like the map's, world/props/signs.ts), +z front. */
 function poleGeometry(): BufferGeometry {
     const m = new MeshBuilder();
     const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) => {
@@ -101,14 +101,13 @@ function poleGeometry(): BufferGeometry {
         m.quad(p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z1), p(x1, y1, z0), c, [1, 0, 0]);
     };
     box(-0.035, 0.035, -0.2, 2.68, -0.035, 0.035, GALV);
-    box(-0.3, 0.3, 1.95, 2.65, 0.035, 0.05, YELLOW);
-    // green disc with a white bus on the front
-    const cx = 0, cy = 2.35, r = 0.22, z = 0.052;
-    for (let i = 0; i < 16; i++) {
-        const a0 = (i / 16) * Math.PI * 2, a1 = ((i + 1) / 16) * Math.PI * 2;
-        m.tri([cx, cy, z], [cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, z], [cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, z], GREEN, [0, 0, 1]);
-    }
-    m.quad([-0.13, 2.28, z + 0.002], [0.13, 2.28, z + 0.002], [0.13, 2.43, z + 0.002], [-0.13, 2.43, z + 0.002], WHITE, [0, 0, 1]);
+    box(-0.31, 0.31, 2.03, 2.65, 0.035, 0.045, WHITE);
+    box(-0.29, 0.29, 2.05, 2.63, 0.04, 0.05, BLUE);
+    // a white bus on the front: body, windows, wheels
+    const f = (x0: number, x1: number, y0: number, y1: number, z: number, c: Color) => m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, [0, 0, 1]);
+    f(-0.21, 0.21, 2.24, 2.46, 0.052, WHITE);
+    for (let i = 0; i < 4; i++) f(-0.18 + i * 0.095, -0.105 + i * 0.095, 2.35, 2.43, 0.054, BLUE);
+    for (const x of [-0.15, 0.07]) f(x, x + 0.08, 2.19, 2.25, 0.052, WHITE);
     return m.geometry();
 }
 

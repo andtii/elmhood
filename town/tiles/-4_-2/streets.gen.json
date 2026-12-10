@@ -10,6 +10,7 @@
     {"p":[-810.8,349.42],"names":[{"n":"Klöxhultsvägen","a":-2.023},{"n":"Vallgatan","a":2.727}]},
     {"p":[-966.54,467.28],"names":[{"n":"Snapphanevägen","a":-0.281},{"n":"Floragatan","a":-1.984}]}
   ],
+  "things": [],
   "bays": [
     {"id":"garage:w1156596576","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-960.53,449.42,2.884]]},
     {"id":"garage:w1410646706","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-880.48,483.29,-2.312]]}
