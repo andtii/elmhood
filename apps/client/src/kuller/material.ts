@@ -3,10 +3,11 @@
 // light as the town: the sunlit side is the palette colour, the side away from the sun and
 // everything in shadow is the same colour a step darker. Colours live in the vertices.
 import { DataTexture, MeshToonMaterial, NearestFilter, RedFormat, UnsignedByteType } from 'three';
+import { figureLight } from '../sky/materials.ts';
 
 /** Brightness of the shade tone (side away from the sun, and cast shadows), 0..1 of the colour. */
 export const SHADE = 0.68;
-/** What the sun adds on the lit side. Tuned for the scene's sun (Sky.tsx: 3.4, #fff1dc). */
+/** What the sun adds on the lit side. Tuned for the scene's sun (sky/light.ts: 3.4 at noon, #fff1dc). */
 const SUN_STEP = 0.27;
 
 function gradient() {
@@ -23,12 +24,15 @@ function makeMaterial() {
     const m = new MeshToonMaterial({ vertexColors: true, gradientMap: gradient(), toneMapped: false });
     m.onBeforeCompile = (s) => {
         s.uniforms.kullerShade = { value: SHADE };
+        s.uniforms.uFigureLight = figureLight;
         s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', '#include <common>\nuniform float kullerShade;')
+            .replace('#include <common>', '#include <common>\nuniform float kullerShade;\nuniform vec3 uFigureLight;')
             // a flat fill instead of the (dim) ambient light: the shade tone
-            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;');
+            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;\n'
+                // in the town (it has fog; the wardrobe has none) it is as light as the hour is
+                + '#ifdef USE_FOG\nreflectedLight.indirectDiffuse *= uFigureLight;\n#endif');
     };
-    m.customProgramCacheKey = () => 'kuller-toon';
+    m.customProgramCacheKey = () => 'kuller-toon-2';
     return m;
 }
 

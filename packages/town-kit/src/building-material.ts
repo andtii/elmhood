@@ -8,11 +8,13 @@ const VERT_HEAD = /* glsl */ `
 attribute vec4 facadeA;
 attribute vec4 facadeB;
 varying vec2 vFUV;
+varying vec3 vFW;
 flat varying vec2 vFC;
 flat varying vec4 vFB;
 `;
 
 const FRAG_HEAD = /* glsl */ `
+varying vec3 vFW;      // world position
 varying vec2 vFUV;     // u, v in metres along the wall / above the base
 // flat: per-triangle constants (interpolating them jitters the hashes and speckles the windows)
 flat varying vec2 vFC; // edgeLen (<0: gable), doorU (gable: roof height)
@@ -21,6 +23,13 @@ uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 uniform vec3 uSkyGround;
 uniform float uReflect;
+uniform float uGlassLight;
+uniform float uNight;    // 0 day .. 1 night
+uniform float uLitShare; // the share of windows with someone home and awake
+// the room behind the glass at this pixel: how lit it is (0..1, shown as uNight says) and its light
+float fLit = 0.0;
+vec3 fLitCol = vec3(1.0, 0.7, 0.38);
+float fShare = 0.0;      // this facade's share of lit windows
 
 float fH1(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 float fH2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -33,6 +42,16 @@ float fNoise(vec2 p) {
 float fBox(float x, float lo, float hi, float w) { return clamp(min(x - lo, hi - x) / w + 0.5, 0.0, 1.0); }
 // anti-aliased thin line around c
 float fLine(float x, float c, float hw, float w) { return clamp((hw - abs(x - c)) / w + 0.5, 0.0, 1.0); }
+
+// Is the light on behind the window whose number is n? Lights it: the same one for every player.
+void fRoom(float n, vec2 gp, float shade) {
+  float h = fH1(n * 57.31 + vFB.w * 131.7);
+  if (h > fShare) return;
+  float k = fH1(n * 23.7 + vFB.w * 71.3);
+  fLitCol = k > 0.95 ? vec3(0.42, 0.58, 1.0) : mix(vec3(1.0, 0.46, 0.14), vec3(1.0, 0.68, 0.34), k);
+  // brightest up by the lamp, dimmer behind a curtain; just switched on or off: no sudden step
+  fLit = shade * (0.5 + 0.5 * smoothstep(0.0, 0.9, gp.y)) * (0.45 + 0.55 * fH1(n * 91.9)) * smoothstep(0.0, 0.02, fShare - h);
+}
 
 // Signed distance to a window/door outline: x centred, y up; r = (halfWidth, y0, y1); arch: round top.
 float fSdf(vec2 p, vec3 r, float arch) {
@@ -79,6 +98,11 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   c = mix(c, mix(gc, mc, m), inGlass);
   col = c;
   glass = max(glass, inGlass * (1.0 - m));
+  if (inGlass > 0.0 && uNight > 0.01) {
+    fLit = 0.0;
+    fRoom(rnd, gp, 1.0 - 0.45 * clamp(valance + sides, 0.0, 1.0));
+    fLit *= inGlass * (1.0 - m);
+  }
 }
 `;
 
@@ -99,6 +123,8 @@ float fRough = -1.0;
     diffuseColor.rgb = gc;
     fGlass = 1.0;
     fRough = 0.08;
+    fShare = uLitShare;
+    if (uNight > 0.01) fRoom(seed, gp, 1.0 - 0.45 * clamp(curtain, 0.0, 1.0));
   } else if (fStyle > 0.5) {
     float u = vFUV.x, v = vFUV.y, L = vFC.x, doorU = vFC.y;
     float lvH = max(vFB.y, 2.2), top = vFB.z, seed = vFB.w;
@@ -149,6 +175,9 @@ float fRough = -1.0;
     if (!gable) col *= mix(0.82, 1.0, smoothstep(-0.2, 1.6, v)) * mix(0.82, 1.0, smoothstep(0.0, 0.5, top - v));
 
     float wfade = 1.0 - smoothstep(0.25, 0.6, px); // windows only, past this they flatten to a tint
+
+    // who is in: homes follow the hour, few work late, shops leave a light on
+    fShare = fStyle < 2.5 ? uLitShare : fStyle < 3.5 ? (v < lvH ? 0.35 : uLitShare) : fStyle < 4.5 ? uLitShare * 0.2 : fStyle < 5.5 ? 0.0 : fStyle < 6.5 ? uLitShare * 0.3 : 0.04;
 
     // ---- style parameters
     float plinth = 0.3, corner = 0.0;
@@ -308,15 +337,27 @@ if (fRough >= 0.0) roughnessFactor = fRough;
 
 const FRAG_REFLECT = /* glsl */ `
 #include <emissivemap_fragment>
+// places: shop fronts (set fLit, fLitCol for ground-floor glass at vFW)
+totalEmissiveRadiance += fLit * uNight * 1.5 * fLitCol;
 if (fGlass > 0.0) {
   vec3 fVd = normalize(vViewPosition);
   vec3 fR = inverseTransformDirection(reflect(-fVd, normal), viewMatrix);
   float fFres = 0.04 + 0.96 * pow(1.0 - saturate(dot(normal, fVd)), 5.0);
   vec3 fSky = mix(uSkyHorizon, uSkyZenith, saturate(fR.y * 1.4));
   fSky = mix(uSkyGround, fSky, smoothstep(-0.08, 0.06, fR.y));
-  totalEmissiveRadiance += fGlass * fSky * (0.1 + 0.65 * fFres) * uReflect;
+  totalEmissiveRadiance += fGlass * fSky * (0.1 + 0.65 * fFres) * uReflect * uGlassLight;
 }
 `;
+
+/** Uniforms every building material shares; the sky sets them (apps/client/src/sky/Sky.tsx). */
+export const buildingUniforms = {
+  /** how bright the sky reflected in the windows is: 1 at noon */
+  uGlassLight: { value: 1 },
+  /** 0 day .. 1 night: lit windows show */
+  uNight: { value: 0 },
+  /** 0..1: the share of homes' windows that are lit (Älmhult's hour) */
+  uLitShare: { value: 0 },
+};
 
 export type BuildingMaterialOptions = MeshStandardMaterialParameters & {
   /** colours reflected in window glass */
@@ -339,19 +380,20 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
     uSkyHorizon: { value: new Color(skyHorizon) },
     uSkyGround: { value: new Color(skyGround) },
     uReflect: { value: reflect },
+    ...buildingUniforms,
   };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFUV = facadeA.xy;\nvFC = facadeA.zw;\nvFB = facadeB;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFUV = facadeA.xy;\nvFW = (modelMatrix * vec4(position, 1.0)).xyz;\nvFC = facadeA.zw;\nvFB = facadeB;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <color_fragment>', FRAG_FACADE)
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-2';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-4';
   return mat;
 }

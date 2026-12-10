@@ -1,0 +1,149 @@
+// The sky over Älmhult at the hour it is (environment.ts): the dome (dome.ts), the sun's light by
+// day and the moon's by night with soft shadows that follow the player, the image-based light
+// baked from the dome, the fog. What each looks like for a sun height and a weather is in light.ts.
+import { component } from 'sigx';
+import { useFrame, useThree, objectRef } from '@sigx/three';
+import {
+    ACESFilmicToneMapping, Color, Fog, PMREMGenerator, Scene, Vector3,
+    type DirectionalLight, type HemisphereLight, type WebGLRenderTarget, type WebGLRenderer,
+} from 'three';
+import { buildingUniforms } from '@elmhood/town-kit';
+import { me } from '../state.ts';
+import { SHADOW_MAP } from '../config.ts';
+import { environment, shownNow } from './environment.ts';
+import { makeDome } from './dome.ts';
+import { BakedLook, Light, lightAt, litShare, smooth, type LightIn } from './light.ts';
+import { figureLight, plantLight } from './materials.ts';
+import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
+
+const SUN_DIST = 220;
+const RAD = Math.PI / 180;
+/** The light that casts shadows never comes in flatter than this (degrees). */
+const LOWEST = 4;
+/** The image-based light is baked at most this often (s). */
+const BAKE_EVERY = 3;
+
+/** A place in the sky as a direction (x east, y up, z south). */
+function direction(p: SkyPos, out: Vector3, lowest = -90): Vector3 {
+    const h = Math.max(p.elevation, lowest) * RAD, az = p.azimuth * RAD;
+    return out.set(Math.cos(h) * Math.sin(az), Math.sin(h), -Math.cos(h) * Math.cos(az));
+}
+
+/** The light there is now, for whatever else wants it (lamps, windows). */
+export const light = new Light();
+
+export const Sky = component((ctx) => {
+    const three = useThree();
+    const gl = three.gl as unknown as WebGLRenderer;
+    gl.toneMapping = ACESFilmicToneMapping;
+    gl.toneMappingExposure = 0.5;
+
+    const dome = makeDome(), u = dome.uniforms;
+    // the image-based light comes from a dome of its own, sharing the uniforms
+    const bakeDome = makeDome();
+    bakeDome.mat.uniforms = { ...u, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
+    const envScene = new Scene();
+    envScene.add(bakeDome.mesh);
+    const pmrem = new PMREMGenerator(gl);
+    let env: WebGLRenderTarget | null = null;
+    const look = new BakedLook();
+    let bakeIn = 0, frames = 0;
+
+    const fog = new Fog('#c7d5df', 180, 900);
+    three.scene.background = null;
+    three.scene.fog = fog;
+
+    const sunPos: SkyPos = { elevation: 0, azimuth: 0 }, moonPos: MoonPos = { elevation: 0, azimuth: 0, lit: 0 };
+    const sunDir = new Vector3(), moonDir = new Vector3(), keyDir = new Vector3(), up = new Vector3(0, 1, 0);
+    const q: LightIn = { sun: 0, moon: 0, moonLit: 0, cloud: 0, fog: 0, rain: 0, snowfall: 0, snowCover: 0 };
+    const WHITE = new Color(1, 1, 1);
+
+    const key = objectRef<DirectionalLight>(), fill = objectRef<HemisphereLight>();
+
+    const bake = () => {
+        const was = env;
+        env = pmrem.fromScene(envScene, 0, 0.1, 10);
+        three.scene.environment = env.texture;
+        was?.dispose();
+    };
+
+    const update = (dt: number) => {
+        const e = environment, t = shownNow();
+        sunAt(t, sunPos); moonAt(t, moonPos);
+        direction(sunPos, sunDir); direction(moonPos, moonDir);
+        q.sun = sunPos.elevation; q.moon = moonPos.elevation; q.moonLit = moonPos.lit;
+        q.cloud = e.cloudCover; q.fog = e.fog; q.rain = e.rain; q.snowfall = e.snowfall; q.snowCover = e.snowCover;
+        const l = lightAt(q, light);
+
+        u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
+        u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
+        u.uFogK.value = smooth(e.fog, 0.05, 0.75);
+        u.uCloud.value = e.cloudCover;
+        u.uSunDir.value.copy(sunDir); u.uSunK.value = smooth(q.sun, -1.5, 1) * (1 - l.grey);
+        u.uMoonDir.value.copy(moonDir); u.uMoonK.value = smooth(q.moon, -1, 3) * (1 - l.grey) * (0.25 + 0.75 * l.night);
+        u.uMoonRight.value.crossVectors(moonDir, up).normalize();
+        u.uMoonUp.value.crossVectors(u.uMoonRight.value, moonDir);
+        // clouds take the sky's own light: white by day, red at sunset, barely there at night
+        u.uCloudLit.value.copy(l.horizon).lerp(WHITE, 0.62 * smooth(q.sun, -2, 12));
+        u.uCloudDark.value.copy(l.zenith).lerp(l.horizon, 0.65).multiplyScalar(0.92);
+        // they drift in from the south-west on the shared clock, the same clouds for everyone
+        const s = (e.now / 1000) % 200_000;
+        u.uDrift.value.set((s * 0.00045) % 1, (-s * 0.0003) % 1);
+
+        fog.color.copy(l.fog); fog.near = l.fogNear; fog.far = l.fogFar;
+        three.scene.environmentIntensity = l.envIntensity;
+        plantLight.value.copy(l.plants); figureLight.value.copy(l.figures);
+        buildingUniforms.uNight.value = l.night;
+        buildingUniforms.uLitShare.value = litShare(e.hour);
+        buildingUniforms.uGlassLight.value = (l.zenith.g + l.horizon.g) * 0.5 / 0.42;
+        if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
+
+        // after the first frames, only when the sky has changed: it costs a few milliseconds
+        bakeIn -= dt;
+        if (!env || (bakeIn <= 0 && look.changed(q.sun, l))) { if (!env) look.changed(q.sun, l); bakeIn = BAKE_EVERY; bake(); }
+    };
+    update(0);
+
+    useFrame((_, dt) => {
+        update(dt);
+        const s = key.current;
+        if (!s) return;
+        s.color.copy(light.key); s.intensity = light.keyIntensity;
+        s.shadow.intensity = light.shadow;
+        // no shadows to see: no need to draw them (but draw once, so there is a map)
+        gl.shadowMap.autoUpdate = light.shadow > 0.02 || frames++ < 3;
+        direction(light.moonlight ? moonPos : sunPos, keyDir, LOWEST);
+        // snap the shadow camera to texels so shadows don't shimmer while walking
+        const snap = 140 / 2048;
+        const px = Math.round(me.position.x / snap) * snap, pz = Math.round(me.position.z / snap) * snap;
+        s.position.set(px + keyDir.x * SUN_DIST, me.position.y + keyDir.y * SUN_DIST, pz + keyDir.z * SUN_DIST);
+        s.target.position.set(px, me.position.y, pz);
+        s.target.updateMatrixWorld();
+    });
+
+    ctx.onUnmounted(() => { env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); gl.shadowMap.autoUpdate = true; });
+
+    return () => (
+        <>
+            <primitive object={dome.mesh} />
+            <hemisphereLight ref={fill} args={['#dfeaf3', '#5f6b4a', 0.15]} />
+            <directionalLight
+                ref={key}
+                intensity={3.4}
+                color="#fff1dc"
+                castShadow
+                shadow-mapSize-width={SHADOW_MAP}
+                shadow-mapSize-height={SHADOW_MAP}
+                shadow-camera-left={-70}
+                shadow-camera-right={70}
+                shadow-camera-top={70}
+                shadow-camera-bottom={-70}
+                shadow-camera-near={10}
+                shadow-camera-far={500}
+                shadow-bias={-0.0003}
+                shadow-normalBias={0.04}
+                shadow-radius={3}
+            />
+        </>
+    );
+});

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ForecastData, WeatherReply } from '@elmhood/protocol';
 import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
+import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
 import { falls, fogOf, weatherFrom, weatherOverride } from './weather.ts';
 
 const at = (s: string) => Date.parse(s);
@@ -119,5 +120,49 @@ describe('the environment', () => {
         expect(environment).toMatchObject({ hour: 0.5, date: '2026-06-21', weekday: 7 });
         for (const v of Object.values(environment)) expect(v).not.toBeNaN();
         for (const k of Object.keys(weatherOverride('snow')!)) expect(environment).toHaveProperty(k);
+    });
+});
+
+describe('the light', () => {
+    const q = (o: Partial<LightIn>): LightIn => ({ sun: 45, moon: -20, moonLit: 0, cloud: 0.1, fog: 0, rain: 0, snowfall: 0, snowCover: 0, ...o });
+    const light = (o: Partial<LightIn>) => lightAt(q(o), new Light());
+    it('is bright at noon, dark at night, and never jumps in between', () => {
+        expect(light({})).toMatchObject({ night: 0, stars: 0, moonlight: false });
+        expect(light({}).keyIntensity).toBeCloseTo(3.4, 1);
+        expect(light({ sun: -20 })).toMatchObject({ night: 1, stars: 1, moonlight: true, keyIntensity: 0, shadow: 0 });
+        let was = light({ sun: 60, moon: 30, moonLit: 1 });
+        for (let h = 59.75; h > -30; h -= 0.25) {
+            const l = light({ sun: h, moon: 30, moonLit: 1 });
+            for (const k of ['keyIntensity', 'night', 'stars', 'envIntensity', 'fillIntensity', 'glowK'] as const) {
+                expect(l[k]).toBeGreaterThanOrEqual(0);
+                expect(Math.abs(l[k] - was[k]), `${k} at ${h}`).toBeLessThan(0.16);
+            }
+            // the sun hands over to the moon in the dark
+            if (l.moonlight !== was.moonlight) expect(l.keyIntensity + was.keyIntensity).toBeLessThan(0.05);
+            was = l;
+        }
+    });
+    it('a full moon lights the night, clouds take it away', () => {
+        expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);
+        expect(light({ sun: -30, moon: 40, moonLit: 1, cloud: 1 }).keyIntensity).toBeLessThan(0.05);
+    });
+    it('a grey day has no shadows; fog closes in', () => {
+        const g = light({ cloud: 1 });
+        expect(g.shadow).toBe(0);
+        expect(g.keyIntensity).toBeLessThan(0.3);
+        expect(light({ fog: 1 }).fogFar).toBeLessThan(100);
+        expect(light({}).fogFar).toBe(900);
+    });
+    it('homes light up in the evening and go dark at night', () => {
+        expect(litShare(19)).toBeGreaterThan(0.6);
+        expect(litShare(2)).toBeLessThan(0.1);
+        expect(litShare(0)).toBeCloseTo(litShare(24));
+    });
+    it('is baked again only when it has changed', () => {
+        const b = new BakedLook();
+        expect(b.changed(20, light({ sun: 20 }))).toBe(true);
+        expect(b.changed(20.1, light({ sun: 20.1 }))).toBe(false);
+        expect(b.changed(25, light({ sun: 25 }))).toBe(true);
+        expect(b.changed(25, light({ sun: 25, cloud: 1 }))).toBe(true);
     });
 });

@@ -31,6 +31,7 @@
 //   __elmhood.folk(t?)       the townsfolk near us at server time t (default now), on their shared walk:
 //                            [id, x, z]; folkDrawn(): where they are drawn now; folkAt(ms): show the
 //                            townsfolk as of that moment (null: none at all)
+//   __elmhood.sky(q)         show another time, date or weather: sky('time=23&weather=snow'), '' for now's
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.ambience()     the town's sounds: whether audio runs, the master gain now and the one it
 //                            glides to, the layers playing, moving things heard (cars, buses, trains), bird songs and other one-shots so far
@@ -51,7 +52,7 @@ import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
 import { radio, tune } from './radio/store.ts';
-import { environment } from './sky/environment.ts';
+import { environment, setOverrides } from './sky/environment.ts';
 import { folk, folkDrawn, state as folkState } from './townsfolk/state.ts';
 import { radioPlayer } from './radio/Radio.tsx';
 import { ambienceProbe } from './ambience/Ambience.tsx';
@@ -120,6 +121,7 @@ export function installProbe() {
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };
         },
         environment: () => ({ ...environment }),
+        sky: (q: string) => setOverrides(q),
         tune: (id: string) => tune(id),
         ambience: () => {
             const a = ambienceProbe.engine;

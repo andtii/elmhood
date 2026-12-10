@@ -9,7 +9,7 @@ import { fetchJoin } from './net/join.ts';
 import { savedLook } from './kuller/look.ts';
 import { encodeLook } from './kuller/lookCode.ts';
 import { EnvironmentTick } from './sky/Environment.tsx';
-import { Sky } from './world/Sky.tsx';
+import { Sky } from './sky/Sky.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
