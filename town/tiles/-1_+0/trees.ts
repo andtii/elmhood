@@ -67,6 +67,12 @@ export function treesOf(t: GenTile, b: Build): TreeInst[] {
         const r = rng(hashXZ(x, z, 7)), k = 0.3 + r() * 0.06;
         out.push({ sp: 'pine', x, y: b.heightAt(x, z) + BOX - 0.05, z, yaw: r() * Math.PI * 2, s: k, sy: k * 0.9, hsl: [0.27, 0.35, 0.5] });
     }
+    // Köpmangatan: the big old trees along Saikok's lawn, young ones on the other pavement
+    plant('linden', [[-92.5, -214.9], [-82.3, -218.6], [-72.1, -221.8], [-62.1, -224.6]], 0.85, 0.9, 0.9);
+    plant('maple', along([[-96.2, -217.79], [-85.96, -221.94], [-50.55, -231.49]], 13, -3.6, 5), 0.5, 0.8, 1);
+    // Saikok's old trees by the east end, and the apple trees at Kyrkogatan 4
+    plant('linden', [[-57.6, -197.6], [-52.2, -195.9]], 0.75);
+    plant('maple', [[-210.5, -234.5], [-216.2, -238.6], [-206.4, -247]], 0.4);
     return out;
 }
 

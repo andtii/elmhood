@@ -204,7 +204,7 @@ export function hedge(b: Build, pts: readonly (readonly [number, number])[], w: 
         const angle = Math.atan2(bz - az, bx - ax), s = L / n / 2;
         for (let i = 0; i < n; i++) {
             const t = (i + 0.5) / n, f = spot(b, ax + (bx - ax) * t, az + (bz - az) * t, angle);
-            const bump = 0.06 * Math.sin(i * 2.7 + ax), top = h + bump, hw = w / 2 + bump * 0.5, c = (i * 7 + k) % 5 < 2 ? light : dark;
+            const bump = 0.025 * Math.sin(i * 2.7 + ax), top = h + bump, hw = w / 2 + bump * 0.5, c = (i * 7 + k) % 5 < 2 ? light : dark;
             for (const v of [-1, 1]) {
                 b.m.quad(f.P(-s, v * hw, -0.15), f.P(s, v * hw, -0.15), f.P(s, v * hw, top - 0.15), f.P(-s, v * hw, top - 0.15), c, f.N(0, v, 0));
                 b.m.quad(f.P(-s, v * hw, top - 0.15), f.P(s, v * hw, top - 0.15), f.P(s, v * (hw - 0.12), top), f.P(-s, v * (hw - 0.12), top), light, f.N(0, v * 0.7, 0.7));
