@@ -1,0 +1,26 @@
+// The boards where games start (docs/design/games.md): every tile's games.json, found by path like
+// its tile.tsx, so adding a board never touches a shared list. The server reads the same files.
+import { boardMax, boardProblem, BOARD_NEAR, type Board, type BoardsFile, type GameInfo } from '@elmhood/protocol';
+
+const files = import.meta.glob<BoardsFile>('../../../../town/tiles/*/games.json', { eager: true, import: 'default' });
+
+/** Every board in the town (those the server would refuse left out). */
+export const BOARDS: Board[] = Object.values(files).flatMap((f) => f.boards ?? []).filter((b) => boardProblem(b) === '');
+
+/** The nearest board within `near` metres of (x, z), or null. */
+export function boardNear(x: number, z: number, near = BOARD_NEAR, boards: Board[] = BOARDS): Board | null {
+    let best: Board | null = null, bd = near;
+    for (const b of boards) {
+        const d = Math.hypot(b.x - x, b.z - z);
+        if (d <= bd) { bd = d; best = b; }
+    }
+    return best;
+}
+
+/** The game waiting for players at a board, if there is one with room. */
+export function waitingAt(board: Board, games: GameInfo[]): GameInfo | null {
+    return games.find((g) => g.board === board.id && g.phase === 'lobby' && g.players.length < boardMax(board.kind)) ?? null;
+}
+
+/** What the game is called on a prompt or a marker. */
+export const gameName = (b: Board) => b.name;

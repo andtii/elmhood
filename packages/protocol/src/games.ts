@@ -1,0 +1,49 @@
+// Games at a board (docs/design/games.md, AGENTS.md section 36): a tile declares its boards in
+// town/tiles/<id>/games.json; the client finds them by path, and the server reads them at start
+// from --town. Players near a board open a game there or join the one waiting; the server decides
+// who is in which game (server/src/boardgames.velt). Kurragömma, which starts anywhere, is the
+// other kind (server/src/hideseek.velt).
+//
+// Written as plain TypeScript that the Velt server compiles too (like chat.ts).
+
+/** Which game. */
+export type GameKind = 'kurragomma' | 'discgolf';
+
+/** A board: where a game starts. `id` is unique in the town; x, z world metres. */
+export type Board = { id: string; kind: GameKind; name: string; x: number; z: number };
+
+/** What a tile's games.json holds. */
+export type BoardsFile = { boards: Board[] };
+
+/** How near (m) a board the client offers to open or join its game... */
+export const BOARD_NEAR = 8;
+/** ...and the server lets you: people move while a message travels. */
+export const BOARD_RANGE = 14;
+/** A player waiting for the start who walks this far (m) from the board leaves the lobby. */
+export const BOARD_LEAVE = 40;
+/** A lobby nobody starts goes away after this many ms. */
+export const BOARD_LOBBY_MS = 600000;
+/** A finished game stays listed (its result shown) this many ms. */
+export const BOARD_OVER_MS = 60000;
+
+/** Most players in one game of a kind at a board. */
+export function boardMax(kind: GameKind): number {
+  return kind == 'discgolf' ? 4 : 12;
+}
+
+/** A board read from a tile's games.json, or why it is refused. */
+export function boardProblem(b: Board): string {
+  if (b.id.length == 0 || b.id.length > 40) {
+    return 'id: 1..40 characters';
+  }
+  if (b.kind != 'discgolf') {
+    return `kind: ${b.kind} is not a game at a board`;
+  }
+  if (b.name.length == 0 || b.name.length > 40) {
+    return 'name: 1..40 characters';
+  }
+  if (!(b.x == b.x && b.x > -1e6 && b.x < 1e6 && b.z == b.z && b.z > -1e6 && b.z < 1e6)) {
+    return 'x, z: numbers';
+  }
+  return '';
+}

@@ -1,5 +1,6 @@
-// Kurragömma on the client: the games the server sends with every snapshot, and who I am in them.
-// The server decides everything (who seeks, when phases end, who is found); this only mirrors it.
+// The games on the client: kurragömma and games at a board (docs/design/games.md), as the server sends
+// them with every snapshot, and who I am in them. The server decides everything (who seeks, when
+// phases end, who is found, who is in which game); this only mirrors it.
 import { signal } from 'sigx';
 import type { GameInfo } from '@elmhood/protocol';
 
@@ -25,20 +26,29 @@ export function setGames(games: GameInfo[]) {
 export const myGame = (): GameInfo | null => play.games.find((g) => g.players.includes(play.myId) && g.phase !== 'over')
     ?? play.games.find((g) => g.players.includes(play.myId)) ?? null;
 
-/** In a running round (counting or seeking): no flying, no jumping to addresses. */
+/** A game of kurragömma (one not at a board). */
+export const isHide = (g: GameInfo) => !g.board;
+
+/** In a running kurragömma round (counting or seeking): hidden from the map and the chats. */
 export function playing() {
     const g = myGame();
-    return !!g && (g.phase === 'counting' || g.phase === 'seeking');
+    return !!g && isHide(g) && (g.phase === 'counting' || g.phase === 'seeking');
+}
+
+/** In a game being played, of either kind: no flying, no jumping to addresses, no bicycle. */
+export function busy() {
+    const g = myGame();
+    return playing() || (!!g && !isHide(g) && g.phase === 'playing');
 }
 
 /** The seeker while counting: can't see and doesn't move. */
 export function counting() {
     const g = myGame();
-    return !!g && g.phase === 'counting' && g.seeker === play.myId;
+    return !!g && isHide(g) && g.phase === 'counting' && g.seeker === play.myId;
 }
 
 /** Seconds left in a game's phase. */
 export const secondsLeft = (g: GameInfo) => Math.max(0, Math.ceil(((endsAt.get(g.id) ?? 0) - performance.now()) / 1000));
 
 /** Game ids whose host glows (waiting for players). */
-export const isWaitingHost = (id: number) => play.games.some((g) => g.phase === 'lobby' && g.host === id);
+export const isWaitingHost = (id: number) => play.games.some((g) => isHide(g) && g.phase === 'lobby' && g.host === id);

@@ -8,6 +8,7 @@ import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatR
 import { checkToken, checkOrder } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
+import { loadBoards } from "./boardgames";
 import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
@@ -169,7 +170,7 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         return true;
       }
       case "game": {
-        const err = world.with((w) => w.game(id, msg.action, (msg.game ?? -1) as i64, (msg.target ?? -1) as i64, Date.now(), Math.random()));
+        const err = world.with((w) => w.game(id, msg.action, (msg.game ?? -1) as i64, (msg.target ?? -1) as i64, Date.now(), Math.random(), msg.board ?? ""));
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }
@@ -344,6 +345,9 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     tr.fixedBusy = busy;
   }
   w0.traffic = tr;
+  const boards = await loadBoards(townDir);
+  w0.boardGames.setBoards(boards);
+  console.log(`games: ${boards.length} board${boards.length == 1 ? "" : "s"}`);
   const world = shared(new Mutex<World>(w0));
   const ids = shared(0);
   spawn(tickLoop(world));

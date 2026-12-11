@@ -34,3 +34,4 @@ export * from './bridge.ts';
 export * from './tunnel.ts';
 export * from './photoview.ts';
 export * from './photos.ts';
+export * from './games.ts';

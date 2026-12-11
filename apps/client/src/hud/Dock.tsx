@@ -6,7 +6,7 @@ import { rail } from '../world/rail/railData.ts';
 import { busPlan, BUSES_OFF } from '../buses/store.ts';
 import { mapState, mapToggle } from '../map/store.ts';
 import { searchUi } from '../search/Search.tsx';
-import { play } from '../games/state.ts';
+import { isHide, play } from '../games/state.ts';
 import { chat, openChat } from '../chat/store.ts';
 import { Icon } from './icons.tsx';
 import { closePanel, isOpen, togglePanel } from './panels.ts';
@@ -14,7 +14,7 @@ import { atStation, nearStop } from './context.ts';
 
 /** Someone is gathering players for a game you are not in, or your own game is on. */
 export function gamesNews(): boolean {
-    return play.games.some((g) => (g.phase === 'lobby' && !g.players.includes(play.myId)) || (g.players.includes(play.myId) && g.phase !== 'over'));
+    return play.games.some((g) => (isHide(g) && g.phase === 'lobby' && !g.players.includes(play.myId)) || (g.players.includes(play.myId) && g.phase !== 'over'));
 }
 
 export const Dock = component((ctx) => {

@@ -11,7 +11,9 @@ import { isOpen, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
-import { playing } from '../games/state.ts';
+import { busy, play, playing } from '../games/state.ts';
+import { BOARDS, waitingAt } from '../games/boards.ts';
+import { boardMax } from '@elmhood/protocol';
 import { decodeLook } from '../kuller/lookCode.ts';
 import { TOUCH } from '../device.ts';
 import { mapState, mapToggle, roster, clearRoster } from './store.ts';
@@ -24,7 +26,7 @@ type Manifest = Bounds & {
     chunk: { size: number; mpp: number; cols: number; rows: number; files: string[] };
 };
 type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number; place?: TownPlace };
-type Sel = { kind: 'spot'; x: number; z: number } | { kind: 'player'; id: number; name: string };
+type Sel = { kind: 'spot'; x: number; z: number } | { kind: 'player'; id: number; name: string } | { kind: 'board'; id: string; name: string; x: number; z: number };
 type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
 
 const BASE = `${import.meta.env.BASE_URL}map/`;
@@ -104,7 +106,7 @@ function colourOf(look: string): string {
 }
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
-export const mapProbe = { dots: [] as Dot[], canvas: null as HTMLCanvasElement | null };
+export const mapProbe = { dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, boards: [] as { id: string; sx: number; sy: number }[] };
 
 const dist = (x: number, z: number) => Math.hypot(x - me.position.x, z - me.position.z);
 const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
@@ -219,7 +221,11 @@ export const TownMap = component((ctx) => {
     };
     const tap = (sx: number, sy: number) => {
         mapState.note = '';
-        const id = pick(mapProbe.dots, sx, sy, TOUCH ? 22 : 14);
+        const reach = TOUCH ? 22 : 14;
+        const bm = mapProbe.boards.find((q) => Math.hypot(q.sx - sx, q.sy - sy) <= reach);
+        const board = bm && BOARDS.find((q) => q.id === bm.id);
+        if (board) { ui.sel = { kind: 'board', id: board.id, name: board.name, x: board.x, z: board.z }; return; }
+        const id = pick(mapProbe.dots, sx, sy, reach);
         const d = mapProbe.dots.find((q) => q.id === id);
         if (d) { ui.sel = { kind: 'player', id: d.id, name: d.name }; return; }
         const [x, z] = toWorld(view, sx, sy);
@@ -284,6 +290,7 @@ export const TownMap = component((ctx) => {
             }
         }
         drawLabels(g, w, h);
+        drawBoards(g);
         drawPlayers(g, w);
     }
 
@@ -310,6 +317,28 @@ export const TownMap = component((ctx) => {
             }
             g.restore();
         }
+    }
+
+    /** The boards where games start (games/boards.ts): a marker, the game's name, who waits. */
+    function drawBoards(g: CanvasRenderingContext2D) {
+        const sel = ui.sel, out: { id: string; sx: number; sy: number }[] = [];
+        g.font = '700 12px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+        for (const b of BOARDS) {
+            const [sx, sy] = toScreen(view, b.x, b.z);
+            out.push({ id: b.id, sx, sy });
+            const on = sel?.kind === 'board' && sel.id === b.id;
+            const r = on ? 11 : 9;
+            g.beginPath(); g.roundRect(sx - r, sy - r, r * 2, r * 2, 4);
+            g.fillStyle = '#F2C14E'; g.fill(); g.lineWidth = 2; g.strokeStyle = on ? '#C9503A' : '#2E3A5C'; g.stroke();
+            g.fillStyle = '#2E3A5C'; g.textAlign = 'center'; g.fillText('🥏', sx, sy + 1); g.textAlign = 'left';
+            // the name above the marker: players standing at the board have theirs to the right
+            const w = waitingAt(b, play.games), text = w ? `${b.name} · ${w.players.length} of ${boardMax(b.kind)} waiting` : b.name;
+            g.textAlign = 'center';
+            g.lineWidth = 3; g.strokeStyle = '#ffffffe0'; g.strokeText(text, sx, sy - r - 9);
+            g.fillStyle = '#1f2433'; g.fillText(text, sx, sy - r - 9);
+            g.textAlign = 'left';
+        }
+        mapProbe.boards = out;
     }
 
     function drawPlayers(g: CanvasRenderingContext2D, w: number) {
@@ -349,9 +378,10 @@ export const TownMap = component((ctx) => {
     const go = () => {
         const sel = ui.sel;
         if (!sel) return;
-        if (playing()) { mapState.note = 'No jumping during kurragömma'; return; }
+        if (busy()) { mapState.note = playing() ? 'No jumping during kurragömma' : 'No jumping during the game'; return; }
         if (jumpWait() > 0) { mapState.note = 'One jump a second: try again in a moment'; return; }
         if (sel.kind === 'spot') teleport(sel.x, sel.z, me.yaw, 'spot');
+        else if (sel.kind === 'board') teleport(sel.x, sel.z, 0, 'beside');
         else {
             const d = others().find((q) => q.id === sel.id);
             if (!d) { mapState.note = `${sel.name} has left`; ui.sel = null; return; }
@@ -368,7 +398,7 @@ export const TownMap = component((ctx) => {
         const sel = ui.sel;
         const people = inRound ? [] : others().toSorted((a, b) => dist(a.x, a.z) - dist(b.x, b.z));
         const selP = sel?.kind === 'player' ? people.find((q) => q.id === sel.id) : undefined;
-        const selDist = sel?.kind === 'spot' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
+        const selDist = sel?.kind === 'spot' || sel?.kind === 'board' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
         return (
             <div class="map">
                 <canvas class="map-canvas" ref={attach} />
@@ -396,8 +426,8 @@ export const TownMap = component((ctx) => {
                 {ui.failed && <div class="map-banner">The map picture did not load ({ui.failed})</div>}
                 {sel && (
                     <div class="map-sel">
-                        <span>{sel.kind === 'player' ? sel.name : 'This spot'} · {fmtDist(selDist)}</span>
-                        {!inRound && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : 'Teleport here'}</button>}
+                        <span>{sel.kind === 'spot' ? 'This spot' : sel.name} · {fmtDist(selDist)}</span>
+                        {!inRound && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : sel.kind === 'board' ? 'Go to the game' : 'Teleport here'}</button>}
                         <button class="map-btn" onClick={() => { ui.sel = null; mapState.note = ''; }}>✕</button>
                         {mapState.note && <div class="map-note">{mapState.note}</div>}
                     </div>

@@ -1,0 +1,218 @@
+// Games at a board (docs/design/games.md, packages/protocol/src/games.ts). A player near a board
+// opens a game there, or joins the one waiting; the host starts it; whoever leaves or walks away
+// from a waiting game is out of it, and the host's place passes on. What happens while a game is
+// played is its kind's (disc golf: to come). Plain synchronous state, kept inside World behind its
+// Mutex, like HideSeek.
+import { readDir, readFile, exists } from "velt/fs";
+import { Board, BoardsFile, GameInfo, GameKind, GamePhase } from "./protocol";
+import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS } from "../../packages/protocol/src/games";
+import { Pos } from "./hideseek";
+
+/** Game ids start here, clear of kurragömma's (which count from 1). */
+const FIRST_ID: i64 = 1048576;
+
+type Game = {
+  id: i64;
+  kind: GameKind;
+  board: string;
+  host: i64;
+  hostName: string;
+  phase: GamePhase;  // lobby | playing | over
+  players: i64[];
+  ends: number;      // ms (server clock): the lobby's or the result's end; 0 while playing
+};
+
+/** Every tile's boards: `town`/tiles/<id>/games.json (none when `town` is ""). */
+export async function loadBoards(town: string): Promise<Board[]> {
+  const out: Board[] = [];
+  const dir = `${town}/tiles`;
+  if (town == "" || !(await exists(dir))) {
+    return out;
+  }
+  for (const tile of await readDir(dir)) {
+    const path = `${dir}/${tile}/games.json`;
+    if (!(await exists(path))) {
+      continue;
+    }
+    try {
+      const f = JSON.parse<BoardsFile>(await readFile(path));
+      for (const b of f.boards) {
+        const why = boardProblem(b);
+        if (why == "") {
+          out.push(b);
+        } else {
+          console.log(`games: ${path}: board ${b.id} refused (${why})`);
+        }
+      }
+    } catch (e) {
+      console.log(`games: ${path} unreadable: ${e}`);
+    }
+  }
+  return out;
+}
+
+function contains(list: i64[], id: i64): bool {
+  for (const x of list) {
+    if (x == id) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function without(list: i64[], id: i64): i64[] {
+  const out: i64[] = [];
+  for (const x of list) {
+    if (x != id) {
+      out.push(x);
+    }
+  }
+  return out;
+}
+
+export class BoardGames {
+  private boards: Board[] = [];
+  private games: Map<i64, Game> = new Map<i64, Game>();
+  private nextId: i64 = FIRST_ID;
+
+  setBoards(boards: Board[]) {
+    this.boards = boards;
+  }
+
+  private board(id: string): Board | null {
+    for (const b of this.boards) {
+      if (b.id == id) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  /** The game `id` is in (waiting or playing), or -1. Finished games don't count. */
+  gameOf(id: i64): i64 {
+    for (const [gid, g] of this.games) {
+      if (g.phase != "over" && contains(g.players, id)) {
+        return gid;
+      }
+    }
+    return -1;
+  }
+
+  /** Whether `id` is in a game being played: no jumps. */
+  playing(id: i64): bool {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    return g != null && g.phase == "playing";
+  }
+
+  /** `id` (called `name`, at `at`) opens the game at board `boardId`, or joins the one waiting there. */
+  open(id: i64, name: string, boardId: string, at: Pos | null, now: number): string | null {
+    if (this.gameOf(id) >= 0) {
+      return "du är redan med i ett spel";
+    }
+    const b = this.board(boardId);
+    if (b == null) {
+      return "det finns inget spel här";
+    }
+    if (at == null || Math.hypot(at.x - b.x, at.z - b.z) > BOARD_RANGE) {
+      return "gå närmare tavlan";
+    }
+    let full = false;
+    for (const g of this.games.values()) {
+      if (g.board == b.id && g.phase == "lobby") {
+        if (g.players.length < boardMax(g.kind) as usize) {
+          g.players.push(id);
+          return null;
+        }
+        full = true;
+      }
+    }
+    // none waiting there, or the waiting one is full: a new one (a second group)
+    const gid = this.nextId;
+    this.nextId = gid + 1;
+    const players: i64[] = [];
+    players.push(id);
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ends: now + BOARD_LOBBY_MS });
+    return full ? "spelet var fullt: du väntar på ett nytt" : null;
+  }
+
+  /** The host starts their game. */
+  start(id: i64, now: number): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    if (g == null || g.host != id) {
+      return "bara den som väntar först kan starta";
+    }
+    if (g.phase != "lobby") {
+      return "spelet har redan börjat";
+    }
+    g.phase = "playing";
+    g.ends = 0;
+    return null;
+  }
+
+  /** `id` leaves its game (or disconnects). `names`: the names of those still here, for a new host. */
+  leave(id: i64, now: number, names: Map<i64, string>) {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    if (g == null) {
+      return;
+    }
+    g.players = without(g.players, id);
+    if (g.players.length == 0) {
+      if (g.phase == "lobby") {
+        this.games.delete(gid);
+      } else {
+        g.phase = "over";
+        g.ends = now + BOARD_OVER_MS;
+      }
+      return;
+    }
+    if (g.host == id) {
+      g.host = g.players[0];
+      const n = names.get(g.host);
+      g.hostName = n == null ? "" : n.clone();
+    }
+  }
+
+  /** Moves games on: waiting players who walked away leave, an unstarted lobby and a shown result end. */
+  tick(now: number, pos: Map<i64, Pos>, names: Map<i64, string>) {
+    const away: i64[] = [];
+    for (const g of this.games.values()) {
+      if (g.phase != "lobby") {
+        continue;
+      }
+      const b = this.board(g.board);
+      for (const p of g.players) {
+        const at = pos.get(p);
+        if (b != null && at != null && Math.hypot(at.x - b.x, at.z - b.z) > BOARD_LEAVE) {
+          away.push(p);
+        }
+      }
+    }
+    for (const p of away) {
+      this.leave(p, now, names);
+    }
+    const gone: i64[] = [];
+    for (const [gid, g] of this.games) {
+      if (g.ends > 0 && now >= g.ends) {
+        gone.push(gid);
+      }
+    }
+    for (const gid of gone) {
+      this.games.delete(gid);
+    }
+  }
+
+  list(now: number): GameInfo[] {
+    const out: GameInfo[] = [];
+    for (const g of this.games.values()) {
+      const left = g.phase == "over" ? Math.max(0, g.ends - now) : 0;
+      out.push({
+        id: g.id as number, kind: g.kind, board: g.board.clone(), host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
+        players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "",
+      });
+    }
+    return out;
+  }
+}
