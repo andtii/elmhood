@@ -11,6 +11,8 @@ export const account = signal({
     info: null as AccountInfo | null,
     /** the account panel: show the sign-in form to confirm who it is (the server asked) */
     confirm: false,
+    /** what was asked for when the server wanted that: the panel goes on with it after */
+    then: '' as '' | 'passkey',
     note: '',
 });
 
@@ -50,6 +52,8 @@ async function signedIn(j: SignInReply) {
     account.confirm = false;
     account.note = j.created ? `Klart! Du har ett konto, ${j.name}.` : `Du är inloggad som ${j.name}.`;
     const other = j.pid !== hud.pid;
+    // somebody else: they asked for nothing
+    if (other) account.then = '';
     // the account's figure, not one this device hadn't saved yet
     if (other) setLookUnsaved(false);
     hud.name = j.name;
@@ -95,13 +99,18 @@ function deviceName(): string {
 export async function addPasskey(): Promise<string> {
     const { startRegistration } = await import('@simplewebauthn/browser');
     const make = await call<{ flow: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('/passkey/new', { label: deviceName() });
-    if (!make.data) return make.error;
+    if (!make.data) {
+        if (make.code === 'reauth') account.then = 'passkey';
+        return make.error;
+    }
     let response;
     try { response = await startRegistration({ optionsJSON: make.data.options }); } catch (e) {
         if ((e as Error).name === 'InvalidStateError') return 'Den här enheten har redan en passkey till kontot.';
-        return changedMind(e) ? '' : 'Det gick inte att spara en passkey här.';
+        // also what Safari says when it won't ask: silence would look like a button that does nothing
+        return changedMind(e) ? 'Det blev ingen passkey. Försök igen.' : 'Det gick inte att spara en passkey här.';
     }
     const r = await call('/passkey/add', { flow: make.data.flow, response });
+    if (r.code === 'reauth') account.then = 'passkey';
     if (r.data) account.note = 'Klart! Nästa gång kan du logga in med din passkey.';
     await loadAccount();
     return r.error;
