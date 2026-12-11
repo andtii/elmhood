@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sha256Hex } from './jointoken.ts';
+import { cleanJob, cleanMeta, handlePhotos, memoryPhotoStore, PHOTO, type JobReply, type JobsReply, type NewJob, type PhotoJob } from './photos.ts';
+
+const KEY = 'a-builders-key-0123456789';
+const store = async () => memoryPhotoStore(undefined, undefined, { [await sha256Hex(KEY)]: 'Anna' });
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const META = JSON.stringify({ at: 1000, w: 3000, h: 2000, side: 2, src: 'camera', x: 10, z: -20, acc: 6, bearing: 40 });
+const JOB: NewJob = { key: 'abcdefgh1', building: 'w1408876888', x: 117, z: -37, label: 'S:a Torggatan 3', note: 'ny färg' };
+const req = (method: string, path: string, body?: BodyInit, headers: Record<string, string> = {}, key = KEY) =>
+  new Request(`https://elmhood.com/api/photos${path}`, { method, body, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...headers } });
+const newJob = async (s: Awaited<ReturnType<typeof store>>, j: Partial<NewJob> = {}) =>
+  ((await (await handlePhotos(req('POST', '/jobs', JSON.stringify({ ...JOB, ...j })), s, 5000)).json()) as { job: PhotoJob }).job;
+const putPhoto = (s: Awaited<ReturnType<typeof store>>, path: string, body: BodyInit = JPEG, meta = META) =>
+  handlePhotos(req('PUT', path, body, { 'x-photo': meta }), s);
+
+test('nothing is answered without a builder\'s key', async () => {
+  const s = await store();
+  const j = await newJob(s);
+  await putPhoto(s, `/jobs/${j.id}/photo0001`);
+  const calls: [string, string][] = [['GET', '/jobs'], ['GET', `/jobs/${j.id}`], ['GET', `/jobs/${j.id}/photo0001`], ['DELETE', `/jobs/${j.id}`], ['POST', '/jobs']];
+  for (const [method, path] of calls) for (const key of ['', 'not-the-right-key-at-all', 'x']) {
+    const r = await handlePhotos(req(method, path, undefined, {}, key), s);
+    assert.equal(r.status, 401, `${method} ${path} with "${key}"`);
+  }
+  assert.equal(s.rows.photos.length, 1);
+});
+
+test('not set up: says so', async () => {
+  assert.equal((await handlePhotos(req('GET', '/jobs'), null)).status, 503);
+});
+
+test('a job: made, listed, read with its photos, marked done', async () => {
+  const s = await store();
+  const j = await newJob(s);
+  assert.deepEqual([j.id, j.by, j.at, j.state, j.photos], [1, 'Anna', 5000, 'open', 0]);
+  assert.equal((await putPhoto(s, '/jobs/1/photo0001')).status, 200);
+  const got = (await (await handlePhotos(req('GET', '/jobs/1'), s)).json()) as JobReply;
+  assert.equal(got.job.photos, 1);
+  const { id, side, bearing, by, bytes } = got.photos[0]!;
+  assert.deepEqual([id, side, bearing, by, bytes], ['photo0001', 2, 40, 'Anna', JPEG.length]);
+  assert.equal((await handlePhotos(req('PATCH', '/jobs/1', JSON.stringify({ state: 'done', pr: 160 })), s)).status, 200);
+  await newJob(s, { key: 'abcdefgh2' });
+  const list = (await (await handlePhotos(req('GET', '/jobs'), s)).json()) as JobsReply;
+  assert.equal(list.me, 'Anna');
+  assert.deepEqual(list.jobs.map((x) => [x.id, x.state, x.pr]), [[2, 'open', undefined], [1, 'done', 160]]);
+});
+
+test('a retry makes neither a second job nor a second photo', async () => {
+  const s = await store();
+  assert.equal((await newJob(s)).id, (await newJob(s)).id);
+  await putPhoto(s, '/jobs/1/photo0001');
+  assert.equal((await putPhoto(s, '/jobs/1/photo0001')).status, 200);
+  assert.equal(s.rows.photos.length, 1);
+  await newJob(s, { key: 'abcdefgh2' });
+  assert.equal((await putPhoto(s, '/jobs/2/photo0001')).status, 409);
+});
+
+test('a photo comes back as it was sent, and no cache may keep it', async () => {
+  const s = await store();
+  await newJob(s);
+  await putPhoto(s, '/jobs/1/photo0001');
+  const r = await handlePhotos(req('GET', '/jobs/1/photo0001'), s);
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), JPEG);
+  assert.equal(r.headers.get('content-type'), 'image/jpeg');
+  assert.match(r.headers.get('cache-control')!, /private, no-store/);
+});
+
+test('only JPEGs, not too large, with their facts', async () => {
+  const s = await store();
+  await newJob(s);
+  assert.equal((await putPhoto(s, '/jobs/1/photo0001', '<html>')).status, 415);
+  const big = new Uint8Array(PHOTO.maxBytes + 1);
+  big.set(JPEG);
+  assert.equal((await putPhoto(s, '/jobs/1/photo0001', big)).status, 413);
+  assert.equal((await putPhoto(s, '/jobs/1/photo0001', JPEG, 'nonsense')).status, 400);
+  assert.equal((await putPhoto(s, '/jobs/9/photo0001')).status, 404);
+  assert.equal(s.rows.photos.length, 0);
+});
+
+test('deleting a job takes its photos with it', async () => {
+  const s = await store();
+  await newJob(s);
+  await putPhoto(s, '/jobs/1/photo0001');
+  await putPhoto(s, '/jobs/1/photo0002');
+  await handlePhotos(req('DELETE', '/jobs/1/photo0001'), s);
+  assert.deepEqual(s.rows.photos.map((p) => p.id), ['photo0002']);
+  await handlePhotos(req('DELETE', '/jobs/1'), s);
+  assert.deepEqual([s.rows.jobs.length, s.rows.photos.length], [0, 0]);
+  assert.equal((await handlePhotos(req('GET', '/jobs/1/photo0002'), s)).status, 404);
+});
+
+test('what comes in is cleaned', () => {
+  assert.equal(cleanJob({ ...JOB, building: '../../etc' }), null);
+  assert.equal(cleanJob({ ...JOB, x: 'east' }), null);
+  assert.equal(cleanJob({ ...JOB, key: '' }), null);
+  assert.equal(cleanJob({ ...JOB, building: undefined })!.building, null);
+  assert.equal(cleanJob({ ...JOB, note: `a\u0007b\n${'x'.repeat(5000)}` })!.note.length, PHOTO.maxNote);
+  assert.equal(cleanJob({ ...JOB, label: ' ' })!.label, 'Plats utan namn');
+  assert.deepEqual(cleanMeta('{"at":1,"w":2,"h":3,"side":7,"bearing":400,"x":1}'), { at: 1, w: 2, h: 3, side: null, src: 'camera' });
+  assert.equal(cleanMeta('null'), null);
+  assert.equal(cleanMeta(null), null);
+});

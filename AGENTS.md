@@ -168,7 +168,7 @@ export default component<BuildingDetailProps>((ctx) => {
 - Keep the generated footprint and height unless the photos clearly show they are wrong. If they are wrong, write it in `refs.md`, because the fix belongs in the pipeline.
 - Keep it cheap: merge geometry into one or a few meshes, use vertex colours or shared materials, and avoid per-frame work.
 
-**`refs.md`.** List the references you used: Mapillary image links (`https://www.mapillary.com/app/?pKey=…`), your own photos (commit them in the same folder, keep them small, and state the licence), and OSM/Lantmäteriet notes. You may *look at* Google Street View, but **never scrape, download, trace or commit Street View imagery**. Also note what you modelled, what you guessed, and any known gaps.
+**`refs.md`.** List the references you used: Mapillary image links (`https://www.mapillary.com/app/?pKey=…`), photo jobs (section 34; by number and date, "photo job 12, 2026-12-11": those photos are private and are never committed), your own photos (commit them in the same folder, keep them small, and state the licence), and OSM/Lantmäteriet notes. You may *look at* Google Street View, but **never scrape, download, trace or commit Street View imagery**. Also note what you modelled, what you guessed, and any known gaps.
 
 **The houses nobody has detailed** (`packages/town-kit/src/house-look.ts`, `wings.ts`, `roofs.ts`, `house-details.ts`): their type (low, storey and a half, two storeys), colours, roofs over L and T shaped plans, chimney, porch, dormers and downpipes come from the building's id, and its tile's data is refined as it loads (`refineBuildings` in `tileIndex.ts`). Hand-made buildings get the pipeline's data as it is.
 
@@ -229,6 +229,7 @@ trunk colliders and the animals agree on every client. The client loads every ti
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town |
 | `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |
+| `pnpm photos list\|get\|done` | Photo jobs: photos of the real town to build from (section 34) |
 | `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 | `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
@@ -779,3 +780,35 @@ Content workflow: `town/folk/README.md`.
 
 - A place on the bridge is (x on the axis, u metres south of it): `deckPoint`, `onBridge`, `bridgeHeightAt`. Anything a tile hangs on the deck (screens, signs, stairs) takes its place and height from there, not from `heightAt`, which is the ground below.
 - A `median` area is a kerbed strip too narrow for the 1 m field: its one side's points, then the other's back again. Its tile is the one its first point lies in, so a long one is cut at the tile edges by hand.
+
+## 34. Photo jobs (core area `photos`)
+
+Street View doesn't show the backs of houses, and some of it is old. So builders photograph the
+real thing, and each place they photograph becomes a numbered job.
+
+**"Fix photo job 12"** means:
+
+1. `pnpm photos get 12` (from any checkout): the photos and `brief.md` in `data/photos/12/`. Read the brief: which building, which tile, what each photo shows, how wide each side really is, what was guessed before.
+2. Look at every photo (the Read tool shows them).
+3. Claim the brief's tile and build in its lane (sections 2 and 5). `data/photos/` is one checkout's own: run `get` again in the new worktree, or read them where they are.
+4. In `refs.md`: "photo job 12" and its date, what is no longer a guess, what still is.
+5. When the pull request is merged: `pnpm photos done 12 --pr <number>`.
+
+**The photos are private and this repository is public.** Never commit one, put one in a pull request or send one anywhere. Write nothing about people, number plates, names on doors or what is seen through windows.
+
+| What | Where |
+|---|---|
+| The `/api/photos` API: jobs, photos, keys, limits (pure, tested) | `packages/protocol/src/photos.ts` |
+| Which building and which side a photo shows, what a side is called (pure, tested) | `packages/protocol/src/photoview.ts` |
+| Storing them: D1 and the private R2 bucket `elmhood-photos` (EU) | `deploy/cloudflare/src/photos.ts`; in dev files (`devPhotos` in `apps/client/vite.config.ts`) |
+| The page, elmhood.com/foto/: map, viewfinder, which side each photo shows, sending | `apps/client/foto/index.html`, `apps/client/src/foto/` |
+| Photos kept on the phone until the server has them (tested) | `apps/client/src/foto/outbox.ts` |
+| `pnpm photos list`, `get`, `done`, `open`; the brief (pure, tested) | `tools/scripts/photos.ts`, `photosBrief.ts` |
+| Setting it up; who may take photos | `deploy/cloudflare/set-up-photos.sh` |
+
+- **Only with a key.** Nothing under `/api/photos` answers without a builder's key. `set-up-photos.sh invite <name>` makes one and prints a link to open once on the phone (`/foto/#k=…`, kept in localStorage); the database keeps its sha256. Agents' key is `PHOTO_KEY` in `server/.env` (the main checkout's does for every worktree).
+- The page is a second Vite entry, without three.js or any of the game: it must open fast outdoors. Don't import the game's modules into it. The game's menu has "Fotografera här" on a device with a key.
+- **A building has four sides**, however many corners: its walls sorted by which way they face. A phone's position is 3..10 m off and its compass 10..20°, so a photo's side is a guess, which a tap corrects.
+- Photos are drawn anew as JPEGs (3000 px at most) before they are sent, so nothing the camera wrote in the file goes with them.
+- A visit (its photos, note and place) is in the browser's IndexedDB from the first shot; a picture leaves it only when the server has it. Sending goes on by itself when the signal comes back. The page's ids for jobs and photos make a retry harmless.
+- Dev: `/foto/` under `pnpm dev` (any key is good there), `pnpm photos … --dev`. The camera needs https or localhost, so a phone can only try it on elmhood.com.

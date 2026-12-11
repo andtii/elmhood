@@ -35,7 +35,11 @@
   // the radio's songs (/radio/songs/*, src/worker.ts) and the townsfolk's clips (/folk/*, under
   // folk/): made once by set-up-radio.sh, filled by `pnpm radio upload` and `pnpm folk upload`.
   // The deploy needs the bucket to exist.
-  "r2_buckets": [{ "binding": "RADIO", "bucket_name": "elmhood-radio" }],
+  // And builders' photos of the real town (/api/photos/*, private), made once by set-up-photos.sh.
+  "r2_buckets": [
+    { "binding": "RADIO", "bucket_name": "elmhood-radio" },
+    { "binding": "PHOTOS", "bucket_name": "elmhood-photos", "jurisdiction": "eu" }
+  ],
 
   // rate limits for /api (approximate, per Cloudflare location): new guests per address, tokens and
   // profile changes per session, relay credentials per address

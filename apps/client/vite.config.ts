@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { cpSync, createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
@@ -9,6 +9,7 @@ import { renderTown } from '../../tools/scripts/mapimage.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
+import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 
@@ -46,12 +47,14 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
     server: { port: ports.client, proxy, fs: { allow: [root] } },
     preview: { port: ports.client, proxy },
+    // two pages: the game, and the builders' photo page (foto/, src/foto/)
+    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
     // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
@@ -348,4 +351,39 @@ function devTurn(): Plugin {
         });
     };
     return { name: 'elmhood:dev-turn', configureServer: mw, configurePreviewServer: mw };
+}
+
+/**
+ * /api/photos in dev and preview (photo jobs, the page at /foto/): the API the Worker answers on
+ * elmhood.com, with the jobs and their pictures in a git-ignored folder. Any key is good here.
+ */
+function devPhotos(): Plugin {
+    const dir = fileURLToPath(new URL('./node_modules/.elmhood-photos/', import.meta.url));
+    const list = join(dir, 'jobs.json'), file = (id: string) => join(dir, `${id}.jpg`);
+    const load = () => { try { return JSON.parse(readFileSync(list, 'utf8')); } catch { return undefined; } };
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        mkdirSync(dir, { recursive: true });
+        const store = memoryPhotoStore(load(), {
+            put: (id, b) => writeFileSync(file(id), new Uint8Array(b)),
+            get: (id) => { try { return new Uint8Array(readFileSync(file(id))).buffer; } catch { return null; } },
+            remove: (id) => rmSync(file(id), { force: true }),
+            saved: (rows) => writeFileSync(list, JSON.stringify(rows)),
+        });
+        server.middlewares.use(PHOTOS_PATH, (req, res) => {
+            const parts: Buffer[] = [];
+            let size = 0;
+            req.on('data', (c: Buffer) => { size += c.length; if (size <= PHOTO.maxBytes + 1) parts.push(c); });
+            req.on('end', async () => {
+                const headers = new Headers();
+                for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+                const bare = req.method === 'GET' || req.method === 'HEAD';
+                // connect strips the path it is mounted at
+                const r = await handlePhotos(new Request(`http://dev${PHOTOS_PATH}${req.url ?? ''}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }), store);
+                res.statusCode = r.status;
+                r.headers.forEach((v, k) => res.setHeader(k, v));
+                res.end(Buffer.from(await r.arrayBuffer()));
+            });
+        });
+    };
+    return { name: 'elmhood:dev-photos', configureServer: mw, configurePreviewServer: mw };
 }
