@@ -68,6 +68,7 @@
 .menu-row input[type=range] { flex: 1.4; min-width: 60px; }
 .menu-sounds { cursor: default; }
 .menu-foot small { padding: 6px 6px 0; font-size: 11px; opacity: 0.6; }
+.menu-foot small a { color: inherit; }
 .help-keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; padding: 0 4px; font-size: 14px; }
 .help-keys dt { text-align: right; }
 .help-keys dd { margin: 0; }

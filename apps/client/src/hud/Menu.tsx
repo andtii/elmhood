@@ -97,6 +97,7 @@ export const Menu = component(() => {
                 <footer class="menu-foot">
                     <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>Hjälp och tangenter</span><Key k="H" /></button>
                     <small>© OpenStreetMap-bidragsgivare · Copernicus DEM</small>
+                    <small>Väder: SMHI och MET Norway (<a href="https://creativecommons.org/licenses/by/4.0/deed.sv" target="_blank" rel="noopener">CC BY 4.0</a>), Trafikverket</small>
                 </footer>
             </section>
         );

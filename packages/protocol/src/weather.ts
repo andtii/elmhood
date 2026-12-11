@@ -8,7 +8,9 @@
 // 6 hours. The reply is always 200: with no forecast it has no rows, and the DJ says the time only.
 //
 // With a Trafikverket key it also says what is measured just now by the road 5 km away
-// (roadWeather.ts), read at most every 5 minutes.
+// (roadWeather.ts), read at most every 5 minutes, and with `radar` where the rain radar sees rain
+// (radar.ts), as often.
+import { RADAR_AGENT, RADAR_URL, radarFrom, type Radar } from './radar.ts';
 import { MEASURED_KEEP, TRAFIKVERKET_URL, measuredFrom, roadQuery, type Measured, type RoadReply } from './roadWeather.ts';
 
 export const WEATHER_PATH = '/weather';
@@ -20,7 +22,7 @@ const MIN = 60_000, HOUR = 60 * MIN;
 const FRESH = 30 * MIN, KEEP = 6 * HOUR, FIRST_WAIT = MIN, MAX_WAIT = HOUR;
 /** Hours already gone that are kept: the ground is wet or white from what fell in them. */
 const BACK = 24 * HOUR, SNOW_FRESH = 3 * HOUR, SNOW_KEEP = 3 * 24 * HOUR;
-const ROAD_FRESH = 5 * MIN;
+const ROAD_FRESH = 5 * MIN, RADAR_FRESH = 5 * MIN, RADAR_KEEP = HOUR;
 
 export type ForecastData = {
     /** °C */
@@ -45,7 +47,7 @@ export type ForecastData = {
 export type ForecastRow = { time: string; data: ForecastData };
 /** The snow on the ground when it was last measured: depth in metres, at this epoch ms. */
 export type SnowDepth = { depth: number; at: number };
-export type WeatherReply = { timeSeries: ForecastRow[]; snow?: SnowDepth | null; measured?: Measured | null; source?: string };
+export type WeatherReply = { timeSeries: ForecastRow[]; snow?: SnowDepth | null; measured?: Measured | null; radar?: Radar | null; source?: string };
 type SmhiRow = { time?: string; data?: Record<string, unknown> };
 
 const EXTRA = ['wind_from_direction', 'cloud_area_fraction', 'precipitation_amount_mean', 'precipitation_frozen_part',
@@ -84,6 +86,15 @@ export function lastSnow(smhi: unknown, now: number): SnowDepth | null {
     return best;
 }
 
+export type WeatherOptions = {
+    get?: (url: string, init?: RequestInit) => Promise<Response>;
+    clock?: () => number;
+    /** Trafikverket's key, for what is measured by the road; without it only the forecast. */
+    key?: string;
+    /** read the rain radar too */
+    radar?: boolean;
+};
+
 /** The forecast for everyone: fetched on demand, cached, backed off. */
 export class WeatherCache {
     private rows: ForecastRow[] = [];
@@ -95,19 +106,45 @@ export class WeatherCache {
     private measured: Measured | null = null;
     private roadNext = 0;
     private roadWait = FIRST_WAIT;
+    private radar: Radar | null = null;
+    /** the Last-Modified of the radar's last reply */
+    private radarSeen = '';
+    private radarNext: number;
+    private radarWait = FIRST_WAIT;
     private pending: Promise<void> | null = null;
 
     private readonly get: (url: string, init?: RequestInit) => Promise<Response>;
     private readonly clock: () => number;
-    private readonly url: string;
     private readonly key: string;
 
-    /** `key`: Trafikverket's, for what is measured by the road ('': only the forecast). */
-    constructor(get: (url: string, init?: RequestInit) => Promise<Response> = (u, init) => fetch(u, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000), ...init }), clock: () => number = Date.now, url = SMHI_URL, key = '') {
-        this.get = get;
-        this.clock = clock;
-        this.url = url;
-        this.key = key;
+    constructor(o: WeatherOptions = {}) {
+        this.get = o.get ?? ((u, init) => fetch(u, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000), ...init }));
+        this.clock = o.clock ?? Date.now;
+        this.key = o.key ?? '';
+        this.radarNext = o.radar ? 0 : Infinity;
+    }
+
+    /** MET Norway's rules: say who asks, never before Expires, and only for what is new (radar.ts). */
+    private async refreshRadar(now: number) {
+        if (now < this.radarNext) return;
+        try {
+            const headers: Record<string, string> = { accept: 'application/json', 'user-agent': RADAR_AGENT };
+            if (this.radarSeen) headers['if-modified-since'] = this.radarSeen;
+            const res = await this.get(RADAR_URL, { headers });
+            if (res.status === 203) console.warn('weather: MET Norway is retiring this version of the nowcast');
+            if (res.status !== 304) {
+                if (!res.ok) throw new Error(`MET Norway ${res.status}`);
+                this.radar = radarFrom(await res.json(), this.radar);
+                this.radarSeen = res.headers.get('last-modified') ?? '';
+            }
+            const expires = Date.parse(res.headers.get('expires') ?? '');
+            // half a minute of chance: not everybody's requests at the same moment
+            this.radarNext = Math.max(now + RADAR_FRESH, Number.isFinite(expires) ? expires : 0) + Math.random() * 30_000;
+            this.radarWait = FIRST_WAIT;
+        } catch {
+            this.radarNext = now + this.radarWait;
+            this.radarWait = Math.min(MAX_WAIT, this.radarWait * 2);
+        }
     }
 
     private async refreshRoad(now: number) {
@@ -134,14 +171,14 @@ export class WeatherCache {
     }
 
     private async refresh(now: number) {
-        await Promise.all([this.refreshForecast(now), this.refreshRoad(now)]);
+        await Promise.all([this.refreshForecast(now), this.refreshRoad(now), this.refreshRadar(now)]);
     }
 
     private async refreshForecast(now: number) {
         if (now < this.next) return;
         const snow = this.refreshSnow(now);
         try {
-            const res = await this.get(this.url);
+            const res = await this.get(SMHI_URL);
             if (!res.ok) throw new Error(`SMHI ${res.status}`);
             // keep a day ahead, so a forecast kept for hours still covers the next 12
             const rows = trimForecast(await res.json(), now, 24 * HOUR).timeSeries;
@@ -160,7 +197,7 @@ export class WeatherCache {
 
     async reply(): Promise<Response> {
         const now = this.clock();
-        if (now >= this.next || (this.key && now >= this.roadNext)) {
+        if (now >= this.next || (this.key && now >= this.roadNext) || now >= this.radarNext) {
             this.pending ??= this.refresh(now).finally(() => { this.pending = null; });
             await this.pending;
         }
@@ -168,7 +205,9 @@ export class WeatherCache {
         if (now - this.got > KEEP) this.rows = [];
         const snow = this.snow && now - this.snow.at <= SNOW_KEEP ? this.snow : null;
         const measured = this.measured && now - this.measured.at <= MEASURED_KEEP ? this.measured : null;
-        const body: WeatherReply = { timeSeries: rows, snow, measured, source: measured ? 'SMHI (CC BY 4.0), Trafikverket' : 'SMHI (CC BY 4.0)' };
+        const radar = this.radar && now - this.radar.at <= RADAR_KEEP ? this.radar : null;
+        const source = ['SMHI (CC BY 4.0)', ...(radar ? ['MET Norway (CC BY 4.0)'] : []), ...(measured ? ['Trafikverket'] : [])].join(', ');
+        const body: WeatherReply = { timeSeries: rows, snow, measured, radar, source };
         return new Response(JSON.stringify(body), {
             headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' },
         });

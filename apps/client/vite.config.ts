@@ -325,7 +325,7 @@ function folkFiles(): Plugin {
 
 /** /weather in dev and preview: the same cache the Worker's Durable Object answers with on elmhood.com. */
 function devWeather(): Plugin {
-    const cache = new WeatherCache(undefined, undefined, undefined, devSecret('TRAFIKVERKET_API_KEY'));
+    const cache = new WeatherCache({ key: devSecret('TRAFIKVERKET_API_KEY'), radar: true });
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         server.middlewares.use(WEATHER_PATH, async (_req, res) => {
             const r = await cache.reply();

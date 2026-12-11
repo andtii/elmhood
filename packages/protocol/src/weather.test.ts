@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lastSnow, trimForecast, WeatherCache, SNOW_URL } from './weather.ts';
 import { TRAFIKVERKET_URL, measuredFrom, type RoadPoint } from './roadWeather.ts';
+import { RADAR_AGENT, RADAR_URL, radarFell, radarFrom, radarRate } from './radar.ts';
 
 const HOUR = 3_600_000;
 
@@ -21,7 +22,7 @@ const SNOW = JSON.stringify({ value: [{ date: Date.parse('2026-12-09T06:00:00Z')
 
 test('the weather cache: one fetch for everyone, refreshed after 30 minutes, backing off on failures', async () => {
     let now = Date.parse('2026-12-10T08:00:00Z'), calls = 0, fail = false;
-    const cache = new WeatherCache(async (u) => { if (u === SNOW_URL) return new Response(SNOW); calls++; if (fail) throw new Error('down'); return new Response(smhi(now)); }, () => now);
+    const cache = new WeatherCache({ get: async (u) => { if (u === SNOW_URL) return new Response(SNOW); calls++; if (fail) throw new Error('down'); return new Response(smhi(now)); }, clock: () => now });
     const a = await (await cache.reply()).json();
     assert.equal(a.timeSeries[0].data.air_temperature, -2);
     assert.deepEqual(a.snow, { depth: 0.12, at: Date.parse('2026-12-10T06:00:00Z') });
@@ -46,7 +47,7 @@ test('the weather cache: one fetch for everyone, refreshed after 30 minutes, bac
 
 test('the hours SMHI no longer lists are kept: the ground is wet from what fell in them', async () => {
     let now = Date.parse('2026-12-10T08:00:00Z');
-    const cache = new WeatherCache(async (u) => (u === SNOW_URL ? new Response('no', { status: 500 }) : new Response(smhi(now))), () => now);
+    const cache = new WeatherCache({ get: async (u) => (u === SNOW_URL ? new Response('no', { status: 500 }) : new Response(smhi(now))), clock: () => now });
     await cache.reply();
     for (let h = 1; h <= 30; h++) { now += HOUR; await cache.reply(); }
     const j = await (await cache.reply()).json();
@@ -90,7 +91,7 @@ test('the weather cache reads the road station every 5 minutes, with a key', asy
         if (fail) return new Response('no', { status: 500 });
         return new Response(JSON.stringify(road([{ Id: '705', Observation: { Sample: new Date(now).toISOString(), Air: { Temperature: { Value: -8 } } } }])));
     };
-    const cache = new WeatherCache(get, () => now, undefined, 'key');
+    const cache = new WeatherCache({ get, clock: () => now, key: 'key' });
     assert.equal((await (await cache.reply()).json()).measured.airTemperature, -8);
     await cache.reply();
     assert.deepEqual([forecasts, roads], [1, 1]);
@@ -104,6 +105,64 @@ test('the weather cache reads the road station every 5 minutes, with a key', asy
     assert.equal(j.measured, null, 'too long ago');
     assert.equal(j.timeSeries.length, 2, 'the forecast goes on');
     // without a key nobody asks
-    await new WeatherCache(get, () => now).reply();
+    await new WeatherCache({ get, clock: () => now }).reply();
     assert.equal(roads, 3);
+});
+
+/** MET Norway's nowcast seen at `at`: `mm[i]` falling at `from` + 5 i minutes. */
+const nowcast = (from: number, mm: number[], coverage = 'ok') => ({ type: 'Feature', properties: {
+    meta: { updated_at: new Date(from - 3 * 60_000).toISOString(), radar_coverage: coverage },
+    timeseries: mm.map((v, i) => ({ time: new Date(from + i * 5 * 60_000).toISOString(), data: { instant: { details: { precipitation_rate: v } } } })),
+} });
+
+test('the rain radar: what falls between its steps, and what fell', () => {
+    const t = Date.parse('2026-12-10T08:00:00Z'), M = 60_000;
+    const r = radarFrom(nowcast(t, [0, 0, 1, 2, 2]))!;
+    assert.equal(r.at, t - 3 * M);
+    assert.equal(radarRate(r, t - 2 * M), 0);            // read just before its first step
+    assert.equal(radarRate(r, t + 7.5 * M), 0.5);
+    assert.equal(radarRate(r, t + 20 * M), 2);
+    assert.equal(radarRate(r, t + 21 * M), null);        // past its end
+    assert.equal(radarRate(r, t - 30 * M), null);
+    // the next picture keeps what the last one saw fall
+    const later = radarFrom(nowcast(t + 20 * M, [2, 0, 0]), r)!;
+    assert.equal(radarRate(later, t + 15 * M), 2);
+    assert.ok(Math.abs(radarFell(later, t + 30 * M) - (0 + 0.5 + 1.5 + 2 + 1 + 0) / 12) < 1e-9);
+    // and a hole in it isn't known
+    assert.equal(radarRate(radarFrom(nowcast(t + 90 * M, [0, 0]), r)!, t + 60 * M), null);
+    assert.equal(radarFrom(nowcast(t, [1, 1], 'temporarily unavailable')), null);
+    for (const bad of [null, {}, { properties: {} }, nowcast(t, [])]) assert.equal(radarFrom(bad), null);
+});
+
+test('the weather cache asks for the radar as MET Norway wants: who, not before Expires, and only what is new', async () => {
+    let now = Date.parse('2026-12-10T08:00:00Z'), status = 200;
+    const asked: Headers[] = [];
+    const get = async (u: string, init?: RequestInit) => {
+        if (u !== RADAR_URL) return new Response(u === SNOW_URL ? SNOW : smhi(now));
+        asked.push(new Headers(init?.headers));
+        const headers = { expires: new Date(now + 8 * 60_000).toUTCString(), 'last-modified': 'Thu, 10 Dec 2026 08:00:00 GMT' };
+        if (status !== 200) return new Response(null, { status, headers });
+        return new Response(JSON.stringify(nowcast(now, [0.4, 0.4])), { headers });
+    };
+    const cache = new WeatherCache({ get, clock: () => now, radar: true });
+    const j = await (await cache.reply()).json();
+    assert.equal(j.radar.steps[0].mm, 0.4);
+    assert.match(j.source, /MET Norway/);
+    assert.equal(asked[0].get('user-agent'), RADAR_AGENT);
+    assert.equal(asked[0].get('if-modified-since'), null);
+    now += 7 * 60_000;
+    await cache.reply();
+    assert.equal(asked.length, 1, 'not before Expires');
+    now += 2 * 60_000;
+    status = 304;
+    assert.equal((await (await cache.reply()).json()).radar.steps[0].mm, 0.4, 'nothing new: the last one stays');
+    assert.equal(asked[1].get('if-modified-since'), 'Thu, 10 Dec 2026 08:00:00 GMT');
+    now += 10 * 60_000;
+    status = 429;
+    await cache.reply();
+    now += 30_000;
+    await cache.reply();
+    assert.equal(asked.length, 3, 'waits after a failure');
+    now += HOUR;
+    assert.equal((await (await cache.reply()).json()).radar, null, 'too long ago');
 });

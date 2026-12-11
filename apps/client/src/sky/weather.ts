@@ -1,8 +1,8 @@
 // The weather at a moment as the game shows it (how hard it rains, how white the ground is), from
-// SMHI's hourly rows, the last measured snow depth and what is measured by the road just now
-// (`GET /weather`, packages/protocol/src/weather.ts).
+// SMHI's hourly rows, the last measured snow depth, what is measured by the road just now and where
+// the rain radar sees rain (`GET /weather`, packages/protocol/src/weather.ts).
 // Pure: every client that has the same forecast shows the same weather. Tested in sky.test.ts.
-import type { ForecastData, Measured, WeatherReply } from '@elmhood/protocol';
+import { radarFell, radarRate, type ForecastData, type Measured, type Radar, type WeatherReply } from '@elmhood/protocol';
 
 /** The weather's fields of `environment` (environment.ts says what each one is). */
 export type Weather = {
@@ -60,7 +60,8 @@ export function weatherFrom(reply: WeatherReply, at: number): Weather | null {
     const turn = ((wb - wa + 540) % 360) - 180;
     const f = falls(b.d);
     const ground = groundAt(rows, reply.snow ?? null, at);
-    return withMeasured({
+    const measured = reply.measured ?? null;
+    const w = withMeasured({
         airTemperature: mix(a.d.air_temperature, b.d.air_temperature),
         wind: mix(a.d.wind_speed, b.d.wind_speed),
         windDirection: (((wa + turn * k) % 360) + 360) % 360,
@@ -70,17 +71,25 @@ export function weatherFrom(reply: WeatherReply, at: number): Weather | null {
         fog: mix(fog(a.d), fog(b.d)),
         ice: 0,
         ...ground,
-    }, reply.measured ?? null, at);
+    }, measured, at);
+    if (!reply.radar) return w;
+    // the radar can't tell rain from snow: the station can, or else the forecast, or the cold
+    const fresh = measured && trust(measured.at, at) > 0.5 ? measured : null;
+    const frozen = fresh && fresh.falling > 0 ? fresh.frozen : f.mm > 0 ? f.frozen : clamp((2 - w.airTemperature) / 2);
+    return withRadar(w, reply.radar, frozen, fresh?.falling ?? 0, at);
 }
 
 const MIN = 60_000;
+
+/** How much what was measured at `m` still says about `at`: all for 20 minutes, less and less until 45. */
+const trust = (m: number, at: number) => clamp((45 * MIN - Math.abs(at - m)) / (25 * MIN));
 
 /**
  * The forecast's weather, as what was measured by the road just now says it really is: fully for
  * 20 minutes, less and less until 45. The wind stays the forecast's (the station stands in a wood).
  */
 export function withMeasured(w: Weather, m: Measured | null, at: number): Weather {
-    const k = m ? clamp((45 * MIN - Math.abs(at - m.at)) / (25 * MIN)) : 0;
+    const k = m ? trust(m.at, at) : 0;
     if (!m || k === 0) return w;
     const mix = (x: number, y: number) => x + (y - x) * k;
     const t = mix(w.airTemperature, m.airTemperature);
@@ -99,6 +108,28 @@ export function withMeasured(w: Weather, m: Measured | null, at: number): Weathe
         fog: m.visibility >= 0 ? mix(w.fog, fogOf(m.visibility)) : w.fog,
         wetness,
         ice: ice * k,
+    };
+}
+
+/**
+ * The weather with the rain where the radar sees it: it starts and stops over the town on the
+ * minute, and the clouds come in during the 20 minutes before. `frozen`: the share of it that is
+ * snow; `station`: mm an hour the road station 5 km away measures (the radar misses drizzle).
+ * A picture counts fully for half an hour, less and less until an hour.
+ */
+export function withRadar(w: Weather, r: Radar, frozen: number, station: number, at: number): Weather {
+    const rate = radarRate(r, at), k = clamp((60 * MIN - (at - r.at)) / (30 * MIN));
+    if (rate === null || k === 0) return w;
+    const mix = (x: number, y: number) => x + (y - x) * k;
+    const mm = Math.max(rate, Math.min(0.5, station));
+    let cloud = 0;
+    for (let m = 0; m <= 20; m += 5) if ((radarRate(r, at + m * MIN) ?? 0) >= 0.1) cloud = Math.max(cloud, 1 - m / 25);
+    return {
+        ...w,
+        rain: mix(w.rain, intensity(mm * (1 - frozen))),
+        snowfall: mix(w.snowfall, intensity(mm * frozen)),
+        cloudCover: Math.max(w.cloudCover, 0.9 * cloud * k),
+        wetness: Math.max(w.wetness, clamp(radarFell(r, at) * (1 - frozen) * 2.5) * k),
     };
 }
 
