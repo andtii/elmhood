@@ -1,0 +1,26 @@
+/* Disc golf's HUD (GolfHud.tsx): the banner uses .lk-pill (zone B), the prompts zone E. */
+.lk-pill.dg-mine { box-shadow: 0 0 0 3px #F2C14E; }
+.lk-pill.dg-win { color: #F2C14E; cursor: pointer; animation: dg-cheer 1.4s ease-in-out infinite; }
+@keyframes dg-cheer { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
+
+.dg-throw { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: min(440px, calc(100vw - 20px)); box-sizing: border-box; background: #2E3A5Cf2; color: #F6EFE4; border-radius: 16px; padding: 10px 12px; font: 14px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 3px #F2C14E88; }
+.dg-bag { display: flex; gap: 6px; }
+.dg-disc { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: #F6EFE418; color: #F6EFE4; border: 2px solid transparent; border-radius: 999px; padding: 5px 8px; font: 600 13px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
+.dg-disc i { width: 14px; height: 14px; border-radius: 50%; background: var(--dg-c); box-shadow: inset 0 -2px 0 #0003; }
+.dg-disc.on { border-color: #F2C14E; background: #F6EFE430; }
+.dg-disc kbd { font: 11px Nunito, system-ui, sans-serif; opacity: 0.7; background: #0003; border-radius: 4px; padding: 0 4px; }
+.dg-meter { margin: 9px 0 6px; height: 10px; border-radius: 999px; background: #0004; overflow: hidden; }
+.dg-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #5bbf6a, #F2C14E 60%, #e8463a); }
+.dg-row { display: flex; align-items: center; gap: 10px; }
+.dg-tilt { display: inline-block; color: #F2C14E; font-size: 18px; transition: transform 0.08s; }
+.dg-hint { flex: 1; font-size: 12px; opacity: 0.85; }
+.dg-pad { touch-action: none; user-select: none; -webkit-user-select: none; width: 74px; height: 74px; border-radius: 50%; border: 0; background: #F2C14E; color: #2E3A5C; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; box-shadow: 0 3px 0 #b8902f; }
+
+.dg-card { margin-top: 10px; overflow-x: auto; }
+.dg-card table { border-collapse: collapse; width: 100%; font-size: 12px; text-align: center; }
+.dg-card th, .dg-card td { padding: 3px 4px; border-bottom: 1px solid #F6EFE422; }
+.dg-card td:first-child, .dg-card th:first-child { text-align: left; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.dg-card .dg-par td { opacity: 0.7; }
+.dg-card .now { background: #F2C14E44; border-radius: 4px; }
+.dg-card tr.me td:first-child { color: #F2C14E; font-weight: 700; }
+.dg-card tr.win td { font-weight: 700; }

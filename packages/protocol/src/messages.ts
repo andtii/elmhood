@@ -9,6 +9,7 @@ import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } f
 import type { CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
+import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
 
 export const PROTOCOL_VERSION = 2;
 export const TICK_HZ = 15;
@@ -65,6 +66,7 @@ export type ClientMessage =
   | { type: 'map'; open: boolean }                  // the town map is open: send the roster (1 Hz) until closed
   | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
+  | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
   | { type: 'bye' };
 
 /** A chat between players standing together (server/src/chat.velt): who is in it, by client id. */
@@ -88,4 +90,5 @@ export type ServerMessage =
   | { type: 'chat'; chat: number; from: number; text: string }   // a line in your chat
   | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
+  | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
   | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' };  // staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere

@@ -8,6 +8,7 @@ import { hud, me } from '../state.ts';
 import { remotes } from '../net/net.ts';
 import { play, playing } from '../games/state.ts';
 import { boardHere, joinable } from '../games/Lekar.tsx';
+import { golfPromptShown } from '../discgolf/GolfHud.tsx';
 import { eventsUi } from '../events/store.ts';
 import { hallUi } from '../hall/notes.ts';
 import { mapState } from '../map/store.ts';
@@ -33,7 +34,7 @@ function others(): Spot[] {
 }
 
 /** Another prompt, or something that covers the place, is up. */
-export const promptTaken = () => !!joinable() || !!boardHere() || eventsUi.near || eventsUi.open || !!hallUi.board || !!hallUi.moving || hallUi.writing
+export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || eventsUi.near || eventsUi.open || !!hallUi.board || !!hallUi.moving || hallUi.writing
     || mapState.open || emotes.open || searchUi.isOpen();
 
 /** What a tap on the offer does, in words. */

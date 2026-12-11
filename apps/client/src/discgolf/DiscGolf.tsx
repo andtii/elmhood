@@ -1,0 +1,204 @@
+// Disc golf in the scene (docs/design/games.md): reads the throw from the keys, the mouse and the
+// gamepad, flies my disc at the physics' 60 Hz against the world (Rapier ray casts) and the basket,
+// tells the server where it came to rest, flies the others' throws from the card the same way, and
+// draws the discs lying on the course and a marker over mine when it is my turn.
+import { component } from 'sigx';
+import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { GOLF_REACH, type GolfThrow } from '@elmhood/protocol';
+import { onTick, sim, STEP } from '../physics/loop.ts';
+import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
+import { useTimedFrame } from '../meter/timing.ts';
+import { heightAt } from '../world/terrain.ts';
+import { me } from '../state.ts';
+import { serverNow } from '../net/clock.ts';
+import { openPanel } from '../hud/panels.ts';
+import { play } from '../games/state.ts';
+import { launch, step, type Cast, type Disc } from './flight.ts';
+import { discFor, golf, holeOf, meOn, myCard, myTurn, onTee, sendGolf, specOf } from './store.ts';
+import { basketNow, charge, local, throwNow } from './throw.ts';
+
+/** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
+const FIXED = 2 | 4 | 8;
+
+/** The meter goes up and down in this many seconds each way; slower with the putter, for fine putts. */
+const SWING = 1.0, SWING_PUTT = 1.5;
+/** Most tilt either way (radians), and how fast A and D change it. */
+const TILT = 0.45, TILT_RATE = 0.9;
+/** A player's discs, by their place on the card. */
+const COLOURS = ['#e8463a', '#f2c14e', '#3c8dde', '#5bbf6a'];
+
+const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
+const cast: Cast = (x, y, z, dx, dy, dz, len) => {
+    const w = sim.world;
+    if (!w) return null;
+    ray.origin.x = x; ray.origin.y = y; ray.origin.z = z;
+    ray.dir.x = dx; ray.dir.y = dy; ray.dir.z = dz;
+    const hit = w.castRayAndGetNormal(ray as never, len, true, FIXED, GROUND_QUERY_GROUPS);
+    return hit ? { t: hit.timeOfImpact, nx: hit.normal.x, ny: hit.normal.y, nz: hit.normal.z } : null;
+};
+
+const typing = (e: Event) => {
+    const t = e.target as HTMLElement | null;
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+};
+
+export const DiscGolf = component((ctx) => {
+    const root = new Group();
+    root.name = 'discgolf';
+    const shape = new CylinderGeometry(0.105, 0.1, 0.022, 20);
+    const mats = new Map<string, MeshStandardMaterial>();
+    const mat = (c: string) => { let m = mats.get(c); if (!m) { m = new MeshStandardMaterial({ color: c, roughness: 0.55 }); mats.set(c, m); } return m; };
+    const discs: Mesh[] = [];
+    const discMesh = (i: number) => {
+        while (discs.length <= i) { const m = new Mesh(shape, mat('#ffffff')); m.castShadow = true; root.add(m); discs.push(m); }
+        return discs[i];
+    };
+    const markerGeo = new ConeGeometry(0.18, 0.4, 12);
+    const marker = new Mesh(markerGeo, new MeshStandardMaterial({ color: '#f2c14e', emissive: '#7a5a00', roughness: 0.4 }));
+    marker.rotation.x = Math.PI;
+    marker.visible = false;
+    root.add(marker);
+
+    // the others' throws, flown from the card's throw and the server clock
+    let theirs: Disc | null = null, theirsKey = '';
+    const flyTheirs = (f: GolfThrow) => {
+        const d = launch(specOf(f.disc), f.x, f.y, f.z, f.vx, f.vy, f.vz, f.tilt);
+        const b = basketNow();
+        const behind = Math.min(20, Math.max(0, (serverNow() - f.at) / 1000));
+        for (let t = 0; t < behind; t += STEP) step(d, STEP, cast, b);
+        return d;
+    };
+
+    // keys and the mouse: Space or the mouse button (while the pointer is locked) throws, A and D tilt, 1 2 3 pick a disc
+    const held = new Set<string>();
+    const onDown = (e: KeyboardEvent) => {
+        if (typing(e) || !myCard()) return;
+        held.add(e.code);
+        if (e.code === 'Space' && golf.ready && !e.repeat) { charge(); e.preventDefault(); }
+        const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+        if (k >= 0 && !golf.charging) golf.disc = (['driver', 'mid', 'putter'] as const)[k];
+    };
+    const onUp = (e: KeyboardEvent) => {
+        held.delete(e.code);
+        if (e.code === 'Space' && golf.charging) throwNow();
+    };
+    const onMouseDown = (e: MouseEvent) => { if (e.button === 0 && document.pointerLockElement && golf.ready) charge(); };
+    const onMouseUp = (e: MouseEvent) => { if (e.button === 0 && golf.charging && document.pointerLockElement) throwNow(); };
+    const onBlur = () => { held.clear(); golf.charging = false; };
+    addEventListener('keydown', onDown);
+    addEventListener('keyup', onUp);
+    addEventListener('mousedown', onMouseDown);
+    addEventListener('mouseup', onMouseUp);
+    addEventListener('blur', onBlur);
+
+    // my disc, and theirs, at 60 Hz
+    const offTick = onTick('post', () => {
+        const d = local.disc;
+        if (d && local.landedV < 0) {
+            step(d, STEP, cast, local.basket);
+            if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost') {
+                local.landedV = myCard()?.v ?? 0;
+                golf.flying = false;
+                sendGolf({ type: 'golf', action: 'landed', disc: d.spec.kind, x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, tilt: 0, basket: d.phase === 'basket', lost: d.phase === 'lost' });
+            }
+        }
+        if (theirs) step(theirs, STEP, cast, basketNow());
+    });
+
+    let swing = 0, padHeld = false, lastHole = -1, lastOver = false, lieKey = '';
+    useTimedFrame('discgolf', (_, rawDt) => {
+        const dt = Math.min(rawDt, 0.05);
+        const c = myCard();
+        if (!c) {
+            golf.ready = golf.charging = golf.flying = false;
+            if (local.disc) local.disc = null;
+            theirs = null; theirsKey = '';
+            root.visible = false;
+            return;
+        }
+        root.visible = true;
+        // the card opens between holes and at the end
+        if ((lastHole >= 0 && c.hole !== lastHole) || (c.over && !lastOver)) openPanel('lekar');
+        lastHole = c.hole; lastOver = c.over;
+        // my disc lying where it came to rest until the card has it
+        if (local.disc && local.landedV >= 0 && c.v > local.landedV && !c.flight) local.disc = null;
+
+        const hole = holeOf(c), mine = meOn(c);
+        // am I where I throw from?
+        if (myTurn(c) && mine && hole && !local.disc) {
+            const tee = onTee(c, mine);
+            const lx = tee ? hole.tee.x : mine.x, lz = tee ? hole.tee.z : mine.z;
+            const d = Math.hypot(me.position.x - lx, me.position.z - lz);
+            golf.ready = d <= GOLF_REACH - 1;
+            const away = golf.ready ? 0 : Math.round(d);
+            if (golf.toLie !== away) golf.toLie = away;
+            const key = `${c.game}:${c.hole}:${lx}:${lz}`;
+            if (key !== lieKey) { lieKey = key; golf.disc = discFor(Math.hypot(hole.basket.x - lx, hole.basket.z - lz), tee); }
+        } else {
+            if (golf.ready) golf.ready = false;
+            if (golf.charging) golf.charging = false;
+            if (golf.toLie) golf.toLie = 0;
+        }
+        // the gamepad: the right trigger is the meter, the left stick's sideways part the tilt
+        const pad = navigator.getGamepads?.()[0];
+        const rt = pad?.buttons[7]?.value ?? 0;
+        if (rt > 0.25 && !padHeld && golf.ready) { padHeld = true; charge(); }
+        else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging) throwNow(); }
+        // the meter and the tilt
+        if (golf.charging && !golf.dragging) {
+            swing += dt / (golf.disc === 'putter' ? SWING_PUTT : SWING);
+            const ph = swing % 2;
+            golf.power = ph < 1 ? ph : 2 - ph;
+            const stick = pad ? -(pad.axes[0] ?? 0) : 0;
+            const keys = (held.has('KeyA') ? 1 : 0) - (held.has('KeyD') ? 1 : 0);
+            if (Math.abs(stick) > 0.2) golf.tilt = stick * TILT;
+            else if (keys) golf.tilt = Math.max(-TILT, Math.min(TILT, golf.tilt + keys * TILT_RATE * dt));
+        } else swing = 0;
+
+        // the others' throw in the air
+        const f = c.flight;
+        if (f && f.id !== play.myId) {
+            const key = `${f.id}:${f.at}`;
+            if (key !== theirsKey) { theirsKey = key; theirs = flyTheirs(f); }
+        } else if (!f) { theirs = null; theirsKey = ''; }
+
+        // draw: every disc lying on the course, the ones in the air, a marker over my lie
+        let n = 0;
+        const put = (x: number, y: number, z: number, colour: string, bank = 0, yaw = 0) => {
+            const m = discMesh(n++);
+            m.visible = true;
+            m.material = mat(colour);
+            m.position.set(x, y + 0.012, z);
+            m.rotation.set(0, yaw, bank, 'YXZ');
+        };
+        c.players.forEach((p, i) => {
+            if (onTee(c, p) || (f && f.id === p.id) || (p.id === play.myId && local.disc)) return;
+            put(p.x, p.y, p.z, COLOURS[i % COLOURS.length]);
+        });
+        for (const d of [local.disc, theirs]) {
+            if (!d || d.phase === 'lost') continue;
+            put(d.x, d.y, d.z, d.spec.colour, d.phase === 'air' ? d.bank : 0, Math.atan2(-d.vx, -d.vz));
+        }
+        for (let i = n; i < discs.length; i++) discs[i].visible = false;
+        marker.visible = myTurn(c) && !!mine && !!hole && !local.disc;
+        if (marker.visible && mine && hole) {
+            const tee = onTee(c, mine);
+            const x = tee ? hole.tee.x : mine.x, z = tee ? hole.tee.z : mine.z;
+            const y = tee ? (heightAt(x, z) ?? me.position.y) : mine.y;
+            marker.position.set(x, y + 2.3 + Math.sin(performance.now() / 300) * 0.12, z);
+        }
+    });
+
+    ctx.onUnmounted(() => {
+        offTick();
+        removeEventListener('keydown', onDown);
+        removeEventListener('keyup', onUp);
+        removeEventListener('mousedown', onMouseDown);
+        removeEventListener('mouseup', onMouseUp);
+        removeEventListener('blur', onBlur);
+        shape.dispose(); markerGeo.dispose();
+        for (const m of mats.values()) m.dispose();
+        (marker.material as MeshStandardMaterial).dispose();
+    });
+    return () => <primitive object={root} />;
+});

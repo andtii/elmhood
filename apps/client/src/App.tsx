@@ -60,6 +60,7 @@ import { TownMap } from './map/Map.tsx';
 import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
+import { DiscGolf } from './discgolf/DiscGolf.tsx';
 import { HallHud } from './hall/HallHud.tsx';
 import { Billboard } from './events/Billboard.tsx';
 import { EventsView } from './events/EventsView.tsx';
@@ -199,6 +200,7 @@ export const App = component((ctx) => {
                     <Trains />
                     <Planes />
                     <Halls />
+                    <DiscGolf />
                     <Buses />
                     <BusStops />
                     <ParkedCars />

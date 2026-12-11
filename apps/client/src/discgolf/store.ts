@@ -1,0 +1,96 @@
+// Disc golf on the client (docs/design/games.md): the card the server sends to the players of a
+// round, and what this player is doing with the bag. The server keeps the turns and strokes; the
+// throwing and flying is DiscGolf.tsx's, the HUD GolfHud.tsx's.
+import { signal } from 'sigx';
+import { discSpec, type CourseHole, type DiscKind, type DiscSpec, type GolfCard, type GolfMsg, type GolfPlayer } from '@elmhood/protocol';
+import { BOARDS } from '../games/boards.ts';
+import { myGame, play } from '../games/state.ts';
+
+export const golf = signal({
+    /** my round's card (null: in no round) */
+    card: null as GolfCard | null,
+    /** the disc in my hand */
+    disc: 'driver' as DiscKind,
+    /** my turn, standing at my lie, disc not in the air: a press throws */
+    ready: false,
+    /** holding the throw: the meter runs */
+    charging: false,
+    /** the touch pad is being dragged: the drag sets power and tilt, not the meter */
+    dragging: false,
+    /** 0..1: how hard */
+    power: 0,
+    /** radians, + hyzer (curves left) */
+    tilt: 0,
+    /** my disc is in the air (or skidding) */
+    flying: false,
+    /** metres from me to my lie while it is my turn (0 when there) */
+    toLie: 0,
+    /** why the server said no */
+    note: '',
+});
+
+/** What net.ts hands in: how to send, and when we last did (for its errors). */
+export const golfWire = { send: (_m: GolfMsg) => {}, lastSent: -1e9 };
+
+export function sendGolf(m: GolfMsg) {
+    golfWire.lastSent = performance.now();
+    golf.note = '';
+    golfWire.send(m);
+}
+
+/** A card from the server: kept while it is newer and still my game's. */
+export function onGolfCard(c: GolfCard) {
+    const old = golf.card;
+    if (old && old.game === c.game && old.v >= c.v) return;
+    golf.card = c;
+}
+
+/** The card, while I am still in its game (the server stops sending when I leave). */
+export function myCard(): GolfCard | null {
+    const c = golf.card, g = myGame();
+    return c && g && g.id === c.game ? c : null;
+}
+
+export function holesOf(c: GolfCard): CourseHole[] {
+    return BOARDS.find((b) => b.id === c.board)?.holes ?? [];
+}
+
+export function holeOf(c: GolfCard): CourseHole | null {
+    return holesOf(c)[c.hole] ?? null;
+}
+
+export function meOn(c: GolfCard): GolfPlayer | null {
+    return c.players.find((p) => p.id === play.myId) ?? null;
+}
+
+/** Still on the tee of this hole: no throw yet. */
+export const onTee = (c: GolfCard, p: GolfPlayer) => (p.strokes[c.hole] ?? 0) === 0;
+
+export function myTurn(c: GolfCard | null = myCard()): boolean {
+    return !!c && !c.over && c.turn === play.myId && !c.flight;
+}
+
+export const specOf = (k: DiscKind) => discSpec(k) as DiscSpec;
+
+/** "+2", "−1", "±0": over or under par. */
+export function parText(n: number): string {
+    return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0';
+}
+
+/** Each player's strokes so far, and how many over (+) or under par on the holes they have finished. */
+export function totals(c: GolfCard): { id: number; name: string; strokes: number; par: number }[] {
+    const holes = holesOf(c);
+    return c.players.map((p) => {
+        let strokes = 0, over = 0;
+        p.strokes.forEach((s, k) => {
+            strokes += s;
+            if (holes[k] && (k < c.hole || c.over || p.done)) over += s - holes[k].par;
+        });
+        return { id: p.id, name: p.name, strokes, par: over };
+    });
+}
+
+/** The disc a player would pick for a throw this far (m) from the basket. */
+export function discFor(dist: number, tee: boolean): DiscKind {
+    return tee && dist > 45 ? 'driver' : dist < 22 ? 'putter' : dist < 60 ? 'mid' : 'driver';
+}

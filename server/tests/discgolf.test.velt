@@ -1,0 +1,162 @@
+// Disc golf rounds: the turn order (tee order, then farthest from the basket, then the last hole's
+// scores), strokes and penalties, what a landing report must hold, the end and the winners, and a
+// round started from a board.
+import { GolfRound } from "../src/discgolf";
+import { BoardGames } from "../src/boardgames";
+import { Board, CourseHole, GolfMsg } from "../src/protocol";
+import { GOLF_LANDED_MS, GOLF_MAX } from "../../packages/protocol/src/discgolf";
+
+// two holes running north (-z): tee at z 0, basket 50 m on; then tee at z -60, basket 40 m on
+function holes(): CourseHole[] {
+  const out: CourseHole[] = [];
+  out.push({ n: 1, par: 3, length: 50, tee: { x: 0, z: 0 }, basket: { x: 0, z: -50 } });
+  out.push({ n: 2, par: 3, length: 40, tee: { x: 0, z: -60 }, basket: { x: 0, z: -100 } });
+  return out;
+}
+
+function round(n: i64): GolfRound {
+  const ids: i64[] = [];
+  const names: string[] = [];
+  for (let i: i64 = 1; i <= n; i++) {
+    ids.push(i);
+    names.push(`p${i}`);
+  }
+  return new GolfRound(7, "nine", holes(), ids, names);
+}
+
+function shot(x: number, z: number): GolfMsg {
+  return { type: "golf", action: "throw", disc: "driver", x, y: 1, z, vx: 0, vy: 2, vz: -20, tilt: 0, basket: false, lost: false };
+}
+
+function rest(x: number, z: number, basket: bool): GolfMsg {
+  return { type: "golf", action: "landed", disc: "driver", x, y: 0, z, vx: 0, vy: 0, vz: 0, tilt: 0, basket, lost: false };
+}
+
+function lost(): GolfMsg {
+  return { type: "golf", action: "landed", disc: "driver", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tilt: 0, basket: false, lost: true };
+}
+
+export function test_turns_strokes_and_the_next_hole() {
+  const r = round(2);
+  assertEq(r.card().turn, 1);                                         // the joining order on the tee
+  assertEq(r.throwDisc(2, shot(0, 0), 0), "det är inte din tur");
+  assertEq(r.throwDisc(1, shot(0, 6), 0), "gå till din disc först");
+  assertEq(r.throwDisc(1, shot(0, 1), 0), null);
+  assertEq(r.throwDisc(1, shot(0, 1), 1), "discen är redan i luften");
+  assertEq(r.card().flight != null, true);
+  assertEq(r.landed(2, rest(0, -30, false), 2), "ingen disc i luften");
+  assertEq(r.landed(1, rest(0, -30, false), 2), null);                // p1 lies 20 m short
+  assertEq(r.card().turn, 2);                                         // p2 is still on the tee
+  assertEq(r.throwDisc(2, shot(1, 0), 3), null);
+  assertEq(r.landed(2, rest(2, -40, false), 4), null);                // p2 lies 10 m short
+  assertEq(r.card().turn, 1);                                         // farthest from the basket throws
+  assertEq(r.throwDisc(1, shot(0, 0), 5), "gå till din disc först"); // from the lie, not the tee
+  assertEq(r.throwDisc(1, shot(0, -29), 5), null);
+  assertEq(r.landed(1, rest(0.2, -50.1, true), 6), null);             // in: 2 strokes
+  assertEq(r.card().turn, 2);
+  assertEq(r.throwDisc(2, shot(2, -40), 7), null);
+  assertEq(r.landed(2, rest(0, -42, false), 8), null);
+  assertEq(r.throwDisc(2, shot(0, -42), 9), null);
+  assertEq(r.landed(2, rest(0, -50, true), 10), null);                // in: 3 strokes
+  const c = r.card();
+  assertEq(c.hole, 1);
+  assertEq(c.players[0].id, 1);                                       // best score on the last hole tees first
+  assertEq(c.players[0].strokes[0], 2);
+  assertEq(c.players[1].strokes[0], 3);
+  assertEq(c.players[0].x, 0);
+  assertEq(c.players[0].z, -60);                                      // back on the next tee
+  assertEq(c.turn, 1);
+}
+
+export function test_reports_the_server_cannot_believe() {
+  const r = round(1);
+  assertEq(r.throwDisc(1, shot(0, 0), 0), null);
+  assertEq(r.landed(1, rest(1, -30, true), 1), "discen är inte i korgen");
+  let c = r.card();
+  assertEq(c.players[0].strokes[0], 1);                               // the throw counts...
+  assertEq(c.players[0].z, 0);                                        // ...from the lie
+  assertEq(r.throwDisc(1, shot(0, 0), 2), null);
+  assertEq(r.landed(1, rest(0, -400, false), 3), "discen kom inte dit");
+  assertEq(r.throwDisc(1, shot(0, 0), 4), null);
+  assertEq(r.landed(1, rest(80, -20, false), 5), null);               // off the course: a penalty
+  c = r.card();
+  assertEq(c.players[0].strokes[0], 4);
+  assertEq(c.players[0].x, 0);
+  assertEq(r.throwDisc(1, shot(0, 0), 6), null);
+  assertEq(r.landed(1, lost(), 7), null);                             // given up: a penalty
+  assertEq(r.card().players[0].strokes[0], 6);
+  assertEq(r.throwDisc(1, shot(0, 0), 8), null);
+  r.tick(8 + GOLF_LANDED_MS + 1);                                     // never reported: a penalty
+  c = r.card();
+  assertEq(c.players[0].strokes[0], GOLF_MAX);                        // the card says 8, the hole ends
+  assertEq(c.hole, 1);
+  assertEq(c.flight == null, true);
+  const fast: GolfMsg = { type: "golf", action: "throw", disc: "putter", x: 0, y: 1, z: -60, vx: 0, vy: 0, vz: -30, tilt: 0, basket: false, lost: false };
+  assertEq(r.throwDisc(1, fast, 9), "kastet går inte att läsa");     // (an unknown disc doesn't decode: protocol.test)
+}
+
+export function test_the_end_and_the_winners() {
+  const r = round(2);
+  // hole 1: both in with one throw each
+  assertEq(r.throwDisc(1, shot(0, 0), 0), null);
+  assertEq(r.landed(1, rest(0, -50, true), 1), null);
+  assertEq(r.throwDisc(2, shot(0, 0), 2), null);
+  assertEq(r.landed(2, rest(0, -50, true), 3), null);
+  // hole 2: p1 in with one, p2 with two
+  assertEq(r.card().turn, 1);
+  assertEq(r.throwDisc(1, shot(0, -60), 4), null);
+  assertEq(r.landed(1, rest(0, -100, true), 5), null);
+  assertEq(r.throwDisc(2, shot(0, -60), 6), null);
+  assertEq(r.landed(2, rest(0, -90, false), 7), null);
+  assertEq(r.isOver(), false);
+  assertEq(r.throwDisc(2, shot(0, -90), 8), null);
+  assertEq(r.landed(2, rest(0, -100, true), 9), null);
+  assertEq(r.isOver(), true);
+  const c = r.card();
+  assertEq(c.over, true);
+  assertEq(c.turn, -1);
+  assertEq(c.winners.length, 1);
+  assertEq(c.winners[0], 1);
+  assertEq(r.throwDisc(1, shot(0, -100), 10), "rundan är slut");
+}
+
+export function test_leaving_passes_the_turn() {
+  const r = round(3);
+  assertEq(r.card().turn, 1);
+  assertEq(r.throwDisc(1, shot(0, 0), 0), null);
+  r.remove(1);                                                        // leaves with the disc in the air
+  const c = r.card();
+  assertEq(c.players.length, 2);
+  assertEq(c.flight == null, true);
+  assertEq(c.turn, 2);
+  r.remove(3);
+  assertEq(r.card().turn, 2);
+  r.remove(2);
+  assertEq(r.isOver(), true);
+}
+
+export function test_a_round_from_the_board() {
+  const g = new BoardGames();
+  const boards: Board[] = [];
+  boards.push({ id: "nine", kind: "discgolf", name: "Discgolf, 9 hål", x: 0, z: 5, holes: holes() });
+  g.setBoards(boards);
+  const names = new Map<i64, string>();
+  names.set(1, "Ann");
+  names.set(2, "Bo");
+  assertEq(g.open(1, "Ann", "nine", { x: 0, z: 5 }, 0), null);
+  assertEq(g.open(2, "Bo", "nine", { x: 1, z: 5 }, 0), null);
+  assertEq(g.golf(1, shot(0, 0), 1), "du spelar ingen runda");
+  assertEq(g.start(1, 2, names), null);
+  const cards = g.cards();
+  assertEq(cards.length, 1);
+  assertEq(cards[0].ids.length, 2);
+  assertEq(cards[0].card.players[1].name, "Bo");
+  assertEq(g.golf(1, shot(0, 0), 3), null);
+  assertEq(g.golf(1, rest(0, -50, true), 4), null);
+  g.leave(2, 5, names);                                               // Bo goes: Ann has finished hole 1, on to hole 2
+  assertEq(g.cards()[0].card.hole, 1);
+  assertEq(g.golf(1, shot(0, -60), 6), null);
+  assertEq(g.golf(1, rest(0, -100, true), 7), null);
+  assertEq(g.list(8)[0].phase, "over");
+  assertEq(g.cards()[0].card.winners[0], 1);
+}

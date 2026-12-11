@@ -40,9 +40,9 @@ export function test_open_join_and_start() {
   assertEq(l.board, "nine");
   assertEq(l.phase, "lobby");
   assertEq(l.players.length, 2);
-  assertEq(g.start(2, 0), "bara den som väntar först kan starta");
+  assertEq(g.start(2, 0, new Map<i64, string>()), "bara den som väntar först kan starta");
   assert(!g.playing(1));
-  assertEq(g.start(1, 10), null);
+  assertEq(g.start(1, 10, new Map<i64, string>()), null);
   assert(g.playing(1));
   assert(g.playing(2));
   assertEq(g.list(10)[0].phase, "playing");
@@ -72,7 +72,7 @@ export function test_host_leaves_and_the_last_one_ends_it() {
   const l = g.list(5)[0];
   assertEq(l.host, 2);
   assertEq(l.hostName, "p2");
-  assertEq(g.start(2, 6), null);
+  assertEq(g.start(2, 6, new Map<i64, string>()), null);
   g.leave(2, 100, names(2));
   // nobody left in a played game: its result shows a while, then it goes
   assertEq(g.list(100)[0].phase, "over");

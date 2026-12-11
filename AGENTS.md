@@ -869,7 +869,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 
 ## 36. Games at a board (core area `games`)
 
-Design: `docs/design/games.md`. Built so far: step 1, the shared part (boards, lobbies, the map). Disc golf on the 9-hole course comes next.
+Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, the map) and disc golf (the bag, throwing, the flight, the basket, turns, strokes, the score card). Its first course, the 9-hole one, comes with its tile's `games.json`.
 
 | What | Where |
 |---|---|
@@ -877,11 +877,21 @@ Design: `docs/design/games.md`. Built so far: step 1, the shared part (boards, l
 | The server reads every tile's `games.json` at start (from `--town`; the deploy copies them); lobbies at a board: open or join, start, leave, the host's place passing on (tested) | `server/src/boardgames.velt`, `World.game` in `world.velt`; tests in `server/tests/boardgames.test.velt` |
 | The client finds the boards by path; the prompt by a board (J), the lobby in the Lekar panel, the banner | `apps/client/src/games/boards.ts`, `Lekar.tsx` |
 | Boards on the town map, with "Go to the game" | `drawBoards` in `apps/client/src/map/Map.tsx` |
+| Disc golf: the discs, a course's holes (in its board), the messages, the card, the limits (pure, Velt compiles it) | `packages/protocol/src/discgolf.ts` |
+| A round on the server: turns, strokes, lies, penalties, what a landing must hold, the winners (tested) | `server/src/discgolf.velt`; tests in `server/tests/discgolf.test.velt` |
+| The flight: lift, drag, turn and fade, hits, skidding, the chains (pure, tested) | `apps/client/src/discgolf/flight.ts` |
+| Throwing (keys, mouse, gamepad, the touch pad), flying it against the world, the discs on the course | `apps/client/src/discgolf/throw.ts`, `DiscGolf.tsx`; the card on the client in `store.ts` |
+| The banner (zone B), the bag and meter (zone E), the score card in the Lekar panel | `apps/client/src/discgolf/GolfHud.tsx` |
 
 - A board belongs to its tile: adding one never touches a shared list. The server refuses a board whose kind isn't a game at a board (`boardProblem`).
 - Within 8 m of a board (`BOARD_NEAR`; the server allows 14 m), a prompt opens its game or joins the one waiting there (J, or a tap). A full game (4 for disc golf) leaves the next player waiting in a second one. The first one there (the host) starts it. A waiting player who walks 40 m from the board leaves the lobby, and the host's place passes to the next player. An unstarted lobby goes after 10 minutes.
 - Games at a board come with the snapshot's games (`GameInfo` with `kind` and `board`; kurragömma's have `board` ''). Kurragömma's own rules (hidden from the map and the chats, the glow, J to join a glowing host) are only kurragömma's (`isHide`, `playing()` in `games/state.ts`). While any game is played (`busy()`), there is no flying, no jumping and no bicycle; the server refuses jumps too.
-- Dev: a board is only a `games.json` in a tile, e.g. `{ "boards": [{ "id": "discgolf9", "kind": "discgolf", "name": "Discgolf, 9 hål", "x": 537.4, "z": 687.1 }] }` in `town/tiles/+2_-3/` (the 9-hole course's board; the tile lane adds it with the game).
+- **A disc golf course** is a board with `holes`: for each `n`, `par`, `length` (the sign's metres), `tee`, `basket` and the bends of a dogleg (`via`), all `{x, z}` world metres. The server refuses a course whose holes don't check (`holesProblem`).
+- **Turns and strokes are the server's** (`GolfRound`): on the tee the order of the last hole's scores (the joining order on hole 1), then whoever lies farthest from the basket. A throw must start within 4 m of the thrower's lie (you walk to your disc: no jumps while you play) and no faster than its disc goes. The thrower's client reports where it came to rest; the server takes it only within 150 m of the throw, and "in the basket" only within 0.5 m of the pole. A disc more than 60 m off the hole's line of play, or given up (no rest in 15 s, no report in 20 s), costs a penalty stroke and is played again from the lie. A hole ends for a player at 8 strokes. The round ends after the last hole, and its winners (lowest total) are celebrated; nothing is saved.
+- The card (`golf {card}`) goes only to the round's players, when it changes, not with every snapshot. The throw in the air is on it, so the others fly the same disc with the same `flight.ts` from the server time it left the hand.
+- **The flight** is the thrower's: `flight.ts` at the physics' 60 Hz, Rapier ray casts against the fixed world (the players' capsules left out: `GROUND_QUERY_GROUPS`), a trunk or a wall knocks it down, the ground lets it skid. The chains catch a disc that passes within 0.32 m of the pole between 0.82 and 1.36 m over the basket's ground (looking 0.4 m ahead, past the basket's collider). The three discs fly about 90, 68 and 45 m at full power on flat ground; the driver fades left at the end; tilt curves it (+ hyzer, left).
+- Throwing: Space or the mouse button (held: the meter goes up and down, slower with the putter), A and D tilt, 1 2 3 pick the disc (picked by distance at each new lie); the gamepad's right trigger and left stick; on a touch screen drag back from Kasta (length is power, sideways tilt). The camera's pitch lifts the throw. At your lie Space throws instead of jumping, and you stand still while the meter runs.
+- Dev: a board is only a `games.json` in a tile (never committed from a core branch: the tile lane adds it). For a try: the 9-hole course's holes are in `town/tiles/+2_-3/discgolf9.ts` (`tee` the fairway's first point, `basket` its last, `via` the rest), the board at 537.4, 687.1. `?probe=1` adds `__elmhood.golf()` (the card, the bag, the meter, my disc in the air).
 
 ## 37. Vattentornet: the lift, the parachute and the wings (core area `glide`)
 
