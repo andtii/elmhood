@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -51,6 +51,7 @@ type Member = {
   rosterAt: number; // ms (performance.now) of the last roster sent
   bikesHeard: bool; // this client has been told of every bicycle away from home
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
+  golfHeard: string; // the disc golf card this client was last sent: "<game>:<v>", "" for none
 };
 
 /** Car segments one client has not heard yet (traffic). */
@@ -70,6 +71,8 @@ export type RosterOutgoing = { socket: WebSocket; players: RosterPlayer[]; hidde
 export type ChatResult = { error: string; chat: i64; text: string; to: WebSocket[] };
 /** The chats round one client, after a change. */
 export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
+/** A disc golf round's card, for one of its players. */
+export type GolfOutgoing = { socket: WebSocket; card: GolfCard };
 
 /** The bicycles one client must hear of. */
 export type BikesOutgoing = { socket: WebSocket; list: Bike[] };
@@ -315,6 +318,7 @@ export class World {
       rosterAt: 0,
       bikesHeard: false,
       chatsHeard: "",
+      golfHeard: "",
     });
     return { error: "", name: name.clone(), replaced, replacedId };
   }
@@ -508,7 +512,7 @@ export class World {
     }
     const atBoard = this.boardGames.gameOf(id) >= 0;
     if (atBoard && action == "start") {
-      return this.boardGames.start(id, now);
+      return this.boardGames.start(id, now, this.names());
     }
     if (atBoard && action == "leave") {
       this.boardGames.leave(id, now, this.names());
@@ -668,6 +672,27 @@ export class World {
         }
       } else if (changes.length > 0) {
         out.push({ socket: m.socket, list: changes.clone() });
+      }
+    }
+    return out;
+  }
+
+  /** A disc golf throw from `id`, or where it came to rest (discgolf.velt). */
+  golf(id: i64, m: GolfMsg, now: number): string | null {
+    return this.boardGames.golf(id, m, now);
+  }
+
+  /** The disc golf cards each client must be sent: its round's, when it has changed. */
+  golfTick(): GolfOutgoing[] {
+    const out: GolfOutgoing[] = [];
+    for (const c of this.boardGames.cards()) {
+      const key = `${c.card.game}:${c.card.v}`;
+      for (const id of c.ids) {
+        const m = this.members.get(id);
+        if (m != null && m.golfHeard != key) {
+          m.golfHeard = key;
+          out.push({ socket: m.socket, card: c.card.clone() });
+        }
       }
     }
     return out;

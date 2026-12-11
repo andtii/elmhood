@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing } from "./world";
+import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing } from "./world";
 import { checkToken, checkOrder } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
@@ -251,6 +251,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "golf": {
+        // disc golf (discgolf.velt): a throw, or where it came to rest; the card goes out at the next tick
+        const m = msg.clone();
+        const err = world.with((w) => w.golf(id, m, Date.now()));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
       case "bye":
         return false;
     }
@@ -314,6 +323,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const chats: ChatsOutgoing[] = world.with((w) => w.chatTick());
     for (const c of chats) {
       sends.push(reply(c.socket, { type: "chats", list: c.list }));
+    }
+    const golf: GolfOutgoing[] = world.with((w) => w.golfTick());
+    for (const g of golf) {
+      sends.push(reply(g.socket, { type: "golf", card: g.card }));
     }
     const bikes: BikesOutgoing[] = world.with((w) => w.bikeTick(t));
     for (const b of bikes) {

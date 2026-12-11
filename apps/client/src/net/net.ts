@@ -9,6 +9,7 @@ import { save } from '../storage.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
+import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
@@ -168,6 +169,7 @@ wire.who = (id) => peers.get(id);
 bikes.me = () => myId;
 bikes.send = send;
 wire.send = (action, chat, text) => send({ type: 'chat', action, chat, text });
+golfWire.send = send;
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 
@@ -204,6 +206,7 @@ function onMessage(m: ServerMessage) {
         case 'bikes': onBikes(m.list); break;
         case 'roster': onRoster(m); break;
         case 'chats': onChats(m.list); break;
+        case 'golf': onGolfCard(m.card); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':
@@ -212,6 +215,7 @@ function onMessage(m: ServerMessage) {
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (m.code === 'staff') hud.notice = m.message;
             if (performance.now() - lastGameAction < 3000) play.note = m.message;
+            if (performance.now() - golfWire.lastSent < 3000) golf.note = m.message;
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
             break;

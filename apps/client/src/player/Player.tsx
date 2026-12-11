@@ -21,6 +21,7 @@ import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { clientId } from '../net/net.ts';
 import { busy, counting, isWaitingHost, play, playing } from '../games/state.ts';
+import { golf } from '../discgolf/store.ts';
 import { makeGlow } from '../games/glow.ts';
 import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
@@ -283,7 +284,8 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) eventsKey();
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || !!pilot.ride;
+        const frozen = counting() || mapState.open || eventsUi.open || !!pilot.ride || golf.charging;
+        me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
@@ -311,7 +313,8 @@ export const Player = component((ctx) => {
         intent.up = input.isDown('jump') || touch.jump;
         intent.down = input.isDown('down') || touch.down;
         // a press is kept until a tick consumes it (the motor buffers it a little longer)
-        if (!frozen && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
+        // at my lie in disc golf Space throws (discgolf/DiscGolf.tsx), it doesn't jump
+        if (!frozen && !golf.ready && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
         jumpHeld = touch.jump;
 
         // draw between the last two ticks

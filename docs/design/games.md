@@ -111,11 +111,13 @@ while it is yours to walk to.
 
 - A small pure integrator (`flight.ts`, tested) flies it with lift, drag, turn and fade from the
   disc and its tilt. It runs at the physics' 60 Hz.
-- Rapier finds only what it hits on the way: a shape cast from step to step against the static
+- Rapier finds only what it hits on the way: a ray cast from step to step against the static
   world (ground, trunks, buildings) and the basket. Trees matter on this course.
-- After a hit the disc is an ordinary dynamic body until it rests.
+- After a hit the disc skids on the ground, or is knocked down by a trunk or a wall and falls, in
+  the same pure code (as built: no dynamic body, so every client settles the same throw alike).
+  It keeps its nose's angle as it flies, so a falling disc meets the air from below and glides.
 - **The basket:**
-  - a disc into the chains' cylinder (0.27 m, 0.86..1.32 m up) loses its speed and drops into the
+  - a disc into the chains' cylinder (as built: 0.32 m, 0.82..1.36 m up) loses its speed and drops into the
     tray;
   - a disc that comes to rest in the tray is in;
   - the band and the pole bounce it off.
@@ -143,8 +145,8 @@ nothing; after a different tree hit, by a little.
   The server can't check a flight it doesn't simulate (Velt has no physics engine, as for props),
   but a client can't move a disc into the basket or skip strokes.
 - **What it keeps:** for each game, the hole, whose turn, and each player's lie, strokes per hole
-  and state. It sends each player's card with the game in the snapshot (a few hundred bytes, only
-  to clients near the course and to the players).
+  and state. It sends the card to the round's players in a message of its own when it changes
+  (as built: not with every snapshot, which goes to everyone 15 times a second).
 
 **The HUD:**
 - **zone B:** "Hål 3 · par 3 · 62 m · Annas tur";

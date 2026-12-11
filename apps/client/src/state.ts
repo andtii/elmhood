@@ -50,6 +50,8 @@ export const me = {
     position: new Vector3(start.x, 150, start.z),
     velocity: new Vector3(),
     yaw: start.yaw,
+    /** the camera's pitch (radians, + up): where a thrown disc goes (discgolf/throw.ts) */
+    pitch: -0.15,
     anim: 'idle',
 };
 

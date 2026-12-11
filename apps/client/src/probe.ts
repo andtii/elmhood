@@ -50,6 +50,8 @@
 //                            screen's dark, height over the ground and speed (km/h) while flying
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
 //                            its lines [from, text], and what hangs over player `id`'s head: said(id)
+//   __elmhood.golf()         disc golf (discgolf/): the round's card, the disc in hand, ready to throw, the meter,
+//                            and my disc in the air ({ x, y, z, phase } or null)
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
@@ -87,6 +89,8 @@ import { makePerf } from './perf.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
 import { glideUi } from './glide/ui.ts';
+import { golf } from './discgolf/store.ts';
+import { local as golfLocal } from './discgolf/throw.ts';
 import type { Scene, WebGLRenderer } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 
@@ -163,6 +167,10 @@ export function installProbe() {
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
         glide: () => ({ ...glideUi }),
+        golf: () => {
+            const d = golfLocal.disc;
+            return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };
+        },
         said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
         redrawn: () => ({ ...redrawn }),

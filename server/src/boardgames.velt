@@ -1,10 +1,11 @@
 // Games at a board (docs/design/games.md, packages/protocol/src/games.ts). A player near a board
 // opens a game there, or joins the one waiting; the host starts it; whoever leaves or walks away
 // from a waiting game is out of it, and the host's place passes on. What happens while a game is
-// played is its kind's (disc golf: to come). Plain synchronous state, kept inside World behind its
-// Mutex, like HideSeek.
+// played is its kind's: disc golf's rounds are discgolf.velt's. Plain synchronous state, kept inside
+// World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
-import { Board, BoardsFile, GameInfo, GameKind, GamePhase } from "./protocol";
+import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg } from "./protocol";
+import { GolfRound } from "./discgolf";
 import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS } from "../../packages/protocol/src/games";
 import { Pos } from "./hideseek";
 
@@ -20,7 +21,11 @@ type Game = {
   phase: GamePhase;  // lobby | playing | over
   players: i64[];
   ends: number;      // ms (server clock): the lobby's or the result's end; 0 while playing
+  golf: GolfRound | null;  // disc golf, once started
 };
+
+/** A round's card and who hears it. */
+export type CardOut = { ids: i64[]; card: GolfCard };
 
 /** Every tile's boards: `town`/tiles/<id>/games.json (none when `town` is ""). */
 export async function loadBoards(town: string): Promise<Board[]> {
@@ -132,12 +137,12 @@ export class BoardGames {
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ends: now + BOARD_LOBBY_MS });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ends: now + BOARD_LOBBY_MS, golf: null });
     return full ? "spelet var fullt: du väntar på ett nytt" : null;
   }
 
-  /** The host starts their game. */
-  start(id: i64, now: number): string | null {
+  /** The host starts their game. `names`: who is called what, for the card. */
+  start(id: i64, now: number, names: Map<i64, string>): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
     if (g == null || g.host != id) {
@@ -146,9 +151,47 @@ export class BoardGames {
     if (g.phase != "lobby") {
       return "spelet har redan börjat";
     }
+    const b = this.board(g.board);
+    const holes = b == null ? null : b.holes;
+    if (g.kind == "discgolf" && holes != null && holes.length > 0) {
+      const called: string[] = [];
+      for (const p of g.players) {
+        const n = names.get(p);
+        called.push(n == null ? "" : n.clone());
+      }
+      g.golf = new GolfRound(gid, g.board.clone(), holes, g.players.clone(), called);
+    }
     g.phase = "playing";
     g.ends = 0;
     return null;
+  }
+
+  /** A throw, or where it came to rest, from `id` in their round of disc golf. */
+  golf(id: i64, m: GolfMsg, now: number): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    const r = g == null ? null : g.golf;
+    if (g == null || r == null || g.phase != "playing") {
+      return "du spelar ingen runda";
+    }
+    const why = m.action == "throw" ? r.throwDisc(id, m, now) : r.landed(id, m, now);
+    if (r.isOver()) {
+      g.phase = "over";
+      g.ends = now + BOARD_OVER_MS;
+    }
+    return why;
+  }
+
+  /** Every round's card, and its players. */
+  cards(): CardOut[] {
+    const out: CardOut[] = [];
+    for (const g of this.games.values()) {
+      const r = g.golf;
+      if (r != null) {
+        out.push({ ids: g.players.clone(), card: r.card() });
+      }
+    }
+    return out;
   }
 
   /** `id` leaves its game (or disconnects). `names`: the names of those still here, for a new host. */
@@ -159,6 +202,14 @@ export class BoardGames {
       return;
     }
     g.players = without(g.players, id);
+    const r = g.golf;
+    if (r != null) {
+      r.remove(id);
+      if (r.isOver() && g.phase == "playing" && g.players.length > 0) {
+        g.phase = "over";
+        g.ends = now + BOARD_OVER_MS;
+      }
+    }
     if (g.players.length == 0) {
       if (g.phase == "lobby") {
         this.games.delete(gid);
@@ -192,6 +243,16 @@ export class BoardGames {
     }
     for (const p of away) {
       this.leave(p, now, names);
+    }
+    for (const g of this.games.values()) {
+      const r = g.golf;
+      if (r != null && g.phase == "playing") {
+        r.tick(now);
+        if (r.isOver()) {
+          g.phase = "over";
+          g.ends = now + BOARD_OVER_MS;
+        }
+      }
     }
     const gone: i64[] = [];
     for (const [gid, g] of this.games) {

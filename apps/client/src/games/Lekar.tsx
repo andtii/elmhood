@@ -10,6 +10,8 @@ import { hud, me } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { play, myGame, secondsLeft, endsAt, counting, isHide } from './state.ts';
 import { BOARDS, boardNear, waitingAt } from './boards.ts';
+import { GolfBanner, GolfCardTable, GolfPrompt } from '../discgolf/GolfHud.tsx';
+import { myCard } from '../discgolf/store.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import './lekar.css';
 
@@ -51,6 +53,19 @@ const openHere = (board: Board) => { play.note = ''; sendGame('open', undefined,
 /** My game at a board, in the panel: who waits, start, leave. */
 function BoardCard(props: { g: GameInfo }) {
     const g = props.g, host = g.host === play.myId, max = boardMax(g.kind);
+    const card = myCard();
+    if (card && g.phase !== 'lobby') {
+        const won = card.over && card.winners.includes(play.myId);
+        return (
+            <div class={`lk-card${card.over ? ' lk-result' : ''}`}>
+                <div class="lk-title">{card.over ? (won ? '🏆 Du vann!' : '🥏 Rundan är slut') : `🥏 ${titleOf(g)}`}</div>
+                <GolfCardTable />
+                <div class="lk-row" style={{ marginTop: '10px' }}>
+                    {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>Lämna</button>}
+                </div>
+            </div>
+        );
+    }
     return (
         <div class="lk-card">
             <div class="lk-title">🥏 {titleOf(g)}</div>
@@ -171,9 +186,11 @@ export const Lekar = component((ctx) => {
                 {g && !isHide(g) && g.phase === 'lobby' && !isOpen('lekar') && (
                     <div class="lk-pill">🥏 {titleOf(g)} · {g.players.length} av {boardMax(g.kind)} · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.host === play.myId ? 'starta' : 'väntar'}</button></div>
                 )}
-                {g && !isHide(g) && g.phase === 'playing' && !isOpen('lekar') && (
+                {g && !isHide(g) && g.phase === 'playing' && !isOpen('lekar') && !myCard() && (
                     <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
                 )}
+                {g && !isHide(g) && g.phase !== 'lobby' && !isOpen('lekar') && <GolfBanner />}
+                {g && !isHide(g) && g.phase === 'playing' && <GolfPrompt />}
                 {g && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div></div>
                     : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}</div>)}

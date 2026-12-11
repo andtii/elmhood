@@ -5,12 +5,14 @@
 // other kind (server/src/hideseek.velt).
 //
 // Written as plain TypeScript that the Velt server compiles too (like chat.ts).
+import { holesProblem, type CourseHole } from './discgolf.ts';
 
 /** Which game. */
 export type GameKind = 'kurragomma' | 'discgolf';
 
-/** A board: where a game starts. `id` is unique in the town; x, z world metres. */
-export type Board = { id: string; kind: GameKind; name: string; x: number; z: number };
+/** A board: where a game starts. `id` is unique in the town; x, z world metres. A disc golf
+ *  course's board lists its holes (discgolf.ts). */
+export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[] };
 
 /** What a tile's games.json holds. */
 export type BoardsFile = { boards: Board[] };
@@ -45,5 +47,5 @@ export function boardProblem(b: Board): string {
   if (!(b.x == b.x && b.x > -1e6 && b.x < 1e6 && b.z == b.z && b.z > -1e6 && b.z < 1e6)) {
     return 'x, z: numbers';
   }
-  return '';
+  return holesProblem(b.holes ?? []);
 }
