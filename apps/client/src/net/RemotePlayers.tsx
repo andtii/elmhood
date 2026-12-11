@@ -18,6 +18,7 @@ import { RiddenBike } from '../bikes/model.ts';
 import { riders } from '../bikes/store.ts';
 import { speechOf } from '../chat/store.ts';
 import { showSpeech } from '../chat/speech.ts';
+import { GearRig } from '../glide/gear.ts';
 
 /** Each remote player's avatar root by id (voice chat hangs their voice on it). */
 export const avatarGroups = new Map<number, Group>();
@@ -30,7 +31,7 @@ function avatarFor(name: string, code: string): Avatar {
     return makeKullerAvatar(look, name, seedOf(name));
 }
 
-type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; z: number; vx: number; vz: number; fresh: boolean; bike?: RiddenBike };
+type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; gear?: GearRig };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -38,7 +39,7 @@ export const RemotePlayers = component((ctx) => {
     const avatars = new Map<number, Entry>();
     const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: 'idle' };
     const hiding = new Set<number>();
-    const drop = (e: Entry) => { root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
+    const drop = (e: Entry) => { e.gear?.dispose(); root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
 
     useTimedFrame('spelare', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
@@ -49,7 +50,7 @@ export const RemotePlayers = component((ctx) => {
             let e = avatars.get(id);
             if (e && (e.look !== r.look || e.name !== r.name)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; e.name = r.name; root.add(e.a.group); e.bike?.seat(e.a); }
             if (!e) {
-                e = { a: avatarFor(r.name, r.look), look: r.look, name: r.name, x: 0, z: 0, vx: 0, vz: 0, fresh: true };
+                e = { a: avatarFor(r.name, r.look), look: r.look, name: r.name, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true };
                 avatars.set(id, e); root.add(e.a.group);
             }
             avatarGroups.set(id, e.a.group); // after a look change too
@@ -59,11 +60,11 @@ export const RemotePlayers = component((ctx) => {
             // velocity from the interpolated motion, lightly smoothed (the animator smooths more);
             // a jump of > 150 m/s is a teleport, not motion
             if (!e.fresh && dt > 0) {
-                const vx = (pose.x - e.x) / dt, vz = (pose.z - e.z) / dt;
-                if (Math.hypot(vx, vz) > 150) { e.vx = 0; e.vz = 0; }
-                else { const k = Math.min(1, dt * 15); e.vx += (vx - e.vx) * k; e.vz += (vz - e.vz) * k; }
+                const vx = (pose.x - e.x) / dt, vy = (pose.y - e.y) / dt, vz = (pose.z - e.z) / dt;
+                if (Math.hypot(vx, vz) > 150) { e.vx = 0; e.vy = 0; e.vz = 0; }
+                else { const k = Math.min(1, dt * 15); e.vx += (vx - e.vx) * k; e.vy += (vy - e.vy) * k; e.vz += (vz - e.vz) * k; }
             }
-            e.x = pose.x; e.z = pose.z; e.fresh = false;
+            e.x = pose.x; e.y = pose.y; e.z = pose.z; e.fresh = false;
             const speed = Math.hypot(e.vx, e.vz);
             // direction of travel relative to facing, in rotation.y sense (forward = -z at yaw 0)
             const dir = speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
@@ -74,6 +75,14 @@ export const RemotePlayers = component((ctx) => {
                 e.a.update(dt, 0, pose.anim === 'run' || pose.anim === 'walk' ? 'idle' : pose.anim, 0);
                 e.bike.update(dt, pose.x, pose.y, pose.z, pose.yaw, speed * Math.cos(dir));
             } else e.a.update(dt, speed, pose.anim, dir);
+            // under a parachute or on wings from Vattentornet (glide/gear.ts)
+            const gear = pose.anim === 'chute' || pose.anim === 'wings' ? pose.anim : '';
+            if (gear && !e.gear) e.gear = new GearRig();
+            if (e.gear) {
+                e.gear.show(gear, 1);
+                e.gear.pose(e.a.group, pose.yaw, gear === 'wings' ? -Math.PI / 2 + Math.atan2(e.vy, Math.max(speed, 1)) : 0, 0, gear);
+                if (!gear) { e.gear.dispose(); e.gear = undefined; }
+            }
             // kurragömma: the host of a waiting game glows; during a round no name tags give anyone away
             const glowing = isWaitingHost(id);
             if (glowing && !e.glow) { e.glow = makeGlow(); root.add(e.glow.group); }

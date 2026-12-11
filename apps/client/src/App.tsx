@@ -38,6 +38,8 @@ import { Creator } from './kuller/Creator.tsx';
 import { Lekar } from './games/Lekar.tsx';
 import { Bikes } from './bikes/Bikes.tsx';
 import { BikePrompt } from './bikes/BikePrompt.tsx';
+import { GlideHud } from './glide/GlideHud.tsx';
+import { GlideSite } from './glide/Site.tsx';
 import { Chat } from './chat/Chat.tsx';
 import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -146,6 +148,7 @@ const Hud = component(() => () => (
         <Lekar />
         <Chat />
         <BikePrompt />
+        <GlideHud />
         <Radio />
         <RadioPanel />
         <NowPlaying />
@@ -184,6 +187,7 @@ export const App = component((ctx) => {
                         <ParkedColliders />
                         <Props />
                         <Billboard />
+                        <GlideSite />
                         <Player />
                     </Physics>
                     <Landmarks />
