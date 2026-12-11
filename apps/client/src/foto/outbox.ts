@@ -3,6 +3,7 @@
 // without signal loses nothing; a picture leaves the device's database only when the server has it.
 import type { NewJob, PhotoMeta } from '@elmhood/protocol';
 import { ApiError } from './api.ts';
+import type { Round } from './round.ts';
 
 export type Shot = {
     id: string;
@@ -18,6 +19,8 @@ export type Visit = NewJob & {
     shots: Shot[];
     /** its job on the server, once it has one */
     job?: number;
+    /** a walk photographed stop by stop, and where on it we are */
+    round?: Round;
 };
 
 /** A fresh id for a job or a photo. */

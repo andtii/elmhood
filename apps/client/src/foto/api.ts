@@ -1,5 +1,5 @@
 // The photo page's side of /api/photos (packages/protocol/src/photos.ts).
-import { PHOTOS_PATH, type JobReply, type JobsReply, type JobState, type NewJob, type PhotoJob, type PhotoMeta } from '@elmhood/protocol';
+import { metaHeader, PHOTOS_PATH, type JobReply, type JobsReply, type JobState, type NewJob, type PhotoJob, type PhotoMeta } from '@elmhood/protocol';
 import { load, save } from '../storage.ts';
 import { PHOTO_KEY } from './key.ts';
 
@@ -45,6 +45,6 @@ export const api = {
     newJob: async (j: NewJob) => ((await (await call('POST', '/jobs', JSON.stringify(j), JSON_TYPE)).json()) as { job: PhotoJob }).job,
     setState: async (id: number, state: JobState) => { await call('PATCH', `/jobs/${id}`, JSON.stringify({ state }), JSON_TYPE); },
     removeJob: async (id: number) => { await call('DELETE', `/jobs/${id}`); },
-    putPhoto: async (job: number, id: string, meta: PhotoMeta, jpeg: Blob) => { await call('PUT', `/jobs/${job}/${id}`, jpeg, { 'content-type': 'image/jpeg', 'x-photo': JSON.stringify(meta) }); },
+    putPhoto: async (job: number, id: string, meta: PhotoMeta, jpeg: Blob) => { await call('PUT', `/jobs/${job}/${id}`, jpeg, { 'content-type': 'image/jpeg', 'x-photo': metaHeader(meta) }); },
     photo: async (job: number, id: string) => (await call('GET', `/jobs/${job}/${id}`)).blob(),
 };

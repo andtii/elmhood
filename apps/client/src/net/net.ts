@@ -5,6 +5,7 @@ import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage
 import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
+import { save } from '../storage.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
@@ -91,7 +92,8 @@ export async function connect(name: string, first?: Joined) {
         }
     }
     joining = false;
-    if (j.kind === 'refused') { hud.joinError = j.error; hud.joined = false; return; }
+    // (the game stays up behind it: taking the whole town down crashes)
+    if (j.kind === 'refused') { hud.out = j.error; return; }
     if (j.kind === 'later') {
         console.warn(`join: ${j.error}; trying again`);
         setTimeout(() => connect(name), retry);
@@ -99,7 +101,11 @@ export async function connect(name: string, first?: Joined) {
         return;
     }
     const token = j.kind === 'token' ? j.token : undefined;
-    if (j.kind === 'token') hud.pid = j.pid;
+    if (j.kind === 'token') {
+        hud.pid = j.pid;
+        // a moderator may have given us another
+        if (j.name && j.name !== hud.name) { hud.name = j.name; save('elmhood:name', j.name); }
+    }
     ws = new WebSocket(SERVER_URL);
     ws.onopen = () => {
         retry = 1000;
@@ -204,6 +210,7 @@ function onMessage(m: ServerMessage) {
             console.warn('server:', m.message);
             if (m.code === 'chat') onChatError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
+            if (m.code === 'staff') hud.notice = m.message;
             if (performance.now() - lastGameAction < 3000) play.note = m.message;
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);

@@ -4,7 +4,8 @@ import { component } from 'sigx';
 import { Icon } from '../hud/icons.tsx';
 import { missingText, Outline, sideLabel } from './Outline.tsx';
 import { poseNow } from './phone.ts';
-import { addFiles, addPhoto, covered, shapeOf, st, ui } from './state.ts';
+import { goOn, stopName, type Round } from './round.ts';
+import { addFiles, addPhoto, covered, keepDraft, shapeOf, st, ui } from './state.ts';
 import { sidesOf, sideSeen } from '@elmhood/protocol';
 
 const SIZE = { width: { ideal: 3840 }, height: { ideal: 2160 } };
@@ -22,6 +23,21 @@ export const FilePick = (p: { label: string; cls?: string; before?: () => void }
         }} />
     </label>
 );
+
+/** On a round: which stop we are at, and what the next photo shows. */
+const RoundBar = (p: { r: Round }) => {
+    const go = (by: 1 | -1) => { goOn(p.r, by); keepDraft(); };
+    return (
+        <div class="foto-round">
+            <div class="foto-stop">
+                <button class="foto-btn icon" aria-label="Förra" disabled={p.r.n <= 1} onClick={() => go(-1)}>‹</button>
+                <b>{stopName(p.r)}</b>
+                <button class="foto-btn icon yellow" aria-label="Nästa" onClick={() => go(1)}>›</button>
+            </div>
+            {p.r.marks.length > 0 && <div class="foto-marks">{p.r.marks.map((m) => <button key={m} class={`foto-btn${m === p.r.mark ? ' yellow' : ''}`} aria-pressed={m === p.r.mark ? 'true' : 'false'} onClick={() => { p.r.mark = m; keepDraft(); }}>{m}</button>)}</div>}
+        </div>
+    );
+};
 
 export const Camera = component((ctx) => {
     const cam = ctx.signal({ why: '', flash: 0, wide: false, hasWide: false, look: 0 });
@@ -89,12 +105,14 @@ export const Camera = component((ctx) => {
                     <button class="foto-btn icon" aria-label="Till kartan" onClick={() => { ui.screen = 'map'; }}><Icon name="map" /></button>
                     <div class="foto-cam-what">
                         <b>{v?.label}</b>
+                        {v?.round && <span>{(() => { const here = v.shots.filter((s) => s.meta.stop === stopName(v.round!)).length; return here === 1 ? '1 bild här' : `${here} bilder här`; })()}</span>}
                         {shape && <span>{sideLabel(sidesOf(shape.ring), sideSeen(shape.ring, pose), shape.front)}</span>}
                         {shape && n > 0 && <small>{missingText(shape.ring, done, shape.front)}</small>}
                     </div>
                     {shape && <Outline ring={shape.ring} covered={done} at={pose} size={72} />}
                 </header>
                 {cam.why && <div class="foto-cam-why"><p>{cam.why}</p><FilePick label="Välj bilder" cls="yellow" /></div>}
+                {v?.round && !cam.why && <RoundBar r={v.round} />}
                 <footer class="foto-cam-bottom">
                     {cam.hasWide ? <button class="foto-btn icon" aria-label="Vidvinkel" onClick={() => void widen()}>{cam.wide ? '1×' : '0,5×'}</button> : <span class="foto-gap" />}
                     <button class="foto-shutter" aria-label="Ta en bild" onClick={() => void take()} />

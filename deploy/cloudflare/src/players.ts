@@ -4,13 +4,16 @@
 // server learns who a player is from the join token.
 // Schema: docs/design/accounts-and-profiles.md, section 8, and docs/design/sign-in.md.
 // Tested against SQLite: tools/scripts/players.test.ts.
-import type { PlayerRow, PlayerStore } from '../../../packages/protocol/src/accounts.ts';
-import type { AccountStore, Credential, Flow } from '../../../packages/protocol/src/signin.ts';
+import type { PlayerRow, PlayerStore, Role } from '../../../packages/protocol/src/accounts.ts';
+import type { AdminRow, AdminStore, Find } from '../../../packages/protocol/src/admin.ts';
+import type { LogEntry } from '../../../packages/protocol/src/adminTypes.ts';
+import { nameKey } from '../../../packages/protocol/src/names.ts';
+import type { AccountStore, Credential, Flow, Via } from '../../../packages/protocol/src/signin.ts';
 import type { PlayerKind } from '../../../packages/protocol/src/jointoken.ts';
 
 /**
  * The tables, created when missing (idempotent), so a deploy works on a new, empty database
- * without a migration step. A later stage that changes a table adds its own ALTER here.
+ * without a migration step. A column a table has got since goes in ADDED.
  */
 export const SCHEMA = [
     `CREATE TABLE IF NOT EXISTS players (
@@ -60,24 +63,67 @@ export const SCHEMA = [
         expires     INTEGER NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS flows_created ON flows(created)`,
+    // addresses (hashed) that make no new guests, and ways in to accounts deleted while banned
+    `CREATE TABLE IF NOT EXISTS barred (what TEXT PRIMARY KEY, until INTEGER NOT NULL)`,
+    // what moderators and admins have done (docs/design/admin.md); kept a year
+    `CREATE TABLE IF NOT EXISTS staff_log (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        at          INTEGER NOT NULL,
+        by_pid      TEXT NOT NULL,
+        by_name     TEXT NOT NULL,
+        act         TEXT NOT NULL,
+        pid         TEXT NOT NULL,
+        name        TEXT NOT NULL,
+        detail      TEXT NOT NULL
+    )`,
 ];
+
+/** Columns that tables have got since they were first made. */
+const ADDED: [table: string, column: string, type: string][] = [
+    ['players', 'role', `TEXT NOT NULL DEFAULT ''`],
+    ['players', 'banned_why', `TEXT NOT NULL DEFAULT ''`],
+    ['players', 'banned_by', `TEXT NOT NULL DEFAULT ''`],
+    ['players', 'name_refused', `TEXT NOT NULL DEFAULT ''`],
+    ['sessions', 'via', `TEXT NOT NULL DEFAULT ''`],
+];
+
+/** The tables as they should be, whatever was there before. */
+export async function makeSchema(db: D1Database): Promise<void> {
+    await db.batch(SCHEMA.map((s) => db.prepare(s)));
+    const have = new Set<string>();
+    for (const table of new Set(ADDED.map(([t]) => t))) {
+        const r = await db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{ name: string }>();
+        for (const c of r.results) have.add(`${table}.${c.name}`);
+    }
+    for (const [table, column, type] of ADDED) {
+        if (have.has(`${table}.${column}`)) continue;
+        try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run(); } catch (e) {
+            // another isolate was first
+            if (!(e as Error).message.includes('duplicate column')) throw e;
+        }
+    }
+}
 
 let ready: Promise<void> | null = null;
 
-/** Creates the tables once per Worker isolate (a failure is retried on the next request). */
+/** makeSchema once per Worker isolate (a failure is retried on the next request). */
 export function ensureSchema(db: D1Database): Promise<void> {
-    ready ??= db.batch(SCHEMA.map((s) => db.prepare(s))).then(() => undefined).catch((e) => { ready = null; throw e; });
+    ready ??= makeSchema(db).catch((e) => { ready = null; throw e; });
     return ready;
 }
 
-type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; look: string; banned_until: number | null };
-const toPlayer = (r: Row): PlayerRow => ({ id: r.id, pid: r.pid, kind: r.kind, name: r.name, nameKey: r.name_key, look: r.look ?? '', bannedUntil: r.banned_until });
+const PLAYER = ['id', 'pid', 'kind', 'name', 'name_key', 'look', 'banned_until', 'banned_why', 'banned_by', 'role', 'name_refused'].map((c) => `p.${c}`).join(', ');
+type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; look: string; banned_until: number | null; banned_why: string; banned_by: string; role: Role; name_refused: string };
+const toPlayer = (r: Row): PlayerRow => ({
+    id: r.id, pid: r.pid, kind: r.kind, name: r.name, nameKey: r.name_key, look: r.look ?? '', bannedUntil: r.banned_until,
+    bannedWhy: r.banned_why, bannedBy: r.banned_by, role: r.role, nameRefused: r.name_refused,
+});
 
 export function d1PlayerStore(db: D1Database): PlayerStore {
     return {
         async bySession(hash) {
             const r = await db.prepare(
-                `SELECT p.id, p.pid, p.kind, p.name, p.name_key, p.look, p.banned_until FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.id_hash = ?`,
+                `SELECT ${PLAYER} FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.id_hash = ?`,
             ).bind(hash).first<Row>();
             return r ? toPlayer(r) : null;
         },
@@ -104,6 +150,12 @@ export function d1PlayerStore(db: D1Database): PlayerStore {
             const r = await db.prepare(`SELECT 1 AS x FROM players WHERE kind = 'account' AND name_key = ? AND id <> ? LIMIT 1`).bind(nameKey, exceptId).first();
             return r != null;
         },
+        async bar(what, until) {
+            await db.prepare(`INSERT INTO barred (what, until) VALUES (?, ?) ON CONFLICT (what) DO UPDATE SET until = MAX(until, excluded.until)`).bind(what, until).run();
+        },
+        async isBarred(what, now) {
+            return (await db.prepare(`SELECT 1 AS x FROM barred WHERE what = ? AND until > ?`).bind(what, now).first()) != null;
+        },
     };
 }
 
@@ -112,7 +164,6 @@ const toCredential = (r: CredentialRow): Credential => ({
     id: r.id, playerId: r.player_id, type: r.type, label: r.label, publicKey: r.public_key, counter: r.counter,
     transports: r.transports ? r.transports.split(',') : [], created: r.created, lastUsed: r.last_used,
 });
-const PLAYER = 'id, pid, kind, name, name_key, look, banned_until';
 const DAY = 24 * 3600;
 
 export function d1AccountStore(db: D1Database): AccountStore {
@@ -123,17 +174,17 @@ export function d1AccountStore(db: D1Database): AccountStore {
         ...players,
         async session(hash) {
             const p = await players.bySession(hash);
-            const s = p && await db.prepare(`SELECT created FROM sessions WHERE id_hash = ?`).bind(hash).first<{ created: number }>();
-            return p && s ? { player: p, since: s.created } : null;
+            const s = p && await db.prepare(`SELECT created, via FROM sessions WHERE id_hash = ?`).bind(hash).first<{ created: number; via: Via }>();
+            return p && s ? { player: p, since: s.created, via: s.via } : null;
         },
-        async addSession(playerId, hash, now) {
-            await db.prepare(`INSERT INTO sessions (id_hash, player_id, created, last_seen) VALUES (?, ?, ?, ?)`).bind(hash, playerId, now, now).run();
+        async addSession(playerId, hash, now, via) {
+            await db.prepare(`INSERT INTO sessions (id_hash, player_id, created, last_seen, via) VALUES (?, ?, ?, ?, ?)`).bind(hash, playerId, now, now, via).run();
         },
         async dropSession(hash) {
             await db.prepare(`DELETE FROM sessions WHERE id_hash = ?`).bind(hash).run();
         },
         async player(id) {
-            const r = await db.prepare(`SELECT ${PLAYER} FROM players WHERE id = ?`).bind(id).first<Row>();
+            const r = await db.prepare(`SELECT ${PLAYER} FROM players p WHERE id = ?`).bind(id).first<Row>();
             return r ? toPlayer(r) : null;
         },
         async makeAccount(id, name, nameKey, c) {
@@ -202,8 +253,50 @@ export function d1AccountStore(db: D1Database): AccountStore {
     };
 }
 
+/** What the admin page reads and does (packages/protocol/src/admin.ts). */
+export function d1AdminStore(db: D1Database): AdminStore {
+    const { session, credentialsOf } = d1AccountStore(db);
+    const entry = (l: LogEntry) => db.prepare(`INSERT INTO staff_log (at, by_pid, by_name, act, pid, name, detail) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(l.at, l.byPid, l.byName, l.act, l.pid, l.name, l.detail);
+    const where = (what: Find): [sql: string, ...args: (string | number)[]] => {
+        // no name key: a text of nothing but signs, which is in every name
+        if ('text' in what) return [`p.pid = ?1 OR (?2 <> '' AND instr(p.name_key, ?2) > 0)`, what.text, nameKey(what.text)];
+        if ('pids' in what) return [`p.pid IN (SELECT value FROM json_each(?1))`, JSON.stringify(what.pids)];
+        if ('staff' in what) return [`p.role <> ''`];
+        return [`p.banned_until > ?1`, what.bannedAt];
+    };
+    return {
+        session, credentialsOf,
+        async find(what) {
+            const [sql, ...args] = where(what);
+            const r = await db.prepare(`SELECT ${PLAYER}, p.last_seen FROM players p WHERE ${sql} ORDER BY p.last_seen DESC, p.pid LIMIT 50`).bind(...args).all<Row & { last_seen: number }>();
+            return r.results.map((x): AdminRow => ({ ...toPlayer(x), lastSeen: x.last_seen }));
+        },
+        async ban(id, until, by, why, log) {
+            await db.batch([db.prepare(`UPDATE players SET banned_until = ?, banned_by = ?, banned_why = ? WHERE id = ?`).bind(until, by, why, id), entry(log)]);
+        },
+        async giveRole(id, role, log) {
+            await db.batch([db.prepare(`UPDATE players SET role = ? WHERE id = ?`).bind(role, id), entry(log)]);
+        },
+        async renameBy(id, name, key, refused, log) {
+            try {
+                await db.batch([db.prepare(`UPDATE players SET name = ?, name_key = ?, name_changed = ?, name_refused = ? WHERE id = ?`).bind(name, key, log.at, refused, id), entry(log)]);
+                return true;
+            } catch (e) {
+                if ((e as Error).message.includes('players.name_key')) return false;
+                throw e;
+            }
+        },
+        async addLog(log) { await entry(log).run(); },
+        async logs(n) {
+            const r = await db.prepare(`SELECT * FROM staff_log ORDER BY id DESC LIMIT ?`).bind(n).all<{ at: number; by_pid: string; by_name: string; act: LogEntry['act']; pid: string; name: string; detail: string }>();
+            return r.results.map((x) => ({ at: x.at, byPid: x.by_pid, byName: x.by_name, act: x.act, pid: x.pid, name: x.name, detail: x.detail }));
+        },
+    };
+}
+
 /** What the privacy page (packages/protocol/src/privacy.ts) promises goes away: guests who haven't
- *  been here for 90 days, sessions unused for a year, yesterday's sign-ins. Once a day (cron). */
+ *  been here for 90 days, sessions unused for a year, yesterday's sign-ins, bars that are over and
+ *  what staff did more than a year ago. Once a day (cron). */
 export async function forgetOld(db: D1Database, now: number) {
     const away = `SELECT id FROM players WHERE kind = 'guest' AND last_seen < ?1 AND (banned_until IS NULL OR banned_until < ?2)`;
     await db.batch([
@@ -211,5 +304,7 @@ export async function forgetOld(db: D1Database, now: number) {
         db.prepare(`DELETE FROM players WHERE id IN (${away})`).bind(now - 90 * DAY, now),
         db.prepare(`DELETE FROM sessions WHERE last_seen < ?`).bind(now - 365 * DAY),
         db.prepare(`DELETE FROM flows WHERE created <= ?`).bind(now - DAY),
+        db.prepare(`DELETE FROM barred WHERE until <= ?`).bind(now),
+        db.prepare(`DELETE FROM staff_log WHERE at < ?`).bind(now - 365 * DAY),
     ]);
 }

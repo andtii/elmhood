@@ -1,7 +1,7 @@
 // Signing in (/api/account/*): the paths and messages the page and the Worker share. The Worker's
 // side is signin.ts, which the page doesn't import (it brings the passkey library with it).
 // Design: docs/design/sign-in.md.
-import type { JoinReply } from './accounts.ts';
+import type { JoinReply, Role } from './accounts.ts';
 import type { PlayerKind } from './jointoken.ts';
 
 export const ACCOUNT_PATH = '/api/account';
@@ -21,6 +21,8 @@ export type SignInMethod = { id: string; type: 'email' | 'google' | 'passkey'; l
 export type AccountInfo = {
     /** 'none': no session yet (nobody has walked in from this browser) */
     kind: PlayerKind | 'none';
+    /** moderators and admins get a way to the admin page */
+    role: Role;
     name: string;
     methods: SignInMethod[];
     /** what this server has set up; all false: signing in is off */

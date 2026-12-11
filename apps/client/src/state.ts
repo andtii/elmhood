@@ -15,6 +15,10 @@ export const hud = signal({
     onlineName: '',
     /** the same player joined in another window, which plays now (net.ts takeOver) */
     replaced: false,
+    /** why we may not be in the game any more ('' we may): a ban, or nobody signed in */
+    out: '',
+    /** something a moderator did, for the player to read ('' nothing) */
+    notice: '',
     connected: false,
     players: 0,
     tile: '+0_+0',

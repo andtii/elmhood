@@ -18,6 +18,40 @@ export type TokenCheck = { ok: true; claims: JoinClaims } | { ok: false; error: 
 /** Longest token we look at (a token is about 200 bytes; stage 2 adds the look). */
 const MAX_TOKEN: usize = 2048;
 
+/** Is `sig` (base64url) the signature of `text` with one of `keys`? */
+function signedBy(keys: string[], text: string, sig: string): bool {
+  const got = base64UrlDecode(sig);
+  let good = false;
+  for (const k of keys) {
+    if (timingSafeEqual(hmacSha256(utf8Encode(k), utf8Encode(text)), got)) {
+      good = true;
+    }
+  }
+  return good;
+}
+
+/** What the Worker asks of us for the admin page (jointoken.ts `Order`): act who | drop | free. */
+export type Order = { act: string; pid?: string; hold?: number; text?: string; exp: number };
+
+/** The order signed in `signed`, or null. Signed like a join token, but with "order:" before the
+ *  body, so neither passes for the other. Without keys (dev mode) nobody can give orders. */
+export function checkOrder(signed: string, keys: string[], nowSec: number): Order | null {
+  const dot = signed.indexOf(".");
+  if (signed.length > MAX_TOKEN || dot < 0) {
+    return null;
+  }
+  const body = signed.slice(0, dot);
+  try {
+    if (!signedBy(keys, `order:${body}`, signed.slice(dot + 1))) {
+      return null;
+    }
+    const o = JSON.parse<Order>(utf8Decode(base64UrlDecode(body)));
+    return o.exp < nowSec ? null : o;
+  } catch (e) {
+    return null;
+  }
+}
+
 /**
  * Checks `token` against each of `keys` at `nowSec` (unix seconds).
  */
@@ -31,14 +65,7 @@ export function checkToken(token: string, keys: string[], nowSec: number): Token
   }
   const body = token.slice(0, dot);
   try {
-    const got = base64UrlDecode(token.slice(dot + 1));
-    let good = false;
-    for (const k of keys) {
-      if (timingSafeEqual(hmacSha256(utf8Encode(k), utf8Encode(body)), got)) {
-        good = true;
-      }
-    }
-    if (!good) {
+    if (!signedBy(keys, body, token.slice(dot + 1))) {
       return { ok: false, error: "bad signature" };
     }
     const c = JSON.parse<JoinClaims>(utf8Decode(base64UrlDecode(body)));

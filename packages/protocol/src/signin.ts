@@ -4,8 +4,8 @@
 // Shared by the Worker (D1 store, deploy/cloudflare/src/players.ts) and the dev middleware
 // (apps/client/vite.config.ts). Not exported from index.ts: the page uses signinTypes.ts.
 // Design: docs/design/sign-in.md.
-import { cookieValue, joinReply, memoryPlayerStore, sameOrigin, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
-import { base64url, newSecret, sha256Hex } from './jointoken.ts';
+import { bannedText, cookieValue, isBanned, joinReply, memoryPlayer, memoryPlayerStore, sameOrigin, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
+import { hmacText, newSecret, sha256Hex } from './jointoken.ts';
 import { NAME_MAX } from './limits.ts';
 import { nameKey } from './names.ts';
 import { googleUrl, googleUser, type GoogleConfig } from './google.ts';
@@ -28,13 +28,15 @@ export type Credential = {
     publicKey: string; counter: number; transports: string[];   // passkeys
     created: number; lastUsed: number;
 };
+/** How a session was signed in to. */
+export type Via = '' | SignInMethod['type'];
 /** A sign-in under way. `subject`: the address of a mailed code. */
 export type Flow = { id: string; kind: 'mail' | 'passkey-new' | 'passkey' | 'google'; subject: string; data: string; created: number; expires: number };
 
 export interface AccountStore extends PlayerStore {
-    /** the player behind a session and when it signed in (unix s) */
-    session(hash: string): Promise<{ player: PlayerRow; since: number } | null>;
-    addSession(playerId: string, hash: string, now: number): Promise<void>;
+    /** the player behind a session, when it signed in (unix s) and how ('': a guest's) */
+    session(hash: string): Promise<{ player: PlayerRow; since: number; via: Via } | null>;
+    addSession(playerId: string, hash: string, now: number, via: Via): Promise<void>;
     dropSession(hash: string): Promise<void>;
     player(id: string): Promise<PlayerRow | null>;
     /** the guest becomes an account with its first credential, both or neither */
@@ -61,6 +63,8 @@ export interface AccountStore extends PlayerStore {
 export type SignInConfig = {
     /** JOIN_KEY: signs the join tokens and the mailed codes' hashes */
     key: string;
+    /** where a banned player can ask about it */
+    contact?: string;
     /** mails a code; left out: no sign-in by mail */
     sendCode?: (to: string, code: string) => Promise<void>;
     google?: GoogleConfig;
@@ -68,7 +72,7 @@ export type SignInConfig = {
     allow?: (ip: string) => Promise<boolean>;
 };
 
-type Me = { player: PlayerRow; since: number };
+type Me = { player: PlayerRow; since: number; via: Via };
 type Ctx = { req: Request; url: URL; store: AccountStore; cfg: SignInConfig; site: Site; ip: string; sec: number; me: Me | null; hash: string; body: Record<string, unknown> };
 type Refusal = AccountError & { status: number };
 type Entered = { player: PlayerRow; secret: string; created: boolean };
@@ -83,7 +87,6 @@ const refused = (x: object): x is Refusal => 'error' in x;
 const REAUTH = no(403, 'Bekräfta först att det är du.', 'reauth');
 const TAKEN = no(409, 'Det hör redan till ett annat konto. Logga ut först om du vill byta konto.', 'taken');
 const NO_ACCOUNT = no(404, 'Det finns inget konto där. Skriv ett namn och gå in, så kan du skapa ett i menyn.', 'no-account');
-const BANNED = no(403, 'Du är avstängd från spelet just nu.');
 const TOO_MANY = no(429, 'För många försök. Vänta en stund.');
 const AGE = no(400, 'Du behöver ha fyllt 13 år för att ha ett konto.');
 const STALE = no(400, 'Det tog för lång tid. Försök igen.');
@@ -105,15 +108,14 @@ export function newCode(): string {
 }
 
 /** What the store keeps of a code: useless without JOIN_KEY. */
-async function codeHash(key: string, flow: string, code: string): Promise<string> {
-    const enc = new TextEncoder();
-    const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    return base64url(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(`code:${flow}:${code}`))));
-}
+const codeHash = (key: string, flow: string, code: string) => hmacText(key, `code:${flow}:${code}`);
+/** What is kept of a banned account's ways in after it is deleted. */
+const wayIn = (c: Ctx, id: string) => hmacText(c.cfg.key, `way in:${id}`);
 
 const signInOn = (cfg: SignInConfig) => !!(cfg.sendCode || cfg.google);
-const banned = (p: PlayerRow, sec: number) => p.bannedUntil != null && p.bannedUntil > sec;
-const isFresh = (c: Ctx) => !!c.me && c.sec - c.me.since < FRESH_SECONDS;
+/** Signed in just now; staff with their passkey, so that their mailbox is no way to become them. */
+const isFresh = (c: Ctx) => !!c.me && c.sec - c.me.since < FRESH_SECONDS && (!c.me.player.role || c.me.via === 'passkey');
+const banned = (c: Ctx, p: PlayerRow): Refusal | null => isBanned(p, c.sec) ? no(403, bannedText(p, c.cfg.contact)) : null;
 const allowed = async (c: Ctx) => !c.cfg.allow || c.cfg.allow(c.ip);
 const secure = (url: URL) => (url.protocol === 'https:' ? '; Secure' : '');
 const noCookie = (url: URL) => `${SESSION_COOKIE}=; HttpOnly${secure(url)}; SameSite=Lax; Path=/; Max-Age=0`;
@@ -136,9 +138,9 @@ async function takeFlow(c: Ctx, kind: Flow['kind'], id: unknown): Promise<Flow |
 
 /** A new session for `p` in this browser. The old cookie stops working, so nobody who knew it from
  *  before the sign-in gets in with it. */
-async function signInAs(c: Ctx, p: PlayerRow, created: boolean): Promise<Entered> {
+async function signInAs(c: Ctx, p: PlayerRow, created: boolean, via: Via): Promise<Entered> {
     const secret = newSecret();
-    await c.store.addSession(p.id, await sha256Hex(secret), c.sec);
+    await c.store.addSession(p.id, await sha256Hex(secret), c.sec, via);
     if (c.me) await c.store.dropSession(c.hash);
     return { player: p, secret, created };
 }
@@ -152,27 +154,31 @@ async function enter(c: Ctx, cred: Credential): Promise<Entered | Refusal> {
         if (me?.kind === 'account' && me.id !== known.playerId) return TAKEN;
         const p = await c.store.player(known.playerId);
         if (!p) return NO_ACCOUNT;
-        if (banned(p, c.sec)) return BANNED;
-        const e = await signInAs(c, p, false);
+        const out = banned(c, p);
+        if (out) return out;
+        const e = await signInAs(c, p, false, cred.type);
         await c.store.useCredential(known.id, known.counter, c.sec);
         // the guest this browser was until now is nobody any more
         if (me?.kind === 'guest') await c.store.removePlayer(me.id);
         return e;
     }
     if (!me) return NO_ACCOUNT;
-    if (banned(me, c.sec)) return BANNED;
+    const out = banned(c, me);
+    if (out) return out;
+    if (await c.store.isBarred(await wayIn(c, cred.id), c.sec)) return no(403, 'Du är avstängd från spelet just nu.');
     if (me.kind === 'account') {
         if (!isFresh(c)) return REAUTH;
         if ((await c.store.credentialsOf(me.id)).length >= MAX_METHODS) return no(400, `Högst ${MAX_METHODS} sätt att logga in.`);
         if (!(await c.store.addCredential({ ...cred, playerId: me.id }))) return TAKEN;
-        return signInAs(c, me, false);
+        // another way in says nothing new about who this is
+        return signInAs(c, me, false, c.me!.via);
     }
     // an account's name is its own: with a number if another account has it
     for (let n = 1; n < 100; n++) {
         const tail = n === 1 ? '' : ` ${n}`;
         const name = [...me.name].slice(0, NAME_MAX - tail.length).join('').trim() + tail;
         const r = await c.store.makeAccount(me.id, name, nameKey(name), { ...cred, playerId: me.id });
-        if (r === 'ok') return signInAs(c, { ...me, kind: 'account', name, nameKey: nameKey(name) }, true);
+        if (r === 'ok') return signInAs(c, { ...me, kind: 'account', name, nameKey: nameKey(name) }, true, cred.type);
         if (r === 'credential taken') return TAKEN;
     }
     return no(409, 'Det namnet är upptaget. Byt namn och försök igen.');
@@ -186,7 +192,7 @@ async function info(c: Ctx): Promise<Response> {
     const methods = p?.kind === 'account' ? await c.store.credentialsOf(p.id) : [];
     const on = signInOn(c.cfg);
     return json({
-        kind: p?.kind ?? 'none', name: p?.name ?? '',
+        kind: p?.kind ?? 'none', name: p?.name ?? '', role: p?.role ?? '',
         methods: methods.map(({ id, type, label, created }) => ({ id, type, label, created })),
         can: { email: !!c.cfg.sendCode, google: !!c.cfg.google, passkey: on },
     } satisfies AccountInfo);
@@ -335,14 +341,18 @@ async function removeMethod(c: Ctx): Promise<Response> {
     const k = all.find((x) => x.id === c.body.id);
     if (!k) return refuse(no(404, 'Finns inte.'));
     if (!all.some((x) => x !== k && x.type !== 'passkey')) return refuse(no(400, 'E-post eller Google måste finnas kvar, så att du alltid kan komma in igen.'));
+    if (c.me.player.role && k.type === 'passkey' && all.filter((x) => x.type === 'passkey').length === 1) return refuse(no(400, 'Den som är moderator eller admin behöver ha en passkey kvar.'));
     await c.store.dropCredential(k.id);
     return json({ ok: true });
 }
 
 async function removeMe(c: Ctx): Promise<Response> {
     if (!c.me) return refuse(NO_ACCOUNT);
-    if (c.me.player.kind === 'account' && !isFresh(c)) return refuse(REAUTH);
-    await c.store.removePlayer(c.me.player.id);
+    const p = c.me.player;
+    if (p.kind === 'account' && !isFresh(c)) return refuse(REAUTH);
+    // a ban isn't got rid of with a new account
+    if (isBanned(p, c.sec)) for (const k of await c.store.credentialsOf(p.id)) await c.store.bar(await wayIn(c, k.id), p.bannedUntil!);
+    await c.store.removePlayer(p.id);
     return json({ ok: true }, 200, { 'set-cookie': noCookie(c.url) });
 }
 
@@ -351,7 +361,7 @@ async function exportMe(c: Ctx): Promise<Response> {
     if (!c.me) return refuse(NO_ACCOUNT);
     const p = c.me.player;
     return json({
-        player: { pid: p.pid, kind: p.kind, name: p.name, look: p.look, bannedUntil: p.bannedUntil },
+        player: { pid: p.pid, kind: p.kind, name: p.name, look: p.look, bannedUntil: p.bannedUntil, bannedWhy: p.bannedWhy, role: p.role },
         signIn: (await c.store.credentialsOf(p.id)).map(({ id, type, label, created, lastUsed, publicKey }) => ({ id, type, label, created, lastUsed, publicKey })),
         sessions: await c.store.sessionsOf(p.id),
     }, 200, { 'content-disposition': 'attachment; filename="elmhood.json"' });
@@ -399,7 +409,7 @@ type MemoryRows = Parameters<typeof memoryPlayerStore>[0] & object & {
 };
 
 /** Accounts in memory (tests; the dev middleware saves `rows` to a file). */
-export function memoryAccountStore(start: MemoryRows = { players: [], sessions: [] }): AccountStore & { rows: Required<MemoryRows> } {
+export function memoryAccountStore(start: MemoryRows = { players: [], sessions: [] }): AccountStore & { rows: MemoryRows & Required<Pick<MemoryRows, 'credentials' | 'flows'>> } {
     const players = memoryPlayerStore(start);
     const rows = Object.assign(start, { credentials: start.credentials ?? [], flows: start.flows ?? [] });
     return {
@@ -407,13 +417,13 @@ export function memoryAccountStore(start: MemoryRows = { players: [], sessions: 
         rows,
         session: async (hash) => {
             const p = await players.bySession(hash), s = rows.sessions.find((x) => x.hash === hash);
-            return p && s ? { player: p, since: s.created ?? 0 } : null;
+            return p && s ? { player: p, since: s.created ?? 0, via: (s.via ?? '') as Via } : null;
         },
-        addSession: async (id, hash, now) => { rows.sessions.push({ hash, id, created: now, lastSeen: now }); },
+        addSession: async (id, hash, now, via) => { rows.sessions.push({ hash, id, created: now, lastSeen: now, via }); },
         dropSession: async (hash) => { rows.sessions = rows.sessions.filter((s) => s.hash !== hash); },
         player: async (id) => {
             const p = rows.players.find((x) => x.id === id);
-            return p ? { id: p.id, pid: p.pid, kind: p.kind, name: p.name, nameKey: p.nameKey, look: p.look ?? '', bannedUntil: p.bannedUntil } : null;
+            return p ? memoryPlayer(p) : null;
         },
         makeAccount: async (id, name, key, c) => {
             if (rows.players.some((x) => x.kind === 'account' && x.nameKey === key && x.id !== id)) return 'name taken';
