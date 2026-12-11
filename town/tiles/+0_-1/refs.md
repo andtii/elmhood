@@ -13,7 +13,9 @@
 - White bay lines along the island kerbs and bay B.
 - A departure display at the north end of the shelter island: the next six buses from Älmhult
   station, live delays when the server has a Trafiklab key, otherwise the timetable.
-- Blue/yellow warning stripes on the bridge deck edges over Knutsgatan.
+- The bridge (hallandsbron.ts): the blue and yellow guard over Knutsgatan, the fenced store by the
+  abutment, concrete blocks, the railings on up the ramp, speed signs, and the first of the screens over
+  the railway (../-1_-1/screens.ts).
 
 ## Pipeline (core lane, PR #118)
 - Ground level with platform 1 (no step), the terminal apron and islands, the bridge clearance
@@ -37,12 +39,12 @@
 - Norra Esplanaden: the trees in their pits, black bowls of flowers, armchairs and benches, bins,
   bike hoops, beds and bollards at the crossing, the brown fence along no. 1's garden. The pieces
   are town-kit's (yard.ts), the same as in tile +1_+0 farther north.
-- The blue signs to Tingsryd and to Traryd, the sign gantry over Hallandsvägen.
+- The blue signs to Tingsryd and to Traryd, the sign gantry over Hallandsvägen's lanes to the roundabout.
 - Yards: sandboxes, swings, washing lines, carpet racks, picnic tables; café and garden furniture
   is out from May to September.
 
 ## Guessed / gaps
-- Where exactly each bench, bowl and tree stands; what the gantry's boards say; every yard.
+- Where exactly each bench, bowl and tree stands; every yard.
 - The lamp posts' banners are left out.
 
 # The roundabout (roundabout.ts, flags.ts)

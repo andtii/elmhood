@@ -1,14 +1,12 @@
-// Älmhult bus terminal (south of the station) and the Hallandsvägen bridge over Knutsgatan: street
-// furniture as plain geometry at world coordinates. Placed from OSM (bus platforms E/C, F/D and B,
+// Älmhult bus terminal (south of the station): street furniture as plain geometry at world coordinates. Placed from OSM (bus platforms E/C, F/D and B,
 // the stop positions A-H, the shelter roof) and the look from Street View (see refs.md):
 //   - tall slim dark-grey lamp posts with one small head, on the islands and along the east strip,
 //   - a bench and a bin on each island (OSM: bench=yes, bin=yes on every bus platform),
 //   - the glass bus shelter with a curved roof on the east strip at bay B, the busiest bay,
 //   - an outlined bay beside the kerb where each bus stands, "BUSS" at its entry (texture in
-//     tile.tsx), zebra crossings from the shelter island over the lanes,
-//   - the blue-and-yellow warning stripes on the bridge beams over Knutsgatan.
+//     tile.tsx), zebra crossings from the shelter island over the lanes.
 import { Color } from 'three';
-import { MeshBuilder, type GenTile, type V3, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, type V3, type XZ } from '@elmhood/town-kit';
 import { orientedBox } from '../+0_+0/furniture.ts';
 
 type H = (x: number, z: number) => number;
@@ -16,7 +14,6 @@ type H = (x: number, z: number) => number;
 const POST = new Color('#3b3e42'), HEAD = new Color('#2f3135'), LENS = new Color('#f4f1e2');
 const WOOD = new Color('#7a5a3c'), STEEL = new Color('#55595e'), BIN = new Color('#2d4a3a');
 const FRAME = new Color('#4a4e53'), ROOF = new Color('#d9dcdc'), PAINT = new Color('#efeee8');
-const BLUE = new Color('#1d4f9c'), YELLOW = new Color('#f0b512');
 
 /** Island rings (the same as the pipeline's area-fixes.ts: from the OSM bus platforms). */
 export const ISLAND_EC: XZ[] = [[48.5, 11.8], [53, 12.1], [49.1, 24.2], [45.1, 23.4]];
@@ -41,7 +38,7 @@ const mid = (a: XZ, b: XZ): XZ => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const along = (a: XZ, b: XZ): XZ => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 const lerp = (a: XZ, b: XZ, t: number): XZ => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
-export function buildTerminal(heightAt: H, tile: GenTile) {
+export function buildTerminal(heightAt: H) {
     const m = new MeshBuilder(), glass = new MeshBuilder();
 
     // --- islands: bench + bin in the middle, a lamp at each end
@@ -94,9 +91,6 @@ export function buildTerminal(heightAt: H, tile: GenTile) {
         for (const s of [-0.7, 0.7]) orientedBox(m, BOARD.x + ax * s, BOARD.z + az * s, ax, az, 0.05, 0.05, y, y + BOARD.up, POST);
         orientedBox(m, BOARD.x, BOARD.z, ax, az, BOARD.w / 2 + 0.08, 0.08, y + BOARD.up - 0.08, y + BOARD.up + BOARD.h + 0.08, HEAD);
     }
-
-    // --- blue/yellow warning stripes on the bridge beams over Knutsgatan (both faces of both decks)
-    bridgeStripes(m, tile);
 
     return { solid: m.geometry(), glass: glass.geometry(), texts };
 }
@@ -169,33 +163,5 @@ function zebra(m: MeshBuilder, heightAt: H, a: XZ, b: XZ) {
         const p = lerp(a, b, t / L), q = lerp(a, b, (t + 0.5) / L);
         const c = (x: number, z: number): V3 => [x, heightAt(x, z) + 0.13, z];
         m.quad(c(p[0] - n[0], p[1] - n[1]), c(p[0] + n[0], p[1] + n[1]), c(q[0] + n[0], q[1] + n[1]), c(q[0] - n[0], q[1] - n[1]), PAINT, [0, 1, 0]);
-    }
-}
-
-/** Warning stripes (blue / yellow, 0.6 m) on the outer beam faces of both Hallandsvägen decks where
- *  Knutsgatan passes under (x ~ 46-60). Deck heights from the tile's graded road pieces. */
-function bridgeStripes(m: MeshBuilder, tile: GenTile) {
-    type Graded = GenTile['roads'][0] & { h?: number[] };
-    for (const r of tile.roads as Graded[]) {
-        if (!r.h || !r.bridge || r.name !== 'Hallandsvägen' || r.kind !== 'secondary') continue;
-        const pts = r.pts;
-        for (let i = 0; i + 1 < pts.length; i++) {
-            const a = pts[i], b = pts[i + 1];
-            const x0 = Math.max(46, Math.min(a[0], b[0])), x1 = Math.min(60, Math.max(a[0], b[0]));
-            if (x1 <= x0) continue;
-            const d = along(a, b), n: XZ = [-d[1], d[0]];
-            const off = r.width / 2 + 0.35 + 0.02;
-            for (const side of [-1, 1]) {
-            const at = (x: number) => (x - a[0]) / (b[0] - a[0] || 1e-9);
-            let k = 0;
-            for (let x = x0; x < x1; x += 0.6, k++) {
-                const t0 = at(x), t1 = at(Math.min(x + 0.6, x1));
-                const p = lerp(a, b, t0), q = lerp(a, b, t1);
-                const h0 = r.h[i] + (r.h[i + 1] - r.h[i]) * t0, h1 = r.h[i] + (r.h[i + 1] - r.h[i]) * t1;
-                const P = (p2: XZ, hh: number, yy: number): V3 => [p2[0] + n[0] * side * off, hh + yy, p2[1] + n[1] * side * off];
-                m.quad(P(p, h0, -0.88), P(q, h1, -0.88), P(q, h1, -0.05), P(p, h0, -0.05), k % 2 ? YELLOW : BLUE, [n[0] * side, 0, n[1] * side]);
-            }
-            }
-        }
     }
 }
