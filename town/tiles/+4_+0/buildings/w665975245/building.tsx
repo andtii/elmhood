@@ -1,15 +1,20 @@
-// Haganässkolan's sports hall (OSM w665975245): a taller white block with a band of high windows.
-// See refs.md. The generated massing stays as the physics collider.
-import { component } from 'sigx';
-import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { buildShop } from '../../shop.ts';
+// The hall in Haganässkolan's inner yard (OSM w665975245): a block between the wings, not to be seen
+// from any street. Walls like the school's own, so it stands on the ground. See refs.md.
+import { MeshBuilder, frameBox, type GenBuilding } from '@elmhood/town-kit';
+import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
+import { EDGE, edgeWall, flatTop, outline, schoolFrame, schoolWall } from '../../school.ts';
 
-export default component<BuildingDetailProps>((ctx) => {
-    const shop = buildShop(ctx.props.gen, ctx.props.heightAt, {
-        name: 'Haganässkolan, sports hall', H: 7.5, wall: '#e9e7e1', roof: '#55595c',
-        bands: [{ y0: 7.2, y1: 7.6, col: '#5b5f62', out: 0.12 }],
-        glass: [{ face: [1, 0], y0: 5.4, y1: 6.8, from: 2, to: 2, mullion: 2.4 }, { face: [-1, 0], y0: 5.4, y1: 6.8, from: 2, to: 2, mullion: 2.4 }],
-    });
-    ctx.onUnmounted(() => shop.dispose());
-    return () => <primitive object={shop.group} />;
+const ROOF_Y = 10.6;
+const span = (ring: [number, number][]) => { const us = ring.map((p) => p[0]), vs = ring.map((p) => p[1]); return [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)] as const; };
+
+export const collider = (gen: GenBuilding) => {
+    const m = new MeshBuilder(), f = schoolFrame();
+    frameBox(m, f, ...span(outline(gen, f)), -2, ROOF_Y, EDGE);
+    return m.trimesh();
+};
+
+export default detail('haganasskolan-hall', (s) => {
+    const f = schoolFrame(), ring = outline(s.g, f);
+    for (let i = 0; i < ring.length; i++) { const w = edgeWall(s.m, f, ring, i); schoolWall(w, 6, ROOF_Y); w.done(); }
+    flatTop(s.m, f, ...span(ring), ROOF_Y);
 });

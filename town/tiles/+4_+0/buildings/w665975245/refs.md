@@ -1,20 +1,13 @@
-# Haganässkolan, sports hall (OSM w665975245)
+# The hall in Haganässkolan's inner yard (OSM w665975245)
 
 ## Sources
 
-- OSM footprint `w665975245`.
-- OSM only; Haganässkolan seen in Street View from Källargatan. Viewed in May 2026 imagery, or June 2024 where that was the newest. Looked at only, through the browser: nothing was downloaded, traced or committed (AGENTS.md §5).
+- OSM: the footprint. It can't be seen from any street, so there is no picture of it.
 
 ## Modelled
 
-A taller white block with high window bands on the east and west sides.
-
-Built with `../../shop.ts` (`buildShop`). The floor is the median ground just outside the walls.
+A block with the same walls as the school, standing on the ground, with its own collider.
 
 ## Guessed
 
-That it is the sports hall, its height and its windows.
-
-## Known gaps
-
-Not checked against a picture of this building.
+Everything but its plan. (The blue sports hall people know is part of w260626004.)
