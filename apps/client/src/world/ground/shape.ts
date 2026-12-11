@@ -38,20 +38,31 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
     return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts };
 }
 
-/** Drops terrain collider triangles that overlap a trench / underpass corridor. */
-export function cutTerrainCollider(pos: Float32Array, idx: number[], cuts: Cut[]): number[] {
-    if (!cuts.length) return idx;
-    const out: number[] = [];
-    const near = (x: number, z: number) => cuts.some((c) => {
-        const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], l2 = dx * dx + dz * dz || 1;
-        const s = Math.max(0, Math.min(1, ((x - c.a[0]) * dx + (z - c.a[1]) * dz) / l2));
-        return Math.hypot(x - c.a[0] - s * dx, z - c.a[1] - s * dz) < c.hw + 1.8;
-    });
-    for (let k = 0; k < idx.length; k += 3) {
-        const [a, b, c] = [idx[k], idx[k + 1], idx[k + 2]];
-        const ax = pos[a * 3], az = pos[a * 3 + 2], bx = pos[b * 3], bz = pos[b * 3 + 2], cx = pos[c * 3], cz = pos[c * 3 + 2];
-        const pts = [[ax, az], [bx, bz], [cx, cz], [(ax + bx + cx) / 3, (az + bz + cz) / 3], [(ax + bx) / 2, (az + bz) / 2], [(bx + cx) / 2, (bz + cz) / 2], [(ax + cx) / 2, (az + cz) / 2]];
-        if (!pts.some(([x, z]) => near(x, z))) out.push(a, b, c);
-    }
-    return out;
+/** The terrain's collider with the trenches and passages (`cuts`) cut out of it: its triangles (metres
+ *  wide) are split along a cut until each piece is clear of it or inside it, so the ground beside a
+ *  passage, and before its mouth, stays solid. */
+export function cutTerrainCollider(pos: Float32Array, idx: number[], cuts: Cut[]): Trimesh {
+    const vertices = Array.from(pos), indices: number[] = [];
+    const dist = (x: number, z: number) => {
+        let d = Infinity;
+        for (const c of cuts) {
+            const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], l2 = dx * dx + dz * dz || 1;
+            const s = Math.max(0, Math.min(1, ((x - c.a[0]) * dx + (z - c.a[1]) * dz) / l2));
+            d = Math.min(d, Math.hypot(x - c.a[0] - s * dx, z - c.a[1] - s * dz) - c.hw + WALL);
+        }
+        return d;
+    };
+    const mid = (a: number, b: number) => vertices.push((vertices[a * 3] + vertices[b * 3]) / 2, (vertices[a * 3 + 1] + vertices[b * 3 + 1]) / 2, (vertices[a * 3 + 2] + vertices[b * 3 + 2]) / 2) / 3 - 1;
+    const put = (a: number, b: number, c: number) => {
+        const x = (vertices[a * 3] + vertices[b * 3] + vertices[c * 3]) / 3, z = (vertices[a * 3 + 2] + vertices[b * 3 + 2] + vertices[c * 3 + 2]) / 3;
+        const r = Math.max(...[a, b, c].map((v) => Math.hypot(vertices[v * 3] - x, vertices[v * 3 + 2] - z))), d = dist(x, z);
+        if (d >= r || (r < 0.4 && d > 0)) { indices.push(a, b, c); return; }
+        if (d <= -r || r < 0.4) return;
+        const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+        put(a, ab, ca); put(ab, b, bc); put(ca, bc, c); put(ab, bc, ca);
+    };
+    if (!cuts.length) return { vertices: pos.slice(), indices: Uint32Array.from(idx) };
+    for (let k = 0; k < idx.length; k += 3) put(idx[k], idx[k + 1], idx[k + 2]);
+    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices) };
 }
+const WALL = 0.2;   // the ground's collider reaches this far into a trench's wall

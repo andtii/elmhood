@@ -15,7 +15,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
 import { hud, me, savePosition, travel } from '../state.ts';
-import { heightAt } from '../world/terrain.ts';
+import { heightAt, standAt } from '../world/terrain.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
@@ -142,7 +142,7 @@ export const Player = component((ctx) => {
     };
 
     const spawn = () => {
-        const h = heightAt(me.position.x, me.position.z);
+        const h = standAt(me.position.x, me.position.z);
         if (h == null) return false;
         body = new PlayerBody(R, world);
         body.onTouch = (col, v) => { touchProp(col.handle, v, clock.t / 1000); };
@@ -167,7 +167,7 @@ export const Player = component((ctx) => {
                 if (s) { t.x = s.x; t.z = s.z; if ('yaw' in s) t.yaw = s.yaw as number; }
                 t.land = undefined;
             }
-            const h = heightAt(t.x, t.z);
+            const h = standAt(t.x, t.z);
             if (h == null) return;
             b.place(t.x, h + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
