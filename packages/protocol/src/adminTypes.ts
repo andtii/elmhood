@@ -16,6 +16,8 @@ export const WHY = { min: 3, max: 200 } as const;
 /** A player as staff see them: never an email address. */
 export type AdminPlayer = {
     pid: string; kind: PlayerKind; name: string; role: Role;
+    /** the game's owner: nobody acts on them */
+    owner: boolean;
     /** unix s, null: not banned (or no longer) */
     bannedUntil: number | null;
     bannedWhy: string;
@@ -47,9 +49,9 @@ export type AdminDone = { ok: true; dropped: boolean };
 /** `sign-in`: staff sign in with their passkey first; `reauth`: once more, for this. */
 export type AdminError = { error: string; code?: 'sign-in' | 'reauth' };
 
-/** Whether `me` may act on `them` at all: never on oneself or an admin, and only an admin on a moderator. */
-export function mayAct(me: { pid: string; role: Role }, them: { pid: string; role: Role }): boolean {
-    if (me.pid === them.pid || them.role === 'admin') return false;
+/** Whether `me` may act on `them` at all: never on oneself or the owner, and only an admin on staff. */
+export function mayAct(me: { pid: string; role: Role }, them: { pid: string; role: Role; owner?: boolean }): boolean {
+    if (me.pid === them.pid || them.owner) return false;
     return me.role === 'admin' || (me.role === 'moderator' && them.role === '');
 }
 

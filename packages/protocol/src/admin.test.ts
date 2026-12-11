@@ -63,10 +63,10 @@ async function town() {
 const errorOf = async (r: Response) => (await r.json()) as AdminError;
 
 test('who may act on whom', () => {
-    const p = (pid: string, role: Role) => ({ pid, role });
-    const [boss, boss2, mod, mod2, bo] = [p('a', 'admin'), p('b', 'admin'), p('m', 'moderator'), p('n', 'moderator'), p('x', '')] as const;
-    assert.deepEqual([mayAct(boss!, bo!), mayAct(boss!, mod!), mayAct(mod!, bo!)], [true, true, true]);
-    for (const [me, them] of [[boss, boss], [boss, boss2], [mod, mod], [mod, mod2], [mod, boss], [bo, mod], [bo, p('y', '')]] as const) assert.equal(mayAct(me!, them!), false, `${me!.pid} on ${them!.pid}`);
+    const p = (pid: string, role: Role, owner = false) => ({ pid, role, owner });
+    const [boss, boss2, mod, mod2, bo, own] = [p('a', 'admin'), p('b', 'admin'), p('m', 'moderator'), p('n', 'moderator'), p('x', ''), p('o', 'admin', true)] as const;
+    assert.deepEqual([mayAct(boss!, bo!), mayAct(boss!, mod!), mayAct(mod!, bo!), mayAct(boss!, boss2!), mayAct(own!, boss!)], [true, true, true, true, true]);
+    for (const [me, them] of [[boss, boss], [boss, own], [own, own], [mod, mod], [mod, mod2], [mod, boss], [mod, own], [bo, mod], [bo, p('y', '')]] as const) assert.equal(mayAct(me!, them!), false, `${me!.pid} on ${them!.pid}`);
     const ban = { bannedUntil: 100, bannedBy: 'm' };
     assert.deepEqual([mayChangeBan(mod!, ban, 50), mayChangeBan(mod2!, ban, 50), mayChangeBan(mod2!, ban, 100), mayChangeBan(boss!, ban, 50)], [true, false, true, true]);
 });
@@ -205,15 +205,21 @@ test('a moderator bans for a week at most; for good is an admin who has just sho
     assert.equal((await mod.post('/unban', { pid: t.pid('Bo') })).status, 200);
 });
 
-test('nobody acts on themselves or an admin, and a moderator on no staff', async () => {
+test('nobody acts on themselves or the owner, and a moderator on no staff', async () => {
     const t = await town(), mod = await t.player('Mo', 'account', 'moderator'), boss = await t.player('Boss', 'account', 'admin');
+    const own = await t.player('Owen', 'account', 'admin');
+    t.row('Owen').owner = true;
     await t.player('Mia', 'account', 'moderator');
     await t.player('Boss2', 'account', 'admin');
-    for (const [who, them] of [[mod, 'Mo'], [mod, 'Mia'], [mod, 'Boss'], [boss, 'Boss'], [boss, 'Boss2']] as const)
-        for (const [path, more] of [['/ban', { minutes: 10, why: 'därför' }], ['/unban', {}], ['/rename', {}], ['/role', { role: '' }]] as const)
+    for (const [who, them] of [[mod, 'Mo'], [mod, 'Mia'], [mod, 'Boss'], [mod, 'Owen'], [boss, 'Boss'], [boss, 'Owen'], [own, 'Owen']] as const)
+        for (const [path, more] of [['/ban', { minutes: 10, why: 'därför' }], ['/unban', {}], ['/rename', {}], ['/role', { role: '' }], ['/role', { role: 'moderator' }]] as const)
             assert.equal((await who.post(path, { pid: t.pid(them), ...more })).status, 403, `${path} ${them}`);
     assert.deepEqual(t.log(), []);
+    assert.deepEqual([t.row('Owen').role, t.row('Owen').bannedUntil, t.row('Owen').name], ['admin', null, 'Owen']);
     assert.equal((await boss.post('/ban', { pid: t.pid('Mia'), minutes: 10, why: 'därför' })).status, 200);
+    // the owner can be seen as one, and acts on any other admin
+    assert.equal((await boss.view()).staff!.find((p) => p.name === 'Owen')!.owner, true);
+    assert.equal((await own.post('/role', { pid: t.pid('Boss2'), role: '' })).status, 200);
 });
 
 test('a name taken away: another at once, and never the old one again', async () => {
@@ -233,7 +239,7 @@ test('a name taken away: another at once, and never the old one again', async ()
     assert.equal((await bo.join('Bo')).status, 200);
 });
 
-test('roles: an admin who has just shown it is them, to an account with a passkey', async () => {
+test('roles, admin too: an admin who has just shown it is them, to an account with a passkey', async () => {
     const t = await town(), boss = await t.player('Boss', 'account', 'admin'), mod = await t.player('Mo', 'account', 'moderator');
     const bo = await t.player('Bo', 'account');
     await t.player('Mailis', 'account', '', 'email');
@@ -242,7 +248,10 @@ test('roles: an admin who has just shown it is them, to an account with a passke
     assert.equal((await give(mod, 'Bo', 'moderator')).status, 403);
     assert.equal((await give(boss, 'Gus', 'moderator')).status, 400);
     assert.equal((await give(boss, 'Mailis', 'moderator')).status, 400);
-    for (const role of ['admin', 'owner', undefined]) assert.equal((await give(boss, 'Bo', role as string)).status, 403);
+    for (const role of ['owner', 'Admin', undefined]) assert.equal((await give(boss, 'Bo', role as string)).status, 403);
+    // a moderator makes no admins, nor themselves one
+    assert.equal((await give(mod, 'Bo', 'admin')).status, 403);
+    assert.equal((await give(mod, 'Mo', 'admin')).status, 403);
     assert.equal((await bo.get()).status, 403);
     assert.equal((await give(boss, 'Bo', 'moderator')).status, 200);
     assert.equal((await bo.get()).status, 200);
@@ -251,7 +260,19 @@ test('roles: an admin who has just shown it is them, to an account with a passke
     t.now -= FRESH_SECONDS;
     assert.equal((await give(boss, 'Bo', '')).status, 200);
     assert.equal((await bo.get()).status, 403);
-    assert.deepEqual(t.log().map((l) => [l.act, l.name, l.detail]), [['role', 'Bo', 'moderator'], ['role', 'Bo', 'ingen']]);
+    // an admin makes admins, and takes it back
+    assert.equal((await give(boss, 'Mailis', 'admin')).status, 400);
+    assert.equal((await give(boss, 'Bo', 'admin')).status, 200);
+    assert.equal((await bo.view()).me.role, 'admin');
+    t.now += FRESH_SECONDS;
+    assert.equal((await errorOf(await give(boss, 'Bo', 'moderator'))).code, 'reauth');
+    t.now -= FRESH_SECONDS;
+    assert.equal((await give(boss, 'Bo', 'moderator')).status, 200);
+    assert.equal((await give(boss, 'Mo', 'admin')).status, 200);
+    assert.equal((await give(mod, 'Boss', '')).status, 200);
+    assert.deepEqual(t.log().map((l) => [l.act, l.byName, l.name, l.detail]), [
+        ['role', 'Boss', 'Bo', 'moderator'], ['role', 'Boss', 'Bo', 'ingen'], ['role', 'Boss', 'Bo', 'admin'], ['role', 'Boss', 'Bo', 'moderator'], ['role', 'Boss', 'Mo', 'admin'], ['role', 'Mo', 'Boss', 'ingen'],
+    ]);
 });
 
 test('staff\'s ways in are changed only with the passkey', async () => {

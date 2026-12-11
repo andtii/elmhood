@@ -84,6 +84,7 @@ const ADDED: [table: string, column: string, type: string][] = [
     ['players', 'banned_why', `TEXT NOT NULL DEFAULT ''`],
     ['players', 'banned_by', `TEXT NOT NULL DEFAULT ''`],
     ['players', 'name_refused', `TEXT NOT NULL DEFAULT ''`],
+    ['players', 'owner', `INTEGER NOT NULL DEFAULT 0`],
     ['sessions', 'via', `TEXT NOT NULL DEFAULT ''`],
 ];
 
@@ -112,11 +113,11 @@ export function ensureSchema(db: D1Database): Promise<void> {
     return ready;
 }
 
-const PLAYER = ['id', 'pid', 'kind', 'name', 'name_key', 'look', 'banned_until', 'banned_why', 'banned_by', 'role', 'name_refused'].map((c) => `p.${c}`).join(', ');
-type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; look: string; banned_until: number | null; banned_why: string; banned_by: string; role: Role; name_refused: string };
+const PLAYER = ['id', 'pid', 'kind', 'name', 'name_key', 'look', 'banned_until', 'banned_why', 'banned_by', 'role', 'name_refused', 'owner'].map((c) => `p.${c}`).join(', ');
+type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; look: string; banned_until: number | null; banned_why: string; banned_by: string; role: Role; name_refused: string; owner: number };
 const toPlayer = (r: Row): PlayerRow => ({
     id: r.id, pid: r.pid, kind: r.kind, name: r.name, nameKey: r.name_key, look: r.look ?? '', bannedUntil: r.banned_until,
-    bannedWhy: r.banned_why, bannedBy: r.banned_by, role: r.role, nameRefused: r.name_refused,
+    bannedWhy: r.banned_why, bannedBy: r.banned_by, role: r.role, nameRefused: r.name_refused, owner: !!r.owner,
 });
 
 export function d1PlayerStore(db: D1Database): PlayerStore {
