@@ -39,7 +39,11 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
    Without the database or the key, accounts are off and players join with the name they type.
    Optional: `bash set-name-blocklist.sh` uploads the private list of words names and
    chat lines may not contain (without it nothing is filtered; a new list restarts the game server).
-6. **Voice relay** (calls between players who can't reach each other directly): make a key in the
+6. **Signing in** (accounts, `docs/design/sign-in.md`): `bash set-up-sign-in.sh` turns on Email Sending for
+   elmhood.com and asks who is responsible for the players' data, for the privacy page
+   (elmhood.com/integritet). Without it there is no signing in, only guests. Optional, sign-in with
+   Google: `bash set-google-key.sh`.
+7. **Voice relay** (calls between players who can't reach each other directly): make a key in the
    dashboard (Realtime > TURN > Create), put `TURN_KEY_ID=` and `TURN_KEY_API_TOKEN=` in
    `server/.env`, `bash set-turn-key.sh`. Without it such calls don't connect.
 7. **Photo jobs** (builders' photos of the real town, AGENTS.md section 34): `bash set-up-photos.sh`

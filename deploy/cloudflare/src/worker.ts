@@ -21,6 +21,11 @@
 //     It signs join tokens with JOIN_KEY; the game server checks them with the same key, which the
 //     Durable Object hands to the container. Without the DB binding or the key, accounts are off:
 //     /api/join says so (503) and the game runs as before, names taken from `hello`.
+//   - /api/account/* (signing in: a mailed code, a passkey or Google) too, from the same database
+//     (packages/protocol/src/signin.ts). Off until set-up-sign-in.sh has been run.
+//   - /integritet is the privacy page (packages/protocol/src/privacy.ts), 404 until then.
+//   - / goes through the Worker only to send www.elmhood.com to elmhood.com: one address, or a
+//     player would be two (cookies and passkeys belong to an address).
 //   - /api/turn (the ICE servers for voice calls) too: with the secrets TURN_KEY_ID and
 //     TURN_KEY_API_TOKEN it gets a player credentials for Cloudflare's TURN relay.
 //   - /api/photos/* (photo jobs: builders' photos of the real town, AGENTS.md section 34) too, from
@@ -29,13 +34,17 @@ import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { sha256Hex } from '../../../packages/protocol/src/jointoken.ts';
+import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
+import { ACCOUNT_PATH } from '../../../packages/protocol/src/signinTypes.ts';
+import { codeMail, MAIL_FROM } from '../../../packages/protocol/src/codeMail.ts';
+import { privacyPage } from '../../../packages/protocol/src/privacy.ts';
 import { handleTurn, TURN_PATH } from '../../../packages/protocol/src/turn.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
 import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
-import { d1PlayerStore, ensureSchema } from './players.ts';
+import { d1AccountStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 
 interface Env {
@@ -64,6 +73,17 @@ interface Env {
     GUEST_LIMIT?: RateLimit;
     JOIN_LIMIT?: RateLimit;
     PROFILE_LIMIT?: RateLimit;
+    /** sign-in attempts per address */
+    SIGNIN_LIMIT?: RateLimit;
+    /** mails the sign-in codes */
+    EMAIL?: SendEmail;
+    /** secrets: who is responsible for the players' data, for the privacy page (set-up-sign-in.sh);
+     *  without both there is no signing in */
+    CONTROLLER_NAME?: string;
+    CONTROLLER_CONTACT?: string;
+    /** secrets: sign-in with Google (set-google-key.sh) */
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
     /** relay credentials per address */
     TURN_LIMIT?: RateLimit;
     /** secrets: the TURN key voice calls are relayed with (set-turn-key.sh) */
@@ -84,6 +104,8 @@ const WORKER_PATHS = new Set(['/notes', '/weather']);
 const eventsHere = (env: Env) => !env.EVENTS_ICS_URL && ['', 'auto', 'almhult'].includes((env.EVENTS_SOURCE ?? '').trim().toLowerCase());
 /** answered by the Worker itself (accounts, D1) */
 const API_ROUTE = '/api/*';
+/** the privacy page, answered by the Worker itself */
+const PRIVACY_ROUTE = '/integritet';
 /** the radio's songs, answered by the Worker itself from R2 */
 const SONGS_ROUTE = '/radio/songs/*';
 /** a song's file name as `pnpm radio add` makes it: `<song id>-<content hash>.<ext>` */
@@ -173,13 +195,31 @@ async function photos(request: Request, env: Env): Promise<Response> {
     }
 }
 
+const controller = (env: Env) => (env.CONTROLLER_NAME && env.CONTROLLER_CONTACT ? { name: env.CONTROLLER_NAME, contact: env.CONTROLLER_CONTACT } : null);
+const google = (env: Env) => (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : undefined);
+
+/** Nobody hands over an address before the privacy page says who gets it. */
+function signInConfig(env: Env): SignInConfig {
+    const key = env.JOIN_KEY!, mail = env.EMAIL;
+    if (!controller(env)) return { key };
+    return { key, google: google(env), sendCode: mail && (async (to, code) => { await mail.send({ to, from: MAIL_FROM, ...codeMail(code) }); }) };
+}
+
+function privacy(env: Env): Response {
+    const by = controller(env);
+    if (!by) return new Response('Finns inte.', { status: 404 });
+    return new Response(privacyPage(by, !!google(env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+}
+
 async function api(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === TURN_PATH) return turn(request, env);
     if (path.startsWith(`${PHOTOS_PATH}/`)) return photos(request, env);
-    if (path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
+    const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
+    if (!account && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
+        if (account) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
         return new Response(JSON.stringify({ off: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
@@ -187,6 +227,7 @@ async function api(request: Request, env: Env): Promise<Response> {
         await ensureSchema(env.DB!);
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
+        if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT) }, ip);
         const cfg: JoinConfig = {
             key: env.JOIN_KEY!,
             blocklist: parseBlocklist(env.NAME_BLOCKLIST),
@@ -335,9 +376,16 @@ export default {
             return Response.redirect(url.toString(), 301);
         }
         if (url.pathname.startsWith(API_ROUTE.slice(0, -1))) return api(request, env);
+        if (url.pathname === PRIVACY_ROUTE) return privacy(env);
         if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env);
         if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
         return env.ASSETS.fetch(request);
+    },
+    /** once a day (wrangler.jsonc `triggers`) */
+    async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+        if (!accountsOn(env)) return;
+        await ensureSchema(env.DB!);
+        await forgetOld(env.DB!, Math.floor(Date.now() / 1000));
     },
 } satisfies ExportedHandler<Env>;

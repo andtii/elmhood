@@ -20,6 +20,7 @@
         "@fontsource/nunito": "^5.3.1",
         "@sigx/three": "^0.1.0",
         "@sigx/three-rapier": "^0.1.0",
+        "@simplewebauthn/browser": "^14.2.0",
         "sigx": "^1.0.0",
         "three": "^0.187.0"
     },

@@ -70,6 +70,8 @@ export function cleanLookCode(code: unknown): string | null {
     return l ? encodeLook(l) : null;
 }
 
+const NAME_HAS_ACCOUNT = 'Det namnet tillhör ett konto. Är det ditt? Logga in. Annars välj ett annat.';
+
 const json = (body: JoinReply | JoinError, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
@@ -117,7 +119,7 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     if (!p) {
         if (!wanted) return json({ error: 'Skriv ett namn.' }, 400);
         if (cfg.allowNewGuest && !(await cfg.allowNewGuest(ip))) return json({ error: 'För många nya spelare härifrån just nu. Försök igen om en minut.' }, 429);
-        if (await store.accountHasName(wanted.key, '')) return json({ error: 'Det namnet tillhör ett konto. Välj ett annat.' }, 409);
+        if (await store.accountHasName(wanted.key, '')) return json({ error: NAME_HAS_ACCOUNT }, 409);
         secret = newSecret();
         hash = await sha256Hex(secret);
         p = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'guest', name: wanted.name, nameKey: wanted.key, look: deviceLook ?? '', bannedUntil: null };
@@ -131,6 +133,8 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
             await store.rename(p.id, wanted.name, wanted.key, sec);
             p = { ...p, name: wanted.name, nameKey: wanted.key };
         }
+        // someone made an account with the name this guest had: it's the account's now
+        if (p.kind === 'guest' && (await store.accountHasName(p.nameKey, p.id))) return json({ error: NAME_HAS_ACCOUNT }, 409);
         // a profile from before looks were kept: this device's figure becomes the profile's
         if (!p.look && deviceLook) {
             await store.setLook(p.id, deviceLook, sec);
@@ -138,16 +142,17 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
         }
         await store.seen(p.id, hash, sec);
     }
-    return reply(req, p, secret!, cfg.key, sec, fresh ? 201 : 200);
+    return joinReply(req, p, secret!, cfg.key, sec, fresh ? 201 : 200);
 }
 
-async function reply(req: Request, p: PlayerRow, secret: string, key: string, sec: number, status: number): Promise<Response> {
+/** A fresh token for `p`, and its session cookie. `extra`: more for the reply (signing in). */
+export async function joinReply(req: Request, p: PlayerRow, secret: string, key: string, sec: number, status: number, extra: object = {}): Promise<Response> {
     const claims: JoinClaims = { v: 1, pid: p.pid, kind: p.kind, name: p.name, look: p.look, exp: sec + TOKEN_SECONDS };
     const token = await signJoinToken(claims, key);
     const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
     // sent every time, so the year counts from the last visit
     const cookie = `${SESSION_COOKIE}=${secret}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${COOKIE_SECONDS}`;
-    return json({ token, pid: p.pid, name: p.name, look: p.look, kind: p.kind, exp: claims.exp }, status, { 'set-cookie': cookie });
+    return json({ token, pid: p.pid, name: p.name, look: p.look, kind: p.kind, exp: claims.exp, ...extra }, status, { 'set-cookie': cookie });
 }
 
 /**
@@ -185,11 +190,11 @@ export async function handleProfile(req: Request, store: PlayerStore, cfg: JoinC
         p = { ...p, look };
     }
     await store.seen(p.id, hash, sec);
-    return reply(req, p, secret!, cfg.key, sec, 200);
+    return joinReply(req, p, secret!, cfg.key, sec, 200);
 }
 
 /** Players and sessions in memory (tests; the dev middleware saves `rows` to a file). */
-export function memoryPlayerStore(rows: { players: (PlayerRow & { created: number; lastSeen: number })[]; sessions: { hash: string; id: string; lastSeen: number }[] } = { players: [], sessions: [] }) {
+export function memoryPlayerStore(rows: { players: (PlayerRow & { created: number; lastSeen: number })[]; sessions: { hash: string; id: string; created?: number; lastSeen: number }[] } = { players: [], sessions: [] }) {
     const store: PlayerStore & { rows: typeof rows } = {
         rows,
         bySession: async (hash) => {
@@ -199,7 +204,7 @@ export function memoryPlayerStore(rows: { players: (PlayerRow & { created: numbe
         },
         create: async (p, hash, now) => {
             rows.players.push({ ...p, created: now, lastSeen: now });
-            rows.sessions.push({ hash, id: p.id, lastSeen: now });
+            rows.sessions.push({ hash, id: p.id, created: now, lastSeen: now });
         },
         rename: async (id, name, nameKey) => {
             const p = rows.players.find((x) => x.id === id);

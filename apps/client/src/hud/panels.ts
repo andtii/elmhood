@@ -1,9 +1,9 @@
 // The HUD's one panel slot (zone D in the design): the train board, the bus board, the games, the
-// chat, the radio, the menu and the help all open in the same place, under the toolbar on a desktop and as a sheet on a
+// chat, the radio, the account, the menu and the help all open in the same place, under the toolbar on a desktop and as a sheet on a
 // touch screen, and opening one closes the one that was open.
 import { signal } from 'sigx';
 
-export type PanelId = '' | 'trains' | 'buses' | 'lekar' | 'chat' | 'radio' | 'menu' | 'help';
+export type PanelId = '' | 'trains' | 'buses' | 'lekar' | 'chat' | 'radio' | 'menu' | 'help' | 'account';
 
 export const panels = signal({ open: '' as PanelId });
 

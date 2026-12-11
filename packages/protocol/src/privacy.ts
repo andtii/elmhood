@@ -1,0 +1,73 @@
+// The privacy page (/integritet): what Elmhood keeps about a player, why and for how long. Answered
+// by the Worker, with who is responsible from its secrets CONTROLLER_NAME and CONTROLLER_CONTACT
+// (set-up-sign-in.sh): without them there is no page, and no signing in either.
+// When the game starts keeping something new, it goes in here in the same pull request.
+
+export type Controller = { name: string; contact: string };
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** `google`: players can sign in with Google. `day`: when this text last changed. */
+export function privacyPage(by: Controller, google: boolean, day = '2026-12-11'): string {
+    const contact = /^[^\s@<>"]+@[^\s@<>"]+$/.test(by.contact) ? `<a href="mailto:${esc(by.contact)}">${esc(by.contact)}</a>` : esc(by.contact);
+    const row = (...cells: string[]) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
+    return `<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integritet · Elmhood</title>
+<style>
+body { margin: 0; background: #F6EFE4; color: #2E3A5C; font: 17px/1.55 system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { margin: 0 0 4px; } h2 { margin: 32px 0 8px; font-size: 20px; } a { color: #8e2b20; }
+.scroll { overflow-x: auto; } table { border-collapse: collapse; font-size: 15px; min-width: 520px; }
+td, th { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid #2E3A5C33; }
+small { opacity: 0.75; }
+</style>
+</head>
+<body><main>
+<p><a href="/">← Till Älmhult</a> · <a href="#english">English</a></p>
+<h1>Integritet</h1>
+<small>Senast ändrad ${esc(day)}</small>
+<p>Elmhood är ett spel där du går omkring i Älmhult tillsammans med andra. Vi sparar så lite om dig som vi kan, visar ingen reklam, spårar dig inte och säljer ingenting.</p>
+<p><b>Ansvarig för dina uppgifter:</b> ${esc(by.name)}, ${contact}.</p>
+
+<h2>Vad vi sparar</h2>
+<div class="scroll"><table>
+<tr><th>Vad</th><th>Varför</th><th>Hur länge</th></tr>
+${row('Ditt namn i spelet, din figur och ett slumpat spelar-id', 'Så att andra ser vem du är', 'Gäst: tills du inte varit här på 90 dagar. Konto: tills du tar bort det')}
+${row('Din e-postadress, om du loggar in med den', 'För att skicka inloggningskoder. Andra spelare ser den aldrig, och vi skickar inget annat', 'Tills du tar bort den eller kontot')}
+${row('Den publika nyckeln för varje passkey', 'För att känna igen din passkey. Fingeravtryck och ansikte lämnar aldrig din enhet', 'Tills du tar bort den eller kontot')}
+${google ? row('Googles id för dig, om du loggar in med Google, och din adress om den är från Google', 'För att känna igen dig och så att du kan komma in även utan Google', 'Tills du tar bort dem eller kontot') : ''}
+${row('När du loggat in på varje enhet och när den senast användes', 'För att hålla dig inloggad', 'Ett år efter att den senast användes, eller tills du loggar ut')}
+${row('Adressen du bett om en kod till, även om det inte blev något konto', 'För att ingen ska kunna fylla någon annans brevlåda', 'Högst två dygn')}
+${row('Lappar du sätter upp på anslagstavlan', 'Så att andra kan läsa dem. De är inte kopplade till ditt konto', 'Tills du tar ner dem')}
+</table></div>
+<p>Grunden är att uppgifterna behövs för att du ska kunna spela och logga in (avtal), och för att skydda spelet mot missbruk (berättigat intresse).</p>
+<p>Säkerhetskopior av databasen finns i 30 dagar. Det du tar bort försvinner därför helt först efter det.</p>
+
+<h2>Vad vi inte sparar</h2>
+<p>Var du går, vad du skriver i chatten och vad du säger. Röstsamtal går direkt mellan spelarna, krypterat, och spelas aldrig in av oss. För det behöver din och den andra spelarens webbläsare känna till varandras IP-adresser, om samtalet inte går via vår relä hos Cloudflare.</p>
+
+<h2>Kakor</h2>
+<p>En kaka, <code>eh_s</code>, håller reda på vem du är.${google ? ' När du loggar in med Google finns en till, <code>eh_g</code>, i högst tio minuter.' : ''} De behövs för att spelet ska fungera, så vi frågar inte om lov. Spelet minns också dina inställningar i webbläsaren.</p>
+
+<h2>Vilka som hjälper oss</h2>
+<p>Cloudflare driver servrarna, databasen (som ligger i EU) och mailen.${google ? ' Google vet om att du loggar in här, om du väljer att logga in med Google.' : ''} Röstsamtal använder Cloudflares och Googles STUN-servrar, som ser din IP-adress. Bolagen är amerikanska och kan behandla uppgifter i USA, enligt EU–USA-ramverket för dataskydd.</p>
+
+<h2>Ålder</h2>
+<p>Du behöver ha fyllt 13 år för att skapa ett konto.</p>
+
+<h2>Dina rättigheter</h2>
+<p>Under <b>Konto</b> i spelets meny kan du ladda ner allt vi har om dig, ta bort sätt att logga in och ta bort hela kontot. Du kan också höra av dig till oss för att få något rättat, eller för att invända. Är du inte nöjd kan du klaga hos <a href="https://www.imy.se/">Integritetsskyddsmyndigheten</a>.</p>
+
+<h2 id="english" lang="en">In English</h2>
+<div lang="en">
+<p>Elmhood keeps as little about you as it can: your name in the game, your figure and a random player id; if you make an account, your email address, the public keys of your passkeys${google ? ', Google’s id for you' : ''} and when you signed in; and the notes you put on the notice board. Guests are deleted after 90 days away, accounts when you delete them, and backups after 30 days. We don’t store where you walk, what you write in the chat or what you say. Voice calls go straight between players, whose browsers then know each other’s IP addresses. There are no ads and no trackers, and only the cookies the game needs.</p>
+<p>The database is in the EU, run by Cloudflare. You have to be 13 to make an account. Download or delete everything under <b>Konto</b> in the game’s menu. Responsible: ${esc(by.name)}, ${contact}. You can complain to the Swedish authority <a href="https://www.imy.se/en/">IMY</a>.</p>
+</div>
+</main></body>
+</html>
+`;
+}

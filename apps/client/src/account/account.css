@@ -1,0 +1,33 @@
+/* Signing in (SignIn.tsx), on the join screen's white card and in the dark account panel
+   (Account.tsx): colours come from where it stands. */
+.sign-in { display: grid; gap: 10px; }
+.sign-in p, .account-panel p { margin: 0; }
+/* 16 px: a smaller field makes iOS zoom in on it */
+.sign-in input:not([type=checkbox]) { width: 100%; height: 44px; padding: 0 14px; border: 1px solid #ccd; border-radius: 12px; background: #fff; color: #2E3A5C; font: 16px Nunito, system-ui, sans-serif; }
+.sign-in input.sign-code { height: 56px; text-align: center; font-size: 28px; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
+.sign-in .sign-age { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.sign-in .sign-age input { width: 20px; height: 20px; margin: 0; padding: 0; accent-color: #C9503A; }
+.sign-in small, .account-panel > small { font-size: 12px; opacity: 0.75; }
+.sign-in a, .account-panel a { color: inherit; }
+.sign-in button, .account-panel .sign-go, .account-panel .sign-link { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; font: 600 16px Nunito, system-ui, sans-serif; cursor: pointer; }
+.sign-in button:disabled, .account-panel button:disabled { opacity: 0.6; cursor: default; }
+.sign-in .sign-go, .account-panel .sign-go { background: #C9503A; color: #fff; }
+.sign-in .sign-other { background: none; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+.sign-in .sign-link, .account-panel .sign-link, .join .sign-link { background: none; color: inherit; text-decoration: underline; font-size: 14px; }
+.sign-error { padding: 6px 10px; border-radius: 8px; background: #C9503A; color: #fff; font-size: 14px; }
+
+.join .sign-in { border-top: 1px solid #2E3A5C22; padding-top: 12px; color: #2E3A5C; }
+
+.account-note { padding: 8px 12px; border-radius: 10px; background: #F2C14E; color: #2E3A5C; font-weight: 600; }
+.account-what { font-size: 14px; opacity: 0.85; }
+.account-offer { display: grid; text-align: left; }
+.account-offer span { font-weight: 400; font-size: 14px; }
+.account-method { cursor: default; }
+.account-method small { display: block; font-weight: 400; opacity: 0.75; overflow-wrap: anywhere; }
+.account-method button { border: 0; border-radius: 10px; min-height: 36px; padding: 0 12px; background: #F6EFE41a; color: inherit; font: 600 13px Nunito, sans-serif; cursor: pointer; }
+.account-panel a.menu-row { text-decoration: none; }
+.account-delete { display: grid; gap: 8px; padding: 10px 6px; border-top: 1px solid #F6EFE41a; font-size: 14px; }
+/* on a phone it keeps to the top, clear of the keyboard */
+@media (max-width: 700px) {
+  .hud .account-panel { top: var(--edge-t); bottom: auto; border-radius: 22px; padding-bottom: 12px; }
+}

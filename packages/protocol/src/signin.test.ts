@@ -1,0 +1,433 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cookieValue, handleJoin, SESSION_COOKIE, type JoinReply } from './accounts.ts';
+import { base64url, fromBase64url, verifyJoinToken, type JoinClaims } from './jointoken.ts';
+import { cleanEmail, CODE_TRIES, FRESH_SECONDS, handleAccount, MAILS, memoryAccountStore, newCode, type SignInConfig } from './signin.ts';
+import type { AccountError, AccountInfo, SignInReply } from './signinTypes.ts';
+
+const KEY = 'test-key-0123456789abcdef0123456789';
+const NOW = 1_800_000_000_000;
+const ORIGIN = 'https://elmhood.com';
+
+/** A town with a mailbox, and browsers that keep their cookies. */
+function town(more: Partial<SignInConfig> = {}) {
+    const store = memoryAccountStore();
+    const mails: { to: string; code: string }[] = [];
+    const cfg: SignInConfig = { key: KEY, sendCode: async (to, code) => { mails.push({ to, code }); }, ...more };
+    const t = {
+        store, mails, cfg, now: NOW,
+        /** an account, not a guest, with this name */
+        account: (name: string) => store.rows.players.find((p) => p.kind === 'account' && p.name === name),
+        browser() {
+            const jar = new Map<string, string>();
+            const keep = (r: Response) => {
+                for (const c of r.headers.getSetCookie()) {
+                    const [pair] = c.split(';'), i = pair!.indexOf('=');
+                    if (/Max-Age=0/.test(c)) jar.delete(pair!.slice(0, i)); else jar.set(pair!.slice(0, i), pair!.slice(i + 1));
+                }
+                return r;
+            };
+            const headers = () => ({ origin: ORIGIN, 'content-type': 'application/json', cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
+            const b = {
+                jar,
+                join: async (name?: string) => keep(await handleJoin(new Request(`${ORIGIN}/api/join`, { method: 'POST', headers: headers(), body: JSON.stringify({ name }) }), store, { key: KEY }, 'ip', t.now)),
+                post: async (path: string, body: object = {}) => keep(await handleAccount(new Request(`${ORIGIN}/api/account${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) }), store, cfg, 'ip', t.now)),
+                get: async (path = '') => keep(await handleAccount(new Request(`${ORIGIN}/api/account${path}`, { headers: headers() }), store, cfg, 'ip', t.now)),
+                info: async () => (await (await b.get()).json()) as AccountInfo,
+                /** the whole way in by mail */
+                mail: async (email: string) => {
+                    const r = await b.post('/email', { email, age13: true });
+                    assert.equal(r.status, 200, await r.clone().text());
+                    const { flow } = (await r.json()) as { flow: string };
+                    return b.post('/code', { flow, code: mails.at(-1)!.code });
+                },
+            };
+            return b;
+        },
+    };
+    return t;
+}
+const errorOf = async (r: Response) => (await r.json()) as AccountError;
+
+test('addresses and codes', () => {
+    assert.equal(cleanEmail('  Asa@Example.SE '), 'asa@example.se');
+    for (const bad of ['', 'asa', 'asa@', '@x.se', 'a@b', 'a b@c.se', 'a@b.se,c@d.se', 'a@b.se\nbcc:x@y.se', '"Å" <a@b.se>', `${'a'.repeat(65)}@b.se`, 7, null]) assert.equal(cleanEmail(bad), null, String(bad));
+    for (let i = 0; i < 200; i++) assert.match(newCode(), /^\d{6}$/);
+});
+
+test('a guest with a mailed code becomes an account: same pid, a new session, its name its own', async () => {
+    const t = town(), a = t.browser();
+    const guest = (await (await a.join('Åsa')).json()) as JoinReply;
+    const before = a.jar.get(SESSION_COOKIE);
+    const r = await a.mail(' Asa@Example.se');
+    assert.equal(r.status, 201);
+    const j = (await r.json()) as SignInReply;
+    assert.equal(j.created, true);
+    assert.equal(j.pid, guest.pid);
+    assert.equal(((await verifyJoinToken(j.token, [KEY], NOW / 1000)) as JoinClaims).kind, 'account');
+    assert.equal(t.mails[0]!.to, 'asa@example.se');
+    // the cookie from before doesn't work any more
+    assert.notEqual(a.jar.get(SESSION_COOKIE), before);
+    assert.equal(t.store.rows.sessions.length, 1);
+    assert.deepEqual((await a.info()).methods.map((m) => [m.type, m.label]), [['email', 'asa@example.se']]);
+    // the store has neither the code nor the cookie
+    assert.ok(!JSON.stringify(t.store.rows).includes(`"${t.mails[0]!.code}"`));
+    assert.ok(!JSON.stringify(t.store.rows).includes(a.jar.get(SESSION_COOKIE)!));
+    // no guest gets the name, not even one who had it before
+    const b = t.browser();
+    assert.equal((await b.join('asa')).status, 409);
+    assert.equal((await (await a.join()).json() as JoinReply).kind, 'account');
+});
+
+test('a guest who has an account\'s name since before is asked for another', async () => {
+    const t = town(), a = t.browser(), b = t.browser();
+    await a.join('Bo');
+    await b.join('Bo');
+    await a.mail('bo@example.se');
+    assert.equal((await b.join()).status, 409);
+    assert.equal((await b.join('Bosse')).status, 200);
+});
+
+test('another device: the same code by mail is the same account, and the guest there is gone', async () => {
+    const t = town(), a = t.browser(), b = t.browser(), c = t.browser();
+    await a.join('Åsa');
+    const first = (await (await a.mail('asa@example.se')).json()) as SignInReply;
+    await b.join('Gäst i farten');
+    const r = await b.mail('asa@example.se');
+    assert.equal(r.status, 200);
+    const again = (await r.json()) as SignInReply;
+    assert.deepEqual([again.pid, again.name, again.created], [first.pid, 'Åsa', false]);
+    assert.equal(t.store.rows.players.length, 1);
+    // straight from the join form, with no guest at all
+    assert.equal(((await (await c.mail('asa@example.se')).json()) as SignInReply).pid, first.pid);
+    // all three are still signed in
+    assert.equal((await a.join()).status, 200);
+    assert.equal((await b.join()).status, 200);
+});
+
+test('a name another account has gets a number', async () => {
+    const t = town(), a = t.browser(), b = t.browser();
+    await a.join('Anna');
+    await b.join('Anna');
+    await a.mail('a@example.se');
+    const r = (await (await b.mail('b@example.se')).json()) as SignInReply;
+    assert.equal(r.name, 'Anna 2');
+    assert.ok(t.account('Anna') && t.account('Anna 2'));
+});
+
+test('no account and no guest: says so', async () => {
+    const t = town();
+    const r = await t.browser().mail('nobody@example.se');
+    assert.equal(r.status, 404);
+    assert.equal((await errorOf(r)).code, 'no-account');
+    assert.equal(t.store.rows.players.length, 0);
+});
+
+test('codes: wrong, too many tries, used, too late, too young', async () => {
+    const t = town(), a = t.browser();
+    await a.join('Åsa');
+    assert.equal((await a.post('/email', { email: 'asa@example.se' })).status, 400);
+    assert.equal(t.mails.length, 0);
+    const ask = async () => ((await (await a.post('/email', { email: 'asa@example.se', age13: true })).json()) as { flow: string }).flow;
+    const wrong = () => String((Number(t.mails.at(-1)!.code) + 1) % 1e6).padStart(6, '0');
+    let flow = await ask();
+    for (let i = 0; i < CODE_TRIES; i++) assert.equal((await a.post('/code', { flow, code: wrong() })).status, 400);
+    // the right one doesn't help after that
+    assert.equal((await a.post('/code', { flow, code: t.mails.at(-1)!.code })).status, 400);
+    flow = await ask();
+    t.now += 601_000;
+    assert.equal((await a.post('/code', { flow, code: t.mails.at(-1)!.code })).status, 400);
+    flow = await ask();
+    // a code from another mail
+    assert.equal((await a.post('/code', { flow, code: t.mails[0]!.code })).status, t.mails[0]!.code === t.mails.at(-1)!.code ? 201 : 400);
+    // typed with a space
+    const code = t.mails.at(-1)!.code;
+    assert.equal((await a.post('/code', { flow, code: `${code.slice(0, 3)} ${code.slice(3)}` })).status, 201);
+    assert.equal((await a.post('/code', { flow, code })).status, 400);
+    for (const bad of [{}, { flow: 7, code: 7 }, { flow: 'x', code: '123456' }]) assert.equal((await a.post('/code', bad)).status, 400);
+});
+
+test('mails are limited per address, per day and per caller', async () => {
+    const t = town(), a = t.browser();
+    const ask = (email: string) => a.post('/email', { email, age13: true });
+    for (let i = 0; i < MAILS.hour; i++) assert.equal((await ask('asa@example.se')).status, 200);
+    assert.equal((await ask('ASA@example.se')).status, 429);
+    assert.equal((await ask('bo@example.se')).status, 200);
+    t.now += 3_700_000;
+    assert.equal((await ask('asa@example.se')).status, 200);
+    for (let i = t.mails.length; i < MAILS.allDay; i++) assert.equal((await ask(`n${i}@example.se`)).status, 200);
+    assert.equal((await ask('one.more@example.se')).status, 503);
+    const busy = town({ allow: async () => false });
+    assert.equal((await busy.browser().post('/email', { email: 'asa@example.se', age13: true })).status, 429);
+    const broken = town({ sendCode: async () => { throw new Error('no'); } });
+    assert.equal((await broken.browser().post('/email', { email: 'asa@example.se', age13: true })).status, 503);
+});
+
+test('one account doesn\'t take another\'s address; its own again confirms who it is', async () => {
+    const t = town(), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    await b.join('Bo');
+    await a.mail('asa@example.se');
+    await b.mail('bo@example.se');
+    const r = await b.mail('asa@example.se');
+    assert.equal(r.status, 409);
+    assert.equal((await errorOf(r)).code, 'taken');
+    assert.equal((await b.info()).name, 'Bo');
+    // later on, changes need a new code to the account's own address
+    t.now += FRESH_SECONDS * 1000;
+    assert.equal((await errorOf(await a.post('/delete'))).code, 'reauth');
+    assert.equal((await errorOf(await a.post('/email', { email: 'asa2@example.se' }))).code, 'reauth');
+    const { flow } = (await (await a.post('/email', { self: true })).json()) as { flow: string };
+    assert.equal(t.mails.at(-1)!.to, 'asa@example.se');
+    assert.equal((await a.post('/code', { flow, code: t.mails.at(-1)!.code })).status, 200);
+    // a second address, then the first one goes
+    assert.equal((await a.mail('asa2@example.se')).status, 200);
+    assert.equal((await a.post('/remove', { id: 'email:bo@example.se' })).status, 404);
+    assert.equal((await a.post('/remove', { id: 'email:asa@example.se' })).status, 200);
+    assert.equal((await a.post('/remove', { id: 'email:asa2@example.se' })).status, 400);
+    assert.equal((await t.browser().mail('asa@example.se')).status, 404);
+});
+
+test('logging out, taking the data out and deleting the account', async () => {
+    const t = town(), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    await a.mail('asa@example.se');
+    const out = await a.get('/export');
+    const text = await out.text();
+    assert.match(out.headers.get('content-disposition')!, /attachment/);
+    assert.ok(text.includes('asa@example.se') && text.includes('Åsa'));
+    assert.equal((await b.get('/export')).status, 404);
+    const cookie = a.jar.get(SESSION_COOKIE)!;
+    await a.post('/logout');
+    assert.equal(a.jar.has(SESSION_COOKIE), false);
+    assert.equal((await a.info()).kind, 'none');
+    a.jar.set(SESSION_COOKIE, cookie);
+    assert.equal((await a.info()).kind, 'none');
+    await b.mail('asa@example.se');
+    assert.equal((await b.post('/delete')).status, 200);
+    assert.deepEqual([t.store.rows.players, t.store.rows.sessions, t.store.rows.credentials], [[], [], []]);
+    // the name is free again
+    assert.equal((await t.browser().join('Åsa')).status, 201);
+});
+
+test('a banned player gets in no other way', async () => {
+    const t = town(), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    await a.mail('asa@example.se');
+    t.account('Åsa')!.bannedUntil = NOW / 1000 + 3600;
+    assert.equal((await b.mail('asa@example.se')).status, 403);
+});
+
+test('only our own pages, only JSON, only what there is', async () => {
+    const t = town();
+    const call = (path: string, init: RequestInit) => handleAccount(new Request(`${ORIGIN}/api/account${path}`, init), t.store, t.cfg, 'ip', NOW);
+    const type = { 'content-type': 'application/json' };
+    assert.equal((await call('/email', { method: 'POST', headers: type, body: '{}' })).status, 403);
+    assert.equal((await call('/logout', { method: 'POST', headers: { ...type, origin: 'https://evil.example' }, body: '{}' })).status, 403);
+    assert.equal((await call('/email', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'text/plain' }, body: '{}' })).status, 415);
+    for (const body of ['[]', 'null', '{', '7']) assert.equal((await call('/email', { method: 'POST', headers: { ...type, origin: ORIGIN }, body })).status, 400, body);
+    assert.equal((await call('/email', { method: 'POST', headers: { ...type, origin: ORIGIN }, body: JSON.stringify({ email: 'x'.repeat(20000) }) })).status, 413);
+    assert.equal((await call('/email', { method: 'PUT', headers: { ...type, origin: ORIGIN }, body: '{}' })).status, 405);
+    for (const path of ['/nope', '/constructor', '/email', '/delete']) assert.equal((await call(path, {})).status, 404, path);
+    // not set up: nothing to sign in with, but the guest's own things work
+    const off = town({ sendCode: undefined });
+    assert.deepEqual((await off.browser().info()).can, { email: false, google: false, passkey: false });
+    assert.equal((await off.browser().post('/email', { email: 'a@b.se', age13: true })).status, 404);
+    assert.equal((await off.browser().post('/passkey/ask')).status, 404);
+    assert.equal((await off.browser().post('/logout')).status, 200);
+});
+
+// --- Google ---
+
+function googleTown(user: { sub?: string; email?: string; email_verified?: boolean; hd?: string; aud?: string; nonce?: string; iss?: string } = {}) {
+    let nonce = '';
+    const asked: URLSearchParams[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+        asked.push(new URLSearchParams(init.body as string));
+        const claims = { iss: 'https://accounts.google.com', aud: 'the-client', sub: 'g1', email: 'Asa@gmail.com', email_verified: true, exp: NOW / 1000 + 3600, nonce, ...user };
+        return Response.json({ id_token: `x.${base64url(new TextEncoder().encode(JSON.stringify(claims)))}.x` });
+    }) as unknown as typeof fetch;
+    const t = town({ google: { clientId: 'the-client', clientSecret: 'shh', fetch: fake } });
+    const google = async (b: ReturnType<typeof t.browser>) => {
+        const r = await b.post('/google', { age13: true });
+        assert.equal(r.status, 200);
+        const url = new URL(((await r.json()) as { url: string }).url);
+        nonce = url.searchParams.get('nonce')!;
+        return url.searchParams;
+    };
+    /** all the way: where the player ends up */
+    const go = async (b: ReturnType<typeof t.browser>) => (await b.get(`/google/callback?code=c&state=${(await google(b)).get('state')}`)).headers.get('location');
+    return { ...t, google, go, asked };
+}
+
+test('Google: a guest becomes an account, with the address as a way in too', async () => {
+    const t = googleTown(), a = t.browser(), b = t.browser();
+    const guest = (await (await a.join('Åsa')).json()) as JoinReply;
+    const q = await t.google(a);
+    assert.equal(q.get('redirect_uri'), 'https://elmhood.com/api/account/google/callback');
+    assert.equal(q.get('scope'), 'openid email');
+    const r = await a.get(`/google/callback?code=c&state=${q.get('state')}`);
+    assert.equal(r.headers.get('location'), '/?konto=ny');
+    // the verifier sent to Google is the one whose hash was in the link
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.asked[0]!.get('code_verifier')!));
+    assert.equal(base64url(new Uint8Array(hash)), q.get('code_challenge'));
+    assert.deepEqual((await a.info()).methods.map((m) => m.type).sort(), ['email', 'google']);
+    assert.ok(!a.jar.has('eh_g'));
+    // on another device by mail, and by Google
+    assert.equal(((await (await b.mail('asa@gmail.com')).json()) as SignInReply).pid, guest.pid);
+    const c = t.browser();
+    assert.equal(await t.go(c), '/?konto=ok');
+    assert.equal((await c.info()).name, 'Åsa');
+});
+
+test('Google and an address that has an account already', async () => {
+    const t = googleTown(), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    await a.mail('asa@gmail.com');
+    assert.equal(await t.go(b), '/?konto=ok');
+    assert.equal((await b.info()).name, 'Åsa');
+    // an address Google doesn't run proves nothing today: sign in by mail first, then add Google
+    const t2 = googleTown({ email: 'asa@example.se' }), c = t2.browser(), d = t2.browser();
+    await c.join('Åsa');
+    await c.mail('asa@example.se');
+    await d.join('Någon');
+    assert.equal(await t2.go(d), '/?konto=finns');
+    assert.equal((await d.info()).kind, 'guest');
+    assert.equal(await t2.go(c), '/?konto=ok');
+    assert.equal((await c.info()).methods.length, 2);
+    // an unverified address isn't looked at
+    const t3 = googleTown({ email_verified: false }), e = t3.browser();
+    await e.join('Eva');
+    assert.equal(await t3.go(e), '/?konto=ny');
+    assert.deepEqual((await e.info()).methods.map((m) => m.type), ['google']);
+});
+
+test('Google: what doesn\'t hold is refused', async () => {
+    for (const bad of [{ aud: 'another' }, { nonce: 'old' }, { iss: 'https://evil.example' }, { sub: '' }]) {
+        const t = googleTown(bad), a = t.browser();
+        await a.join('Åsa');
+        assert.equal(await t.go(a), '/?konto=fel', JSON.stringify(bad));
+        assert.equal((await a.info()).kind, 'guest');
+    }
+    const t = googleTown(), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    const state = (await t.google(a)).get('state');
+    // another browser's state (someone sends you their link)
+    assert.equal((await b.get(`/google/callback?code=c&state=${state}`)).headers.get('location'), '/?konto=fel');
+    assert.equal((await a.get(`/google/callback?error=access_denied&state=${state}`)).headers.get('location'), '/?konto=avbrutet');
+    // each state works once
+    assert.equal((await a.get(`/google/callback?code=c&state=${state}`)).headers.get('location'), '/?konto=fel');
+    assert.equal(await t.go(b), '/?konto=no-account');
+    assert.equal(town().cfg.google, undefined);
+    assert.equal((await town().browser().post('/google', { age13: true })).status, 404);
+});
+
+// --- passkeys: an authenticator in a few lines ---
+
+const bytes = (...parts: (Uint8Array | number[])[]) => new Uint8Array(parts.flatMap((p) => [...p]));
+const sha = async (x: Uint8Array | string) => new Uint8Array(await crypto.subtle.digest('SHA-256', typeof x === 'string' ? new TextEncoder().encode(x) : new Uint8Array(x)));
+const text = (s: string) => bytes([0x60 + s.length], new TextEncoder().encode(s));
+
+async function authenticator(rpId = 'elmhood.com', origin = ORIGIN) {
+    const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const pub = new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey));
+    const id = crypto.getRandomValues(new Uint8Array(16));
+    let count = 0;
+    const client = (type: string, challenge: string) => new TextEncoder().encode(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+    const base = { id: base64url(id), rawId: base64url(id), type: 'public-key', clientExtensionResults: {} };
+    return {
+        async create(challenge: string) {
+            const cose = bytes([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 32], pub.slice(1, 33), [0x22, 0x58, 32], pub.slice(33));
+            const data = bytes(await sha(rpId), [0x45, 0, 0, 0, 0], new Uint8Array(16), [0, 16], id, cose);
+            const object = bytes([0xa3], text('fmt'), text('none'), text('attStmt'), [0xa0], text('authData'), [0x58, data.length], data);
+            return { ...base, response: { clientDataJSON: base64url(client('webauthn.create', challenge)), attestationObject: base64url(object), transports: ['internal'] } };
+        },
+        async get(challenge: string, flags = 0x05) {
+            count++;
+            const data = bytes(await sha(rpId), [flags, 0, 0, 0, count]), c = client('webauthn.get', challenge);
+            const raw = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, bytes(data, await sha(c))));
+            // r || s as DER
+            const int = (x: Uint8Array) => { let i = 0; while (i < x.length - 1 && x[i] === 0) i++; const y = x.slice(i); const z = y[0]! & 0x80 ? bytes([0], y) : y; return bytes([2, z.length], z); };
+            const rs = bytes(int(raw.slice(0, 32)), int(raw.slice(32)));
+            return { ...base, response: { clientDataJSON: base64url(c), authenticatorData: base64url(data), signature: base64url(bytes([0x30, rs.length], rs)) } };
+        },
+    };
+}
+type Asked = { flow: string; options: { challenge: string; rpId?: string; rp?: { id: string }; user?: { id: string } } };
+
+test('passkeys: added to an account, then the way in on a device that has it', async () => {
+    const t = town(), a = t.browser();
+    await a.join('Åsa');
+    // a guest has nothing to add it to
+    assert.equal((await a.post('/passkey/new')).status, 404);
+    const me = (await (await a.mail('asa@example.se')).json()) as SignInReply;
+    const dev = await authenticator();
+    const make = (await (await a.post('/passkey/new', { label: 'iPhone <b>' })).json()) as Asked;
+    assert.equal(make.options.rp!.id, 'elmhood.com');
+    const r = await a.post('/passkey/add', { flow: make.flow, response: await dev.create(make.options.challenge) });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual((await a.info()).methods.map((m) => [m.type, m.label]), [['email', 'asa@example.se'], ['passkey', 'iPhone b']]);
+
+    const b = t.browser();
+    await b.join('Gäst');
+    const ask = async () => (await (await b.post('/passkey/ask')).json()) as Asked;
+    const one = await ask();
+    const good = await dev.get(one.options.challenge);
+    const r2 = await b.post('/passkey/login', { flow: one.flow, response: good });
+    assert.equal(r2.status, 200, await r2.clone().text());
+    assert.equal(((await r2.json()) as SignInReply).pid, me.pid);
+    assert.equal(t.store.rows.players.length, 1);
+    // the same answer again
+    assert.equal((await b.post('/passkey/login', { flow: one.flow, response: good })).status, 400);
+    assert.equal((await b.post('/passkey/login', { flow: (await ask()).flow, response: good })).status, 400);
+});
+
+test('passkeys: what doesn\'t hold is refused', async () => {
+    const t = town(), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    await a.mail('asa@example.se');
+    const dev = await authenticator();
+    const add = async (d: Awaited<ReturnType<typeof authenticator>>) => {
+        const m = (await (await a.post('/passkey/new')).json()) as Asked;
+        return a.post('/passkey/add', { flow: m.flow, response: await d.create(m.options.challenge) });
+    };
+    // made for another site
+    assert.equal((await add(await authenticator('evil.example', 'https://evil.example'))).status, 400);
+    assert.equal((await add(await authenticator('elmhood.com', 'https://evil.example'))).status, 400);
+    assert.equal((await add(dev)).status, 200);
+    const login = async (d: Awaited<ReturnType<typeof authenticator>>, flags?: number) => {
+        const m = (await (await b.post('/passkey/ask')).json()) as Asked;
+        return b.post('/passkey/login', { flow: m.flow, response: await d.get(m.options.challenge, flags) });
+    };
+    // one nobody has added; one that didn't check who holds it; a forged signature
+    assert.equal((await errorOf(await login(await authenticator()))).code, 'no-account');
+    assert.equal((await login(dev, 0x01)).status, 400);
+    const m = (await (await b.post('/passkey/ask')).json()) as Asked;
+    const forged = await dev.get(m.options.challenge);
+    const sig = fromBase64url(forged.response.signature);
+    sig[sig.length - 1]! ^= 1;
+    assert.equal((await b.post('/passkey/login', { flow: m.flow, response: { ...forged, response: { ...forged.response, signature: base64url(sig) } } })).status, 400);
+    for (const response of [null, 7, {}, { id: 7 }]) assert.notEqual((await b.post('/passkey/login', { flow: ((await (await b.post('/passkey/ask')).json()) as Asked).flow, response })).status, 200);
+    assert.equal((await b.info()).kind, 'none');
+    // a while after signing in, adding one takes a new sign-in, and the passkey is one
+    t.now += FRESH_SECONDS * 1000;
+    assert.equal((await errorOf(await a.post('/passkey/new'))).code, 'reauth');
+    const again = (await (await a.post('/passkey/ask')).json()) as Asked;
+    assert.equal((await a.post('/passkey/login', { flow: again.flow, response: await dev.get(again.options.challenge) })).status, 200);
+    assert.equal((await a.post('/passkey/new')).status, 200);
+    // another account's passkey isn't a way to change accounts
+    const c = t.browser();
+    await c.join('Cia');
+    await c.mail('cia@example.se');
+    const other = (await (await c.post('/passkey/ask')).json()) as Asked;
+    assert.equal((await errorOf(await c.post('/passkey/login', { flow: other.flow, response: await dev.get(other.options.challenge) }))).code, 'taken');
+});
+
+test('the cookie is as safe as a guest\'s', async () => {
+    const t = town(), a = t.browser();
+    await a.join('Åsa');
+    const r = await a.mail('asa@example.se');
+    const c = r.headers.get('set-cookie')!;
+    assert.match(c, /^eh_s=[A-Za-z0-9_-]{43}; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=31536000$/);
+    assert.equal(cookieValue(c.split(';')[0]!, SESSION_COOKIE), a.jar.get(SESSION_COOKIE));
+});

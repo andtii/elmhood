@@ -17,7 +17,12 @@ export function mint(key: string, pid: string, name: string, exp: number): strin
 
 /** A token with a look code, as after the wardrobe (PUT /api/profile). */
 export function mintLook(key: string, pid: string, name: string, look: string, exp: number): string {
-  const c: JoinClaims = { v: 1, pid, kind: "guest", name, look, exp };
+  return mintKind(key, pid, "guest", name, look, exp);
+}
+
+/** A token for a guest or an account. */
+export function mintKind(key: string, pid: string, kind: string, name: string, look: string, exp: number): string {
+  const c: JoinClaims = { v: 1, pid, kind, name, look, exp };
   const body = base64UrlEncode(utf8Encode(JSON.stringify(c)));
   return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(body)))}`;
 }

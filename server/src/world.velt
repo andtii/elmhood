@@ -356,8 +356,10 @@ export class World {
     }
     m.lastLook = now;
     const clean = cleanLook(who.look);
-    let changed = clean != m.look;
+    let changed = clean != m.look || who.guest != m.guest;
     m.look = clean;
+    // a guest who made an account keeps the pid
+    m.guest = who.guest;
     const wanted = who.name.trim();
     if (wanted != "" && wanted.length <= NAME_MAX && wanted != m.asked) {
       // a new name: unique among the others online (this player's own old name doesn't count)

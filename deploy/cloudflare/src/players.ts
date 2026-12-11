@@ -1,8 +1,11 @@
 // Players and sessions in D1 (the EU database `elmhood`, binding DB): the PlayerStore behind
-// POST /api/join (packages/protocol/src/accounts.ts). Only the Worker reads the database; the game
+// POST /api/join (packages/protocol/src/accounts.ts), and the AccountStore behind /api/account
+// (signin.ts): how accounts sign in. Only the Worker reads the database; the game
 // server learns who a player is from the join token.
-// Schema: docs/design/accounts-and-profiles.md, section 8 (stage 1: players and sessions).
+// Schema: docs/design/accounts-and-profiles.md, section 8, and docs/design/sign-in.md.
+// Tested against SQLite: tools/scripts/players.test.ts.
 import type { PlayerRow, PlayerStore } from '../../../packages/protocol/src/accounts.ts';
+import type { AccountStore, Credential, Flow } from '../../../packages/protocol/src/signin.ts';
 import type { PlayerKind } from '../../../packages/protocol/src/jointoken.ts';
 
 /**
@@ -32,6 +35,31 @@ export const SCHEMA = [
         last_seen   INTEGER NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS sessions_player ON sessions(player_id)`,
+    // how an account signs in; public_key, counter and transports are a passkey's
+    `CREATE TABLE IF NOT EXISTS credentials (
+        id          TEXT PRIMARY KEY,
+        player_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+        type        TEXT NOT NULL,
+        label       TEXT NOT NULL,
+        public_key  TEXT NOT NULL,
+        counter     INTEGER NOT NULL,
+        transports  TEXT NOT NULL,
+        created     INTEGER NOT NULL,
+        last_used   INTEGER NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS credentials_player ON credentials(player_id)`,
+    // sign-ins under way; kept a day, to count the mails sent
+    `CREATE TABLE IF NOT EXISTS flows (
+        id          TEXT PRIMARY KEY,
+        kind        TEXT NOT NULL,
+        subject     TEXT NOT NULL,
+        data        TEXT NOT NULL,
+        tries       INTEGER NOT NULL DEFAULT 0,
+        ended       INTEGER NOT NULL DEFAULT 0,
+        created     INTEGER NOT NULL,
+        expires     INTEGER NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS flows_created ON flows(created)`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -77,4 +105,111 @@ export function d1PlayerStore(db: D1Database): PlayerStore {
             return r != null;
         },
     };
+}
+
+type CredentialRow = { id: string; player_id: string; type: Credential['type']; label: string; public_key: string; counter: number; transports: string; created: number; last_used: number };
+const toCredential = (r: CredentialRow): Credential => ({
+    id: r.id, playerId: r.player_id, type: r.type, label: r.label, publicKey: r.public_key, counter: r.counter,
+    transports: r.transports ? r.transports.split(',') : [], created: r.created, lastUsed: r.last_used,
+});
+const PLAYER = 'id, pid, kind, name, name_key, look, banned_until';
+const DAY = 24 * 3600;
+
+export function d1AccountStore(db: D1Database): AccountStore {
+    const insert = (c: Credential) => db.prepare(`INSERT INTO credentials (id, player_id, type, label, public_key, counter, transports, created, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(c.id, c.playerId, c.type, c.label, c.publicKey, c.counter, c.transports.join(','), c.created, c.lastUsed);
+    const players = d1PlayerStore(db);
+    return {
+        ...players,
+        async session(hash) {
+            const p = await players.bySession(hash);
+            const s = p && await db.prepare(`SELECT created FROM sessions WHERE id_hash = ?`).bind(hash).first<{ created: number }>();
+            return p && s ? { player: p, since: s.created } : null;
+        },
+        async addSession(playerId, hash, now) {
+            await db.prepare(`INSERT INTO sessions (id_hash, player_id, created, last_seen) VALUES (?, ?, ?, ?)`).bind(hash, playerId, now, now).run();
+        },
+        async dropSession(hash) {
+            await db.prepare(`DELETE FROM sessions WHERE id_hash = ?`).bind(hash).run();
+        },
+        async player(id) {
+            const r = await db.prepare(`SELECT ${PLAYER} FROM players WHERE id = ?`).bind(id).first<Row>();
+            return r ? toPlayer(r) : null;
+        },
+        async makeAccount(id, name, nameKey, c) {
+            // a batch is a transaction: both or neither
+            try {
+                await db.batch([db.prepare(`UPDATE players SET kind = 'account', name = ?, name_key = ? WHERE id = ?`).bind(name, nameKey, id), insert(c)]);
+                return 'ok';
+            } catch (e) {
+                const why = (e as Error).message;
+                if (why.includes('players.name_key')) return 'name taken';
+                if (why.includes('credentials.id')) return 'credential taken';
+                throw e;
+            }
+        },
+        async removePlayer(id) {
+            await db.batch([
+                db.prepare(`DELETE FROM credentials WHERE player_id = ?`).bind(id),
+                db.prepare(`DELETE FROM sessions WHERE player_id = ?`).bind(id),
+                db.prepare(`DELETE FROM players WHERE id = ?`).bind(id),
+            ]);
+        },
+        async credential(id) {
+            const r = await db.prepare(`SELECT * FROM credentials WHERE id = ?`).bind(id).first<CredentialRow>();
+            return r ? toCredential(r) : null;
+        },
+        async credentialsOf(playerId) {
+            const r = await db.prepare(`SELECT * FROM credentials WHERE player_id = ? ORDER BY created, rowid`).bind(playerId).all<CredentialRow>();
+            return r.results.map(toCredential);
+        },
+        async addCredential(c) {
+            try { await insert(c).run(); return true; } catch (e) {
+                if ((e as Error).message.includes('credentials.id')) return false;
+                throw e;
+            }
+        },
+        async useCredential(id, counter, now) {
+            await db.prepare(`UPDATE credentials SET counter = ?, last_used = ? WHERE id = ?`).bind(counter, now, id).run();
+        },
+        async dropCredential(id) {
+            await db.prepare(`DELETE FROM credentials WHERE id = ?`).bind(id).run();
+        },
+        async sessionsOf(playerId) {
+            const r = await db.prepare(`SELECT created, last_seen FROM sessions WHERE player_id = ?`).bind(playerId).all<{ created: number; last_seen: number }>();
+            return r.results.map((s) => ({ created: s.created, lastSeen: s.last_seen }));
+        },
+        async addFlow(f) {
+            await db.batch([
+                db.prepare(`DELETE FROM flows WHERE created <= ?`).bind(f.created - DAY),
+                db.prepare(`INSERT INTO flows (id, kind, subject, data, created, expires) VALUES (?, ?, ?, ?, ?, ?)`).bind(f.id, f.kind, f.subject, f.data, f.created, f.expires),
+            ]);
+        },
+        async tryFlow(id, kind, maxTries, now) {
+            return await db.prepare(
+                `UPDATE flows SET tries = tries + 1 WHERE id = ? AND kind = ? AND ended = 0 AND expires > ? AND tries < ? RETURNING id, kind, subject, data, created, expires`,
+            ).bind(id, kind, now, maxTries).first<Flow>();
+        },
+        async endFlow(id) {
+            return (await db.prepare(`UPDATE flows SET ended = 1 WHERE id = ? AND ended = 0 RETURNING id`).bind(id).first()) != null;
+        },
+        async mailsSince(address, since) {
+            const q = address === null
+                ? db.prepare(`SELECT COUNT(*) AS n FROM flows WHERE kind = 'mail' AND created > ?`).bind(since)
+                : db.prepare(`SELECT COUNT(*) AS n FROM flows WHERE kind = 'mail' AND created > ? AND subject = ?`).bind(since, address);
+            return (await q.first<{ n: number }>())?.n ?? 0;
+        },
+    };
+}
+
+/** What the privacy page (packages/protocol/src/privacy.ts) promises goes away: guests who haven't
+ *  been here for 90 days, sessions unused for a year, yesterday's sign-ins. Once a day (cron). */
+export async function forgetOld(db: D1Database, now: number) {
+    const away = `SELECT id FROM players WHERE kind = 'guest' AND last_seen < ?1 AND (banned_until IS NULL OR banned_until < ?2)`;
+    await db.batch([
+        db.prepare(`DELETE FROM sessions WHERE player_id IN (${away})`).bind(now - 90 * DAY, now),
+        db.prepare(`DELETE FROM players WHERE id IN (${away})`).bind(now - 90 * DAY, now),
+        db.prepare(`DELETE FROM sessions WHERE last_seen < ?`).bind(now - 365 * DAY),
+        db.prepare(`DELETE FROM flows WHERE created <= ?`).bind(now - DAY),
+    ]);
 }

@@ -138,6 +138,12 @@ export function takeOver() {
     connect(hud.name);
 }
 
+/** Connect again as whoever the session cookie says we are by now (signed in to another account). */
+export function rejoin() {
+    retry = 250;
+    ws?.close();
+}
+
 const myLook = () => encodeLook(savedLook() ?? DEFAULT_LOOK);
 /** The look code of the figure made on this device, or undefined before the first one. */
 const deviceLook = () => { const l = savedLook(); return l ? encodeLook(l) : undefined; };
