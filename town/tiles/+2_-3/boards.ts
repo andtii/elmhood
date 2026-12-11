@@ -11,7 +11,8 @@
 //   - hole: a hole sign of that course (course.ts), like the club's: the number, "Älmhult Junior
 //     DiscGolfPark", par and length, a note, and the hole drawn from our data, the tee at the
 //     bottom and the basket at the top.
-import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { lampMap } from '../../../apps/client/src/sky/worldShading.ts';
 import type { Board } from './park.ts';
 import { NINE_BOARD, NINE_HOLES, NINE_HOMES, NINE_HOUSES, NINE_PARKING, NINE_PATHS, NINE_STREETS, type XZ } from './discgolf9.ts';
 
@@ -312,6 +313,9 @@ function drawHole(c: CanvasRenderingContext2D, w: number, h: number, b: Board) {
 
 const DRAW: Record<Board['id'], (c: CanvasRenderingContext2D, w: number, h: number, b: Board) => void> = { course: drawCourse, banner: drawBanner, dogpark: drawDogPark, nine: drawNine, hole: drawHole };
 
+/** The boards that light up at night: the hole signs and the course map at the start. */
+const LIT = new Set<Board['id']>(['hole', 'nine']);
+
 /** One mesh per board, with its own small canvas texture. */
 export function boardMeshes(boards: Board[]) {
     const made: { geo: BufferGeometry; mat: MeshStandardMaterial; tex: CanvasTexture }[] = [];
@@ -337,6 +341,13 @@ export function boardMeshes(boards: Board[]) {
         const mat = new MeshStandardMaterial({ map: tex, roughness: 0.8, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
         const mesh = new Mesh(geo, mat);
         mesh.receiveShadow = true;
+        if (LIT.has(b.id)) {
+            // the course's own signs are lit from behind at night (night.ts), so you can read them
+            mat.emissiveMap = tex;
+            mat.emissive = new Color(1, 1, 1);
+            mat.emissiveIntensity = 0;
+            mesh.onBeforeRender = () => { mat.emissiveIntensity = 0.75 * lampMap.w; };
+        }
         made.push({ geo, mat, tex });
         meshes.push(mesh);
     }

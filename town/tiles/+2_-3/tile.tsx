@@ -9,9 +9,10 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { buildPark } from './park.ts';
 import { boardMeshes } from './boards.ts';
+import { nightLayer } from './night.ts';
 
 export default component<TileLayerProps>((ctx) => {
-    const park = buildPark(ctx.props.heightAt);
+    const park = buildPark(ctx.props.heightAt, ctx.props.tile);
     const root = new Group();
     root.name = 'radhusvagen-park';
     const solidMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
@@ -21,8 +22,10 @@ export default component<TileLayerProps>((ctx) => {
     const boards = boardMeshes(park.boards);
     boards.meshes.forEach((m) => root.add(m));
     const col = park.collider;
+    const dark = nightLayer('discgolf +2_-3', park.night);
+    root.add(...dark.objects);
 
-    ctx.onUnmounted(() => { park.solid.dispose(); solidMat.dispose(); boards.dispose(); });
+    ctx.onUnmounted(() => { park.solid.dispose(); solidMat.dispose(); boards.dispose(); dark.dispose(); });
     return () => (
         <group>
             <primitive object={root} />

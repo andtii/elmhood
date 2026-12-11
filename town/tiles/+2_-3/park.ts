@@ -16,6 +16,8 @@ import { Color } from 'three';
 import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhood/town-kit';
 import { NINE_BOARD } from './discgolf9.ts';
 import { addCourse } from './course.ts';
+import { night, pathLamps } from './night.ts';
+import type { GenTile } from '@elmhood/town-kit';
 
 export type XZ = [number, number];
 type H = (x: number, z: number) => number;
@@ -38,8 +40,8 @@ const POST = new Color('#2c3a33');
  *  optionally its own texture resolution (pixels per metre), and which hole a hole sign is for. */
 export type Board = { id: 'course' | 'banner' | 'dogpark' | 'nine' | 'hole'; from: V3; to: V3; h: number; ppm?: number; hole?: number };
 
-export function buildPark(h: H) {
-    const solid = new MeshBuilder(), walk = new MeshBuilder();
+export function buildPark(h: H, tile: GenTile) {
+    const solid = new MeshBuilder(), walk = new MeshBuilder(), lit = night();
     const boards: Board[] = [];
     /** A box that is both drawn and solid. */
     const box = (f: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, col: Color, collide = true) => {
@@ -94,7 +96,8 @@ export function buildPark(h: H) {
     }
 
     // ---- the 9-hole course's tees, signs and baskets that stand in this tile (course.ts) --------
-    addCourse('+2_-3', h, solid, walk, boards);
+    addCourse('+2_-3', h, solid, walk, boards, lit);
+    pathLamps(tile, h, solid, walk, lit);
 
     // ---- fire pit: gravel pad, stone ring, grate and log benches ------------------------------
     {
@@ -156,5 +159,5 @@ export function buildPark(h: H) {
         box(wf, -0.2, 0.2, 0.03, 0.33, 0.55, 1.0, new Color('#2f6a3a'));
     }
 
-    return { solid: solid.geometry(), collider: walk.trimesh(), boards };
+    return { solid: solid.geometry(), collider: walk.trimesh(), boards, night: lit };
 }

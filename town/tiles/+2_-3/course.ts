@@ -10,6 +10,7 @@ import { Color } from 'three';
 import { LocalFrame, MeshBuilder, frameBox } from '@elmhood/town-kit';
 import { NINE_HOLES, type XZ } from './discgolf9.ts';
 import type { Board } from './park.ts';
+import { NEON, type Night } from './night.ts';
 
 type H = (x: number, z: number) => number;
 
@@ -78,8 +79,8 @@ export function padCollider(walk: MeshBuilder, f: LocalFrame, h: H) {
 }
 
 /** The parts of the course that stand in tile `id`: the drawn ones into `solid`, the ones you bump
- *  into into `walk` too, and the hole signs' faces into `boards`. */
-export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilder, boards: Board[]) {
+ *  into into `walk` too, and the hole signs' faces into `boards`; what glows at night into `lit`. */
+export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilder, boards: Board[], lit: Night) {
     const box = (f: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, col: Color, collide = true) => {
         frameBox(solid, f, u0, u1, v0, v1, y0, y1, col);
         if (collide) frameBox(walk, f, u0, u1, v0, v1, y0, y1, col);
@@ -105,12 +106,20 @@ export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilde
             for (const v of [-0.79, 0.79]) slab(solid, f, h, -PAD_U, PAD_U, v - 0.04, v + 0.04, 0.07, EDGE);
             for (const u of [-1.5, 1.5]) slab(solid, f, h, u - 0.04, u + 0.04, -0.75, 0.75, 0.07, EDGE);
             padCollider(walk, f, h);
+            // at night a neon tube along the top of the frame, and a little light on the turf
+            for (const v of [-0.79, 0.79]) slab(lit.glow, f, h, -PAD_U - 0.01, PAD_U + 0.01, v - 0.022, v + 0.022, 0.09, NEON.tee, false);
+            for (const u of [-1.5, 1.5]) slab(lit.glow, f, h, u - 0.022, u + 0.022, -0.77, 0.77, 0.09, NEON.tee, false);
+            const mid = f.P(0, 0, 0);
+            lit.lamps.push({ x: mid[0], y: h(mid[0], mid[2]) + 1.2, z: mid[2], r: 4.5, k: 0.35 });
             // the hole sign on a post at the back right of the pad, turned to face the way you come
             const s = f.sub(-1.0, 1.4, Math.PI / 2 + 0.4);
             const sg = s.P(0, 0, 0), sy = h(sg[0], sg[2]);                        // the post on its own ground
             box(s, -0.025, 0.025, -0.06, -0.01, sy - 0.4, sy + 1.66, STEEL);
             box(s, -0.23, 0.23, -0.01, 0.0, sy + 0.99, sy + 1.63, SIGN_BACK, false);
             boards.push({ id: 'hole', hole: hole.n, from: s.P(-0.22, 0.004, sy + 1.0), to: s.P(0.22, 0.004, sy + 1.0), h: 0.62, ppm: 700 });
+            // its frame lit at night (the face itself lights up too: boards.ts)
+            for (const [u0, u1, y0, y1] of [[-0.25, 0.25, 0.97, 0.99], [-0.25, 0.25, 1.63, 1.65], [-0.25, -0.23, 0.97, 1.65], [0.23, 0.25, 0.97, 1.65]])
+                frameBox(lit.glow, s, u0, u1, 0.0, 0.012, sy + y0, sy + y1, NEON.sign);
         }
         // ---- the basket ----------------------------------------------------------------------
         if (inTile(id, b)) {
@@ -146,8 +155,29 @@ export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilde
                     const top = (d: number) => f.P(Math.cos(a) * r - Math.sin(a) * d, Math.sin(a) * r + Math.cos(a) * d, y);
                     const bot = (d: number) => f.P(Math.cos(a) * 0.06 - Math.sin(a) * d, Math.sin(a) * 0.06 + Math.cos(a) * d, 0.86);
                     solid.quad(top(-w), top(w), bot(w), bot(-w), CHAIN, [Math.cos(a), 0, Math.sin(a)]);
+                    // at night every other chain of the outer ring glows, a cage of light round the pole
+                    if (r > 0.2 && i % 2 === 0) {
+                        const tg = (d: number) => f.P(Math.cos(a) * (r + 0.006) - Math.sin(a) * d, Math.sin(a) * (r + 0.006) + Math.cos(a) * d, y);
+                        const bg = (d: number) => f.P(Math.cos(a) * 0.066 - Math.sin(a) * d, Math.sin(a) * 0.066 + Math.cos(a) * d, 0.86);
+                        lit.glow.quad(tg(-0.008), tg(0.008), bg(0.008), bg(-0.008), NEON.chains, [Math.cos(a), 0, Math.sin(a)]);
+                        lit.glow.quad(bg(-0.008), bg(0.008), tg(0.008), tg(-0.008), NEON.chains, [-Math.cos(a), 0, -Math.sin(a)]);
+                    }
                 }
             }
+            // at night the band and the tray's rim glow, and a little light falls round the basket
+            const glowRing = (r: number, y0: number, y1: number) => {
+                for (let i = 0; i < n; i++) {
+                    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+                    const p = (a: number, y: number) => f.P(Math.cos(a) * r, Math.sin(a) * r, y);
+                    const out: V3 = [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)];
+                    lit.glow.quad(p(a0, y0), p(a1, y0), p(a1, y1), p(a0, y1), NEON.band, out);
+                    lit.glow.quad(p(a0, y1), p(a1, y1), p(a1, y0), p(a0, y0), NEON.band, [-out[0], 0, -out[2]]);
+                }
+            };
+            glowRing(0.288, 1.33, 1.43);
+            glowRing(0.346, 0.775, 0.8);
+            const top = f.P(0, 0, 1.4);
+            lit.lamps.push({ x: top[0], y: top[1], z: top[2], r: 4, k: 0.35 });
         }
     }
 }
