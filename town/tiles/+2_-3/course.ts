@@ -31,6 +31,52 @@ export function inTile(id: string, [x, z]: XZ) {
     return x >= b.x0 && x < b.x1 && z > b.z0 && z <= b.z1;
 }
 
+type V3 = [number, number, number];
+
+/** The tee pad's size (its frame's outside): u along the line of play, v across. */
+const PAD_U = 1.54, PAD_V = 0.83;
+
+/**
+ * A slab hugging the ground in frame `f` (u0..u1 by v0..v1, cells of about 0.5 m): its top `lift`
+ * above the ground, and with `sides` its edges down into the ground.
+ */
+function slab(m: MeshBuilder, f: LocalFrame, h: H, u0: number, u1: number, v0: number, v1: number, lift: number, col: Color, sides = true) {
+    const nu = Math.max(1, Math.round((u1 - u0) / 0.5)), nv = Math.max(1, Math.round((v1 - v0) / 0.5));
+    const at = (u: number, v: number, y: number): V3 => { const p = f.P(u, v, 0); return [p[0], h(p[0], p[2]) + y, p[2]]; };
+    const U = (i: number) => u0 + ((u1 - u0) * i) / nu, V = (j: number) => v0 + ((v1 - v0) * j) / nv;
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) m.quad(at(U(i), V(j), lift), at(U(i + 1), V(j), lift), at(U(i + 1), V(j + 1), lift), at(U(i), V(j + 1), lift), col, [0, 1, 0]);
+    if (!sides) return;
+    const side = (a: [number, number], b: [number, number], out: V3) => m.quad(at(a[0], a[1], -0.04), at(b[0], b[1], -0.04), at(b[0], b[1], lift), at(a[0], a[1], lift), col, out);
+    for (let i = 0; i < nu; i++) { side([U(i), v0], [U(i + 1), v0], f.N(0, -1, 0)); side([U(i), v1], [U(i + 1), v1], f.N(0, 1, 0)); }
+    for (let j = 0; j < nv; j++) { side([u0, V(j)], [u0, V(j + 1)], f.N(-1, 0, 0)); side([u1, V(j)], [u1, V(j + 1)], f.N(1, 0, 0)); }
+}
+
+/**
+ * A tee pad as it is stood on: the mat's top, 5 cm above the ground it follows, and an apron from
+ * its edge to 2 cm under the ground 0.6 m out (about 5°). Any steeper rise met at an angle turns the
+ * character controller aside along it (a 0.3 m apron, a bare edge, a level pad up to 0.4 m off the
+ * slope all did); this one is walked onto from every side at every speed. `f` is the pad's frame.
+ */
+export function padCollider(walk: MeshBuilder, f: LocalFrame, h: H) {
+    slab(walk, f, h, -PAD_U, PAD_U, -PAD_V, PAD_V, 0.05, TURF, false);
+    const at = (u: number, v: number, y: number): V3 => { const p = f.P(u, v, 0); return [p[0], h(p[0], p[2]) + y, p[2]]; };
+    const OUT = 0.6, N = 6, corners: [number, number][] = [[-PAD_U, -PAD_V], [PAD_U, -PAD_V], [PAD_U, PAD_V], [-PAD_U, PAD_V]];
+    const inner: V3[] = [], outer: V3[] = [];
+    for (let s = 0; s < 4; s++) {
+        const [u0, v0] = corners[s]!, [u1, v1] = corners[(s + 1) % 4]!;
+        for (let i = 0; i < N; i++) {
+            const u = u0 + ((u1 - u0) * i) / N, v = v0 + ((v1 - v0) * i) / N;
+            inner.push(at(u, v, 0.05));
+            // out from the edge it is on, a corner both ways; under the ground, so no edge to trip on
+            outer.push(at(u + (Math.abs(u) === PAD_U ? Math.sign(u) * OUT : 0), v + (Math.abs(v) === PAD_V ? Math.sign(v) * OUT : 0), -0.02));
+        }
+    }
+    for (let i = 0; i < inner.length; i++) {
+        const j = (i + 1) % inner.length;
+        walk.quad(inner[i]!, inner[j]!, outer[j]!, outer[i]!, GRAVEL, [0, 1, 0]);
+    }
+}
+
 /** The parts of the course that stand in tile `id`: the drawn ones into `solid`, the ones you bump
  *  into into `walk` too, and the hole signs' faces into `boards`. */
 export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilder, boards: Board[]) {
@@ -49,20 +95,19 @@ export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilde
         // ---- the tee: u along the line of play, v to the right of a player throwing --------------
         if (inTile(id, f0)) {
             const a = Math.atan2(f1[1] - f0[1], f1[0] - f0[0]);
-            // the pad is level: it sits on its highest corner, its frame reaching down to the lowest
-            const level = new LocalFrame(f0[0], f0[1], a, 0);
-            const ground = [[-1.55, -0.8], [1.55, -0.8], [1.55, 0.8], [-1.55, 0.8], [0, 0]].map(([u, v]) => { const p = level.P(u, v, 0); return h(p[0], p[2]); });
-            const top = Math.max(...ground), low = Math.min(...ground) - top - 0.15;
-            const f = new LocalFrame(f0[0], f0[1], a, top);
+            // the pad follows the ground (a few degrees here): the mat 5 cm up, its white frame 7 cm,
+            // on a gravel bed; stood on, not walked into (padCollider)
+            const f = new LocalFrame(f0[0], f0[1], a, 0);
             const ring: [number, number][] = [];
             for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2; ring.push([Math.cos(t) * 2.1, Math.sin(t) * 1.25]); }
             patch(f, ring, 0.02, GRAVEL);
-            box(f, -1.5, 1.5, -0.75, 0.75, low, 0.05, TURF, false);             // the mat
-            for (const v of [-0.79, 0.79]) box(f, -1.54, 1.54, v - 0.04, v + 0.04, low, 0.07, EDGE, false);
-            for (const u of [-1.5, 1.5]) box(f, u - 0.04, u + 0.04, -0.75, 0.75, low, 0.07, EDGE, false);
+            slab(solid, f, h, -1.5, 1.5, -0.75, 0.75, 0.05, TURF);              // the mat
+            for (const v of [-0.79, 0.79]) slab(solid, f, h, -PAD_U, PAD_U, v - 0.04, v + 0.04, 0.07, EDGE);
+            for (const u of [-1.5, 1.5]) slab(solid, f, h, u - 0.04, u + 0.04, -0.75, 0.75, 0.07, EDGE);
+            padCollider(walk, f, h);
             // the hole sign on a post at the back right of the pad, turned to face the way you come
             const s = f.sub(-1.0, 1.4, Math.PI / 2 + 0.4);
-            const sg = s.P(0, 0, 0), sy = h(sg[0], sg[2]) - top;                  // the post on its own ground
+            const sg = s.P(0, 0, 0), sy = h(sg[0], sg[2]);                        // the post on its own ground
             box(s, -0.025, 0.025, -0.06, -0.01, sy - 0.4, sy + 1.66, STEEL);
             box(s, -0.23, 0.23, -0.01, 0.0, sy + 0.99, sy + 1.63, SIGN_BACK, false);
             boards.push({ id: 'hole', hole: hole.n, from: s.P(-0.22, 0.004, sy + 1.0), to: s.P(0.22, 0.004, sy + 1.0), h: 0.62, ppm: 700 });
