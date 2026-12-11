@@ -1,598 +1,598 @@
 {
  "andrat-spar": {
-  "hash": "167524133b30",
+  "hash": "98f7c3be59a9",
   "take": 1
  },
  "avgang": {
-  "hash": "2d255e8a852d",
+  "hash": "4017615815dd",
   "take": 1
  },
  "ett-tag": {
-  "hash": "c64f6ae02963",
+  "hash": "89a22ebe9771",
   "take": 1
  },
  "forsenat": {
-  "hash": "fac667852a24",
+  "hash": "7febc020e2f5",
   "take": 1
  },
  "installt": {
-  "hash": "1bb38fddb8a2",
+  "hash": "c069e710a169",
   "take": 1
  },
  "kl-0": {
-  "hash": "123b304b9e08",
+  "hash": "ee011f9ba18a",
   "take": 1
  },
  "kl-1": {
-  "hash": "205029c4b28b",
+  "hash": "a796f54fb62b",
   "take": 1
  },
  "kl-10": {
-  "hash": "67aba1fc54c5",
+  "hash": "ff1375cefee7",
   "take": 1
  },
  "kl-11": {
-  "hash": "9c025025603c",
+  "hash": "fb73aa735892",
   "take": 1
  },
  "kl-12": {
-  "hash": "ad2c8abf67fc",
+  "hash": "1cef8e05006a",
   "take": 1
  },
  "kl-13": {
-  "hash": "206c090a70a9",
+  "hash": "655ab305d4d1",
   "take": 1
  },
  "kl-14": {
-  "hash": "5585267c7d98",
+  "hash": "e7b20cdee41c",
   "take": 1
  },
  "kl-15": {
-  "hash": "b9af0ef82263",
+  "hash": "c30fb1e78082",
   "take": 1
  },
  "kl-16": {
-  "hash": "dd5206b01621",
+  "hash": "d2d09c805e6f",
   "take": 1
  },
  "kl-17": {
-  "hash": "0e7d3ecc4ac4",
+  "hash": "fb53a7828549",
   "take": 1
  },
  "kl-18": {
-  "hash": "2b02ab204417",
+  "hash": "f8ef635c5a67",
   "take": 1
  },
  "kl-19": {
-  "hash": "827232e823c5",
+  "hash": "689067e64656",
   "take": 1
  },
  "kl-2": {
-  "hash": "d7351dba95dc",
+  "hash": "9ee93088dc35",
   "take": 1
  },
  "kl-20": {
-  "hash": "ff23809a9958",
+  "hash": "6963b638ca4f",
   "take": 1
  },
  "kl-21": {
-  "hash": "cff5e0ed1deb",
+  "hash": "a8725c4b01ba",
   "take": 1
  },
  "kl-22": {
-  "hash": "b11b59a21bc0",
+  "hash": "36aaba6e8eaf",
   "take": 1
  },
  "kl-23": {
-  "hash": "a453cabf19f7",
+  "hash": "598fb2f70f57",
   "take": 1
  },
  "kl-3": {
-  "hash": "f0322e098fa9",
+  "hash": "3d3d7ce05f19",
   "take": 1
  },
  "kl-4": {
-  "hash": "4350b2c33d4c",
+  "hash": "980b733c0bc0",
   "take": 1
  },
  "kl-5": {
-  "hash": "1006873b34c2",
+  "hash": "ca67d47e215c",
   "take": 1
  },
  "kl-6": {
-  "hash": "d0dce35b37e0",
+  "hash": "3e5490e9aad9",
   "take": 1
  },
  "kl-7": {
-  "hash": "6b7b87a99508",
+  "hash": "c5564da2427d",
   "take": 1
  },
  "kl-8": {
-  "hash": "6a786b3f750c",
+  "hash": "34cd1167f330",
   "take": 1
  },
  "kl-9": {
-  "hash": "8fb4441b3db0",
+  "hash": "60a8232bd0d6",
   "take": 1
  },
  "krosatag-alvesta": {
-  "hash": "415124963fad",
+  "hash": "b88dbf4f2e26",
   "take": 1
  },
  "krosatag-emmaboda": {
-  "hash": "025b8cb7c982",
+  "hash": "d7726dbf4bfe",
   "take": 1
  },
  "krosatag-hassleholm": {
-  "hash": "bb8eb2e98f26",
+  "hash": "b1862074c285",
   "take": 1
  },
  "krosatag-jonkoping": {
-  "hash": "90d7785d7259",
+  "hash": "a78f7c4591bd",
   "take": 1
  },
  "krosatag-kalmar": {
-  "hash": "75c802c733c4",
+  "hash": "d5e52b37179f",
   "take": 1
  },
  "krosatag-nassjo": {
-  "hash": "327b5cd97e23",
+  "hash": "78275f9837b9",
   "take": 1
  },
  "krosatag-osby": {
-  "hash": "f7732c32c488",
+  "hash": "82c83f5f3b71",
   "take": 1
  },
  "krosatag-vaxjo": {
-  "hash": "2f619901cde3",
+  "hash": "876fd110b52d",
   "take": 1
  },
  "min-0": {
-  "hash": "23dffd836950",
+  "hash": "a237a4ff1993",
   "take": 1
  },
  "min-1": {
-  "hash": "712a55775bfd",
+  "hash": "fa69a544941c",
   "take": 1
  },
  "min-10": {
-  "hash": "4c15f537382a",
+  "hash": "3769420527ff",
   "take": 1
  },
  "min-11": {
-  "hash": "9a702dcaebb7",
+  "hash": "27ca98a7fe0b",
   "take": 1
  },
  "min-12": {
-  "hash": "5ffddff7e63c",
+  "hash": "c626cfe40d0a",
   "take": 1
  },
  "min-13": {
-  "hash": "fecc3d9db598",
+  "hash": "6ae38a267354",
   "take": 1
  },
  "min-14": {
-  "hash": "4048f223d260",
+  "hash": "6df33fb21246",
   "take": 1
  },
  "min-15": {
-  "hash": "4d826edfa49a",
+  "hash": "b71df2560b9b",
   "take": 1
  },
  "min-16": {
-  "hash": "1f1f30b37c4c",
+  "hash": "3b677158efc1",
   "take": 1
  },
  "min-17": {
-  "hash": "9750be76ce54",
+  "hash": "72cacaa4f61f",
   "take": 1
  },
  "min-18": {
-  "hash": "38f84c34cc22",
+  "hash": "460db3842238",
   "take": 1
  },
  "min-19": {
-  "hash": "1aac86fc49fa",
+  "hash": "bbe0026c7a6c",
   "take": 1
  },
  "min-2": {
-  "hash": "4ddd488aee54",
+  "hash": "965e7c5b159c",
   "take": 1
  },
  "min-20": {
-  "hash": "53210131b4ee",
+  "hash": "cc348bacf112",
   "take": 1
  },
  "min-21": {
-  "hash": "ec0b1969df29",
+  "hash": "b86db2e73a7d",
   "take": 1
  },
  "min-22": {
-  "hash": "fa153c08594b",
+  "hash": "4506088e5054",
   "take": 1
  },
  "min-23": {
-  "hash": "f60af49f99b0",
+  "hash": "4c7f4e82e63f",
   "take": 1
  },
  "min-24": {
-  "hash": "a73f58e3ac4d",
+  "hash": "b622bd01b48e",
   "take": 1
  },
  "min-25": {
-  "hash": "11f3a667ca1f",
+  "hash": "51713a0efdbe",
   "take": 1
  },
  "min-26": {
-  "hash": "90575fc2a0f1",
+  "hash": "852deed3a2b3",
   "take": 1
  },
  "min-27": {
-  "hash": "e52de929729d",
+  "hash": "c8693e3589af",
   "take": 1
  },
  "min-28": {
-  "hash": "b5571996936b",
+  "hash": "1e384ae92a86",
   "take": 1
  },
  "min-29": {
-  "hash": "c5a9afe5bfef",
+  "hash": "d5ab474bfa78",
   "take": 1
  },
  "min-3": {
-  "hash": "34821594e55d",
+  "hash": "c78a775482bf",
   "take": 1
  },
  "min-30": {
-  "hash": "90fcfccf79a3",
+  "hash": "a34217403eff",
   "take": 1
  },
  "min-31": {
-  "hash": "21dc07cbc9af",
+  "hash": "a63315b5cece",
   "take": 1
  },
  "min-32": {
-  "hash": "a63651ba678e",
+  "hash": "8a630e33a5f8",
   "take": 1
  },
  "min-33": {
-  "hash": "7f0b85a95b1a",
+  "hash": "ce10ecb53ba5",
   "take": 1
  },
  "min-34": {
-  "hash": "d39e8fbbc607",
+  "hash": "183d0e7b7f9b",
   "take": 1
  },
  "min-35": {
-  "hash": "14d9728dff35",
+  "hash": "35b9c3bffede",
   "take": 1
  },
  "min-36": {
-  "hash": "27fbd2718654",
+  "hash": "51c813982b73",
   "take": 1
  },
  "min-37": {
-  "hash": "4c91a68d46ea",
+  "hash": "0a28d7bd0cd5",
   "take": 1
  },
  "min-38": {
-  "hash": "629103861b66",
+  "hash": "967c5c74e66d",
   "take": 1
  },
  "min-39": {
-  "hash": "8262710142ba",
+  "hash": "96f7eb0c1d7a",
   "take": 1
  },
  "min-4": {
-  "hash": "61398780b78e",
+  "hash": "98325f59f65f",
   "take": 1
  },
  "min-40": {
-  "hash": "ecea0d6ae743",
+  "hash": "bbe82810a6d9",
   "take": 1
  },
  "min-41": {
-  "hash": "c665e95b54b1",
+  "hash": "667a2fdabc77",
   "take": 1
  },
  "min-42": {
-  "hash": "83978c6d9cb8",
+  "hash": "e7022b04e0a9",
   "take": 1
  },
  "min-43": {
-  "hash": "1c55d5f3b1da",
+  "hash": "76e9307289cb",
   "take": 1
  },
  "min-44": {
-  "hash": "d5b29f684841",
+  "hash": "752ac02a1dae",
   "take": 1
  },
  "min-45": {
-  "hash": "6ceca6216ecc",
+  "hash": "0b398c6bed5e",
   "take": 1
  },
  "min-46": {
-  "hash": "64950899d754",
+  "hash": "681b8e1415c8",
   "take": 1
  },
  "min-47": {
-  "hash": "3d7341d1ed89",
+  "hash": "2750d5522ca3",
   "take": 1
  },
  "min-48": {
-  "hash": "0bda618c3948",
+  "hash": "efaab7416d93",
   "take": 1
  },
  "min-49": {
-  "hash": "6ce3507a04df",
+  "hash": "af7910c72f79",
   "take": 1
  },
  "min-5": {
-  "hash": "5e0b501d5fea",
+  "hash": "d80196c8a544",
   "take": 1
  },
  "min-50": {
-  "hash": "2a23598ea43c",
+  "hash": "fba9e2c8b0aa",
   "take": 1
  },
  "min-51": {
-  "hash": "4d601695055e",
+  "hash": "cc0cc42c651f",
   "take": 1
  },
  "min-52": {
-  "hash": "1ec577177ed5",
+  "hash": "22b7074c3fe9",
   "take": 1
  },
  "min-53": {
-  "hash": "bdd9cf576c0d",
+  "hash": "b9219e241fd7",
   "take": 1
  },
  "min-54": {
-  "hash": "2313387e4813",
+  "hash": "fa348db50dce",
   "take": 1
  },
  "min-55": {
-  "hash": "6a9cd3442116",
+  "hash": "d8e7b11a4821",
   "take": 1
  },
  "min-56": {
-  "hash": "a702d9c31475",
+  "hash": "889e8c369cb8",
   "take": 1
  },
  "min-57": {
-  "hash": "2e445459d5a5",
+  "hash": "daeb787b9400",
   "take": 1
  },
  "min-58": {
-  "hash": "512c1288c86b",
+  "hash": "ed5831c919b0",
   "take": 1
  },
  "min-59": {
-  "hash": "e68ad4da27ac",
+  "hash": "0234a49b8343",
   "take": 1
  },
  "min-6": {
-  "hash": "18efa3ac9f6a",
+  "hash": "334547a3c9ae",
   "take": 1
  },
  "min-7": {
-  "hash": "2aef60f32640",
+  "hash": "3fc89359203d",
   "take": 1
  },
  "min-8": {
-  "hash": "ff988677e522",
+  "hash": "c8b32729236e",
   "take": 1
  },
  "min-9": {
-  "hash": "65ffcf8d99ce",
+  "hash": "d5452d1deab6",
   "take": 1
  },
  "mot-alvesta": {
-  "hash": "172d78b77e90",
+  "hash": "b21d72aca5b7",
   "take": 1
  },
  "mot-berlin": {
-  "hash": "df65c9ee3a1b",
+  "hash": "e4645b3aee13",
   "take": 1
  },
  "mot-emmaboda": {
-  "hash": "a22a3906e5f7",
+  "hash": "be72dc68e0f1",
   "take": 1
  },
  "mot-goteborg": {
-  "hash": "508de7a50124",
+  "hash": "6bbba637a132",
   "take": 1
  },
  "mot-hamburg": {
-  "hash": "2a658796c6f4",
+  "hash": "4f4ab736c6f4",
   "take": 1
  },
  "mot-hassleholm": {
-  "hash": "8d4ff6387ee6",
+  "hash": "c90ddad99ce0",
   "take": 1
  },
  "mot-helsingborg": {
-  "hash": "c77237e4a928",
+  "hash": "4818903d23d8",
   "take": 1
  },
  "mot-helsingor": {
-  "hash": "36551b728335",
+  "hash": "b5ab09c96c3b",
   "take": 1
  },
  "mot-hyllie": {
-  "hash": "4994e7730057",
+  "hash": "2976d5a6a312",
   "take": 1
  },
  "mot-jonkoping": {
-  "hash": "2ff9c9e87ad2",
+  "hash": "c18c5e89adf2",
   "take": 1
  },
  "mot-kalmar": {
-  "hash": "dd651a7dac35",
+  "hash": "9fcc688d46e7",
   "take": 1
  },
  "mot-karlskrona": {
-  "hash": "221fe7894bb1",
+  "hash": "40103edbc2e4",
   "take": 1
  },
  "mot-kastrup": {
-  "hash": "a3a034cd5507",
+  "hash": "0818c049beaa",
   "take": 1
  },
  "mot-kopenhamn": {
-  "hash": "899a41f96d92",
+  "hash": "6cbdb1ff7f12",
   "take": 1
  },
  "mot-kristianstad": {
-  "hash": "a5b75a6201fa",
+  "hash": "360aa528f6cb",
   "take": 1
  },
  "mot-linkoping": {
-  "hash": "726b478be46e",
+  "hash": "8fc34aa0b85d",
   "take": 1
  },
  "mot-lund": {
-  "hash": "4fed944d21f2",
+  "hash": "084e9ba1e8aa",
   "take": 1
  },
  "mot-malmo": {
-  "hash": "18adace0140c",
+  "hash": "cfbbdaddb0de",
   "take": 1
  },
  "mot-nassjo": {
-  "hash": "fb857abca03e",
+  "hash": "313a600e0fff",
   "take": 1
  },
  "mot-norrkoping": {
-  "hash": "6052292e7249",
+  "hash": "c62b5cf5368a",
   "take": 1
  },
  "mot-osby": {
-  "hash": "d444a1089ee7",
+  "hash": "380d1c7036ee",
   "take": 1
  },
  "mot-osterport": {
-  "hash": "700e4565bdd4",
+  "hash": "688079d3bb0c",
   "take": 1
  },
  "mot-stockholm": {
-  "hash": "354ceefd3e07",
+  "hash": "37c671762695",
   "take": 1
  },
  "mot-svagertorp": {
-  "hash": "2fca77938f33",
+  "hash": "e523d380bd4e",
   "take": 1
  },
  "mot-vaxjo": {
-  "hash": "6af7700be9a0",
+  "hash": "ed6278953901",
   "take": 1
  },
  "oresund-alvesta": {
-  "hash": "721d9a1c31ab",
+  "hash": "a4b12a4fb285",
   "take": 1
  },
  "oresund-hassleholm": {
-  "hash": "3b28687f9c68",
+  "hash": "11c9bf10d565",
   "take": 1
  },
  "oresund-helsingor": {
-  "hash": "554e61d89a67",
+  "hash": "3f2006472920",
   "take": 1
  },
  "oresund-hyllie": {
-  "hash": "b90e962dc4d6",
+  "hash": "0cb39ca7b953",
   "take": 1
  },
  "oresund-kalmar": {
-  "hash": "3723eb0b24e8",
+  "hash": "89bd32c69252",
   "take": 1
  },
  "oresund-karlskrona": {
-  "hash": "2fee9823d5b4",
+  "hash": "3de7cb3080e3",
   "take": 1
  },
  "oresund-kastrup": {
-  "hash": "5783f2e4d472",
+  "hash": "80472265c0d7",
   "take": 1
  },
  "oresund-kopenhamn": {
-  "hash": "0fa84f3e65e2",
+  "hash": "f7fc533980cb",
   "take": 1
  },
  "oresund-lund": {
-  "hash": "27ce4c102a46",
+  "hash": "c2ddd1dbb4df",
   "take": 1
  },
  "oresund-malmo": {
-  "hash": "6916c5ede72d",
+  "hash": "02656d16c905",
   "take": 1
  },
  "oresund-osterport": {
-  "hash": "43aeabd8af87",
+  "hash": "0fe8b362c38c",
   "take": 1
  },
  "oresund-svagertorp": {
-  "hash": "2cedb07ebe2b",
+  "hash": "d4a35c13cc2b",
   "take": 1
  },
  "oresund-vaxjo": {
-  "hash": "5f3bda637c6d",
+  "hash": "765368833d22",
   "take": 1
  },
  "pagatag-alvesta": {
-  "hash": "85a376815ead",
+  "hash": "a2a5b3c82a81",
   "take": 1
  },
  "pagatag-hassleholm": {
-  "hash": "6ec5ee943d1e",
+  "hash": "65d11e3e123d",
   "take": 1
  },
  "pagatag-helsingborg": {
-  "hash": "fcb51f68935d",
+  "hash": "cd786523344c",
   "take": 1
  },
  "pagatag-hyllie": {
-  "hash": "c2654e56dd16",
+  "hash": "0c838ebc328a",
   "take": 1
  },
  "pagatag-kristianstad": {
-  "hash": "9526687c5878",
+  "hash": "575f0e5d0519",
   "take": 1
  },
  "pagatag-lund": {
-  "hash": "5cb245684e04",
+  "hash": "29cc60f15b28",
   "take": 1
  },
  "pagatag-malmo": {
-  "hash": "1b481dfdc114",
+  "hash": "0553305b00eb",
   "take": 1
  },
  "pagatag-svagertorp": {
-  "hash": "8152b01a8555",
+  "hash": "471fe1fbf480",
   "take": 1
  },
  "pagatag-vaxjo": {
-  "hash": "a679bf4a03fa",
+  "hash": "f1421938212d",
   "take": 1
  },
  "passerar": {
-  "hash": "f028dd04d530",
+  "hash": "f458e576a97b",
   "take": 1
  },
  "spar-1": {
-  "hash": "b3a0d23b2e1d",
+  "hash": "c2d29ff045e3",
   "take": 1
  },
  "spar-2": {
-  "hash": "d4b83a27ca98",
+  "hash": "f22463094907",
   "take": 1
  },
  "spar-3": {
-  "hash": "264feb8144ba",
+  "hash": "88e29b8b6a83",
   "take": 1
  },
  "spar-4": {
-  "hash": "0df24c2040d9",
+  "hash": "b0f0d3d38f96",
   "take": 1
  }
 }

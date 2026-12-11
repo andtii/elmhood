@@ -10,7 +10,7 @@
 // Key: see eleven.ts.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { elevenlabs } from './eleven.ts';
@@ -19,7 +19,9 @@ const CLIPS = resolve(import.meta.dirname, '..', '..', 'apps', 'client', 'src', 
 const VOICE = '2z4pujvcLHrr5ilDhLnD';        // Karin (ElevenLabs Voice Library)
 // steadier than v3 on words this short, and it takes in what comes before
 const MODEL = 'eleven_multilingual_v2';
-const CONFIRM_OVER = 1500;                   // characters: ask for --yes above this
+const SPEED = 0.85;                          // an announcer takes the time
+const LEVEL = -20;                           // dB, the clips' mean
+const CONFIRM_OVER = 1500;                  // characters: ask for --yes above this
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-48dB,areverse,silenceremove=start_periods=1:start_threshold=-48dB,areverse';
 
 const args = process.argv.slice(2);
@@ -34,18 +36,20 @@ const save = () => writeFileSync(INDEX, JSON.stringify(Object.fromEntries(Object
 
 const phrases = readFileSync(join(CLIPS, 'phrases.txt'), 'utf8').trim().split('\n').map((l) => {
     const [key = '', text = '', before = ''] = l.split('|');
-    return { key, text, before, hash: createHash('sha1').update(`${VOICE}|${MODEL}|${before}|${text}`).digest('hex').slice(0, 12) };
+    return { key, text, before, hash: createHash('sha1').update(`${VOICE}|${MODEL}|${SPEED}|${before}|${text}`).digest('hex').slice(0, 12) };
 });
 const file = (key: string) => join(CLIPS, `${key}.mp3`);
 const wanted = () => phrases.filter((p) => index[p.key]?.hash !== p.hash || !existsSync(file(p.key)));
 const chars = (ps: { text: string }[]) => ps.reduce((n, p) => n + [...p.text].length, 0);
 
-/** Trimmed, level and small: a loudspeaker carries no more than this. */
+/** Trimmed, level and small: a loudspeaker carries no more than this. (loudnorm can't measure clips this short.) */
 function encode(raw: Buffer, out: string) {
     const tmp = join(tmpdir(), `station-${process.pid}.mp3`), part = `${tmp}.part.mp3`;
     writeFileSync(tmp, raw);
     try {
-        execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-af', `${TRIM},loudnorm=I=-18:TP=-2`, '-ac', '1', '-ar', '22050', '-b:a', '40k', part]);
+        const log = spawnSync('ffmpeg', ['-hide_banner', '-i', tmp, '-af', `${TRIM},volumedetect`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+        const gain = LEVEL - Number(/mean_volume: (-?[\d.]+) dB/.exec(log)?.[1] ?? LEVEL);
+        execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-af', `${TRIM},volume=${gain.toFixed(2)}dB,alimiter=limit=0.8:level=false`, '-ac', '1', '-ar', '22050', '-b:a', '40k', part]);
         renameSync(part, out);
     } finally { rmSync(tmp, { force: true }); rmSync(part, { force: true }); }
 }
@@ -60,7 +64,7 @@ async function say() {
         const take = index[p.key]?.hash === p.hash ? index[p.key]!.take + 1 : 1;
         encode(await elevenlabs(`/v1/text-to-speech/${VOICE}?output_format=mp3_44100_128`, {
             text: p.text, model_id: MODEL, seed: take, ...(p.before ? { previous_text: p.before } : {}),
-            voice_settings: { stability: 0.75, similarity_boost: 0.8, style: 0, use_speaker_boost: true },
+            voice_settings: { stability: 0.75, similarity_boost: 0.8, style: 0, use_speaker_boost: true, speed: SPEED },
         }), file(p.key));
         index[p.key] = { hash: p.hash, take };
         save();      // after every clip: a stopped run resumes where it was

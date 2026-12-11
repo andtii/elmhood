@@ -126,7 +126,7 @@ min-35|trettiofem.|Avgång, klockan tolv
 min-36|trettiosex.|Avgång, klockan tolv
 min-37|trettiosju.|Avgång, klockan tolv
 min-38|trettioåtta.|Avgång, klockan tolv
-min-39|trettionio.|Avgång, klockan tolv
+min-39|trettio-nio.|Avgång, klockan tolv
 min-40|fyrtio.|Avgång, klockan tolv
 min-41|fyrtioett.|Avgång, klockan tolv
 min-42|fyrtiotvå.|Avgång, klockan tolv
@@ -136,7 +136,7 @@ min-45|fyrtiofem.|Avgång, klockan tolv
 min-46|fyrtiosex.|Avgång, klockan tolv
 min-47|fyrtiosju.|Avgång, klockan tolv
 min-48|fyrtioåtta.|Avgång, klockan tolv
-min-49|fyrtionio.|Avgång, klockan tolv
+min-49|fyrtio-nio.|Avgång, klockan tolv
 min-50|femtio.|Avgång, klockan tolv
 min-51|femtioett.|Avgång, klockan tolv
 min-52|femtiotvå.|Avgång, klockan tolv
@@ -146,4 +146,4 @@ min-55|femtiofem.|Avgång, klockan tolv
 min-56|femtiosex.|Avgång, klockan tolv
 min-57|femtiosju.|Avgång, klockan tolv
 min-58|femtioåtta.|Avgång, klockan tolv
-min-59|femtionio.|Avgång, klockan tolv
+min-59|femtio-nio.|Avgång, klockan tolv
