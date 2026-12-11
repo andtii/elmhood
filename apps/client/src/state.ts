@@ -3,9 +3,10 @@
 import { signal } from 'sigx';
 import { Vector3 } from 'three';
 import { JUMP_EVERY } from '@elmhood/protocol';
+import { load, save } from './storage.ts';
 
 export const hud = signal({
-    name: localStorage.getItem('elmhood:name') ?? '',
+    name: load('elmhood:name') ?? '',
     joined: false,
     /** the join form's message when /api/join refused the name */
     joinError: '',
@@ -34,7 +35,7 @@ const SAVED = 'elmhood:pos';
 
 /** Last position from an earlier visit (saved by savePosition), or null. */
 function savedPosition(): { x: number; z: number; yaw: number } | null {
-    const v = localStorage.getItem(SAVED)?.split(',').map(Number);
+    const v = load(SAVED)?.split(',').map(Number);
     return v && v.length === 3 && v.every(Number.isFinite) ? { x: v[0], z: v[1], yaw: v[2] } : null;
 }
 
@@ -51,12 +52,12 @@ export const me = {
 /** Remember the current position, so a reload puts the player back where they were. */
 export function savePosition() {
     if (travel.target) return;
-    localStorage.setItem(SAVED, `${me.position.x.toFixed(1)},${me.position.z.toFixed(1)},${me.yaw.toFixed(2)}`);
+    save(SAVED, `${me.position.x.toFixed(1)},${me.position.z.toFixed(1)},${me.yaw.toFixed(2)}`);
 }
 
 /** Forget the saved position and go back to the town centre. */
 export function resetPosition() {
-    localStorage.removeItem(SAVED);
+    save(SAVED, null);
     teleport(HOME.x, HOME.z, HOME.yaw);
 }
 

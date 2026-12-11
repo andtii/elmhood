@@ -1,7 +1,8 @@
 // CharacterLook (Look v1): what a Kuller figure looks like. The options, checks and the look code
 // live in packages/protocol/src/look.ts, shared with the Worker that signs looks into join tokens;
-// this file keeps the player's own look in localStorage.
+// this file keeps the player's own look on this device (storage.ts).
 import { sanitizeLook, type CharacterLook } from '@elmhood/protocol';
+import { load, loadJson, save, saveJson } from '../storage.ts';
 
 export {
     KULLER, SKIN, STYLES, HAIR, TOPS, JACKET, BOTTOMS, TROUSERS, HATS, KNIT, ACCESSORIES, DEFAULT_LOOK,
@@ -14,27 +15,18 @@ const KEY = 'elmhood:look';
 /** The saved look, or null when the player hasn't made a figure yet. A look saved before hats,
  *  tops and bottoms existed reads as the same figure (sanitizeLook). */
 export function savedLook(): CharacterLook | null {
-    try {
-        const s = localStorage.getItem(KEY);
-        return s ? sanitizeLook(JSON.parse(s)) : null;
-    } catch { return null; }
+    const s = loadJson(KEY);
+    return s && typeof s === 'object' ? sanitizeLook(s) : null;
 }
 
 export function saveLook(look: CharacterLook) {
-    localStorage.setItem(KEY, JSON.stringify(sanitizeLook(look)));
+    saveJson(KEY, sanitizeLook(look));
 }
 
 const UNSAVED = 'elmhood:look-unsaved';
 
 /** True while the wardrobe's last look hasn't reached the profile (PUT /api/profile failed or is
  *  still on its way): then this device's look is the newer one. */
-export function lookUnsaved(): boolean {
-    try { return localStorage.getItem(UNSAVED) === '1'; } catch { return false; }
-}
+export const lookUnsaved = () => load(UNSAVED) === '1';
 
-export function setLookUnsaved(unsaved: boolean) {
-    try {
-        if (unsaved) localStorage.setItem(UNSAVED, '1');
-        else localStorage.removeItem(UNSAVED);
-    } catch { /* private mode: the profile stays the truth */ }
-}
+export function setLookUnsaved(unsaved: boolean) { save(UNSAVED, unsaved ? '1' : null); }

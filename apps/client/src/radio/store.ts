@@ -10,20 +10,18 @@ import {
 } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
 import { forecast } from '../sky/environment.ts';
+import { loadJson, saveJson } from '../storage.ts';
 
 const KEY = 'elmhood:radio';
 const HOUR = 3_600_000;
 /** `?radio=off` hides the radio (tests, slow phones). */
 export const RADIO_OFF = new URLSearchParams(location.search).get('radio') === 'off';
 
-type Saved = { station: string; volume: number };
-function load(): Saved {
-    try {
-        const j = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-        return { station: typeof j.station === 'string' ? j.station : '', volume: typeof j.volume === 'number' ? Math.min(1, Math.max(0, j.volume)) : 0.8 };
-    } catch { return { station: '', volume: 0.8 }; }
-}
-const saved = load();
+const kept = (loadJson(KEY) ?? {}) as { station?: unknown; volume?: unknown };
+const saved = {
+    station: typeof kept.station === 'string' ? kept.station : '',
+    volume: typeof kept.volume === 'number' ? Math.min(1, Math.max(0, kept.volume)) : 0.8,
+};
 
 export const radio = signal({
     /** the tuned station's id, '' when the radio is off */
@@ -39,7 +37,7 @@ export const radio = signal({
     tick: 0,
 });
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ station: radio.station, volume: radio.volume })); } catch { /* private mode */ } };
+const save = () => saveJson(KEY, { station: radio.station, volume: radio.volume });
 
 let loading: Promise<RadioManifest | null> | null = null;
 /** The manifest, fetched once. */
