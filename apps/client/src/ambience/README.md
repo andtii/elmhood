@@ -20,7 +20,7 @@ recordings, no samples from anyone, so there is nothing to license or download.
 
 ## `clips/`: the station's announcements
 
-149 short mp3s (about 700 kB together, each fetched the first time it is said), the voice Karin from
+149 short mp3s (about 830 kB together, each fetched the first time it is said), the voice Karin from
 ElevenLabs' voice library. `station.ts` puts them together, as a real station does: "Öresundståg mot
 Malmö," "är försenat. Ny beräknad avgång, klockan" "tolv" "fyrtiofyra." The time always comes last,
 so its clips can end the sentence.
