@@ -3,6 +3,7 @@
 // is visible. Your own notes are known by a random token this browser keeps.
 import { signal } from 'sigx';
 import { mentionKey, NOTES_PATH, type NewNote, type Note, type NotesReply } from '@elmhood/protocol';
+import { poll } from '../net/poll.ts';
 import { hud } from '../state.ts';
 
 export const notes = signal({ list: [] as Note[], loaded: false });
@@ -116,13 +117,5 @@ export function markSeen(ids: string[]) {
 
 /** Starts polling; `near()` says whether the player is close to a hall. Returns a stop function. */
 export function watchNotes(near: () => boolean): () => void {
-    let last = 0, stopped = false;
-    const tick = () => {
-        if (stopped) return;
-        const every = near() ? 8_000 : 60_000;
-        if (document.visibilityState === 'visible' && Date.now() - last >= every) { last = Date.now(); void refresh(); }
-    };
-    const id = setInterval(tick, 1000);
-    tick();
-    return () => { stopped = true; clearInterval(id); };
+    return poll(refresh, () => (near() ? 8_000 : 60_000)).stop;
 }
