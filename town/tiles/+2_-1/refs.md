@@ -23,7 +23,7 @@ Measured on the 2026 photo, whose lens is known (26 mm), and checked against the
 
 ## Modelled
 
-The shaft and its edges, the door and the slits that show in the photo, both rings of windows (lit at night like other buildings'), the painted band (drawn by hand for the game), the ledge, the roof with its lattice mast, aerials and dishes, the lamp by the door; the park's board, the road sign to Haganässkolan and the trees before the tower. The tower is solid.
+The shaft and its edges, the door and the slits that show in the photo, both rings of windows (lit at night like other buildings'), the painted band (drawn by hand for the game), the ledge, the roof with its lattice mast, aerials and dishes (its roofing as high as the roof's collider, where the lift lets people out), the lamp by the door; the park's board, the road sign to Haganässkolan and the trees before the tower. The tower is solid.
 
 ## Guessed
 
