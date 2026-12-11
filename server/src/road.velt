@@ -1,0 +1,58 @@
+// How fast the cars drive on the roads as they are now: on ice and snow they go slower. The grip is
+// what Trafikverket's road weather station by Älmhult measures (packages/protocol/src/roadWeather.ts),
+// read every 10 minutes while somebody plays. Without TRAFIKVERKET_API_KEY, or without an answer,
+// the roads are dry.
+import { delay } from "velt/time";
+import { setting } from "./env";
+import { RoadReply, MEASURED_KEEP, TRAFIKVERKET_URL, measuredFrom, paceAt, roadQuery } from "../../packages/protocol/src/roadWeather";
+
+const REFRESH_MS: number = 600000;
+/** Nobody has been in the town this long: no requests. */
+const IDLE_MS: number = 120000;
+
+let pace: number = 1;
+let measuredAt: number = 0;
+let lastAsked: number = 0;
+
+/** How fast cars drive, of the usual speed. Counts as somebody playing. */
+export function roadPace(now: number): number {
+  lastAsked = now;
+  return now - measuredAt > MEASURED_KEEP ? 1 : pace;
+}
+
+async function refresh(key: string) {
+  const res = await fetch(TRAFIKVERKET_URL, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: roadQuery(key) });
+  if (!res.ok) {
+    throw new Error(`Trafikverket ${res.status}`);
+  }
+  const m = measuredFrom(JSON.parse<RoadReply>(await res.text()), Date.now());
+  if (m != null && m.grip >= 0) {
+    const p = paceAt(m.grip);
+    if (p != pace) {
+      console.log(`roads: grip ${m.grip}, cars at ${p} of their speed`);
+    }
+    pace = p;
+    measuredAt = m.at;
+  }
+}
+
+/** Keeps the pace up to date, forever. */
+export async function roadLoop() {
+  const key = await setting("TRAFIKVERKET_API_KEY");
+  if (key == "") {
+    return;
+  }
+  let next: number = 0;
+  while (true) {
+    const now = Date.now();
+    if (now >= next && now - lastAsked < IDLE_MS) {
+      next = now + REFRESH_MS;
+      try {
+        await refresh(key);
+      } catch (e) {
+        console.log(`roads: ${e.message}`);
+      }
+    }
+    await delay(5000);
+  }
+}

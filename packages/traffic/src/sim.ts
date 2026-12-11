@@ -186,6 +186,8 @@ export class Traffic {
   /** 0..1: how busy the roads are now (from Swedish local time); `fixedBusy` >= 0 overrides it (tests) */
   busy: number = 1;
   fixedBusy: number = -1;
+  /** how fast cars drive, of the lanes' speeds: less than 1 on slippery roads */
+  pace: number = 1;
   private local: LocalTime = { h: 0, weekend: false };
   /** segments issued since the start (for measurements) */
   issued: number = 0;
@@ -530,7 +532,7 @@ export class Traffic {
     const v = c.v;
     const half = c.len / 2;
     const p = this.plan;
-    p.req = 0; p.reqV = 0; p.cap = P[c.cur.lane].speed;
+    p.req = 0; p.reqV = 0; p.cap = P[c.cur.lane].speed * this.pace;
     this.routeN = 0;
     this.routeAdd(c.cur.lane, -c.cur.s);
     // the car in front: on this path, or the first one on the paths ahead
@@ -603,7 +605,7 @@ export class Traffic {
         }
       }
       this.routeAdd(nx, d);
-      need(p, v, d - half, np.speed);
+      need(p, v, d - half, np.speed * this.pace);
       if (leader === null) {
         const there = this.laneCars.get(nx);
         if (there !== undefined && there.length > 0 && there[0] !== c) {
@@ -729,8 +731,8 @@ export class Traffic {
       if (this.cars.has(id)) continue;
       const kind = Math.floor(this.random() * MODELS) * 16 + Math.floor(this.random() * COLOURS);
       // slow enough to stop before the end of the lane (a junction it has not reserved yet)
-      const v = source ? 0 : q(Math.min(path.speed * 0.9, Math.sqrt(2 * 3 * Math.max(0, path.len - s - 8))));
-      this.add(id, kind, t, lane, s, v, source ? ACCEL : 0, source ? q(Math.min(path.speed, 8)) : v);
+      const v = source ? 0 : q(Math.min(path.speed * this.pace * 0.9, Math.sqrt(2 * 3 * Math.max(0, path.len - s - 8))));
+      this.add(id, kind, t, lane, s, v, source ? ACCEL : 0, source ? q(Math.min(path.speed * this.pace, 8)) : v);
       count.set(key, (count.get(key) ?? 0) + 1);
       made++;
     }

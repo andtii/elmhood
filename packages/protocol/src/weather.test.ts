@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lastSnow, trimForecast, WeatherCache, SNOW_URL } from './weather.ts';
+import { TRAFIKVERKET_URL, measuredFrom, type RoadPoint } from './roadWeather.ts';
 
 const HOUR = 3_600_000;
 
@@ -59,4 +60,50 @@ test('the snow depth is the newest one measured, at most three days old', () => 
     assert.equal(lastSnow(JSON.parse(SNOW), now + 5 * 24 * HOUR), null);
     assert.equal(lastSnow({ value: [{ date: now, value: 'x' }] }, now), null);
     assert.equal(lastSnow(null, now), null);
+});
+
+const road = (points: RoadPoint[]) => ({ RESPONSE: { RESULT: [{ WeatherMeasurepoint: points }] } });
+
+test('what is measured by the road: rain and snow in mm an hour, the spare station when the first is silent', () => {
+    const now = Date.parse('2026-12-10T08:00:00Z'), Sample = '2026-12-10T08:50:02.000+01:00';
+    const wet: RoadPoint = { Id: '705', Observation: { Sample, Weather: { Precipitation: 'rain' }, Surface: { Grip: { Value: 0.72 } },
+        Air: { Temperature: { Value: 1.5 }, VisibleDistance: { Value: 4000 } },
+        Aggregated5minutes: { Precipitation: { RainSum: { Value: 0.1 }, SnowSum: { WaterEquivalent: { Value: 0.1 } } } } } };
+    const spare: RoadPoint = { Id: '1115', Observation: { Sample, Air: { Temperature: { Value: 2 } } } };
+    assert.deepEqual(measuredFrom(road([spare, wet]), now), { at: Date.parse(Sample), airTemperature: 1.5, falling: 2.4000000000000004, frozen: 0.5, visibility: 4, grip: 0.72 });
+    assert.deepEqual(measuredFrom(road([spare]), now), { at: Date.parse(Sample), airTemperature: 2, falling: 0, frozen: 0, visibility: -1, grip: -1 });
+    // it says snow before there is enough to measure
+    const flakes = { ...wet, Observation: { ...wet.Observation, Weather: { Precipitation: 'light snow' }, Aggregated5minutes: {} } };
+    assert.deepEqual(measuredFrom(road([flakes]), now)?.frozen, 1);
+    assert.equal(measuredFrom(road([wet]), now + HOUR), null);
+    assert.equal(measuredFrom(road([]), now), null);
+    assert.equal(measuredFrom({ RESPONSE: { RESULT: [] } }, now), null);
+});
+
+test('the weather cache reads the road station every 5 minutes, with a key', async () => {
+    let now = Date.parse('2026-12-10T08:00:00Z'), forecasts = 0, roads = 0, fail = false;
+    const get = async (u: string, init?: RequestInit) => {
+        if (u === SNOW_URL) return new Response(SNOW);
+        if (u !== TRAFIKVERKET_URL) { forecasts++; return new Response(smhi(now)); }
+        roads++;
+        assert.equal(init?.method, 'POST');
+        if (fail) return new Response('no', { status: 500 });
+        return new Response(JSON.stringify(road([{ Id: '705', Observation: { Sample: new Date(now).toISOString(), Air: { Temperature: { Value: -8 } } } }])));
+    };
+    const cache = new WeatherCache(get, () => now, undefined, 'key');
+    assert.equal((await (await cache.reply()).json()).measured.airTemperature, -8);
+    await cache.reply();
+    assert.deepEqual([forecasts, roads], [1, 1]);
+    now += 6 * 60_000;
+    fail = true;
+    assert.equal((await (await cache.reply()).json()).measured.airTemperature, -8, 'the last one stays');
+    await cache.reply();
+    assert.deepEqual([forecasts, roads], [1, 2], 'and it waits after a failure');
+    now += 50 * 60_000;
+    const j = await (await cache.reply()).json();
+    assert.equal(j.measured, null, 'too long ago');
+    assert.equal(j.timeSeries.length, 2, 'the forecast goes on');
+    // without a key nobody asks
+    await new WeatherCache(get, () => now).reply();
+    assert.equal(roads, 3);
 });

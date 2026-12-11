@@ -1,18 +1,19 @@
 // The weather at a moment as the game shows it (how hard it rains, how white the ground is), from
-// SMHI's hourly rows and the last measured snow depth (`GET /weather`, packages/protocol/src/weather.ts).
+// SMHI's hourly rows, the last measured snow depth and what is measured by the road just now
+// (`GET /weather`, packages/protocol/src/weather.ts).
 // Pure: every client that has the same forecast shows the same weather. Tested in sky.test.ts.
-import type { ForecastData, WeatherReply } from '@elmhood/protocol';
+import type { ForecastData, Measured, WeatherReply } from '@elmhood/protocol';
 
 /** The weather's fields of `environment` (environment.ts says what each one is). */
 export type Weather = {
     airTemperature: number; wind: number; windDirection: number; cloudCover: number;
-    rain: number; snowfall: number; snowCover: number; wetness: number; fog: number;
+    rain: number; snowfall: number; snowCover: number; wetness: number; ice: number; fog: number;
 };
 
 /** With no forecast: a fair day, about as warm as Älmhult usually is that month. */
 const MONTH_TEMP = [-1, -1, 2, 6, 11, 15, 17, 16, 12, 7, 3, 0];
 export function fairWeather(month: number): Weather {
-    return { airTemperature: MONTH_TEMP[month - 1] ?? 8, wind: 3, windDirection: 225, cloudCover: 0.35, rain: 0, snowfall: 0, snowCover: 0, wetness: 0, fog: 0 };
+    return { airTemperature: MONTH_TEMP[month - 1] ?? 8, wind: 3, windDirection: 225, cloudCover: 0.35, rain: 0, snowfall: 0, snowCover: 0, wetness: 0, ice: 0, fog: 0 };
 }
 
 const HOUR = 3_600_000;
@@ -59,7 +60,7 @@ export function weatherFrom(reply: WeatherReply, at: number): Weather | null {
     const turn = ((wb - wa + 540) % 360) - 180;
     const f = falls(b.d);
     const ground = groundAt(rows, reply.snow ?? null, at);
-    return {
+    return withMeasured({
         airTemperature: mix(a.d.air_temperature, b.d.air_temperature),
         wind: mix(a.d.wind_speed, b.d.wind_speed),
         windDirection: (((wa + turn * k) % 360) + 360) % 360,
@@ -67,7 +68,37 @@ export function weatherFrom(reply: WeatherReply, at: number): Weather | null {
         rain: intensity(f.mm * (1 - f.frozen)),
         snowfall: intensity(f.mm * f.frozen),
         fog: mix(fog(a.d), fog(b.d)),
+        ice: 0,
         ...ground,
+    }, reply.measured ?? null, at);
+}
+
+const MIN = 60_000;
+
+/**
+ * The forecast's weather, as what was measured by the road just now says it really is: fully for
+ * 20 minutes, less and less until 45. The wind stays the forecast's (the station stands in a wood).
+ */
+export function withMeasured(w: Weather, m: Measured | null, at: number): Weather {
+    const k = m ? clamp((45 * MIN - Math.abs(at - m.at)) / (25 * MIN)) : 0;
+    if (!m || k === 0) return w;
+    const mix = (x: number, y: number) => x + (y - x) * k;
+    const t = mix(w.airTemperature, m.airTemperature);
+    // a dry road grips at about 0.8; wet it does too, nearly, so only below freezing is it ice
+    const ice = m.grip >= 0 && t < 2 ? clamp((0.75 - m.grip) / 0.45) : 0;
+    const rain = m.falling * (1 - m.frozen);
+    let wetness = w.wetness;
+    if (rain > 0.2) wetness = Math.max(wetness, 0.7 * k);
+    else if (m.falling === 0 && m.grip >= 0.78) wetness = mix(wetness, Math.min(wetness, 0.1));
+    return {
+        ...w,
+        airTemperature: t,
+        rain: mix(w.rain, intensity(rain)),
+        snowfall: mix(w.snowfall, intensity(m.falling * m.frozen)),
+        cloudCover: m.falling > 0 ? Math.max(w.cloudCover, 0.8 * k) : w.cloudCover,
+        fog: m.visibility >= 0 ? mix(w.fog, fogOf(m.visibility)) : w.fog,
+        wetness,
+        ice: ice * k,
     };
 }
 
@@ -102,8 +133,10 @@ export function windVector(speed: number, from: number, out: { x: number; z: num
 
 /** `?weather=`: what the sky and the ground look like instead of the forecast. */
 export function weatherOverride(name: string | null): Partial<Weather> | null {
-    const dry = { rain: 0, snowfall: 0, snowCover: 0, wetness: 0, fog: 0 };
+    const dry = { rain: 0, snowfall: 0, snowCover: 0, wetness: 0, ice: 0, fog: 0 };
     switch (name) {
+        // a clear, cold morning: frost on the grass and ice on the streets
+        case 'frost': return { ...dry, cloudCover: 0.1, ice: 0.8, airTemperature: -6, wind: 1 };
         case 'clear': return { ...dry, cloudCover: 0.05, wind: 2 };
         case 'cloudy': return { ...dry, cloudCover: 1, wind: 5 };
         case 'rain': return { ...dry, cloudCover: 1, rain: 0.7, wetness: 1, wind: 7, fog: 0.15 };

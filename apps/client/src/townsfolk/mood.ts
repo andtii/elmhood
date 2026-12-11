@@ -13,7 +13,7 @@ export function staysIn(w: Pick<Walk, 'p' | 'day' | 'must' | 'bike'>, a: Weather
     let bad = 0.55 * a.rain + 0.3 * a.snowfall + (a.airTemperature < -8 ? 0.2 : 0) + (a.wind > 12 ? 0.15 : 0);
     // work, school and the dog don't wait
     if (w.must) bad *= 0.4;
-    if (w.bike) bad += 0.3 * a.rain + 0.5 * a.snowCover;
+    if (w.bike) bad += 0.3 * a.rain + 0.5 * Math.max(a.snowCover, a.ice * 0.7);
     return bad > 0 && chance(`in:${w.p.id}:${w.day}`) < bad;
 }
 

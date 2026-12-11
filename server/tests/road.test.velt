@@ -1,0 +1,34 @@
+// What the road weather station says, and how fast cars drive on it.
+import { RoadReply, measuredFrom, paceAt, roadQuery } from "../../packages/protocol/src/roadWeather";
+
+// Trafikverket's answer on a frosty December night, trimmed.
+const FIXTURE = `{"RESPONSE":{"RESULT":[{"WeatherMeasurepoint":[
+  {"Id":"1115","Observation":{"Sample":"2026-12-11T03:50:03.001+01:00","Weather":{"Precipitation":"no"},"Air":{"Temperature":{"Origin":"measured","Value":-8}}}},
+  {"Id":"705","Observation":{"Sample":"2026-12-11T03:50:03.001+01:00","Weather":{"Precipitation":"no"},"Surface":{"Grip":{"Origin":"measured","Value":0.59}},
+   "Air":{"Temperature":{"Value":-7.8},"VisibleDistance":{"Value":20000}},
+   "Aggregated5minutes":{"Precipitation":{"Rain":false,"RainSum":{"Value":0},"SnowSum":{"Solid":{"Value":0},"WaterEquivalent":{"Value":0}}}}}}
+]}]}}`;
+
+export function test_measured() {
+  const r = JSON.parse<RoadReply>(FIXTURE);
+  const m = measuredFrom(r, Date.parse("2026-12-11T03:00:00Z"));
+  assertEq(m == null, false);
+  if (m != null) {
+    assertEq(m.airTemperature, -7.8);
+    assertEq(m.grip, 0.59);
+    assertEq(m.falling, 0);
+    assertEq(m.visibility, 20);
+  }
+  assertEq(measuredFrom(r, Date.parse("2026-12-11T05:00:00Z")) == null, true);   // two hours old
+}
+
+export function test_pace() {
+  assertEq(paceAt(-1), 1);
+  assertEq(paceAt(0.82), 1);
+  assertEq(paceAt(0.59), 0.9);
+  assertEq(paceAt(0.2), 0.65);
+}
+
+export function test_query() {
+  assertEq(roadQuery("a\"b").includes(`authenticationkey="a&quot;b"`), true);
+}

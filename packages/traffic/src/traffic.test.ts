@@ -220,6 +220,26 @@ test('a car closes up on a slower one and never runs into it', () => {
   assert.ok(gap < 100, `it closed up while the leader slowed down (${gap.toFixed(2)} m)`);
 });
 
+test('on slippery roads cars slow down, and speed up again when they dry', () => {
+  const tr = new Traffic(buildGraph(straightRoad(3000, true)), 3);
+  tr.spawning = false;
+  let now = 1.8e12;
+  tr.place(1, 16, now, 0, 10, 13.5);
+  // speed after `s` seconds with a player beside the car
+  const after = (s: number) => {
+    for (let i = 0; i < s * 15; i++) {
+      now += 1000 / 15;
+      tr.step(now, [{ id: 1, x: 30, z: tr.cars.get(1)!.z, vx: 0, vz: 0 }]);
+    }
+    return tr.cars.get(1)!.v;
+  };
+  assert.ok(Math.abs(after(5) - 13.5) < 0.6, 'the usual speed');
+  tr.pace = 0.65;
+  assert.ok(Math.abs(after(15) - 13.9 * 0.65) < 0.6, 'on ice');
+  tr.pace = 1;
+  assert.ok(after(15) > 12, 'dry again');
+});
+
 test('no players, no cars', () => {
   const g = buildGraph(gridRoads(4, 100, 0, 0));
   const tr = new Traffic(g, 1);
