@@ -9,8 +9,10 @@ import { makeFigureAnimator, type Expression, type FigureAnim } from './animate.
 import type { CharacterLook } from './look.ts';
 import { KULLER } from './look.ts';
 
-export function makePreview(host: HTMLElement) {
-    const renderer = new WebGLRenderer({ antialias: true, alpha: false });
+/** `stage: false`: no backdrop and no snowy mound, only the figure and its shadow on a transparent
+ *  canvas (the title screen stands it in its own street). */
+export function makePreview(host: HTMLElement, { stage = true }: { stage?: boolean } = {}) {
+    const renderer = new WebGLRenderer({ antialias: true, alpha: !stage, premultipliedAlpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.shadowMap.enabled = true;
@@ -18,7 +20,7 @@ export function makePreview(host: HTMLElement) {
     host.appendChild(renderer.domElement);
 
     const scene = new Scene();
-    scene.background = new Color(KULLER.skymning);
+    if (stage) scene.background = new Color(KULLER.skymning);
     const camera = new PerspectiveCamera(28, 1, 0.1, 50);
     camera.position.set(0, 1.15, 4.6);
     camera.lookAt(0, 0.88, 0);
@@ -36,7 +38,7 @@ export function makePreview(host: HTMLElement) {
     const groundMat = new MeshBasicMaterial({ color: '#EEF0F4' });
     const ground = new Mesh(new SphereGeometry(14, 48, 16, 0, Math.PI * 2, 0, 0.35), groundMat);
     ground.position.y = -14;
-    scene.add(ground);
+    if (stage) scene.add(ground);
     const blobMat = new MeshBasicMaterial({ color: '#2E3A5C', transparent: true, opacity: 0.18, depthWrite: false });
     const blob = new Mesh(new CircleGeometry(0.42, 32), blobMat);
     blob.rotation.x = -Math.PI / 2; blob.scale.y = 0.55; blob.position.y = 0.004;
