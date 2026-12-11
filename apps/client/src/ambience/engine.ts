@@ -297,7 +297,7 @@ export class AmbienceEngine {
         out.free(last!);
     }
 
-    /** Plays recorded clips one after the other (`chime`: two notes first), as a loudspeaker outdoors would. */
+    /** Plays recorded clips one after the other, two notes first, as a loudspeaker outdoors would. Done when it has been said. */
     async say(urls: string[], gain: number, pan: number) {
         if (!this.alive) return;
         const ac = this.ac;
@@ -335,6 +335,7 @@ export class AmbienceEngine {
             last = s;
         }
         if (last) out.free(last);
+        await new Promise((r) => setTimeout(r, (t - ac.currentTime) * 1000));
     }
 
     /** Where a moving thing's sound is now: call every update, then `sweep` drops the ones not heard of. */

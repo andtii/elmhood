@@ -24,7 +24,8 @@
     "pr:watch": "node tools/scripts/pr-watch.ts",
     "release": "node tools/scripts/release.ts",
     "folk": "node tools/scripts/folk.ts",
-    "photos": "node tools/scripts/photos.ts"
+    "photos": "node tools/scripts/photos.ts",
+    "station": "node tools/scripts/station.ts"
   },
   "devDependencies": {
     "playwright-core": "~1.65.2"

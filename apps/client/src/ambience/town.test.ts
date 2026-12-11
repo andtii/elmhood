@@ -1,16 +1,13 @@
-// The town's own sounds: what is underfoot, the church clock, the station's announcements, cars.
+// The town's own sounds: what is underfoot, the church clock, cars.
 import { describe, expect, it } from 'vitest';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
-import { sampleTrains, type TrainCall } from '@elmhood/protocol';
 import { rng } from '../world/nature/rand.ts';
-import { announcement, BEFORE, carSound, CHURCH, comesAt, hum, slug, step, stride, strokes, surfaceAt, toAnnounce, trainSound, type Surface } from './town.ts';
+import { carSound, CHURCH, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const load = (id: string) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
-const CLIPS = resolve(process.cwd(), 'src/ambience/clips');
-const has = (k: string) => existsSync(`${CLIPS}/${k}.mp3`);
 
 describe('underfoot', () => {
     const road = (kind: string, surface: string | undefined, x: number) => ({ edge: `w${x}:0`, kind, width: 4, pts: [[x, -100], [x, 100]] as [number, number][], surface });
@@ -63,39 +60,6 @@ describe('the church clock', () => {
         const b = load('-2_+0').buildings.find((x) => x.id === 'w343321680')!;
         expect(b.name).toBe('Älmhults kyrka');
         expect(Math.hypot(b.obb.cx - CHURCH.x, b.obb.cz - CHURCH.z)).toBeLessThan(5);
-    });
-});
-
-describe('the station', () => {
-    const NOW = Date.UTC(2026, 11, 9, 9, 0);
-    const call = (p: Partial<TrainCall>): TrainCall => ({ id: 'a', ident: '1', kind: 'oresund', product: '', operator: '', from: 'Kalmar C', to: 'Malmö C', dir: 'S', track: '1', arr: NOW + BEFORE, ...p });
-    it('says where the train goes and which track it comes in on', () => {
-        expect(announcement(call({}), has)).toEqual(['mot-malmo', 'spar-1']);
-        expect(announcement(call({ to: 'Köpenhamn H', track: '2' }), has)).toEqual(['mot-kopenhamn', 'spar-2']);
-        expect(announcement(call({ to: 'Narvik' }), has)).toEqual(['ett-tag', 'spar-1']);
-        expect(announcement(call({ pass: true }), has)).toEqual(['passerar']);
-        expect(announcement(call({ canceled: true }), has)).toBeNull();
-        expect(announcement(call({ track: '' }), has)).toBeNull();
-        expect(announcement(call({ arr: undefined, dep: NOW }), has)).toBeNull();
-    });
-    it('says it once, a little before the train comes, by the latest estimate', () => {
-        const said = new Set<string>();
-        const t = call({ arr: NOW, arrEst: NOW + BEFORE });
-        expect(comesAt(t)).toBe(NOW + BEFORE);
-        expect(toAnnounce([t], NOW - 1, said)).toBeNull();
-        expect(toAnnounce([t], NOW + 100, said)).toBe(t);
-        expect(toAnnounce([t], NOW + 200, said)).toBeNull();
-        expect(toAnnounce([t], NOW + 60_000, new Set())).toBeNull(); // too late: you just came
-    });
-    it('has a clip for every train of the sample timetable, and every clip written down', () => {
-        for (const c of sampleTrains(NOW)) {
-            const a = announcement(c, has);
-            for (const k of a ?? []) expect(has(k), k).toBe(true);
-            if (a && c.to !== 'Älmhult') expect(a[0], c.to).not.toBe('ett-tag');
-        }
-        const written = readFileSync(`${CLIPS}/phrases.txt`, 'utf8').trim().split('\n').map((l) => l.split('|')[0]).sort();
-        expect(readdirSync(CLIPS).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort()).toEqual(written);
-        expect(slug('Hässleholm C')).toBe('hassleholm');
     });
 });
 

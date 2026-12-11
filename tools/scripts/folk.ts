@@ -16,13 +16,12 @@
 // is committed: what each clip was made from, its length, and whether that take is in R2 (`up`).
 // A clip is made again only when its words, voice, model or prompt change. Voices are mono 24 kHz 48 kbit/s, trimmed and
 // levelled; loops keep their length (they were made to loop) and are only turned up or down.
-// Key: ELEVENLABS_API_KEY in the environment or server/.env (git-ignored). Where a network proxy
-// adds the key itself (a Claude cloud session), ELEVENLABS_API_KEY=proxy-injected and
-// NODE_USE_ENV_PROXY=1 (Node's fetch ignores HTTPS_PROXY without it).
+// Key: ELEVENLABS_API_KEY, see eleven.ts.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+import { elevenlabs as post } from './eleven.ts';
 import { chars, manifestOf, sfxJobs, voiceJobs, type Folk, type SfxJob, type VoiceJob } from './folkContent.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -47,32 +46,6 @@ const writeIndex = (dir: string, idx: Index) => {
 /** made from these words or this prompt: on this computer, or in R2 (made elsewhere) */
 const fresh = (idx: Index, dir: string, key: string, hash: string) =>
     idx[key]?.hash === hash && (existsSync(join(FOLK, dir, `${key}.mp3`)) || idx[key]!.up === hash);
-
-function apiKey(): string {
-    const v = process.env.ELEVENLABS_API_KEY?.trim();
-    if (v) return v;
-    const env = join(ROOT, 'server', '.env');
-    if (existsSync(env)) for (const line of readFileSync(env, 'utf8').split('\n')) {
-        const m = /^\s*ELEVENLABS_API_KEY\s*=\s*"?([^"\s]*)"?/.exec(line);
-        if (m?.[1]) return m[1];
-    }
-    throw new Error('no ElevenLabs key: set ELEVENLABS_API_KEY or put it in server/.env');
-}
-
-async function post(path: string, body: unknown): Promise<Buffer> {
-    for (let attempt = 1; ; attempt++) {
-        const res = await fetch(`https://api.elevenlabs.io${path}`, {
-            method: 'POST',
-            headers: { 'xi-api-key': apiKey(), 'content-type': 'application/json', accept: 'audio/mpeg' },
-            body: JSON.stringify(body),
-        });
-        if (res.ok) return Buffer.from(await res.arrayBuffer());
-        const text = await res.text();
-        // busy or a hiccup: wait and try again; out of credits: stop
-        if ((res.status === 429 || res.status >= 500) && !/quota/i.test(text) && attempt < 8) { await new Promise((r) => setTimeout(r, 3000 * attempt)); continue; }
-        throw new Error(`ElevenLabs ${res.status}: ${text.slice(0, 300)}`);
-    }
-}
 
 const seconds = (file: string) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim());
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-48dB,areverse,silenceremove=start_periods=1:start_threshold=-48dB,areverse';
