@@ -98,7 +98,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         const segs = polygonise(fc, MERGE);
         edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed) => {
             const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-            if (underDeckAt(g, mx, mz)) return;
+            if (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) return;
             // a pavement beside it has a kerb even where the street has none
             if (kerbed || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
                 // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
