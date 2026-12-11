@@ -124,6 +124,31 @@ describe('the weather', () => {
         expect(half).toBeLessThan(1);
         expect(weatherFrom({ ...r, measured: dry }, T(2.8))!).toMatchObject({ airTemperature: 1, ice: 0 });
     });
+    it('rains when the radar sees the rain over the town', () => {
+        const M = 1 / 60;                             // a minute, in T's hours
+        // a clear day; a shower comes at 02:20 and has gone at 02:40
+        const r: WeatherReply = { ...hours(6, () => ({ symbol_code: 1, cloud_area_fraction: 0 })),
+            radar: { at: T(2), steps: Array.from({ length: 24 }, (_, i) => ({ t: T(2 + i * 5 * M), mm: i >= 5 && i < 8 ? 2 : 0 })) } };
+        const w = (min: number) => weatherFrom(r, T(2 + min * M))!;
+        expect(w(0)).toMatchObject({ rain: 0, cloudCover: 0 });
+        expect(w(10).rain).toBe(0);
+        expect(w(10).cloudCover).toBeGreaterThan(w(5).cloudCover);      // the clouds come first
+        expect(w(25).rain).toBeCloseTo(0.71, 1);
+        expect(w(25).cloudCover).toBeGreaterThan(0.8);
+        expect(w(45)).toMatchObject({ rain: 0, snowfall: 0 });
+        expect(w(45).wetness).toBeGreaterThan(0.4);                      // and leave the ground wet
+        // below freezing it is snow
+        const cold = weatherFrom({ ...r, timeSeries: hours(6, () => ({ symbol_code: 1, air_temperature: -3 })).timeSeries }, T(2.5))!;
+        expect(cold).toMatchObject({ rain: 0, wetness: 0 });
+        expect(cold.snowfall).toBeGreaterThan(0.5);
+        // what is forecast but not seen doesn't fall; drizzle the radar misses does when the station measures it
+        const wet = hours(6, () => ({ precipitation_amount_mean: 1.2, precipitation_frozen_part: 0, symbol_code: 19 }));
+        expect(weatherFrom({ ...wet, radar: r.radar }, T(2.1))!.rain).toBe(0);
+        const drizzle = { at: T(2), airTemperature: 4, falling: 0.3, frozen: 0, visibility: 8, grip: 0.8 };
+        expect(weatherFrom({ ...wet, radar: r.radar, measured: drizzle }, T(2.1))!.rain).toBeGreaterThan(0.2);
+        // an hour old it says nothing any more
+        expect(weatherFrom({ ...wet, radar: r.radar }, T(3.1))!.rain).toBe(weatherFrom(wet, T(3.1))!.rain);
+    });
     it('knows rain from snow by the row, the symbol or the temperature', () => {
         expect(falls(row(0, { precipitation_amount_mean: 1, precipitation_frozen_part: 50 }).data)).toEqual({ mm: 1, frozen: 0.5 });
         expect(falls(row(0, { symbol_code: 16 }).data)).toEqual({ mm: 0.1, frozen: 1 });
