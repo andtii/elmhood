@@ -3,7 +3,7 @@
 import { BoardGames } from "../src/boardgames";
 import { Pos } from "../src/hideseek";
 import { Board } from "../src/protocol";
-import { BOARD_LEAVE, BOARD_OVER_MS, BOARD_LOBBY_MS } from "../../packages/protocol/src/games";
+import { BOARD_LEAVE, BOARD_OVER_MS, BOARD_LOBBY_MS, BOARD_COUNT_MS } from "../../packages/protocol/src/games";
 
 function at(x: number, z: number): Pos {
   return { x, z };
@@ -42,10 +42,27 @@ export function test_open_join_and_start() {
   assertEq(l.players.length, 2);
   assertEq(g.start(2, 0, new Map<i64, string>()), "bara den som väntar först kan starta");
   assert(!g.playing(1));
+  // ready marks: said again, taken back
+  assertEq(g.ready(2), null);
+  assertEq(g.list(0)[0].ready.length, 1);
+  assertEq(g.list(0)[0].ready[0], 2);
+  assertEq(g.ready(2), null);
+  assertEq(g.list(0)[0].ready.length, 0);
+  assertEq(g.ready(2), null);
+  assertEq(g.ready(3), "spelet har redan börjat");
+  // the start counts down, then the game is played
   assertEq(g.start(1, 10, new Map<i64, string>()), null);
   assert(g.playing(1));
   assert(g.playing(2));
-  assertEq(g.list(10)[0].phase, "playing");
+  assertEq(g.list(10)[0].phase, "counting");
+  assertEq(g.list(10)[0].left, BOARD_COUNT_MS);
+  assertEq(g.ready(2), "spelet har redan börjat");
+  assertEq(g.start(1, 11, new Map<i64, string>()), "spelet har redan börjat");
+  g.tick(10 + BOARD_COUNT_MS - 1, new Map<i64, Pos>(), new Map<i64, string>());
+  assertEq(g.list(10 + BOARD_COUNT_MS - 1)[0].phase, "counting");
+  g.tick(10 + BOARD_COUNT_MS, new Map<i64, Pos>(), new Map<i64, string>());
+  assertEq(g.list(10 + BOARD_COUNT_MS)[0].phase, "playing");
+  assertEq(g.list(10 + BOARD_COUNT_MS)[0].left, 0);
   // started: a newcomer opens a new game
   assertEq(g.open(3, "p3", "nine", at(100, -50), 10), null);
   assert(g.gameOf(3) != gid);

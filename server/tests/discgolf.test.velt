@@ -5,6 +5,8 @@ import { GolfRound } from "../src/discgolf";
 import { BoardGames } from "../src/boardgames";
 import { Board, CourseHole, GolfMsg } from "../src/protocol";
 import { GOLF_LANDED_MS, GOLF_MAX } from "../../packages/protocol/src/discgolf";
+import { BOARD_COUNT_MS } from "../../packages/protocol/src/games";
+import { Pos } from "../src/hideseek";
 
 // two holes running north (-z): tee at z 0, basket 50 m on; then tee at z -60, basket 40 m on
 function holes(): CourseHole[] {
@@ -147,6 +149,8 @@ export function test_a_round_from_the_board() {
   assertEq(g.open(2, "Bo", "nine", { x: 1, z: 5 }, 0), null);
   assertEq(g.golf(1, shot(0, 0), 1), "du spelar ingen runda");
   assertEq(g.start(1, 2, names), null);
+  assertEq(g.golf(1, shot(0, 0), 3), "du spelar ingen runda");      // still counting down
+  g.tick(2 + BOARD_COUNT_MS, new Map<i64, Pos>(), names);
   const cards = g.cards();
   assertEq(cards.length, 1);
   assertEq(cards[0].ids.length, 2);

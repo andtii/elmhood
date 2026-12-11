@@ -25,6 +25,8 @@ export const BOARD_RANGE = 14;
 export const BOARD_LEAVE = 40;
 /** A lobby nobody starts goes away after this many ms. */
 export const BOARD_LOBBY_MS = 600000;
+/** The host's start counts down this many ms (phase `counting`, `left` the time to go) before play. */
+export const BOARD_COUNT_MS = 3000;
 /** A finished game stays listed (its result shown) this many ms. */
 export const BOARD_OVER_MS = 60000;
 

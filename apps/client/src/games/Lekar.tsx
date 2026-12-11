@@ -1,21 +1,24 @@
 // "Lekar" (games): a panel in the HUD's panel slot (key L, or Lekar in the menu).
 // Kurragömma: make a game (your figure starts to glow), others walk up and join, you start it. One
 // random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
-// Games at a board (docs/design/games.md): by a board, a prompt opens its game or joins the one
-// waiting (J); the first one there starts it.
+// Games at a board (docs/design/games.md): walk up to a board and its lobby opens (Lobby.tsx): join
+// (J), say you are ready, the first one there starts it and it counts down. While it is played the
+// screen has a game's frame and the hole's bar (discgolf/GolfHud.tsx).
 import { component } from 'sigx';
 import { boardMax, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
-import { hud, me } from '../state.ts';
+import { me } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { play, myGame, secondsLeft, endsAt, counting, isHide } from './state.ts';
 import { BOARDS, boardNear, waitingAt } from './boards.ts';
 import { GolfBanner, GolfCardTable, GolfPrompt } from '../discgolf/GolfHud.tsx';
+import { LobbyCard } from './Lobby.tsx';
+import { readiness } from './lobbyRules.ts';
+import { nameOf } from './names.ts';
 import { myCard } from '../discgolf/store.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import './lekar.css';
 
-export const nameOf = (id: number) => (id === play.myId ? hud.name || 'du' : remotes.get(id)?.name ?? '…');
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** Where a remote player is now (their newest sample), or null. */
@@ -50,10 +53,11 @@ const boardOf = (g: GameInfo) => BOARDS.find((b) => b.id === g.board);
 const titleOf = (g: GameInfo) => boardOf(g)?.name ?? 'Spelet';
 const openHere = (board: Board) => { play.note = ''; sendGame('open', undefined, undefined, board.id); };
 
-/** My game at a board, in the panel: who waits, start, leave. */
+/** My game at a board, in the panel: its lobby until it starts, then the score card. */
 function BoardCard(props: { g: GameInfo }) {
     const g = props.g, host = g.host === play.myId, max = boardMax(g.kind);
-    const card = myCard();
+    const card = myCard(), board = boardOf(g);
+    if (board && (g.phase === 'lobby' || g.phase === 'counting')) return <LobbyCard board={board} game={g} onJoin={() => {}} />;
     if (card && g.phase !== 'lobby') {
         const won = card.over && card.winners.includes(play.myId);
         return (
@@ -88,8 +92,10 @@ function Panel() {
     if (g && !isHide(g)) {
         body = <BoardCard g={g} />;
     } else if (!g) {
+        const here = boardHere();
         body = (
             <>
+                {here && <LobbyCard board={here.board} game={here.waiting} onJoin={() => openHere(here.board)} />}
                 <div class="lk-card">
                     <div class="lk-title">🙈 Kurragömma</div>
                     <p>En räknar i 30 sekunder med suddig skärm medan de andra gömmer sig. Sedan har räknaren 3 minuter på sig att hitta alla. Gå fram till någon för att hitta den. Flygläget är avstängt under leken.</p>
@@ -144,11 +150,21 @@ export const Lekar = component((ctx) => {
         }
     };
     window.addEventListener('keydown', onKey);
-    // 4 times a second: redraw the clocks, blur the counting seeker's screen, report finds
+    // 4 times a second: redraw the clocks, blur the counting seeker's screen, report finds, and open
+    // a board's lobby when you walk up to it (and close it again when you walk off without joining)
     const reported = new Map<number, number>();
+    let atBoard = '', opened = false;
     const timer = window.setInterval(() => {
         ui.tick++;
         document.body.classList.toggle('lk-blind', counting());
+        const mineNow = myGame(), here = boardHere();
+        const by = here?.board.id ?? (mineNow && !isHide(mineNow) && mineNow.phase === 'lobby' ? mineNow.board : '');
+        if (by !== atBoard) {
+            if (by && !isOpen('lekar')) { openPanel('lekar'); opened = true; }
+            else if (!by && opened && !mineNow) closePanel('lekar');
+            if (!by) opened = false;
+            atBoard = by;
+        }
         const g = myGame();
         if (!g || g.phase !== 'seeking' || g.seeker !== play.myId) return;
         const now = performance.now();
@@ -164,7 +180,8 @@ export const Lekar = component((ctx) => {
         void ui.tick; void endsAt;
         const g = myGame();
         const join = joinable();
-        const here = join ? null : boardHere();
+        const here = join || isOpen('lekar') ? null : boardHere();
+        const board = !!g && !isHide(g);
         const seeker = g?.seeker === play.myId;
         const s = g ? secondsLeft(g) : 0;
         const hidersLeft = g ? g.players.length - 1 - g.found.length : 0;
@@ -183,15 +200,19 @@ export const Lekar = component((ctx) => {
                         <button class="lk-btn" onClick={() => openHere(here.board)}>{here.waiting ? 'Var med' : 'Spela'}{TOUCH ? '' : ' (J)'}</button>
                     </div>
                 )}
-                {g && !isHide(g) && g.phase === 'lobby' && !isOpen('lekar') && (
-                    <div class="lk-pill">🥏 {titleOf(g)} · {g.players.length} av {boardMax(g.kind)} · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.host === play.myId ? 'starta' : 'väntar'}</button></div>
+                {board && g.phase === 'lobby' && !isOpen('lekar') && (
+                    <div class="lk-pill">🥏 {titleOf(g)} · {g.players.length} av {boardMax(g.kind)}{g.players.length > 1 ? ` · ${readiness(g).all ? 'alla redo' : `${readiness(g).ready} redo`}` : ''} · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.host === play.myId ? 'starta' : 'lobbyn'}</button></div>
+                )}
+                {board && (g.phase === 'playing' || g.phase === 'counting') && <div class="dg-frame" data-hud-free="" />}
+                {board && g.phase === 'counting' && (
+                    <div class="lk-big dg-countdown"><div class="lk-count">{Math.max(1, s)}</div><div>{titleOf(g)} börjar!</div></div>
                 )}
                 {g && !isHide(g) && g.phase === 'playing' && !isOpen('lekar') && !myCard() && (
                     <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
                 )}
-                {g && !isHide(g) && g.phase !== 'lobby' && !isOpen('lekar') && <GolfBanner />}
+                {board && g.phase !== 'lobby' && g.phase !== 'counting' && !isOpen('lekar') && <GolfBanner />}
                 {g && !isHide(g) && g.phase === 'playing' && <GolfPrompt />}
-                {g && g.phase === 'counting' && (seeker
+                {g && isHide(g) && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div></div>
                     : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}</div>)}
                 {g && g.phase === 'seeking' && (seeker

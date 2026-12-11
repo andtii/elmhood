@@ -212,7 +212,7 @@ export class HideSeek {
       const left = g.phase == "lobby" ? 0 : Math.max(0, g.ends - now);
       out.push({
         id: g.id as number, kind: "kurragomma", board: "", host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
-        players: g.players.map((p) => p as number), seeker: g.seeker as number, found: g.found.map((p) => p as number), left, winner: g.winner,
+        players: g.players.map((p) => p as number), seeker: g.seeker as number, found: g.found.map((p) => p as number), left, winner: g.winner, ready: [],
       });
     }
     return out;

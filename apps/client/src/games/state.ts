@@ -18,7 +18,10 @@ export const endsAt = new Map<number, number>();
 let key = '';
 export function setGames(games: GameInfo[]) {
     const now = performance.now();
-    for (const g of games) endsAt.set(g.id, now + g.left);
+    for (const g of games) {
+        endsAt.set(g.id, now + g.left);
+        g.ready ??= [];             // a server from before ready marks
+    }
     const k = JSON.stringify(games.map((g) => ({ ...g, left: 0 })));
     if (k !== key) { key = k; play.games = games; }
 }
