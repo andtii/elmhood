@@ -2,6 +2,7 @@
 // cycle path, and how far to the right of it one rides. Same shape as the walking network
 // (walknet.ts), without places: whoever cycles gets on at the nearest street.
 import { Cells, dist, length, project, ringDist, trim, type NetTile, type Roads, type RoadsEdge, type XZ } from './walknet.ts';
+import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import type { NetJson } from '../../apps/client/src/townsfolk/net.ts';
 
 /** Cost of a metre; not here: not for cycling. */
@@ -52,6 +53,8 @@ export function buildRideNet(roads: Roads, tiles: NetTile[]): NetJson {
             if (t) { t.most = Math.max(t.most, rank); t.least = Math.min(t.least, rank); t.n++; } else top.set(n, { most: rank, least: rank, n: 1 });
         }
         if (!COST[e.kind] || length(e.pts) < 0.3) continue;
+        // under the railway one rides on the path beside the street
+        if (tunnelEdge(e.id) === 'road') continue;
         // bridges and underpasses need their heights
         if (!heights.has(e.id) && (e.tunnel || e.bridge || (e.layer ?? 0) !== 0)) continue;
         const mid = e.pts[Math.floor(e.pts.length / 2)];

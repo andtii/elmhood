@@ -9,6 +9,7 @@ import { buildPlatforms } from './platforms.ts';
 import { SURF, type Cut } from './surf.ts';
 import { buildDecks } from './deck.ts';
 import { buildGraded, type GradedRoad } from './graded.ts';
+import { buildUnderpass } from './underpass.ts';
 import type { StreetData } from './streetPaint.ts';
 import type { Trimesh } from '../packed.ts';
 import type { Strip } from '../gardens/plan.ts';
@@ -32,7 +33,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
     }
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
-    const cuts = buildGraded(t, graded, struct, marks);
+    const cuts = [...buildGraded(t, graded, struct, marks), ...buildUnderpass(t, struct)];
     buildDecks(t, struct, marks);
     const colliders = [surface, struct].flatMap((b) => b.trimesh() ?? []);
     return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts };
@@ -56,8 +57,8 @@ export function cutTerrainCollider(pos: Float32Array, idx: number[], cuts: Cut[]
     const put = (a: number, b: number, c: number) => {
         const x = (vertices[a * 3] + vertices[b * 3] + vertices[c * 3]) / 3, z = (vertices[a * 3 + 2] + vertices[b * 3 + 2] + vertices[c * 3 + 2]) / 3;
         const r = Math.max(...[a, b, c].map((v) => Math.hypot(vertices[v * 3] - x, vertices[v * 3 + 2] - z))), d = dist(x, z);
-        if (d >= r || (r < 0.4 && d > 0)) { indices.push(a, b, c); return; }
-        if (d <= -r || r < 0.4) return;
+        if (d >= r || (r < FINE && d > 0)) { indices.push(a, b, c); return; }
+        if (d <= -r || r < FINE) return;
         const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
         put(a, ab, ca); put(ab, b, bc); put(ca, bc, c); put(ab, bc, ca);
     };
@@ -66,3 +67,4 @@ export function cutTerrainCollider(pos: Float32Array, idx: number[], cuts: Cut[]
     return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices) };
 }
 const WALL = 0.2;   // the ground's collider reaches this far into a trench's wall
+const FINE = 0.25;  // and is split this small along it

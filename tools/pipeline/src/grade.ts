@@ -1,13 +1,14 @@
 // Vertical profiles for roads that leave the ground: bridges (layer > 0, bridge=yes) and
 // tunnels / underpasses (tunnel=yes), plus the approach edges either side, which become
 // embankments or trenches so the road climbs / descends at a sane grade (the DEM knows nothing
-// about either). A bridge measured on the spot (protocol bridge.ts) takes its heights from there.
+// about either). A bridge or tunnel measured on the spot (protocol bridge.ts, tunnel.ts) takes its
+// heights from there.
 // Output: per graded edge, its polyline densified to <= STEP m with the absolute
 // road-surface height at each point. Deterministic.
 import type { RoadGraph, RoadEdge } from './roads.ts';
 import type { XZ } from './osm.ts';
 import type { Dem } from './dem.ts';
-import { UNDERPASS, bridgeHeight, bridgeOf, onBridge, underpassAt, type Bridge } from '@elmhood/protocol';
+import { KOPMANTUNNELN, UNDERPASS, bridgeHeight, bridgeOf, onBridge, onTunnel, tunnelEdge, tunnelHeight, underpassAt, type Bridge } from '@elmhood/protocol';
 
 const STEP = 4;
 const LIFT = 0.06;          // road surface above terrain where on the ground (client ROAD_LIFT)
@@ -50,7 +51,7 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
       for (const n of [edges[i].from, edges[i].to]) for (const j of byNode.get(n) ?? []) if (!comp.has(j) && type(edges[j]) === kind) stack.push(j);
     }
     for (const i of comp) done[i] = 1;
-    if ([...comp].some((i) => bridgeOf(edges[i].id) || edges[i].way === UNDERPASS.tunnel)) continue; // measured: below
+    if ([...comp].some((i) => bridgeOf(edges[i].id) || tunnelEdge(edges[i].id) || edges[i].way === UNDERPASS.tunnel)) continue; // measured: below
     // footbridges reached by stairs (e.g. the station footbridge) are hand-modelled structures
     if ([...comp].some((i) => [edges[i].from, edges[i].to].some((n) => (byNode.get(n) ?? []).some((j) => edges[j].kind === 'steps')))) continue;
     const compDeg = (n: string) => (byNode.get(n) ?? []).filter((j) => comp.has(j)).length;
@@ -78,12 +79,40 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
     }
   }
   edges.forEach((e, i) => {
-    const b = bridgeOf(e.id);
+    const b = bridgeOf(e.id), t = tunnelEdge(e.id);
+    if (t) out.set(e.id, down(t, dens[i]));
     if (b) out.set(e.id, measured(b, dens[i]));
     if (UNDERPASS.ways.includes(e.way)) out.set(e.id, under(dens[i], e.way === UNDERPASS.tunnel));
   });
   memo = out;
   return out;
+
+  /** A street or path through Köpmantunneln: where it is below the ground, at its height there. */
+  function down(kind: NonNullable<ReturnType<typeof tunnelEdge>>, line: XZ[]): Grade {
+    const at = (p: XZ) => onTunnel(p[0], p[1]).x, height = (p: XZ) => r2(tunnelHeight(kind, p[0], p[1]));
+    const [w, e] = kind === 'road' || kind === 'path' ? KOPMANTUNNELN.ends : [-Infinity, Infinity], inside = (p: XZ) => at(p) > w && at(p) < e;
+    const runs: { pts: XZ[]; h?: number[] }[] = [];
+    let run: XZ[] = [line[0]];
+    const close = (deep: boolean) => { if (run.length > 1) runs.push(deep ? { pts: run, h: run.map(height) } : { pts: run }); };
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [p, q] = [line[k], line[k + 1]];
+      if (inside(p) !== inside(q)) {
+        const end = (at(p) - w) * (at(q) - w) <= 0 ? w : e, u = (end - at(p)) / (at(q) - at(p));
+        const c: XZ = [r2(p[0] + (q[0] - p[0]) * u), r2(p[1] + (q[1] - p[1]) * u)];
+        run.push(c); close(inside(p)); run = [c];
+      }
+      run.push(q);
+    }
+    close(inside(line[line.length - 1]));
+    // on the ground, straight on from where it comes up: with no short piece first, the client ends
+    // the road there squarely
+    for (const r of runs) if (!r.h && r.pts.length > 2) {
+      const ends = [r.pts[0], r.pts[r.pts.length - 1]], cut = ends.find((p) => Math.min(Math.abs(at(p) - w), Math.abs(at(p) - e)) < 0.1);
+      if (cut) r.pts = r.pts.filter((p) => ends.includes(p) || Math.hypot(p[0] - cut[0], p[1] - cut[1]) > 4);
+    }
+    const pts = runs.flatMap((r) => r.pts);
+    return { pts, h: pts.map(height), ground: pts.map((p) => r2(dem.height(p[0], p[1]))), runs };
+  }
 
   /** The cycle tunnel by the second roundabout, or a path down to it. */
   function under(pts: XZ[], tunnel: boolean): Grade {

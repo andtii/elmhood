@@ -12,7 +12,7 @@ import { SURF } from './surf.ts';
 import { layIron } from './iron.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
-import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, onBridge } from '@elmhood/protocol';
+import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, onBridge, tunnelMouth } from '@elmhood/protocol';
 
 export { DRIVE, type Road } from './carriageway.ts';
 
@@ -99,6 +99,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed) => {
             const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
             if (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) return;
+            if (tunnelMouth(mx, mz)) return;
             // a pavement beside it has a kerb even where the street has none
             if (kerbed || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
                 // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
