@@ -161,7 +161,7 @@ const TREES: [Species, number, number, number][] = [['birch', -404, 9.5, 1], ['b
 
 function paint(heightAt: HeightAt, tile: GenTile): Paint {
     const p = new Paint(heightAt), rings = (re: RegExp) => tile.areas.filter((a) => re.test(a.id)).map((a) => a.ring as P2[]);
-    p.round(rings(/^fix:hallandsvagen-(s|s-tip|s-right|s-right-tip|median-w2)$/), 0.3, 0.13, (x, z) => z > 0.05 && x < -316);
+    p.round(rings(/^fix:hallandsvagen-(s|s-tip|s-right|s-right-tip|median-w2)$/), 0.3, 0.13, (x) => x < -350 || (x > -337.4 && x < -316));   // the tile to the north has the strip's end
     // in from Bäckgatan: the middle of the street, and between its two lanes
     p.path([[-392.7, 27.3], [-394.6, 36.5]], 0.13);
     p.path([[-394.6, 36.5], [-398, 47]], 0.13, 3, 3);
