@@ -1,7 +1,7 @@
 // The one material every car and bus has, moving or parked. It colours a vehicle's paint, turns and
 // steers its wheels, sways its body on its springs and lights its lamps, all from what each vehicle
 // says of itself (fleet.ts): no draw call, matrix or light of their own for any of it.
-import { CanvasTexture, Color, MeshStandardMaterial } from 'three';
+import { CanvasTexture, Color, MeshStandardMaterial, Vector2 } from 'three';
 import { buildingUniforms } from '@elmhood/town-kit';
 import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
@@ -22,6 +22,7 @@ flat varying float vSnow, vSeed;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
+uniform vec2 uWipe;
 vec3 vehicleTurn( vec3 p ) {
     if ( aPart.w < 2.5 ) { float s = -sin( iCar.x ), c = cos( iCar.x ); p = vec3( p.x, p.y * c - p.z * s, p.y * s + p.z * c ); }
     if ( aPart.w > 1.5 && aPart.w < 3.5 ) { float s = sin( iCar.y ), c = cos( iCar.y ); p = vec3( p.x * c + p.z * s, p.y, p.z * c - p.x * s ); }
@@ -67,11 +68,39 @@ vec3 saloon( vec3 p, vec3 d, vec3 sky ) {
     if ( q.y > vPane.x && q.y < vPane.y ) return sky * 0.28;
     return vec3( 0.03 );
 }
+// Is a lump at c, r wide either way, before anything else on the way from p along d?
+bool lump( vec3 p, vec3 d, vec3 c, vec3 r, inout float near ) {
+    vec3 o = ( p - c ) / r, v = d / r;
+    float a = dot( v, v ), b = dot( o, v ), e = b * b - a * ( dot( o, o ) - 1.0 );
+    if ( e < 0.0 ) return false;
+    float t = ( -b - sqrt( e ) ) / a;
+    if ( t < 0.0 || t > near ) return false;
+    near = t;
+    return true;
+}
+// Through a car's window at p: the seats, the driver if it is driven, and out on the other side.
+vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
+    float near = 9.0, z = vPane.x, y = vPane.y, x = vPane.z;
+    vec3 col = p.y + d.y * 1.5 > y - 0.34 ? sky * 0.2 : vec3( 0.02 ), cloth = vec3( 0.05, 0.052, 0.055 );
+    for ( float s = -1.0; s < 1.5; s += 2.0 ) {
+        if ( s > 0.0 && x > 0.5 ) break;   // (a bus: only the driver's)
+        if ( lump( p, d, vec3( s * x, y - 0.02, z + 0.17 ), vec3( 0.14, 0.1, 0.06 ), near ) ) col = cloth;
+        if ( lump( p, d, vec3( s * x, y - 0.42, z + 0.16 ), vec3( 0.25, 0.36, 0.12 ), near ) ) col = cloth;
+    }
+    if ( x < 0.5 && lump( p, d, vec3( 0.0, y - 0.42, z + 1.0 ), vec3( 0.66, 0.36, 0.16 ), near ) ) col = cloth;
+    if ( driven > 0.5 ) {
+        float k = fract( vSeed * 37.7 ), j = fract( vSeed * 91.3 );
+        if ( lump( p, d, vec3( -x, y - 0.42, z ), vec3( 0.22, 0.28, 0.15 ), near ) ) col = 0.3 * vec3( k, j, fract( vSeed * 13.1 ) ) + 0.03;
+        if ( lump( p, d, vec3( -x, y - 0.02, z - 0.02 ), vec3( 0.095, 0.13, 0.105 ), near ) ) col = p.y + d.y * near > y + 0.03 || p.z + d.z * near > z + 0.02 ? mix( vec3( 0.04, 0.025, 0.015 ), vec3( 0.36, 0.23, 0.1 ), k * k ) : vec3( 0.5, 0.31, 0.21 );
+        if ( lump( p, d, vec3( -x, y - 0.36, z - 0.5 ), vec3( 0.19, 0.17, 0.03 ), near ) ) col = vec3( 0.015 );   // the wheel
+    }
+    return col;
+}
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
 `;
 
 const COLOUR = /* glsl */ `
-vSurf = vec4( aSurf.x, aSurf.yzw / 255.0 );
+vSurf = vec4( aSurf.x, aSurf.yz / 255.0, iCar.z > 15.5 ? 1.0 : 0.0 );
 vSnow = aPart.w > 0.5 ? 0.0 : iCar.w;
 vGlow = vec3( 0.0 );
 vSeed = iBody.w;
@@ -133,6 +162,9 @@ if ( vSurf.x == ${SALOON}.0 ) {
     vec3 in3 = saloon( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight );
     diffuseColor.rgb = vec3( 0.02 );
     totalEmissiveRadiance += in3 * max( vGlow * 1.6, vec3( 0.55 * uGlassLight ) );
+} else if ( vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) {
+    diffuseColor.rgb = vec3( 0.02 );
+    totalEmissiveRadiance += cabin( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight, vSurf.w ) * ( 0.04 + 0.5 * uGlassLight );
 } else totalEmissiveRadiance += vGlow;
 if ( vSurf.x == ${GLASS}.0 || vSurf.x == ${SALOON}.0 ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts)
     vec3 gv = normalize( vViewPosition );
@@ -143,19 +175,26 @@ if ( vSurf.x == ${GLASS}.0 || vSurf.x == ${SALOON}.0 ) {   // the sky in the win
 }
 `;
 
+/** x: how far round the wipers' swing is (radians), y: whether they go (vehicles drive in the rain). */
+export const uWipe = { value: new Vector2() };
+
 let letters: CanvasTexture | null = null;
 export const vehicleMaterial = new MeshStandardMaterial({ vertexColors: true });
 vehicleMaterial.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
         uSkyZenith: { value: new Color('#7fa6cc') }, uSkyHorizon: { value: new Color('#c4d8e8') }, uSkyGround: { value: new Color('#4a4f48') },
-        uGlassLight: buildingUniforms.uGlassLight, tLetters: { value: letters ??= letterSheet() },
+        uGlassLight: buildingUniforms.uGlassLight, uWipe, tLetters: { value: letters ??= letterSheet() },
     });
     s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>\n${VERT}`)
         .replace('#include <color_vertex>', `#include <color_vertex>\n${COLOUR}`)
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif ( aPart.w > 0.5 && aPart.w < 4.5 ) objectNormal = vehicleTurn( objectNormal );')
         .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-if ( aPart.w > 4.5 ) transformed += vec3( 0.09 * smoothstep( 0.0, 0.3, iPaint.w ), 0.0, aPart.x * smoothstep( 0.2, 1.0, iPaint.w ) );
+if ( aPart.w > 5.5 ) {   // a wiper: to and fro in the rain, in a car that is driven
+    float a = iCar.z > 15.5 && uWipe.y > 0.0 ? 1.75 * ( 0.5 - 0.5 * cos( uWipe.x + iBody.w * 40.0 ) ) : 0.0;
+    vec3 arm = transformed - aPart.xyz;
+    transformed = aPart.xyz + arm * cos( a ) + cross( arm, normal ) * sin( a );
+} else if ( aPart.w > 4.5 ) transformed += vec3( 0.09 * smoothstep( 0.0, 0.3, iPaint.w ), 0.0, aPart.x * smoothstep( 0.2, 1.0, iPaint.w ) );
 if ( aPart.w > 0.5 && aPart.w < 4.5 ) transformed = vehicleTurn( transformed - aPart.xyz ) + aPart.xyz;
 else transformed += vec3( -iBody.z * ( position.y - ${SPRUNG_AT.toFixed(2)} ), iBody.x + iBody.z * position.x - iBody.y * position.z, iBody.y * ( position.y - ${SPRUNG_AT.toFixed(2)} ) );
 vPane = aPart.xyz;
@@ -170,4 +209,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
         .replace('#include <emissivemap_fragment>', GLOW);
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-3';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-4';

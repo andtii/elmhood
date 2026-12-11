@@ -8,8 +8,8 @@ import type { V3 } from '@elmhood/town-kit';
 
 /** What a surface is (material.ts). */
 export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7, PLATE = 8, SIGN = 9, INSIDE = 10;
-/** How a part moves: with the body, rolling, rolling and steering, steering only, fixed to the axle, or a door's leaf. */
-export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4, SLIDES = 5;
+/** How a part moves: with the body, rolling, rolling and steering, steering only, fixed to the axle, a door's leaf, or a wiper. */
+export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4, SLIDES = 5, WIPES = 6;
 
 export type Surface = { c: Color; kind: number; rough: number; metal: number };
 export const surface = (c: string, rough = 0.6, metal = 0, kind = PLAIN): Surface => ({ c: new Color(c), kind, rough, metal });
@@ -45,6 +45,18 @@ export class VehicleBuilder {
     /** What `draw` draws is a door's leaf, which opens by coming out of the side and sliding `far` metres along it. */
     slides(far: number, draw: () => void) {
         this.part = { x: far, y: 0, z: 0, how: SLIDES };
+        draw();
+        this.part = STILL;
+    }
+    /** What `draw` draws is a wiper, which swings about `at` in the plane it faces. */
+    wiper(at: V3, draw: () => void) {
+        this.part = { x: at[0], y: at[1], z: at[2], how: WIPES };
+        draw();
+        this.part = STILL;
+    }
+    /** What `draw` draws are a car's windows (or a bus's windscreen): behind them, seats at `z` whose occupants' heads are `head` up and the driver's `x` left of the middle. */
+    glazed(z: number, head: number, x: number, draw: () => void) {
+        this.part = { x: z, y: head, z: x, how: BODY };
         draw();
         this.part = STILL;
     }

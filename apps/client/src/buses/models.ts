@@ -112,7 +112,8 @@ function build(s: Spec): BusModel {
                     const surf = k === 0 ? DARK
                         : back ? (k === BELT && edge ? TAILLAMP : k === WINDOWS && !edge ? WINDSCREEN : k > 5 ? s.roof : s.dark)
                         : k === SKIRT ? (edge ? s.paint : s.paint) : k === BELT ? s.paint : k === WINDOWS ? WINDSCREEN : k < 6 ? GLOSS : s.roof;
-                    b.quad(at(q[k]!, ts[i]!), at(q[k]!, ts[i + 1]!), at(q[n]!, ts[i + 1]!), at(q[n]!, ts[i]!), surf, out);
+                    const draw = () => b.quad(at(q[k]!, ts[i]!), at(q[k]!, ts[i + 1]!), at(q[n]!, ts[i + 1]!), at(q[n]!, ts[i]!), surf, out);
+                    if (surf === WINDSCREEN && !back) b.glazed(f + 1.05, s.winLo + 0.72, 0.62, draw); else if (surf === WINDSCREEN) b.glazed(0, 0, 0, draw); else draw();
                 }
             }
         }
@@ -192,14 +193,14 @@ function build(s: Spec): BusModel {
         for (let k = 0; k < 4; k++) { const n = (k + 1) % 4, o: V3 = k === 0 ? [0, 0, -1] : k === 1 ? [1, 0, 0] : k === 2 ? [0, 0, 1] : [-1, 0, 0]; b.quad(base[k]!, base[n]!, lid[n]!, lid[k]!, s.roof, o); }
     }
     b.into = 'near';
-    // the engine's grille and the plate at the back; wipers, plate in front
+    // the engine's grille and the plate at the back; plate in front, wipers
     const zr = r + 0.045;
     for (let k = 0; k < 5; k++) b.quad([-0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.46 + k * 0.07, zr], [-0.55, s.floor + 0.46 + k * 0.07, zr], GLOSS, [0, 0, 1]);
     b.sheet([[-0.26, s.floor + 0.2, zr], [0.26, s.floor + 0.2, zr], [0.26, s.floor + 0.31, zr], [-0.26, s.floor + 0.31, zr]], WHITE_PLATE, [0, 0, 1]);
     b.sheet([[0.26, s.floor + 0.14, f - 0.11], [-0.26, s.floor + 0.14, f - 0.11], [-0.26, s.floor + 0.25, f - 0.11], [0.26, s.floor + 0.25, f - 0.11]], WHITE_PLATE, [0, 0, -1]);
-    for (const x of [-0.75, 0.2]) {
-        const y = s.winLo + 0.06, z = f - 0.115;
-        b.quad([x, y, z], [x + 0.03, y, z], [x + 0.62, y + 0.4, z], [x + 0.6, y + 0.42, z], WIPER, [0, 0, -1]);
+    for (const x of [-0.85, 0.12]) {
+        const y = s.winLo + 0.05, z = f - 0.115;
+        b.wiper([x, y, z], () => b.quad([x, y, z], [x + 0.75, y, z], [x + 0.75, y + 0.025, z], [x, y + 0.025, z], WIPER, [0, 0, -1]));
     }
     // mirrors, hung from the roof's corners
     both((sx, m) => {
