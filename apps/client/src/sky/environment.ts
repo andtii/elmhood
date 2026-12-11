@@ -7,7 +7,8 @@
 // ?weather=snow|rain|fog|clear|cloudy|winter. `now` stays the real shared clock, so trains and
 // everything else that moves goes on as usual.
 import { WEATHER_PATH, fromSwedish, toSwedish, type WeatherReply } from '@elmhood/protocol';
-import { serverNow } from '../trains/timetable.ts';
+import { serverNow } from '../net/clock.ts';
+import { poll } from '../net/poll.ts';
 import { daylightOf, sunAt, type SkyPos } from './sun.ts';
 import { fairWeather, weatherFrom, weatherOverride, type Weather } from './weather.ts';
 
@@ -88,22 +89,21 @@ let polling = false;
 /** SMHI's forecast as /weather gives it (the radio's DJs read it too), or null before it arrives. */
 export const forecast = (): WeatherReply | null => reply;
 
-let nextPoll = 0;
-function poll() {
-    if (document.hidden || Date.now() < nextPoll) return;
-    nextPoll = Date.now() + POLL;
-    fetch(WEATHER_PATH).then((r) => (r.ok ? r.json() : null)).then((j: WeatherReply | null) => {
-        if (Array.isArray(j?.timeSeries)) { reply = j; nextLook = 0; } else nextPoll = Date.now() + 60_000;
-    }).catch(() => { nextPoll = Date.now() + 60_000; });
+/** Asks for the forecast; without one, again in a minute. */
+async function askWeather(): Promise<number | void> {
+    try {
+        const r = await fetch(WEATHER_PATH);
+        const j = r.ok ? await r.json() as WeatherReply | null : null;
+        if (!Array.isArray(j?.timeSeries)) return 60_000;
+        reply = j; nextLook = 0;
+    } catch { return 60_000; }
 }
 
 /** Start asking for the weather (once): every 15 minutes, and only while the page is visible. */
 export function startWeather() {
     if (polling) return;
     polling = true;
-    poll();
-    window.setInterval(poll, 30_000);
-    document.addEventListener('visibilitychange', poll);
+    poll(askWeather, POLL);
 }
 
 // ---------- the tick ----------

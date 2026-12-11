@@ -1,5 +1,5 @@
 // The shared train timetable: polled from the game server (GET /trains, see
-// packages/protocol/src/trains.ts) every 30 s. Its `now` syncs our clock to the server's, so all
+// packages/protocol/src/trains.ts) every 30 s while the page is visible. Its `now` syncs our clock to the server's, so all
 // players see the same train at the same place. Without a server the same made-up sample pattern
 // the server would serve is generated locally (labelled "sample (offline)").
 //
@@ -8,7 +8,11 @@
 //   ?train=oresund,1,S,20   ?train=freight,-,N,15   ?train=sj,2,N,-30,300;pagatag,3,N,40
 import { signal } from 'sigx';
 import { TRAINS_PATH, sampleTrains, type TrainBoard, type TrainCall, type TrainKind } from '@elmhood/protocol';
-import { SERVER_URL } from '../config.ts';
+import { serverNow, syncClock } from '../net/clock.ts';
+import { gameUrl, poll } from '../net/poll.ts';
+
+// (what reads the shared clock mostly imports it from here)
+export { serverNow };
 
 export const timetable = signal({
     source: 'sample' as string,
@@ -19,11 +23,7 @@ export const timetable = signal({
     trains: [] as TrainCall[],
 });
 
-let offset = 0;                 // server clock - local clock (ms)
-/** The shared (server) clock, epoch ms. */
-export const serverNow = () => Date.now() + offset;
-
-const url = SERVER_URL.replace(/^ws/, 'http').replace(/\/ws$/, TRAINS_PATH);
+const url = gameUrl(TRAINS_PATH);
 const loadedAt = Date.now();
 const devTrains = parseDev(new URLSearchParams(location.search).get('train'));
 
@@ -49,14 +49,13 @@ function apply(source: string, note: string, trains: TrainCall[], online: boolea
     timetable.version++;
 }
 
-async function poll() {
+export async function askTrains() {
     try {
         const t0 = Date.now();
         const r = await fetch(url, { cache: 'no-store' });
         if (!r.ok) throw new Error(`${r.status}`);
         const b = (await r.json()) as TrainBoard;
-        const t1 = Date.now();
-        offset = b.now + (t1 - t0) / 2 - t1;
+        syncClock(b.now, t0, Date.now());
         // only replace when something changed (keeps plans and the board stable)
         const sig = JSON.stringify(b.trains);
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
@@ -64,8 +63,8 @@ async function poll() {
             apply(b.source, b.note, b.trains, true, b.updated);
         }
     } catch {
-        offset = 0;
-        const now = Date.now();
+        // (the clock goes on as it was: net/clock.ts)
+        const now = serverNow();
         if (timetable.online || !timetable.version || now - timetable.updated > 10 * 60000) {
             lastSig = '';
             apply('sample', 'game server not reachable: sample timetable generated locally', sampleTrains(now), false, now);
@@ -78,6 +77,5 @@ let started = false;
 export function startTimetable() {
     if (started) return;
     started = true;
-    void poll();
-    setInterval(poll, 30000);
+    poll(askTrains, 30000);
 }

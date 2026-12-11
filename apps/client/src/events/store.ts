@@ -6,15 +6,17 @@
 // events, and asks again a minute later (the server decides when the calendar is read).
 import { signal } from 'sigx';
 import { EVENTS_PATH, CALENDAR_FROM, CALENDAR_PAGE, upcoming, type TownEvent } from '@elmhood/protocol';
-import { SERVER_URL } from '../config.ts';
-import { serverNow } from '../trains/timetable.ts';
+import { serverNow } from '../net/clock.ts';
+import { gameUrl, poll, type Poller } from '../net/poll.ts';
 import { me } from '../state.ts';
 import { SPOT } from './place.ts';
 
 const POLL_MS = 5 * 60000;
 /** Within this distance (m) of the billboard the events are kept fresh. */
 const WATCH_M = 450;
-const url = SERVER_URL.replace(/^ws/, 'http').replace(/\/ws$/, EVENTS_PATH);
+/** After no answer, or while the calendar can't be read: ask again this soon. */
+const RETRY_MS = 60000;
+const url = gameUrl(EVENTS_PATH);
 
 export const eventsData = signal({
     events: [] as TownEvent[],
@@ -37,9 +39,7 @@ export const eventsUi = signal({
 /** The events still on at `now` (the list can be minutes old). */
 export const currentEvents = (now = serverNow()) => upcoming(eventsData.events, now);
 
-let last = 0, busy = false;
-async function poll() {
-    busy = true;
+async function askEvents(): Promise<number | void> {
     try {
         const r = await fetch(url, { cache: 'no-store' });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -50,7 +50,7 @@ async function poll() {
         eventsData.from = b.from || CALENDAR_FROM;
         eventsData.link = b.link || CALENDAR_PAGE;
         // not read yet, or can't be: ask again in a minute
-        last = eventsData.source === 'live' || eventsData.source === 'sample' ? Date.now() : Date.now() - POLL_MS + 60000;
+        if (eventsData.source !== 'live' && eventsData.source !== 'sample') return RETRY_MS;
     } catch {
         // no answer from our server: say so (a list we have stays); try again in a minute
         if (eventsData.source !== 'live') {
@@ -58,28 +58,23 @@ async function poll() {
             eventsData.source = 'offline';
             eventsData.note = 'the game server did not answer';
         }
-        last = Date.now() - POLL_MS + 60000;
+        return RETRY_MS;
     } finally {
-        busy = false;
         eventsData.version++;
     }
 }
 
-function tick() {
-    if (busy || document.visibilityState !== 'visible') return;
-    const near = Math.hypot(me.position.x - SPOT.x, me.position.z - SPOT.z) < WATCH_M;
-    if ((near || eventsUi.open) && Date.now() - last > POLL_MS) void poll();
-}
+const wanted = () => eventsUi.open || Math.hypot(me.position.x - SPOT.x, me.position.z - SPOT.z) < WATCH_M;
+let poller: Poller | null = null;
 
 /** Keep the events fresh while the billboard is mounted; returns a function that stops it. */
 export function watchEvents(): () => void {
-    tick();
-    const t = window.setInterval(tick, 5000);
-    return () => clearInterval(t);
+    const p = poller = poll(askEvents, () => (wanted() ? POLL_MS : Infinity));
+    return () => { p.stop(); if (poller === p) poller = null; };
 }
 
-/** Fetch now (opening the view with a list older than a minute). */
-export function refreshEvents() { if (!busy && Date.now() - last > 60000) void poll(); }
+/** Fetch now (opening the view with a list older than a minute, or after a failure). */
+export function refreshEvents() { poller?.refresh(60000); }
 
 const base = url.slice(0, url.length - EVENTS_PATH.length);
 /** An event's picture on our server ("" none): the server fetches and keeps them, so the
