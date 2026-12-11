@@ -20,7 +20,7 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { clientId } from '../net/net.ts';
-import { counting, isWaitingHost, play, playing } from '../games/state.ts';
+import { busy, counting, isWaitingHost, play, playing } from '../games/state.ts';
 import { makeGlow } from '../games/glow.ts';
 import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
@@ -131,7 +131,7 @@ export const Player = component((ctx) => {
     /** X, the gamepad's RB or the prompt: on it, into the stand, or off it. */
     const bikeKey = (b: PlayerBody) => {
         if (bikes.mine) { getOff(b, true); return; }
-        if (playing() || travel.target || flying) return;
+        if (busy() || travel.target || flying) return;
         const at = nearestBike(b.curr.x, b.curr.y, b.curr.z, BIKE_REACH);
         if (at) getOn(b, at);
     };
@@ -139,7 +139,7 @@ export const Player = component((ctx) => {
     const bikePrompt = (b: PlayerBody) => {
         const { x, y, z } = b.curr, v = ride ? Math.abs(ride.v) : 0;
         if (ride) return v < 4 && freeSlot(x, y, z, BIKE_REACH) ? 'park' : v < 1.5 ? 'off' : '';
-        return !flying && !playing() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
+        return !flying && !busy() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
     };
 
     const spawn = () => {
@@ -154,9 +154,9 @@ export const Player = component((ctx) => {
     const tick = (dt: number) => {
         if (!body && !spawn()) return;
         const b = body!;
-        // kurragömma: no jumping to addresses during a round (the server would refuse it too)
-        if (travel.target && playing()) { travel.target = null; play.note = 'Inga hopp under kurragömma'; openPanel('lekar'); return; }
-        if (ride && (travel.target || playing())) getOff(b); // no bicycle comes along on a jump
+        // no jumping to addresses while a game is played (the server would refuse it too)
+        if (travel.target && busy()) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
+        if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
             // a jump carries nothing along: what is held drops where it is
@@ -235,8 +235,8 @@ export const Player = component((ctx) => {
             touch.lookX = 0; touch.lookY = 0;
         }
         if (input.justPressed('view') || touch.viewPressed) hud.view = hud.view === 'first' ? 'third' : 'first';
-        // kurragömma: flying is off during a round
-        const inRound = playing();
+        // flying is off while a game is played
+        const inRound = busy();
         if ((input.justPressed('fly') || touch.flyPressed) && !inRound) { if (ride) getOff(b); flying = !flying; hud.flying = flying; }
         if (inRound && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;

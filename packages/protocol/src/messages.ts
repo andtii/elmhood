@@ -8,6 +8,7 @@
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
 import type { CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
+import type { GameKind } from './games.ts';
 
 export const PROTOCOL_VERSION = 2;
 export const TICK_HZ = 15;
@@ -37,23 +38,28 @@ export type Entity = EntityState & { id: number };
  */
 export type Peer = { id: number; pid: string; name: string; guest: boolean; look: string };
 
-/** A game of kurragömma (server/src/hideseek.velt). `left`: ms until the phase ends (0 in the lobby). */
+/**
+ * A game: kurragömma (server/src/hideseek.velt, `board` '') or a game at a board (games.ts,
+ * server/src/boardgames.velt). `left`: ms until the phase ends (0 in the lobby). Kurragömma's
+ * phases are lobby, counting, seeking, over; a game at a board's lobby, playing, over.
+ */
 export type GameInfo = {
-  id: number; host: number; hostName: string;
+  id: number; kind: GameKind; board: string; host: number; hostName: string;
   phase: GamePhase;
-  players: number[]; seeker: number; found: number[]; // seeker: -1 in the lobby
+  players: number[]; seeker: number; found: number[]; // kurragömma; seeker: -1 in the lobby
   left: number; winner: GameWinner;
 };
-export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'over';
+export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';
-export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave';
+/** create, join (by game id), found: kurragömma; open: open or join the game at `board`; start, leave: either. */
+export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open';
 
 export type ClientMessage =
   | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)
   | { type: 'look'; token?: string; look?: string }  // the player changed their figure: a fresh token from PUT /api/profile (look only counts without a join key, dev)
   | { type: 'state'; state: EntityState }
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
-  | { type: 'game'; action: GameAction; game?: number; target?: number } // kurragömma
+  | { type: 'game'; action: GameAction; game?: number; target?: number; board?: string } // kurragömma, games at a board
   | ClaimMsg | BodiesMsg | ReleaseMsg               // loose physics bodies (bodies.ts)
   | { type: 'signal'; to: number; data: string }    // voice chat: WebRTC signaling for player `to` (voice.ts)
   | { type: 'map'; open: boolean }                  // the town map is open: send the roster (1 Hz) until closed

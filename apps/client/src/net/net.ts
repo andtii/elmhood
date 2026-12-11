@@ -158,9 +158,9 @@ export const myLookCode = myLook;
 
 /** Kurragömma: create, join, start, report a find, leave. */
 let lastGameAction = -1e9;
-export function sendGame(action: GameAction, game?: number, target?: number) {
+export function sendGame(action: GameAction, game?: number, target?: number, board?: string) {
     if (action !== 'found') lastGameAction = performance.now();
-    send({ type: 'game', action, game, target });
+    send({ type: 'game', action, game, target, board });
 }
 
 /** Chat (chat/store.ts): who players are, and what it sends. */

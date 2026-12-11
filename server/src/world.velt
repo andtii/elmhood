@@ -6,6 +6,7 @@
 import { WebSocket } from "velt/net/websocket";
 import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
+import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
 import { Bikes, Bike } from "./bikes";
 import { cleanChat } from "../../packages/protocol/src/chat";
@@ -120,6 +121,8 @@ function finite(v: number): bool {
 export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
   private hideseek: HideSeek = new HideSeek();
+  /** games at a board (boardgames.velt): set its boards with boardGames.setBoards */
+  boardGames: BoardGames = new BoardGames();
   private chats: Chats = new Chats();
   private bikes: Bikes = new Bikes();
   /** the words a chat line may not hold (none without a list) */
@@ -355,6 +358,7 @@ export class World {
     }
     const name = m.name.clone();
     this.hideseek.leave(id, Date.now());
+    this.boardGames.leave(id, Date.now(), this.names());
     this.chats.forget(id);
     if (m.hasState) {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
@@ -449,6 +453,9 @@ export class World {
       if (this.hideseek.playing(id)) {
         return "inga hopp under kurragömma";
       }
+      if (this.boardGames.playing(id)) {
+        return "inga hopp under spelet";
+      }
       if (now - m.lastTeleport < JUMP_EVERY) {
         return "teleporting too often";
       }
@@ -471,6 +478,15 @@ export class World {
     return null;
   }
 
+  /** Everyone's name, by id. */
+  private names(): Map<i64, string> {
+    const out = new Map<i64, string>();
+    for (const [id, m] of this.members) {
+      out.set(id, m.name.clone());
+    }
+    return out;
+  }
+
   private positions(): Map<i64, Pos> {
     const pos = new Map<i64, Pos>();
     for (const [id, m] of this.members) {
@@ -481,13 +497,34 @@ export class World {
     return pos;
   }
 
-  /** A kurragömma action from `id` (create | join | start | found | leave); `now` in ms (Date.now). */
-  game(id: i64, action: string, game: i64, target: i64, now: number, pick: number): string | null {
+  /**
+   * A game action from `id`: kurragömma's create | join | found, a game at a board's open (at
+   * `board`), and start | leave for whichever game `id` is in. `now` in ms (Date.now).
+   */
+  game(id: i64, action: string, game: i64, target: i64, now: number, pick: number, board: string = ""): string | null {
     const m = this.members.get(id);
     if (m == null) {
       return "say hello first";
     }
+    const atBoard = this.boardGames.gameOf(id) >= 0;
+    if (atBoard && action == "start") {
+      return this.boardGames.start(id, now);
+    }
+    if (atBoard && action == "leave") {
+      this.boardGames.leave(id, now, this.names());
+      return null;
+    }
+    if (atBoard && (action == "create" || action == "join")) {
+      return "du är redan med i ett spel";
+    }
     switch (action) {
+      case "open": {
+        if (this.hideseek.gameOf(id) >= 0) {
+          return "du är redan med i en lek";
+        }
+        const at: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
+        return this.boardGames.open(id, m.name, board, at, now);
+      }
       case "create":
         return this.hideseek.create(id, m.name, now);
       case "join":
@@ -639,7 +676,12 @@ export class World {
   /** Moves the games on and lists them (sent with every snapshot). */
   games(now: number): GameInfo[] {
     this.hideseek.tick(now);
-    return this.hideseek.list(now);
+    this.boardGames.tick(now, this.positions(), this.names());
+    const out = this.hideseek.list(now);
+    for (const g of this.boardGames.list(now)) {
+      out.push(g);
+    }
+    return out;
   }
 
   /**

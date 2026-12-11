@@ -866,3 +866,19 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 - Staff never see email addresses or chats. What they do is in `staff_log` for a year.
 - The page is a Vite entry of its own, without the game's modules (as `/foto/`).
 - Dev: with `JOIN_KEY` set, make an account and a passkey in the game, then set your player's `"role": "admin"` in `apps/client/node_modules/.elmhood-players.json`.
+
+## 36. Games at a board (core area `games`)
+
+Design: `docs/design/games.md`. Built so far: step 1, the shared part (boards, lobbies, the map). Disc golf on the 9-hole course comes next.
+
+| What | Where |
+|---|---|
+| A tile's boards: where a game starts (id, kind, name, x, z), plain data | `town/tiles/<id>/games.json` (`{ "boards": [...] }`); types, limits and the check in `packages/protocol/src/games.ts` |
+| The server reads every tile's `games.json` at start (from `--town`; the deploy copies them); lobbies at a board: open or join, start, leave, the host's place passing on (tested) | `server/src/boardgames.velt`, `World.game` in `world.velt`; tests in `server/tests/boardgames.test.velt` |
+| The client finds the boards by path; the prompt by a board (J), the lobby in the Lekar panel, the banner | `apps/client/src/games/boards.ts`, `Lekar.tsx` |
+| Boards on the town map, with "Go to the game" | `drawBoards` in `apps/client/src/map/Map.tsx` |
+
+- A board belongs to its tile: adding one never touches a shared list. The server refuses a board whose kind isn't a game at a board (`boardProblem`).
+- Within 8 m of a board (`BOARD_NEAR`; the server allows 14 m), a prompt opens its game or joins the one waiting there (J, or a tap). A full game (4 for disc golf) leaves the next player waiting in a second one. The first one there (the host) starts it. A waiting player who walks 40 m from the board leaves the lobby, and the host's place passes to the next player. An unstarted lobby goes after 10 minutes.
+- Games at a board come with the snapshot's games (`GameInfo` with `kind` and `board`; kurragömma's have `board` ''). Kurragömma's own rules (hidden from the map and the chats, the glow, J to join a glowing host) are only kurragömma's (`isHide`, `playing()` in `games/state.ts`). While any game is played (`busy()`), there is no flying, no jumping and no bicycle; the server refuses jumps too.
+- Dev: a board is only a `games.json` in a tile, e.g. `{ "boards": [{ "id": "discgolf9", "kind": "discgolf", "name": "Discgolf, 9 hål", "x": 537.4, "z": 687.1 }] }` in `town/tiles/+2_-3/` (the 9-hole course's board; the tile lane adds it with the game).

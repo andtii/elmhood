@@ -1,12 +1,15 @@
-// "Lekar" (games): a panel in the HUD's panel slot (key L, or Lekar in the menu). For now one
-// game, kurragömma: make a game (your figure starts to glow), others walk up and join, you start
-// it. One random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
+// "Lekar" (games): a panel in the HUD's panel slot (key L, or Lekar in the menu).
+// Kurragömma: make a game (your figure starts to glow), others walk up and join, you start it. One
+// random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
+// Games at a board (docs/design/games.md): by a board, a prompt opens its game or joins the one
+// waiting (J); the first one there starts it.
 import { component } from 'sigx';
-import { HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type GameInfo } from '@elmhood/protocol';
+import { boardMax, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
-import { play, myGame, secondsLeft, endsAt, counting } from './state.ts';
+import { play, myGame, secondsLeft, endsAt, counting, isHide } from './state.ts';
+import { BOARDS, boardNear, waitingAt } from './boards.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import './lekar.css';
 
@@ -25,7 +28,7 @@ export function joinable(): GameInfo | null {
     if (myGame()) return null;
     let best: GameInfo | null = null, bd: number = HIDE_JOIN_NEAR;
     for (const g of play.games) {
-        if (g.phase !== 'lobby') continue;
+        if (!isHide(g) || g.phase !== 'lobby') continue;
         const p = whereIs(g.host);
         if (!p) continue;
         const d = Math.hypot(p.x - me.position.x, p.z - me.position.z);
@@ -34,11 +37,42 @@ export function joinable(): GameInfo | null {
     return best;
 }
 
+/** The board I stand by, when I am in no game: its game to open, or the one waiting there to join. */
+export function boardHere(): { board: Board; waiting: GameInfo | null } | null {
+    if (myGame()) return null;
+    const board = boardNear(me.position.x, me.position.z);
+    return board ? { board, waiting: waitingAt(board, play.games) } : null;
+}
+
+const boardOf = (g: GameInfo) => BOARDS.find((b) => b.id === g.board);
+const titleOf = (g: GameInfo) => boardOf(g)?.name ?? 'Spelet';
+const openHere = (board: Board) => { play.note = ''; sendGame('open', undefined, undefined, board.id); };
+
+/** My game at a board, in the panel: who waits, start, leave. */
+function BoardCard(props: { g: GameInfo }) {
+    const g = props.g, host = g.host === play.myId, max = boardMax(g.kind);
+    return (
+        <div class="lk-card">
+            <div class="lk-title">🥏 {titleOf(g)}</div>
+            <p>{g.phase === 'lobby'
+                ? host ? `Starta när alla är med (högst ${max}). Den som går iväg från tavlan är inte med längre.` : `Du är med. Väntar på att ${g.hostName} startar.`
+                : g.phase === 'playing' ? 'Spelet pågår.' : 'Spelet är slut.'}</p>
+            <ul class="lk-players">{g.players.map((id) => <li>{nameOf(id)}{id === g.host && g.phase === 'lobby' ? ' ⭐' : ''}</li>)}</ul>
+            <div class="lk-row">
+                {host && g.phase === 'lobby' && <button class="lk-btn" onClick={() => sendGame('start')}>Starta</button>}
+                {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>Lämna</button>}
+            </div>
+        </div>
+    );
+}
+
 function Panel() {
     const g = myGame();
     const close = () => { closePanel('lekar'); play.note = ''; };
     let body;
-    if (!g) {
+    if (g && !isHide(g)) {
+        body = <BoardCard g={g} />;
+    } else if (!g) {
         body = (
             <>
                 <div class="lk-card">
@@ -47,6 +81,7 @@ function Panel() {
                     <button class="lk-btn" onClick={() => { play.note = ''; sendGame('create'); }}>Skapa lek</button>
                 </div>
                 <p class="lk-muted">Ser du någon som lyser? Gå fram till den och tryck {TOUCH ? '"Gå med"' : 'J'} för att vara med.</p>
+                {BOARDS.length > 0 && <p class="lk-muted">Spel vid en tavla: {BOARDS.map((b) => b.name).join(', ')}. Tavlorna finns på kartan.</p>}
             </>
         );
     } else if (g.phase === 'lobby') {
@@ -87,7 +122,11 @@ export const Lekar = component((ctx) => {
         const el = e.target as HTMLElement | null;
         if (e.repeat || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))) return;
         if (e.code === 'KeyL') { togglePanel('lekar'); play.note = ''; }
-        if (e.code === 'KeyJ') { const g = joinable(); if (g) { play.note = ''; sendGame('join', g.id); } }
+        if (e.code === 'KeyJ') {
+            const g = joinable(), here = boardHere();
+            if (g) { play.note = ''; sendGame('join', g.id); }
+            else if (here) openHere(here.board);
+        }
     };
     window.addEventListener('keydown', onKey);
     // 4 times a second: redraw the clocks, blur the counting seeker's screen, report finds
@@ -110,6 +149,7 @@ export const Lekar = component((ctx) => {
         void ui.tick; void endsAt;
         const g = myGame();
         const join = joinable();
+        const here = join ? null : boardHere();
         const seeker = g?.seeker === play.myId;
         const s = g ? secondsLeft(g) : 0;
         const hidersLeft = g ? g.players.length - 1 - g.found.length : 0;
@@ -122,6 +162,18 @@ export const Lekar = component((ctx) => {
                         <button class="lk-btn" onClick={() => { play.note = ''; sendGame('join', join.id); }}>Gå med{TOUCH ? '' : ' (J)'}</button>
                     </div>
                 )}
+                {here && (
+                    <div class="lk-join">
+                        <span>🥏 {here.board.name}{here.waiting ? ` · ${here.waiting.hostName} väntar (${here.waiting.players.length} av ${boardMax(here.board.kind)})` : ''}</span>
+                        <button class="lk-btn" onClick={() => openHere(here.board)}>{here.waiting ? 'Var med' : 'Spela'}{TOUCH ? '' : ' (J)'}</button>
+                    </div>
+                )}
+                {g && !isHide(g) && g.phase === 'lobby' && !isOpen('lekar') && (
+                    <div class="lk-pill">🥏 {titleOf(g)} · {g.players.length} av {boardMax(g.kind)} · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.host === play.myId ? 'starta' : 'väntar'}</button></div>
+                )}
+                {g && !isHide(g) && g.phase === 'playing' && !isOpen('lekar') && (
+                    <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
+                )}
                 {g && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div></div>
                     : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}</div>)}
@@ -130,10 +182,10 @@ export const Lekar = component((ctx) => {
                     : g.found.includes(play.myId)
                         ? <div class="lk-pill">Du blev hittad! {hidersLeft} gömmer sig fortfarande · {clock(s)}</div>
                         : <div class="lk-pill">🤫 Göm dig! {nameOf(g.seeker)} letar · {clock(s)}</div>)}
-                {g && g.phase === 'over' && (
+                {g && isHide(g) && g.phase === 'over' && (
                     <div class="lk-big lk-result"><div class="lk-title">{g.winner === 'seeker' ? `${nameOf(g.seeker)} hittade alla!` : 'De gömda vann!'}</div><div>Kurragömman är slut.</div></div>
                 )}
-                {g && g.phase === 'lobby' && g.host === play.myId && !isOpen('lekar') && (
+                {g && isHide(g) && g.phase === 'lobby' && g.host === play.myId && !isOpen('lekar') && (
                     <div class="lk-pill">Du lyser! {g.players.length - 1} med · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.players.length < 2 ? 'väntar' : 'starta'}</button></div>
                 )}
             </>

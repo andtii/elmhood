@@ -1,0 +1,100 @@
+// Games at a board: opening and joining near the board, a full game starts a second one, the host
+// starts, the host's place passes on, walking away from a waiting game leaves it, results end.
+import { BoardGames } from "../src/boardgames";
+import { Pos } from "../src/hideseek";
+import { Board } from "../src/protocol";
+import { BOARD_LEAVE, BOARD_OVER_MS, BOARD_LOBBY_MS } from "../../packages/protocol/src/games";
+
+function at(x: number, z: number): Pos {
+  return { x, z };
+}
+
+function course(): BoardGames {
+  const g = new BoardGames();
+  const boards: Board[] = [];
+  boards.push({ id: "nine", kind: "discgolf", name: "Discgolf, 9 hål", x: 100, z: -50 });
+  g.setBoards(boards);
+  return g;
+}
+
+function names(n: i64): Map<i64, string> {
+  const out = new Map<i64, string>();
+  for (let i: i64 = 1; i <= n; i++) {
+    out.set(i, `p${i}`);
+  }
+  return out;
+}
+
+export function test_open_join_and_start() {
+  const g = course();
+  assertEq(g.open(1, "p1", "nine", at(500, 0), 0), "gå närmare tavlan");
+  assertEq(g.open(1, "p1", "nowhere", at(100, -50), 0), "det finns inget spel här");
+  assertEq(g.open(1, "p1", "nine", null, 0), "gå närmare tavlan");
+  assertEq(g.open(1, "p1", "nine", at(104, -50), 0), null);
+  assertEq(g.open(1, "p1", "nine", at(104, -50), 0), "du är redan med i ett spel");
+  assertEq(g.open(2, "p2", "nine", at(98, -55), 0), null);
+  const gid = g.gameOf(1);
+  assertEq(g.gameOf(2), gid);
+  const l = g.list(0)[0];
+  assertEq(l.kind, "discgolf");
+  assertEq(l.board, "nine");
+  assertEq(l.phase, "lobby");
+  assertEq(l.players.length, 2);
+  assertEq(g.start(2, 0), "bara den som väntar först kan starta");
+  assert(!g.playing(1));
+  assertEq(g.start(1, 10), null);
+  assert(g.playing(1));
+  assert(g.playing(2));
+  assertEq(g.list(10)[0].phase, "playing");
+  // started: a newcomer opens a new game
+  assertEq(g.open(3, "p3", "nine", at(100, -50), 10), null);
+  assert(g.gameOf(3) != gid);
+}
+
+export function test_full_game_opens_a_second() {
+  const g = course();
+  for (let i: i64 = 1; i <= 4; i++) {
+    assertEq(g.open(i, `p${i}`, "nine", at(100, -50), 0), null);
+  }
+  assertEq(g.open(5, "p5", "nine", at(100, -50), 0), "spelet var fullt: du väntar på ett nytt");
+  assert(g.gameOf(5) != g.gameOf(1));
+  assertEq(g.list(0).length, 2);
+  // a sixth joins the fifth's game, not a third
+  assertEq(g.open(6, "p6", "nine", at(100, -50), 0), null);
+  assertEq(g.gameOf(6), g.gameOf(5));
+}
+
+export function test_host_leaves_and_the_last_one_ends_it() {
+  const g = course();
+  g.open(1, "p1", "nine", at(100, -50), 0);
+  g.open(2, "p2", "nine", at(100, -50), 0);
+  g.leave(1, 5, names(2));
+  const l = g.list(5)[0];
+  assertEq(l.host, 2);
+  assertEq(l.hostName, "p2");
+  assertEq(g.start(2, 6), null);
+  g.leave(2, 100, names(2));
+  // nobody left in a played game: its result shows a while, then it goes
+  assertEq(g.list(100)[0].phase, "over");
+  assertEq(g.gameOf(2), -1);
+  g.tick(100 + BOARD_OVER_MS, new Map<i64, Pos>(), names(2));
+  assertEq(g.list(100 + BOARD_OVER_MS).length, 0);
+  // the only one waiting leaves: the lobby goes at once
+  g.open(3, "p3", "nine", at(100, -50), 200);
+  g.leave(3, 201, names(3));
+  assertEq(g.list(201).length, 0);
+}
+
+export function test_walking_away_and_an_unstarted_lobby() {
+  const g = course();
+  g.open(1, "p1", "nine", at(100, -50), 0);
+  g.open(2, "p2", "nine", at(100, -50), 0);
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(100, -50));
+  pos.set(2, at(100 + BOARD_LEAVE + 1, -50));
+  g.tick(1000, pos, names(2));
+  assertEq(g.gameOf(2), -1);
+  assertEq(g.list(1000)[0].players.length, 1);
+  g.tick(BOARD_LOBBY_MS, pos, names(2));
+  assertEq(g.list(BOARD_LOBBY_MS).length, 0);
+}

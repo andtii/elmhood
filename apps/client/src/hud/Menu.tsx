@@ -9,7 +9,7 @@ import { openCreator } from '../kuller/creatorState.ts';
 import { toggleWheel } from '../emotes/state.ts';
 import { voiceHud, toggleMute, toggleOpenMic } from '../voice/mic.ts';
 import { busPlan, BUSES_OFF } from '../buses/store.ts';
-import { play } from '../games/state.ts';
+import { isHide, play } from '../games/state.ts';
 import { chat, openChat } from '../chat/store.ts';
 import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambience/store.ts';
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
@@ -59,8 +59,8 @@ function Sounds() {
 /** What the games tile says: a game gathering players, or yours going on. */
 function gamesBadge(): string {
     const mine = play.games.find((g) => g.players.includes(play.myId) && g.phase !== 'over');
-    if (mine) return mine.phase === 'lobby' ? 'du väntar' : 'du leker';
-    const n = play.games.filter((g) => g.phase === 'lobby').length;
+    if (mine) return mine.phase === 'lobby' ? 'du väntar' : isHide(mine) ? 'du leker' : 'du spelar';
+    const n = play.games.filter((g) => isHide(g) && g.phase === 'lobby').length;
     return n ? `${n} samlar` : '';
 }
 
