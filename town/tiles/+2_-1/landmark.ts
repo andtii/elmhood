@@ -77,7 +77,9 @@ function body(y: number) {
         w.block(0.13, w.len - 0.13, BAND_TOP + 0.95, BAND_TOP + 1.02, -0.04, 0.02, GALV);
     }
     lathe(m, f, 0, 0, [[R - 0.75, RIM], [R - 0.2, RIM], [R - 0.2, ROOF], [R - 0.5, ROOF], [R - 0.5, ROOF - 0.25]], POST, SIDES * 2);
-    lathe(m, f, 0, 0, [[R - 0.45, ROOF - 0.22], [0, ROOF - 0.17]], ROOFING, SIDES);
+    // the roofing where you walk on it: the collider (towerSolid) is flat at ROOF, and so are the
+    // lift's cabin and the rack (apps/client/src/glide/site.ts), so it falls only 5 cm to the parapet
+    lathe(m, f, 0, 0, [[R - 0.45, ROOF - 0.03], [0, ROOF + 0.02]], ROOFING, SIDES);
 
     // ---- on the roof: the lattice mast with its whip, sector aerials and dishes round the edge
     const top = ROOF - 0.2, leg = 0.55;
