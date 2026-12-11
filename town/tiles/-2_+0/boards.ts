@@ -127,6 +127,33 @@ export function arrow(g: Ctx, pts: [number, number][], w: number, col: string) {
     g.fillStyle = col; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - c * h - s * h * 0.8, y1 - s * h + c * h * 0.8); g.lineTo(x1 - c * h + s * h * 0.8, y1 - s * h - c * h * 0.8); g.fill();
 }
 
+/** A road's way through a roundabout, for a direction sign: in from below and out to `way`. */
+export function through(g: Ctx, x: number, y: number, s: number, way: 'left' | 'ahead' | 'right', col: string) {
+    const w = s * 0.12;
+    if (way === 'ahead') arrow(g, [[x, y + s * 0.5], [x, y + s * 0.2], [x - s * 0.16, y + s * 0.05], [x - s * 0.16, y - s * 0.05], [x, y - s * 0.16], [x, y - s * 0.5]], w, col);
+    else {
+        const k = way === 'left' ? -1 : 1;
+        arrow(g, [[x + (k < 0 ? s * 0.16 : 0), y + s * 0.5], [x + (k < 0 ? s * 0.16 : 0), y - s * 0.05], [x + k * s * 0.14, y - s * 0.22], [x + k * s * 0.5, y - s * 0.22]], w, col);
+    }
+}
+
+/** A lorry, as on the signs to the works. */
+export function lorry(g: Ctx, x: number, y: number, w: number, col: string) {
+    const h = w * 0.5;
+    g.fillStyle = col;
+    g.fillRect(x, y, w * 0.62, h * 0.72); g.fillRect(x + w * 0.66, y + h * 0.2, w * 0.3, h * 0.52);
+    for (const k of [0.2, 0.8]) { g.beginPath(); g.arc(x + w * k, y + h * 0.8, h * 0.2, 0, 7); g.fill(); }
+}
+
+/** A round yellow sign with a red rim: the speed limit. */
+export const speed = (kmh: string): Board => ({
+    w: 0.64, h: 0.64, disc: true, paint: (g, W) => {
+        const c = W / 2;
+        for (const [r, col] of [[c, INK.yellow], [c * 0.97, INK.red], [c * 0.74, INK.yellow]] as const) { g.fillStyle = col; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill(); }
+        word(g, kmh, c, c, W * 0.42, INK.black, W * 0.6, 700);
+    },
+});
+
 /** A round blue sign with white arrows: keep to the right, or either side. */
 export const keep = (both: boolean): Board => ({
     w: 0.62, h: 0.62, disc: true, paint: (g, W) => {
