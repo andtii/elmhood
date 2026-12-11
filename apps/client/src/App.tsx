@@ -7,7 +7,7 @@ import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
 import { connect, takeOver } from './net/net.ts';
 import { AccountPanel } from './account/Account.tsx';
-import { Title } from './title/Title.tsx';
+import { Gate } from './title/Gate.tsx';
 import type { Joined } from './net/join.ts';
 import { EnvironmentTick } from './sky/Environment.tsx';
 import { Precipitation } from './sky/Precipitation.tsx';
@@ -221,7 +221,7 @@ export const App = component((ctx) => {
                 {hud.notice && !hud.out && <Notice />}
                 {hud.out && <Out />}
             </>
-        ) : <Title onJoin={walkIn} />}
+        ) : <Gate onJoin={walkIn} />}
     </div>
     );
 });

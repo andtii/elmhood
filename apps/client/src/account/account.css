@@ -22,6 +22,9 @@
 .account-what { font-size: 14px; opacity: 0.85; }
 .account-offer { display: grid; text-align: left; }
 .account-offer span { font-weight: 400; font-size: 14px; }
+.account-name { display: grid; gap: 8px; padding: 10px 0; }
+/* 16 px: a smaller field makes iOS zoom in on it */
+.account-name input { width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #fff; color: #2E3A5C; font: 16px Nunito, system-ui, sans-serif; }
 .account-method { cursor: default; }
 .account-method small { display: block; font-weight: 400; opacity: 0.75; overflow-wrap: anywhere; }
 .account-method button { border: 0; border-radius: 10px; min-height: 36px; padding: 0 12px; background: #F6EFE41a; color: inherit; font: 600 13px Nunito, sans-serif; cursor: pointer; }

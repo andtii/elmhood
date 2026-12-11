@@ -147,13 +147,14 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     if (typeof body !== 'object') return json({ error: 'Trasig förfrågan.' }, 400);
 
     const sec = Math.floor(now / 1000);
-    const wanted = body.name === undefined ? null : checkName(body.name, cfg.blocklist);
-    if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
     const deviceLook = cleanLookCode(body.look);
 
     let secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
     let hash = secret ? await sha256Hex(secret) : '';
     let p = secret ? await store.bySession(hash) : null;
+    // an account's name changes only in its profile (handleProfile): one sent here is nothing
+    const wanted = body.name === undefined || p?.kind === 'account' ? null : checkName(body.name, cfg.blocklist);
+    if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
     let fresh = false;
     if (!p) {
         if (!wanted) return json({ error: 'Skriv ett namn.' }, 400);

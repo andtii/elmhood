@@ -118,12 +118,14 @@ const BACK: Record<string, string> = {
     taken: 'Det Google-kontot hör till ett annat konto här.',
     reauth: 'Bekräfta först att det är du: logga in igen, och lägg sedan till Google.',
 };
-/** What Google's answer was (?konto=), once; '' if the player didn't come from there. */
-export function fromGoogle(): string {
+/** What Google's answer was (?konto=), once; '' if the player didn't come from there. `onlyWrong`:
+ *  nor if it went well. */
+export function fromGoogle(onlyWrong = false): string {
     const url = new URL(location.href), konto = url.searchParams.get('konto');
     if (konto === null) return '';
     url.searchParams.delete('konto');
     history.replaceState(history.state, '', url);
+    if (onlyWrong && (konto === 'ny' || konto === 'ok')) return '';
     return BACK[konto] ?? 'Det gick inte att logga in med Google. Försök igen.';
 }
 
