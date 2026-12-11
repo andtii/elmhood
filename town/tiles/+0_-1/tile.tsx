@@ -11,6 +11,7 @@ import { buses, busNow, busPlan, busDelays, startBuses, BUSES_OFF } from '../../
 import { departures } from '../../../apps/client/src/buses/plan.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
+import { roundabout } from './roundabout.ts';
 import { STREET_TREES, corners, esplanaden, hallandsvagen } from './street.ts';
 import { BOARD, buildTerminal } from './terminal.ts';
 import { esplanadenYard, knutsgatan, smallGardens, southLawns, torggatan } from './yards.ts';
@@ -31,6 +32,7 @@ export default component<TileLayerProps>((ctx) => {
     const signs = new SignSheet();
     esplanaden(b);
     hallandsvagen(b, signs);
+    const ring = roundabout(b, heightAt, ctx.props.tile);
     corners(b);
     for (const yard of [torggatan, esplanadenYard, knutsgatan, southLawns, smallGardens]) yard(b);
     const trees = buildTrees(ctx.props.tile, STREET_TREES.map(([x, z]) => {
@@ -42,7 +44,7 @@ export default component<TileLayerProps>((ctx) => {
     const streetMesh = new Mesh(streetGeo, streetMat);
     streetMesh.castShadow = streetMesh.receiveShadow = true;
     const sheet = signs.build(), collider = b.solid.trimesh();
-    root.add(streetMesh, ...(sheet ? [sheet] : []), ...(trees ? [trees.object] : []));
+    root.add(streetMesh, ring.object, ...(sheet ? [sheet] : []), ...(trees ? [trees.object] : []));
 
     // "BUSS" painted at the entry of each bay, read by the driver pulling in
     const tc = document.createElement('canvas');
@@ -124,7 +126,7 @@ export default component<TileLayerProps>((ctx) => {
     ctx.onUnmounted(() => {
         clearInterval(timer); clearInterval(poll);
         t.solid.dispose(); t.glass.dispose(); solidMat.dispose(); glassMat.dispose();
-        streetGeo.dispose(); streetMat.dispose(); signs.dispose(); trees?.dispose();
+        streetGeo.dispose(); streetMat.dispose(); signs.dispose(); trees?.dispose(); ring.dispose();
         screenGeo.dispose(); screenMat.dispose(); tex.dispose(); textGeo.dispose(); textMat.dispose(); textTex.dispose();
     });
     return () => (

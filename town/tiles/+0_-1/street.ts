@@ -1,9 +1,9 @@
-// What stands along the streets: Norra Esplanaden's trees, bowls and seats, the bare flagpoles and
-// the road signs at the roundabout, the gantry over Hallandsvägen, and the corners round
+// What stands along the streets: Norra Esplanaden's trees, bowls and seats, the direction signs at
+// the roundabout (roundabout.ts has the rest of it), the gantry over Hallandsvägen, and the corners round
 // Missionskyrkan and Röde Stugan. See refs.md.
 import { Color } from 'three';
 import {
-    LocalFrame, armchairs, barePole, bar, bed, bench, bikeHoops, bollard, bowl, frameBox, litterBin, picnicTable, shrubs, sortingBin, spot, summer, treePit,
+    LocalFrame, armchairs, bar, bed, bench, bikeHoops, bollard, bowl, frameBox, litterBin, picnicTable, shrubs, sortingBin, spot, summer, treePit,
     type SignSheet, type Yard,
 } from '@elmhood/town-kit';
 
@@ -58,23 +58,15 @@ function fence(b: Yard, p: P2, q: P2) {
 
 /** A road sign on two posts facing along `face` (radians from east towards south). */
 function roadSign(b: Yard, signs: SignSheet, x: number, z: number, face: number, wd: number, y0: number, rows: string[]) {
-    const f = spot(b, x, z, face - Math.PI / 2), h = rows.length * 0.42 + 0.1;   // u along the board, v the way it faces
+    const f = spot(b, x, z, face - Math.PI / 2), h = rows.length * 0.42 + 0.1;   // u along the board to its reader's right, v the way it faces
     for (const u of [-wd * 0.3, wd * 0.3]) { frameBox(b.m, f, u - 0.04, u + 0.04, -0.12, -0.04, -0.3, y0 + h, POST); frameBox(b.solid, f, u - 0.06, u + 0.06, -0.14, 0, -0.3, y0 + h, POST); }
     frameBox(b.m, f, -wd / 2, wd / 2, -0.04, 0, y0, y0 + h, BOARD);
-    rows.forEach((text, i) => signs.add(f.P(wd / 2, 0.01, y0 + 0.05 + (rows.length - 1 - i) * 0.42), f.P(-wd / 2, 0.01, y0 + 0.05 + (rows.length - 1 - i) * 0.42), 0.42, { text, bg: BLUE, fg: '#ffffff' }));
+    rows.forEach((text, i) => signs.add(f.P(-wd / 2, 0.01, y0 + 0.05 + (rows.length - 1 - i) * 0.42), f.P(wd / 2, 0.01, y0 + 0.05 + (rows.length - 1 - i) * 0.42), 0.42, { text, bg: BLUE, fg: '#ffffff' }));
 }
 
-/** The middle of the roundabout where Hallandsvägen meets the Esplanaden streets. */
-const RING: P2 = [181, 143];
-
 export function hallandsvagen(b: Yard, signs: SignSheet) {
-    // the flagpoles, bare
-    for (const [x, z] of [[-4.2, -1], [-2.4, 2.6], [-0.4, -3], [1.2, 1.2], [3, -2.2], [4, 2.4]] as P2[]) {
-        const f = spot(b, RING[0] + x, RING[1] + z, 0.3);
-        barePole(b.m, f, 0, 0, 0, 10);
-        frameBox(b.solid, f, -0.08, 0.08, -0.08, 0.08, -0.3, 3, STEEL);
-    }
     roadSign(b, signs, 214.4, 155.4, Math.PI * 0.94, 3.4, 1.1, ['120 Tingsryd', '23  124', 'IKEA Älmhult']);
+    roadSign(b, signs, 161, 123.6, 0.12, 2.6, 1.3, ['120 Traryd', 'Stena', 'IKEA museum']);
 
     // the gantry over Hallandsvägen: masts on the verges, a lattice beam, a board over each direction
     const N: P2 = [99.9, 117.7], S: P2 = [97.5, 134.6], L = Math.hypot(S[0] - N[0], S[1] - N[1]), ang = Math.atan2(S[1] - N[1], S[0] - N[0]);

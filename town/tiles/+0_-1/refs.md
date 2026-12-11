@@ -37,11 +37,33 @@
 - Norra Esplanaden: the trees in their pits, black bowls of flowers, armchairs and benches, bins,
   bike hoops, beds and bollards at the crossing, the brown fence along no. 1's garden. The pieces
   are town-kit's (yard.ts), the same as in tile +1_+0 farther north.
-- The roundabout's flagpoles (bare, always), the blue sign to Tingsryd and IKEA, the sign gantry
-  over Hallandsvägen.
+- The blue signs to Tingsryd and to Traryd, the sign gantry over Hallandsvägen.
 - Yards: sandboxes, swings, washing lines, carpet racks, picnic tables; café and garden furniture
   is out from May to September.
 
 ## Guessed / gaps
 - Where exactly each bench, bowl and tree stands; what the gantry's boards say; every yard.
 - The lamp posts' banners are left out.
+
+# The roundabout (roundabout.ts, flags.ts)
+
+## References
+- Google Street View (May and June 2026), looked at only from all four streets: nothing traced,
+  downloaded or kept. Google Maps names the place "Världens hem – flaggor".
+- Älmhults kommun on [the art in the roundabout](https://www.almhult.se/kommunpolitik/saharstyrsalmhultskommun/forslagochsynpunkter/forslagfranmedborgare/forslagfranmedborgare/artproject.1866.html).
+- OpenStreetMap: the lanes, the crossings, where the traffic gives way.
+
+## Modelled
+- Nine white poles, 10 m with a gilt ball, in a ring 5.45 m from the middle, and their nine flags:
+  taller than wide, none a country's, each put together from several. They are drawn by eye in
+  flags.ts, hang and fly with the town's wind, and stay up all year.
+- Four black stands with a white arrow on blue, one before each way in.
+- Give-way and roundabout signs on both sides of each way in, keep-right signs on the islands, and
+  crossing signs, all on posts with blue and white bands; black bollards at the crossings.
+- The paint: zebra crossings, the lines round the islands, the broken line along the ring.
+- The asphalt, the cobbled islands and the lamps are the pipeline's (`roundabout()` in area-fixes.ts).
+
+## Guessed / gaps
+- Sizes and places are judged from the pictures: the poles to about a decimetre, the signs and
+  bollards to a metre. The flags' designs are simplified.
+- The white sign to the centre is left out, and the town's lamps keep their usual arm (there it is a T).
