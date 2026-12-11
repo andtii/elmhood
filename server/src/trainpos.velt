@@ -1,0 +1,207 @@
+// Where the trains near Älmhult really are, from their GPS (Trafikverket's TrainPosition), turned
+// into the moment each gets here (`arrGps` in packages/protocol/src/trains.ts). Two things the
+// timetable can't say:
+//   - which trains run through without stopping (Stockholm - Malmö and the night trains): their
+//     announcements only come once they have passed;
+//   - when a late train comes, to the second.
+// Pure: trains.velt fetches, and only while somebody plays.
+import { TrainCall, TrainKind } from "./protocol";
+
+const LAT = 56.5509;
+const LON = 14.1369;
+const M_LAT = 111320.0;       // metres per degree at Älmhult
+const M_LON = 61370.0;
+// the main line's heading past Älmhult (north, about 25 degrees to the east): (east, north)
+const AX = 0.4226;
+const AY = 0.9063;
+/** How near a train is followed, metres. */
+export const NEAR = 20000.0;
+/** placeOf's answer for what isn't on the main line near Älmhult. */
+export const OFF = 1000000000.0;
+/**
+ * An arrival is no longer changed this long before it (ms): by then every client must have it. The
+ * modelled track takes a stopping train up to 140 s, and the news up to 45 s.
+ */
+const SETTLE: number = 190000;
+/** A passing train first seen later than this before it comes would appear out of nowhere: left out. */
+const TOO_LATE: number = 75000;
+const KEEP: number = 1800000;
+const BRAKE = 0.7;            // m/s², as the client's trains brake (trains/plan.ts)
+
+// ---- Trafikverket TrainPosition 1.1 (only what we ask for) ----
+type TvPosTrain = { AdvertisedTrainNumber?: string; OperationalTrainNumber?: string };
+type TvPoint = { WGS84?: string };
+export type TvPos = { Train: TvPosTrain; Position: TvPoint; TimeStamp: string; Speed?: number };
+
+/** One train followed by GPS. */
+export type Run = {
+  ident: string;
+  at: number;                 // when its last fix was taken (epoch ms)
+  s: number;                  // metres from the station along the line, north positive
+  v: number;                  // m/s, below 0 unknown
+  dir: number;                // 1 northbound, -1 southbound, 0 not known yet
+  eta: number;                // when it gets here (epoch ms), 0 not known
+  settled: bool;              // eta isn't changed any more
+};
+
+/** What the timetable says elsewhere about a train that isn't announced at Älmhult. */
+export type About = { kind: TrainKind; product: string; operator: string; from: string; to: string; stops: bool };
+
+/** "POINT (14.1369 56.5509)" -> [14.1369, 56.5509]; [0, 0] when it isn't one */
+export function pointOf(wkt: string): number[] {
+  const open = wkt.indexOf("(");
+  const close = wkt.indexOf(")");
+  if (open < 0 || close < open) {
+    return [0, 0];
+  }
+  const parts = wkt.slice(open + 1, close).trim().split(" ");
+  if (parts.length < 2) {
+    return [0, 0];
+  }
+  const x = parseFloat(parts[0]);
+  const y = parseFloat(parts[1]);
+  return x == x && y == y ? [x, y] : [0, 0];
+}
+
+/** Metres from the station along the main line (north positive), or OFF. */
+export function placeOf(lat: number, lon: number): number {
+  const dx = (lon - LON) * M_LON;
+  const dy = (lat - LAT) * M_LAT;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  const along = dx * AX + dy * AY;
+  if (d > NEAR) {
+    return OFF;
+  }
+  if (d < 1500) {
+    return along;
+  }
+  if (Math.abs(along) < 0.85 * d) {
+    return OFF;               // another line (Olofström)
+  }
+  return along > 0 ? d : -d;
+}
+
+/** Seconds to cover `d` metres at `v` m/s, braking to a stop at the end when it stops here. */
+export function timeLeft(d: number, v: number, stops: bool): number {
+  if (!stops) {
+    return d / v;
+  }
+  const brake = v * v / (2 * BRAKE);
+  return d <= brake ? 2 * d / v : (d - brake) / v + v / BRAKE;
+}
+
+/** Takes in one fix. `kmh` below 0: the train didn't say. */
+export function onFix(runs: Map<string, Run>, ident: string, at: number, s: number, kmh: number) {
+  const r = runs.get(ident);
+  if (r == null) {
+    if (s != OFF) {
+      const fresh: Run = { ident, at, s, v: kmh >= 0 ? kmh / 3.6 : -1, dir: 0, eta: 0, settled: false };
+      runs.set(ident, fresh);
+    }
+    return;
+  }
+  if (at <= r.at || s == OFF) {
+    return;
+  }
+  const dt = (at - r.at) / 1000;
+  const ds = s - r.s;
+  if (Math.abs(ds) < 40 && dt < 60 && kmh != 0) {
+    return;                   // hardly moved since: wait for a fix that says something
+  }
+  if (Math.abs(ds) >= 40) {
+    r.dir = ds > 0 ? 1 : -1;
+  }
+  r.v = kmh >= 0 ? kmh / 3.6 : (dt <= 120 ? Math.abs(ds) / dt : -1);
+  r.at = at;
+  r.s = s;
+}
+
+/** Works out when a followed train gets here, until that is settled. */
+export function estimate(r: Run, stops: bool, now: number) {
+  if (r.settled || r.dir == 0 || r.s * r.dir >= 0) {
+    return;                   // known, not known to move, or already past
+  }
+  if (r.v < (stops ? 5 : 15)) {
+    return;                   // standing at a signal or shunting: no telling when
+  }
+  const eta = r.at + Math.round(timeLeft(Math.abs(r.s), r.v, stops)) * 1000;
+  if (r.eta == 0 && !stops && eta - now < TOO_LATE) {
+    r.settled = true;
+    return;
+  }
+  if (Math.abs(eta - r.eta) > 3000) {
+    r.eta = eta;
+  }
+  if (r.eta - now < SETTLE) {
+    r.settled = true;
+  }
+}
+
+/** The trains on their way here that no announcement names and that we know nothing about yet. */
+export function unknown(runs: Map<string, Run>, calls: TrainCall[], about: Map<string, About>): string[] {
+  const named = new Set<string>();
+  for (const c of calls) {
+    named.add(c.ident);
+  }
+  const out: string[] = [];
+  for (const r of runs.values()) {
+    if (!named.has(r.ident) && about.get(r.ident) == null && r.dir != 0 && r.s * r.dir < 0 && r.v >= 15) {
+      out.push(r.ident);
+    }
+  }
+  return out;
+}
+
+/** The announced trains with their arrival by GPS, and the ones that pass without stopping. */
+export function withGps(calls: TrainCall[], runs: Map<string, Run>, about: Map<string, About>, now: number): TrainCall[] {
+  const out: TrainCall[] = calls.clone();
+  const named = new Set<string>();
+  for (const c of out) {
+    named.add(c.ident);
+    const r = runs.get(c.ident);
+    if (r != null && c.arr != null && !(c.canceled ?? false)) {
+      estimate(r, !(c.pass ?? false), now);
+      if (r.eta > 0) {
+        c.arrGps = r.eta;
+      }
+    }
+  }
+  const old: string[] = [];
+  for (const r of runs.values()) {
+    if (now - r.at > KEEP && now - r.eta > KEEP) {
+      old.push(r.ident);
+      continue;
+    }
+    if (named.has(r.ident)) {
+      continue;
+    }
+    const a = about.get(r.ident);
+    if (a == null || a.stops) {
+      continue;
+    }
+    estimate(r, false, now);
+    if (r.eta == 0 || now > r.eta + 300000) {
+      continue;
+    }
+    out.push({
+      id: `${r.ident}:gps`,
+      ident: r.ident,
+      kind: a.kind,
+      product: a.product,
+      operator: a.operator,
+      from: a.from,
+      to: a.to,
+      dir: r.dir > 0 ? "N" : "S",
+      track: "",
+      arr: r.eta,
+      dep: r.eta,
+      arrGps: r.eta,
+      pass: true,
+      speed: Math.round(r.v),
+    });
+  }
+  for (const id of old) {
+    runs.delete(id);
+  }
+  return out;
+}

@@ -5,11 +5,14 @@
 //   stopping train  approaches at line speed, brakes at DEC m/s² to stop with its head at the
 //                   platform's far end (or centred when longer than the platform) on the
 //                   announced track, waits until the (estimated) departure, accelerates away
-//   passing train   runs through at line speed, passing the station at the announced time
+//   passing train   runs through at line speed (its own, by its GPS), passing the station at the
+//                   announced time
 //   terminating     arrives and waits; a train that starts here later on the same track within
 //                   90 min is the same set: it reverses out. Otherwise it vanishes after 8 min.
 //   originating     appears standing 8 min before departure (unless paired as above)
-import type { TrainCall } from '@elmhood/protocol';
+//
+// A train whose GPS the server follows comes when that says (`arrives`).
+import { arrives, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line } from '../world/rail/railData.ts';
 import { route, stopOn, stationOn } from './route.ts';
 import { consist, type Car } from './consist.ts';
@@ -55,7 +58,7 @@ export function makePlans(calls: TrainCall[]): Plan[] {
     const pairs = new Map<string, TrainCall>();
     for (const c of calls) {
         if (c.canceled || c.pass || c.dep != null || c.arr == null) continue;
-        const ta = pick(c.arrAct, c.arrEst, c.arr)!;
+        const ta = arrives(c);
         const o = calls.find((d) => !d.canceled && !used.has(d.id) && d.arr == null && d.dep != null && d.track === c.track && c.track !== ''
             && pick(d.depAct, d.depEst, d.dep)! > ta && pick(d.depAct, d.depEst, d.dep)! - ta < 90 * MIN && d.kind === c.kind);
         if (o) { pairs.set(c.id, o); used.add(o.id); }
@@ -79,15 +82,15 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
     // freight trains pass without stopping
     if (c.pass || c.kind === 'freight') {
         const l = route(dir, '', 'through');
-        const tp = pick(c.arrAct, c.depAct, c.arrEst, c.depEst, c.arr, c.dep);
+        const tp = pick(c.arrGps, c.arrAct, c.depAct, c.arrEst, c.depEst, c.arr, c.dep);
         if (!l || tp == null) return null;
-        const sRef = stationOn(l), V = pr.vPass;
+        const sRef = stationOn(l), V = c.speed ? Math.max(15, Math.min(56, c.speed)) : pr.vPass;
         const from = tp - ((sRef + 100) / V) * 1000, to = tp + ((l.len - sRef + len + 100) / V) * 1000;
         phases.push({ line: l, from, to, head: (t) => sRef + (V * (t - tp)) / 1000, v: () => V });
         return { call: c, cars, length: len, phases, t0: from, t1: to };
     }
 
-    const ta = pick(c.arrAct, c.arrEst, c.arr);
+    const ta = arrives(c) || undefined;
     let td = pick(c.depAct, c.depEst, c.dep);
     if (back) td = pick(back.depAct, back.depEst, back.dep);
     if (ta != null && td != null && td < ta + 60000) td = ta + 60000; // a stop lasts about a minute at least

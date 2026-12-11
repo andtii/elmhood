@@ -8,22 +8,31 @@
 // `TRAFIKVERKET_API_KEY=...` in server/.env (git-ignored). Without a key, or while the API
 // fails, the board falls back to the made-up sample pattern (packages/protocol/src/trainSample.ts)
 // and says so in `source` / `note`.
+//
+// While somebody plays, the GPS of the trains near Älmhult (object type TrainPosition) is read
+// every 10 s as well: when each really gets here, and the ones that pass without stopping
+// (trainpos.velt).
 import { delay } from "velt/time";
 import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind } from "./protocol";
 import { sampleTrains } from "../../packages/protocol/src/trainSample";
+import { Run, About, TvPos, NEAR, onFix, placeOf, pointOf, unknown, withGps } from "./trainpos";
 
 const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
 const STATION = "Älmhult";
 const SIGNATURE = "Äh";
 const LAT = 56.5509;          // Älmhult; destinations north of it -> northbound
 const REFRESH_MS: number = 60000;
+const GPS_MS: number = 10000;
+/** The GPS is read only this long after somebody last asked for the trains (clients do every 30 s). */
+const IDLE_MS: number = 90000;
 
 // ---- Trafikverket response shapes (only the fields we ask for) ----
 type TvCode = { Code?: string; Description?: string };
 type TvLoc = { LocationName: string; Priority?: number; Order?: number };
 export type TvAnn = {
   ActivityType: string;
+  LocationSignature?: string;
   Advertised?: bool;
   AdvertisedTimeAtLocation: string;
   AdvertisedTrainIdent: string;
@@ -43,7 +52,7 @@ export type TvAnn = {
 type TvGeo = { WGS84?: string };
 type TvStation = { LocationSignature: string; AdvertisedLocationName?: string; Geometry?: TvGeo };
 type TvError = { MESSAGE?: string; SOURCE?: string };
-type TvResult = { TrainAnnouncement?: TvAnn[]; TrainStation?: TvStation[]; ERROR?: TvError };
+type TvResult = { TrainAnnouncement?: TvAnn[]; TrainStation?: TvStation[]; TrainPosition?: TvPos[]; ERROR?: TvError };
 type TvBody = { RESULT: TvResult[] };
 type TvResponse = { RESPONSE: TvBody };
 
@@ -52,10 +61,15 @@ export type Station = { name: string; lat: number };
 
 let board: TrainBoard = { source: "sample", station: STATION, now: 0, updated: 0, note: "starting", trains: [] };
 let stations: Map<string, Station> = new Map<string, Station>();
+let announced: TrainCall[] = [];                              // the trains as announced, before the GPS
+let runs: Map<string, Run> = new Map<string, Run>();
+let about: Map<string, About> = new Map<string, About>();
+let lastAsked: number = 0;
 
-/** The board as sent to a client, stamped with the server clock. */
+/** The board as sent to a client, stamped with the server clock. Counts as a player asking. */
 export function currentBoard(): TrainBoard {
   const now = Date.now();
+  lastAsked = now;
   if (board.source != "live" && now - board.updated > REFRESH_MS) {
     board = sampleBoard(now, board.note);
   }
@@ -79,7 +93,10 @@ export function announcementQuery(key: string): string {
     <FILTER>
       <AND>
         <EQ name="LocationSignature" value="${SIGNATURE}"/>
-        <GT name="AdvertisedTimeAtLocation" value="$dateadd(-00:40:00)"/>
+        <OR>
+          <GT name="AdvertisedTimeAtLocation" value="$dateadd(-00:40:00)"/>
+          <GT name="EstimatedTimeAtLocation" value="$dateadd(-00:10:00)"/>
+        </OR>
         <LT name="AdvertisedTimeAtLocation" value="$dateadd(03:00:00)"/>
       </AND>
     </FILTER>
@@ -99,6 +116,51 @@ export function announcementQuery(key: string): string {
     <INCLUDE>TypeOfTraffic</INCLUDE>
     <INCLUDE>Deviation</INCLUDE>
     <INCLUDE>ScheduledDepartureDateTime</INCLUDE>
+  </QUERY>
+</REQUEST>`;
+}
+
+/** The trains near the station with a fix in the last two minutes. */
+export function positionQuery(key: string): string {
+  return `<REQUEST>
+  <LOGIN authenticationkey="${xmlEscape(key)}"/>
+  <QUERY namespace="järnväg.trafikinfo" objecttype="TrainPosition" schemaversion="1.1">
+    <FILTER>
+      <AND>
+        <WITHIN name="Position.WGS84" shape="center" value="14.1369 56.5509" radius="${Math.round(NEAR)}m"/>
+        <GT name="TimeStamp" value="$dateadd(-00:02:00)"/>
+      </AND>
+    </FILTER>
+    <INCLUDE>Train.AdvertisedTrainNumber</INCLUDE>
+    <INCLUDE>Train.OperationalTrainNumber</INCLUDE>
+    <INCLUDE>Position.WGS84</INCLUDE>
+    <INCLUDE>TimeStamp</INCLUDE>
+    <INCLUDE>Speed</INCLUDE>
+  </QUERY>
+</REQUEST>`;
+}
+
+/** Where these trains stop today and what they are called. */
+export function aboutQuery(key: string, idents: string[]): string {
+  return `<REQUEST>
+  <LOGIN authenticationkey="${xmlEscape(key)}"/>
+  <QUERY objecttype="TrainAnnouncement" schemaversion="1.9">
+    <FILTER>
+      <AND>
+        <IN name="AdvertisedTrainIdent" value="${xmlEscape(idents.join(","))}"/>
+        <EQ name="Advertised" value="true"/>
+        <GT name="AdvertisedTimeAtLocation" value="$dateadd(-12:00:00)"/>
+        <LT name="AdvertisedTimeAtLocation" value="$dateadd(12:00:00)"/>
+      </AND>
+    </FILTER>
+    <INCLUDE>ActivityType</INCLUDE>
+    <INCLUDE>LocationSignature</INCLUDE>
+    <INCLUDE>AdvertisedTimeAtLocation</INCLUDE>
+    <INCLUDE>AdvertisedTrainIdent</INCLUDE>
+    <INCLUDE>FromLocation</INCLUDE>
+    <INCLUDE>ToLocation</INCLUDE>
+    <INCLUDE>ProductInformation</INCLUDE>
+    <INCLUDE>Operator</INCLUDE>
   </QUERY>
 </REQUEST>`;
 }
@@ -138,17 +200,7 @@ async function post(xml: string): Promise<TvResult> {
 
 /** "POINT (14.1369 56.5509)" -> 56.5509 */
 export function latOf(wkt: string): number {
-  const open = wkt.indexOf("(");
-  const close = wkt.indexOf(")");
-  if (open < 0 || close < open) {
-    return 0;
-  }
-  const parts = wkt.slice(open + 1, close).trim().split(" ");
-  if (parts.length < 2) {
-    return 0;
-  }
-  const v = parseFloat(parts[1]);
-  return v == v ? v : 0;
+  return pointOf(wkt)[1];
 }
 
 function stationName(sig: string): string {
@@ -224,6 +276,10 @@ export function buildCalls(anns: TvAnn[], now: number): TrainCall[] {
   const byId = new Map<string, TrainCall>();
   const order: string[] = [];
   for (const a of anns) {
+    // a train that doesn't stop is announced only once it has passed: the GPS shows those in time
+    if (!(a.Advertised ?? true) && a.TimeAtLocation != null) {
+      continue;
+    }
     const sched = a.ScheduledDepartureDateTime ?? a.AdvertisedTimeAtLocation;
     const id = `${a.AdvertisedTrainIdent}:${sched.slice(0, 10)}`;
     let c = byId.get(id);
@@ -312,6 +368,57 @@ export function buildCalls(anns: TvAnn[], now: number): TrainCall[] {
   return out;
 }
 
+/** What the stations' announcements say about a train (nothing: it isn't a public one). */
+export function aboutFrom(anns: TvAnn[], ident: string): About {
+  const a: About = { kind: "regional", product: "Tåg", operator: "", from: "", to: "", stops: false };
+  for (const n of anns) {
+    if (n.AdvertisedTrainIdent != ident) {
+      continue;
+    }
+    if ((n.LocationSignature ?? "") == SIGNATURE) {
+      a.stops = true;
+    }
+    const product = firstCode(n.ProductInformation);
+    if (product != "" && a.product == "Tåg") {
+      a.product = product;
+      a.operator = n.Operator ?? "";
+      a.kind = kindOf(product, a.operator, true);
+    }
+    const from = firstLoc(n.FromLocation);
+    const to = lastLoc(n.ToLocation);
+    if (from != "") {
+      a.from = stationName(from);
+    }
+    if (to != "") {
+      a.to = stationName(to);
+    }
+  }
+  return a;
+}
+
+/** Reads the trains' GPS and puts what it tells on the board. */
+async function refreshGps(key: string) {
+  const r = await post(positionQuery(key));
+  for (const p of r.TrainPosition ?? []) {
+    const ident = p.Train.AdvertisedTrainNumber ?? p.Train.OperationalTrainNumber ?? "";
+    const xy = pointOf(p.Position.WGS84 ?? "");
+    if (ident != "" && xy[1] != 0) {
+      onFix(runs, ident, ms(p.TimeStamp), placeOf(xy[1], xy[0]), p.Speed ?? -1);
+    }
+  }
+  const ask = unknown(runs, announced, about);
+  if (ask.length > 0) {
+    const q = await post(aboutQuery(key, ask));
+    if (about.size > 1000) {
+      about = new Map<string, About>();
+    }
+    for (const ident of ask) {
+      about.set(ident, aboutFrom(q.TrainAnnouncement ?? [], ident));
+    }
+  }
+  board.trains = withGps(announced, runs, about, Date.now());
+}
+
 async function loadStations(key: string) {
   const r = await post(stationQuery(key));
   const list = r.TrainStation ?? [];
@@ -336,8 +443,8 @@ async function refresh(key: string) {
       await loadStations(key);
     }
     const r = await post(announcementQuery(key));
-    const calls = buildCalls(r.TrainAnnouncement ?? [], now);
-    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains: calls };
+    announced = buildCalls(r.TrainAnnouncement ?? [], now);
+    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains: withGps(announced, runs, about, now) };
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);
     // keep a recent live board for a while; then fall back to the sample
@@ -347,12 +454,24 @@ async function refresh(key: string) {
   }
 }
 
-/** Fetches the timetable now and then every REFRESH_MS, forever. */
+/** Fetches the timetable now and then every REFRESH_MS, forever; in between, the GPS while somebody plays. */
 export async function trainLoop() {
   const key = await setting("TRAFIKVERKET_API_KEY");
   console.log(key == "" ? "trains: no TRAFIKVERKET_API_KEY: serving a sample timetable" : "trains: live timetable from Trafikverket");
   while (true) {
     await refresh(key);
-    await delay(REFRESH_MS);
+    const next = Date.now() + REFRESH_MS;
+    let ok = true;                          // a failed GPS request waits for the next minute
+    while (Date.now() < next) {
+      if (ok && board.source == "live" && Date.now() - lastAsked < IDLE_MS) {
+        try {
+          await refreshGps(key);
+        } catch (e) {
+          ok = false;
+          console.log(`trains: GPS failed: ${e.message}`);
+        }
+      }
+      await delay(GPS_MS);
+    }
   }
 }

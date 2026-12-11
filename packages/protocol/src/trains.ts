@@ -24,14 +24,26 @@ export type TrainCall = {
   arr?: number;          // advertised arrival
   arrEst?: number;       // estimated arrival (delays)
   arrAct?: number;       // actual arrival (once it happened)
+  arrGps?: number;       // when it gets here by its GPS, to the second: moves the train, not the boards' times
   dep?: number;          // advertised departure
   depEst?: number;
   depAct?: number;
   pass?: boolean;        // passes without stopping (then arr/dep hold the passing time)
+  speed?: number;        // m/s a passing train runs at, by its GPS
   canceled?: boolean;
   cars?: number;         // vehicles / units if known
   info?: string;         // deviation text, e.g. "Inställt", "Spårändrat"
 };
+
+/** When a train really gets here: by its GPS, unless it was then reported at another time. 0: it starts here. */
+export function arrives(c: TrainCall): number {
+  const gps = c.arrGps ?? 0;
+  const act = c.arrAct ?? 0;
+  if (gps > 0 && (act === 0 || Math.abs(gps - act) < 120000)) {
+    return gps;
+  }
+  return c.arrAct ?? c.arrEst ?? c.arr ?? 0;
+}
 
 export type TrainBoard = {
   source: string;        // 'live' (Trafikverket) or 'sample' (made-up pattern, no API key)

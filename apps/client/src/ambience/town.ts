@@ -110,8 +110,8 @@ export function announcement(c: TrainCall, has: (clip: string) => boolean): stri
     return [has(to) ? to : 'ett-tag', `spar-${c.track}`];
 }
 
-/** When a train comes: the latest estimate, or the timetable. */
-export const comesAt = (c: TrainCall) => c.arrEst ?? c.arr ?? c.depEst ?? c.dep ?? 0;
+/** When a train comes: by its GPS, the latest estimate, or the timetable. */
+export const comesAt = (c: TrainCall) => c.arrGps ?? c.arrEst ?? c.arr ?? c.depEst ?? c.dep ?? 0;
 
 /** The train to announce now, if any, of those not yet in `said` (adds it). */
 export function toAnnounce(trains: TrainCall[], now: number, said: Set<string>): TrainCall | null {

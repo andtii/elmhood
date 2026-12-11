@@ -9,7 +9,7 @@
 //           not tied to a train
 //
 // Rush hours (Swedish time, weekdays): 06-09 arriving, 15:30-17 leaving. Weekends are quiet.
-import type { TrainCall } from '@elmhood/protocol';
+import { arrives, type TrainCall } from '@elmhood/protocol';
 import { hashStr, rng } from '../world/nature/rand.ts';
 
 export type P3 = [number, number, number];
@@ -125,8 +125,8 @@ export function callTrips(c: TrainCall, routes: Route[], platformOf: (track: str
     if (!rs.length) return [];
     const out: Trip[] = [];
     const base = BASE[c.kind] ?? 6;
-    const ta = pick(c.arrAct, c.arrEst, c.arr), td = pick(c.depAct, c.depEst, c.dep);
-    if (ta != null) {
+    const ta = arrives(c), td = pick(c.depAct, c.depEst, c.dep);
+    if (ta > 0) {
         const r = rng(hashStr(`arr:${c.id}:${c.ident}`));
         const { h: hr, weekend } = swedish(ta);
         const n = stochastic(base * rush('arrive', hr) * (weekend ? WEEKEND : 1), r);
@@ -173,9 +173,9 @@ export function townTrips(m: number, routes: Route[]): Trip[] {
 export function tripsAt(t: number, calls: TrainCall[], routes: Route[], platformOf: (track: string) => string | null, h: (x: number, z: number) => number): Trip[] {
     const out: Trip[] = [];
     for (const c of calls) {
-        const ta = pick(c.arrAct, c.arrEst, c.arr), td = pick(c.depAct, c.depEst, c.dep);
+        const ta = arrives(c), td = pick(c.depAct, c.depEst, c.dep);
         // arrivals walk for a few minutes after; departures start up to ~12 min before
-        const near = (ta != null && t >= ta - MIN && t <= ta + 8 * MIN) || (td != null && t >= td - 15 * MIN && t <= td + MIN);
+        const near = (ta > 0 && t >= ta - MIN && t <= ta + 8 * MIN) || (td != null && t >= td - 15 * MIN && t <= td + MIN);
         if (!near) continue;
         for (const trip of tripCache(c, routes, platformOf, h)) if (t >= trip.start && t < trip.until) out.push(trip);
     }
@@ -184,7 +184,7 @@ export function tripsAt(t: number, calls: TrainCall[], routes: Route[], platform
     return out;
 }
 function tripCache(c: TrainCall, routes: Route[], platformOf: (track: string) => string | null, h: (x: number, z: number) => number) {
-    const key = `${c.id}|${c.track}|${pick(c.arrAct, c.arrEst, c.arr)}|${pick(c.depAct, c.depEst, c.dep)}|${routes.length}`;
+    const key = `${c.id}|${c.track}|${arrives(c)}|${pick(c.depAct, c.depEst, c.dep)}|${routes.length}`;
     let v = cache.get(key);
     if (!v) {
         if (cache.size > 400) cache.clear();
