@@ -4,9 +4,12 @@
 //
 // - A trip's times are GTFS times: seconds after midnight of its service day in Swedish time
 //   (precisely "noon minus 12 h", which is what `serviceBase` gives on DST days too).
-// - Between two stops a bus speeds up and slows down (a trapezoid speed profile); at a stop it
-//   stands at least MIN_DWELL s; at the first stop of a trip that starts in town it waits LAYOVER s,
+// - Between two stops a bus speeds up and slows down (a trapezoid speed profile), and takes its
+//   bends slowly; at a stop it stands at least MIN_DWELL s; at the first stop of a trip that starts in town it waits LAYOVER s,
 //   and at a terminus in town it stands TERMINUS s before it goes out of service.
+// - The shapes run along the roads' lanes and into the terminal's bays (tools/scripts/busroads.ts
+//   lays them), gently enough for a bus to turn: the bus is drawn right on them (`placeBus`).
+// - Two buses at one stop queue; a bus leaving past another pulls out round it (`stopsAt`).
 // - Delay: a GPS fix on the trip's shape inside the town gives the delay there; else the
 //   TripUpdates prediction for the trip (at its first stop in town, or for the whole trip); else 0.
 import { lonLatToWorld, type BusLive, type BusTimetable, type BusTrip } from '@elmhood/protocol';
@@ -17,13 +20,21 @@ export const TERMINUS = 40;         // s standing at the last stop when a trip e
 export const ACCEL_T = 9;           // s to speed up from a stop (and to slow down for one)
 export const V_MAX = 21;            // m/s (75 km/h): the fastest a bus drives here
 export const MAX_FIX_OFF = 35;      // m: a GPS fix farther than this from the shape says nothing
+export const SIDEWAYS = 1.1;        // m/s²: how hard a bus takes a bend
+export const DOOR = 1.1;            // m: the front door is this far behind the bus's nose: that is where it stops
+export const GAP = 2;               // m between buses queueing at one stop
+export const LENGTH = { town: 12, regional: 13 };   // m, as the models (models.ts)
+export const AXLE = 0.245;          // the axles are this share of a bus's length from its middle
 export const DELAY_MIN = -300, DELAY_MAX = 3600;
 
-/** A shape as a polyline with cumulative lengths. */
-export type Line = { xs: Float64Array; zs: Float64Array; s: Float64Array; len: number };
+/**
+ * A shape as a polyline with cumulative lengths. `slow`: along it every SLOW_STEP metres, how far a
+ * bus gets on the straight in the time it takes to here through the bends.
+ */
+export type Line = { xs: Float64Array; zs: Float64Array; s: Float64Array; len: number; slow: Float64Array };
 
 /** A trip's calls with the dwell rules applied. */
-export type Sched = { stop: Int32Array; arr: Float64Array; dep: Float64Array; s: Float64Array; from: number; to: number };
+export type Sched = { stop: Int32Array; arr: Float64Array; dep: Float64Array; s: Float64Array; from: number; to: number; line: Line };
 
 export type Prepared = {
     tt: BusTimetable;
@@ -44,7 +55,7 @@ export function prepare(tt: BusTimetable): Prepared {
             xs[i] = sh.pts[2 * i]; zs[i] = sh.pts[2 * i + 1];
             if (i) s[i] = s[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
         }
-        return { xs, zs, s, len: n ? s[n - 1] : 0 };
+        return withBends({ xs, zs, s, len: n ? s[n - 1] : 0, slow: new Float64Array(0) });
     });
     const tripById = new Map<string, number>(), tripByStart = new Map<string, number>();
     tt.trips.forEach((t, i) => {
@@ -59,6 +70,42 @@ export function prepare(tt: BusTimetable): Prepared {
         scheds: new Array(tt.trips.length),
         byDate: new Map(),
     };
+}
+
+const SLOW_STEP = 2;         // m
+const FREE = 12;             // m/s: slower bends than this cost time
+const EASE = 5;              // steps: it slows down this long before a bend
+
+/** Fills in how the bends slow a bus down. */
+function withBends(l: Line): Line {
+    const n = Math.max(2, Math.ceil(l.len / SLOW_STEP) + 1);
+    const a = { x: 0, z: 0, dx: 0, dz: 0 }, b = { ...a };
+    const cost = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+        pointAt(l, i * SLOW_STEP - 4, a); pointAt(l, i * SLOW_STEP + 4, b);
+        const turn = Math.acos(Math.max(-1, Math.min(1, a.dx * b.dx + a.dz * b.dz))) / 8;     // per metre
+        cost[i] = Math.max(1, FREE / Math.sqrt(SIDEWAYS / Math.max(turn, 1e-6)));
+    }
+    l.slow = new Float64Array(n);
+    for (let i = 1; i < n; i++) {
+        let w = 0;
+        for (let k = -EASE; k <= EASE; k++) w += cost[Math.max(0, Math.min(n - 1, i + k))];
+        l.slow[i] = l.slow[i - 1] + (SLOW_STEP * w) / (2 * EASE + 1);
+    }
+    return l;
+}
+
+/** The straight metres a bus's way to distance s on a line is worth. */
+export function slowAt(l: Line, s: number): number {
+    const i = Math.max(0, Math.min(l.slow.length - 2, Math.floor(s / SLOW_STEP)));
+    return l.slow[i] + (s / SLOW_STEP - i) * (l.slow[i + 1] - l.slow[i]);
+}
+
+/** The distance on a line whose way is worth `w` straight metres (the inverse of slowAt). */
+function distAt(l: Line, w: number): number {
+    let lo = 0, hi = l.slow.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (l.slow[m] <= w) lo = m; else hi = m; }
+    return (lo + (w - l.slow[lo]) / (l.slow[hi] - l.slow[lo])) * SLOW_STEP;
 }
 
 /** Seconds -> "HH:MM:SS" (hours may pass 24, as in GTFS). */
@@ -111,7 +158,7 @@ function prevDate(date: string): string {
 export function schedOf(p: Prepared, ti: number): Sched {
     let sc = p.scheds[ti];
     if (sc) return sc;
-    const c = p.tt.trips[ti].c, n = c.length / 4;
+    const c = p.tt.trips[ti].c, n = c.length / 4, line = p.lines[p.tt.trips[ti].sh];
     const stop = new Int32Array(n), arr = new Float64Array(n), dep = new Float64Array(n), s = new Float64Array(n);
     for (let k = 0; k < n; k++) {
         stop[k] = c[4 * k]; arr[k] = c[4 * k + 1]; dep[k] = c[4 * k + 2]; s[k] = c[4 * k + 3];
@@ -125,7 +172,7 @@ export function schedOf(p: Prepared, ti: number): Sched {
         // with slack
         if (k > 0) {
             const ends = (stop[k - 1] >= 0 ? 1 : 0) + (stop[k] >= 0 ? 1 : 0);
-            const need = Math.max(5, (s[k] - s[k - 1]) / (V_MAX * (1 - 0.2 * ends)));
+            const need = Math.max(5, (slowAt(line, s[k]) - slowAt(line, s[k - 1])) / (V_MAX * (1 - 0.2 * ends)));
             if (arr[k] < dep[k - 1] + need) {
                 const shift = dep[k - 1] + need - arr[k];
                 arr[k] += shift; dep[k] = Math.max(dep[k], arr[k] + (stop[k] >= 0 ? MIN_DWELL : 0));
@@ -134,7 +181,7 @@ export function schedOf(p: Prepared, ti: number): Sched {
     }
     const from = stop[0] >= 0 ? arr[0] - LAYOVER : dep[0];
     const to = stop[n - 1] >= 0 ? arr[n - 1] + TERMINUS : arr[n - 1];
-    sc = { stop, arr, dep, s, from, to };
+    sc = { stop, arr, dep, s, from, to, line };
     p.scheds[ti] = sc;
     return sc;
 }
@@ -180,12 +227,12 @@ export function poseOf(sc: Sched, tau: number, out: BusPose): boolean {
     for (let k = 0; k < n - 1; k++) {
         if (tau > sc.arr[k + 1]) continue;
         if (tau < sc.dep[k]) { out.s = sc.s[k]; out.standing = true; out.stop = sc.stop[k]; return true; }
-        const T = sc.arr[k + 1] - sc.dep[k], L = sc.s[k + 1] - sc.s[k];
+        const T = sc.arr[k + 1] - sc.dep[k], w0 = slowAt(sc.line, sc.s[k]), L = slowAt(sc.line, sc.s[k + 1]) - w0;
         const a = sc.stop[k] >= 0 ? Math.min(0.4, ACCEL_T / T) : 0;
         const b = sc.stop[k + 1] >= 0 ? Math.min(0.4, ACCEL_T / T) : 0;
         const { u, v } = trapezoid((tau - sc.dep[k]) / T, a, b);
-        out.s = sc.s[k] + L * u;
-        out.v = (L / T) * v;
+        out.s = distAt(sc.line, w0 + L * u);
+        out.v = ((L / T) * v * 2) / Math.max(1e-6, slowAt(sc.line, out.s + 1) - slowAt(sc.line, out.s - 1));
         return true;
     }
     out.s = sc.s[n - 1]; out.standing = sc.stop[n - 1] >= 0; out.stop = sc.stop[n - 1];
@@ -207,16 +254,42 @@ export function pointAt(l: Line, s: number, out: { x: number; z: number; dx: num
     return out;
 }
 
-/** Nearest point of a line to (x, z): distance along it and distance off it. */
-export function project(l: Line, x: number, z: number): { s: number; off: number } {
-    let best = Infinity, bs = 0;
+/** The middle of a bus and the points of the road under its axles. */
+export type Place = { ax: number; az: number; bx: number; bz: number };
+const A = { x: 0, z: 0, dx: 0, dz: 0 }, B = { ...A };
+
+/**
+ * Puts a bus `len` long on a line, its front door at distance s: the front axle at (ax, az), the
+ * rear one at (bx, bz), both on the line, so it turns as a bus does; `side` metres left of it.
+ */
+export function placeBus(l: Line, s: number, len: number, side: number, out: Place): Place {
+    const mid = s - (len / 2 - DOOR), half = len * AXLE;
+    pointAt(l, mid + half, A); pointAt(l, mid - half, B);
+    out.ax = A.x + A.dz * side; out.az = A.z - A.dx * side;
+    out.bx = B.x + B.dz * side; out.bz = B.z - B.dx * side;
+    return out;
+}
+
+/** Where a line passes (x, z), at most `max` metres off: every place on it nearer than those round it. */
+export function passes(l: Line, x: number, z: number, max: number): { s: number; off: number }[] {
+    const out: { s: number; off: number }[] = [];
+    let last = Infinity, at = 0, falling = true;
+    const keep = () => { if (falling && last <= max) out.push({ s: at, off: last }); };
     for (let i = 1; i < l.xs.length; i++) {
         const ax = l.xs[i - 1], az = l.zs[i - 1], dx = l.xs[i] - ax, dz = l.zs[i] - az, L2 = dx * dx + dz * dz;
         const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0;
         const d = Math.hypot(x - ax - t * dx, z - az - t * dz);
-        if (d < best) { best = d; bs = l.s[i - 1] + t * (l.s[i] - l.s[i - 1]); }
+        if (d > last) keep();
+        falling = d < last || (d === last && falling);
+        last = d; at = l.s[i - 1] + t * (l.s[i] - l.s[i - 1]);
     }
-    return { s: bs, off: best };
+    keep();
+    return out;
+}
+
+/** Nearest point of a line to (x, z): distance along it and distance off it. */
+export function project(l: Line, x: number, z: number): { s: number; off: number } {
+    return passes(l, x, z, Infinity).reduce((a, b) => (b.off < a.off ? b : a), { s: 0, off: Infinity });
 }
 
 /** The schedule time (s) at which the trip passes distance s; at a stop the dwell window [arr, dep]. */
@@ -225,7 +298,7 @@ function schedTimeAt(sc: Sched, s: number): [number, number] {
     for (let k = 0; k < n; k++) {
         if (Math.abs(s - sc.s[k]) < 8) return [k === 0 ? sc.from : sc.arr[k], sc.dep[k]];
         if (k < n - 1 && s > sc.s[k] && s < sc.s[k + 1]) {
-            const f = (s - sc.s[k]) / (sc.s[k + 1] - sc.s[k]);
+            const w0 = slowAt(sc.line, sc.s[k]), f = (slowAt(sc.line, s) - w0) / (slowAt(sc.line, sc.s[k + 1]) - w0);
             const t = sc.dep[k] + f * (sc.arr[k + 1] - sc.dep[k]);
             return [t, t];
         }
@@ -272,11 +345,18 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
         const sc = schedOf(p, ti);
         const line = p.lines[p.tt.trips[ti].sh];
         const [x, z] = lonLatToWorld(p.tt.origin, v.lon, v.lat);
-        const pr = project(line, x, z);
-        if (pr.off > MAX_FIX_OFF || pr.s < sc.s[0] - 5 || pr.s > sc.s[sc.s.length - 1] + 5) continue;
-        const fixTau = (v.t - serviceBase(date)) / 1000;
-        const [t0, t1] = schedTimeAt(sc, pr.s);
-        const d = fixTau < t0 ? fixTau - t0 : fixTau > t1 ? fixTau - t1 : 0;
+        // a line may pass a place more than once (round the terminal, out and home again): of the
+        // passes about as near, the one it would be least off its time at
+        const near = passes(line, x, z, MAX_FIX_OFF).filter((q) => q.s >= sc.s[0] - 5 && q.s <= sc.s[sc.s.length - 1] + 5);
+        if (!near.length) continue;
+        const most = Math.min(...near.map((q) => q.off)) + 10, fixTau = (v.t - serviceBase(date)) / 1000;
+        let d = Infinity;
+        for (const q of near) {
+            if (q.off > most) continue;
+            const [t0, t1] = schedTimeAt(sc, q.s);
+            const e = fixTau < t0 ? fixTau - t0 : fixTau > t1 ? fixTau - t1 : 0;
+            if (Math.abs(e) < Math.abs(d)) d = e;
+        }
         out.delay.set(runKey(ti, date), clampDelay(d));
     }
     return out;
@@ -318,6 +398,84 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
         }
     }
     return out;
+}
+
+/** A run as it is drawn: a bus that others keep from its place at a stop. */
+export type Seen = {
+    run: Run;
+    pose: BusPose;
+    s: number;          // where its front door is: pose.s, or farther back in a queue
+    side: number;       // m left of its path: pulling out round a bus that stands before it
+    hidden: boolean;    // the same bus as another run's (one ends where the next begins)
+};
+
+type Visit = { seen: Seen; len: number; s: number; arr: number; dep: number; first: boolean; last: boolean; x: number; z: number; dx: number; dz: number };
+type Spot = { stop: number; x: number; z: number; buses: Visit[] };
+
+const PULL_UP = 3;           // m/s a bus moves up at in a queue
+const NEAR_STOP = 80;        // m before a stop from where a bus heads for its place in the queue
+const OUT = 3.2;             // m a bus pulls out
+const smooth = (u: number) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
+
+/**
+ * The runs on the road at epoch ms t, each where it is drawn. Everything here follows from the
+ * timetable, the delays and the time, so it is the same for everyone.
+ *
+ * At a stop buses stand behind one another in the order they come: one that comes while others
+ * stand there stops behind them, moves up as they go, and pulls out round one that stays longer.
+ * A bus whose trip ends where another trip by the same kind of bus is about to begin is that bus.
+ */
+export function seenAt(p: Prepared, t: number, live: Live): Seen[] {
+    const seen: Seen[] = [], spots: Spot[] = [];
+    for (const run of runsAt(p, t, live)) {
+        const sc = schedOf(p, run.trip), pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
+        const tau = (t - run.base) / 1000 - run.delay;
+        if (!poseOf(sc, tau, pose)) continue;
+        const me: Seen = { run, pose, s: pose.s, side: 0, hidden: false };
+        seen.push(me);
+        const len = p.tt.routes[p.tt.trips[run.trip].r].town ? LENGTH.town : LENGTH.regional, n = sc.stop.length;
+        // the calls that matter now (in seconds from now)
+        for (let k = 0; k < n; k++) {
+            if (sc.stop[k] < 0 || Math.abs(sc.s[k] - pose.s) > 250) continue;
+            const from = k === 0 ? sc.from : sc.arr[k], to = k === n - 1 ? sc.to : sc.dep[k];
+            // two stops may share one place to stand (bays H, C and D): what counts is the place
+            pointAt(sc.line, sc.s[k], A);
+            let at = spots.find((q) => Math.hypot(q.x - A.x, q.z - A.z) < (q.stop === sc.stop[k] ? 20 : 6));
+            if (!at) spots.push(at = { stop: sc.stop[k], x: A.x, z: A.z, buses: [] });
+            at.buses.push({ seen: me, len, s: sc.s[k], arr: from - tau, dep: to - tau, first: k === 0, last: k === n - 1, ...A });
+        }
+    }
+    for (const { buses: l } of spots) {
+        if (l.length < 2) continue;
+        l.sort((a, b) => a.arr - b.arr || (a.seen.run.key < b.seen.run.key ? -1 : 1));
+        // a trip that ends here and one that begins: one bus
+        for (const a of l) {
+            if (!a.last || a.seen.hidden) continue;
+            const b = l.find((x) => x.first && x.len === a.len && x.dep > a.arr + MIN_DWELL && x.arr < a.dep && !x.seen.hidden && x.seen !== a.seen);
+            if (!b) continue;
+            if (a.arr + MIN_DWELL > 0) b.seen.hidden = true; else a.seen.hidden = true;
+        }
+        const here = l.filter((v) => !v.seen.hidden);
+        here.forEach((v, i) => {
+            let behind = 0, round = 0;
+            const me = v.seen, far = v.s - me.pose.s;                  // metres still to go to the stop (negative: past it)
+            if (Math.abs(far) > 250) return;
+            for (const u of here.slice(0, i)) {
+                if (u.dep <= v.arr) continue;                         // gone before it comes
+                // (its door may stop a little before or past the other's)
+                const room = Math.max(0, u.len + GAP + (v.x - u.x) * v.dx + (v.z - u.z) * v.dz);
+                behind += room * Math.max(0, 1 - Math.max(0, -u.dep - 1) / ((u.len + GAP) / PULL_UP));
+                if (u.dep > v.dep) round = Math.max(round, 1);
+            }
+            const near = Math.max(NEAR_STOP, behind * 2);
+            if (behind > 0) me.s = Math.min(me.s, me.pose.s - behind * (far > 0 ? smooth(1 - far / near) : Math.max(0, 1 + far / near)));
+            if (round && v.dep < 0 && far > -near) {
+                const gone = me.s - (v.s - behind);
+                me.side = Math.max(me.side, OUT * smooth(gone / 11) * smooth((v.s + 24 - me.s) / 14));
+            }
+        });
+    }
+    return seen.filter((x) => !x.hidden);
 }
 
 /**

@@ -13,16 +13,14 @@ import { environment } from '../sky/environment.ts';
 import { beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
-import { heightAt } from '../world/terrain.ts';
-import { ROAD_LIFT } from '../world/ground/roads.ts';
 import { hashString } from '@elmhood/town-kit';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
+import { busGround } from './ground.ts';
 import { busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
-import { headAt, poseOf, pointAt, runsAt, schedOf, type BusPose, type Prepared, type Run } from './plan.ts';
-import { bayIndex, bayWeight, intoBay, type Bay } from './bays.ts';
+import { headAt, placeBus, poseOf, schedOf, seenAt, type BusPose, type Place } from './plan.ts';
 
 /** Draw buses within this distance of the player (m). */
 const VIEW = 650;
@@ -30,15 +28,8 @@ const VIEW = 650;
 const CATCH_UP = 2;
 /** A delay change larger than this (s) jumps instead. */
 const JUMP = 150;
-/** The front door is this far behind the bus's nose (m): that is where it stops. */
-const DOOR = 1.8;
-/** Gap between buses queueing at one stop (m). */
-const GAP = 2;
-/** Buses drive this far right of the shape (the road's centre line), m. */
-const KEEP_RIGHT = 1.7;
-
-let baysFor: Prepared | null = null, bayList: (Bay | undefined)[] = [];
-const baysOf = (p: Prepared) => { if (baysFor !== p) { baysFor = p; bayList = bayIndex(p); } return bayList; };
+/** How fast a bus's place in a queue may change when a delay changes the order (m per s). */
+const SHUFFLE = 4;
 
 /** A destination sign texture: amber LED text on black. */
 function signTexture(line: string, head: string, w: number, h: number): CanvasTexture {
@@ -86,6 +77,8 @@ class BusView {
     was = 0;                 // speed the frame before (brake lights)
     shown = 0;               // display delay (s), eased towards the live one
     seen = 0;                // frame stamp
+    back = 0;                // m behind its place by the timetable (queueing), eased
+    side = 0;                // m left of its path (pulling out), eased
 
     constructor(public model: BusModel, line: string, head: string, /** who sits in it */ readonly seed: number) {
         this.springs = { ...BUS, base: model.axles[1] - model.axles[0], r: model.wheelR };
@@ -131,11 +124,9 @@ export const Buses = component((ctx) => {
     const fleet = busFleet();
     root.add(fleet.root);
     const views = liveBuses;
-    const runs: Run[] = [];
     const pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
-    const A = { x: 0, z: 0, dx: 0, dz: 0 }, B = { ...A };
+    const at: Place = { ax: 0, az: 0, bx: 0, bz: 0 };
     let frame = 0, lastT = 0;
-    const queue = new Map<number, number>();      // stop index -> metres taken by buses standing there
 
     useTimedFrame('bussar', () => {
         const p = busPlan();
@@ -147,8 +138,8 @@ export const Buses = component((ctx) => {
         const mx = me.position.x, mz = me.position.z;
         const live = busDelays();
         const dark = lightsOn(light.night, light.grey, Math.max(environment.rain, environment.snowfall, environment.fog));
-        queue.clear();
-        for (const run of runsAt(p, t, live, runs)) {
+        for (const now of seenAt(p, t, live)) {
+            const run = now.run;
             const trip = p.tt.trips[run.trip];
             const route = p.tt.routes[trip.r];
             let v = views.get(run.key);
@@ -158,38 +149,12 @@ export const Buses = component((ctx) => {
             if (!poseOf(schedOf(p, run.trip), (t - run.base) / 1000 - shown, pose)) continue;
             const line = p.lines[trip.sh];
             const m = route.town ? busModels().town : busModels().regional;
-            // the front door stops at the stop; a second bus at the same stop queues behind
-            // (runs come in timetable order, so every client queues them the same way)
-            let sc = pose.s - (m.len / 2 - DOOR), behind = 0;
-            if (pose.standing && pose.stop >= 0) {
-                behind = queue.get(pose.stop) ?? 0;
-                // behind the first bus, or in front of it where the route starts at this stop
-                sc += sc - behind - m.len / 2 >= 0 ? -behind : behind;
-                queue.set(pose.stop, behind + m.len + GAP);
-            }
-            // front and rear axle on the shape: the bus follows the road through curves
-            const half = m.len * 0.38;
-            pointAt(line, sc + half, A);
-            pointAt(line, sc - half, B);
-            // GTFS shapes follow the road's centre line: keep to the right half (right of
-            // heading (dx, dz) is (-dz, dx) with x east and z south)
-            const hx = A.x - B.x, hz = A.z - B.z, hl = Math.hypot(hx, hz) || 1;
-            const ox = (-hz / hl) * KEEP_RIGHT, oz = (hx / hl) * KEEP_RIGHT;
-            A.x += ox; A.z += oz; B.x += ox; B.z += oz;
-            // a stop with a mapped bay (bays.ts): ease off the shape into the bay and out again
-            {
-                const sched = schedOf(p, run.trip), bays = baysOf(p);
-                let bay: Bay | undefined, d = Infinity;
-                for (let k = 0; k < sched.stop.length; k++) {
-                    const b = sched.stop[k] >= 0 ? bays[sched.stop[k]] : undefined;
-                    if (b && Math.abs(pose.s - sched.s[k]) < Math.abs(d)) { d = pose.s - sched.s[k]; bay = b; }
-                }
-                // in a bay the next bus always queues behind, along the kerb
-                if (bay) intoBay(bay, pose.standing && pose.stop >= 0 && bays[pose.stop] === bay ? 1 : bayWeight(d), m.len / 2 - DOOR + behind, half, A, B);
-            }
-            const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
+            const back = now.pose.s - now.s, ease = (from: number, to: number) => (v ? from + Math.max(-SHUFFLE * dt, Math.min(SHUFFLE * dt, to - from)) : to);
+            const b = ease(v?.back ?? 0, back), side = ease(v?.side ?? 0, now.side);
+            placeBus(line, pose.s - b, m.len, side, at);
+            const cx = (at.ax + at.bx) / 2, cz = (at.az + at.bz) / 2, dx = at.ax - at.bx, dz = at.az - at.bz;
             if (Math.hypot(cx - mx, cz - mz) > VIEW) continue;
-            const ya = heightAt(A.x, A.z), yb = heightAt(B.x, B.z);
+            const ya = busGround(at.ax, at.az, dx, dz), yb = busGround(at.bx, at.bz, dx, dz);
             if (ya == null || yb == null) continue;
             if (!v) {
                 // the sign shows where it goes from its next stop on
@@ -202,10 +167,11 @@ export const Buses = component((ctx) => {
                 root.add(v.group);
             }
             v.shown = shown;
+            v.back = b; v.side = side;
             v.seen = frame;
-            const dx = A.x - B.x, dz = A.z - B.z, len = Math.hypot(dx, dz);
+            const len = Math.hypot(dx, dz);
             const g = v.group;
-            g.position.set(cx, (ya + yb) / 2 + ROAD_LIFT, cz);
+            g.position.set(cx, (ya + yb) / 2, cz);
             // model front is -z: yaw so that -z points from rear to front axle
             const yaw = len > 0.01 ? Math.atan2(-dx, -dz) : g.rotation.y, slope = len > 0.01 ? Math.atan2(ya - yb, len) : g.rotation.x;
             v.move(t, yaw, slope, pose.v, pose.standing && pose.stop >= 0);
