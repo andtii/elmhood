@@ -23,17 +23,26 @@ export type BriefInput = {
   refs: { path: string; text: string }[];
   /** who has claimed the tile, or null */
   claimed: string | null;
+  /** a round's tiles: who has claimed each, and what is made by hand there (file names) */
+  tiles?: { id: string; claimed: string | null; files: string[] }[];
 };
 
-/** The photos in the order an agent looks at them: side by side round the house, then by time;
- *  those that don't say which side last. */
-export const shown = (photos: Photo[]) => photos.toSorted((a, b) => (a.side ?? 9) - (b.side ?? 9) || a.at - b.at);
+/** The photos in the order an agent looks at them: side by side round the house, or stop by stop on
+ *  a round, then by time; those that don't say which last. */
+export const shown = (photos: Photo[]) => photos.toSorted((a, b) =>
+  (a.side ?? 9) - (b.side ?? 9) || Number(!a.stop) - Number(!b.stop) || (a.stop ?? '').localeCompare(b.stop ?? '', 'sv', { numeric: true }) || a.at - b.at);
+
+/** Whether a job is a round: photos from stop to stop, not of one place. */
+export const isRound = (photos: Photo[]) => photos.some((p) => p.stop);
 
 const sideOf = (sides: Side[], p: Photo) => sides.find((s) => s.i === p.side);
 
-/** `01-south-side.jpg` */
+const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** `01-south-side.jpg`, on a round `07-hal-3-korg.jpg` */
 export function photoFile(n: number, p: Photo, building: BriefBuilding | null): string {
   const s = building && sideOf(sidesOf(building.footprint), p);
+  if (!s && p.stop) return `${[String(n + 1).padStart(2, '0'), slug(p.stop), slug(p.what ?? '')].filter(Boolean).join('-')}.jpg`;
   return `${String(n + 1).padStart(2, '0')}${s ? `-${sideNameEn(s).replace(' ', '-')}` : ''}.jpg`;
 }
 
@@ -43,7 +52,7 @@ export function gaps(text: string): string[] {
   let under = false;
   for (const line of text.split('\n')) {
     if (/^#/.test(line)) { under = /guess|gap|not (seen|visible|modelled)/i.test(line); continue; }
-    const t = line.replace(/^[\s>*-]+/, '').trim();
+    const t = line.replace(/^(?:\s*[>*-]\s+)+/, '').trim();
     if (t && (under ? /^\s*[-*]/.test(line) : /guess|not (seen|visible)|unseen|no photo/i.test(t) && !t.startsWith('|'))) out.push(t);
   }
   return out.slice(0, 12);
@@ -62,13 +71,62 @@ function from(p: Photo, b: BriefBuilding | null): string {
   return parts.join(', ') || 'not known';
 }
 
-/** The whole brief, as Markdown. */
-export function brief(i: BriefInput): string {
-  const { job, building: b } = i;
-  const sides = b ? sidesOf(b.footprint).toSorted((p, q) => p.bearing - q.bearing) : [];
+const PRIVATE = '**The photos are private, and this repository is public.** Never commit them, put them in a pull request or send them anywhere. In what you write: nothing about people, number plates, names on doors or what is seen through windows.';
+
+/** What every brief starts with. */
+function opening(i: BriefInput): string[] {
+  const { job } = i;
   const L: string[] = [`# Photo job ${job.id}: ${job.label}`, ''];
   L.push(`Real photos of the real place, taken ${day(Math.min(job.at, ...i.photos.map((p) => p.at)))} by ${job.by}. Where they disagree with the game, the photos are right; where they disagree with Street View, whichever is newer.`, '');
   if (job.note) L.push('What the photographer says:', '', ...job.note.split('\n').map((l) => `> ${l}`), '');
+  return L;
+}
+
+/** The brief of a round: a place photographed stop by stop, over one tile or several. */
+function roundBrief(i: BriefInput): string {
+  const { job, photos } = i, L = opening(i), tiles = i.tiles ?? [];
+  const stops = [...new Set(photos.map((p) => p.stop ?? 'between stops'))];
+  L.push('## What to build', '');
+  L.push(`- A round: ${photos.length} photos at ${stops.length} stops (${stops.join(', ')}). Build it stop by stop. Asked for one stop only, do that one.`);
+  L.push(`- It lies in ${tiles.length} tile${tiles.length === 1 ? '' : 's'}. Each tile is a lane of its own, with a branch and a pull request of its own:`);
+  for (const t of tiles) L.push(`  - \`${t.id}\`: ${t.claimed ? `claimed by **${t.claimed}**; unless that is you, don't work in it: ask them or the human` : `free, \`pnpm wt new ${t.id} --agent <your name>\``}. Made by hand there: ${t.files.length ? t.files.map((f) => `\`${f}\``).join(', ') : 'nothing'}.`);
+  L.push('- Read what is made by hand there first: much of it may be modelled already, from poorer sources than these photos.', '');
+
+  L.push('## The photos', '', `In \`${i.dir}\`, in the order of the stops. Look at every one. x and z are the game's metres, where the phone was: a few metres from what the photo shows, and as sure as the last column says (under trees that can be worse). Several photos of one thing from different places pin it down.`, '');
+  for (const stop of stops) {
+    L.push(`### ${stop}`, '', '| File | Of | x, z | Looking | Sure to |', '|---|---|---|---|---|');
+    photos.forEach((p, n) => {
+      if ((p.stop ?? 'between stops') !== stop) return;
+      const at = p.x !== undefined && p.z !== undefined;
+      L.push(`| \`${photoFile(n, p, null)}\` | ${p.what ?? ''} | ${at ? `${p.x!.toFixed(1)}, ${p.z!.toFixed(1)}` : 'not known'} | ${p.bearing !== undefined ? `${towards(p.bearing)} (${Math.round(p.bearing)}°)` : 'not known'} | ${at ? `± ${Math.round(p.acc ?? 0)} m` : ''} |`);
+    });
+    L.push('');
+  }
+  L.push('Swedish: Hål = hole, Utkast = tee, Korg = basket, Skylt = sign, Stopp = stop.', '');
+
+  const known = i.refs.map((r) => ({ path: r.path, lines: gaps(r.text) })).filter((r) => r.lines.length);
+  if (known.length) {
+    L.push('## What was guessed before', '', 'The photos may settle these:', '');
+    for (const r of known) L.push(`- \`${r.path}\`:`, ...r.lines.map((l) => `  - ${l}`));
+    L.push('');
+  }
+
+  L.push('## How', '',
+    '1. Work in each tile\'s lane (AGENTS.md sections 1, 2 and 6). Data several tiles share lives in one of them.',
+    '2. Place things where the photos say, not only how they look: compare with the coordinates the game has now, and move what is clearly wrong. Positions from a map or a sign beat a phone\'s when they are closer than the phone is sure.',
+    `3. Before and after: \`pnpm photos compare ${job.id} --stop "${stops[0]}"\` (with \`pnpm dev\` and \`pnpm run server\` running in the tile's worktree) puts each photo beside the game from the same spot. Look at every pair.`,
+    `4. In \`refs.md\` write "photo job ${job.id}, ${day(job.at)}", what is now from photos, and take out the gaps that are closed.`,
+    `5. When everything is merged: \`pnpm photos done ${job.id} --pr <number>\`.`, '',
+    PRIVATE, '');
+  return L.join('\n');
+}
+
+/** The whole brief, as Markdown. */
+export function brief(i: BriefInput): string {
+  if (isRound(i.photos) && !i.building) return roundBrief(i);
+  const { job, building: b } = i;
+  const sides = b ? sidesOf(b.footprint).toSorted((p, q) => p.bearing - q.bearing) : [];
+  const L = opening(i);
 
   L.push('## What to build', '');
   if (b) {
@@ -111,6 +169,6 @@ export function brief(i: BriefInput): string {
     `4. In \`refs.md\` write "photo job ${job.id}, ${day(job.at)}", what each side now has, and take out the gaps that are closed.`,
     `5. Before and after: \`pnpm photos compare ${job.id}\` (with \`pnpm dev\` and \`pnpm run server\` running in the tile's worktree) puts each photo beside the game from the same spot. Look at every pair.`,
     `6. When the pull request is merged: \`pnpm photos done ${job.id} --pr <number>\`.`, '',
-    '**The photos are private, and this repository is public.** Never commit them, put them in a pull request or send them anywhere. In what you write: nothing about people, number plates, names on doors or what is seen through windows.', '');
+    PRIVATE, '');
   return L.join('\n');
 }
