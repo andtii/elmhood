@@ -31,9 +31,13 @@ Three fixed roles, no settings per person. The owner is an admin.
   with a passkey, 12 hours old at most, 15 minutes for banning for good and for roles. The same
   goes for changing how a moderator's account signs in, or whoever reads their mail could add a
   passkey of their own. Their last passkey can't be removed while they have the role.
-- **Admins are made outside the page**, by whoever has the Cloudflare account (`set-admin.sh`,
-  `--remove`). So no admin can throw another out, and a stolen session can't make more admins.
-- A moderator acts on players, not on other staff; nobody acts on themselves.
+- **Admins give and take every role on the page**, the admin role too (December 2026, the owner's
+  wish), with the passkey shown in the last 15 minutes, and in the log. The first admin is made by
+  `set-admin.sh`.
+- **The owner** is the admin marked so (`players.owner`, only by `set-admin.sh --owner`). Nobody acts
+  on them on the page: no ban, no new name, no role taken. So however an admin goes wrong, the owner
+  stays and can put it right.
+- A moderator acts on players, not on other staff; an admin on anyone but the owner; nobody on themselves.
 
 ## Banning
 

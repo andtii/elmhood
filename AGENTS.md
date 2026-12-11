@@ -856,10 +856,10 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 | Its store: D1, columns added to tables already there (`ADDED`, `makeSchema`); tested on SQLite | `deploy/cloudflare/src/players.ts`, `tools/scripts/players.test.ts` |
 | Orders from the Worker to the game server (who is online, put out, let in), signed with `JOIN_KEY` | `packages/protocol/src/jointoken.ts` (`signOrder`); `server/src/token.velt` (`checkOrder`), `server.velt` (`order`), `world.velt` (`drop`, `free`); `server/tests/orders.test.velt` |
 | The page, elmhood.com/admin/ | `apps/client/admin/index.html`, `apps/client/src/admin/` |
-| Making someone an admin | `deploy/cloudflare/set-admin.sh <email>` |
+| The first admin, and the owner | `deploy/cloudflare/set-admin.sh <email> [--owner \| --remove]` |
 | The page in real browsers | `node tools/scripts/admin-check.ts` |
 
-- A player's `role` is `''`, `moderator` or `admin`. **Admins are made only by `set-admin.sh`**; on the page an admin gives and takes `moderator`. Nobody acts on themselves or on an admin, nor a moderator on a moderator. Every rule is the server's: the page only hides buttons.
+- A player's `role` is `''`, `moderator` or `admin`. On the page an admin gives and takes both roles. **The owner** (`players.owner`, only by `set-admin.sh --owner`) is an admin nobody acts on. Nobody acts on themselves, and a moderator acts on no staff. Every rule is the server's: the page only hides buttons.
 - **Staff show their passkey.** `/api/admin` needs a session opened with one (`sessions.via`), at most 12 hours ago, and banning for good and roles one at most 15 minutes ago. A mailed code or Google lets a moderator into the game, not the page: whoever gets into their mailbox can't ban anyone, nor change how that account signs in.
 - Putting someone out is a ban of ten minutes: the game server drops them and the Worker gives no token. Moderators ban for at most 7 days. The reason is shown to the player.
 - A join token lives 5 minutes, so the game server itself holds a banned pid out for as long. **Never route `/orders` from outside** (`gamepaths.test.ts`).

@@ -53,7 +53,7 @@ const done = (dropped = true) => json({ ok: true, dropped } satisfies AdminDone)
 const show = (p: AdminRow, online: Set<string>, sec: number): AdminPlayer => {
     const banned = (p.bannedUntil ?? 0) > sec;
     return {
-        pid: p.pid, kind: p.kind, name: p.name, role: p.role, lastSeen: p.lastSeen, online: online.has(p.pid),
+        pid: p.pid, kind: p.kind, name: p.name, role: p.role, owner: p.owner, lastSeen: p.lastSeen, online: online.has(p.pid),
         bannedUntil: banned ? p.bannedUntil : null, bannedWhy: banned ? p.bannedWhy : '', bannedBy: banned ? p.bannedBy : '',
     };
 };
@@ -143,16 +143,16 @@ async function rename(c: Ctx): Promise<Response> {
     return refuse(503, 'Det gick inte just nu. Försök igen.');
 }
 
-/** {pid, role}: '' or 'moderator'. An admin is made with deploy/cloudflare/set-admin.sh. */
+/** {pid, role}: '', 'moderator' or 'admin'. The owner is made with deploy/cloudflare/set-admin.sh --owner. */
 async function role(c: Ctx): Promise<Response> {
     if (c.me.role !== 'admin') return NOT_YOURS();
     const p = await target(c);
     if (p instanceof Response) return p;
     const to = c.body.role;
-    if (to !== '' && to !== 'moderator') return NOT_YOURS();
+    if (to !== '' && to !== 'moderator' && to !== 'admin') return NOT_YOURS();
     const no = CONFIRM(c);
     if (no) return no;
-    if (to !== '' && p.kind !== 'account') return refuse(400, 'Bara den som har ett konto kan bli moderator.');
+    if (to !== '' && p.kind !== 'account') return refuse(400, `Bara den som har ett konto kan bli ${to}.`);
     if (to !== '' && !(await c.store.credentialsOf(p.id)).some((k) => k.type === 'passkey')) return refuse(400, `${p.name} behöver först lägga till en passkey, under Konto i spelets meny.`);
     await c.store.giveRole(p.id, to, entry(c, 'role', p.pid, p.name, to || 'ingen'));
     return done();

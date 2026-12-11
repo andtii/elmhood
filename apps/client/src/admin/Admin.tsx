@@ -2,7 +2,7 @@
 // staff and what has been done. Design: docs/design/admin.md. Every rule is the server's
 // (packages/protocol/src/admin.ts); here it only decides which buttons there are.
 import { component } from 'sigx';
-import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, type AdminView, type LogEntry, type Note } from '@elmhood/protocol';
+import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, type AdminView, type LogEntry, type Note, type Role } from '@elmhood/protocol';
 import { act, get, passkeySignIn } from './api.ts';
 import { Setup } from './Setup.tsx';
 
@@ -10,7 +10,7 @@ type Tab = 'online' | 'search' | 'banned' | 'notes' | 'staff' | 'log';
 const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['staff', 'Personal'], ['log', 'Logg']];
 /** how long to ban for; null: for good */
 const SPANS: [minutes: number | null, label: string][] = [[THROW_OUT, 'Släng ut (10 minuter)'], [60, '1 timme'], [24 * 60, '1 dygn'], [3 * 24 * 60, '3 dygn'], [MODERATOR_BAN, '7 dygn'], [30 * 24 * 60, '30 dygn'], [null, 'För gott']];
-const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'gav en roll till' };
+const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'ändrade rollen för' };
 const ROLES = { '': '', moderator: 'moderator', admin: 'admin' } as const;
 const EVERY = 10_000;
 
@@ -114,11 +114,17 @@ export const Admin = component((ctx) => {
                 <div class="ad-row"><button class="ad-btn red" disabled={ui.busy} onClick={() => tell('/rename', { pid: p.pid }, `${p.name} har fått ett nytt namn.`)}>Ta bort namnet</button><button class="ad-btn" onClick={shut}>Avbryt</button></div>
             </div>
         );
-        const gone = p.role === 'moderator';
+        const to = (role: Role, label: string, said: string) => p.role === role ? null
+            : <button class={role ? 'ad-btn red' : 'ad-btn'} disabled={ui.busy} onClick={() => tell('/role', { pid: p.pid, role }, said)}>{label}</button>;
         return (
             <div class="ad-form">
-                <p>{gone ? `${p.name} kan inte längre stänga av spelare eller ta ner lappar.` : `${p.name} får stänga av spelare i högst sju dygn, ta bort namn och ta ner lappar.`}</p>
-                <div class="ad-row"><button class="ad-btn red" disabled={ui.busy} onClick={() => tell('/role', { pid: p.pid, role: gone ? '' : 'moderator' }, gone ? `${p.name} är inte moderator längre.` : `${p.name} är moderator.`)}>{gone ? 'Ta bort rollen' : 'Gör till moderator'}</button><button class="ad-btn" onClick={shut}>Avbryt</button></div>
+                <p>En moderator stänger av spelare i högst sju dygn, tar bort namn och tar ner lappar. En admin gör allt det, och stänger av för gott, ger och tar roller och ser loggen.</p>
+                <div class="ad-row">
+                    {to('moderator', 'Gör till moderator', `${p.name} är moderator.`)}
+                    {to('admin', 'Gör till admin', `${p.name} är admin.`)}
+                    {to('', 'Ta bort rollen', `${p.name} har ingen roll längre.`)}
+                    <button class="ad-btn" onClick={shut}>Avbryt</button>
+                </div>
             </div>
         );
     };
@@ -131,7 +137,7 @@ export const Admin = component((ctx) => {
             <li class="ad-item" key={p.pid}>
                 <div class="ad-who">
                     <b>{p.name}</b>
-                    {p.role && <span class="ad-tag yellow">{ROLES[p.role]}</span>}
+                    {p.role && <span class="ad-tag yellow">{p.owner ? 'ägare' : ROLES[p.role]}</span>}
                     {p.bannedUntil && <span class="ad-tag red">avstängd</span>}
                     <small>{p.kind === 'guest' ? 'gäst' : 'konto'} · {p.online ? 'i stan nu' : `sågs ${when(p.lastSeen)}`}{p.pid === me.pid ? ' · du' : ''}</small>
                     {p.bannedUntil && <small>{p.bannedUntil > 7e9 ? 'för gott' : `till ${when(p.bannedUntil)}`}: {p.bannedWhy}</small>}
@@ -140,7 +146,7 @@ export const Admin = component((ctx) => {
                     {ban && p.bannedUntil && <button class="ad-btn" disabled={ui.busy} onClick={() => tell('/unban', { pid: p.pid }, `${p.name} får komma in igen.`)}>Släpp in</button>}
                     {ban && <button class="ad-btn" onClick={() => show(p, 'ban')}>{p.bannedUntil ? 'Ändra' : 'Stäng av'}</button>}
                     <button class="ad-btn" onClick={() => show(p, 'rename')}>Ta bort namnet</button>
-                    {me.role === 'admin' && (p.kind === 'account' || p.role) && <button class="ad-btn" onClick={() => show(p, 'role')}>{p.role ? 'Ta bort rollen' : 'Gör till moderator'}</button>}
+                    {me.role === 'admin' && (p.kind === 'account' || p.role) && <button class="ad-btn" onClick={() => show(p, 'role')}>Roll</button>}
                 </div>}
                 {form(p)}
             </li>

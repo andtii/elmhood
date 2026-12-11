@@ -37,13 +37,14 @@ export type PlayerRow = {
     bannedBy: string;        // pid of the moderator
     role: Role;
     nameRefused: string;     // key of a name a moderator took away
+    owner: boolean;          // the game's owner: an admin nobody can act on (set-admin.sh --owner)
 };
 
 /** What an account may do beyond playing (admin.ts). */
 export type Role = '' | 'moderator' | 'admin';
 
 /** A player like any other. */
-export const PLAIN = { bannedUntil: null, bannedWhy: '', bannedBy: '', role: '' as Role, nameRefused: '' };
+export const PLAIN = { bannedUntil: null, bannedWhy: '', bannedBy: '', role: '' as Role, nameRefused: '', owner: false };
 
 export const isBanned = (p: PlayerRow, sec: number) => (p.bannedUntil ?? 0) > sec;
 
@@ -248,7 +249,7 @@ type MemoryPlayers = {
 /** A kept row as a player (a dev file may be from before it had all its fields). */
 export const memoryPlayer = (p: PlayerRow): PlayerRow => ({
     id: p.id, pid: p.pid, kind: p.kind, name: p.name, nameKey: p.nameKey, look: p.look ?? '', bannedUntil: p.bannedUntil,
-    bannedWhy: p.bannedWhy ?? '', bannedBy: p.bannedBy ?? '', role: p.role ?? '', nameRefused: p.nameRefused ?? '',
+    bannedWhy: p.bannedWhy ?? '', bannedBy: p.bannedBy ?? '', role: p.role ?? '', nameRefused: p.nameRefused ?? '', owner: p.owner ?? false,
 });
 
 /** Players and sessions in memory (tests; the dev middleware saves `rows` to a file). */
