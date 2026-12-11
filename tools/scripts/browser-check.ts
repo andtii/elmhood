@@ -32,6 +32,8 @@
 //  10. events    A walks up to the event billboard on Stortorget: its button shows, the events
 //                view opens with the server's events (the sample: no feed in CI), an event links
 //                out, the player can't walk while it is open, and it closes
+//      bike      (after players) A takes a bicycle from a stand ("Cykla"), rides 20 m and back and puts
+//                it in the stand ("Ställ cykeln"): B sees it gone, A riding it, and it standing there
 //  11. radio     (after players) A and B tune in to Möckeln FM: both load the manifest, start the
 //                same file that began at the same server time, the clip is fetched and decoded
 //                (songs are silent stand-ins of their length: ELMHOOD_RADIO_STANDIN);
@@ -47,7 +49,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -61,7 +63,7 @@ import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
-import { pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
+import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
 import { inRing } from './walknet.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
@@ -200,6 +202,7 @@ type Probe = {
     environment(): { hour: number };
     chat(): { id: number; members: number[]; offer: string; unread: number; lines: [number, string][] };
     said(id: number): string;
+    bikes(): { mine: number; prompt: string; slots: [number, number, number, number, number][]; away: { id: number; rider: number; slot: number }[] };
     sky(q: string): void;
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
@@ -697,6 +700,72 @@ async function checkProps(a: P, b: P) {
         report('props', true, `A picked up ${what} (R), B saw A carry it, A threw it (R): B saw it land ${landed.flew.toFixed(1)} m from where it was held, ${landed.apart.toFixed(2)} m from where A has it`);
     } catch (e) {
         report('props', false, `${what}: ${(e as Error).message}`);
+    }
+}
+
+/** A takes a bicycle from a stand near the square, rides 20 m away and back, and puts it in the
+ *  stand: B sees the bicycle gone, then A on it, then it standing in a stand again. */
+async function checkBike(a: P, b: P) {
+    const run = bikeRun(tile, HOME);
+    if (!run) { report('bike', false, 'no bicycle stand in tile +0_+0 with 22 m clear in front of it'); return; }
+    const keys = a.page.keyboard, was = a.page.viewportSize();
+    try {
+        // a phone held upright: the prompt is too high up for the small window
+        await a.page.setViewportSize({ width: 390, height: 844 });
+        await place(a, run.from, run.yaw);
+        const idA = await probe(a, (e) => e.state().id);
+        await until('the prompt to say "Cykla"', 15000, () => probe(a, (e) => e.bikes().prompt === 'take'));
+        await a.page.locator('.bike-prompt').tap({ timeout: 10000 * SLOW });
+        const id = await until('A to be on a bicycle after "Cykla"', 10000, () => probe(a, (e) => e.bikes().mine));
+        await until('B to see A on it, and it gone from its stand', 15000, () => probe(b, (e, q) => {
+            const [bike, who] = q as number[], s = e.bikes();
+            return s.away.some((x) => x.id === bike && x.rider === who) && !s.slots.some((x) => x[4] === bike);
+        }, [id, idA]));
+
+        // out: W, straight on
+        const me = () => probe(a, (e) => ({ ...e.player()!, ticks: e.physics().ticks }));
+        const start = await me();
+        let top = 0, last = start;
+        await keys.down('KeyW');
+        const end = await until('A to ride 20 m', 30000, async () => {
+            const q = await me();
+            if (q.ticks > last.ticks + 5) { top = Math.max(top, (Math.hypot(q.x - last.x, q.z - last.z) * 60) / (q.ticks - last.ticks)); last = q; }
+            return Math.hypot(q.x - start.x, q.z - start.z) >= 20 ? q : null;
+        }, 60).finally(() => keys.up('KeyW'));
+        await keys.down('KeyS');
+        await until('A to brake', 10000, async () => { const p = await me(); await sleep(200); const q = await me(); return q.ticks > p.ticks + 3 && Math.hypot(p.x - q.x, p.z - q.z) < 0.5; }, 10).finally(() => keys.up('KeyS'));
+        const off = await until('B to see A where A has ridden', 15000, async () => {
+            const [p, q] = await Promise.all([me(), probe(b, (e, n) => e.peers().find((r) => r[0] === n), idA)]);
+            const d = q ? Math.hypot(p.x - q[1], p.z - q[3]) : 99;
+            return d < 1.5 ? { d } : null;
+        });
+
+        // and back: turn towards the stand with A and D, W when it is ahead
+        const held = new Set<string>();
+        const hold = async (k: string, on: boolean) => { if (on !== held.has(k)) { if (on) { held.add(k); await keys.down(k); } else { held.delete(k); await keys.up(k); } } };
+        let before = await me();
+        await until('A to be back at the stand', 60000, async () => {
+            const q = await me(), s = await probe(a, (e) => e.bikes().prompt);
+            if (s === 'park') return true;
+            const d = Math.hypot(q.x - run.at[0], q.z - run.at[1]);
+            const v = q.ticks > before.ticks ? (Math.hypot(q.x - before.x, q.z - before.z) * 60) / (q.ticks - before.ticks) : 0;
+            before = q;
+            const turn = Math.atan2(-(run.at[0] - q.x), -(run.at[1] - q.z)) - q.yaw, t = Math.atan2(Math.sin(turn), Math.cos(turn));
+            await hold('KeyA', t > 0.15); await hold('KeyD', t < -0.15);
+            await hold('KeyW', Math.abs(t) < 0.5 && v < (d > 8 ? 5 : 2));
+            await hold('KeyS', v > (d > 8 ? 7 : 2.5));
+            return false;
+        }, 60).finally(async () => { for (const k of [...held]) await hold(k, false); });
+        await a.page.locator('.bike-prompt', { hasText: 'Ställ cykeln' }).tap({ timeout: 10000 * SLOW });
+        await until('A to be off it, it standing in the stand', 10000, () => probe(a, (e, n) => { const s = e.bikes(); return !s.mine && s.slots.some((x) => x[4] === n); }, id));
+        await until('B to see it in the stand', 15000, () => probe(b, (e, n) => e.bikes().slots.some((x) => x[4] === n), id));
+        const ok = top > 5.5;
+        report('bike', ok, `A took a bicycle from ${run.what}, rode ${Math.hypot(end.x - start.x, end.z - start.z).toFixed(1)} m at up to ${top.toFixed(1)} m/s (must be > 5.5) and parked it there again: B saw it gone, A riding (${off.d.toFixed(2)} m off) and it back`);
+    } catch (e) {
+        const s = await probe(a, (e) => JSON.stringify({ p: e.player(), prompt: e.bikes().prompt, mine: e.bikes().mine })).catch(() => '');
+        report('bike', false, `${run.what}: ${(e as Error).message} ${s}`);
+    } finally {
+        if (was) await a.page.setViewportSize(was).catch(() => {});
     }
 }
 
@@ -1200,7 +1269,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('chat') || want('radio') || want('folk')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
@@ -1210,6 +1279,7 @@ try {
         if (want('chat')) await checkChat(a, b);
         if (want('props')) await checkProps(a, b);
         if (want('cars')) await checkCars(a, b);
+        if (want('bike')) await checkBike(a, b);
         if (want('radio')) await checkRadio(a, b);
         if (want('folk')) await checkFolk(a, b);
         if (want('map')) await checkMap(a, b);

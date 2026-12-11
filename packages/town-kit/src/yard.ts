@@ -5,6 +5,7 @@
 // into a box in a second one (Yard.solid), for physics. First made for tile +1_+0.
 import { Color } from 'three';
 import { LocalFrame, frameBox } from './hand.ts';
+import { bikePlaces, type BikePlace } from './bike-places.ts';
 import type { MeshBuilder, V3 } from './mesh-builder.ts';
 import { cylinder } from './parts/cylinder.ts';
 import { lathe, type UV } from './parts/lathe.ts';
@@ -199,6 +200,12 @@ export function bicycle(b: Yard, f: LocalFrame, u: number, v: number, col: Color
     bar(m, P(-0.36, 0.87), P(-0.1, 0.89), 0.06, BLACK);
 }
 
+/** Where the bicycle that `bicycle` draws at (u, v) stands. */
+function placeAt(b: Yard, f: LocalFrame, u: number, v: number, bike: boolean): BikePlace {
+    const [x, , z] = f.P(u, v, 0), [rx, , rz] = f.P(u - 0.52, v, 0), [fx, , fz] = f.P(u + 0.52, v, 0), rear = b.y(rx, rz), front = b.y(fx, fz);
+    return { x, y: (rear + front) / 2, z, a: Math.atan2(rx - fx, rz - fz), pitch: Math.atan2(front - rear, 1.04), bike };
+}
+
 /** A row of `n` steel hoops along u, a bike at some of them. */
 export function bikeHoops(b: Yard, x: number, z: number, angle: number, n: number, busy = 0.5) {
     const f = spot(b, x, z, angle), gap = 0.85;
@@ -206,7 +213,9 @@ export function bikeHoops(b: Yard, x: number, z: number, angle: number, n: numbe
         const u = (i - (n - 1) / 2) * gap, [px, , pz] = f.P(u, 0, 0), g = spot(b, px, pz, angle + Math.PI / 2);
         for (const e of [-0.4, 0.4]) bar(b.m, g.P(e, 0, -0.1), g.P(e, 0, 0.75), 0.025, STEEL, 4);
         bar(b.m, g.P(-0.42, 0, 0.75), g.P(0.42, 0, 0.75), 0.025, STEEL, 4);
-        if (placeChance(px, pz) < busy) bicycle(b, g, 0.1 * (i % 2), 0.16, BIKES[Math.floor(placeChance(px, pz, 1) * BIKES.length)], -0.05);
+        const bike = placeChance(px, pz) < busy;
+        if (bikePlaces.take) bikePlaces.take(placeAt(b, g, 0.1 * (i % 2), 0.16, bike));
+        else if (bike) bicycle(b, g, 0.1 * (i % 2), 0.16, BIKES[Math.floor(placeChance(px, pz, 1) * BIKES.length)], -0.05);
     }
     block(b, f, (n * gap) / 2 - 0.1, 0.6, 0.75);
 }

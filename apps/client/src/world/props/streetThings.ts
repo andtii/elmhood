@@ -1,10 +1,8 @@
 // What stands in the streets besides signs and lamps (`things` in streets.gen.json, made by
 // tools/pipeline/src/street-things.ts): bus shelters, refuge islands, bollards and barriers,
-// bicycle stands; and bicycles in the stands. Models face +z, like the rest of the furniture.
+// bicycle stands. Models face +z, like the rest of the furniture.
 import { DoubleSide, MeshStandardMaterial, type BufferGeometry } from 'three';
 import type { XZ } from '@elmhood/town-kit';
-import { bicycle } from '../../townsfolk/company.ts';
-import { PAINTS } from '../../bikes/stands.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 
 export type Thing = { k: 'shelter' | 'island' | 'bollard' | 'block' | 'hoop' | 'rack'; p: XZ; a: number };
@@ -52,7 +50,6 @@ export function thingModels(): Record<string, BufferGeometry> {
     for (const y of [0.55, 1.0]) hoop.tube([-0.6, y, 0], [0.6, y, 0], 0.03, 0.03, 6, GALV);
     return {
         shelter: shelter.geometry(), shelterPanes: panes.geometry(), island: island.geometry(), bollard: bollard.geometry(), block: block.geometry(), hoop: hoop.geometry(),
-        ...Object.fromEntries(PAINTS.map((c, i) => [`bike${i}`, bicycle(c, false)])),
     };
 }
 

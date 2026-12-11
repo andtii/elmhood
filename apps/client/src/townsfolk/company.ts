@@ -11,7 +11,7 @@ import type { Along } from './plan.ts';
 
 export type Company = { group: Object3D; update(dt: number, speed: number): void; dispose(): void };
 
-function part(g: BufferGeometry, colour: Color | string): BufferGeometry {
+export function part(g: BufferGeometry, colour: Color | string): BufferGeometry {
     g.deleteAttribute('uv');
     const c = new Color(colour), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
@@ -19,7 +19,7 @@ function part(g: BufferGeometry, colour: Color | string): BufferGeometry {
     return g;
 }
 /** A thin rod from a to b. */
-function rod(a: Vector3, b: Vector3, r: number): BufferGeometry {
+export function rod(a: Vector3, b: Vector3, r: number): BufferGeometry {
     const d = b.clone().sub(a), l = d.length();
     return new CylinderGeometry(r, r, l, 5).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.divideScalar(l))).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 }

@@ -35,6 +35,8 @@ import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Birds } from './wildlife/Birds.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { Lekar } from './games/Lekar.tsx';
+import { Bikes } from './bikes/Bikes.tsx';
+import { BikePrompt } from './bikes/BikePrompt.tsx';
 import { Chat } from './chat/Chat.tsx';
 import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -141,6 +143,7 @@ const Hud = component(() => () => (
         <BusBoard />
         <Lekar />
         <Chat />
+        <BikePrompt />
         <Radio />
         <RadioPanel />
         <NowPlaying />
@@ -182,6 +185,7 @@ export const App = component((ctx) => {
                     </Physics>
                     <Precipitation />
                     <RemotePlayers />
+                    <Bikes />
                     <Commuters />
                     <Townsfolk />
                     <Trains />

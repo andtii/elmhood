@@ -1,6 +1,7 @@
 // The town's own sounds near the player: cars, buses, trains and the station's loudspeakers,
 // footsteps (yours and other people's), and the church clock. Reads what the other layers draw
 // and runs ten times a second from Ambience.tsx.
+import { bikes, riders } from '../bikes/store.ts';
 import { me } from '../state.ts';
 import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { feeds } from '../physics/feeds.ts';
@@ -173,7 +174,7 @@ export class TownSounds {
             if (me.anim !== 'fly') this.engine.puff(step(this.surface(p.x, p.y, p.z), Math.random, this.air.wet), Math.min(0.35, 0.05 * this.falling), 0, true);
             this.falling = 0;
         }
-        if (me.anim === 'fly' || v < 0.4 || Math.abs(y) > 2.5) { this.myLeft = 0.2; return; }
+        if (me.anim === 'fly' || bikes.mine || v < 0.4 || Math.abs(y) > 2.5) { this.myLeft = 0.2; return; }
         this.myLeft -= v * dt;
         if (this.myLeft > 0) return;
         this.myLeft = stride(v);
@@ -197,7 +198,7 @@ export class TownSounds {
 
     private others(dt: number) {
         let budget = WALKERS;
-        for (const [id, g] of avatarGroups) if (g.parent && this.walker(`p${id}`, g.position.x, g.position.y, g.position.z, dt, budget)) budget--;
+        for (const [id, g] of avatarGroups) if (g.parent && !riders.has(id) && this.walker(`p${id}`, g.position.x, g.position.y, g.position.z, dt, budget)) budget--;
         for (const name of ['commuters', 'townsfolk']) {
             const f = feeds.get(name);
             if (f) for (let i = 0; i < f.n; i++) { const it = f.items[i]!; if (this.walker(it.key, it.x, it.y, it.z, dt, budget)) budget--; }

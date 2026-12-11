@@ -1,7 +1,7 @@
 /* Chat (Chat.tsx): the prompt in zone E, the panel in zone D (hud/hud.css). On a touch screen the
    panel keeps to the top, clear of the keyboard and of the buttons round the bottom right corner. */
 .chat-prompt { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; min-height: 44px; max-width: min(420px, calc(100vw - 24px)); padding: 0 16px; border: 0; border-radius: 999px; background: #2E3A5Cf2; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; box-shadow: 0 0 0 3px #F2C14E88; pointer-events: auto; cursor: pointer; }
-/* over the pick-up button, which has the prompt's place on a touch screen */
+/* over a bicycle's, or the pick-up button, which has the prompt's place on a touch screen */
 .chat-prompt.up { bottom: calc(var(--prompt-bottom) + 60px); }
 .chat-prompt span { overflow: hidden; text-overflow: ellipsis; }
 .chat-prompt svg, .chat-prompt kbd { flex-shrink: 0; }

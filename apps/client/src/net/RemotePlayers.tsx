@@ -14,6 +14,8 @@ import { Sprite } from 'three';
 import { speaking } from '../voice/mesh.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { showBubble, stateTalks } from '../voice/talkFlag.ts';
+import { RiddenBike } from '../bikes/model.ts';
+import { riders } from '../bikes/store.ts';
 import { speechOf } from '../chat/store.ts';
 import { showSpeech } from '../chat/speech.ts';
 
@@ -28,7 +30,7 @@ function avatarFor(name: string, code: string): Avatar {
     return makeKullerAvatar(look, name, seedOf(name));
 }
 
-type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; z: number; vx: number; vz: number; fresh: boolean };
+type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; z: number; vx: number; vz: number; fresh: boolean; bike?: RiddenBike };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -45,7 +47,7 @@ export const RemotePlayers = component((ctx) => {
         for (const g of play.games) if (g.phase === 'counting' || g.phase === 'seeking') for (const p of g.players) hiding.add(p);
         for (const [id, r] of remotes) {
             let e = avatars.get(id);
-            if (e && (e.look !== r.look || e.name !== r.name)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; e.name = r.name; root.add(e.a.group); }
+            if (e && (e.look !== r.look || e.name !== r.name)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; e.name = r.name; root.add(e.a.group); e.bike?.seat(e.a); }
             if (!e) {
                 e = { a: avatarFor(r.name, r.look), look: r.look, name: r.name, x: 0, z: 0, vx: 0, vz: 0, fresh: true };
                 avatars.set(id, e); root.add(e.a.group);
@@ -65,7 +67,13 @@ export const RemotePlayers = component((ctx) => {
             const speed = Math.hypot(e.vx, e.vz);
             // direction of travel relative to facing, in rotation.y sense (forward = -z at yaw 0)
             const dir = speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
-            e.a.update(dt, speed, pose.anim, dir);
+            const ridden = riders.get(id);
+            if (e.bike && e.bike.id !== ridden) { e.bike.unseat(); e.bike = undefined; }
+            if (ridden && !e.bike) { e.bike = new RiddenBike(ridden); e.bike.seat(e.a); }
+            if (e.bike) {
+                e.a.update(dt, 0, pose.anim === 'run' || pose.anim === 'walk' ? 'idle' : pose.anim, 0);
+                e.bike.update(dt, pose.x, pose.y, pose.z, pose.yaw, speed * Math.cos(dir));
+            } else e.a.update(dt, speed, pose.anim, dir);
             // kurragömma: the host of a waiting game glows; during a round no name tags give anyone away
             const glowing = isWaitingHost(id);
             if (glowing && !e.glow) { e.glow = makeGlow(); root.add(e.glow.group); }

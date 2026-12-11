@@ -12,6 +12,7 @@ import type { Gap } from './nature/gaps.ts';
 import { buildGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
+import type { Slot } from '../bikes/store.ts';
 import { buildRailTile } from './rail/trackMesh.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
@@ -24,6 +25,8 @@ export type TileObjects = {
     root: Object3D; colliders: Trimesh[];
     /** what the hand-made buildings collide as, unless they say otherwise (Tile.tsx) */
     mass: Trimesh | null;
+    /** the places in its bicycle stands */
+    slots: Slot[];
     dispose(): void;
 };
 
@@ -84,7 +87,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
     ];
-    return { objs: { root, colliders, mass, dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
+    return { objs: { root, colliders, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
 }
 
 /** A tile all at once, here and now. */

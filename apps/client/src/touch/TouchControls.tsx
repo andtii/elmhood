@@ -7,6 +7,7 @@ import { hud } from '../state.ts';
 import { touch } from './input.ts';
 import { setHeld, voiceHud } from '../voice/mic.ts';
 import { toggleWheel } from '../emotes/state.ts';
+import { bikeUi } from '../bikes/ui.ts';
 import { Icon } from '../hud/icons.tsx';
 import { hintsDone, view } from '../hud/view.ts';
 import './touch.css';
@@ -94,7 +95,7 @@ export const TouchControls = component((ctx) => {
                 ? <button class="tbtn tb-alt" aria-label="Ner" {...hold('down')}><Icon name="down" size={22} /></button>
                 : <button class="tbtn tb-alt" aria-label="Hälsa" {...tap(() => toggleWheel())}><Icon name="smile" size={22} /></button>}
             <button class={hud.running ? 'tbtn tb-run on' : 'tbtn tb-run'} aria-label="Spring" {...tap(() => { touch.run = !touch.run; hud.running = touch.run; })}><Icon name="run" size={22} /></button>
-            <button class="tbtn tb-jump" aria-label={hud.flying ? 'Upp' : 'Hoppa'} {...hold('jump')}>{hud.flying ? <Icon name="up" size={26} /> : 'Hoppa'}</button>
+            <button class="tbtn tb-jump" aria-label={hud.flying ? 'Upp' : bikeUi.riding ? 'Bromsa' : 'Hoppa'} {...hold('jump')}>{hud.flying ? <Icon name="up" size={26} /> : bikeUi.riding ? 'Broms' : 'Hoppa'}</button>
         </div>
     );
 });

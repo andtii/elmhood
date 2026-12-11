@@ -10,13 +10,13 @@ const TALK = VOICE.talkKey.replace(/^Key/, '');
 const KEYS: [string, string][] = [
     ['Klick', 'styr med musen (Esc släpper)'], ['W', 'gå'], ['A / D', 'vänd'], ['S', 'vänd om'], ['Shift', 'spring'],
     ['Mellanslag', 'hoppa'], ['V', 'kameran: första / tredje person'], ['F', 'flyg (Mellanslag / C upp och ner)'],
-    ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], [TALK, 'håll för att prata'], ['Enter', 'sök adress (i en chatt: skriv)'],
+    ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare)'], [TALK, 'håll för att prata'], ['Enter', 'sök adress (i en chatt: skriv)'],
     ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['L', 'lekar'], ['Y', 'radio: nästa kanal (och av)'], ['J', 'gå med i en lek'], ['C', 'chatta med dem som står nära'], ['K', 'ändra figur'],
     ['N', 'sätt upp en lapp (i en hall)'], ['O', 'evenemang (vid skärmen på Stortorget)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
 ];
 const TOUCHES: [string, string][] = [
     ['Dra till vänster', 'gå'], ['Dra till höger', 'titta runt'], ['Hoppa', 'hoppa (flygande: upp)'], ['Spring', 'spring på / av'],
-    ['Mikrofonen', 'håll för att prata'], ['Smilet', 'hälsa och gester'], ['Nära någon', 'Chatta: skriv till varandra'], ['Karta', 'hela staden, hoppa till någon'], ['Skärmen på Stortorget', 'gå fram till den: Öppna evenemang'],
+    ['Mikrofonen', 'håll för att prata'], ['Smilet', 'hälsa och gester'], ['Nära någon', 'Chatta: skriv till varandra'], ['Nära en cykel', 'Cykla: spaken styr, dra den bakåt för att bromsa'], ['Karta', 'hela staden, hoppa till någon'], ['Skärmen på Stortorget', 'gå fram till den: Öppna evenemang'],
     ['Meny', 'tåg, buss, lekar, radio, figur, flyg, kamera, fotoläge'],
 ];
 
