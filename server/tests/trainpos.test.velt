@@ -68,6 +68,28 @@ export function test_an_arrival_settles() {
   withGps(none, runs, about, T + 32000);
   onFix(runs, "528", T + 50000, -5500, 90);
   assertEq(withGps(none, runs, about, T + 52000)[0].arrGps ?? 0, T + 160000);
+  assertEq(withGps(none, runs, about, T + 52000)[0].speed ?? 0, 50); // or it would jump along the track
+}
+
+/** SJ's night train on 11 December 2026 at 04:24 - 04:30, as its GPS reported it: it came by at 04:30:35. */
+export function test_a_real_train() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  about.set("1", FAST);
+  const none: TrainCall[] = [];
+  const at = [1796959326, 1796959379, 1796959451, 1796959521, 1796959536, 1796959612, 1796959686, 1796959755, 1796959815, 1796959846];
+  const s = [18304, 15977, 13447, 11022, 10548, 7836, 5218, 2798, 766, -362];
+  for (let i = 0; i < at.length; i++) {
+    onFix(runs, "1", at[i] * 1000, s[i], -1);
+    onFix(runs, "1", (at[i] + 12) * 1000, s[i], -1);       // the same place again, as if it stood still
+    const out = withGps(none, runs, about, (at[i] + 14) * 1000);
+    if (i >= 5) {                                          // the last four minutes
+      const off = (out[0].arrGps ?? 0) / 1000 - 1796959835;
+      assertEq(off < 15 && off > -15, true);
+      const v = out[0].speed ?? 0;
+      assertEq(v >= 34 && v <= 38, true);
+    }
+  }
 }
 
 export function test_left_out() {

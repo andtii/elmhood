@@ -41,7 +41,8 @@ export type Run = {
   v: number;                  // m/s, below 0 unknown
   dir: number;                // 1 northbound, -1 southbound, 0 not known yet
   eta: number;                // when it gets here (epoch ms), 0 not known
-  settled: bool;              // eta isn't changed any more
+  pace: number;               // m/s, the speed that eta was worked out with
+  settled: bool;              // eta and pace aren't changed any more
 };
 
 /** What the timetable says elsewhere about a train that isn't announced at Älmhult. */
@@ -95,7 +96,7 @@ export function onFix(runs: Map<string, Run>, ident: string, at: number, s: numb
   const r = runs.get(ident);
   if (r == null) {
     if (s != OFF) {
-      const fresh: Run = { ident, at, s, v: kmh >= 0 ? kmh / 3.6 : -1, dir: 0, eta: 0, settled: false };
+      const fresh: Run = { ident, at, s, v: kmh >= 0 ? kmh / 3.6 : -1, dir: 0, eta: 0, pace: 0, settled: false };
       runs.set(ident, fresh);
     }
     return;
@@ -111,7 +112,16 @@ export function onFix(runs: Map<string, Run>, ident: string, at: number, s: numb
   if (Math.abs(ds) >= 40) {
     r.dir = ds > 0 ? 1 : -1;
   }
-  r.v = kmh >= 0 ? kmh / 3.6 : (dt <= 120 ? Math.abs(ds) / dt : -1);
+  if (kmh >= 0) {
+    r.v = kmh / 3.6;
+  } else if (dt > 120) {
+    r.v = -1;
+  } else {
+    // a fix may be many seconds older than it says: over a short time that is a wild speed, so the
+    // shorter the time, the less it counts against what we knew
+    const v = Math.abs(ds) / dt;
+    r.v = r.v < 1 || v < 1 ? v : r.v + (v - r.v) * dt / (dt + 90);
+  }
   r.at = at;
   r.s = s;
 }
@@ -131,6 +141,7 @@ export function estimate(r: Run, stops: bool, now: number) {
   }
   if (Math.abs(eta - r.eta) > 3000) {
     r.eta = eta;
+    r.pace = r.v;
   }
   if (r.eta - now < SETTLE) {
     r.settled = true;
@@ -197,7 +208,7 @@ export function withGps(calls: TrainCall[], runs: Map<string, Run>, about: Map<s
       dep: r.eta,
       arrGps: r.eta,
       pass: true,
-      speed: Math.round(r.v),
+      speed: Math.round(r.pace),
     });
   }
   for (const id of old) {
