@@ -364,6 +364,10 @@ test('passkeys: added to an account, then the way in on a device that has it', a
     const dev = await authenticator();
     const make = (await (await a.post('/passkey/new', { label: 'iPhone <b>' })).json()) as Asked;
     assert.equal(make.options.rp!.id, 'elmhood.com');
+    // on whatever the player picks, unless the device says it keeps them itself
+    type Choice = { options: { authenticatorSelection: { authenticatorAttachment?: string } } };
+    const kept = async (here?: unknown) => ((await (await a.post('/passkey/new', { here })).json()) as Choice).options.authenticatorSelection.authenticatorAttachment;
+    assert.deepEqual([await kept(), await kept('yes'), await kept(true)], [undefined, undefined, 'platform']);
     const r = await a.post('/passkey/add', { flow: make.flow, response: await dev.create(make.options.challenge) });
     assert.equal(r.status, 200, await r.clone().text());
     assert.deepEqual((await a.info()).methods.map((m) => [m.type, m.label]), [['email', 'asa@example.se'], ['passkey', 'iPhone b']]);

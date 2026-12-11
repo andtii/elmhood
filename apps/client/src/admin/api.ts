@@ -21,13 +21,18 @@ async function call<T>(url: string, body?: object): Promise<Got<T>> {
 export const get = <T>(path = '') => call<T>(ADMIN_PATH + path);
 export const act = (path: string, body: object) => call<AdminDone>(ADMIN_PATH + path, body);
 
+export const accountGet = <T>() => call<T>(ACCOUNT_PATH);
+export const accountPost = <T>(path: string, body: object) => call<T>(ACCOUNT_PATH + path, body);
+/** for makePasskey */
+export const signAsk = async <T>(path: string, body: object): Promise<{ data: T | null; error?: string; code?: string }> => accountPost<T>(path, body);
+
 /** '' when signed in, else what went wrong. */
 export async function passkeySignIn(): Promise<string> {
     const { startAuthentication } = await import('@simplewebauthn/browser');
     const ask = await call<{ flow: string; options: Parameters<typeof startAuthentication>[0]['optionsJSON'] }>(`${ACCOUNT_PATH}/passkey/ask`, {});
     if (!ask.data) return ask.error;
     let response;
-    try { response = await startAuthentication({ optionsJSON: ask.data.options }); } catch { return 'Det blev ingen inloggning. Försök igen.'; }
+    try { response = await startAuthentication({ optionsJSON: ask.data.options }); } catch { return 'Det blev ingen inloggning.'; }
     const r = await call(`${ACCOUNT_PATH}/passkey/login`, { flow: ask.data.flow, response });
     return r.error ?? '';
 }

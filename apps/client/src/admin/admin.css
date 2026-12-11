@@ -35,6 +35,10 @@ h1 { margin: 0; font-size: 24px; line-height: 1.2; }
 .ad-form label { display: grid; gap: 4px; font-weight: 600; font-size: 15px; }
 /* 16 px: a smaller field makes iOS zoom in on it */
 input, select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #2E3A5C55; border-radius: 12px; background: #fff; color: inherit; font: 16px Nunito, system-ui, sans-serif; }
+.ad-setup { width: 100%; display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: #fff; }
+.ad-setup .ad-form { padding: 0; border: 0; }
+.ad-form .ad-tick { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.ad-tick input { width: 22px; min-height: 22px; flex: none; margin: 0; accent-color: #C9503A; }
 .ad-again { padding: 14px; border: 0; border-radius: 14px; background: #fff; box-shadow: 0 0 0 3px #F2C14E; }
 .ad-search { display: flex; gap: 8px; }
 .ad-note, .ad-error { padding: 10px 14px; border-radius: 12px; font-weight: 600; }

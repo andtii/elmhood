@@ -239,13 +239,13 @@ async function checkCode(c: Ctx): Promise<Response> {
     return entered(c, await enter(c, credential(c, `email:${f.subject}`, 'email', f.subject)));
 }
 
-/** {label}: options for a new passkey on the account signed in here */
+/** {label, here}: options for a new passkey on the account signed in here. `here`: the device says it keeps them itself */
 async function passkeyNew(c: Ctx): Promise<Response> {
     if (c.me?.player.kind !== 'account') return refuse(NO_ACCOUNT);
     if (!isFresh(c)) return refuse(REAUTH);
     const have = await c.store.credentialsOf(c.me.player.id);
     if (have.length >= MAX_METHODS) return refuse(no(400, `Högst ${MAX_METHODS} sätt att logga in.`));
-    const options = await newPasskeyOptions(c.site, c.me.player.id, c.me.player.name, have.filter((k) => k.type === 'passkey').map(asPasskey));
+    const options = await newPasskeyOptions(c.site, c.me.player.id, c.me.player.name, have.filter((k) => k.type === 'passkey').map(asPasskey), c.body.here === true);
     const label = typeof c.body.label === 'string' ? c.body.label.replace(/[^\p{L}\p{N} .-]/gu, '').trim().slice(0, 30) : '';
     return json({ flow: await startFlow(c, 'passkey-new', '', { challenge: options.challenge, player: c.me.player.id, label }), options });
 }

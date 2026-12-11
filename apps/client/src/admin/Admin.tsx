@@ -4,6 +4,7 @@
 import { component } from 'sigx';
 import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, type AdminView, type LogEntry, type Note } from '@elmhood/protocol';
 import { act, get, passkeySignIn } from './api.ts';
+import { Setup } from './Setup.tsx';
 
 type Tab = 'online' | 'search' | 'banned' | 'notes' | 'staff' | 'log';
 const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['staff', 'Personal'], ['log', 'Logg']];
@@ -21,6 +22,8 @@ export const Admin = component((ctx) => {
         view: null as AdminView | null,
         /** why there is no view: sign in, not staff, or no answer */
         gate: '' as '' | 'sign-in' | 'no', gateText: '',
+        /** making a passkey, to get in with; `missed`: signing in with one came to nothing */
+        setup: false, missed: false,
         tab: 'online' as Tab,
         query: '', found: null as AdminPlayer[] | null,
         busy: false, error: '', note: '',
@@ -72,7 +75,13 @@ export const Admin = component((ctx) => {
         if (ui.found) await look();
     };
     const tell = (path: string, body: object, said: string) => void work(() => send(path, body, said));
-    const signIn = () => void work(async () => { ui.error = await passkeySignIn(); if (!ui.error) await load(); });
+    const signIn = () => void work(async () => {
+        ui.setup = false;
+        ui.error = await passkeySignIn();
+        ui.missed = !!ui.error;
+        if (!ui.error) await load();
+    });
+    const made = () => { ui.setup = false; ui.missed = false; ui.error = ''; ui.note = 'Klart, din passkey är sparad. Logga nu in med den.'; };
     const confirm = () => void work(async () => {
         const a = ui.again!;
         ui.error = await passkeySignIn();
@@ -180,11 +189,15 @@ export const Admin = component((ctx) => {
                 <h1>Ordning i stan</h1>
                 {ui.gate === 'sign-in' && <>
                     <p>För moderatorer och admins. Logga in med din passkey.</p>
-                    <button class="ad-btn yellow" disabled={ui.busy} onClick={signIn}>Logga in med passkey</button>
+                    {ui.note && <p class="ad-note" role="status">{ui.note}</p>}
+                    {!ui.setup && <button class="ad-btn yellow" disabled={ui.busy} onClick={signIn}>Logga in med passkey</button>}
+                    {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+                    {ui.missed && !ui.setup && <p>Visades en QR-kod? Då finns ingen passkey på den här enheten. Läs av koden med enheten som har den, eller skapa en här.</p>}
+                    {ui.setup ? <><Setup done={made} /><button class="ad-btn" onClick={() => { ui.setup = false; }}>Jag har redan en passkey</button></> : <button class="ad-btn" onClick={() => { ui.setup = true; ui.error = ''; ui.note = ''; }}>Ingen passkey än? Skapa en</button>}
                 </>}
                 {ui.gate === 'no' && <p>{ui.gateText}</p>}
                 {!ui.gate && (ui.gateText ? <><p>{ui.gateText}</p><button class="ad-btn" onClick={() => void load()}>Försök igen</button></> : <p>Ett ögonblick …</p>)}
-                {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+                {ui.error && ui.gate !== 'sign-in' && <p class="ad-error" role="alert">{ui.error}</p>}
                 <p><a href="/">Till Älmhult</a></p>
             </main>
         );

@@ -6,6 +6,7 @@ import { hud, savePosition } from '../state.ts';
 import { save } from '../storage.ts';
 import { rejoin, sendMessage } from '../net/net.ts';
 import { setLookUnsaved } from '../kuller/look.ts';
+import { makePasskey } from './passkey.ts';
 
 export const account = signal({
     info: null as AccountInfo | null,
@@ -14,12 +15,14 @@ export const account = signal({
     /** what was asked for when the server wanted that: the panel goes on with it after */
     then: '' as '' | 'passkey',
     note: '',
+    /** the browser made no passkey: how to get one anyway */
+    refused: false,
 });
 
 /** Is there any way to sign in on this server? */
 export const canSignIn = () => !!account.info && (account.info.can.email || account.info.can.google);
 export const isAccount = () => account.info?.kind === 'account';
-export const passkeysHere = () => typeof PublicKeyCredential === 'function';
+export { passkeysHere } from './passkey.ts';
 
 type Got<T> = { data: T; error: ''; code?: undefined } | { data: null; error: string; code?: AccountError['code'] };
 
@@ -87,32 +90,15 @@ export async function passkeySignIn(): Promise<string> {
     return r.error;
 }
 
-/** What to call a passkey made here, in the account's list. */
-function deviceName(): string {
-    const ua = navigator.userAgent;
-    if (/iPhone/.test(ua)) return 'iPhone';
-    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
-    if (/Android/.test(ua)) return 'Android';
-    return /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Passkey';
-}
-
-export async function addPasskey(): Promise<string> {
-    const { startRegistration } = await import('@simplewebauthn/browser');
-    const make = await call<{ flow: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('/passkey/new', { label: deviceName() });
-    if (!make.data) {
-        if (make.code === 'reauth') account.then = 'passkey';
-        return make.error;
-    }
-    let response;
-    try { response = await startRegistration({ optionsJSON: make.data.options }); } catch (e) {
-        if ((e as Error).name === 'InvalidStateError') return 'Den här enheten har redan en passkey till kontot.';
-        // also what Safari says when it won't ask: silence would look like a button that does nothing
-        return changedMind(e) ? 'Det blev ingen passkey. Försök igen.' : 'Det gick inte att spara en passkey här.';
-    }
-    const r = await call('/passkey/add', { flow: make.data.flow, response });
+/** `elsewhere`: on a phone or a security key instead of this device. */
+export async function addPasskey(elsewhere = false): Promise<string> {
+    const r = await makePasskey(call, elsewhere);
+    account.refused = !!r.refused;
     if (r.code === 'reauth') account.then = 'passkey';
-    if (r.data) account.note = 'Klart! Nästa gång kan du logga in med din passkey.';
-    await loadAccount();
+    if (!r.error) {
+        account.note = 'Klart! Nästa gång kan du logga in med din passkey.';
+        await loadAccount();
+    }
     return r.error;
 }
 
