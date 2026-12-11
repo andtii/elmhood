@@ -4,12 +4,12 @@
 // Writes ONLY *.gen.json files. Output is deterministic: same inputs -> same bytes.
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BRIDGES, bridgeHeight, deckPoint, tileId, parseTileId, tileBounds, tileOfWorld, StreetGround, type TileCoord } from '@elmhood/protocol';
+import { BRIDGES, bridgeHeight, deckPoint, inTunnel, tileId, parseTileId, tileBounds, tileOfWorld, tunnelEdge, StreetGround, type TileCoord } from '@elmhood/protocol';
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
 import { withGroundFixes } from './ground-fixes.ts';
-import { AREA_FIXES, BARRIER_FIXES, LAMP_FIXES, LAMPS_LEFT_OUT } from './area-fixes.ts';
+import { AREA_FIXES, BARRIERS_LEFT_OUT, BARRIER_FIXES, LAMP_FIXES, LAMPS_LEFT_OUT } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
@@ -222,7 +222,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     areas.push(holes.length ? { id: area.id, kind, ring, holes } : { id: area.id, kind, ring });
   }
   // frontage paving (drawn as pavement by the client, owned by its street for the slab direction)
-  const frontHere = frontage.filter((fr) => bboxHits(fr.ring, b, 0));
+  const frontHere = frontage.filter((fr) => bboxHits(fr.ring, b, 0) && !tunnelEdge(fr.road) && !fr.ring.some(([x, z]) => inTunnel(x, z)));
   for (const fr of frontHere) {
     const ring = clipPolygon(fr.ring, b);
     if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', road: fr.road, ...(fr.level !== 'pavement' ? { level: fr.level } : {}), ring });
@@ -260,7 +260,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   //   f/fb/fn = forest scatter (mixed / broadleaved / needleleaved forest), t/tb/tn = mapped tree
   //   (unknown / broadleaved / needleleaved leaf_type), g = garden scatter, p = park scatter.
   const trees: [number, number, number, string][] = [];
-  const inTile = (p: XZ) => p[0] >= b.minX && p[0] < b.maxX && p[1] > b.minZ && p[1] <= b.maxZ;
+  const inTile = (p: XZ) => !sunk(p) && p[0] >= b.minX && p[0] < b.maxX && p[1] > b.minZ && p[1] <= b.maxZ;
   for (const p of osm.points) if (p.tags.natural === 'tree' && inTile(p.p)) {
     const lt = p.tags.leaf_type, ht = parseFloat(p.tags.height ?? '');
     const hint = lt === 'broadleaved' ? 'tb' : lt === 'needleleaved' ? 'tn' : 't';
@@ -278,7 +278,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     for (let x = b.minX + step / 2; x < b.maxX; x += step) for (let z = b.minZ + step / 2; z < b.maxZ; z += step) {
       const p: XZ = [r2(x + (rnd() - 0.5) * step * 0.9), r2(z + (rnd() - 0.5) * step * 0.9)];
       const scale = Math.round((0.7 + rnd() * 0.6) * 100) / 100;
-      if (!pointInRing(p, area.outer) || area.holes.some((h) => pointInRing(p, h))) continue;
+      if (sunk(p) || !pointInRing(p, area.outer) || area.holes.some((h) => pointInRing(p, h))) continue;
       if (blockers.some((r) => pointInRing(p, r)) || nearRoad(p, roads, 2) || railNet.distance(p[0], p[1]) < 9) continue;
       if (!ground.ok(p[0], p[1])) { m.scatter.dropped++; continue; }
       trees.push([p[0], p[1], scale, hint]);
@@ -357,7 +357,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     if (inTile(p)) props.push({ id: `lamp-${br.id}-${side}${i}`, kind: 'lamp', p, a: yaw(qx - px, qz - pz), h: br.lamps.h, y: r2(bridgeHeight(br, x) + 0.13) });
   });
   for (const l of streetLamps().get(id) ?? []) {
-    if (LAMPS_LEFT_OUT[l.id]) continue;
+    if (LAMPS_LEFT_OUT[l.id] || sunk(l.p)) continue;
     if (ground.ok(l.p[0], l.p[1])) props.push(l);
     else { m.props.dropped++; if (process.env.PLACE_LOG) console.log(`  lamp ${l.id}: ${ground.why(l.p[0], l.p[1]).join('+')} -> dropped`); }
   }
@@ -368,7 +368,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   const BARRIER_H: Record<string, number> = { hedge: 1.4, fence: 1.1, wall: 1.1, retaining_wall: 0.8, guard_rail: 0.75 };
   for (const w of osm.ways) {
     const k = w.tags.barrier;
-    if (!k || !(k in BARRIER_H) || !bboxHits(w.pts, b, 1)) continue;
+    if (!k || !(k in BARRIER_H) || BARRIERS_LEFT_OUT[w.id] || !bboxHits(w.pts, b, 1)) continue;
     const hv = parseFloat(w.tags.height ?? '');
     const h = Number.isFinite(hv) && hv > 0.2 && hv < 6 ? hv : BARRIER_H[k];
     for (const pts of clipPolyline(w.pts, b)) {
@@ -392,6 +392,9 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   );
 }
 
+
+/** In the cutting down to Köpmantunneln or on its banks: nothing stands there (its tile plants it). */
+function sunk(p: XZ) { return inTunnel(p[0], p[1], 5); }
 
 function grow(b: Rect, d: number): Rect {
   return d ? { minX: b.minX - d, maxX: b.maxX + d, minZ: b.minZ - d, maxZ: b.maxZ + d } : b;

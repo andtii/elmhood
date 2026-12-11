@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { STREET } from '../../packages/protocol/src/street.ts';
 import type { TownPlace } from '../../packages/protocol/src/places.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
+import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import { buildRideNet } from './ridenet.ts';
 import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
@@ -217,6 +218,8 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[])
     for (const e of roads.edges) {
         const foot = FOOT.has(e.kind), up = graded.has(e.id);
         if (!foot && !e.drivable) continue;
+        // under the railway one walks on the path beside the street
+        if (tunnelEdge(e.id) === 'road') continue;
         if (!up && (e.tunnel || e.bridge || (e.layer ?? 0) !== 0)) continue;
         if (foot && !up && (high.has(e.from) || high.has(e.to)) && e.kind === 'steps') continue;
         const len = length(e.pts);

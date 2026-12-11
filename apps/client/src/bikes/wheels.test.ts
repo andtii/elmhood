@@ -47,6 +47,12 @@ afterAll(() => { sim.world = null; });
 
 /** The terrain or the street lying on it at (x, z), by looking at every triangle. */
 function ground({ t, w }: Made, x: number, z: number): number {
+    // (not the terrain where an underpass is cut out of it)
+    const gone = w.cuts.some(({ a, b, hw }) => {
+        const dx = b[0] - a[0], dz = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(x - a[0] - dx * k, z - a[1] - dz * k) < hw;
+    });
+    if (gone) return under(x, sampleGrid(t.terrain[0], x, z), z) ?? -Infinity;
     const h = sampleGrid(t.terrain[0], x, z), v = w.surface!.attributes.position.array, ix = w.surface!.index!;
     let best = h;
     for (let k = 0; k < ix.length; k += 3) {

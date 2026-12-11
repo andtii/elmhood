@@ -126,6 +126,9 @@ function roundabout(): AreaFix[] {
 /** Lamps: what the pipeline puts along the streets (build.ts streetLamps) by its id, where it would stand in
  *  a road OSM does not have; and the ones seen that it does not put. */
 const ROUNDABOUT_LAMPS = 'Street View, the roundabout on Hallandsvägen, May 2026: one tall lamp on the island of each street, none on the ring';
+const IN_THE_TUNNEL = 'Street View, Köpmantunneln, May 2026: the railings run along the street and its walls, none over the tracks';
+/** Barriers of OSM's that aren't there. */
+export const BARRIERS_LEFT_OUT: Record<string, string> = { w1425786587: IN_THE_TUNNEL, w1425786589: IN_THE_TUNNEL };
 export const LAMPS_LEFT_OUT: Record<string, string> = { 'lamp-w388796662:1-0': ROUNDABOUT_LAMPS, 'lamp-w388796663:0-0': ROUNDABOUT_LAMPS };
 export type LampFix = { id: string; p: XZ; a: number; h: number; seen: string };
 export const LAMP_FIXES: LampFix[] = [

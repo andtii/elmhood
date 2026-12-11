@@ -4,7 +4,7 @@
 // box passage under the track bed (roof = deck for the tracks), portal headwalls. The terrain is
 // cut away along trenches / passages (returned as `cuts` for the terrain shader + collider).
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { UNDERPASS, bridgeOf } from '@elmhood/protocol';
+import { UNDERPASS, bridgeOf, tunnelEdge } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF, type Cut } from './surf.ts';
@@ -38,7 +38,7 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
     const onBorder = (p: XZ) => Math.abs(p[0] - t.bounds.minX) < 0.05 || Math.abs(p[0] - t.bounds.maxX) < 0.05 || Math.abs(p[1] - t.bounds.minZ) < 0.05 || Math.abs(p[1] - t.bounds.maxZ) < 0.05;
 
     for (const r of roads) {
-        if (bridgeOf(r.edge)) continue;              // on a deck drawn whole (deck.ts)
+        if (bridgeOf(r.edge) || tunnelEdge(r.edge)) continue;   // drawn whole (deck.ts, underpass.ts)
         const way = r.edge.split(':')[0], path = UNDERPASS.ways.includes(way) && !r.tunnel;
         const st = path ? along(g, r.pts, r.h) : stations(g, r.pts, r.h);
         if (st.length < 2) continue;
