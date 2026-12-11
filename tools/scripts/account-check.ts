@@ -7,13 +7,14 @@
 //
 // The mailed codes are read from the dev server's output. Passkeys come from Chrome's virtual
 // authenticator, which shows no dialog. --out: pictures of each step.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? '' : process.argv[i + 1] ?? ''; };
-const FILE = resolve(import.meta.dirname, '..', '..', WORKTREE_FILE);
+const ROOT = resolve(import.meta.dirname, '..', '..');
+const FILE = join(ROOT, WORKTREE_FILE), PLAYERS = join(ROOT, 'apps/client/node_modules/.elmhood-players.json');
 const info = (existsSync(FILE) && parseWorktreeInfo(readFileSync(FILE, 'utf8'))) || portsFor(0);
 // not 127.0.0.1: a passkey belongs to a name
 const URL_ = `http://localhost:${process.env.ELMHOOD_CLIENT_PORT ?? info.clientPort}`;
@@ -101,7 +102,19 @@ try {
     await picture(a.page, '3-account');
     const acc = await who(a);
     check(acc.kind === 'account' && acc.pid === guest.pid && acc.name === NAME, `by a mailed code the guest becomes an account, the same player: ${acc.kind} "${acc.name}" ${acc.pid}`);
+    // signed in a while ago: it has to be confirmed, with what the account has, and then goes on
+    const rows = JSON.parse(readFileSync(PLAYERS, 'utf8')) as { sessions: { created?: number }[] };
+    for (const s of rows.sessions) s.created = (s.created ?? 0) - 3600;
+    writeFileSync(PLAYERS, JSON.stringify(rows));
     await a.page.locator('.account-offer').click();
+    await a.page.locator('.account-panel .sign-in').waitFor();
+    check(!(await a.page.locator('.account-panel .sign-in').innerText()).includes('passkey'), 'an account without a passkey isn\'t asked to confirm with one');
+    await picture(a.page, '3b-confirm');
+    await a.page.locator('.account-panel .sign-in .sign-go').click();
+    await a.page.locator('.account-panel .sign-code').fill(await mailedCode(mails++));
+    await a.page.locator('.account-panel .sign-go', { hasText: 'Skapa passkey' }).waitFor();
+    await picture(a.page, '3c-make');
+    await a.page.locator('.account-panel .sign-go', { hasText: 'Skapa passkey' }).click();
     await a.page.locator('.account-method', { hasText: 'Passkey' }).waitFor();
     await picture(a.page, '4-passkey');
     const keys = await a.keys();

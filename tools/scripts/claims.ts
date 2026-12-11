@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { claimBody, claimOwner, lostRace, pushHint, type Lane } from './lanes.ts';
 
 export const CLAIMS_BRANCH = 'claims';
-const CLAIMS_REF = `refs/remotes/origin/${CLAIMS_BRANCH}`;
+export const CLAIMS_REF = `refs/remotes/origin/${CLAIMS_BRANCH}`;
 
 export function die(prefix: string, msg: string): never {
   console.error(`${prefix}: ${msg}`);
