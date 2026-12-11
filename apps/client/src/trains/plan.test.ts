@@ -49,6 +49,33 @@ describe('train plans', () => {
         expect(q(p1).head).toBeCloseTo(q(p2).head, 6);
     });
 
+    it('comes when its GPS says, unless it was reported at quite another time', () => {
+        const pose = { line: null!, head: 0, v: 0, flipped: false } as Pose;
+        const c: TrainCall = { id: 'k', ident: '1', kind: 'krosatag', product: '', operator: '', from: '', to: '', dir: 'S', track: '1', arr: NOW, dep: NOW + 60000, arrGps: NOW + 200000 };
+        const stands = (x: TrainCall, t: number) => { const [pl] = makePlans([x]); const p = poseAt(pl, t, pose); return !!p?.stand; };
+        expect(stands(c, NOW + 30000)).toBe(false);
+        expect(stands(c, NOW + 210000)).toBe(true);                       // late, and it still stops for a minute
+        expect(stands(c, NOW + 259000)).toBe(true);
+        expect(stands({ ...c, arrAct: NOW + 240000 }, NOW + 210000)).toBe(true);  // the report is to the minute
+        expect(stands({ ...c, arrAct: NOW }, NOW + 30000)).toBe(true);    // the GPS was wrong
+    });
+
+    it('a passing train runs at its own speed', () => {
+        const c: TrainCall = { id: 'p', ident: '528', kind: 'sj', product: '', operator: '', from: '', to: '', dir: 'N', track: '', arr: NOW, dep: NOW, arrGps: NOW + 4000, pass: true, speed: 37 };
+        const [pl] = makePlans([c]);
+        const pose = { line: null!, head: 0, v: 0, flipped: false } as Pose;
+        expect(poseAt(pl, NOW, pose)!.v).toBe(37);
+    });
+
+    // the server stops changing an arrival 190 s before it (SETTLE in server/src/trainpos.velt),
+    // and a client hears of it up to 45 s later: no train may be on the tracks by then
+    it('no train is on the modelled tracks long before it comes', () => {
+        for (const kind of ['oresund', 'pagatag', 'krosatag', 'regional', 'sj'] as const) for (const dir of ['N', 'S']) {
+            const c: TrainCall = { id: 'x', ident: '1', kind, product: '', operator: '', from: '', to: '', dir, track: dir === 'N' ? '2' : '1', arr: NOW, dep: NOW + 60000 };
+            expect(NOW - makePlans([c])[0].t0).toBeLessThan(145_000);
+        }
+    });
+
     it('stops about a minute, doors know when, and freight never stops', () => {
         const pose = { line: null!, head: 0, v: 0, flipped: false } as Pose;
         const c: TrainCall = { id: 'k', ident: '1', kind: 'krosatag', product: '', operator: '', from: '', to: '', dir: 'S', track: '1', arr: NOW, dep: NOW + 20000 };

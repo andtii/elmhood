@@ -1,0 +1,199 @@
+// Trains followed by their GPS: where they are along the line, when they get here, and the ones
+// that pass without stopping.
+import { Run, About, OFF, onFix, placeOf, pointOf, timeLeft, unknown, withGps } from "../src/trainpos";
+import { aboutFrom, aboutQuery, buildCalls, positionQuery, TvAnn } from "../src/trains";
+import { TrainCall } from "../src/protocol";
+
+const T = Date.parse("2026-12-10T12:00:00Z");
+const FAST: About = { kind: "sj", product: "SJ Snabbtåg", operator: "SJ", from: "Malmö C", to: "Stockholm C", stops: false };
+
+function call(ident: string): TrainCall {
+  return { id: ident, ident, kind: "oresund", product: "Öresundståg", operator: "", from: "", to: "", dir: "N", track: "2", arr: T, dep: T + 60000 };
+}
+
+export function test_place_along_the_line() {
+  assertEq(pointOf("POINT (14.1369 56.5509)")[0], 14.1369);
+  assertEq(pointOf("nonsense")[1], 0);
+  const south = placeOf(56.4500, 14.0700);                 // by Killeberg
+  assertEq(south < -11000 && south > -13000, true);
+  assertEq(placeOf(56.3800, 13.9930), OFF);                // Osby is too far
+  const dio = placeOf(56.6350, 14.2160);                   // north
+  assertEq(dio > 9000 && dio < 12000, true);
+  assertEq(placeOf(56.4700, 14.3500), OFF);                // the Olofström line
+  assertEq(placeOf(57.0, 14.5), OFF);                      // too far
+  assertEq(Math.abs(placeOf(56.5506, 14.1368)) < 60, true); // at the platform
+}
+
+export function test_time_left() {
+  assertEq(timeLeft(5000, 50, false), 100);
+  // braking from 35 m/s at 0.7 m/s² takes 50 s and 875 m, and creeping in 40 s more
+  assertEq(Math.round(timeLeft(875, 35, true)), 90);
+  assertEq(Math.round(timeLeft(875 + 3500, 35, true)), 190);
+}
+
+export function test_passing_train() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const none: TrainCall[] = [];
+  onFix(runs, "528", T, -15000, 180);
+  assertEq(unknown(runs, none, about).length as i64, 0);    // one fix doesn't say which way
+  onFix(runs, "528", T + 10000, -14500, 180);
+  assertEq(unknown(runs, none, about).length as i64, 1);
+  assertEq(withGps(none, runs, about, T + 12000).length as i64, 0); // we don't know what it is yet
+  about.set("528", FAST);
+  assertEq(unknown(runs, none, about).length as i64, 0);
+  const out = withGps(none, runs, about, T + 12000);
+  assertEq(out.length as i64, 1);
+  const c = out[0];
+  assertEq(c.pass ?? false, true);
+  assertEq(c.dir, "N");
+  assertEq(c.kind, "sj");
+  assertEq(c.speed ?? 0, 50);
+  assertEq(c.arrGps ?? 0, T + 10000 + 290000);             // 14.5 km at 50 m/s
+  // it is gone from the board five minutes after it passed
+  assertEq(withGps(none, runs, about, T + 301000 + 300000).length as i64, 0);
+}
+
+export function test_an_arrival_settles() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  about.set("528", FAST);
+  const none: TrainCall[] = [];
+  onFix(runs, "528", T, -8000, 180);
+  onFix(runs, "528", T + 10000, -7500, 180);
+  const first = withGps(none, runs, about, T + 12000)[0].arrGps ?? 0;
+  assertEq(first, T + 160000);
+  // less than 190 s left: from now on every client has it, so it stays
+  onFix(runs, "528", T + 30000, -6000, 90);
+  withGps(none, runs, about, T + 32000);
+  onFix(runs, "528", T + 50000, -5500, 90);
+  assertEq(withGps(none, runs, about, T + 52000)[0].arrGps ?? 0, T + 160000);
+  assertEq(withGps(none, runs, about, T + 52000)[0].speed ?? 0, 50); // or it would jump along the track
+}
+
+/** SJ's night train on 11 December 2026 at 04:24 - 04:30, as its GPS reported it: it came by at 04:30:35. */
+export function test_a_real_train() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  about.set("1", FAST);
+  const none: TrainCall[] = [];
+  const at = [1796959326, 1796959379, 1796959451, 1796959521, 1796959536, 1796959612, 1796959686, 1796959755, 1796959815, 1796959846];
+  const s = [18304, 15977, 13447, 11022, 10548, 7836, 5218, 2798, 766, -362];
+  for (let i = 0; i < at.length; i++) {
+    onFix(runs, "1", at[i] * 1000, s[i], -1);
+    onFix(runs, "1", (at[i] + 12) * 1000, s[i], -1);       // the same place again, as if it stood still
+    const out = withGps(none, runs, about, (at[i] + 14) * 1000);
+    if (i >= 5) {                                          // the last four minutes
+      const off = (out[0].arrGps ?? 0) / 1000 - 1796959835;
+      assertEq(off < 15 && off > -15, true);
+      const v = out[0].speed ?? 0;
+      assertEq(v >= 34 && v <= 38, true);
+    }
+  }
+}
+
+/**
+ * Krösatåg 17503 on 11 December 2026, 05:53 - 06:01: no GPS of its own, only signals passed. It says
+ * 0 km/h at full speed (54:59), stops at Diö (55:22 - 58:30) and stood here at about 06:03.
+ */
+export function test_a_real_train_without_speed() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const calls = [call("17503")];
+  const at = [1796964831, 1796964899, 1796964908, 1796964922, 1796964937, 1796965140, 1796965144, 1796965159, 1796965209, 1796965216, 1796965269, 1796965273];
+  const s = [13447, 13447, 11022, 10548, 10548, 10548, 7836, 7836, 7836, 5218, 5218, 2799];
+  const kmh = [-1, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, -1];
+  for (let i = 0; i < at.length; i++) {
+    onFix(runs, "17503", at[i] * 1000, s[i], kmh[i]);
+    const eta = (withGps(calls, runs, about, (at[i] + 12) * 1000)[0].arrGps ?? 0) / 1000;
+    if (i < 9) {
+      assertEq(eta, 0);                                    // it once said 05:54:34
+    } else {
+      assertEq(eta > 1796965350 && eta < 1796965440, true); // 06:02:30 - 06:04
+    }
+  }
+}
+
+export function test_left_out() {
+  const about = new Map<string, About>();
+  about.set("528", FAST);
+  const none: TrainCall[] = [];
+  // first seen a kilometre away: it would appear out of nowhere
+  const late = new Map<string, Run>();
+  onFix(late, "528", T, -1500, 180);
+  onFix(late, "528", T + 10000, -1000, 180);
+  assertEq(withGps(none, late, about, T + 12000).length as i64, 0);
+  // going away
+  const away = new Map<string, Run>();
+  onFix(away, "528", T, 5000, 180);
+  onFix(away, "528", T + 10000, 5500, 180);
+  assertEq(unknown(away, none, about).length as i64, 0);
+  assertEq(withGps(none, away, about, T + 12000).length as i64, 0);
+  // waiting at a signal
+  const still = new Map<string, Run>();
+  onFix(still, "528", T, -6000, 60);
+  onFix(still, "528", T + 10000, -5900, 0);
+  assertEq(withGps(none, still, about, T + 12000).length as i64, 0);
+  // one that stops here, but whose announcement we don't have
+  about.set("528", { kind: "sj", product: "", operator: "", from: "", to: "", stops: true });
+  const stops = new Map<string, Run>();
+  onFix(stops, "528", T, -15000, 180);
+  onFix(stops, "528", T + 10000, -14500, 180);
+  assertEq(withGps(none, stops, about, T + 12000).length as i64, 0);
+}
+
+export function test_stopping_train_comes_by_its_gps() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const calls = [call("1070"), call("1072")];
+  onFix(runs, "1070", T + 50000, -8785, 126);
+  onFix(runs, "1070", T + 60000, -8435, 126);
+  // the local trains stop at Killeberg and Diö first: nothing is said until they are past them
+  assertEq(withGps(calls, runs, about, T + 62000)[0].arrGps ?? 0, 0);
+  onFix(runs, "1070", T + 70000, -8085, 126);
+  const out = withGps(calls, runs, about, T + 72000);
+  assertEq(out.length as i64, 2);
+  // 7210 m at 35 m/s, then 50 s of braking and 40 s of creeping in
+  assertEq(out[0].arrGps ?? 0, T + 70000 + 296000);
+  assertEq(out[0].arr ?? 0, T);                            // the board keeps the timetable's time
+  assertEq(out[1].arrGps ?? 0, 0);
+  assertEq(calls[0].arrGps ?? 0, 0);                       // and the announcements are untouched
+}
+
+export function test_speed_from_the_fixes() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  about.set("521", FAST);
+  const none: TrainCall[] = [];
+  onFix(runs, "521", T, 15000, -1);
+  onFix(runs, "521", T + 10000, 14600, -1);
+  const out = withGps(none, runs, about, T + 12000);
+  assertEq(out[0].dir, "S");
+  assertEq(out[0].speed ?? 0, 40);
+  assertEq(out[0].arrGps ?? 0, T + 10000 + 365000);
+}
+
+export function test_about_a_train() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Avgang","LocationSignature":"M","AdvertisedTimeAtLocation":"2026-12-10T12:07:00.000+01:00","AdvertisedTrainIdent":"528",
+     "Operator":"SJ","ProductInformation":[{"Code":"PNA023","Description":"SJ Snabbtåg"}]},
+    {"ActivityType":"Avgang","LocationSignature":"Äh","AdvertisedTimeAtLocation":"2026-12-10T12:07:00.000+01:00","AdvertisedTrainIdent":"1070"}
+  ]`);
+  const a = aboutFrom(anns, "528");
+  assertEq(a.kind, "sj");
+  assertEq(a.product, "SJ Snabbtåg");
+  assertEq(a.stops, false);
+  assertEq(aboutFrom(anns, "1070").stops, true);
+  assertEq(aboutFrom(anns, "9").kind, "regional");
+  assertEq(aboutQuery("k", ["528", "521"]).includes(`value="528,521"`), true);
+  assertEq(positionQuery("k").includes(`radius="20000m"`), true);
+}
+
+/** Trafikverket announces a passing train only once it is through: not a freight train of ours. */
+export function test_passed_trains_are_not_freight() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Avgang","Advertised":false,"AdvertisedTimeAtLocation":"2026-12-10T09:08:00.000+01:00","AdvertisedTrainIdent":"528",
+     "TimeAtLocation":"2026-12-10T09:07:00.000+01:00","ScheduledDepartureDateTime":"2026-12-10T00:00:00.000+01:00"}
+  ]`);
+  assertEq(buildCalls(anns, T).length as i64, 0);
+}
