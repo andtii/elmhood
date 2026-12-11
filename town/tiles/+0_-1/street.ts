@@ -1,14 +1,14 @@
 // What stands along the streets: Norra Esplanaden's trees, bowls and seats, the direction signs at
-// the roundabout (roundabout.ts has the rest of it), the gantry over Hallandsvägen, and the corners round
-// Missionskyrkan and Röde Stugan. See refs.md.
+// the roundabout (roundabout.ts has the rest of it), and the corners round Missionskyrkan and Röde
+// Stugan. See refs.md.
 import { Color } from 'three';
 import {
-    LocalFrame, armchairs, bar, bed, bench, bikeHoops, bollard, bowl, frameBox, litterBin, picnicTable, shrubs, sortingBin, spot, summer, treePit,
+    armchairs, bed, bench, bikeHoops, bollard, bowl, frameBox, litterBin, picnicTable, shrubs, sortingBin, spot, summer, treePit,
     type SignSheet, type Yard,
 } from '@elmhood/town-kit';
 
 type P2 = [number, number];
-const BROWN = new Color('#6b4a35'), STEEL = new Color('#85898c'), BLUE = '#1c56a5', BOARD = new Color(BLUE), POST = new Color('#6f7375');
+const BROWN = new Color('#6b4a35'), BLUE = '#1c56a5', BOARD = new Color(BLUE), POST = new Color('#6f7375');
 const PINK = new Color('#c9537d'), WHITE = new Color('#eeeae4');
 
 /** The zebra crossing on Norra Esplanaden's centre line, and the way the street runs south from it. */
@@ -67,28 +67,6 @@ function roadSign(b: Yard, signs: SignSheet, x: number, z: number, face: number,
 export function hallandsvagen(b: Yard, signs: SignSheet) {
     roadSign(b, signs, 214.4, 155.4, Math.PI * 0.94, 3.4, 1.1, ['120 Tingsryd', '23  124', 'IKEA Älmhult']);
     roadSign(b, signs, 161, 123.6, 0.12, 2.6, 1.3, ['120 Traryd', 'Stena', 'IKEA museum']);
-
-    // the gantry over Hallandsvägen: masts on the verges, a lattice beam, a board over each direction
-    const N: P2 = [99.9, 117.7], S: P2 = [97.5, 134.6], L = Math.hypot(S[0] - N[0], S[1] - N[1]), ang = Math.atan2(S[1] - N[1], S[0] - N[0]);
-    const base = Math.max(b.y(N[0], N[1]), b.y(S[0], S[1]), b.y(98.8, 121.8), b.y(98.4, 128.9));
-    const f = new LocalFrame(N[0], N[1], ang, base), lo = 5.5, hi = 6.6;
-    for (const u of [0, L]) {
-        const [x, , z] = f.P(u, 0, 0), g = b.y(x, z) - base - 0.3;
-        for (const [du, v] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) frameBox(b.m, f, u + du - 0.035, u + du + 0.035, v - 0.035, v + 0.035, g, hi, STEEL);
-        for (let y = g + 0.4; y < hi - 0.8; y += 0.8) for (const v of [-0.16, 0.16]) bar(b.m, f.P(u - 0.16, v, y), f.P(u + 0.16, v, y + 0.8), 0.018, STEEL);
-        frameBox(b.solid, f, u - 0.2, u + 0.2, -0.2, 0.2, g, hi, STEEL);
-    }
-    for (const y of [lo, hi]) for (const v of [-0.16, 0.16]) frameBox(b.m, f, 0, L, v - 0.035, v + 0.035, y - 0.035, y + 0.035, STEEL);
-    for (let i = 0, n = Math.round(L / 1.1); i < n; i++) for (const v of [-0.16, 0.16]) bar(b.m, f.P((i * L) / n, v, i % 2 ? hi : lo), f.P(((i + 1) * L) / n, v, i % 2 ? lo : hi), 0.018, STEEL);
-    // +v is west, as the frame runs south: the boards read by who comes that way
-    const board = (u0: number, u1: number, v: 1 | -1, rows: string[]) => {
-        const h = 0.5 * rows.length + 0.1, y0 = lo - 0.1;
-        frameBox(b.m, f, u0, u1, Math.min(v * 0.2, v * 0.26), Math.max(v * 0.2, v * 0.26), y0, y0 + h, BOARD);
-        const [l, r] = v > 0 ? [u1, u0] : [u0, u1];
-        rows.forEach((text, i) => { const y = y0 + 0.05 + (rows.length - 1 - i) * 0.5; signs.add(f.P(r, v * 0.27, y), f.P(l, v * 0.27, y), 0.5, { text, bg: BLUE, fg: '#ffffff' }); });
-    };
-    board(1.4, 6, -1, ['Froafälle', 'IKEA Älmhult']);
-    board(8.6, 13.4, 1, ['120 Tingsryd', 'Centrum']);
 }
 
 /** Round Missionskyrkan and Röde Stugan. */
