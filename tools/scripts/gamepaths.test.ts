@@ -25,6 +25,11 @@ test('every game server path is routed by the worker, wrangler and the Vite prox
   assert.deepEqual(p.vite, p.server, 'apps/client/vite.config.ts proxy');
 });
 
+test('orders to the game server (the admin page\'s) come only from the Worker itself', () => {
+  assert.match(read('server/src/server.velt'), /ORDERS: string = "\/orders"/);
+  for (const p of ['deploy/cloudflare/wrangler.jsonc', 'apps/client/vite.config.ts', 'deploy/cloudflare/src/worker.ts']) assert.ok(!/['"]\/orders['"]/.test(read(p)), p);
+});
+
 test('a path missing from the deploy is caught', () => {
   const p = gamePaths({
     server: 'if (path === "/ws") {}\nif (path === "/planes") {}',

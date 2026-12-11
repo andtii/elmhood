@@ -23,6 +23,9 @@
 //     /api/join says so (503) and the game runs as before, names taken from `hello`.
 //   - /api/account/* (signing in: a mailed code, a passkey or Google) too, from the same database
 //     (packages/protocol/src/signin.ts). Off until set-up-sign-in.sh has been run.
+//   - /api/admin/* (what moderators and admins see and do, packages/protocol/src/admin.ts; the page
+//     is /admin/ in the client build) too. It asks the Durable Object for the notes, and through it
+//     the game server who is online (signed orders to /orders, which nothing passes on from outside).
 //   - /integritet is the privacy page (packages/protocol/src/privacy.ts), 404 until then.
 //   - / goes through the Worker only to send www.elmhood.com to elmhood.com: one address, or a
 //     player would be two (cookies and passkeys belong to an address).
@@ -33,8 +36,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
-import { sha256Hex } from '../../../packages/protocol/src/jointoken.ts';
+import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, type Order } from '../../../packages/protocol/src/jointoken.ts';
 import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
+import { handleAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
+import { ADMIN_PATH } from '../../../packages/protocol/src/adminTypes.ts';
 import { ACCOUNT_PATH } from '../../../packages/protocol/src/signinTypes.ts';
 import { codeMail, MAIL_FROM } from '../../../packages/protocol/src/codeMail.ts';
 import { privacyPage } from '../../../packages/protocol/src/privacy.ts';
@@ -44,7 +49,7 @@ import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsF
 import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
-import { d1AccountStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
+import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 
 interface Env {
@@ -202,7 +207,7 @@ const google = (env: Env) => (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ?
 function signInConfig(env: Env): SignInConfig {
     const key = env.JOIN_KEY!, mail = env.EMAIL;
     if (!controller(env)) return { key };
-    return { key, google: google(env), sendCode: mail && (async (to, code) => { await mail.send({ to, from: MAIL_FROM, ...codeMail(code) }); }) };
+    return { key, contact: env.CONTROLLER_CONTACT, google: google(env), sendCode: mail && (async (to, code) => { await mail.send({ to, from: MAIL_FROM, ...codeMail(code) }); }) };
 }
 
 function privacy(env: Env): Response {
@@ -216,20 +221,27 @@ async function api(request: Request, env: Env): Promise<Response> {
     if (path === TURN_PATH) return turn(request, env);
     if (path.startsWith(`${PHOTOS_PATH}/`)) return photos(request, env);
     const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
-    if (!account && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
+    const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
+    if (!account && !admin && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
-        if (account) return apiError('Finns inte.', 404);
+        if (account || admin) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
         return new Response(JSON.stringify({ off: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
     try {
         await ensureSchema(env.DB!);
+        if (admin) {
+            const game = env.GAME.getByName('town');
+            const town: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id) };
+            return await handleAdmin(request, d1AdminStore(env.DB!), town);
+        }
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
         if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT) }, ip);
         const cfg: JoinConfig = {
             key: env.JOIN_KEY!,
+            contact: env.CONTROLLER_CONTACT,
             blocklist: parseBlocklist(env.NAME_BLOCKLIST),
             allowNewGuest: limit(env.GUEST_LIMIT),
             allowJoin: limit(env.JOIN_LIMIT),
@@ -269,14 +281,44 @@ export class GameServer extends DurableObject<Env> {
         return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
     }
 
-    private notes(request: Request): Promise<Response> {
+    private noteStore(): NoteStore {
         const storage = this.ctx.storage;
-        const store: NoteStore = {
+        return {
             all: async () => [...(await storage.list<{ note: Note; token: string }>({ prefix: 'note:' })).values()],
             put: (note, token) => storage.put(`note:${note.id}`, { note, token }),
             remove: async (id) => { await storage.delete(`note:${id}`); },
         };
-        return handleNotes(request, store, this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
+    }
+
+    private notes(request: Request): Promise<Response> {
+        return handleNotes(request, this.noteStore(), this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
+    }
+
+    // For the admin page: called by the Worker's own code (api above) once it knows who asks, never
+    // from outside.
+
+    async allNotes(): Promise<Note[]> {
+        return (await this.noteStore().all()).map((x) => x.note);
+    }
+
+    async removeNote(id: string): Promise<Note | null> {
+        const n = (await this.allNotes()).find((x) => x.id === id) ?? null;
+        if (n) await this.noteStore().remove(id);
+        return n;
+    }
+
+    /** What the game server answers, null if it doesn't. While it sleeps nobody is online: it isn't woken. */
+    async order(o: Order): Promise<{ online?: string[] } | null> {
+        const c = this.ctx.container!;
+        if (!c.running) return { online: [] };
+        try {
+            const headers = { [ORDER_HEADER]: await signOrder(o, this.env.JOIN_KEY!, Math.floor(Date.now() / 1000)) };
+            const r = await c.getTcpPort(PORT).fetch(`http://container${ORDERS_PATH}`, { method: 'POST', headers });
+            return r.ok ? await r.json<{ online?: string[] }>() : null;
+        } catch (e) {
+            console.error(`order ${o.act} failed: ${(e as Error).message}`);
+            return null;
+        }
     }
 
     private eventsFeed(): EventsFeed {

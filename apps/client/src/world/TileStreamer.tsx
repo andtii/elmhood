@@ -5,8 +5,8 @@ import { Vector3, type WebGLRenderer } from 'three';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { tiles, useTimedFrame } from '../meter/timing.ts';
-import { TILE_SIZE, tileBounds, tileId, tileOfWorld, parseTileId } from '@elmhood/protocol';
-import { tileLoaders, tileData } from './tileIndex.ts';
+import { TILE_SIZE, tileId, tileOfWorld } from '@elmhood/protocol';
+import { distToTile, tileLoaders, tileData } from './tileIndex.ts';
 import { Tile } from './Tile.tsx';
 import { hud, me, travel } from '../state.ts';
 import { makeTile, takeMade, unmake } from './madeTiles.ts';
@@ -15,13 +15,6 @@ import { fitTrees } from './nature/trees.ts';
 import { redraw, redrawn } from './redraw.ts';
 import { runSlots, slotTime } from './slots.ts';
 import { LOAD_RADIUS, UNLOAD_RADIUS } from '../config.ts';
-
-function distToTile(id: string, x: number, z: number) {
-    const { tx, ty } = parseTileId(id);
-    const b = tileBounds(tx, ty);
-    const dx = Math.max(b.minX - x, 0, x - b.maxX), dz = Math.max(b.minZ - z, 0, z - b.maxZ);
-    return Math.hypot(dx, dz);
-}
 
 export const TileStreamer = component((ctx) => {
     const state = ctx.signal({ ids: [] as string[] });
