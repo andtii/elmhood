@@ -176,8 +176,9 @@ export class World {
     return tr == null ? 0 : tr.g.hash;
   }
 
-  /** Moves the traffic on to `now` (epoch ms) and lists what each client must hear about it. */
-  trafficTick(now: number): CarsOutgoing[] {
+  /** Moves the traffic on to `now` (epoch ms), cars driving at `pace` of their usual speed, and
+   *  lists what each client must hear about it. */
+  trafficTick(now: number, pace: number = 1): CarsOutgoing[] {
     const out: CarsOutgoing[] = [];
     const tr = this.traffic;
     if (tr == null) {
@@ -195,6 +196,7 @@ export class World {
     for (const b of rest) {
       props.push({ x: b.x, z: b.z, r: PROP_RADIUS });
     }
+    tr.pace = pace;
     tr.step(now, spots, props);
     for (const b of tr.batches(spots)) {
       const m = this.members.get(b.client as i64);

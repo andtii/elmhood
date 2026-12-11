@@ -122,7 +122,7 @@ export const Sky = component((ctx) => {
         }
         sway = (sway + dt * (0.8 + e.wind * 0.07)) % 1000;
         windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
-        ground.x = e.snowCover; ground.y = Math.max(e.wetness, e.rain * 0.9);
+        ground.set(e.snowCover, Math.max(e.wetness, e.rain * 0.9), e.ice);
         shelterHere();
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);

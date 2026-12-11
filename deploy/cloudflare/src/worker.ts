@@ -9,8 +9,9 @@
 //     the container's connections to www.almhult.se time out and the Worker's fetch gets through.
 //     The game server answers /events in `pnpm dev` and the tests, and here when EVENTS_ICS_URL
 //     names an iCalendar feed.
-//   - /weather (SMHI's forecast for the radio's DJs) is answered by the Durable Object too, from a
-//     cache it fills at most every 30 minutes while someone asks (packages/protocol/src/weather.ts).
+//   - /weather (SMHI's forecast, and with TRAFIKVERKET_API_KEY what is measured by the road just now)
+//     is answered by the Durable Object too, from a cache it fills at most every 30 minutes (5 for
+//     what is measured) while someone asks (packages/protocol/src/weather.ts).
 //   - /radio/* (the radio's manifest and voice clips) are static assets of the client build, except
 //     /radio/songs/*: the owner's songs, too big for git, from the R2 bucket `elmhood-radio`
 //     (set-up-radio.sh, `pnpm radio upload`), answered by the Worker itself with range requests.
@@ -186,7 +187,7 @@ export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
     private limiter = new PostLimiter();
     private feed: EventsFeed | null = null;
-    private weather = new WeatherCache();
+    private weather = new WeatherCache(undefined, undefined, undefined, this.env.TRAFIKVERKET_API_KEY);
 
     override async fetch(request: Request): Promise<Response> {
         const path = new URL(request.url).pathname;

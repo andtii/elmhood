@@ -12,6 +12,7 @@ import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
 import { planeLoop, currentSky } from "./planes";
+import { roadLoop, roadPace } from "./road";
 import { busLoop, currentLive } from "./buses";
 import { eventLoop, currentEvents, pictureOf } from "./events";
 
@@ -253,7 +254,8 @@ async function tickLoop(world: shared<Mutex<World>>) {
     for (const b of bodies) {
       sends.push(reply(b.socket, { type: "bodies", list: b.list }));
     }
-    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now));
+    const pace = out.length > 0 ? roadPace(now) : 1;
+    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace));
     for (const c of cars) {
       sends.push(reply(c.socket, { type: "cars", t: c.msg.t, c: c.msg.c, gone: c.msg.gone }));
     }
@@ -300,6 +302,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   spawn(tickLoop(world));
   spawn(trainLoop());
   spawn(planeLoop());
+  spawn(roadLoop());
   spawn(busLoop(townDir));
   spawn(eventLoop(events));
   return await serve({ port, host }, async (req) => {

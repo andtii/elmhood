@@ -105,6 +105,25 @@ describe('the weather', () => {
         expect(fogOf(20)).toBe(0);
         expect(weatherFrom(hours(3, () => ({ visibility_in_air: 0.2 })), T(1))!.fog).toBeGreaterThan(0.8);
     });
+    it('is what is measured just now, rather than what was forecast', () => {
+        const r = hours(6, () => ({ air_temperature: 1 })), dry = { at: T(2), airTemperature: -5, falling: 0, frozen: 0, visibility: 20, grip: 0.45 };
+        const w = weatherFrom({ ...r, measured: dry }, T(2.1))!;
+        expect(w).toMatchObject({ airTemperature: -5, rain: 0, snowfall: 0 });
+        expect(w.ice).toBeCloseTo(0.67, 1);
+        expect(weatherFrom({ ...r, measured: { ...dry, falling: 1.5 } }, T(2.1))!.rain).toBeGreaterThan(0.5);
+        expect(weatherFrom({ ...r, measured: { ...dry, falling: 1.5, frozen: 1 } }, T(2.1))!).toMatchObject({ rain: 0, wetness: 0 });
+        // a wet road in the summer isn't icy, and nor is one nobody measured
+        expect(weatherFrom({ ...r, measured: { ...dry, airTemperature: 15 } }, T(2.1))!.ice).toBe(0);
+        expect(weatherFrom({ ...r, measured: { ...dry, grip: -1 } }, T(2.1))!.ice).toBe(0);
+        // forecast rain that doesn't fall
+        const rain = hours(6, () => ({ precipitation_amount_mean: 1.2, precipitation_frozen_part: 0, symbol_code: 19 }));
+        expect(weatherFrom({ ...rain, measured: dry }, T(2.1))!.rain).toBe(0);
+        // half an hour later it counts for less, after 45 minutes for nothing
+        const half = weatherFrom({ ...r, measured: dry }, T(2.5))!.airTemperature;
+        expect(half).toBeGreaterThan(-5);
+        expect(half).toBeLessThan(1);
+        expect(weatherFrom({ ...r, measured: dry }, T(2.8))!).toMatchObject({ airTemperature: 1, ice: 0 });
+    });
     it('knows rain from snow by the row, the symbol or the temperature', () => {
         expect(falls(row(0, { precipitation_amount_mean: 1, precipitation_frozen_part: 50 }).data)).toEqual({ mm: 1, frozen: 0.5 });
         expect(falls(row(0, { symbol_code: 16 }).data)).toEqual({ mm: 0.1, frozen: 1 });

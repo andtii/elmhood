@@ -4,7 +4,7 @@
 // else (sky, sounds, people, shops) just reads its fields.
 //
 // Dev, in any build: ?time=16.5 (Swedish local hour, stands still), ?date=2026-06-21,
-// ?weather=snow|rain|fog|clear|cloudy|winter. `now` stays the real shared clock, so trains and
+// ?weather=snow|rain|fog|clear|cloudy|winter|frost. `now` stays the real shared clock, so trains and
 // everything else that moves goes on as usual.
 import { WEATHER_PATH, fromSwedish, toSwedish, type WeatherReply } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
@@ -41,6 +41,8 @@ export interface Environment {
     snowCover: number;
     /** 0..1 ground wetness (after rain) */
     wetness: number;
+    /** 0..1 frost, and ice on the roads */
+    ice: number;
     /** 0..1 */
     fog: number;
 }
@@ -82,7 +84,7 @@ export const shownNow = () => shownTime(environment.now, overrides);
 
 // ---------- the forecast: one poller for the whole client ----------
 
-const POLL = 15 * 60_000;
+const POLL = 5 * 60_000;
 let reply: WeatherReply | null = null;
 let polling = false;
 
@@ -99,7 +101,7 @@ async function askWeather(): Promise<number | void> {
     } catch { return 60_000; }
 }
 
-/** Start asking for the weather (once): every 15 minutes, and only while the page is visible. */
+/** Start asking for the weather (once): every 5 minutes, and only while the page is visible. */
 export function startWeather() {
     if (polling) return;
     polling = true;
@@ -108,7 +110,7 @@ export function startWeather() {
 
 // ---------- the tick ----------
 
-const KEYS = ['airTemperature', 'wind', 'windDirection', 'cloudCover', 'rain', 'snowfall', 'snowCover', 'wetness', 'fog'] as const;
+const KEYS = ['airTemperature', 'wind', 'windDirection', 'cloudCover', 'rain', 'snowfall', 'snowCover', 'wetness', 'ice', 'fog'] as const;
 /** How fast shown weather follows the forecast (s): nothing in the sky changes in one frame. */
 const EASE = 20;
 const sun: SkyPos = { elevation: 0, azimuth: 0 };
