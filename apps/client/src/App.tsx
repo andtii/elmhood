@@ -141,6 +141,31 @@ const Replaced = component(() => () => (
     </div>
 ));
 
+/** Refused on a reconnect: put out by a moderator, or not signed in any more. */
+const Out = component(() => {
+    document.exitPointerLock?.();
+    return () => (
+        <div class="join over">
+            <div class="card" role="alertdialog" aria-label="Du är inte med i spelet längre">
+                <h1>Älmhult</h1>
+                <p class="muted">{hud.out}</p>
+                <button onClick={() => location.reload()}>Till startsidan</button>
+            </div>
+        </div>
+    );
+});
+
+/** Something a moderator did to this player (a new name). */
+const Notice = component(() => () => (
+    <div class="join over">
+        <div class="card">
+            <h1>Från Elmhood</h1>
+            <p class="muted">{hud.notice}</p>
+            <button onClick={() => { hud.notice = ''; }}>Okej</button>
+        </div>
+    </div>
+));
+
 // The HUD, by zones (the design: one slot per thing, nothing placed by hand): A top left you
 // (hud/Corner.tsx), B top centre one banner (games, halls), C top right the toolbar
 // (hud/Dock.tsx), D under it the one open panel (boards, games, chat, radio, menu, help: hud/panels.ts),
@@ -230,6 +255,8 @@ export const App = component((ctx) => {
                 <Hud />
                 {creator.open && <Creator />}
                 {hud.replaced && <Replaced />}
+                {hud.notice && !hud.out && <Notice />}
+                {hud.out && <Out />}
             </>
         ) : <Join />}
     </div>

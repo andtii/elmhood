@@ -56,7 +56,9 @@ export const SignIn = component<{ confirm?: boolean }>((ctx) => {
                 <button class="sign-link" type="button" onClick={() => { ui.flow = ''; ui.error = ''; }}>Skicka en ny kod</button>
             </form>
         );
-        const hasMail = !confirm() || account.info!.methods.some((m) => m.type === 'email');
+        // whoever can moderate confirms with their passkey, nothing less
+        const only = confirm() && !!account.info!.role;
+        const hasMail = !only && (!confirm() || account.info!.methods.some((m) => m.type === 'email'));
         return (
             <form class="sign-in" onSubmit={send}>
                 {!confirm() && can.email && <input type="email" name="email" autoComplete="email" placeholder="Din e-postadress" aria-label="Din e-postadress" required
@@ -68,7 +70,7 @@ export const SignIn = component<{ confirm?: boolean }>((ctx) => {
                 {ui.error && <p class="sign-error" role="alert">{ui.error}</p>}
                 {can.email && hasMail && <button class="sign-go" type="submit" disabled={ui.busy}>{confirm() ? 'Skicka en kod till min e-post' : 'Skicka en kod'}</button>}
                 {passkeysHere() && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => run(passkeySignIn)}>Logga in med passkey</button>}
-                {can.google && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => { if (old()) void run(() => googleSignIn(ui.age)); }}>Fortsätt med Google</button>}
+                {can.google && !only && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => { if (old()) void run(() => googleSignIn(ui.age)); }}>Fortsätt med Google</button>}
                 {!confirm() && <small>Inget lösenord. Har du inget konto får du ett. <a href={PRIVACY_PATH} target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a></small>}
             </form>
         );

@@ -484,6 +484,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 | The privacy page, `/integritet`; the mail with the code | `packages/protocol/src/privacy.ts`, `codeMail.ts` |
 | Sign-in in real browsers, with Chrome's virtual passkeys | `node tools/scripts/account-check.ts` |
 | Setup on Cloudflare (D1 in the EU, the `JOIN_KEY` secret), the private name blocklist, signing in, Google | `deploy/cloudflare/set-up-accounts.sh`, `set-name-blocklist.sh`, `set-up-sign-in.sh`, `set-google-key.sh` |
+| Moderators, admins, bans | section 35 |
 
 - The server takes names only from tokens the Worker signed with `JOIN_KEY`. Without a key it runs in **dev mode**: the name from `hello`, no pid (`pnpm run server`, the Velt tests), and says so at start. Put `JOIN_KEY=<anything>` in `server/.env` to run `pnpm dev` + `pnpm run server` with real tokens: both read it. The browser check always does, with a fresh key.
 - On elmhood.com accounts are on only with both the D1 binding `DB` and the `JOIN_KEY` secret; with either missing, `/api/join` answers `{ off: true }`, the container gets no key, and players join as before. A new `JOIN_KEY` restarts the game server (everyone reconnects with a new token).
@@ -826,3 +827,25 @@ real thing, and each place they photograph becomes a numbered job.
 - A visit (its photos, note and place) is in the browser's IndexedDB from the first shot; a picture leaves it only when the server has it. Sending goes on by itself when the signal comes back. The page's ids for jobs and photos make a retry harmless.
 - `compare` shows the photo's date and hour, kept within daylight (a phone brightens dusk, the game doesn't), under clouds (`--weather`). A picture picked from the phone has no place: it stands straight out from the side it shows.
 - Dev: `/foto/` under `pnpm dev` (any key is good there), `pnpm photos … --dev`. The camera needs https or localhost, so a phone can only try it on elmhood.com.
+
+## 35. Moderators and admins (core area `admin`)
+
+Design: `docs/design/admin.md`. Built so far: step 1, the admin page with players, bans, names, notes and the log.
+
+| What | Where |
+|---|---|
+| The `/api/admin` API: who may do what (pure but for its store and the town, tested); what the page shares with it | `packages/protocol/src/admin.ts`, `adminTypes.ts` |
+| Roles and bans on the player, what a banned player reads, addresses that make no new guests | `packages/protocol/src/accounts.ts` (`Role`, `isBanned`, `bannedText`, `addressKey`) |
+| Its store: D1, columns added to tables already there (`ADDED`, `makeSchema`); tested on SQLite | `deploy/cloudflare/src/players.ts`, `tools/scripts/players.test.ts` |
+| Orders from the Worker to the game server (who is online, put out, let in), signed with `JOIN_KEY` | `packages/protocol/src/jointoken.ts` (`signOrder`); `server/src/token.velt` (`checkOrder`), `server.velt` (`order`), `world.velt` (`drop`, `free`); `server/tests/orders.test.velt` |
+| The page, elmhood.com/admin/ | `apps/client/admin/index.html`, `apps/client/src/admin/` |
+| Making someone an admin | `deploy/cloudflare/set-admin.sh <email>` |
+| The page in real browsers | `node tools/scripts/admin-check.ts` |
+
+- A player's `role` is `''`, `moderator` or `admin`. **Admins are made only by `set-admin.sh`**; on the page an admin gives and takes `moderator`. Nobody acts on themselves or on an admin, nor a moderator on a moderator. Every rule is the server's: the page only hides buttons.
+- **Staff show their passkey.** `/api/admin` needs a session opened with one (`sessions.via`), at most 12 hours ago, and banning for good and roles one at most 15 minutes ago. A mailed code or Google lets a moderator into the game, not the page: whoever gets into their mailbox can't ban anyone, nor change how that account signs in.
+- Putting someone out is a ban of ten minutes: the game server drops them and the Worker gives no token. Moderators ban for at most 7 days. The reason is shown to the player.
+- A join token lives 5 minutes, so the game server itself holds a banned pid out for as long. **Never route `/orders` from outside** (`gamepaths.test.ts`).
+- Staff never see email addresses or chats. What they do is in `staff_log` for a year.
+- The page is a Vite entry of its own, without the game's modules (as `/foto/`).
+- Dev: with `JOIN_KEY` set, make an account and a passkey in the game, then set your player's `"role": "admin"` in `apps/client/node_modules/.elmhood-players.json`.

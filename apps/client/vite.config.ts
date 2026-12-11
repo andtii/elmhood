@@ -5,7 +5,10 @@ import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
-import { handleAccount, memoryAccountStore } from '../../packages/protocol/src/signin.ts';
+import { handleAccount } from '../../packages/protocol/src/signin.ts';
+import { handleAdmin, memoryAdminStore, type Town } from '../../packages/protocol/src/admin.ts';
+import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
+import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
 import { privacyPage } from '../../packages/protocol/src/privacy.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
@@ -56,8 +59,8 @@ export default defineConfig({
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
     server: { port: ports.client, proxy, fs: { allow: [root] } },
     preview: { port: ports.client, proxy },
-    // two pages: the game, and the builders' photo page (foto/, src/foto/)
-    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
+    // three pages: the game, the builders' photo page (foto/, src/foto/) and the admin page (admin/, src/admin/)
+    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
     // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
@@ -88,14 +91,7 @@ function watchTown(): Plugin {
  * (packages/protocol/src/notes.ts), kept in a git-ignored file so notes survive a restart.
  */
 function devNotes(): Plugin {
-    const file = fileURLToPath(new URL('./node_modules/.elmhood-notes.json', import.meta.url));
-    type Row = { note: Note; token: string };
-    const load = (): Row[] => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return []; } };
-    const store: NoteStore = {
-        all: async () => load(),
-        put: async (note, token) => writeFileSync(file, JSON.stringify([...load().filter((x) => x.note.id !== note.id), { note, token }])),
-        remove: async (id) => writeFileSync(file, JSON.stringify(load().filter((r) => r.note.id !== id))),
-    };
+    const store = devNoteStore();
     const limiter = new PostLimiter();
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         server.middlewares.use('/notes', (req, res) => {
@@ -110,6 +106,17 @@ function devNotes(): Plugin {
         });
     };
     return { name: 'elmhood:dev-notes', configureServer: mw, configurePreviewServer: mw };
+}
+
+function devNoteStore(): NoteStore {
+    const file = fileURLToPath(new URL('./node_modules/.elmhood-notes.json', import.meta.url));
+    type Row = { note: Note; token: string };
+    const load = (): Row[] => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return []; } };
+    return {
+        all: async () => load(),
+        put: async (note, token) => writeFileSync(file, JSON.stringify([...load().filter((x) => x.note.id !== note.id), { note, token }])),
+        remove: async (id) => writeFileSync(file, JSON.stringify(load().filter((r) => r.note.id !== id))),
+    };
 }
 
 /** A secret for dev: the environment, else a `<name>=` line in server/.env (the game server reads the same). */
@@ -130,6 +137,8 @@ function devSecret(name: string): string {
  * /api/account (signing in, packages/protocol/src/signin.ts) too: the mailed codes are printed
  * here instead (`[mail]`), and Google works with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in
  * server/.env. Passkeys need the page at localhost, not 127.0.0.1.
+ * /api/admin (the page at /admin/, packages/protocol/src/admin.ts) too: to be an admin here, set
+ * your player's "role" to "admin" in node_modules/.elmhood-players.json.
  */
 function devAccounts(): Plugin {
     const file = fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url));
@@ -143,7 +152,22 @@ function devAccounts(): Plugin {
             res.setHeader('content-type', 'text/html; charset=utf-8');
             res.end(privacyPage({ name: 'Elmhood (dev)', contact: 'dev@example.com' }, !!google));
         });
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH]) server.middlewares.use(path, (req, res) => {
+        const notes = devNoteStore();
+        const town: Town = {
+            order: async (o) => {
+                try {
+                    const r = await fetch(`http://127.0.0.1:${ports.server}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder(o, key, Math.floor(Date.now() / 1000)) } });
+                    return r.ok ? await r.json() as { online?: string[] } : null;
+                } catch { return null; }
+            },
+            notes: async () => (await notes.all()).map((x) => x.note),
+            removeNote: async (id) => {
+                const n = (await notes.all()).find((x) => x.note.id === id)?.note ?? null;
+                if (n) await notes.remove(id);
+                return n;
+            },
+        };
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
@@ -152,11 +176,11 @@ function devAccounts(): Plugin {
                     res.end(JSON.stringify({ off: true }));
                     return;
                 }
-                const store = memoryAccountStore(load());
+                const store = memoryAdminStore(load());
                 const headers = new Headers();
                 for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
                 const request = new Request(`http://${req.headers.host ?? 'localhost'}${(req as { originalUrl?: string }).originalUrl ?? path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
-                const r = path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
+                const r = path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
                 res.statusCode = r.status;

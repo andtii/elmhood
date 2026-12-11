@@ -3,9 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { d1AccountStore, forgetOld, SCHEMA } from '../../deploy/cloudflare/src/players.ts';
+import { d1AccountStore, d1AdminStore, forgetOld, makeSchema } from '../../deploy/cloudflare/src/players.ts';
 import { memoryAccountStore, type AccountStore, type Credential } from '../../packages/protocol/src/signin.ts';
-import type { PlayerRow } from '../../packages/protocol/src/accounts.ts';
+import { memoryAdminStore, type AdminStore } from '../../packages/protocol/src/admin.ts';
+import type { LogEntry } from '../../packages/protocol/src/adminTypes.ts';
+import { PLAIN, type PlayerRow } from '../../packages/protocol/src/accounts.ts';
 
 const NOW = 1_800_000_000;
 const DAY = 24 * 3600;
@@ -28,14 +30,15 @@ function d1(db: DatabaseSync) {
     };
     return { prepare, batch } as unknown as Parameters<typeof d1AccountStore>[0];
 }
-function sqlite() {
+async function sqlite(before = '') {
     const db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON');
-    for (const s of SCHEMA) db.exec(s);
+    if (before) db.exec(before);
+    await makeSchema(d1(db));
     return db;
 }
 
-const player = (id: string, name: string): PlayerRow => ({ id, pid: `p_${id}`, kind: 'guest', name, nameKey: name.toLowerCase(), look: '', bannedUntil: null });
+const player = (id: string, name: string): PlayerRow => ({ id, pid: `p_${id}`, kind: 'guest', name, nameKey: name.toLowerCase(), look: '', ...PLAIN });
 const cred = (id: string, playerId: string, more: Partial<Credential> = {}): Credential => ({ id, playerId, type: 'email', label: id, publicKey: '', counter: 0, transports: [], created: NOW, lastUsed: NOW, ...more });
 
 async function story(s: AccountStore): Promise<unknown[]> {
@@ -60,7 +63,7 @@ async function story(s: AccountStore): Promise<unknown[]> {
     await s.useCredential('passkey:x', 7, NOW + 5);
     await say(s.credentialsOf('a'));
     await say(s.credential('passkey:x'));
-    await s.addSession('a', 'ha2', NOW + 10);
+    await s.addSession('a', 'ha2', NOW + 10, 'passkey');
     await s.dropSession('ha');
     await say(s.sessionsOf('a'));
     await say(s.session('ha'));
@@ -91,13 +94,13 @@ async function story(s: AccountStore): Promise<unknown[]> {
 
 test('D1 and memory tell the same story', async () => {
     const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (k, v) => (k === 'tries' || k === 'ended' ? undefined : v ?? null))) as unknown;
-    const want = await story(memoryAccountStore()), got = await story(d1AccountStore(d1(sqlite())));
+    const want = await story(memoryAccountStore()), got = await story(d1AccountStore(d1(await sqlite())));
     for (let i = 0; i < want.length; i++) assert.deepEqual(plain(got[i]), plain(want[i]), `step ${i}`);
     assert.equal(got.length, want.length);
 });
 
 test('what the privacy page promises goes away, goes away', async () => {
-    const db = sqlite(), s = d1AccountStore(d1(db));
+    const db = await sqlite(), s = d1AccountStore(d1(db));
     await s.create(player('old', 'Old'), 'h-old', NOW - 91 * DAY);
     await s.create(player('new', 'New'), 'h-new', NOW - 89 * DAY);
     await s.create(player('acc', 'Acc'), 'h-acc', NOW - 400 * DAY);
@@ -113,4 +116,64 @@ test('what the privacy page promises goes away, goes away', async () => {
     assert.equal(await s.session('h-acc'), null);
     assert.ok(await s.player('ban'));
     assert.equal(await s.mailsSince(null, 0), 0);
+});
+
+async function adminStory(s: AccountStore & AdminStore): Promise<unknown[]> {
+    const out: unknown[] = [];
+    const say = async (x: Promise<unknown>) => { out.push(await x); };
+    const log = (act: LogEntry['act'], name: string): LogEntry => ({ at: NOW, byPid: 'p_m', byName: 'Mo', act, pid: 'p_x', name, detail: `${act} it` });
+    let n = 0;
+    for (const [id, name] of [['a', 'anna'], ['b', 'bo'], ['m', 'mo'], ['h', 'hanna']] as const) await s.create(player(id, name), `h${id}`, NOW + n++);
+    await s.makeAccount('m', 'mo', 'mo', cred('email:m', 'm'));
+    await s.addSession('m', 'hm2', NOW, 'passkey');
+    await say(s.session('hm2'));
+    await s.ban('a', NOW + 100, 'p_m', 'Elak', log('ban', 'anna'));
+    await s.ban('b', NOW + 50, 'p_m', 'Stygg', log('ban', 'bo'));
+    await s.giveRole('m', 'moderator', log('role', 'mo'));
+    for (const find of [{ text: 'ANN' }, { text: 'p_b' }, { text: '%' }, { text: 'nobody' }, { pids: ['p_a', 'p_m', 'p_z'] }, { pids: [] }, { staff: true }, { bannedAt: NOW }, { bannedAt: NOW + 50 }] as const) await say(s.find(find as Parameters<AdminStore['find']>[0]));
+    await s.ban('a', null, '', '', log('unban', 'anna'));
+    await say(s.find({ bannedAt: NOW }));
+    // a name an account has: neither the name nor the log entry
+    await s.makeAccount('h', 'hanna', 'hanna', cred('email:h', 'h'));
+    await say(s.renameBy('h', 'Mo', 'mo', 'hanna', log('rename', 'hanna')));
+    await say(s.renameBy('h', 'Namnlös 1', 'namnlosl', 'hanna', log('rename', 'hanna')));
+    await say(s.player('h'));
+    await s.addLog(log('note', 'Bo'));
+    await say(s.logs(3));
+    await say(s.logs(50));
+    await s.bar('x', NOW + 10);
+    await s.bar('x', NOW + 5);
+    await say(s.isBarred('x', NOW + 9));
+    await say(s.isBarred('x', NOW + 10));
+    await say(s.isBarred('y', NOW));
+    return out;
+}
+
+test('D1 and memory tell the same story of the admin page', async () => {
+    const plain = (x: unknown) => JSON.parse(JSON.stringify(x)) as unknown;
+    const db = d1(await sqlite());
+    const want = await adminStory(memoryAdminStore()), got = await adminStory({ ...d1AccountStore(db), ...d1AdminStore(db) });
+    for (let i = 0; i < want.length; i++) assert.deepEqual(plain(got[i]), plain(want[i]), `step ${i}`);
+    assert.equal(got.length, want.length);
+});
+
+test('a database from before the admin page gets its columns, once, and keeps what it has', async () => {
+    const before = `CREATE TABLE players (id TEXT PRIMARY KEY, pid TEXT NOT NULL UNIQUE, kind TEXT NOT NULL CHECK (kind IN ('guest','account')), name TEXT NOT NULL, name_key TEXT NOT NULL, name_changed INTEGER NOT NULL, look TEXT NOT NULL DEFAULT '', voice_ok INTEGER NOT NULL DEFAULT 0, banned_until INTEGER, created INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+        CREATE TABLE sessions (id_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, created INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+        INSERT INTO players (id, pid, kind, name, name_key, name_changed, created, last_seen) VALUES ('a', 'p_a', 'guest', 'Anna', 'anna', 1, 1, 1);
+        INSERT INTO sessions VALUES ('ha', 'a', 1, 1);`;
+    const db = await sqlite(before);
+    await makeSchema(d1(db));
+    const s = await d1AccountStore(d1(db)).session('ha');
+    assert.deepEqual(s, { player: { ...player('a', 'Anna') }, since: 1, via: '' });
+});
+
+test('what staff did is forgotten after a year, and a bar when it is over', async () => {
+    const db = await sqlite(), s = { ...d1AccountStore(d1(db)), ...d1AdminStore(d1(db)) };
+    for (const at of [NOW - 366 * DAY, NOW - 364 * DAY]) await s.addLog({ at, byPid: 'p_m', byName: 'Mo', act: 'note', pid: '', name: 'Bo', detail: '' });
+    await s.bar('over', NOW);
+    await s.bar('not yet', NOW + 1);
+    await forgetOld(d1(db), NOW);
+    assert.equal((await s.logs(9)).length, 1);
+    assert.deepEqual(db.prepare('SELECT what FROM barred').all().map((r) => r.what), ['not yet']);
 });
