@@ -229,7 +229,7 @@ trunk colliders and the animals agree on every client. The client loads every ti
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town |
 | `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |
-| `pnpm photos list\|get\|done` | Photo jobs: photos of the real town to build from (section 34) |
+| `pnpm photos list\|get\|compare\|done` | Photo jobs: photos of the real town to build from (section 34) |
 | `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 | `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
@@ -791,8 +791,9 @@ real thing, and each place they photograph becomes a numbered job.
 1. `pnpm photos get 12` (from any checkout): the photos and `brief.md` in `data/photos/12/`. Read the brief: which building, which tile, what each photo shows, how wide each side really is, what was guessed before.
 2. Look at every photo (the Read tool shows them).
 3. Claim the brief's tile and build in its lane (sections 2 and 5). `data/photos/` is one checkout's own: run `get` again in the new worktree, or read them where they are.
-4. In `refs.md`: "photo job 12" and its date, what is no longer a guess, what still is.
-5. When the pull request is merged: `pnpm photos done 12 --pr <number>`.
+4. Compare, before and after: with `pnpm dev` and `pnpm run server` running in the tile's worktree, `pnpm photos compare 12` puts each photo beside the game from the same spot, in `data/photos/12/compare/`. Look at every pair. A phone's place and compass are off: when the two don't show the same thing, `--photo <k> --pose x,z,bearing[,up]` stands somewhere else (it prints the pose it used).
+5. In `refs.md`: "photo job 12" and its date, what is no longer a guess, what still is.
+6. When the pull request is merged: `pnpm photos done 12 --pr <number>`.
 
 **The photos are private and this repository is public.** Never commit one, put one in a pull request or send one anywhere. Write nothing about people, number plates, names on doors or what is seen through windows.
 
@@ -804,6 +805,7 @@ real thing, and each place they photograph becomes a numbered job.
 | The page, elmhood.com/foto/: map, viewfinder, which side each photo shows, sending | `apps/client/foto/index.html`, `apps/client/src/foto/` |
 | Photos kept on the phone until the server has them (tested) | `apps/client/src/foto/outbox.ts` |
 | `pnpm photos list`, `get`, `done`, `open`; the brief (pure, tested) | `tools/scripts/photos.ts`, `photosBrief.ts` |
+| `pnpm photos compare`: where each photo stands (pure, tested); playing the game there; the camera held still (`__elmhood.look`) | `tools/scripts/photosView.ts`; `photosGame.ts`; `apps/client/src/player/pin.ts` |
 | Setting it up; who may take photos | `deploy/cloudflare/set-up-photos.sh` |
 
 - **Only with a key.** Nothing under `/api/photos` answers without a builder's key. `set-up-photos.sh invite <name>` makes one and prints a link to open once on the phone (`/foto/#k=…`, kept in localStorage); the database keeps its sha256. Agents' key is `PHOTO_KEY` in `server/.env` (the main checkout's does for every worktree).
@@ -811,4 +813,5 @@ real thing, and each place they photograph becomes a numbered job.
 - **A building has four sides**, however many corners: its walls sorted by which way they face. A phone's position is 3..10 m off and its compass 10..20°, so a photo's side is a guess, which a tap corrects.
 - Photos are drawn anew as JPEGs (3000 px at most) before they are sent, so nothing the camera wrote in the file goes with them.
 - A visit (its photos, note and place) is in the browser's IndexedDB from the first shot; a picture leaves it only when the server has it. Sending goes on by itself when the signal comes back. The page's ids for jobs and photos make a retry harmless.
+- `compare` shows the photo's date and hour, kept within daylight (a phone brightens dusk, the game doesn't), under clouds (`--weather`). A picture picked from the phone has no place: it stands straight out from the side it shows.
 - Dev: `/foto/` under `pnpm dev` (any key is good there), `pnpm photos … --dev`. The camera needs https or localhost, so a phone can only try it on elmhood.com.

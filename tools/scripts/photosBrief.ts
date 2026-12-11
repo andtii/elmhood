@@ -109,7 +109,7 @@ export function brief(i: BriefInput): string {
     '2. Build what the photos show, side by side round the house: storeys, windows and doors where they are, colours, roof, signs, what stands against the wall. Ground, fences and what stands in the yard go in the tile\'s `tile.tsx`.',
     '3. A wrong footprint or height is the pipeline\'s: note it on your claim.',
     `4. In \`refs.md\` write "photo job ${job.id}, ${day(job.at)}", what each side now has, and take out the gaps that are closed.`,
-    '5. Look at it in the game from where each photo was taken, beside the photo.',
+    `5. Before and after: \`pnpm photos compare ${job.id}\` (with \`pnpm dev\` and \`pnpm run server\` running in the tile's worktree) puts each photo beside the game from the same spot. Look at every pair.`,
     `6. When the pull request is merged: \`pnpm photos done ${job.id} --pr <number>\`.`, '',
     '**The photos are private, and this repository is public.** Never commit them, put them in a pull request or send them anywhere. In what you write: nothing about people, number plates, names on doors or what is seen through windows.', '');
   return L.join('\n');
