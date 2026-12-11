@@ -24,7 +24,8 @@ export type AreaFix = {
 const SEEN = 'Street View, Älmhult bus terminal (June 2011), and the aerial view: one asphalt apron, kerbed islands';
 const ISLAND_EC: XZ[] = [[48.5, 11.8], [53, 12.1], [49.1, 24.2], [45.1, 23.4]];
 const ISLAND_FD: XZ[] = [[43.7, 31.8], [48.6, 31.3], [45.1, 41.9], [40, 43.3]];
-const SHELTER: XZ[] = [[24.8, 20.2], [17.2, 65.7], [23.9, 66.8], [29.5, 33.8], [31.6, 21.3]];
+// its east side is the kerb of bays G and H (OSM's bus platforms w1428080599 and w1428080598)
+const SHELTER: XZ[] = [[24.8, 20.2], [17.2, 65.7], [23.9, 66.8], [27.8, 54.5], [30.9, 38.1], [32.1, 28.5], [36.4, 12.6], [33.4, 12.2], [30.6, 20.8]];
 
 export const AREA_FIXES: AreaFix[] = [
   {

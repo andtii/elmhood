@@ -31,7 +31,10 @@ export type BusRoute = {
     town: boolean;       // stadsbuss (line 1-9): a shorter bus
 };
 
-/** The part of a GTFS shape inside the town, as world points: [x0, z0, x1, z1, ...] (decimetres). */
+/**
+ * The way a bus takes through the town, as world points: [x0, z0, x1, z1, ...]. It follows the GTFS
+ * shape but runs on the roads, in the lane, bent as a bus turns (tools/scripts/busroads.ts).
+ */
 export type BusShape = { pts: number[] };
 
 /**

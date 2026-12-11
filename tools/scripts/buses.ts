@@ -1,6 +1,8 @@
 // `pnpm buses`: rebuild town/buses.json, the bus timetable every client reads, from Trafiklab's
 // GTFS Regional feed for Länstrafiken Kronoberg ("krono"). Run it after a timetable change
-// (mid-December and mid-August) and commit the result. See packages/protocol/src/buses.ts.
+// (mid-December and mid-August), or after town/roads.gen.json has changed, and commit the result.
+// See packages/protocol/src/buses.ts. The feed's rough shapes are laid on the town's roads
+// (busroads.ts): that takes a minute.
 //
 //   pnpm buses                    download (TRAFIKLAB_GTFS_KEY, else the Mobility Database mirror)
 //   pnpm buses --zip krono.zip    use a GTFS zip you already have
@@ -11,7 +13,9 @@
 // refreshed daily-ish). The data is CC0 (Trafiklab / Samtrafiken).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { asphalt } from './asphalt.ts';
 import { buildTimetable, unzip } from './busgtfs.ts';
+import { onRoads } from './busroads.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const OUT = join(ROOT, 'town', 'buses.json');
@@ -64,10 +68,12 @@ for (const id of readdirSync(join(ROOT, 'town', 'tiles'))) {
     }
 }
 
-const tt = buildTimetable({
+const feed = buildTimetable({
     feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
     stopTimes: need('stop_times.txt'), shapes: need('shapes.txt'), calendar: text('calendar.txt'), calendarDates: text('calendar_dates.txt'),
 }, { origin: grid.origin, area, today, poles });
+console.log(`buses: laying ${feed.shapes.length} shapes on the roads`);
+const tt = onRoads(feed, JSON.parse(readFileSync(join(ROOT, 'town', 'roads.gen.json'), 'utf8')), asphalt(join(ROOT, 'town')));
 
 writeFileSync(OUT, JSON.stringify(tt) + '\n');
 const lines = [...new Set(tt.routes.map((r) => r.short))].sort((a, b) => Number(a) - Number(b));

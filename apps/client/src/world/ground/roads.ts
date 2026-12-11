@@ -11,16 +11,15 @@ import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './surf.ts';
 import { layIron } from './iron.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
-import { STREET, MAJOR_ROADS, BUILT_UP_LAND, GRAVEL_SURFACES, streetEdges } from '@elmhood/protocol';
+import { DRIVE, FILLET, carriageway, type Info } from './carriageway.ts';
+import { STREET, MAJOR_ROADS, GRAVEL_SURFACES } from '@elmhood/protocol';
+
+export { DRIVE, type Road } from './carriageway.ts';
 
 type Grid = GenTile['terrain'][0];
-export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; name?: string; h?: number[] };
 
-export const DRIVE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
-    'living_street', 'service', 'road', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
 // which roads get kerbs and pavements is shared with the pipeline (protocol frontage.ts)
 const MAJOR = MAJOR_ROADS;
-const BUILT_UP = BUILT_UP_LAND;
 const GRAVEL = GRAVEL_SURFACES;
 const PAVERS = new Set(['paving_stones', 'paved', 'concrete', 'sett', 'pebblestone', 'cobblestone', 'concrete:plates']);
 
@@ -31,7 +30,6 @@ const PAVE_TOP = ROAD_LIFT + KERB_H;
 const KERB_W = STREET.kerb; // shared with the pipeline, which keeps furniture and trees off the road
 const PATH_LIFT = 0.03;
 const PAVE_W = STREET.pavement;
-const FILLET = STREET.fillet;
 const MERGE = 5; // field cells per terrain cell
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
@@ -41,64 +39,12 @@ const C = {
     paintWorn: tint('#d8d7cf'),
 };
 
-type Info = { r: Road; i: number; way: string; kerb: boolean; pave: 'both' | 'left' | 'right' | null; cls: number; ang: number; o: XZ };
-
 export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData): Field {
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
-    // pieces with h (bridges, tunnels, ramps) are built by graded.ts
-    const roads = (t.roads as Road[]).filter((r) => !r.tunnel && !r.h && r.pts.length > 1);
-    const builtUpAreas = t.areas.filter((a) => BUILT_UP.has(a.kind));
-    const inBuiltUp = (p: XZ) => builtUpAreas.some((a) => inRing(p, a.ring) && !(a.holes ?? []).some((h) => inRing(p, h)));
-
-    // --- classify drivable pieces
-    const drive: Info[] = [];
-    for (const r of roads) {
-        if (!DRIVE.has(r.kind)) continue;
-        const mid = r.pts[Math.floor(r.pts.length / 2)];
-        const built = inBuiltUp(mid) || inBuiltUp(r.pts[0]);
-        const { kerb, pave } = streetEdges(r, built);
-        const cls = GRAVEL.has(r.surface ?? '') ? 1 : r.surface === 'sett' || r.surface === 'paving_stones' || r.surface === 'pebblestone' ? 2 : 0;
-        const a = r.pts[0], b = r.pts[r.pts.length - 1];
-        drive.push({ r, i: drive.length, way: r.edge.split(':')[0], kerb, pave, cls, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), o: a });
-    }
-    const nDrive = drive.length;
-    // car parks and the bus terminal's apron (pipeline area-fixes.ts): asphalt, kerbed
-    const parking: { ring: XZ[]; holes?: XZ[][] }[] = [...t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'), ...(streets?.aprons ?? [])];
-    const compat = (a: number, b: number) => {
-        if (a >= nDrive || b >= nDrive) return true;
-        const p = drive[a], q = drive[b];
-        return p.way === q.way || (!!p.r.name && p.r.name === q.r.name);
-    };
-
-    // end caps: round where a compatible piece continues, flat at junction stubs and tile edges
-    const ends = new Map<string, number[]>();
-    const ek = (p: XZ) => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
-    for (const d of drive) for (const p of [d.r.pts[0], d.r.pts[d.r.pts.length - 1]]) {
-        const k = ek(p); const l = ends.get(k); if (l) l.push(d.i); else ends.set(k, [d.i]);
-    }
-    const cap = (d: Info, p: XZ) => ((ends.get(ek(p)) ?? []).some((o) => o !== d.i && compat(o, d.i)) ? 'round' : 'flat');
-
-    // --- carriageway field (+ car parks) and pavement field
-    const fc = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET);
-    for (const d of drive) {
-        const w = d.r.width / 2, p = d.r.pts;
-        fc.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
-    }
-    // one clipped at the tile's edge goes on in the next tile: stamped out past the edge, so no
-    // kerb runs across it there
-    const past = (v: number, lo: number, hi: number) => (v <= lo + 0.01 ? lo - 5 : v >= hi - 0.01 ? hi + 5 : v);
-    const onward = (ring: XZ[]): XZ[] => ring.map(([x, z]) => [past(x, t.bounds.minX, t.bounds.maxX), past(z, t.bounds.minZ, t.bounds.maxZ)]);
-    parking.forEach((a, k) => fc.stampPolygon(onward(a.ring), a.holes, nDrive + k));
-    fc.closeGaps(nDrive);
-    // frontage paving from the pipeline (protocol frontage.ts): the strip between a street's
-    // pavement and the house fronts. A living street's strips are part of its shared surface.
-    type Paved = GenTile['areas'][0] & { road?: string; level?: string };
-    const pavedAreas = (t.areas as Paved[]).filter((a) => a.kind === 'paved');
-    const byEdge = new Map(drive.map((d) => [d.r.edge, d.i]));
-    let loose = nDrive + parking.length + 1; // a strip whose street is drawn in the next tile: its own owner
-    for (const a of pavedAreas) if (a.level === 'road') fc.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? loose++);
+    const { roads, drive, nDrive, parking, compat, cap, fc, pavedAreas, byEdge, owner } = carriageway(t, streets?.aprons);
+    let loose = owner;
     const fp = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET * 0.6);
     const cobbled = new Set<number>();   // owners of the pavements that are setts, not slabs
     let anyPave = false;
@@ -407,15 +353,6 @@ export function densify(pts: XZ[], step: number): XZ[] {
     }
     out.push(pts[pts.length - 1]);
     return out;
-}
-
-function inRing(p: XZ, ring: XZ[]) {
-    let inside = false;
-    for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-        const [ax, az] = ring[b], [bx, bz] = ring[a];
-        if ((az > p[1]) !== (bz > p[1]) && p[0] < ax + ((p[1] - az) * (bx - ax)) / (bz - az)) inside = !inside;
-    }
-    return inside;
 }
 
 // ---------------------------------------------------------------- markings
