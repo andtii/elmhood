@@ -38,7 +38,7 @@ import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../pa
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, type Order } from '../../../packages/protocol/src/jointoken.ts';
 import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
-import { handleAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
+import { handleAdmin, photoAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../../packages/protocol/src/adminTypes.ts';
 import { ACCOUNT_PATH } from '../../../packages/protocol/src/signinTypes.ts';
 import { codeMail, MAIL_FROM } from '../../../packages/protocol/src/codeMail.ts';
@@ -188,12 +188,15 @@ function turn(request: Request, env: Env): Promise<Response> {
     });
 }
 
-/** /api/photos/*: needs the database and the bucket, not accounts. */
+/** /api/photos/*: needs the database and the bucket; admins get in with accounts on, the agents'
+ *  key always. */
 async function photos(request: Request, env: Env): Promise<Response> {
     if (!env.DB || !env.PHOTOS) return handlePhotos(request, null);
     try {
         await ensurePhotoSchema(env.DB);
-        return await handlePhotos(request, d1PhotoStore(env.DB, env.PHOTOS));
+        const on = accountsOn(env);
+        if (on) await ensureSchema(env.DB);
+        return await handlePhotos(request, d1PhotoStore(env.DB, env.PHOTOS), Date.now(), on ? photoAdmin(d1AdminStore(env.DB)) : undefined);
     } catch (e) {
         console.error(`photos failed: ${(e as Error).message}`);
         return apiError('Det gick inte just nu. Försök igen.', 503);

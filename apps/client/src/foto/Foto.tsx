@@ -1,31 +1,39 @@
-// The builders' photo page (elmhood.com/foto/, AGENTS.md section 34): choose a building on the map,
+// The photo page (elmhood.com/foto/, AGENTS.md section 34), for admins: choose a building on the map,
 // photograph it from every side, say what is new, send. It becomes a photo job, which an agent
 // builds from (`pnpm photos get <n>`).
 import { component, type Define } from 'sigx';
 import { sidesOf, type JobReply, type PhotoJob } from '@elmhood/protocol';
 import { Icon } from '../hud/icons.tsx';
-import { api, setBuilderKey } from './api.ts';
+import { passkeySignIn } from '../admin/api.ts';
+import { api } from './api.ts';
 import { Camera, FilePick } from './Camera.tsx';
 import { FotoMap } from './FotoMap.tsx';
 import { missingText, Outline, sideLabel } from './Outline.tsx';
 import { followCompass, followPlace } from './phone.ts';
 import { otherStop, ROUNDS, stopName, stopsOf, type RoundKind } from './round.ts';
-import { covered, keepDraft, loadJobs, phoneMoved, photographHere, pump, removeJob, removeShot, sendDraft, setJobState, shapeOf, st, start, startRound, throwAway, ui } from './state.ts';
+import { covered, keepDraft, loadJobs, opened, phoneMoved, photographHere, pump, removeJob, removeShot, sendDraft, setJobState, shapeOf, st, start, startRound, throwAway, ui } from './state.ts';
 
 const day = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
 const photos = (n: number) => (n === 1 ? '1 bild' : `${n} bilder`);
 
-/** No key yet: the invitation link, or the key pasted. */
+/** Not in: an admin signs in with their passkey, as on /admin/. What is kept on the phone waits. */
 const Locked = component((ctx) => {
-    const f = ctx.signal({ text: '' });
-    const go = () => { if (setBuilderKey(f.text)) { ui.key = true; ui.msg = ''; void pump(); } else ui.msg = 'Det där är ingen nyckel.'; };
+    const f = ctx.signal({ busy: false });
+    const go = async () => {
+        f.busy = true;
+        const error = await passkeySignIn();
+        f.busy = false;
+        if (error) ui.msg = error; else opened();
+    };
     return () => (
         <div class="foto-locked">
             <h1>Fotojobb</h1>
-            <p>Här fotar de som bygger Elmhood det riktiga Älmhult. Öppna din inbjudningslänk på den här telefonen, eller klistra in den här.</p>
-            <input placeholder="Länk eller nyckel" value={f.text} onInput={(e: Event) => { f.text = (e.target as HTMLInputElement).value; }} />
-            <button class="foto-btn yellow" onClick={go}>Öppna</button>
+            {ui.gate === 'no'
+                ? <p>Här fotar admins det riktiga Älmhult. Det konto som är inloggat här är inte admin.</p>
+                : <p>Här fotar admins det riktiga Älmhult. Logga in med din passkey.</p>}
+            <button class="foto-btn yellow" disabled={f.busy} onClick={() => void go()}>{ui.gate === 'no' ? 'Logga in med en annan passkey' : 'Logga in med passkey'}</button>
             {ui.msg && <p class="foto-warn">{ui.msg}</p>}
+            <p>Ingen passkey på den här telefonen? Skapa en under Konto i spelets meny.</p>
             <a href={import.meta.env.BASE_URL}>Till spelet</a>
         </div>
     );
@@ -205,7 +213,7 @@ export const Foto = component(() => {
     followPlace(phoneMoved, (why) => { if (!st.chosen) ui.msg = why; });
     return () => {
         void ui.tick;
-        if (!ui.key) return <Locked />;
+        if (ui.gate) return <Locked />;
         const left = st.jobs.filter((j) => j.state === 'open').length;
         return (
             <div class="foto">

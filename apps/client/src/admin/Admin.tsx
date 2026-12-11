@@ -204,7 +204,7 @@ export const Admin = component((ctx) => {
         const count: Partial<Record<Tab, number>> = { online: v.online?.length, banned: v.banned.length, notes: v.notes.length };
         return (
             <main class="ad-page">
-                <header class="ad-head"><h1>Ordning i stan</h1><span>{v.me.name}, {ROLES[v.me.role]}</span><a href="/">Till Älmhult</a></header>
+                <header class="ad-head"><h1>Ordning i stan</h1><span>{v.me.name}, {ROLES[v.me.role]}</span><a href="/">Till Älmhult</a>{v.me.role === 'admin' && <a class="ad-foto" href="/foto/">Fotojobb</a>}</header>
                 <nav class="ad-tabs" aria-label="Delar">
                     {TABS.filter(([t]) => v.me.role === 'admin' || (t !== 'staff' && t !== 'log')).map(([t, label]) => (
                         <button class={ui.tab === t ? 'on' : ''} aria-current={ui.tab === t ? 'page' : undefined} onClick={() => { shut(); ui.tab = t; ui.note = ''; ui.error = ''; }}>{label}{count[t] ? <i>{count[t]}</i> : null}</button>

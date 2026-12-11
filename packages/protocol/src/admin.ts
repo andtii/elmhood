@@ -169,6 +169,26 @@ async function takeDown(c: Ctx): Promise<Response> {
 const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search };
 const POST: Record<string, (c: Ctx) => Promise<Response>> = { '/ban': ban, '/unban': unban, '/rename': rename, '/role': role, '/note': takeDown };
 
+/** Who of the staff a request comes from, by its session cookie, or the refusal: the same rule for
+ *  /api/admin and /api/photos. `sec`: now, unix s. */
+export async function staffOf(req: Request, store: Pick<AccountStore, 'session'>, sec: number): Promise<{ me: PlayerRow; since: number } | Response> {
+    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
+    const s = secret ? await store.session(await sha256Hex(secret)) : null;
+    // only a session that a passkey opened: whoever gets into someone's mailbox is no moderator
+    if (s?.via !== 'passkey' || sec - s.since >= STAFF_SECONDS) return refuse(401, 'Logga in med din passkey.', 'sign-in');
+    const me = s.player;
+    if (me.kind !== 'account' || !me.role || (me.bannedUntil ?? 0) > sec) return refuse(403, `${me.name} är varken moderator eller admin.`);
+    return { me, since: s.since };
+}
+
+/** Who may see and send photo jobs' photos (photos.ts): admins, signed in as for /api/admin; their
+ *  name, or the refusal. `now` in ms. */
+export const photoAdmin = (store: Pick<AccountStore, 'session'>) => async (req: Request, now: number): Promise<string | Response> => {
+    const s = await staffOf(req, store, Math.floor(now / 1000));
+    if (s instanceof Response) return s;
+    return s.me.role === 'admin' ? s.me.name : refuse(403, 'Fotojobben är bara för admins.');
+};
+
 /** Everything under /api/admin. `now` in ms. */
 export async function handleAdmin(req: Request, store: AdminStore, town: Town, now = Date.now()): Promise<Response> {
     const url = new URL(req.url);
@@ -180,12 +200,9 @@ export async function handleAdmin(req: Request, store: AdminStore, town: Town, n
     if (!isGet && (!(req.headers.get('content-type') ?? '').startsWith('application/json') || !sameOrigin(req))) return refuse(403, 'Fel ursprung.');
 
     const sec = Math.floor(now / 1000);
-    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
-    const s = secret ? await store.session(await sha256Hex(secret)) : null;
-    // only a session that a passkey opened: whoever gets into someone's mailbox is no moderator
-    if (s?.via !== 'passkey' || sec - s.since >= STAFF_SECONDS) return refuse(401, 'Logga in med din passkey.', 'sign-in');
-    const me = s.player;
-    if (me.kind !== 'account' || !me.role || (me.bannedUntil ?? 0) > sec) return refuse(403, `${me.name} är varken moderator eller admin.`);
+    const s = await staffOf(req, store, sec);
+    if (s instanceof Response) return s;
+    const { me } = s;
 
     let body: Record<string, unknown> = {};
     if (!isGet) {

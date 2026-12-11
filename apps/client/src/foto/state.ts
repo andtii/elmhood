@@ -2,7 +2,7 @@
 // to the server, and the jobs there are. Plain data; `ui.tick` goes up when it changes.
 import { signal } from 'sigx';
 import { PHOTO, sideSeen, type JobState, type PhotoJob, type PhotoMeta, type Pt } from '@elmhood/protocol';
-import { api, ApiError, builderKey } from './api.ts';
+import { api, ApiError } from './api.ts';
 import { fotoMap } from './FotoMap.tsx';
 import { kept, newId, sendVisit, type Visit } from './outbox.ts';
 import { poseNow, SEEKING } from './phone.ts';
@@ -15,9 +15,18 @@ export const ui = signal({
     tick: 0,
     /** one line for the person holding the phone */
     msg: '',
-    /** this device has a key, as far as it knows */
-    key: builderKey() !== '',
+    /** '': in, as far as it knows; 'sign-in': an admin has to sign in with their passkey; 'no': the
+     *  account signed in here is no admin */
+    gate: '' as '' | 'sign-in' | 'no',
 });
+
+/** A refusal that says who may not: the page asks to sign in instead. */
+function shut(e: unknown): boolean {
+    if (!(e instanceof ApiError) || (e.status !== 401 && e.status !== 403)) return false;
+    ui.gate = e.code === 'sign-in' ? 'sign-in' : 'no';
+    ui.msg = e.message;
+    return true;
+}
 
 export type Target = { building: string | null; x: number; z: number; label: string };
 
@@ -207,8 +216,7 @@ export async function pump(): Promise<void> {
         await loadJobs();
     } catch (e) {
         st.sending = '';
-        if (e instanceof ApiError && e.status === 401) { ui.msg = e.message; ui.key = false; }
-        else {
+        if (!shut(e)) {
             ui.msg = e instanceof ApiError && e.status === 0 ? 'Inget nät: bilderna skickas när det kommer tillbaka.' : `Väntar med att skicka: ${why(e)}`;
             again = window.setTimeout(() => void pump(), 20_000);
         }
@@ -225,8 +233,7 @@ export async function loadJobs(): Promise<void> {
         fotoMap.draw();
         changed();
     } catch (e) {
-        if (e instanceof ApiError && e.status === 401) { ui.msg = e.message; ui.key = false; }
-        else if (ui.screen === 'jobs') ui.msg = why(e);
+        if (!shut(e) && ui.screen === 'jobs') ui.msg = why(e);
     }
 }
 
@@ -283,5 +290,12 @@ export async function start() {
     changed();
     window.addEventListener('online', () => void pump());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void pump(); });
-    if (ui.key) void pump();
+    void pump();
+}
+
+/** Signed in now: in again, and what waited is sent. */
+export function opened() {
+    ui.gate = '';
+    ui.msg = '';
+    void pump();
 }

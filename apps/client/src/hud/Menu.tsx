@@ -14,7 +14,7 @@ import { chat, openChat } from '../chat/store.ts';
 import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambience/store.ts';
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
 import { account, canSignIn, isAccount, loadAccount } from '../account/store.ts';
-import { fotoUrl, isBuilder } from '../foto/key.ts';
+import { fotoUrl } from '../foto/key.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { closePanel, isOpen, openPanel } from './panels.ts';
 import { setCalm, toggleDebug, togglePerf, togglePhoto, view } from './view.ts';
@@ -90,7 +90,7 @@ export const Menu = component(() => {
                     {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Skapa konto eller logga in'}</span></button>}
                     {account.info?.role && <a class="menu-row" href="/admin/" target="_blank"><Icon name="figure" /><span>Ordning i stan: spelare och lappar</span></a>}
                     <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>
-                    {isBuilder() && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}
+                    {account.info?.role === 'admin' && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}
                     <Toggle icon="calm" label="Lugnt läge: göm knapparna när du går" on={view.calmOn} onChange={() => setCalm(!view.calmOn)} />
                     <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
                     <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />

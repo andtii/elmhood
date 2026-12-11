@@ -1,5 +1,6 @@
 // The admin page (/admin/, docs/design/admin.md) in real browsers: who gets in, then a player is put
-// out of the game, let in again and given another name, and a note comes down.
+// out of the game, let in again and given another name, and a note comes down; an admin, and only
+// an admin, opens the photo page (/foto/) with no key.
 //
 //   JOIN_KEY=dev pnpm server                          (in one terminal)
 //   JOIN_KEY=dev pnpm dev 2>&1 | tee /tmp/dev.log     (in another)
@@ -61,6 +62,13 @@ async function walkIn({ page }: Device, name: string) {
     // software WebGL draws the town slowly: don't
     await page.evaluate(() => (window as unknown as { __elmhood: { draw?(on: boolean): void } }).__elmhood.draw?.(false));
 }
+/** The dev server's players (apps/client/vite.config.ts), read again while it is half written. */
+async function players() {
+    for (let i = 0; ; i++) {
+        try { return JSON.parse(readFileSync(PLAYERS, 'utf8')); } catch (e) { if (i > 20) throw e; }
+        await new Promise((ok) => setTimeout(ok, 50));
+    }
+}
 const inGame = (page: Page) => page.waitForFunction(() => (window as unknown as { __elmhood?: { state(): { id: number } } }).__elmhood?.state().id! >= 0, undefined, { timeout: 60000 });
 const nameOf = (page: Page) => page.evaluate(async () => ((await (await fetch('/api/account')).json()) as { name: string }).name);
 
@@ -91,12 +99,12 @@ try {
     await picture(page, '1-no-passkey');
     check(await page.getByText('Visades en QR-kod?').isVisible(), 'without a passkey, signing in says what that was');
     // signed in a while ago: a mailed code first
-    const edit = (fn: (rows: { players: { name: string; role?: string }[]; sessions: { created?: number }[] }) => void) => {
-        const rows = JSON.parse(readFileSync(PLAYERS, 'utf8'));
+    const edit = async (fn: (rows: { players: { name: string; role?: string }[]; sessions: { created?: number }[] }) => void) => {
+        const rows = await players();
         fn(rows);
         writeFileSync(PLAYERS, JSON.stringify(rows));
     };
-    edit((r) => { for (const s of r.sessions) s.created = (s.created ?? 0) - 3600; });
+    await edit((r) => { for (const s of r.sessions) s.created = (s.created ?? 0) - 3600; });
     await button('Skapa en').click();
     await button('Skapa passkey').click();
     await button('Skicka en kod').click();
@@ -110,7 +118,7 @@ try {
     await page.getByText('varken moderator eller admin').waitFor();
     check(!(await page.locator('.ad-tabs').isVisible()), 'a player with a passkey is kept out too');
 
-    edit((r) => { r.players.find((p) => p.name === NAME)!.role = 'admin'; });
+    await edit((r) => { r.players.find((p) => p.name === NAME)!.role = 'admin'; });
     await page.reload();
     await page.locator('.ad-tabs').waitFor();
 
@@ -165,13 +173,41 @@ try {
     await picture(page, '8-phone');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a phone shows it without scrolling sideways');
 
-    // a moderator has no log and no staff
-    const again = JSON.parse(readFileSync(PLAYERS, 'utf8')) as typeof rows;
+    // photo jobs: an admin's way in, from this page and from the game's menu, with no key
+    await page.locator('.ad-head a', { hasText: 'Fotojobb' }).click();
+    await page.locator('.foto-top').waitFor({ timeout: 30000 });
+    const jobs = await page.evaluate(async () => (await fetch('/api/photos/jobs')).status);
+    await page.waitForTimeout(2000);
+    await picture(page, '9-foto');
+    check(jobs === 200 && !(await page.locator('.foto-locked').isVisible()), `an admin opens the photo page from the admin page, no key asked (its API: ${jobs})`);
+    // twelve hours on: the photo page asks for the passkey itself
+    await edit((r) => { for (const x of r.sessions) x.created = (x.created ?? 0) - 13 * 3600; });
+    await page.reload();
+    await page.locator('.foto-locked button', { hasText: 'Logga in med passkey' }).click({ timeout: 30000 });
+    await page.locator('.foto-locked').waitFor({ state: 'detached', timeout: 30000 });
+    await picture(page, '9b-foto-signed-in');
+    check(true, 'after twelve hours the photo page asks for the passkey, and is open again with it');
+    await page.goto(`${URL_}/?probe=1&deer=calm&traffic=off`, { waitUntil: 'domcontentloaded' });
+    await inGame(page);
+    await page.locator('.dock-menu').click();
+    const foto = page.locator('.hud-menu .menu-row', { hasText: 'Fotografera här' });
+    check(await foto.waitFor({ timeout: 15000 }).then(() => true, () => false), "the game's menu has Fotografera här for an admin");
+    await page.goto(`${URL_}/admin/`);
+    // (its requests write the players back: done before the change below)
+    await page.locator('.ad-tabs').waitFor();
+    await page.waitForLoadState('networkidle');
+
+    // a moderator has no log and no staff, and no photos
+    const again = await players() as typeof rows;
     again.players.find((p) => p.name === NAME)!.role = 'moderator';
     writeFileSync(PLAYERS, JSON.stringify(again));
     await page.reload();
     await page.locator('.ad-tabs').waitFor();
     check(!(await page.locator('.ad-tabs').innerText()).includes('Logg'), 'a moderator has neither staff nor log');
+    check(!(await page.locator('.ad-head a', { hasText: 'Fotojobb' }).isVisible()), 'nor the way to the photo page');
+    await page.goto(`${URL_}/foto/`);
+    await page.locator('.foto-locked').waitFor({ timeout: 30000 });
+    check((await page.locator('.foto-locked').innerText()).includes('inte admin'), 'and is kept out of it');
     for (const [n, d] of [['staff', eva], ['player', bosse]] as const) check(d.errors.length === 0, `no errors on the ${n} device${d.errors.length ? `: ${d.errors.join('; ')}` : ''}`);
 } catch (e) {
     check(false, (e as Error).message);

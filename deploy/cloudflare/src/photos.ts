@@ -1,13 +1,14 @@
 // Photo jobs on elmhood.com: the PhotoStore behind /api/photos (packages/protocol/src/photos.ts).
 // Jobs and photos' facts in D1 (the database `elmhood`, binding DB), the JPEGs in the private R2
 // bucket `elmhood-photos` (binding PHOTOS, EU). Nothing serves that bucket but this API, and that
-// only to a builder's key (set-up-photos.sh).
+// only to an admin or the agents' key (set-up-photos.sh).
 import type { Photo, PhotoJob, PhotoStore } from '../../../packages/protocol/src/photos.ts';
 
-/** The tables, created when missing. set-up-photos.sh makes `photo_builders` too (the same way):
- *  it holds a key's sha256, never the key. */
+/** The tables, created when missing. set-up-photos.sh makes `photo_agent_keys` too (the same way):
+ *  it holds a key's sha256, never the key. (`photo_builders`, the people's keys before admins'
+ *  accounts were the way in, is no longer read.) */
 const SCHEMA = [
-    `CREATE TABLE IF NOT EXISTS photo_builders (key_hash TEXT PRIMARY KEY, name TEXT NOT NULL, created INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS photo_agent_keys (key_hash TEXT PRIMARY KEY, name TEXT NOT NULL, created INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS photo_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, data TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, job INTEGER NOT NULL, data TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS photos_job ON photos(job)`,
@@ -33,8 +34,8 @@ const dataOf = (j: Omit<PhotoJob, 'id' | 'photos'> & { id?: number; photos?: num
 
 export function d1PhotoStore(db: D1Database, bucket: R2Bucket): PhotoStore {
     const store: PhotoStore = {
-        async builder(hash) {
-            const r = await db.prepare(`SELECT name FROM photo_builders WHERE key_hash = ?`).bind(hash).first<{ name: string }>();
+        async agent(hash) {
+            const r = await db.prepare(`SELECT name FROM photo_agent_keys WHERE key_hash = ?`).bind(hash).first<{ name: string }>();
             return r?.name ?? null;
         },
         async jobs() {

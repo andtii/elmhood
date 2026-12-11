@@ -6,7 +6,7 @@ import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
-import { handleAdmin, memoryAdminStore, type Town } from '../../packages/protocol/src/admin.ts';
+import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
@@ -398,6 +398,11 @@ function devTurn(): Plugin {
  */
 function devPhotos(): Plugin {
     const dir = fileURLToPath(new URL('./node_modules/.elmhood-photos/', import.meta.url));
+    const players = fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url));
+    // with accounts on (JOIN_KEY), an admin of the dev accounts (devAccounts); without, anybody
+    const admin = devSecret('JOIN_KEY')
+        ? (req: Request, now: number) => { let rows; try { rows = JSON.parse(readFileSync(players, 'utf8')); } catch { /* none yet */ } return photoAdmin(memoryAdminStore(rows))(req, now); }
+        : async () => 'dev';
     const list = join(dir, 'jobs.json'), file = (id: string) => join(dir, `${id}.jpg`);
     const load = () => { try { return JSON.parse(readFileSync(list, 'utf8')); } catch { return undefined; } };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
@@ -417,7 +422,7 @@ function devPhotos(): Plugin {
                 for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
                 const bare = req.method === 'GET' || req.method === 'HEAD';
                 // connect strips the path it is mounted at
-                const r = await handlePhotos(new Request(`http://dev${PHOTOS_PATH}${req.url ?? ''}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }), store);
+                const r = await handlePhotos(new Request(`http://dev${PHOTOS_PATH}${req.url ?? ''}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }), store, Date.now(), admin);
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => res.setHeader(k, v));
                 res.end(Buffer.from(await r.arrayBuffer()));

@@ -1,11 +1,5 @@
-// The builder's key on this device (photo jobs, AGENTS.md section 34). Its own file, so the game's
-// menu can ask whether there is one without loading the photo page.
-import { load } from '../storage.ts';
-
-export const PHOTO_KEY = 'elmhood:photo-key';
-
-/** Whether whoever plays here may take photos. */
-export const isBuilder = () => load(PHOTO_KEY) !== null;
+// The way from the game to the photo page (photo jobs, AGENTS.md section 34). Its own file, so the
+// game's menu needn't load the photo page.
 
 /** The photo page, at a place in the game. */
 export const fotoUrl = (x: number, z: number) => `${import.meta.env.BASE_URL}foto/?x=${x.toFixed(1)}&z=${z.toFixed(1)}`;
