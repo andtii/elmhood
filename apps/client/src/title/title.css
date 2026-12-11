@@ -43,6 +43,12 @@
 .f-cloud { fill: var(--c-cloud); }
 .f-snow { fill: var(--c-snow); } .f-snow.rounded { stroke: var(--c-snow); stroke-width: 3; }
 .f-win { fill: var(--c-win); transition: fill 2s; }
+.f-sign { fill: var(--c-sign); }
+.f-orange { fill: var(--c-orange); }
+.s-white { fill: none; stroke: var(--c-white); stroke-width: 2; stroke-linecap: round; }
+.ti-shade { fill: #2E3A5C; opacity: 0.12; }
+.ti-beacon { fill: #FF4A3A; opacity: var(--glow); animation: ti-blink 1.6s steps(1) infinite; }
+@keyframes ti-blink { 50% { fill: #7A1F18; } }
 .s-ink { fill: none; stroke: var(--c-ink); stroke-width: 2; stroke-linecap: round; }
 .s-ink.thick { stroke-width: 4; }
 .s-trunk { fill: none; stroke: var(--c-trunk); stroke-width: 2.5; stroke-linecap: round; }
@@ -205,12 +211,41 @@
 .tk-go kbd { padding: 2px 8px; border-radius: 6px; background: #fff3; font: 600 12px Nunito, system-ui, sans-serif; letter-spacing: 0.06em; }
 .tk-go:not(:disabled) span { animation: ti-nudge 2.4s ease-in-out infinite; }
 @keyframes ti-nudge { 0%, 80%, 100% { transform: scale(1); } 88% { transform: scale(1.08); } }
-.title .tk-go:focus-visible, .tk-dice:focus-visible, .ti-card > .sign-link:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 3px; }
+.title .tk-go:focus-visible, .tk-dice:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 3px; }
 .tk-note { margin: 0; font-size: 14px; }
 .title .error { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--falurott); color: #fff; font-size: 14px; font-weight: 600; }
-.ti-card > .sign-link { padding: 8px 14px; border: 0; border-radius: 999px; background: #1C2440B3; color: #fff; font: 600 14px Nunito, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
-.ti-signin { width: 100%; padding: 16px 18px; border-radius: 18px; background: var(--bjorkvit); box-shadow: 0 16px 40px #1C244055; }
-.title .ti-signin .sign-in { border: 0; padding: 0; }
+.tk-form { display: grid; gap: 14px; }
+.tk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: #2E3A5C14; }
+.title .tk-tab {
+  min-height: 44px; padding: 0 10px; border: 0; border-radius: 11px; background: none; color: #4B5670; text-decoration: none;
+  font: 600 16px Fredoka, system-ui, sans-serif; cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.title .tk-tab.on { background: #fff; color: var(--skymning); box-shadow: 0 2px 0 #2E3A5C1F; }
+.title .tk-tab:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 2px; }
+.tk-guest { margin: -4px 0 0; font-size: 13px; text-align: center; color: #5B6478; }
+/* signing in, and a signed-in player's card: the season ticket, in sign blue */
+.ti-ticket.pass .tk-head { background: #1F5FA8; }
+.tk-perks { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 15px; }
+.tk-perks li { display: flex; gap: 10px; align-items: baseline; }
+.tk-perks li::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--smorgul); transform: rotate(45deg) translateY(-1px); }
+.tk-signin { display: grid; gap: 14px; }
+.title .tk-signin .sign-in { border: 0; padding: 0; gap: 10px; }
+.title .tk-signin .sign-in input:not([type=checkbox]) { height: 52px; border: 3px solid #2E3A5C22; border-radius: 16px; font: 600 18px Fredoka, system-ui, sans-serif; }
+.title .tk-signin .sign-in input:not([type=checkbox]):focus { outline: none; border-color: var(--smorgul); }
+.title .tk-signin .sign-in .sign-code { height: 60px; font-size: 30px; }
+.title .tk-signin .sign-in button { min-height: 52px; border-radius: 16px; font: 600 18px Fredoka, system-ui, sans-serif; }
+.title .tk-signin .sign-go { background: #1F5FA8; box-shadow: 0 5px 0 #143F70; }
+.title .tk-signin .sign-other { background: #fff; color: var(--skymning); box-shadow: inset 0 0 0 3px #2E3A5C22; }
+.title .tk-signin .sign-link { justify-self: center; min-height: 0; background: none; color: var(--skymning); font: 600 14px Nunito, system-ui, sans-serif; text-decoration: underline; }
+.title .tk-signin small { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; color: #5B6478; }
+.tk-holder { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #fff; }
+.tk-holder b { display: block; font: 600 26px/1.1 Fredoka, system-ui, sans-serif; overflow-wrap: anywhere; }
+.tk-stamp {
+  flex: none; padding: 4px 10px; border: 3px solid #2F8A4A; border-radius: 8px; color: #2F8A4A; transform: rotate(-8deg);
+  font: 600 15px Fredoka, system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85;
+}
+.ti-out { padding: 8px 14px; border: 0; border-radius: 999px; background: #1C2440B3; color: #fff; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; }
+.ti-out:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 3px; }
 
 .ti-tip {
   grid-column: 2; grid-row: 4; align-self: end; margin: 0; padding: 8px 14px; border-radius: 12px;
@@ -243,7 +278,7 @@
   .tk-head { margin: 0 -16px; padding: 10px 16px; }
   .tk-perf { margin: 0 -16px; }
   .tk-route b { font-size: 19px; }
-  .tk-meta { display: none; }
+  .tk-meta, .tk-perks { display: none; }
   .tk-go { height: 58px; font-size: 25px; }
   .ti-figure { --fh: min(28vh, 240px); left: 50%; bottom: calc(var(--ground) + var(--u) * 32 - var(--fh) * 0.122); }
   .ti-tag { font-size: 15px; }

@@ -1,11 +1,11 @@
-// The title screen's Älmhult, painted in the Kuller style: forest hills, Möckeln, the church, the
-// station and wooden houses in falurött and smörgul, a train on the embankment, a bus on the
-// street, a deer and a rabbit on the lawn, jackdaws and a plane overhead. One SVG; it moves with
+// The title screen's Älmhult, painted in the Kuller style: forest hills, Möckeln, the water tower
+// with its "Dansande träd", the station and wooden houses in falurött and smörgul, a train on the
+// embankment, a bus on the street, a deer and a rabbit on the lawn, jackdaws and a plane overhead. One SVG; it moves with
 // CSS alone (title.css). Its colours are custom properties (`--c-red` …, sky.ts `palette`) that the
 // title screen sets for the hour and the weather it is in Älmhult, so nothing here re-renders.
 //
 // The picture is 1600 × 900 and fills the screen from the bottom (xMidYMax slice): a phone sees
-// the middle, roughly x 600..1000, so the station, the church, the deer and the rabbit stand there.
+// the middle, roughly x 600..1000, so the water tower, the station, the deer and the rabbit stand there.
 import { component } from 'sigx';
 
 /** A small steady random sequence: the same town every time. */
@@ -79,21 +79,41 @@ const HOUSES: HouseSpec[] = [
     { x: 1490, w: 76, h: 56, roof: 30, wall: 'red', roofCol: 'roof', seed: 14, chimney: true },
 ];
 
-/** Älmhults kyrka: a white church, its tower and spire over the roofs. */
-const church = (x: number) => (
-    <g>
-        <rect x={x} y={HORIZON - 70} width={110} height={72} rx={3} class="f-white" />
-        <path d={`M ${x - 8} ${HORIZON - 69} L ${x + 55} ${HORIZON - 112} L ${x + 118} ${HORIZON - 69} Z`} class="f-roof rounded" />
-        <path d={`M ${x + 18} ${HORIZON - 88} L ${x + 55} ${HORIZON - 112} L ${x + 92} ${HORIZON - 88} Q ${x + 55} ${HORIZON - 100} ${x + 18} ${HORIZON - 88} Z`} class="f-snow snowy" />
-        {[18, 46, 74].map((dx) => <path d={`M ${x + dx} ${HORIZON - 20} v -24 a 9 9 0 0 1 18 0 v 24 Z`} class="f-win" />)}
-        <rect x={x - 38} y={HORIZON - 132} width={40} height={134} rx={3} class="f-white" />
-        <circle cx={x - 18} cy={HORIZON - 108} r={9} class="f-yellow" />
-        <path d={`M ${x - 18} ${HORIZON - 114} V ${HORIZON - 108} H ${x - 13}`} class="s-ink" />
-        <path d={`M ${x - 26} ${HORIZON - 40} v -22 a 8 8 0 0 1 16 0 v 22 Z`} class="f-ink" />
-        <path d={`M ${x - 42} ${HORIZON - 131} L ${x - 18} ${HORIZON - 222} L ${x + 6} ${HORIZON - 131} Z`} class="f-roof rounded" />
-        <path d={`M ${x - 18} ${HORIZON - 222} v -20 M ${x - 25} ${HORIZON - 234} h 14`} class="s-ink thick" />
-    </g>
-);
+/**
+ * Älmhults vattentorn (Östra Esplanaden, 1965, about 50 m): a tall white round shaft, a band of
+ * windows, then the wider drum painted with Arne Persson's "Dansande träd" (1994) in the colours
+ * of road signs (blue, yellow, orange, red), windows and a white rim above it, masts on the roof.
+ * Drawn shorter than life to fit the picture. At night a red light shows on the top.
+ */
+const waterTower = (cx: number) => {
+    const sw = 60, dw = 82, top = HORIZON - 300, drumTop = top + 26, drumH = 50, bandH = 12;
+    const shaftTop = drumTop + drumH + bandH;
+    const mull = (y: number, h: number, w: number) => Array.from({ length: 9 }, (_, i) => (
+        <rect x={r1(cx - w / 2 + 3 + i * ((w - 6) / 9))} y={y + 2} width={r1((w - 6) / 9 - 2.4)} height={h - 4} rx={1} class={i === 2 || i === 6 ? 'f-win' : 'f-glass'} />
+    ));
+    return (
+        <g>
+            {/* masts and the obstruction light */}
+            <path d={`M ${cx - 10} ${top + 2} V ${top - 34} M ${cx + 14} ${top + 2} V ${top - 20} M ${cx - 16} ${top - 22} H ${cx - 4}`} class="s-ink" />
+            <rect x={cx - 3} y={top - 16} width={8} height={8} rx={2} class="f-ink" />
+            <circle cx={cx - 10} cy={top - 36} r={3} class="ti-beacon" />
+            {/* the roof's railing and the white rim */}
+            <path d={`M ${cx - dw / 2 + 4} ${top + 4} V ${top - 4} H ${cx + dw / 2 - 4} V ${top + 4} M ${cx - 20} ${top - 4} V ${top + 4} M ${cx} ${top - 4} V ${top + 4} M ${cx + 20} ${top - 4} V ${top + 4}`} class="s-white" />
+            <rect x={cx - dw / 2 - 1} y={top + 3} width={dw + 2} height={9} rx={3} class="f-white" />
+            <rect x={cx - dw / 2} y={top + 12} width={dw} height={drumTop - top - 12} class="f-ink" />
+            {mull(top + 12, drumTop - top - 12, dw)}
+            {/* the drum: "Dansande träd" */}
+            <rect x={cx - dw / 2} y={drumTop} width={dw} height={drumH} rx={4} fill="url(#ti-dans)" />
+            <rect x={cx + dw / 2 - 18} y={drumTop} width={18} height={drumH} rx={4} class="ti-shade" />
+            {/* the band of windows under it, and the shaft */}
+            <rect x={cx - dw / 2 + 3} y={drumTop + drumH} width={dw - 6} height={bandH} class="f-ink" />
+            {mull(drumTop + drumH, bandH, dw - 6)}
+            <path d={`M ${cx - sw / 2} ${HORIZON + 2} V ${shaftTop + 4} Q ${cx - sw / 2} ${shaftTop} ${cx - sw / 2 + 4} ${shaftTop} H ${cx + sw / 2 - 4} Q ${cx + sw / 2} ${shaftTop} ${cx + sw / 2} ${shaftTop + 4} V ${HORIZON + 2} Z`} class="f-white" />
+            <rect x={cx + sw / 2 - 14} y={shaftTop} width={14} height={HORIZON + 2 - shaftTop} class="ti-shade" />
+            <rect x={cx - 7} y={HORIZON - 22} width={14} height={24} rx={2} class="f-ink" />
+        </g>
+    );
+};
 
 /** The station: a long yellow building with a canopy, its clock and the town's name. */
 const station = (x: number) => (
@@ -241,6 +261,14 @@ export const Scene = component<{ refs: SceneRefs }>((ctx) => {
                 <radialGradient id="ti-glow"><stop offset="0" stop-color="#FFE3A8" stop-opacity="0.9" /><stop offset="1" stop-color="#FFB85C" stop-opacity="0" /></radialGradient>
                 <radialGradient id="ti-sunglow"><stop offset="0" stop-color="#FFF4D6" stop-opacity="0.75" /><stop offset="1" stop-color="#FFE0A0" stop-opacity="0" /></radialGradient>
                 <linearGradient id="ti-trail" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.85" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+                {/* "Dansande träd": diamonds and stars in road-sign colours on sign blue */}
+                <pattern id="ti-dans" width="27" height="50" patternUnits="userSpaceOnUse" x="-14" y="0">
+                    <rect width="27" height="50" class="f-sign" />
+                    <path d="M 13.5 3 L 24 25 L 13.5 47 L 3 25 Z" class="f-yellow" />
+                    <path d="M 13.5 13 L 18.5 25 L 13.5 37 L 8.5 25 Z" class="f-orange" />
+                    <path d="M 0 0 L 4 7 L 0 14 L -4 7 Z M 27 0 L 31 7 L 27 14 L 23 7 Z M 0 36 L 4 43 L 0 50 L -4 43 Z M 27 36 L 31 43 L 27 50 L 23 43 Z" class="f-red" />
+                    <circle cx="13.5" cy="25" r="2" class="f-white" />
+                </pattern>
                 <mask id="ti-moonmask"><circle cx={0} cy={0} r={18} fill="#fff" /><circle ref={(el: SVGCircleElement) => { refs.moonShade = el; }} cx={-12} cy={-3} r={18} fill="#000" /></mask>
             </defs>
 
@@ -282,7 +310,7 @@ export const Scene = component<{ refs: SceneRefs }>((ctx) => {
 
             <g class="ti-layer ti-l2">
                 {HOUSES.map(house)}
-                {church(600)}
+                {waterTower(640)}
                 {station(830)}
                 {/* the embankment and the track */}
                 <rect x={-50} y={676} width={1700} height={18} class="f-gravel" />

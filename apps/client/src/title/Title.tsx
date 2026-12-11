@@ -1,11 +1,13 @@
 // The title screen: the first thing anybody sees. Älmhult painted in the Kuller style (Scene.tsx)
 // as it is right now (the hour, the sky, snow or rain: sky.ts, from sky/environment.ts), the
 // player's own figure standing in the street with their name over it, what goes on in town
-// (players, the next train, the weather), and a train ticket to fill in your name on: "Spela"
-// (it asks the Worker for a join token: net/join.ts) or sign in (account/SignIn.tsx).
+// (players, the next train, the weather), and a train ticket: a guest's single ticket to fill in
+// a name on and "Spela" (it asks the Worker for a join token: net/join.ts), the "Logga in" tab
+// (account/SignIn.tsx: a mailed code, a passkey, Google), or a signed-in player's season card.
 //
 // The check scripts find it by `.join`, `.join input`, `.join form`, `.join button[type=submit]`
-// and `.join .sign-link`: keep one input and one submit button here while signing in is closed.
+// and `.join .sign-link` (the "Logga in" tab): keep one input and one submit button here while
+// signing in is closed, and the tab the only `.sign-link`.
 import { component } from 'sigx';
 import { toSwedish } from '@elmhood/protocol';
 import { hud } from '../state.ts';
@@ -16,7 +18,7 @@ import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
 import { makePreview } from '../kuller/Preview.ts';
 import { SignIn } from '../account/SignIn.tsx';
-import { account, canSignIn, fromGoogle, isAccount, loadAccount, onSignedIn } from '../account/store.ts';
+import { account, canSignIn, fromGoogle, isAccount, loadAccount, logout, onSignedIn } from '../account/store.ts';
 import { environment, forecast, shownNow, startWeather, updateEnvironment } from '../sky/environment.ts';
 import { moonAt, sunAt } from '../sky/sun.ts';
 import { askTrains, timetable } from '../trains/timetable.ts';
@@ -177,6 +179,8 @@ export const Title = component<TitleProps>((ctx) => {
 
     return () => {
         const named = form.name.trim();
+        // signing in is on (elmhood.com with accounts): a guest picks a tab; an account has its card
+        const signed = isAccount(), tabs = canSignIn() && !signed, signing = tabs && form.signIn;
         return (
             <div class={`join title${reduced ? ' still' : ''}`} ref={mount}>
                 <Scene refs={refs} />
@@ -203,40 +207,65 @@ export const Title = component<TitleProps>((ctx) => {
                     </ul>
 
                     <div class="ti-card">
-                        <form class="ti-ticket join-name" onSubmit={go}>
+                        <div class={signed || signing ? 'ti-ticket pass' : 'ti-ticket'}>
                             <div class="tk-head">
-                                <span>Biljett</span>
-                                <span>Enkel resa · 1 vuxen</span>
+                                <span>{signed || signing ? 'Årskort' : 'Biljett'}</span>
+                                <span>{signed ? 'Giltigt · alla enheter' : signing ? 'Samma du, överallt' : 'Enkel resa · 1 vuxen'}</span>
                             </div>
-                            <div class="tk-route">
-                                <div><small>Från</small><b>Var du än är</b></div>
-                                <svg viewBox="0 0 48 24" aria-hidden="true"><path d="M 2 12 H 42 M 34 4 L 44 12 L 34 20" /></svg>
-                                <div><small>Till</small><b>Älmhult</b></div>
-                            </div>
-                            <div class="tk-meta">
-                                <div><small>Avgår</small><b>{form.clock || 'Nu'}</b></div>
-                                <div><small>Spår</small><b>1</b></div>
-                                <div><small>Klass</small><b>Kuller</b></div>
-                            </div>
-                            <div class="tk-perf" aria-hidden="true" />
-                            <label class="tk-name">
-                                <small>{back ? 'Välkommen tillbaka!' : 'Vad heter du?'}</small>
-                                <span class="tk-field">
-                                    <input placeholder="Ditt namn" maxLength={20} model={() => form.name} onKeydown={typing}
-                                        autofocus={!TOUCH} autoComplete="nickname" spellCheck={false} ref={(el: HTMLInputElement) => { input = el; }} />
-                                    <button type="button" class="tk-dice" onClick={dice} title="Slumpa ett namn" aria-label="Slumpa ett namn">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="8.5" cy="8.5" r="1.6" /><circle cx="15.5" cy="15.5" r="1.6" /><circle cx="15.5" cy="8.5" r="1.6" /><circle cx="8.5" cy="15.5" r="1.6" /><circle cx="12" cy="12" r="1.6" /></svg>
+                            {tabs && <div class="tk-tabs" role="tablist">
+                                <button type="button" role="tab" aria-selected={!form.signIn} class={form.signIn ? 'tk-tab' : 'tk-tab on'} onClick={() => { form.signIn = false; }}>Spela som gäst</button>
+                                <button type="button" role="tab" aria-selected={form.signIn} class={form.signIn ? 'tk-tab sign-link on' : 'tk-tab sign-link'} onClick={() => { form.signIn = true; }}>Logga in</button>
+                            </div>}
+                            {signing ? (
+                                <div class="tk-signin">
+                                    <ul class="tk-perks">
+                                        <li>Ditt namn och din figur på alla dina enheter</li>
+                                        <li>Inget lösenord: en kod på mejlen, en passkey eller Google</li>
+                                    </ul>
+                                    <SignIn />
+                                    <p class="tk-guest">Nytt här? Spela som gäst först. Kontot skapar du sedan i menyn, med samma namn och figur.</p>
+                                </div>
+                            ) : (
+                                <form class="tk-form join-name" onSubmit={go}>
+                                    {signed ? (
+                                        <div class="tk-holder">
+                                            <div><small>Kortinnehavare</small><b>{account.info!.name}</b></div>
+                                            <span class="tk-stamp" aria-hidden="true">Inloggad</span>
+                                        </div>
+                                    ) : <>
+                                        <div class="tk-route">
+                                            <div><small>Från</small><b>Var du än är</b></div>
+                                            <svg viewBox="0 0 48 24" aria-hidden="true"><path d="M 2 12 H 42 M 34 4 L 44 12 L 34 20" /></svg>
+                                            <div><small>Till</small><b>Älmhult</b></div>
+                                        </div>
+                                        <div class="tk-meta">
+                                            <div><small>Avgår</small><b>{form.clock || 'Nu'}</b></div>
+                                            <div><small>Spår</small><b>1</b></div>
+                                            <div><small>Klass</small><b>Kuller</b></div>
+                                        </div>
+                                    </>}
+                                    <div class="tk-perf" aria-hidden="true" />
+                                    <label class="tk-name">
+                                        <small>{signed ? 'Ditt namn i byn' : back ? 'Välkommen tillbaka!' : 'Vad heter du?'}</small>
+                                        <span class="tk-field">
+                                            <input placeholder="Ditt namn" maxLength={20} model={() => form.name} onKeydown={typing}
+                                                autofocus={!TOUCH} autoComplete="nickname" spellCheck={false} ref={(el: HTMLInputElement) => { input = el; }} />
+                                            {!signed && <button type="button" class="tk-dice" onClick={dice} title="Slumpa ett namn" aria-label="Slumpa ett namn">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="8.5" cy="8.5" r="1.6" /><circle cx="15.5" cy="15.5" r="1.6" /><circle cx="15.5" cy="8.5" r="1.6" /><circle cx="8.5" cy="15.5" r="1.6" /><circle cx="12" cy="12" r="1.6" /></svg>
+                                            </button>}
+                                        </span>
+                                    </label>
+                                    {form.note && <p class="tk-note">{form.note}</p>}
+                                    {hud.joinError && <p class="error" role="alert">{hud.joinError}</p>}
+                                    <button type="submit" class="tk-go" disabled={form.busy}>
+                                        <span>{form.busy ? 'Kliver på…' : 'Spela'}</span>
+                                        {!TOUCH && !form.busy && <kbd>Enter</kbd>}
                                     </button>
-                                </span>
-                            </label>
-                            {form.note && <p class="tk-note">{form.note}</p>}
-                            {hud.joinError && <p class="error" role="alert">{hud.joinError}</p>}
-                            <button type="submit" class="tk-go" disabled={form.busy}>
-                                <span>{form.busy ? 'Kliver på…' : 'Spela'}</span>
-                                {!TOUCH && !form.busy && <kbd>Enter</kbd>}
-                            </button>
-                        </form>
-                        {canSignIn() && !isAccount() && (form.signIn ? <div class="ti-signin"><SignIn /></div> : <button class="sign-link" onClick={() => { form.signIn = true; }}>Har du ett konto? Logga in</button>)}
+                                    {tabs && <p class="tk-guest">Som gäst sparas du bara på den här enheten.</p>}
+                                </form>
+                            )}
+                        </div>
+                        {signed && <button type="button" class="ti-out" onClick={() => { void logout(); }}>Inte du? Logga ut</button>}
                     </div>
 
                     <p class="ti-tip" aria-live="polite"><b>Tips</b> <span>{TIPS[form.tip]}</span></p>

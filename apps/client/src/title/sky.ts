@@ -63,7 +63,7 @@ export const BASE = {
     red: '#C9503A', yellow: '#F2C14E', white: '#F6EFE4', blue: '#6FB3D2', moss: '#6FA36B', ink: '#2E3A5C', pink: '#F08F86',
     roof: '#4A4E5E', roofred: '#9E3B2C', far: '#6E9886', forest: '#3E6B4E', forest2: '#2F5541', lawn: '#86B66F',
     road: '#5A6178', walk: '#D3CBBB', gravel: '#8E8A84', snow: '#F4F7FB', glass: '#4B5A82', trunk: '#6B4A3A', lake: '#6FB3D2',
-    cloud: '#FFFFFF',
+    cloud: '#FFFFFF', sign: '#1F5FA8', orange: '#E8772E',
 } as const;
 
 /** The night's blue the town is shaded towards. */
