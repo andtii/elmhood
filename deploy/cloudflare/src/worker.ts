@@ -23,6 +23,8 @@
 //     /api/join says so (503) and the game runs as before, names taken from `hello`.
 //   - /api/turn (the ICE servers for voice calls) too: with the secrets TURN_KEY_ID and
 //     TURN_KEY_API_TOKEN it gets a player credentials for Cloudflare's TURN relay.
+//   - /api/photos/* (photo jobs: builders' photos of the real town, AGENTS.md section 34) too, from
+//     D1 and the private R2 bucket `elmhood-photos` (photos.ts, set-up-photos.sh).
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
@@ -32,7 +34,9 @@ import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
 import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
+import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
 import { d1PlayerStore, ensureSchema } from './players.ts';
+import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 
 interface Env {
     GAME: DurableObjectNamespace<GameServer>;
@@ -67,6 +71,8 @@ interface Env {
     TURN_KEY_API_TOKEN?: string;
     /** the radio's songs and the townsfolk's clips: the R2 bucket `elmhood-radio` (set-up-radio.sh) */
     RADIO?: R2Bucket;
+    /** builders' photos of the real town: the private R2 bucket `elmhood-photos` (set-up-photos.sh) */
+    PHOTOS?: R2Bucket;
 }
 
 const PORT = 8080;
@@ -155,9 +161,22 @@ function turn(request: Request, env: Env): Promise<Response> {
     });
 }
 
+/** /api/photos/*: needs the database and the bucket, not accounts. */
+async function photos(request: Request, env: Env): Promise<Response> {
+    if (!env.DB || !env.PHOTOS) return handlePhotos(request, null);
+    try {
+        await ensurePhotoSchema(env.DB);
+        return await handlePhotos(request, d1PhotoStore(env.DB, env.PHOTOS));
+    } catch (e) {
+        console.error(`photos failed: ${(e as Error).message}`);
+        return apiError('Det gick inte just nu. Försök igen.', 503);
+    }
+}
+
 async function api(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === TURN_PATH) return turn(request, env);
+    if (path.startsWith(`${PHOTOS_PATH}/`)) return photos(request, env);
     if (path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);

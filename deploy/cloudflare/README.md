@@ -42,6 +42,10 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
 6. **Voice relay** (calls between players who can't reach each other directly): make a key in the
    dashboard (Realtime > TURN > Create), put `TURN_KEY_ID=` and `TURN_KEY_API_TOKEN=` in
    `server/.env`, `bash set-turn-key.sh`. Without it such calls don't connect.
+7. **Photo jobs** (builders' photos of the real town, AGENTS.md section 34): `bash set-up-photos.sh`
+   makes the private R2 bucket `elmhood-photos` in the EU. **The deploy needs the bucket to exist.**
+   Then `bash set-up-photos.sh invite <name>` for everybody who is to take photos, and
+   `invite agents` for the `PHOTO_KEY` agents read them with.
 
 Tools needed locally: Docker running (wrangler builds the image), Velt 0.6 with the
 `x86_64-unknown-linux-gnu` target (`velt target list`), pnpm.
@@ -93,6 +97,8 @@ docker run --rm -p 18080:8080 elmhood-server:local     # then curl localhost:180
   `elmhood.com` and `www.elmhood.com` (www redirects to the apex in `src/worker.ts`).
 - `src/worker.ts`: routing, container start, health wait, sleep timeout, secret pass-through, `/api/join`, `/api/turn`.
 - `src/players.ts`: players and sessions in D1 (tables made on first use).
+- `src/photos.ts`: photo jobs in D1 and R2.
 - `set-up-accounts.sh`, `set-name-blocklist.sh`: the D1 database and `JOIN_KEY`; the private name blocklist.
 - `set-turn-key.sh`: the voice relay's key.
+- `set-up-photos.sh`: photo jobs' private bucket, and who may take photos.
 - `Dockerfile`, `build.sh`: image and build. `bin/` is build output (git-ignored).

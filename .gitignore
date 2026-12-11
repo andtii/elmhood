@@ -24,6 +24,9 @@ deploy/cloudflare/name-blocklist.txt
 # pnpm radio: rendered voice clips, songs and reports (the sources of the radio, never committed)
 data/radio/
 
+# pnpm photos: builders' photos of the real town. Private, and this repository is public: never committed
+data/photos/
+
 # pnpm folk: the townsfolk's clips (in R2, `pnpm folk upload`); their index.json files are committed
 town/folk/voice/**/*.mp3
 town/folk/sfx/*.mp3

@@ -3,7 +3,7 @@
 // without it; the menu shows them so people learn them.
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
-import { hud, resetPosition } from '../state.ts';
+import { hud, me, resetPosition } from '../state.ts';
 import { touch } from '../touch/input.ts';
 import { openCreator } from '../kuller/creatorState.ts';
 import { toggleWheel } from '../emotes/state.ts';
@@ -13,6 +13,7 @@ import { play } from '../games/state.ts';
 import { chat, openChat } from '../chat/store.ts';
 import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambience/store.ts';
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
+import { fotoUrl, isBuilder } from '../foto/key.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { closePanel, isOpen, openPanel } from './panels.ts';
 import { setCalm, toggleDebug, togglePerf, togglePhoto, view } from './view.ts';
@@ -85,6 +86,7 @@ export const Menu = component(() => {
                 </div>
                 <div class="menu-rows">
                     <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>
+                    {isBuilder() && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}
                     <Toggle icon="calm" label="Lugnt läge: göm knapparna när du går" on={view.calmOn} onChange={() => setCalm(!view.calmOn)} />
                     <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
                     <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />
