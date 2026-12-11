@@ -59,8 +59,9 @@ export type Species = {
     far: number;
 };
 
-/** Dev: `?deer=calm` lets you walk right up to the animals (they neither watch nor flee). */
-const CALM = new URLSearchParams(location.search).get('deer') === 'calm';
+/** Dev: `?deer=calm` lets you walk right up to the animals (they neither watch nor flee); with
+ *  `?deer=off` there are none. */
+const DEER = new URLSearchParams(location.search).get('deer'), CALM = DEER === 'calm', OFF = DEER === 'off';
 /** Within this distance of the player an animal has all its detail, and a shadow (m). */
 const NEAR = TOUCH ? 32 : 48;
 
@@ -134,7 +135,7 @@ export function animalLayer(S: Species) {
         const p = new Vector3(), scale = new Vector3();
         const solid = feed(S.name);
 
-        useTimedFrame('djur', (_, rawDt) => {
+        if (!OFF) useTimedFrame('djur', (_, rawDt) => {
             const dt = Math.min(rawDt, 0.1);
             // herds follow the loaded tiles
             sync += dt;

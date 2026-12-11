@@ -14,7 +14,7 @@ import { birdBody, birdMaterial, birdWing, SIZE, TINT, WING_ROOT } from './birdM
 
 const VIEW = 220;      // draw birds within this distance of the player
 const SCARE = 7;       // metres (along the ground) under a perched flock that flush it
-const CALM = new URLSearchParams(location.search).get('deer') === 'calm';
+const CALM = ['calm', 'off'].includes(new URLSearchParams(location.search).get('deer') ?? '');
 
 class Pool {
     mesh: InstancedMesh;
