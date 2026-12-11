@@ -1,10 +1,13 @@
 // Vattentornet, Älmhult's water tower: a white shaft of 24 sides, a ring of windows under the
 // painted band, an open ring of posts above it, masts and aerials on the roof. Sizes in refs.md.
+// Seen from all over town, so a landmark (AGENTS.md section 6); what is solid of it is in tile.tsx.
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { CladWall, LocalFrame, MeshBuilder, bar, createBuildingMaterial, frameBox, glaze, lathe } from '@elmhood/town-kit';
+import type { Landmark } from '../../../apps/client/src/world/landmark.ts';
 
-/** Its middle (world). */
-export const TOWER = { x: 705.9, z: 111.4 };
+/** Its middle (world) and the ground there; the ground before the door, over that. */
+export const TOWER = { x: 705.9, y: 151.2, z: 111.4 };
+const DOORSTEP = 0.3;
 
 const SIDES = 24, STEP = (Math.PI * 2) / SIDES, DEG = Math.PI / 180;
 /** Which way one of the shaft's edges points (from x towards z): the middle of one of the band's figures too. */
@@ -30,8 +33,8 @@ function sides(m: MeshBuilder, f: LocalFrame, r: number): { w: CladWall; at: num
 /** The side facing nearest to `deg` degrees. */
 const facing = (all: ReturnType<typeof sides>, deg: number) => all.reduce((p, q) => (Math.cos(q.at - deg * DEG) > Math.cos(p.at - deg * DEG) ? q : p)).w;
 
-/** All of it but the band, with the ground in its middle at `y`. */
-function body(y: number, heightAt: (x: number, z: number) => number) {
+/** All of it but the band. */
+function body(y: number) {
     const m = new MeshBuilder(), f = new LocalFrame(TOWER.x, TOWER.z, 0, y);
 
     // ---- the shaft, down into the slope
@@ -40,10 +43,9 @@ function body(y: number, heightAt: (x: number, z: number) => number) {
         w.plain(0, w.len, -4, SILL, WHITE);
         w.block(-0.04, 0.04, -4, SILL, -0.02, 0.025, SEAM);
     }
-    const ground = (w: CladWall, a: number) => { const [u, v] = w.uv(a, 0.4); return heightAt(TOWER.x + u, TOWER.z + v) - y; };
     {
         // the door the drive comes up to, three slits beside it, and three more round towards the west
-        const w = facing(shaft, -21), a = w.len / 2, g = ground(w, a);
+        const w = facing(shaft, -21), a = w.len / 2, g = DOORSTEP;
         w.door(a, g, 1.15, 2.2, { colour: DOOR, casing: CASING, casingW: 0.07, glazed: 0.45, crown: false });
         w.block(a - 0.9, a + 0.9, g - 1, g, -0.1, 0.9, UNDER);
         w.block(0.16, 0.34, g + 2.1, g + 2.36, 0, 0.14, AERIAL);
@@ -109,8 +111,8 @@ function body(y: number, heightAt: (x: number, z: number) => number) {
 }
 
 /** What is solid of it: the shaft, the band and the roof. */
-export function towerSolid(m: MeshBuilder, y: number) {
-    lathe(m, new LocalFrame(TOWER.x, TOWER.z, 0, y), 0, 0, [[R, -4], [R, SOFFIT], [BAND_R, SOFFIT], [BAND_R, BAND_TOP], [R - 0.2, BAND_TOP], [R - 0.2, ROOF], [0, ROOF]], WHITE, SIDES);
+export function towerSolid(m: MeshBuilder) {
+    lathe(m, new LocalFrame(TOWER.x, TOWER.z, 0, TOWER.y), 0, 0, [[R, -4], [R, SOFFIT], [BAND_R, SOFFIT], [BAND_R, BAND_TOP], [R - 0.2, BAND_TOP], [R - 0.2, ROOF], [0, ROOF]], WHITE, SIDES);
 }
 
 /** The band's strip, its picture repeating round it: across a figure, left to right as seen, is 0..1. */
@@ -169,9 +171,8 @@ function paint(c: CanvasRenderingContext2D, W: number, H: number) {
     }
 }
 
-/** The tower to look at, standing where the ground in its middle is `y` high. */
-export function vattentornet(y: number, heightAt: (x: number, z: number) => number) {
-    const geo = body(y, heightAt).geometry(), mat = createBuildingMaterial();
+function build() {
+    const y = TOWER.y, geo = body(y).geometry(), mat = createBuildingMaterial();
     const mesh = new Mesh(geo, mat);
     const canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 576;
@@ -181,6 +182,8 @@ export function vattentornet(y: number, heightAt: (x: number, z: number) => numb
     tex.wrapS = RepeatWrapping;
     tex.anisotropy = 4;
     const bandGeo = bandStrip(y), bandMat = new MeshStandardMaterial({ map: tex, roughness: 0.7 });
+    // sampled sharper than it should be: from across town the colours would run together into grey
+    bandMat.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'float far = 0.0;\n#ifdef USE_FOG\nfar = smoothstep( 150.0, 600.0, vFogDepth );\n#endif\ndiffuseColor *= texture2D( map, vMapUv, -2.4 * far );'); };
     const band = new Mesh(bandGeo, bandMat);
     mesh.castShadow = mesh.receiveShadow = band.castShadow = band.receiveShadow = true;
     const object = new Group();
@@ -188,3 +191,5 @@ export function vattentornet(y: number, heightAt: (x: number, z: number) => numb
     object.add(mesh, band);
     return { object, dispose() { for (const d of [geo, mat, bandGeo, bandMat, tex]) d.dispose(); } };
 }
+
+export const landmark: Landmark = { ...TOWER, build };

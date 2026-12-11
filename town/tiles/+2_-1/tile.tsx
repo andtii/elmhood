@@ -1,5 +1,6 @@
-// Hand-placed things for tile +2_-1: Vattentornet, the tree before it, the park's board and the
-// road sign where its drive meets Östra Esplanaden. Sources and guesses in refs.md.
+// Hand-placed things for tile +2_-1: what is solid of Vattentornet (landmark.ts draws it), the trees
+// before it, the park's board and the road sign where its drive meets Östra Esplanaden. Sources and
+// guesses in refs.md.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
@@ -7,7 +8,7 @@ import { LocalFrame, MeshBuilder, SignSheet, frameBox } from '@elmhood/town-kit'
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
-import { TOWER, towerSolid, vattentornet } from './vattentornet.ts';
+import { TOWER, towerSolid } from './landmark.ts';
 
 const WOOD = new Color('#6b5138'), TIN = new Color('#8b9194'), BOARD = new Color('#e9ebe9'), GALV = new Color('#9ba1a4');
 const LAMPS = 'vattentornet';
@@ -15,10 +16,9 @@ const LAMPS = 'vattentornet';
 const TURN = Math.atan2(-0.361, -0.933);
 
 export default component<TileLayerProps>((ctx) => {
-    const y = ctx.props.heightAt, base = y(TOWER.x, TOWER.z);
+    const y = ctx.props.heightAt;
     const m = new MeshBuilder(), solid = new MeshBuilder(), signs = new SignSheet();
-    const tower = vattentornet(base, y);
-    towerSolid(solid, base);
+    towerSolid(solid);
     {   // "Välkomna till Haganäsparken", under its little roof
         const f = new LocalFrame(726.2, 76.4, TURN, y(726.2, 76.4));
         for (const u of [-0.95, 0.95]) frameBox(m, f, u - 0.07, u + 0.07, -0.07, 0.07, -0.4, 2.3, WOOD);
@@ -47,11 +47,11 @@ export default component<TileLayerProps>((ctx) => {
     mesh.castShadow = mesh.receiveShadow = true;
     const root = new Group();
     root.name = 'tile +2_-1';
-    root.add(tower.object, mesh, ...(sheet ? [sheet] : []), ...(tree ? [tree.object] : []));
+    root.add(mesh, ...(sheet ? [sheet] : []), ...(tree ? [tree.object] : []));
     // the lamp by the door
-    addLamps(LAMPS, [{ x: TOWER.x + 8.2 * Math.cos(-0.37), y: base + 2.6, z: TOWER.z + 8.2 * Math.sin(-0.37), r: 8, k: 0.6 }]);
+    addLamps(LAMPS, [{ x: TOWER.x + 8.2 * Math.cos(-0.37), y: TOWER.y + 2.6, z: TOWER.z + 8.2 * Math.sin(-0.37), r: 8, k: 0.6 }]);
     const col = solid.trimesh();
-    ctx.onUnmounted(() => { removeLamps(LAMPS); tower.dispose(); tree?.dispose(); signs.dispose(); geo.dispose(); mat.dispose(); });
+    ctx.onUnmounted(() => { removeLamps(LAMPS); tree?.dispose(); signs.dispose(); geo.dispose(); mat.dispose(); });
     return () => (
         <group>
             <primitive object={root} />

@@ -1,6 +1,6 @@
 # Tile +2_-1: Vattentornet
 
-Älmhult's water tower, in the turning loop off Östra Esplanaden by the bus stop Vattentornet. OSM has the loop and the drive but not the tower, so it is hand-placed (`tile.tsx`, `vattentornet.ts`), in the middle of the loop at 705.9, 111.4.
+Älmhult's water tower, in the turning loop off Östra Esplanaden by the bus stop Vattentornet. OSM has the loop and the drive but not the tower, so it is hand-placed (`landmark.ts`, and `tile.tsx` for what is solid and what stands round it), in the middle of the loop at 705.9, 111.4.
 
 ## Sources
 
