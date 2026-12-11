@@ -140,7 +140,7 @@ function paint(heightAt: HeightAt, tile: GenTile): Paint {
     p.path([[-353.6, -13.3], [-349, -10.2], [-346, -8.3], [-342.6, -6.5], [-338.5, -4.8], [-335, -3.4], [-328.2, -0.7]], 0.15);
     const west: P2 = [-0.93, -0.37];
     p.arrow('straight-right', [-338.4, -6.4], west);
-    p.arrow('left', [-339.8, -3.5], west);
+    p.arrow('left', [-339.6, -4], west);
     p.arrow('straight-right', [-322.5, -0.5], west);
     return p;
 }

@@ -67,12 +67,12 @@ export class Paint {
     round(rings: readonly (readonly P2[])[], out: number, w: number, keep: (x: number, z: number) => boolean = () => true) {
         for (const ring of rings) {
             const n = ring.length, area = ring.reduce((s, [x, z], i) => { const [p, q] = ring[(i + 1) % n]; return s + x * q - p * z; }, 0), turn = area > 0 ? 1 : -1;
-            const edge = (i: number) => {
+            const edge = (i: number, off = out) => {
                 const [ax, az] = ring[(i + n) % n], [bx, bz] = ring[(i + 1 + n) % n], L = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / L, dz = (bz - az) / L;
-                return { x: ax + dz * out * turn, z: az - dx * out * turn, dx, dz, mid: [(ax + bx) / 2 + dz * turn * out, (az + bz) / 2 - dx * turn * out] as P2 };
+                return { x: ax + dz * off * turn, z: az - dx * off * turn, dx, dz, mid: [(ax + bx) / 2 + dz * turn * out, (az + bz) / 2 - dx * turn * out] as P2 };
             };
-            const corner = (i: number): P2 => {   // where the lines along edges i - 1 and i meet
-                const e = edge(i - 1), f = edge(i), x = e.dx * f.dz - e.dz * f.dx;
+            const corner = (i: number, d: number): P2 => {   // where the lines along edges i - 1 and i meet, d to one side
+                const e = edge(i - 1, out + d), f = edge(i, out + d), x = e.dx * f.dz - e.dz * f.dx;
                 if (Math.abs(x) < 0.05) return [f.x, f.z];
                 const t = Math.max(-40, Math.min(40, ((f.x - e.x) * f.dz - (f.z - e.z) * f.dx) / x));
                 return [e.x + e.dx * t, e.z + e.dz * t];
@@ -80,7 +80,10 @@ export class Paint {
             for (let i = 0; i < n; i++) {
                 const { mid } = edge(i);
                 if (rings.some((r) => r !== ring && inside(r, ...mid)) || !keep(...mid)) continue;
-                this.line(corner(i), corner(i + 1), w);
+                // mitred: wide lines round a bend have no gaps
+                const [p, q, r, s] = [corner(i, -w / 2), corner(i, w / 2), corner(i + 1, w / 2), corner(i + 1, -w / 2)], k = Math.max(1, Math.ceil(Math.hypot(r[0] - q[0], r[1] - q[1])));
+                const on = (a: P2, c: P2, t: number): P2 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+                for (let j = 0; j < k; j++) this.quad(on(p, s, j / k), on(q, r, j / k), on(q, r, (j + 1) / k), on(p, s, (j + 1) / k));
             }
         }
     }
