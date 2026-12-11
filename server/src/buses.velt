@@ -15,6 +15,7 @@
 import { readFile, exists } from "velt/fs";
 import { delay } from "velt/time";
 import { utf8DecodeLossy } from "velt/encoding";
+import { setting } from "./env";
 import { BusVehicle, BusUpdate, BusLive } from "./protocol";
 
 const OPERATOR = "krono";
@@ -356,29 +357,6 @@ export function decodeUpdates(buf: u8[], known: Set<string>, townStops: Set<stri
 
 // ---------- polling ----------
 
-async function apiKey(): Promise<string> {
-  const env = process.env.TRAFIKLAB_RT_KEY;
-  if (env != null && env.trim() != "") {
-    return env.trim();
-  }
-  for (const path of [".env", "server/.env"]) {
-    if (await exists(path)) {
-      try {
-        const text = await readFile(path);
-        for (const line of text.split("\n")) {
-          const l = line.trim();
-          if (l.startsWith("TRAFIKLAB_RT_KEY=")) {
-            return l.slice(17).trim().replaceAll("\"", "");
-          }
-        }
-      } catch (e) {
-        continue;
-      }
-    }
-  }
-  return "";
-}
-
 async function loadTown(dir: string) {
   const path = `${dir}/buses.json`;
   if (dir == "" || !(await exists(path))) {
@@ -441,7 +419,7 @@ export function mergeVehicles(old: BusVehicle[], fresh: BusVehicle[], now: numbe
 /** Polls the realtime feeds while someone is looking, forever. `town`: the town/ directory. */
 export async function busLoop(town: string) {
   await loadTown(town);
-  const key = await apiKey();
+  const key = await setting("TRAFIKLAB_RT_KEY");
   if (key == "") {
     console.log("buses: no TRAFIKLAB_RT_KEY: buses run on the timetable only");
     live = { source: "timetable", now: 0, updated: Date.now(), note: "timetable only: no TRAFIKLAB_RT_KEY set on the server", vehicles: [], updates: [] };

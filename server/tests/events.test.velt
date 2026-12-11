@@ -5,7 +5,8 @@ import { readFile } from "velt/fs";
 import { delay } from "velt/time";
 import { startServer } from "../src/server";
 import { EventBoard } from "../src/protocol";
-import { backoff, shouldFetch, liveBoard, siteBoard, afterFailure, boardAt, sampleBoard, loadingBoard, downBoard, sourceOf, imageType, withImages, Pictures, REFRESH_MS, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS, IDLE_MS, KEEP_MS, MAX_BACKOFF_MS, IMAGE_MAX_BYTES } from "../src/events";
+import { backoff, shouldFetch, liveBoard, boardAt, sampleBoard, sourceOf, withImages, Pictures, REFRESH_MS, MAX_BACKOFF_MS } from "../src/events";
+import { siteBoard, afterFailure, siteBackoff, loadingBoard, downBoard, imageType, SITE_REFRESH_MS, IDLE_MS, KEEP_MS, IMAGE_MAX_BYTES } from "../../packages/protocol/src/eventsRules";
 import { parseList, robotsAllows, ALMHULT_LIST } from "../../packages/protocol/src/almhult";
 
 const LA: number = 1796839200000;           // 2026-12-09T18:00:00Z, the fixture's first event
@@ -59,9 +60,9 @@ export function test_backoff() {
   assertEq(backoff(2), 240000.0);
   assertEq(backoff(30), MAX_BACKOFF_MS);
   // the kommun's site: never sooner than the refresh, doubling to 4 h
-  assertEq(backoff(0, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS), 1800000.0);
-  assertEq(backoff(1, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS), 3600000.0);
-  assertEq(backoff(9, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS), 14400000.0);
+  assertEq(siteBackoff(1), 1800000.0);
+  assertEq(siteBackoff(2), 3600000.0);
+  assertEq(siteBackoff(10), 14400000.0);
   assertEq(SITE_REFRESH_MS, 1800000.0);
 }
 
@@ -141,7 +142,7 @@ export async function test_pictures_kept_for_listed_events_only() {
   assertEq(pics.bytes, 14);
   assertEq(pics.missing(50).length as i64, 8);
   // too large: not kept
-  assert(!pics.keep(want[1], new Uint8Array((IMAGE_MAX_BYTES + 1) as number)));
+  assert(!pics.keep(want[1], new Uint8Array(IMAGE_MAX_BYTES + 1)));
   // the board points at our copy once it is here
   const b = withImages(siteBoard(html, LA - 3600000), pics);
   assertEq(b.events[0].image, "/events?img=6b06b7a149299e35629984ec");
@@ -159,6 +160,7 @@ export async function test_failure_keeps_then_falls_back() {
   assertEq(kept.source, "live");
   assertEq(kept.events.length as i64, live.events.length);
   assertEq(kept.note, "kept from 60 min ago: HTTP 503");
+  assertEq(live.note, "4 events in the feed");                  // (a copy: the list itself is untouched)
   const old = afterFailure(live, LA + KEEP_MS + 1, "HTTP 503");
   assertEq(old.source, "down");
   assertEq(old.note, "the calendar can't be read: HTTP 503");
