@@ -26,9 +26,9 @@ export function test_place_along_the_line() {
 
 export function test_time_left() {
   assertEq(timeLeft(5000, 50, false), 100);
-  // braking from 35 m/s at 0.7 m/s² takes 50 s and 875 m
-  assertEq(Math.round(timeLeft(875, 35, true)), 50);
-  assertEq(Math.round(timeLeft(875 + 3500, 35, true)), 150);
+  // braking from 35 m/s at 0.7 m/s² takes 50 s and 875 m, and creeping in 40 s more
+  assertEq(Math.round(timeLeft(875, 35, true)), 90);
+  assertEq(Math.round(timeLeft(875 + 3500, 35, true)), 190);
 }
 
 export function test_passing_train() {
@@ -92,6 +92,28 @@ export function test_a_real_train() {
   }
 }
 
+/**
+ * Krösatåg 17503 on 11 December 2026, 05:53 - 06:01: no GPS of its own, only signals passed. It says
+ * 0 km/h at full speed (54:59), stops at Diö (55:22 - 58:30) and stood here at about 06:03.
+ */
+export function test_a_real_train_without_speed() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const calls = [call("17503")];
+  const at = [1796964831, 1796964899, 1796964908, 1796964922, 1796964937, 1796965140, 1796965144, 1796965159, 1796965209, 1796965216, 1796965269, 1796965273];
+  const s = [13447, 13447, 11022, 10548, 10548, 10548, 7836, 7836, 7836, 5218, 5218, 2799];
+  const kmh = [-1, 0, -1, -1, 0, 0, -1, 0, 0, -1, 0, -1];
+  for (let i = 0; i < at.length; i++) {
+    onFix(runs, "17503", at[i] * 1000, s[i], kmh[i]);
+    const eta = (withGps(calls, runs, about, (at[i] + 12) * 1000)[0].arrGps ?? 0) / 1000;
+    if (i < 9) {
+      assertEq(eta, 0);                                    // it once said 05:54:34
+    } else {
+      assertEq(eta > 1796965350 && eta < 1796965440, true); // 06:02:30 - 06:04
+    }
+  }
+}
+
 export function test_left_out() {
   const about = new Map<string, About>();
   about.set("528", FAST);
@@ -124,12 +146,15 @@ export function test_stopping_train_comes_by_its_gps() {
   const runs = new Map<string, Run>();
   const about = new Map<string, About>();
   const calls = [call("1070"), call("1072")];
-  onFix(runs, "1070", T + 60000, -9000, 126);
-  onFix(runs, "1070", T + 70000, -8650, 126);
+  onFix(runs, "1070", T + 50000, -8785, 126);
+  onFix(runs, "1070", T + 60000, -8435, 126);
+  // the local trains stop at Killeberg and Diö first: nothing is said until they are past them
+  assertEq(withGps(calls, runs, about, T + 62000)[0].arrGps ?? 0, 0);
+  onFix(runs, "1070", T + 70000, -8085, 126);
   const out = withGps(calls, runs, about, T + 72000);
   assertEq(out.length as i64, 2);
-  // 7775 m at 35 m/s, then 50 s of braking
-  assertEq(out[0].arrGps ?? 0, T + 70000 + 272000);
+  // 7210 m at 35 m/s, then 50 s of braking and 40 s of creeping in
+  assertEq(out[0].arrGps ?? 0, T + 70000 + 296000);
   assertEq(out[0].arr ?? 0, T);                            // the board keeps the timetable's time
   assertEq(out[1].arrGps ?? 0, 0);
   assertEq(calls[0].arrGps ?? 0, 0);                       // and the announcements are untouched

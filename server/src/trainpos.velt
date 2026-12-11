@@ -23,10 +23,21 @@ export const OFF = 1000000000.0;
  * modelled track takes a stopping train up to 140 s, and the news up to 45 s.
  */
 const SETTLE: number = 190000;
-/** A passing train first seen later than this before it comes would appear out of nowhere: left out. */
+/**
+ * A train first told of later than this before it comes is left as it was: a passing one would
+ * appear out of nowhere, a stopping one jump along the track.
+ */
 const TOO_LATE: number = 75000;
 const KEEP: number = 1800000;
 const BRAKE = 0.7;            // m/s², as the client's trains brake (trains/plan.ts)
+/** The drivers ease off kilometres before the station and creep in: seconds that takes longer than BRAKE. */
+const CREEP = 40.0;
+/**
+ * A train that stops here is told of from this near (metres). The local trains also stop at
+ * Killeberg and Diö, 8.8 and 10.3 km away: until they have left, their speed says nothing about us.
+ */
+const NEIGHBOURS = 8400.0;
+const FASTEST = 60.0;         // m/s: none here goes faster (200 km/h), so it is the fixes that are wrong
 
 // ---- Trafikverket TrainPosition 1.1 (only what we ask for) ----
 type TvPosTrain = { AdvertisedTrainNumber?: string; OperationalTrainNumber?: string };
@@ -39,7 +50,8 @@ export type Run = {
   at: number;                 // when its last fix was taken (epoch ms)
   s: number;                  // metres from the station along the line, north positive
   v: number;                  // m/s, below 0 unknown
-  dir: number;                // 1 northbound, -1 southbound, 0 not known yet
+  tells: bool;                // it has a GPS that tells its speed; the others are only seen passing signals
+  dir: number;               // 1 northbound, -1 southbound, 0 not known yet
   eta: number;                // when it gets here (epoch ms), 0 not known
   pace: number;               // m/s, the speed that eta was worked out with
   settled: bool;              // eta and pace aren't changed any more
@@ -82,21 +94,25 @@ export function placeOf(lat: number, lon: number): number {
   return along > 0 ? d : -d;
 }
 
-/** Seconds to cover `d` metres at `v` m/s, braking to a stop at the end when it stops here. */
+/** Seconds to cover `d` metres at `v` m/s, creeping in and braking to a stop when it stops here. */
 export function timeLeft(d: number, v: number, stops: bool): number {
   if (!stops) {
     return d / v;
   }
   const brake = v * v / (2 * BRAKE);
-  return d <= brake ? 2 * d / v : (d - brake) / v + v / BRAKE;
+  return CREEP + (d <= brake ? 2 * d / v : (d - brake) / v + v / BRAKE);
 }
 
-/** Takes in one fix. `kmh` below 0: the train didn't say. */
+/**
+ * Takes in one fix. `kmh` below 0: the train didn't say. A train that never tells its speed is only
+ * seen about once a minute, as it passes a signal, and its "0 km/h" at the same place says nothing:
+ * it comes while the train runs at full speed.
+ */
 export function onFix(runs: Map<string, Run>, ident: string, at: number, s: number, kmh: number) {
   const r = runs.get(ident);
   if (r == null) {
     if (s != OFF) {
-      const fresh: Run = { ident, at, s, v: kmh >= 0 ? kmh / 3.6 : -1, dir: 0, eta: 0, pace: 0, settled: false };
+      const fresh: Run = { ident, at, s, v: kmh > 0 ? kmh / 3.6 : -1, tells: kmh > 0, dir: 0, eta: 0, pace: 0, settled: false };
       runs.set(ident, fresh);
     }
     return;
@@ -106,21 +122,28 @@ export function onFix(runs: Map<string, Run>, ident: string, at: number, s: numb
   }
   const dt = (at - r.at) / 1000;
   const ds = s - r.s;
-  if (Math.abs(ds) < 40 && dt < 60 && kmh != 0) {
+  if (kmh > 0) {
+    r.tells = true;
+  }
+  if (Math.abs(ds) < 40 && !(r.tells && kmh == 0)) {
     return;                   // hardly moved since: wait for a fix that says something
   }
   if (Math.abs(ds) >= 40) {
     r.dir = ds > 0 ? 1 : -1;
   }
-  if (kmh >= 0) {
-    r.v = kmh / 3.6;
+  if (r.tells) {
+    if (kmh >= 0) {
+      r.v = kmh / 3.6;
+    }
   } else if (dt > 120) {
     r.v = -1;
   } else {
     // a fix may be many seconds older than it says: over a short time that is a wild speed, so the
     // shorter the time, the less it counts against what we knew
     const v = Math.abs(ds) / dt;
-    r.v = r.v < 1 || v < 1 ? v : r.v + (v - r.v) * dt / (dt + 90);
+    if (v < FASTEST) {
+      r.v = r.v < 1 ? v : r.v + (v - r.v) * dt / (dt + 90);
+    }
   }
   r.at = at;
   r.s = s;
@@ -131,11 +154,11 @@ export function estimate(r: Run, stops: bool, now: number) {
   if (r.settled || r.dir == 0 || r.s * r.dir >= 0) {
     return;                   // known, not known to move, or already past
   }
-  if (r.v < (stops ? 5 : 15)) {
-    return;                   // standing at a signal or shunting: no telling when
+  if (r.v < (stops ? 5 : 15) || (stops && Math.abs(r.s) > NEIGHBOURS)) {
+    return;                   // standing at a signal or shunting, or it may stop before us: no telling when
   }
   const eta = r.at + Math.round(timeLeft(Math.abs(r.s), r.v, stops)) * 1000;
-  if (r.eta == 0 && !stops && eta - now < TOO_LATE) {
+  if (r.eta == 0 && eta - now < TOO_LATE) {
     r.settled = true;
     return;
   }
