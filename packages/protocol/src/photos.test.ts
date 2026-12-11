@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sha256Hex } from './jointoken.ts';
-import { cleanJob, cleanMeta, handlePhotos, memoryPhotoStore, PHOTO, type JobReply, type JobsReply, type NewJob, type PhotoJob } from './photos.ts';
+import { cleanJob, cleanMeta, handlePhotos, memoryPhotoStore, metaHeader, PHOTO, type JobReply, type JobsReply, type NewJob, type PhotoJob } from './photos.ts';
 
 const KEY = 'a-builders-key-0123456789';
 const store = async () => memoryPhotoStore(undefined, undefined, { [await sha256Hex(KEY)]: 'Anna' });
@@ -45,6 +45,16 @@ test('a job: made, listed, read with its photos, marked done', async () => {
   const list = (await (await handlePhotos(req('GET', '/jobs'), s)).json()) as JobsReply;
   assert.equal(list.me, 'Anna');
   assert.deepEqual(list.jobs.map((x) => [x.id, x.state, x.pr]), [[2, 'open', undefined], [1, 'done', 160]]);
+});
+
+test('a round: the photo says which stop it is from, in Swedish', () => {
+  const header = metaHeader({ at: 1, w: 2, h: 3, side: null, src: 'camera', stop: 'Hål 3', what: 'Korg' });
+  assert.match(header, /^[\x20-\x7e]+$/);
+  const m = cleanMeta(header)!;
+  assert.deepEqual([m.stop, m.what], ['Hål 3', 'Korg']);
+  const odd = cleanMeta(JSON.stringify({ at: 1, w: 2, h: 3, stop: `a\n\tb${'x'.repeat(90)}`, what: 7 }))!;
+  assert.equal(odd.stop, `a b${'x'.repeat(37)}`);
+  assert.ok(!('what' in odd));
 });
 
 test('a retry makes neither a second job nor a second photo', async () => {

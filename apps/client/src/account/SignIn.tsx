@@ -3,6 +3,7 @@
 import { component } from 'sigx';
 import { CODE_DIGITS, PRIVACY_PATH } from '@elmhood/protocol';
 import { account, askCode, giveCode, googleSignIn, passkeySignIn, passkeysHere } from './store.ts';
+import { hud } from '../state.ts';
 import './account.css';
 
 /** don't walk while typing */
@@ -56,7 +57,11 @@ export const SignIn = component<{ confirm?: boolean }>((ctx) => {
                 <button class="sign-link" type="button" onClick={() => { ui.flow = ''; ui.error = ''; }}>Skicka en ny kod</button>
             </form>
         );
-        const hasMail = !confirm() || account.info!.methods.some((m) => m.type === 'email');
+        // whoever can moderate confirms with their passkey, nothing less
+        const only = confirm() && !!account.info!.role;
+        const hasMail = !only && (!confirm() || account.info!.methods.some((m) => m.type === 'email'));
+        // confirming with a passkey the account doesn't have only leads astray
+        const hasKey = !confirm() || account.info!.methods.some((m) => m.type === 'passkey');
         return (
             <form class="sign-in" onSubmit={send}>
                 {!confirm() && can.email && <input type="email" name="email" autoComplete="email" placeholder="Din e-postadress" aria-label="Din e-postadress" required
@@ -67,9 +72,10 @@ export const SignIn = component<{ confirm?: boolean }>((ctx) => {
                 </label>}
                 {ui.error && <p class="sign-error" role="alert">{ui.error}</p>}
                 {can.email && hasMail && <button class="sign-go" type="submit" disabled={ui.busy}>{confirm() ? 'Skicka en kod till min e-post' : 'Skicka en kod'}</button>}
-                {passkeysHere() && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => run(passkeySignIn)}>Logga in med passkey</button>}
-                {can.google && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => { if (old()) void run(() => googleSignIn(ui.age)); }}>Fortsätt med Google</button>}
-                {!confirm() && <small>Inget lösenord. Har du inget konto får du ett. <a href={PRIVACY_PATH} target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a></small>}
+                {passkeysHere() && hasKey && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => run(passkeySignIn)}>{confirm() ? 'Bekräfta med passkey' : 'Logga in med sparad passkey'}</button>}
+                {passkeysHere() && hasKey && <small>{confirm() ? 'Finns din passkey på en annan enhet? Välj det, så får du en QR-kod att läsa av med den.' : 'Ingen passkey än? Använd e-post först, sedan kan du skapa en.'}</small>}
+                {can.google && !only && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => { if (old()) void run(() => googleSignIn(ui.age)); }}>Fortsätt med Google</button>}
+                {!confirm() && <small>{hud.joined ? 'Inget lösenord. Har du inget konto får du ett.' : 'Inget konto än? Gå in med ditt namn först, så skapar du det i menyn.'} <a href={PRIVACY_PATH} target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a></small>}
             </form>
         );
     };

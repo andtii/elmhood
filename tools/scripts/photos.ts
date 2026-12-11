@@ -7,6 +7,7 @@
 //                                           data/photos/<n>/compare/; needs this checkout's `pnpm dev`
 //                                           and `pnpm run server` running
 //     --photo <k>              only the k:th (01-..., 02-...)
+//     --stop <name>            only those of a round's stop ("Hål 3")
 //     --pose x,z,bearing[,up]  stand there instead (with --photo): metres, degrees from north, degrees up
 //     --fov <degrees>          what the camera sees along the long side (65)
 //     --weather <w>            clear, cloudy (default), rain, winter ...
@@ -22,9 +23,9 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { tileId, tileOfWorld } from '../../packages/protocol/src/grid.ts';
 import { PHOTOS_PATH, type JobReply, type JobsReply, type PhotoJob } from '../../packages/protocol/src/photos.ts';
-import { fetchShared, readClaim, tryGit } from './claims.ts';
+import { CLAIMS_BRANCH, CLAIMS_REF, readClaim, runGit, tryGit } from './claims.ts';
 import { claimOwner, parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
-import { brief, photoFile, shown, type BriefBuilding } from './photosBrief.ts';
+import { brief, isRound, photoFile, shown, type BriefBuilding } from './photosBrief.ts';
 import { takePictures, type Shot } from './photosGame.ts';
 import { LONG_FOV, momentOf, parsePose, viewOf } from './photosView.ts';
 
@@ -32,7 +33,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 const TILES = join(ROOT, 'town', 'tiles');
 const { values: o, positionals: [cmd = 'list', arg] } = parseArgs({
   allowPositionals: true,
-  options: { all: { type: 'boolean', default: false }, dev: { type: 'boolean', default: false }, tile: { type: 'string' }, pr: { type: 'string' }, photo: { type: 'string' }, pose: { type: 'string' }, fov: { type: 'string' }, weather: { type: 'string', default: 'cloudy' } },
+  options: { all: { type: 'boolean', default: false }, dev: { type: 'boolean', default: false }, tile: { type: 'string' }, pr: { type: 'string' }, photo: { type: 'string' }, stop: { type: 'string' }, pose: { type: 'string' }, fov: { type: 'string' }, weather: { type: 'string', default: 'cloudy' } },
 });
 
 function fail(msg: string): never {
@@ -75,9 +76,18 @@ function findBuilding(id: string): { tile: string; building: BriefBuilding } | n
   return null;
 }
 
+function tileAt(x: number, z: number): string {
+  const t = tileOfWorld(x, z);
+  return tileId(t.tx, t.ty);
+}
+
 function placeOf(j: PhotoJob): { tile: string; building: BriefBuilding | null } {
-  const t = tileOfWorld(j.x, j.z);
-  return (j.building && findBuilding(j.building)) || { tile: tileId(t.tx, t.ty), building: null };
+  return (j.building && findBuilding(j.building)) || { tile: tileAt(j.x, j.z), building: null };
+}
+
+/** The claims as they are now; without GitHub, as they last were. */
+function fetchClaims() {
+  if (!runGit(['fetch', '-q', 'origin', `+refs/heads/${CLAIMS_BRANCH}:${CLAIMS_REF}`], ROOT).ok) console.error('photos: GitHub doesn\'t answer, so who has claimed which tile may be out of date');
 }
 
 const ownerOf = (tile: string) => { const c = readClaim(`claims/${tile}.md`); return c ? claimOwner(c) : null; };
@@ -86,7 +96,7 @@ const jobNumber = () => (/^\d+$/.test(arg ?? '') ? Number(arg) : fail(`which job
 
 async function list() {
   const { jobs } = (await (await call('/jobs')).json()) as JobsReply;
-  fetchShared();
+  fetchClaims();
   const byTile = new Map<string, PhotoJob[]>();
   for (const j of jobs) {
     if (j.state === 'done' && !o.all) continue;
@@ -112,11 +122,15 @@ async function get() {
   for (const [n, p] of photos.entries()) writeFileSync(join(dir, photoFile(n, p, building)), Buffer.from(await (await call(`/jobs/${id}/${p.id}`)).arrayBuffer()));
 
   const own = building ? `town/tiles/${tile}/buildings/${building.id}` : '', has = (p: string) => existsSync(join(ROOT, p));
-  const refs = [`${own}/refs.md`, `town/tiles/${tile}/refs.md`].filter((p) => !p.startsWith('/') && has(p)).map((path) => ({ path, text: readFileSync(join(ROOT, path), 'utf8') }));
+  // a round goes through several tiles
+  const walked = isRound(photos) ? photos.flatMap((p) => (p.x !== undefined && p.z !== undefined ? [tileAt(p.x, p.z)] : [])) : [];
+  const ids = [...new Set(walked.length ? walked : [tile])].filter((t) => has(`town/tiles/${t}`));
+  const refs = [`${own}/refs.md`, ...ids.map((t) => `town/tiles/${t}/refs.md`)].filter((p) => !p.startsWith('/') && has(p)).map((path) => ({ path, text: readFileSync(join(ROOT, path), 'utf8') }));
   // a tile's own refs.md is about many buildings: only when it names this one
   const about = refs.filter((r) => r.path.startsWith(`${own}/`) || !building || r.text.includes(building.id));
-  fetchShared();
-  const text = brief({ job: reply.job, photos, dir, tile, building, detail: own && has(`${own}/building.tsx`) ? `${own}/building.tsx` : null, refs: about, claimed: ownerOf(tile) });
+  fetchClaims();
+  const text = brief({ job: reply.job, photos, dir, tile, building, detail: own && has(`${own}/building.tsx`) ? `${own}/building.tsx` : null, refs: about, claimed: ownerOf(tile),
+    tiles: ids.map((t) => ({ id: t, claimed: ownerOf(t), files: readdirSync(join(TILES, t)).filter((f) => !f.endsWith('.gen.json')).sort() })) });
   writeFileSync(join(dir, 'brief.md'), text);
   console.log(text);
   console.log(`(this brief: ${join(dir, 'brief.md')})`);
@@ -139,12 +153,13 @@ async function compare() {
   const shots: Shot[] = [];
   for (const [n, p] of photos.entries()) {
     if (only !== null && n !== only - 1) continue;
+    if (o.stop !== undefined && p.stop?.toLowerCase() !== o.stop.toLowerCase()) continue;
     const name = photoFile(n, p, building), view = viewOf(p, building, { long, pose });
     if (!view) { console.log(`${name}: no telling where it was taken (try --photo ${n + 1} --pose x,z,bearing)`); continue; }
     const photo = Buffer.from(await (await call(`/jobs/${id}/${p.id}`)).arrayBuffer());
     shots.push({ photo, w: p.w, h: p.h, title: `${name}, ${view.from === 'the phone' ? `the phone's position, ± ${Math.round(p.acc ?? 0)} m` : `position ${view.from}`}`, view, ...momentOf(p.at), out: join(dir, name) });
   }
-  if (!shots.length) return;
+  if (!shots.length) { if (o.stop !== undefined) console.log(`no photos to compare at "${o.stop}"`); return; }
   await takePictures(devSite(), shots, o.weather, (s) => {
     const { x, z, yaw, pitch } = s.view, deg = (r: number) => Math.round((r * 180) / Math.PI);
     console.log(`${s.out}  (--pose ${x.toFixed(1)},${z.toFixed(1)},${(360 - deg(yaw)) % 360},${deg(pitch)})`);
@@ -159,5 +174,5 @@ async function setState(state: 'open' | 'done') {
 }
 
 const commands: Record<string, () => Promise<void>> = { list, get, compare, done: () => setState('done'), open: () => setState('open') };
-if (!commands[cmd]) fail('pnpm photos list [--all] [--tile <id>] | get <n> | compare <n> [--photo <k> [--pose x,z,bearing[,up]]] | done <n> [--pr <number>] | open <n>');
+if (!commands[cmd]) fail('pnpm photos list [--all] [--tile <id>] | get <n> | compare <n> [--stop <name> | --photo <k> [--pose x,z,bearing[,up]]] | done <n> [--pr <number>] | open <n>');
 await commands[cmd]!();

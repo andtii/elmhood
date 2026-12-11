@@ -5,7 +5,7 @@ import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
 import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing } from "./world";
-import { checkToken } from "./token";
+import { checkToken, checkOrder } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
 import { ClaimResult } from "./bodies";
@@ -49,6 +49,48 @@ export function whoFrom(token: string, name: string, look: string, keys: string[
   return { pid: c.claims.pid.clone(), name: c.claims.name.clone(), guest: c.claims.kind != "account", look: signed != "" ? signed : look };
 }
 
+/** Where the Worker gives orders for the admin page. Only between the Worker and its container: not
+ *  one of the paths the Worker passes on from outside (tools/scripts/gamepaths.test.ts). */
+const ORDERS: string = "/orders";
+
+/** Carries out a signed order (token.velt): who is online, or put a player out, or let one in again. */
+async function order(signed: string, world: shared<Mutex<World>>, keys: string[]): Promise<Response> {
+  const now = Date.now() / 1000;
+  const o = checkOrder(signed, keys, now);
+  if (o == null) {
+    return new Response("no\n", { status: 403 });
+  }
+  const pid = (o.pid ?? "").clone();
+  switch (o.act) {
+    case "who": {
+      const online = world.with((w) => w.online());
+      return Response.json({ ok: true, online });
+    }
+    case "drop": {
+      const until = now + (o.hold ?? 0);
+      const ws = world.with((w) => w.drop(pid, until, now));
+      if (ws != null) {
+        console.log(`  ${pid} put out by a moderator`);
+        const text = (o.text ?? "").clone();
+        if (text != "") {
+          await reply(ws, { type: "error", message: text, code: "staff" });
+        }
+        try {
+          await ws.close();
+        } catch (e) {
+          console.log(`  could not close ${pid}: ${e.message}`);
+        }
+      }
+      return Response.json({ ok: true });
+    }
+    case "free": {
+      world.with((w) => w.free(pid));
+      return Response.json({ ok: true });
+    }
+  }
+  return new Response("no\n", { status: 400 });
+}
+
 async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, keys: string[]): Promise<bool> {
   try {
     const msg = decodeClient(text);
@@ -62,6 +104,11 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         if (typeof who === "string") {
           // the client fetches a new token and tries again
           await reply(ws, { type: "error", message: who, code: "auth" });
+          return false;
+        }
+        const nowSec = Date.now() / 1000;
+        if (world.with((w) => w.isHeld(who.pid, nowSec))) {
+          await reply(ws, { type: "error", message: "put out by a moderator", code: "auth" });
           return false;
         }
         const j = world.with((w) => w.join(id, who, ws));
@@ -346,6 +393,9 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
       const up = upgradeWebSocket(req);
       spawn(session(up.socket, ids.add(1), world, keys.clone()));
       return up.response;
+    }
+    if (path === ORDERS) {
+      return await order(req.headers.get("x-order") ?? "", world, keys.clone());
     }
     if (path === "/health") {
       const n = world.with((w) => w.count());

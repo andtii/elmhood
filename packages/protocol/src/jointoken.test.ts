@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { base64url, fromBase64url, newPid, signJoinToken, verifyJoinToken, type JoinClaims } from './jointoken.ts';
+import { base64url, fromBase64url, newPid, signJoinToken, signOrder, verifyJoinToken, type JoinClaims } from './jointoken.ts';
 
 /** The shared vector: server/tests/token.test.velt checks this exact token with the same key, so
  *  the Worker's signing and the game server's check can't drift apart. */
@@ -8,10 +8,18 @@ export const VECTOR_KEY = 'elmhood-test-key-0123456789abcdef';
 export const VECTOR_CLAIMS: JoinClaims = { v: 1, pid: 'p_TestVector', kind: 'guest', name: 'Åsa i Älmhult', look: 'k21403020120', exp: 4102444800 };
 export const VECTOR_TOKEN = 'eyJ2IjoxLCJwaWQiOiJwX1Rlc3RWZWN0b3IiLCJraW5kIjoiZ3Vlc3QiLCJuYW1lIjoiw4VzYSBpIMOEbG1odWx0IiwibG9vayI6ImsyMTQwMzAyMDEyMCIsImV4cCI6NDEwMjQ0NDgwMH0.kzmQ5CQhGvOs8sRLUKcrChbhF81YXG2bj4mFKk3YmBc';
 
+/** the same order in server/tests/orders.test.velt */
+export const VECTOR_ORDER = 'eyJhY3QiOiJkcm9wIiwicGlkIjoicF9UZXN0VmVjdG9yIiwiaG9sZCI6MzAwLCJ0ZXh0IjoiSGVqIGTDpSIsImV4cCI6MTgwMDAwMDAzMH0.dAvT5L1SfZJ_Pj-SrhO3ZDZiAQRtdCI_GI80lH1wqXQ';
+
 const now = 1_800_000_000;
 
 test('the shared vector signs to the same token the Velt test checks', async () => {
     assert.equal(await signJoinToken(VECTOR_CLAIMS, VECTOR_KEY), VECTOR_TOKEN);
+});
+
+test('an order signs to what the Velt test checks, and is no join token', async () => {
+    assert.equal(await signOrder({ act: 'drop', pid: 'p_TestVector', hold: 300, text: 'Hej då' }, VECTOR_KEY, now), VECTOR_ORDER);
+    assert.equal(await verifyJoinToken(VECTOR_ORDER, [VECTOR_KEY], now), 'bad signature');
 });
 
 test('good, expired, forged, wrong key, garbage', async () => {
