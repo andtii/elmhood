@@ -5,11 +5,12 @@ import { PHOTO, sideSeen, type JobState, type PhotoJob, type PhotoMeta, type Pt 
 import { api, ApiError, builderKey } from './api.ts';
 import { fotoMap } from './FotoMap.tsx';
 import { kept, newId, sendVisit, type Visit } from './outbox.ts';
-import { poseNow } from './phone.ts';
+import { poseNow, SEEKING } from './phone.ts';
+import { middleOf, newRound, stopName, type RoundKind } from './round.ts';
 import { frontOf, houseById, houseNear, housesIn, labelAt, labelOf, loadAddresses, town, type House } from './town.ts';
 
 export const ui = signal({
-    screen: 'map' as 'map' | 'camera' | 'review' | 'jobs',
+    screen: 'map' as 'map' | 'camera' | 'review' | 'jobs' | 'round',
     /** goes up when anything in `st` changes */
     tick: 0,
     /** one line for the person holding the phone */
@@ -68,6 +69,7 @@ let centred = false;
 /** The phone's position or direction changed. */
 export function phoneMoved() {
     const p = poseNow();
+    if (p.x !== undefined && ui.msg === SEEKING) ui.msg = '';
     if (!centred && p.x !== undefined && p.z !== undefined) { centred = true; fotoMap.centre(p.x, p.z); }
     guess();
     if (ui.screen === 'map') fotoMap.draw();
@@ -86,12 +88,24 @@ export const covered = (v: Visit | null) => new Set((v?.shots ?? []).flatMap((s)
 /** Makes the chosen place the one being photographed; photos already taken move there too. */
 export function photographHere() {
     const t = st.chosen;
-    if (!t) return;
+    if (st.draft?.round || !t) return; // a round goes wherever you do
     if (!st.draft) st.draft = { key: newId(), state: 'draft', note: '', shots: [], ...t };
     else if (st.draft.building !== t.building || st.draft.x !== t.x || st.draft.z !== t.z) {
         Object.assign(st.draft, t);
         for (const s of st.draft.shots) s.meta.side = sideOf(st.draft, s.meta);
     }
+    keepDraft();
+}
+
+/** Starts a round: a walk photographed stop by stop. */
+export function startRound(kind: RoundKind, name: string) {
+    if (st.draft?.shots.length) return;
+    if (st.draft) void kept.forget(st.draft).catch(() => {});
+    const p = poseNow(), at = p.x !== undefined && p.z !== undefined ? { x: p.x, z: p.z } : fotoMap.middle();
+    st.draft = { key: newId(), state: 'draft', note: '', shots: [], building: null, ...at, label: name.trim() || labelAt(at.x, at.z), round: newRound(kind) };
+    st.chosen = null;
+    fotoMap.chosen = null;
+    ui.screen = 'camera';
     keepDraft();
 }
 
@@ -124,7 +138,7 @@ export async function addPhoto(src: CanvasImageSource, w: number, h: number, how
     const meta: PhotoMeta = { at, w: c.width, h: c.height, side: null, src: how, ...pose };
     c.width = c.height = 0; // an iPhone has little room for large canvases
     if (!jpeg) throw new Error('Bilden gick inte att spara.');
-    meta.side = sideOf(v, meta);
+    if (v.round) { meta.stop = stopName(v.round); if (v.round.mark) meta.what = v.round.mark; } else meta.side = sideOf(v, meta);
     const id = newId();
     await kept.addPicture(id, jpeg);
     v.shots.push({ id, meta, thumb });
@@ -162,6 +176,7 @@ export function sendDraft() {
     const v = st.draft;
     if (!v?.shots.length) return;
     v.state = 'sending';
+    if (v.round) Object.assign(v, middleOf(v.shots));
     keepDraft();
     st.draft = null;
     st.outgoing.push(v);
@@ -232,7 +247,8 @@ export async function start() {
         guess();
         changed();
     };
-    fotoMap.onTap = (x, z, h) => choose(targetOf(x, z, h), true);
+    fotoMap.onTap = (x, z, h) => { if (!st.draft?.round) choose(targetOf(x, z, h), true); };
+    fotoMap.trail = () => (st.draft?.shots ?? []).map((s) => s.meta);
     await loadAddresses();
     const q = new URLSearchParams(location.search), x = Number(q.get('x') ?? NaN), z = Number(q.get('z') ?? NaN);
     const linked = Number.isFinite(x) && Number.isFinite(z);
@@ -262,7 +278,7 @@ export async function start() {
         centred = true;
         housesIn(dx - 40, dz - 40, dx + 40, dz + 40);
         fotoMap.centre(dx, dz);
-        choose({ building, x: dx, z: dz, label }, true);
+        if (!st.draft.round) choose({ building, x: dx, z: dz, label }, true);
     }
     changed();
     window.addEventListener('online', () => void pump());
