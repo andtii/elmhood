@@ -1,5 +1,5 @@
 // The title screen's Älmhult, painted in the Kuller style: forest hills, Möckeln, the water tower
-// with its "Dansande träd", the station and wooden houses in falurött and smörgul, a train on the
+// with its "Regndans", the station and wooden houses in falurött and smörgul, a train on the
 // embankment, a bus on the street, a deer and a rabbit on the lawn, jackdaws and a plane overhead. One SVG; it moves with
 // CSS alone (title.css). Its colours are custom properties (`--c-red` …, sky.ts `palette`) that the
 // title screen sets for the hour and the weather it is in Älmhult, so nothing here re-renders.
@@ -80,37 +80,105 @@ const HOUSES: HouseSpec[] = [
 ];
 
 /**
- * Älmhults vattentorn (Östra Esplanaden, 1965, about 50 m): a tall white round shaft, a band of
- * windows, then the wider drum painted with Arne Persson's "Dansande träd" (1994) in the colours
- * of road signs (blue, yellow, orange, red), windows and a white rim above it, masts on the roof.
- * Drawn shorter than life to fit the picture. At night a red light shows on the top.
+ * Älmhults vattentorn (Östra Esplanaden, 1965, about 50 m), as it looks in a photo of May 2026: a
+ * stout white round shaft, a band of windows, then the drum, hardly wider, with a white lip under it,
+ * another band of windows and a white rim above, masts on the roof. The drum's ribbed cladding is
+ * painted with Arne Persson's "Regndans": rust-red circles on ochre, cut through by the wide, curving
+ * blue arms of dancers that reach out like stars, with a few mint strokes. Drawn shorter than life to
+ * fit the picture. At night a red light shows on the top.
  */
-const waterTower = (cx: number) => {
-    const sw = 60, dw = 82, top = HORIZON - 300, drumTop = top + 26, drumH = 50, bandH = 12;
-    const shaftTop = drumTop + drumH + bandH;
-    const mull = (y: number, h: number, w: number) => Array.from({ length: 9 }, (_, i) => (
-        <rect x={r1(cx - w / 2 + 3 + i * ((w - 6) / 9))} y={y + 2} width={r1((w - 6) / 9 - 2.4)} height={h - 4} rx={1} class={i === 2 || i === 6 ? 'f-win' : 'f-glass'} />
+const TOWER = { cx: 640, dw: 86, top: HORIZON - 288, drumH: 40 };
+
+/**
+ * "Regndans" laid round the drum. Each dancer is drawn flat in units of the drum's height (u across,
+ * v down, 0..1) and then wrapped onto the cylinder, so the ones at the sides narrow as they turn away.
+ */
+const regndans = () => {
+    const { cx, dw, top, drumH } = TOWER, R = dw / 2, drumTop = top + 16;
+    const N = 6, perH = drumH / R;                           // six dancers round; radians per drum height
+    const at = (k: number, u: number, v: number): [number, number] => {
+        const th = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, k * (2 * Math.PI / N) + 0.1 + u * perH));
+        return [r1(cx + R * Math.sin(th)), r1(drumTop + v * drumH)];
+    };
+    const ring = (pts: [number, number][]) => `M ${pts.map((p) => p.join(' ')).join(' L ')} Z`;
+    const circle = (k: number, u: number, v: number, r: number) => ring(Array.from({ length: 18 }, (_, i) => {
+        const a = (i / 18) * Math.PI * 2;
+        return at(k, u + Math.cos(a) * r, v + Math.sin(a) * r);
+    }));
+    // a wide curving stroke from (u0, v0) through the pull of (uc, vc) to (u1, v1), w across
+    const arm = (k: number, u0: number, v0: number, uc: number, vc: number, u1: number, v1: number, w: number) => {
+        const left: [number, number][] = [], right: [number, number][] = [];
+        for (let i = 0; i <= 10; i++) {
+            const t = i / 10, s = 1 - t;
+            const u = s * s * u0 + 2 * s * t * uc + t * t * u1, v = s * s * v0 + 2 * s * t * vc + t * t * v1;
+            let du = 2 * s * (uc - u0) + 2 * t * (u1 - uc), dv = 2 * s * (vc - v0) + 2 * t * (v1 - vc);
+            const n = Math.hypot(du, dv) || 1; du /= n; dv /= n;
+            left.push(at(k, u - dv * w / 2, v + du * w / 2));
+            right.unshift(at(k, u + dv * w / 2, v - du * w / 2));
+        }
+        return ring([...left, ...right]);
+    };
+    const rust: string[] = [], blue: string[] = [], mint: string[] = [];
+    for (let k = -2; k <= 2; k++) {
+        const c = k % 2 === 0 ? 0.62 : 0.5;                  // where the dancer's middle is: they bob
+        rust.push(circle(k, 0.02, 0.2, 0.25), circle(k, 0.57, c - 0.06, 0.27), circle(k, -0.3, 0.96, 0.17));
+        blue.push(
+            arm(k, 0, c, 0.06, 0.32, 0, -0.1, 0.2),          // up, through the top circle
+            arm(k, 0, c, -0.32, c - 0.08, -0.4, -0.1, 0.19),   // up and out to the left, then up
+            arm(k, 0, c, 0.36, c - 0.04, 0.44, -0.1, 0.19),    // up and out to the right, then up
+            arm(k, 0, c, -0.12, c + 0.3, -0.46, 1.1, 0.2),   // down to the left
+            arm(k, 0, c, 0.14, c + 0.32, 0.42, 1.1, 0.19),     // down to the right
+        );
+        mint.push(arm(k, 0.42, c + 0.36, 0.47, c + 0.26, 0.5, c + 0.16, 0.045));
+    }
+    const ribs = Array.from({ length: 29 }, (_, i) => {
+        const x = r1(cx + R * Math.sin(((i - 14) / 14) * Math.PI / 2 * 0.97));
+        return `M ${x} ${drumTop} V ${drumTop + drumH}`;
+    }).join(' ');
+    return { drumTop, rust: rust.join(' '), blue: blue.join(' '), mint: mint.join(' '), ribs };
+};
+const DANS = regndans();
+
+const waterTower = () => {
+    const { cx, dw, top, drumH } = TOWER, drumTop = DANS.drumTop;
+    const sw = 76, base = 82, lipY = drumTop + drumH - 1, bandTop = lipY + 5, shaftTop = bandTop + 11;
+    const mull = (y: number, h: number, w: number) => Array.from({ length: 8 }, (_, i) => (
+        <rect x={r1(cx - w / 2 + 2 + i * ((w - 4) / 8))} y={y + 1.5} width={r1((w - 4) / 8 - 2)} height={h - 3} rx={0.8} class={i === 2 || i === 5 ? 'f-win' : 'f-glass'} />
     ));
+    const ribs = Array.from({ length: 13 }, (_, i) => {
+        const f = Math.sin(((i - 6) / 6) * Math.PI / 2 * 0.95) / 2;
+        return `M ${r1(cx + f * sw)} ${shaftTop + 2} L ${r1(cx + f * base)} ${HORIZON}`;
+    }).join(' ');
     return (
         <g>
             {/* masts and the obstruction light */}
-            <path d={`M ${cx - 10} ${top + 2} V ${top - 34} M ${cx + 14} ${top + 2} V ${top - 20} M ${cx - 16} ${top - 22} H ${cx - 4}`} class="s-ink" />
-            <rect x={cx - 3} y={top - 16} width={8} height={8} rx={2} class="f-ink" />
-            <circle cx={cx - 10} cy={top - 36} r={3} class="ti-beacon" />
-            {/* the roof's railing and the white rim */}
-            <path d={`M ${cx - dw / 2 + 4} ${top + 4} V ${top - 4} H ${cx + dw / 2 - 4} V ${top + 4} M ${cx - 20} ${top - 4} V ${top + 4} M ${cx} ${top - 4} V ${top + 4} M ${cx + 20} ${top - 4} V ${top + 4}`} class="s-white" />
-            <rect x={cx - dw / 2 - 1} y={top + 3} width={dw + 2} height={9} rx={3} class="f-white" />
-            <rect x={cx - dw / 2} y={top + 12} width={dw} height={drumTop - top - 12} class="f-ink" />
-            {mull(top + 12, drumTop - top - 12, dw)}
-            {/* the drum: "Dansande träd" */}
-            <rect x={cx - dw / 2} y={drumTop} width={dw} height={drumH} rx={4} fill="url(#ti-dans)" />
-            <rect x={cx + dw / 2 - 18} y={drumTop} width={18} height={drumH} rx={4} class="ti-shade" />
-            {/* the band of windows under it, and the shaft */}
-            <rect x={cx - dw / 2 + 3} y={drumTop + drumH} width={dw - 6} height={bandH} class="f-ink" />
-            {mull(drumTop + drumH, bandH, dw - 6)}
-            <path d={`M ${cx - sw / 2} ${HORIZON + 2} V ${shaftTop + 4} Q ${cx - sw / 2} ${shaftTop} ${cx - sw / 2 + 4} ${shaftTop} H ${cx + sw / 2 - 4} Q ${cx + sw / 2} ${shaftTop} ${cx + sw / 2} ${shaftTop + 4} V ${HORIZON + 2} Z`} class="f-white" />
-            <rect x={cx + sw / 2 - 14} y={shaftTop} width={14} height={HORIZON + 2 - shaftTop} class="ti-shade" />
+            <path d={`M ${cx - 6} ${top + 1} V ${top - 32} M ${cx + 16} ${top + 1} V ${top - 16} M ${cx - 24} ${top + 1} V ${top - 10} M ${cx - 12} ${top - 22} H ${cx}`} class="s-ink" />
+            <rect x={cx + 1} y={top - 8} width={8} height={8} rx={2} class="f-ink" />
+            <circle cx={cx - 6} cy={top - 34} r={3} class="ti-beacon" />
+            {/* the white rim, the windows above the drum */}
+            <rect x={cx - dw / 2 + 4} y={top} width={dw - 8} height={6} rx={2} class="f-white" />
+            <rect x={cx - dw / 2 + 5} y={top + 6} width={dw - 10} height={drumTop - top - 6} class="f-white" />
+            {mull(top + 6, drumTop - top - 6, dw - 10)}
+            {/* the drum: "Regndans" on ribbed ochre */}
+            <clipPath id="ti-drum"><rect x={cx - dw / 2} y={drumTop} width={dw} height={drumH} rx={3} /></clipPath>
+            <g clip-path="url(#ti-drum)">
+                <rect x={cx - dw / 2} y={drumTop} width={dw} height={drumH} class="f-ochre" />
+                <path d={DANS.rust} class="f-rust" />
+                <path d={DANS.mint} class="f-mint" />
+                <path d={DANS.blue} class="f-rain" />
+                <path d={DANS.ribs} class="ti-ribs" />
+                <rect x={cx + dw / 2 - 20} y={drumTop} width={20} height={drumH} class="ti-shade" />
+                <rect x={cx - dw / 2} y={drumTop} width={8} height={drumH} class="ti-shade" />
+            </g>
+            {/* the white lip under it, the windows below, and the shaft */}
+            <rect x={cx - dw / 2 - 2} y={lipY} width={dw + 4} height={5} rx={2.5} class="f-white" />
+            <rect x={cx - sw / 2 + 2} y={bandTop} width={sw - 4} height={shaftTop - bandTop} class="f-white" />
+            {mull(bandTop, shaftTop - bandTop, sw - 4)}
+            <path d={`M ${cx - base / 2} ${HORIZON + 2} L ${cx - sw / 2} ${shaftTop} H ${cx + sw / 2} L ${cx + base / 2} ${HORIZON + 2} Z`} class="f-white" />
+            <path d={ribs} class="ti-ribs" />
+            <path d={`M ${cx + sw / 2 - 16} ${shaftTop} H ${cx + sw / 2} L ${cx + base / 2} ${HORIZON + 2} H ${cx + base / 2 - 17} Z`} class="ti-shade" />
             <rect x={cx - 7} y={HORIZON - 22} width={14} height={24} rx={2} class="f-ink" />
+            {[0, 1, 2].map((i) => <rect x={cx + 14 + i * 5} y={HORIZON - 30} width={3} height={8} rx={0.6} class="f-glass" />)}
         </g>
     );
 };
@@ -261,14 +329,6 @@ export const Scene = component<{ refs: SceneRefs }>((ctx) => {
                 <radialGradient id="ti-glow"><stop offset="0" stop-color="#FFE3A8" stop-opacity="0.9" /><stop offset="1" stop-color="#FFB85C" stop-opacity="0" /></radialGradient>
                 <radialGradient id="ti-sunglow"><stop offset="0" stop-color="#FFF4D6" stop-opacity="0.75" /><stop offset="1" stop-color="#FFE0A0" stop-opacity="0" /></radialGradient>
                 <linearGradient id="ti-trail" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.85" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
-                {/* "Dansande träd": diamonds and stars in road-sign colours on sign blue */}
-                <pattern id="ti-dans" width="27" height="50" patternUnits="userSpaceOnUse" x="-14" y="0">
-                    <rect width="27" height="50" class="f-sign" />
-                    <path d="M 13.5 3 L 24 25 L 13.5 47 L 3 25 Z" class="f-yellow" />
-                    <path d="M 13.5 13 L 18.5 25 L 13.5 37 L 8.5 25 Z" class="f-orange" />
-                    <path d="M 0 0 L 4 7 L 0 14 L -4 7 Z M 27 0 L 31 7 L 27 14 L 23 7 Z M 0 36 L 4 43 L 0 50 L -4 43 Z M 27 36 L 31 43 L 27 50 L 23 43 Z" class="f-red" />
-                    <circle cx="13.5" cy="25" r="2" class="f-white" />
-                </pattern>
                 <mask id="ti-moonmask"><circle cx={0} cy={0} r={18} fill="#fff" /><circle ref={(el: SVGCircleElement) => { refs.moonShade = el; }} cx={-12} cy={-3} r={18} fill="#000" /></mask>
             </defs>
 
@@ -310,7 +370,7 @@ export const Scene = component<{ refs: SceneRefs }>((ctx) => {
 
             <g class="ti-layer ti-l2">
                 {HOUSES.map(house)}
-                {waterTower(640)}
+                {waterTower()}
                 {station(830)}
                 {/* the embankment and the track */}
                 <rect x={-50} y={676} width={1700} height={18} class="f-gravel" />

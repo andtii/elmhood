@@ -64,6 +64,8 @@ export const BASE = {
     roof: '#4A4E5E', roofred: '#9E3B2C', far: '#6E9886', forest: '#3E6B4E', forest2: '#2F5541', lawn: '#86B66F',
     road: '#5A6178', walk: '#D3CBBB', gravel: '#8E8A84', snow: '#F4F7FB', glass: '#4B5A82', trunk: '#6B4A3A', lake: '#6FB3D2',
     cloud: '#FFFFFF', sign: '#1F5FA8', orange: '#E8772E',
+    // the water tower's "Regndans": ochre ribs, rust circles, the dancers' blue
+    ochre: '#D8A24E', rust: '#C0623E', rain: '#3D7FD6', mint: '#7CC7B2',
 } as const;
 
 /** The night's blue the town is shaded towards. */

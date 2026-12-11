@@ -45,6 +45,11 @@
 .f-win { fill: var(--c-win); transition: fill 2s; }
 .f-sign { fill: var(--c-sign); }
 .f-orange { fill: var(--c-orange); }
+.f-ochre { fill: var(--c-ochre); }
+.f-rain { fill: var(--c-rain); }
+.f-rust { fill: var(--c-rust); }
+.f-mint { fill: var(--c-mint); }
+.ti-ribs { stroke: #2E3A5C; stroke-opacity: 0.14; stroke-width: 0.6; fill: none; }
 .s-white { fill: none; stroke: var(--c-white); stroke-width: 2; stroke-linecap: round; }
 .ti-shade { fill: #2E3A5C; opacity: 0.12; }
 .ti-beacon { fill: #FF4A3A; opacity: var(--glow); animation: ti-blink 1.6s steps(1) infinite; }
@@ -288,7 +293,6 @@
   /* signing in fills the phone: the form, the logo, the town over it */
   .signing .ti-figure, .signing .ti-tagline, .signing .ti-live { display: none; }
 }
-@media (max-width: 420px) { .ti-train-chip { display: none !important; } }
 @media (max-width: 820px) and (max-height: 700px) { .title { --ground: 280px; } .ti-tag { display: none; } .ti-tagline, .tk-route { display: none; } .ti-figure { --fh: 150px; } }
 /* landscape phones: no figure, the ticket scrolls */
 @media (min-width: 821px) and (max-height: 560px) {

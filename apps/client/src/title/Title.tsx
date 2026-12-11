@@ -1,7 +1,7 @@
 // The title screen: the first thing anybody sees. Älmhult painted in the Kuller style (Scene.tsx)
 // as it is right now (the hour, the sky, snow or rain: sky.ts, from sky/environment.ts), the
 // player's own figure standing in the street with their name over it, what goes on in town
-// (players, the next train, the weather), and a train ticket: a guest's single ticket to fill in
+// (players, the weather), and a train ticket: a guest's single ticket to fill in
 // a name on and "Spela" (it asks the Worker for a join token: net/join.ts), the "Logga in" tab
 // (account/SignIn.tsx: a mailed code, a passkey, Google), or a signed-in player's season card.
 //
@@ -21,7 +21,6 @@ import { SignIn } from '../account/SignIn.tsx';
 import { account, canSignIn, fromGoogle, isAccount, loadAccount, logout, onSignedIn } from '../account/store.ts';
 import { environment, forecast, shownNow, startWeather, updateEnvironment } from '../sky/environment.ts';
 import { moonAt, sunAt } from '../sky/sun.ts';
-import { askTrains, timetable } from '../trains/timetable.ts';
 import { Scene, type SceneRefs } from './Scene.tsx';
 import { palette, skySpot, titleSky, weatherWord } from './sky.ts';
 import { funName } from './names.ts';
@@ -60,7 +59,7 @@ export const Title = component<TitleProps>((ctx) => {
     const form = ctx.signal({
         name: hud.name, busy: false, signIn: false, note: fromGoogle(),
         tip: Math.floor(Math.random() * TIPS.length),
-        clock: '', weather: '', players: -1, train: '',
+        clock: '', weather: '', players: -1,
     });
     const back = !!hud.name;
     // signed in already (a session from before, or back from Google): as that account
@@ -137,10 +136,6 @@ export const Title = component<TitleProps>((ctx) => {
         refs.moonShade?.setAttribute('cx', String(-36 * moon.lit - 2));
         form.clock = hhmm(shown);
         form.weather = forecast() ? `${Math.round(e.airTemperature)}° ${weatherWord(e)}` : '';
-        const next = timetable.online ? timetable.trains
-            .filter((t) => !t.pass && !t.canceled && (t.depEst ?? t.dep ?? 0) > e.now && t.to && t.to !== 'Älmhult')
-            .sort((a, b) => (a.depEst ?? a.dep ?? 0) - (b.depEst ?? b.dep ?? 0))[0] : undefined;
-        form.train = next ? `${hhmm(next.depEst ?? next.dep ?? 0)} mot ${next.to}` : '';
     };
     const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
@@ -165,9 +160,8 @@ export const Title = component<TitleProps>((ctx) => {
         }
     };
 
-    // what goes on in town: the weather (sky/environment.ts), the trains, how many are playing
+    // what goes on in town: the weather (sky/environment.ts), how many are playing
     startWeather();
-    void askTrains().then(() => { nextPaint = 0; });
     void fetch(gameUrl('/health'), { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
         .then((h: { players?: number } | null) => { if (typeof h?.players === 'number') form.players = h.players; })
         .catch(() => undefined);
@@ -212,7 +206,6 @@ export const Title = component<TitleProps>((ctx) => {
                         <li><b>{form.clock}</b><span>i Älmhult</span></li>
                         {form.weather && <li><b>{form.weather.split(' ')[0]}</b><span>{form.weather.split(' ').slice(1).join(' ')}</span></li>}
                         {form.players >= 0 && <li class="ti-players"><i />{form.players ? <><b>{form.players}</b><span>spelare i byn</span></> : <span>Ingen i byn – bli först!</span>}</li>}
-                        {form.train && <li class="ti-train-chip"><span>Nästa tåg</span><b>{form.train}</b></li>}
                     </ul>
 
                     <div class="ti-card" ref={card}>
