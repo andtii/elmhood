@@ -4,7 +4,7 @@
 // Writes ONLY *.gen.json files. Output is deterministic: same inputs -> same bytes.
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tileId, parseTileId, tileBounds, tileOfWorld, StreetGround, type TileCoord } from '@elmhood/protocol';
+import { BRIDGES, bridgeHeight, deckPoint, tileId, parseTileId, tileBounds, tileOfWorld, StreetGround, type TileCoord } from '@elmhood/protocol';
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
@@ -81,7 +81,7 @@ const frontage = frontageStrips({
 });
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
 // carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
-type Prop = { id: string; kind: string; p: XZ; a?: number; h?: number };
+type Prop = { id: string; kind: string; p: XZ; a?: number; h?: number; y?: number };
 const yaw = (dx: number, dz: number) => Math.round(Math.atan2(dx, dz) * 1000) / 1000;
 const MARKED = ['zebra', 'marked', 'uncontrolled', 'traffic_signals'];
 const streets = {
@@ -228,11 +228,12 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', road: fr.road, ...(fr.level !== 'pavement' ? { level: fr.level } : {}), ring });
   }
   // surfaces OSM lacks as areas (area-fixes.ts): the bus terminal's apron and islands
-  const fixHere = AREA_FIXES.filter((f) => bboxHits(f.ring, b, 0));
+  const fixHere = AREA_FIXES.filter((f) => bboxHits(f.ring, b, 0) && clipPolygon(f.ring, b).length > 2);
   for (const f of fixHere) {
-    const ring = clipPolygon(f.ring, b);
-    if (ring.length < 3) continue;
-    const holes = (f.holes ?? []).map((h) => clipPolygon(h, b)).filter((h) => h.length > 2);
+    // a little past the tile's edge: the client draws its own part, with no kerb along the edge
+    const past = grow(b, 8), whole = f.level === 'median', ring = whole ? f.ring : clipPolygon(f.ring, past);
+    if (ring.length < 3 || (whole && !(f.ring[0][0] >= b.minX && f.ring[0][0] < b.maxX && f.ring[0][1] > b.minZ && f.ring[0][1] <= b.maxZ))) continue;
+    const holes = (f.holes ?? []).map((h) => clipPolygon(h, past)).filter((h) => h.length > 2);
     areas.push({ id: f.id, kind: f.kind, ...(f.level ? { level: f.level } : {}), ...(f.surface ? { surface: f.surface } : {}), ring, ...(holes.length ? { holes } : {}) });
   }
   // railway platforms as raised areas
@@ -350,6 +351,11 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     }
   }
   for (const l of LAMP_FIXES) if (inTile(l.p)) props.push({ id: l.id, kind: 'lamp', p: l.p, a: l.a, h: l.h });
+  // on a measured bridge, along both edges, facing the road
+  for (const br of BRIDGES) for (const [side, xs, u] of [['n', br.lamps.north, br.across.north - 0.2], ['s', br.lamps.south, br.across.south + 0.2]] as const) xs.forEach((x, i) => {
+    const [px, pz] = deckPoint(br, x, u), [qx, qz] = deckPoint(br, x, 0), p: XZ = [r2(px), r2(pz)];
+    if (inTile(p)) props.push({ id: `lamp-${br.id}-${side}${i}`, kind: 'lamp', p, a: yaw(qx - px, qz - pz), h: br.lamps.h, y: r2(bridgeHeight(br, x) + 0.13) });
+  });
   for (const l of streetLamps().get(id) ?? []) {
     if (LAMPS_LEFT_OUT[l.id]) continue;
     if (ground.ok(l.p[0], l.p[1])) props.push(l);
@@ -385,6 +391,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     },
   );
 }
+
 
 function grow(b: Rect, d: number): Rect {
   return d ? { minX: b.minX - d, maxX: b.maxX + d, minZ: b.minZ - d, maxZ: b.maxZ + d } : b;

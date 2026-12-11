@@ -3,7 +3,7 @@
 // the kerb). Kept apart from the drawing so that the buses' paths can be laid and checked against
 // the same asphalt without a graphics library (tools/scripts/busroads.ts).
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { BUILT_UP_LAND, GRAVEL_SURFACES, STREET, streetEdges } from '@elmhood/protocol';
+import { BUILT_UP_LAND, GRAVEL_SURFACES, STREET, bridgeOf, onBridge, streetEdges } from '@elmhood/protocol';
 import { Field } from './field.ts';
 
 export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; name?: string; h?: number[] };
@@ -57,12 +57,12 @@ export function carriageway(t: GenTile, aprons: Apron[] = []) {
     // --- carriageway field (+ car parks) and pavement field
     const fc = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET);
     for (const d of drive) {
-        const w = d.r.width / 2, p = d.r.pts;
+        const w = d.r.width / 2, p = underDeck(d.r);
         fc.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
     }
     // one clipped at the tile's edge goes on in the next tile: stamped out past the edge, so no
     // kerb runs across it there
-    const past = (v: number, lo: number, hi: number) => (v <= lo + 0.01 ? lo - 5 : v >= hi - 0.01 ? hi + 5 : v);
+    const past = (v: number, lo: number, hi: number) => (Math.abs(v - lo) < 0.01 ? lo - 5 : Math.abs(v - hi) < 0.01 ? hi + 5 : v);
     const onward = (ring: XZ[]): XZ[] => ring.map(([x, z]) => [past(x, t.bounds.minX, t.bounds.maxX), past(z, t.bounds.minZ, t.bounds.maxZ)]);
     parking.forEach((a, k) => fc.stampPolygon(onward(a.ring), a.holes, nDrive + k));
     fc.closeGaps(nDrive);
@@ -72,10 +72,29 @@ export function carriageway(t: GenTile, aprons: Apron[] = []) {
     const byEdge = new Map(drive.map((d) => [d.r.edge, d.i]));
     let owner = nDrive + parking.length + 1; // a strip whose street is drawn in the next tile: its own owner
     for (const a of pavedAreas) if (a.level === 'road') fc.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? owner++);
+    fc.fillSpecks();
     return { roads, drive, nDrive, parking, compat, cap, fc, pavedAreas, byEdge, owner };
 }
 
-function inRing(p: XZ, ring: XZ[]) {
+/** A road that runs onto a measured bridge goes on some way in under the end of its deck, so no kerb
+ *  closes it there. */
+const UNDER = 7;
+
+function underDeck(r: Road): XZ[] {
+    const b = bridgeOf(r.edge);
+    if (!b || r.pts.length < 2) return r.pts;
+    const out = r.pts.slice();
+    const on = (p: XZ, q: XZ): XZ | null => {
+        const x = onBridge(b, p[0], p[1]).x, l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+        return Math.min(Math.abs(x - b.east), Math.abs(x - b.west)) < 0.5 ? [p[0] + ((p[0] - q[0]) / l) * UNDER, p[1] + ((p[1] - q[1]) / l) * UNDER] : null;
+    };
+    const head = on(out[0], out[1]), tail = on(out[out.length - 1], out[out.length - 2]);
+    if (head) out.unshift(head);
+    if (tail) out.push(tail);
+    return out;
+}
+
+export function inRing(p: XZ, ring: XZ[]) {
     let inside = false;
     for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
         const [ax, az] = ring[b], [bx, bz] = ring[a];

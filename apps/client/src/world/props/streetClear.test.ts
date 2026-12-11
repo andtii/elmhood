@@ -27,6 +27,7 @@ describe('generated tiles', () => {
             for (const p of t.props) {
                 if (p.kind === 'school' || p.kind === 'kindergarten' || !['lamp', 'bench', 'waste_basket', 'bicycle_parking', 'bus_stop',
                     'stop', 'give_way', 'signals', 'crossing'].includes(p.kind)) continue;
+                if (p.y !== undefined) continue;     // on a bridge's edge, over whatever runs below
                 check(`${p.kind} ${p.id}`, p.p[0], p.p[1], AT_CROSSING.has(p.kind));
             }
         }

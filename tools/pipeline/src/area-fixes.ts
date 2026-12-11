@@ -6,18 +6,21 @@
 // from the car park by platform 1 to the east island and from the entry lane down to the mapped
 // grass), not traced from imagery. Each entry says where it was seen.
 import type { XZ } from './osm.ts';
+import { HALLANDSVAGEN, HALLANDSVAGEN_LAMPS, HALLANDSVAGEN_RAILS } from './hallandsvagen.ts';
 
 export type AreaFix = {
   id: string;
-  /** bus_station / parking: asphalt, kerbed; paved: a raised island at pavement height */
-  kind: 'bus_station' | 'parking' | 'paved';
+  /** bus_station / parking: asphalt, kerbed; paved: a raised island at pavement height;
+   *  verge: grass, where the map has the yard of a works or a shop */
+  kind: 'bus_station' | 'parking' | 'paved' | 'verge';
   ring: XZ[];
   holes?: XZ[][];
-  /** paved: cobbled, not slabs */
-  surface?: 'sett';
+  /** paved: cobbled, asphalt, or a carpet of stonecrop, not slabs */
+  surface?: 'sett' | 'asphalt' | 'sedum';
   /** paved: a traffic island, cut out of the asphalt of the roads round it; or the cobbled ring round a
-   *  roundabout's island (ring and hole, corner for corner), a little above the asphalt */
-  level?: 'island' | 'apron';
+   *  roundabout's island (ring and hole, corner for corner), a little above the asphalt; or a kerbed
+   *  strip too narrow to cut out, on the asphalt (its one side's points, then the other's back again) */
+  level?: 'island' | 'apron' | 'median';
   seen: string;
 };
 
@@ -45,6 +48,7 @@ export const AREA_FIXES: AreaFix[] = [
   { id: 'fix:bus-island-fd', kind: 'paved', ring: ISLAND_FD, seen: SEEN },
   { id: 'fix:bus-shelter-island', kind: 'paved', ring: SHELTER, seen: SEEN },
   ...roundabout(),
+  ...HALLANDSVAGEN,
   { id: 'fix:bus-island-b', kind: 'paved', ring: [[64, 13.3], [58.9, 30.7], [54.7, 44.5], [57.6, 45.3], [61.8, 31.5], [66.9, 14.1]], seen: SEEN },
 ];
 
@@ -129,11 +133,13 @@ export const LAMP_FIXES: LampFix[] = [
   { id: 'fix:lamp-roundabout-n', p: [184.6, 121.6], a: 0, h: 9, seen: ROUNDABOUT_LAMPS },
   { id: 'fix:lamp-roundabout-s', p: [175.6, 166], a: 3.142, h: 9, seen: ROUNDABOUT_LAMPS },
   { id: 'fix:lamp-roundabout-w', p: [160.4, 136.2], a: 1.571, h: 9, seen: ROUNDABOUT_LAMPS },
+  ...HALLANDSVAGEN_LAMPS,
 ];
 
 /** Hedges, fences and walls OSM does not map. */
-export type BarrierFix = { id: string; kind: 'hedge' | 'fence' | 'wall'; h: number; pts: XZ[]; seen: string };
+export type BarrierFix = { id: string; kind: 'hedge' | 'fence' | 'wall' | 'guard_rail'; h: number; pts: XZ[]; seen: string };
 export const BARRIER_FIXES: BarrierFix[] = [
+  ...HALLANDSVAGEN_RAILS,
   {
     // Röde Stugan's front garden on Knutsgatan: bushes either side of the path to the door
     id: 'fix:rode-stugan-bushes-n', kind: 'hedge', h: 1.4,

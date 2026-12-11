@@ -62,7 +62,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden }: Til
     if (streets) clearBays(gardens, streets);
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
     const ground = shapeGround(t, streets, gardens.flatMap((q) => q.strips));
-    const colliders: Trimesh[] = [{ vertices: pos.slice(), indices: Uint32Array.from(cutTerrainCollider(pos, idx, ground.cuts)) }, ...ground.colliders];
+    const colliders: Trimesh[] = [cutTerrainCollider(pos, idx, ground.cuts), ...ground.colliders];
 
     // Generated buildings, merged into one mesh
     const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder();

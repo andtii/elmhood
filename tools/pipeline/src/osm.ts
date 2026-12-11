@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
+import { fixLines } from './line-fixes.ts';
 
 export type XZ = [number, number];
 export type Tags = Record<string, string>;
@@ -46,6 +47,8 @@ export function loadOsm(toWorld: (lon: number, lat: number) => XZ): OsmData {
     const n = w.nodes!;
     ways.push({ id: `w${w.id}`, tags: w.tags, nodes: n, pts, closed: n.length > 3 && n[0] === n[n.length - 1] });
   }
+
+  fixLines(ways);
 
   const areas: OsmArea[] = [];
   for (const w of ways) if (w.closed) areas.push({ id: w.id, tags: w.tags, outer: ringOf(w.pts), holes: [] });

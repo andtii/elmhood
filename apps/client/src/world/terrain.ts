@@ -1,6 +1,6 @@
 // Height lookup across all loaded tiles (bilinear over each tile's sample grid).
 import type { GenTile } from '@elmhood/town-kit';
-import { TILE_SIZE, tileId, tileOfWorld } from '@elmhood/protocol';
+import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge, tileId, tileOfWorld } from '@elmhood/protocol';
 import { platformTopIn } from './ground/platformTop.ts';
 
 const grids = new Map<string, GenTile['terrain'][0]>();
@@ -31,5 +31,18 @@ export function sampleGrid(g: GenTile['terrain'][0], x: number, z: number): numb
     const a = h[j * n + i], b = h[j * n + i + 1], c = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1];
     return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
 }
+
+/** Where someone who lands at (x, z) stands: on the ground, or on a bridge's deck where there is no
+ *  room under it. */
+export function standAt(x: number, z: number): number | null {
+    const h = heightAt(x, z);
+    if (h == null) return h;
+    for (const b of BRIDGES) {
+        const at = onBridge(b, x, z), y = bridgeHeight(b, at.x);
+        if (at.x < b.east && at.x > b.west && at.u > b.across.north && at.u < b.across.south && y > h && y - h < NO_ROOM) return y;
+    }
+    return h;
+}
+const NO_ROOM = 4;
 
 export { TILE_SIZE };

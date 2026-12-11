@@ -29,7 +29,8 @@ export type GenTile = {
   /** [x, z, scale, hint]; hint = species mix: f/fb/fn forest, t/tb/tn mapped tree, g garden, p park */
   trees: [number, number, number, string?][];
   /** a = yaw the front faces (atan2(dx, dz)), h = height (lamps) */
-  props: { id: string; kind: string; p: XZ; a?: number; h?: number }[];
+  /** y: the height it stands at, where that isn't the ground (a lamp on a bridge) */
+  props: { id: string; kind: string; p: XZ; a?: number; h?: number; y?: number }[];
   /** hedge / fence / wall / retaining_wall / guard_rail polylines, h = height in metres */
   barriers?: { id: string; kind: string; h: number; pts: XZ[]; type?: string; material?: string }[];
 };
