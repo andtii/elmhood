@@ -25,10 +25,11 @@ let failed = 0;
 const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
 const picture = async (p: Page, name: string) => { if (OUT) await p.screenshot({ path: join(OUT, `${name}.png`) }); };
 
+let mails = 0;
 async function mailedCode(): Promise<string> {
     for (let i = 0; i < 100; i++) {
         const all = [...readFileSync(MAIL, 'utf8').matchAll(new RegExp(`\\[mail\\] ${EMAIL.replaceAll('.', '\\.')}: (\\d{6})`, 'g'))];
-        if (all.length) return all.at(-1)![1]!;
+        if (all.length > mails) return all[mails++]![1]!;
         await new Promise((ok) => setTimeout(ok, 100));
     }
     throw new Error(`no mail to ${EMAIL} in ${MAIL}`);
@@ -73,32 +74,46 @@ try {
     await eva.page.locator('.account-panel .sign-age input').check();
     await eva.page.locator('.account-panel .sign-go').click();
     await eva.page.locator('.account-panel .sign-code').fill(await mailedCode());
-    await eva.page.locator('.account-offer').click();
-    await eva.page.locator('.account-method', { hasText: 'Passkey' }).waitFor();
+    await eva.page.locator('.account-offer').waitFor();
     await walkIn(bosse, OTHER);
     await bosse.page.evaluate(async ([text]) => {
         await fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: 'idevagg', token: 'admin-check-token-1', text, author: 'Bosse' }) });
     }, [NOTE]);
 
     // the page
-    const admin = await eva.page.context().newPage();
-    admin.on('pageerror', (e) => eva.errors.push(e.message));
-    await admin.goto(`${URL_}/admin/`);
-    await admin.locator('.ad-gate p').first().waitFor();
-    check(!(await admin.locator('.ad-tabs').isVisible()), `a player is kept out: "${(await admin.locator('.ad-gate p').first().innerText())}"`);
-    const rows = JSON.parse(readFileSync(PLAYERS, 'utf8')) as { players: { name: string; role?: string }[]; sessions: unknown[] };
-    rows.players.find((p) => p.name === NAME)!.role = 'admin';
-    writeFileSync(PLAYERS, JSON.stringify(rows));
-    await admin.close();
-
-    // the passkey is in the first tab's authenticator: the page opens there
     const page = eva.page;
+    const button = (text: string) => page.locator('.ad-gate button', { hasText: text });
     await page.goto(`${URL_}/admin/`);
-    await page.locator('.ad-gate .ad-btn').waitFor();
-    await picture(page, '1-gate');
-    check(true, 'an admin signed in by mail is asked for the passkey');
-    await page.locator('.ad-gate .ad-btn').click();
+    await button('Logga in med passkey').waitFor();
+    check(!(await page.locator('.ad-tabs').isVisible()), `a player is kept out: "${(await page.locator('.ad-gate p').first().innerText())}"`);
+    await button('Logga in med passkey').click();
+    await page.locator('.ad-gate .ad-error').waitFor({ timeout: 90000 });
+    await picture(page, '1-no-passkey');
+    check(await page.getByText('Visades en QR-kod?').isVisible(), 'without a passkey, signing in says what that was');
+    // signed in a while ago: a mailed code first
+    const edit = (fn: (rows: { players: { name: string; role?: string }[]; sessions: { created?: number }[] }) => void) => {
+        const rows = JSON.parse(readFileSync(PLAYERS, 'utf8'));
+        fn(rows);
+        writeFileSync(PLAYERS, JSON.stringify(rows));
+    };
+    edit((r) => { for (const s of r.sessions) s.created = (s.created ?? 0) - 3600; });
+    await button('Skapa en').click();
+    await button('Skapa passkey').click();
+    await button('Skicka en kod').click();
+    await page.locator('.ad-gate input[name=code]').fill(await mailedCode());
+    await button('Skapa passkey').waitFor();
+    await picture(page, '1b-setup');
+    await button('Skapa passkey').click();
+    await page.locator('.ad-gate .ad-note').waitFor();
+    check(true, 'a mailed code, and the passkey is made there');
+    await button('Logga in med passkey').click();
+    await page.getByText('varken moderator eller admin').waitFor();
+    check(!(await page.locator('.ad-tabs').isVisible()), 'a player with a passkey is kept out too');
+
+    edit((r) => { r.players.find((p) => p.name === NAME)!.role = 'admin'; });
+    await page.reload();
     await page.locator('.ad-tabs').waitFor();
+
     const item = page.locator('.ad-item', { hasText: OTHER });
     await item.waitFor({ timeout: 20000 });
     await picture(page, '2-online');
