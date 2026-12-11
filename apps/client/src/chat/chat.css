@@ -21,7 +21,7 @@
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; touch-action: pan-y; }
 .chat-log p { margin: 0; overflow-wrap: anywhere; }
 .chat-what { align-self: center; max-width: 90%; text-align: center; font-size: 13px; opacity: 0.7; }
-.chat-line { max-width: 88%; padding: 6px 11px; border-radius: 14px 14px 14px 4px; background: #F6EFE41f; -webkit-user-select: text; user-select: text; }
+.chat-line { max-width: 88%; padding: 6px 11px; border-radius: 14px 14px 14px 4px; background: #F6EFE41f; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .chat-line b { display: block; font-size: 12px; color: #F2C14E; }
 .chat-line.own { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: #F2C14E; color: #2E3A5C; }
 .chat-note { flex-shrink: 0; padding: 4px 10px; border-radius: 8px; background: #C9503A; font-size: 13px; }
