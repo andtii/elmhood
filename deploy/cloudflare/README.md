@@ -42,7 +42,8 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
 6. **Signing in** (accounts, `docs/design/sign-in.md`): `bash set-up-sign-in.sh` turns on Email Sending for
    elmhood.com and asks who is responsible for the players' data, for the privacy page
    (elmhood.com/integritet). Without it there is no signing in, only guests. Optional, sign-in with
-   Google: `bash set-google-key.sh`.
+   Google: `bash set-google-key.sh`. To make a player an admin (elmhood.com/admin/, `docs/design/admin.md`):
+   `bash set-admin.sh <email>`, once they have an account with a passkey.
 7. **Voice relay** (calls between players who can't reach each other directly): make a key in the
    dashboard (Realtime > TURN > Create), put `TURN_KEY_ID=` and `TURN_KEY_API_TOKEN=` in
    `server/.env`, `bash set-turn-key.sh`. Without it such calls don't connect.

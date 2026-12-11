@@ -10,10 +10,13 @@ import { poseNow } from './phone.ts';
 export const fotoMap = {
     chosen: null as { x: number; z: number; ring?: Pt[] } | null,
     jobs: [] as PhotoJob[],
+    /** where the photos being taken now were taken */
+    trail: (): { x?: number; z?: number }[] => [],
     onTap: (_x: number, _z: number, _house: House | null) => {},
     draw: () => {},
     /** moves the middle of the map */
     centre: (_x: number, _z: number) => {},
+    middle: () => ({ x: view.cx, z: view.cz }),
 };
 /** Outlines show from this zoom (px per metre). */
 const HOUSES_FROM = 1.1;
@@ -91,6 +94,12 @@ export const FotoMap = component((ctx) => {
             g.fillStyle = j.state === 'done' ? '#2f9a50' : '#C9503A'; g.fill();
             g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
             g.font = '700 11px Nunito, system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(String(j.id), sx, sy + 0.5);
+        }
+
+        for (const p of fotoMap.trail()) {
+            if (p.x === undefined || p.z === undefined) continue;
+            const [sx, sy] = toScreen(view, p.x, p.z);
+            g.beginPath(); g.arc(sx, sy, 5, 0, Math.PI * 2); g.fillStyle = '#F2C14E'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#2E3A5C'; g.stroke();
         }
 
         const sel = fotoMap.chosen;

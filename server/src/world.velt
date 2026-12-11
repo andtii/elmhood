@@ -128,6 +128,57 @@ export class World {
   bodies: Bodies = new Bodies();
   /** car traffic (packages/traffic), null without a road graph */
   traffic: Traffic | null = null;
+  /** players (by pid) a moderator put out, and until when they stay out (unix s) */
+  private held: Map<string, number> = new Map<string, number>();
+
+  /** The pids of the players online. */
+  online(): string[] {
+    const out: string[] = [];
+    for (const m of this.members.values()) {
+      if (m.pid != "") {
+        out.push(m.pid.clone());
+      }
+    }
+    return out;
+  }
+
+  /** The player goes, and stays out until `until` (unix s); their connection, if they are here. */
+  drop(pid: string, until: number, now: number): WebSocket | null {
+    // the bans themselves are the Worker's: this is only for join tokens from before them
+    const over: string[] = [];
+    for (const [p, t] of this.held) {
+      if (t <= now) {
+        over.push(p.clone());
+      }
+    }
+    for (const p of over) {
+      this.held.delete(p);
+    }
+    if (until > now) {
+      this.held.set(pid.clone(), until);
+    }
+    let gone: i64 = -1;
+    let socket: WebSocket | null = null;
+    for (const [id, m] of this.members) {
+      if (pid != "" && m.pid == pid) {
+        gone = id;
+        socket = m.socket;
+      }
+    }
+    if (gone >= 0) {
+      this.leave(gone);
+    }
+    return socket;
+  }
+
+  /** The player may come in again. */
+  free(pid: string) {
+    this.held.delete(pid);
+  }
+
+  isHeld(pid: string, now: number): bool {
+    return (this.held.get(pid) ?? 0) > now;
+  }
 
   /** Where client `id` is (its tile), or null before its first state. */
   tileOf(id: i64): TileCoord | null {

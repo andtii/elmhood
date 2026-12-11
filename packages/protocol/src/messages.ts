@@ -82,4 +82,4 @@ export type ServerMessage =
   | { type: 'chat'; chat: number; from: number; text: string }   // a line in your chat
   | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
-  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' };  // chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere
+  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' };  // staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere
