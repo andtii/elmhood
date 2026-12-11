@@ -46,6 +46,8 @@
 //                            (null: the town's again); tag: the one shown over the place you look at
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
+//   __elmhood.glide()        Vattentornet (glide/): what the prompt offers, the gear worn, flying or in the lift, the
+//                            screen's dark, height over the ground and speed (km/h) while flying
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
 //                            its lines [from, text], and what hangs over player `id`'s head: said(id)
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
@@ -84,6 +86,7 @@ import { routineProbe } from './places/Routine.tsx';
 import { makePerf } from './perf.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
+import { glideUi } from './glide/ui.ts';
 import type { Scene, WebGLRenderer } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 
@@ -159,6 +162,7 @@ export function installProbe() {
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
+        glide: () => ({ ...glideUi }),
         said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
         redrawn: () => ({ ...redrawn }),

@@ -7,7 +7,7 @@ import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
 /** Animation states: the movement ones come from the speed; the rest are gestures. */
-export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer';
+export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'chute' | 'wings';
 
 /** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
 export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
@@ -35,6 +35,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let t = seed * 13.7, u = 0, speed = 0, offset = 0, blinkIn = 2 + seed * 3, blink = 0;
     let wW = 0, bW = 0, sW = 0, fW = 0;           // gesture blend weights: wave, blow, sit, fly
     let dW = 0, pW = 0, mW = 0;                   // emotes: dance, fart (puff), beer (mug)
+    let cW = 0, gW = 0;                           // under a parachute, on wings (glide/)
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
     let expr: Expression = 'glad';
@@ -47,7 +48,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         dt = Math.min(Math.max(dt, 0), 0.1);
         t += dt;
         if (!Number.isFinite(rawSpeed) || rawSpeed < 0) rawSpeed = 0;
-        const flying = anim === 'fly';
+        const flying = anim === 'fly' || anim === 'wings';
         // face the way we move (strafing turns the body, backing up walks backwards)
         let want = 0, sign = 1;
         if (rawSpeed > 0.4 && Number.isFinite(dir)) {
@@ -68,6 +69,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
         pW = approach(pW, anim === 'fart' ? 1 : 0, 8, dt);
         mW = approach(mW, anim === 'beer' ? 1 : 0, 6, dt);
+        cW = approach(cW, anim === 'chute' ? 1 : 0, 5, dt);
+        gW = approach(gW, anim === 'wings' ? 1 : 0, 5, dt);
         if (anim !== lastAnim) { if (anim === 'fart') pT = 0; if (anim === 'beer') mT = 0; lastAnim = anim; }
         pT += dt; mT += dt;
         // a sip: raise, tip, lower, rest (smoothed at both ends)
@@ -100,7 +103,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         const body = bones[FB.body];
         const hop = dW * 0.045 * k * Math.abs(Math.sin(beat));
         body.position.set(restBody.x + shiver + dW * 0.03 * k * Math.sin(beat / 2), restBody.y + bounce + hop + 0.004 * k * breath * (1 - mov) - squeeze * 0.03 * k, restBody.z);
-        const lean = -(0.05 + 0.24 * run) * mov - 0.5 * fW - 0.32 * squeeze - 0.12 * fan + 0.14 * sip;
+        // (on wings the whole figure lies flat: glide/gear.ts turns it, so the body stays straight)
+        const lean = -(0.05 + 0.24 * run) * mov - 0.5 * (fW - gW) - 0.32 * squeeze - 0.12 * fan + 0.14 * sip + 0.08 * cW;
         body.rotation.set(
             lean - 0.04 * wW + 0.06 * bW,
             0.05 * Math.sin(t * 0.31 + seed * 4) * (1 - mov) + 0.08 * c * mov * (1 - run) + dW * 0.3 * Math.sin(beat / 2),
@@ -116,7 +120,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             const lift = Math.max(0, sg * c) * (0.025 + 0.04 * run) * k * mov + dW * 0.05 * k * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
             leg.position.set(restLeg[i].x, restLeg[i].y + lift + bounce * 0.5, restLeg[i].z);
             // sitting: legs point forwards; flying: trail behind and kick slowly
-            leg.rotation.x = lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW)
+            leg.rotation.x = lerp(lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW), 0.35 + 0.12 * Math.sin(t * 1.4 + i * 2), cW)
+                + gW * 0.35
                 + dW * 0.3 * Math.sin(beat / 2 + i * Math.PI);
             leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
         }
@@ -153,6 +158,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             if (sW > 0.001) v3.lerp(new Vector3(sg * (dims.R - 0.02 * k), dims.leg + 0.08 * k, -0.2 * k), sW);
             // flying: hands out to the sides
             if (fW > 0.001) v3.lerp(new Vector3(sg * (dims.R + 0.25 * k), dims.top * 0.62, 0.05 * k), fW);
+            // under a parachute: both hands up on the steering lines
+            if (cW > 0.001) v3.lerp(new Vector3(sg * (dims.R + 0.06 * k), dims.top + 0.05 * k, 0.02 * k), cW);
             h.position.copy(v3);
         }
 
