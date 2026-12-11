@@ -202,6 +202,21 @@ in OSM, and only in this tile. It is applied where the tile's data is loaded, so
 trunk colliders and the animals agree on every client. The client loads every tile's
 `clearings.ts` at start: keep it to data.
 
+**`landmark.ts`.** The one thing in a tile that is seen from all over town (a water tower, a church
+spire; hardly anything else), drawn up to 1150 m away, where its tile isn't loaded, with thinner
+haze over it:
+
+```ts
+import type { Landmark } from '../../../apps/client/src/world/landmark.ts';
+// world x and z, and the height of the ground there
+export const landmark: Landmark = { x: 705.9, y: 151.2, z: 111.4, build: () => ({ object, dispose() { /* … */ } }) };
+```
+
+`apps/client/src/world/Landmarks.tsx` draws it near and far alike, and always: don't draw it in
+`tile.tsx` too, but do add what is solid of it there. It can't ask for `heightAt` (its tile may not
+be there): write the heights down. It is drawn all over town, on phones too: a few thousand
+triangles and a couple of draw calls.
+
 ## 7. Definition of done (tile)
 
 - [ ] The recognisable buildings (named ones, ones with shops, landmarks) each have a `building.tsx` and a `refs.md`.
