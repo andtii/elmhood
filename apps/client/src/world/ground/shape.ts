@@ -7,6 +7,7 @@ import { SurfaceBuilder, tint } from './builder.ts';
 import { buildRoads, ribbon } from './roads.ts';
 import { buildPlatforms } from './platforms.ts';
 import { SURF, type Cut } from './surf.ts';
+import { buildDecks } from './deck.ts';
 import { buildGraded, type GradedRoad } from './graded.ts';
 import type { StreetData } from './streetPaint.ts';
 import type { Trimesh } from '../packed.ts';
@@ -32,6 +33,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
     const cuts = buildGraded(t, graded, struct, marks);
+    buildDecks(t, struct, marks);
     const colliders = [surface, struct].flatMap((b) => b.trimesh() ?? []);
     return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts };
 }

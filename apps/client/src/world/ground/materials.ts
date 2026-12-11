@@ -3,7 +3,7 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { MeshStandardMaterial, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
@@ -45,12 +45,38 @@ float setts(vec2 m) {
     float near = mix(0.42 + 0.2 * stone, 0.24, joint);
     return mix(near, 0.46, smoothstep(0.35, 1.1, px));
 }
+// a carpet of stonecrop: rust red and olive, with cushions of bright and yellowish green
+float hash1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float noise1(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash1(i), hash1(i + vec2(1.0, 0.0)), f.x), mix(hash1(i + vec2(0.0, 1.0)), hash1(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+vec3 sedum(vec2 m, vec4 dt) {
+    float big = noise1(m * 0.45) * 0.6 + noise1(m * 1.3) * 0.4, small = noise1(m * 3.1 + 7.0) * 0.6 + noise1(m * 7.3) * 0.4;
+    vec3 c = mix(vec3(0.33, 0.115, 0.075), vec3(0.29, 0.15, 0.075), smoothstep(0.35, 0.65, big));
+    c = mix(c, vec3(0.33, 0.27, 0.075), smoothstep(0.56, 0.78, small) * (0.35 + 0.55 * big));
+    c = mix(c, vec3(0.1, 0.065, 0.045), smoothstep(0.42, 0.26, small) * 0.6);
+    vec2 cell = floor(m / 0.9);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+        vec2 q = cell + vec2(float(i), float(j));
+        float pick = hash1(q + 0.3);
+        if (pick > 0.5) continue;
+        float r = 0.1 + 0.36 * pow(hash1(q + 5.1), 2.5);
+        vec2 o = (m - (q + 0.15 + 0.7 * vec2(hash1(q + 1.7), hash1(q + 3.9))) * 0.9) * vec2(1.0, 1.2);
+        float d = length(o) + (noise1(m * 9.0) - 0.5) * 0.16;
+        c = mix(c, pick < 0.27 ? vec3(0.33, 0.43, 0.08) : vec3(0.42, 0.36, 0.08), smoothstep(r, r - 0.06, d) * 0.92);
+    }
+    return c * (0.5 + dt.b);
+}
 `;
 const FRAG_COLOUR = /* glsl */`
 {
     vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 mc = texture2D(uMacro, vWxz * 0.019);
     float t = vSurf.x;
+    if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
+    else {
     float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv) + 0.1 * (dt.r - 0.5);
     float tone = 0.88 + 0.24 * mc.r;
     if (t < 0.5) {
@@ -65,6 +91,7 @@ const FRAG_COLOUR = /* glsl */`
         diffuseColor.rgb *= mix(vec3(0.95, 0.91, 0.84), vec3(1.03), smoothstep(0.3, 0.65, texture2D(uMacro, vWxz * 0.14).b)); // earth between the stones
     }
     diffuseColor.rgb *= lum * 2.0 * tone;
+    }
     #ifdef WORLD_SHADING
     // the streets are ploughed: snow stays along the kerb and in patches; paths are trodden
     wxSnow = t < 0.5 ? mix(0.95, 0.42, smoothstep(0.25, 1.0, vSurf.z)) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
@@ -85,7 +112,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-3';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-4';
     return m;
 }
 

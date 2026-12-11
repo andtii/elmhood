@@ -4,6 +4,7 @@
 // box passage under the track bed (roof = deck for the tracks), portal headwalls. The terrain is
 // cut away along trenches / passages (returned as `cuts` for the terrain shader + collider).
 import type { GenTile, XZ } from '@elmhood/town-kit';
+import { UNDERPASS, bridgeOf } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF, type Cut } from './surf.ts';
@@ -23,7 +24,7 @@ const PARAPET_H = 0.55;
 const RAIL_H = 1.1;
 const WALL_T = 0.3;
 
-type Station = { p: XZ; n: XZ; t: XZ; h: number; g: number; s: number };
+export type Station = { p: XZ; n: XZ; t: XZ; h: number; g: number; s: number };
 
 export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, mb: SurfaceBuilder): Cut[] {
     const g = t.terrain[0];
@@ -37,10 +38,19 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
     const onBorder = (p: XZ) => Math.abs(p[0] - t.bounds.minX) < 0.05 || Math.abs(p[0] - t.bounds.maxX) < 0.05 || Math.abs(p[1] - t.bounds.minZ) < 0.05 || Math.abs(p[1] - t.bounds.maxZ) < 0.05;
 
     for (const r of roads) {
-        const st = stations(g, r.pts, r.h);
+        if (bridgeOf(r.edge)) continue;              // on a deck drawn whole (deck.ts)
+        const way = r.edge.split(':')[0], path = UNDERPASS.ways.includes(way) && !r.tunnel;
+        const st = path ? along(g, r.pts, r.h) : stations(g, r.pts, r.h);
         if (st.length < 2) continue;
         const drive = DRIVE.has(r.kind);
-        const w = r.width / 2;
+        // the cycle tunnel under Hallandsvägen, and the first metres of the paths to it
+        const under = UNDERPASS.ways.includes(way), tube = under && !!r.tunnel;
+        const w = under ? 1.75 : r.width / 2;
+        if (under && !tube) {
+            for (const s of st) if (portalDist(s.p) > WING) for (let o = -1; o <= 1; o += 0.25) s.h = Math.max(s.h, sampleAt(g, s, o * w) + 0.03);
+            // over a hump in an even slope
+            for (const k of [1, -1]) for (let i = k > 0 ? 1 : st.length - 2; i >= 0 && i < st.length; i += k) st[i].h = Math.max(st[i].h, st[i - k].h - 0.13 * Math.abs(st[i].s - st[i - k].s));
+        }
         const hwc = w + WALL_T + 0.03;               // terrain cut half width (just inside the wall back)
         const surf = drive ? C.asphalt : C.walk;
         // road surface (always)
@@ -70,14 +80,23 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
         }
 
         // per station: embankment / trench / tunnel
-        const state = st.map((s) => (r.tunnel ? 'tunnel' : s.h - (s.g + ROAD_LIFT) > 0.3 ? 'emb' : s.h - (s.g + ROAD_LIFT) < -0.12 ? 'trench' : 'flat'));
+        const state = st.map((s) => (r.tunnel ? 'tunnel' : under ? (portalDist(s.p) < WING + 0.01 ? 'spur' : 'flat') : s.h - (s.g + ROAD_LIFT) > 0.3 ? 'emb' : s.h - (s.g + ROAD_LIFT) < -0.12 ? 'trench' : 'flat'));
         for (const run of runs(state)) {
             const S = st.slice(run.a, run.b + 1);
             if (S.length < 2) continue;
-            if (run.k === 'flat') {
+            if (run.k === 'spur') {
+                // the path out of the cycle tunnel, cut into the ground: a low face of earth beside it
+                for (const side of [-1, 1]) {
+                    lid(b, S, g, side, w, w + 6.5);
+                    for (const flip of [false, true]) sweep(b, g, S, [{ o: () => side * (w - 0.06), y: (s) => s.h - 0.1 }, { o: () => side * (w + 0.02), y: (s) => Math.max(s.h, sampleAt(g, s, side * (w + 0.02))) + 0.01 }], C.grass, SURF.grass, false, 1, false, flip);
+                }
+                const cp = trim(S.map((s) => s.p), 1, portalDist(S[0].p) > 0.5, portalDist(S[S.length - 1].p) > 0.5);
+                for (let i = 0; i + 1 < cp.length; i++) cuts.push({ a: cp[i], b: cp[i + 1], hw: w - 0.03 });
+            } else if (run.k === 'flat') {
                 // close the small step between the ribbon and the ground
                 sweep(b, g, S, [{ o: () => -w, y: (s) => sampleAt(g, s, -w) - 0.05 }, { o: () => -w, y: (s) => s.h }], surf, SURF.asphalt, false);
                 sweep(b, g, S, [{ o: () => w, y: (s) => s.h }, { o: () => w, y: (s) => sampleAt(g, s, w) - 0.05 }], surf, SURF.asphalt, false);
+                if (under) for (const side of [-1, 1]) lid(b, S, g, side, w, w + 6.5);
             } else if (run.k === 'emb') {
                 // earth slopes 1:1.5 down to the ground, both sides
                 for (const side of [-1, 1]) {
@@ -90,20 +109,21 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
                 if (drive && S.some((s) => s.h - s.g > 1.2)) for (const side of [-1, 1]) guardRail(b, S, side * (w + 0.25));
             } else if (run.k === 'trench' || run.k === 'tunnel') {
                 const tunnel = run.k === 'tunnel';
+                const wall = under ? tint(UNDERPASS.walls) : C.concrete;
                 const clear = drive ? 4.7 : 3.0;
-                const top = (s: Station) => tunnel ? Math.max(s.g, s.h + clear + 0.6) : Math.max(s.g, s.h) + 0.9;
+                const top = (s: Station, side = 0) => under && !tunnel ? Math.max(s.h + 0.2, sampleAt(g, s, side * (w + WALL_T)) + 0.12) : tunnel ? Math.max(s.g, s.h + clear + 0.6) : Math.max(s.g, s.h) + 0.9;
                 for (const side of [-1, 1]) {
                     const wi = side * w, wo = side * (w + WALL_T);
-                    const inner = (s: Station) => (tunnel ? s.h + clear : top(s));
+                    const inner = (s: Station) => (tunnel ? s.h + clear : top(s)), crest = (s: Station) => top(s, side);
                     const prof = side < 0
-                        ? [{ o: () => wo, y: (s: Station) => sampleAt(g, s, wo) - 0.4 }, { o: () => wo, y: top }, { o: () => wi, y: top }, { o: () => wi, y: (s: Station) => s.h - 0.05 }]
-                        : [{ o: () => wi, y: (s: Station) => s.h - 0.05 }, { o: () => wi, y: top }, { o: () => wo, y: top }, { o: () => wo, y: (s: Station) => sampleAt(g, s, wo) - 0.4 }];
+                        ? [{ o: () => wo, y: (s: Station) => sampleAt(g, s, wo) - 0.4 }, { o: () => wo, y: crest }, { o: () => wi, y: crest }, { o: () => wi, y: (s: Station) => s.h - 0.05 }]
+                        : [{ o: () => wi, y: (s: Station) => s.h - 0.05 }, { o: () => wi, y: crest }, { o: () => wo, y: crest }, { o: () => wo, y: (s: Station) => sampleAt(g, s, wo) - 0.4 }];
                     if (tunnel) {
                         // inner face only up to the ceiling; the roof closes it
-                        sweep(b, g, S, side < 0 ? [{ o: () => wi, y: inner }, { o: () => wi, y: (s) => s.h - 0.05 }] : [{ o: () => wi, y: (s) => s.h - 0.05 }, { o: () => wi, y: inner }], C.concrete, SURF.granite, true);
+                        sweep(b, g, S, side < 0 ? [{ o: () => wi, y: inner }, { o: () => wi, y: (s) => s.h - 0.05 }] : [{ o: () => wi, y: (s) => s.h - 0.05 }, { o: () => wi, y: inner }], wall, SURF.granite, true);
                     } else {
-                        sweep(b, g, S, prof, C.concrete, SURF.granite, true);
-                        railing(b, S, side * (w + WALL_T / 2), top, RAIL_H - 0.1);
+                        sweep(b, g, S, prof, wall, SURF.granite, true);
+                        if (!under) railing(b, S, side * (w + WALL_T / 2), top, RAIL_H - 0.1);
                     }
                     // walk-on lid beyond the wall where the terrain collider was removed
                     lid(b, S, g, side, w + WALL_T, w + WALL_T + 6.5);
@@ -111,15 +131,44 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
                 if (tunnel) {
                     // ceiling, and the roof top as the bed the tracks are laid on
                     sweep(b, g, S, [{ o: () => w, y: (s) => s.h + clear }, { o: () => -w, y: (s) => s.h + clear }], C.concreteDark, SURF.granite, false);
-                    sweep(b, g, S, [{ o: () => -hwc - 0.4, y: (s) => s.g + 0.02 }, { o: () => hwc + 0.4, y: (s) => s.g + 0.02 }], C.bed, SURF.gravel, true);
+                    if (S.some((s) => nearRail(s.p, 4))) sweep(b, g, S, [{ o: () => -hwc - 0.4, y: (s) => s.g + 0.02 }, { o: () => hwc + 0.4, y: (s) => s.g + 0.02 }], C.bed, SURF.gravel, true);
+                    // ... or, under a street, the grass between its lanes, close under the ground it stands in for
+                    else {
+                        // (a bank of earth where the ground falls away before the portals)
+                        const roof = along(g, S.map((s) => s.p), S.map((s) => s.h)), o = hwc + 0.4;
+                        const bank = (s: Station, u: number) => Math.max(sampleAt(g, s, u), s.h + clear + 0.3 - Math.max(0, Math.abs(u) - o) * BANK);
+                        const us = [-o - 3, -o - 1.5, -o, -o / 3, o / 3, o, o + 1.5, o + 3];
+                        for (let k = 0; k + 1 < us.length; k++) sweep(b, g, roof, [{ o: () => us[k], y: (s) => bank(s, us[k]) - (Math.abs(us[k]) > o ? 0.03 : 0) }, { o: () => us[k + 1], y: (s) => bank(s, us[k + 1]) - (Math.abs(us[k + 1]) > o ? 0.03 : 0) }], C.grass, SURF.grass, true, 1, true);
+                    }
                     // portals: headwall from the ceiling up to the parapet over the opening
                     for (const [k, dirSign] of [[0, -1], [S.length - 1, 1]] as const) {
                         const s = S[k];
                         if (onBorder(s.p) || (tunnelEnds.get(ek(s.p)) ?? 0) > 1) continue;
-                        headwall(b, s, dirSign, hwc + 0.4, s.h + clear, Math.max(s.g, s.h + clear) + 0.9);
+                        const up = Math.max(under ? 0 : s.g, s.h + clear) + 0.9;
+                        headwall(b, s, dirSign, hwc + 0.4, s.h + clear - (under ? 0.35 : 0), up, wall);
+                        // its floor a little out, under the path that bends away
+                        if (under) {
+                            const out = [-0.6, 2.4].map((e): Station => ({ ...s, p: [s.p[0] + s.t[0] * dirSign * e, s.p[1] + s.t[1] * dirSign * e] }));
+                            sweep(b, g, out, [{ o: () => -hwc - 0.1, y: (q) => q.h - 0.03 }, { o: () => hwc + 0.1, y: (q) => q.h - 0.03 }], surf, SURF.asphalt, true);
+                        }
+                        // the bank either side of the opening held back too, by walls that slope down with it
+                        if (under) for (const side of [-1, 1]) {
+                            const end = [-0.01, 0.5].map((e): Station => ({ ...s, p: [s.p[0] + s.t[0] * dirSign * e, s.p[1] + s.t[1] * dirSign * e] }));
+                            if (dirSign < 0) end.reverse();
+                            const os = [w, hwc + 0.4, ...[1, 2, 3].map((k) => hwc + 0.4 + k)], crest = (o: number) => Math.max(s.h + 0.15, up - Math.max(0, o - hwc - 0.4) * BANK);
+                            const prof = [{ o: () => side * w, y: () => s.h - 0.5 }, ...os.map((o) => ({ o: () => side * o, y: () => crest(o) })), { o: () => side * (hwc + 3.4), y: () => s.h - 1 }];
+                            sweep(b, g, end, side > 0 ? prof : prof.reverse(), wall, SURF.granite, true);
+                            // its two faces
+                            for (const [k, dir] of [[0, -1], [1, 1]] as const) for (let i = 0; i + 1 < os.length; i++) {
+                                const at = (o: number, y: number) => b.v(end[k].p[0] + s.n[0] * side * o, y, end[k].p[1] + s.n[1] * side * o, s.t[0] * dir, 0, s.t[1] * dir, wall, o, y, SURF.granite, 1);
+                                const [p, q, u, v] = [at(os[i], s.h - 1), at(os[i + 1], s.h - 1), at(os[i + 1], crest(os[i + 1])), at(os[i], crest(os[i]))];
+                                quadToward(b, p, q, u, v, s.t[0] * dir, 0, s.t[1] * dir, true);
+                            }
+                        }
                     }
                 }
-                const cp = thin(S.map((s) => s.p), 0.15);
+                // its round ends not out past the portals or the walls
+                const cp = thin(under ? trim(S.map((s) => s.p), 0.8, tunnel && !onBorder(S[0].p) || !tunnel && portalDist(S[0].p) > 0.5, tunnel && !onBorder(S[S.length - 1].p) || !tunnel && portalDist(S[S.length - 1].p) > 0.5) : S.map((s) => s.p), 0.15);
                 for (let i = 0; i + 1 < cp.length; i++) cuts.push({ a: cp[i], b: cp[i + 1], hw: hwc });
             }
         }
@@ -138,6 +187,51 @@ function stations(g: Grid, pts: XZ[], h: number[]): Station[] {
         out.push({ p: pts[i], t: [tx, tz], n: [-tz, tx], h: h[i] ?? h[h.length - 1], g: sampleGrid(g, pts[i][0], pts[i][1]), s });
     }
     return out;
+}
+
+const WING = 4;          // the cycle tunnel's wing walls along its paths, metres
+const BANK = 0.8;        // how steeply the earth over it and the walls by its portals fall, metres a metre
+/** How far a point is from the nearer end of the cycle tunnel under Hallandsvägen. */
+const portalDist = (p: XZ) => Math.min(...UNDERPASS.lines[0].slice(0, 2).map(([x, z]) => Math.hypot(p[0] - x, p[1] - z)));
+
+/** A line without its first or last `d` metres. */
+function trim(pts: XZ[], d: number, head: boolean, tail: boolean): XZ[] {
+    const cut = (l: XZ[]) => {
+        let left = d;
+        for (let i = 0; i + 1 < l.length; i++) {
+            const L = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]);
+            if (L > left) return [[l[i][0] + ((l[i + 1][0] - l[i][0]) * left) / L, l[i][1] + ((l[i + 1][1] - l[i][1]) * left) / L] as XZ, ...l.slice(i + 1)];
+            left -= L;
+        }
+        return l.slice(-1);
+    };
+    const a = head ? cut(pts) : pts;
+    return tail ? cut(a.slice().reverse()).reverse() : a;
+}
+
+/** A point at least every metre. */
+function finely(pts: XZ[]): XZ[] {
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+        const [a, c] = [pts[i - 1], pts[i]], n = Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]));
+        for (let k = 1; k <= n; k++) out.push([a[0] + ((c[0] - a[0]) * k) / n, a[1] + ((c[1] - a[1]) * k) / n]);
+    }
+    return out;
+}
+
+/** Stations a metre apart. */
+function along(g: Grid, pts: XZ[], h: number[]): Station[] {
+    const P = finely(pts), st = stations(g, P, []);
+    for (const s of st) {
+        let best = Infinity;
+        for (let i = 0; i + 1 < pts.length; i++) {
+            const [a, c] = [pts[i], pts[i + 1]], dx = c[0] - a[0], dz = c[1] - a[1];
+            const u = Math.max(0, Math.min(1, ((s.p[0] - a[0]) * dx + (s.p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+            const d = Math.hypot(s.p[0] - a[0] - dx * u, s.p[1] - a[1] - dz * u);
+            if (d < best) { best = d; s.h = h[i] + (h[i + 1] - h[i]) * u; }
+        }
+    }
+    return st;
 }
 
 const sampleAt = (g: Grid, s: Station, o: number) => sampleGrid(g, s.p[0] + s.n[0] * o, s.p[1] + s.n[1] * o);
@@ -161,7 +255,7 @@ type Prof = { o: (s: Station) => number; y: (s: Station) => number }[];
  * Sweeps a cross-section along the stations. The profile runs left to right over the top
  * (looking along the road), so face normals point outward; `flip` reverses them.
  */
-function sweep(b: SurfaceBuilder, g: Grid, st: Station[], prof: Prof, col: Tint, type: number, solid: boolean, rough = 0.9, terrainNormal = false, flip = false) {
+export function sweep(b: SurfaceBuilder, g: Grid, st: Station[], prof: Prof, col: Tint, type: number, solid: boolean, rough = 0.9, terrainNormal = false, flip = false) {
     for (let k = 0; k + 1 < prof.length; k++) {
         let prev: [number, number] | null = null;
         for (const s of st) {
@@ -193,7 +287,7 @@ function quadToward(b: SurfaceBuilder, a: number, c: number, d: number, e: numbe
 }
 
 /** Axis-aligned-in-local-frame box: centre p (x, z), yaw frame (t, n), size along / across / y range. */
-function box(b: SurfaceBuilder, p: XZ, t: XZ, n: XZ, along: number, across: number, y0: number, y1: number, col: Tint, type: number, solid: boolean) {
+export function box(b: SurfaceBuilder, p: XZ, t: XZ, n: XZ, along: number, across: number, y0: number, y1: number, col: Tint, type: number, solid: boolean) {
     const ha = along / 2, hc = across / 2;
     const corner = (sa: number, sc: number): XZ => [p[0] + t[0] * ha * sa + n[0] * hc * sc, p[1] + t[1] * ha * sa + n[1] * hc * sc];
     const cs: XZ[] = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
@@ -250,7 +344,7 @@ function pier(b: SurfaceBuilder, s: Station, half: number, y0: number, y1: numbe
 }
 
 /** Round column (16 sides) from y0 to y1, solid. */
-function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: number, col: Tint) {
+export function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: number, col: Tint) {
     const N = 16;
     const ring = (y: number) => Array.from({ length: N }, (_, k) => {
         const a = (k / N) * Math.PI * 2, nx = Math.cos(a), nz = Math.sin(a);
@@ -263,9 +357,9 @@ function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: number, col
     }
 }
 
-function headwall(b: SurfaceBuilder, s: Station, dirSign: number, half: number, y0: number, y1: number) {
+function headwall(b: SurfaceBuilder, s: Station, dirSign: number, half: number, y0: number, y1: number, col = C.concrete) {
     const p: XZ = [s.p[0] + s.t[0] * dirSign * 0.25, s.p[1] + s.t[1] * dirSign * 0.25];
-    box(b, p, s.t, s.n, 0.5, half * 2, y0, y1, C.concrete, SURF.granite, true);
+    box(b, p, s.t, s.n, 0.5, half * 2, y0, y1, col, SURF.granite, true);
 }
 
 /** Collider-only ground strip beside a trench (the terrain collider is removed there). */

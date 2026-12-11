@@ -130,8 +130,12 @@ export function holds(g: RoadGraph, points: OsmPoint[], ways: OsmWay[]): Hold[] 
       out.push(hold('yield', `${n.id}-${a.e.id}`, a.e, at.p, tx, tz));
     }
   }
-  return out;
+  return out.filter((h) => !NO_HOLD.has(h.id));
 }
+
+/** Street View, Hallandsvägen by the cycle tunnel (June 2026), and the aerial view: the lane to the right
+ *  from Bäckgatan runs on as a lane of its own, nobody gives way. */
+const NO_HOLD = new Set(['n476982781-w70186272:0']);
 
 /** Does the ray from p along (tx, tz), up to 16 m ahead, meet the line? */
 function crossing(pts: XZ[], p: XZ, tx: number, tz: number): boolean {

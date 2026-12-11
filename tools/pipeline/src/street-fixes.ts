@@ -15,5 +15,10 @@ export const STREET_FIXES: Record<string, StreetFix> = {
     w69879254: { tags: { width: '5.5' }, seen: 'Street View, Stationsplan by Sydresor looking south, May 2026' },
     // Norra Parkgatan along the park: one-way, with a row of parallel-parked cars along the
     // right-hand kerb (the houses' side).
+    // The cycle tunnel under Hallandsvägen by its second roundabout, and the paths to it: two bicycles wide.
+    w1409396037: { tags: { width: '3.5' }, seen: 'Street View, Tulpanvägen by Bäckgatan looking at the tunnel, May 2026, and the aerial view' },
+    w70186141: { tags: { width: '3' }, seen: 'Street View, Bäckgatan looking south, June 2026, and the aerial view' },
+    w70186143: { tags: { width: '3' }, seen: 'Street View, Tulpanvägen by Bäckgatan, May 2026, and the aerial view' },
+    w70186140: { tags: { width: '3' }, seen: 'Street View, Bäckgatan looking south, June 2026, and the aerial view' },
     w69879260: { tags: { 'parking:right': 'lane', 'parking:right:orientation': 'parallel' }, seen: 'Street View, 5 Norra Parkgatan looking north-west, May 2026' },
 };

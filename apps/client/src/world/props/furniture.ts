@@ -32,6 +32,9 @@ function getModels() {
     // street lamp pole: unit height (instanced with scale y = h), slim tapered galvanised steel
     const pole = new Geo();
     pole.tube([0, -0.3, 0], [0, 1, 0], 0.085, 0.05, 8, GALV);
+    // one that stands on a bridge's edge has no foot in the ground
+    const short = new Geo();
+    short.tube([0, 0, 0], [0, 1, 0], 0.085, 0.05, 8, GALV);
     // arm + luminaire, origin = pole top; arm curves up and out over the road (+z)
     const head = new Geo();
     let prev: V3 = [0, -0.02, 0];
@@ -89,7 +92,7 @@ function getModels() {
     signals.append(lamps);
 
     return models = {
-        lampPole: pole.geometry(), lampHead: head.geometry(), lampGlass: glass.geometry(), bench: bench.geometry(), waste_basket: bin.geometry(),
+        lampPole: pole.geometry(), lampPoleShort: short.geometry(), lampHead: head.geometry(), lampGlass: glass.geometry(), bench: bench.geometry(), waste_basket: bin.geometry(),
         bicycle_parking: rack.geometry(), signals: signals.geometry(),
         ...thingModels(),
     };
@@ -123,10 +126,10 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         box(s.x, s.y, s.z, s.a, ...COLLIDE.bicycle_parking);
     }
     for (const p of t.props) {
-        const [x, z] = p.p, a = p.a ?? 0, y = sampleGrid(g, x, z);
+        const [x, z] = p.p, a = p.a ?? 0, y = p.y ?? sampleGrid(g, x, z);
         if (p.kind === 'lamp') {
             const h = p.h ?? 7;
-            add('lampPole', { x, y, z, a, sy: h });
+            add(p.y === undefined ? 'lampPole' : 'lampPoleShort', { x, y, z, a, sy: h });
             add('lampHead', { x, y: y + h, z, a, sy: 1 });
             add('lampGlass', { x, y: y + h, z, a, sy: 1 });
             // its light comes from the head, out over the road; a taller lamp reaches further

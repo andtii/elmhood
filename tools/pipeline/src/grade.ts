@@ -1,11 +1,13 @@
 // Vertical profiles for roads that leave the ground: bridges (layer > 0, bridge=yes) and
 // tunnels / underpasses (tunnel=yes), plus the approach edges either side, which become
 // embankments or trenches so the road climbs / descends at a sane grade (the DEM knows nothing
-// about either). Output: per graded edge, its polyline densified to <= STEP m with the absolute
+// about either). A bridge measured on the spot (protocol bridge.ts) takes its heights from there.
+// Output: per graded edge, its polyline densified to <= STEP m with the absolute
 // road-surface height at each point. Deterministic.
 import type { RoadGraph, RoadEdge } from './roads.ts';
 import type { XZ } from './osm.ts';
 import type { Dem } from './dem.ts';
+import { UNDERPASS, bridgeHeight, bridgeOf, onBridge, underpassAt, type Bridge } from '@elmhood/protocol';
 
 const STEP = 4;
 const LIFT = 0.06;          // road surface above terrain where on the ground (client ROAD_LIFT)
@@ -15,9 +17,11 @@ const ROAD_DEPTH = 5.8;     // road surface below rail ground in a road tunnel (
 const PATH_DEPTH = 3.9;     // ... in a foot / cycle tunnel (3 m clearance + roof)
 const MIN_BRIDGE = 0.4;     // bridge deck at least this above ground
 const ROAD_UNDER = 5.7;     // road surface above a street passing under it (4.7 m clear + deck)
+const WING = 4.5;           // how far out along its paths the cycle tunnel under Hallandsvägen is drawn (wing walls)
 const PATH_UNDER = 4.0;     // ... above a foot / cycle path passing under it (3 m clear + deck)
 
-export type Grade = { pts: XZ[]; h: number[]; ground: number[] };
+/** `runs`: the pieces of a bridge measured on the spot, already split where its deck ends */
+export type Grade = { pts: XZ[]; h: number[]; ground: number[]; runs?: { pts: XZ[]; h?: number[] }[] };
 
 let memo: Map<string, Grade> | undefined;
 
@@ -46,6 +50,7 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
       for (const n of [edges[i].from, edges[i].to]) for (const j of byNode.get(n) ?? []) if (!comp.has(j) && type(edges[j]) === kind) stack.push(j);
     }
     for (const i of comp) done[i] = 1;
+    if ([...comp].some((i) => bridgeOf(edges[i].id) || edges[i].way === UNDERPASS.tunnel)) continue; // measured: below
     // footbridges reached by stairs (e.g. the station footbridge) are hand-modelled structures
     if ([...comp].some((i) => [edges[i].from, edges[i].to].some((n) => (byNode.get(n) ?? []).some((j) => edges[j].kind === 'steps')))) continue;
     const compDeg = (n: string) => (byNode.get(n) ?? []).filter((j) => comp.has(j)).length;
@@ -72,8 +77,51 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
       grade(items, kind);
     }
   }
+  edges.forEach((e, i) => {
+    const b = bridgeOf(e.id);
+    if (b) out.set(e.id, measured(b, dens[i]));
+    if (UNDERPASS.ways.includes(e.way)) out.set(e.id, under(dens[i], e.way === UNDERPASS.tunnel));
+  });
   memo = out;
   return out;
+
+  /** The cycle tunnel by the second roundabout, or a path down to it. */
+  function under(pts: XZ[], tunnel: boolean): Grade {
+    const ground = pts.map((p) => r2(dem.height(p[0], p[1])));
+    const h = pts.map((p, k) => { const at = underpassAt(p[0], p[1]); return tunnel || at.d < 3 ? Math.min(r2(at.h), tunnel ? Infinity : ground[k] + LIFT) : ground[k] + LIFT; });
+    if (tunnel) return { pts, h, ground, runs: [{ pts, h }] };
+    // with heights for the first metres outside it, where its wing walls are
+    const ends = UNDERPASS.lines[0].slice(0, 2), off = (p: XZ) => Math.min(...ends.map(([x, z]) => Math.hypot(p[0] - x, p[1] - z)));
+    const runs: Grade['runs'] = [], first = off(pts[0]) < off(pts[pts.length - 1]), line = first ? pts : pts.slice().reverse();
+    const cut = off(line[0]) < 0.5 ? line.findIndex((p) => off(p) > WING) : -1;
+    if (cut < 1) return off(line[0]) < 0.5 ? { pts, h, ground, runs: [{ pts, h: pts.map((p) => r2(underpassAt(p[0], p[1]).h)) }] } : { pts, h, ground };
+    const [a, c] = [line[cut - 1], line[cut]], u = (WING - off(a)) / (off(c) - off(a)), m: XZ = [r2(a[0] + (c[0] - a[0]) * u), r2(a[1] + (c[1] - a[1]) * u)];
+    const near = [...line.slice(0, cut), m], rest = [m, ...line.slice(cut)];
+    for (const r of first ? [near, rest] : [rest.reverse(), near.reverse()]) runs.push(r.includes(line[0]) ? { pts: r, h: r.map((p) => r2(underpassAt(p[0], p[1]).h)) } : { pts: r });
+    return { pts, h, ground, runs };
+  }
+
+  /** An edge of a measured bridge: on its deck at the deck's height, off its ends on the ground. */
+  function measured(b: Bridge, line: XZ[]): Grade {
+    const runs: { pts: XZ[]; h?: number[] }[] = [];
+    const at = (p: XZ) => onBridge(b, p[0], p[1]).x;
+    const height = (p: XZ) => r2(bridgeHeight(b, at(p)));
+    const onDeck = (x: number) => x <= b.east && x >= b.west;
+    let run: XZ[] = [line[0]];
+    const close = (deck: boolean) => { if (run.length > 1) runs.push(deck ? { pts: run, h: run.map(height) } : { pts: run }); };
+    for (let k = 0; k + 1 < line.length; k++) {
+      const p = line[k], q = line[k + 1], xp = at(p), xq = at(q);
+      if (onDeck(xp) !== onDeck(xq)) {
+        const end = [b.east, b.west].find((v) => (xp - v) * (xq - v) <= 0)!, u = (end - xp) / (xq - xp);
+        const c: XZ = [r2(p[0] + (q[0] - p[0]) * u), r2(p[1] + (q[1] - p[1]) * u)];
+        run.push(c); close(onDeck(xp)); run = [c];
+      }
+      run.push(q);
+    }
+    close(onDeck(at(line[line.length - 1])));
+    const pts = runs.flatMap((r) => r.pts);
+    return { pts, h: pts.map(height), ground: pts.map((p) => r2(dem.height(p[0], p[1]))), runs };
+  }
 
   function grade(core: { e: number; rev: boolean }[], kind: 'bridge' | 'tunnel') {
     const walk = edges[core[0].e].kind;
@@ -212,6 +260,7 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
 
 /** Splits a graded edge into runs: graded (with heights) and plain (back on the ground). */
 export function gradeRuns(gr: Grade): { pts: XZ[]; h?: number[] }[] {
+  if (gr.runs) return gr.runs;
   const off = gr.h.map((v, k) => Math.abs(v - gr.ground[k] - LIFT) > 0.03);
   const runs: { pts: XZ[]; h?: number[] }[] = [];
   let k = 0;
