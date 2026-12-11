@@ -3,6 +3,13 @@
 //
 //   pnpm photos list [--all] [--tile <id>]   the jobs there are to do, by tile (--all: the done ones too)
 //   pnpm photos get <n>                      its photos and a brief, in data/photos/<n>/ (git-ignored)
+//   pnpm photos compare <n>                  each photo beside the game from the same spot, in
+//                                           data/photos/<n>/compare/; needs this checkout's `pnpm dev`
+//                                           and `pnpm run server` running
+//     --photo <k>              only the k:th (01-..., 02-...)
+//     --pose x,z,bearing[,up]  stand there instead (with --photo): metres, degrees from north, degrees up
+//     --fov <degrees>          what the camera sees along the long side (65)
+//     --weather <w>            clear, cloudy (default), rain, winter ...
 //   pnpm photos done <n> [--pr <number>]     it is built
 //   pnpm photos open <n>                     it isn't, after all
 //     --dev   this checkout's `pnpm dev` instead of elmhood.com
@@ -18,12 +25,14 @@ import { PHOTOS_PATH, type JobReply, type JobsReply, type PhotoJob } from '../..
 import { fetchShared, readClaim, tryGit } from './claims.ts';
 import { claimOwner, parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { brief, photoFile, shown, type BriefBuilding } from './photosBrief.ts';
+import { takePictures, type Shot } from './photosGame.ts';
+import { LONG_FOV, momentOf, parsePose, viewOf } from './photosView.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const TILES = join(ROOT, 'town', 'tiles');
 const { values: o, positionals: [cmd = 'list', arg] } = parseArgs({
   allowPositionals: true,
-  options: { all: { type: 'boolean', default: false }, dev: { type: 'boolean', default: false }, tile: { type: 'string' }, pr: { type: 'string' } },
+  options: { all: { type: 'boolean', default: false }, dev: { type: 'boolean', default: false }, tile: { type: 'string' }, pr: { type: 'string' }, photo: { type: 'string' }, pose: { type: 'string' }, fov: { type: 'string' }, weather: { type: 'string', default: 'cloudy' } },
 });
 
 function fail(msg: string): never {
@@ -39,11 +48,13 @@ function photoKey(): string {
   return key ?? fail('no key: set PHOTO_KEY, or put PHOTO_KEY=... in server/.env (bash deploy/cloudflare/set-up-photos.sh invite agents)');
 }
 
-function site(): string {
-  if (!o.dev) return (process.env.ELMHOOD_URL ?? 'https://elmhood.com').replace(/\/$/, '');
+/** This checkout's `pnpm dev`. */
+function devSite(): string {
   const f = join(ROOT, WORKTREE_FILE);
   return `http://localhost:${((existsSync(f) && parseWorktreeInfo(readFileSync(f, 'utf8'))) || portsFor(0)).clientPort}`;
 }
+
+const site = () => (o.dev ? devSite() : (process.env.ELMHOOD_URL ?? 'https://elmhood.com').replace(/\/$/, ''));
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const r = await fetch(site() + PHOTOS_PATH + path, { ...init, headers: { authorization: `Bearer ${photoKey()}`, ...init.headers } }).catch((e) => fail(`${site()} doesn't answer (${(e as Error).message})`));
@@ -111,6 +122,35 @@ async function get() {
   console.log(`(this brief: ${join(dir, 'brief.md')})`);
 }
 
+async function compare() {
+  const id = jobNumber(), only = o.photo === undefined ? null : Number(o.photo);
+  const pose = o.pose === undefined ? undefined : parsePose(o.pose) ?? fail(`--pose x,z,bearing[,up], not ${o.pose}`);
+  if (pose && only === null) fail('--pose is one photo\'s: say which with --photo <k>');
+  const long = o.fov === undefined ? LONG_FOV : Number(o.fov);
+  if (!(long > 10 && long < 130)) fail(`--fov: degrees, not ${o.fov}`);
+  if (!await fetch(devSite()).then((r) => r.ok, () => false)) fail(`the game isn't running at ${devSite()}: start \`pnpm dev\` and \`pnpm run server\` in this checkout`);
+  if (!await fetch(`${devSite()}/health`).then((r) => r.ok, () => false)) fail('the game server isn\'t running: start `pnpm run server` in this checkout');
+
+  const reply = (await (await call(`/jobs/${id}`)).json()) as JobReply;
+  const { building } = placeOf(reply.job), photos = shown(reply.photos);
+  if (only !== null && !photos[only - 1]) fail(`photo job ${id} has ${photos.length} photos`);
+  const dir = join(ROOT, 'data', 'photos', String(id), 'compare');
+  mkdirSync(dir, { recursive: true });
+  const shots: Shot[] = [];
+  for (const [n, p] of photos.entries()) {
+    if (only !== null && n !== only - 1) continue;
+    const name = photoFile(n, p, building), view = viewOf(p, building, { long, pose });
+    if (!view) { console.log(`${name}: no telling where it was taken (try --photo ${n + 1} --pose x,z,bearing)`); continue; }
+    const photo = Buffer.from(await (await call(`/jobs/${id}/${p.id}`)).arrayBuffer());
+    shots.push({ photo, w: p.w, h: p.h, title: `${name}, ${view.from === 'the phone' ? `the phone's position, ± ${Math.round(p.acc ?? 0)} m` : `position ${view.from}`}`, view, ...momentOf(p.at), out: join(dir, name) });
+  }
+  if (!shots.length) return;
+  await takePictures(devSite(), shots, o.weather, (s) => {
+    const { x, z, yaw, pitch } = s.view, deg = (r: number) => Math.round((r * 180) / Math.PI);
+    console.log(`${s.out}  (--pose ${x.toFixed(1)},${z.toFixed(1)},${(360 - deg(yaw)) % 360},${deg(pitch)})`);
+  });
+}
+
 async function setState(state: 'open' | 'done') {
   const id = jobNumber(), pr = o.pr === undefined ? undefined : Number(o.pr.replace(/^#/, ''));
   if (pr !== undefined && !Number.isInteger(pr)) fail(`not a pull request number: ${o.pr}`);
@@ -118,6 +158,6 @@ async function setState(state: 'open' | 'done') {
   console.log(`photo job ${id}: ${state}`);
 }
 
-const commands: Record<string, () => Promise<void>> = { list, get, done: () => setState('done'), open: () => setState('open') };
-if (!commands[cmd]) fail('pnpm photos list [--all] [--tile <id>] | get <n> | done <n> [--pr <number>] | open <n>');
+const commands: Record<string, () => Promise<void>> = { list, get, compare, done: () => setState('done'), open: () => setState('open') };
+if (!commands[cmd]) fail('pnpm photos list [--all] [--tile <id>] | get <n> | compare <n> [--photo <k> [--pose x,z,bearing[,up]]] | done <n> [--pr <number>] | open <n>');
 await commands[cmd]!();

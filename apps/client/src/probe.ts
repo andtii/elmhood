@@ -1,7 +1,8 @@
 // Hooks for the in-browser check (tools/scripts/browser-check.ts, `pnpm check:browser`).
 // Exposed as `window.__elmhood` only with `?probe=1` in the URL (and in `pnpm dev`), so the built
 // client the check loads is the one that deploys. Every hook only reads, except `go`, which makes
-// the same jump as a ?pos= link or the address search, and `draw`, which pauses drawing.
+// the same jump as a ?pos= link or the address search, `look`, which holds the camera, and `draw`,
+// which pauses drawing.
 //
 //   __elmhood.state()        joined, connected, our id, players online, tiles loaded, travelling
 //                            (a ?pos= jump not landed yet), carry, fps
@@ -16,6 +17,8 @@
 //   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
 //                            state().travelling until then; the server takes one jump a second)
+//   __elmhood.look(pin)      hold the camera at { x, z, yaw, pitch, fov } (player/pin.ts), without our
+//                            figure, until look(null): for a picture from where a photo was taken
 //   __elmhood.map()          the town map: open, hidden (kurragömma), the roster [id, name, x, z], and
 //                            the players drawn in the last frame [id, x, y] (CSS px in the page)
 //   __elmhood.ground(x, z)   the ground height there (null: not loaded)
@@ -80,6 +83,7 @@ import { shopProbe } from './places/Shops.tsx';
 import { routineProbe } from './places/Routine.tsx';
 import { makePerf } from './perf.ts';
 import { view } from './hud/view.ts';
+import { pin, type Pin } from './player/pin.ts';
 import type { Scene, WebGLRenderer } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 
@@ -135,6 +139,7 @@ export function installProbe() {
         props: () => debug.props?.() ?? [],
         physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
         go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },
+        look: (at: Pin | null) => { pin.at = at; },
         map: () => {
             const r = mapProbe.canvas?.getBoundingClientRect();
             return {

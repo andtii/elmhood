@@ -45,6 +45,7 @@ import { besideSpot, landingSpot } from '../map/landing.ts';
 import { openPanel } from '../hud/panels.ts';
 import { eventsUi } from '../events/store.ts';
 import { eventsKey } from '../events/actions.ts';
+import { pinCamera } from './pin.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -351,6 +352,7 @@ export const Player = component((ctx) => {
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
             cam.lookAt(camTarget);
         }
+        if (pinCamera(cam)) avatar.group.visible = false;
     });
 
     ctx.onUnmounted(() => {
