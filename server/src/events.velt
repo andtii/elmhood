@@ -13,7 +13,7 @@
 //            the browser check, which run without the network. Only when asked for.
 //
 // On elmhood.com the Worker's Durable Object answers /events itself, by the same rules
-// (packages/protocol/src/eventsFeed.ts): the container's connections to www.almhult.se time out.
+// (packages/protocol/src/eventsRules.ts): the container's connections to www.almhult.se time out.
 // Only with EVENTS_ICS_URL set does /events reach this server there.
 //
 // The server reads the source for every player together, and only while someone has asked for
@@ -27,26 +27,19 @@
 // IMAGE_MAX_BYTES each, IMAGES_MAX_BYTES together) until their event leaves the list. They are
 // passed on as the site serves them (800 × 500 WebP, about 35 kB): Velt has no image decoder to
 // make them smaller. An event's `image` is set only once its picture is here.
-import { readFile, exists } from "velt/fs";
+import { readFile } from "velt/fs";
 import { delay } from "velt/time";
-import { TownEvent, EventBoard } from "./protocol";
+import { setting } from "./env";
+import { EventBoard } from "./protocol";
 import { parseIcs, upcoming, CALENDAR_PAGE, CALENDAR_FROM, EVENTS_PATH } from "../../packages/protocol/src/events";
-import { parseList, toEvents, itemIdOf, robotsAllows, AlmhultItem, ALMHULT_SITE, ALMHULT_LIST, USER_AGENT } from "../../packages/protocol/src/almhult";
+import { parseList, itemIdOf, robotsAllows, AlmhultItem, ALMHULT_SITE, ALMHULT_LIST, USER_AGENT } from "../../packages/protocol/src/almhult";
 import { sampleEvents } from "../../packages/protocol/src/eventSample";
+import { loadingBoard, siteBoard, afterFailure, siteBackoff, imageType, SITE_REFRESH_MS, IDLE_MS, ROBOTS_MS, IMAGES_PER_ROUND, IMAGE_GAP_MS, IMAGE_MAX_BYTES, IMAGES_MAX_BYTES, PAGE_MAX_BYTES } from "../../packages/protocol/src/eventsRules";
 
-export const REFRESH_MS: number = 20 * 60000;          // an iCalendar feed
-export const SITE_REFRESH_MS: number = 30 * 60000;     // the kommun's web page: never more often
-export const IDLE_MS: number = 10 * 60000;
-export const RETRY_MS: number = 60000;                 // feed failures: 1 min, doubling to 1 h
+// an iCalendar feed (the kommun's page: eventsRules.ts)
+export const REFRESH_MS: number = 20 * 60000;
+export const RETRY_MS: number = 60000;                 // failures: 1 min, doubling to 1 h
 export const MAX_BACKOFF_MS: number = 3600000;
-export const SITE_MAX_BACKOFF_MS: number = 4 * 3600000; // site failures: 30 min, doubling to 4 h
-export const ROBOTS_MS: number = 24 * 3600000;
-export const KEEP_MS: number = 6 * 3600000;
-export const IMAGES_PER_ROUND: number = 24;
-export const IMAGE_GAP_MS: number = 3000;
-export const IMAGE_MAX_BYTES: i64 = 120000;
-export const IMAGES_MAX_BYTES: i64 = 8000000;
-const MAX_BYTES: i64 = 4000000;            // a feed or page larger than this is refused
 
 let board: EventBoard = loadingBoard(0);
 let lastAsked: number = 0;
@@ -54,16 +47,6 @@ let lastAsked: number = 0;
 /** The made-up events at `now`, with why they are shown. */
 export function sampleBoard(now: number, note: string): EventBoard {
   return { source: "sample", now, updated: now, note, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: sampleEvents(now) };
-}
-
-/** The board before the calendar has been read. */
-export function loadingBoard(now: number): EventBoard {
-  return { source: "loading", now, updated: 0, note: "the calendar has not been read yet", from: CALENDAR_FROM, link: CALENDAR_PAGE, events: [] };
-}
-
-/** The board when the calendar can't be read: no events, and why. */
-export function downBoard(now: number, why: string): EventBoard {
-  return { source: "down", now, updated: now, note: why, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: [] };
 }
 
 /** The board for a client at `now`: past events dropped (the sample made afresh). */
@@ -84,13 +67,13 @@ export function currentEvents(): EventBoard {
   return withImages(boardAt(board, now), pictures);
 }
 
-/** Wait after `fails` failures in a row: `base`, doubling, at most `max`. */
-export function backoff(fails: number, base: number = RETRY_MS, max: number = MAX_BACKOFF_MS): number {
-  let w = base;
+/** A feed's wait after `fails` failures in a row: RETRY_MS, doubling, at most MAX_BACKOFF_MS. */
+export function backoff(fails: number): number {
+  let w = RETRY_MS;
   for (let i = 0; i < fails; i++) {
     w = w * 2;
-    if (w >= max) {
-      return max;
+    if (w >= MAX_BACKOFF_MS) {
+      return MAX_BACKOFF_MS;
     }
   }
   return w;
@@ -120,30 +103,6 @@ export function liveBoard(text: string, now: number): EventBoard {
   }
   const all = parseIcs(text);
   return { source: "live", now, updated: now, note: `${all.length} events in the feed`, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: upcoming(all, now) };
-}
-
-/** The kommun's list page -> the board (live). An error when the page isn't the calendar any
- *  more (its markup changed): better the last list, then the sample, than an empty board. */
-export function siteBoard(html: string, now: number): EventBoard {
-  if (html.indexOf("lp-cruncho") < 0) {
-    throw new Error("the calendar page has no events list (has it changed?)");
-  }
-  const items = parseList(html);
-  const all = toEvents(items, now);
-  return { source: "live", now, updated: now, note: `${all.length} events on almhult.se`, from: CALENDAR_FROM, link: CALENDAR_PAGE, events: upcoming(all, now) };
-}
-
-/**
- * After a failed read at `now`: the board to serve. The last live list while it is younger than
- * KEEP_MS (with the failure in its note), else `down`: no events, never made-up ones.
- */
-export function afterFailure(b: EventBoard, now: number, why: string): EventBoard {
-  if (b.source == "live" && now - b.updated < KEEP_MS) {
-    const kept = b.clone();
-    kept.note = `kept from ${Math.round((now - b.updated) / 60000)} min ago: ${why}`;
-    return kept;
-  }
-  return downBoard(now, `the calendar can't be read: ${why}`);
 }
 
 // ---- pictures
@@ -200,7 +159,7 @@ export class Pictures {
   keep(id: string, bytes: Uint8Array): bool {
     const type = imageType(bytes);
     const n = bytes.length as i64;
-    if (type == "" || n > IMAGE_MAX_BYTES || this.bytes + n > IMAGES_MAX_BYTES || !this.paths.has(id) || this.held.has(id)) {
+    if (type == "" || n as number > IMAGE_MAX_BYTES || (this.bytes + n) as number > IMAGES_MAX_BYTES || !this.paths.has(id) || this.held.has(id)) {
       return false;
     }
     this.held.set(id, { bytes, type });
@@ -210,21 +169,6 @@ export class Pictures {
 }
 
 let pictures: Pictures = new Pictures();
-
-/** The picture's type from its first bytes (WebP, JPEG, PNG), "" for anything else. */
-export function imageType(b: Uint8Array): string {
-  const n = b.length as i64;
-  if (n >= 12 && b[0] == 82 && b[1] == 73 && b[2] == 70 && b[3] == 70 && b[8] == 87 && b[9] == 69 && b[10] == 66 && b[11] == 80) {
-    return "image/webp";
-  }
-  if (n >= 3 && b[0] == 255 && b[1] == 216 && b[2] == 255) {
-    return "image/jpeg";
-  }
-  if (n >= 8 && b[0] == 137 && b[1] == 80 && b[2] == 78 && b[3] == 71) {
-    return "image/png";
-  }
-  return "";
-}
 
 /** The board with each event's `image` pointing at our copy, for the pictures held. */
 export function withImages(b: EventBoard, pics: Pictures): EventBoard {
@@ -242,29 +186,6 @@ export function pictureOf(id: string): Picture | null {
 
 // ---- reading
 
-async function setting(name: string): Promise<string> {
-  const env = process.env[name];
-  if (env != null && env.trim() != "") {
-    return env.trim();
-  }
-  for (const path of [".env", "server/.env"]) {
-    if (await exists(path)) {
-      try {
-        const text = await readFile(path);
-        for (const line of text.split("\n")) {
-          const l = line.trim();
-          if (l.startsWith(`${name}=`)) {
-            return l.slice(name.length + 1).trim().replaceAll("\"", "");
-          }
-        }
-      } catch (e) {
-        continue;
-      }
-    }
-  }
-  return "";
-}
-
 async function readText(url: string, accept: string): Promise<string> {
   if (!url.startsWith("https://") && !url.startsWith("http://")) {
     return await readFile(url);
@@ -274,7 +195,7 @@ async function readText(url: string, accept: string): Promise<string> {
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
-  if ((text.length as i64) > MAX_BYTES) {
+  if (text.length as number > PAGE_MAX_BYTES) {
     throw new Error(`too large (${text.length} bytes)`);
   }
   return text;
@@ -346,7 +267,7 @@ export async function eventLoop(opt: string = "sample") {
         fails = fails + 1;
         console.log(`events: the calendar failed (${fails} in a row): ${e.message}`);
         board = afterFailure(board, now, e.message);
-        due = now + (site ? backoff(fails - 1, SITE_REFRESH_MS, SITE_MAX_BACKOFF_MS) : backoff(fails));
+        due = now + (site ? siteBackoff(fails) : backoff(fails));
       }
     }
     // one picture at a time, spaced out, only while someone is looking

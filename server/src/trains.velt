@@ -8,8 +8,8 @@
 // `TRAFIKVERKET_API_KEY=...` in server/.env (git-ignored). Without a key, or while the API
 // fails, the board falls back to the made-up sample pattern (packages/protocol/src/trainSample.ts)
 // and says so in `source` / `note`.
-import { readFile, exists } from "velt/fs";
 import { delay } from "velt/time";
+import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind } from "./protocol";
 import { sampleTrains } from "../../packages/protocol/src/trainSample";
 
@@ -66,30 +66,6 @@ export function currentBoard(): TrainBoard {
 
 export function sampleBoard(now: number, note: string): TrainBoard {
   return { source: "sample", station: STATION, now, updated: now, note, trains: sampleTrains(now) };
-}
-
-/** The API key from TRAFIKVERKET_API_KEY or a `.env` file (cwd, or server/.env from the repo root). */
-async function apiKey(): Promise<string> {
-  const env = process.env.TRAFIKVERKET_API_KEY;
-  if (env != null && env.trim() != "") {
-    return env.trim();
-  }
-  for (const path of [".env", "server/.env"]) {
-    if (await exists(path)) {
-      try {
-        const text = await readFile(path);
-        for (const line of text.split("\n")) {
-          const l = line.trim();
-          if (l.startsWith("TRAFIKVERKET_API_KEY=")) {
-            return l.slice(21).trim().replaceAll("\"", "");
-          }
-        }
-      } catch (e) {
-        continue;
-      }
-    }
-  }
-  return "";
 }
 
 function xmlEscape(s: string): string {
@@ -373,7 +349,7 @@ async function refresh(key: string) {
 
 /** Fetches the timetable now and then every REFRESH_MS, forever. */
 export async function trainLoop() {
-  const key = await apiKey();
+  const key = await setting("TRAFIKVERKET_API_KEY");
   console.log(key == "" ? "trains: no TRAFIKVERKET_API_KEY: serving a sample timetable" : "trains: live timetable from Trafikverket");
   while (true) {
     await refresh(key);

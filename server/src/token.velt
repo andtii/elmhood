@@ -6,7 +6,7 @@
 // Without a key the server runs in dev mode: names come from `hello` as before (pnpm server, tests).
 import { hmacSha256, timingSafeEqual } from "velt/crypto";
 import { base64UrlDecode, utf8Encode, utf8Decode } from "velt/encoding";
-import { readFile, exists } from "velt/fs";
+import { setting } from "./env";
 
 /** What a join token says: the player's public id, guest or account, display name, the figure's
  *  look code ("" if none yet), expiry (unix s). */
@@ -55,33 +55,6 @@ export function checkToken(token: string, keys: string[], nowSec: number): Token
   } catch (e) {
     return { ok: false, error: "malformed" };
   }
-}
-
-async function fromEnvFile(name: string): Promise<string> {
-  for (const path of [".env", "server/.env"]) {
-    if (await exists(path)) {
-      try {
-        const text = await readFile(path);
-        for (const line of text.split("\n")) {
-          const l = line.trim();
-          if (l.startsWith(`${name}=`)) {
-            return l.slice(name.length + 1).trim().replaceAll("\"", "");
-          }
-        }
-      } catch (e) {
-        continue;
-      }
-    }
-  }
-  return "";
-}
-
-async function setting(name: string): Promise<string> {
-  const env = process.env[name];
-  if (env != null && env.trim() != "") {
-    return env.trim();
-  }
-  return await fromEnvFile(name);
 }
 
 /**
