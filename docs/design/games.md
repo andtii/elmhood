@@ -1,6 +1,6 @@
 # Games in Elmhood
 
-Status: **draft for the owner to read.** Nothing here is built yet, except kurragömma (below) and
+Status: **the owner's answers are in** (2026-12-11, at the end). Nothing here is built yet, except kurragömma (below) and
 the 9-hole course's tees, signs and baskets in tiles +2_-3, +2_-4 and +1_-4.
 
 The owner's idea, like Rec Room: players standing by a board start a game together. The game is
@@ -32,6 +32,11 @@ course: tees, baskets, par, lengths, and the area of the course). The 9-hole cou
 course map board by tee 1 (`NINE_BOARD`). Today the course is `discgolf9.ts`. It moves into
 `games.json`, or a test checks that the two agree.
 
+**Finding a game.** Every board is on the town map (section 19): a marker with the game's name
+("Discgolf, 9 hål"), and while a lobby is open there, how many are waiting ("2 av 4 väntar"). A tap
+gives "Gå hit": the same jump as to a player, landing beside the board. So anyone in town can get
+to a game quickly. The map's roster carries the open lobbies; there is no new message.
+
 **Starting and joining.**
 
 1. Walk up to a board: a prompt in zone E, "Spela discgolf".
@@ -56,9 +61,11 @@ The server keeps the list. Its checks:
 You walk as usual, and everyone in the town sees you. Others don't see your HUD. They do see the
 discs fly and lie.
 
-**The end.** At the end of a round the score card shows (zone D), with the round's result
-written plainly and no celebration. Closing it, or walking off, takes you back to the town, where
-you stand.
+**The end.** At the end of a round the winners are celebrated: the score card (zone D) with the
+places, the winner's name large in zone B, a cheer and a burst of confetti over the basket that
+everyone near sees. (AGENTS.md's "no celebrations" is about holidays; the owner wants the winners
+celebrated.) Nothing is saved yet. Closing the card, or walking off, takes you back to the town,
+where you stand.
 
 **Leaving and losing connection.**
 
@@ -90,8 +97,8 @@ they turn:
 1, 2 and 3 choose one, or a tap on the bag.
 
 **Throwing.** On your turn you stand at your lie: the tee, or where your disc came to rest. You
-walk there; after your turn begins, a "Gå till discen" button takes you there if you are more than
-30 m away.
+walk there: it is a walk in the park, as the real game is. An arrow in zone B points to your disc
+while it is yours to walk to.
 
 - **Desktop:** aim with the camera (yaw for direction, pitch for height). Hold the mouse button
   or Space: a meter fills, and releasing sets the power. A and D tilt the disc while you hold
@@ -145,8 +152,8 @@ nothing; after a different tree hit, by a little.
 - **zone D:** the score card, "Protokoll": holes 1–9, par, each player's strokes, totals and
   over/under par.
 
-It opens by itself between holes and at the end. Labels are Swedish. Nothing flashes or cheers:
-a finished round shows the card.
+It opens by itself between holes and at the end. Labels are Swedish. The end of a round
+celebrates the winners (above).
 
 **Sounds:** a disc's swish, and the chains' rattle in the basket (the client's existing sound
 setup), quietly.
@@ -157,6 +164,7 @@ Each step is its own pull request, with tests and a `browser-check` step where i
 
 1. **The shared part:**
    - boards in `games.json` read by the server and the client;
+   - boards on the town map, with "Gå hit";
    - the prompt at a board, lobby, start, leave and host hand-over;
    - the mode and its HUD slots;
    - disconnect grace by `pid`;
@@ -173,11 +181,10 @@ Each step is its own pull request, with tests and a `browser-check` step where i
    - a two-browser check (two players play hole 1).
 4. **Later:** sounds, real out-of-bounds, the 18-hole course, other boards and games.
 
-## For the owner to decide
+## The owner's answers (2026-12-11)
 
-- **Getting to your disc:** walk all the way, or a button to go there (the proposal: a button
-  after 30 m)?
-- **Group size:** at most 4 players?
-- **The discs:** three, or a single all-round disc?
-- **Keeping scores:** should a finished round be kept anywhere, such as a player's best score in
-  their profile (section 20)? The proposal: not now.
+- **Getting to your disc:** walk. No button to jump there for now.
+- **Finding the game:** the boards are on the town map, so anyone can get to a game quickly.
+- **Group size:** at most 4 players.
+- **The discs:** three different ones (driver, midrange, putter).
+- **The end of a round:** celebrates the winners. Nothing is saved yet.
