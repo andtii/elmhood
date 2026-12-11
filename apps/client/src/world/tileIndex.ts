@@ -1,7 +1,9 @@
 // Discovers town content by file convention - no hand-edited registry, so agents adding
 // tiles or buildings never touch a shared file.
+import { parseTileId, tileBounds } from '@elmhood/protocol';
 import { refineBuildings, type GenTile } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
+import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
@@ -10,6 +12,7 @@ const tiles = import.meta.glob<GenTile>('../../../../town/tiles/*/tile.gen.json'
 const streetFiles = import.meta.glob<StreetData>('../../../../town/tiles/*/streets.gen.json', { import: 'default' });
 const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildings/*/building.tsx');
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
+const landmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/tiles/*/landmark.ts');
 const clearingFiles = import.meta.glob<Clearing[]>('../../../../town/tiles/*/clearings.ts', { import: 'clearings', eager: true });
 
 const idOf = (path: string, re: RegExp) => path.match(re)?.[1] ?? '';
@@ -46,6 +49,18 @@ for (const [p, load] of Object.entries(details)) {
 
 export const tileLayerLoaders = new Map<string, () => Promise<{ default: Component }>>();
 for (const [p, load] of Object.entries(tileLayers)) tileLayerLoaders.set(idOf(p, /tiles\/([^/]+)\/tile\.tsx$/), load);
+
+/** tile id -> what there is in it that is seen from all over town (landmark.ts) */
+export const landmarkLoaders = new Map<string, () => Promise<{ landmark: Landmark }>>();
+for (const [p, load] of Object.entries(landmarkFiles)) landmarkLoaders.set(idOf(p, /tiles\/([^/]+)\/landmark\.ts$/), load);
+
+/** How far (x, z) is from a tile's edge (m): 0 in it. */
+export function distToTile(id: string, x: number, z: number) {
+    const { tx, ty } = parseTileId(id);
+    const b = tileBounds(tx, ty);
+    const dx = Math.max(b.minX - x, 0, x - b.maxX), dz = Math.max(b.minZ - z, 0, z - b.maxZ);
+    return Math.hypot(dx, dz);
+}
 
 /** Loaded tile data, kept outside signals (big arrays must not be deep-proxied). */
 export const tileData = new Map<string, GenTile>();

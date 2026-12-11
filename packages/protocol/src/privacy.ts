@@ -42,7 +42,10 @@ ${row('Den publika nyckeln för varje passkey', 'För att känna igen din passke
 ${google ? row('Googles id för dig, om du loggar in med Google, och din adress om den är från Google', 'För att känna igen dig och så att du kan komma in även utan Google', 'Tills du tar bort dem eller kontot') : ''}
 ${row('När du loggat in på varje enhet och när den senast användes', 'För att hålla dig inloggad', 'Ett år efter att den senast användes, eller tills du loggar ut')}
 ${row('Adressen du bett om en kod till, även om det inte blev något konto', 'För att ingen ska kunna fylla någon annans brevlåda', 'Högst två dygn')}
-${row('Lappar du sätter upp på anslagstavlan', 'Så att andra kan läsa dem. De är inte kopplade till ditt konto', 'Tills du tar ner dem')}
+${row('Om du blir avstängd: hur länge, varför och av vem', 'För att alla ska kunna vara här i fred', 'Tills din spelare tas bort. Tar du bort kontot medan du är avstängd sparas ett oläsligt avtryck av hur du loggade in tills avstängningen är slut')}
+${row('Ett oläsligt avtryck av IP-adressen, om någon som är avstängd försöker komma in', 'Så att man inte bara kommer tillbaka som en ny gäst', 'Högst ett dygn')}
+${row('Vad moderatorerna gör: vem som stängdes av, bytte namn eller fick en lapp nertagen, och varför', 'För att kunna rätta fel och se att de sköter sig', 'Ett år')}
+${row('Lappar du sätter upp på anslagstavlan', 'Så att andra kan läsa dem. De är inte kopplade till ditt konto', 'Tills du eller en moderator tar ner dem')}
 </table></div>
 <p>Grunden är att uppgifterna behövs för att du ska kunna spela och logga in (avtal), och för att skydda spelet mot missbruk (berättigat intresse).</p>
 <p>Säkerhetskopior av databasen finns i 30 dagar. Det du tar bort försvinner därför helt först efter det.</p>
@@ -64,7 +67,7 @@ ${row('Lappar du sätter upp på anslagstavlan', 'Så att andra kan läsa dem. D
 
 <h2 id="english" lang="en">In English</h2>
 <div lang="en">
-<p>Elmhood keeps as little about you as it can: your name in the game, your figure and a random player id; if you make an account, your email address, the public keys of your passkeys${google ? ', Google’s id for you' : ''} and when you signed in; and the notes you put on the notice board. Guests are deleted after 90 days away, accounts when you delete them, and backups after 30 days. We don’t store where you walk, what you write in the chat or what you say. Voice calls go straight between players, whose browsers then know each other’s IP addresses. There are no ads and no trackers, and only the cookies the game needs.</p>
+<p>Elmhood keeps as little about you as it can: your name in the game, your figure and a random player id; if you make an account, your email address, the public keys of your passkeys${google ? ', Google’s id for you' : ''} and when you signed in; and the notes you put on the notice board. If a moderator bans you, it keeps for how long and why; a scrambled form of your IP address if you then try to come in, for a day; and what moderators do, for a year. If you delete an account while it is banned, a scrambled form of how you signed in is kept until the ban ends. Guests are deleted after 90 days away, accounts when you delete them, and backups after 30 days. We don’t store where you walk, what you write in the chat or what you say. Voice calls go straight between players, whose browsers then know each other’s IP addresses. There are no ads and no trackers, and only the cookies the game needs.</p>
 <p>The database is in the EU, run by Cloudflare. You have to be 13 to make an account. Download or delete everything under <b>Konto</b> in the game’s menu. Responsible: ${esc(by.name)}, ${contact}. You can complain to the Swedish authority <a href="https://www.imy.se/en/">IMY</a>.</p>
 </div>
 </main></body>

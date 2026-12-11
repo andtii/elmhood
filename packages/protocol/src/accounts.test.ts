@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cookieValue, handleJoin, handleProfile, memoryPlayerStore, SESSION_COOKIE, type JoinReply } from './accounts.ts';
+import { cookieValue, handleJoin, handleProfile, memoryPlayerStore, PLAIN, SESSION_COOKIE, type JoinReply } from './accounts.ts';
 import { verifyJoinToken, type JoinClaims } from './jointoken.ts';
 import { DEFAULT_LOOK, decodeLook, encodeLook } from './look.ts';
 import { parseBlocklist } from './names.ts';
@@ -69,7 +69,7 @@ test('refusals: bad names, reserved, blocklist, account names, no name, bans', a
     }
     assert.equal((await handleJoin(join({}), store, cfg, 'ip', NOW)).status, 400);
     // an account's name is not for guests
-    store.rows.players.push({ id: 'acc', pid: 'p_account01', kind: 'account', name: 'Åsa', nameKey: 'asa', look: '', bannedUntil: null, created: 0, lastSeen: 0 });
+    store.rows.players.push({ id: 'acc', pid: 'p_account01', kind: 'account', name: 'Åsa', nameKey: 'asa', look: '', ...PLAIN, created: 0, lastSeen: 0 });
     assert.equal((await handleJoin(join({ name: 'ASA' }), store, cfg, 'ip', NOW)).status, 409);
     const r = await handleJoin(join({ name: 'Bo' }), store, cfg, 'ip', NOW);
     const cookie = cookieOf(r);

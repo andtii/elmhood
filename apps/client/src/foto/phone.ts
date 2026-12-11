@@ -4,15 +4,19 @@ import grid from '../../../../town/grid.json';
 
 /** Compasses point at magnetic north, which is this far east of the map's in Älmhult (2026). */
 const DECLINATION = 5.3;
-/** A position or a direction older than this says nothing about a photo taken now. */
+/** A direction older than this says nothing about a photo taken now. */
 const FRESH_MS = 20_000;
+/** Nor does a position older than this. A phone lying still may say nothing new for a while, so a
+ *  younger one counts, but after a few seconds for less and less: somebody may be walking. */
+const PLACE_MS = 120_000, STILL_MS = 10_000, WALK = 1.2;
 
 const now = { x: 0, z: 0, acc: 0, fixAt: -1e9, bearing: null as number | null, pitch: 0, turnAt: -1e9 };
 
 /** What is known at this moment; fields that aren't known are left out. */
 export function poseNow(): PhotoPose {
     const t = performance.now(), p: PhotoPose = {};
-    if (t - now.fixAt < FRESH_MS) { p.x = now.x; p.z = now.z; p.acc = now.acc; }
+    const age = t - now.fixAt;
+    if (age < PLACE_MS) { p.x = now.x; p.z = now.z; p.acc = now.acc + Math.max(0, age - STILL_MS) / 1000 * WALK; }
     if (t - now.turnAt < FRESH_MS) { p.pitch = now.pitch; if (now.bearing !== null) p.bearing = now.bearing; }
     return p;
 }
@@ -25,9 +29,16 @@ export function followPlace(changed: () => void, failed: (why: string) => void) 
         now.acc = g.coords.accuracy;
         now.fixAt = performance.now();
         changed();
-    }, (e) => failed(e.code === e.PERMISSION_DENIED ? 'Sidan får inte veta var du är. Tryck på kartan i stället.' : 'Söker din position…'),
+    }, (e) => {
+        // no news within the time limit, but we know where we are
+        if (e.code === e.TIMEOUT && performance.now() - now.fixAt < PLACE_MS) return;
+        failed(e.code === e.PERMISSION_DENIED ? 'Sidan får inte veta var du är. Tryck på kartan i stället.' : SEEKING);
+    },
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20_000 });
 }
+
+/** What is said until there is a position. */
+export const SEEKING = 'Söker din position…';
 
 let turning = false;
 /** Follows the compass. Call it from a tap: an iPhone asks for permission, and only then. */
