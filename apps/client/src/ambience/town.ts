@@ -1,8 +1,6 @@
 // The town's own sounds, the parts that only need numbers (pure, tested): what is underfoot and
-// what a step on it sounds like, when the church bell strikes, what the station announces, and how
-// much traffic there is.
+// what a step on it sounds like, when the church bell strikes, and how much traffic there is.
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import type { TrainCall } from '@elmhood/protocol';
 import type { Grain } from './engine.ts';
 import { carry } from './mix.ts';
 
@@ -87,41 +85,6 @@ const STRIKE_EVERY = 2.4; // s
 export function strokes(hour: number, sec: number): number {
     if (hour < 7 || hour > 21 || sec < 0 || sec >= 60) return 0;
     return Math.min(((hour + 11) % 12) + 1, 1 + Math.floor(sec / STRIKE_EVERY));
-}
-
-// ---------- the station's loudspeakers ----------
-
-/** ms before a train comes that it is announced. */
-export const BEFORE = 75_000;
-/** How late (ms) an announcement may still start. */
-const LATE = 8_000;
-
-/** "Malmö C" -> "malmo": the name of a destination's clip (clips/mot-malmo.mp3). */
-export function slug(name: string): string {
-    return name.toLowerCase().replace(/\s+(c|h|central|centralstation)$/, '').replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
-
-/** The clips that announce a train (names without .mp3), of those there are; null: nothing to say. */
-export function announcement(c: TrainCall, has: (clip: string) => boolean): string[] | null {
-    if (c.canceled) return null;
-    if (c.pass || c.kind === 'freight') return ['passerar'];
-    if (c.arr == null || !has(`spar-${c.track}`)) return null;
-    const to = `mot-${slug(c.to)}`;
-    return [has(to) ? to : 'ett-tag', `spar-${c.track}`];
-}
-
-/** When a train comes: by its GPS, the latest estimate, or the timetable. */
-export const comesAt = (c: TrainCall) => c.arrGps ?? c.arrEst ?? c.arr ?? c.depEst ?? c.dep ?? 0;
-
-/** The train to announce now, if any, of those not yet in `said` (adds it). */
-export function toAnnounce(trains: TrainCall[], now: number, said: Set<string>): TrainCall | null {
-    for (const c of trains) {
-        const at = comesAt(c) - BEFORE;
-        if (!(now >= at && now < at + LATE) || said.has(c.id)) continue;
-        said.add(c.id);
-        return c;
-    }
-    return null;
 }
 
 // ---------- traffic ----------

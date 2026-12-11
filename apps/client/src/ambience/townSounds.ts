@@ -21,7 +21,8 @@ import type { Air } from './air.ts';
 import type { AmbienceEngine } from './engine.ts';
 import { carry, panOf } from './mix.ts';
 import type { Place } from './sense.ts';
-import { announcement, carSound, CHURCH, hum, step, stride, strokes, surfaceAt, toAnnounce, trainSound, type Surface } from './town.ts';
+import { announcement, toAnnounce } from './station.ts';
+import { carSound, CHURCH, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -29,7 +30,8 @@ const WALK_EAR = 16;      // m
 const BUS_EAR = 45;
 const PA_EAR = 150;       // m from a platform the loudspeakers carry
 
-const clipFiles = import.meta.glob<string>('./clips/*.mp3', { query: '?url', import: 'default', eager: true });
+// (the short ones too are fetched when they are said, not carried along in the game's code)
+const clipFiles = import.meta.glob<string>('./clips/*.mp3', { query: '?url&no-inline', import: 'default', eager: true });
 const clips = new Map(Object.entries(clipFiles).map(([p, url]) => [p.replace(/^.*\/|\.mp3$/g, ''), url]));
 
 type Walker = { x: number; z: number; left: number; seen: number };
@@ -46,6 +48,7 @@ export class TownSounds {
     private walkers = new Map<string, Walker>();
     private buses = new Map<string, { x: number; z: number; doors: boolean; seen: number }>();
     private said = new Set<string>();
+    private speaking = false;
     private stopped = new Set<string>();
     private myLeft = 0;
     private falling = 0;
@@ -141,19 +144,21 @@ export class TownSounds {
         }
     }
 
-    /** "Tåget mot Malmö ankommer till spår ett." */
+    /** "Öresundståg mot Malmö ankommer till spår ett." One thing at a time. */
     private station(now: number) {
-        const c = toAnnounce(timetable.trains, now, this.said);
-        if (!c) return;
+        if (this.speaking) return;
+        const a = toAnnounce(timetable.trains, now, this.said);
+        if (!a) return;
         let d = Infinity, bx = 0, bz = 0;
         for (const s of rail.stops) {
             const e = segDist(me.position.x, me.position.z, s.a, s.b);
             if (e < d) { d = e; bx = (s.a[0] + s.b[0]) / 2; bz = (s.a[1] + s.b[1]) / 2; }
         }
-        const say = announcement(c, (k) => clips.has(k));
+        const say = announcement(a.train, a.news, (k) => clips.has(k));
         if (d > PA_EAR || !say) return;
+        this.speaking = true;
         // the loudspeakers stand all along the platform: only a little to one side
-        void this.engine.say(say.map((k) => clips.get(k)!), 0.5 * carry(d, PA_EAR), this.pan(bx, bz) * 0.4);
+        void this.engine.say(say.map((k) => clips.get(k)!), 0.5 * carry(d, PA_EAR), this.pan(bx, bz) * 0.4).then(() => { this.speaking = false; });
     }
 
     /** What is underfoot; `y`: the feet, to tell a bridge or a floor from the ground. */

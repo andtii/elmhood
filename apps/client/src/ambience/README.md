@@ -20,12 +20,16 @@ recordings, no samples from anyone, so there is nothing to license or download.
 
 ## `clips/`: the station's announcements
 
-29 short mp3s (about 220 kB together, each fetched the first time it is said), made by us with
-Piper (`pip install piper-tts`) and the Swedish voice `sv_SE-nst-medium`, which KBLab at the
-National Library of Sweden trained from scratch on NST's recordings, **CC0**
-(<https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/>). `clips/phrases.txt` has
-each clip's name and words; a new destination is a new line there (`mot-<slug>`, see `slug` in
-`town.ts`), rendered with
+149 short mp3s (about 700 kB together, each fetched the first time it is said), the voice Karin from
+ElevenLabs' voice library. `station.ts` puts them together, as a real station does: "Öresundståg mot
+Malmö," "är försenat. Ny beräknad avgång, klockan" "tolv" "fyrtiofyra." The time always comes last,
+so its clips can end the sentence.
 
-    echo "Tåget mot Malmö," | piper -m sv_SE-nst-medium.onnx --length-scale 1.08 -f x.wav
-    ffmpeg -i x.wav -af "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-18:TP=-2" -ar 22050 -ac 1 -b:a 40k mot-malmo.mp3
+`clips/phrases.txt` has a line per clip, `key|words|what is said just before` (the last only sets
+the tone of voice). A new destination is a new `mot-<slug>` line ("Tåget mot ...", see `slug` in
+`station.ts`), and `oresund-<slug>`, `krosatag-<slug>` or `pagatag-<slug>` if such a train goes there. Then
+
+    pnpm station say                       # voices what is new or changed (needs ELEVENLABS_API_KEY)
+    pnpm station say --only min-44 --again # another take of one that came out wrong
+
+and commit the mp3s and `clips/index.json`.

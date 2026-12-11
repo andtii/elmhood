@@ -16,13 +16,12 @@
 // Clips go to town/radio/voice/<station>/<key>.mp3 (committed: small, and paid for) with an
 // index.json of what each was rendered from; a clip is rendered again only when its text, voice or
 // model changes. Song audio stays out of git: data/radio/songs/ here, R2 for elmhood.com.
-// Key: ELEVENLABS_API_KEY in the environment or server/.env (git-ignored). Where a network proxy
-// adds the key itself (a Claude cloud session), ELEVENLABS_API_KEY=proxy-injected and
-// NODE_USE_ENV_PROXY=1 (Node's fetch ignores HTTPS_PROXY without it).
+// Key: ELEVENLABS_API_KEY, see eleven.ts.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { elevenlabs } from './eleven.ts';
 import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
 import { REPORT_PAUSE } from '../../packages/protocol/src/radio.ts';
 import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, type Song } from './radioContent.ts';
@@ -82,31 +81,8 @@ const readIndex = (group: string): Index => { try { return JSON.parse(readFileSy
 const writeIndex = (group: string, idx: Index) => { mkdirSync(dirOf(group), { recursive: true }); writeFileSync(join(dirOf(group), 'index.json'), JSON.stringify(idx, null, 1) + '\n'); };
 const isFresh = (idx: Index, group: string, key: string, hash: string) => idx[key]?.hash === hash && existsSync(join(dirOf(group), `${key}.mp3`));
 
-function apiKey(): string {
-    const v = process.env.ELEVENLABS_API_KEY?.trim();
-    if (v) return v;
-    for (const line of readIf(join(ROOT, 'server', '.env')).split('\n')) {
-        const m = /^\s*ELEVENLABS_API_KEY\s*=\s*"?([^"\s]*)"?/.exec(line);
-        if (m?.[1]) return m[1];
-    }
-    throw new Error('no ElevenLabs key: set ELEVENLABS_API_KEY or put it in server/.env');
-}
-
-async function tts(voice: string, model: string, text: string): Promise<Buffer> {
-    const url = `https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=${config.tts.format}`;
-    for (let attempt = 1; ; attempt++) {
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'xi-api-key': apiKey(), 'content-type': 'application/json', accept: 'audio/mpeg' },
-            body: JSON.stringify({ text, model_id: model, language_code: config.tts.language }),
-        });
-        if (res.ok) return Buffer.from(await res.arrayBuffer());
-        const body = await res.text();
-        // busy (too many at once) or a hiccup: wait and try again; out of characters: stop
-        if ((res.status === 429 || res.status >= 500) && !/quota/i.test(body) && attempt < 8) { await new Promise((r) => setTimeout(r, 3000 * attempt)); continue; }
-        throw new Error(`ElevenLabs ${res.status}: ${body.slice(0, 300)}`);
-    }
-}
+const tts = (voice: string, model: string, text: string) =>
+    elevenlabs(`/v1/text-to-speech/${voice}?output_format=${config.tts.format}`, { text, model_id: model, language_code: config.tts.language });
 
 type Job = { group: string; key: string; text: string; voice: string; model: string; hash: string };
 
