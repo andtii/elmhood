@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PLAIN, SESSION_COOKIE, type Role } from './accounts.ts';
+import { memoryAdminStore, photoAdmin, STAFF_SECONDS } from './admin.ts';
 import { sha256Hex } from './jointoken.ts';
+import { nameKey } from './names.ts';
+import type { Via } from './signin.ts';
 import { cleanJob, cleanMeta, handlePhotos, memoryPhotoStore, metaHeader, PHOTO, type JobReply, type JobsReply, type NewJob, type PhotoJob } from './photos.ts';
 
-const KEY = 'a-builders-key-0123456789';
+const KEY = 'the-agents-key-0123456789';
 const store = async () => memoryPhotoStore(undefined, undefined, { [await sha256Hex(KEY)]: 'Anna' });
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const META = JSON.stringify({ at: 1000, w: 3000, h: 2000, side: 2, src: 'camera', x: 10, z: -20, acc: 6, bearing: 40 });
@@ -15,7 +19,7 @@ const newJob = async (s: Awaited<ReturnType<typeof store>>, j: Partial<NewJob> =
 const putPhoto = (s: Awaited<ReturnType<typeof store>>, path: string, body: BodyInit = JPEG, meta = META) =>
   handlePhotos(req('PUT', path, body, { 'x-photo': meta }), s);
 
-test('nothing is answered without a builder\'s key', async () => {
+test('nothing is answered without a key or a session', async () => {
   const s = await store();
   const j = await newJob(s);
   await putPhoto(s, `/jobs/${j.id}/photo0001`);
@@ -111,4 +115,57 @@ test('what comes in is cleaned', () => {
   assert.deepEqual(cleanMeta('{"at":1,"w":2,"h":3,"side":7,"bearing":400,"x":1}'), { at: 1, w: 2, h: 3, side: null, src: 'camera' });
   assert.equal(cleanMeta('null'), null);
   assert.equal(cleanMeta(null), null);
+});
+
+// ---------------------------------------------------------------- who gets in: admins, and the agents' key
+
+/** A town's accounts with an admin, a moderator and a plain account, each with a session. */
+async function people() {
+  const accounts = memoryAdminStore();
+  const now = 1_800_000_000;
+  const person = async (name: string, kind: 'guest' | 'account', role: Role, via: Via) => {
+    const id = `id-${name}`;
+    await accounts.create({ id, pid: `p_${name}`, kind, name, nameKey: nameKey(name), look: '', ...PLAIN, role }, 'unused', now);
+    await accounts.dropSession('unused');
+    await accounts.addSession(id, await sha256Hex(`secret-${name}`), now, via);
+  };
+  await person('Ada', 'account', 'admin', 'passkey');
+  await person('Mona', 'account', 'moderator', 'passkey');
+  await person('Bea', 'account', '', 'passkey');
+  await person('Eva', 'account', 'admin', 'email');
+  return { admin: photoAdmin(accounts), now };
+}
+/** As the page asks: the session cookie, no key. */
+const asPage = (method: string, path: string, name: string, body?: BodyInit, origin = 'https://elmhood.com') =>
+  new Request(`https://elmhood.com/api/photos${path}`, { method, body, headers: { cookie: `${SESSION_COOKIE}=secret-${name}`, origin, 'content-type': 'application/json' } });
+
+test('the page gets in as an admin signed in with a passkey, and nobody else', async () => {
+  const s = await store(), { admin, now } = await people();
+  const at = (r: Request, t = now) => handlePhotos(r, s, t * 1000, admin);
+  const made = await at(asPage('POST', '/jobs', 'Ada', JSON.stringify(JOB)));
+  assert.equal(made.status, 200);
+  assert.equal(((await made.json()) as { job: PhotoJob }).job.by, 'Ada');
+  assert.equal(((await (await at(asPage('GET', '/jobs', 'Ada'))).json()) as JobsReply).me, 'Ada');
+  // a moderator, a plain account, nobody: no
+  assert.equal((await at(asPage('GET', '/jobs', 'Mona'))).status, 403);
+  assert.equal((await at(asPage('GET', '/jobs', 'Bea'))).status, 403);
+  const nobody = await at(asPage('GET', '/jobs', 'Nobody'));
+  assert.deepEqual([nobody.status, ((await nobody.json()) as { code?: string }).code], [401, 'sign-in']);
+  // an admin by mail: whoever gets into the mailbox is none
+  assert.equal((await at(asPage('GET', '/jobs', 'Eva'))).status, 401);
+  // twelve hours on, the passkey again
+  assert.equal((await at(asPage('GET', '/jobs', 'Ada'), now + STAFF_SECONDS)).status, 401);
+  // another site's page, with the admin's cookie: may look, changes nothing
+  assert.equal((await at(asPage('DELETE', '/jobs/1', 'Ada', undefined, 'https://evil.example'))).status, 403);
+  assert.equal((await at(asPage('PATCH', '/jobs/1', 'Ada', JSON.stringify({ state: 'done' }), ''))).status, 403);
+  assert.equal(s.rows.jobs[0]!.state, 'open');
+  // no accounts here: nobody but the agents' key
+  assert.equal((await handlePhotos(asPage('GET', '/jobs', 'Ada'), s, now * 1000)).status, 401);
+});
+
+test("the agents' key gets in without a session; a wrong one doesn't, with an admin's cookie or not", async () => {
+  const s = await store(), { admin, now } = await people();
+  assert.equal((await handlePhotos(req('GET', '/jobs'), s, now * 1000, admin)).status, 200);
+  const wrong = new Request('https://elmhood.com/api/photos/jobs', { headers: { authorization: 'Bearer not-the-right-key-at-all', cookie: `${SESSION_COOKIE}=secret-Ada` } });
+  assert.equal((await handlePhotos(wrong, s, now * 1000, admin)).status, 401);
 });

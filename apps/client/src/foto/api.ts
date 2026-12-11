@@ -1,41 +1,24 @@
 // The photo page's side of /api/photos (packages/protocol/src/photos.ts).
 import { metaHeader, PHOTOS_PATH, type JobReply, type JobsReply, type JobState, type NewJob, type PhotoJob, type PhotoMeta } from '@elmhood/protocol';
-import { load, save } from '../storage.ts';
-import { PHOTO_KEY } from './key.ts';
 
-/** A refusal, with its HTTP status; 0: no answer at all (no network). */
+/** A refusal, with its HTTP status; 0: no answer at all (no network). `code` 'sign-in': an admin
+ *  must sign in with their passkey first. */
 export class ApiError extends Error {
-    constructor(message: string, public status: number) { super(message); }
-    /** trying the same thing again can't help */
-    get final() { return this.status >= 400 && this.status < 500 && ![401, 408, 429].includes(this.status); }
+    constructor(message: string, public status: number, public code = '') { super(message); }
+    /** trying the same thing again can't help (signed out or not an admin: it can, later) */
+    get final() { return this.status >= 400 && this.status < 500 && ![401, 403, 408, 429].includes(this.status); }
 }
 
-/** This device's builder key: from the invitation link (`/foto/#k=…`, which is then taken out of
- *  the address bar), kept on the device. Any will do in `pnpm dev`. */
-export function builderKey(): string {
-    const k = /[#&]k=([A-Za-z0-9_-]{16,64})/.exec(location.hash)?.[1];
-    if (k) {
-        save(PHOTO_KEY, k);
-        history.replaceState(null, '', location.pathname + location.search);
-    }
-    return load(PHOTO_KEY) ?? (import.meta.env.DEV ? 'the-dev-servers-key' : '');
-}
-
-export function setBuilderKey(text: string): boolean {
-    const k = /([A-Za-z0-9_-]{16,64})\s*$/.exec(text.trim())?.[1];
-    if (k) save(PHOTO_KEY, k);
-    return !!k;
-}
-
+/** With the admin's session cookie (an account signed in with a passkey, as for /admin/). */
 async function call(method: string, path: string, body?: BodyInit, headers: Record<string, string> = {}): Promise<Response> {
     let r: Response;
     try {
-        r = await fetch(PHOTOS_PATH + path, { method, body, headers: { authorization: `Bearer ${builderKey()}`, ...headers }, cache: 'no-store', credentials: 'omit' });
+        r = await fetch(PHOTOS_PATH + path, { method, body, headers, cache: 'no-store', credentials: 'same-origin' });
     } catch { throw new ApiError('Ingen kontakt med nätet.', 0); }
     if (r.ok) return r;
-    let why = `Servern svarade ${r.status}.`;
-    try { why = ((await r.json()) as { error?: string }).error ?? why; } catch { /* not ours */ }
-    throw new ApiError(why, r.status);
+    let why = `Servern svarade ${r.status}.`, code = '';
+    try { const b = (await r.json()) as { error?: string; code?: string }; why = b.error ?? why; code = b.code ?? ''; } catch { /* not ours */ }
+    throw new ApiError(why, r.status, code);
 }
 
 const JSON_TYPE = { 'content-type': 'application/json' };

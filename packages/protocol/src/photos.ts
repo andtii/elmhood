@@ -1,9 +1,10 @@
-// Photo jobs: photos a builder takes of the real town (apps/client/src/foto/, elmhood.com/foto/) and
+// Photo jobs: photos an admin takes of the real town (apps/client/src/foto/, elmhood.com/foto/) and
 // an agent builds from (`pnpm photos`). The whole `/api/photos` API, shared by the Worker (D1 and
 // R2, deploy/cloudflare/src/photos.ts) and the dev middleware (apps/client/vite.config.ts, files).
 //
-// The photos show people's homes and the repository is public: they are only ever answered to
-// somebody with a builder's key, and never go in git.
+// The photos show people's homes and the repository is public: they are only ever answered to an
+// admin (an account signed in with a passkey, the same rule as /api/admin: admin.ts) or to the
+// agents' key, and never go in git.
 //
 //   GET    /api/photos/jobs               every job, newest first: { me, jobs }
 //   POST   /api/photos/jobs               a new job (NewJob): { job }; the same `key` again gives the same job
@@ -14,7 +15,9 @@
 //   GET    /api/photos/jobs/<id>/<photo>  the JPEG
 //   DELETE /api/photos/jobs/<id>/<photo>
 //
-// All with `Authorization: Bearer <key>`; keys come from `set-up-photos.sh invite`.
+// The page (/foto/) asks with the admin's session cookie; `pnpm photos` (tools/scripts/photos.ts)
+// with `Authorization: Bearer <key>`, a key only for that, from `set-up-photos.sh agent-key`.
+import { sameOrigin } from './accounts.ts';
 import { sha256Hex } from './jointoken.ts';
 
 export const PHOTOS_PATH = '/api/photos';
@@ -85,8 +88,8 @@ export type JobReply = { job: PhotoJob; photos: Photo[] };
 /** Where jobs and photos live: D1 and R2 in production, files in dev, memory in tests. A job's
  *  `photos` count is the store's to fill in. */
 export interface PhotoStore {
-    /** the name of the builder with this key (its sha256), or null */
-    builder(keyHash: string): Promise<string | null>;
+    /** the name the agents' key with this sha256 was made for, or null */
+    agent(keyHash: string): Promise<string | null>;
     jobs(): Promise<PhotoJob[]>;
     job(id: number): Promise<PhotoJob | null>;
     /** the job made with this key, made now if there is none */
@@ -104,7 +107,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
 });
-const refuse = (error: string, status: number) => json({ error }, status);
+const refuse = (error: string, status: number, code?: 'sign-in') => json({ error, ...(code ? { code } : {}) }, status);
 
 const num = (v: unknown, lo: number, hi: number): number | undefined =>
     typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined;
@@ -156,12 +159,28 @@ export const metaHeader = (m: PhotoMeta) => JSON.stringify(m).replace(/[^\x20-\x
 
 const isJpeg = (b: ArrayBuffer) => { const a = new Uint8Array(b, 0, Math.min(3, b.byteLength)); return a[0] === 0xff && a[1] === 0xd8 && a[2] === 0xff; };
 
-/** The whole of /api/photos. `store` null: not set up on this server. */
-export async function handlePhotos(req: Request, store: PhotoStore | null, now = Date.now()): Promise<Response> {
+/** Who a request without the agents' key comes from: an admin's name, or the refusal (admin.ts,
+ *  `photoAdmin`). `now` in ms. */
+export type PhotoAdmin = (req: Request, now: number) => Promise<string | Response>;
+
+/** The whole of /api/photos. `store` null: not set up on this server; `admin` absent: no accounts
+ *  here, so only the agents' key gets in. */
+export async function handlePhotos(req: Request, store: PhotoStore | null, now = Date.now(), admin?: PhotoAdmin): Promise<Response> {
     if (!store) return refuse('Fotojobb är inte påslagna här (deploy/cloudflare/set-up-photos.sh).', 503);
-    const key = BEARER.exec(req.headers.get('authorization') ?? '')?.[1];
-    const me = key ? await store.builder(await sha256Hex(key)) : null;
-    if (!me) return refuse('Nyckeln gäller inte. Öppna din inbjudningslänk igen.', 401);
+    const auth = req.headers.get('authorization');
+    let me: string;
+    if (auth) {
+        const key = BEARER.exec(auth)?.[1];
+        const agent = key ? await store.agent(await sha256Hex(key)) : null;
+        if (!agent) return refuse('Nyckeln gäller inte.', 401);
+        me = agent;
+    } else {
+        const who = admin ? await admin(req, now) : refuse('Logga in med din passkey.', 401, 'sign-in');
+        if (who instanceof Response) return who;
+        // a cookie goes along whoever's page asks: changes only from our own
+        if (req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req)) return refuse('Fel ursprung.', 403);
+        me = who;
+    }
 
     const path = new URL(req.url).pathname.slice(PHOTOS_PATH.length);
     const m = /^\/jobs(?:\/(\d{1,9})(?:\/([a-z0-9]+))?)?$/.exec(path);
@@ -228,20 +247,20 @@ async function readJson(req: Request): Promise<unknown> {
 export type PhotoRows = { next: number; jobs: PhotoJob[]; photos: Photo[] };
 
 /** Jobs and photos in memory, for tests and the dev server, which keeps the rows and the JPEGs in
- *  files (`files`). Any key is a builder's unless `builders` (sha256 → name) says who is. */
+ *  files (`files`). Any key is the agents' unless `agents` (sha256 → name) says which are. */
 export function memoryPhotoStore(
     rows: PhotoRows = { next: 1, jobs: [], photos: [] },
     files: { put(id: string, b: ArrayBuffer): void; get(id: string): ArrayBuffer | null; remove(id: string): void; saved(rows: PhotoRows): void } = (() => {
         const held = new Map<string, ArrayBuffer>();
         return { put: (id: string, b: ArrayBuffer) => { held.set(id, b); }, get: (id: string) => held.get(id) ?? null, remove: (id: string) => { held.delete(id); }, saved: () => {} };
     })(),
-    builders?: Record<string, string>,
+    agents?: Record<string, string>,
 ): PhotoStore & { rows: PhotoRows } {
     const count = (j: PhotoJob): PhotoJob => ({ ...j, photos: rows.photos.filter((p) => p.job === j.id).length });
     const drop = (p: Photo) => { files.remove(p.id); rows.photos = rows.photos.filter((q) => q.id !== p.id); };
     return {
         rows,
-        builder: async (hash) => (builders ? builders[hash] ?? null : 'dev'),
+        agent: async (hash) => (agents ? agents[hash] ?? null : 'dev'),
         jobs: async () => rows.jobs.map(count),
         job: async (id) => { const j = rows.jobs.find((x) => x.id === id); return j ? count(j) : null; },
         create: async (j) => {

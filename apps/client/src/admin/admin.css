@@ -10,6 +10,7 @@ a { color: inherit; }
 h1 { margin: 0; font-size: 24px; line-height: 1.2; }
 .ad-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .ad-head a { margin-left: auto; }
+.ad-head .ad-foto { margin-left: 0; }
 
 .ad-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; }
 .ad-tabs button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: #2E3A5C14; color: inherit; font: 600 15px Nunito, system-ui, sans-serif; cursor: pointer; }

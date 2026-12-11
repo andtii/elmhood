@@ -826,7 +826,7 @@ real thing, and each place they photograph becomes a numbered job.
 
 | What | Where |
 |---|---|
-| The `/api/photos` API: jobs, photos, keys, limits (pure, tested) | `packages/protocol/src/photos.ts` |
+| The `/api/photos` API: jobs, photos, who gets in, limits (pure, tested); admins as for `/api/admin` (`photoAdmin`) | `packages/protocol/src/photos.ts`, `admin.ts` |
 | Which building and which side a photo shows, what a side is called (pure, tested) | `packages/protocol/src/photoview.ts` |
 | Storing them: D1 and the private R2 bucket `elmhood-photos` (EU) | `deploy/cloudflare/src/photos.ts`; in dev files (`devPhotos` in `apps/client/vite.config.ts`) |
 | The page, elmhood.com/foto/: map, viewfinder, which side each photo shows, sending | `apps/client/foto/index.html`, `apps/client/src/foto/` |
@@ -834,16 +834,16 @@ real thing, and each place they photograph becomes a numbered job.
 | Photos kept on the phone until the server has them (tested) | `apps/client/src/foto/outbox.ts` |
 | `pnpm photos list`, `get`, `done`, `open`; the brief (pure, tested) | `tools/scripts/photos.ts`, `photosBrief.ts` |
 | `pnpm photos compare`: where each photo stands (pure, tested); playing the game there; the camera held still (`__elmhood.look`) | `tools/scripts/photosView.ts`; `photosGame.ts`; `apps/client/src/player/pin.ts` |
-| Setting it up; who may take photos | `deploy/cloudflare/set-up-photos.sh` |
+| Setting it up; the agents' key | `deploy/cloudflare/set-up-photos.sh` |
 
-- **Only with a key.** Nothing under `/api/photos` answers without a builder's key. `set-up-photos.sh invite <name>` makes one and prints a link to open once on the phone (`/foto/#k=…`, kept in localStorage); the database keeps its sha256. Agents' key is `PHOTO_KEY` in `server/.env` (the main checkout's does for every worktree).
-- The page is a second Vite entry, without three.js or any of the game: it must open fast outdoors. Don't import the game's modules into it. The game's menu has "Fotografera här" on a device with a key.
+- **Admins only.** Nothing under `/api/photos` answers but to an admin, signed in with a passkey within 12 hours (the rule of `/api/admin`, section 35), or to the agents' key. The page asks an admin to sign in with their passkey when it has to; nobody gets a key. Agents' key is `PHOTO_KEY` in `server/.env` (the main checkout's does for every worktree), made by `set-up-photos.sh agent-key`: only for `pnpm photos`, never in a page.
+- The page is a second Vite entry, without three.js or any of the game: it must open fast outdoors. Don't import the game's modules into it. The game's menu has "Fotografera här" for an admin, and the admin page links to it (Fotojobb).
 - **A round** ("Runda" on the page) is a walk photographed stop by stop as one job, like a disc golf course hole by hole, over as many tiles as it crosses. Each photo has its stop ("Hål 3") and, on a disc golf course, what it shows (Utkast, Fairway, Korg, Skylt). The brief sorts them by stop, with the place each was taken from, and names the tiles; `pnpm photos compare 12 --stop "Hål 3"` compares one stop. Another kind of round is a line in `ROUNDS`.
 - **A building has four sides**, however many corners: its walls sorted by which way they face. A phone's position is 3..10 m off and its compass 10..20°, so a photo's side is a guess, which a tap corrects.
 - Photos are drawn anew as JPEGs (3000 px at most) before they are sent, so nothing the camera wrote in the file goes with them.
 - A visit (its photos, note and place) is in the browser's IndexedDB from the first shot; a picture leaves it only when the server has it. Sending goes on by itself when the signal comes back. The page's ids for jobs and photos make a retry harmless.
 - `compare` shows the photo's date and hour, kept within daylight (a phone brightens dusk, the game doesn't), under clouds (`--weather`). A picture picked from the phone has no place: it stands straight out from the side it shows.
-- Dev: `/foto/` under `pnpm dev` (any key is good there), `pnpm photos … --dev`. The camera needs https or localhost, so a phone can only try it on elmhood.com.
+- Dev: `/foto/` under `pnpm dev` (anybody is an admin there, unless `JOIN_KEY` turns accounts on), `pnpm photos … --dev`. The camera needs https or localhost, so a phone can only try it on elmhood.com.
 
 ## 35. Moderators and admins (core area `admin`)
 

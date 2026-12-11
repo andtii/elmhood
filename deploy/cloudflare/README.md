@@ -47,10 +47,10 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
 7. **Voice relay** (calls between players who can't reach each other directly): make a key in the
    dashboard (Realtime > TURN > Create), put `TURN_KEY_ID=` and `TURN_KEY_API_TOKEN=` in
    `server/.env`, `bash set-turn-key.sh`. Without it such calls don't connect.
-7. **Photo jobs** (builders' photos of the real town, AGENTS.md section 34): `bash set-up-photos.sh`
+7. **Photo jobs** (admins' photos of the real town, AGENTS.md section 34): `bash set-up-photos.sh`
    makes the private R2 bucket `elmhood-photos` in the EU. **The deploy needs the bucket to exist.**
-   Then `bash set-up-photos.sh invite <name>` for everybody who is to take photos, and
-   `invite agents` for the `PHOTO_KEY` agents read them with.
+   Admins open elmhood.com/foto/ (signed in with their passkey, as for /admin/). Then
+   `bash set-up-photos.sh agent-key` for the `PHOTO_KEY` agents read them with (`pnpm photos`).
 
 Tools needed locally: Docker running (wrangler builds the image), Velt 0.6 with the
 `x86_64-unknown-linux-gnu` target (`velt target list`), pnpm.

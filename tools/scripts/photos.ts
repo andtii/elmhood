@@ -16,7 +16,8 @@
 //     --dev   this checkout's `pnpm dev` instead of elmhood.com
 //
 // The key: PHOTO_KEY in the environment or server/.env, this checkout's or the main one's
-// (`bash deploy/cloudflare/set-up-photos.sh invite agents` makes one).
+// (`bash deploy/cloudflare/set-up-photos.sh agent-key` makes one). Only for this tool, server to
+// server: people get in as admins.
 // The photos are private and the repository is public: they never leave data/photos/.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -46,7 +47,7 @@ function photoKey(): string {
   const common = tryGit(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ROOT });
   const text = [ROOT, ...(common ? [dirname(common)] : [])].map((d) => join(d, 'server', '.env')).filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
   const key = process.env.PHOTO_KEY?.trim() || /^\s*PHOTO_KEY\s*=\s*["']?([A-Za-z0-9_-]+)/m.exec(text)?.[1];
-  return key ?? fail('no key: set PHOTO_KEY, or put PHOTO_KEY=... in server/.env (bash deploy/cloudflare/set-up-photos.sh invite agents)');
+  return key ?? fail('no key: set PHOTO_KEY, or put PHOTO_KEY=... in server/.env (bash deploy/cloudflare/set-up-photos.sh agent-key)');
 }
 
 /** This checkout's `pnpm dev`. */
