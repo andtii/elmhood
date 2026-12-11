@@ -3,6 +3,7 @@ html, body, #app, .app { margin: 0; height: 100%; overflow: hidden; overscroll-b
 .app > div:first-child { position: absolute; inset: 0; }
 .join { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(160deg, #7fa7c4, #2f4a5c); }
 .join .card { background: #fff; padding: 32px; border-radius: 16px; width: 320px; display: grid; gap: 12px; box-shadow: 0 20px 60px #0004; }
+.join-name { display: grid; gap: 12px; }
 .join h1 { margin: 0; font-size: 28px; }
 .muted { color: #667; margin: 0; }
 .join .error { color: #a01e14; margin: 0; font-size: 14px; }

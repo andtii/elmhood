@@ -13,6 +13,8 @@ palettes (Q6), so body presets, shoes and hat colours wait for a palette of thei
 are short, bob, bun, curls and buzz; the device's figure (localStorage, as before) is migrated
 into the profile on the first join instead of a new `elmhood:profile` key; the wardrobe is the
 figure creator (K) that already existed.
+Stage 4, signing in, is built before stage 3, and differently: **[sign-in.md](sign-in.md)** (mailed
+codes as the base, with passkeys and Google; the privacy page and the cleaning up came with it).
 Prices and limits were checked on 2026-12-08 (sources at the end).
 
 ## 1. Recommendation

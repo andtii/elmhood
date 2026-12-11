@@ -16,6 +16,7 @@ export function gamePaths(src: GamePathSources) {
         // the Worker's own routes (/api/*: accounts, answered from D1; /radio/songs/* and /folk/*: from R2)
         ...quoted(/API_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
         ...quoted(/SONGS_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
+        ...quoted(/PRIVACY_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
         ...quoted(/FOLK_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
     ]),
     wrangler: sorted(quoted(/"run_worker_first":\s*\[([^\]]*)\]/.exec(src.wrangler)?.[1] ?? '')),

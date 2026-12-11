@@ -4,7 +4,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
-import { mint, mintLook } from "./token.test";
+import { mint, mintKind, mintLook } from "./token.test";
 
 const KEY = "identity-test-key-0123456789";
 
@@ -189,7 +189,7 @@ export async function test_names_are_unique_online_and_peers_come_once() {
   server.close();
 }
 
-/** The next Peer `ws` hears about `pid`: "<name> <look>", or "" if none comes. */
+/** The next Peer `ws` hears about `pid`: "<name> <look>", with " account" after it if it is one, or "" if none comes. */
 async function peerOf(ws: WebSocket, pid: string): Promise<string> {
   let i = 0;
   while (i < 60) {
@@ -201,7 +201,7 @@ async function peerOf(ws: WebSocket, pid: string): Promise<string> {
     if (msg.type === "snapshot") {
       for (const p of msg.peers ?? []) {
         if (p.pid == pid) {
-          return `${p.name} ${p.look}`;
+          return p.guest ? `${p.name} ${p.look}` : `${p.name} ${p.look} account`;
         }
       }
     }
@@ -253,6 +253,24 @@ export async function test_profile_changes_need_the_players_own_token() {
   assertEq(await peerOf(a, "p_dressupdre"), "Bea Ek k20000000001");
   // and not again within LOOK_EVERY
   assertEq(await look(b, JSON.stringify({ type: "look", token: mintLook(KEY, "p_dressupdre", "Bea Ek", "k20000000002", now() + 300) })), "changing looks too often");
+  await a.close();
+  await b.close();
+  server.close();
+}
+
+export async function test_a_guest_who_makes_an_account_is_one_at_once() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const a = await connectWebSocket(url);
+  const b = await connectWebSocket(url);
+  assertEq(await hello(a, mint(KEY, "p_watcherwat", "Ola", now() + 300)), "welcome p_watcherwat Ola");
+  assertEq(await hello(b, mintLook(KEY, "p_signsupsig", "Bea", "k21403020120", now() + 300)), "welcome p_signsupsig Bea");
+  await at(a, 10, -10);
+  await at(b, 12, -10);
+  assertEq(await peerOf(a, "p_signsupsig"), "Bea k21403020120");
+  // the same player, name and look: only the kind is new
+  assertEq(await look(b, JSON.stringify({ type: "look", token: mintKind(KEY, "p_signsupsig", "account", "Bea", "k21403020120", now() + 300) })), "ok");
+  assertEq(await peerOf(a, "p_signsupsig"), "Bea k21403020120 account");
   await a.close();
   await b.close();
   server.close();

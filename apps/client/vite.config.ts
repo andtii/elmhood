@@ -4,7 +4,10 @@ import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, 
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
-import { handleJoin, handleProfile, memoryPlayerStore, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
+import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
+import { handleAccount, memoryAccountStore } from '../../packages/protocol/src/signin.ts';
+import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
+import { privacyPage } from '../../packages/protocol/src/privacy.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
@@ -124,13 +127,23 @@ function devSecret(name: string): string {
  * src/accounts.ts), with players kept in a git-ignored file instead of D1. Only with a JOIN_KEY
  * (the game server must check tokens with the same key: the browser check sets it for both);
  * without one it answers `{ off: true }` and players join with the name they type, as before.
+ * /api/account (signing in, packages/protocol/src/signin.ts) too: the mailed codes are printed
+ * here instead (`[mail]`), and Google works with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in
+ * server/.env. Passkeys need the page at localhost, not 127.0.0.1.
  */
 function devAccounts(): Plugin {
     const file = fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url));
     const load = () => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return undefined; } };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         const key = devSecret('JOIN_KEY');
-        for (const path of [JOIN_PATH, PROFILE_PATH]) server.middlewares.use(path, (req, res) => {
+        const clientId = devSecret('GOOGLE_CLIENT_ID'), clientSecret = devSecret('GOOGLE_CLIENT_SECRET');
+        const google = clientId && clientSecret ? { clientId, clientSecret } : undefined;
+        const sendCode = async (to: string, code: string) => { console.log(`[mail] ${to}: ${code}`); };
+        server.middlewares.use(PRIVACY_PATH, (_req, res) => {
+            res.setHeader('content-type', 'text/html; charset=utf-8');
+            res.end(privacyPage({ name: 'Elmhood (dev)', contact: 'dev@example.com' }, !!google));
+        });
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
@@ -139,14 +152,16 @@ function devAccounts(): Plugin {
                     res.end(JSON.stringify({ off: true }));
                     return;
                 }
-                const store = memoryPlayerStore(load());
+                const store = memoryAccountStore(load());
                 const headers = new Headers();
                 for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-                const request = new Request(`http://${req.headers.host ?? 'localhost'}${path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
-                const r = path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
+                const request = new Request(`http://${req.headers.host ?? 'localhost'}${(req as { originalUrl?: string }).originalUrl ?? path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
+                const r = path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
+                    : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
                 res.statusCode = r.status;
-                r.headers.forEach((v, k) => res.setHeader(k, v));
+                r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
+                res.setHeader('set-cookie', r.headers.getSetCookie());
                 res.end(await r.text());
             });
         });

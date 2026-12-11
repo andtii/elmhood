@@ -466,7 +466,7 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 
 ## 20. Accounts and who is who (core area `accounts`)
 
-Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1, signed guest identity, and stage 2, profiles and the wardrobe.
+Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1, signed guest identity, stage 2, profiles and the wardrobe, and signing in (`docs/design/sign-in.md`).
 
 | What | Where |
 |---|---|
@@ -478,16 +478,24 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 | The look (Look v1): palettes, hair styles, tops, bottoms, hats, the look code (`k2…`, 12 characters; old `k1…` codes still read), the seeded look of a player who never made a figure | `packages/protocol/src/look.ts` (tested); drawn by `apps/client/src/kuller/figure.ts` |
 | The wardrobe (K, and before the first game): every choice from the palettes; closing it saves the look on this device and in the profile | `apps/client/src/kuller/Creator.tsx`; `apps/client/src/net/profile.ts` |
 | `PUT /api/profile`: a new look and/or name for the cookie's player, a fresh token back; the `look` message carries that token to the game server | `packages/protocol/src/accounts.ts` (`handleProfile`, tested); `server/src/world.velt` (`setIdentity`), tests in `server/tests/identity.test.velt` |
-| Setup on Cloudflare (D1 in the EU, the `JOIN_KEY` secret), the private name blocklist | `deploy/cloudflare/set-up-accounts.sh`, `set-name-blocklist.sh` |
+| Signing in, `/api/account/*`: mailed codes, passkeys, Google, the account's data, signing out, deleting (pure but for its store, tested with a made-up authenticator and Google) | `packages/protocol/src/signin.ts`, `passkeys.ts`, `google.ts`; what the page shares with it: `signinTypes.ts` |
+| Its store: D1, tested on SQLite against the memory one; forgetting idle guests and old sessions once a day | `deploy/cloudflare/src/players.ts`, `tools/scripts/players.test.ts` |
+| The sign-in form and the account panel (in the menu) | `apps/client/src/account/` |
+| The privacy page, `/integritet`; the mail with the code | `packages/protocol/src/privacy.ts`, `codeMail.ts` |
+| Sign-in in real browsers, with Chrome's virtual passkeys | `node tools/scripts/account-check.ts` |
+| Setup on Cloudflare (D1 in the EU, the `JOIN_KEY` secret), the private name blocklist, signing in, Google | `deploy/cloudflare/set-up-accounts.sh`, `set-name-blocklist.sh`, `set-up-sign-in.sh`, `set-google-key.sh` |
 
 - The server takes names only from tokens the Worker signed with `JOIN_KEY`. Without a key it runs in **dev mode**: the name from `hello`, no pid (`pnpm run server`, the Velt tests), and says so at start. Put `JOIN_KEY=<anything>` in `server/.env` to run `pnpm dev` + `pnpm run server` with real tokens: both read it. The browser check always does, with a fresh key.
 - On elmhood.com accounts are on only with both the D1 binding `DB` and the `JOIN_KEY` secret; with either missing, `/api/join` answers `{ off: true }`, the container gets no key, and players join as before. A new `JOIN_KEY` restarts the game server (everyone reconnects with a new token).
 - A player is a `pid` (`p_` and 10 characters): public, stable for the cookie, what other clients and later blocks refer to. Connection ids (`id`) still change on every connect and stay what voice signaling, bodies and games use.
 - The 15 Hz snapshot carries positions only. Who an entity is (`Peer`: pid, name, guest, look) comes in the snapshot's `peers` the first time a client sees it and again after a change; the client keeps them in `peers` (`net.ts`) for the connection. A second connection with the same pid replaces the first, which gets `error` code `replaced` and does not reconnect by itself.
-- A name another player online has gets a number ("Anna 2"); names are not unique otherwise yet (stage 4 makes account names unique, and guests can't take an account's name: `accountHasName`). The private list of offensive words is the `NAME_BLOCKLIST` secret, never in the repo.
+- A name another player online has gets a number ("Anna 2"); an account's name is unique among accounts, and no guest can have it (`accountHasName`; a guest who had it before is asked for another on the next connect). The private list of offensive words is the `NAME_BLOCKLIST` secret, never in the repo.
 - The look is the profile's (D1 `players.look`) and rides in the join token, so the server only relays signed looks. A player's first join after stage 2 stores the figure this device has (localStorage), so nobody's figure changes unasked; a player who never made one keeps the look their name always gave (`lookFromSeed`, same draws as before). When the profile and this device disagree on a connect, the profile's look wins and is saved on this device, unless the wardrobe's last save didn't reach the profile (`elmhood:look-unsaved`): then the device's look is stored (`apps/client/src/net/lookSync.ts`, tested). Stored codes must be exact (`decodeLook(code, true)`); clients drawing a code they don't fully know fall back to the defaults.
 - A look change needs a fresh token with this connection's pid (`look {token}`), at most one every 5 s (`LOOK_EVERY`); everyone who sees the player hears the new `Peer`. In dev mode (no key) `look {look}` carries the code itself. A new name in the token renames the player online too (unique as on `hello`).
-- D1 keeps `players` (with `last_seen`, for deleting guests idle 90 days in stage 5) and `sessions` (only the sha256 of the cookie). The Worker creates the tables on first use (`SCHEMA` in `players.ts`).
+- D1 keeps `players` (guests idle 90 days are deleted by a daily cron), `sessions` (only the sha256 of the cookie), `credentials` (how accounts sign in) and `flows` (sign-ins under way, a day). The Worker creates the tables on first use (`SCHEMA` in `players.ts`).
+- **Signing in** takes no password: a 6-digit code by mail, a passkey, or Google. A guest who signs in for the first time becomes the account (same pid, name and figure); anyone else becomes the account they have, and the guest they were is deleted. Signing in always makes a new session. Changing the ways in and deleting the account need a sign-in within 15 minutes (`reauth`), and an address or Google has to stay, so a lost passkey never locks anyone out.
+- Signing in is off on elmhood.com (no link, no panel) until `set-up-sign-in.sh` has set who is responsible for the data: the privacy page must say so first. **Whatever new thing the game keeps about players goes into `privacy.ts` in the same pull request.**
+- In dev (`JOIN_KEY` set) the mailed codes are printed by `pnpm dev` (`[mail]`). Passkeys need the page at `localhost`, not `127.0.0.1`.
 
 ## 21. HUD (core area `hud`)
 
@@ -498,7 +506,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 | You and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |
 | The performance overlay (Prestanda in the menu, `?perf=1`): fps, hitches and what made them, what is drawn, ms by system, "Kopiera rapport" | `apps/client/src/meter/` (`Meter.tsx`, `meter.ts`; the frames' arithmetic in `frames.ts`, pure, tested) |
 | The toolbar: search, map, menu, and one button for what is here (the chat you are in, else departures at the station, buses at a stop; pure, tested) | `apps/client/src/hud/Dock.tsx`, `context.ts` |
-| The one panel slot: trains, buses, games, chat, radio, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
+| The one panel slot: trains, buses, games, chat, radio, account, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
 | The menu (everything not on screen) and help (H: every key, or what the fingers do) | `apps/client/src/hud/Menu.tsx`, `Help.tsx` |
 | Calm mode (the corners fade while you walk; the rule is pure, tested), photo mode (P), the first-visit hints | `apps/client/src/hud/Calm.tsx`, `calm.ts`, `view.ts` |
 | Touch: joystick, Hoppa, Spring, Prata (hold), Hälsa round the bottom right corner; pick up / throw as a prompt | `apps/client/src/touch/TouchControls.tsx`, `touch.css` |

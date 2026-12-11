@@ -1,0 +1,80 @@
+// The account panel (zone D, from the menu): make an account or sign in, and then how you sign in,
+// your data, signing out and deleting the account.
+import { component } from 'sigx';
+import { ACCOUNT_PATH, PRIVACY_PATH, type SignInMethod } from '@elmhood/protocol';
+import { Icon } from '../hud/icons.tsx';
+import { closePanel, isOpen } from '../hud/panels.ts';
+import { account, addPasskey, deleteAccount, isAccount, logout, passkeysHere, googleSignIn, removeMethod } from './store.ts';
+import { SignIn } from './SignIn.tsx';
+import './account.css';
+
+const KIND: Record<SignInMethod['type'], string> = { email: 'E-post', google: 'Google', passkey: 'Passkey' };
+
+export const AccountPanel = component((ctx) => {
+    const ui = ctx.signal({ busy: false, error: '', deleting: false });
+    const run = async (fn: () => Promise<string>) => {
+        if (ui.busy) return;
+        ui.busy = true;
+        ui.error = '';
+        account.note = '';
+        const error = await fn();
+        ui.busy = false;
+        // asked to confirm who it is: the form says so itself
+        ui.error = account.confirm ? '' : error;
+    };
+    return () => {
+        const a = account.info;
+        if (!isOpen('account') || !a) {
+            if (ui.deleting) ui.deleting = false;
+            return null;
+        }
+        const has = (t: SignInMethod['type']) => a.methods.some((m) => m.type === t);
+        return (
+            <section class="panel hud-menu account-panel" aria-label="Konto" onPointerDown={(e: Event) => e.stopPropagation()}>
+                <header class="menu-head">
+                    <b>{isAccount() ? a.name : 'Skapa konto eller logga in'}</b>
+                    <button class="x" aria-label="Stäng" onClick={() => { account.confirm = false; account.note = ''; closePanel('account'); }}><Icon name="close" size={18} /></button>
+                </header>
+                {account.note && <p class="account-note" role="status">{account.note}</p>}
+                {ui.error && <p class="sign-error" role="alert">{ui.error}</p>}
+                {!isAccount() && <>
+                    <p class="account-what">Med ett konto är du samma person på alla dina enheter, och ditt namn är bara ditt. Din figur följer med.</p>
+                    <SignIn />
+                </>}
+                {isAccount() && account.confirm && <>
+                    <p class="account-what">Det var ett tag sedan du loggade in. Bekräfta att det är du, så kan du fortsätta.</p>
+                    <SignIn confirm />
+                    <button class="sign-link" onClick={() => { account.confirm = false; }}>Avbryt</button>
+                </>}
+                {isAccount() && !account.confirm && <>
+                    {passkeysHere() && !has('passkey') && (
+                        <button class="sign-go account-offer" disabled={ui.busy} onClick={() => run(addPasskey)}>
+                            <b>Logga in snabbare nästa gång</b><span>med Face ID, fingeravtryck eller skärmlås</span>
+                        </button>
+                    )}
+                    <div class="menu-rows">
+                        {a.methods.map((m) => (
+                            <div class="menu-row account-method">
+                                <span><b>{KIND[m.type]}</b>{m.type !== 'google' && <small>{m.label}</small>}</span>
+                                {a.methods.some((x) => x.id !== m.id && x.type !== 'passkey') && <button disabled={ui.busy} aria-label={`Ta bort ${KIND[m.type]} ${m.label}`} onClick={() => run(() => removeMethod(m.id))}>Ta bort</button>}
+                            </div>
+                        ))}
+                        {passkeysHere() && has('passkey') && <button class="menu-row" disabled={ui.busy} onClick={() => run(addPasskey)}><span>Lägg till en passkey på den här enheten</span></button>}
+                        {a.can.google && !has('google') && <button class="menu-row" disabled={ui.busy} onClick={() => run(() => googleSignIn(true))}><span>Lägg till Google</span></button>}
+                        <button class="menu-row" disabled={ui.busy} onClick={() => run(logout)}><span>Logga ut</span></button>
+                    </div>
+                    <div class="menu-rows account-data">
+                        <a class="menu-row" href={`${ACCOUNT_PATH}/export`} download="elmhood.json"><span>Ladda ner mina uppgifter</span></a>
+                        {!ui.deleting && <button class="menu-row" onClick={() => { ui.deleting = true; }}><span>Ta bort kontot</span></button>}
+                        {ui.deleting && <div class="account-delete">
+                            <p>Ditt konto, ditt namn och din figur försvinner, och går inte att få tillbaka.</p>
+                            <button class="sign-go" disabled={ui.busy} onClick={() => run(deleteAccount)}>Ta bort kontot för alltid</button>
+                            <button class="sign-link" onClick={() => { ui.deleting = false; }}>Behåll det</button>
+                        </div>}
+                    </div>
+                    <small><a href={PRIVACY_PATH} target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a></small>
+                </>}
+            </section>
+        );
+    };
+});
