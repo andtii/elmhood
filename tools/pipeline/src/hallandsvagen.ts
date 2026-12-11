@@ -59,7 +59,7 @@ export const HALLANDSVAGEN: AreaFix[] = [
   median('median-e', RAMPS, along(148, E)),
   median('median-w1', RAMPS, along(W, -250.5)),
   median('median-w2', RAMPS, along(-250.5, -337.5)),
-  median('median-w3', RAMPS, [...along(-337.5, -338.5), [[-340.6, -1.9], [-340.4, -0.4]], [[-343, -2.7], [-343, -0.7]], [[-346, -3.9], [-346, -1]]]),
+  median('median-w3', RAMPS, [...along(-337.5, -338.5), [[-340.6, -1.9], [-340.4, -0.4]], [[-343, -2.7], [-343, -0.7]], [[-346, -3.97], [-346, -0.96]]]),
   area('walk-ne', 'paved', RAMPS, strip(140, E, B.across.northWalk, -6.4), { surface: 'asphalt' }),
   area('walk-se', 'paved', RAMPS, strip(127, E, 6.2, B.across.southWalk), { surface: 'asphalt' }),
   area('walk-nw', 'paved', RAMPS, strip(W, -272, B.across.northWalk, -6.4), { surface: 'asphalt' }),
