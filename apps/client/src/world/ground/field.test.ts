@@ -26,6 +26,19 @@ describe('Field.closeGaps', () => {
     });
 });
 
+describe('Field.fillSpecks', () => {
+    it('fills a speck of ground shut in by surfaces, and leaves a garden', () => {
+        const f = field();
+        f.stampPolygon(rect(2.5, 2.5, 38.5, 38.5), [rect(9.6, 9.6, 11.4, 10.4), rect(20, 20, 30, 30)], 5);
+        expect(f.at(10, 10)).toBeGreaterThan(0);
+        f.fillSpecks();
+        expect(f.at(10, 10)).toBeLessThan(0);
+        expect(f.at(25, 25)).toBeGreaterThan(0);
+        expect(f.at(20.5, 25)).toBeGreaterThan(0);
+        expect(f.at(1, 20)).toBeGreaterThan(0);
+    });
+});
+
 describe('Field.stampPolygon', () => {
     it('is the distance to the outline, inside negative, whatever the shape', () => {
         const ring: [number, number][] = [[4.3, 6.1], [17, 3], [33.7, 8.2], [30, 8.2], [36, 31.4], [21.5, 22], [12, 34], [12, 20]];

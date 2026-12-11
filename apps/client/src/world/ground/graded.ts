@@ -287,7 +287,7 @@ function quadToward(b: SurfaceBuilder, a: number, c: number, d: number, e: numbe
 }
 
 /** Axis-aligned-in-local-frame box: centre p (x, z), yaw frame (t, n), size along / across / y range. */
-export function box(b: SurfaceBuilder, p: XZ, t: XZ, n: XZ, along: number, across: number, y0: number, y1: number, col: Tint, type: number, solid: boolean) {
+export function box(b: SurfaceBuilder, p: XZ, t: XZ, n: XZ, along: number, across: number, y0: number, y1: number, col: Tint, type: number, solid: boolean, below = false) {
     const ha = along / 2, hc = across / 2;
     const corner = (sa: number, sc: number): XZ => [p[0] + t[0] * ha * sa + n[0] * hc * sc, p[1] + t[1] * ha * sa + n[1] * hc * sc];
     const cs: XZ[] = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
@@ -301,6 +301,9 @@ export function box(b: SurfaceBuilder, p: XZ, t: XZ, n: XZ, along: number, acros
     }
     const top = cs.map((c) => b.v(c[0], y1, c[1], 0, 1, 0, col, c[0], c[1], type, 0.6));
     quadToward(b, top[0], top[1], top[2], top[3], 0, 1, 0, solid);
+    if (!below) return;
+    const v = cs.map((c) => b.v(c[0], y0, c[1], 0, -1, 0, col, c[0], c[1], type, 0.6));
+    quadToward(b, v[0], v[1], v[2], v[3], 0, -1, 0, solid);
 }
 
 /** Steel railing: top rail along the stations at `base + height`, posts every ~2 m. */
@@ -344,7 +347,7 @@ function pier(b: SurfaceBuilder, s: Station, half: number, y0: number, y1: numbe
 }
 
 /** Round column (16 sides) from y0 to y1, solid. */
-export function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: number, col: Tint) {
+export function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: number, col: Tint, below = false) {
     const N = 16;
     const ring = (y: number) => Array.from({ length: N }, (_, k) => {
         const a = (k / N) * Math.PI * 2, nx = Math.cos(a), nz = Math.sin(a);
@@ -355,6 +358,9 @@ export function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: numb
         const j = (k + 1) % N, a = ((k + 0.5) / N) * Math.PI * 2;
         quadToward(b, lo[k], lo[j], hi[j], hi[k], Math.cos(a), 0, Math.sin(a), true);
     }
+    if (!below) return;
+    const mid = b.v(c[0], y0, c[1], 0, -1, 0, col, 0, 0, SURF.plain, 0.6), rim = ring(y0);
+    for (let k = 0; k < N; k++) b.tri(mid, rim[k], rim[(k + 1) % N], false);
 }
 
 function headwall(b: SurfaceBuilder, s: Station, dirSign: number, half: number, y0: number, y1: number, col = C.concrete) {

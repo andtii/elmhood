@@ -1,6 +1,6 @@
 // A bridge measured on the spot (protocol bridge.ts): one deck carrying both carriageways, the kerbed
-// strip between them and a pavement along each edge, on beams and rows of round columns, between two
-// abutments. Along the edges a pale steel railing with a guard rail on the road's side. The roads that
+// strip between them and a pavement along each edge, between two abutments on rows of round columns:
+// east of its joint on beams, west of it a thick plain slab. Along the edges a pale steel railing with a guard rail on the road's side. The roads that
 // run on it (pieces with h) aren't drawn by graded.ts, only followed by the cars.
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { BRIDGES, axisAt, bridgeHeight, type Bridge } from '@elmhood/protocol';
@@ -18,7 +18,9 @@ const C = {
 const STEP = 3;          // m between cross-sections
 const OVER = 0.015;      // over the roads' own height: where the ramp's asphalt runs in under its ends
 const KERB = 0.13;
-const SLAB = 0.8, BEAM = 1.7;   // the underside of the slab, and of its beams, below the road
+// below the road: the edges' lower side, the underside between the beams, of the beams, and of the plain slab
+const EDGE = 0.45, SLAB = 0.8, BEAM = 1.75, THICK = 1.2;
+const WING = 1.25;       // how far the edges reach out past the beams
 const RAIL = 1.1;        // railing over the pavement
 
 /** Cross-sections every STEP from `from` up to `to` (x on the axis), west to east. */
@@ -48,7 +50,7 @@ function deck(br: Bridge, g: Grid, st: Station[], b: SurfaceBuilder, marks: Surf
     const run = (pts: P[], col: typeof C.asphalt, type: number, solid = true, rough = 0.9, of = st) => sweep(b, g, of, pts.map(([u, y]) => at(u, y)), col, type, solid, rough);
     const kw = 0.16;
     // the top, north to south
-    run([[a.north, -SLAB], [a.north, KERB + 0.1], [a.northWalk, KERB + 0.1], [a.northWalk, KERB]], C.concrete, SURF.granite);
+    run([[a.north, -EDGE], [a.north, KERB + 0.1], [a.northWalk, KERB + 0.1], [a.northWalk, KERB]], C.concrete, SURF.granite);
     run([[a.northWalk, KERB], [a.northKerb - kw, KERB]], C.walk, SURF.asphalt);
     run([[a.northKerb - kw, KERB], [a.northKerb, KERB], [a.northKerb, 0]], C.kerb, SURF.granite);
     run([[a.northKerb, 0], [-a.median, 0]], C.asphalt, SURF.asphalt, true, 0.92);
@@ -58,10 +60,21 @@ function deck(br: Bridge, g: Grid, st: Station[], b: SurfaceBuilder, marks: Surf
     run([[a.median, 0], [a.southKerb, 0]], C.asphalt, SURF.asphalt, true, 0.92);
     run([[a.southKerb, 0], [a.southKerb, KERB], [a.southKerb + kw, KERB]], C.kerb, SURF.granite);
     run([[a.southKerb + kw, KERB], [a.southWalk, KERB]], C.walk, SURF.asphalt);
-    run([[a.southWalk, KERB], [a.southWalk, KERB + 0.1], [a.south, KERB + 0.1], [a.south, -SLAB]], C.concrete, SURF.granite);
-    // below: the slab on four beams
-    run([[a.south, -SLAB], [a.north, -SLAB]], C.dark, SURF.granite);
-    for (const u of [a.north + 2.2, -3.2, 3, a.south - 2]) run([[u + 0.4, -SLAB], [u + 0.3, -BEAM], [u - 0.3, -BEAM], [u - 0.4, -SLAB]], C.dark, SURF.granite, false);
+    run([[a.southWalk, KERB], [a.southWalk, KERB + 0.1], [a.south, KERB + 0.1], [a.south, -EDGE]], C.concrete, SURF.granite);
+    // below, south to north: the edges' undersides, and four beams or one thick slab
+    const under = (mid: P[], of: Station[]) => {
+        run([[a.south, -EDGE], [a.south - 0.4, -EDGE], [a.south - WING, -EDGE - 0.15], ...mid.slice(0, 2)], C.concrete, SURF.granite, true, 0.9, of);
+        run(mid.slice(1, -1), C.dark, SURF.granite, true, 0.9, of);
+        run([...mid.slice(-2), [a.north + WING, -EDGE - 0.15], [a.north + 0.4, -EDGE], [a.north, -EDGE]], C.concrete, SURF.granite, true, 0.9, of);
+    };
+    const row = [...br.columns].reverse(), S = a.south - WING, N = a.north + WING;
+    const beams = row.flatMap((u, i): P[] => {
+        const u1 = i === 0 ? S : u + 0.4, u0 = i === row.length - 1 ? N : u - 0.4;
+        return [[u1, -SLAB], [u1, -BEAM], [u0, -BEAM], [u0, -SLAB]];
+    });
+    const east = st.filter((s) => s.p[0] >= br.joint - 0.01), west = st.filter((s) => s.p[0] <= br.joint + 0.01);
+    if (east.length > 1) under(beams.slice(1, -1), east);
+    if (west.length > 1) under([[S, -THICK + 0.1], [S - 0.1, -THICK], [N + 0.1, -THICK], [N, -THICK + 0.1]], west);
 
     lines(br, st, marks);
     for (const [u, side] of [[a.northWalk, 1], [a.southWalk, -1]] as const) railing(b, g, st, u - side * 0.12, side);
@@ -74,17 +87,33 @@ function deck(br: Bridge, g: Grid, st: Station[], b: SurfaceBuilder, marks: Surf
     };
     const beside = (s: Station, u: number, along = 0): XZ => [s.p[0] + s.n[0] * u + s.t[0] * along, s.p[1] + s.n[1] * u + s.t[1] * along];
 
-    // rows of four columns, each pair under a cross-beam
-    const pairs = [[a.north + 2.2, -3.2], [3, a.south - 2]];
+    // rows of columns, straight up into the slab, or into the beams, tied by a wall across between them
     for (const x of br.bents.filter(here)) {
-        const s = place(x);
-        for (const [u0, u1] of pairs) {
-            for (const u of [u0, u1]) {
-                const p = beside(s, u);
-                column(b, p, 0.45, sampleGrid(g, p[0], p[1]) - 0.4, s.h - BEAM - 0.6, C.concrete);
-            }
-            box(b, beside(s, (u0 + u1) / 2), s.t, s.n, 1, u1 - u0 + 1.7, s.h - BEAM - 0.65, s.h - BEAM, C.concrete, SURF.granite, true);
+        const s = place(x), slab = x < br.joint, c = br.columns;
+        for (const u of c) {
+            const p = beside(s, u);
+            column(b, p, 0.5, sampleGrid(g, p[0], p[1]) - 0.4, s.h - SLAB, C.concrete);
         }
+        if (!slab) box(b, beside(s, (c[0] + c[c.length - 1]) / 2), s.t, s.n, 0.8, c[c.length - 1] - c[0], s.h - BEAM + 0.1, s.h - SLAB, C.dark, SURF.granite, true, true);
+        // the rain goes down a pipe by one of the middle columns
+        if (slab) {
+            const p = beside(s, c[1], 0.58), foot = sampleGrid(g, p[0], p[1]), w = 0.1;
+            box(b, p, s.t, s.n, w, w, foot, s.h - THICK - 0.9, C.steel, SURF.plain, false);
+            for (let k = 0; k < 6; k++) box(b, beside(s, c[1] + 0.15 + k * 0.3, 0.58), s.t, s.n, w, 0.31, s.h - THICK - 0.95 + k * 0.16, s.h - THICK - 0.78 + k * 0.16, C.steel, SURF.plain, false, true);
+        }
+    }
+    // the joint where the beams end: a step in the edges, seen from below
+    if (here(br.joint)) {
+        const s = place(br.joint);
+        for (const u of [N, S]) box(b, beside(s, u, 0.35), s.t, s.n, 0.7, 0.9, s.h - BEAM + 0.3, s.h - EDGE, C.concrete, SURF.granite, false, true);
+        strip(b, s, a.northKerb, -a.median, 0.004, 0.18, C.joint);
+        strip(b, s, a.median, a.southKerb, 0.004, 0.18, C.joint);
+        for (const [u0, u1] of [[a.northWalk, a.northKerb], [-a.median, a.median], [a.southKerb, a.southWalk]]) strip(b, s, u0, u1, KERB + 0.008, 0.55, C.plate);
+    }
+    // round lamps under it, over the parked cars
+    for (let x = Math.ceil(st[0].p[0] / 12) * 12; x < st[st.length - 1].p[0]; x += 12) for (const u of [-5.5, -0.2, 5]) {
+        const s = place(x), soffit = s.h - (x < br.joint ? THICK : SLAB);
+        column(b, beside(s, u), 0.2, soffit - 0.1, soffit, C.joint, true);
     }
     // the abutments: a wall under each end, and wing walls that hold the ramp
     for (const [k, x] of br.abutments.entries()) if (here(x)) {
@@ -99,7 +128,7 @@ function deck(br: Bridge, g: Grid, st: Station[], b: SurfaceBuilder, marks: Surf
     // corbels under the lamps
     for (const [list, u] of [[br.lamps.north, a.north], [br.lamps.south, a.south]] as const) for (const x of list.filter(here)) {
         const s = place(x);
-        box(b, beside(s, u + Math.sign(u) * 0.2), s.t, s.n, 0.6, 0.5, s.h - 0.5, s.h + KERB, C.concrete, SURF.granite, true);
+        box(b, beside(s, u + Math.sign(u) * 0.2), s.t, s.n, 0.6, 0.5, s.h - 0.6, s.h + KERB, C.concrete, SURF.granite, true, true);
     }
 }
 

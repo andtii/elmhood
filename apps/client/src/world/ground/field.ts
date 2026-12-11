@@ -6,6 +6,7 @@
 import type { XZ } from '@elmhood/town-kit';
 
 export const FAR = 8;          // field value meaning "well outside"
+const SPECK = 1.1, SPECK_SIZE = 4;   // how far from the surfaces about it, and how many samples, at most
 export const FIELD_RES = 1;    // metres per sample
 
 export type Cap = 'round' | 'flat';
@@ -181,6 +182,29 @@ export class Field {
                 d[k] = -0.25; owner[k] = a;
                 break;
             }
+        }
+    }
+
+    /** Fills specks of bare ground a few metres big, shut in by surfaces (where a street grazes a car
+     *  park): they would be stones of kerb standing about. */
+    fillSpecks() {
+        const { n, d, owner } = this, seen = new Uint8Array(d.length), speck: number[] = [];
+        for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+            const start = j * n + i;
+            if (seen[start] || d[start] < 0 || d[start] > SPECK) continue;
+            speck.length = 0;
+            speck.push(start);
+            seen[start] = 1;
+            let open = false, by = -1;
+            for (let q = 0; q < speck.length && speck.length <= SPECK_SIZE; q++) for (const o of [1, -1, n, -n]) {
+                const k = speck[q] + o, x = k % n;
+                if (d[k] < 0) { by = Math.max(by, owner[k]); continue; }
+                if (x === 0 || x === n - 1 || k < n || k >= n * (n - 1) || d[k] > SPECK) open = true;
+                else if (!seen[k]) { seen[k] = 1; speck.push(k); }
+                else if (!speck.includes(k)) open = true;   // part of something bigger
+            }
+            if (open || by < 0 || speck.length > SPECK_SIZE) continue;
+            for (const k of speck) { d[k] = -0.25; owner[k] = by; }
         }
     }
 

@@ -72,6 +72,7 @@ export function carriageway(t: GenTile, aprons: Apron[] = []) {
     const byEdge = new Map(drive.map((d) => [d.r.edge, d.i]));
     let owner = nDrive + parking.length + 1; // a strip whose street is drawn in the next tile: its own owner
     for (const a of pavedAreas) if (a.level === 'road') fc.stampPolygon(a.ring, a.holes, byEdge.get(a.road ?? '') ?? owner++);
+    fc.fillSpecks();
     return { roads, drive, nDrive, parking, compat, cap, fc, pavedAreas, byEdge, owner };
 }
 

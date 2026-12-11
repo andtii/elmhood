@@ -21,8 +21,11 @@ export type Bridge = {
     east: number; west: number;
     /** the abutments: the walls the deck's ends rest on, and the joints above them */
     abutments: [east: number, west: number];
-    /** the rows of columns */
+    /** where the deck of beams (east) meets the one that is a plain slab (west) */
+    joint: number;
+    /** the rows of columns, and where they stand across */
     bents: number[];
+    columns: number[];
     /** lamps on the north and the south edge */
     lamps: { north: number[]; south: number[]; h: number };
     /** the screens over the tracks, on both edges */
@@ -45,7 +48,9 @@ export const HALLANDSBRON: Bridge = {
         [-146, 148.4], [-176, 147.4], [-205, 146.4], [-235, 145.4], [-265, 144.4], [-290, 143.6], [-314, 142.85], [-340, 142.1], [-362, 141.6]],
     east: 78, west: -237,
     abutments: [65.5, -222.5],
-    bents: [59.5, 46, 30, 16, 3, -10, -24, -44.6, -55.6, -68.9, -82, -106, -120, -134, -148, -162, -176, -190, -206],
+    joint: -108,
+    columns: [-8.1, -2.9, 2.4, 7.5],
+    bents: [59.5, 46, 30, 16, 3, -10, -24, -44.6, -55.6, -68.9, -82, -106.9, -109.1, -120, -134, -148, -162, -176, -190, -206],
     lamps: {
         north: [53, 25.5, -2, -29.5, -57, -84.5, -112, -139.5, -167, -194.5, -216],
         south: [36, 8.5, -19, -46.5, -74, -101.5, -129, -156.5, -184, -211.5], h: 10,
