@@ -45,3 +45,4 @@ export * from './wall-fan.ts';
 export * from './wall-maker.ts';
 export * from './window-row.ts';
 export * from './window-with-sill.ts';
+export * from './works.ts';

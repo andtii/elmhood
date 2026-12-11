@@ -9,7 +9,8 @@ import { Camera, FilePick } from './Camera.tsx';
 import { FotoMap } from './FotoMap.tsx';
 import { missingText, Outline, sideLabel } from './Outline.tsx';
 import { followCompass, followPlace } from './phone.ts';
-import { covered, keepDraft, loadJobs, phoneMoved, photographHere, pump, removeJob, removeShot, sendDraft, setJobState, shapeOf, st, start, throwAway, ui } from './state.ts';
+import { otherStop, ROUNDS, stopName, stopsOf, type RoundKind } from './round.ts';
+import { covered, keepDraft, loadJobs, phoneMoved, photographHere, pump, removeJob, removeShot, sendDraft, setJobState, shapeOf, st, start, startRound, throwAway, ui } from './state.ts';
 
 const day = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
 const photos = (n: number) => (n === 1 ? '1 bild' : `${n} bilder`);
@@ -30,14 +31,49 @@ const Locked = component((ctx) => {
     );
 });
 
+/** A round is a walk photographed stop by stop, all of it one job: what it is of. */
+const StartRound = component((ctx) => {
+    const f = ctx.signal({ name: '' });
+    const go = (kind: RoundKind) => { void followCompass(phoneMoved); startRound(kind, f.name.trim() || ROUNDS[kind].name); };
+    return () => (
+        <div class="foto-page">
+            <header><button class="foto-btn icon" aria-label="Tillbaka" onClick={() => { ui.screen = 'map'; }}><Icon name="close" /></button><b>Gå en runda</b></header>
+            <p>Gå och fota ett stopp i taget. Allt blir ett fotojobb, sorterat efter stopp.</p>
+            <input class="foto-input" placeholder="Vad heter platsen?" maxLength={80} value={f.name} onInput={(e: Event) => { f.name = (e.target as HTMLInputElement).value; }} />
+            <button class="foto-btn yellow big" onClick={() => go('golf')}>Discgolf, hål för hål</button>
+            <button class="foto-btn big" onClick={() => go('walk')}>Något annat, stopp för stopp</button>
+        </div>
+    );
+});
+
+/** The bottom of the map on a round. */
+const RoundSheet = component(() => () => {
+    void ui.tick;
+    const v = st.draft;
+    if (!v?.round) return null;
+    const n = v.shots.length;
+    return (
+        <section class="foto-sheet">
+            <div class="foto-sheet-what"><div><b>{v.label}</b><span>{stopName(v.round)}{n > 0 && `, ${photos(n)} hittills`}</span></div></div>
+            <div class="foto-row">
+                {n ? <button class="foto-btn" onClick={() => { ui.screen = 'review'; }}>Skicka…</button> : <button class="foto-btn" onClick={() => void throwAway(v)}>Avbryt</button>}
+                <button class="foto-btn yellow grow" onClick={() => { void followCompass(phoneMoved); ui.screen = 'camera'; }}><Icon name="camera" /> {n ? 'Fortsätt' : 'Fotografera'}</button>
+            </div>
+        </section>
+    );
+});
+
+const RoundButton = () => <button class="foto-btn" onClick={() => { ui.screen = 'round'; }}>Runda</button>;
+
 /** The bottom of the map: the place chosen, and what to do there. */
 const Sheet = component(() => () => {
     void ui.tick;
+    if (st.draft?.round) return <RoundSheet />;
     const t = st.chosen, d = st.draft, n = d?.shots.length ?? 0;
     const elsewhere = !!(t && d && n && (t.building !== d.building || (!t.building && (t.x !== d.x || t.z !== d.z))));
     const shape = shapeOf(t), here = elsewhere ? null : d;
     const shoot = () => { void followCompass(phoneMoved); photographHere(); ui.screen = 'camera'; };
-    if (!t) return <section class="foto-sheet"><p>Tryck på huset du ska fota.</p></section>;
+    if (!t) return <section class="foto-sheet"><div class="foto-row between"><p>Tryck på huset eller platsen du ska fota.</p>{!n && <RoundButton />}</div></section>;
     const jobs = t.building ? st.jobs.filter((j) => j.building === t.building) : [];
     return (
         <section class="foto-sheet">
@@ -58,7 +94,7 @@ const Sheet = component(() => () => {
                     </>
                 ) : (
                     <>
-                        {n ? <button class="foto-btn" onClick={() => { ui.screen = 'review'; }}>Skicka…</button> : <FilePick label="Välj bilder" before={photographHere} />}
+                        {n ? <button class="foto-btn" onClick={() => { ui.screen = 'review'; }}>Skicka…</button> : <><RoundButton /><FilePick label="Välj bilder" before={photographHere} /></>}
                         <button class="foto-btn yellow grow" onClick={shoot}><Icon name="camera" /> {n ? 'Fler bilder' : 'Fotografera'}</button>
                     </>
                 )}
@@ -82,11 +118,13 @@ const Review = component(() => () => {
         <div class="foto-page">
             <header><button class="foto-btn icon" aria-label="Tillbaka" onClick={() => { ui.screen = 'map'; }}><Icon name="close" /></button><b>{v.label}</b></header>
             {shape && <div class="foto-cover"><Outline ring={shape.ring} covered={covered(v)} size={96} /><p>{missingText(shape.ring, covered(v), shape.front)}{sides.length > 0 && <small>Fel sida på en bild? Tryck på namnet.</small>}</p></div>}
+            {v.round && <div class="foto-cover"><p>{stopsOf(v.shots).map(([s, n]) => `${s}: ${n}`).join(' · ')}<small>Fel stopp på en bild? Tryck på namnet.</small></p></div>}
             <div class="foto-shots">
                 {v.shots.map((s) => (
                     <figure key={s.id}>
                         <img src={s.thumb} alt="" />
                         <button class="foto-x" aria-label="Ta bort" onClick={() => void removeShot(s.id)}><Icon name="close" size={16} /></button>
+                        {v.round && <button class="foto-side" onClick={() => { s.meta.stop = otherStop(v.round!, v.shots, s.meta.stop); keepDraft(); }}>{s.meta.stop}{s.meta.what ? ` · ${s.meta.what}` : ''}</button>}
                         {shape && <button class={`foto-side${s.meta.side === null ? ' ask' : ''}`} onClick={() => next(s.id)}>{sideLabel(sides, s.meta.side, shape.front)}</button>}
                     </figure>
                 ))}
@@ -178,6 +216,7 @@ export const Foto = component(() => {
                     <button class="foto-btn" onClick={() => { ui.screen = 'jobs'; }}>Jobb{left ? ` (${left})` : ''}</button>
                 </header>
                 <Sheet />
+                {ui.screen === 'round' && <StartRound />}
                 {ui.screen === 'review' && <Review />}
                 {ui.screen === 'jobs' && <Jobs />}
                 {ui.screen === 'camera' && <Camera />}

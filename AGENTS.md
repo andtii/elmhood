@@ -202,6 +202,21 @@ in OSM, and only in this tile. It is applied where the tile's data is loaded, so
 trunk colliders and the animals agree on every client. The client loads every tile's
 `clearings.ts` at start: keep it to data.
 
+**`landmark.ts`.** The one thing in a tile that is seen from all over town (a water tower, a church
+spire; hardly anything else), drawn up to 1150 m away, where its tile isn't loaded, with thinner
+haze over it:
+
+```ts
+import type { Landmark } from '../../../apps/client/src/world/landmark.ts';
+// world x and z, and the height of the ground there
+export const landmark: Landmark = { x: 705.9, y: 151.2, z: 111.4, build: () => ({ object, dispose() { /* … */ } }) };
+```
+
+`apps/client/src/world/Landmarks.tsx` draws it near and far alike, and always: don't draw it in
+`tile.tsx` too, but do add what is solid of it there. It can't ask for `heightAt` (its tile may not
+be there): write the heights down. It is drawn all over town, on phones too: a few thousand
+triangles and a couple of draw calls.
+
 ## 7. Definition of done (tile)
 
 - [ ] The recognisable buildings (named ones, ones with shops, landmarks) each have a `building.tsx` and a `refs.md`.
@@ -484,6 +499,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 | The privacy page, `/integritet`; the mail with the code | `packages/protocol/src/privacy.ts`, `codeMail.ts` |
 | Sign-in in real browsers, with Chrome's virtual passkeys | `node tools/scripts/account-check.ts` |
 | Setup on Cloudflare (D1 in the EU, the `JOIN_KEY` secret), the private name blocklist, signing in, Google | `deploy/cloudflare/set-up-accounts.sh`, `set-name-blocklist.sh`, `set-up-sign-in.sh`, `set-google-key.sh` |
+| Moderators, admins, bans | section 35 |
 
 - The server takes names only from tokens the Worker signed with `JOIN_KEY`. Without a key it runs in **dev mode**: the name from `hello`, no pid (`pnpm run server`, the Velt tests), and says so at start. Put `JOIN_KEY=<anything>` in `server/.env` to run `pnpm dev` + `pnpm run server` with real tokens: both read it. The browser check always does, with a fresh key.
 - On elmhood.com accounts are on only with both the D1 binding `DB` and the `JOIN_KEY` secret; with either missing, `/api/join` answers `{ off: true }`, the container gets no key, and players join as before. A new `JOIN_KEY` restarts the game server (everyone reconnects with a new token).
@@ -797,7 +813,7 @@ real thing, and each place they photograph becomes a numbered job.
 
 **"Fix photo job 12"** means:
 
-1. `pnpm photos get 12` (from any checkout): the photos and `brief.md` in `data/photos/12/`. Read the brief: which building, which tile, what each photo shows, how wide each side really is, what was guessed before.
+1. `pnpm photos get 12` (from any checkout; `fix photo job 12, hål 3` is one stop of a round): the photos and `brief.md` in `data/photos/12/`. Read the brief: which building, which tile, what each photo shows, how wide each side really is, what was guessed before.
 2. Look at every photo (the Read tool shows them).
 3. Claim the brief's tile and build in its lane (sections 2 and 5). `data/photos/` is one checkout's own: run `get` again in the new worktree, or read them where they are.
 4. Compare, before and after: with `pnpm dev` and `pnpm run server` running in the tile's worktree, `pnpm photos compare 12` puts each photo beside the game from the same spot, in `data/photos/12/compare/`. Look at every pair. A phone's place and compass are off: when the two don't show the same thing, `--photo <k> --pose x,z,bearing[,up]` stands somewhere else (it prints the pose it used).
@@ -812,6 +828,7 @@ real thing, and each place they photograph becomes a numbered job.
 | Which building and which side a photo shows, what a side is called (pure, tested) | `packages/protocol/src/photoview.ts` |
 | Storing them: D1 and the private R2 bucket `elmhood-photos` (EU) | `deploy/cloudflare/src/photos.ts`; in dev files (`devPhotos` in `apps/client/vite.config.ts`) |
 | The page, elmhood.com/foto/: map, viewfinder, which side each photo shows, sending | `apps/client/foto/index.html`, `apps/client/src/foto/` |
+| A round: stops, and what each photo shows (pure, tested) | `apps/client/src/foto/round.ts` |
 | Photos kept on the phone until the server has them (tested) | `apps/client/src/foto/outbox.ts` |
 | `pnpm photos list`, `get`, `done`, `open`; the brief (pure, tested) | `tools/scripts/photos.ts`, `photosBrief.ts` |
 | `pnpm photos compare`: where each photo stands (pure, tested); playing the game there; the camera held still (`__elmhood.look`) | `tools/scripts/photosView.ts`; `photosGame.ts`; `apps/client/src/player/pin.ts` |
@@ -819,8 +836,31 @@ real thing, and each place they photograph becomes a numbered job.
 
 - **Only with a key.** Nothing under `/api/photos` answers without a builder's key. `set-up-photos.sh invite <name>` makes one and prints a link to open once on the phone (`/foto/#k=…`, kept in localStorage); the database keeps its sha256. Agents' key is `PHOTO_KEY` in `server/.env` (the main checkout's does for every worktree).
 - The page is a second Vite entry, without three.js or any of the game: it must open fast outdoors. Don't import the game's modules into it. The game's menu has "Fotografera här" on a device with a key.
+- **A round** ("Runda" on the page) is a walk photographed stop by stop as one job, like a disc golf course hole by hole, over as many tiles as it crosses. Each photo has its stop ("Hål 3") and, on a disc golf course, what it shows (Utkast, Fairway, Korg, Skylt). The brief sorts them by stop, with the place each was taken from, and names the tiles; `pnpm photos compare 12 --stop "Hål 3"` compares one stop. Another kind of round is a line in `ROUNDS`.
 - **A building has four sides**, however many corners: its walls sorted by which way they face. A phone's position is 3..10 m off and its compass 10..20°, so a photo's side is a guess, which a tap corrects.
 - Photos are drawn anew as JPEGs (3000 px at most) before they are sent, so nothing the camera wrote in the file goes with them.
 - A visit (its photos, note and place) is in the browser's IndexedDB from the first shot; a picture leaves it only when the server has it. Sending goes on by itself when the signal comes back. The page's ids for jobs and photos make a retry harmless.
 - `compare` shows the photo's date and hour, kept within daylight (a phone brightens dusk, the game doesn't), under clouds (`--weather`). A picture picked from the phone has no place: it stands straight out from the side it shows.
 - Dev: `/foto/` under `pnpm dev` (any key is good there), `pnpm photos … --dev`. The camera needs https or localhost, so a phone can only try it on elmhood.com.
+
+## 35. Moderators and admins (core area `admin`)
+
+Design: `docs/design/admin.md`. Built so far: step 1, the admin page with players, bans, names, notes and the log.
+
+| What | Where |
+|---|---|
+| The `/api/admin` API: who may do what (pure but for its store and the town, tested); what the page shares with it | `packages/protocol/src/admin.ts`, `adminTypes.ts` |
+| Roles and bans on the player, what a banned player reads, addresses that make no new guests | `packages/protocol/src/accounts.ts` (`Role`, `isBanned`, `bannedText`, `addressKey`) |
+| Its store: D1, columns added to tables already there (`ADDED`, `makeSchema`); tested on SQLite | `deploy/cloudflare/src/players.ts`, `tools/scripts/players.test.ts` |
+| Orders from the Worker to the game server (who is online, put out, let in), signed with `JOIN_KEY` | `packages/protocol/src/jointoken.ts` (`signOrder`); `server/src/token.velt` (`checkOrder`), `server.velt` (`order`), `world.velt` (`drop`, `free`); `server/tests/orders.test.velt` |
+| The page, elmhood.com/admin/ | `apps/client/admin/index.html`, `apps/client/src/admin/` |
+| Making someone an admin | `deploy/cloudflare/set-admin.sh <email>` |
+| The page in real browsers | `node tools/scripts/admin-check.ts` |
+
+- A player's `role` is `''`, `moderator` or `admin`. **Admins are made only by `set-admin.sh`**; on the page an admin gives and takes `moderator`. Nobody acts on themselves or on an admin, nor a moderator on a moderator. Every rule is the server's: the page only hides buttons.
+- **Staff show their passkey.** `/api/admin` needs a session opened with one (`sessions.via`), at most 12 hours ago, and banning for good and roles one at most 15 minutes ago. A mailed code or Google lets a moderator into the game, not the page: whoever gets into their mailbox can't ban anyone, nor change how that account signs in.
+- Putting someone out is a ban of ten minutes: the game server drops them and the Worker gives no token. Moderators ban for at most 7 days. The reason is shown to the player.
+- A join token lives 5 minutes, so the game server itself holds a banned pid out for as long. **Never route `/orders` from outside** (`gamepaths.test.ts`).
+- Staff never see email addresses or chats. What they do is in `staff_log` for a year.
+- The page is a Vite entry of its own, without the game's modules (as `/foto/`).
+- Dev: with `JOIN_KEY` set, make an account and a passkey in the game, then set your player's `"role": "admin"` in `apps/client/node_modules/.elmhood-players.json`.
