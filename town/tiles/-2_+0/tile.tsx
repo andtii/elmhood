@@ -127,7 +127,7 @@ const TREES: [Species, number, number, number][] = [
 
 function paint(heightAt: HeightAt, tile: GenTile): Paint {
     const p = new Paint(heightAt), rings = (re: RegExp) => tile.areas.filter((a) => re.test(a.id)).map((a) => a.ring as P2[]);
-    const near = (_x: number, z: number) => z < -0.05;
+    const near = (x: number) => x < -337.4;   // the tile to the south goes on with the strip in the middle from here
     p.round(rings(/^fix:hallandsvagen-(e|n|w|n-tip|w-tip|median-w3)$/), 0.3, 0.13, near);
     p.round(rings(/^fix:hallandsvagen-middle$/), 0.5, 0.24);
     // from the islands' ends on, between the directions
