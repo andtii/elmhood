@@ -497,6 +497,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 - A feature gets a slot, not a position: a panel opens with `openPanel('<id>')` (add the id to `PanelId`), a toolbar or menu entry goes in `Dock.tsx` / `Menu.tsx`, a banner uses `top: var(--banner-top)`, a prompt `bottom: var(--prompt-bottom)`. Never place a HUD piece with its own pixel offset: the `hud` browser check fails when two pieces meet.
 - Only search, the map and the menu are always on screen. Everything else is in the menu, and its key works without it (T, B, L, C, K, E, F, V, P, H, F3). Labels are Swedish.
 - Calm mode is on by default and can be turned off in the menu (`elmhood:calm` in localStorage). It never hides the touch controls, a prompt, a banner or an open panel, nor the voice chip while you talk.
+- What a device remembers (a setting, the name, the place) goes through `apps/client/src/storage.ts`, never `localStorage` itself: a browser may refuse it by throwing.
 
 ## 22. Event billboard (core area `billboard`)
 

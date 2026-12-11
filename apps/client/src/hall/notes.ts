@@ -4,6 +4,7 @@
 import { signal } from 'sigx';
 import { mentionKey, NOTES_PATH, type NewNote, type Note, type NotesReply } from '@elmhood/protocol';
 import { hud } from '../state.ts';
+import { load, loadJson, save, saveJson } from '../storage.ts';
 
 export const notes = signal({ list: [] as Note[], loaded: false });
 /** bumped whenever the list changes, so the scene can rebuild its boards without watching signals */
@@ -33,18 +34,18 @@ export const redraw = () => { notesRev.v++; };
 const TOKEN_KEY = 'elmhood:notes:token', MINE_KEY = 'elmhood:notes:mine', SEEN_KEY = 'elmhood:notes:seen';
 
 export function myToken(): string {
-    let t = localStorage.getItem(TOKEN_KEY);
+    let t = load(TOKEN_KEY);
     if (!t || !/^[A-Za-z0-9_-]{16,64}$/.test(t)) {
         const b = new Uint8Array(18);
         crypto.getRandomValues(b);
         t = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        localStorage.setItem(TOKEN_KEY, t);
+        save(TOKEN_KEY, t);
     }
     return t;
 }
 
-const readSet = (k: string) => new Set<string>(JSON.parse(localStorage.getItem(k) ?? '[]') as string[]);
-const writeSet = (k: string, s: Set<string>) => localStorage.setItem(k, JSON.stringify([...s].slice(-500)));
+const readSet = (k: string) => { const l = loadJson(k); return new Set<string>(Array.isArray(l) ? l : []); };
+const writeSet = (k: string, s: Set<string>) => saveJson(k, [...s].slice(-500));
 export const isMine = (id: string) => readSet(MINE_KEY).has(id);
 
 export async function refresh(): Promise<void> {

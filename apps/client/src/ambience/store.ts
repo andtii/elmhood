@@ -1,20 +1,18 @@
 // The soundscape's setting, "Omgivning" in the menu: on or off and how loud, kept in localStorage
 // (`elmhood:ambience`). `?ambience=off` keeps it silent whatever the setting says.
 import { signal } from 'sigx';
+import { loadJson, saveJson } from '../storage.ts';
 
 const KEY = 'elmhood:ambience';
 export const AMBIENCE_OFF = new URLSearchParams(location.search).get('ambience') === 'off';
 
-function load(): { on: boolean; volume: number } {
-    try {
-        const j = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-        return { on: j.on !== false, volume: typeof j.volume === 'number' ? Math.min(1, Math.max(0.05, j.volume)) : 0.7 };
-    } catch { return { on: true, volume: 0.7 }; }
-}
+const kept = (loadJson(KEY) ?? {}) as { on?: unknown; volume?: unknown };
+export const ambience = signal({
+    on: kept.on !== false,
+    volume: typeof kept.volume === 'number' ? Math.min(1, Math.max(0.05, kept.volume)) : 0.7,
+});
 
-export const ambience = signal(load());
-
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: ambience.on, volume: ambience.volume })); } catch { /* private mode */ } };
+const save = () => saveJson(KEY, { on: ambience.on, volume: ambience.volume });
 
 export function setAmbience(on: boolean) { ambience.on = on; save(); }
 /** Dragging the slider turns the sound on again; all the way down is off (the volume stays what it was). */

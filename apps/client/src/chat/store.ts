@@ -5,6 +5,7 @@ import { signal } from 'sigx';
 import type { ChatInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
+import { load, save } from '../storage.ts';
 import { play } from '../games/state.ts';
 import { closePanel, isOpen, openPanel, panels } from '../hud/panels.ts';
 import { fromSaved, hide, isHidden, keyOf, lasts, show, toSaved, type HiddenPlayer } from './hidden.ts';
@@ -14,7 +15,7 @@ import { changes, chatOf, nameList, speechTime, type Offer } from './rules.ts';
 export type Line = { key: number; from: number; name: string; text: string };
 const MAX_LINES = 100;
 const HIDDEN_KEY = 'elmhood:chat-hidden';
-const saved = () => { try { return fromSaved(localStorage.getItem(HIDDEN_KEY)); } catch { return []; /* private mode */ } };
+const saved = () => fromSaved(load(HIDDEN_KEY));
 
 export const chat = signal({
     /** every chat round us */
@@ -47,7 +48,7 @@ export const isMuted = (id: number) => isHidden(chat.hidden, hideKey(id));
 function setHidden(change: (list: HiddenPlayer[]) => HiddenPlayer[]) {
     // from what is kept, which another tab may have changed
     chat.hidden = change([...saved(), ...chat.hidden.filter((h) => !lasts(h.key))]);
-    try { localStorage.setItem(HIDDEN_KEY, toSaved(chat.hidden)); } catch { /* private mode */ }
+    save(HIDDEN_KEY, toSaved(chat.hidden));
 }
 /** Show what a hidden player writes again. */
 export const unhide = (key: string) => setHidden((list) => show(list, key));

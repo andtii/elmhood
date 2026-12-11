@@ -2,6 +2,7 @@ import { component } from 'sigx';
 import { Canvas, useFrame } from '@sigx/three';
 import { Physics } from '@sigx/three-rapier';
 import { hud, me, teleport } from './state.ts';
+import { save } from './storage.ts';
 import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
 import { connect, takeOver } from './net/net.ts';
@@ -92,7 +93,7 @@ const Join = component((ctx) => {
         form.busy = false;
         if (j.kind === 'refused') { hud.joinError = j.error; return; }
         const name = j.kind === 'token' ? j.name : typed;
-        localStorage.setItem('elmhood:name', name);
+        save('elmhood:name', name);
         hud.name = name;
         hud.joined = true;
         connect(name, j);
