@@ -6,12 +6,9 @@ import { save } from './storage.ts';
 import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
 import { connect, takeOver } from './net/net.ts';
-import { fetchJoin, type Joined } from './net/join.ts';
-import { savedLook } from './kuller/look.ts';
-import { encodeLook } from './kuller/lookCode.ts';
 import { AccountPanel } from './account/Account.tsx';
-import { SignIn } from './account/SignIn.tsx';
-import { account, canSignIn, fromGoogle, isAccount, loadAccount, onSignedIn } from './account/store.ts';
+import { Title } from './title/Title.tsx';
+import type { Joined } from './net/join.ts';
 import { EnvironmentTick } from './sky/Environment.tsx';
 import { Precipitation } from './sky/Precipitation.tsx';
 import { Sky } from './sky/Sky.tsx';
@@ -94,42 +91,6 @@ function walkIn(name: string, j: Joined) {
     // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
     fromUrl().then((h) => { if (h) teleport(h.x, h.z, h.yaw); });
 }
-
-const Join = component((ctx) => {
-    const form = ctx.signal({ name: hud.name, busy: false, signIn: false, note: fromGoogle() });
-    // signed in already (a session from before, or back from Google): as that account
-    if (!account.info) void loadAccount().then(() => { if (isAccount()) form.name = account.info!.name; });
-    onSignedIn((j) => walkIn(j.name, { kind: 'token', token: j.token, name: j.name, pid: j.pid, look: j.look }));
-    ctx.onUnmounted(() => onSignedIn(null));
-    const go = async (e: Event) => {
-        e.preventDefault();
-        const typed = form.name.trim().slice(0, 20);
-        if (!typed || form.busy) return;
-        // the Worker checks the name (packages/protocol/src/names.ts) and signs who we are
-        form.busy = true;
-        hud.joinError = '';
-        const j = await fetchJoin(typed, savedLook() ? encodeLook(savedLook()!) : undefined);
-        form.busy = false;
-        if (j.kind === 'refused') { hud.joinError = j.error; return; }
-        walkIn(j.kind === 'token' ? j.name : typed, j);
-        void loadAccount();
-    };
-    return () => (
-        <div class="join">
-            <div class="card">
-                <form class="join-name" onSubmit={go}>
-                    <h1>Älmhult</h1>
-                    <p class="muted">Walk the streets of Älmhult together.</p>
-                    {form.note && <p>{form.note}</p>}
-                    <input placeholder="Your name" maxLength={20} model={() => form.name} autofocus />
-                    {hud.joinError && <p class="error">{hud.joinError}</p>}
-                    <button type="submit" disabled={form.busy}>Walk in</button>
-                </form>
-                {canSignIn() && !isAccount() && (form.signIn ? <SignIn /> : <button class="sign-link" onClick={() => { form.signIn = true; }}>Har du ett konto? Logga in</button>)}
-            </div>
-        </div>
-    );
-});
 
 /** The same player joined in another window or tab: that one plays now. */
 const Replaced = component(() => () => (
@@ -260,7 +221,7 @@ export const App = component((ctx) => {
                 {hud.notice && !hud.out && <Notice />}
                 {hud.out && <Out />}
             </>
-        ) : <Join />}
+        ) : <Title onJoin={walkIn} />}
     </div>
     );
 });

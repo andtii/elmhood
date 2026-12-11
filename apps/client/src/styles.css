@@ -1,16 +1,12 @@
 * { box-sizing: border-box; }
 html, body, #app, .app { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; background: #a9c8e0; font: 14px/1.4 system-ui, sans-serif; }
 .app > div:first-child { position: absolute; inset: 0; }
-.join { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(160deg, #7fa7c4, #2f4a5c); }
-.join .card { background: #fff; padding: 32px; border-radius: 16px; width: 320px; display: grid; gap: 12px; box-shadow: 0 20px 60px #0004; }
-.join-name { display: grid; gap: 12px; }
-.join h1 { margin: 0; font-size: 28px; }
+/* "Du spelar i ett annat fönster" over the game (App.tsx `Replaced`); the title screen is title/title.css */
+.join.over { position: absolute; inset: 0; z-index: 100; display: grid; place-items: center; background: #1C2440CC; font-family: Nunito, system-ui, sans-serif; }
+.join.over .card { background: #F6EFE4; color: #2E3A5C; padding: 28px; border-radius: 22px; width: min(360px, 90vw); display: grid; gap: 12px; box-shadow: 0 6px 0 #2E3A5C33, 0 24px 60px #0006; }
+.join.over h1 { margin: 0; font: 600 26px/1.15 Fredoka, system-ui, sans-serif; }
 .muted { color: #667; margin: 0; }
-.join .error { color: #a01e14; margin: 0; font-size: 14px; }
-.join.over { z-index: 100; }
-.join button:disabled { opacity: 0.6; cursor: default; }
-.join input { padding: 10px 12px; border: 1px solid #ccd; border-radius: 8px; font-size: 16px; }
-.join button { padding: 10px; border: 0; border-radius: 8px; background: #8e2b20; color: #fff; font-size: 16px; cursor: pointer; }
+.join.over button { min-height: 52px; padding: 10px; border: 0; border-radius: 16px; background: #C9503A; color: #fff; font: 600 20px Fredoka, system-ui, sans-serif; cursor: pointer; box-shadow: 0 5px 0 #8E3426; }
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 2px #0008; }
 canvas { touch-action: none; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #c33; display: inline-block; }

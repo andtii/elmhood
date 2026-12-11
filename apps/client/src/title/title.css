@@ -1,0 +1,263 @@
+/* The title screen (title/Title.tsx): Älmhult painted in the Kuller palette, a train ticket to join.
+   Fredoka for the logo, headings and buttons, Nunito for the rest. */
+.title {
+  --skymning: #2E3A5C; --falurott: #C9503A; --smorgul: #F2C14E; --bjorkvit: #F6EFE4; --mockeln: #6FB3D2; --mossa: #6FA36B;
+  --sky-top: #4D9AC6; --sky-mid: #86C3E0; --sky-low: #D4EBF3;
+  --night: 0; --glow: 0; --snow: 0; --day: 1; --px: 0; --py: 0;
+  /* one unit of the 1600 × 900 picture in pixels: it fills the screen from the bottom (slice) */
+  --u: max(100vw / 1600, 100vh / 900);
+  position: absolute; inset: 0; overflow: hidden; color: var(--skymning);
+  font: 16px/1.45 Nunito, system-ui, sans-serif; text-shadow: none;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 42%, var(--sky-low) 66%, var(--sky-low) 100%);
+  transition: background 2s;
+}
+.title h1, .title .ti-placename, .title .ti-live b, .title .tk-head, .title .tk-route b, .title .tk-meta b,
+.title .tk-go, .title .ti-tag, .title .ti-tip b { font-family: Fredoka, system-ui, sans-serif; }
+
+/* ---------- the picture ---------- */
+.ti-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ti-layer { transition: transform 0.6s cubic-bezier(.2,.7,.3,1); }
+.ti-l0 { transform: translate(calc(var(--px) * -6px), calc(var(--py) * -4px)); }
+.ti-l1 { transform: translate(calc(var(--px) * -12px), calc(var(--py) * -5px)); }
+.ti-l2 { transform: translate(calc(var(--px) * -20px), calc(var(--py) * -6px)); }
+.ti-l3 { transform: translate(calc(var(--px) * -30px), 0); }
+.ti-scene .rounded { stroke-linejoin: round; stroke-width: 6; }
+.f-red { fill: var(--c-red); } .f-red.rounded { stroke: var(--c-red); }
+.f-yellow { fill: var(--c-yellow); }
+.f-white { fill: var(--c-white); }
+.f-blue { fill: var(--c-blue); }
+.f-moss { fill: var(--c-moss); }
+.f-ink { fill: var(--c-ink); }
+.f-roof { fill: var(--c-roof); } .f-roof.rounded { stroke: var(--c-roof); }
+.f-roofred { fill: var(--c-roofred); } .f-roofred.rounded { stroke: var(--c-roofred); }
+.f-far { fill: var(--c-far); }
+.f-forest { fill: var(--c-forest); } .f-forest.rounded { stroke: var(--c-forest); stroke-width: 3; }
+.f-forest2 { fill: var(--c-forest2); }
+.f-lawn { fill: var(--c-lawn); }
+.f-road { fill: var(--c-road); }
+.f-walk { fill: var(--c-walk); }
+.f-gravel { fill: var(--c-gravel); }
+.f-glass { fill: var(--c-glass); }
+.f-trunk { fill: var(--c-trunk); }
+.f-lake { fill: var(--c-lake); }
+.f-cloud { fill: var(--c-cloud); }
+.f-snow { fill: var(--c-snow); } .f-snow.rounded { stroke: var(--c-snow); stroke-width: 3; }
+.f-win { fill: var(--c-win); transition: fill 2s; }
+.s-ink { fill: none; stroke: var(--c-ink); stroke-width: 2; stroke-linecap: round; }
+.s-ink.thick { stroke-width: 4; }
+.s-trunk { fill: none; stroke: var(--c-trunk); stroke-width: 2.5; stroke-linecap: round; }
+.snowy { opacity: var(--snow); }
+.snowy-ground { opacity: calc(var(--snow) * 0.95); }
+.snowy-road { opacity: calc(var(--snow) * 0.35); }
+.ti-sign { fill: var(--bjorkvit); font: 600 13px Fredoka, system-ui, sans-serif; letter-spacing: 0.12em; text-anchor: middle; }
+.ti-busno { fill: var(--smorgul); font: 600 6px Fredoka, system-ui, sans-serif; }
+.ti-dash { stroke: var(--c-white); stroke-width: 3; stroke-dasharray: 34 30; opacity: 0.7; }
+.ti-halo { fill: url(#ti-glow); opacity: var(--glow); }
+.ti-pool { fill: #FFC97A; opacity: calc(var(--glow) * 0.35); }
+.ti-lamp { opacity: calc(0.25 + var(--glow) * 0.75); }
+.ti-star { fill: #fff; opacity: var(--night); }
+.ti-stars { animation: ti-twinkle 4s ease-in-out infinite alternate; }
+.ti-shimmer path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; opacity: 0.5; animation: ti-shimmer 3.4s ease-in-out infinite; }
+.ti-bird { fill: none; stroke: var(--c-ink); stroke-width: 2.4; stroke-linecap: round; transform-box: fill-box; transform-origin: center; animation: ti-flap 0.42s ease-in-out infinite alternate; }
+.ti-plane { opacity: calc(var(--day) * 0.9); animation: ti-plane 70s linear infinite; }
+.leafless .leafy { display: none; }
+.title:not(.leafless) .bare { display: none; }
+
+.ti-train { animation: ti-train 34s linear infinite; animation-delay: -6s; }
+.ti-bob { animation: ti-bob 0.5s ease-in-out infinite alternate; }
+.ti-bus { animation: ti-bus 24s linear infinite; animation-delay: -15s; }
+.ti-wheel { animation: ti-spin 0.8s linear infinite; }
+.ti-cloud { animation: ti-cloud 160s linear infinite; }
+.ti-birds { animation: ti-birds 38s linear infinite; animation-delay: -8s; }
+.ti-smoke { transform-box: fill-box; transform-origin: bottom center; animation: ti-smoke 4s ease-out infinite; }
+.ti-deer-head { transform-box: fill-box; transform-origin: 20% 100%; animation: ti-graze 7s ease-in-out infinite; }
+.ti-ear { transform-box: fill-box; transform-origin: bottom right; animation: ti-ear 3.3s ease-in-out infinite; }
+.ti-rabbit { animation: ti-hop 5.5s ease-in-out infinite; }
+
+@keyframes ti-twinkle { from { opacity: 0.8; } to { opacity: 1; } }
+@keyframes ti-shimmer { 0%, 100% { opacity: 0.15; transform: translateX(0); } 50% { opacity: 0.6; transform: translateX(10px); } }
+@keyframes ti-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.4); } }
+@keyframes ti-plane { from { transform: translate(1750px, 90px); } to { transform: translate(-700px, 60px); } }
+@keyframes ti-train { 0% { transform: translateX(1700px); } 55% { transform: translateX(-560px); } 100% { transform: translateX(-560px); } }
+@keyframes ti-bob { from { transform: translateY(0); } to { transform: translateY(-0.8px); } }
+@keyframes ti-bus { 0% { transform: translateX(-200px); } 60% { transform: translateX(1700px); } 100% { transform: translateX(1700px); } }
+@keyframes ti-spin { to { transform: rotate(360deg); } }
+@keyframes ti-cloud { from { transform: translateX(-900px); } to { transform: translateX(900px); } }
+@keyframes ti-birds { 0% { transform: translate(-200px, 330px); } 50% { transform: translate(800px, 240px); } 100% { transform: translate(1800px, 300px); } }
+@keyframes ti-smoke { 0% { opacity: 0; transform: translateY(6px) scale(0.6); } 30% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-26px) scale(1.4); } }
+@keyframes ti-graze { 0%, 40% { transform: rotate(0); } 50%, 80% { transform: rotate(52deg); } 90%, 100% { transform: rotate(0); } }
+@keyframes ti-ear { 0%, 90%, 100% { transform: rotate(0); } 94% { transform: rotate(-24deg); } }
+@keyframes ti-hop { 0%, 70%, 80%, 90%, 100% { transform: translate(0, 0); } 75% { transform: translate(6px, -10px); } 85% { transform: translate(12px, -8px); } }
+
+.ti-fall { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---------- the player's figure, standing on the pavement ---------- */
+.ti-figure {
+  --fh: min(42vh, 420px);
+  position: absolute; left: 24%; height: var(--fh); width: calc(var(--fh) * 0.8); transform: translateX(-50%);
+  /* its feet (12 % up the canvas: kuller/Preview.ts's camera) on the pavement, 32 units up */
+  bottom: calc(var(--u) * 32 - var(--fh) * 0.122);
+  cursor: pointer; z-index: 1;
+}
+.ti-figure canvas { display: block; }
+.ti-tag {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
+  padding: 4px 14px; border-radius: 999px; background: var(--bjorkvit); color: var(--skymning); font-weight: 600; font-size: 18px;
+  box-shadow: 0 3px 0 #2E3A5C33; pointer-events: none; animation: ti-float 3s ease-in-out infinite;
+}
+.ti-tag.empty { opacity: 0.6; }
+.ti-tag::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--bjorkvit); }
+@keyframes ti-float { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -4px); } }
+
+/* ---------- what is on top ---------- */
+.ti-ui {
+  position: absolute; inset: 0; z-index: 2; overflow: auto; pointer-events: none;
+  display: grid; grid-template-columns: 1fr minmax(320px, 400px); grid-template-rows: auto auto 1fr auto; gap: 14px 48px;
+  padding: max(28px, env(safe-area-inset-top)) max(44px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) max(44px, env(safe-area-inset-left));
+}
+.ti-ui > * { pointer-events: auto; }
+.ti-brand { grid-column: 1; grid-row: 1; align-self: start; }
+.ti-placename {
+  display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 16px 7px; border-radius: 10px; border: 3px solid #fff;
+  background: #1F5FA8; color: #fff; font-weight: 600; font-size: 20px; letter-spacing: 0.02em; box-shadow: 0 4px 0 #0003;
+  transform: rotate(-2deg);
+}
+.ti-placename span { font-size: 13px; font-weight: 500; opacity: 0.85; }
+.ti-logo { margin: 6px 0 0 -4px; font-weight: 600; font-size: clamp(64px, 9vw, 132px); line-height: 0.95; letter-spacing: -0.01em; white-space: nowrap; }
+.ti-logo span {
+  display: inline-block; color: var(--bjorkvit);
+  -webkit-text-stroke: 0.07em var(--skymning); paint-order: stroke fill;
+  text-shadow: 0 0.07em 0 var(--skymning), 0 0.13em 0 #2E3A5C55;
+  animation: ti-bounce 2.8s cubic-bezier(.3,1.6,.5,1) infinite;
+}
+.ti-logo span:nth-child(1), .ti-logo span:nth-child(5) { color: var(--falurott); }
+.ti-logo span:nth-child(2), .ti-logo span:nth-child(6) { color: var(--smorgul); }
+.ti-logo span:nth-child(3), .ti-logo span:nth-child(7) { color: var(--mockeln); }
+.ti-logo span:nth-child(4) { color: var(--mossa); }
+@keyframes ti-bounce { 0%, 30%, 100% { transform: translateY(0) rotate(0); } 12% { transform: translateY(-0.12em) rotate(-3deg); } 20% { transform: translateY(0.02em) rotate(1deg); } }
+.ti-tagline {
+  margin: 14px 0 0; max-width: 30ch; font-size: clamp(17px, 1.6vw, 21px); font-weight: 600; color: #fff;
+  text-shadow: 0 1px 0 #2E3A5C66, 0 2px 12px #2E3A5C55;
+}
+
+/* the live strip: like the station's departure board */
+.ti-live { grid-column: 1; grid-row: 2; align-self: start; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ti-live li {
+  display: flex; align-items: baseline; gap: 7px; padding: 7px 13px; border-radius: 12px;
+  background: #1C2440E6; color: #F6EFE4; font-size: 14px; box-shadow: 0 3px 0 #0003;
+}
+.ti-live b { color: var(--smorgul); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; letter-spacing: 0.03em; }
+.ti-live span { opacity: 0.85; }
+.ti-players i { align-self: center; width: 9px; height: 9px; border-radius: 50%; background: #7BE08A; box-shadow: 0 0 0 0 #7BE08A99; animation: ti-ping 1.8s ease-out infinite; }
+@keyframes ti-ping { to { box-shadow: 0 0 0 9px #7BE08A00; } }
+
+/* the ticket */
+.ti-card { grid-column: 2; grid-row: 1 / 4; align-self: center; display: grid; gap: 10px; justify-items: center; }
+.ti-ticket {
+  position: relative; width: 100%; display: grid; gap: 14px; padding: 0 22px 22px; border-radius: 22px; background: var(--bjorkvit);
+  box-shadow: 0 6px 0 #2E3A5C33, 0 24px 60px #1C244066; transform: rotate(1.2deg); animation: ti-in 0.7s cubic-bezier(.2,1.4,.4,1) both;
+}
+@keyframes ti-in { from { transform: translateY(40px) rotate(6deg); opacity: 0; } }
+.tk-head {
+  display: flex; justify-content: space-between; align-items: center; margin: 0 -22px; padding: 12px 22px; border-radius: 22px 22px 0 0;
+  background: var(--falurott); color: #fff; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; font-size: 15px;
+}
+.tk-head span + span { font-size: 12px; letter-spacing: 0.06em; opacity: 0.9; }
+.tk-route { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 10px; }
+.tk-route > div:last-child { text-align: right; }
+.title small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #6B7389; }
+.tk-route b { font-size: 22px; font-weight: 600; line-height: 1.1; }
+.tk-route svg { width: 44px; height: 22px; margin-bottom: 3px; }
+.tk-route path { fill: none; stroke: var(--falurott); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 5 6; animation: ti-dashes 1s linear infinite; }
+.tk-route path + path, .tk-route path:last-child { stroke-dasharray: none; }
+@keyframes ti-dashes { to { stroke-dashoffset: -11px; } }
+.tk-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fff; }
+.tk-meta b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tk-perf { position: relative; height: 0; margin: 2px -22px; border-top: 3px dashed #2E3A5C2E; }
+.tk-perf::before, .tk-perf::after { content: ''; position: absolute; top: -13px; width: 24px; height: 24px; border-radius: 50%; background: #1C244055; }
+.tk-perf::before { left: -12px; } .tk-perf::after { right: -12px; }
+.tk-name { display: grid; gap: 6px; }
+.tk-field { display: flex; gap: 8px; }
+.title .tk-field input {
+  flex: 1; min-width: 0; height: 56px; padding: 0 16px; border: 3px solid #2E3A5C22; border-radius: 16px; background: #fff;
+  color: var(--skymning); font: 600 22px Fredoka, system-ui, sans-serif; outline: none; transition: border-color 0.15s;
+}
+.title .tk-field input:focus { border-color: var(--smorgul); }
+.title .tk-field input::placeholder { color: #2E3A5C55; }
+.tk-dice {
+  flex: none; width: 56px; height: 56px; border: 0; border-radius: 16px; background: var(--smorgul); cursor: pointer;
+  box-shadow: 0 4px 0 #B88A1F; transition: transform 0.1s;
+}
+.tk-dice svg { width: 30px; height: 30px; }
+.tk-dice rect { fill: #fff; stroke: var(--skymning); stroke-width: 1.8; }
+.tk-dice circle { fill: var(--skymning); }
+.tk-dice:hover svg { animation: ti-roll 0.5s ease-in-out; }
+.tk-dice:active { transform: translateY(3px); box-shadow: 0 1px 0 #B88A1F; }
+@keyframes ti-roll { 50% { transform: rotate(25deg) scale(1.1); } }
+.tk-go {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; height: 64px; border: 0; border-radius: 18px;
+  background: var(--falurott); color: #fff; font-size: 28px; font-weight: 600; letter-spacing: 0.04em; cursor: pointer;
+  box-shadow: 0 6px 0 #8E3426, 0 10px 24px #C9503A55; transition: transform 0.1s, box-shadow 0.1s, filter 0.15s;
+}
+.tk-go:hover { filter: brightness(1.06); }
+.tk-go:active { transform: translateY(4px); box-shadow: 0 2px 0 #8E3426; }
+.tk-go:disabled { opacity: 0.75; cursor: default; }
+.tk-go kbd { padding: 2px 8px; border-radius: 6px; background: #fff3; font: 600 12px Nunito, system-ui, sans-serif; letter-spacing: 0.06em; }
+.tk-go:not(:disabled) span { animation: ti-nudge 2.4s ease-in-out infinite; }
+@keyframes ti-nudge { 0%, 80%, 100% { transform: scale(1); } 88% { transform: scale(1.08); } }
+.title .tk-go:focus-visible, .tk-dice:focus-visible, .ti-card > .sign-link:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 3px; }
+.tk-note { margin: 0; font-size: 14px; }
+.title .error { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--falurott); color: #fff; font-size: 14px; font-weight: 600; }
+.ti-card > .sign-link { padding: 8px 14px; border: 0; border-radius: 999px; background: #1C2440B3; color: #fff; font: 600 14px Nunito, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.ti-signin { width: 100%; padding: 16px 18px; border-radius: 18px; background: var(--bjorkvit); box-shadow: 0 16px 40px #1C244055; }
+.title .ti-signin .sign-in { border: 0; padding: 0; }
+
+.ti-tip {
+  grid-column: 2; grid-row: 4; align-self: end; margin: 0; padding: 8px 14px; border-radius: 12px;
+  background: #F6EFE4E6; font-size: 15px; max-width: 46ch; box-shadow: 0 3px 0 #2E3A5C22;
+}
+.ti-tip b { margin-right: 4px; padding: 1px 8px; border-radius: 6px; background: var(--smorgul); font-weight: 600; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; }
+.ti-credit { position: absolute; right: 10px; bottom: 4px; z-index: 2; margin: 0; font-size: 11px; color: #fff; opacity: 0.85; text-shadow: 0 1px 2px #0008; }
+
+
+/* phones and narrow windows: logo, live strip, figure, ticket, in one column */
+@media (max-width: 820px) {
+  /* the street stands on top of the ticket: the picture ends `--ground` above the bottom, pavement below */
+  .title {
+    --ground: 320px; --u: max(100vw / 1600, (100vh - var(--ground)) / 900);
+    background: linear-gradient(0deg, var(--c-walk) var(--ground), transparent var(--ground)),
+      linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 30%, var(--sky-low) 55%, var(--sky-low) 100%);
+  }
+  .ti-scene { height: calc(100% - var(--ground)); }
+  .ti-ui { display: flex; flex-direction: column; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+  .ti-brand { text-align: center; }
+  .ti-placename { font-size: 16px; }
+  .ti-logo { font-size: clamp(52px, 16vw, 84px); margin-left: 0; }
+  .ti-tagline { margin: 6px auto 0; font-size: 15px; }
+  .ti-live { justify-content: center; }
+  .ti-live li { padding: 5px 10px; font-size: 12px; }
+  .ti-live b { font-size: 14px; }
+  .ti-tip { display: none; }
+  .ti-card { margin-top: auto; align-self: stretch; }
+  .ti-ticket { transform: none; padding: 0 16px 16px; gap: 11px; }
+  .tk-head { margin: 0 -16px; padding: 10px 16px; }
+  .tk-perf { margin: 0 -16px; }
+  .tk-route b { font-size: 19px; }
+  .tk-meta { display: none; }
+  .tk-go { height: 58px; font-size: 25px; }
+  .ti-figure { --fh: min(28vh, 240px); left: 50%; bottom: calc(var(--ground) + var(--u) * 32 - var(--fh) * 0.122); }
+  .ti-tag { font-size: 15px; }
+}
+@media (max-width: 820px) and (max-height: 700px) { .title { --ground: 280px; } .ti-tagline, .tk-route { display: none; } .ti-figure { --fh: 150px; } }
+/* landscape phones: no figure, the ticket scrolls */
+@media (min-width: 821px) and (max-height: 560px) {
+  .ti-figure, .ti-tip, .ti-tagline { display: none; }
+  .ti-logo { font-size: 56px; }
+  .ti-card { align-self: start; }
+  .tk-meta, .tk-route { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title *, .title *::before, .title *::after { animation: none !important; transition: none !important; }
+  .ti-train, .ti-bus, .ti-plane, .ti-birds { display: none; }
+}
