@@ -83,8 +83,9 @@ const HOUSES: HouseSpec[] = [
  * Älmhults vattentorn (Östra Esplanaden, 1965, about 50 m), as it looks in a photo of May 2026: a
  * stout white round shaft, a band of windows, then the drum, hardly wider, with a white lip under it,
  * another band of windows and a white rim above, masts on the roof. The drum's ribbed cladding is
- * painted with Arne Persson's "Regndans": rust-red circles on ochre, cut through by the wide, curving
- * blue arms of dancers that reach out like stars, with a few mint strokes. Drawn shorter than life to
+ * painted with Arne Persson's "Regndans": blue dancers on ochre, their wide, curving arms reaching
+ * out like stars, each over one big rust-red circle that the arms cut into wedges, and a few mint
+ * strokes. Drawn shorter than life to
  * fit the picture. At night a red light shows on the top.
  */
 const TOWER = { cx: 640, dw: 86, top: HORIZON - 288, drumH: 40 };
@@ -120,8 +121,8 @@ const regndans = () => {
     };
     const rust: string[] = [], blue: string[] = [], mint: string[] = [];
     for (let k = -2; k <= 2; k++) {
-        const c = k % 2 === 0 ? 0.62 : 0.5;                  // where the dancer's middle is: they bob
-        rust.push(circle(k, 0.02, 0.2, 0.25), circle(k, 0.57, c - 0.06, 0.27), circle(k, -0.3, 0.96, 0.17));
+        const c = k % 2 === 0 ? 0.56 : 0.5;                  // where the dancer's middle is: they bob
+        rust.push(circle(k, 0, c, 0.46));                    // one big circle behind the middle, cut by the arms
         blue.push(
             arm(k, 0, c, 0.06, 0.32, 0, -0.1, 0.2),          // up, through the top circle
             arm(k, 0, c, -0.32, c - 0.08, -0.4, -0.1, 0.19),   // up and out to the left, then up
