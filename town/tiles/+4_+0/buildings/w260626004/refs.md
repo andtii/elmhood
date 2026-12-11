@@ -2,19 +2,23 @@
 
 ## Sources
 
-- OSM footprint `w260626004`.
-- Google Street View from Källargatan, looking north-west. Viewed in May 2026 imagery, or June 2024 where that was the newest. Looked at only, through the browser: nothing was downloaded, traced or committed (AGENTS.md §5).
+- OSM: the outline, which takes in the school, the blue sports hall and Haganäsbadet (the swimming hall).
+- Google Street View, May 2026, looked at only, through the browser: nothing was downloaded, traced or committed (AGENTS.md §5). Sizes and heights are judged by eye against the OSM plan.
+  - From the west: the long front, the porch, the sign, the blue hall's north and west sides.
+  - From the south-east: the swimming hall, the brick wall with its figure, the round gable, the glass front, the white corner.
 
 ## Modelled
 
-Single-storey wings in white render with dark flat roofs and a dark band at the top. A window every 3.4 m along every wall, a dark wooden door now and then, and the school's name on the south-east side.
+The wings in white brick, windows between wooden posts, a white ledge and brown shingles; the west wing in two storeys with its cellar windows, walk and raised dark roof; the gabled part with the sign and its porch (you can walk up onto it); the sports hall with its yellow band and red blocks, spiral stair and stone beds; Haganäsbadet; the round gable with its window and vaulted roof; the glass front. It has its own collider.
 
-Built with `../../shop.ts` (`buildShop`). The floor is the median ground just outside the walls.
+`../../school.ts` holds what the school's buildings share.
 
 ## Guessed
 
-The window rhythm, the doors and the name sign.
+- The north and east sides and the inner yards: seen from afar at best. They have the same wall as the rest.
+- The sports hall's south and east sides: the same pattern as the two that can be seen.
+- The figure on the brick wall and the signs are drawn by hand, not copied.
 
-## Known gaps
+## For the pipeline
 
-Every wing is the same height. The real school has some higher parts and a few covered walkways. Its generated base is about 6 m above the ground round it (noted on the claim).
+The generated block's floor is the highest ground round it (150.75 m), so its west end hung some six metres in the air.
