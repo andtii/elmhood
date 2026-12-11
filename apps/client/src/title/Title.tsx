@@ -172,7 +172,16 @@ export const Title = component<TitleProps>((ctx) => {
         .then((h: { players?: number } | null) => { if (typeof h?.players === 'number') form.players = h.players; })
         .catch(() => undefined);
 
+    // on a phone the street stands on top of the ticket, however tall it is now (title.css `--ground`)
+    let cardSize: ResizeObserver | null = null;
+    const card = (el: HTMLElement | null) => {
+        if (!el || cardSize) return;
+        cardSize = new ResizeObserver(() => root?.style.setProperty('--ground', `${Math.round(el.offsetHeight + 24)}px`));
+        cardSize.observe(el);
+    };
+
     ctx.onUnmounted(() => {
+        cardSize?.disconnect();
         cancelAnimationFrame(raf);
         preview?.dispose(); preview = null;
     });
@@ -182,7 +191,7 @@ export const Title = component<TitleProps>((ctx) => {
         // signing in is on (elmhood.com with accounts): a guest picks a tab; an account has its card
         const signed = isAccount(), tabs = canSignIn() && !signed, signing = tabs && form.signIn;
         return (
-            <div class={`join title${reduced ? ' still' : ''}`} ref={mount}>
+            <div class={`join title${reduced ? ' still' : ''}${signing ? ' signing' : ''}`} ref={mount}>
                 <Scene refs={refs} />
                 <canvas class="ti-fall" ref={(el: HTMLCanvasElement) => { if (el && !fall) fall = makeFall(el); }} />
 
@@ -196,7 +205,7 @@ export const Title = component<TitleProps>((ctx) => {
                         <h1 class="ti-logo" aria-label="Elmhood">
                             {LOGO.map((c, i) => <span style={{ animationDelay: `${i * 0.09}s` }} aria-hidden="true">{c}</span>)}
                         </h1>
-                        <p class="ti-tagline">Gå, cykla och snacka dig genom hela Älmhult, tillsammans med alla andra.</p>
+                        <p class="ti-tagline">Gå, cykla och snacka dig genom hela Älmhult<span class="ti-long">, tillsammans med alla andra</span>.</p>
                     </header>
 
                     <ul class="ti-live" aria-label="Just nu i Älmhult">
@@ -206,7 +215,7 @@ export const Title = component<TitleProps>((ctx) => {
                         {form.train && <li class="ti-train-chip"><span>Nästa tåg</span><b>{form.train}</b></li>}
                     </ul>
 
-                    <div class="ti-card">
+                    <div class="ti-card" ref={card}>
                         <div class={signed || signing ? 'ti-ticket pass' : 'ti-ticket'}>
                             <div class="tk-head">
                                 <span>{signed || signing ? 'Årskort' : 'Biljett'}</span>

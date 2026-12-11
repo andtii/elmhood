@@ -158,17 +158,17 @@
 @keyframes ti-ping { to { box-shadow: 0 0 0 9px #7BE08A00; } }
 
 /* the ticket */
-.ti-card { grid-column: 2; grid-row: 1 / 4; align-self: center; display: grid; gap: 10px; justify-items: center; }
+.ti-card { grid-column: 2; grid-row: 1 / 4; align-self: center; display: grid; gap: 10px; justify-items: center; min-width: 0; }
 .ti-ticket {
-  position: relative; width: 100%; display: grid; gap: 14px; padding: 0 22px 22px; border-radius: 22px; background: var(--bjorkvit);
+  position: relative; width: 100%; min-width: 0; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0 22px 22px; border-radius: 22px; background: var(--bjorkvit);
   box-shadow: 0 6px 0 #2E3A5C33, 0 24px 60px #1C244066; transform: rotate(1.2deg); animation: ti-in 0.7s cubic-bezier(.2,1.4,.4,1) both;
 }
 @keyframes ti-in { from { transform: translateY(40px) rotate(6deg); opacity: 0; } }
 .tk-head {
-  display: flex; justify-content: space-between; align-items: center; margin: 0 -22px; padding: 12px 22px; border-radius: 22px 22px 0 0;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 -22px; padding: 12px 22px; border-radius: 22px 22px 0 0;
   background: var(--falurott); color: #fff; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; font-size: 15px;
 }
-.tk-head span + span { font-size: 12px; letter-spacing: 0.06em; opacity: 0.9; }
+.tk-head span + span { font-size: 12px; letter-spacing: 0.06em; opacity: 0.9; text-align: right; }
 .tk-route { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 10px; }
 .tk-route > div:last-child { text-align: right; }
 .title small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #6B7389; }
@@ -182,10 +182,10 @@
 .tk-perf { position: relative; height: 0; margin: 2px -22px; border-top: 3px dashed #2E3A5C2E; }
 .tk-perf::before, .tk-perf::after { content: ''; position: absolute; top: -13px; width: 24px; height: 24px; border-radius: 50%; background: #1C244055; }
 .tk-perf::before { left: -12px; } .tk-perf::after { right: -12px; }
-.tk-name { display: grid; gap: 6px; }
+.tk-name { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .tk-field { display: flex; gap: 8px; }
 .title .tk-field input {
-  flex: 1; min-width: 0; height: 56px; padding: 0 16px; border: 3px solid #2E3A5C22; border-radius: 16px; background: #fff;
+  flex: 1; min-width: 0; width: 0; height: 56px; padding: 0 16px; border: 3px solid #2E3A5C22; border-radius: 16px; background: #fff;
   color: var(--skymning); font: 600 22px Fredoka, system-ui, sans-serif; outline: none; transition: border-color 0.15s;
 }
 .title .tk-field input:focus { border-color: var(--smorgul); }
@@ -214,7 +214,7 @@
 .title .tk-go:focus-visible, .tk-dice:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 3px; }
 .tk-note { margin: 0; font-size: 14px; }
 .title .error { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--falurott); color: #fff; font-size: 14px; font-weight: 600; }
-.tk-form { display: grid; gap: 14px; }
+.tk-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .tk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: #2E3A5C14; }
 .title .tk-tab {
   min-height: 44px; padding: 0 10px; border: 0; border-radius: 11px; background: none; color: #4B5670; text-decoration: none;
@@ -265,7 +265,7 @@
   }
   .ti-scene { height: calc(100% - var(--ground)); }
   .ti-ui { display: flex; flex-direction: column; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
-  .ti-brand { text-align: center; }
+  .ti-brand { align-self: center; text-align: center; }
   .ti-placename { font-size: 16px; }
   .ti-logo { font-size: clamp(52px, 16vw, 84px); margin-left: 0; }
   .ti-tagline { margin: 6px auto 0; font-size: 15px; }
@@ -280,10 +280,16 @@
   .tk-route b { font-size: 19px; }
   .tk-meta, .tk-perks { display: none; }
   .tk-go { height: 58px; font-size: 25px; }
-  .ti-figure { --fh: min(28vh, 240px); left: 50%; bottom: calc(var(--ground) + var(--u) * 32 - var(--fh) * 0.122); }
+  .ti-long { display: none; }
+  .ti-figure { --fh: min(24vh, 200px); left: 50%; bottom: calc(var(--ground) + var(--u) * 32 - var(--fh) * 0.122); }
   .ti-tag { font-size: 15px; }
 }
-@media (max-width: 820px) and (max-height: 700px) { .title { --ground: 280px; } .ti-tagline, .tk-route { display: none; } .ti-figure { --fh: 150px; } }
+@media (max-width: 820px) {
+  /* signing in fills the phone: the form, the logo, the town over it */
+  .signing .ti-figure, .signing .ti-tagline, .signing .ti-live { display: none; }
+}
+@media (max-width: 420px) { .ti-train-chip { display: none !important; } }
+@media (max-width: 820px) and (max-height: 700px) { .title { --ground: 280px; } .ti-tag { display: none; } .ti-tagline, .tk-route { display: none; } .ti-figure { --fh: 150px; } }
 /* landscape phones: no figure, the ticket scrolls */
 @media (min-width: 821px) and (max-height: 560px) {
   .ti-figure, .ti-tip, .ti-tagline { display: none; }
