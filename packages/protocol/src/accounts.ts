@@ -5,7 +5,7 @@
 
 import { checkName, type Blocklist } from './names.ts';
 import { decodeLook, encodeLook } from './look.ts';
-import { newPid, newSecret, sha256Hex, signJoinToken, TOKEN_SECONDS, type JoinClaims, type PlayerKind } from './jointoken.ts';
+import { hmacText, newPid, newSecret, sha256Hex, signJoinToken, TOKEN_SECONDS, type JoinClaims, type PlayerKind } from './jointoken.ts';
 
 export const JOIN_PATH = '/api/join';
 export const PROFILE_PATH = '/api/profile';
@@ -33,7 +33,40 @@ export type PlayerRow = {
     nameKey: string;
     look: string;            // look code (look.ts), '' if none yet
     bannedUntil: number | null; // unix s
+    bannedWhy: string;       // the player gets to read it
+    bannedBy: string;        // pid of the moderator
+    role: Role;
+    nameRefused: string;     // key of a name a moderator took away
 };
+
+/** What an account may do beyond playing (admin.ts). */
+export type Role = '' | 'moderator' | 'admin';
+
+/** A player like any other. */
+export const PLAIN = { bannedUntil: null, bannedWhy: '', bannedBy: '', role: '' as Role, nameRefused: '' };
+
+export const isBanned = (p: PlayerRow, sec: number) => (p.bannedUntil ?? 0) > sec;
+
+/** What a banned player gets to read: until when, why, and whom to ask. */
+export function bannedText(p: PlayerRow, contact = ''): string {
+    const until = p.bannedUntil! > 7e9 ? '' : ` till ${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(p.bannedUntil! * 1000)}`;
+    return `Du är avstängd från spelet${until}.${p.bannedWhy ? ` Orsak: ${p.bannedWhy}${/[.!?]$/.test(p.bannedWhy) ? '' : '.'}` : ''}${contact ? ` Tycker du att det är fel? Skriv till ${contact}.` : ''}`;
+}
+
+/** How long a banned player's address makes no new guests (s), at most: others may share it. */
+const BAR_SECONDS = 24 * 3600;
+
+/** What is kept of a banned player's address: useless without the key. An IPv6 household has a /64. */
+export function addressKey(key: string, ip: string): Promise<string> {
+    let net = ip;
+    if (ip.includes(':')) {
+        const [head = '', tail] = ip.toLowerCase().split('::') as [string, string?];
+        const a = head.split(':').filter(Boolean), b = (tail ?? '').split(':').filter(Boolean);
+        const all = tail === undefined ? a : [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+        net = all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':');
+    }
+    return hmacText(key, `address:${net}`);
+}
 
 /** Where players and sessions live: D1 in production, a JSON file in dev, memory in tests. */
 export interface PlayerStore {
@@ -49,9 +82,14 @@ export interface PlayerStore {
     seen(id: string, sessionHash: string, now: number): Promise<void>;
     /** an account other than `exceptId` has this name key (guests may never take an account's name) */
     accountHasName(nameKey: string, exceptId: string): Promise<boolean>;
+    /** keep out `what` (an address or a way to sign in, hashed) until then (unix s) */
+    bar(what: string, until: number): Promise<void>;
+    isBarred(what: string, now: number): Promise<boolean>;
 }
 
 export type JoinConfig = {
+    /** where a banned player can ask about it */
+    contact?: string;
     /** JOIN_KEY: signs the tokens */
     key: string;
     blocklist?: Blocklist;
@@ -70,6 +108,7 @@ export function cleanLookCode(code: unknown): string | null {
     return l ? encodeLook(l) : null;
 }
 
+const NAME_REFUSED = 'Det namnet går inte att ha. Välj ett annat.';
 const NAME_HAS_ACCOUNT = 'Det namnet tillhör ett konto. Är det ditt? Logga in. Annars välj ett annat.';
 
 const json = (body: JoinReply | JoinError, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
@@ -119,15 +158,21 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     if (!p) {
         if (!wanted) return json({ error: 'Skriv ett namn.' }, 400);
         if (cfg.allowNewGuest && !(await cfg.allowNewGuest(ip))) return json({ error: 'För många nya spelare härifrån just nu. Försök igen om en minut.' }, 429);
+        if (await store.isBarred(await addressKey(cfg.key, ip), sec)) return json({ error: 'Någon härifrån är avstängd från spelet, så just nu går det inte att gå in som ny gäst. Har du ett konto kan du logga in.' }, 403);
         if (await store.accountHasName(wanted.key, '')) return json({ error: NAME_HAS_ACCOUNT }, 409);
         secret = newSecret();
         hash = await sha256Hex(secret);
-        p = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'guest', name: wanted.name, nameKey: wanted.key, look: deviceLook ?? '', bannedUntil: null };
+        p = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'guest', name: wanted.name, nameKey: wanted.key, look: deviceLook ?? '', ...PLAIN };
         await store.create(p, hash, sec);
         fresh = true;
     } else {
         if (cfg.allowJoin && !(await cfg.allowJoin(hash))) return json({ error: 'För många inloggningar. Vänta en stund.' }, 429);
-        if (p.bannedUntil != null && p.bannedUntil > sec) return json({ error: 'Du är avstängd från spelet just nu.' }, 403);
+        if (isBanned(p, sec)) {
+            // (their game asks by itself as soon as they are out)
+            await store.bar(await addressKey(cfg.key, ip), Math.min(p.bannedUntil!, sec + BAR_SECONDS));
+            return json({ error: bannedText(p, cfg.contact) }, 403);
+        }
+        if (wanted && wanted.key === p.nameRefused) return json({ error: NAME_REFUSED }, 400);
         if (wanted && wanted.name !== p.name) {
             if (wanted.key !== p.nameKey && (await store.accountHasName(wanted.key, p.id))) return json({ error: 'Det namnet tillhör ett konto. Välj ett annat.' }, 409);
             await store.rename(p.id, wanted.name, wanted.key, sec);
@@ -174,12 +219,13 @@ export async function handleProfile(req: Request, store: PlayerStore, cfg: JoinC
     const hash = secret ? await sha256Hex(secret) : '';
     let p = secret ? await store.bySession(hash) : null;
     if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.' }, 401);
-    if (p.bannedUntil != null && p.bannedUntil > sec) return json({ error: 'Du är avstängd från spelet just nu.' }, 403);
+    if (isBanned(p, sec)) return json({ error: bannedText(p, cfg.contact) }, 403);
     if (cfg.allowProfile && !(await cfg.allowProfile(hash))) return json({ error: 'För många ändringar. Vänta en stund.' }, 429);
     const wanted = body.name === undefined ? null : checkName(body.name, cfg.blocklist);
     if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
     const look = body.look === undefined ? null : cleanLookCode(body.look);
     if (body.look !== undefined && !look) return json({ error: 'Okänd figur.' }, 400);
+    if (wanted && wanted.key === p.nameRefused) return json({ error: NAME_REFUSED }, 400);
     if (wanted && wanted.name !== p.name) {
         if (wanted.key !== p.nameKey && (await store.accountHasName(wanted.key, p.id))) return json({ error: 'Det namnet tillhör ett konto. Välj ett annat.' }, 409);
         await store.rename(p.id, wanted.name, wanted.key, sec);
@@ -193,14 +239,25 @@ export async function handleProfile(req: Request, store: PlayerStore, cfg: JoinC
     return joinReply(req, p, secret!, cfg.key, sec, 200);
 }
 
+type MemoryPlayers = {
+    players: (PlayerRow & { created: number; lastSeen: number })[];
+    sessions: { hash: string; id: string; created?: number; lastSeen: number; via?: string }[];
+    barred?: Record<string, number>;
+};
+/** A kept row as a player (a dev file may be from before it had all its fields). */
+export const memoryPlayer = (p: PlayerRow): PlayerRow => ({
+    id: p.id, pid: p.pid, kind: p.kind, name: p.name, nameKey: p.nameKey, look: p.look ?? '', bannedUntil: p.bannedUntil,
+    bannedWhy: p.bannedWhy ?? '', bannedBy: p.bannedBy ?? '', role: p.role ?? '', nameRefused: p.nameRefused ?? '',
+});
+
 /** Players and sessions in memory (tests; the dev middleware saves `rows` to a file). */
-export function memoryPlayerStore(rows: { players: (PlayerRow & { created: number; lastSeen: number })[]; sessions: { hash: string; id: string; created?: number; lastSeen: number }[] } = { players: [], sessions: [] }) {
+export function memoryPlayerStore(rows: MemoryPlayers = { players: [], sessions: [] }) {
     const store: PlayerStore & { rows: typeof rows } = {
         rows,
         bySession: async (hash) => {
             const s = rows.sessions.find((x) => x.hash === hash);
             const p = s && rows.players.find((x) => x.id === s.id);
-            return p ? { id: p.id, pid: p.pid, kind: p.kind, name: p.name, nameKey: p.nameKey, look: p.look ?? '', bannedUntil: p.bannedUntil } : null;
+            return p ? memoryPlayer(p) : null;
         },
         create: async (p, hash, now) => {
             rows.players.push({ ...p, created: now, lastSeen: now });
@@ -221,6 +278,8 @@ export function memoryPlayerStore(rows: { players: (PlayerRow & { created: numbe
             if (s) s.lastSeen = now;
         },
         accountHasName: async (key, exceptId) => rows.players.some((x) => x.kind === 'account' && x.nameKey === key && x.id !== exceptId),
+        bar: async (what, until) => { (rows.barred ??= {})[what] = Math.max(until, rows.barred[what] ?? 0); },
+        isBarred: async (what, now) => (rows.barred?.[what] ?? 0) > now,
     };
     return store;
 }

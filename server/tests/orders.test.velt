@@ -1,0 +1,127 @@
+// What the Worker tells the game server to do for the admin page (POST /orders), on a real server:
+// only orders signed with the join key count; a player who is put out goes at once, hears why, and
+// isn't let in with the join token they have left until the time is up or they are let in again.
+import { hmacSha256 } from "velt/crypto";
+import { base64UrlEncode, utf8Encode } from "velt/encoding";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { checkOrder, checkToken } from "../src/token";
+import { mint } from "./token.test";
+
+const KEY = "orders-test-key-0123456789";
+// the same key and order as VECTOR_KEY / VECTOR_ORDER in packages/protocol/src/jointoken.test.ts
+const VECTOR_KEY = "elmhood-test-key-0123456789abcdef";
+const VECTOR_ORDER = "eyJhY3QiOiJkcm9wIiwicGlkIjoicF9UZXN0VmVjdG9yIiwiaG9sZCI6MzAwLCJ0ZXh0IjoiSGVqIGTDpSIsImV4cCI6MTgwMDAwMDAzMH0.dAvT5L1SfZJ_Pj-SrhO3ZDZiAQRtdCI_GI80lH1wqXQ";
+
+function now(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function sign(key: string, what: string, json: string): string {
+  const body = base64UrlEncode(utf8Encode(json));
+  return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(`${what}${body}`)))}`;
+}
+
+/** An order signed like the Worker does; `rest`: its JSON fields but for exp. */
+function signed(rest: string): string {
+  return sign(KEY, "order:", `{${rest},"exp":${now() + 30}}`);
+}
+
+async function give(port: number, order: string): Promise<string> {
+  const r = await fetch(`http://127.0.0.1:${port}/orders`, { method: "POST", headers: { "x-order": order } });
+  return await r.text();
+}
+
+/** Says hello; "welcome", the error's code, or "closed". */
+async function hello(ws: WebSocket, pid: string): Promise<string> {
+  await ws.send(JSON.stringify({ type: "hello", version: 2, token: mint(KEY, pid, "Bo", now() + 300) }));
+  return await heard(ws);
+}
+
+/** The next thing said that isn't a snapshot. */
+async function heard(ws: WebSocket): Promise<string> {
+  let i = 0;
+  while (i < 200) {
+    try {
+      const m = await ws.receive();
+      if (m == null) {
+        return "closed";
+      }
+      const msg = decodeServer(m.text);
+      if (msg.type === "welcome") {
+        return "welcome";
+      }
+      if (msg.type === "error") {
+        return `${msg.code ?? ""} ${msg.message}`;
+      }
+    } catch (e) {
+      return "closed";
+    }
+    i++;
+  }
+  return "nothing";
+}
+
+export function test_only_the_workers_orders_count() {
+  const o = checkOrder(VECTOR_ORDER, [VECTOR_KEY], 1800000000);
+  assert(o != null, "the order the TypeScript signs");
+  if (o != null) {
+    assertEq(`${o.act} ${o.pid ?? ""} ${o.hold ?? 0} ${o.text ?? ""}`, "drop p_TestVector 300 Hej då");
+  }
+  assert(checkOrder(VECTOR_ORDER, [VECTOR_KEY], 1800000031) == null, "an old one");
+  assert(checkOrder(VECTOR_ORDER, ["other"], 1800000000) == null, "another key");
+  assert(checkOrder(VECTOR_ORDER, [], 1800000000) == null, "no key at all");
+  assert(checkOrder("", [KEY], now()) == null, "nothing");
+  assert(checkOrder("e30.!!!", [KEY], now()) == null, "garbage");
+  // a join token is no order, and an order is no join token
+  assert(checkOrder(mint(KEY, "p_abcdefghij", "Bo", now() + 300), [KEY], now()) == null, "a join token");
+  const both = signed(`"v":1,"pid":"p_abcdefghij","kind":"account","name":"Bo","act":"who"`);
+  assert(checkOrder(both, [KEY], now()) != null, "an order");
+  assert(!checkToken(both, [KEY], now()).ok, "an order is no join token");
+}
+
+export async function test_a_player_is_put_out_and_let_in_again() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const a = await connectWebSocket(url);
+  const b = await connectWebSocket(url);
+  assertEq(await hello(a, "p_aaaaaaaaaa"), "welcome");
+  assertEq(await hello(b, "p_bbbbbbbbbb"), "welcome");
+  assertEq(await give(server.port, signed(`"act":"who"`)), `{"ok":true,"online":["p_aaaaaaaaaa","p_bbbbbbbbbb"]}`);
+  // nobody else's orders
+  assertEq(await give(server.port, sign("not-the-key", "order:", `{"act":"who","exp":${now() + 30}}`)), "no\n");
+  assertEq(await give(server.port, ""), "no\n");
+
+  // out, and the token they have doesn't let them in again
+  assertEq(await give(server.port, signed(`"act":"drop","pid":"p_aaaaaaaaaa","hold":300,"text":""`)), `{"ok":true}`);
+  assertEq(await heard(a), "closed");
+  assertEq(await give(server.port, signed(`"act":"who"`)), `{"ok":true,"online":["p_bbbbbbbbbb"]}`);
+  const a2 = await connectWebSocket(url);
+  assertEq(await hello(a2, "p_aaaaaaaaaa"), "auth put out by a moderator");
+  // until they are let in again
+  assertEq(await give(server.port, signed(`"act":"free","pid":"p_aaaaaaaaaa"`)), `{"ok":true}`);
+  const a3 = await connectWebSocket(url);
+  assertEq(await hello(a3, "p_aaaaaaaaaa"), "welcome");
+
+  // put out with something to read, and straight in again
+  assertEq(await give(server.port, signed(`"act":"drop","pid":"p_bbbbbbbbbb","hold":0,"text":"Du heter något annat nu."`)), `{"ok":true}`);
+  assertEq(await heard(b), "staff Du heter något annat nu.");
+  assertEq(await heard(b), "closed");
+  const b2 = await connectWebSocket(url);
+  assertEq(await hello(b2, "p_bbbbbbbbbb"), "welcome");
+  // somebody who isn't there, and an order nobody knows
+  assertEq(await give(server.port, signed(`"act":"drop","pid":"p_cccccccccc","hold":0,"text":""`)), `{"ok":true}`);
+  assertEq(await give(server.port, signed(`"act":"drop","pid":"","hold":0,"text":""`)), `{"ok":true}`);
+  assertEq(await give(server.port, signed(`"act":"dance"`)), "no\n");
+  assertEq(await give(server.port, signed(`"act":"who"`)), `{"ok":true,"online":["p_aaaaaaaaaa","p_bbbbbbbbbb"]}`);
+  await a3.close();
+  await b2.close();
+  server.close();
+}
+
+export async function test_dev_mode_takes_no_orders() {
+  const server = await startServer(0, "127.0.0.1");
+  assertEq(await give(server.port, sign("", "order:", `{"act":"who","exp":${now() + 30}}`)), "no\n");
+  server.close();
+}

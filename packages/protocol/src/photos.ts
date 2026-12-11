@@ -24,7 +24,9 @@ export const PHOTO = {
     maxBytes: 6 * 1024 * 1024,
     /** photos are scaled down to this on their long side before they are sent */
     longSide: 3000,
-    perJob: 80,
+    /** a round of eighteen holes fits */
+    perJob: 200,
+    maxStop: 40,
     maxNote: 2000,
     maxLabel: 80,
 } as const;
@@ -49,6 +51,8 @@ export type PhotoMeta = PhotoPose & {
     side: number | null;
     /** `camera`: taken on the page; `file`: picked from the device's pictures (no pose) */
     src: 'camera' | 'file';
+    /** on a round (a walk photographed stop by stop): which stop, "Hål 3", and what it shows, "Korg" */
+    stop?: string; what?: string;
 };
 export type Photo = PhotoMeta & { id: string; job: number; by: string; bytes: number };
 
@@ -140,8 +144,15 @@ export function cleanMeta(header: string | null): PhotoMeta | null {
     const bearing = num(m.bearing, 0, 360), pitch = num(m.pitch, -90, 90);
     if (bearing !== undefined) out.bearing = bearing;
     if (pitch !== undefined) out.pitch = pitch;
+    const line = (s: unknown) => (typeof s === 'string' ? tidy(s.replace(/\s+/g, ' '), PHOTO.maxStop) : '');
+    const stop = line(m.stop), what = line(m.what);
+    if (stop) out.stop = stop;
+    if (what) out.what = what;
     return out;
 }
+
+/** A photo's facts as an x-photo header, which takes nothing but ASCII. */
+export const metaHeader = (m: PhotoMeta) => JSON.stringify(m).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 const isJpeg = (b: ArrayBuffer) => { const a = new Uint8Array(b, 0, Math.min(3, b.byteLength)); return a[0] === 0xff && a[1] === 0xd8 && a[2] === 0xff; };
 
