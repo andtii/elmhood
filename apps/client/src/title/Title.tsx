@@ -3,7 +3,8 @@
 // player's own figure standing in the street with their name over it, what goes on in town
 // (players, the weather), and a train ticket: a guest's single ticket to fill in
 // a name on and "Spela" (it asks the Worker for a join token: net/join.ts), the "Logga in" tab
-// (account/SignIn.tsx: a mailed code, a passkey, Google), or a signed-in player's season card.
+// (account/SignIn.tsx: a mailed code, a passkey, Google), or a signed-in player's
+// season card, who is here only when going straight into town came to nothing (Gate.tsx).
 //
 // The check scripts find it by `.join`, `.join input`, `.join form`, `.join button[type=submit]`
 // and `.join .sign-link` (the "Logga in" tab): keep one input and one submit button here while
@@ -62,8 +63,8 @@ export const Title = component<TitleProps>((ctx) => {
         clock: '', weather: '', players: -1,
     });
     const back = !!hud.name;
-    // signed in already (a session from before, or back from Google): as that account
-    if (!account.info) void loadAccount().then(() => { if (isAccount()) form.name = account.info!.name; });
+    // (Gate.tsx has asked, and lets an account straight in: here it is only when that came to nothing)
+    if (!account.info) void loadAccount();
     onSignedIn((j) => ctx.props.onJoin(j.name, { kind: 'token', token: j.token, name: j.name, pid: j.pid, look: j.look }));
     ctx.onUnmounted(() => onSignedIn(null));
 
@@ -71,13 +72,14 @@ export const Title = component<TitleProps>((ctx) => {
     let input: HTMLInputElement | null = null;
     const go = async (e: Event) => {
         e.preventDefault();
-        const typed = form.name.trim().slice(0, 20);
+        // an account has its name: only a guest fills one in
+        const typed = isAccount() ? account.info!.name : form.name.trim().slice(0, 20);
         if (!typed) { input?.focus(); preview?.express('forvanad', 1); return; }
         if (form.busy) return;
         // the Worker checks the name (packages/protocol/src/names.ts) and signs who we are
         form.busy = true;
         hud.joinError = '';
-        const j = await fetchJoin(typed, savedLook() ? encodeLook(savedLook()!) : undefined);
+        const j = await fetchJoin(isAccount() ? undefined : typed, savedLook() ? encodeLook(savedLook()!) : undefined);
         form.busy = false;
         if (j.kind === 'refused') { hud.joinError = j.error; preview?.express('trott', 1.6); return; }
         ctx.props.onJoin(j.kind === 'token' ? j.name : typed, j);
@@ -181,9 +183,9 @@ export const Title = component<TitleProps>((ctx) => {
     });
 
     return () => {
-        const named = form.name.trim();
         // signing in is on (elmhood.com with accounts): a guest picks a tab; an account has its card
         const signed = isAccount(), tabs = canSignIn() && !signed, signing = tabs && form.signIn;
+        const named = signed ? account.info!.name : form.name.trim();
         return (
             <div class={`join title${reduced ? ' still' : ''}${signing ? ' signing' : ''}`} ref={mount}>
                 <Scene refs={refs} />
@@ -247,16 +249,16 @@ export const Title = component<TitleProps>((ctx) => {
                                         </div>
                                     </>}
                                     <div class="tk-perf" aria-hidden="true" />
-                                    <label class="tk-name">
-                                        <small>{signed ? 'Ditt namn i byn' : back ? 'Välkommen tillbaka!' : 'Vad heter du?'}</small>
+                                    {!signed && <label class="tk-name">
+                                        <small>{back ? 'Välkommen tillbaka!' : 'Vad heter du?'}</small>
                                         <span class="tk-field">
                                             <input placeholder="Ditt namn" maxLength={20} model={() => form.name} onKeydown={typing}
                                                 autofocus={!TOUCH} autoComplete="nickname" spellCheck={false} ref={(el: HTMLInputElement) => { input = el; }} />
-                                            {!signed && <button type="button" class="tk-dice" onClick={dice} title="Slumpa ett namn" aria-label="Slumpa ett namn">
+                                            <button type="button" class="tk-dice" onClick={dice} title="Slumpa ett namn" aria-label="Slumpa ett namn">
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="8.5" cy="8.5" r="1.6" /><circle cx="15.5" cy="15.5" r="1.6" /><circle cx="15.5" cy="8.5" r="1.6" /><circle cx="8.5" cy="15.5" r="1.6" /><circle cx="12" cy="12" r="1.6" /></svg>
-                                            </button>}
+                                            </button>
                                         </span>
-                                    </label>
+                                    </label>}
                                     {form.note && <p class="tk-note">{form.note}</p>}
                                     {hud.joinError && <p class="error" role="alert">{hud.joinError}</p>}
                                     <button type="submit" class="tk-go" disabled={form.busy}>

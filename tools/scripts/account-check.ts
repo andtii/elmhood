@@ -152,14 +152,46 @@ try {
     // out, and back as nobody
     await c.page.locator('.join.over').waitFor({ timeout: 20000 });
     await c.page.reload({ waitUntil: 'domcontentloaded' });
-    await c.page.waitForFunction((n) => document.querySelector<HTMLInputElement>('.join input')?.value === n, NAME, { timeout: 20000 });
-    check(true, `a reload knows the account: "${NAME}" is in the join form`);
+    await inGame(c);
+    check((await who(c)).pid === acc.pid && !(await c.page.locator('.title').count()), 'a reload goes straight into town, past the title screen');
 
+    // not let in: the title screen says why, and has no field for another name
+    for (const [status, says] of [[403, 'Du är avstängd'], [503, 'Det gick inte att nå spelet']] as const) {
+        await c.page.route('**/api/join', (r) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error: 'Du är avstängd' }) }));
+        await c.page.reload({ waitUntil: 'domcontentloaded' });
+        await c.page.locator('.title .error', { hasText: says }).waitFor({ timeout: 30000 });
+        check(!(await c.page.locator('.join input').count()), `not let in (${status}): the title screen says "${says}"`);
+        if (status === 403) await picture(c.page, '6b-refused');
+        await c.page.unroute('**/api/join');
+    }
+    await c.page.locator('.join button[type=submit]').click();
+    await inGame(c);
+
+    // another name, in the account panel only
+    const NEW = `${NAME} Ny`;
+    await openAccount(c);
+    await c.page.locator('.account-method button', { hasText: 'Ändra' }).click();
+    await c.page.locator('.account-name input').fill(NEW);
+    await picture(c.page, '7-name');
+    await c.page.locator('.account-name .sign-go').click();
+    await c.page.locator('.account-note', { hasText: NEW }).waitFor();
+    check((await who(c)).name === NEW && (await c.page.locator('.you-name').innerText()) === NEW, `another name in the account panel: "${NEW}"`);
+    const kept = await c.page.evaluate(async () => (await (await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"Nagon helt annan"}' })).json()) as { name: string });
+    check(kept.name === NEW, 'and walking in with another doesn\'t change it');
+
+    // out of it, it is the title screen again
+    await c.page.locator('.account-panel .menu-row', { hasText: 'Logga ut' }).click();
+    await c.page.locator('.title .sign-link').waitFor({ timeout: 60000 });
+    check((await c.page.locator('.join input').inputValue()) === '', 'signed out: the title screen, for anybody');
+    await picture(c.page, '8-out');
+
+    // (the third took over from it)
+    await b.page.locator('.join.over button').click();
     await b.page.locator('.account-delete .sign-go').click();
     await b.page.locator('.join .sign-link').waitFor({ timeout: 60000 });
     const gone = await b.page.evaluate(async () => (await (await fetch('/api/account')).json()) as { kind: string });
     check(gone.kind === 'none', 'the account is deleted: nobody is signed in');
-    const c2 = await c.page.evaluate(async () => (await (await fetch('/api/account')).json()) as { kind: string });
+    const c2 = await a.page.evaluate(async () => (await (await fetch('/api/account')).json()) as { kind: string });
     check(c2.kind === 'none', 'on the other devices too');
     for (const [n, d] of [['first', a], ['phone', b], ['third', c]] as const) check(d.errors.length === 0, `no errors on the ${n} device${d.errors.length ? `: ${d.errors.join('; ')}` : ''}`);
 } catch (e) {

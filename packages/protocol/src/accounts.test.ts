@@ -149,6 +149,22 @@ test('PUT /api/profile changes the look and name of the cookie\'s player and sig
     assert.equal(again.name, 'Bosse');
 });
 
+test('an account is renamed in its profile, never by walking in', async () => {
+    const store = memoryPlayerStore();
+    const cookie = cookieOf(await handleJoin(join({ name: 'Bo' }), store, { key: KEY }, 'ip', NOW));
+    store.rows.players[0]!.kind = 'account';
+    // not even a bad name is a reason to keep it out
+    for (const name of ['Bosse', 'x', 7]) {
+        const r = await handleJoin(join({ name }, { cookie }), store, { key: KEY }, 'ip', NOW);
+        assert.equal(r.status, 200);
+        assert.equal(((await r.json()) as JoinReply).name, 'Bo');
+    }
+    assert.equal(store.rows.players[0]!.name, 'Bo');
+    const r = await handleProfile(profile({ name: 'Bosse' }, { cookie }), store, { key: KEY }, NOW);
+    assert.equal(((await r.json()) as JoinReply).name, 'Bosse');
+    assert.equal(((await (await handleJoin(join({}, { cookie }), store, { key: KEY }, 'ip', NOW)).json()) as JoinReply).name, 'Bosse');
+});
+
 test('PUT /api/profile refusals: no cookie, bad look or name, other origins, too often', async () => {
     const store = memoryPlayerStore();
     const r1 = await handleJoin(join({ name: 'Bo' }), store, { key: KEY }, 'ip', NOW);

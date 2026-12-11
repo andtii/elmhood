@@ -4,7 +4,8 @@ import { component } from 'sigx';
 import { ACCOUNT_PATH, PRIVACY_PATH, type SignInMethod } from '@elmhood/protocol';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, isOpen } from '../hud/panels.ts';
-import { account, addPasskey, deleteAccount, isAccount, logout, passkeysHere, googleSignIn, removeMethod } from './store.ts';
+import { account, addPasskey, deleteAccount, isAccount, loadAccount, logout, passkeysHere, googleSignIn, removeMethod } from './store.ts';
+import { saveProfileName } from '../net/profile.ts';
 import { SignIn } from './SignIn.tsx';
 import { passkeyHelp } from './passkey.ts';
 import './account.css';
@@ -12,7 +13,9 @@ import './account.css';
 const KIND: Record<SignInMethod['type'], string> = { email: 'E-post', google: 'Google', passkey: 'Passkey' };
 
 export const AccountPanel = component((ctx) => {
-    const ui = ctx.signal({ busy: false, error: '', deleting: false });
+    const ui = ctx.signal({ busy: false, error: '', deleting: false,
+        /** changing the name: what it says in the field */
+        naming: false, name: '' });
     const run = async (fn: () => Promise<string>) => {
         if (ui.busy) return;
         ui.busy = true;
@@ -25,10 +28,19 @@ export const AccountPanel = component((ctx) => {
         // asked to confirm who it is: the form says so itself
         ui.error = account.confirm ? '' : error;
     };
+    const rename = (e: Event) => {
+        e.preventDefault();
+        void run(async () => {
+            const error = await saveProfileName(ui.name.trim());
+            if (!error) { ui.naming = false; await loadAccount(); account.note = `Nu heter du ${account.info?.name}.`; }
+            return error;
+        });
+    };
     return () => {
         const a = account.info;
         if (!isOpen('account') || !a) {
             if (ui.deleting) ui.deleting = false;
+            if (ui.naming) ui.naming = false;
             return null;
         }
         const has = (t: SignInMethod['type']) => a.methods.some((m) => m.type === t);
@@ -66,6 +78,15 @@ export const AccountPanel = component((ctx) => {
                         </button>
                     )}
                     <div class="menu-rows">
+                        {ui.naming ? <form class="account-name" onSubmit={rename}>
+                            <input name="name" aria-label="Ditt namn i byn" autoComplete="nickname" spellCheck={false} maxLength={20} required value={ui.name}
+                                onInput={(e: Event) => { ui.name = (e.target as HTMLInputElement).value; }} onKeydown={(e: Event) => e.stopPropagation()} />
+                            <button class="sign-go" type="submit" disabled={ui.busy}>Byt namn</button>
+                            <button class="sign-link" type="button" onClick={() => { ui.naming = false; ui.error = ''; }}>Avbryt</button>
+                        </form> : <div class="menu-row account-method">
+                            <span><b>Namn</b><small>{a.name}</small></span>
+                            <button onClick={() => { ui.name = a.name; ui.naming = true; }}>Ändra</button>
+                        </div>}
                         {a.methods.map((m) => (
                             <div class="menu-row account-method">
                                 <span><b>{KIND[m.type]}</b>{m.type !== 'google' && <small>{m.label}</small>}</span>
