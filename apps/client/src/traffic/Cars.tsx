@@ -16,7 +16,8 @@ import { light } from '../sky/materials.ts';
 import { traffic, startTraffic } from './store.ts';
 import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf } from './models.ts';
 import { NEAR } from '../vehicles/fleet.ts';
-import { BRAKING, DRIVING, NIGHT, TO_LEFT, TO_RIGHT } from '../vehicles/material.ts';
+import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
+import { BRAKING, DRIVING, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
 import { pruneHeights } from './heights.ts';
@@ -68,7 +69,8 @@ export const Cars = component((ctx) => {
     root.add(fleet.root);
     const beams = new Beams(beamGeometry(2.2), 64);
     const glare = new Glare();
-    root.add(beams.mesh, glare.points);
+    const exhaust = new Exhaust();
+    root.add(beams.mesh, glare.points, exhaust.points);
     /** how each car near us rides */
     const rides = new Map<number, Ride>(), still = newRide();
     const springs = models.map((m) => ({ ...CAR, base: m.len * AXLES * 2, r: m.wheelR }));
@@ -78,7 +80,7 @@ export const Cars = component((ctx) => {
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), one = new Vector3(1, 1, 1);
     let frames = 0;
 
-    useTimedFrame('trafik', () => {
+    useTimedFrame('trafik', (_s, dt) => {
         const view = traffic.view;
         if (!view) return;
         const rt = renderTime();
@@ -86,6 +88,11 @@ export const Cars = component((ctx) => {
         // indicators blink on the server clock, so every client blinks a car's in step
         const blink = Math.floor(t / BLINK_MS) % 2 === 0;
         const dark = lightsOn(light.night, light.grey, Math.max(environment.rain, environment.snowfall, environment.fog));
+        const cold = environment.airTemperature < COLD;
+        const wet = Math.max(environment.rain, environment.snowfall * 0.6);
+        // faster the harder it rains
+        uWipe.value.y = wet > 0.05 ? 1 : 0;
+        uWipe.value.x = (uWipe.value.x + dt * (3 + 3 * wet)) % (2000 * Math.PI);
         const cam = three.camera.position;
         const px = me.position.x, pz = me.position.z;
         for (const id of view.cars.keys()) {
@@ -105,6 +112,10 @@ export const Cars = component((ctx) => {
             const lit = view.signals(id, pose.v);
             const lamps = DRIVING + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
             fleet.push(type, d2 < NEAR * NEAR, m, paintOf(pose.kind, id), r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seedOf(pose.kind, id));
+            if (cold && d2 < SEEN * SEEN) {
+                v.set(models[type].width * -0.3, 0.3, models[type].len / 2).applyMatrix4(m);
+                exhaust.add(v.x, v.y, v.z, pose.yaw, pose.v, t, id);
+            }
             if (dark) {
                 if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
                 // the glare of lamps that point our way (-z is forward)
@@ -118,6 +129,7 @@ export const Cars = component((ctx) => {
         fleet.flush();
         beams.flush();
         glare.flush(light.night);
+        exhaust.flush();
         if (++frames % 600 === 0) {
             pruneHeights();
             for (const id of rides.keys()) if (!view.cars.has(id)) rides.delete(id);
@@ -148,6 +160,7 @@ export const Cars = component((ctx) => {
         root.remove(fleet.root);
         beams.dispose();
         glare.dispose();
+        exhaust.dispose();
     });
     return () => <primitive object={root} />;
 });
