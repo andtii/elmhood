@@ -15,6 +15,7 @@ import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
 import { buildFootbridge } from './footbridge.ts';
 import { buildProps } from './props.ts';
+import { kurragommaSign, mergeTrimesh } from './kurragomma.ts';
 
 const LAMPS = 'footbridge +0_+0';
 
@@ -39,10 +40,19 @@ export default component<TileLayerProps>((ctx) => {
     // the signs: one sheet, one draw call
     const sheet = new SignSheet();
     for (const s of fb.signs) sheet.add(s.left, s.right, s.h, { text: s.text, fg: s.fg, bg: s.bg });
+    // kurragömma's sign on Stortorget (kurragomma.ts; its board in games.json)
+    const hide = kurragommaSign(ctx.props.heightAt);
+    for (const s of hide.texts) sheet.add(s.left, s.right, s.h, { text: s.text, fg: s.fg, bg: s.bg, weight: '700' });
+    const hideCol = hide.solid.trimesh();
+    const hideGeo = hide.m.geometry();
+    const hideMesh = new Mesh(hideGeo, matte);
+    hideMesh.castShadow = hideMesh.receiveShadow = true;
+    root.add(hideMesh);
     const signMesh = sheet.build();
     if (signMesh) root.add(signMesh);
     addLamps(LAMPS, fb.lamps);
-    const col = fb.collider;
+    // one collider for the tile: the footbridge and the sign
+    const col = mergeTrimesh(fb.collider, hideCol);
     // street furniture (props.ts): flagpoles and the like, one vertex-coloured mesh
     const propGeo = buildProps(ctx.props.heightAt);
     const propMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: DoubleSide });
@@ -55,6 +65,7 @@ export default component<TileLayerProps>((ctx) => {
         for (const [g] of parts) g.dispose();
         for (const m of [metal, matte, glass, lights, propMat]) m.dispose();
         propGeo.dispose();
+        hideGeo.dispose();
         sheet.dispose();
     });
     return () => (

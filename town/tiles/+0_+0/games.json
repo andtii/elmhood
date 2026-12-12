@@ -1,0 +1,5 @@
+{
+  "boards": [
+    { "id": "kurragomma-torget", "kind": "kurragomma", "name": "Kurragömma på Stortorget", "x": 112.5, "z": -62.0 }
+  ]
+}
