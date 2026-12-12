@@ -20,7 +20,7 @@ import { Color } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import {
     CAR, DECK, GAP, GLASS_O, ISLAND_EDGE, ISLAND_END, ISLAND_END_Y, ISLAND_NORTH, ISLAND_Y, LIFT_SITES,
-    P, PLATFORM1_Y, ROOM, S, SHAFT_WALL, T0, T1, TRACK2, TRACK3, TRUSS_O, U, carAt, type P3, type XZ,
+    P, PLATFORM1_Y, ROOM, S, SHAFT_WALL, T0, T1, TRACK2, TRACK3, TRUSS_O, U, carAt, tOf, type P3, type XZ,
 } from './bridge-site.ts';
 import { add2, beam, concrete, dist2, left2, lerp2, patch, planStair, post, strut, tube, unit2, type Stair, type StairPlan } from './bridge-parts.ts';
 
@@ -354,32 +354,34 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         }
         // glass all round (doorways left open on the front), and the shaft's walls you bump into
         const wallPane = (a: XZ, b: XZ, y0: number, y1: number) => { if (y1 - y0 > 0.02) pane(a, b, y0, y0, y1 - y0); };
-        wallPane(Q(-hwO, -hdO), Q(-hwO, hdO), g0 + 0.3, top - 0.1);
-        wallPane(Q(hwO, -hdO), Q(hwO, hdO), g0 + 0.3, top - 0.1);
-        wallPane(Q(-hwO, -hdO), Q(hwO, -hdO), g0 + 0.3, top - 0.1);
-        const F = (u: number) => Q(u, hdO);             // the front (door) face
-        wallPane(F(-hwO), F(-dw), g0 + 0.3, top - 0.1);
-        wallPane(F(dw), F(hwO), g0 + 0.3, top - 0.1);
+        // each wall's glass in the middle of its thickness: its inner face (the landing doors' plane
+        // on the front) at depth/2 + 0.15 from the car's middle, as the lift layer wants
+        const wW = hwI + SHAFT_WALL / 2, wD = hdI + SHAFT_WALL / 2;
+        wallPane(Q(-wW, -wD), Q(-wW, wD), g0 + 0.3, top - 0.1);
+        wallPane(Q(wW, -wD), Q(wW, wD), g0 + 0.3, top - 0.1);
+        wallPane(Q(-wW, -wD), Q(wW, -wD), g0 + 0.3, top - 0.1);
+        const F = (u: number) => Q(u, wD);              // the front (door) wall
+        wallPane(F(-wW), F(-dw), g0 + 0.3, top - 0.1);
+        wallPane(F(dw), F(wW), g0 + 0.3, top - 0.1);
         wallPane(F(-dw), F(dw), g0 + 0.3, stops[0]);
         wallPane(F(-dw), F(dw), stops[0] + dh, stops[1]);
         wallPane(F(-dw), F(dw), stops[1] + dh, top - 0.1);
-        // a stainless portal round each landing door, and its call button
+        // the call button beside each landing door (its frame, doors and sill are the lift layer's)
+        const Fo = (u: number) => Q(u, hdO);           // the front wall's outer face
         for (const y of stops) {
-            const fo = (u: number, yy: number, out = 0.03): P3 => at(add2(F(u), S, out), yy);
-            beam(frame, add2(F(-dw - 0.06), S, 0.03), add2(F(-dw), S, 0.03), y, y, 0.06, dh + 0.06, C.stainless);
-            beam(frame, add2(F(dw), S, 0.03), add2(F(dw + 0.06), S, 0.03), y, y, 0.06, dh + 0.06, C.stainless);
-            beam(frame, add2(F(-dw - 0.06), S, 0.03), add2(F(dw + 0.06), S, 0.03), y + dh, y + dh, 0.06, 0.08, C.stainless);
-            beam(frame, add2(F(dw + 0.16), S, 0.02), add2(F(dw + 0.28), S, 0.02), y + 0.95, y + 0.95, 0.03, 0.3, C.stainless);
-            patch(glow, fo(dw + 0.22, y + 1.12, 0.04), [S[0], 0, S[1]], 0.025, C.glow);
+            beam(frame, add2(Fo(dw + 0.22), S, 0.015), add2(Fo(dw + 0.34), S, 0.015), y + 0.95, y + 0.95, 0.03, 0.3, C.stainless);
+            patch(glow, at(add2(Fo(dw + 0.28), S, 0.035), y + 1.12), [S[0], 0, S[1]], 0.025, C.glow);
         }
         // the head: a metal-clad machine room with a roof over the shaft
         const HH = top + 0.05;
         beam(frame, Q(-hwO - 0.15, 0), Q(hwO + 0.15, 0), HH, HH, 2 * hdO + 0.3, 0.12, C.roof);
         beam(matte, Q(-hwO, 0), Q(hwO, 0), DECK + ROOM + 0.4, DECK + ROOM + 0.4, 2 * hdO, HH - DECK - ROOM - 0.4, C.soffit);
         // a concrete base
-        beam(matte, Q(-hwO - 0.2, 0), Q(hwO + 0.2, 0), g0, g0, 2 * hdO + 0.4, 0.3, C.concrete);
+        // a concrete base, its top below the car's floor slab at the bottom stop
+        const baseY = l.bottom - 0.32, base0 = Math.min(g0, baseY - 0.3);
+        beam(matte, Q(-hwO - 0.2, 0), Q(hwO + 0.2, 0), base0, base0, 2 * hdO + 0.4, baseY - base0, C.concrete);
         // the passage from the deck to the top door: floor, glass both sides, roof
-        const o0 = -GLASS_O + 0.05, o1 = l.door + 0.02;
+        const o0 = -GLASS_O + 0.05, o1 = l.door;   // the floor reaches the landing doors' plane
         const pt0 = Math.max(T0, l.t - 0.85), pt1 = Math.min(T1, l.t + 0.85);
         beam(matte, P((pt0 + pt1) / 2, o0), P((pt0 + pt1) / 2, o1), DECK - 0.6, DECK - 0.6, pt1 - pt0, 0.6, C.slab);
         beam(solid, P((pt0 + pt1) / 2, o0 + 0.1), P((pt0 + pt1) / 2, o1), DECK - 0.5, DECK - 0.5, pt1 - pt0, 0.5, C.slab);
@@ -391,7 +393,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         hang(P(l.t, -1.0), DECK + 2.42, U, 0.8, 'Hiss');
         // at the bottom: a paved landing in front of the door (the island has its platform)
         if (l.id !== 'mitt') {
-            const b0 = P(l.t, l.door + SHAFT_WALL + 0.02), b1 = P(l.t, l.door + 2.2);
+            const b0 = P(l.t, l.door), b1 = P(l.t, l.door + 2.2);
             beam(matte, b0, b1, l.bottom - 0.5, l.bottom - 0.5, 2.4, 0.5 + 0.004, C.paving);
             beam(solid, b0, b1, l.bottom - 0.5, l.bottom - 0.5, 2.4, 0.5, C.paving);
             tactile(P(l.t - 0.6, l.door + 0.55), P(l.t + 0.6, l.door + 0.55), l.bottom, 0.45);
@@ -401,10 +403,18 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
 
     // ======================================================================== the island platform runs on under the bridge
     {
-        const zN = ISLAND_NORTH;
+        // its north end is the island lift's landing doors' plane: the shaft stands beyond it
+        const onDoorLine = (edge: (z: number) => number): XZ => {
+            let p = P(mid.t, mid.door);
+            for (let i = 0; i < 4; i++) p = P(tOf([edge(p[1]), p[1]]), mid.door);
+            return p;
+        };
         const sw = ISLAND_END[0], se = ISLAND_END[1];
-        const nw: XZ = [TRACK3(zN) + ISLAND_EDGE[0], zN], ne: XZ = [TRACK2(zN) - ISLAND_EDGE[1], zN];
-        const ySW = ISLAND_END_Y[0], ySE = ISLAND_END_Y[1], yNW = ISLAND_Y[0], yNE = ISLAND_Y[1];
+        const nw = onDoorLine((z) => TRACK3(z) + ISLAND_EDGE[0]), ne = onDoorLine((z) => TRACK2(z) - ISLAND_EDGE[1]);
+        // heights: the OSM end's, sloping on as the platform's tops do towards ISLAND_NORTH
+        const k = (p: XZ) => (p[1] - sw[1]) / (ISLAND_NORTH - sw[1]);
+        const ySW = ISLAND_END_Y[0], ySE = ISLAND_END_Y[1];
+        const yNW = ySW + (ISLAND_Y[0] - ySW) * k(nw), yNE = ySE + (ISLAND_Y[1] - ySE) * k(ne);
         const v = (p: XZ, y: number): V3 => [p[0], y, p[1]];
         // the paving, and a white line and the light edge stones 0.3 m in from each long edge
         const inset = (a: XZ, b: XZ, k: number): [XZ, XZ] => { const n = left2(unit2(a, b)); return [add2(a, n, k), add2(b, n, k)]; };
@@ -421,7 +431,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         }
         matte.quad(v(ne, h(...ne) - 0.1), v(nw, h(...nw) - 0.1), v(nw, yNW), v(ne, yNE), C.granite, [0, 0, -1]);
         solid.quad(v(ne, h(...ne) - 0.1), v(nw, h(...nw) - 0.1), v(nw, yNW), v(ne, yNE), C.granite, [0, 0, -1]);
-        lamps.push({ x: (nw[0] + ne[0]) / 2, y: 146, z: zN + 4, r: 9, k: 0.6 });
+        lamps.push({ x: (nw[0] + ne[0]) / 2, y: 146, z: (nw[1] + ne[1]) / 2 + 4, r: 9, k: 0.6 });
     }
 
     // a ticket machine on the deck, by the station-side steps
