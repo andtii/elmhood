@@ -3,15 +3,15 @@
 // throw's speed less the wind), so a headwind makes it turn more and a tailwind fade sooner, as real
 // discs do. Its flight numbers (speed, glide, turn, fade: packages/protocol/src/discgolf.ts) set
 // them: thrown slower than its own best speed, a disc turns less and fades sooner. A forehand rolls
-// the other way; a putt flies straight. Then what it hits: the basket's chains catch it (or spit
-// it out when it comes too hard off-centre, or clangs off the pole), a disc dropping onto the band
-// slowly falls in; a trunk or a wall knocks it down; branches in a crown may stop it (a spruce more
+// the other way; a putt flies straight. Then what it hits: at the basket it is a plate among real
+// chains (chains.ts), which take its speed or don't; a trunk or a wall knocks it down; branches in a crown may stop it (a spruce more
 // often than a birch, a bare one least); on the ground it skips when it comes in flat and fast,
 // rolls away on its edge when it comes in steep, and otherwise skids, downhill on a slope; in
 // water it is gone. Pure and deterministic, so every client that flies the same throw sees the same
 // flight; the world is asked through `cast` (Rapier in the game, flat ground in the tests) and
 // `around` (the trees' crowns and the water: around.ts).
-import { armOf, CHAINS_HIGH, CHAINS_LOW, CHAINS_R, GOLF_LOST_MS, GOLF_TILT, TRAY_Y, type DiscSpec, type GolfWind, type ThrowStyle } from '@elmhood/protocol';
+import { armOf, GOLF_LOST_MS, GOLF_TILT, type DiscSpec, type GolfWind, type ThrowStyle } from '@elmhood/protocol';
+import { Chains, holed, settled, type Plate } from './chains.ts';
 
 const G = 9.81;
 /** The air on a golf disc: ½ ρ A / m (1.23 kg/m³, 0.0346 m², 0.175 kg), per (m/s)². */
@@ -29,8 +29,6 @@ export const bestSpeed = (s: DiscSpec) => 13 + s.speed;
 const TURN_K = 0.14, FADE_K = 0.4;
 /** The softest release (m/s): a putt from two metres still reaches the chains. */
 const SOFTEST = 4;
-/** How far past a step (m) the chains are looked for: the basket's collider stands this far out of them. */
-const REACH = 0.4;
 /** Most a disc banks either way in flight (radians). */
 const MAX_BANK = 1.3;
 /** Skidding on the ground slows it this much (m/s²), plus a share of its speed each second. */
@@ -52,25 +50,25 @@ const ROLL_DRAG = 0.55, ROLL_K = 0.16;
 /** Through a crown: every CROWN_STEP metres in it, a branch with the crown's chance; a hit keeps
  *  CROWN_KEEP of its speed, turns it by up to CROWN_TURN either way and it falls. */
 export const CROWN_STEP = 0.5, CROWN_KEEP = 0.35, CROWN_TURN = (40 * Math.PI) / 180;
-/** The chains spit out a disc faster than SPIT_SPEED more than SPIT_OFF off the pole; it clangs off
- *  the pole (within POLE_OFF) faster than POLE_SPEED; slower than BAND_SPEED it drops in off the band. */
-export const SPIT_SPEED = 11, SPIT_OFF = 0.18, POLE_OFF = 0.08, POLE_SPEED = 9, BAND_SPEED = 6;
-/** The band on top of the chains: its height over the basket's ground and its radius (m). */
-const BAND_Y = CHAINS_HIGH + 0.12, BAND_R = 0.45;
+/** The basket's own room: within NEAR (m) of the pole, from LOW to HIGH over its foot, a disc is
+ *  among its steel and chains (chains.ts), not in the world's; past FAR it is out again. */
+const NEAR = 0.5, FAR = 0.56, LOW = 0.25, HIGH = 1.8;
+/** A disc's middle is drawn this much (m) over its "y", which is where it lies on the ground. */
+const THICK = 0.012;
 
 /** What the flight asks of the world: the first thing on the segment from (x, y, z) along unit (dx, dy, dz) within `len`. */
 export type Cast = (x: number, y: number, z: number, dx: number, dy: number, dz: number, len: number) => { t: number; nx: number; ny: number; nz: number } | null;
 
-/** The basket of the hole: the foot of its pole. */
-export type Basket = { x: number; y: number; z: number };
+/** The basket of the hole: the foot of its pole, and its chains (its own, at rest, when left out). */
+export type Basket = { x: number; y: number; z: number; chains?: Chains };
 
 /** What else the flight asks of the world: `crown(x, y, z)` the chance (0..1) that CROWN_STEP metres
  *  of flight there meet a branch (0 outside every crown), `water(x, z)` whether that is open water. */
 export type Around = { crown: (x: number, y: number, z: number) => number; water: (x: number, z: number) => boolean };
 
-/** air: flying; drop: knocked down (no lift); skid: on the ground; roll: on its edge; rest: still;
- *  basket: caught; water: in the water (where it went in); lost: given up. */
-export type Phase = 'air' | 'drop' | 'skid' | 'roll' | 'rest' | 'basket' | 'water' | 'lost';
+/** air: flying; drop: knocked down (no lift); chains: at the basket; skid: on the ground; roll: on
+ *  its edge; rest: still; basket: in it; water: in the water (where it went in); lost: given up. */
+export type Phase = 'air' | 'drop' | 'chains' | 'skid' | 'roll' | 'rest' | 'basket' | 'water' | 'lost';
 
 export type Disc = {
     spec: DiscSpec;
@@ -93,6 +91,8 @@ export type Disc = {
     run: number;
     /** the slope under it: gravity's pull along the ground (m/s², x and z) */
     sx: number; sz: number;
+    /** the disc among the chains, from the foot of the pole; kept after, for how it lies */
+    plate: Plate | null;
 };
 
 /** The way a wind blows (m/s along x and z) from its speed and the degrees it comes from. */
@@ -117,7 +117,7 @@ export function launch(spec: DiscSpec, style: ThrowStyle, x: number, y: number, 
     const nose = Math.atan2(vy, Math.hypot(vx, vz));
     const w = windVector(wind);
     const hand = style === 'fh' ? -1 : style === 'putt' ? 0 : 1;
-    return { spec, x, y, z, vx, vy, vz, bank: Math.max(-GOLF_TILT, Math.min(GOLF_TILT, tilt)), nose, hand, wx: w.x, wz: w.z, ground, t: 0, phase: 'air', lean: 0, curl: 0, run: 0, sx: 0, sz: 0 };
+    return { spec, x, y, z, vx, vy, vz, bank: Math.max(-GOLF_TILT, Math.min(GOLF_TILT, tilt)), nose, hand, wx: w.x, wz: w.z, ground, t: 0, phase: 'air', lean: 0, curl: 0, run: 0, sx: 0, sz: 0, plate: null };
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -156,25 +156,44 @@ export function fly(d: Disc, dt: number, lift = true) {
     d.vx += ax * dt; d.vy += ay * dt; d.vz += az * dt;
 }
 
-/** How far off the pole (m) the segment from (x0, y0, z0) to (x1, y1, z1) passes through the basket's
- *  chains, or −1 when it misses them. */
-export function chainsOff(b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number {
+/** Whether the segment from (x0, y0, z0) to (x1, y1, z1) comes into the basket's room. */
+function reaches(b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
     const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
     const t = l2 > 0 ? clamp01(((b.x - x0) * dx + (b.z - z0) * dz) / l2) : 0;
     const px = x0 + dx * t - b.x, pz = z0 + dz * t - b.z, y = y0 + (y1 - y0) * t - b.y;
-    const off = Math.sqrt(px * px + pz * pz);
-    return off <= CHAINS_R && y >= CHAINS_LOW && y <= CHAINS_HIGH ? off : -1;
+    return px * px + pz * pz <= NEAR * NEAR && y > LOW && y < HIGH;
 }
 
-/** Whether the segment passes through the basket's chains. */
-export const inChains = (b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => chainsOff(b, x0, y0, z0, x1, y1, z1) >= 0;
+/** Into the basket's room: a plate tilted as it flew. */
+function enter(d: Disc, b: Basket) {
+    const h = Math.hypot(d.vx, d.vz), fx = h > 0.01 ? d.vx / h : 0, fz = h > 0.01 ? d.vz / h : -1;
+    const air = d.phase === 'air', bank = air ? d.bank : 0, nose = air ? Math.max(-0.5, Math.min(0.5, d.nose)) : 0;
+    // up, leant back by the nose and then to the left (fz, −fx) by the bank
+    const cb = Math.cos(bank), sb = Math.sin(bank), cn = Math.cos(nose), sn = Math.sin(nose);
+    d.plate = {
+        x: d.x - b.x, y: d.y - b.y + THICK, z: d.z - b.z, vx: d.vx, vy: d.vy, vz: d.vz,
+        nx: -fx * sn * cb + fz * sb, ny: cn * cb, nz: -fz * sn * cb - fx * sb,
+        wx: 0, wy: 0, wz: 0, hit: false, t: 0, still: 0,
+    };
+    d.phase = 'chains';
+}
 
-/** Whether a falling segment crosses the top of the band, inside it. */
-function ontoBand(b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
-    const top = b.y + BAND_Y;
-    if (!(y0 >= top && y1 < top)) return false;
-    const t = (y0 - top) / (y0 - y1), x = x0 + (x1 - x0) * t - b.x, z = z0 + (z1 - z0) * t - b.z;
-    return x * x + z * z <= BAND_R * BAND_R;
+/** One step among the chains: until it lies still (in the basket or on top of it), or is out. */
+function among(d: Disc, dt: number, b: Basket, was: Phase) {
+    const p = d.plate!;
+    b.chains ??= new Chains();
+    b.chains.tick(dt, p);
+    d.x = b.x + p.x; d.y = b.y + p.y - THICK; d.z = b.z + p.z;
+    d.vx = p.vx; d.vy = p.vy; d.vz = p.vz;
+    const r = Math.sqrt(p.x * p.x + p.z * p.z);
+    if (settled(p)) {
+        d.vx = d.vy = d.vz = 0;
+        d.phase = holed(p) ? 'basket' : 'rest';
+    } else if (p.y < LOW || p.y > HIGH + 0.1 || (r > FAR && p.x * p.vx + p.z * p.vz > 0)) {
+        // past it untouched it flies on; else it falls
+        d.phase = p.hit ? 'drop' : was;
+        if (p.hit) d.bank = 0;
+    }
 }
 
 /** A steady 0..1 for a place and a salt (the same on every client). */
@@ -202,35 +221,18 @@ export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, aro
         if (around && (d.phase as Phase) !== 'drop' && around.water(d.x, d.z)) toWater(d);
         return;
     }
+    if (d.phase === 'chains') {
+        if (basket) { among(d, dt, basket, d.run < 0 ? 'drop' : 'air'); return; }
+        d.phase = 'drop';
+    }
     fly(d, dt, d.phase === 'air');
     const x1 = d.x + d.vx * dt, y1 = d.y + d.vy * dt, z1 = d.z + d.vz * dt;
-    const sp = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz) || 1;
-    if (basket) {
-        // the chains: looking a little past this step, since the basket's collider (a box round the
-        // chains) would stop the disc before the step that reaches them
-        const k = REACH / sp;
-        const off = chainsOff(basket, d.x, d.y, d.z, x1 + d.vx * k, y1 + d.vy * k, z1 + d.vz * k);
-        const h = Math.hypot(d.vx, d.vz);
-        if (off >= 0 && h > SPIT_SPEED && off > SPIT_OFF) {
-            // through the chains' edge too hard: out the other side, slowed, turned off its line
-            turnLeft(d, (off > 0 && (d.x - basket.x) * d.vz - (d.z - basket.z) * d.vx > 0 ? 1 : -1) * 0.5);
-            d.vx *= 0.3; d.vz *= 0.3; d.vy = Math.min(d.vy, 0);
-            d.x = x1; d.y = y1; d.z = z1;
-            d.phase = 'drop';
-            return;
-        }
-        if (off >= 0 && h > POLE_SPEED && off <= POLE_OFF) {
-            // square on the pole, too hard: it clangs back
-            d.vx *= -0.25; d.vz *= -0.25; d.vy = Math.min(d.vy, 0);
-            d.phase = 'drop';
-            return;
-        }
-        if (off >= 0 || (d.vy < 0 && sp < BAND_SPEED && ontoBand(basket, d.x, d.y, d.z, x1, y1, z1))) {
-            d.x = basket.x; d.y = basket.y + TRAY_Y; d.z = basket.z;
-            d.vx = d.vy = d.vz = 0; d.bank = 0;
-            d.phase = 'basket';
-            return;
-        }
+    if (basket && reaches(basket, d.x, d.y, d.z, x1, y1, z1)) {
+        const was = d.phase;
+        enter(d, basket);
+        d.run = was === 'air' ? 0 : -1;                       // how it flew, for a disc that goes by untouched
+        among(d, dt, basket, was);
+        return;
     }
     const mx = x1 - d.x, my = y1 - d.y, mz = z1 - d.z, len = Math.sqrt(mx * mx + my * my + mz * mz);
     // a crown's branches, every CROWN_STEP metres inside it

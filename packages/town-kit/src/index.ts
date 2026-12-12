@@ -8,6 +8,7 @@ export * from './hand.ts';
 export * from './shop-light.ts';
 export * from './doors.ts';
 export * from './bike-places.ts';
+export * from './disc-baskets.ts';
 export * from './parts/index.ts';
 export * from './wings.ts';
 export * from './yard.ts';

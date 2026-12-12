@@ -14,7 +14,7 @@ let w = 0, hold = 0, seen = false;
 /** Turn `cam` towards my disc in the air, by how far along the follow is. */
 export function followDisc(cam: PerspectiveCamera, dt: number) {
     const d = local.disc;
-    const flying = !!d && (d.phase === 'air' || d.phase === 'drop' || d.phase === 'skid');
+    const flying = !!d && (d.phase === 'air' || d.phase === 'drop' || d.phase === 'chains' || d.phase === 'skid');
     if (d && d.phase !== 'lost' && d.phase !== 'water') { last.set(d.x, d.y + 0.1, d.z); seen = true; }
     hold = flying ? HOLD : Math.max(0, hold - dt);
     const want = seen && (flying || hold > 0) ? 1 : 0;
