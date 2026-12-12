@@ -11,6 +11,10 @@ export const SEEK: number = 180000;
 const OVER: number = 12000;            // the result stays up this long
 const LOBBY: number = 300000;          // a game nobody starts goes away
 const MAX_PLAYERS: usize = HIDE_MAX as usize;
+/** A hider who dropped out (World.leave holds their seat) can't be found; once away this long
+ *  (ms) they no longer keep the round going either: the seeker wins when everyone else is found.
+ *  A reload is back well within it. */
+export const AWAY_GRACE: number = 20000;
 
 export type Pos = { x: number; z: number };
 
@@ -25,6 +29,7 @@ type Game = {
   ends: number;      // ms (server clock) when the phase ends
   winner: GameWinner;
   ready: i64[];      // who has said they are ready, in the lobby (the host always is)
+  away: Map<i64, number>;  // hiders (and lobby players) who dropped out and are held, since when (ms)
 };
 
 function contains(list: i64[], id: i64): bool {
@@ -87,7 +92,7 @@ export class HideSeek {
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
-    this.games.set(gid, { id: gid, host: id, hostName: name.clone(), phase: "lobby", players, seeker: -1, found: [], ends: now + LOBBY, winner: "", ready: [] });
+    this.games.set(gid, { id: gid, host: id, hostName: name.clone(), phase: "lobby", players, seeker: -1, found: [], ends: now + LOBBY, winner: "", ready: [], away: new Map<i64, number>() });
     return null;
   }
 
@@ -152,11 +157,11 @@ export class HideSeek {
     if (target == id || !contains(g.players, target) || contains(g.found, target)) {
       return null;
     }
-    if (!near(pos, id, target, HIDE_FIND_RANGE)) {
+    if (g.away.has(target) || !near(pos, id, target, HIDE_FIND_RANGE)) {
       return "inte tillräckligt nära";
     }
     g.found.push(target);
-    if (g.found.length + 1 >= g.players.length) {
+    if (this.toFind(g, now) == 0) {
       g.phase = "over";
       g.winner = "seeker";
       g.ends = now + OVER;
@@ -185,15 +190,62 @@ export class HideSeek {
     }
     g.players = without(g.players, id);
     g.found = without(g.found, id);
+    g.away.delete(id);
     if (g.seeker == id || g.players.length < 2) {
       g.phase = "over";
       g.winner = g.seeker == id ? "hiders" : "seeker";
       g.ends = now + OVER;
-    } else if (g.phase == "seeking" && g.found.length + 1 >= g.players.length) {
+    } else if (g.phase == "seeking" && this.toFind(g, now) == 0) {
       g.phase = "over";
       g.winner = "seeker";
       g.ends = now + OVER;
     }
+  }
+
+  /** Hiders the seeker still has to find: not found yet, and here (or away for less than AWAY_GRACE). */
+  private toFind(g: Game, now: number): number {
+    let n = 0;
+    for (const p of g.players) {
+      const since = g.away.get(p);
+      if (p != g.seeker && !contains(g.found, p) && (since == null || now - since < AWAY_GRACE)) {
+        n = n + 1;
+      }
+    }
+    return n;
+  }
+
+  /** `id` dropped out (`on`; World holds their seat) or came back. A host who is away in the lobby
+   *  passes the host's place to somebody here, so the lobby doesn't wait for them. (The seeker of a
+   *  running round is never held: their round ends at once, see World.leave.) */
+  setAway(id: i64, on: bool, now: number, names: Map<i64, string>) {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    if (g == null) {
+      return;
+    }
+    if (!on) {
+      g.away.delete(id);
+      return;
+    }
+    g.away.set(id, now);
+    if (g.phase == "lobby" && g.host == id) {
+      for (let i = 0; i < g.players.length; i++) {
+        const p = g.players[i];
+        if (p != id && !g.away.has(p)) {
+          g.host = p;
+          const n = names.get(p);
+          g.hostName = n == null ? "" : n.clone();
+          return;
+        }
+      }
+    }
+  }
+
+  /** Whether `id` seeks in a round being played (counting or seeking). */
+  seeks(id: i64): bool {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    return g != null && g.seeker == id && (g.phase == "counting" || g.phase == "seeking");
   }
 
   /** The player who was `old` is `id` now (they came back on a new connection). */
@@ -202,6 +254,7 @@ export class HideSeek {
       if (!contains(g.players, old)) {
         continue;
       }
+      g.away.delete(old);
       g.players = g.players.map((p) => p == old ? id : p);
       g.found = g.found.map((p) => p == old ? id : p);
       g.ready = g.ready.map((p) => p == old ? id : p);
@@ -218,6 +271,13 @@ export class HideSeek {
   tick(now: number) {
     const gone: i64[] = [];
     for (const [gid, g] of this.games) {
+      if (g.phase == "seeking" && this.toFind(g, now) == 0) {
+        // the hiders left to find are all away past the grace: nobody to find
+        g.phase = "over";
+        g.winner = "seeker";
+        g.ends = now + OVER;
+        continue;
+      }
       if (now < g.ends) {
         continue;
       }

@@ -25,6 +25,7 @@ type Game = {
   ready: i64[];      // in the lobby: who said they are ready
   ends: number;      // ms (server clock): the lobby's, the countdown's or the result's end; 0 while playing
   golf: GolfRound | null;  // disc golf, once started
+  away: i64[];       // who dropped out and is held (World.leave): no host while away
 };
 
 /** A round's card and who hears it. */
@@ -209,7 +210,7 @@ export class BoardGames {
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null, away: [] });
     return gid;
   }
 
@@ -348,6 +349,7 @@ export class BoardGames {
       }
       g.players = g.players.map((p) => p == old ? id : p);
       g.ready = g.ready.map((p) => p == old ? id : p);
+      g.away = g.away.map((p) => p == old ? id : p);
       if (g.host == old) {
         g.host = id;
       }
@@ -398,17 +400,39 @@ export class BoardGames {
     const players = r.seated();
     const h = free.get(s.host);
     const host = h != null && contains(players, h) ? h : players[0];
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r, away: [] });
     return true;
   }
 
   /** `id` dropped out of their game (`on`) or came back: a round skips their turn meanwhile. */
-  setAway(id: i64, on: bool) {
+  /** A host who is away passes the host's place to somebody here (`names`: who is called what),
+   *  so a lobby never waits for a start nobody can give. */
+  setAway(id: i64, on: bool, names: Map<i64, string>) {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    const r = g == null ? null : g.golf;
+    if (g == null) {
+      return;
+    }
+    g.away = on ? without(g.away, id).concat([id]) : without(g.away, id);
+    if (on && g.host == id && g.phase == "lobby") {
+      this.passHost(g, names);
+    }
+    const r = g.golf;
     if (r != null) {
       r.setAway(id, on);
+    }
+  }
+
+  /** The host's place goes to the first player who isn't away (the host keeps it if all are). */
+  private passHost(g: Game, names: Map<i64, string>) {
+    for (let i = 0; i < g.players.length; i++) {
+      const p = g.players[i];
+      if (p != g.host && !contains(g.away, p)) {
+        g.host = p;
+        const n = names.get(p);
+        g.hostName = n == null ? "" : n.clone();
+        return;
+      }
     }
   }
 
@@ -421,6 +445,7 @@ export class BoardGames {
     }
     g.players = without(g.players, id);
     g.ready = without(g.ready, id);
+    g.away = without(g.away, id);
     const r = g.golf;
     if (r != null) {
       r.remove(id);
@@ -442,6 +467,9 @@ export class BoardGames {
       g.host = g.players[0];
       const n = names.get(g.host);
       g.hostName = n == null ? "" : n.clone();
+      if (contains(g.away, g.host)) {
+        this.passHost(g, names);
+      }
     }
   }
 
