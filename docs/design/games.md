@@ -418,3 +418,15 @@ A deploy, a new key or a crash restarts the game server, which kept every game i
 - **Handing it back**: when a new server answers `/health`, before any connection reaches it, the Durable Object sends the save with the `restore` order, the text signed with the join key ("games:" before it, `signSave`). A save is handed back once, only within 10 minutes (`SAVE_FRESH_MS`), and the server takes one only once.
 - **On the new server** (`World.restore`) each round is played on from where it was, every player's seat held for `SEAT_HOLD_MS` as after a reload (under an id no connection has); a player already back takes theirs at once. Their pages reconnect by themselves and are back in the round, with "Du är tillbaka i rundan".
 - Without accounts (dev mode, no `JOIN_KEY`) nothing is saved: orders need the key.
+
+## A calmer disc golf HUD, the owner's round 6 (2026-12-12)
+
+The owner found the HUD "way too cluttered" next to Disc Golf Valley, and approved the boards drawn for it (phone, sideways, desktop, several players) and eleven sounds.
+
+- **One thing at a time.** Aiming, pulling, the flight and walking each show only their own pieces. The town's toolbar is put away for the round; the menu button stays.
+- **The disc is the control.** It lies at the bottom of the screen: pull it back like a slingshot and let go. The ring round it fills with the power (green from 85 %, red past 100 %), a cone and a label show the angle. Pulling right throws a hyzer, which curves left.
+- **The bag is a sheet** with the six discs and the flight of the one you hold, with the basket's distance drawn across it.
+- **The basket you play at is marked:** it glows through the trees and has a sign with the distance, under it on a drive and above it on a putt.
+- **The way to the next hole:** the next tee's sign, with an arrow at the screen's edge while it is out of sight, and arrows on the grass. The same, in your colour, leads to your disc.
+- **Several players:** a row of dots with each score, the thrower's name on yellow, a big "Din tur", and a card with everyone's result after each hole. The score card opens by itself only at the end.
+- **Sounds:** the bag, the throw, the disc in the air, trunk, branches, landing, water, chains, basket, your turn, the hole done.

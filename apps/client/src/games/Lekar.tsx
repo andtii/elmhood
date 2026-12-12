@@ -13,7 +13,7 @@ import { me, teleport, travel } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { play, myGame, secondsLeft, endsAt, counting, isHide, back, backText } from './state.ts';
 import { BOARDS, boardIcon, boardNear, waitingAt } from './boards.ts';
-import { GolfBanner, GolfCardTable, GolfPrompt } from '../discgolf/GolfHud.tsx';
+import { GolfCardTable, GolfHud } from '../discgolf/GolfHud.tsx';
 import { LobbyCard } from './Lobby.tsx';
 import { boardSpec, hideSpec, inLobby, readiness } from './lobbyRules.ts';
 import { nameOf } from './names.ts';
@@ -165,7 +165,8 @@ export const Lekar = component((ctx) => {
         const by = mineNow && !isHide(mineNow) && mineNow.phase === 'lobby' ? mineNow.board : '';
         if (by !== atBoard) {
             if (by && !isOpen('lekar') && !lobbyScreen.open) { openPanel('lekar'); opened = true; }
-            else if (!by && opened && !mineNow) closePanel('lekar');
+            // (a round of disc golf needs the screen for the throw)
+            else if (!by && (mineNow ? mineNow.kind === 'discgolf' : opened)) closePanel('lekar');
             if (!by) opened = false;
             atBoard = by;
         }
@@ -210,15 +211,14 @@ export const Lekar = component((ctx) => {
                 {board && g.phase === 'lobby' && !isOpen('lekar') && (
                     <div class="lk-pill">🥏 {titleOf(g)} · {g.players.length} av {boardMax(g.kind)}{g.players.length > 1 ? ` · ${readiness(g).all ? 'alla redo' : `${readiness(g).ready} redo`}` : ''} · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.host === play.myId ? 'starta' : 'lobbyn'}</button></div>
                 )}
-                {board && (g.phase === 'playing' || g.phase === 'counting') && <div class="dg-frame" data-hud-free="" />}
+                {board && g.phase === 'counting' && <div class="dg-frame" data-hud-free="" />}
                 {board && g.phase === 'counting' && (
                     <div class="lk-big dg-countdown"><div class="lk-count">{Math.max(1, s)}</div><div>{titleOf(g)} börjar!</div></div>
                 )}
                 {g && !isHide(g) && g.phase === 'playing' && !isOpen('lekar') && !myCard() && (
                     <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
                 )}
-                {board && g.phase !== 'lobby' && g.phase !== 'counting' && !isOpen('lekar') && <GolfBanner />}
-                {g && !isHide(g) && g.phase === 'playing' && <GolfPrompt />}
+                <GolfHud />
                 {g && isHide(g) && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div></div>
                     : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}</div>)}

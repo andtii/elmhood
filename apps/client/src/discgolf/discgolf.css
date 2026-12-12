@@ -1,63 +1,174 @@
-/* Disc golf's HUD (GolfHud.tsx): the game's bar (zone B), the frame round the screen while a round
-   is played, the countdown, the bag and meter (zone E). */
-.dg-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); max-width: calc(100vw - 20px); box-sizing: border-box; background: linear-gradient(180deg, #2E3A5Cf7, #24304ef2); color: #F6EFE4; border-radius: 14px; padding: 6px 10px; font: 14px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 2px #36d6b888, 0 4px 14px #0005; }
-.dg-bar.dg-mine { box-shadow: 0 0 0 3px #F2C14E, 0 4px 14px #0005; }
-.dg-bar-top { display: flex; align-items: center; gap: 10px; white-space: nowrap; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; }
-.dg-hole { color: #36d6b8; letter-spacing: 0.04em; }
-.dg-hole b { font-size: 17px; }
-.dg-seg { opacity: 0.9; letter-spacing: 0.04em; }
-.dg-seg b { font-size: 16px; }
-.dg-turn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 6px; border-radius: 999px; background: #F6EFE41a; }
-.dg-mine .dg-turn { background: #F2C14E; color: #2E3A5C; animation: dg-turn 1.2s ease-in-out infinite; }
-@keyframes dg-turn { 50% { filter: brightness(1.15); } }
-.dg-turn i, .dg-who i { width: 10px; height: 10px; border-radius: 50%; background: var(--dg-c); box-shadow: 0 0 0 2px #0003; display: inline-block; }
-.dg-cardbtn { border: 0; background: #F6EFE41a; border-radius: 8px; padding: 2px 6px; cursor: pointer; font-size: 14px; }
-.dg-bar-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 4px; font-size: 12px; }
-.dg-who { display: inline-flex; align-items: center; gap: 4px; opacity: 0.85; }
-.dg-who.now { opacity: 1; font-weight: 700; }
-.dg-who.away { opacity: 0.5; font-style: italic; }
-.dg-away { opacity: 0.7; font-style: italic; }
-.dg-who.done { opacity: 0.6; }
-.dg-frame { position: absolute; inset: 0; pointer-events: none; border-radius: 0; box-shadow: inset 0 0 0 3px #36d6b855, inset 0 0 40px 6px #36d6b822; }
+/* Disc golf's HUD (GolfHud.tsx). Panels #2E3A5C, text #F6EFE4, yellow #F2C14E with dark #1d2742 on it,
+   the way to the next hole #8FD3F4. `--dg-c` is a player's (or a sign's) colour. */
+
+/* ---- what a round hides: the classes are on the body (GolfHud's effect) ---- */
+.dg-round .hud { --chip: 48px; --banner-top: calc(var(--edge-t) + 134px); }
+.dg-round .hud-tl, .dg-round .hud-tr > :not(.dock-menu), .dg-round .hud-hints, .dg-round .chat-prompt, .dg-round .voice.chip:not(.talking) { display: none; }
+.dg-busy .touch > :not(.stick), .dg-busy .voice, .dg-aim .touch > .stick, .dg-pull .hud-tr, .dg-fly .hud-tr { display: none; }
+.dg-round .hud .hud-tr { opacity: 1; }
+.dg-round .hud .dock-menu { width: 48px; padding: 0; justify-content: center; border-radius: 24px; background: #2E3A5Ce6; pointer-events: auto; }
+.dg-round .hud .dock-menu.on { background: #F6EFE4; }
+.dg-round .hud .dock-menu .lbl { display: none; }
+.dg-round .hud:has(.dg-toast) .radio-now { display: none; }
+/* an open panel lies over the wind and, on a phone, over the players and the throw */
+.hud:has(> .panel) .dg-wind, .hud:has(> .panel) .dg-toast { display: none; }
+@media (max-width: 700px), (max-height: 500px) {
+  .hud:has(> .panel) :is(.dg-players, .dg-disczone, .dg-tile, .dg-result, .dg-sign) { display: none; }
+}
+
+/* ---- the top row: the hole, whose turn it is ---- */
+.dg-top { position: absolute; left: var(--edge-l); right: calc(var(--edge-r) + 56px); top: var(--edge-t); height: 48px; display: flex; gap: 8px; pointer-events: none; text-shadow: none; }
+.dg-hole { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px 0 5px; border: 0; border-radius: 24px; background: #2E3A5Ce6; color: #F6EFE4; text-align: left; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.dg-hole i { width: 38px; height: 38px; border-radius: 19px; background: #F2C14E; color: #1d2742; font: 700 21px/38px Fredoka, Nunito, sans-serif; text-align: center; }
+.dg-hole span { display: flex; flex-direction: column; white-space: nowrap; }
+.dg-hole b { font: 600 15px/17px Fredoka, Nunito, sans-serif; }
+.dg-hole small { font: 700 12px/14px Nunito, sans-serif; color: #D8DCE8; }
+.dg-status { flex: 0 1 auto; min-width: 0; margin: 0 auto; box-sizing: border-box; height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 18px; border-radius: 24px; background: #2E3A5Ce6; color: #F6EFE4; font: 600 17px/24px Fredoka, Nunito, sans-serif; white-space: nowrap; }
+.dg-st { overflow: hidden; text-overflow: ellipsis; }
+.dg-status b { font-weight: 600; color: #8FD3F4; }
+.dg-status.way b { color: var(--dg-c); }
+.dg-status.way .dg-way { color: var(--dg-c); }
+.dg-status.own { background: #F2C14E; color: #1d2742; font: 700 21px/24px Fredoka, Nunito, sans-serif; animation: dg-in 0.35s ease-out; }
+.dg-status.own b { color: inherit; font-weight: 700; }
+.dg-way { flex: none; transform: rotate(var(--dg-way, 0deg)); }
+.dg-dot { flex: none; display: inline-block; width: 14px; height: 14px; border-radius: 7px; background: var(--dg-c); box-shadow: 0 0 0 2px #F6EFE4; }
+@keyframes dg-in { from { transform: scale(0.8); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } }
+/* a desktop has room: the line stands in the middle of the screen */
+@media (min-width: 900px) { .dg-status { position: absolute; left: calc(50vw - var(--edge-l)); transform: translateX(-50%); } .dg-status.own { animation: none; } }
+
+/* ---- the players, the wind ---- */
+.dg-players { position: absolute; left: var(--edge-l); top: calc(var(--edge-t) + 56px); display: flex; gap: 5px; pointer-events: none; text-shadow: none; }
+.dg-who { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; border-radius: 15px; background: #2E3A5Ce6; color: #F6EFE4; white-space: nowrap; }
+.dg-who b { font: 700 15px/18px Fredoka, Nunito, sans-serif; }
+.dg-who em { display: none; font: 700 14px/18px Nunito, sans-serif; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; }
+.dg-who.now { background: #F2C14E; color: #1d2742; }
+.dg-who.now em { display: inline; }
+.dg-who.now .dg-dot { box-shadow: 0 0 0 2px #1d2742; }
+.dg-who.away { background: #2E3A5C99; color: #D8DCE8; }
+.dg-who.away .dg-dot { box-sizing: border-box; background: none; border: 2px dashed var(--dg-c); box-shadow: none; }
+.dg-who small { font: 700 13px/18px Nunito, sans-serif; }
+@media (min-width: 900px) { .dg-players { flex-direction: column; align-items: flex-start; gap: 6px; } .dg-who em { display: inline; } }
+.dg-wind { position: absolute; right: calc(var(--edge-r) - 4px); top: calc(var(--edge-t) + 62px); width: 56px; height: 56px; pointer-events: none; text-shadow: none; color: #F6EFE4; text-align: center; }
+.dg-wind svg { position: absolute; inset: 0; overflow: visible; }
+.dg-windway { transform: rotate(var(--dg-wind, 0deg)); transform-origin: 28px 28px; }
+.dg-wind b { position: absolute; left: 0; right: 0; top: 14px; font: 700 17px/17px Fredoka, Nunito, sans-serif; }
+.dg-wind small { position: absolute; left: 0; right: 0; top: 31px; font: 800 10px/11px Nunito, sans-serif; }
+
+/* ---- a line for a moment ---- */
+.dg-toast { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); box-sizing: border-box; min-width: 200px; max-width: calc(100vw - 100px); padding: 10px 18px; border-radius: 20px; background: #F6EFE4; color: #1d2742; text-align: center; text-shadow: none; pointer-events: none; box-shadow: 0 6px 18px #0004; animation: dg-toast 0.25s ease-out; }
+.dg-toast b { display: flex; align-items: center; justify-content: center; gap: 9px; font: 700 20px/24px Fredoka, Nunito, sans-serif; }
+.dg-toast .dg-dot { box-shadow: 0 0 0 2px #1d2742; }
+.dg-toast small { display: block; font: 700 13px/17px Nunito, sans-serif; color: #4a5573; }
+.dg-toast.bad { background: #C9503A; } .dg-toast.bad small { color: #fff; font-size: 15px; }
+@keyframes dg-toast { from { opacity: 0; transform: translate(-50%, -10px); } }
+
+/* ---- the throw: the disc on the screen, the bag and the hand beside it ---- */
+.dg-disczone { position: absolute; left: 50%; bottom: calc(138px + env(safe-area-inset-bottom)); width: 132px; height: 132px; margin-left: -66px; text-shadow: none; color: #F6EFE4; }
+.dg-ring { position: absolute; left: -64px; top: -64px; overflow: visible; pointer-events: none; }
+.dg-grip { position: absolute; left: 12px; top: 12px; width: 108px; height: 108px; padding: 0; border: 0; border-radius: 54px; box-shadow: inset 0 0 0 5px #0000001f, inset 0 0 0 12px #ffffff26, 0 8px 18px #0008; cursor: grab; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.dg-grip:active { cursor: grabbing; }
+.dg-grip span { position: absolute; left: 17px; top: 17px; width: 74px; height: 74px; border-radius: 37px; background: #F6EFE4; color: #1d2742; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; white-space: nowrap; }
+.dg-grip b { font: 700 14px/16px Fredoka, Nunito, sans-serif; }
+.dg-grip small { font: 800 11px/15px Nunito, sans-serif; }
+.dg-angle { position: absolute; left: 50%; top: -100px; min-width: 132px; height: 52px; box-sizing: border-box; padding: 0 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 26px; background: #F6EFE4; color: #1d2742; pointer-events: none; white-space: nowrap; }
+.dg-angle b { font: 700 18px/21px Fredoka, Nunito, sans-serif; }
+.dg-angle small { font: 800 13px/16px Nunito, sans-serif; }
+.dg-hint { position: absolute; left: 50%; top: 146px; transform: translateX(-50%); font: 700 14px/18px Nunito, sans-serif; text-align: center; text-shadow: 0 1px 3px #000c; white-space: nowrap; pointer-events: none; }
+.dg-hint svg { display: block; }
+.dg-tile { position: absolute; bottom: calc(154px + env(safe-area-inset-bottom)); width: 78px; height: 84px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 20px; background: #2E3A5Ce6; color: #F6EFE4; font: 600 14px/16px Fredoka, Nunito, sans-serif; text-shadow: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.dg-tile:hover { background: #2E3A5C; }
+.dg-tile small { font: 800 11px/14px Nunito, sans-serif; color: #D8DCE8; }
+.dg-bag { left: calc(16px + env(safe-area-inset-left)); }
+.dg-hand { right: calc(16px + env(safe-area-inset-right)); }
+/* a desktop: the bag and the hand at the left, the disc's own line at the right */
+.hud:not(.touch-ui) .dg-disczone { bottom: 64px; }
+.hud:not(.touch-ui) .dg-tile { bottom: 24px; width: 84px; height: 100px; }
+.hud:not(.touch-ui) .dg-bag { left: 24px; }
+.hud:not(.touch-ui) .dg-hand { left: 118px; right: auto; }
+.dg-flown { position: absolute; left: 0; right: 0; bottom: calc(82px + env(safe-area-inset-bottom)); text-align: center; color: #F6EFE4; font: 600 24px/28px Fredoka, Nunito, sans-serif; text-shadow: 0 2px 8px #000a; pointer-events: none; }
+.dg-flown b { font: 700 52px/56px Fredoka, Nunito, sans-serif; }
+
+/* ---- the bag ---- */
+.dg-bagwrap, .dg-bagout { position: absolute; inset: 0; }
+.dg-bagwrap { z-index: 3; pointer-events: auto; }
+.dg-bagout { width: 100%; height: 100%; border: 0; background: none; cursor: pointer; }
+.dg-sheet { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(430px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: #2E3A5C; color: #F6EFE4; text-shadow: none; display: flex; flex-direction: column; gap: 8px; animation: dg-sheet 0.22s ease-out; }
+@keyframes dg-sheet { from { transform: translate(-50%, 60%); opacity: 0; } }
+.dg-sheet header { display: flex; align-items: center; justify-content: space-between; padding-left: 6px; }
+.dg-sheet header b { font: 700 21px/26px Fredoka, Nunito, sans-serif; }
+.dg-btn { height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: #F2C14E; color: #1d2742; font: 700 17px/20px Fredoka, Nunito, sans-serif; cursor: pointer; pointer-events: auto; }
+.dg-sheet .dg-btn { height: 44px; font-size: 16px; }
+.dg-sheetrow { display: flex; gap: 10px; }
+.dg-discs { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.dg-discs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 84px; padding: 0; border: 3px solid transparent; border-radius: 18px; background: #F6EFE414; color: #F6EFE4; font: 600 14px/17px Fredoka, Nunito, sans-serif; cursor: pointer; }
+.dg-discs button.on { border-color: #F2C14E; background: #F6EFE42e; }
+.dg-discs i { width: 46px; height: 46px; border-radius: 23px; box-shadow: inset 0 0 0 3px #0000001f, inset 0 0 0 8px #ffffff2e, 0 3px 6px #0005; }
+.dg-paper { flex: none; width: 158px; box-sizing: border-box; padding: 10px; border-radius: 16px; background: #fff; color: #1d2742; display: flex; flex-direction: column; gap: 3px; text-shadow: none; }
+.dg-paper > b { font: 700 16px/18px Fredoka, Nunito, sans-serif; }
+.dg-paper > small { font: 700 12px/14px Nunito, sans-serif; color: #55607c; }
+.dg-paper text { font: 800 10px Nunito, sans-serif; fill: #55607c; }
+.dg-nums { display: flex; justify-content: space-between; text-align: center; }
+.dg-nums span { display: flex; flex-direction: column; }
+.dg-nums b { font: 700 17px/19px Fredoka, Nunito, sans-serif; }
+.dg-nums small { font: 800 10px/12px Nunito, sans-serif; color: #55607c; }
+.dg-corner { position: absolute; right: 24px; bottom: 24px; pointer-events: none; }
+.dg-pull .dg-corner { opacity: 0.9; }
+@media (max-width: 900px), (max-height: 560px) { .dg-corner { display: none; } }
+
+/* ---- where the disc lies; how the hole went ---- */
+.dg-result { position: absolute; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(300px, calc(100vw - 24px)); max-height: calc(100% - 130px); overflow-y: auto; box-sizing: border-box; padding: 16px; border-radius: 22px; background: #2E3A5Cf2; color: #F6EFE4; text-align: center; text-shadow: none; pointer-events: auto; animation: dg-toast 0.25s ease-out; }
+.dg-result.hole:has(.dg-rows) { width: min(340px, calc(100vw - 24px)); }
+.dg-result h2 { margin: 0; font: 700 24px/28px Fredoka, Nunito, sans-serif; }
+.dg-result p { margin: 4px 0 0; font: 700 14px/18px Nunito, sans-serif; color: #D8DCE8; }
+.dg-result .dg-btn { width: 100%; margin-top: 14px; }
+.dg-result header { display: flex; align-items: baseline; justify-content: space-between; padding: 0 12px 10px; }
+.dg-result header b { font: 700 22px/26px Fredoka, Nunito, sans-serif; }
+.dg-result header small { display: flex; font: 700 12px/16px Nunito, sans-serif; color: #D8DCE8; }
+.dg-result header span { width: 48px; text-align: right; } .dg-result header span:first-child { width: 36px; }
+.dg-rows { display: flex; flex-direction: column; gap: 6px; }
+.dg-rows > div { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 14px; background: #F6EFE412; }
+.dg-rows > div.me { background: #F6EFE42b; }
+.dg-rows em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: 700 16px/20px Nunito, sans-serif; }
+.dg-rows small { font: 700 13px/18px Nunito, sans-serif; color: #D8DCE8; }
+.dg-rows b { width: 26px; text-align: right; font: 700 22px/24px Fredoka, Nunito, sans-serif; }
+.dg-rows div > span { width: 38px; text-align: right; font: 600 15px/20px Fredoka, Nunito, sans-serif; color: #D8DCE8; }
+
+/* ---- the sign in the world (guide.ts places it) ---- */
+.dg-sign { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; height: 40px; box-sizing: border-box; padding: 0 14px; border: 3px solid #1d2742; border-radius: 14px; background: var(--dg-c); color: #1d2742; font: 700 18px/20px Fredoka, Nunito, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: none; will-change: transform; }
+.dg-sign.off { visibility: hidden; }
+.dg-sign.basket { font-size: 20px; padding-left: 11px; }
+.dg-sign.disc { border-color: #F6EFE4; border-radius: 20px; font-size: 16px; }
+.dg-sign::after { content: ''; position: absolute; left: 50%; bottom: -13px; margin-left: -9px; border: 9px solid transparent; border-bottom: 0; border-top: 12px solid #1d2742; }
+.dg-sign.disc::after { border-top-color: #F6EFE4; }
+.dg-sign.below { margin-top: 10px; }
+.dg-sign.below::after { bottom: auto; top: -13px; border: 9px solid transparent; border-top: 0; border-bottom: 12px solid #1d2742; }
+.dg-sign.edge { height: 56px; border-radius: 31px; gap: 10px; padding: 0 8px 0 16px; border-color: #1d2742; }
+.dg-sign.edge.left { flex-direction: row-reverse; padding: 0 16px 0 8px; }
+.dg-sign.edge::after { display: none; }
+.dg-sign.edge span { display: flex; flex-direction: column; }
+.dg-sign small { font: 800 13px/15px Nunito, sans-serif; }
+.dg-sign svg { flex: none; color: var(--dg-c); }
+.dg-sign.basket > svg:first-child { color: #1d2742; }
+
+/* ---- a phone held sideways ---- */
+@media (max-height: 500px) {
+  .dg-round .hud { --banner-top: calc(var(--edge-t) + 92px); }
+  .touch-ui .dg-disczone { bottom: 24px; }
+  .touch-ui .dg-hint, .dg-pull .dg-sign { display: none; }
+  .touch-ui .dg-tile { bottom: 22px; width: 84px; }
+  .touch-ui .dg-bag { left: calc(22px + env(safe-area-inset-left)); }
+  .touch-ui .dg-hand { right: calc(22px + env(safe-area-inset-right)); }
+  .dg-flown { bottom: 24px; }
+  .dg-result { bottom: 14px; max-height: calc(100% - 84px); }
+  .dg-rows { gap: 4px; } .dg-rows > div { height: 34px; }
+}
+
+/* ---- the countdown, the winners, the score card ---- */
+.dg-frame { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 3px #36d6b855, inset 0 0 40px 6px #36d6b822; }
 .dg-countdown .lk-count { animation: dg-tick 1s ease-out infinite; }
 @keyframes dg-tick { 0% { transform: scale(1.4); opacity: 0.4; } 25% { transform: scale(1); opacity: 1; } }
-@media (max-width: 520px) { .dg-bar-top { gap: 7px; font-size: 13px; } .dg-hole b, .dg-seg b { font-size: 14px; } }
 .lk-pill.dg-win { color: #F2C14E; cursor: pointer; animation: dg-cheer 1.4s ease-in-out infinite; }
 @keyframes dg-cheer { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
-
-.dg-throw { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: min(440px, calc(100vw - 20px)); box-sizing: border-box; background: #2E3A5Cf2; color: #F6EFE4; border-radius: 16px; padding: 10px 12px; font: 14px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 3px #F2C14E88; }
-.dg-bag { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.dg-dname { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; min-width: 0; }
-.dg-dname small { font: 600 10px Nunito, system-ui, sans-serif; opacity: 0.7; letter-spacing: 0.02em; }
-.dg-what { margin: 6px 2px 4px; font: 500 13px Nunito, system-ui, sans-serif; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.dg-what kbd { font: 11px Nunito, system-ui, sans-serif; opacity: 0.7; background: #0003; border-radius: 4px; padding: 0 4px; }
-.dg-style { font-weight: 700; color: #F2C14E; }
-.dg-style.putt { color: #9be3a5; }
-.dg-hand { margin-left: auto; font: 600 12px Nunito, system-ui, sans-serif; color: #F6EFE4; background: #F6EFE422; border: 1px solid #F6EFE444; border-radius: 999px; padding: 3px 10px; }
-.dg-wind { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 4px; border-radius: 999px; background: #9fe3ff22; color: #cdefff; }
-.dg-wind b { font-size: 16px; }
-.dg-arrow { display: inline-block; font-style: normal; font-weight: 800; transform: rotate(var(--dg-wind, 0deg)); transition: transform 0.15s linear; }
-.dg-disc { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: #F6EFE418; color: #F6EFE4; border: 2px solid transparent; border-radius: 999px; padding: 5px 8px; font: 600 13px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
-.dg-disc i { width: 14px; height: 14px; border-radius: 50%; background: var(--dg-c); box-shadow: inset 0 -2px 0 #0003; }
-.dg-disc.on { border-color: #F2C14E; background: #F6EFE430; }
-.dg-disc kbd { font: 11px Nunito, system-ui, sans-serif; opacity: 0.7; background: #0003; border-radius: 4px; padding: 0 4px; }
-.dg-meter { position: relative; margin: 9px 0 6px; height: 12px; border-radius: 999px; background: #0004; overflow: hidden; }
-.dg-zone { position: absolute; top: 0; bottom: 0; background: #5bbf6a55; border-left: 2px solid #9be3a5; border-right: 2px solid #9be3a5; }
-.dg-fill { position: relative; height: 100%; border-radius: 999px; background: #F2C14E; }
-.dg-meter.green .dg-fill { background: #5bbf6a; }
-.dg-meter.over .dg-fill { background: #e8463a; }
-.dg-angle { display: inline-flex; align-items: center; gap: 6px; min-width: 104px; font: 700 13px Fredoka, Nunito, system-ui, sans-serif; color: #F2C14E; }
-.dg-lines { flex: none; background: #0003; border-radius: 8px; }
-.dg-lines path { fill: none; stroke-width: 1.8; stroke-linecap: round; }
-.dg-lines .dg-l-flat { stroke: #F6EFE4; }
-.dg-lines .dg-l-hyzer { stroke: #9fe3ff; opacity: 0.8; }
-.dg-lines .dg-l-anhyzer { stroke: #F2C14E; opacity: 0.8; }
-.dg-lines .dg-grid { stroke: #F6EFE433; stroke-dasharray: 2 2; }
-.dg-row { display: flex; align-items: center; gap: 10px; }
-.dg-tilt { display: inline-block; color: #F2C14E; font-size: 18px; transition: transform 0.08s; }
-.dg-hint { flex: 1; font-size: 12px; opacity: 0.85; }
-.dg-pad { touch-action: none; user-select: none; -webkit-user-select: none; width: 74px; height: 74px; border-radius: 50%; border: 0; background: #F2C14E; color: #2E3A5C; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; box-shadow: 0 3px 0 #b8902f; }
-
 .dg-card { margin-top: 10px; overflow-x: auto; }
 .dg-card table { border-collapse: collapse; width: 100%; font-size: 12px; text-align: center; }
 .dg-card th, .dg-card td { padding: 3px 4px; border-bottom: 1px solid #F6EFE422; }
@@ -66,3 +177,4 @@
 .dg-card .now { background: #F2C14E44; border-radius: 4px; }
 .dg-card tr.me td:first-child { color: #F2C14E; font-weight: 700; }
 .dg-card tr.win td { font-weight: 700; }
+.dg-gone { opacity: 0.7; font-style: italic; }

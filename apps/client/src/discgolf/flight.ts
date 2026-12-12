@@ -70,6 +70,10 @@ export type Around = { crown: (x: number, y: number, z: number) => number; water
  *  its edge; rest: still; basket: in it; water: in the water (where it went in); lost: given up. */
 export type Phase = 'air' | 'drop' | 'chains' | 'skid' | 'roll' | 'rest' | 'basket' | 'water' | 'lost';
 
+/** What a disc met in a step, for its sound (sounds.ts): a trunk or a wall, a crown's branches, the
+ *  ground (or a skip off it), the water, the basket's steel on its way out of it. */
+export type FlightEvent = 'trunk' | 'branches' | 'ground' | 'skip' | 'water' | 'basket';
+
 export type Disc = {
     spec: DiscSpec;
     x: number; y: number; z: number;
@@ -93,6 +97,8 @@ export type Disc = {
     sx: number; sz: number;
     /** the disc among the chains, from the foot of the pole; kept after, for how it lies */
     plate: Plate | null;
+    /** what it met in the last step, and how fast it came (m/s) */
+    event: FlightEvent | ''; hard: number;
 };
 
 /** The way a wind blows (m/s along x and z) from its speed and the degrees it comes from. */
@@ -117,7 +123,7 @@ export function launch(spec: DiscSpec, style: ThrowStyle, x: number, y: number, 
     const nose = Math.atan2(vy, Math.hypot(vx, vz));
     const w = windVector(wind);
     const hand = style === 'fh' ? -1 : style === 'putt' ? 0 : 1;
-    return { spec, x, y, z, vx, vy, vz, bank: Math.max(-GOLF_TILT, Math.min(GOLF_TILT, tilt)), nose, hand, wx: w.x, wz: w.z, ground, t: 0, phase: 'air', lean: 0, curl: 0, run: 0, sx: 0, sz: 0, plate: null };
+    return { spec, x, y, z, vx, vy, vz, bank: Math.max(-GOLF_TILT, Math.min(GOLF_TILT, tilt)), nose, hand, wx: w.x, wz: w.z, ground, t: 0, phase: 'air', lean: 0, curl: 0, run: 0, sx: 0, sz: 0, plate: null, event: '', hard: 0 };
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -192,7 +198,7 @@ function among(d: Disc, dt: number, b: Basket, was: Phase) {
     } else if (p.y < LOW || p.y > HIGH + 0.1 || (r > FAR && p.x * p.vx + p.z * p.vz > 0)) {
         // past it untouched it flies on; else it falls
         d.phase = p.hit ? 'drop' : was;
-        if (p.hit) d.bank = 0;
+        if (p.hit) { d.bank = 0; d.event = 'basket'; }
     }
 }
 
@@ -213,7 +219,9 @@ function turnLeft(d: Disc, a: number) {
 
 /** Moves the disc on by `dt` (seconds; the physics' 1/60 in the game). */
 export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, around: Around | null = null) {
+    d.event = '';
     if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost' || d.phase === 'water') return;
+    d.hard = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
     d.t += dt;
     if (d.t * 1000 > GOLF_LOST_MS) { d.phase = 'lost'; return; }
     if (d.phase === 'skid' || d.phase === 'roll') {
@@ -245,6 +253,7 @@ export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, aro
                 turnLeft(d, (placeHash(d.x, d.y, d.z, 2) * 2 - 1) * CROWN_TURN);
                 d.vx *= CROWN_KEEP; d.vz *= CROWN_KEEP; d.vy = Math.min(d.vy, 0) * 0.5;
                 d.phase = 'drop';
+                d.event = 'branches';
                 d.run = 0;
                 return;
             }
@@ -263,8 +272,10 @@ export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, aro
             // flat and fast: it skips off the ground and flies on, slower, without lift
             d.vx = tx * SKIP_KEEP; d.vz = tz * SKIP_KEEP; d.vy = Math.abs(vn) * SKIP_UP + 0.5;
             d.phase = 'drop';
+            d.event = 'skip';
             return;
         }
+        d.event = 'ground';
         if (bank > ROLL_BANK && along > ROLL_SPEED) {
             // on its edge: it rolls away, curling towards the side it leans to
             d.vx = tx * 0.8; d.vy = 0; d.vz = tz * 0.8;
@@ -282,6 +293,7 @@ export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, aro
         // a trunk, a wall: it bounces back, slow, and falls
         d.vx = (d.vx - 2 * vn * hit.nx) * 0.3; d.vy = Math.min(d.vy, 0) * 0.3; d.vz = (d.vz - 2 * vn * hit.nz) * 0.3;
         d.phase = 'drop';
+        d.event = 'trunk';
     }
 }
 
@@ -289,6 +301,7 @@ export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, aro
 function toWater(d: Disc) {
     d.vx = d.vy = d.vz = 0;
     d.phase = 'water';
+    d.event = 'water';
 }
 
 /** Gravity's pull along the ground under normal (nx, ny, nz). */
@@ -302,7 +315,7 @@ function along(d: Disc, s: number, dt: number, cast: Cast): boolean {
     const dx = d.vx / s, dz = d.vz / s, len = s * dt;
     // what stands in its way, a hand's height up
     const wall = cast(d.x, d.y + 0.05, d.z, dx, 0, dz, len + 0.05);
-    if (wall && wall.ny < FLAT) { d.vx = d.vz = 0; d.phase = 'rest'; return false; }
+    if (wall && wall.ny < FLAT) { if (s > 2) d.event = 'trunk'; d.vx = d.vz = 0; d.phase = 'rest'; return false; }
     const x1 = d.x + dx * len, z1 = d.z + dz * len;
     // the ground under where it goes: up a small rise, down a slope, or off an edge
     const g = cast(x1, d.y + 0.3, z1, 0, -1, 0, 0.9);

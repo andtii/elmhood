@@ -18,7 +18,9 @@ import { fotoUrl } from '../foto/key.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { closePanel, isOpen, openPanel } from './panels.ts';
 import { setCalm, toggleDebug, togglePerf, togglePhoto, view } from './view.ts';
-import { openHub } from '../games/Hub.tsx';
+import { leaveGame, openHub } from '../games/Hub.tsx';
+import { golfMode } from '../discgolf/store.ts';
+import { mapToggle } from '../map/store.ts';
 import { waiting } from '../friends/store.ts';
 import { unread } from '../friends/groups.ts';
 
@@ -80,6 +82,9 @@ export const Menu = component(() => {
                     <button class="x" aria-label="Stäng" onClick={() => closePanel('menu')}><Icon name="close" size={18} /></button>
                 </header>
                 <div class="menu-grid">
+                    {golfMode() && <Tile icon="games" label="Protokoll" onClick={() => openPanel('lekar')} />}
+                    {golfMode() && <Tile icon="map" label="Karta" k="M" onClick={act(() => mapToggle.fn?.(true))} />}
+                    {golfMode() && <Tile icon="close" label="Lämna rundan" onClick={act(leaveGame)} />}
                     <Tile icon="train" label="Tåg" k="T" onClick={() => openPanel('trains')} />
                     {!BUSES_OFF && busPlan() && <Tile icon="bus" label="Buss" k="B" onClick={() => openPanel('buses')} />}
                     <Tile icon="games" label="Spel" k="L" badge={gamesBadge()} onClick={() => openHub()} />

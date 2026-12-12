@@ -5,10 +5,16 @@ import { signal } from 'sigx';
 import { discSpec, MISSED, type CourseHole, type DiscKind, type DiscSpec, type GolfCard, type GolfMsg, type GolfPlayer, type ThrowStyle } from '@elmhood/protocol';
 import { BOARDS } from '../games/boards.ts';
 import { myGame, play } from '../games/state.ts';
+import type { HoleRow } from './rules.ts';
 
-/** Each player's colour, by their place on the card: their discs, beams, name tags and HUD dots. */
+/** Each player's colour, by their place in the game (the card's order changes from hole to hole):
+ *  their discs, beams, name tags and HUD dots. */
 export const PLAYER_COLOURS = ['#e8463a', '#f2c14e', '#3c8dde', '#5bbf6a'];
-export const colourOf = (i: number) => PLAYER_COLOURS[Math.max(0, i) % PLAYER_COLOURS.length]!;
+export function colourFor(c: GolfCard, id: number): string {
+    const seat = play.games.find((g) => g.id === c.game)?.players.indexOf(id) ?? -1;
+    const i = seat >= 0 ? seat : c.players.findIndex((p) => p.id === id);
+    return PLAYER_COLOURS[Math.max(0, i) % PLAYER_COLOURS.length]!;
+}
 
 export const golf = signal({
     /** my round's card (null: in no round) */
@@ -29,16 +35,44 @@ export const golf = signal({
     power: 0,
     /** radians, + hyzer (curves left) */
     tilt: 0,
+    /** how far (px) the disc on the screen is pulled from where it lay */
+    px: 0, py: 0,
     /** my disc is in the air (or skidding) */
     flying: false,
+    /** how far (m) it has flown */
+    flown: 0,
     /** metres from me to my lie while it is my turn (0 when there) */
     toLie: 0,
+    /** where I throw from next while I am not there, also while others throw: the tee or my disc */
+    way: { to: '' as '' | 'tee' | 'disc', dist: 0 },
     /** why the server said no */
     note: '',
 });
 
+/** What the HUD shows for a while (GolfHud.tsx). */
+export type Toast = { title: string; text: string; colour: string; key: number };
+export type ResultCard =
+    /** my disc lies: how far it went, how far it is to the basket; `again`: I throw from where I stand */
+    | { kind: 'lie'; title: string; text: string; button: string }
+    /** the hole is over: alone `text`, else everyone's `rows` */
+    | { kind: 'hole'; title: string; text: string; button: string; rows: (HoleRow & { colour: string })[] };
+export const round = signal({
+    bag: false,
+    toast: null as Toast | null,
+    result: null as ResultCard | null,
+});
+
+/** aim: at my lie, my turn; pull: the meter runs or the disc is pulled; fly: mine is in the air;
+ *  walk: everything else in a round being played; '': in none. */
+export type GolfMode = '' | 'aim' | 'pull' | 'fly' | 'walk';
+export function golfMode(): GolfMode {
+    const c = myCard();
+    if (!c || c.over || myGame()?.phase !== 'playing') return '';
+    return golf.flying ? 'fly' : golf.charging ? 'pull' : golf.ready && !round.result ? 'aim' : 'walk';
+}
+
 /** What net.ts hands in: how to send, and when we last did (for its errors). */
-export const golfWire = { send: (_m: GolfMsg) => {}, lastSent: -1e9 };
+export const golfWire = { send: (_m: GolfMsg) => {}, lastSent: -1e9, /** a new card after `old` (news.ts) */ news: (_old: GolfCard | null, _now: GolfCard) => {} };
 
 export function sendGolf(m: GolfMsg) {
     golfWire.lastSent = performance.now();
@@ -51,6 +85,7 @@ export function onGolfCard(c: GolfCard) {
     const old = golf.card;
     if (old && old.game === c.game && old.v >= c.v) return;
     golf.card = c;
+    golfWire.news(old, c);
 }
 
 /** The card, while I am still in its game (the server stops sending when I leave). */
@@ -125,5 +160,5 @@ export function angleName(tilt: number, style: ThrowStyle): string {
 /** "Bakhand", "Forehand", "Putt". */
 export const styleName = (s: ThrowStyle) => (s === 'putt' ? 'Putt' : s === 'fh' ? 'Forehand' : 'Bakhand');
 
-/** A disc's flight numbers as printed on it: "7 | 5 | −1 | 2". */
-export const numbersOf = (s: DiscSpec) => [s.speed, s.glide, s.turn, s.fade].map((n) => (n < 0 ? `−${-n}` : `${n}`)).join(' | ');
+/** A disc's flight numbers as printed on it: "7 · 5 · −1 · 2". */
+export const numbersOf = (s: DiscSpec) => [s.speed, s.glide, s.turn, s.fade].map((n) => (n < 0 ? `−${-n}` : `${n}`)).join(' · ');

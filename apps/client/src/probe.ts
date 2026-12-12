@@ -96,7 +96,7 @@ import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
 import { glideUi } from './glide/ui.ts';
 import { liftProbe } from './lift/Lifts.tsx';
-import { golf } from './discgolf/store.ts';
+import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
 import type { Scene, WebGLRenderer } from 'three';
 import type { CarPose } from '@elmhood/traffic';
@@ -177,7 +177,7 @@ export function installProbe() {
         glide: () => ({ ...glideUi }),
         golf: () => {
             const d = golfLocal.disc;
-            return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };
+            return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, mode: golfMode(), way: { ...golf.way }, result: round.result ? { title: round.result.title, rows: round.result.kind === 'hole' ? round.result.rows.length : 0 } : null, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };
         },
         games: () => ({ games: play.games, mine: myGame()?.id ?? -1, back: backText() }),
         play: (action: GameAction, board?: string, game?: number) => { play.note = ''; sendGame(action, game, undefined, board); },
