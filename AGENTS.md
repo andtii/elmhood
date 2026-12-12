@@ -1008,7 +1008,7 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 | A perfect player (tests: every hole within par + 1) | `apps/client/src/minigolf/solve.ts` |
 | Drawing: lanes and signs, each theme's things, the room and the door, the moving things posed from the clock | `build.ts`, `deco.ts`, `themes.ts`, `room.ts`, `labels.ts` |
 | The round: the stairs, the meter, playing the shot back, strokes, the card; the HUD; the sounds | `Minigolf.tsx`, `store.ts`, `MinigolfHud.tsx`, `minigolf.css`, `sound.ts` |
-| Each course on the town map (a ⛳ marker at its door, "Go to the game" lands before it) | `apps/client/src/minigolf/places.ts`, `drawCourses` in `apps/client/src/map/Map.tsx` |
+| Each course on the town map (a ⛳ marker at its door, "Go to the game" lands before it) and in Alla spel (a tile that goes there: bangolf has no lobby) | `apps/client/src/minigolf/places.ts`, `drawCourses` in `apps/client/src/map/Map.tsx`, `apps/client/src/minigolf/HubTile.tsx` |
 | Where each course's holes lie (in the room, apart; the doors) | `apps/client/src/minigolf/course.test.ts` |
 
 - **Bangolfen i Haganäs**: in the cellar of Haganässkolan (tile `+4_+0`). The door is in the west wing's cellar wall, across the setts from the plaza (the rail has a gap for it). X (or a tap) at the door: a fade, and you are at the counter below; "Gå upp" by the stair door goes back out. The room is drawn under the plaza west of the school, clear of the school's own collider.

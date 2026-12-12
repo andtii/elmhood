@@ -251,7 +251,7 @@ export const Minigolf = component((ctx) => {
                 else if (e.k === 'post') { if (h.notes) sounds.note(e.i); else sounds.post(e.v); }
                 else if (e.k === 'mover') themeSound(h.theme, h.movers?.[e.i]?.look ?? '');
                 else if (e.k === 'splash') sounds.splash();
-                else if (e.k === 'tunnel') { if (h.theme === 'church') sounds.bell(); else sounds.tunnel(); }
+                else if (e.k === 'tunnel') { if (h.theme === 'football') sounds.goal(); else sounds.tunnel(); }
                 else if (e.k === 'back') sounds.back();
                 else if (e.k === 'lip') sounds.lip();
                 else if (e.k === 'cup') sounds.cup();
