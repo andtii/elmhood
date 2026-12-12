@@ -1,4 +1,4 @@
-// The town's own sounds near the player: cars, buses, trains and the station's loudspeakers,
+// The town's own sounds near the player: cars, buses (buses/sound.ts), trains and the station's loudspeakers,
 // footsteps (yours and other people's), and the church clock. Reads what the other layers draw
 // and runs ten times a second from Ambience.tsx.
 import { bikes, riders } from '../bikes/store.ts';
@@ -7,7 +7,7 @@ import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { feeds } from '../physics/feeds.ts';
 import { renderTime } from '../physics/loop.ts';
 import { traffic } from '../traffic/store.ts';
-import { liveBuses } from '../buses/Buses.tsx';
+import { busSounds } from '../buses/sound.ts';
 import { currentPlans, newAt } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { timetable } from '../trains/timetable.ts';
@@ -27,7 +27,6 @@ import { carSound, CHURCH, hum, step, stride, strokes, surfaceAt, trainSound, ty
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
 const WALK_EAR = 16;      // m
-const BUS_EAR = 45;
 const PA_EAR = 150;       // m from a platform the loudspeakers carry
 
 // (the short ones too are fetched when they are said, not carried along in the game's code)
@@ -46,7 +45,6 @@ export class TownSounds {
     private pose: Pose = { line: null!, head: 0, v: 0, flipped: false };
     private point = newAt();
     private walkers = new Map<string, Walker>();
-    private buses = new Map<string, { x: number; z: number; doors: boolean; seen: number }>();
     private said = new Set<string>();
     private speaking = false;
     private stopped = new Set<string>();
@@ -67,7 +65,7 @@ export class TownSounds {
         this.tickNo++;
         const t = renderTime() ?? now;
         this.cars(t);
-        this.busStops(dt);
+        busSounds.tick(this.engine, dt, now, fx, fz);
         this.trains(t);
         this.station(now);
         this.myStep(dt);
@@ -99,24 +97,6 @@ export class TownSounds {
             const c = near[i]!, s = carSound(c.d, c.v, this.air.wet);
             this.engine.move(c.key, 'car', s.gain, this.pan(c.x, c.z), s.bright);
         }
-    }
-
-    private busStops(dt: number) {
-        for (const [key, v] of liveBuses) {
-            const { x, z } = v.group.position;
-            let b = this.buses.get(key);
-            if (!b) this.buses.set(key, b = { x, z, doors: v.doors.visible, seen: 0 });
-            const speed = Math.min(25, Math.hypot(x - b.x, z - b.z) / dt);
-            b.x = x; b.z = z; b.seen = this.tickNo;
-            const d = Math.hypot(x - me.position.x, z - me.position.z), pan = this.pan(x, z);
-            if (d < BUS_EAR) this.engine.move(`bus${key}`, 'bus', carry(d, BUS_EAR) * (0.3 + 0.3 * Math.min(1, speed / 12)), pan, 260 + speed * 60);
-            if (v.doors.visible !== b.doors) {
-                b.doors = v.doors.visible;
-                // air let out, the leaves swing, and a knock at the end
-                this.engine.puff([{ t: 0, d: 0.5, f: 5200, q: 0.6, g: 0.8 }, { t: 0.25, d: 0.7, f: 900, q: 0.8, g: 0.5 }, { t: 0.95, d: 0.08, f: 220, q: 0.7, g: 1.4, low: true }], 0.3 * carry(d, BUS_EAR), pan);
-            }
-        }
-        for (const [key, b] of this.buses) if (b.seen !== this.tickNo) this.buses.delete(key);
     }
 
     private trains(t: number) {
@@ -179,7 +159,8 @@ export class TownSounds {
             if (me.anim !== 'fly') this.engine.puff(step(this.surface(p.x, p.y, p.z), Math.random, this.air.wet), Math.min(0.35, 0.05 * this.falling), 0, true);
             this.falling = 0;
         }
-        if (me.anim === 'fly' || bikes.mine || v < 0.4 || Math.abs(y) > 2.5) { this.myLeft = 0.2; return; }
+        // (riding a bus or a train moves you too: only your own walking makes steps)
+        if ((me.anim !== 'walk' && me.anim !== 'run') || bikes.mine || v < 0.4 || Math.abs(y) > 2.5) { this.myLeft = 0.2; return; }
         this.myLeft -= v * dt;
         if (this.myLeft > 0) return;
         this.myLeft = stride(v);
