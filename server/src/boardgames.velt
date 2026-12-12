@@ -8,7 +8,7 @@ import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg } from "./protocol";
 import { GolfRound } from "./discgolf";
 import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
-import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
+import { boardMax, boardProblem, madeAtBoard, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { Pos } from "./hideseek";
 
 /** Game ids start here, clear of kurragömma's (which count from 1). */
@@ -87,9 +87,10 @@ export class BoardGames {
     this.boards = boards;
   }
 
+  /** A board where games are made (kurragömma's only marks its place). */
   private board(id: string): Board | null {
     for (const b of this.boards) {
-      if (b.id == id) {
+      if (b.id == id && madeAtBoard(b.kind)) {
         return b;
       }
     }

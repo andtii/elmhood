@@ -330,7 +330,7 @@ export const TownMap = component((ctx) => {
             const r = on ? 11 : 9;
             g.beginPath(); g.roundRect(sx - r, sy - r, r * 2, r * 2, 4);
             g.fillStyle = '#F2C14E'; g.fill(); g.lineWidth = 2; g.strokeStyle = on ? '#C9503A' : '#2E3A5C'; g.stroke();
-            g.fillStyle = '#2E3A5C'; g.textAlign = 'center'; g.fillText('🥏', sx, sy + 1); g.textAlign = 'left';
+            g.fillStyle = '#2E3A5C'; g.textAlign = 'center'; g.fillText(b.kind === 'kurragomma' ? '🙈' : '🥏', sx, sy + 1); g.textAlign = 'left';
             // the name above the marker: players standing at the board have theirs to the right
             const w = waitingAt(b, play.games), text = w ? `${b.name} · ${w.players.length} of ${boardMax(b.kind)} waiting` : b.name;
             g.textAlign = 'center';

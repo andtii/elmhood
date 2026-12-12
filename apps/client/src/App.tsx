@@ -60,6 +60,9 @@ import { FolkSounds } from './folksound/FolkSounds.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 import { TownMap } from './map/Map.tsx';
 import { AfterGame, Hub } from './games/Hub.tsx';
+import { GameLobby } from './games/GameLobby.tsx';
+import './discgolf/lobby.tsx';
+import './games/hideLobby.tsx';
 import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
@@ -167,6 +170,7 @@ const Hud = component(() => () => (
         <EventsView />
         <TownMap />
         <Hub />
+        <GameLobby />
         <Friends />
         <FriendInvite />
         <Hints />

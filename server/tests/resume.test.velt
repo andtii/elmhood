@@ -230,3 +230,13 @@ export async function test_a_reload_mid_round_lands_back_in_it() {
   }
   await b.close();
 }
+
+export function test_kurragommas_sign_makes_no_game_at_a_board() {
+  const g = new BoardGames();
+  const list = boards();
+  list.push({ id: "kurra", kind: "kurragomma", name: "Kurragömma", x: 100, z: 0 });
+  g.setBoards(list);
+  assertEq(g.open(1, "Ann", "kurra", { x: 100, z: 1 }, 0), "det finns inget spel här");
+  assertEq(g.host(1, "Ann", "kurra", { x: 100, z: 1 }, 0), "det finns inget spel här");
+  assertEq(g.open(1, "Ann", "nine", { x: -29, z: 1 }, 0), null);
+}

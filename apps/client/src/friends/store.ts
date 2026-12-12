@@ -10,6 +10,8 @@ import { isAccount } from '../account/store.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
 import { inviteFriend } from '../games/invite.ts';
+import { roster } from '../map/store.ts';
+import { friendRows } from './rules.ts';
 import { onGroupNotice, refreshGroups } from './groups.ts';
 
 /** An invitation to a game, from a friend. */
@@ -123,6 +125,13 @@ export function dropInvite(from: string) { friends.invites = friends.invites.fil
 export function startFriends() {
     poller ??= poll(async () => { if (isAccount()) { await ask(); await refreshGroups(); } }, EVERY);
     inviteFriend.fn = (g) => { friends.inviting = g; openPanel('friends'); };
+    // a game's own lobby lists the friends online itself (games/GameLobby.tsx)
+    inviteFriend.here = () => {
+        if (!isAccount()) return { list: [], why: 'Skapa ett konto för att ha vänner att bjuda in.' };
+        const rows = friendRows(friends.list?.friends ?? [], roster.players, play.games, play.myId).filter((r) => r.id >= 0);
+        return { list: rows.map((r) => ({ pid: r.pid, name: r.name, id: r.id, busy: r.doing })), why: friends.list?.friends.length ? 'Ingen av dina vänner är i stan just nu.' : 'Du har inga vänner här än: lägg till dem under Vänner i menyn.' };
+    };
+    inviteFriend.send = (pid, g) => invite(pid, g);
 }
 
 /** Incoming requests waiting: the menu's badge. */

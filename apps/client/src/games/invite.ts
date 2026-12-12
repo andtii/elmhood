@@ -1,8 +1,17 @@
 // Inviting a friend into a game's lobby: any game (kurragömma, a game at a board, whatever comes
-// next), because every game's lobby is the same `LobbyCard` (Lobby.tsx). Its first free place shows
-// "+ Bjud in", disabled until something sets `inviteFriend.fn`; then a tap calls it with the game
-// waiting there (`kind` says which game, `board` where, '' for kurragömma, `id` which one).
-// The friends lane sets it; nothing in the games part needs to change for that.
+// next). The games part draws the invite (the lobby's "+ Bjud in", the friends list in a game's own
+// lobby screen) and calls these hooks; the friends lane sets them, so nothing in the games part
+// imports the friends part. Unset (no friends part, a guest): the invite buttons are disabled.
 import type { GameInfo } from '@elmhood/protocol';
 
-export const inviteFriend: { fn: ((game: GameInfo) => void) | null } = { fn: null };
+/** A friend who can be invited now: online, in town. */
+export type Invitable = { pid: string; name: string; id: number; busy: string };
+
+export const inviteFriend: {
+    /** open the friends panel to pick friends for `game` */
+    fn: ((game: GameInfo) => void) | null;
+    /** the friends online now ([] for a guest), and why there are none ('' when there are) */
+    here: (() => { list: Invitable[]; why: string }) | null;
+    /** invite friend `pid` to `game` */
+    send: ((pid: string, game: GameInfo) => void) | null;
+} = { fn: null, here: null, send: null };
