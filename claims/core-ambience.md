@@ -6,3 +6,4 @@
 - scope: apps/, server/, packages/, tools/ (this area only)
 
 Notes:
+- c609: #322 touches townSounds.ts and Ambience.tsx; released after #322 merges
