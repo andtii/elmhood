@@ -47,6 +47,7 @@ import { openPanel } from '../hud/panels.ts';
 import { eventsUi } from '../events/store.ts';
 import { eventsKey } from '../events/actions.ts';
 import { pinCamera } from './pin.ts';
+import { followDisc } from '../discgolf/follow.ts';
 import { Pilot } from '../glide/pilot.ts';
 import { GearRig } from '../glide/gear.ts';
 import { glidePress, glideUi } from '../glide/ui.ts';
@@ -383,6 +384,7 @@ export const Player = component((ctx) => {
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
             cam.lookAt(camTarget);
         }
+        followDisc(cam, dt);
         if (pilot.liftCam(cam)) avatar.group.visible = false;
         if (pinCamera(cam)) avatar.group.visible = false;
     });

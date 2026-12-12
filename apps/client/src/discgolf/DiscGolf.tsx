@@ -2,10 +2,12 @@
 // gamepad, flies my disc at the physics' 60 Hz against the world (Rapier ray casts) and the basket,
 // tells the server where it came to rest, flies the others' throws from the card the same way, and
 // draws the discs lying on the course with a beam of light over each (beams.ts), a trail behind the
-// one in the air, and a marker over mine when it is my turn.
+// one in the air, and a marker over mine when it is my turn. At night every disc glows in its colour
+// like an LED glow disc, with a halo you can follow in flight from the tee.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
-import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial } from 'three';
+import { lampMap } from '../sky/worldShading.ts';
 import { GOLF_REACH, type GolfThrow } from '@elmhood/protocol';
 import { onTick, sim, STEP } from '../physics/loop.ts';
 import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
@@ -27,6 +29,22 @@ const FIXED = 2 | 4 | 8;
 const SWING = 1.0, SWING_PUTT = 1.5;
 /** Most tilt either way (radians), and how fast A and D change it. */
 const TILT = 0.45, TILT_RATE = 0.9;
+
+/** At night: how bright a disc glows, and its halo's size on screen (a fraction of the view's height). */
+const GLOW = 2.4, HALO = 0.04;
+
+/** A soft round glow, white in the middle. */
+function haloTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    if (g) {
+        const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    }
+    return new CanvasTexture(c);
+}
 
 const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
 const cast: Cast = (x, y, z, dx, dy, dz, len) => {
@@ -50,12 +68,26 @@ export const DiscGolf = component((ctx) => {
     const beams = new Beams();
     root.add(beams.root);
     const shape = new CylinderGeometry(0.105, 0.1, 0.022, 20);
-    const mats = new Map<string, MeshStandardMaterial>();
-    const mat = (c: string) => { let m = mats.get(c); if (!m) { m = new MeshStandardMaterial({ color: c, roughness: 0.55 }); mats.set(c, m); } return m; };
-    const discs: Mesh[] = [];
+    const mats = new Map<string, MeshStandardMaterial>(), halos = new Map<string, SpriteMaterial>();
+    const haloMap = haloTexture();
+    const mat = (c: string) => { let m = mats.get(c); if (!m) { m = new MeshStandardMaterial({ color: c, roughness: 0.55, emissive: new Color(c), emissiveIntensity: 0 }); mats.set(c, m); } return m; };
+    const haloMat = (c: string) => {
+        let m = halos.get(c);
+        if (!m) { m = new SpriteMaterial({ map: haloMap, color: c, blending: AdditiveBlending, transparent: true, depthWrite: false, sizeAttenuation: false, toneMapped: false, opacity: 0 }); halos.set(c, m); }
+        return m;
+    };
+    const discs: { mesh: Mesh; halo: Sprite }[] = [];
     const discMesh = (i: number) => {
-        while (discs.length <= i) { const m = new Mesh(shape, mat('#ffffff')); m.castShadow = true; root.add(m); discs.push(m); }
-        return discs[i];
+        while (discs.length <= i) {
+            const mesh = new Mesh(shape, mat('#ffffff')), halo = new Sprite(haloMat('#ffffff'));
+            mesh.castShadow = true;
+            halo.scale.set(HALO, HALO, 1);
+            halo.renderOrder = 8;
+            mesh.add(halo);
+            root.add(mesh);
+            discs.push({ mesh, halo });
+        }
+        return discs[i]!;
     };
     const markerGeo = new ConeGeometry(0.18, 0.4, 12);
     const marker = new Mesh(markerGeo, new MeshStandardMaterial({ color: '#f2c14e', emissive: '#7a5a00', roughness: 0.4 }));
@@ -168,10 +200,16 @@ export const DiscGolf = component((ctx) => {
 
         // draw: every disc lying on the course, the ones in the air, a marker over my lie
         let n = 0;
+        // at night the discs glow (as the lamps come on: the same night value)
+        const night = lampMap.w;
+        for (const m of mats.values()) m.emissiveIntensity = GLOW * night;
+        for (const m of halos.values()) m.opacity = Math.min(1, night * 1.2);
         const put = (x: number, y: number, z: number, colour: string, bank = 0, yaw = 0) => {
-            const m = discMesh(n++);
+            const { mesh: m, halo } = discMesh(n++);
             m.visible = true;
             m.material = mat(colour);
+            halo.material = haloMat(colour);
+            halo.visible = night > 0.02;
             m.position.set(x, y + 0.012, z);
             m.rotation.set(0, yaw, bank, 'YXZ');
         };
@@ -194,7 +232,7 @@ export const DiscGolf = component((ctx) => {
         }
         beams.setLying(lying);
         beams.setFlying(flying, three.camera);
-        for (let i = n; i < discs.length; i++) discs[i].visible = false;
+        for (let i = n; i < discs.length; i++) discs[i]!.mesh.visible = false;
         marker.visible = myTurn(c) && !!mine && !!hole && !local.disc;
         if (marker.visible && mine && hole) {
             const tee = onTee(c, mine);
@@ -213,6 +251,8 @@ export const DiscGolf = component((ctx) => {
         removeEventListener('blur', onBlur);
         shape.dispose(); markerGeo.dispose(); beams.dispose();
         for (const m of mats.values()) m.dispose();
+        for (const m of halos.values()) m.dispose();
+        haloMap.dispose();
         (marker.material as MeshStandardMaterial).dispose();
     });
     return () => <primitive object={root} />;
