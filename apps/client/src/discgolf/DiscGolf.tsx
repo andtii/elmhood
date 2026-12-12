@@ -281,7 +281,7 @@ export const DiscGolf = component((ctx) => {
             if (d.plate && d.phase === 'basket') lies.set(who, { x: d.x, z: d.z, plate: d.plate });
             const i = c.players.findIndex((p) => p.id === who), colour = colourOf(i);
             if (d.phase === 'rest') lying.push({ x: d.x, y: d.y, z: d.z, colour, name: nameOf(who, c.players[i]?.name ?? '') });
-            else if (d.phase !== 'basket') flying = { x: d.x, y: d.y, z: d.z, colour };
+            else if (d.phase !== 'basket' && d.phase !== 'chains') flying = { x: d.x, y: d.y, z: d.z, colour };
         }
         // the preview line: the first part of the throw in hand, without the wind or the trees
         const now = performance.now();
