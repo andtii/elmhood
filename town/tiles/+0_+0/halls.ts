@@ -1,30 +1,52 @@
 // Rooms you can walk into on this tile (read by the client's hall layer, apps/client/src/hall/):
-// the station's waiting hall, with the idea wall where anyone can put up a sticky note.
-import type { GenTile } from '@elmhood/town-kit';
+// kommunhuset's lobby, Idéverkstan, with the idea wall where anyone can put up a sticky note, and
+// the station's waiting hall, where that wall was before.
+import type { GenBuilding, GenTile } from '@elmhood/town-kit';
 import { hallLayout, stationFrame, WALL_T } from './buildings/w50062075/hall.ts';
+import { BOARD, DOOR, ROOM, VN, WALL, bayAt, frame } from './buildings/w70161560/hall.ts';
 
 export function halls(tile: GenTile) {
-    const g = tile.buildings.find((b) => b.id === 'w50062075');
-    if (!g) return [];
+    const at = (id: string) => tile.buildings.find((b) => b.id === id);
+    const station = at('w50062075'), kommunhus = at('w70161560');
+    return [...(kommunhus ? [lobby(kommunhus)] : []), ...(station ? [waitingHall(station)] : [])];
+}
+
+/** Kommunhuset's lobby: Idéväggen on its north wall, two sliding doors from the square. */
+function lobby(g: GenBuilding) {
+    const f = frame(g), { hw, hd, floor, height } = ROOM;
+    const corner = (x: number, z: number): [number, number] => { const p = f.room(x, z, 0); return [p[0], p[2]]; };
+    return {
+        id: 'kommunhuset',
+        name: 'Idéverkstan',
+        floor: [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)],
+        floorY: g.base + floor,
+        ceilingY: g.base + floor + height,
+        boards: [{
+            // the notes are stored under this: the wall keeps the name it had in the waiting hall, and its notes
+            id: 'vanthallen',
+            origin: f.room(-hw, BOARD.z + BOARD.width / 2, BOARD.y),
+            right: f.dir(0, -1),
+            width: BOARD.width,
+            height: BOARD.height,
+        }],
+        doors: DOOR.bays.map((b) => ({ centre: f.room(bayAt(b) + VN, hd + WALL / 2, 0), along: f.dir(1, 0), width: DOOR.w, height: DOOR.h })),
+        gaps: [],
+    };
+}
+
+/** The station's waiting hall, at the south end of the station. */
+function waitingHall(g: GenBuilding) {
     const f = stationFrame(g), h = hallLayout(g);
     const corner = (u: number, v: number): [number, number] => { const p = f.P(u, v, 0); return [p[0], p[2]]; };
-    const vdir = f.dir(0, 1);
-    return [{
+    return {
         id: 'vanthallen',
         name: 'Vänthallen',
         floor: [corner(h.u0, h.v0), corner(h.u1, h.v0), corner(h.u1, h.v1), corner(h.u0, h.v1)],
         floorY: f.y0 + h.floor,
         ceilingY: f.y0 + h.ceiling,
-        // on the north wall, facing south into the hall: its left edge (as you face it) is on the track side
-        boards: [{
-            id: 'vanthallen',
-            origin: f.P(h.u0, h.board.width / 2, h.board.y),
-            right: [-vdir[0], 0, -vdir[2]] as [number, number, number],
-            width: h.board.width,
-            height: h.board.height,
-        }],
+        boards: [],
         doors: [{ centre: f.P(h.door, -f.W + WALL_T / 2, h.floor), along: f.dir(1, 0), width: h.doorW, height: h.doorH }],
         // the guard rail along the foot of the terrace (OSM w1446699176) opens in front of the hall's steps
         gaps: [{ x: f.P(h.door, -10.6, 0)[0], z: f.P(h.door, -10.6, 0)[2], r: 1.7 }],
-    }];
+    };
 }

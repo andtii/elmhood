@@ -24,15 +24,15 @@ everything visual is in `building.tsx`. The footbridge and stair are in `../../t
 
 ## The waiting hall (vänthallen), open to walk into
 
-- The south end, from the south cross gable to the end wall, is a room you can walk into: the
-  idea wall where players put up sticky notes (the client's hall layer, AGENTS.md section 17).
-  The room's numbers are in `hall.ts`; `../../halls.ts` declares the hall, its board and door.
+- The south end, from the south cross gable to the end wall, is a room you can walk into
+  (the client's hall layer, AGENTS.md section 18). The room's numbers are in `hall.ts`;
+  `../../halls.ts` declares the hall and its door. The idea wall was here until December 2026: it
+  is in kommunhuset now (w70161560), and a sign on the north wall says so.
 - Its sliding glass door replaces the town-side window straight ahead from the square (u ≈ 19.3),
   with its own steps up the terrace and a break in the railing, a cream surround and a
   "VÄNTHALL" board over it. The glass leaves are drawn and slid by the client.
 - Inside (guessed, game furnishing): stone chequer floor, dark green panelling under cream
-  plaster, white ceiling with pendant lamps, old wooden benches, the notice board on the north
-  wall under an "IDÉTAVLAN" sign. The inside mesh takes no shadows (the roof would darken it).
+  plaster, white ceiling with pendant lamps, old wooden benches. The inside mesh takes no shadows (the roof would darken it).
 - The building exports its own collider: solid north of the hall; the hall hollow with 0.3 m
   walls, a floor at terrace height, a doorway; the terrace, its steps and railing, and the cross
   gables. The OSM guard rail along the foot of the terrace (w1446699176) gets a gap in front of
