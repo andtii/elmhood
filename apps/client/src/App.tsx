@@ -31,6 +31,7 @@ import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
+import { Portrait } from './mobile/Portrait.tsx';
 import { DPR, TOUCH } from './device.ts';
 import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
@@ -201,6 +202,7 @@ export const App = component((ctx) => {
             <>
                 <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
                     <EnvironmentTick />
+                    {TOUCH && <Portrait />}
                     <Sky />
                     {/* paused: physics/loop.ts steps the world in a fixed order (docs/design/physics.md) */}
                     <Physics gravity={[0, -9.81, 0]} paused>
