@@ -32,8 +32,11 @@ export function parseLane(arg: string): Lane | string {
   return { kind, name, branch: `vehicle/${name}`, claim: null, dir: `vehicle-${name}`, scope: `assets/vehicles/${name}/` };
 }
 
+/** What a claim is for, as Byggs nu in the game shows it (AGENTS.md section 41): a wish's issue number, or a few words of Swedish. */
+export type ClaimFor = { wish?: number; what?: string };
+
 /** Text of a claim file. */
-export function claimBody(lane: Lane, owner: string, now: Date): string {
+export function claimBody(lane: Lane, owner: string, now: Date, made: ClaimFor = {}): string {
   return [
     `# Claim: ${lane.kind} ${lane.name}`,
     '',
@@ -41,10 +44,32 @@ export function claimBody(lane: Lane, owner: string, now: Date): string {
     `- branch: ${lane.branch}`,
     `- claimed: ${now.toISOString()}`,
     `- scope: ${lane.scope}`,
+    ...claimForLines(made),
     '',
     'Notes:',
     '',
   ].join('\n');
+}
+
+const claimForLines = (made: ClaimFor) => [
+  ...(made.wish ? [`- wish: ${made.wish}`] : []),
+  ...(made.what ? [`- what: ${made.what.replace(/\s+/g, ' ').trim()}`] : []),
+];
+
+/** A claim file that says what it is for now (what it said before is left out). */
+export function withClaimFor(text: string, made: ClaimFor): string {
+  const lines = text.split('\n').filter((l) => !/^- (wish|what):/.test(l));
+  const scope = lines.findIndex((l) => l.startsWith('- scope:'));
+  lines.splice(scope < 0 ? 1 : scope + 1, 0, ...claimForLines(made));
+  return lines.join('\n');
+}
+
+/** `--wish 217`, `--what "Minigolf"` from the command line, or what is wrong with them. */
+export function parseClaimFor(wish: string | undefined, what: string | undefined): ClaimFor | string {
+  const n = wish === undefined ? undefined : Number(wish.replace(/^#/, ''));
+  if (n !== undefined && !(Number.isInteger(n) && n > 0)) return `--wish takes an issue number, not "${wish}"`;
+  if (what !== undefined && !what.trim()) return '--what takes a few words of Swedish';
+  return { ...(n ? { wish: n } : {}), ...(what ? { what: what.trim() } : {}) };
 }
 
 /** The `- owner:` line of a claim file, or 'unknown'. */

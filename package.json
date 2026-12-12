@@ -25,6 +25,7 @@
     "release": "node tools/scripts/release.ts",
     "folk": "node tools/scripts/folk.ts",
     "photos": "node tools/scripts/photos.ts",
+    "news": "node tools/scripts/news.ts",
     "station": "node tools/scripts/station.ts"
   },
   "devDependencies": {

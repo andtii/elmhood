@@ -1,7 +1,7 @@
 // `pnpm wt`: one worktree per lane, so many agents can work at once without colliding.
 // See AGENTS.md section 2.
 //
-//   pnpm wt new <lane> --agent <name> [--resume] [--force] [--no-install] [--dir <path>]
+//   pnpm wt new <lane> --agent <name> [--wish <issue>] [--what <text>] [--resume] [--force] [--no-install] [--dir <path>]
 //   pnpm wt list
 //   pnpm wt release <lane> [--agent <name>] [--force]
 //   pnpm wt remove <lane> [--release] [--force]
@@ -14,10 +14,10 @@ import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'n
 import { userInfo } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import {
-  claimOwner, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
+  claimOwner, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
   WORKTREE_FILE, type Lane, type WorktreeInfo,
 } from './lanes.ts';
-import { claim, CLAIMS_BRANCH, die as dieAs, fetchShared, git, listClaims, readClaim, release, runGit, tryGit } from './claims.ts';
+import { claim, CLAIMS_BRANCH, setClaimFor, die as dieAs, fetchShared, git, listClaims, readClaim, release, runGit, tryGit } from './claims.ts';
 
 function die(msg: string): never {
   return dieAs('wt', msg);
@@ -73,7 +73,7 @@ function parseArgs(argv: string[], withValue: string[]): Args {
 function usage(): never {
   die([
     'usage:',
-    '  pnpm wt new <lane> --agent <name> [--resume] [--force] [--no-install] [--dir <path>]',
+    '  pnpm wt new <lane> --agent <name> [--wish <issue>] [--what <text>] [--resume] [--force] [--no-install] [--dir <path>]',
     '  pnpm wt list',
     '  pnpm wt release <lane> [--agent <name>] [--force]',
     '  pnpm wt remove <lane> [--release] [--force]',
@@ -102,6 +102,8 @@ function cmdNew(a: Args) {
   const lane = laneArg(a);
   const agent = a.opts.get('agent') ?? process.env.AGENT_NAME ?? userInfo().username;
   const resume = a.flags.has('resume');
+  const made = parseClaimFor(a.opts.get('wish'), a.opts.get('what'));
+  if (typeof made === 'string') die(made);
   const wts = worktrees();
   const mainPath = wts[0].path;
 
@@ -123,12 +125,13 @@ function cmdNew(a: Args) {
       const owner = claimOwner(text);
       if (owner !== agent && !a.flags.has('force')) die(`--resume: ${lane.kind} ${lane.name} is claimed by "${owner}", not "${agent}" (--force to take over, only when the owner said so)`);
     }
+    if (made.wish || made.what) setClaimFor(lane, agent, made, a.flags.has('force'));
     if (local) git(['worktree', 'add', '-q', dir, lane.branch]);
     else git(['worktree', 'add', '-q', '--track', '-b', lane.branch, dir, `refs/remotes/origin/${lane.branch}`]);
   } else {
     if (remote || local)
       die(`branch ${lane.branch} already exists${remote ? ' on origin' : ' locally'}: if it is yours, add --resume; otherwise pick another lane`);
-    claim(lane, agent);
+    claim(lane, agent, made);
     git(['worktree', 'add', '-q', '--no-track', '-b', lane.branch, dir, 'refs/remotes/origin/main']);
   }
 
@@ -258,7 +261,7 @@ function cmdPorts() {
 
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
-  const a = parseArgs(rest, ['agent', 'dir']);
+  const a = parseArgs(rest, ['agent', 'dir', 'wish', 'what']);
   switch (cmd) {
     case 'new': return cmdNew(a);
     case 'list': return cmdList();

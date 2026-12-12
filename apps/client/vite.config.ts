@@ -21,6 +21,9 @@ import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
+import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
+import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
+import { WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -56,7 +59,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -392,6 +395,47 @@ function devWeather(): Plugin {
         });
     };
     return { name: 'elmhood:dev-weather', configureServer: mw, configurePreviewServer: mw };
+}
+
+/** /wishes in dev and preview: what the Worker answers on elmhood.com (GitHub's own state), or the
+ *  file ELMHOOD_WISHES names, to try the boards with anything on them. */
+function devWishes(): Plugin {
+    const file = process.env.ELMHOOD_WISHES;
+    const feed = new WishesFeed({ fetch: file ? async () => new Response(readFileSync(file, 'utf8')) : fetch });
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        server.middlewares.use(WISHES_PATH, async (_req, res) => {
+            const r = await feed.reply();
+            r.headers.forEach((v, k) => res.setHeader(k, v));
+            res.end(await r.text());
+        });
+    };
+    return { name: 'elmhood:dev-wishes', configureServer: mw, configurePreviewServer: mw };
+}
+
+/** /news/: what is new (news/ in the repository, packages/protocol/src/news.ts), as one list and its
+ *  pictures. In the build, so a piece of news is seen exactly when what it tells of is live. */
+function newsFiles(): Plugin {
+    let outDir = '';
+    return {
+        name: 'elmhood:news',
+        configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+        configureServer(server) {
+            server.middlewares.use(`${NEWS_PATH}/`, (req, res, next) => {
+                const name = (req.url ?? '').replace(/\?.*$/, '').slice(1);
+                if (name === 'news.json') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(readNews().news)); return; }
+                const f = /^[a-z0-9-]+\.jpg$/.test(name) ? join(NEWS_DIR, name) : '';
+                if (!f || !existsSync(f)) return next();
+                res.setHeader('content-type', 'image/jpeg');
+                createReadStream(f).pipe(res);
+            });
+        },
+        closeBundle() {
+            const out = join(outDir, 'news'), { news } = readNews();
+            mkdirSync(out, { recursive: true });
+            writeFileSync(join(out, 'news.json'), JSON.stringify(news));
+            for (const n of news) if (n.picture) cpSync(join(NEWS_DIR, `${n.id}.jpg`), join(out, `${n.id}.jpg`));
+        },
+    };
 }
 
 /** /api/turn in dev and preview (the ICE servers for voice): what the Worker answers on elmhood.com,

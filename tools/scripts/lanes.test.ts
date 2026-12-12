@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  claimBody, claimOwner, lostRace, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor, pushHint, type Lane,
+  claimBody, claimOwner, lostRace, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor, pushHint, withClaimFor, type Lane,
 } from './lanes.ts';
 
 const lane = (arg: string): Lane => {
@@ -108,4 +108,24 @@ test('lostRace: server refusals and auth errors are not races', () => {
 test('pushHint: explains GH007 only', () => {
   assert.match(pushHint(GH007), /noreply/);
   assert.equal(pushHint(' ! [rejected] abc -> claims (fetch first)'), '');
+});
+
+test('a claim says which wish it is for', () => {
+  const l = lane('core:hall'), at = new Date('2026-12-12T10:00:00Z');
+  assert.doesNotMatch(claimBody(l, 'kim', at), /wish|what/);
+  const t = claimBody(l, 'kim', at, { wish: 217, what: 'Ny  lobby' });
+  assert.match(t, /^- scope: .*\n- wish: 217\n- what: Ny lobby\n\nNotes:/m);
+  assert.equal(claimOwner(t), 'kim');
+  // the next thing in the same lane takes its place; the notes stay
+  const next = withClaimFor(`${t}- keep me\n`, { what: 'Minigolf' });
+  assert.doesNotMatch(next, /217|Ny lobby/);
+  assert.match(next, /\n- what: Minigolf\n\nNotes:\n- keep me\n/);
+});
+
+test('parseClaimFor', () => {
+  assert.deepEqual(parseClaimFor('#217', undefined), { wish: 217 });
+  assert.deepEqual(parseClaimFor(undefined, ' Minigolf '), { what: 'Minigolf' });
+  assert.deepEqual(parseClaimFor(undefined, undefined), {});
+  for (const w of ['x', '0', '-3', '1.5']) assert.equal(typeof parseClaimFor(w, undefined), 'string', w);
+  assert.equal(typeof parseClaimFor(undefined, '  '), 'string');
 });

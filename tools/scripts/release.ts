@@ -1,7 +1,8 @@
 // `pnpm release [<pr>...]`: the maintainer's release (AGENTS.md section 2). Squash-merges each
 // given pull request after checking it again (open, not a draft, CI `ok` green, mergeable), waits
 // for CI on the new main, deploys that commit from a temporary detached worktree next to this
-// checkout, and checks the live site serves the new client and answers /health.
+// checkout, and checks the live site serves the new client and answers /health. Then the issues of
+// the players' wishes that are live with it are marked done.
 //
 //   pnpm release 20 21            merge #20 and #21, then deploy
 //   pnpm release                  deploy origin/main as it is
@@ -12,6 +13,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { GH_FIELDS, isReady, snapshot, type GhPr } from './prwatch-core.ts';
+import { readNews } from './newsFiles.ts';
+import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -130,6 +133,16 @@ try {
   }
   console.log(`protocol ${protocol}: ${speaks ? 'the live server accepts it' : `NOT accepted after 10 min (${said.slice(0, 80)})`}`);
   ok = live === built && !health.startsWith('error') && routed && speaks;
+
+  // 5. The wishes that are live now: their issues say so, and the boards in the game follow (AGENTS.md section 41).
+  if (ok) for (const n of wishesToMark(readNews(join(wt, 'news')).news, Date.now())) {
+    try {
+      const issue = JSON.parse(run('gh', ['issue', 'view', String(n.wish), '--json', 'state,labels,comments'])) as MarkedIssue;
+      const steps = doneSteps(n, issue);
+      for (const args of steps) run('gh', args);
+      if (steps.length) console.log(`wish #${n.wish}: ${n.title}`);
+    } catch (e) { console.log(`wish #${n.wish}: could not be marked (${(e as Error).message.split('\n')[0]})`); }
+  }
 } catch (e) {
   console.error(`release: ${(e as Error).message}`);
 } finally {

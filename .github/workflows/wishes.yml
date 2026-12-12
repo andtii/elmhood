@@ -1,0 +1,42 @@
+# Where the players' wishes are on their way (tools/scripts/wishes.ts, AGENTS.md section 41): when a
+# label is put on an issue, a pull request opens or closes, or somebody claims a lane for a wish
+# (`pnpm wt new … --wish` starts it by hand), the state is worked out and put on the branch `wishes`,
+# where the game reads it. Uses this workflow's own token: nothing to set up.
+#
+# pull_request_target, not pull_request: it runs main's version of this file and of the script. The
+# pull request's own code is never checked out or run here.
+name: wishes
+on:
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled, deleted]
+  pull_request_target:
+    types: [opened, closed, reopened, ready_for_review, converted_to_draft]
+  push:
+    branches: [main]
+  # new notes' issues, every 10 minutes (an issue made with a workflow's token starts nothing by itself)
+  workflow_run:
+    workflows: [notes → issues]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+concurrency:
+  group: wishes
+  cancel-in-progress: false
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/scripts/wishes.ts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

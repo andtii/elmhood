@@ -36,6 +36,29 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
 
+  # What players hear of the change, on the big screen in Idéverkstan (AGENTS.md section 41): a file in
+  # news/, or a line in the pull request's text that says why there is none. The text is read as it
+  # is now: edit it and run this job again.
+  news:
+    name: news
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/scripts/news.ts check --pr "$PR" --base "origin/$BASE_REF"
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+
   test:
     name: test, typecheck, build
     runs-on: ubuntu-latest
@@ -125,11 +148,11 @@ jobs:
   ok:
     name: ok
     if: always()
-    needs: [scope, test, server, browser]
+    needs: [scope, news, test, server, browser]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo 'scope=${{ needs.scope.result }} test=${{ needs.test.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
+          echo 'scope=${{ needs.scope.result }} news=${{ needs.news.result }} test=${{ needs.test.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
           case "${{ join(needs.*.result, ' ') }}" in
             *failure*|*cancelled*) exit 1 ;;
           esac
