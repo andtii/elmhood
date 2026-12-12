@@ -7,3 +7,4 @@
 - what: Lokstallarna
 
 Notes:
+- follow-up: plausibility check for /api/scores (max points per second per game, bounded game length), reviewer ask on #334
