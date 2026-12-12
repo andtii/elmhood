@@ -7,7 +7,7 @@
 // seconds after the page loads (track "-" = passing at that time), e.g.
 //   ?train=oresund,1,S,20   ?train=freight,-,N,15   ?train=sj,2,N,-30,300;pagatag,3,N,40
 import { signal } from 'sigx';
-import { TRAINS_PATH, sampleTrains, type TrainBoard, type TrainCall, type TrainKind } from '@elmhood/protocol';
+import { TRAINS_PATH, sampleTrains, type TrainBoard, type TrainCall, type TrainKind, type TrainNear } from '@elmhood/protocol';
 import { serverNow, syncClock } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
 
@@ -56,6 +56,7 @@ export async function askTrains() {
         if (!r.ok) throw new Error(`${r.status}`);
         const b = (await r.json()) as TrainBoard;
         syncClock(b.now, t0, Date.now());
+        trainsSeen.list = b.near ?? [];
         // only replace when something changed (keeps plans and the board stable)
         const sig = JSON.stringify(b.trains);
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
@@ -65,12 +66,15 @@ export async function askTrains() {
     } catch {
         // (the clock goes on as it was: net/clock.ts)
         const now = serverNow();
+        trainsSeen.list = [];
         if (timetable.online || !timetable.version || now - timetable.updated > 10 * 60000) {
             lastSig = '';
             apply('sample', 'game server not reachable: sample timetable generated locally', sampleTrains(now), false, now);
         }
     }
 }
+/** Where the trains near town were last seen by their GPS; read by the map in the waiting hall, each time it is drawn. */
+export const trainsSeen = { list: [] as TrainNear[] };
 let lastSig = '';
 let started = false;
 

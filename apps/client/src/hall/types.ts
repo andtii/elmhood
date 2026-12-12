@@ -20,8 +20,11 @@ export type HallBoard = {
 /** A surface on a wall: where it is and how large, as a notice board's. */
 export type Pane = Omit<HallBoard, 'id'>;
 
-/** Planeras (the magnet board with the planned wishes), Byggs nu (the queue display), Nytt (the big screen): AGENTS.md section 41. */
-export type HallScreenKind = 'planned' | 'building' | 'news';
+/**
+ * Planeras (the magnet board with the planned wishes), Byggs nu (the queue display), Nytt (the big
+ * screen): AGENTS.md section 41. The station's monitors: trains, the live map, buses (section 18).
+ */
+export type HallScreenKind = 'planned' | 'building' | 'news' | 'trains' | 'now' | 'buses';
 export type HallScreen = Pane & { kind: HallScreenKind };
 
 /** A table with the middle of town on it, 1:500 and lying as the town does: what is new has a flag. */

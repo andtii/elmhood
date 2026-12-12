@@ -5,7 +5,7 @@
 //     announcements only come once they have passed;
 //   - when a late train comes, to the second.
 // Pure: trains.velt fetches, and only while somebody plays.
-import { TrainCall, TrainKind } from "./protocol";
+import { TrainCall, TrainKind, TrainNear } from "./protocol";
 
 const LAT = 56.5509;
 const LON = 14.1369;
@@ -182,6 +182,27 @@ export function unknown(runs: Map<string, Run>, calls: TrainCall[], about: Map<s
     if (!named.has(r.ident) && about.get(r.ident) == null && r.dir != 0 && r.s * r.dir < 0 && r.v >= 15) {
       out.push(r.ident);
     }
+  }
+  return out;
+}
+
+/** A train not seen for this long (ms) isn't told of any more. */
+const SEEN: number = 180000;
+
+/** Where the trains near Älmhult were last seen: for the map in the station's waiting hall. */
+export function nearBoard(runs: Map<string, Run>, calls: TrainCall[], about: Map<string, About>, now: number): TrainNear[] {
+  const out: TrainNear[] = [];
+  for (const r of runs.values()) {
+    if (now - r.at > SEEN) {
+      continue;
+    }
+    let product = about.get(r.ident)?.product ?? "";
+    for (const c of calls) {
+      if (c.ident == r.ident) {
+        product = c.product;
+      }
+    }
+    out.push({ ident: r.ident, product, at: r.at, s: Math.round(r.s), v: r.v, dir: r.dir });
   }
   return out;
 }

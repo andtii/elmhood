@@ -16,7 +16,7 @@ import { delay } from "velt/time";
 import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind } from "./protocol";
 import { sampleTrains } from "../../packages/protocol/src/trainSample";
-import { Run, About, TvPos, NEAR, onFix, placeOf, pointOf, unknown, withGps } from "./trainpos";
+import { Run, About, TvPos, NEAR, onFix, placeOf, pointOf, nearBoard, unknown, withGps } from "./trainpos";
 
 const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
 const STATION = "Älmhult";
@@ -417,6 +417,7 @@ async function refreshGps(key: string) {
     }
   }
   board.trains = withGps(announced, runs, about, Date.now());
+  board.near = nearBoard(runs, announced, about, Date.now());
 }
 
 async function loadStations(key: string) {
@@ -444,7 +445,7 @@ async function refresh(key: string) {
     }
     const r = await post(announcementQuery(key));
     announced = buildCalls(r.TrainAnnouncement ?? [], now);
-    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains: withGps(announced, runs, about, now) };
+    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains: withGps(announced, runs, about, now), near: nearBoard(runs, announced, about, now) };
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);
     // keep a recent live board for a while; then fall back to the sample
