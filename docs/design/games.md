@@ -395,3 +395,12 @@ The owner reloaded by accident in the middle of a round and lost it. A player's 
 - **Coming back.** The same pid connecting within the hold gets the seat on its new connection id (`rekey` in `boardgames.velt`, `discgolf.velt`, `hideseek.velt`): the same game, hole, strokes and lie, host and seeker included. The page puts the player back at their disc (a jump the server allows while a round is played only to the player's own lie: `atLie`), and says "Du är tillbaka i rundan · hål n".
 - **Given up.** A hold that runs out takes the player out as before (a round without them, a host's place passing on). A moderator's drop holds nothing.
 - **Not yet:** a restart of the game server itself (a deploy) still ends every game; keeping the rounds in the Worker's Durable Object across one is the next step. Finished rounds are not kept.
+
+## Each game's own lobby, the owner's round 5 (2026-12-12)
+
+The owner: the full-screen hub was not what was meant. You go to the disc golf sign, press play, and land in a lobby for disc golf only, with the sessions running now; kurragömma has its own; each with its own graphics, like a real game's lobby.
+
+- **The way in is the game's place in town.** Walking up to the disc golf board shows "Spela", which opens disc golf's own lobby, full screen: the course at dusk with its basket and a disc on its way (our own SVG), the course on a little map with the wind blowing there now (the town's weather times the course's shelter), and the sessions of disc golf now (host, figures, which hole, seats) with Gå med / Hoppa in. Its buttons: Spela ensam nu, Ny runda, Hoppa in. In a lobby the same screen is the waiting room, with the friends online to invite.
+- **Kurragömma's lobby** is a summer evening in town, the seeker counting at a lamp post and the others peeking out; its rules as three steps; Ny lek här, Gå med i en lek, its sessions. Its own place in town (a sign of its own) comes in a tile's `games.json`.
+- **Built on one framework** (`GameLobby.tsx`, `lobbyScreen.ts`): a game declares its art, its info, its colours and its words; the screen, the sessions, the ways in, the waiting room, invites, keys and the gamepad are shared, so the next game gets a lobby of its own for the price of its drawing.
+- **The hub becomes Alla spel**: a tile per game in that game's art, opening its lobby. L, the menu's Spel and the gamepad's Start open it. After a round, "Till lobbyn" goes back to that game's lobby.

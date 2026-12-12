@@ -21,6 +21,7 @@ import { nameList, offerFor, type Spot } from './rules.ts';
 import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted, unhide } from './store.ts';
 import './chat.css';
 import { hub } from '../games/hub.ts';
+import { lobbyScreen } from '../games/lobbyScreen.ts';
 import { afterShown, lateShown } from '../games/Hub.tsx';
 import { inviteShown } from '../friends/Friends.tsx';
 
@@ -38,7 +39,7 @@ function others(): Spot[] {
 
 /** Another prompt, or something that covers the place, is up. */
 export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || eventsUi.near || eventsUi.open || !!hallUi.board || !!hallUi.moving || hallUi.writing
-    || mapState.open || emotes.open || searchUi.isOpen() || hub.open || afterShown() || lateShown();
+    || mapState.open || emotes.open || searchUi.isOpen() || hub.open || lobbyScreen.open || afterShown() || lateShown();
 
 /** What a tap on the offer does, in words. */
 const offerText = () => {

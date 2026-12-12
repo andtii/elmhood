@@ -1,0 +1,189 @@
+// A game's own lobby, full screen over the town (lobbyScreen.ts): the game's art across the top in
+// its colours, what you play on (its `Info`: the course and its wind, the rules), and on the other
+// side the ways in (a game of your own now, a lobby of your own, quick match), the sessions going on
+// now with their seats, host and state, each with Gå med. In a lobby of this game the same screen
+// is its waiting room: the seats, ready marks, Start, and the friends online to invite. The game
+// takes over when it starts. Opened by a game's board in town (its prompt), the list of all games
+// (Hub.tsx), or "Till lobbyn" after a round. Esc, B or ✕ close it; the d-pad and A move and press.
+import { component } from 'sigx';
+import { lookFromSeed, type GameInfo } from '@elmhood/protocol';
+import { TOUCH } from '../device.ts';
+import { me } from '../state.ts';
+import { sendGame, sendMessage } from '../net/net.ts';
+import { mapState } from '../map/store.ts';
+import { closePanel, gameKey } from '../hud/panels.ts';
+import { BOARDS } from './boards.ts';
+import { Figure } from './figure.tsx';
+import { myGame, play, isAway } from './state.ts';
+import { hub, joinWord, nearestBoard } from './hub.ts';
+import { carryOut, joinGroup, lookFor, nameFor, pendingText, pressGame } from './flow.ts';
+import { inviteFriend } from './invite.ts';
+import { LobbyCard } from './Lobby.tsx';
+import { inLobby } from './lobbyRules.ts';
+import { lobbyDef, lobbyScreen, sessionsOf, sessionState, type GameLobbyDef } from './lobbyScreen.ts';
+import { padNav } from './pad.ts';
+import type { GameKind } from '@elmhood/protocol';
+import './gamelobby.css';
+
+/** Open `kind`'s lobby, for the board `board` (its id; '' for the nearest). */
+export function openLobby(kind: GameKind, board = '') {
+    lobbyScreen.kind = kind;
+    lobbyScreen.board = board;
+    lobbyScreen.inviting = false;
+    lobbyScreen.invited = [];
+    hub.note = '';
+    hub.open = false;                                    // the list of all games, when it came from there
+    lobbyScreen.open = true;
+    closePanel();
+    document.exitPointerLock?.();
+}
+export const closeLobby = () => { lobbyScreen.open = false; hub.pending = null; };
+
+/** The board the screen is for: the one asked for, else the nearest of its kind. */
+function boardOf(kind: GameKind) {
+    return BOARDS.find((b) => b.id === lobbyScreen.board && b.kind === kind) ?? nearestBoard(kind, me.position.x, me.position.z, BOARDS);
+}
+
+/** One session in the list: the players' figures, whose it is, its state and seats, and the way in. */
+function Session(props: { g: GameInfo; def: GameLobbyDef; holes: number }) {
+    const { g, def } = props, mine = g.players.includes(play.myId);
+    return (
+        <li class={`gl-session${mine ? ' gl-mine' : ''}`}>
+            <span class="gl-figs">{g.players.slice(0, 4).map((id) => <span class={`gl-mini${isAway(g, id) ? ' gl-away' : ''}`}><Figure look={lookFor(id, nameFor(id, g))} size={34} /></span>)}</span>
+            <span class="gl-session-text">
+                <b>{g.host === play.myId ? 'Din grupp' : `${g.hostName || '…'}s ${def.words.session}`}</b>
+                <small>{sessionState(g, props.holes)} · {g.players.length} av {def.most}{g.seats > 0 && g.phase !== 'lobby' ? ` · ${g.seats} plats${g.seats > 1 ? 'er' : ''} kvar` : ''}</small>
+            </span>
+            {!mine && <button class="gl-btn gl-small" disabled={!!hub.pending || g.seats <= 0} onClick={() => joinGroup(g)}>{joinWord(g)}</button>}
+        </li>
+    );
+}
+
+/** The friends online, to invite into `g` (the waiting room). */
+function Invites(props: { g: GameInfo }) {
+    const here = inviteFriend.here?.() ?? { list: [], why: 'Vänner finns inte här.' };
+    const list = here.list.filter((f) => !props.g.players.includes(f.id));
+    return (
+        <div class="gl-invite">
+            <div class="gl-invite-head"><b>Bjud in vänner</b><button class="gl-link" onClick={() => { lobbyScreen.inviting = false; }}>Stäng</button></div>
+            {list.length ? (
+                <ul>{list.map((f) => {
+                    const sent = lobbyScreen.invited.includes(f.pid);
+                    return (
+                        <li>
+                            <span class="gl-mini"><Figure look={lookFor(f.id, f.name)} size={30} /></span>
+                            <span class="gl-session-text"><b>{f.name}</b><small>{f.busy || 'i stan'}</small></span>
+                            <button class="gl-btn gl-small" disabled={sent} onClick={() => { inviteFriend.send?.(f.pid, props.g); lobbyScreen.invited = [...lobbyScreen.invited, f.pid]; }}>{sent ? 'Inbjuden ✓' : 'Bjud in'}</button>
+                        </li>
+                    );
+                })}</ul>
+            ) : <p class="gl-muted">{here.list.length ? 'Alla dina vänner i stan är redan med.' : here.why}</p>}
+        </div>
+    );
+}
+
+export const GameLobby = component((ctx) => {
+    const ui = ctx.signal({ tick: 0 });
+    const pad = padNav('.gl', '.gl-main');
+    let roster0 = false;
+    const onKey = (e: KeyboardEvent) => {
+        if (!gameKey(e) || !lobbyScreen.open) return;
+        if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLobby(); }
+    };
+    window.addEventListener('keydown', onKey, true);
+    const timer = window.setInterval(() => {
+        ui.tick++;
+        // the roster while open: the sessions' players far away, their figures, friends to invite
+        if (lobbyScreen.open !== roster0) {
+            roster0 = lobbyScreen.open;
+            if (lobbyScreen.open) sendMessage({ type: 'map', open: true });
+            else if (!mapState.open && !hub.open) sendMessage({ type: 'map', open: false });
+            pad.reset();
+        }
+        if (!lobbyScreen.open) return;
+        // in: a lobby stays here (its waiting room); a game being played takes over the screen
+        carryOut(() => { const g = myGame(); if (g && !inLobby(g)) closeLobby(); });
+        const g = myGame();
+        if (g && g.kind === lobbyScreen.kind && g.phase !== 'lobby' && g.phase !== 'counting' && g.phase !== 'over') closeLobby();
+        const p = navigator.getGamepads?.()[0];
+        if (p) pad.step(p, closeLobby);
+    }, 100);
+    ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });
+
+    return () => {
+        void ui.tick;
+        if (!lobbyScreen.open) return null;
+        const def = lobbyDef(lobbyScreen.kind);
+        if (!def) return null;
+        const board = boardOf(def.kind);
+        const holes = board?.holes?.length ?? 0;
+        const mine = myGame();
+        const here = mine && mine.phase !== 'over' && mine.kind === def.kind ? mine : null;
+        const elsewhere = mine && mine.phase !== 'over' && !here ? mine : null;
+        const sessions = sessionsOf(play.games, def.kind, def.kind === 'kurragomma' ? '' : board?.id ?? '');
+        const ids = sessions.flatMap((g) => g.players).slice(0, 5);
+        const looks = ids.map((id) => lookFor(id, '')).concat(['Alva', 'Hugo', 'Elsa', 'Nils'].slice(0, Math.max(0, 3 - ids.length)).map((n) => lookFromSeed(n)));
+        const playing = sessions.reduce((n, g) => n + g.players.length, 0);
+        const t = def.theme, busy = !!hub.pending;
+        const style = { '--gl-bg': t.bg, '--gl-panel': t.panel, '--gl-accent': t.accent, '--gl-accent-ink': t.accentInk, '--gl-accent-edge': t.accentEdge, '--gl-ink': t.ink };
+        let side;
+        if (here && inLobby(here)) {
+            side = (
+                <div class="gl-room">
+                    <LobbyCard spec={def.spec(board)} game={here} onJoin={() => {}} onInvite={inviteFriend.here ? () => { lobbyScreen.inviting = !lobbyScreen.inviting; } : undefined} />
+                    {lobbyScreen.inviting && here.phase === 'lobby' && <Invites g={here} />}
+                    {here.phase === 'lobby' && !lobbyScreen.inviting && inviteFriend.here && here.players.length < def.most && (
+                        <button class="gl-btn gl-ghost gl-wide" onClick={() => { lobbyScreen.inviting = true; }}>+ Bjud in vänner</button>
+                    )}
+                </div>
+            );
+        } else {
+            side = (
+                <>
+                    {elsewhere && (
+                        <div class="gl-bar">
+                            <span>Du är med i {lobbyDef(elsewhere.kind)?.title ?? 'ett annat spel'}.</span>
+                            <button class="gl-btn gl-small gl-ghost" onClick={() => sendGame('leave')}>Lämna det</button>
+                        </div>
+                    )}
+                    {here && here.phase !== 'lobby' && (
+                        <div class="gl-bar">
+                            <span>Du är med: {sessionState(here, holes).toLowerCase()}.</span>
+                            <button class="gl-btn gl-small" onClick={closeLobby}>Tillbaka till spelet</button>
+                        </div>
+                    )}
+                    <div class="gl-actions">
+                        {def.words.solo && <button class="gl-btn gl-main" disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'solo', board)}>▶ {def.words.solo}</button>}
+                        <button class={`gl-btn${def.words.solo ? '' : ' gl-main'}`} disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'host', board)}>{def.words.host}</button>
+                        <button class="gl-btn gl-ghost" disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'quick', board)}>{def.words.quick}</button>
+                    </div>
+                    {hub.pending && (
+                        <div class="gl-pending"><span class="gl-spin" />{pendingText(hub.pending)}<button class="gl-btn gl-small gl-ghost" onClick={() => { hub.pending = null; }}>Avbryt</button></div>
+                    )}
+                    {hub.note && <div class="gl-note">{hub.note}</div>}
+                    <h3 class="gl-h">{sessions.length ? `Pågår nu (${sessions.length})` : def.words.none}</h3>
+                    {sessions.length > 0 && <ul class="gl-sessions">{sessions.map((g) => <Session g={g} def={def} holes={holes} />)}</ul>}
+                </>
+            );
+        }
+        return (
+            <div class="gl" data-kind={def.kind} style={style} role="dialog" aria-label={def.title} onClick={(e: MouseEvent) => e.stopPropagation()}>
+                <button class="gl-x" title="Stäng (Esc)" aria-label="Stäng" onClick={closeLobby}>✕</button>
+                <div class="gl-scroll">
+                    <header class="gl-head">
+                        {def.Art({ looks })}
+                        <div class="gl-title">
+                            <h1>{def.title}</h1>
+                            <span>{playing ? `● ${playing} spelar just nu` : def.tagline}</span>
+                        </div>
+                    </header>
+                    <div class="gl-body">
+                        <section class="gl-info">{def.Info({ board })}</section>
+                        <section class="gl-side">{side}</section>
+                    </div>
+                    <p class="gl-foot">{TOUCH ? '' : 'Esc stänger · '}<button class="gl-link" onClick={() => { closeLobby(); hub.open = true; }}>Alla spel</button></p>
+                </div>
+            </div>
+        );
+    };
+});

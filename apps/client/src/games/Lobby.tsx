@@ -15,7 +15,7 @@ import './lobby.css';
 
 /** The lobby of a `spec` game: `game` the one waiting (mine or one I can join), or null when none is;
  *  `onJoin` joins it, or with none opens one. */
-export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoin: () => void }) {
+export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoin: () => void; onInvite?: () => void }) {
     const { spec, game: g } = props;
     const mine = !!g && g.players.includes(play.myId);
     const host = mine && g.host === play.myId;
@@ -32,7 +32,7 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
                     <div class="lb-fig lb-empty">?</div>
                     <span class="lb-name">Ledig</span>
                     {mine && i === ids.length && !counting && (
-                        <button class="lb-invite" disabled={!inviteFriend.fn} title={inviteFriend.fn ? 'Bjud in en vän' : 'Snart: bjud in en vän'} onClick={() => g && inviteFriend.fn?.(g)}>+ Bjud in</button>
+                        <button class="lb-invite" disabled={!props.onInvite && !inviteFriend.fn} title="Bjud in en vän" onClick={() => (props.onInvite ? props.onInvite() : g && inviteFriend.fn?.(g))}>+ Bjud in</button>
                     )}
                 </li>,
             );
