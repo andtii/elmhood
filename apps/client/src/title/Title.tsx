@@ -41,7 +41,7 @@ const TIPS = [
     'Ta en cykel från ett ställ och cykla runt i byn.',
     'Tryck T vid stationen för att se när tågen går.',
     'Rådjuren skuttar iväg om du kommer för nära.',
-    'Skriv en lapp på idéväggen i stationens vänthall.',
+    'Skriv en lapp på idéväggen i kommunhuset vid Stortorget.',
     'Y sätter på radion: Möckeln FM spelar för alla samtidigt.',
     'Håll in Q och prata med den som står nära dig.',
     'Vinka till folk med G, de vinkar tillbaka.',

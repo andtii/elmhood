@@ -23,7 +23,8 @@ import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
-import { WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
+import { readBoard, WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
+import { DOTS_PATH, handleDots, memoryDotStore } from '../../packages/protocol/src/dots.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -154,6 +155,10 @@ function devAccounts(): Plugin {
     const loadFriends = () => { try { return JSON.parse(readFileSync(friendsFile, 'utf8')); } catch { return undefined; } };
     // groups and their kept lines (packages/protocol/src/groups.ts), another file
     const groupsFile = fileURLToPath(new URL('./node_modules/.elmhood-groups.json', import.meta.url));
+    // the dots on planned wishes (packages/protocol/src/dots.ts), another
+    const dotsFile = fileURLToPath(new URL('./node_modules/.elmhood-dots.json', import.meta.url));
+    const loadDots = () => { try { return JSON.parse(readFileSync(dotsFile, 'utf8')); } catch { return undefined; } };
+    const planned = async () => readBoard(await (await wishesFeed().reply()).json())?.planned.map((w) => w.n) ?? [];
     const loadGroups = () => { try { return JSON.parse(readFileSync(groupsFile, 'utf8')); } catch { return undefined; } };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         const key = devSecret('JOIN_KEY');
@@ -180,7 +185,7 @@ function devAccounts(): Plugin {
             },
         };
         const words = new WordFilter(devSecret('NAME_BLOCKLIST') ?? '');
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH]) server.middlewares.use(path, (req, res) => {
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
@@ -195,12 +200,14 @@ function devAccounts(): Plugin {
                 const request = new Request(`http://${req.headers.host ?? 'localhost'}${(req as { originalUrl?: string }).originalUrl ?? path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
                 const friends = memoryFriendStore(() => store.rows.players, loadFriends());
                 const groups = memoryGroupStore(() => store.rows.players, loadGroups());
-                const r = path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                const dots = memoryDotStore(() => store.rows.players, loadDots());
+                const r = path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
                 if (path === FRIENDS_PATH) writeFileSync(friendsFile, JSON.stringify(friends.rows));
+                if (path === DOTS_PATH) writeFileSync(dotsFile, JSON.stringify(dots.rows));
                 if (path === GROUPS_PATH) writeFileSync(groupsFile, JSON.stringify(groups.rows));
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
@@ -397,14 +404,18 @@ function devWeather(): Plugin {
     return { name: 'elmhood:dev-weather', configureServer: mw, configurePreviewServer: mw };
 }
 
+let feedOfWishes: WishesFeed | null = null;
+function wishesFeed(): WishesFeed {
+    const file = process.env.ELMHOOD_WISHES;
+    return feedOfWishes ??= new WishesFeed({ fetch: file ? async () => new Response(readFileSync(file, 'utf8')) : fetch });
+}
+
 /** /wishes in dev and preview: what the Worker answers on elmhood.com (GitHub's own state), or the
  *  file ELMHOOD_WISHES names, to try the boards with anything on them. */
 function devWishes(): Plugin {
-    const file = process.env.ELMHOOD_WISHES;
-    const feed = new WishesFeed({ fetch: file ? async () => new Response(readFileSync(file, 'utf8')) : fetch });
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         server.middlewares.use(WISHES_PATH, async (_req, res) => {
-            const r = await feed.reply();
+            const r = await wishesFeed().reply();
             r.headers.forEach((v, k) => res.setHeader(k, v));
             res.end(await r.text());
         });

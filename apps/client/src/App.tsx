@@ -73,6 +73,8 @@ import { Halls } from './hall/Halls.tsx';
 import { Lifts } from './lift/Lifts.tsx';
 import { DiscGolf } from './discgolf/DiscGolf.tsx';
 import { HallHud } from './hall/HallHud.tsx';
+import { Screens } from './hall/Screens.tsx';
+import { ScreenHud } from './hall/ScreenHud.tsx';
 import { Billboard } from './events/Billboard.tsx';
 import { EventsView } from './events/EventsView.tsx';
 import { Corner } from './hud/Corner.tsx';
@@ -173,6 +175,7 @@ const Hud = component(() => () => (
         <EmoteWheel />
         <VoicePanel />
         <HallHud />
+        <ScreenHud />
         <EventsView />
         <TownMap />
         <Hub />
@@ -222,6 +225,7 @@ export const App = component((ctx) => {
                     <Trains />
                     <Planes />
                     <Halls />
+                    <Screens />
                     <DiscGolf />
                     <Buses />
                     <BusStops />

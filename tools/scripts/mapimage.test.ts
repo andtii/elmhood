@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
-import { CHUNK, OVERVIEW_MPP, PALETTE, Raster, draw, renderMap, shrink, townBounds, type MapTile } from './mapimage.ts';
+import { CHUNK, OVERVIEW_MPP, PALETTE, Raster, draw, renderMap, shrink, townBounds, type MapTile, townModel, type TownModel } from './mapimage.ts';
 
 type XZ = [number, number];
 const sq = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -90,4 +90,14 @@ test('writes PNGs: an overview, 1 m chunks, and a manifest; the same bytes every
 
 test('the town bounds are the tiles of town/grid.json', () => {
     assert.deepEqual(townBounds({ txMin: -8, txMax: 7, tyMin: -10, tyMax: 12 }), { minX: -2000, maxX: 2000, minZ: -3250, maxZ: 2500 });
+});
+
+test('the town on the table: its houses without the sheds, in decimetres from its corner, the ground without them', () => {
+  const sq = (x: number, z: number, s: number): [number, number][] => [[x, z], [x + s, z], [x + s, z + s], [x, z + s]];
+  const tile = { areas: [], roads: [], rails: [], water: [], buildings: [{ footprint: sq(10, 20, 10), height: 8 }, { footprint: sq(40, 40, 3), height: 2 }, { footprint: sq(95, 20, 10), height: 8 }] } as unknown as MapTile;
+  const files = townModel([tile], { minX: 0, maxX: 100, minZ: 0, maxZ: 60 });
+  const m = JSON.parse(files.get('model.json')!.toString()) as TownModel;
+  assert.deepEqual(m.houses, [[80, 100, 200, 200, 200, 200, 300, 100, 300]], 'a shed and a house over the edge are left out');
+  assert.equal(m.w, 100);
+  assert.ok(files.get(m.picture)!.length > 50);
 });

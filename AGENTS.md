@@ -473,7 +473,8 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | The `/notes` API: limits, cleaning, @mentions, rate limit, moving (PATCH) and take-down by the author only (pure, tested) | `packages/protocol/src/notes.ts` |
 | Storing notes: the Worker's Durable Object storage on elmhood.com (outlives deploys and the container's sleep), a git-ignored file in dev | `deploy/cloudflare/src/worker.ts` (`WORKER_PATHS`), `apps/client/vite.config.ts` (`devNotes`) |
 
-- The first hall is the station's waiting hall (vänthallen, tile `+0_+0`): a sliding door from the square, and the idea wall where anyone playing can put up a note: ideas and wishes for the game. Notes keep their text through reloads and deploys.
+- The halls are kommunhuset's lobby by Stortorget, **Idéverkstan**, and the station's waiting hall (both tile `+0_+0`). Idéväggen hangs in Idéverkstan: anyone playing can put up a note, ideas and wishes for the game. (It hung in the waiting hall first, so its board's id is still `vanthallen`.) Notes keep their text through reloads and deploys.
+- The other boards there (Planeras, Byggs nu, Nytt) and the town on its table: section 41.
 - Anyone can write; there is no login. A note is at most 280 characters and 10 lines, a board holds 100 notes, and one address may post once per 10 s and 30 times an hour. Only the browser that put a note up can move it or take it down (a random token kept in localStorage; never sent back to other clients). To clear a vandalised board, delete keys `note:*` in the `GameServer` Durable Object's storage.
 - `@name` mentions a player by the name they walk in with (spaces as `_`, case ignored). While writing, `@` suggests the players online and everyone on the board. A player who is mentioned gets a heads-up the next time their client polls (every minute, every 8 s near a hall), with a button that takes them to the hall's door.
 - A note aimed at another one goes on the nearest spot beside it, never on top (`spotNear` in `geom.ts`). To move one of your own, look at it and press M (or Flytta on its card), aim, and click or press M again; Esc puts it back.
@@ -1053,8 +1054,15 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 | `pnpm news`; the picture | `tools/scripts/news.ts`, `newsPicture.ts` |
 | `/news/news.json` and the pictures, in the client's build: news is seen exactly when what it tells of is live | `newsFiles()` in `apps/client/vite.config.ts` |
 | What a release tells the issues (pure, tested) | `tools/scripts/wishesDone.ts` |
+| What the boards show and where on them; how far a note's wish has come (pure, tested) | `apps/client/src/hall/boards.ts` |
+| Drawing them on canvases; the boards in the scene; N and O in front of them; asking for `/wishes`, the dots and the news | `apps/client/src/hall/draw.ts`, `Screens.tsx`, `ScreenHud.tsx`, `wishes.ts` |
+| Dots on planned wishes, `/api/dots` (pure but for its store, tested); its D1 table, tested on SQLite | `packages/protocol/src/dots.ts`; `deploy/cloudflare/src/dots.ts`, `tools/scripts/dots.test.ts` |
+| The middle of town on a table, 1:500: its ground and houses, made with the town map; drawing it, the flags and the lights | `townModel` in `tools/scripts/mapimage.ts`; `apps/client/src/hall/townModel.ts` |
+| Where they hang: `screens` and `model` of a tile's hall | `town/tiles/+0_+0/halls.ts`, types in `apps/client/src/hall/types.ts` |
 
 - A note often holds several wishes. Planning one of them: make an issue of its own with `Önskat i #217` on a line of its text and the label `planerad`; the card shows that note's writer.
 - A planned wish stays on Planeras when its note is taken down. Work nobody has pushed to for a day leaves Byggs nu, and the wish goes back up on Planeras; an open pull request keeps it there.
 - The repository is public, anybody can write an issue: only labels, claims and merges count, which take write access. The game never asks GitHub's API, and there is no key or webhook.
+- **The boards.** Planeras holds 20 cards; looking at one, N (or a tap) puts your dot on it or takes it off: one per account and wish, guests see them only, and only how many there are is ever told. Byggs nu calls two at a time, each ticket to its "lucka"; what comes from no wish says NY. Nytt goes round the six newest pieces, 12 s each, and O takes you there. A note on Idéväggen wears its ticket, and its card says how far its wish has come. The table has a flag where each piece of news is and a blinking light in every tile somebody builds in.
+- What is up goes by the shared clock, so all see the same. A board's canvas is drawn only when what it shows changes; the client asks only near a hall that has them, every 30 s.
 - `wishes.yml` runs on `pull_request_target`: never let it check out or run a pull request's own code.

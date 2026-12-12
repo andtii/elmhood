@@ -48,7 +48,9 @@ import { handleTurn, TURN_PATH } from '../../../packages/protocol/src/turn.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
 import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
-import { WishesFeed, WISHES_PATH } from '../../../packages/protocol/src/wishes.ts';
+import { readBoard, WishesFeed, WISHES_PATH } from '../../../packages/protocol/src/wishes.ts';
+import { DOTS_PATH, handleDots } from '../../../packages/protocol/src/dots.ts';
+import { d1DotStore, ensureDotsSchema, forgetDots } from './dots.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
 import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
@@ -231,11 +233,11 @@ async function api(request: Request, env: Env): Promise<Response> {
     if (path.startsWith(`${PHOTOS_PATH}/`)) return photos(request, env);
     const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
-    const friends = path === FRIENDS_PATH || path === GROUPS_PATH;
-    if (!account && !admin && !friends && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
+    const friends = path === FRIENDS_PATH || path === GROUPS_PATH, dots = path === DOTS_PATH;
+    if (!account && !admin && !friends && !dots && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
-        if (account || admin || friends) return apiError('Finns inte.', 404);
+        if (account || admin || friends || dots) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
         return new Response(JSON.stringify({ off: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
@@ -248,6 +250,11 @@ async function api(request: Request, env: Env): Promise<Response> {
         }
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
+        if (dots) {
+            await ensureDotsSchema(env.DB!);
+            const planned = async () => readBoard(await (await env.GAME.getByName('town').fetch(new Request(new URL(WISHES_PATH, request.url)))).json())?.planned.map((w) => w.n) ?? [];
+            return await handleDots(request, d1PlayerStore(env.DB!), d1DotStore(env.DB!), { planned, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT) });
+        }
         if (friends) {
             await ensureFriendsSchema(env.DB!);
             const groups = d1GroupStore(env.DB!);
@@ -518,5 +525,7 @@ export default {
         await ensureFriendsSchema(env.DB!);
         await forgetFriends(env.DB!, Math.floor(Date.now() / 1000));
         await forgetGroups(env.DB!, Math.floor(Date.now() / 1000));
+        await ensureDotsSchema(env.DB!);
+        await forgetDots(env.DB!, Math.floor(Date.now() / 1000));
     },
 } satisfies ExportedHandler<Env>;

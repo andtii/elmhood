@@ -39,7 +39,8 @@ function wrap(g: CanvasRenderingContext2D, runs: Run[], width: number): Run[][] 
     return lines;
 }
 
-export function drawNote(atlas: HTMLCanvasElement, i: number, n: Note) {
+/** `ticket`: the number of the note's wish (AGENTS.md section 41), in the band at the top. */
+export function drawNote(atlas: HTMLCanvasElement, i: number, n: Note, ticket?: number) {
     const g = atlas.getContext('2d')!;
     const x0 = (i % CELLS) * CELL, y0 = Math.floor(i / CELLS) * CELL;
     g.save();
@@ -48,6 +49,11 @@ export function drawNote(atlas: HTMLCanvasElement, i: number, n: Note) {
     // a darker band at the top, where a real sticky note is glued
     g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(x0, y0, CELL, CELL * 0.12);
     const pad = CELL * 0.08;
+    if (ticket) {
+        g.font = 'bold 18px Fredoka, system-ui, sans-serif'; g.fillStyle = 'rgba(0,0,0,0.6)'; g.textAlign = 'right';
+        g.fillText(String(ticket), x0 + CELL - pad * 0.7, y0 + CELL * 0.095);
+        g.textAlign = 'left';
+    }
     let size = 24;
     const fit = (s: number) => {
         g.font = `${s}px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive`;

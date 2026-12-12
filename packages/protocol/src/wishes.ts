@@ -58,9 +58,11 @@ export type WishBoard = {
     building: Work[];
     /** the ticket of each note that hangs on a wall: note id -> issue number */
     notes: Record<string, number>;
+    /** who wished what is in the news, and when (ms): issue number -> */
+    told: Record<string, { by: string; at: number }>;
 };
 
-export const NO_WISHES: WishBoard = { at: 0, planned: [], building: [], notes: {} };
+export const NO_WISHES: WishBoard = { at: 0, planned: [], building: [], notes: {}, told: {} };
 
 // ---- what GitHub says ------------------------------------------------------------------------
 
@@ -104,8 +106,8 @@ export function claimBranch(file: string): string {
     return name.startsWith('core-') ? `core/${name.slice(5)}` : `tile/${name}`;
 }
 
-/** The state of everything, from GitHub's answers. */
-export function wishBoard(now: number, issues: GhIssue[], pulls: GhPull[], claims: ClaimText[]): WishBoard {
+/** The state of everything, from GitHub's answers. `news`: the wishes the news tells of. */
+export function wishBoard(now: number, issues: GhIssue[], pulls: GhPull[], claims: ClaimText[], news: number[] = []): WishBoard {
     const list = issues.filter((i) => !i.pull_request), byNumber = new Map(list.map((i) => [i.number, i]));
     const building: Work[] = [];
     const title = (n: number | undefined, what: string | undefined) => {
@@ -125,10 +127,12 @@ export function wishBoard(now: number, issues: GhIssue[], pulls: GhPull[], claim
     building.sort((a, b) => Number(b.state === 'testing') - Number(a.state === 'testing') || b.active - a.active || a.lane.localeCompare(b.lane));
 
     const taken = new Set(building.filter((w) => now - w.active < IDLE_MS || w.state === 'testing').map((w) => w.n));
+    /** who wished it: on the note it was, or the note it is a part of */
+    const by = (i: GhIssue) => { const of = partOf(i.body); return wishedBy(i.body) || wishedBy((of === undefined ? undefined : byNumber.get(of))?.body ?? null); };
     const planned = list.filter((i) => i.state === 'open' && labelled(i, PLANNED_LABEL) && !labelled(i, DONE_LABEL) && !taken.has(i.number))
         .map((i): Wish => {
-            const of = partOf(i.body), from = of === undefined ? undefined : byNumber.get(of);
-            return { n: i.number, title: wishTitle(i.title), by: wishedBy(i.body) || wishedBy(from?.body ?? null), ...(of ? { of } : {}), at: Date.parse(i.created_at) || 0 };
+            const of = partOf(i.body);
+            return { n: i.number, title: wishTitle(i.title), by: by(i), ...(of ? { of } : {}), at: Date.parse(i.created_at) || 0 };
         })
         .sort((a, b) => a.at - b.at || a.n - b.n);
 
@@ -137,7 +141,9 @@ export function wishBoard(now: number, issues: GhIssue[], pulls: GhPull[], claim
         const id = labelled(i, NOTE_LABEL) ? noteIdOf(i.body) : null;
         if (id && (i.state === 'open' || labelled(i, DONE_LABEL))) notes[id] = i.number;
     }
-    return { at: now, planned, building, notes };
+    const told: WishBoard['told'] = {};
+    for (const n of news) { const i = byNumber.get(n); if (i) told[n] = { by: by(i), at: Date.parse(i.created_at) || 0 }; }
+    return { at: now, planned, building, notes, told };
 }
 
 /** Is it the same but for when it was worked out? */
@@ -168,6 +174,8 @@ export function readBoard(o: unknown): WishBoard | null {
             return title ? [{ ...(n ? { n } : {}), title, state: w.state === 'testing' ? 'testing' as const : 'building' as const, lane: text(w.lane, 40), since: num(w.since), active: num(w.active) }] : [];
         }),
         notes,
+        told: Object.fromEntries(Object.entries((b.told ?? {}) as Record<string, { by?: unknown; at?: unknown } | null>).slice(0, 500)
+            .flatMap(([n, t]) => (/^\d{1,7}$/.test(n) && t ? [[n, { by: text(t.by, 24), at: num(t.at) }]] : []))),
     };
 }
 

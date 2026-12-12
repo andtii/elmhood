@@ -1,5 +1,5 @@
 // Pure helpers for halls: inside a room, aiming at a board, picking a note, door opening.
-import type { Hall, HallBoard, HallDoor, V3 } from './types.ts';
+import type { Hall, HallBoard, HallDoor, Pane, V3 } from './types.ts';
 
 /** Side of a note on the board, metres. */
 export const NOTE_SIZE = 0.42;
@@ -18,10 +18,10 @@ export function inHall(h: Hall, x: number, y: number, z: number): boolean {
 }
 
 /** The board's normal, towards whoever stands in front of it. */
-export const boardNormal = (b: HallBoard): V3 => [-b.right[2], 0, b.right[0]];
+export const boardNormal = (b: Pane): V3 => [-b.right[2], 0, b.right[0]];
 
 /** A world point on the board at (u, v), `out` metres in front of it. */
-export function boardPoint(b: HallBoard, u: number, v: number, out = 0): V3 {
+export function boardPoint(b: Pane, u: number, v: number, out = 0): V3 {
     const n = boardNormal(b);
     return [
         b.origin[0] + b.right[0] * u * b.width + n[0] * out,
@@ -34,7 +34,7 @@ export function boardPoint(b: HallBoard, u: number, v: number, out = 0): V3 {
  * Where a ray from `eye` along `dir` meets the board, as (u, v) in 0..1, and how far away; null if
  * it misses, comes from behind, or is further than `reach`.
  */
-export function aimAt(b: HallBoard, eye: V3, dir: V3, reach = 6): { u: number; v: number; dist: number } | null {
+export function aimAt(b: Pane, eye: V3, dir: V3, reach = 6): { u: number; v: number; dist: number } | null {
     const n = boardNormal(b);
     const dn = dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2];
     if (dn > -1e-3) return null; // looking away from it, or along it

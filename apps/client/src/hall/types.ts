@@ -17,6 +17,21 @@ export type HallBoard = {
     height: number;
 };
 
+/** A surface on a wall: where it is and how large, as a notice board's. */
+export type Pane = Omit<HallBoard, 'id'>;
+
+/** Planeras (the magnet board with the planned wishes), Byggs nu (the queue display), Nytt (the big screen): AGENTS.md section 41. */
+export type HallScreenKind = 'planned' | 'building' | 'news';
+export type HallScreen = Pane & { kind: HallScreenKind };
+
+/** A table with the middle of town on it, 1:500 and lying as the town does: what is new has a flag. */
+export type HallModel = {
+    /** the middle of the table, on the floor */
+    centre: V3;
+    /** unit vector (horizontal) that the model's east points along */
+    east: V3;
+};
+
 /** A sliding glass door: two leaves that part when the player comes near. */
 export type HallDoor = {
     /** the middle of the doorway at floor level, in the middle of the wall */
@@ -37,6 +52,8 @@ export type Hall = {
     ceilingY: number;
     boards: HallBoard[];
     doors: HallDoor[];
+    screens?: HallScreen[];
+    model?: HallModel;
     /** openings cut in the tile's generated fences, rails and hedges, so the way in is open */
     gaps?: { x: number; z: number; r: number }[];
 };

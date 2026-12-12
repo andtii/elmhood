@@ -9,6 +9,7 @@ import {
   claimBranch, DONE_LABEL, PLANNED_LABEL, readBoard, sameBoard, wishBoard, WISHES_BRANCH, WISHES_FILE,
   type ClaimText, type GhIssue, type GhPull,
 } from '../../packages/protocol/src/wishes.ts';
+import { readNews } from './newsFiles.ts';
 
 const print = process.argv.includes('--print');
 const repo = process.env.GITHUB_REPOSITORY || 'andtii/elmhood';
@@ -59,7 +60,7 @@ async function claims(): Promise<ClaimText[]> {
 }
 
 const [issues, pulls, held] = await Promise.all([all<GhIssue>('/issues?state=all'), all<GhPull>('/pulls?state=open'), claims()]);
-const board = wishBoard(Date.now(), issues, pulls, held);
+const board = wishBoard(Date.now(), issues, pulls, held, readNews().news.flatMap((n) => n.wish ?? []));
 const json = `${JSON.stringify(board, null, 1)}\n`;
 if (print) { process.stdout.write(json); process.exit(0); }
 

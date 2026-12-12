@@ -11,11 +11,27 @@ import { freeSpot, outsideDoor, spotNear } from './geom.ts';
 import { aim } from './Halls.tsx';
 import { drag, hallUi, isMine, markSeen, mentioned, moveNote, notes, putUp, redraw, takeDown } from './notes.ts';
 import { hallsByTile, hallsOf } from './found.ts';
+import { screenUi, wishes } from './wishes.ts';
+import { STAGES, ticketOf } from './boards.ts';
+import { serverNow } from '../net/clock.ts';
 
 const when = (t: number) => new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Note text as DOM, @mentions marked (no innerHTML: notes are written by anyone). */
 const NoteText = (text: string) => mentionRuns(text).map((r) => r.mention ? <b class="mention">{r.text}</b> : <span>{r.text}</span>);
+
+/** The note's number and how far its wish has come (boards.ts); nothing until we know of any. */
+const TicketOf = (id: string) => {
+    if (!wishes.board.at) return null;
+    const t = ticketOf(id, wishes.board, wishes.news, serverNow());
+    if (!t) return <small class="ticket">Lappen får ett nummer om några minuter</small>;
+    return (
+        <div class="ticket">
+            <b>{t.n}</b>
+            <ol>{STAGES.map((s, i) => <li class={i === t.stage ? 'on' : i < t.stage ? 'past' : ''}>{i === t.stage && t.what ? `${s}: ${t.what}` : s}</li>)}</ol>
+        </div>
+    );
+};
 
 /** People to suggest after "@": who is here now, and who has written or been mentioned on notes. */
 function people(): string[] {
@@ -87,7 +103,7 @@ export const HallHud = component((ctx) => {
             return;
         }
         if (hallUi.writing) return;
-        if (e.code === 'KeyN' && hallUi.board) { e.preventDefault(); open(); }
+        if (e.code === 'KeyN' && hallUi.board && !screenUi.wish) { e.preventDefault(); open(); }
         else if (e.code === 'KeyM' && hallUi.reading) {
             const n = notes.list.find((x) => x.id === hallUi.reading);
             if (n && isMine(n.id)) { e.preventDefault(); startMove(n); }
@@ -160,7 +176,7 @@ export const HallHud = component((ctx) => {
                         {TOUCH && <button class="primary" onClick={() => void endMove(true)}>Sätt här</button>}
                     </div>
                 )}
-                {hallUi.board && !hallUi.writing && !hallUi.moving && !reading && (
+                {hallUi.board && !hallUi.writing && !hallUi.moving && !reading && !screenUi.looking && (
                     TOUCH ? <button class="hall-write-btn" onClick={open}>📝 Ny lapp</button>
                         : <div class="hall-hint"><kbd>N</kbd> sätt upp en lapp · titta på en lapp för att läsa den</div>
                 )}
@@ -169,6 +185,7 @@ export const HallHud = component((ctx) => {
                     <div class="note-card" style={{ background: reading.colour }}>
                         <p>{NoteText(reading.text)}</p>
                         <small>{reading.author} · {when(reading.at)}</small>
+                        {TicketOf(reading.id)}
                         {isMine(reading.id) && (
                             <div class="note-row">
                                 <button onClick={() => startMove(reading)}>{TOUCH ? 'Flytta' : <span><kbd>M</kbd> Flytta</span>}</button>
