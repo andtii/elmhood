@@ -53,13 +53,17 @@
 //                a deploy: the round is asked for (the `games` order), the server is stopped and a
 //                new one started and given the round back (`restore`), and A's page, reconnecting
 //                by itself, is back in it on the same hole (gameSave.ts)
+//      bus       A opens the game a little before a town bus leaves its first stop (?buses=H), walks
+//                to its front door, gets on ("Stig på"), sits down ("Sätt dig"), rides it at least
+//                50 m along its route, seated and inside it, presses stop ("Stopp") and is put off
+//                at the next stop, onto the ground beside the bus
 //      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
 //                noon, closed that night and on Sunday
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,folk,lobby,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,folk,lobby,bus,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -214,6 +218,7 @@ async function serve() {
 
 type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
+    bus(): { ride: { key: string; seat: number; asked: boolean }; ui: { main: string; more: string; riding: boolean; note: string }; solid: { key: string; x: number; y: number; z: number; yaw: number; v: number; standing: boolean; open: number; s: number; ahead: boolean; doors: [number, number][]; width: number }[] };
     redrawn(): { times: number; busy: number };
     state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
     player(): Player | null;
@@ -357,12 +362,12 @@ async function profile(p: P, on: boolean) {
 const NOON = { time: '13', date: '2026-06-21', weather: 'clear' };
 
 /** Open the game at (x, z) facing `yaw`, join, and wait until the player stands there. */
-async function enter(p: P, at: XZ, yaw: number) {
+async function enter(p: P, at: XZ, yaw: number, extra: Record<string, string> = {}) {
     const t = Date.now();
     await open(p);
     // (the players who walk and ride meet no animals: calm ones don't run off, and a sow with her
     // piglets on the lawn by the bicycle stand held up the bicycle)
-    const q = new URLSearchParams({ probe: '1', deer: p.touch ? 'off' : 'calm', townsfolk: 'off', parked: 'off', ...NOON, pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
+    const q = new URLSearchParams({ probe: '1', deer: p.touch ? 'off' : 'calm', townsfolk: 'off', parked: 'off', ...NOON, ...extra, pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
     await p.page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
     if (!p.gl) {
         p.gl = await p.page.evaluate(() => {
@@ -1397,11 +1402,98 @@ async function checkChat(a: P, b: P) {
     }
 }
 
+/** A town bus that waits at its first stop in town on the next Tuesday–Thursday morning: its trip,
+ *  where that stop is, and the hour to open the page at (?buses=H): shortly before it stands there
+ *  as itself, a minute or more before it leaves (the page's clock starts at H and runs on). */
+function waitingBus(): { trip: number; x: number; z: number; hour: number; stop: string } | null {
+    const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as {
+        dates: string[]; services: number[][]; routes: { town: boolean }[]; stops: { name: string; x: number; z: number }[];
+        trips: { r: number; svc: number; c: number[] }[];
+    };
+    const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const di = tt.dates.findIndex((d) => d >= today && [2, 3, 4].includes(new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay()));
+    if (di < 0) return null;
+    let best: { trip: number; dep: number; vis: number; cost: number } | null = null;
+    const runs = tt.trips.filter((t) => tt.services[t.svc]!.includes(di));
+    tt.trips.forEach((t, i) => {
+        const dep = t.c[2]!;
+        // a town line that starts at a stop in town, after 07:00, with more stops in town after it
+        if (!tt.routes[t.r]!.town || t.c[0]! < 0 || t.c.length < 12 || t.c[4]! < 0 || dep < 7 * 3600 || !tt.services[t.svc]!.includes(di)) return;
+        // it stands there from 150 s before it leaves (plan.ts LAYOVER), but while the trip that
+        // brings it is at its end (40 s, TERMINUS) it is drawn as that one (seenAt): it must stand
+        // as itself 75 s at least
+        let vis = dep - 150;
+        for (const u of runs) if (u.c[u.c.length - 4] === t.c[0] && u.c[u.c.length - 3]! < dep && u.c[u.c.length - 3]! > dep - 900) vis = Math.max(vis, u.c[u.c.length - 3]! + 41);
+        if (vis > dep - 75) return;
+        // the quickest: the least time standing, the next stop near
+        const cost = (dep - vis) + (t.c[7]! - t.c[3]!) / 8;
+        if (!best || cost < best.cost) best = { trip: i, dep, vis, cost };
+    });
+    if (!best) return null;
+    const b = best as { trip: number; dep: number; vis: number }, st = tt.stops[tt.trips[b.trip]!.c[0]!]!;
+    // (the page's clock starts as it loads; it joins about 15 s later: the bus then has about 30 s left there)
+    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, stop: st.name };
+}
+
+/** A gets on a town bus at its first stop, sits, rides it to the next stop it asked for and gets off there. */
+async function checkBus(a: P) {
+    const w = waitingBus();
+    if (!w) { report('bus', false, 'no town bus in town/buses.json that starts in town on a weekday morning'); return; }
+    try {
+        await enter(a, [w.x + 4, w.z + 4], 0, { buses: w.hour.toFixed(5) });
+        // a phone held upright: the prompt is too high up for the small window
+        await a.page.setViewportSize({ width: 390, height: 844 });
+        const key = `${w.trip}|`;
+        // (drawn buses: the nearest has an inside and is solid, which this one may not be yet)
+        type Drawn = { key: string; x: number; z: number; fx: number; fz: number; doors: boolean };
+        const bus = await until(`the bus of trip ${w.trip} to stand at ${w.stop} with its doors open`, 60000, () => probe(a, (_e, k) =>
+            ((window as unknown as { __busViews?: () => Drawn[] }).__busViews?.() ?? []).find((o) => o.key.startsWith(k as string) && o.doors) ?? null, key)) as Drawn;
+        // beside it on its doors' side (its right), until it is the solid one; then at its front door, on the kerb
+        await place(a, [bus.x - bus.fz * 3, bus.z + bus.fx * 3], 0);
+        const o = await until('it to be solid', 15000, () => probe(a, (e, k) => e.bus().solid.find((b) => b.key.startsWith(k as string)) ?? null, key));
+        const c = Math.cos(o.yaw), sn = Math.sin(o.yaw), dz = (o.doors[0]![0] + o.doors[0]![1]) / 2, dx = o.width / 2 + 1;
+        await place(a, [o.x + dx * c + dz * sn, o.z - dx * sn + dz * c], o.yaw - Math.PI / 2);
+        await until('"Stig på" at its door', 15000, () => probe(a, (e) => e.bus().ui.main === 'on'));
+        await a.page.locator('.bus-prompt [data-bus=on]').tap({ timeout: 10000 * SLOW });
+        await until('A to be in the bus', 10000, () => probe(a, (e, k) => e.bus().ride.key.startsWith(k as string), key));
+        await until('"Sätt dig"', 10000, () => probe(a, (e) => e.bus().ui.more === 'sit' || e.bus().ui.main === 'sit'));
+        await a.page.locator('.bus-prompt [data-bus=sit]').tap({ timeout: 10000 * SLOW });
+        await until('A to sit', 10000, () => probe(a, (e) => e.bus().ride.seat >= 0));
+        log(`ann sits in the bus of trip ${w.trip}`);
+        const start = (await probe(a, (e) => e.player()))!;
+        // it leaves: A rides along, seated, inside it
+        const rode = await until('the bus to take A 50 m', 200000, () => probe(a, (e, q) => {
+            const [x, z] = q as number[], s = e.bus(), me = e.player(), o = s.solid.find((b) => b.key === s.ride.key);
+            if (!me || !o) return null;
+            if (s.ride.seat < 0) throw new Error('A stood up by itself');
+            const d = Math.hypot(me.x - x, me.z - z), off = Math.hypot(me.x - o.x, me.z - o.z);
+            if (off > 7) throw new Error(`A is ${off.toFixed(1)} m from the middle of the bus it rides`);
+            return d > 50 && o.v > 3 ? { d, off } : null;
+        }, [start.x, start.z]), 500);
+        await until('"Stopp"', 10000, () => probe(a, (e) => e.bus().ui.main === 'stop'));
+        await a.page.locator('.bus-prompt [data-bus=stop]').tap({ timeout: 10000 * SLOW });
+        await until('the stop to be asked for', 5000, () => probe(a, (e) => e.bus().ride.asked));
+        log(`ann rode ${rode.d.toFixed(0)} m and pressed stop`);
+        const off = await until('the bus to put A off at the next stop', 200000, () => probe(a, (e) => {
+            const s = e.bus(), me = e.player();
+            return !s.ride.key && me ? { me, bus: s.solid[0] } : null;
+        }), 500);
+        const ground = await probe(a, (e, q) => { const [x, z] = q as number[]; return e.ground(x, z); }, [off.me.x, off.me.z]);
+        const far = Math.hypot(off.me.x - start.x, off.me.z - start.z), side = off.bus ? Math.hypot(off.me.x - off.bus.x, off.me.z - off.bus.z) : 0;
+        const ok = far > 50 && ground != null && Math.abs(off.me.y - 0.85 - ground) < 0.6 && side < 9;
+        report('bus', ok, `A got on line ${w.trip}'s bus at ${w.stop}, sat down, rode ${rode.d.toFixed(0)} m seated in it (${rode.off.toFixed(1)} m from its middle), pressed stop and was put off ${far.toFixed(0)} m from where it got on, ${side.toFixed(1)} m from the bus, on the ground (${ground == null ? 'no ground' : (off.me.y - 0.85 - ground).toFixed(2)} m)`);
+    } catch (e) {
+        const s = await probe(a, (x) => JSON.stringify({ p: x.player(), bus: x.bus() })).catch(() => '');
+        report('bus', false, `${(e as Error).message} ${s}`);
+    }
+}
+
 // ---------------------------------------------------------------- main
 
 mkdirSync(OUT, { recursive: true });
 const pages: P[] = [];
-const watchdog = setTimeout(() => { log('browser-check: timed out after 10 minutes'); finish(2); }, 600000);
+// (the CI job allows 15 minutes, its setup and the build included)
+const watchdog = setTimeout(() => { log('browser-check: timed out after 13 minutes'); finish(2); }, 780000);
 let finishing = false;
 async function finish(code: number) {
     if (finishing) return;
@@ -1468,6 +1560,8 @@ try {
     if (want('places')) await checkPlaces(a);
     if (want('events')) await checkEvents(a);
     if (want('lobby')) await checkLobby(a);
+    // it opens the page anew, with the buses' clock set
+    if (want('bus')) await checkBus(a);
     // last: it reloads the page, which the steps before expect to have loaded once
     if (want('resume')) await checkResume(a);
     // after it: it stops the game server and starts another

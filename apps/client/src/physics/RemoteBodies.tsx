@@ -4,12 +4,13 @@
 // them (crowd.ts).
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
-import { remotes, poseAt } from '../net/net.ts';
+import { remotes, poseAt, INTERP_DELAY } from '../net/net.ts';
 import { me } from '../state.ts';
 import { onTick } from './loop.ts';
 import { RADIUS, HEIGHT } from './playerBody.ts';
 import { addMoverSource } from './movers.ts';
 import { CapsuleSet } from './capsules.ts';
+import { alongBus } from '../buses/riding.ts';
 
 /** Players farther than this from the local player have no body (m). */
 export const RANGE = 40;
@@ -25,6 +26,7 @@ export const RemoteBodies = component((ctx) => {
         for (const [id, r] of remotes) {
             if (!r.samples.length) continue;
             poseAt(r, now, pose);
+            alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
             if (Math.hypot(pose.x - me.position.x, pose.z - me.position.z) > RANGE) continue;
             set.put(world, id, pose.x, pose.y, pose.z, RADIUS, HEIGHT, now);
         }

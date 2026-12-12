@@ -46,6 +46,11 @@ export function busNow(): number {
     return t + fakeBase;
 }
 
+/** How far the buses' clock is ahead of the server clock (ms): 0 but under ?buses=H. */
+export function busOffset(): number {
+    return busNow() - serverNow();
+}
+
 async function askBuses() {
     try {
         const r = await fetch(url, { cache: 'no-store' });

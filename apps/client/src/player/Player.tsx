@@ -51,6 +51,7 @@ import { eventsKey } from '../events/actions.ts';
 import { pinCamera } from './pin.ts';
 import { followDisc } from '../discgolf/follow.ts';
 import { Pilot } from '../glide/pilot.ts';
+import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/riding.ts';
 import { GearRig } from '../glide/gear.ts';
 import { glidePress, glideUi } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
@@ -74,7 +75,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -106,6 +107,7 @@ export const Player = component((ctx) => {
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3();
     const want = { x: 0, z: 0, jump: false };
+    const turnBus = { set: NaN, add: 0 };
 
     // on a bicycle (bikes/): how it moves, which way we look (it turns there), and its drawing
     let ride: Ride | null = null, ridden: RiddenBike | null = null;
@@ -153,7 +155,7 @@ export const Player = component((ctx) => {
     const bikePrompt = (b: PlayerBody) => {
         const { x, y, z } = b.curr, v = ride ? Math.abs(ride.v) : 0;
         if (ride) return v < 4 && freeSlot(x, y, z, BIKE_REACH) ? 'park' : v < 1.5 ? 'off' : '';
-        return !flying && !pilot.busy && !glideUi.prompt && !busy() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
+        return !flying && !pilot.busy && !glideUi.prompt && !busUi.main && !busUi.riding && !busy() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
     };
 
     const spawn = () => {
@@ -200,10 +202,17 @@ export const Player = component((ctx) => {
             miniMove.to = null;
             return;
         }
+        // in a bus or at its door (buses/riding.ts): sitting, the seat carries us
+        turnBus.set = NaN; turnBus.add = 0;
+        const seated = !flying && !ride && !pilot.busy && busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus);
+        if (!Number.isNaN(turnBus.set)) { me.yaw = camYaw = aim = turnBus.set; turnLeft = 0; }
+        me.yaw += turnBus.add; camYaw += turnBus.add;
         fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
         const speed = flying ? FLY * (intent.run ? 3 : 1) : intent.run ? RUN : WALK;
         const a = Math.max(-1, Math.min(1, intent.ahead));
-        if (!flying && pilot.busy) {
+        if (seated) {
+            // (busStep moved the body to the seat)
+        } else if (!flying && pilot.busy) {
             stick.ahead = a; stick.aim = aim; stick.pull = intent.jump;
             pilot.tick(b, stick, dt);
             if (pilot.flight) me.yaw = pilot.flight.yaw;
@@ -267,10 +276,12 @@ export const Player = component((ctx) => {
         if (input.justPressed('view') || touch.viewPressed) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
         const inRound = busy();
-        if ((input.justPressed('fly') || touch.flyPressed) && !inRound) { if (ride) getOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
+        if ((input.justPressed('fly') || touch.flyPressed) && !inRound && !busUi.riding) { if (ride) getOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
         if (inRound && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
-        if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed) {
+        if (input.justPressed('bus2')) busPress.more = true;
+        if (input.justPressed('bike') && busUi.main) { busPress.main = true; lookIn = 0; } // at a bus's door, in a bus (buses/)
+        else if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed) {
             // at Vattentornet X is the lift's and the rack's (glide/)
             if (mini.prompt && !ride && !flying && !pilot.busy) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
             else if (pilot.ride || glideUi.prompt) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
@@ -340,7 +351,7 @@ export const Player = component((ctx) => {
         if (saveIn <= 0) { if (pilot.keepsPosition(b) && !mini.inside) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
-        me.anim = pilot.anim() ?? (flying ? 'fly' : ride ? 'idle' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
+        me.anim = pilot.anim() ?? (flying ? 'fly' : ride ? 'idle' : busRide.seat >= 0 ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') ? 'wave' : null);
@@ -396,6 +407,7 @@ export const Player = component((ctx) => {
             const gy = heightAt(cam.position.x, cam.position.z);
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
             cam.lookAt(camTarget);
+            busCam(cam, camTarget);
         }
         followDisc(cam, dt);
         if (pilot.liftCam(cam)) avatar.group.visible = false;
