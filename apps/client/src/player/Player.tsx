@@ -56,6 +56,7 @@ import { GearRig } from '../glide/gear.ts';
 import { glidePress, glideUi } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
 import { mini, miniMove, miniPress } from '../minigolf/store.ts';
+import { arcadePress, arcadeUi } from '../arcade/store.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -283,7 +284,8 @@ export const Player = component((ctx) => {
         if (input.justPressed('bike') && busUi.main) { busPress.main = true; lookIn = 0; } // at a bus's door, in a bus (buses/)
         else if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed) {
             // at Vattentornet X is the lift's and the rack's (glide/)
-            if (mini.prompt && !ride && !flying && !pilot.busy) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
+            if (arcadeUi.near && !ride && !flying && !pilot.busy) arcadePress.pressed = true; // a machine in the arcade (arcade/)
+            else if (mini.prompt && !ride && !flying && !pilot.busy) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
             else if (pilot.ride || glideUi.prompt) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
             else bikeKey(b);
             lookIn = 0;
@@ -309,7 +311,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) eventsKey();
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging;
+        const frozen = counting() || mapState.open || eventsUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);

@@ -1068,3 +1068,21 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 - **The boards.** Planeras holds 20 cards; looking at one, N (or a tap) puts your dot on it or takes it off: one per account and wish, guests see them only, and only how many there are is ever told. Byggs nu calls two at a time, each ticket to its "lucka"; what comes from no wish says NY. Nytt goes round the six newest pieces, 12 s each, and O takes you there. A note on Idéväggen wears its ticket, and its card says how far its wish has come. The table has a flag where each piece of news is and a blinking light in every tile somebody builds in.
 - What is up goes by the shared clock, so all see the same. A board's canvas is drawn only when what it shows changes; the client asks only near a hall that has them, every 30 s.
 - `wishes.yml` runs on `pull_request_target`: never let it check out or run a pull request's own code.
+
+## 42. Arcade (core area `arcade`)
+
+| What | Where |
+|---|---|
+| A tile's arcade: its machines (kind, game, place, which way they face, trim colour), the screens on its walls, its door; plain data | `town/tiles/<id>/arcade.ts` exporting `arcade(tile)`; types in `apps/client/src/arcade/types.ts` |
+| The games: a 240 × 320 screen stepped at 60 Hz, a seed, a demo player for the attract loop; no clock, no `Math.random` (pure, tested by playing them) | `apps/client/src/arcade/games/` (one file each; `index.ts` lists them by id) |
+| Which machine a player can play from where they stand (pure, tested) | `apps/client/src/arcade/reach.ts` |
+| The machines' shapes (upright, four-player, air hockey table, pinball, racing seat, skee-ball lane), their screens and their solid | `apps/client/src/arcade/cabinet.ts` |
+| Every screen in one texture: each game's attract loop, the wall screens (a game between its title and the best score, or the top list) | `apps/client/src/arcade/atlas.ts` |
+| Drawing, colliders, running the screens near the player, the prompt; the full-screen machine (keys, gamepad, touch buttons) | `apps/client/src/arcade/Arcade.tsx`, `ArcadeHud.tsx`, `arcade.css`; state in `store.ts` |
+
+- **Lokstallarna** (tile `-1_-2`, building `w50059521`), the old roundhouse west of the tracks: a bar and arcade in its 15 stalls, entered through the three open doors facing the turntable. Retro uprights, Spårväxel (four riders), air hockey, three pinball tables (Ånga!, Möckeln by Night, Platta paket), Rälsrusch racing seats, Rullboll lanes, darts, shuffleboard, a lounge, a stage, an old steam engine, and the round bar in the middle stall under the top list.
+- Walk up to a machine, face it: "Spela …" (X, the gamepad's RB, a tap). It opens full screen; the player stands still. The arrows or WASD and Space / Enter (A), Z / Shift (B); a gamepad's stick or d-pad, A and X, B walks away; touch buttons on a touch screen. Esc or ✕ walks away.
+- Local to each client, like bangolf: nothing is sent. The two- and four-player games are against the machine. Best scores are this device's (`elmhood:arcade-best`), shown on the machine and the wall screens.
+- The screens run only within 60 m (8 times a second inside, twice outside) and not while a game is open: one canvas texture for every screen of an arcade, the games' demo players stepping on.
+- A new game: a file in `games/` with a `GameDef` (Swedish title, blurb and how to play; original, never a copy of an existing game), added to `index.ts`; `games.test.ts` plays it. A machine plays it by its id.
+- Dev: `window.__arcade` in dev builds (the state, the arcades built, `atlas()` the screens' texture as a data URL).
