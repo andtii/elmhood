@@ -14,7 +14,11 @@ import type { BuildingDetailProps } from '../../../../../apps/client/src/world/d
 import { addLamps, removeLamps, type Lamp } from '../../../../../apps/client/src/sky/lamps.ts';
 import { allFences, EDGE, FENCE_H, FLAGS, lerp, POLICE_GATE, POLICE_YARD, TOWER, YARD_FENCE, YARD_GATE, type XZ } from './plan.ts';
 import { bollard, fence, flagPole, gate, line, slab, yardLight, type Ground } from './yard.ts';
+import { PARKED, parkAll } from './parked.ts';
+import { emergencyModels } from '../../../../../assets/vehicles/blaljus/index.ts';
 import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
+import { NEAR } from '../../../../../apps/client/src/vehicles/fleet.ts';
+import { me } from '../../../../../apps/client/src/state.ts';
 import { heightAt as worldHeight } from '../../../../../apps/client/src/world/terrain.ts';
 
 // ---- colours: dark red-brown brick, red standing-seam metal, graphite trim; the police in light grey panels
@@ -163,6 +167,12 @@ export function collider(g: GenBuilding) {
         m.quad(f.P(qu + nu, qv + nv, bot), f.P(pu + nu, pv + nv, bot), f.P(pu + nu, pv + nv, FENCE_H + 1), f.P(qu + nu, qv + nv, FENCE_H + 1), c);
     }
     for (const [x, z] of FLAGS) { const [u, v] = uvOf(f, x, z); frameBox(m, f, u - 0.1, u + 0.1, v - 0.1, v + 0.1, bot, 4, c); }
+    // the vehicles standing there, as boxes
+    const models = emergencyModels();
+    for (const p of PARKED) {
+        const v = models[p.model]!, vf = new LocalFrame(p.x, p.z, Math.atan2(p.to[1], p.to[0]), g.base);
+        frameBox(m, vf, -v.len / 2, v.len / 2, -v.width / 2, v.width / 2, bot, v.height - 0.3, c);
+    }
     return m.trimesh();
 }
 
@@ -399,7 +409,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const mat = createBuildingMaterial(), group = new Group();
     let made: { s: Site; geo: BufferGeometry; whole: boolean } | null = null;
     const make = () => {
-        if (made) { group.clear(); made.geo.dispose(); made.s.signs.dispose(); made.s.marks.dispose(); }
+        if (made) { group.remove(...group.children.filter((c) => c.name !== 'blaljus')); made.geo.dispose(); made.s.signs.dispose(); made.s.marks.dispose(); }
         const s = makeSite(gen, heightAt), lamps: Lamp[] = [];
         const whole = worldHeight(...EAST) != null;
         build(s, lamps, (x, z) => worldHeight(x, z) ?? heightAt(x, z));
@@ -412,15 +422,22 @@ export default component<BuildingDetailProps>((ctx) => {
         made = { s, geo, whole };
     };
     make();
-    // once the next tile is there, its ground under the yard
+    // the fire engines and police cars standing at it: put there anew each second, near models close by
+    const ground = (x: number, z: number) => worldHeight(x, z) ?? heightAt(x, z);
     let left = 0;
+    group.add(parkAll(ground, me.position.x, me.position.z, NEAR).root);
     useTimedFrame('blåljus', (_s, dt) => {
         left -= dt;
         if (left > 0) return;
         left = 1;
         if (made && !made.whole && worldHeight(...EAST) != null) make();
+        parkAll(ground, me.position.x, me.position.z, NEAR);
     });
     ctx.onUnmounted(() => {
+        const fleet = parkAll(ground, 0, 0, 0);
+        fleet.park(() => {});
+        fleet.flush();
+        group.remove(fleet.root);
         removeLamps(LAMPS); mat.dispose();
         if (made) { made.geo.dispose(); made.s.signs.dispose(); made.s.marks.dispose(); }
     });
