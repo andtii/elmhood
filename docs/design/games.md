@@ -323,3 +323,61 @@ Each is tried in the dev game with two players (desktop and phone), and on the p
 - The wind is Älmhult's real wind, softened by the trees, and shown clearly while playing: an arrow and m/s in the bar, visible while aiming.
 
 **As built in the first pull request:** the flight model, the six discs, the throw styles (F; putts by themselves within 12 m), the wind on the card and in the bar, and the server's checks. The constants were tuned to the distances in the table: `CL0 = 0.04 + 0.025 × glide`, `CD0 = 0.175 − 0.011 × speed`, turn 0.14 and fade 0.4 rad/s a point, turn from 0.85 of the best speed, fade below 0.6 of it. A course with shelter 0 has no wind at all.
+
+## The games hub ("Spel"), the owner's round 4 (2026-12-12)
+
+The owner doesn't want to wait at a board: open the games, pick one, play now, alone if need be, with others dropping in.
+
+### What the player sees
+
+- **Opening it:** the menu's "Spel", the key L (it opens the Lekar panel today), the gamepad's Start, or walking up to any board (the hub opens on that board's game).
+- **Full screen over the town:**
+  - A Kuller-style scene in our own art across the top: the park, the disc golf basket, a few figures playing (the players' own figures where they are in a game).
+  - Below it, the games as big cards: disc golf, kurragömma, and the next ones as they come.
+  - Each card has a picture, a line on how it is played, how many play it now, and its open groups.
+- **Disc golf's card:**
+  - **Spela nu:** you jump to tee 1 (the same jump as the map's), and the round starts after a 3 s countdown, alone if nobody else is there. Others can drop in on your round at the next hole.
+  - **Hitta en grupp:** joins the best open group: a waiting lobby with seats, else a round with seats between holes. You jump to it. With none open it says so and offers Spela nu.
+  - **Ny grupp:** you jump to the board, a lobby opens with you as host, and the "+ Bjud in" places are there for friends (the shared hook). You start it when you like.
+  - **Open groups:** each shows the host's name, the players' figures, seats free, where they are ("Hål 4" or "Väntar"), and Gå med (one tap).
+- **Kurragömma's card:**
+  - Spela nu joins the nearest open lobby (you jump to its host); with none, it makes one where you stand and waits ("Väntar på spelare", since it needs two).
+  - Hitta en grupp and Ny grupp work as for disc golf.
+- **After a game:** at the end of a round, or on Lämna, "Tillbaka till Spel" or "Stanna här". The choice is remembered.
+- **The boards in town still work:** walking up opens the hub on that game, where Spela nu means here, now.
+- **Phone, desktop, gamepad:** cards and buttons are large touch targets. Desktop clicks and keys: 1–3 pick a card, Enter plays, Esc closes. Gamepad: the d-pad moves, A picks, B closes.
+- Labels are Swedish. Nothing is celebrated except the winners at the end of a round.
+
+### What the server does (`server/src/boardgames.velt`, shared rules in `packages/protocol/src/games.ts`)
+
+- **`game {action: 'play', board}`:**
+  - It opens a game and starts it at once (a 3 s countdown, no lobby).
+  - It accepts you near the board or near the course's first tee (the client jumps there first), so nobody walks.
+- **Dropping in:** `join` into a disc golf round being played. The joiner is added at the start of the next hole and plays from its tee. Holes they missed show "–" on the card.
+  - The winner is the lowest score against par over the holes each one played (ties: more holes played). So a drop-in is fair, and someone alone just plays their round.
+- **Quick match:** a pure function `bestGroup(games, kind, boards)` chooses, shared with the client: the waiting lobby with the most players and a free seat, else a running round with a free seat between holes. The client asks for that one by id.
+- **The hub's list:** the snapshot's games already go to everyone (who, which board, phase, players, host). Two fields are added:
+  - `hole`, the hole a round is on;
+  - `seats`, how many more can join.
+- **Limits, so nobody floods it:**
+  - one game per player (as now);
+  - at most one open, play or create every 3 s per player;
+  - at most 6 waiting lobbies per board and 60 games in all;
+  - a lobby nobody starts goes after 10 minutes (as now);
+  - a solo round nobody plays (no throw in 5 minutes) ends.
+
+### Order: three pull requests (after disc golf's controls, before its ground and trees)
+
+1. **Server:** play now, drop-in between holes, the winner by score against par over the holes played, quick match, the limits, `hole` and `seats` in `GameInfo`, tests.
+2. **The hub:**
+   - the full-screen view with the scene and the cards;
+   - Spela nu, Hitta en grupp, Ny grupp and the open groups;
+   - the jump-then-join flow and the choice after a game;
+   - gamepad and keys;
+   - boards opening it;
+   - the HUD check (the hub covers the HUD as the map does).
+3. **Trying it and fixing what feels slow or confusing,** with two and three players (desktop and phone) in the dev game, before calling it done.
+
+Then disc golf's third PR: roll-aways, skips, slopes, crowns, spit-outs, water.
+
+**As built in the hub's first pull request (the server):** play, join by id into a lobby or a round being played, `MISSED` holes and the winner against par, `hole` and `seats` in `GameInfo`, `bestGroup`, and the limits. Kurragömma's `play` stays the client's (join the nearest open lobby, else create).

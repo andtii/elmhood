@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HIDE_MAX, type Board, type GameInfo } from '@elmhood/protocol';
 import { boardSpec, courseLine, hideSpec, inLobby, isReady, readiness, seatCount } from './lobbyRules.ts';
 
-const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1, 2, 3], seeker: -1, found: [], left: 0, winner: '', ready: [], ...o });
+const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1, 2, 3], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 1, ...o });
 const spot = { x: 0, z: 0 };
 const nine: Board = { id: 'nine', kind: 'discgolf', name: 'Discgolf', x: 0, z: 0, holes: [{ n: 1, par: 3, length: 45, tee: spot, basket: spot }, { n: 2, par: 4, length: 120, tee: spot, basket: spot }] };
 

@@ -226,6 +226,7 @@ export class HideSeek {
       out.push({
         id: g.id as number, kind: "kurragomma", board: "", host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
         players: g.players.map((p) => p as number), seeker: g.seeker as number, found: g.found.map((p) => p as number), left, winner: g.winner, ready: g.ready.map((p) => p as number),
+        hole: -1, seats: g.phase == "lobby" ? Math.max(0, (MAX_PLAYERS as number) - (g.players.length as number)) : 0,
       });
     }
     return out;
