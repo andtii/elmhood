@@ -8,7 +8,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial } from 'three';
 import { lampMap } from '../sky/worldShading.ts';
-import { GOLF_REACH, type GolfThrow } from '@elmhood/protocol';
+import { DISC_KINDS, GOLF_REACH, type GolfThrow, type GolfWind } from '@elmhood/protocol';
 import { onTick, sim, STEP } from '../physics/loop.ts';
 import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -18,8 +18,8 @@ import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
 import { launch, step, type Cast, type Disc } from './flight.ts';
-import { colourOf, discFor, golf, holeOf, meOn, myCard, myTurn, onTee, sendGolf, specOf } from './store.ts';
-import { basketNow, charge, local, throwNow } from './throw.ts';
+import { colourOf, discFor, golf, holeOf, meOn, myCard, myTurn, onTee, PUTT_NEAR, sendGolf, specOf } from './store.ts';
+import { basketNow, charge, local, reportWind, throwNow } from './throw.ts';
 import { Beams, type Lying } from './beams.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
@@ -97,22 +97,23 @@ export const DiscGolf = component((ctx) => {
 
     // the others' throws, flown from the card's throw and the server clock
     let theirs: Disc | null = null, theirsKey = '';
-    const flyTheirs = (f: GolfThrow) => {
-        const d = launch(specOf(f.disc), f.x, f.y, f.z, f.vx, f.vy, f.vz, f.tilt);
+    const flyTheirs = (f: GolfThrow, wind: GolfWind | null) => {
+        const d = launch(specOf(f.disc), f.style, f.x, f.y, f.z, f.vx, f.vy, f.vz, f.tilt, wind, heightAt(f.x, f.z) ?? f.y - 1.15);
         const b = basketNow();
         const behind = Math.min(20, Math.max(0, (serverNow() - f.at) / 1000));
         for (let t = 0; t < behind; t += STEP) step(d, STEP, cast, b);
         return d;
     };
 
-    // keys and the mouse: Space or the mouse button (while the pointer is locked) throws, A and D tilt, 1 2 3 pick a disc
+    // keys and the mouse: Space or the mouse button (while the pointer is locked) throws, A and D tilt, 1..6 pick a disc, F backhand or forehand
     const held = new Set<string>();
     const onDown = (e: KeyboardEvent) => {
         if (typing(e) || !myCard()) return;
         held.add(e.code);
         if (e.code === 'Space' && golf.ready && !e.repeat) { charge(); e.preventDefault(); }
-        const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-        if (k >= 0 && !golf.charging) golf.disc = (['driver', 'mid', 'putter'] as const)[k];
+        const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
+        if (k >= 0 && !golf.charging) golf.disc = DISC_KINDS[k]!;
+        if (e.code === 'KeyF' && !golf.charging && !e.repeat) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh';
     };
     const onUp = (e: KeyboardEvent) => {
         held.delete(e.code);
@@ -135,13 +136,13 @@ export const DiscGolf = component((ctx) => {
             if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost') {
                 local.landedV = myCard()?.v ?? 0;
                 golf.flying = false;
-                sendGolf({ type: 'golf', action: 'landed', disc: d.spec.kind, x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, tilt: 0, basket: d.phase === 'basket', lost: d.phase === 'lost' });
+                sendGolf({ type: 'golf', action: 'landed', disc: d.spec.kind, style: golf.style, x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, tilt: 0, basket: d.phase === 'basket', lost: d.phase === 'lost' });
             }
         }
         if (theirs) step(theirs, STEP, cast, basketNow());
     });
 
-    let swing = 0, padHeld = false, lastHole = -1, lastOver = false, lieKey = '';
+    let swing = 0, padHeld = false, lastHole = -1, lastOver = false, lieKey = '', windKey = '', windDeg = NaN;
     useTimedFrame('discgolf', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);
         const c = myCard();
@@ -160,16 +161,28 @@ export const DiscGolf = component((ctx) => {
         if (local.disc && local.landedV >= 0 && c.v > local.landedV && !c.flight) local.disc = null;
 
         const hole = holeOf(c), mine = meOn(c);
+        // the hole's wind: tell the server the town's, every 2 s until it has one (also while counting down)
+        const wk = `${c.game}:${c.hole}`;
+        const wt = `${wk}:${Math.floor(performance.now() / 2000)}`;
+        if (!c.wind && !c.over && wt !== windKey) { windKey = wt; reportWind(); }
+        // the wind arrow in the bar turns with the view: it points where the wind blows, seen from here
+        if (c.wind) {
+            const deg = Math.round((c.wind.from + 180 + (me.yaw * 180) / Math.PI) % 360);
+            if (deg !== windDeg) { windDeg = deg; document.documentElement.style.setProperty('--dg-wind', `${deg}deg`); }
+        }
         // am I where I throw from?
         if (myTurn(c) && mine && hole && !local.disc) {
             const tee = onTee(c, mine);
             const lx = tee ? hole.tee.x : mine.x, lz = tee ? hole.tee.z : mine.z;
             const d = Math.hypot(me.position.x - lx, me.position.z - lz);
-            golf.ready = d <= GOLF_REACH - 1;
-            const away = golf.ready ? 0 : Math.round(d);
+            golf.ready = d <= GOLF_REACH - 1 && !!c.wind;
+            const away = d <= GOLF_REACH - 1 ? 0 : Math.round(d);
             if (golf.toLie !== away) golf.toLie = away;
+            const toBasket = Math.hypot(hole.basket.x - lx, hole.basket.z - lz);
+            const style = toBasket <= PUTT_NEAR ? 'putt' : golf.hand;
+            if (golf.style !== style) golf.style = style;
             const key = `${c.game}:${c.hole}:${lx}:${lz}`;
-            if (key !== lieKey) { lieKey = key; golf.disc = discFor(Math.hypot(hole.basket.x - lx, hole.basket.z - lz), tee); }
+            if (key !== lieKey) { lieKey = key; golf.disc = discFor(toBasket); }
         } else {
             if (golf.ready) golf.ready = false;
             if (golf.charging) golf.charging = false;
@@ -182,7 +195,7 @@ export const DiscGolf = component((ctx) => {
         else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging) throwNow(); }
         // the meter and the tilt
         if (golf.charging && !golf.dragging) {
-            swing += dt / (golf.disc === 'putter' ? SWING_PUTT : SWING);
+            swing += dt / (golf.style === 'putt' ? SWING_PUTT : SWING);
             const ph = swing % 2;
             golf.power = ph < 1 ? ph : 2 - ph;
             const stick = pad ? -(pad.axes[0] ?? 0) : 0;
@@ -195,7 +208,7 @@ export const DiscGolf = component((ctx) => {
         const f = c.flight;
         if (f && f.id !== play.myId) {
             const key = `${f.id}:${f.at}`;
-            if (key !== theirsKey) { theirsKey = key; theirs = flyTheirs(f); }
+            if (key !== theirsKey) { theirsKey = key; theirs = flyTheirs(f, c.wind); }
         } else if (!f) { theirs = null; theirsKey = ''; }
 
         // draw: every disc lying on the course, the ones in the air, a marker over my lie

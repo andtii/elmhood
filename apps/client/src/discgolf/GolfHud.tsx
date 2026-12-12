@@ -7,7 +7,7 @@ import { DISC_KINDS } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { openPanel, isOpen } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
-import { colourOf, golf, holeOf, holesOf, myCard, myTurn, parText, specOf, totals } from './store.ts';
+import { colourOf, golf, holeOf, holesOf, myCard, myTurn, numbersOf, parText, specOf, styleName, totals } from './store.ts';
 import { throwNow } from './throw.ts';
 import './discgolf.css';
 
@@ -45,6 +45,11 @@ export function GolfBanner() {
                 <span class="dg-hole"><b>HÅL {h.n}</b>/{holesOf(c).length}</span>
                 <span class="dg-seg">PAR <b>{h.par}</b></span>
                 <span class="dg-seg"><b>{h.length}</b> m</span>
+                {c.wind && (
+                    <span class="dg-wind" title={`Vind ${c.wind.v.toFixed(1).replace('.', ',')} m/s`}>
+                        <i class="dg-arrow">{c.wind.v >= 0.3 ? '↑' : '·'}</i><b>{c.wind.v.toFixed(1).replace('.', ',')}</b> m/s
+                    </span>
+                )}
                 <span class="dg-turn" style={{ '--dg-c': colourOf(turnAt) }}><i />{turnText()}</span>
                 {!isOpen('lekar') && <button class="dg-cardbtn" title="Protokoll" onClick={() => openPanel('lekar')}>📋</button>}
             </div>
@@ -64,7 +69,7 @@ export function GolfBanner() {
 /** Zone E: walk to your disc, or the bag and the meter. Null when there is nothing to show. */
 export function golfPromptShown(): boolean {
     const c = myCard();
-    return !!c && myTurn(c) && !golf.flying && (golf.ready || golf.toLie > 0);
+    return !!c && myTurn(c) && !golf.flying && (golf.ready || golf.toLie > 0 || !c.wind);
 }
 
 export const GolfPrompt = component(() => {
@@ -90,6 +95,7 @@ export const GolfPrompt = component(() => {
         if (!golfPromptShown()) return null;
         if (!golf.ready) {
             const c = myCard()!, tee = (c.players.find((p) => p.id === play.myId)?.strokes[c.hole] ?? 0) === 0;
+            if (!golf.toLie) return <div class="lk-join dg-walk"><span>Känner efter vinden…</span></div>;
             return <div class="lk-join dg-walk"><span>{tee ? 'Gå till utkastet' : 'Gå till din disc'} · {golf.toLie} m</span></div>;
         }
         const tiltLabel = golf.tilt > 0.05 ? 'hyzer ↶' : golf.tilt < -0.05 ? 'anhyzer ↷' : 'plant';
@@ -97,15 +103,19 @@ export const GolfPrompt = component(() => {
             <div class="dg-throw">
                 <div class="dg-bag">
                     {DISC_KINDS.map((k, i) => (
-                        <button class={`dg-disc${golf.disc === k ? ' on' : ''}`} style={{ '--dg-c': specOf(k).colour }} onClick={() => { if (!golf.charging) golf.disc = k; }}>
-                            <i />{specOf(k).name}{!TOUCH && <kbd>{i + 1}</kbd>}
+                        <button class={`dg-disc${golf.disc === k ? ' on' : ''}`} style={{ '--dg-c': specOf(k).colour }} title={specOf(k).type} onClick={() => { if (!golf.charging) golf.disc = k; }}>
+                            <i /><span class="dg-dname">{specOf(k).name}<small>{numbersOf(specOf(k))}</small></span>{!TOUCH && <kbd>{i + 1}</kbd>}
                         </button>
                     ))}
+                </div>
+                <div class="dg-what">
+                    <b>{specOf(golf.disc).name}</b> · {specOf(golf.disc).type} · <span class={`dg-style${golf.style === 'putt' ? ' putt' : ''}`}>{styleName(golf.style)}</span>{golf.style !== 'putt' && !TOUCH && <kbd>F</kbd>}
+                    {golf.style !== 'putt' && TOUCH && <button class="dg-hand" onClick={() => { if (!golf.charging) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh'; }}>{golf.hand === 'bh' ? 'Byt till forehand' : 'Byt till bakhand'}</button>}
                 </div>
                 <div class="dg-meter"><div class="dg-fill" style={{ width: `${Math.round(golf.power * 100)}%` }} /></div>
                 <div class="dg-row">
                     <span class="dg-tilt" style={{ transform: `rotate(${(-golf.tilt * 57).toFixed(0)}deg)` }}>▬</span>
-                    <span class="dg-hint">{golf.charging ? tiltLabel : TOUCH ? 'Dra bakåt från knappen: längre är hårdare, åt sidan lutar' : 'Håll mellanslag eller musknappen · A/D lutar · släpp för att kasta'}</span>
+                    <span class="dg-hint">{golf.charging ? tiltLabel : TOUCH ? 'Dra bakåt från knappen: längre är hårdare, åt sidan lutar' : 'Håll mellanslag eller musknappen · A/D lutar · 1–6 disc · släpp för att kasta'}</span>
                     {TOUCH && <button class="dg-pad" onPointerdown={down} onPointermove={move} onPointerup={up} onPointercancel={up}>Kasta</button>}
                 </div>
                 {golf.note && <div class="lk-note">{golf.note}</div>}

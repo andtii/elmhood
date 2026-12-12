@@ -7,6 +7,7 @@
 import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg } from "./protocol";
 import { GolfRound } from "./discgolf";
+import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
 import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS } from "../../packages/protocol/src/games";
 import { Pos } from "./hideseek";
 
@@ -172,7 +173,8 @@ export class BoardGames {
         const n = names.get(p);
         called.push(n == null ? "" : n.clone());
       }
-      g.golf = new GolfRound(gid, g.board.clone(), holes, g.players.clone(), called);
+      const sheltered = b == null ? null : b.wind;
+      g.golf = new GolfRound(gid, g.board.clone(), holes, g.players.clone(), called, sheltered == null ? WIND_SHELTER : sheltered);
     }
     g.phase = "counting";
     g.ends = now + BOARD_COUNT_MS;
@@ -184,10 +186,11 @@ export class BoardGames {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
     const r = g == null ? null : g.golf;
-    if (g == null || r == null || g.phase != "playing") {
+    const live = g != null && (g.phase == "playing" || (g.phase == "counting" && m.action == "wind"));
+    if (g == null || r == null || !live) {
       return "du spelar ingen runda";
     }
-    const why = m.action == "throw" ? r.throwDisc(id, m, now) : r.landed(id, m, now);
+    const why = m.action == "throw" ? r.throwDisc(id, m, now) : m.action == "wind" ? r.reportWind(id, m) : r.landed(id, m, now);
     if (r.isOver()) {
       g.phase = "over";
       g.ends = now + BOARD_OVER_MS;

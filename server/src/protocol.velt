@@ -11,7 +11,7 @@ export type { ClientMessage, ServerMessage, EntityKind, EntityState, Entity, Pee
 export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
 export type { Bike } from "../../packages/protocol/src/bikes";
 export type { Board, BoardsFile, GameKind } from "../../packages/protocol/src/games";
-export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfMsg } from "../../packages/protocol/src/discgolf";
+export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfMsg, GolfWind, ThrowStyle } from "../../packages/protocol/src/discgolf";
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
 export type { TrainCall, TrainBoard, TrainKind } from "../../packages/protocol/src/trains";
 export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
