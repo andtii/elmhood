@@ -4,7 +4,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { MeshBuilder } from '@elmhood/town-kit';
+import { discBaskets, MeshBuilder, type DiscBasket } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import type { Board } from './park.ts';
 import { addCourse } from './course.ts';
@@ -13,8 +13,9 @@ import { boardMeshes } from './boards.ts';
 
 export function courseTile(id: string) {
     return component<TileLayerProps>((ctx) => {
-        const solid = new MeshBuilder(), walk = new MeshBuilder(), signs: Board[] = [], lit = night();
-        addCourse(id, ctx.props.heightAt, solid, walk, signs, lit);
+        const solid = new MeshBuilder(), walk = new MeshBuilder(), signs: Board[] = [], lit = night(), baskets: DiscBasket[] = [];
+        addCourse(id, ctx.props.heightAt, solid, walk, signs, lit, baskets);
+        const takeDown = discBaskets.add(baskets);
         pathLamps(ctx.props.tile, ctx.props.heightAt, solid, walk, lit);
         const root = new Group();
         root.name = `discgolf-${id}`;
@@ -28,7 +29,7 @@ export function courseTile(id: string) {
         const col = walk.trimesh();
         const dark = nightLayer(`discgolf ${id}`, lit);
         root.add(...dark.objects);
-        ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); boards.dispose(); dark.dispose(); });
+        ctx.onUnmounted(() => { takeDown(); geo.dispose(); mat.dispose(); boards.dispose(); dark.dispose(); });
         return () => (
             <group>
                 <primitive object={root} />

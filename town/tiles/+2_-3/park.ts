@@ -13,7 +13,7 @@
 // one trimesh of everything you bump into. The text on the
 // boards is drawn by tile.tsx (signs.ts), at the places `boards` gives.
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3, type DiscBasket } from '@elmhood/town-kit';
 import { NINE_BOARD } from './discgolf9.ts';
 import { addCourse } from './course.ts';
 import { night, pathLamps } from './night.ts';
@@ -96,7 +96,8 @@ export function buildPark(h: H, tile: GenTile) {
     }
 
     // ---- the 9-hole course's tees, signs and baskets that stand in this tile (course.ts) --------
-    addCourse('+2_-3', h, solid, walk, boards, lit);
+    const baskets: DiscBasket[] = [];
+    addCourse('+2_-3', h, solid, walk, boards, lit, baskets);
     pathLamps(tile, h, solid, walk, lit);
 
     // ---- fire pit: gravel pad, stone ring, grate and log benches ------------------------------
@@ -159,5 +160,5 @@ export function buildPark(h: H, tile: GenTile) {
         box(wf, -0.2, 0.2, 0.03, 0.33, 0.55, 1.0, new Color('#2f6a3a'));
     }
 
-    return { solid: solid.geometry(), collider: walk.trimesh(), boards, night: lit };
+    return { solid: solid.geometry(), collider: walk.trimesh(), boards, night: lit, baskets };
 }

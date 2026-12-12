@@ -7,6 +7,7 @@ import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
+import { discBaskets } from '@elmhood/town-kit';
 import { buildPark } from './park.ts';
 import { boardMeshes } from './boards.ts';
 import { nightLayer } from './night.ts';
@@ -21,11 +22,11 @@ export default component<TileLayerProps>((ctx) => {
     root.add(solid);
     const boards = boardMeshes(park.boards);
     boards.meshes.forEach((m) => root.add(m));
-    const col = park.collider;
+    const col = park.collider, takeDown = discBaskets.add(park.baskets);
     const dark = nightLayer('discgolf +2_-3', park.night);
     root.add(...dark.objects);
 
-    ctx.onUnmounted(() => { park.solid.dispose(); solidMat.dispose(); boards.dispose(); dark.dispose(); });
+    ctx.onUnmounted(() => { takeDown(); park.solid.dispose(); solidMat.dispose(); boards.dispose(); dark.dispose(); });
     return () => (
         <group>
             <primitive object={root} />
