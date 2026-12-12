@@ -1,365 +1,498 @@
-// The glazed footbridge at Älmhult station as plain geometry, so it can be tested without a scene
-// (see tile.tsx for what it is and where the positions come from). Returns three vertex-coloured
-// geometries (steel, deck and stairs, glass) and one trimesh of everything you can walk on or into.
+// The footbridge at Älmhult station (resecentrum, glazed 2016) as plain geometry, so it can be
+// tested without a scene. See refs.md for the sources; bridge-site.ts has the numbers.
+//
+//   - the span: a galvanised steel truss (verticals and Warren diagonals) outside full-height
+//     point-fixed glass, a rounded aluminium roof edge, a timber ceiling on glulam beams with
+//     downlights, a concrete floor, stainless handrails, a strip of light under the deck edge;
+//     board-marked concrete piers with steel crossheads between the tracks;
+//   - three glazed lift towers on light steel frames with crossed braces, north of the deck, at
+//     platform 1, the island platform and the IKEA side: the lift layer runs their cars (lifts.ts);
+//   - the island stair (tracks 2 and 3), covered, down onto the island, which runs on north under
+//     the bridge to its lift;
+//   - on the station side: open steel flights down to a walkway at half height, one stair on south
+//     towards platform 1 and the Art Center, and a covered stair north to the square by the station
+//     building's south gable; the dark tiled block between them, glazed at the top;
+//   - on the IKEA side a landing and a long covered stair west.
+//
+// Returns vertex-coloured geometries by material, one trimesh of everything you walk on or into,
+// lamps for the night, signs, and walking routes for the commuters.
 import { Color } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import {
+    CAR, DECK, GAP, GLASS_O, ISLAND_EDGE, ISLAND_END, ISLAND_END_Y, ISLAND_NORTH, ISLAND_Y, LIFT_SITES,
+    P, PLATFORM1_Y, ROOM, S, SHAFT_WALL, T0, T1, TRACK2, TRACK3, TRUSS_O, U, carAt, tOf, type P3, type XZ,
+} from './bridge-site.ts';
+import { add2, beam, concrete, dist2, left2, lerp2, patch, planStair, post, strut, tube, unit2, type Stair, type StairPlan } from './bridge-parts.ts';
 
-export type XZ = [number, number];
-const STEEL = new Color('#2c3033'), DECK = new Color('#8e8b85'), ROOF = new Color('#3a3f43'), CONCRETE = new Color('#a8a59e');
-const WOOD = new Color('#b98a57'), STAINLESS = new Color('#b9bcbe');
+const C = {
+    galv: new Color('#a8adb0'), galvDark: new Color('#8d9296'), steel: new Color('#3d4145'), stainless: new Color('#c8cbcd'),
+    roof: new Color('#c4c8cb'), soffit: new Color('#9ba1a5'), floor: new Color('#8f8d88'), slab: new Color('#7b7a77'),
+    concrete: new Color('#b2ada3'), tread: new Color('#a19d95'), nosing: new Color('#d8d4c8'), wood: new Color('#c08f5e'),
+    glulam: new Color('#a87545'), tactile: new Color('#e4e1d8'), joint: new Color('#5b6064'), tile: new Color('#2d3133'),
+    grout: new Color('#4c5153'), granite: new Color('#cfccc3'), paving: new Color('#8a8985'), line: new Color('#f1efe8'),
+    glow: new Color('#fff1d6'), green: new Color('#2f9a4a'), screen: new Color('#1d2a33'),
+};
 
-export const WEST: XZ = [-35.42, -39.94];      // bridge ends (world x, z)
-export const EAST: XZ = [17.11, -30.35];
-export const MID_TOP: XZ = [-0.2, -33.5];      // stair down to the island platform
-export const MID_FOOT: XZ = [-3.5, -13.8];
-export const EAST_FOOT: XZ = [16.4, -24.9];    // stair tower down to platform 1
-export const WEST_TURN: XZ = [-36.3, -37.4];   // IKEA side: landing, then the stair down to the west
-export const WEST_FOOT: XZ = [-55.7, -42.4];
-export const SQUARE_TOP: XZ = [23.6, -24.2];  // covered stair from the tower's first landing down to
-export const SQUARE_FOOT: XZ = [25.3, -35.9];  // the square, by the station building's south gable
-export const LIFT_EAST: XZ = [16.8, -32.9];    // where the lift passages end
-export const LIFT_WEST: XZ = [-34.5, -43.2];
-export const PLATFORM_H = 0.75;                // platform top above the ground (see platforms.ts)
-export const CLEAR = 7.2;   // deck above the rail level
-export const WIDTH = 3.2, TRUSS_H = 2.6;
-
+export type BridgeLamp = { x: number; y: number; z: number; r: number; k: number };
+export type BridgeSign = { left: P3; right: P3; h: number; text: string; fg: string; bg: string };
 
 export function buildFootbridge(h: (x: number, z: number) => number) {
-    const deckY = Math.max(h(...WEST), h(...EAST), h(-8, -35)) + CLEAR;
+    const frame = new MeshBuilder();  // galvanised and dark steel, stainless, aluminium
+    const matte = new MeshBuilder();  // concrete, floors, timber, tiles
+    const glass = new MeshBuilder();
+    const glow = new MeshBuilder();   // light fittings
+    const solid = new MeshBuilder();  // collider only
+    const lamps: BridgeLamp[] = [];
+    const signs: BridgeSign[] = [];
+    /** Walking routes (deck -> foot), as [x, y, z] feet positions: for the commuters. */
+    const paths: Record<string, P3[]> = {};
+    const at = (p: XZ, y: number): P3 => [p[0], y, p[1]];
+    const Pt = (t: number, o: number, y: number): P3 => at(P(t, o), y);
 
-    const steel = new MeshBuilder(), deck = new MeshBuilder(), glass = new MeshBuilder();
-    const walk = new MeshBuilder(); // collider surfaces only
-    /** Walking routes from the bridge deck down to the foot of each way down, as [x, y, z] points
-     *  (y = the surface walked on): for people who use the bridge. */
-    const paths: Record<string, [number, number, number][]> = {};
-    const at = (p: XZ, y: number): [number, number, number] => [p[0], y, p[1]];
-
-    /** Oriented box between two points in plan, from y0 to y1, `w` wide. */
-    const beam = (m: MeshBuilder, a: XZ, b: XZ, y0a: number, y0b: number, w: number, t: number, col: Color) => {
-        const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
-        const nx = (-dz / L) * (w / 2), nz = (dx / L) * (w / 2);
-        const c = (p: XZ, y: number, s: number): V3 => [p[0] + nx * s, y, p[1] + nz * s];
-        const A0 = c(a, y0a, -1), A1 = c(a, y0a, 1), B0 = c(b, y0b, -1), B1 = c(b, y0b, 1);
-        const T = (v: V3): V3 => [v[0], v[1] + t, v[2]];
-        m.quad(T(A0), T(B0), T(B1), T(A1), col, [0, 1, 0]);
-        m.quad(A0, B0, B1, A1, col, [0, -1, 0]);
-        m.quad(A0, B0, T(B0), T(A0), col, [-nx, 0, -nz]);
-        m.quad(A1, B1, T(B1), T(A1), col, [nx, 0, nz]);
-        m.quad(A0, A1, T(A1), T(A0), col, [-dx, 0, -dz]);
-        m.quad(B0, B1, T(B1), T(B0), col, [dx, 0, dz]);
+    /** glass from plan a to b, its bottom at ya .. yb, `hg` high, solid to walk into */
+    const pane = (a: XZ, b: XZ, ya: number, yb: number, hg: number) => {
+        glass.quad([a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], yb + hg, b[1]], [a[0], ya + hg, a[1]], C.joint);
+        beam(solid, a, b, ya, yb, 0.1, hg, C.joint);
     };
-    const post = (m: MeshBuilder, p: XZ, y0: number, y1: number, r: number, col: Color) =>
-        beam(m, [p[0] - r, p[1]], [p[0] + r, p[1]], y0, y0, r * 2, y1 - y0, col);
-    const lerp = (a: XZ, b: XZ, t: number): XZ => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    const side = (a: XZ, b: XZ, s: number): [XZ, XZ] => {
-        const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-        const ox = (-dz / L) * s, oz = (dx / L) * s;
-        return [[a[0] + ox, a[1] + oz], [b[0] + ox, b[1] + oz]];
-    };
-    const unit = (a: XZ, b: XZ): XZ => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return [dx / L, dz / L]; };
-    const add = (p: XZ, d: XZ, s: number): XZ => [p[0] + d[0] * s, p[1] + d[1] * s];
-    /** Glass panel between two plan points, bottom heights ya/yb, `hgt` high; solid to walk into. */
-    const pane = (a: XZ, b: XZ, ya: number, yb: number, hgt: number) => {
-        glass.quad([a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], yb + hgt, b[1]], [a[0], ya + hgt, a[1]], STEEL);
-        beam(walk, a, b, ya, yb, 0.2, hgt, STEEL);
+    /** a flat walkable slab (drawn and solid) between plan points, `w` wide, top at y */
+    const slab = (a: XZ, b: XZ, y: number, w: number, col: Color, t = 0.3, m = matte) => {
+        beam(m, a, b, y - t, y - t, w, t, col);
+        beam(solid, a, b, y - 0.3, y - 0.3, w, 0.3, col);
     };
 
-    /** Roof, steel diagonals outside the glass and posts over a sloping run (a covered stair or walk). */
-    const cover = (a: XZ, b: XZ, ya: number, yb: number, w: number) => {
-        const H = 2.45, L = Math.hypot(b[0] - a[0], b[1] - a[1]), bays = Math.max(1, Math.round(L / 2.4));
-        beam(steel, a, b, ya + H, yb + H, w + 0.5, 0.12, ROOF);
-        for (const s of [-(w / 2 + 0.2), w / 2 + 0.2]) {
-            const [p, q] = side(a, b, s);
-            beam(steel, p, q, ya + H - 0.1, yb + H - 0.1, 0.12, 0.14, STEEL);      // top chord
-            for (let i = 0; i <= bays; i++) {
-                const t0 = i / bays, P = lerp(p, q, t0), y0 = ya + (yb - ya) * t0;
-                post(steel, P, Math.min(y0 - 0.5, h(...P) - 0.2), y0 + H, 0.07, STEEL);
-                if (i === bays) continue;
-                const t1 = (i + 1) / bays, Q = lerp(p, q, t1), y1 = ya + (yb - ya) * t1;
-                beam(steel, P, Q, y0 - 0.4, y1 + H - 0.15, 0.08, 0.1, STEEL);
+    // ======================================================================== the span =========
+    type Open = { side: -1 | 1; t0: number; t1: number };
+    const east = LIFT_SITES[0], mid = LIFT_SITES[1], west = LIFT_SITES[2];
+    const ISLAND_T = mid.t, S1_T = east.t;
+    const openings: Open[] = [
+        { side: -1, t0: east.t - 0.85, t1: T1 },          // passage to the platform 1 lift
+        { side: 1, t0: S1_T - 0.85, t1: T1 },             // the steps down on the station side
+        { side: -1, t0: mid.t - 0.85, t1: mid.t + 0.85 }, // passage to the island lift
+        { side: 1, t0: ISLAND_T - 1.3, t1: ISLAND_T + 1.3 }, // the island stair
+        { side: -1, t0: T0, t1: west.t + 0.85 },          // passage to the IKEA side lift
+        { side: 1, t0: T0, t1: 0.95 },                    // the IKEA side landing
+    ];
+    const isOpen = (side: number, t0: number, t1: number) => openings.some((o) => o.side === side && t1 > o.t0 + 1e-6 && t0 < o.t1 - 1e-6);
+    /** [t0, t1] stretches of a side not taken by an opening */
+    const free = (side: number): [number, number][] => {
+        const cuts = openings.filter((o) => o.side === side).map((o) => [Math.max(T0, o.t0), Math.min(T1, o.t1)] as [number, number]).sort((a, b) => a[0] - b[0]);
+        const out: [number, number][] = [];
+        let t = T0;
+        for (const [a, b] of cuts) { if (a > t + 0.05) out.push([t, a]); t = Math.max(t, b); }
+        if (T1 > t + 0.05) out.push([t, T1]);
+        return out;
+    };
+    // truss nodes: bays of 4.55 m, one bay centred on the island stair and lift
+    const nodes = [T0];
+    for (let k = -7; k <= 4; k++) nodes.push(33.47 + k * 4.554);
+    nodes.push(T1);
+
+    const yBot = DECK - 0.18, yTop = DECK + ROOM - 0.05;
+    // deck: concrete slab, the floor, its edge and the light strip under it
+    beam(matte, P(T0, 0), P(T1, 0), DECK - 0.6, DECK - 0.6, 2 * TRUSS_O + 0.1, 0.58, C.slab);
+    beam(solid, P(T0, 0), P(T1, 0), DECK - 0.5, DECK - 0.5, 2 * GLASS_O + 0.1, 0.5, C.slab);
+    matte.quad(Pt(T0, -GLASS_O, DECK), Pt(T0, GLASS_O, DECK), Pt(T1, GLASS_O, DECK), Pt(T1, -GLASS_O, DECK), C.floor, [0, 1, 0]);
+    for (const sg of [-1, 1] as const) {
+        const o = sg * TRUSS_O;
+        beam(frame, P(T0, o), P(T1, o), DECK - 0.62, DECK - 0.62, 0.26, 0.44, C.galv);          // bottom chord
+        beam(frame, P(T0, o), P(T1, o), yTop, yTop, 0.26, 0.34, C.galv);                          // top chord
+        beam(glow, P(T0, o + sg * 0.135), P(T1, o + sg * 0.135), DECK - 0.56, DECK - 0.56, 0.02, 0.04, C.glow); // light strip
+        for (let i = 0; i < nodes.length; i++) {
+            const t = nodes[i];
+            post(frame, P(t, o), yBot, yTop, 0.11, C.galv, U);
+            if (i === nodes.length - 1) continue;
+            const t1 = nodes[i + 1];
+            if (t1 - t < 3 || isOpen(sg, t, t1)) continue;
+            const up = i % 2 === 0;
+            strut(frame, Pt(t, o, up ? yBot : yTop), Pt(t1, o, up ? yTop : yBot), 0.17, C.galv);
+        }
+        // a post either side of each opening, where no node stands
+        for (const op of openings.filter((q) => q.side === sg)) for (const t of [op.t0, op.t1]) {
+            if (t > T0 + 0.1 && t < T1 - 0.1 && !nodes.some((n) => Math.abs(n - t) < 0.4)) post(frame, P(t, o), yBot, yTop, 0.09, C.galv, U);
+        }
+        // glass between the chords, in panels of about 1.5 m on point fixings, and two stainless rails
+        const og = sg * GLASS_O, oi = sg * (GLASS_O - 0.02);
+        for (const [a, b] of free(sg)) {
+            const n = Math.max(1, Math.round((b - a) / 1.5));
+            for (let k = 0; k < n; k++) {
+                const ta = a + ((b - a) * k) / n, tb = a + ((b - a) * (k + 1)) / n;
+                pane(P(ta, og), P(tb, og), DECK, DECK, ROOM - 0.03);
+                // the joint, and its fixings top and bottom
+                beam(frame, P(ta, oi), P(ta + 0.02, oi), DECK, DECK, 0.02, ROOM - 0.03, C.joint);
+                for (const y of [DECK + 0.28, DECK + ROOM - 0.32]) patch(frame, Pt(ta + 0.01, oi - sg * 0.012, y), [-sg * S[0], 0, -sg * S[1]], 0.035, C.stainless);
             }
-        }
-    };
-
-    /** A straight stair from `top` (at topY) down to `foot` (at footY): treads, stringers, glass
-     *  balustrades with a stainless handrail, posts to the ground, and a smooth ramp collider.
-     *  `covered`: glazed to the roof, with a roof, steel diagonals and a canopy over the foot. */
-    const stair = (top: XZ, foot: XZ, topY: number, footY: number, w: number, postsAt: number[] = [], covered = false) => {
-        const run = Math.hypot(foot[0] - top[0], foot[1] - top[1]);
-        const steps = Math.max(4, Math.round((topY - footY) / 0.17), Math.round(run / 0.3));
-        for (let i = 0; i < steps; i++) {
-            const a = lerp(top, foot, i / steps), b = lerp(top, foot, (i + 1) / steps);
-            const y = topY - ((i + 1) * (topY - footY)) / steps;
-            beam(deck, a, b, y - 0.25, y - 0.25, w, 0.25, CONCRETE);
-        }
-        beam(walk, top, foot, topY - 0.05, footY - 0.05, w, 0.05, CONCRETE);
-        for (const s of [-(w / 2 + 0.05), w / 2 + 0.05]) {
-            const [a, b] = side(top, foot, s);
-            beam(steel, a, b, topY - 0.5, footY - 0.4, 0.18, 0.35, STEEL);              // stringer
-            beam(steel, a, b, topY + 0.95, footY + 0.95, 0.06, 0.05, STAINLESS);        // handrail
-            pane(a, b, topY, footY, covered ? 2.3 : 0.95);
-        }
-        if (covered) {
-            cover(top, foot, topY, footY, w);
-            // a canopy over the foot, on two posts
-            const out = add(foot, unit(top, foot), 1.6);
-            beam(steel, foot, out, footY + 2.45, footY + 2.45, w + 0.5, 0.12, ROOF);
-            for (const s of [-(w / 2 + 0.2), w / 2 + 0.2]) post(steel, side(foot, out, s)[1], footY - 0.1, footY + 2.45, 0.07, STEEL);
-        }
-        for (const t of postsAt) {
-            const p = lerp(top, foot, t), y = topY + (footY - topY) * t;
-            if (y - h(...p) > 1.2) post(steel, p, h(...p) - 0.2, y - 0.5, 0.14, STEEL);
-        }
-    };
-
-    /** A flat landing between two plan points, `w` wide, glazed on both sides (`covered`: glazed
-     *  to a roof, with steel diagonals, like the covered stairs). */
-    const landing = (a: XZ, b: XZ, y: number, w: number, glazed = true, covered = false) => {
-        beam(deck, a, b, y - 0.45, y - 0.45, w, 0.45, DECK);
-        beam(walk, a, b, y - 0.45, y - 0.45, w, 0.45, DECK);
-        if (!glazed) return;
-        for (const s of [-w / 2, w / 2]) {
-            const [p, q] = side(a, b, s);
-            beam(steel, p, q, y + 1.05, y + 1.05, 0.08, 0.06, STEEL);
-            pane(p, q, y, y, covered ? 2.3 : 1.1);
-        }
-        if (covered) cover(a, b, y, y, w);
-    };
-
-    // ---- bridge span -----------------------------------------------------------------------
-    // Openings in the glass where a stair or a lift passage leaves the bridge, as [side, t0, t1]
-    // along WEST -> EAST (side -1 = north, +1 = south).
-    const span = Math.hypot(EAST[0] - WEST[0], EAST[1] - WEST[1]);
-    const along = (p: XZ) => ((p[0] - WEST[0]) * (EAST[0] - WEST[0]) + (p[1] - WEST[1]) * (EAST[1] - WEST[1])) / (span * span);
-    const tMid = along(MID_TOP), gap = 1.9 / span;
-    // middle stair south; both ends: stair tower or landing south, lift passage north
-    const openings: [number, number, number][] = [[1, tMid - gap, tMid + gap], [-1, 1 - 2 * gap, 1.01], [1, 1 - 2 * gap, 1.01], [-1, -0.01, 2 * gap], [1, -0.01, 2 * gap]];
-    const open = (s: number, t0: number, t1: number) => openings.some(([os, a, b]) => os === s && t1 > a && t0 < b);
-
-    beam(deck, WEST, EAST, deckY - 0.45, deckY - 0.45, WIDTH, 0.45, DECK);
-    beam(walk, WEST, EAST, deckY - 0.45, deckY - 0.45, WIDTH, 0.45, DECK);
-    const bays = Math.round(span / 2.6);
-    for (const sgn of [-1, 1]) {
-        const s = (sgn * WIDTH) / 2;
-        const [a, b] = side(WEST, EAST, s);
-        beam(steel, a, b, deckY - 0.5, deckY - 0.5, 0.22, 0.3, STEEL);           // bottom chord
-        beam(steel, a, b, deckY + TRUSS_H, deckY + TRUSS_H, 0.22, 0.25, STEEL); // top chord
-        // the truss stands just outside the glass, its diagonals crossing in each bay
-        const [oa, ob] = side(WEST, EAST, s + sgn * 0.14);
-        for (let i = 0; i <= bays; i++) {
-            const p = lerp(oa, ob, i / bays);
-            post(steel, p, deckY - 0.2, deckY + TRUSS_H, 0.09, STEEL);
-            if (i === bays) continue;
-            const q = lerp(oa, ob, (i + 1) / bays);
-            beam(steel, p, q, deckY - 0.2, deckY + TRUSS_H - 0.15, 0.1, 0.12, STEEL);
-            beam(steel, p, q, deckY + TRUSS_H - 0.15, deckY - 0.2, 0.1, 0.12, STEEL);
-            // glazing, full height between the chords, except at the openings
-            const t0 = i / bays, t1 = (i + 1) / bays;
-            if (!open(sgn, t0, t1)) pane(lerp(a, b, t0), lerp(a, b, t1), deckY, deckY, TRUSS_H);
-        }
-        // stainless handrail inside, broken at the openings
-        const [ia, ib] = side(WEST, EAST, s * 0.9);
-        for (let i = 0; i < bays; i++) {
-            const t0 = i / bays, t1 = (i + 1) / bays;
-            if (!open(sgn, t0, t1)) beam(steel, lerp(ia, ib, t0), lerp(ia, ib, t1), deckY + 0.95, deckY + 0.95, 0.06, 0.05, STAINLESS);
+            const or = sg * (GLASS_O - 0.08);
+            for (const y of [DECK + 0.62, DECK + 0.92]) tube(frame, Pt(a + 0.1, or, y), Pt(b - 0.1, or, y), 0.022, C.stainless, 6);
+            for (let t = a + 0.4; t < b - 0.2; t += 1.5) strut(frame, Pt(t, or, DECK + 0.92), Pt(t, og, DECK + 0.92), 0.02, C.stainless);
         }
     }
-    // both ends are closed with glass across the end: at the west end between the landing (south)
-    // and the lift passage (north), at the east end from the lift passage to the south corner
-    for (const [end, other, t1] of [[WEST, EAST, 0.7], [EAST, WEST, 1]] as [XZ, XZ, number][]) {
-        const north = end === WEST ? -WIDTH / 2 : WIDTH / 2;  // side() flips with the direction
-        const [n, so] = [side(end, other, north)[0], side(end, other, -north)[0]];
-        const back = unit(other, end);
-        const [en, es] = [add(n, back, 0.05), add(so, back, 0.05)];
-        pane(lerp(en, es, 0.3), lerp(en, es, t1), deckY, deckY, TRUSS_H);
-        post(steel, lerp(en, es, 0.3), deckY - 0.2, deckY + TRUSS_H, 0.09, STEEL);
-        post(steel, lerp(en, es, t1), deckY - 0.2, deckY + TRUSS_H, 0.09, STEEL);
+    // the ends: glass across, a frame round it
+    for (const t of [T0, T1]) {
+        pane(P(t, -GLASS_O), P(t, GLASS_O), DECK, DECK, ROOM - 0.03);
+        beam(frame, P(t, -TRUSS_O), P(t, TRUSS_O), yTop, yTop, 0.22, 0.34, C.galv);
+        beam(frame, P(t, -TRUSS_O), P(t, TRUSS_O), DECK - 0.62, DECK - 0.62, 0.22, 0.44, C.galv);
     }
-    beam(steel, WEST, EAST, deckY + TRUSS_H + 0.25, deckY + TRUSS_H + 0.25, WIDTH + 0.6, 0.12, ROOF); // roof sheet
-    // timber-slat ceiling running the length of the bridge
-    for (let k = -5; k <= 5; k++) {
-        const [a, b] = side(WEST, EAST, k * 0.28);
-        beam(deck, a, b, deckY + TRUSS_H + 0.08, deckY + TRUSS_H + 0.08, 0.2, 0.08, WOOD);
+    // roof: aluminium over a soffit, rounded edges; inside a timber ceiling on glulam beams
+    const yRoof = DECK + ROOM + 0.29, RO = 2.2;
+    beam(frame, P(T0 - 0.3, 0), P(T1 + 0.3, 0), yRoof, yRoof, 2 * RO, 0.14, C.roof);
+    for (const sg of [-1, 1]) {
+        tube(frame, Pt(T0 - 0.3, sg * RO, yRoof + 0.07), Pt(T1 + 0.3, sg * RO, yRoof + 0.07), 0.24, C.roof, 10);
+        matte.quad(Pt(T0 - 0.3, sg * GLASS_O, yRoof - 0.01), Pt(T1 + 0.3, sg * GLASS_O, yRoof - 0.01), Pt(T1 + 0.3, sg * RO, yRoof - 0.01), Pt(T0 - 0.3, sg * RO, yRoof - 0.01), C.soffit, [0, -1, 0]);
+        for (let t = T0 + 1.1; t < T1; t += 2.3) patch(glow, Pt(t, sg * 1.98, yRoof - 0.02), [0, -1, 0], 0.07, C.glow);
+    }
+    matte.quad(Pt(T0, -GLASS_O, DECK + ROOM), Pt(T1, -GLASS_O, DECK + ROOM), Pt(T1, GLASS_O, DECK + ROOM), Pt(T0, GLASS_O, DECK + ROOM), C.wood, [0, -1, 0]);
+    let beamNo = 0;
+    for (let t = T0 + 0.55; t < T1 - 0.3; t += 1.15, beamNo++) {
+        beam(matte, P(t, -GLASS_O), P(t, GLASS_O), DECK + ROOM - 0.24, DECK + ROOM - 0.24, 0.1, 0.24, C.glulam);
+        if (beamNo % 2 === 0) patch(glow, Pt(t + 0.575, 0, DECK + ROOM - 0.03), [0, -1, 0], 0.09, C.glow);
+    }
+    for (let t = T0 + 1.5; t < T1; t += 4.6) lamps.push({ ...xyz(P(t, 0), DECK + 2.3), r: 6, k: 0.55 });
+
+    // piers: board-marked concrete, a steel crosshead under the deck
+    const piers: [number, number, number][] = [[48.0, 0.5, 0.7], [ISLAND_T - 1.95, 0.35, 0.6], [19.25, 0.33, 0.33], [7.85, 0.45, 0.6], [west.t, 0.45, 0.6]];
+    for (const [t, hl, hw] of piers) {
+        const p = P(t, 0), g = h(...p) - 0.3;
+        concrete(matte, p, U, hl, hw, g, DECK - 1.08, C.concrete);
+        beam(solid, add2(p, U, -hl), add2(p, U, hl), g, g, 2 * hw, DECK - 1.08 - g, C.concrete);
+        beam(frame, P(t, -TRUSS_O - 0.1), P(t, TRUSS_O + 0.1), DECK - 1.1, DECK - 1.1, 0.32, 0.48, C.galvDark);
     }
 
-    // piers between the tracks
-    for (const t of [0.22, 0.5, 0.78]) {
-        const p = lerp(WEST, EAST, t);
-        for (const s of [-1, 1]) {
-            const [q] = side(p, EAST, s * (WIDTH / 2 - 0.2));
-            post(steel, q, h(...q) - 0.3, deckY - 0.45, 0.18, STEEL);
-        }
-    }
-
-    // ---- east: stair tower down to platform 1 (switchback flights beside the bridge end) ----
-    {
-        const d = unit(EAST, EAST_FOOT);                  // southwards, off the bridge
-        const r: XZ = [-d[1], d[0]];                      // across the flights
-        const W = 1.3, LAND = 1.3;
-        // the bridge's south edge near its end, set back so the tower stands on platform 1 (whose
-        // east edge runs just inside the OSM foot of the steps) and stays under the deck
-        const back = add(EAST, r, 1.6);
-        const start = add(back, d, WIDTH / 2);
-        landing(back, start, deckY, 2 * W + 0.2, false); // deck patch over the corner
-        const footY = h(...EAST_FOOT) + PLATFORM_H; // lands on the platform's top
-        const runL = Math.max(4.5, Math.hypot(EAST_FOOT[0] - start[0], EAST_FOOT[1] - start[1]) - 2 * LAND);
-        const flights = Math.max(2, Math.ceil((deckY - footY) / (runL * 0.62)));
-        const drop = (deckY - footY) / flights;
-        const lane = (i: number): number => (i % 2 === 0 ? -1 : 1) * (W / 2 + 0.05);
-        const near = add(start, d, LAND), far = add(start, d, LAND + runL);
-        // top landing joins the deck
-        landing(start, near, deckY, 2 * W + 0.2, false);
-        let y = deckY, y1 = deckY;
-        // down: along the deck to the tower, then each flight in turn, turning on the landings
-        // (the extra point before the first flight keeps walkers clear of its balustrade's end)
-        const route: [number, number, number][] = [at(back, deckY), at(near, deckY), at(add(add(near, r, lane(0)), d, -0.7), deckY)];
-        for (let i = 0; i < flights; i++) {
-            const [n0, f0] = [add(near, r, lane(i)), add(far, r, lane(i))];
-            const [a, b] = i % 2 === 0 ? [n0, f0] : [f0, n0];
-            stair(a, b, y, y - drop, W);
-            route.push(at(a, y), at(b, y - drop));
-            y -= drop;
-            if (i === 0) y1 = y;
-            // landing at the turn (or the foot)
-            const end = i % 2 === 0 ? far : near, out = add(end, d, i % 2 === 0 ? LAND : -LAND);
-            if (i < flights - 1) {
-                landing(end, out, y, 2 * W + 0.2, false);
-                pane(add(out, r, -W - 0.1), add(out, r, W + 0.1), y, y, 1.1);   // glass across its outer edge
-                const mid = add(end, d, i % 2 === 0 ? LAND / 2 : -LAND / 2);
-                route.push(at(add(mid, r, lane(i)), y), at(add(mid, r, lane(i + 1)), y));
+    // ======================================================================== stairs ===========
+    type Look = { steel: boolean; canopy: boolean; glassRail: boolean };
+    const balustrade = (a: XZ, b: XZ, ya: number, yb: number, look: Look) => {
+        if (look.glassRail) {
+            pane(a, b, ya, yb, 1.0);
+            tube(frame, [a[0], ya + 1.02, a[1]], [b[0], yb + 1.02, b[1]], 0.03, C.stainless, 6);
+        } else {
+            beam(frame, a, b, ya + 0.98, yb + 0.98, 0.05, 0.05, C.steel);   // top rail
+            beam(frame, a, b, ya + 0.1, yb + 0.1, 0.04, 0.04, C.steel);     // bottom rail
+            const n = Math.max(1, Math.round(dist2(a, b) / 0.12));
+            for (let i = 0; i <= n; i += 1) {
+                const p = lerp2(a, b, i / n), y = ya + ((yb - ya) * i) / n;
+                post(frame, p, y + 0.1, y + 0.98, i % 10 === 0 ? 0.025 : 0.008, C.steel);
             }
+            beam(solid, a, b, ya, yb, 0.08, 1.0, C.steel);
         }
-        const foot = route[route.length - 1];
-        route.push(at(add([foot[0], foot[2]], d, flights % 2 === 1 ? LAND + 0.8 : -LAND - 0.8), footY));
-        paths.platform1 = route;
-        // the tower's frame: four corner posts and a roof
-        const c0 = add(start, d, 0), c1 = add(start, d, 2 * LAND + runL);
-        for (const p of [add(c0, r, -W - 0.15), add(c0, r, W + 0.15), add(c1, r, -W - 0.15), add(c1, r, W + 0.15)]) {
-            post(steel, p, h(...p) - 0.2, deckY + TRUSS_H, 0.1, STEEL);
+    };
+    /** handrail inside a balustrade (from a to b, `inward` the unit plan vector towards the stair) */
+    const handrail = (a: XZ, b: XZ, ya: number, yb: number, inward: XZ) => {
+        const A = add2(a, inward, 0.07), B = add2(b, inward, 0.07);
+        tube(frame, [A[0], ya + 0.9, A[1]], [B[0], yb + 0.9, B[1]], 0.022, C.stainless, 6);
+    };
+    /** posts from the ground (or platform) up to y under plan point p, where it is high enough */
+    const legs = (p: XZ, y: number, r = 0.08, col = C.steel) => {
+        const g = h(...p) - 0.2;
+        if (y - g > 0.8) { post(frame, p, g, y, r, col); post(solid, p, g, y, r, col); }
+    };
+    /** canopy over a stretch of stair or landing: glass on a steel frame, 2.5 m over the walking line */
+    const canopy = (a: XZ, b: XZ, ya: number, yb: number, w: number, postsAt: ('a' | 'b')[]) => {
+        const d = unit2(a, b), n = left2(d), hw = w / 2 + 0.25, H = 2.55;
+        const c = (p: XZ, s: number): XZ => add2(p, n, s);
+        glass.quad(at(c(a, -hw), ya + H + 0.06), at(c(b, -hw), yb + H + 0.06), at(c(b, hw), yb + H + 0.06), at(c(a, hw), ya + H + 0.06), C.joint);
+        for (const s of [-hw, hw]) beam(frame, c(a, s), c(b, s), ya + H - 0.12, yb + H - 0.12, 0.08, 0.18, C.steel);
+        const L = dist2(a, b), k = Math.max(1, Math.round(L / 1.2));
+        for (let i = 0; i <= k; i++) {
+            const p = lerp2(a, b, i / k), y = ya + ((yb - ya) * i) / k;
+            beam(frame, c(p, -hw), c(p, hw), y + H - 0.06, y + H - 0.06, 0.06, 0.08, C.steel);
         }
-        beam(steel, c0, c1, deckY + TRUSS_H, deckY + TRUSS_H, 2 * W + 0.6, 0.15, ROOF);
-        // glazed long sides, ground to handrail height above the top landing; on the east side
-        // (towards the station) a doorway onto the first landing, where the square stair joins
-        const E = -W - 0.15;
-        for (const s of [E, W + 0.15]) {
-            const a = add(c0, r, s), b = add(c1, r, s);
-            const g = Math.min(h(...a), h(...b));
-            if (s !== E) { pane(a, b, g, g, deckY + 1.1 - g); continue; }
-            const f = add(far, r, s);
-            pane(a, f, g, g, deckY + 1.1 - g);
-            pane(f, b, g, g, y1 - 0.45 - g);
-            pane(f, b, y1 + 2.5, y1 + 2.5, deckY + 1.1 - y1 - 2.5);
+        for (const e of postsAt) for (const s of [-(w / 2 + 0.2), w / 2 + 0.2]) {
+            const p = c(e === 'a' ? a : b, s), y = e === 'a' ? ya : yb;
+            post(frame, p, y - 0.3, y + H, 0.05, C.steel);
+            post(solid, p, y - 0.3, y + H, 0.05, C.steel);
         }
+        lamps.push({ ...xyz(lerp2(a, b, 0.5), (ya + yb) / 2 + 2.2), r: 5, k: 0.5 });
+    };
 
-        // ---- the covered stair from the square, joining the tower at its first landing ----------
-        // (OSM: the steps by the station building's gable rise to a walkway at the tower's mid level)
-        const m = lerp(far, c1, 0.5), j0 = add(m, r, E);
-        const sd = unit(SQUARE_TOP, SQUARE_FOOT);
-        const top = add(SQUARE_TOP, sd, 0.9);
-        // the walkway: from just inside the tower's doorway to the west side of the turn below
-        const kw = add(SQUARE_TOP, [sd[1], -sd[0]], 1.1);
-        landing(add(j0, unit(j0, kw), -0.1), kw, y1, 1.3, true, true);
-        // the turn: a landing where the walkway (from the west) meets the stair (going north),
-        // glazed to the roof on the east side, across its south end, and on the west side
-        // either side of the walkway
-        const corner = add(SQUARE_TOP, sd, -0.9);
-        landing(corner, top, y1, 2.2, false);
-        const [ce, te] = side(corner, top, 1.1), [cw, tw] = side(corner, top, -1.1);
-        pane(ce, te, y1, y1, 2.3);
-        pane(cw, ce, y1, y1, 2.3);
-        pane(cw, lerp(cw, tw, 0.12), y1, y1, 2.3);
-        pane(lerp(cw, tw, 0.88), tw, y1, y1, 2.3);
-        cover(corner, top, y1, y1, 2.2);
-        const sqY = h(...SQUARE_FOOT);
-        stair(top, SQUARE_FOOT, y1, sqY, 2.0, [0.35, 0.7], true);
-        const lane0 = add(m, r, lane(0));
-        paths.square = [
-            ...route.slice(0, 5),                       // down the tower's first flight
-            at(lane0, y1), at(j0, y1), at(SQUARE_TOP, y1), at(top, y1),
-            at(SQUARE_FOOT, sqY), at(add(SQUARE_FOOT, sd, 2.2), sqY),
-        ];
-    }
+    /**
+     * A straight stair (planStair): treads (steel plate or concrete), stringers, balustrades,
+     * handrails, landings, legs, a canopy if covered, and a smooth ramp to walk on. `open` leaves
+     * out the balustrade on a side of the head landing over the first `n` metres (where it joins
+     * a deck or walkway from the side). Returns the plan and a route down it.
+     */
+    const stair = (s: Stair, look: Look, open: { left?: number; right?: number } = {}): { plan: StairPlan; route: P3[] } => {
+        const plan = planStair(s), d = s.dir, n = left2(d), hw = s.width / 2;
+        const sideOf = (p: XZ, k: number) => add2(p, n, k * (hw + 0.05));
+        const route: P3[] = [at(s.top, s.topY)];
+        // the head landing
+        if (plan.head) {
+            const { a, b, y } = plan.head;
+            slab(a, b, y, s.width + 0.2, look.steel ? C.steel : C.tread, 0.25, look.steel ? frame : matte);
+            for (const k of [1, -1]) {
+                const skip = (k === 1 ? open.left : open.right) ?? 0;
+                const a2 = add2(a, d, skip);
+                if (dist2(a, b) - skip > 0.1) { balustrade(sideOf(a2, k), sideOf(b, k), y, y, look); handrail(sideOf(a2, k), sideOf(b, k), y, y, add2([0, 0], n, -k)); }
+            }
+            if (look.canopy) canopy(a, b, y, y, s.width, ['a']);
+            for (const k of [1, -1]) legs(sideOf(b, k), y - 0.25);
+            route.push(at(b, y));
+        }
+        plan.flights.forEach((f, fi) => {
+            const steps = f.risers - 1;
+            for (let k = 1; k <= steps; k++) {
+                const a0 = add2(f.a, d, f.tread * (k - 1) - 0.02), a1 = add2(f.a, d, f.tread * k), y = f.ya - plan.rise * k;
+                if (look.steel) {
+                    beam(frame, a0, a1, y - 0.05, y - 0.05, s.width, 0.05, C.steel);
+                    beam(frame, a0, add2(a0, d, 0.05), y - 0.05, y - 0.05, s.width, 0.051, C.galv);   // a light nosing
+                } else {
+                    beam(matte, a0, a1, y - 0.2, y - 0.2, s.width, 0.2, C.tread);
+                    beam(matte, a0, add2(a0, d, 0.06), y - 0.2, y - 0.2, s.width, 0.205, C.nosing);
+                }
+            }
+            // the ramp you really walk on: along the nosings, flush with the floor above and below
+            beam(solid, f.a, add2(f.b, d, f.tread), f.ya - 0.06, f.yb - 0.06, s.width, 0.06, C.tread);
+            for (const k of [1, -1]) {
+                const A = sideOf(f.a, k), B = sideOf(f.b, k);
+                beam(frame, add2(A, n, k * 0.02), add2(B, n, k * 0.02), f.ya - 0.42, f.yb - 0.42, 0.08, 0.4, look.steel ? C.steel : C.galv); // stringer
+                balustrade(A, B, f.ya - plan.rise * 0.5, f.yb + plan.rise * 0.5, look);
+                handrail(A, B, f.ya - plan.rise * 0.5, f.yb + plan.rise * 0.5, add2([0, 0], n, -k));
+            }
+            if (look.canopy) canopy(f.a, f.b, f.ya, f.yb, s.width, fi === plan.flights.length - 1 ? ['b'] : []);
+            // legs under its middle where it is high
+            const m = lerp2(f.a, f.b, 0.5), ym = (f.ya + f.yb) / 2;
+            if (ym - h(...m) > 2.4) for (const k of [1, -1]) legs(sideOf(m, k), ym - 0.45);
+            route.push(at(f.a, f.ya), at(f.b, f.yb));
+            const l = plan.landings[fi];
+            if (l) {
+                slab(l.a, l.b, l.y, s.width + 0.2, look.steel ? C.steel : C.tread, 0.25, look.steel ? frame : matte);
+                for (const k of [1, -1]) {
+                    balustrade(sideOf(l.a, k), sideOf(l.b, k), l.y, l.y, look);
+                    handrail(sideOf(l.a, k), sideOf(l.b, k), l.y, l.y, add2([0, 0], n, -k));
+                    legs(sideOf(l.a, k), l.y - 0.25); legs(sideOf(l.b, k), l.y - 0.25);
+                }
+                if (look.canopy) canopy(l.a, l.b, l.y, l.y, s.width, ['a', 'b']);
+            }
+        });
+        route.push(at(add2(plan.foot, d, 1.2), s.footY));
+        return { plan, route };
+    };
 
-    // ---- middle: stair down to the island platform -------------------------------------------
+    // ---- the island stair (tracks 2 and 3), covered -----------------------------------------
     {
-        const d = unit(MID_TOP, MID_FOOT);
-        const top = add(MID_TOP, d, WIDTH / 2);
-        stair(top, MID_FOOT, deckY, h(...MID_FOOT) + PLATFORM_H, 2.2, [0.35, 0.7]);
-        paths.island = [at(add(MID_TOP, d, -0.3), deckY), at(top, deckY), at(MID_FOOT, h(...MID_FOOT) + PLATFORM_H), at(add(MID_FOOT, d, 1.5), h(...MID_FOOT) + PLATFORM_H)];
+        const top = P(ISLAND_T, GLASS_O), foot: XZ = [-3.5, -13.79];
+        const { route } = stair({ top, dir: unit2(top, foot), topY: DECK, foot, footY: 142.8, width: 2.4, maxRisers: 14, landing: 1.6 }, { steel: false, canopy: true, glassRail: true });
+        paths.island = [Pt(ISLAND_T, 0, DECK), ...route];
+        tactile(P(ISLAND_T - 1.2, 1.0), P(ISLAND_T + 1.2, 1.0), DECK, 0.5);
+        hang(P(ISLAND_T, 0.4), DECK + 2.42, U, 1.9, 'Spår 2 och 3  ↓');
     }
 
-    // ---- west (IKEA side): landing, then the stair down towards the path to the offices -------
+    // ---- the station side: open steel flights to a walkway at half height ------------------
     {
-        landing(WEST, WEST_TURN, deckY, WIDTH);
-        const d = unit(WEST_TURN, WEST_FOOT);
-        const top = add(WEST_TURN, d, 1.2);
-        landing(WEST_TURN, top, deckY, 2.6, false);
-        stair(top, WEST_FOOT, deckY, h(...WEST_FOOT), 2.4, [0.3, 0.6], true);
-        paths.west = [at(add(WEST, unit(WEST, EAST), 1.0), deckY), at(add(WEST_TURN, unit(WEST_TURN, WEST), 0.6), deckY), at(top, deckY), at(WEST_FOOT, h(...WEST_FOOT)), at(add(WEST_FOOT, d, 1.5), h(...WEST_FOOT))];
+        const top = P(S1_T, GLASS_O);
+        const s1: Stair = { top, dir: S, topY: DECK, foot: add2(top, S, 3.64), footY: DECK - 14 * 0.171, width: 1.6, maxRisers: 14 };
+        const r1 = stair(s1, { steel: true, canopy: false, glassRail: false });
+        const yW = s1.footY;                                // the walkway's floor
+        // the walkway: along the bridge, from west of the first flight to past the square stair
+        const oN = 1.66 + 3.64, oS = oN + 2.0, w0 = S1_T - 1.1, w1 = 61.9;
+        const wa = P(w0, (oN + oS) / 2), wb = P(w1, (oN + oS) / 2);
+        slab(wa, wb, yW, 2.0, C.steel, 0.25, frame);
+        for (const t of [w0 + 0.1, (w0 + w1) / 2, w1 - 0.1]) for (const o of [oN + 0.1, oS - 0.1]) legs(P(t, o), yW - 0.25, 0.1, C.galvDark);
+        // its railings: south side but for the stair down to platform 1; north side but for the
+        // flight up to the bridge and the square stair
+        const S2_T = 58.7, S3_T = 60.75;
+        const runs: [number, number, number][] = [[oS, w0, S2_T - 0.95], [oS, S2_T + 0.95, w1], [oN, w0, S1_T - 0.85], [oN, S1_T + 0.85, S3_T - 1.05], [oN, S3_T + 1.05, w1]];
+        for (const [o, a, b] of runs) if (b - a > 0.1) balustrade(P(a, o), P(b, o), yW, yW, { steel: true, canopy: false, glassRail: false });
+        for (const t of [w0, w1]) balustrade(P(t, oN), P(t, oS), yW, yW, { steel: true, canopy: false, glassRail: false });
+        canopy(P(S1_T + 0.9, (oN + oS) / 2), wb, yW, yW, 2.0, ['a', 'b']);
+
+        // south: on down to the ground by the Art Center, towards platform 1
+        const top2 = P(S2_T, oS), foot2: XZ = [19.2, -14.3];
+        const r2 = stair({ top: top2, dir: unit2(top2, foot2), topY: yW, foot: foot2, footY: h(...foot2), width: 1.8, maxRisers: 14, landing: 1.2 }, { steel: true, canopy: false, glassRail: false });
+        // north: the covered stair down to the square, by the station building's gable
+        const top3 = P(S3_T, oN), foot3: XZ = [25.06, -34.41];
+        const r3 = stair({ top: top3, dir: unit2(top3, foot3), topY: yW, foot: foot3, footY: h(...foot3), width: 2.0, maxRisers: 14, landing: 1.6 }, { steel: false, canopy: true, glassRail: true });
+        // the foot of the square stair: paving out to the square, clear of the gable
+        const sq = h(...foot3);
+        const along = (p: XZ, t: number) => add2(p, U, t);
+        const mid1: P3 = at(P(S1_T, (oN + oS) / 2), yW);
+        paths.platform1 = [Pt(S1_T, 0, DECK), ...r1.route.slice(0, -1), mid1, at(P(S2_T, (oN + oS) / 2), yW), ...r2.route, at([16.5, -12.4], h(16.5, -12.4)), at([12.6, -12.0], PLATFORM1_Y)];
+        paths.square = [Pt(S1_T, 0, DECK), ...r1.route.slice(0, -1), mid1, at(P(S3_T, (oN + oS) / 2), yW), ...r3.route, at(along(add2(foot3, unit2(top3, foot3), 1.6), 2.0), sq), at([28.7, -35.3], h(28.7, -35.3))];
+        tactile(P(S1_T - 0.8, 1.0), P(S1_T + 0.8, 1.0), DECK, 0.5);
+        hang(P(S1_T, 0.4), DECK + 2.42, U, 1.6, 'Spår 1 · Centrum  ↓');
+
+        // the dark tiled block between the flights and the gable, glazed at the top
+        tiledBlock([[19.4, -29.25], [22.4, -28.7], [23.5, -35.5], [20.65, -36.1]], 142.6, DECK + ROOM + 0.55, DECK - 0.25);
     }
 
-    /** A square shaft (centre c, half side r) clad in dark tiles from y0 to y1, with a stainless
-     *  lift door at the bottom on the face that looks most along `door`. */
-    const tiles = (c: XZ, r: number, y0: number, y1: number, door: XZ) => {
-        const T = 0.3, G = 0.012, GROUT = new Color('#55595b');
-        beam(deck, [c[0] - r + 0.01, c[1]], [c[0] + r - 0.01, c[1]], y0, y0, 2 * r - 0.02, y1 - y0, GROUT);
-        const faces: [XZ, XZ, XZ][] = [   // left corner, right corner, outward normal
-            [[c[0] - r, c[1] + r], [c[0] + r, c[1] + r], [0, 1]], [[c[0] + r, c[1] + r], [c[0] + r, c[1] - r], [1, 0]],
-            [[c[0] + r, c[1] - r], [c[0] - r, c[1] - r], [0, -1]], [[c[0] - r, c[1] - r], [c[0] - r, c[1] + r], [-1, 0]],
-        ];
-        const doorFace = faces.reduce((best, f) => (f[2][0] * door[0] + f[2][1] * door[1] > best[2][0] * door[0] + best[2][1] * door[1] ? f : best));
-        const cols = Math.round((2 * r) / T), rows = Math.floor((y1 - y0) / T);
-        const d0 = Math.floor(cols * 0.35) / cols, d1 = 1 - d0, dy = y0 + Math.round(2.4 / T) * T;
-        for (const f of faces) {
-            const [a, b, n] = f, nn: V3 = [n[0], 0, n[1]];
+    // ---- the IKEA side: a landing, then a long covered stair west ---------------------------
+    {
+        const la = P(T0, 2.76), lb = P(0.95, 2.76);
+        slab(la, lb, DECK, 2.2, C.floor);
+        for (const k of [-1, 1]) legs(add2(la, S, k * 1.0), DECK - 0.3);
+        pane(P(0.95, GLASS_O), P(0.95, 3.86), DECK, DECK, 1.0);        // across its east end
+        balustrade(P(T0, 3.9), P(0.95, 3.9), DECK, DECK, { steel: false, canopy: false, glassRail: true });
+        canopy(lb, la, DECK, DECK, 2.2, ['a']);
+        const top: XZ = add2(la, U, -0.0), foot: XZ = [-55.67, -42.35];
+        const { route } = stair({ top, dir: unit2(top, foot), topY: DECK, foot, footY: h(...foot), width: 2.2, maxRisers: 13, landing: 2.0 }, { steel: false, canopy: true, glassRail: true }, { left: 0, right: 0 });
+        paths.west = [Pt(3.0, 0, DECK), Pt(0.2, 0, DECK), Pt(-0.4, 2.2, DECK), ...route];
+        tactile(P(T0 + 0.2, 1.0), P(0.8, 1.0), DECK, 0.5);
+        hang(P(0.0, 0.4), DECK + 2.42, U, 2.0, 'Västra sidan · IKEA  ↓');
+    }
+
+    // ======================================================================== lift towers ======
+    for (const l of LIFT_SITES) {
+        const { c } = carAt(l);
+        const hwI = CAR.width / 2 + GAP, hdI = CAR.depth / 2 + GAP;    // the shaft's inside, along U and S
+        const hwO = hwI + SHAFT_WALL, hdO = hdI + SHAFT_WALL;
+        const g0 = Math.min(h(...c), l.bottom) - 0.25, top = DECK + ROOM + 1.35;
+        const Q = (u: number, s: number): XZ => add2(add2(c, U, u), S, s);
+        const stops = [l.bottom, DECK];
+        const dw = CAR.doorWidth / 2 + 0.06, dh = CAR.doorHeight + 0.06;
+        // corner columns, ring beams at the stops, the top and the bottom
+        for (const [u, s] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) post(frame, Q(u * (hwO + 0.06), s * (hdO + 0.06)), g0, top, 0.09, C.galv, U);
+        const rings = [g0 + 0.3, ...stops.map((y) => y + dh + 0.1), DECK - 0.55, top - 0.1];
+        for (const y of rings) {
+            const R = (u: number, s: number) => Q(u * (hwO + 0.06), s * (hdO + 0.06));
+            beam(frame, R(-1, -1), R(1, -1), y, y, 0.12, 0.14, C.galv); beam(frame, R(1, -1), R(1, 1), y, y, 0.12, 0.14, C.galv);
+            beam(frame, R(1, 1), R(-1, 1), y, y, 0.12, 0.14, C.galv); beam(frame, R(-1, 1), R(-1, -1), y, y, 0.12, 0.14, C.galv);
+        }
+        // crossed braces on the two sides and the back, storey by storey
+        const levels = [g0 + 0.3, (g0 + DECK) / 2, DECK - 0.55, top - 0.1];
+        const faces: [XZ, XZ][] = [[Q(-hwO - 0.06, -hdO - 0.06), Q(-hwO - 0.06, hdO + 0.06)], [Q(hwO + 0.06, -hdO - 0.06), Q(hwO + 0.06, hdO + 0.06)], [Q(-hwO - 0.06, -hdO - 0.06), Q(hwO + 0.06, -hdO - 0.06)]];
+        for (const [a, b] of faces) for (let i = 0; i < levels.length - 1; i++) {
+            strut(frame, at(a, levels[i]), at(b, levels[i + 1]), 0.07, C.galv);
+            strut(frame, at(b, levels[i]), at(a, levels[i + 1]), 0.07, C.galv);
+        }
+        // glass all round (doorways left open on the front), and the shaft's walls you bump into
+        const wallPane = (a: XZ, b: XZ, y0: number, y1: number) => { if (y1 - y0 > 0.02) pane(a, b, y0, y0, y1 - y0); };
+        // each wall's glass in the middle of its thickness: its inner face (the landing doors' plane
+        // on the front) at depth/2 + 0.15 from the car's middle, as the lift layer wants
+        const wW = hwI + SHAFT_WALL / 2, wD = hdI + SHAFT_WALL / 2;
+        wallPane(Q(-wW, -wD), Q(-wW, wD), g0 + 0.3, top - 0.1);
+        wallPane(Q(wW, -wD), Q(wW, wD), g0 + 0.3, top - 0.1);
+        wallPane(Q(-wW, -wD), Q(wW, -wD), g0 + 0.3, top - 0.1);
+        const F = (u: number) => Q(u, wD);              // the front (door) wall
+        wallPane(F(-wW), F(-dw), g0 + 0.3, top - 0.1);
+        wallPane(F(dw), F(wW), g0 + 0.3, top - 0.1);
+        wallPane(F(-dw), F(dw), g0 + 0.3, stops[0]);
+        wallPane(F(-dw), F(dw), stops[0] + dh, stops[1]);
+        wallPane(F(-dw), F(dw), stops[1] + dh, top - 0.1);
+        // the call button beside each landing door (its frame, doors and sill are the lift layer's)
+        const Fo = (u: number) => Q(u, hdO);           // the front wall's outer face
+        for (const y of stops) {
+            beam(frame, add2(Fo(dw + 0.22), S, 0.015), add2(Fo(dw + 0.34), S, 0.015), y + 0.95, y + 0.95, 0.03, 0.3, C.stainless);
+            patch(glow, at(add2(Fo(dw + 0.28), S, 0.035), y + 1.12), [S[0], 0, S[1]], 0.025, C.glow);
+        }
+        // the head: a metal-clad machine room with a roof over the shaft
+        const HH = top + 0.05;
+        beam(frame, Q(-hwO - 0.15, 0), Q(hwO + 0.15, 0), HH, HH, 2 * hdO + 0.3, 0.12, C.roof);
+        beam(matte, Q(-hwO, 0), Q(hwO, 0), DECK + ROOM + 0.4, DECK + ROOM + 0.4, 2 * hdO, HH - DECK - ROOM - 0.4, C.soffit);
+        // a concrete base
+        // a concrete base, its top below the car's floor slab at the bottom stop
+        const baseY = l.bottom - 0.32, base0 = Math.min(g0, baseY - 0.3);
+        beam(matte, Q(-hwO - 0.2, 0), Q(hwO + 0.2, 0), base0, base0, 2 * hdO + 0.4, baseY - base0, C.concrete);
+        // the passage from the deck to the top door: floor, glass both sides, roof
+        const o0 = -GLASS_O + 0.05, o1 = l.door;   // the floor reaches the landing doors' plane
+        const pt0 = Math.max(T0, l.t - 0.85), pt1 = Math.min(T1, l.t + 0.85);
+        beam(matte, P((pt0 + pt1) / 2, o0), P((pt0 + pt1) / 2, o1), DECK - 0.6, DECK - 0.6, pt1 - pt0, 0.6, C.slab);
+        beam(solid, P((pt0 + pt1) / 2, o0 + 0.1), P((pt0 + pt1) / 2, o1), DECK - 0.5, DECK - 0.5, pt1 - pt0, 0.5, C.slab);
+        matte.quad(Pt(pt0, o1, DECK + 0.004), Pt(pt1, o1, DECK + 0.004), Pt(pt1, o0, DECK + 0.004), Pt(pt0, o0, DECK + 0.004), C.floor, [0, 1, 0]);
+        tactile(P(l.t - 0.6, l.door + 0.45), P(l.t + 0.6, l.door + 0.45), DECK, 0.45);
+        for (const t of [pt0, pt1]) if (t > T0 + 0.05 && t < T1 - 0.05) pane(P(t, o0 - 0.05), P(t, o1), DECK, DECK, ROOM - 0.03);
+        beam(frame, P((pt0 + pt1) / 2, -GLASS_O), P((pt0 + pt1) / 2, l.door + SHAFT_WALL), DECK + ROOM + 0.29, DECK + ROOM + 0.29, pt1 - pt0 + 0.2, 0.14, C.roof);
+        matte.quad(Pt(pt0, o1, DECK + ROOM), Pt(pt0, o0, DECK + ROOM), Pt(pt1, o0, DECK + ROOM), Pt(pt1, o1, DECK + ROOM), C.wood, [0, -1, 0]);
+        hang(P(l.t, -1.0), DECK + 2.42, U, 0.8, 'Hiss');
+        // at the bottom: a paved landing in front of the door (the island has its platform)
+        if (l.id !== 'mitt') {
+            const b0 = P(l.t, l.door), b1 = P(l.t, l.door + 2.2);
+            beam(matte, b0, b1, l.bottom - 0.5, l.bottom - 0.5, 2.4, 0.5 + 0.004, C.paving);
+            beam(solid, b0, b1, l.bottom - 0.5, l.bottom - 0.5, 2.4, 0.5, C.paving);
+            tactile(P(l.t - 0.6, l.door + 0.55), P(l.t + 0.6, l.door + 0.55), l.bottom, 0.45);
+        }
+        lamps.push({ ...xyz(Q(0, hdO + 1.0), l.bottom + 2.6), r: 5, k: 0.5 });
+    }
+
+    // ======================================================================== the island platform runs on under the bridge
+    {
+        // its north end is the island lift's landing doors' plane: the shaft stands beyond it
+        const onDoorLine = (edge: (z: number) => number): XZ => {
+            let p = P(mid.t, mid.door);
+            for (let i = 0; i < 4; i++) p = P(tOf([edge(p[1]), p[1]]), mid.door);
+            return p;
+        };
+        const sw = ISLAND_END[0], se = ISLAND_END[1];
+        const nw = onDoorLine((z) => TRACK3(z) + ISLAND_EDGE[0]), ne = onDoorLine((z) => TRACK2(z) - ISLAND_EDGE[1]);
+        // heights: the OSM end's, sloping on as the platform's tops do towards ISLAND_NORTH
+        const k = (p: XZ) => (p[1] - sw[1]) / (ISLAND_NORTH - sw[1]);
+        const ySW = ISLAND_END_Y[0], ySE = ISLAND_END_Y[1];
+        const yNW = ySW + (ISLAND_Y[0] - ySW) * k(nw), yNE = ySE + (ISLAND_Y[1] - ySE) * k(ne);
+        const v = (p: XZ, y: number): V3 => [p[0], y, p[1]];
+        // the paving, and a white line and the light edge stones 0.3 m in from each long edge
+        const inset = (a: XZ, b: XZ, k: number): [XZ, XZ] => { const n = left2(unit2(a, b)); return [add2(a, n, k), add2(b, n, k)]; };
+        matte.quad(v(sw, ySW), v(se, ySE), v(ne, yNE), v(nw, yNW), C.paving, [0, 1, 0]);
+        solid.quad(v(sw, ySW), v(se, ySE), v(ne, yNE), v(nw, yNW), C.paving, [0, 1, 0]);
+        for (const [a, b, ya, yb] of [[nw, sw, yNW, ySW], [se, ne, ySE, yNE]] as [XZ, XZ, number, number][]) {
+            // the side face down to the bed
+            const no = left2(unit2(a, b)), out: V3 = [-no[0], 0, -no[1]];
+            matte.quad(v(a, h(...a) - 0.1), v(b, h(...b) - 0.1), v(b, yb), v(a, ya), C.granite, out);
+            solid.quad(v(a, h(...a) - 0.1), v(b, h(...b) - 0.1), v(b, yb), v(a, ya), C.granite, out);
+            const [ia, ib] = inset(a, b, 0.35), [la, lb] = inset(a, b, 0.75), [ka, kb] = inset(a, b, 0.85);
+            matte.quad(v(a, ya + 0.006), v(b, yb + 0.006), v(ib, yb + 0.006), v(ia, ya + 0.006), C.granite, [0, 1, 0]);
+            matte.quad(v(la, ya + 0.007), v(lb, yb + 0.007), v(kb, yb + 0.007), v(ka, ya + 0.007), C.line, [0, 1, 0]);
+        }
+        matte.quad(v(ne, h(...ne) - 0.1), v(nw, h(...nw) - 0.1), v(nw, yNW), v(ne, yNE), C.granite, [0, 0, -1]);
+        solid.quad(v(ne, h(...ne) - 0.1), v(nw, h(...nw) - 0.1), v(nw, yNW), v(ne, yNE), C.granite, [0, 0, -1]);
+        lamps.push({ x: (nw[0] + ne[0]) / 2, y: 146, z: (nw[1] + ne[1]) / 2 + 4, r: 9, k: 0.6 });
+    }
+
+    // a ticket machine on the deck, by the station-side steps
+    {
+        const p = P(S1_T - 3.2, 1.2), q = P(S1_T - 2.6, 1.2);
+        beam(frame, p, q, DECK, DECK, 0.42, 1.72, C.stainless);
+        const f = (t: number, y: number): P3 => Pt(t, 1.2 - 0.215, y);
+        frame.quad(f(S1_T - 3.15, DECK + 1.45), f(S1_T - 2.65, DECK + 1.45), f(S1_T - 2.65, DECK + 1.7), f(S1_T - 3.15, DECK + 1.7), C.green, [-S[0], 0, -S[1]]);
+        frame.quad(f(S1_T - 3.1, DECK + 1.0), f(S1_T - 2.7, DECK + 1.0), f(S1_T - 2.7, DECK + 1.35), f(S1_T - 3.1, DECK + 1.35), C.screen, [-S[0], 0, -S[1]]);
+        beam(solid, p, q, DECK, DECK, 0.42, 1.72, C.stainless);
+        signs.push({ left: f(S1_T - 2.67, DECK + 1.5), right: f(S1_T - 3.13, DECK + 1.5), h: 0.14, text: 'Köp biljett här', fg: '#ffffff', bg: '#2f9a4a' });
+    }
+
+    // ======================================================================== helpers needing the builders
+    function xyz(p: XZ, y: number) { return { x: p[0], y, z: p[1] }; }
+    /** a white strip of studded paving across a, b (warning before stairs and lift doors) */
+    function tactile(a: XZ, b: XZ, y: number, w: number) {
+        const d = unit2(a, b), n = left2(d), hw = w / 2;
+        matte.quad(at(add2(a, n, -hw), y + 0.006), at(add2(b, n, -hw), y + 0.006), at(add2(b, n, hw), y + 0.006), at(add2(a, n, hw), y + 0.006), C.tactile, [0, 1, 0]);
+    }
+    /** a dark blue sign hung from the ceiling, readable from both ways along `along` */
+    function hang(c: XZ, y: number, along: XZ, w: number, text: string) {
+        const n = left2(along);
+        const L = add2(c, n, -w / 2), R = add2(c, n, w / 2);
+        beam(frame, add2(c, n, -w / 2 + 0.05), add2(c, n, w / 2 - 0.05), y + 0.29, y + 0.29, 0.06, 0.04, C.steel);
+        for (const s of [-w / 2 + 0.1, w / 2 - 0.1]) post(frame, add2(c, n, s), y + 0.3, DECK + ROOM - 0.24, 0.01, C.steel);
+        const f = (p: XZ, k: number) => add2(p, along, k * 0.012);
+        // seen walking along `along` your left hand is +n; walking back, -n
+        signs.push({ left: at(f(R, -1), y), right: at(f(L, -1), y), h: 0.3, text, fg: '#ffffff', bg: '#1e3a5f' });
+        signs.push({ left: at(f(L, 1), y), right: at(f(R, 1), y), h: 0.3, text, fg: '#ffffff', bg: '#1e3a5f' });
+        beam(matte, f(L, 0), f(R, 0), y, y, 0.02, 0.3, new Color('#1e3a5f'));
+    }
+    /** the dark tiled block: large dark tiles up to `glazedFrom`, a glazed storey above, a coping */
+    function tiledBlock(ring: XZ[], y0: number, y1: number, glazedFrom: number) {
+        const T = 0.6, G = 0.012;
+        for (let f = 0; f < ring.length; f++) {
+            const a = ring[f], b = ring[(f + 1) % ring.length], L = dist2(a, b), d = unit2(a, b), out: XZ = [-d[1], d[0]];
+            // the ring runs east along its south side first: outward is to the left of each edge in (x, z)
+            const o = (p: XZ, k: number): XZ => add2(p, out, k);
+            matte.quad(at(o(a, -0.01), y0), at(o(b, -0.01), y0), at(o(b, -0.01), glazedFrom), at(o(a, -0.01), glazedFrom), C.grout, [out[0], 0, out[1]]);
+            const cols = Math.max(1, Math.round(L / T)), rows = Math.floor((glazedFrom - y0) / T);
             for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-                const u0 = i / cols, u1 = (i + 1) / cols, ya = y0 + j * T + G, yb = y0 + (j + 1) * T - G;
-                if (f === doorFace && u0 >= d0 - 1e-6 && u1 <= d1 + 1e-6 && yb < dy) continue;
-                const k = Math.sin(i * 12.9898 + j * 78.233 + n[0] * 3 + n[1] * 7) * 43758.5453;
-                const v = 0.9 + 0.12 * (k - Math.floor(k));
-                const col = new Color(0.16 * v, 0.18 * v, 0.19 * v);
-                const P = (u: number, y: number): V3 => {
-                    const q = lerp(a, b, u + (u === u0 ? G / (2 * r) : -G / (2 * r)));
-                    return [q[0] + n[0] * 0.01, y, q[1] + n[1] * 0.01];
-                };
-                deck.quad(P(u0, ya), P(u1, ya), P(u1, yb), P(u0, yb), col, nn);
+                const k = Math.sin(i * 12.9898 + j * 78.233 + f * 3.1) * 43758.5453, s = 0.88 + 0.16 * (k - Math.floor(k));
+                const col = new Color(C.tile.r * s, C.tile.g * s, C.tile.b * s);
+                const p0 = o(lerp2(a, b, i / cols + G / L), 0), p1 = o(lerp2(a, b, (i + 1) / cols - G / L), 0);
+                matte.quad(at(p0, y0 + j * T + G), at(p1, y0 + j * T + G), at(p1, y0 + (j + 1) * T - G), at(p0, y0 + (j + 1) * T - G), col, [out[0], 0, out[1]]);
             }
-            if (f === doorFace) {   // stainless doors with a frame, set in the tiles
-                const P = (u: number, y: number, o: number): V3 => { const q = lerp(a, b, u); return [q[0] + n[0] * o, y, q[1] + n[1] * o]; };
-                steel.quad(P(d0, y0, 0.005), P(d1, y0, 0.005), P(d1, dy, 0.005), P(d0, dy, 0.005), STAINLESS, nn);
-                steel.quad(P(0.498, y0, 0.012), P(0.502, y0, 0.012), P(0.502, dy, 0.012), P(0.498, dy, 0.012), STEEL, nn);
-                const fr = (u0: number, u1: number, ya: number, yb: number) =>
-                    steel.quad(P(u0, ya, 0.03), P(u1, ya, 0.03), P(u1, yb, 0.03), P(u0, yb, 0.03), STEEL, nn);
-                fr(d0 - 0.02, d0, y0, dy + 0.05); fr(d1, d1 + 0.02, y0, dy + 0.05); fr(d0 - 0.02, d1 + 0.02, dy, dy + 0.05);
-            }
+            glass.quad(at(a, glazedFrom), at(b, glazedFrom), at(b, y1 - 0.3), at(a, y1 - 0.3), C.joint);
+            for (let i = 0; i <= Math.round(L / 1.4); i++) post(frame, o(lerp2(a, b, i / Math.round(L / 1.4)), 0.02), glazedFrom, y1 - 0.3, 0.04, C.galvDark);
+            beam(frame, o(a, 0.05), o(b, 0.05), y1 - 0.3, y1 - 0.3, 0.14, 0.32, C.roof);   // coping
+            beam(solid, a, b, y0, y0, 0.2, y1 - y0, C.tile);
         }
-    };
-
-    // ---- lift towers at both ends, where OSM's lift passages end -----------------------------
-    for (const [from, to] of [[EAST, LIFT_EAST], [WEST, LIFT_WEST]] as [XZ, XZ][]) {
-        const d = unit(from, to);
-        const pass0 = add(from, d, WIDTH / 2 - 0.2);
-        landing(pass0, to, deckY, 2.2);
-        const c = add(to, d, 1.3);
-        const g0 = h(...c) - 0.2, g1 = deckY + TRUSS_H + 0.6;
-        for (const [ox, oz] of [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]]) post(steel, [c[0] + ox, c[1] + oz], g0, g1, 0.1, STEEL);
-        for (const y of [g0 + 0.3, deckY - 0.4, g1 - 0.15]) {
-            beam(steel, [c[0] - 1.4, c[1] - 1.3], [c[0] + 1.4, c[1] - 1.3], y, y, 0.12, 0.15, STEEL);
-            beam(steel, [c[0] - 1.4, c[1] + 1.3], [c[0] + 1.4, c[1] + 1.3], y, y, 0.12, 0.15, STEEL);
-            beam(steel, [c[0] - 1.3, c[1] - 1.4], [c[0] - 1.3, c[1] + 1.4], y, y, 0.12, 0.15, STEEL);
-            beam(steel, [c[0] + 1.3, c[1] - 1.4], [c[0] + 1.3, c[1] + 1.4], y, y, 0.12, 0.15, STEEL);
-        }
-        beam(steel, [c[0] - 1.5, c[1]], [c[0] + 1.5, c[1]], g1, g1, 3.0, 0.35, ROOF);
-        const corners: XZ[] = [[c[0] - 1.3, c[1] - 1.3], [c[0] + 1.3, c[1] - 1.3], [c[0] + 1.3, c[1] + 1.3], [c[0] - 1.3, c[1] + 1.3]];
-        // station side: a solid shaft of dark tiles up to the deck, the glass box on top of it
-        const tiled = to === LIFT_EAST, gb = tiled ? deckY - 0.3 : g0;
-        if (tiled) tiles(c, 1.32, g0, gb, d);
-        for (let i = 0; i < 4; i++) {
-            const a = corners[i], b = corners[(i + 1) % 4];
-            glass.quad([a[0], gb, a[1]], [b[0], gb, b[1]], [b[0], g1, b[1]], [a[0], g1, a[1]], STEEL);
-        }
-        beam(walk, [c[0] - 1.3, c[1]], [c[0] + 1.3, c[1]], g0, g0, 2.6, g1 - g0, STEEL); // solid shaft
+        // its roof and a floor in the glass storey
+        frame.quad(at(ring[0], y1 - 0.02), at(ring[3], y1 - 0.02), at(ring[2], y1 - 0.02), at(ring[1], y1 - 0.02), C.roof, [0, 1, 0]);
+        matte.quad(at(ring[0], glazedFrom), at(ring[3], glazedFrom), at(ring[2], glazedFrom), at(ring[1], glazedFrom), C.slab, [0, 1, 0]);
+        lamps.push({ ...xyz(lerp2(ring[0], ring[2], 0.5), glazedFrom + 2), r: 5, k: 0.4 });
     }
 
-    return { deckY, paths, steel: steel.geometry(), deck: deck.geometry(), glass: glass.geometry(), collider: walk.trimesh() };
+    return {
+        deckY: DECK, paths, lamps, signs,
+        frame: frame.geometry(), matte: matte.geometry(), glass: glass.geometry(), glow: glow.geometry(),
+        collider: solid.trimesh(),
+    };
 }

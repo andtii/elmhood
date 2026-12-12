@@ -1,40 +1,47 @@
 // Hand-placed things for tile +0_+0 (the station area): the footbridge, and the street furniture
 // in props.ts (flagpoles at Kommunhuset).
 //
-// The glazed footbridge over the tracks at the south end of the station (Älmhult resecentrum,
-// glazed 2016): a covered dark steel truss bridge with clear glass sides and a timber-slat ceiling,
-// and every way down that OSM maps:
-//   - the long stair to the square beside the station (steps w1446700353),
-//   - a glazed stair tower down to platform 1 at the east end (steps w1183960112),
-//   - a stair down to the island platform (tracks 2 and 3) in the middle (steps w1183960111),
-//   - the stair on the IKEA side, west (steps w1183960113), towards the path to the offices,
-//   - glazed lift towers at both ends, where OSM's lift passages end (w1424202341, w1420476384).
-// Line and stair positions from OSM (footway w437879988 bridge); look from reference photos (see
-// refs.md). The geometry is built in footbridge.ts. Deck, landings and stairs are walkable and the
-// glass is solid (one fixed trimesh collider); the glass leaves openings where a stair leaves.
+// The footbridge over the tracks at the station (Älmhult resecentrum, glazed 2016) is built in
+// footbridge.ts from OSM's ways and photos (refs.md): a galvanised truss outside full-height
+// glass, a timber ceiling, three glazed lift towers (their cars run in the lift layer, lifts.ts),
+// the covered island stair, the station side's steel flights and covered square stair, and the
+// covered stair on the IKEA side. Everything you walk on or into is one fixed trimesh collider.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
+import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
+import { SignSheet } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
+import { environment } from '../../../apps/client/src/sky/environment.ts';
+import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
 import { buildFootbridge } from './footbridge.ts';
 import { buildProps } from './props.ts';
+
+const LAMPS = 'footbridge +0_+0';
 
 export default component<TileLayerProps>((ctx) => {
     const fb = buildFootbridge(ctx.props.heightAt);
     const root = new Group();
     root.name = 'footbridge';
-    const mats = [
-        new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.6 }),
-        new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-        new MeshStandardMaterial({ color: '#9fb4bf', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, side: DoubleSide, depthWrite: false }),
-    ];
-    const geos = [fb.steel, fb.deck, fb.glass];
-    geos.forEach((g, i) => {
-        const m = new Mesh(g, mats[i]);
-        m.castShadow = i < 2;
-        m.receiveShadow = true;
-        root.add(m);
-    });
+    const metal = new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 });
+    const matte = new MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+    const glass = new MeshStandardMaterial({ color: '#a9c0cb', roughness: 0.04, metalness: 0.25, transparent: true, opacity: 0.22, side: DoubleSide, depthWrite: false });
+    // the downlights, the strip under the deck and the call buttons: a little light by day, bright at night
+    const lights = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: new Color('#ffe7bd'), emissiveIntensity: 0.2 });
+    const parts: [typeof fb.frame, MeshStandardMaterial, boolean][] = [[fb.frame, metal, true], [fb.matte, matte, true], [fb.glass, glass, false], [fb.glow, lights, false]];
+    for (const [g, m, shadow] of parts) {
+        const mesh = new Mesh(g, m);
+        mesh.castShadow = shadow;
+        mesh.receiveShadow = m !== glass;
+        root.add(mesh);
+    }
+    const glowMesh = root.children[3] as Mesh;
+    glowMesh.onBeforeRender = () => { lights.emissiveIntensity = 0.2 + 1.6 * (1 - environment.daylight); };
+    // the signs: one sheet, one draw call
+    const sheet = new SignSheet();
+    for (const s of fb.signs) sheet.add(s.left, s.right, s.h, { text: s.text, fg: s.fg, bg: s.bg });
+    const signMesh = sheet.build();
+    if (signMesh) root.add(signMesh);
+    addLamps(LAMPS, fb.lamps);
     const col = fb.collider;
     // street furniture (props.ts): flagpoles and the like, one vertex-coloured mesh
     const propGeo = buildProps(ctx.props.heightAt);
@@ -43,7 +50,13 @@ export default component<TileLayerProps>((ctx) => {
     props.castShadow = props.receiveShadow = true;
     root.add(props);
 
-    ctx.onUnmounted(() => { geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); propGeo.dispose(); propMat.dispose(); });
+    ctx.onUnmounted(() => {
+        removeLamps(LAMPS);
+        for (const [g] of parts) g.dispose();
+        for (const m of [metal, matte, glass, lights, propMat]) m.dispose();
+        propGeo.dispose();
+        sheet.dispose();
+    });
     return () => (
         <group>
             <primitive object={root} />
