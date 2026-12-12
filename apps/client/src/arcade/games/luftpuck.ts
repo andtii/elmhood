@@ -1,14 +1,14 @@
-// Luftpuck: air hockey against the machine. Your mallet is the bottom one (the stick moves it);
-// first to seven goals wins.
+// Luftpuck: air hockey, first to seven goals. The bottom mallet is the host's (the stick moves
+// it); the top one is the machine's, or the second player's when somebody sits at the other end.
 import { clamp, clear, gameOver, hud, NEON, rng, text } from './kit.ts';
-import { DT, GH, GW, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
+import { DT, GH, GW, NO_PAD, type GameDef, type Pad, type SeatGame } from './types.ts';
 
 const TOP = 26, BOT = GH - 6, L = 8, R = GW - 8, MID = (TOP + BOT) / 2, GOAL = 40;  // half the mouth
 const PR = 8, MR = 14, WIN = 7;
 
 type Disc = { x: number; y: number; vx: number; vy: number };
 
-export class Luftpuck implements Game {
+export class Luftpuck implements SeatGame {
     score = 0;
     over = false;
     me: Disc = { x: GW / 2, y: BOT - 40, vx: 0, vy: 0 };
@@ -17,21 +17,42 @@ export class Luftpuck implements Game {
     goals = [0, 0];      // ours, the machine's
     wait = 1;            // after a goal
     stuck = 0;
+    /** each seat's score: 100 a goal, 500 for the win */
+    scores = [0, 0];
+    /** whether a player (not the machine) has each mallet */
+    humans = [true, false];
+    view = 0;
     private r: () => number;
     constructor(seed: number) { this.r = rng(seed); this.face(1); }
     private face(toward: number) { this.puck = { x: GW / 2, y: MID + toward * 30, vx: (this.r() - 0.5) * 20, vy: 0 }; this.wait = 1; }
 
-    step(pad: Pad, hit: Pad) {
+    step(pad: Pad, hit: Pad) { this.stepSeats([pad, null], [hit, null]); }
+
+    stepSeats(pads: (Pad | null)[], hits: (Pad | null)[]) {
         if (this.over) return;
-        void hit;
-        // our mallet: the stick pushes it, our half only
-        const acc = 2400, max = 260;
-        this.me.vx += ((pad.right ? 1 : 0) - (pad.left ? 1 : 0)) * acc * DT;
-        this.me.vy += ((pad.down ? 1 : 0) - (pad.up ? 1 : 0)) * acc * DT;
-        if (!pad.left && !pad.right) this.me.vx *= 0.8;
-        if (!pad.up && !pad.down) this.me.vy *= 0.8;
+        void hits;
+        const max = 260;
+        this.push(this.me, pads[0] ?? NO_PAD);
         this.mallet(this.me, max, MID + MR, BOT - MR);
-        // the machine: between its goal and the puck, out at it when it's on its side
+        const c = this.cpu, two = pads[1];
+        this.humans[1] = !!two;
+        if (two) {
+            // the second player's mallet, the top half; the stick as it looks on the screen
+            this.push(c, two);
+            this.mallet(c, max, TOP + MR, MID - MR);
+        } else this.machine();
+        if (this.wait > 0) { this.wait -= DT; return; }
+        this.puckStep();
+    }
+    private push(m: Disc, pad: Pad) {
+        const acc = 2400;
+        m.vx += ((pad.right ? 1 : 0) - (pad.left ? 1 : 0)) * acc * DT;
+        m.vy += ((pad.down ? 1 : 0) - (pad.up ? 1 : 0)) * acc * DT;
+        if (!pad.left && !pad.right) m.vx *= 0.8;
+        if (!pad.up && !pad.down) m.vy *= 0.8;
+    }
+    /** The machine: between its goal and the puck, out at it when it's on its side. */
+    private machine() {
         const p = this.puck, c = this.cpu;
         const home = { x: GW / 2 + (p.x - GW / 2) * 0.5, y: TOP + 30 };
         const tucked = p.y < MID && (p.y < TOP + MR + 6 || p.x < L + MR || p.x > R - MR);
@@ -40,7 +61,9 @@ export class Luftpuck implements Game {
         const sp = 150 + Math.min(this.goals[0]! * 12, 70);
         c.vx = clamp((tx - c.x) * 8, -sp, sp); c.vy = clamp((ty - c.y) * 8, -sp, sp);
         this.mallet(c, sp, TOP + MR, MID - MR);
-        if (this.wait > 0) { this.wait -= DT; return; }
+    }
+    private puckStep() {
+        const p = this.puck, c = this.cpu;
         // a puck caught in a corner for long is put back in the middle, on the side it was on
         const corner = (p.x < L + 24 || p.x > R - 24) && (p.y < TOP + 24 || p.y > BOT - 24);
         this.stuck = corner ? this.stuck + DT : 0;
@@ -90,8 +113,10 @@ export class Luftpuck implements Game {
     /** who: 0 we scored (into the top goal), 1 the machine did. */
     private goal(who: number) {
         this.goals[who]!++;
-        if (who === 0) this.score += 100;
-        if (this.goals[who]! >= WIN) { this.over = true; if (who === 0) this.score += 500; return; }
+        this.scores[who]! += 100;
+        if (this.goals[who]! >= WIN) { this.over = true; this.scores[who]! += 500; }
+        this.score = this.scores[0]!;
+        if (this.over) return;
         this.face(who === 0 ? -1 : 1);
     }
 
@@ -127,14 +152,36 @@ export class Luftpuck implements Game {
         disc(this.puck, PR, NEON.white);
         text(g, String(this.goals[1]), R - 12, MID - 16, 16, NEON.orange);
         text(g, String(this.goals[0]), R - 12, MID + 16, 16, NEON.green);
-        hud(g, this.score, `först till ${WIN}`, NEON.green);
-        if (this.over) gameOver(g, this.score, t, this.goals[0]! >= WIN ? 'DU VANN!' : 'MASKINEN VANN');
+        // whose mallet is whose, when two play
+        if (this.humans[1]) {
+            const mine = this.view === 1 ? this.cpu : this.me;
+            text(g, 'DU', mine.x, mine.y + (this.view === 1 ? -MR - 8 : MR + 8), 9, NEON.white);
+        }
+        const v = this.view === 1 ? 1 : 0;
+        hud(g, this.scores[v]!, `först till ${WIN}`, v ? NEON.orange : NEON.green);
+        if (this.over) gameOver(g, this.scores[v]!, t, this.goals[v]! >= WIN ? 'DU VANN!' : this.humans[1 - v] ? 'MOTSTÅNDAREN VANN' : 'MASKINEN VANN');
+    }
+
+    scoreOf(seat: number) { return this.scores[seat] ?? 0; }
+    packAll() { /* every pack is all of it */ }
+    pack(): string {
+        const r = (v: number) => Math.round(v * 10) / 10;
+        const { me, cpu, puck } = this;
+        return JSON.stringify([r(me.x), r(me.y), r(cpu.x), r(cpu.y), r(puck.x), r(puck.y), this.goals[0], this.goals[1], this.scores[0], this.scores[1], this.over ? 1 : 0, this.humans[1] ? 1 : 0]);
+    }
+    unpack(s: string) {
+        const a = JSON.parse(s) as number[];
+        if (!Array.isArray(a) || a.length < 12) return;
+        [this.me.x, this.me.y, this.cpu.x, this.cpu.y, this.puck.x, this.puck.y] = a as [number, number, number, number, number, number];
+        this.goals = [a[6]!, a[7]!]; this.scores = [a[8]!, a[9]!];
+        this.over = a[10] === 1; this.humans[1] = a[11] === 1;
+        this.score = this.scores[0]!;
     }
 }
 
 export const LUFTPUCK: GameDef = {
-    id: 'luftpuck', title: 'Luftpuck', tag: '2P', colour: NEON.green,
-    blurb: 'Airhockey mot maskinen, först till sju',
-    howto: '← → ↑ ↓ flytta klubban · skjut pucken i det övre målet',
+    id: 'luftpuck', title: 'Luftpuck', tag: '2P', colour: NEON.green, seats: 2,
+    blurb: 'Airhockey mot maskinen eller en vän, först till sju',
+    howto: '← → ↑ ↓ flytta klubban · skjut pucken i motståndarens mål · två vid bordet spelar mot varandra',
     make: (seed) => new Luftpuck(seed),
 };

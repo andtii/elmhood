@@ -1,0 +1,114 @@
+// The arcade's machines for more than one (arcade.velt): sitting down near a machine, seats filling
+// up, the host's frames to the others and their pads to the host, getting up by walking off, and
+// who hears which seats.
+import { Arcades, ArcadeSend } from "../src/arcade";
+import { Pos } from "../src/hideseek";
+
+function at(x: number, z: number): Pos {
+  return { x, z };
+}
+
+function heard(out: ArcadeSend[], to: i64): ArcadeSend[] {
+  const mine: ArcadeSend[] = [];
+  for (const o of out) {
+    if (o.to == to) {
+      mine.push(o);
+    }
+  }
+  return mine;
+}
+
+export function test_players_sit_at_a_machine_until_it_is_full() {
+  const a = new Arcades();
+  assertEq(a.sit(1, "lok:m3", 2, 10, 20, at(11, 20)), null);
+  assertEq(a.machineOf(1), "lok:m3");
+  assertEq(a.sit(2, "lok:m3", 2, 10, 20, at(10, 23)), null);
+  assertEq(a.sit(3, "lok:m3", 2, 10, 20, at(10, 21)), "the machine is full");
+  assertEq(a.sit(3, "lok:m3", 2, 10, 20, at(30, 20)), "too far from the machine");
+  assertEq(a.sit(3, "lok:m3", 2, 10, 20, null), "no place yet");
+  assertEq(a.sit(3, "lok:m3", 9, 10, 20, at(10, 20)), "a machine has 1 to 4 seats");
+  assertEq(a.sit(3, "", 2, 10, 20, at(10, 20)), "unknown machine");
+  const seats = a.seatsOf("lok:m3");
+  assertEq(seats.length, 2);
+  assertEq(seats[0], 1);
+  assertEq(seats[1], 2);
+  // both hear the seats at the next tick, once
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(11, 20));
+  pos.set(2, at(10, 23));
+  const out = a.tick(pos);
+  assertEq(heard(out, 1).length, 1);
+  assertEq(heard(out, 2)[0].seats.length, 2);
+  assertEq(a.tick(pos).length, 0);
+}
+
+export function test_frames_go_from_the_host_and_pads_to_it() {
+  const a = new Arcades();
+  assertEq(a.sit(1, "m", 4, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(2, "m", 4, 0, 0, at(1, 0)), null);
+  assertEq(a.sit(3, "m", 4, 0, 0, at(0, 1)), null);
+  const frame = a.relay(1, "frame", "screen");
+  assertEq(frame.length, 2);
+  assertEq(frame[0].from, 1);
+  assertEq(frame[0].data, "screen");
+  // only the host sends frames, and pads go only to the host
+  assertEq(a.relay(2, "frame", "nope").length, 0);
+  const pad = a.relay(3, "pad", "5,1");
+  assertEq(pad.length, 1);
+  assertEq(pad[0].to, 1);
+  assertEq(a.relay(1, "pad", "0,0").length, 0);
+  assertEq(a.relay(9, "pad", "0,0").length, 0);
+  // the host gets up: the next one seated is the host
+  a.stand(1);
+  const seats = a.seatsOf("m");
+  assertEq(seats[0], 0);
+  assertEq(a.relay(2, "frame", "mine now").length, 1);
+  assertEq(a.relay(3, "pad", "1,0")[0].to, 2);
+}
+
+export function test_walking_off_or_going_gives_the_seat_up() {
+  const a = new Arcades();
+  assertEq(a.sit(1, "m", 2, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(2, "m", 2, 0, 0, at(1, 1)), null);
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(1, 1));
+  a.tick(pos);
+  // 2 walks 15 m away: it gets up, hears it stands, and 1 hears the new seats
+  pos.set(2, at(15, 1));
+  const out = a.tick(pos);
+  assertEq(a.machineOf(2), "");
+  assertEq(heard(out, 2)[0].machine, "");
+  const one = heard(out, 1);
+  assertEq(one.length, 1);
+  assertEq(one[0].seats[1], 0);
+  // 1 goes: the machine is forgotten
+  a.forget(1);
+  assertEq(a.seatsOf("m").length, 0);
+  // sitting at another machine leaves the first
+  assertEq(a.sit(3, "a", 1, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(3, "b", 2, 0, 0, at(0, 0)), null);
+  assertEq(a.seatsOf("a").length, 0);
+  assertEq(a.machineOf(3), "b");
+}
+
+export function test_messages_are_limited() {
+  const a = new Arcades();
+  let ok: i64 = 0;
+  let i: i64 = 0;
+  while (i < 100) {
+    if (a.allow(1, 1000)) {
+      ok++;
+    }
+    i++;
+  }
+  assertEq(ok, 40);
+  assert(a.allow(1, 1100), "four more after a tenth of a second");
+  assertEq(a.sit(1, "m", 2, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(2, "m", 2, 0, 0, at(0, 0)), null);
+  let big = "";
+  while (big.length < 7000) {
+    big = big + "xxxxxxxxxx";
+  }
+  assertEq(a.relay(1, "frame", big).length, 0);
+}

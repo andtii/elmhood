@@ -55,6 +55,7 @@ export const ArcadeHud = component((ctx) => {
             document.exitPointerLock?.();
             session = new lib.Session(arcadeUi.game);
             session.onClose = close;
+            if (import.meta.env.DEV) Object.assign((window as unknown as { __arcade?: object }).__arcade ?? {}, { session });
         } else if (was) { arcadeUi.open = false; was = false; }
         st.v++;
     };

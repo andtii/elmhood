@@ -12,7 +12,7 @@ import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { machineInReach } from './reach.ts';
-import { arcadePress, arcadeUi } from './store.ts';
+import { arcadePress, arcadeSpot, arcadeUi } from './store.ts';
 import type { Arcade as Hall, ArcadeModule } from './types.ts';
 import type { Scene } from './scene.ts';
 import { followTop } from './top.ts';
@@ -96,6 +96,7 @@ export const Arcade = component((ctx) => {
             const m = scene && mod && nearest < 0 && !arcadeUi.open ? machineInReach(here!.hall.machines, px, py, pz, me.yaw) : null;
             const id = m?.id ?? '', game = m?.game ?? '';
             if (arcadeUi.near !== id) arcadeUi.near = id;
+            if (m && !arcadeUi.open) Object.assign(arcadeSpot, { machine: `${here!.hall.id}:${m.id}`, x: m.x, z: m.z, seats: mod?.seatsOf(m.game) ?? 1 });
             if (arcadeUi.game !== game && (game || !arcadeUi.open)) {
                 arcadeUi.game = game;
                 const t = mod?.titleOf(game);

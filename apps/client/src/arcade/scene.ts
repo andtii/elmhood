@@ -31,6 +31,9 @@ export type Scene = {
     dispose(): void;
 };
 
+/** How many play a game together at one machine (1: alone against the machine). */
+export const seatsOf = (game: string) => GAMES[game]?.seats ?? 1;
+
 /** A game's name and tag for the prompt, '' for none. */
 export function titleOf(game: string): { title: string; tag: string } | null {
     const d = GAMES[game];

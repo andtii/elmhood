@@ -1,7 +1,10 @@
 import { ARCADE_GAMES } from '../../../../../packages/protocol/src/scores.ts';
+import { ARCADE_DATA_MAX } from '../../../../../packages/protocol/src/arcade.ts';
+import { Luftpuck } from './luftpuck.ts';
+import { Sparvaxel } from './sparvaxel.ts';
 import { describe, expect, it } from 'vitest';
 import { GAMES } from './index.ts';
-import { NO_PAD, type Pad } from './types.ts';
+import { NO_PAD, isSeatGame, type Pad } from './types.ts';
 
 /** Plays a game with its own demo player for `steps` steps, as the attract loop does. */
 function play(id: string, seed: number, steps: number) {
@@ -52,4 +55,55 @@ describe('arcade games', () => {
 
 it('every game can be on the shared top list (packages/protocol/src/scores.ts)', () => {
     for (const id of Object.keys(GAMES)) expect(ARCADE_GAMES).toContain(id);
+});
+
+describe('games for more than one', () => {
+    const seatGame = (id: string, seed = 3) => {
+        const g = GAMES[id]!.make(seed);
+        if (!isSeatGame(g)) throw new Error(`${id} is not for more than one`);
+        return g;
+    };
+
+    it('every game a machine seats more than one at can be played that way', () => {
+        for (const d of Object.values(GAMES)) if ((d.seats ?? 1) > 1) expect(isSeatGame(d.make(1))).toBe(true);
+    });
+
+    it('Luftpuck: the second player moves the top mallet; a guest draws what the host packs', () => {
+        const host = seatGame('luftpuck') as Luftpuck;
+        const down = { ...NO_PAD, down: true };
+        for (let i = 0; i < 30; i++) host.stepSeats([NO_PAD, down], [NO_PAD, NO_PAD]);
+        expect(host.humans[1]).toBe(true);
+        expect(host.cpu.y).toBeGreaterThan(26 + 40);    // pushed down from where it starts
+        const guest = seatGame('luftpuck', 99) as Luftpuck;
+        guest.unpack(host.pack());
+        expect(Math.round(guest.cpu.y)).toBe(Math.round(host.cpu.y));
+        expect(guest.humans[1]).toBe(true);
+    });
+
+    it('Spårväxel: four players, each driving their own engine; the tracks reach a guest whole', () => {
+        const host = seatGame('sparvaxel') as Sparvaxel;
+        const guest = seatGame('sparvaxel', 99) as Sparvaxel;
+        guest.view = 2;
+        const empty = [NO_PAD, NO_PAD, NO_PAD, NO_PAD];
+        for (let i = 0; i < 200; i++) {
+            const hits = i === 80 ? [NO_PAD, NO_PAD, { ...NO_PAD, left: true }, NO_PAD] : empty;
+            host.stepSeats(empty, hits);
+            if (i % 3 === 0) guest.unpack(host.pack());
+        }
+        guest.unpack(host.pack());
+        expect(host.humans).toEqual([true, true, true, true]);
+        expect(Array.from(guest.grid)).toEqual(Array.from(host.grid));
+        expect(guest.scoreOf(2)).toBe(host.scoreOf(2));
+        // somebody new gets all of it in one pack
+        const late = seatGame('sparvaxel', 7) as Sparvaxel;
+        host.packAll();
+        late.unpack(host.pack());
+        expect(Array.from(late.grid)).toEqual(Array.from(host.grid));
+    });
+
+    it('a pack fits in a message', () => {
+        const g = seatGame('sparvaxel') as Sparvaxel;
+        g.packAll();
+        expect(g.pack().length).toBeLessThan(ARCADE_DATA_MAX);
+    });
 });

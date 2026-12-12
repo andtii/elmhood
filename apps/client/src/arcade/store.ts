@@ -2,6 +2,7 @@
 // (Player.tsx): the machine in reach, the one being played, best scores on this device.
 import { signal } from 'sigx';
 import { loadJson, saveJson } from '../storage.ts';
+import type { ArcadeOutMsg } from '../../../../packages/protocol/src/arcade.ts';
 
 export const arcadeUi = signal({
     /** the machine X starts (its id) and its game, '' when none is in reach */
@@ -17,6 +18,13 @@ export const arcadeUi = signal({
     /** bumped when a best score changes, so the wall screens redraw */
     best: 0,
 });
+
+/** The machine in reach: its id among all arcades' (`<arcade>:<machine>`), where it stands, how
+ *  many seats it has (more than one: players at it play together, arcade.ts in the protocol). */
+export const arcadeSpot = { machine: '', x: 0, z: 0, seats: 1 };
+
+/** The server's arcade messages (net.ts hands them on), for the machine being played. */
+export const arcadeLink: { onMsg: ((m: ArcadeOutMsg) => void) | null } = { onMsg: null };
 
 /** X, the gamepad's RB or a tap on the prompt. */
 export const arcadePress = { pressed: false };

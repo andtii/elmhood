@@ -24,6 +24,27 @@ export interface Game {
     bot(): Pad;
 }
 
+/**
+ * A game more than one play at one machine (GameDef.seats > 1). The first one seated (the host)
+ * runs it with every seat's pad; the others only draw what the host packs for them.
+ */
+export interface SeatGame extends Game {
+    /** One step with a pad per seat: null, the machine plays that seat. Seat 0 is the host's. */
+    stepSeats(pads: (Pad | null)[], hits: (Pad | null)[]): void;
+    /** What the others need to draw the screen now (what changed since the last pack, or all of it). */
+    pack(): string;
+    /** Takes a pack from the host. */
+    unpack(s: string): void;
+    /** Packs all of it next time (somebody new sat down). */
+    packAll(): void;
+    /** The seat whose screen this is (its words: "DU VANN!"). */
+    view: number;
+    /** A seat's own score. */
+    scoreOf(seat: number): number;
+}
+
+export const isSeatGame = (g: Game): g is SeatGame => typeof (g as SeatGame).stepSeats === 'function';
+
 export type GameDef = {
     id: string;
     title: string;
@@ -35,5 +56,7 @@ export type GameDef = {
     howto: string;
     /** the marquee's colour */
     colour: string;
+    /** how many can play it together at one machine (1, or left out: alone against the machine) */
+    seats?: number;
     make(seed: number): Game;
 };
