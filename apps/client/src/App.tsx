@@ -42,6 +42,8 @@ import { Bikes } from './bikes/Bikes.tsx';
 import { BikePrompt } from './bikes/BikePrompt.tsx';
 import { GlideHud } from './glide/GlideHud.tsx';
 import { GlideSite } from './glide/Site.tsx';
+import { Minigolf } from './minigolf/Minigolf.tsx';
+import { MinigolfHud } from './minigolf/MinigolfHud.tsx';
 import { Chat } from './chat/Chat.tsx';
 import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -158,6 +160,7 @@ const Hud = component(() => () => (
         <Chat />
         <BikePrompt />
         <GlideHud />
+        <MinigolfHud />
         <Radio />
         <RadioPanel />
         <NowPlaying />
@@ -203,6 +206,7 @@ export const App = component((ctx) => {
                         <Props />
                         <Billboard />
                         <GlideSite />
+                        <Minigolf />
                         <Player />
                     </Physics>
                     <Landmarks />

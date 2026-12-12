@@ -54,6 +54,7 @@ import { Pilot } from '../glide/pilot.ts';
 import { GearRig } from '../glide/gear.ts';
 import { glidePress, glideUi } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
+import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -190,6 +191,15 @@ export const Player = component((ctx) => {
             me.position.set(t.x, h, t.z);
             return;
         }
+        if (miniMove.to) { // bangolf's stairs (minigolf/): the fade is dark, so just go
+            const t = miniMove.to;
+            if (hands.held) hands.release(hands.held);
+            b.place(t.x, t.y + 0.3, t.z);
+            me.yaw = camYaw = aim = t.yaw; turnLeft = 0; pitch = -0.1;
+            me.position.set(t.x, t.y, t.z);
+            miniMove.to = null;
+            return;
+        }
         fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
         const speed = flying ? FLY * (intent.run ? 3 : 1) : intent.run ? RUN : WALK;
         const a = Math.max(-1, Math.min(1, intent.ahead));
@@ -262,7 +272,8 @@ export const Player = component((ctx) => {
         touch.viewPressed = false; touch.flyPressed = false;
         if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed) {
             // at Vattentornet X is the lift's and the rack's (glide/)
-            if (pilot.ride || glideUi.prompt) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
+            if (mini.prompt && !ride && !flying && !pilot.busy) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
+            else if (pilot.ride || glideUi.prompt) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
             else bikeKey(b);
             lookIn = 0;
         }
@@ -287,7 +298,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) eventsKey();
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging;
+        const frozen = counting() || mapState.open || eventsUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
@@ -317,7 +328,7 @@ export const Player = component((ctx) => {
         intent.down = input.isDown('down') || touch.down;
         // a press is kept until a tick consumes it (the motor buffers it a little longer)
         // at my lie in disc golf Space throws (discgolf/DiscGolf.tsx), it doesn't jump
-        if (!frozen && !golf.ready && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
+        if (!frozen && !golf.ready && !mini.ready && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
         jumpHeld = touch.jump;
 
         // draw between the last two ticks
@@ -326,7 +337,7 @@ export const Player = component((ctx) => {
         // mid-teleport, me.position already points at the destination (the streamer loads it)
         if (!travel.target) { me.position.copy(drawn); me.velocity.copy(b.vel); }
         saveIn -= dt;
-        if (saveIn <= 0) { if (pilot.keepsPosition(b)) savePosition(); saveIn = 1; }
+        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !mini.inside) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = pilot.anim() ?? (flying ? 'fly' : ride ? 'idle' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');

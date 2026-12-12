@@ -1,0 +1,169 @@
+// Drawing a hole: the felt (raised a little off the floor, tilted where the hole has ramps and
+// hills, coloured where it is sand, snow, ice, water or a conveyor), its walls, posts, cup, flag,
+// tee mat and sign. Everything into one MeshBuilder in world coordinates.
+import { Color, ShapeUtils, Vector2 } from 'three';
+import { bar, lathe, LocalFrame, type MeshBuilder, type V3 } from '@elmhood/town-kit';
+import type { Hole, HolePlace, P2 } from './course.ts';
+import { CUP_R, heightOf, lengthOf, segmentsOf, surfaceAt, WALL_H, WALL_W } from './sim.ts';
+import { board, type Labels } from './labels.ts';
+import { themeOf } from './themes.ts';
+
+/** How high the felt lies over the room's floor. */
+export const LANE_UP = 0.1;
+
+/** A hole's frame in the world: x right, y ahead, h up from the felt's floor. */
+export class HoleFrame {
+    readonly rx: number; readonly rz: number; readonly fx: number; readonly fz: number;
+    readonly y0: number;
+    constructor(readonly p: HolePlace) {
+        this.fx = -Math.sin(p.yaw); this.fz = -Math.cos(p.yaw);
+        this.rx = Math.cos(p.yaw); this.rz = -Math.sin(p.yaw);
+        this.y0 = p.y + LANE_UP;
+    }
+    P = (x: number, y: number, h: number): V3 => [this.p.x + x * this.rx + y * this.fx, this.y0 + h, this.p.z + x * this.rz + y * this.fz];
+    /** World (x, z) to the hole's (x, y). */
+    local(wx: number, wz: number): P2 {
+        const dx = wx - this.p.x, dz = wz - this.p.z;
+        return [dx * this.rx + dz * this.rz, dx * this.fx + dz * this.fz];
+    }
+    /** A direction in the hole's frame, in the world. */
+    N = (x: number, y: number, h: number): V3 => [x * this.rx + y * this.fx, h, x * this.rz + y * this.fz];
+    /** A town-kit frame at (x, y) of the hole, u along its x, v along its −y (so lathes and boxes work). */
+    kit(x = 0, y = 0, turn = 0): LocalFrame {
+        const [wx, , wz] = this.P(x, y, 0);
+        return new LocalFrame(wx, wz, Math.atan2(this.rz, this.rx) + turn, this.y0);
+    }
+    /** The aim (radians from the hole's +y towards +x) of a world heading `yaw` (the player's). */
+    aimOf(yaw: number) {
+        const wx = -Math.sin(yaw), wz = -Math.cos(yaw);
+        return Math.atan2(wx * this.rx + wz * this.rz, wx * this.fx + wz * this.fz);
+    }
+}
+
+const c = (s: string) => new Color(s);
+const SAND = c('#d9c38a'), SNOW = c('#f2f5f8'), ICE = c('#cfe6f3'), WATER = c('#2f78c4'), BELT = c('#4b4f57'), BELT2 = c('#f2c14e');
+const CUP = c('#15181c'), RIM = c('#f4f4f0'), POLE = c('#e9e9e4'), MAT = c('#1f4d2c'), DOT = c('#f6f6f2'), FELT_EDGE = c('#163a22');
+
+/** Cuts a triangle into smaller ones until no edge is longer than `most`. */
+function split(a: P2, b: P2, cc: P2, most: number, out: P2[][]) {
+    const ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - cc[0], b[1] - cc[1]), ca = Math.hypot(cc[0] - a[0], cc[1] - a[1]);
+    const m = Math.max(ab, bc, ca);
+    if (m <= most) { out.push([a, b, cc]); return; }
+    const mid = (p: P2, q: P2): P2 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    if (m === ab) { const d = mid(a, b); split(a, d, cc, most, out); split(d, b, cc, most, out); }
+    else if (m === bc) { const d = mid(b, cc); split(a, b, d, most, out); split(a, d, cc, most, out); }
+    else { const d = mid(cc, a); split(a, b, d, most, out); split(d, b, cc, most, out); }
+}
+
+/** The felt's colour at (x, y). */
+function feltAt(h: Hole, x: number, y: number, felt: Color, felt2: Color): Color {
+    const s = surfaceAt(h, x, y);
+    if (s === 'sand') return SAND;
+    if (s === 'snow') return SNOW;
+    if (s === 'ice') return ICE;
+    if (s === 'water') return WATER;
+    if (s === 'boost') {
+        for (const z of h.zones ?? []) if (z.k === 'boost' && x >= z.box[0] && x <= z.box[2] && y >= z.box[1] && y <= z.box[3]) {
+            const l = Math.hypot(z.ax, z.ay) || 1, along = (x * z.ax + y * z.ay) / l, across = Math.abs((-x * z.ay + y * z.ax) / l - ((z.box[1] + z.box[3]) / 2 * z.ax - (z.box[0] + z.box[2]) / 2 * z.ay) / l);
+            return Math.floor((along - across * 0.8) / 0.16) % 2 === 0 ? BELT2 : BELT;
+        }
+    }
+    // a faint check in the felt, so the slope and the speed read
+    return (Math.floor(x / 0.5) + Math.floor(y / 0.5)) % 2 === 0 ? felt : felt2;
+}
+
+/** The felt over every ring, cut fine enough to follow the ramps and the hills. */
+function felt(m: MeshBuilder, h: Hole, f: HoleFrame, col: Color, col2: Color) {
+    for (const ring of h.rings) {
+        const pts = ring.map(([x, y]) => new Vector2(x, y));
+        const tris = ShapeUtils.triangulateShape(pts, []);
+        const small: P2[][] = [];
+        for (const [i, j, k] of tris) split(ring[i]!, ring[j]!, ring[k]!, 0.22, small);
+        for (const [a, b, d] of small) {
+            const cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3;
+            const water = surfaceAt(h, cx, cy) === 'water' ? -0.025 : 0;
+            const P = (p: P2) => f.P(p[0], p[1], heightOf(h, p[0], p[1]) + water);
+            m.tri(P(a), P(d), P(b), feltAt(h, cx, cy, col, col2), [0, 1, 0]);
+        }
+    }
+}
+
+/** A wall along a segment, its top WALL_H over the felt (and the felt's edge down to the floor outside, for a ring). */
+function wall(m: MeshBuilder, h: Hole, f: HoleFrame, a: P2, b: P2, top: Color, side: Color, outer: boolean) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 1e-4) return;
+    const n = Math.max(1, Math.ceil(L / 0.3)), nx = -(b[1] - a[1]) / L * WALL_W, ny = (b[0] - a[0]) / L * WALL_W;
+    for (let i = 0; i < n; i++) {
+        const p: P2 = [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n], q: P2 = [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n];
+        const hp = heightOf(h, p[0], p[1]), hq = heightOf(h, q[0], q[1]);
+        const lo = outer ? -LANE_UP - 0.01 : -0.01;
+        const pl: V3 = f.P(p[0] + nx, p[1] + ny, hp + WALL_H), ql: V3 = f.P(q[0] + nx, q[1] + ny, hq + WALL_H);
+        const pr: V3 = f.P(p[0] - nx, p[1] - ny, hp + WALL_H), qr: V3 = f.P(q[0] - nx, q[1] - ny, hq + WALL_H);
+        m.quad(pl, ql, qr, pr, top, [0, 1, 0]);
+        m.quad(f.P(p[0] + nx, p[1] + ny, Math.min(hp, 0) + lo), f.P(q[0] + nx, q[1] + ny, Math.min(hq, 0) + lo), ql, pl, side, f.N(nx, ny, 0));
+        m.quad(qr, f.P(q[0] - nx, q[1] - ny, Math.min(hq, 0) + lo), f.P(p[0] - nx, p[1] - ny, Math.min(hp, 0) + lo), pr, side, f.N(-nx, -ny, 0));
+        if (i === 0) m.quad(f.P(p[0] - nx, p[1] - ny, lo), f.P(p[0] + nx, p[1] + ny, lo), pl, pr, side, f.N(-(b[0] - a[0]), -(b[1] - a[1]), 0));
+        if (i === n - 1) m.quad(f.P(q[0] + nx, q[1] + ny, lo), f.P(q[0] - nx, q[1] - ny, lo), qr, ql, side, f.N(b[0] - a[0], b[1] - a[1], 0));
+    }
+}
+
+/** The lane's skirt: the felt's raised edge seen from the room, between the felt and the floor. */
+function skirt(m: MeshBuilder, h: Hole, f: HoleFrame, side: Color) {
+    for (const ring of h.rings) for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 1e-4) continue;
+        const nx = -(b[1] - a[1]) / L * WALL_W, ny = (b[0] - a[0]) / L * WALL_W;
+        // whichever side is outside: try both, a closed box costs little
+        for (const s of [1, -1]) m.quad(f.P(a[0] + nx * s * 1.02, a[1] + ny * s * 1.02, -LANE_UP), f.P(b[0] + nx * s * 1.02, b[1] + ny * s * 1.02, -LANE_UP), f.P(b[0] + nx * s * 1.02, b[1] + ny * s * 1.02, 0), f.P(a[0] + nx * s * 1.02, a[1] + ny * s * 1.02, 0), side, f.N(nx * s, ny * s, 0));
+    }
+}
+
+/** What of a hole the player stands on and bumps into: the felt and its walls. */
+export function laneSolid(m: MeshBuilder, h: Hole, place: HolePlace) {
+    const f = new HoleFrame(place), grey = new Color('#777');
+    felt(m, h, f, grey, grey);
+    skirt(m, h, f, grey);
+    const ringSegs = h.rings.reduce((n, r) => n + r.length, 0);
+    for (const [k, s] of segmentsOf(h).entries()) wall(m, h, f, [s[0]!, s[1]!], [s[2]!, s[3]!], grey, grey, k < ringSegs);
+}
+
+/** A hole: felt, walls, posts (unless its theme draws them), cup, flag, tee and the sign. */
+export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Labels): HoleFrame {
+    const f = new HoleFrame(place), t = themeOf(h.theme);
+    felt(m, h, f, t.felt, t.felt2);
+    skirt(m, h, f, FELT_EDGE);
+    const ringSegs = h.rings.reduce((n, r) => n + r.length, 0);
+    for (const [k, s] of segmentsOf(h).entries()) {
+        wall(m, h, f, [s[0]!, s[1]!], [s[2]!, s[3]!], t.top, t.wall, k < ringSegs);
+    }
+    if (!t.ownPosts) for (const [x, y, r] of h.posts ?? []) {
+        const g = f.kit(x, y), hy = heightOf(h, x, y);
+        lathe(m, g, 0, 0, [[r, hy - 0.01], [r, hy + 0.1], [r * 0.85, hy + 0.13], [0, hy + 0.13]], t.post, 14);
+    }
+    // the cup: a dark hole with a white rim, and its flag
+    const [cx, cy] = h.cup, ch = heightOf(h, cx, cy) + 0.002;
+    for (let i = 0; i < 20; i++) {
+        const a0 = (i / 20) * Math.PI * 2, a1 = ((i + 1) / 20) * Math.PI * 2;
+        const P = (r: number, a: number, dh = 0) => f.P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, ch + dh);
+        m.tri(f.P(cx, cy, ch - 0.06), P(CUP_R, a1, -0.06), P(CUP_R, a0, -0.06), CUP, [0, 1, 0]);
+        m.quad(P(CUP_R, a0, -0.06), P(CUP_R, a1, -0.06), P(CUP_R, a1), P(CUP_R, a0), CUP);
+        m.quad(P(CUP_R, a0), P(CUP_R, a1), P(CUP_R + 0.012, a1, 0.001), P(CUP_R + 0.012, a0, 0.001), RIM, [0, 1, 0]);
+    }
+    const pole = f.P(cx + CUP_R * 0.7, cy, ch);
+    bar(m, pole, [pole[0], pole[1] + 0.62, pole[2]], 0.006, POLE, 4);
+    const fl = (x: number, y: number, hh: number): V3 => [pole[0] + f.rx * x + f.fx * y, pole[1] + hh, pole[2] + f.rz * x + f.fz * y];
+    m.tri(fl(0, 0, 0.62), fl(0, 0, 0.44), fl(0.2, 0, 0.53), t.flag, f.N(0, -1, 0));
+    m.tri(fl(0, 0, 0.62), fl(0.2, 0, 0.53), fl(0, 0, 0.44), t.flag, f.N(0, 1, 0));
+    // the tee: a rubber mat with a dot
+    const [tx, ty] = h.tee, th = heightOf(h, tx, ty) + 0.003;
+    m.quad(f.P(tx - 0.22, ty - 0.18, th), f.P(tx + 0.22, ty - 0.18, th), f.P(tx + 0.22, ty + 0.18, th), f.P(tx - 0.22, ty + 0.18, th), MAT, [0, 1, 0]);
+    m.quad(f.P(tx - 0.025, ty - 0.025, th + 0.002), f.P(tx + 0.025, ty - 0.025, th + 0.002), f.P(tx + 0.025, ty + 0.025, th + 0.002), f.P(tx - 0.025, ty + 0.025, th + 0.002), DOT, [0, 1, 0]);
+    // the sign beside the tee, facing the player coming to it
+    const minX = Math.min(...h.rings.flatMap((r) => r.filter(([, y]) => y < 1.5).map(([x]) => x)));
+    const sx = minX - 0.45, sy = 0.15;
+    bar(m, f.P(sx, sy, -LANE_UP), f.P(sx, sy, 0.75), 0.02, POLE, 4);
+    const len = lengthOf(h).toFixed(1).replace('.', ',');
+    labels.add(f.P(sx - 0.33, sy - 0.03, 0.62), f.P(sx + 0.33, sy - 0.03, 0.62), 0.33, board(t.sign, '#fff', `${h.n}. ${h.name}`, [`Par ${h.par} · ${len} m`], t.accent));
+    return f;
+}

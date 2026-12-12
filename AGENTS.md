@@ -980,3 +980,22 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 - The car's colliders exist within 60 m of the player. They have no rigid body: they are moved by pose each tick (Rapier's character controller sticks now and then walking over a kinematic body's floor, never over a loose collider's). The floor is a carrier (section 13), so the player rides it.
 - The lift's materials opt out of snow and puddles (`NO_WEATHER`); the ceiling light shines day and night.
 - Dev: `window.__lifts` in dev builds; `__elmhood.lifts()` (`?probe=1`) gives each lift's id, its car's floor, its phase, how open its doors are, the stop, and whether it is solid.
+
+## 40. Bangolf (core area `minigolf`)
+
+| What | Where |
+|---|---|
+| A course's place: its room (a basement), the door down, the counter, where each of the 18 holes lies; plain data | `town/tiles/<id>/minigolf.ts` exporting `course(tile)`; types in `apps/client/src/minigolf/course.ts`. The room is also a hall (`halls.ts`, section 18): first-person, no rain |
+| The 18 holes: lanes, walls, posts, sand, ice, water, ramps, conveyors, moving things, tunnels and pipes (in each hole's own frame: x right, y ahead, 4.6 × 7.6 m) | `apps/client/src/minigolf/holes.ts` |
+| The ball (pure, deterministic, tested): rolling, slopes, walls, the cup's lip, water, tunnels, the moving things on the clock | `apps/client/src/minigolf/sim.ts`, `sim.test.ts` |
+| A perfect player (tests: every hole within par + 1) | `apps/client/src/minigolf/solve.ts` |
+| Drawing: lanes and signs, each theme's things, the room and the door, the moving things posed from the clock | `build.ts`, `deco.ts`, `themes.ts`, `room.ts`, `labels.ts` |
+| The round: the stairs, the meter, playing the shot back, strokes, the card; the HUD; the sounds | `Minigolf.tsx`, `store.ts`, `MinigolfHud.tsx`, `minigolf.css`, `sound.ts` |
+| Each course on the town map (a ⛳ marker at its door, "Go to the game" lands before it) | `apps/client/src/minigolf/places.ts`, `drawCourses` in `apps/client/src/map/Map.tsx` |
+| Where each course's holes lie (in the room, apart; the doors) | `apps/client/src/minigolf/course.test.ts` |
+
+- **Bangolfen i Haganäs**: in the cellar of Haganässkolan (tile `+4_+0`). The door is in the west wing's cellar wall, across the setts from the plaza (the rail has a gap for it). X (or a tap) at the door: a fade, and you are at the counter below; "Gå upp" by the stair door goes back out. The room is drawn under the plaza west of the school, clear of the school's own collider.
+- **A round** is the local player's: "Spela bangolf" at the counter (X). Walk up to the ball (2.2 m), turn to aim, hold Space (on a touch screen Slå) for the meter, let go. Water costs a stroke and the ball goes back; 7 strokes and it is picked up. After the 18th the card shows. Nothing is sent or kept.
+- **The moving things** (the train and the barriers, the wardrobe door, the duck, the moose's legs, the windmill's sails, the rabbits, the bus) and which pipe leads to the cup run on the shared clock (`serverNow()`, seconds of the day), so everyone sees them alike and the ball meets what is drawn.
+- Hole 3 (Platta paket) is flat-pack boxes in blue and yellow: no shop's name, logo or downloaded models.
+- Dev: `window.__minigolf` in dev builds (`begin`, `quit`, `move`, `auto` plays the hole by the solver).
