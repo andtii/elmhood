@@ -1,0 +1,79 @@
+/* The games hub (Hub.tsx): full screen over the town, like the map. */
+.hub { position: absolute; inset: 0; z-index: 21; pointer-events: auto; background: #1f2740; color: #F6EFE4; text-shadow: none; font: 15px Nunito, system-ui, sans-serif; animation: hub-in 0.22s ease-out; }
+@keyframes hub-in { from { opacity: 0; transform: scale(1.02); } }
+.hub-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.hub-x { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 44px; height: 44px; border: 0; border-radius: 50%; background: #2E3A5Ce8; color: #F6EFE4; font: 600 20px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 10px #0004; }
+
+.hub-scene { position: relative; height: clamp(170px, 40vh, 380px); overflow: hidden; }
+.hub-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hub-cloud { animation: hub-drift 38s linear infinite alternate; }
+.hub-cloud2 { animation-duration: 52s; }
+@keyframes hub-drift { to { transform: translateX(90px); } }
+.hub-folk { position: absolute; left: 6%; bottom: 6%; display: flex; gap: 2px; align-items: flex-end; }
+.hub-fig { display: block; animation: hub-bob 2.4s ease-in-out infinite; }
+.hub-fig1 { animation-delay: -0.8s; }
+.hub-fig2 { animation-delay: -1.6s; }
+@keyframes hub-bob { 50% { transform: translateY(-5px); } }
+.hub-title { position: absolute; left: calc(18px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
+.hub-title h1 { margin: 0; font: 600 44px/1 Fredoka, Nunito, system-ui, sans-serif; color: #2E3A5C; }
+.hub-title span { display: inline-block; margin-top: 6px; padding: 3px 12px; border-radius: 999px; background: #fffaf0d8; color: #2E3A5C; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; }
+
+.hub-body { max-width: 1120px; margin: 0 auto; padding: 16px calc(14px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+.hub-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.hub-card { background: #2E3A5C; border-radius: 18px; padding: 16px; border: 3px solid transparent; box-shadow: 0 6px 18px #0003; }
+.hub-card.hub-focus { border-color: #F2C14E; }
+.hub-card-head { display: flex; gap: 12px; align-items: center; }
+.hub-icon { width: 56px; height: 56px; flex: none; }
+.hub-card-name h2 { margin: 0; font: 600 26px/1.1 Fredoka, Nunito, system-ui, sans-serif; }
+.hub-live { color: #9be3a5; font: 600 13px Fredoka, Nunito, system-ui, sans-serif; }
+.hub-quiet { opacity: 0.7; font-size: 13px; }
+.hub-blurb { margin: 10px 0 2px; }
+.hub-how { margin: 0 0 12px; font-size: 13px; opacity: 0.75; }
+.hub-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; }
+.hub-btn { min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: #F6EFE4; color: #2E3A5C; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
+.hub-btn:disabled { opacity: 0.45; cursor: default; }
+.hub-btn.hub-play { background: #F2C14E; font-size: 18px; box-shadow: 0 4px 0 #b88a1f; }
+.hub-btn.hub-play:active { transform: translateY(2px); box-shadow: 0 2px 0 #b88a1f; }
+.hub-btn.hub-ghost { background: #F6EFE422; color: #F6EFE4; border: 2px solid #F6EFE455; }
+.hub-btn.hub-small { min-height: 36px; font-size: 14px; border-radius: 999px; padding: 0 14px; white-space: nowrap; }
+.hub-btn:focus-visible, .hub-btn.pad-focus, .hub-x.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
+.hub-groups { margin-top: 14px; }
+.hub-groups-head { font: 600 13px Fredoka, Nunito, system-ui, sans-serif; opacity: 0.75; margin-bottom: 6px; }
+.hub-group { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: #0002; margin-bottom: 6px; }
+.hub-group.hub-mine { background: #F2C14E22; }
+.hub-group-figs { display: flex; flex: none; }
+.hub-mini { display: flex; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #F6EFE41f; margin-right: -6px; align-items: flex-end; justify-content: center; }
+.hub-mini .figure { margin-bottom: -4px; }
+.hub-group-text { flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: 8px; }
+.hub-group-text b { font: 600 14px Fredoka, Nunito, system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-group-text small { opacity: 0.75; }
+
+.hub-mine-bar, .hub-pending, .hub-note { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px; background: #2E3A5C; }
+.hub-mine-bar { border: 2px solid #F2C14E88; }
+.hub-mine-bar span { flex: 1; min-width: 180px; }
+.hub-note { background: #F2C14E; color: #2E3A5C; font-weight: 600; }
+.hub-pending { font: 600 16px Fredoka, Nunito, system-ui, sans-serif; }
+.hub-spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #F6EFE444; border-top-color: #F2C14E; animation: hub-spin 0.8s linear infinite; }
+@keyframes hub-spin { to { transform: rotate(360deg); } }
+.hub-foot { margin: 16px 0 0; font-size: 13px; opacity: 0.8; text-align: center; }
+.hub-link { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; opacity: 0.8; }
+.hub-link.on { color: #F2C14E; opacity: 1; font-weight: 700; text-decoration: none; }
+
+@media (max-width: 520px) {
+    .hub-title h1 { font-size: 34px; }
+    .hub-scene { height: clamp(150px, 26vh, 240px); }
+    .hub-cards { grid-template-columns: 1fr; }
+    .hub-actions { grid-template-columns: 1fr 1fr; }
+    .hub-actions .hub-play { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hub, .hub-cloud, .hub-fig, .hub-spin, .hub-disc { animation: none; }
+}
+.hub-disc { offset-path: path('M330 220 Q620 40 892 196'); offset-rotate: auto; animation: hub-fly 3.2s cubic-bezier(0.3, 0, 0.6, 1) infinite; }
+@keyframes hub-fly { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (min-width: 900px) and (min-height: 600px) {
+    .hub-card { padding: 20px 22px; }
+    .hub-blurb { font-size: 16px; }
+    .hub-btn { min-height: 52px; font-size: 16px; }
+    .hub-btn.hub-play { font-size: 20px; }
+}

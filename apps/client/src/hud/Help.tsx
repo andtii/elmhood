@@ -11,7 +11,7 @@ const KEYS: [string, string][] = [
     ['Klick', 'styr med musen (Esc släpper)'], ['W', 'gå'], ['A / D', 'vänd'], ['S', 'vänd om'], ['Shift', 'spring'],
     ['Mellanslag', 'hoppa'], ['V', 'kameran: första / tredje person'], ['F', 'flyg (Mellanslag / C upp och ner)'],
     ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare); vid vattentornet: hissen, fallskärmen och vingarna'], [TALK, 'håll för att prata'], ['Enter', 'sök adress (i en chatt: skriv)'],
-    ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['L', 'lekar'], ['Y', 'radio: nästa kanal (och av)'], ['J', 'gå med i en lek'], ['C', 'chatta med dem som står nära'], ['K', 'ändra figur'],
+    ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['L', 'spel: discgolf, kurragömma'], ['Y', 'radio: nästa kanal (och av)'], ['J', 'gå med i en lek'], ['C', 'chatta med dem som står nära'], ['K', 'ändra figur'],
     ['N', 'sätt upp en lapp (i en hall)'], ['O', 'evenemang (vid skärmen på Stortorget)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
 ];
 const TOUCHES: [string, string][] = [
