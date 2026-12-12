@@ -74,8 +74,8 @@ export function GolfBanner() {
             {c.players.length > 1 && (
                 <div class="dg-bar-players">
                     {c.players.map((p, i) => (
-                        <span class={`dg-who${p.id === c.turn ? ' now' : ''}${p.done ? ' done' : ''}`} style={{ '--dg-c': colourOf(i) }}>
-                            <i />{p.id === play.myId ? 'Du' : p.name} <b>{p.strokes[c.hole] ?? 0}</b>{p.done ? ' ✓' : ''}
+                        <span class={`dg-who${p.id === c.turn ? ' now' : ''}${p.done ? ' done' : ''}${p.away ? ' away' : ''}`} style={{ '--dg-c': colourOf(i) }}>
+                            <i />{p.id === play.myId ? 'Du' : p.name} <b>{p.strokes[c.hole] ?? 0}</b>{p.done ? ' ✓' : p.away ? ' · borta' : ''}
                         </span>
                     ))}
                 </div>
@@ -162,7 +162,7 @@ export function GolfCardTable() {
                 <tbody>
                     {c.players.map((p, i) => (
                         <tr class={`${p.id === play.myId ? 'me' : ''}${c.winners.includes(p.id) ? ' win' : ''}`}>
-                            <td>{c.winners.includes(p.id) ? '🏆 ' : ''}{p.name}</td>
+                            <td>{c.winners.includes(p.id) ? '🏆 ' : ''}{p.name}{p.away && !c.over ? <small class="dg-away"> borta</small> : ''}</td>
                             {holes.map((_, k) => <td class={k === c.hole && !c.over && c.turn === p.id ? 'now' : ''}>{k < p.strokes.length && p.strokes[k] === MISSED ? '–' : k < p.strokes.length && (k < c.hole || p.done || c.over || p.strokes[k] > 0) ? p.strokes[k] : ''}</td>)}
                             <td>{t[i].strokes}</td><td>{parText(t[i].par)}</td>
                         </tr>

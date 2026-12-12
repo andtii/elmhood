@@ -39,6 +39,11 @@ export const GAME_ACT_MS = 3000, BOARD_LOBBIES = 6, GAMES_MOST = 60;
  *  round being played is joined within this far of its board, a tee of its course or one of its players. */
 export const JOIN_NEAR = 40;
 
+/** A player who drops out of a game (a reload, a lost connection) keeps their seat this many ms:
+ *  coming back as the same player (the same pid; in dev mode the same name) puts them back in it,
+ *  the same hole, strokes and lie. Meanwhile a round goes on without them (their turn is skipped). */
+export const SEAT_HOLD_MS = 120000;
+
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
   return kind == 'discgolf' ? 4 : 12;

@@ -6,7 +6,7 @@
 import type { GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { sendGame } from '../net/net.ts';
-import { play, secondsLeft } from './state.ts';
+import { isAway, play, secondsLeft } from './state.ts';
 import { Figure, lookOf } from './figure.tsx';
 import { nameOf } from './names.ts';
 import { inviteFriend } from './invite.ts';
@@ -43,7 +43,7 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
             <li class={`lb-seat${ready_ ? ' lb-ready' : ''}${id === play.myId ? ' lb-me' : ''}`}>
                 <div class="lb-fig"><Figure look={lookOf(id, name)} size={54} /></div>
                 <span class="lb-name">{id === play.myId ? `${name} (du)` : name}</span>
-                <span class="lb-tag">{isHost ? '👑 Värd' : ready_ ? '✓ Redo' : 'Gör sig redo…'}</span>
+                <span class="lb-tag">{g && isAway(g, id) ? '↻ Kommer tillbaka…' : isHost ? '👑 Värd' : ready_ ? '✓ Redo' : 'Gör sig redo…'}</span>
             </li>,
         );
     }

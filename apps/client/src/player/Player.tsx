@@ -167,7 +167,7 @@ export const Player = component((ctx) => {
         if (!body && !spawn()) return;
         const b = body!;
         // no jumping to addresses while a game is played (the server would refuse it too)
-        if (travel.target && busy()) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
+        if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement

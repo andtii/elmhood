@@ -53,6 +53,7 @@ export type GameInfo = {
   ready: number[];    // a game at a board: who in its lobby has said they are ready (the host is always)
   hole: number;       // disc golf being played: the hole (0-based); otherwise -1
   seats: number;      // how many more can join it now (0: nobody; disc golf being played: from the next hole)
+  away: number[];     // players who dropped out (a reload, a lost connection): their seat is held SEAT_HOLD_MS (games.ts)
 };
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';

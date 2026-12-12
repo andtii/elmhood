@@ -113,6 +113,14 @@ export class BoardGames {
     return g != null && (g.phase == "playing" || g.phase == "counting");
   }
 
+  /** Whether (x, z) is where `id`'s disc lies in the round they play (within reach of it). */
+  atLie(id: i64, x: number, z: number): bool {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    const r = g == null ? null : g.golf;
+    return r != null && r.atLie(id, x, z);
+  }
+
   /** `id`, waiting in a lobby, says they are ready, or (said again) that they aren't. */
   ready(id: i64): string | null {
     const gid = this.gameOf(id);
@@ -331,6 +339,34 @@ export class BoardGames {
     return out;
   }
 
+  /** The player who was `old` is `id` now (they came back on a new connection): same seat, same round. */
+  rekey(old: i64, id: i64) {
+    for (const g of this.games.values()) {
+      if (!contains(g.players, old)) {
+        continue;
+      }
+      g.players = g.players.map((p) => p == old ? id : p);
+      g.ready = g.ready.map((p) => p == old ? id : p);
+      if (g.host == old) {
+        g.host = id;
+      }
+      const r = g.golf;
+      if (r != null) {
+        r.rekey(old, id);
+      }
+    }
+  }
+
+  /** `id` dropped out of their game (`on`) or came back: a round skips their turn meanwhile. */
+  setAway(id: i64, on: bool) {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    const r = g == null ? null : g.golf;
+    if (r != null) {
+      r.setAway(id, on);
+    }
+  }
+
   /** `id` leaves its game (or disconnects). `names`: the names of those still here, for a new host. */
   leave(id: i64, now: number, names: Map<i64, string>) {
     const gid = this.gameOf(id);
@@ -417,7 +453,7 @@ export class BoardGames {
       out.push({
         id: g.id as number, kind: g.kind, board: g.board.clone(), host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
         players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "", ready: g.ready.map((p) => p as number),
-        hole: r != null && g.phase != "lobby" ? r.holeNow() : -1, seats,
+        hole: r != null && g.phase != "lobby" ? r.holeNow() : -1, seats, away: [],
       });
     }
     return out;

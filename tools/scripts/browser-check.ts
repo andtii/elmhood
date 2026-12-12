@@ -43,6 +43,9 @@
 //  13. folk      (after players) the townsfolk at a fixed hour: some near the square, the same people
 //                at the same places on both pages, and nobody inside a building. They are off
 //                (?townsfolk=off) during every other step, so nobody walks into a run
+//      resume    (last) A starts a round of disc golf at the course and reloads the page (its saved place
+//                gone): the server held the seat, so A is back in the same round on a new
+//                connection, at the tee again, told so ("Du är tillbaka i rundan")
 //      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
 //                noon, closed that night and on Sunday
 //
@@ -204,6 +207,9 @@ type Probe = {
     said(id: number): string;
     bikes(): { mine: number; prompt: string; slots: [number, number, number, number, number][]; away: { id: number; rider: number; slot: number }[] };
     sky(q: string): void;
+    games(): { games: { id: number; board: string; phase: string; players: number[]; away: number[]; hole: number }[]; mine: number; back: string };
+    play(action: string, board?: string, game?: number): void;
+    golf(): { card: { game: number; hole: number; turn: number; players: { id: number; x: number; z: number; strokes: number[] }[] } | null };
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -1125,6 +1131,44 @@ async function checkIdentity(a: P, b: P) {
     }
 }
 
+/** The disc golf course's board and first tee, from its games.json (tile +2_-3). */
+const COURSE = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+2_-3/games.json'), 'utf8')).boards[0] as { id: string; holes: { tee: { x: number; z: number }; basket: { x: number; z: number } }[] };
+
+/** A plays a round, reloads mid-round, and is back in it: the same game on a new connection,
+ *  standing at the tee again (the reload forgot the saved place), with the line saying so. */
+async function checkResume(a: P) {
+    try {
+        const tee = COURSE.holes[0]!.tee, basket = COURSE.holes[0]!.basket;
+        await place(a, [tee.x, tee.z], Math.atan2(-(basket.x - tee.x), -(basket.z - tee.z)));
+        await probe(a, (e, b) => e.play('play', b as string), COURSE.id);
+        const before = await until('A to be in a round', 30000, async () => {
+            const [g, c] = await Promise.all([probe(a, (e) => e.games()), probe(a, (e) => e.golf().card)]);
+            const mine = g.games.find((q) => q.id === g.mine);
+            return mine && mine.phase === 'playing' && c && c.game === mine.id ? { mine, c } : null;
+        });
+        const id0 = await probe(a, (e) => e.state().id);
+        const t = Date.now();
+        await a.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+        if (a.touch) await until(`${a.name}'s probe`, 30000, () => probe(a, (e) => { e.draw(false); return true; }));
+        await a.page.locator('.join button[type=submit]').click({ timeout: 60000 });
+        const after = await until('A to be back in the round at the tee', 90000, async () => {
+            const r = await probe(a, (e) => ({ s: e.state(), g: e.games(), c: e.golf().card, me: e.player() }));
+            const mine = r.g.games.find((q) => q.id === r.g.mine);
+            const lie = r.c?.players.find((p) => p.id === r.s.id);
+            const there = !!r.me && !!lie && !r.s.travelling && Math.hypot(r.me.x - lie.x, r.me.z - lie.z) < 4;
+            return r.s.connected && r.s.id >= 0 && mine && r.c?.game === mine.id && there ? { ...r, mine } : null;
+        }, 500);
+        const ok = after.s.id !== id0 && after.mine.id === before.mine.id && after.mine.players.includes(after.s.id) && !after.mine.players.includes(id0)
+            && after.mine.away.length === 0 && after.c!.hole === before.c.hole && after.g.back.startsWith('Du är tillbaka i rundan');
+        report('resume', ok, `reloaded mid-round: game ${after.mine.id} (before ${before.mine.id}) on connection #${after.s.id} (before #${id0}), hole ${after.c!.hole + 1}, players [${after.mine.players}], away [${after.mine.away}], at the tee ${after.me!.x.toFixed(1)}, ${after.me!.z.toFixed(1)}, saying "${after.g.back}" after ${((Date.now() - t) / 1000).toFixed(0)} s`);
+        await probe(a, (e) => e.play('leave'));
+    } catch (e) {
+        report('resume', false, (e as Error).message);
+    } finally {
+        await close(a);
+    }
+}
+
 /** A and B stand together and chat: A starts it, B joins, they write to each other, and B jumps away. */
 async function checkChat(a: P, b: P) {
     const was = [a, b].map((p) => p.page.viewportSize());
@@ -1292,6 +1336,8 @@ try {
     }
     if (want('places')) await checkPlaces(a);
     if (want('events')) await checkEvents(a);
+    // last: it reloads the page, which the steps before expect to have loaded once
+    if (want('resume')) await checkResume(a);
     await finish(0);
 } catch (e) {
     report('run', false, e instanceof Abort ? e.message : (e as Error).stack ?? String(e));
