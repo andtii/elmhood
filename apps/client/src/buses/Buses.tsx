@@ -15,12 +15,15 @@ import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
 import { hashString } from '@elmhood/town-kit';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
-import { BRAKING, DRIVING, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
+import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
+import { TOUCH } from '../device.ts';
+import { Interior, cabinLight } from './interior.ts';
+import { displayText } from './next.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { busGround } from './ground.ts';
 import { busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
-import { headAt, placeBus, poseOf, schedOf, seenAt, type BusPose, type Place } from './plan.ts';
+import { headAt, placeBus, poseOf, schedOf, seenAt, stockholmOffset, type BusPose, type Place } from './plan.ts';
 
 /** Draw buses within this distance of the player (m). */
 const VIEW = 650;
@@ -30,6 +33,11 @@ const CATCH_UP = 2;
 const JUMP = 150;
 /** How fast a bus's place in a queue may change when a delay changes the order (m per s). */
 const SHUFFLE = 4;
+/** A bus nearer than this has its inside drawn (m from its middle); at most INSIDES of them. */
+const INSIDE_NEAR = TOUCH ? 22 : 32;
+const INSIDES = TOUCH ? 1 : 2;
+/** ...and keeps it until it is this much farther (m). */
+const INSIDE_KEEP = 10;
 
 /** A destination sign texture: amber LED text on black. */
 function signTexture(line: string, head: string, w: number, h: number): CanvasTexture {
@@ -79,6 +87,9 @@ class BusView {
     seen = 0;                // frame stamp
     back = 0;                // m behind its place by the timetable (queueing), eased
     side = 0;                // m left of its path (pulling out), eased
+    /** its inside, while it is one of the nearest (interior.ts) */
+    inside: Interior | null = null;
+    dist = Infinity;         // m from the player this frame
 
     constructor(public model: BusModel, line: string, head: string, /** who sits in it */ readonly seed: number) {
         this.springs = { ...BUS, base: model.axles[1] - model.axles[0], r: model.wheelR };
@@ -108,10 +119,31 @@ class BusView {
         this.sprung.rotation.set(r.pitch, 0, r.roll);
     }
 
+    /** Its inside drawn, or not. */
+    showInside(on: boolean) {
+        if (on && !this.inside) { this.inside = new Interior(this.model.spec, this.seed); this.sprung.add(this.inside.group); }
+        else if (!on && this.inside) { this.sprung.remove(this.inside.group); this.inside.dispose(); this.inside = null; }
+    }
+
     dispose() {
+        this.showInside(false);
         this.tex.dispose();
         this.mat.dispose();
     }
+}
+
+/** HH:MM in Swedish time, for the displays. */
+function swedishClock(t: number): string {
+    const d = new Date(t + stockholmOffset(t));
+    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+/** The nearest buses get their insides (the next frame draws them hollow); the others lose them. */
+function pickInsides(views: Map<string, BusView>, frame: number) {
+    const near = [...views.values()].filter((v) => v.seen === frame && v.dist < (v.inside ? INSIDE_NEAR + INSIDE_KEEP : INSIDE_NEAR));
+    near.sort((a, b) => (a.inside ? a.dist - INSIDE_KEEP : a.dist) - (b.inside ? b.dist - INSIDE_KEEP : b.dist));
+    const keep = new Set(near.slice(0, INSIDES));
+    for (const v of views.values()) v.showInside(keep.has(v));
 }
 
 /** The buses being drawn, by run (the sounds they make: ambience/townSounds.ts). */
@@ -138,6 +170,8 @@ export const Buses = component((ctx) => {
         const mx = me.position.x, mz = me.position.z;
         const live = busDelays();
         const dark = lightsOn(light.night, light.grey, Math.max(environment.rain, environment.snowfall, environment.fog));
+        cabinLight.value = dark ? 1 : 0.15;
+        const clock = swedishClock(t);
         for (const now of seenAt(p, t, live)) {
             const run = now.run;
             const trip = p.tt.trips[run.trip];
@@ -169,6 +203,8 @@ export const Buses = component((ctx) => {
             v.shown = shown;
             v.back = b; v.side = side;
             v.seen = frame;
+            v.dist = Math.hypot(cx - mx, cz - mz);
+            if (v.inside) v.inside.show({ line: route.short, next: displayText(p, run.trip, pose.s, pose.standing && pose.stop >= 0), stopping: false, clock });
             const len = Math.hypot(dx, dz);
             const g = v.group;
             g.position.set(cx, (ya + yb) / 2, cz);
@@ -178,9 +214,10 @@ export const Buses = component((ctx) => {
             v.night(light.night > 0.05);
             const r = v.ride, brakes = pose.standing || pose.v < v.was - 0.004;
             v.was = pose.v;
-            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
+            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
         }
         fleet.flush();
+        pickInsides(views, frame);
         for (const [k, v] of views) {
             if (v.seen === frame) continue;
             root.remove(v.group);
@@ -192,7 +229,7 @@ export const Buses = component((ctx) => {
     // for scripted checks: where each drawn bus is and which way it faces
     (window as unknown as { __busViews: unknown }).__busViews = () => [...views].map(([key, v]) => {
         const g = v.group;
-        return { key, x: g.position.x, y: g.position.y, z: g.position.z, fx: -Math.sin(g.rotation.y), fz: -Math.cos(g.rotation.y), doors: v.doors.visible };
+        return { key, x: g.position.x, y: g.position.y, z: g.position.z, fx: -Math.sin(g.rotation.y), fz: -Math.cos(g.rotation.y), doors: v.doors.visible, inside: !!v.inside };
     });
     ctx.onUnmounted(() => {
         for (const v of views.values()) v.dispose();

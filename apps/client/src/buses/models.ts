@@ -8,6 +8,8 @@ import { beamGeometry } from '../sky/headlights.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
 export type BusModel = {
+    /** its sizes, doors and windows (the inside is drawn from them: interior.ts) */
+    spec: Spec;
     body: BufferGeometry;           // near and far (vehicles/builder.ts)
     /** its signs: in front, on the door side, at the back (the line's number) */
     signs: BufferGeometry;
@@ -19,7 +21,7 @@ export type BusModel = {
     sign: { w: number; h: number };
 };
 
-type Spec = {
+export type Spec = {
     len: number; width: number; height: number;
     floor: number;                  // bottom of the body above the road
     winLo: number; winHi: number;   // side windows
@@ -225,7 +227,7 @@ function build(s: Spec): BusModel {
     }
     const sign = { w: 1.75, h: 0.27 };
     return {
-        body: b.geometry(), signs: signGeometry(s, sign), sign,
+        spec: s, body: b.geometry(), signs: signGeometry(s, sign), sign,
         axles: s.axles, wheelR: s.wheelR, beam: beamGeometry(L / 2), len: L, width: s.width, height: H,
     };
 }
