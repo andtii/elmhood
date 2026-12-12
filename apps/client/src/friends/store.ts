@@ -10,6 +10,7 @@ import { isAccount } from '../account/store.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
 import { inviteFriend } from '../games/invite.ts';
+import { onGroupNotice, refreshGroups } from './groups.ts';
 
 /** An invitation to a game, from a friend. */
 export type Invite = { from: string; name: string; game: number; at: number };
@@ -61,6 +62,12 @@ async function ask(init?: RequestInit): Promise<boolean> {
 /** Fetch the list now. */
 export const refreshFriends = () => ask();
 
+/** A new pass (a group made or changed, groups.ts): keep it and hand it over. */
+export function handPass(pass: string) {
+    if (friends.list) friends.list = { ...friends.list, pass };
+    if (connected) sendMessage({ type: 'friends', pass });
+}
+
 /** Ask, answer, remove, block or unblock; tells the other one's client (if they are online) to look. */
 export async function friendAct(r: FriendRequest) {
     if (friends.busy) return;
@@ -84,13 +91,15 @@ export function friendsOnWelcome() {
     if (!isAccount()) return;
     if (friends.list) sendMessage({ type: 'friends', pass: friends.list.pass });
     void ask();
+    void refreshGroups();
 }
 
 export function friendsOnClose() { connected = false; }
 
 /** A notice from another player. */
 export function onNotice(m: Extract<ServerMessage, { type: 'notice' }>) {
-    if (m.kind === 'list') { void ask(); return; }
+    if (m.kind === 'list') { void ask(); onGroupNotice(); return; }
+    if (m.kind === 'group') { onGroupNotice(); return; }
     if (m.kind === 'invite' && m.game != null) {
         // only from a friend (the server checked the sender's pass); one per friend, the latest
         if (!friends.list?.friends.some((f) => f.pid === m.sender)) return;
@@ -112,7 +121,7 @@ export function dropInvite(from: string) { friends.invites = friends.invites.fil
 
 /** Starts the slow poll and wires the lobby's "+ Bjud in". Once, at start. */
 export function startFriends() {
-    poller ??= poll(async () => { if (isAccount()) await ask(); }, EVERY);
+    poller ??= poll(async () => { if (isAccount()) { await ask(); await refreshGroups(); } }, EVERY);
     inviteFriend.fn = (g) => { friends.inviting = g; openPanel('friends'); };
 }
 

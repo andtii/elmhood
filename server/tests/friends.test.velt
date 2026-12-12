@@ -130,3 +130,52 @@ export async function test_notices_are_limited() {
   await bo.close();
   server.close();
 }
+
+/** A pass with groups (`signFriendsPass` with its `groups`). */
+function groupPass(key: string, pid: string, friends: string[], members: string[], exp: number): string {
+  const body = base64UrlEncode(utf8Encode(JSON.stringify({ pid, friends, groups: [{ id: 7, members }], exp })));
+  return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(`friends:${body}`)))}`;
+}
+
+export async function test_a_groups_new_line_reaches_its_members_anywhere() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, "p_annannanna", "account", "Ann", 0);
+  const bo = await join(url, "p_bobobobobo", "account", "Bo", 2000);
+  const cia = await join(url, "p_ciaciaciac", "account", "Cia", -2000);
+  // a group's notice needs the group in the pass
+  await ann.send(JSON.stringify({ type: "notice", to: "", kind: "group", game: 7 }));
+  assertEq(await heard(ann), "error not in that group");
+  // Ann and Bo are in group 7, not friends; Cia is in no group of theirs
+  await ann.send(JSON.stringify({ type: "friends", pass: groupPass(KEY, "p_annannanna", [], ["p_annannanna", "p_bobobobobo"], now() + 600) }));
+  await ann.send(JSON.stringify({ type: "notice", to: "", kind: "group", game: 7 }));
+  assertEq(await heard(bo), "notice group p_annannanna Ann 7");
+  await ann.send(JSON.stringify({ type: "notice", to: "", kind: "group", game: 8 }));
+  assertEq(await heard(ann), "error not in that group");
+  // a group member may ring another one, friend or not; nobody else
+  await ann.send(JSON.stringify({ type: "call", action: "ring", to: "p_ciaciaciac" }));
+  assertEq(await heard(ann), "error not a friend");
+  await ann.send(JSON.stringify({ type: "call", action: "ring", to: "p_bobobobobo" }));
+  assertEq(await heard(bo), "ring");
+  // a ring and a notice share one clock: a notice right after a ring still goes
+  await ann.send(JSON.stringify({ type: "notice", to: "p_bobobobobo", kind: "list" }));
+  assertEq(await heard(bo), "notice list p_annannanna Ann -1");
+  // as fast as chat lines: five at once, then refused (Bo hears the first ones)
+  let refused = false;
+  let i = 0;
+  while (i < 8 && !refused) {
+    await ann.send(JSON.stringify({ type: "notice", to: "", kind: "group", game: 7 }));
+    i++;
+  }
+  let j = 0;
+  while (j < 6 && !refused) {
+    const h = await heard(ann);
+    refused = h == "error too many notices";
+    j++;
+  }
+  assert(refused, "the sixth line notice in a row is refused");
+  await ann.close();
+  await bo.close();
+  await cia.close();
+  server.close();
+}

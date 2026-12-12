@@ -14,6 +14,8 @@ import { promptTaken } from '../chat/Chat.tsx';
 import { currentInvite, dropInvite, friendAct, friends, invite, refreshFriends } from './store.ts';
 import { friendRows, howFar, knownPids, strangers, type FriendRow } from './rules.ts';
 import { answerRing, call, declineRing, ringFriend, ringing } from './calls.ts';
+import { groups, openGroup, refreshGroups } from './groups.ts';
+import { GroupList, GroupView, MakeGroup } from './Groups.tsx';
 import { CALL_MOST } from '@elmhood/protocol';
 import './friends.css';
 
@@ -65,9 +67,9 @@ export const Friends = component((ctx) => {
         const open = isOpen('friends');
         if (open !== ui.rosterOn) {
             ui.rosterOn = open;
-            if (open) { sendMessage({ type: 'map', open: true }); if (isAccount()) void refreshFriends(); }
+            if (open) { sendMessage({ type: 'map', open: true }); if (isAccount()) { void refreshFriends(); void refreshGroups(); } }
             else if (!mapState.open) sendMessage({ type: 'map', open: false });
-            if (!open) { friends.inviting = null; friends.note = ''; }
+            if (!open) { friends.inviting = null; friends.note = ''; if (groups.open !== null || groups.making) openGroup(null); }
         }
     }, 250);
     ctx.onUnmounted(() => window.clearInterval(timer));
@@ -91,6 +93,14 @@ export const Friends = component((ctx) => {
         }
         void mapState.version; // the roster is plain: redraw with each one
         const list = friends.list;
+        if (list && !friends.inviting && (groups.open !== null || groups.making)) {
+            return (
+                <section class="panel hud-menu friends-panel" aria-label="Grupper" onPointerDown={(e: Event) => e.stopPropagation()}>
+                    {head(groups.making ? 'Ny grupp' : 'Grupp')}
+                    {groups.making ? <MakeGroup /> : <GroupView />}
+                </section>
+            );
+        }
         const rows = list ? friendRows(list.friends, roster.players, play.games, play.myId) : [];
         const inviting = friends.inviting;
         const others = list ? strangers(roster.players, hud.pid, knownPids(list), ui.q, me.position.x, me.position.z) : [];
@@ -114,10 +124,11 @@ export const Friends = component((ctx) => {
                     {rows.length === 0 && <p class="fr-what">Inga vänner än. Fråga någon här nedanför.</p>}
                     <ul class="fr-list">{(inviting ? rows.filter((r) => r.id >= 0 && !inviting.players.includes(r.id)) : rows).map((f) => <FriendLine f={f} inviting={!!inviting} />)}</ul>
                 </>}
+                {list && !inviting && groups.list && <GroupList />}
                 {list && !inviting && <>
                     <h3>Spelare i stan</h3>
                     <input class="fr-search" type="search" placeholder="Sök ett namn" value={ui.q} aria-label="Sök en spelare"
-                        onInput={(e: Event) => { ui.q = (e.target as HTMLInputElement).value; }} />
+                        onKeydown={(e: KeyboardEvent) => e.stopPropagation()} onInput={(e: Event) => { ui.q = (e.target as HTMLInputElement).value; }} />
                     <ul class="fr-list">{others.map((p) => (
                         <li class="fr-row" key={p.pid}>
                             <span class="fr-who"><b>{p.name}</b><small>{howFar(me.position.x, me.position.z, p.x, p.z)}</small></span>

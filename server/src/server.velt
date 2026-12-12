@@ -222,15 +222,26 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       case "friends": {
         // whom we may invite: our friends, as the Worker signed them (friends.ts)
         const pass = checkFriendsPass(msg.pass, keys, Date.now() / 1000);
-        const err = pass == null ? "friends pass refused" : world.with((w) => w.setFriends(id, pass.pid, pass.friends));
+        const err = pass == null ? "friends pass refused" : world.with((w) => w.setFriends(id, pass.pid, pass.friends, pass.groups ?? []));
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }
         return true;
       }
       case "notice": {
-        // to a player anywhere in town: a request waits (they ask the Worker), or come and play
-        const now = performance.now();
+        // to a player anywhere in town: a request waits (they ask the Worker), or come and play;
+        // or to a group's members online: a new line (they ask the Worker)
+        const now = Date.now();
+        if (msg.kind === "group") {
+          const g = world.with((w) => w.groupNotice(id, msg.game ?? -1, now));
+          if (g.error != "") {
+            await reply(ws, { type: "error", message: g.error });
+          }
+          for (const s of g.sockets) {
+            await reply(s, { type: "notice", sender: g.from.clone(), senderName: g.name.clone(), kind: "group", game: msg.game ?? -1 });
+          }
+          return true;
+        }
         const route = world.with((w) => w.notice(id, msg.to, msg.kind, now));
         if (route.type === "ok") {
           const sender = route.from.clone();

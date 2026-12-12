@@ -20,6 +20,7 @@ import { closePanel, isOpen, openPanel } from './panels.ts';
 import { setCalm, toggleDebug, togglePerf, togglePhoto, view } from './view.ts';
 import { openHub } from '../games/Hub.tsx';
 import { waiting } from '../friends/store.ts';
+import { unread } from '../friends/groups.ts';
 
 const Key = (p: { k: string }) => (TOUCH ? null : <kbd>{p.k}</kbd>);
 
@@ -82,7 +83,7 @@ export const Menu = component(() => {
                     <Tile icon="train" label="Tåg" k="T" onClick={() => openPanel('trains')} />
                     {!BUSES_OFF && busPlan() && <Tile icon="bus" label="Buss" k="B" onClick={() => openPanel('buses')} />}
                     <Tile icon="games" label="Spel" k="L" badge={gamesBadge()} onClick={() => openHub()} />
-                    <Tile icon="friends" label="Vänner" badge={waiting() ? `${waiting()} vill` : ''} onClick={() => openPanel('friends')} />
+                    <Tile icon="friends" label="Vänner" badge={waiting() ? `${waiting()} vill` : unread() ? `${unread()} nya` : ''} onClick={() => openPanel('friends')} />
                     <Tile icon="chat" label="Chatt" k="C" badge={chat.mine ? `${chat.mine.members.length} med` : ''} onClick={openChat} />
                     <Tile icon="figure" label="Figur" k="K" onClick={act(openCreator)} />
                     <Tile icon="smile" label="Hälsa" k="E" onClick={act(() => toggleWheel(true))} />

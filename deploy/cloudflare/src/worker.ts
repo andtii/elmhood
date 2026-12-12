@@ -50,8 +50,10 @@ import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
 import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
-import { d1FriendStore, ensureFriendsSchema, forgetFriends } from './friends.ts';
+import { d1FriendStore, d1GroupStore, ensureFriendsSchema, forgetFriends, forgetGroups } from './friends.ts';
 import { FRIENDS_PATH, handleFriends } from '../../../packages/protocol/src/friends.ts';
+import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protocol/src/groups.ts';
+import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 
 interface Env {
@@ -227,7 +229,7 @@ async function api(request: Request, env: Env): Promise<Response> {
     if (path.startsWith(`${PHOTOS_PATH}/`)) return photos(request, env);
     const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
-    const friends = path === FRIENDS_PATH;
+    const friends = path === FRIENDS_PATH || path === GROUPS_PATH;
     if (!account && !admin && !friends && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
@@ -246,7 +248,15 @@ async function api(request: Request, env: Env): Promise<Response> {
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
         if (friends) {
             await ensureFriendsSchema(env.DB!);
-            return await handleFriends(request, d1PlayerStore(env.DB!), d1FriendStore(env.DB!), { key: env.JOIN_KEY!, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT) });
+            const groups = d1GroupStore(env.DB!);
+            if (path === GROUPS_PATH) {
+                words ??= new WordFilter(env.NAME_BLOCKLIST ?? '');
+                const filter = words;
+                return await handleGroups(request, d1PlayerStore(env.DB!), groups, d1FriendStore(env.DB!), {
+                    key: env.JOIN_KEY!, contact: env.CONTROLLER_CONTACT, blocklist: parseBlocklist(env.NAME_BLOCKLIST), blocked: (t) => filter.hit(t), allow: limit(env.PROFILE_LIMIT),
+                });
+            }
+            return await handleFriends(request, d1PlayerStore(env.DB!), d1FriendStore(env.DB!), { key: env.JOIN_KEY!, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT), groups: (pid) => passGroups(groups, pid) });
         }
         if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT) }, ip);
         const cfg: JoinConfig = {
@@ -420,6 +430,9 @@ async function fingerprint(s: string): Promise<string> {
     return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The group chat's word filter (the private list), made once per isolate. */
+let words: WordFilter | null = null;
+
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url);
@@ -441,5 +454,6 @@ export default {
         await forgetOld(env.DB!, Math.floor(Date.now() / 1000));
         await ensureFriendsSchema(env.DB!);
         await forgetFriends(env.DB!, Math.floor(Date.now() / 1000));
+        await forgetGroups(env.DB!, Math.floor(Date.now() / 1000));
     },
 } satisfies ExportedHandler<Env>;
