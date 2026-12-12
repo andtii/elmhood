@@ -7,7 +7,7 @@
 import type { ClientMessage, ServerMessage } from "../../packages/protocol/src/messages";
 
 export { PROTOCOL_VERSION, TICK_HZ } from "../../packages/protocol/src/messages";
-export type { ClientMessage, ServerMessage, EntityKind, EntityState, Entity, Peer, GameInfo, GamePhase, GameWinner, GameAction, ChatInfo, ChatAction, RosterPlayer } from "../../packages/protocol/src/messages";
+export type { ClientMessage, ServerMessage, EntityKind, EntityState, Entity, Peer, GameInfo, GamePhase, GameWinner, GameAction, ChatInfo, ChatAction, RosterPlayer, NoticeKind } from "../../packages/protocol/src/messages";
 export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
 export type { Bike } from "../../packages/protocol/src/bikes";
 export type { Board, BoardsFile, GameKind } from "../../packages/protocol/src/games";
@@ -54,6 +54,9 @@ export function decodeClient(text: string): ClientMessage {
       break;
     case "chat":
       whole(m.chat ?? 0, "chat");
+      break;
+    case "notice":
+      whole(m.game ?? 0, "game");
       break;
     case "bike":
       whole(m.bike, "bike");

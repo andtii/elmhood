@@ -8,6 +8,7 @@ import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, G
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
+import { FriendBook } from "./friends";
 import { Bikes, Bike } from "./bikes";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
@@ -61,6 +62,8 @@ export type CarsOutgoing = { socket: WebSocket; msg: CarsMsg };
 export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 /** Where a signal goes, or why it is refused. */
 export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "refused"; error: string };
+/** Where a notice goes (to the player online with that public id), with who sends it, or why not. */
+export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: string } | { type: "refused"; error: string };
 
 /** How often a client with the town map open hears the roster (ms). */
 export const ROSTER_EVERY: number = 1000;
@@ -130,6 +133,7 @@ export class World {
   /** when each player last made or entered a game (open, play, create, join): one every GAME_ACT_MS */
   private gameActs: Map<i64, number> = new Map<i64, number>();
   private chats: Chats = new Chats();
+  private friendBook: FriendBook = new FriendBook();
   private bikes: Bikes = new Bikes();
   /** the words a chat line may not hold (none without a list) */
   words: WordFilter = new WordFilter("");
@@ -368,6 +372,7 @@ export class World {
     this.boardGames.leave(id, Date.now(), this.names());
     this.gameActs.delete(id);
     this.chats.forget(id);
+    this.friendBook.forget(id);
     if (m.hasState) {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
     }
@@ -781,6 +786,53 @@ export class World {
       return { type: "refused", error: `player ${to} is too far away` };
     }
     return { type: "ok", socket: o.socket };
+  }
+
+  /** Client `id`'s friends, from a pass the server checked (`pid` must be its own). */
+  setFriends(id: i64, pid: string, friends: string[]): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    if (m.pid == "" || m.guest || m.pid != pid) {
+      return "not your friends";
+    }
+    this.friendBook.set(id, friends);
+    return null;
+  }
+
+  /**
+   * A notice from client `id` to the player online with public id `to`, wherever they are: `list`
+   * (ask the Worker for your friends again) between any two accounts, `invite` only to a friend.
+   * At most NOTICE_BURST at once, then one every 5 s.
+   */
+  notice(id: i64, to: string, kind: string, now: number): NoticeRoute {
+    const m = this.members.get(id);
+    if (m == null) {
+      return { type: "refused", error: "say hello first" };
+    }
+    if (m.pid == "" || m.guest) {
+      return { type: "refused", error: "friends need an account" };
+    }
+    if (to == m.pid) {
+      return { type: "refused", error: "that is you" };
+    }
+    if (kind == "invite" && !this.friendBook.has(id, to)) {
+      return { type: "refused", error: "not a friend" };
+    }
+    if (kind != "invite" && kind != "list") {
+      return { type: "refused", error: "unknown notice" };
+    }
+    if (!this.friendBook.allow(id, now)) {
+      return { type: "refused", error: "too many notices" };
+    }
+    for (const o of this.members.values()) {
+      if (o.pid == to && !o.guest) {
+        const r: NoticeRoute = { type: "ok", socket: o.socket, from: m.pid.clone(), name: m.name.clone() };
+        return r;
+      }
+    }
+    return { type: "refused", error: "not online" };
   }
 
   /** Client `id` opened (true) or closed the town map. Opening sends the roster at the next tick. */

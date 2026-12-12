@@ -1,0 +1,132 @@
+// Friends on a real server with a join key: a pass the Worker signed says whom a player may invite;
+// notices reach a player anywhere in town; guests, forged passes, strangers and floods are refused.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { hmacSha256 } from "velt/crypto";
+import { base64UrlEncode, utf8Encode } from "velt/encoding";
+import { startServer } from "../src/server";
+import { decodeServer, ServerMessage } from "../src/protocol";
+import { mintKind } from "./token.test";
+
+const KEY = "friends-test-key-0123456789";
+
+function now(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+/** A pass as the Worker signs it (packages/protocol/src/friends.ts `signFriendsPass`). */
+function pass(key: string, pid: string, friends: string[], exp: number): string {
+  const body = base64UrlEncode(utf8Encode(JSON.stringify({ pid, friends, exp })));
+  return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(`friends:${body}`)))}`;
+}
+
+/** The next message that is not a snapshot, roster or chats, or null when the socket closes. */
+async function next(ws: WebSocket): Promise<ServerMessage | null> {
+  let i = 0;
+  while (i < 200) {
+    const m = await ws.receive();
+    if (m == null) {
+      return null;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type !== "snapshot" && msg.type !== "chats" && msg.type !== "bikes") {
+      return msg;
+    }
+    i++;
+  }
+  return null;
+}
+
+/** What `ws` hears next, in a word: "notice <kind> <from> <name> <game>", "error <message>", … */
+async function heard(ws: WebSocket): Promise<string> {
+  const m = await next(ws);
+  if (m == null) {
+    return "closed";
+  }
+  if (m.type === "notice") {
+    return `notice ${m.kind} ${m.sender} ${m.senderName} ${m.game ?? -1}`;
+  }
+  if (m.type === "error") {
+    return `error ${m.message}`;
+  }
+  return m.type.clone();
+}
+
+async function join(url: string, pid: string, kind: string, name: string, x: number): Promise<WebSocket> {
+  const ws = await connectWebSocket(url);
+  await ws.send(JSON.stringify({ type: "hello", version: 2, token: mintKind(KEY, pid, kind, name, "", now() + 300) }));
+  assertEq(await heard(ws), "welcome");
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  return ws;
+}
+
+export async function test_notices_reach_friends_anywhere() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  // far apart: 2 km, many tiles beyond each other's interest area
+  const ann = await join(url, "p_annannanna", "account", "Ann", 0);
+  const bo = await join(url, "p_bobobobobo", "account", "Bo", 2000);
+
+  // a request waits: anyone with an account may say so (Bo only asks the Worker again)
+  await ann.send(JSON.stringify({ type: "notice", to: "p_bobobobobo", kind: "list" }));
+  assertEq(await heard(bo), "notice list p_annannanna Ann -1");
+
+  // an invite needs a pass that names Bo
+  await ann.send(JSON.stringify({ type: "notice", to: "p_bobobobobo", kind: "invite", game: 7 }));
+  assertEq(await heard(ann), "error not a friend");
+  await ann.send(JSON.stringify({ type: "friends", pass: pass(KEY, "p_annannanna", ["p_bobobobobo"], now() + 600) }));
+  await ann.send(JSON.stringify({ type: "notice", to: "p_bobobobobo", kind: "invite", game: 7 }));
+  assertEq(await heard(bo), "notice invite p_annannanna Ann 7");
+
+  // not to oneself, not to someone offline
+  await ann.send(JSON.stringify({ type: "notice", to: "p_annannanna", kind: "list" }));
+  assertEq(await heard(ann), "error that is you");
+  await ann.send(JSON.stringify({ type: "notice", to: "p_nobodynobo", kind: "list" }));
+  assertEq(await heard(ann), "error not online");
+  await ann.close();
+  await bo.close();
+  server.close();
+}
+
+export async function test_passes_and_guests_are_checked() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, "p_annannanna", "account", "Ann", 0);
+  const gus = await join(url, "p_gusgusgusg", "guest", "Gus", 10);
+
+  // forged, someone else's, expired
+  await ann.send(JSON.stringify({ type: "friends", pass: pass("not-the-key", "p_annannanna", ["p_gusgusgusg"], now() + 600) }));
+  assertEq(await heard(ann), "error friends pass refused");
+  await ann.send(JSON.stringify({ type: "friends", pass: pass(KEY, "p_bobobobobo", ["p_gusgusgusg"], now() + 600) }));
+  assertEq(await heard(ann), "error not your friends");
+  await ann.send(JSON.stringify({ type: "friends", pass: pass(KEY, "p_annannanna", ["p_gusgusgusg"], now() - 5) }));
+  assertEq(await heard(ann), "error friends pass refused");
+
+  // a guest has no friends, and gets no notices
+  await gus.send(JSON.stringify({ type: "notice", to: "p_annannanna", kind: "list" }));
+  assertEq(await heard(gus), "error friends need an account");
+  await ann.send(JSON.stringify({ type: "notice", to: "p_gusgusgusg", kind: "list" }));
+  assertEq(await heard(ann), "error not online");
+  await ann.send(JSON.stringify({ type: "notice", to: "p_gusgusgusg", kind: "hug" }));
+  assert((await heard(ann)).startsWith("error"), "an unknown kind is refused");
+  await ann.close();
+  await gus.close();
+  server.close();
+}
+
+export async function test_notices_are_limited() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, "p_annannanna", "account", "Ann", 0);
+  const bo = await join(url, "p_bobobobobo", "account", "Bo", 10);
+  let sent = 0;
+  while (sent < 6) {
+    await ann.send(JSON.stringify({ type: "notice", to: "p_bobobobobo", kind: "list" }));
+    assertEq(await heard(bo), "notice list p_annannanna Ann -1");
+    sent++;
+  }
+  await ann.send(JSON.stringify({ type: "notice", to: "p_bobobobobo", kind: "list" }));
+  assertEq(await heard(ann), "error too many notices");
+  await ann.close();
+  await bo.close();
+  server.close();
+}

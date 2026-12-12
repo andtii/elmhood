@@ -50,6 +50,8 @@ import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
 import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
+import { d1FriendStore, ensureFriendsSchema, forgetFriends } from './friends.ts';
+import { FRIENDS_PATH, handleFriends } from '../../../packages/protocol/src/friends.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 
 interface Env {
@@ -225,10 +227,11 @@ async function api(request: Request, env: Env): Promise<Response> {
     if (path.startsWith(`${PHOTOS_PATH}/`)) return photos(request, env);
     const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
-    if (!account && !admin && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
+    const friends = path === FRIENDS_PATH;
+    if (!account && !admin && !friends && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
-        if (account || admin) return apiError('Finns inte.', 404);
+        if (account || admin || friends) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
         return new Response(JSON.stringify({ off: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
@@ -241,6 +244,10 @@ async function api(request: Request, env: Env): Promise<Response> {
         }
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
+        if (friends) {
+            await ensureFriendsSchema(env.DB!);
+            return await handleFriends(request, d1PlayerStore(env.DB!), d1FriendStore(env.DB!), { key: env.JOIN_KEY!, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT) });
+        }
         if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT) }, ip);
         const cfg: JoinConfig = {
             key: env.JOIN_KEY!,
@@ -432,5 +439,7 @@ export default {
         if (!accountsOn(env)) return;
         await ensureSchema(env.DB!);
         await forgetOld(env.DB!, Math.floor(Date.now() / 1000));
+        await ensureFriendsSchema(env.DB!);
+        await forgetFriends(env.DB!, Math.floor(Date.now() / 1000));
     },
 } satisfies ExportedHandler<Env>;

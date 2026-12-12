@@ -84,6 +84,32 @@ export function checkToken(token: string, keys: string[], nowSec: number): Token
   }
 }
 
+/** What a friends pass says (packages/protocol/src/friends.ts): whose it is, their friends' public
+ *  ids, until when it may be handed over. */
+export type FriendsPass = { pid: string; friends: string[]; exp: number };
+
+/** Longest pass we look at: 200 friends of 13 characters, quoted, in base64url, and the signature. */
+const MAX_PASS: usize = 8192;
+
+/** The friends pass signed in `signed`, or null. Signed like a join token, but with "friends:"
+ *  before the body. Without keys (dev mode) there are no friends. */
+export function checkFriendsPass(signed: string, keys: string[], nowSec: number): FriendsPass | null {
+  const dot = signed.indexOf(".");
+  if (signed.length > MAX_PASS || dot < 0 || keys.length == 0) {
+    return null;
+  }
+  const body = signed.slice(0, dot);
+  try {
+    if (!signedBy(keys, `friends:${body}`, signed.slice(dot + 1))) {
+      return null;
+    }
+    const p = JSON.parse<FriendsPass>(utf8Decode(base64UrlDecode(body)));
+    return p.exp < nowSec ? null : p;
+  } catch (e) {
+    return null;
+  }
+}
+
 /**
  * The private list of words that chat lines may not hold (wordfilter.ts): NAME_BLOCKLIST from the
  * environment or a `.env` file (there on one line, with commas). Empty: no filter.
