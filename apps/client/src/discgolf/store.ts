@@ -106,6 +106,21 @@ export function discFor(dist: number): DiscKind {
     return dist <= PUTT_NEAR ? 'putter' : dist < 45 ? 'mid' : dist < 80 ? 'fairway' : 'turndriver';
 }
 
+/** The release angle: most either way (45°), one step of Z / X or the d-pad (5°). */
+export const TILT_MAX = Math.PI / 4, TILT_STEP = Math.PI / 36;
+/** The meter runs to 110 %: 85..100 % is the green zone; past 100 % the throw goes off line. */
+export const OVER = 1.1, GREEN_FROM = 0.85;
+/** Past 100 %: most error (radians) in the release angle and in the direction, at 110 %. */
+export const OVER_TILT = (6 * Math.PI) / 180, OVER_AIM = (3 * Math.PI) / 180;
+
+/** "Hyzer 15°", "Platt", "Anhyzer 10°": + tilt curves left, which is hyzer for a backhand and anhyzer for a forehand. */
+export function angleName(tilt: number, style: ThrowStyle): string {
+    const deg = Math.round((Math.abs(tilt) * 180) / Math.PI);
+    if (deg < 3 || style === 'putt') return 'Platt';
+    const left = tilt > 0;
+    return `${left === (style !== 'fh') ? 'Hyzer' : 'Anhyzer'} ${deg}°`;
+}
+
 /** "Bakhand", "Forehand", "Putt". */
 export const styleName = (s: ThrowStyle) => (s === 'putt' ? 'Putt' : s === 'fh' ? 'Forehand' : 'Bakhand');
 

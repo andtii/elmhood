@@ -4,7 +4,7 @@
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { launch, release, type Basket, type Disc } from './flight.ts';
-import { golf, holeOf, myCard, sendGolf, specOf } from './store.ts';
+import { golf, holeOf, myCard, OVER_AIM, OVER_TILT, sendGolf, specOf, TILT_MAX } from './store.ts';
 import { environment } from '../sky/environment.ts';
 
 /** The camera's pitch is the view; a disc thrown "straight ahead" goes out this much higher (radians). */
@@ -23,15 +23,24 @@ export function basketNow(): Basket | null {
     return y == null ? null : { x: h.basket.x, y, z: h.basket.z };
 }
 
-/** Lets the disc go, if it is mine to throw. */
+/** Where the hand lets go now, which way, and how high it aims. */
+export function handNow() {
+    const yaw = me.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    return { x: me.position.x + fx * HAND_AHEAD - fz * HAND_RIGHT, y: me.position.y + HAND_Y, z: me.position.z + fz * HAND_AHEAD + fx * HAND_RIGHT, yaw, pitch: me.pitch + AIM_UP };
+}
+
+/** Lets the disc go, if it is mine to throw. Past 100 % on the meter it goes off line, by chance (this
+ *  client's: the others fly the throw as sent). */
 export function throwNow() {
     if (!golf.ready || local.disc) return;
     const spec = specOf(golf.disc);
-    const yaw = me.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const x = me.position.x + fx * HAND_AHEAD - fz * HAND_RIGHT, y = me.position.y + HAND_Y, z = me.position.z + fz * HAND_AHEAD + fx * HAND_RIGHT;
+    const h = handNow(), { x, y, z } = h;
+    const over = Math.max(0, Math.min(1, (golf.power - 1) / 0.1));
+    const yaw = h.yaw + (Math.random() * 2 - 1) * over * OVER_AIM;
+    const tilt = Math.max(-TILT_MAX, Math.min(TILT_MAX, golf.tilt + (Math.random() * 2 - 1) * over * OVER_TILT));
     const style = golf.style, wind = myCard()?.wind ?? null;
-    const v = release(style, yaw, me.pitch + AIM_UP, golf.power);
-    local.disc = launch(spec, style, x, y, z, v.vx, v.vy, v.vz, golf.tilt, wind, heightAt(x, z) ?? y - HAND_Y);
+    const v = release(style, yaw, h.pitch, Math.min(1, golf.power));
+    local.disc = launch(spec, style, x, y, z, v.vx, v.vy, v.vz, tilt, wind, heightAt(x, z) ?? y - HAND_Y);
     local.basket = basketNow();
     local.landedV = -1;
     golf.flying = true; golf.charging = false; golf.ready = false;
@@ -46,5 +55,5 @@ export function reportWind() {
 /** Starts the meter, if it is mine to throw. */
 export function charge() {
     if (!golf.ready || golf.charging) return;
-    golf.charging = true; golf.power = 0; golf.tilt = 0;
+    golf.charging = true; golf.power = 0;
 }
