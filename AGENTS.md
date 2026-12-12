@@ -217,6 +217,11 @@ export const landmark: Landmark = { x: 705.9, y: 151.2, z: 111.4, build: () => (
 be there): write the heights down. It is drawn all over town, on phones too: a few thousand
 triangles and a couple of draw calls.
 
+**`lifts.ts`.** Lifts people ride (a footbridge's lift towers): `export function lifts(tile): Lift[]`,
+plain data (`import type { Lift } from '../../../apps/client/src/lift/types.ts'`). The tile draws
+the shaft and leaves a doorway at each stop; the lift layer draws the car and the doors and runs
+them (section 39).
+
 ## 7. Definition of done (tile)
 
 - [ ] The recognisable buildings (named ones, ones with shops, landmarks) each have a `building.tsx` and a `refs.md`.
@@ -952,3 +957,20 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 - **The kept chat.** A group's lines reach its members wherever they are and wait for those away: the last 200 lines (`GROUP_LINES`), none older than 30 days (`GROUP_KEEP_S`, the daily cron). A line is the town chat's (`cleanChat`, 200 characters), the private word list refuses it (the Worker has `NAME_BLOCKLIST` too), and a player writes at most 5 lines in 5 s and 40 a minute (counted in D1). Lines of a player you block are left out of what you get. Nobody else reads them, moderators neither (`docs/design/admin.md`); a ban stops writing as it stops everything. The unread count ("n nya" on the menu's tile) is this device's (`elmhood:group-seen`).
 - **Live.** After a line the page sends `notice {kind: 'group', game: <group>}`; the server passes it to the members online that the writer's pass names (the pass carries `groups`), as fast as chat lines, and they ask `/api/groups` for what is new. "Ring gruppen" rings the members in town (up to `CALL_MOST`); the pass lets members ring each other, friends or not.
 - **Whatever new thing is kept about players goes into `privacy.ts`**: friends, requests and blocks are there, groups and their kept lines, and that calls keep nothing.
+
+## 39. Lifts (core area `lifts`)
+
+| What | Where |
+|---|---|
+| What a tile says about a lift: where the car stands, its size, its doorway, its stops (floor height, which side the doors open, a name) | `town/tiles/<id>/lifts.ts` exporting `lifts(tile)`; types in `apps/client/src/lift/types.ts` |
+| Where a point is: in the car, in a doorway, in front of a landing door (pure, tested) | `apps/client/src/lift/geom.ts` |
+| What the lift does: called, doors, boarding, riding, following another player (pure, tested) | `apps/client/src/lift/machine.ts` |
+| Its colliders: the car's floor a carrier, its walls and roof, blockers in the shut doorways, the landings' sills (tested with the real player body in a Rapier world) | `apps/client/src/lift/bodies.ts`, `bodies.test.ts` |
+| The car and the doors (steel or glass sides, rubber floor, lit ceiling, handrails, buttons, two-speed centre-opening doors, the landings' frames and sills); running it each tick; the arrival chime | `apps/client/src/lift/model.ts`, `Lifts.tsx`, `chime.ts` |
+
+- **The tile draws the shaft, the layer draws what moves.** A lift's frame: `front` (the way a door with `side: 1` opens), `right` = (front.z, −front.x), from the middle of the car's floor. The car is `width` × `depth` inside, `height` high, with walls 5 cm thick (`WALL`). The landing doors stand in the plane `depth / 2 + SHAFT_GAP` (0.15 m) from the car's middle on each stop's side: that is the shaft wall's inner face. The tile leaves a doorway `doorWidth` × `doorHeight`, centred, in that wall at each stop (in its drawing and its collider), with its landing's floor reaching the plane at the stop's `y`, and draws no car, doors, door frames or sills: the layer draws the doors and their frame from the plane out to +0.1 m, and puts a solid sill under each doorway. Inside the shaft (`width` + 2 × SHAFT_GAP by `depth` + 2 × SHAFT_GAP) the tile puts nothing, from the bottom stop's floor to 0.5 m above the top stop's `y + height`.
+- **Behaviour.** The car rests at its last stop with its doors shut (at first the bottom one). Standing in front of a landing door (2.5 m, within 1.2 m of its floor) calls it; it comes at up to 1 m/s and the doors open in 1.5 s. Standing in the car 1.5 s (out of the doorway) shuts them and takes you to the other end (with more stops: the farthest one away from where you got in); staying in, it goes back after 5 s. Open doors shut 4 s after nobody is about, and never on somebody in the doorway: closing doors block only once they are half shut (`PASSABLE`), so stepping into them reaches the doorway and opens them again. In a car the view goes first-person, as in a hall.
+- **Nothing is networked.** Each client runs every lift for its own player. A car another player stands in follows their feet (eased), so nobody floats up an empty shaft; when we call it, it comes from wherever it is.
+- The car's colliders exist within 60 m of the player. They have no rigid body: they are moved by pose each tick (Rapier's character controller sticks now and then walking over a kinematic body's floor, never over a loose collider's). The floor is a carrier (section 13), so the player rides it.
+- The lift's materials opt out of snow and puddles (`NO_WEATHER`); the ceiling light shines day and night.
+- Dev: `window.__lifts` in dev builds; `__elmhood.lifts()` (`?probe=1`) gives each lift's id, its car's floor, its phase, how open its doors are, the stop, and whether it is solid.
