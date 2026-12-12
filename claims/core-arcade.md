@@ -1,0 +1,9 @@
+# Claim: core arcade
+
+- owner: claude-lokstallarna
+- branch: core/arcade
+- claimed: 2026-12-12T23:12:01.049Z
+- scope: apps/, server/, packages/, tools/ (this area only)
+- what: Lokstallarna
+
+Notes:
