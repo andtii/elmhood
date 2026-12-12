@@ -1092,3 +1092,21 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 - The screens run only within 60 m (8 times a second inside, twice outside) and not while a game is open: one canvas texture for every screen of an arcade, the games' demo players stepping on.
 - A new game: a file in `games/` with a `GameDef` (Swedish title, blurb and how to play; original, never a copy of an existing game), added to `index.ts`; `games.test.ts` plays it. A machine plays it by its id.
 - Dev: `window.__arcade` in dev builds (the state, the arcades built, `atlas()` the screens' texture as a data URL, `session` the machine open). The top list in dev needs `JOIN_KEY` (section 20); its file is `apps/client/node_modules/.elmhood-scores.json`.
+
+## 43. Music player (core area `music`)
+
+| What | Where |
+|---|---|
+| The library: every song in the radio's manifest once, playlists (all, liked, each station's with its `also` songs, moods by tag, artists, albums), search, the drawn covers (pure, tested) | `apps/client/src/music/library.ts` |
+| The queue: a list from a song, shuffle (seeded), repeat list or song, "Lägg i kön" and "Spela härnäst", back and next (pure, tested) | `apps/client/src/music/queue.ts` |
+| What this device keeps (`elmhood:music`: liked songs, volume, shuffle, repeat, the list and song and how far in), the lyrics | `apps/client/src/music/store.ts` |
+| Playing: one `<audio>` streaming `/radio/songs/`, the Media Session (lock screen, media keys), never at once with the radio | `apps/client/src/music/player.ts` |
+| The panel (zone D: home, a list, Spelas nu with the words, Kö), the small player at its foot, the new song's banner (zone B), I | `apps/client/src/music/Music.tsx`, `music.css`, `icons.tsx` |
+| A song's cover and album: `cover:` and `album:` in its `.md`; covers are committed in `town/radio/covers/` | `pnpm radio cover <image> --song <id>`, `pnpm radio manifest` |
+| A song's words: its `## Lyrics` block without Suno's `[tags]`, made at build time as `/radio/lyrics/<id>.txt` (never committed) | `lyricsOf` in `tools/scripts/radioContent.ts`, `radioFiles()` in `apps/client/vite.config.ts` |
+
+- The songs are the radio's (section 23): a song added with `pnpm radio add` and in the manifest is in the player at once, on its station's, moods', artist's and album's lists. Nothing is listed by hand.
+- Unlike the radio the player is each player's own: you pick the song, it starts from the beginning, nobody else hears it, nothing is sent. Pressing play turns the radio off; tuning in to a station pauses the player. It goes on while the page is hidden. The town's sounds duck under it as under the radio.
+- A song without a cover gets one drawn from its id in its station's colour (`coverStyle`), the same everywhere, and the lock screen a canvas of it. A list with four songs with covers shows them as a mosaic.
+- **Covers**: any picture ffmpeg reads; `pnpm radio cover` cuts the middle square to a 600 × 600 JPEG named by its hash (cached for a year), writes it into the song's `.md`, and removes the one it replaces. Then `pnpm radio manifest` and commit the cover, the `.md` and the manifest; `pnpm test` fails when the manifest and `town/radio/covers/` disagree. Only pictures you have the rights to (made by you, or with Suno's cover on a paid plan): never a real artist's or label's art.
+- `?music=off` hides it (`?radio=off` too). `?probe=1` adds `__elmhood.music()`.

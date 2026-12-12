@@ -18,6 +18,7 @@ town/radio/
     parody/  promo/  real/        made-up ads, the game's own promos, paid spots later (ads/README.md)
   voice/<station>/<key>.mp3       rendered speech, one file per clip, and index.json (what each was rendered from)
   voice/ads/ad.<id>.mp3           rendered ads
+  covers/<song>-<hash>.jpg        the music player's covers (pnpm radio cover), committed
 ```
 
 Stations: **Möckeln FM** 94,3 (dansband, schlager; DJ Tobbe), **Pendel 104** 104,0 (synthpop for
@@ -43,7 +44,12 @@ celebrations**: no Christmas, New Year, midsummer, Easter or other holiday songs
    (to the R2 bucket elmhood.com plays songs from; `wrangler login` once), `pnpm radio manifest`,
    and commit the `.md`, the new clips and the manifest. The audio is never committed: **keep your
    downloads**.
-4. Write the Suno model and plan in the song's Notes (the rights record: songs made on a paid plan
+4. A cover for the music player (optional; without one it draws its own):
+   `pnpm radio cover <picture> --song mockeln-01` makes a 600 × 600 JPEG in `covers/` and names it
+   in the song's `.md`. An album: `album: <name>` in the frontmatter. Then `pnpm radio manifest` and
+   commit the cover too. The words the player shows are the **Lyrics** block (without the `[tags]`):
+   if Suno sang something else, correct them there.
+5. Write the Suno model and plan in the song's Notes (the rights record: songs made on a paid plan
    are yours to use publicly).
 
 `status`: `todo` (not made yet) → `made` (you have the audio) → `added` (in the radio's manifest,

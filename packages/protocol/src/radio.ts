@@ -18,7 +18,18 @@ export const RADIO_MANIFEST = '/radio/manifest.json';
 const HOUR = 3_600_000;
 
 /** A song with its audio: `file` under /radio/songs/. */
-export type RadioSong = { id: string; title: string; artist: string; dur: number; file: string; tags?: string[] };
+export type RadioSong = {
+    id: string; title: string; artist: string; dur: number; file: string; tags?: string[];
+    /** other stations that play it too (the music player lists it on their playlists) */
+    also?: string[];
+    /** the music player's: the album it is on, and its cover, a 600 px JPEG under /radio/covers/ */
+    album?: string; cover?: string;
+};
+
+/** Where a song's audio, its cover and its words (a plain text file, made from its .md at build time) are served. */
+export const songSrc = (file: string) => `/radio/songs/${encodeURIComponent(file)}`;
+export const coverSrc = (file: string) => `/radio/covers/${encodeURIComponent(file)}`;
+export const lyricsSrc = (id: string) => `/radio/lyrics/${encodeURIComponent(id)}.txt`;
 
 export type RadioStation = {
     id: string; name: string; freq: string; color: string;
@@ -278,7 +289,7 @@ export function plays(st: RadioStation, items: RadioItem[], weatherAt: (at: numb
     const out: RadioPlay[] = [];
     for (const it of items) {
         if (it.kind === 'report') out.push(...reportPlays(st, it.at, weatherAt(it.at)));
-        else if (it.kind === 'song') out.push({ src: `/radio/songs/${encodeURIComponent(it.song.file)}`, at: it.at, dur: it.dur, kind: 'song', song: it.song });
+        else if (it.kind === 'song') out.push({ src: songSrc(it.song.file), at: it.at, dur: it.dur, kind: 'song', song: it.song });
         else if (it.kind === 'ad') out.push({ src: clipSrc('ads', `ad.${it.ad.id}`), at: it.at, dur: it.dur, kind: 'ad', ad: it.ad });
         else out.push({ src: clipSrc(st.id, it.key), at: it.at, dur: it.dur, kind: it.kind });
     }
