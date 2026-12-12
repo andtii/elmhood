@@ -1431,7 +1431,8 @@ function waitingBus(): { trip: number; x: number; z: number; hour: number; stop:
     });
     if (!best) return null;
     const b = best as { trip: number; dep: number; vis: number }, st = tt.stops[tt.trips[b.trip]!.c[0]!]!;
-    return { trip: b.trip, x: st.x, z: st.z, hour: (b.vis - 15) / 3600, stop: st.name };
+    // (the page's clock starts as it loads; it joins about 15 s later: the bus then has about 30 s left there)
+    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, stop: st.name };
 }
 
 /** A gets on a town bus at its first stop, sits, rides it to the next stop it asked for and gets off there. */
@@ -1491,7 +1492,8 @@ async function checkBus(a: P) {
 
 mkdirSync(OUT, { recursive: true });
 const pages: P[] = [];
-const watchdog = setTimeout(() => { log('browser-check: timed out after 10 minutes'); finish(2); }, 600000);
+// (the CI job allows 15 minutes, its setup and the build included)
+const watchdog = setTimeout(() => { log('browser-check: timed out after 13 minutes'); finish(2); }, 780000);
 let finishing = false;
 async function finish(code: number) {
     if (finishing) return;
