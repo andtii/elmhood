@@ -12,6 +12,7 @@ import { mapState, onRoster, clearRoster } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
+import { arcadeLink } from '../arcade/store.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
@@ -216,6 +217,7 @@ function onMessage(m: ServerMessage) {
         case 'ring': onRing(m); break;
         case 'chats': onChats(m.list); break;
         case 'golf': onGolfCard(m.card); break;
+        case 'arcade': arcadeLink.onMsg?.(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':

@@ -12,6 +12,7 @@ import { FriendBook } from "./friends";
 import { PassGroup } from "./token";
 import { Calls } from "./calls";
 import { Bikes, Bike } from "./bikes";
+import { Arcades, ArcadeSend } from "./arcade";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
@@ -67,6 +68,9 @@ export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "refused";
 /** Where a notice goes (to the player online with that public id), with who sends it, or why not. */
 /** A call's state for one client, and a ring to tell (calls.velt). */
 export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[] };
+/** An arcade message for one client (arcade.velt): seats (`from` 0, `data` "", or why a seat was
+ *  refused), a pad or a frame. */
+export type ArcadeOutgoing = { socket: WebSocket; machine: string; seats: number[]; from: number; data: string };
 export type RingOutgoing = { socket: WebSocket; call: number; sender: string; senderName: string; size: number };
 /** Where a group's notice goes (groupNotice). */
 export type GroupNotice = { error: string; sockets: WebSocket[]; from: string; name: string };
@@ -159,6 +163,7 @@ export class World {
   private friendBook: FriendBook = new FriendBook();
   private calls: Calls = new Calls();
   private bikes: Bikes = new Bikes();
+  private arcades: Arcades = new Arcades();
   /** the words a chat line may not hold (none without a list) */
   words: WordFilter = new WordFilter("");
   /** loose physics bodies (bodies.velt) */
@@ -544,6 +549,7 @@ export class World {
     this.chats.forget(id);
     this.friendBook.forget(id);
     this.calls.forget(id);
+    this.arcades.forget(id);
     if (m.hasState) {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
     }
@@ -774,6 +780,48 @@ export class World {
       }
     }
     return pos;
+  }
+
+  private arcadeOut(list: ArcadeSend[]): ArcadeOutgoing[] {
+    const out: ArcadeOutgoing[] = [];
+    for (const a of list) {
+      const m = this.members.get(a.to);
+      if (m != null) {
+        out.push({ socket: m.socket, machine: a.machine.clone(), seats: a.seats.map((x) => x as number), from: a.from as number, data: a.data.clone() });
+      }
+    }
+    return out;
+  }
+
+  /** An arcade action from `id` (sit | stand | pad | frame, arcade.velt); `now`: performance.now (ms).
+   *  A refused seat comes back at once as the machine with no seats and why; seats that changed go
+   *  out at the next tick. */
+  arcade(id: i64, action: string, machine: string, seats: i64, x: number, z: number, data: string, now: number): ArcadeOutgoing[] {
+    const m = this.members.get(id);
+    if (m == null || !this.arcades.allow(id, now)) {
+      return [];
+    }
+    if (action == "sit") {
+      const pos: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
+      const err = this.arcades.sit(id, machine, seats, x, z, pos);
+      if (err != null) {
+        return [{ socket: m.socket, machine: machine.clone(), seats: [], from: 0, data: err }];
+      }
+      return [];
+    }
+    if (action == "stand") {
+      this.arcades.stand(id);
+      return [];
+    }
+    if (action == "pad" || action == "frame") {
+      return this.arcadeOut(this.arcades.relay(id, action, data));
+    }
+    return [];
+  }
+
+  /** Who walked off a machine gets up; the seats each one must hear (arcade.velt). */
+  arcadeTick(): ArcadeOutgoing[] {
+    return this.arcadeOut(this.arcades.tick(this.chatPositions()));
   }
 
   /** A chat action from `id` (start | join | leave | say); `now`: performance.now (ms). */

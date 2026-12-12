@@ -11,6 +11,7 @@ import type { CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
 import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
+import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
 export const PROTOCOL_VERSION = 2;
 export const TICK_HZ = 15;
@@ -80,6 +81,7 @@ export type ClientMessage =
   | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
+  | ArcadeMsg                                       // the arcade's machines for more than one: seats and the relay (arcade.ts)
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
   | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
   | { type: 'call'; action: CallAction; to?: string; call?: number } // group calls between friends (calls.ts)
@@ -107,6 +109,7 @@ export type ServerMessage =
   | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
+  | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)
   | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' | 'call' };  // staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere

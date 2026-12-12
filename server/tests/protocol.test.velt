@@ -23,7 +23,7 @@ export function test_hello_and_state() {
 }
 
 export function test_bad_messages() {
-  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "signal", "map", "chat", "bike", "golf", "friends", "notice", "call", "bye" at $.type`);
+  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "signal", "map", "chat", "bike", "golf", "arcade", "friends", "notice", "call", "bye" at $.type`);
   assert(clientError(`{"type":"golf","action":"throw","disc":"frisbee","x":0,"y":0,"z":0,"vx":0,"vy":0,"vz":0,"tilt":0,"basket":false,"lost":false}`).includes("$.disc"));
   assertEq(clientError(`{"type":"hello","name":5,"version":2}`), "expected string at $.name");
   // an action the protocol doesn't have
@@ -40,6 +40,9 @@ export function test_ids_are_whole_numbers() {
   assertEq(clientError(`{"type":"chat","action":"join","chat":1.5}`), "expected a whole number at $.chat");
   assertEq(clientError(`{"type":"bike","action":"take","bike":1.5,"slot":0,"x":0,"y":0,"z":0,"yaw":0}`), "expected a whole number at $.bike");
   assertEq(clientError(`{"type":"hello","version":2.5}`), "expected a whole number at $.version");
+  assertEq(clientError(`{"type":"arcade","action":"sit","machine":"m","seats":2.5,"x":0,"z":0}`), "expected a whole number at $.seats");
+  assert(clientError(`{"type":"arcade","action":"dance"}`).includes("$.action"));
+  assertEq(clientError(`{"type":"arcade","action":"pad","data":"1,0"}`), "");
   // and the fields that may be left out
   assertEq(clientError(`{"type":"game","action":"create"}`), "");
   assertEq(clientError(`{"type":"chat","action":"start"}`), "");

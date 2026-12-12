@@ -1,0 +1,209 @@
+// The arcade's machines for more than one (packages/protocol/src/arcade.ts): who sits at which
+// machine, and the relay between them. The first one seated is the host, who runs the game: a
+// seated player's pad goes to the host, the host's frame to the others. Nothing of a game is kept
+// here. A machine is known only while somebody sits at it. Plain synchronous state, kept inside
+// World behind its Mutex; who must hear a change of seats is collected for the next tick.
+import { ARCADE_SEATS, ARCADE_NEAR, ARCADE_LEAVE, ARCADE_DATA_MAX, ARCADE_RATE, ARCADE_ID_MAX } from "../../packages/protocol/src/arcade";
+import { Pos } from "./hideseek";
+
+/** Where a player sits: the machine, and where they stood when they sat down. */
+type Seat = { machine: string; x: number; z: number };
+type Tokens = { left: number; at: number };
+
+/** One message to one connection: seats (`data` empty, `from` 0) or a pad or a frame. */
+export type ArcadeSend = { to: i64; machine: string; seats: i64[]; from: i64; data: string };
+
+function hostIn(seats: i64[]): i64 {
+  for (const s of seats) {
+    if (s != 0) {
+      return s;
+    }
+  }
+  return 0;
+}
+
+export class Arcades {
+  private machines: Map<string, i64[]> = new Map<string, i64[]>(); // machine -> its seats (0: free)
+  private seated: Map<i64, Seat> = new Map<i64, Seat>();
+  private tokens: Map<i64, Tokens> = new Map<i64, Tokens>();
+  /** machines whose seats changed since the last tick */
+  private dirty: string[] = [];
+  /** players who lost their seat since the last tick (they hear an empty machine) */
+  private stood: i64[] = [];
+
+  /** The machine `id` sits at, or "". */
+  machineOf(id: i64): string {
+    const s = this.seated.get(id);
+    return s == null ? "" : s.machine.clone();
+  }
+
+  /** The seats of `machine` (empty: nobody sits there). */
+  seatsOf(machine: string): i64[] {
+    const list = this.machines.get(machine);
+    return list == null ? [] : list.clone();
+  }
+
+  private mark(machine: string) {
+    for (const m of this.dirty) {
+      if (m == machine) {
+        return;
+      }
+    }
+    this.dirty.push(machine.clone());
+  }
+
+  /** `id`, standing at `pos`, sits at `machine` (which has `seats` seats, at x, z). Null, or why not. */
+  sit(id: i64, machine: string, seats: i64, x: number, z: number, pos: Pos | null): string | null {
+    if (machine.length == 0 || machine.length > (ARCADE_ID_MAX as usize)) {
+      return "unknown machine";
+    }
+    if (seats < 1 || seats > (ARCADE_SEATS as i64)) {
+      return "a machine has 1 to 4 seats";
+    }
+    if (pos == null) {
+      return "no place yet";
+    }
+    if (Math.hypot(pos.x - x, pos.z - z) > ARCADE_NEAR) {
+      return "too far from the machine";
+    }
+    if (this.machineOf(id) == machine) {
+      return null;
+    }
+    this.stand(id);
+    let list = this.machines.get(machine);
+    if (list == null) {
+      const fresh: i64[] = [];
+      let i: i64 = 0;
+      while (i < seats) {
+        fresh.push(0);
+        i++;
+      }
+      this.machines.set(machine.clone(), fresh);
+      list = this.machines.get(machine);
+    }
+    if (list == null) {
+      return "unknown machine";
+    }
+    let free: i64 = -1;
+    let i: i64 = 0;
+    for (const s of list) {
+      if (s == 0 && free < 0) {
+        free = i;
+      }
+      i++;
+    }
+    if (free < 0) {
+      return "the machine is full";
+    }
+    list[free as usize] = id;
+    this.seated.set(id, { machine: machine.clone(), x, z });
+    this.mark(machine);
+    return null;
+  }
+
+  /** `id` gets up (also when it walks off or goes). */
+  stand(id: i64) {
+    const s = this.seated.get(id);
+    if (s == null) {
+      return;
+    }
+    this.seated.delete(id);
+    this.stood.push(id);
+    const list = this.machines.get(s.machine);
+    if (list != null) {
+      let any = false;
+      let i: usize = 0;
+      while (i < list.length) {
+        if (list[i] == id) {
+          list[i] = 0;
+        }
+        if (list[i] != 0) {
+          any = true;
+        }
+        i++;
+      }
+      if (!any) {
+        this.machines.delete(s.machine);
+      }
+    }
+    this.mark(s.machine);
+  }
+
+  forget(id: i64) {
+    this.stand(id);
+    this.tokens.delete(id);
+  }
+
+  /** Whether `id` may send another message now (ARCADE_RATE a second, as a burst too). */
+  allow(id: i64, now: number): bool {
+    const t = this.tokens.get(id);
+    const rate = ARCADE_RATE as number;
+    if (t == null) {
+      this.tokens.set(id, { left: rate - 1, at: now });
+      return true;
+    }
+    t.left = Math.min(rate, t.left + (now - t.at) * rate / 1000);
+    t.at = now;
+    if (t.left < 1) {
+      return false;
+    }
+    t.left -= 1;
+    return true;
+  }
+
+  /** A pad (to the host) or a frame (from the host, to the others) from `id`. */
+  relay(id: i64, action: string, data: string): ArcadeSend[] {
+    const out: ArcadeSend[] = [];
+    if (data.length > (ARCADE_DATA_MAX as usize)) {
+      return out;
+    }
+    const machine = this.machineOf(id);
+    if (machine == "") {
+      return out;
+    }
+    const seats = this.seatsOf(machine);
+    const host = hostIn(seats);
+    if (action == "pad" && host != id && host != 0) {
+      out.push({ to: host, machine: machine.clone(), seats: [], from: id, data: data.clone() });
+    } else if (action == "frame" && host == id) {
+      for (const s of seats) {
+        if (s != 0 && s != id) {
+          out.push({ to: s, machine: machine.clone(), seats: [], from: id, data: data.clone() });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Those who walked farther than ARCADE_LEAVE from where they sat down (or whose place is gone)
+   *  get up; then the seats each one must hear of. */
+  tick(pos: Map<i64, Pos>): ArcadeSend[] {
+    const off: i64[] = [];
+    for (const [id, s] of this.seated) {
+      const p = pos.get(id);
+      if (p == null || Math.hypot(p.x - s.x, p.z - s.z) > ARCADE_LEAVE) {
+        off.push(id);
+      }
+    }
+    for (const id of off) {
+      this.stand(id);
+    }
+    const out: ArcadeSend[] = [];
+    for (const id of this.stood) {
+      if (this.machineOf(id) == "") {
+        out.push({ to: id, machine: "", seats: [], from: 0, data: "" });
+      }
+    }
+    for (const m of this.dirty) {
+      const seats = this.seatsOf(m);
+      for (const s of seats) {
+        if (s != 0) {
+          out.push({ to: s, machine: m.clone(), seats: seats.clone(), from: 0, data: "" });
+        }
+      }
+    }
+    this.stood = [];
+    this.dirty = [];
+    return out;
+  }
+}

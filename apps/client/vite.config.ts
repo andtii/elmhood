@@ -7,6 +7,7 @@ import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packa
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { FRIENDS_PATH, handleFriends, memoryFriendStore } from '../../packages/protocol/src/friends.ts';
 import { GROUPS_PATH, handleGroups, memoryGroupStore, passGroups } from '../../packages/protocol/src/groups.ts';
+import { handleScores, memoryScoreStore, SCORES_PATH } from '../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
@@ -160,6 +161,9 @@ function devAccounts(): Plugin {
     const loadDots = () => { try { return JSON.parse(readFileSync(dotsFile, 'utf8')); } catch { return undefined; } };
     const planned = async () => readBoard(await (await wishesFeed().reply()).json())?.planned.map((w) => w.n) ?? [];
     const loadGroups = () => { try { return JSON.parse(readFileSync(groupsFile, 'utf8')); } catch { return undefined; } };
+    // the arcade's top list (packages/protocol/src/scores.ts), one more file; one store, for its rate limit
+    const scoresFile = fileURLToPath(new URL('./node_modules/.elmhood-scores.json', import.meta.url));
+    const scores = memoryScoreStore((() => { try { return JSON.parse(readFileSync(scoresFile, 'utf8')); } catch { return undefined; } })());
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         const key = devSecret('JOIN_KEY');
         const clientId = devSecret('GOOGLE_CLIENT_ID'), clientSecret = devSecret('GOOGLE_CLIENT_SECRET');
@@ -185,7 +189,7 @@ function devAccounts(): Plugin {
             },
         };
         const words = new WordFilter(devSecret('NAME_BLOCKLIST') ?? '');
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH]) server.middlewares.use(path, (req, res) => {
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, SCORES_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
@@ -201,7 +205,7 @@ function devAccounts(): Plugin {
                 const friends = memoryFriendStore(() => store.rows.players, loadFriends());
                 const groups = memoryGroupStore(() => store.rows.players, loadGroups());
                 const dots = memoryDotStore(() => store.rows.players, loadDots());
-                const r = path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                const r = path === SCORES_PATH ? await handleScores(request, store, scores) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
@@ -209,6 +213,7 @@ function devAccounts(): Plugin {
                 if (path === FRIENDS_PATH) writeFileSync(friendsFile, JSON.stringify(friends.rows));
                 if (path === DOTS_PATH) writeFileSync(dotsFile, JSON.stringify(dots.rows));
                 if (path === GROUPS_PATH) writeFileSync(groupsFile, JSON.stringify(groups.rows));
+                if (path === SCORES_PATH && req.method === 'POST') writeFileSync(scoresFile, JSON.stringify(scores.rows));
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
                 res.setHeader('set-cookie', r.headers.getSetCookie());

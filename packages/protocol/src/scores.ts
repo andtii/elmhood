@@ -1,0 +1,110 @@
+// The arcade's shared top list (AGENTS.md "Arcade"): the best scores of each machine's game, the
+// same on every device. GET lists them; POST, by a player with a session (a guest or an account),
+// puts a score in. The name is the player's own, never what the page sends. One entry per player
+// and game (their best), the ten best per game, none older than 90 days. Pure but for its store:
+// the Worker's Durable Object storage on elmhood.com, a git-ignored file in dev.
+import { bannedText, cookieValue, isBanned, sameOrigin, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { sha256Hex } from './jointoken.ts';
+
+export const SCORES_PATH = '/api/scores';
+
+export const SCORE = {
+    /** entries kept per game */
+    keep: 10,
+    /** no score above this (a game over a long evening stays well under it) */
+    max: 9_999_999,
+    /** an entry goes after this long (s) */
+    keepS: 90 * 24 * 3600,
+    /** one score per player this often (ms), and so many an hour */
+    gapMs: 8_000,
+    perHour: 60,
+};
+
+/** The games a score may be for: the arcade's (apps/client/src/arcade/games/index.ts, which a test checks). */
+export const ARCADE_GAMES: readonly string[] = ['ralsrusch', 'tegelkross', 'vandskivan', 'algen', 'sparvaxel', 'luftpuck', 'rullboll', 'anga', 'mockeln', 'platta'];
+
+export type TopEntry = { pid: string; name: string; score: number; at: number };
+/** GET: every game's list. POST: the same, and where the new score came (1.., 0: not on the list). */
+export type ScoresReply = { top: Record<string, TopEntry[]>; place?: number };
+export type NewScore = { game: string; score: number };
+
+/** `list` with `e` in it: one entry per player (their best), best first, the earlier first on a tie. */
+export function mergeTop(list: TopEntry[], e: TopEntry, keep = SCORE.keep): TopEntry[] {
+    const mine = list.find((x) => x.pid === e.pid);
+    if (mine && mine.score >= e.score) return list.map((x) => (x.pid === e.pid ? { ...x, name: e.name } : x));
+    return [...list.filter((x) => x.pid !== e.pid), e].sort((a, b) => b.score - a.score || a.at - b.at).slice(0, keep);
+}
+
+/** The lists without entries older than SCORE.keepS. */
+export function fresh(top: Record<string, TopEntry[]>, sec: number): Record<string, TopEntry[]> {
+    const out: Record<string, TopEntry[]> = {};
+    for (const [g, list] of Object.entries(top)) {
+        const l = list.filter((e) => sec - e.at < SCORE.keepS);
+        if (l.length) out[g] = l;
+    }
+    return out;
+}
+
+/** Recent scores per player, for the rate limit (memory: a restart forgets it, which is fine). */
+export class ScoreLimiter {
+    private seen = new Map<string, number[]>();
+    take(pid: string, now: number): boolean {
+        const list = (this.seen.get(pid) ?? []).filter((t) => now - t < 3_600_000);
+        const ok = list.length < SCORE.perHour && !(list.length && now - list[list.length - 1]! < SCORE.gapMs);
+        if (ok) list.push(now);
+        this.seen.set(pid, list);
+        if (this.seen.size > 5000) for (const k of [...this.seen.keys()].slice(0, 1000)) this.seen.delete(k);
+        return ok;
+    }
+}
+
+/** Where the lists live. `add` merges (mergeTop) and returns the game's new list, or null when the
+ *  player sends scores too often; it is one place (a Durable Object), so two at once don't race. */
+export interface ScoreStore {
+    all(sec: number): Promise<Record<string, TopEntry[]>>;
+    add(game: string, e: TopEntry, now: number): Promise<TopEntry[] | null>;
+}
+
+/** The lists in memory (the tests; the dev middleware saves `rows`). */
+export function memoryScoreStore(rows: Record<string, TopEntry[]> = {}) {
+    const limiter = new ScoreLimiter();
+    const store = {
+        rows,
+        async all(sec: number) { return fresh(store.rows, sec); },
+        async add(game: string, e: TopEntry, now: number) {
+            if (!limiter.take(e.pid, now)) return null;
+            store.rows = { ...fresh(store.rows, Math.floor(now / 1000)) };
+            store.rows[game] = mergeTop(store.rows[game] ?? [], e);
+            return store.rows[game];
+        },
+    };
+    return store;
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+
+/** The whole `/api/scores` API. */
+export async function handleScores(req: Request, players: PlayerStore, store: ScoreStore, cfg: { contact?: string } = {}, now = Date.now()): Promise<Response> {
+    const sec = Math.floor(now / 1000);
+    if (req.method === 'GET') return json({ top: await store.all(sec) } satisfies ScoresReply);
+    if (req.method !== 'POST') return json({ error: 'Fel metod.' }, 405);
+    if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
+    if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
+    const p = secret ? await players.bySession(await sha256Hex(secret)) : null;
+    if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.' }, 401);
+    if (isBanned(p, sec)) return json({ error: bannedText(p, cfg.contact) }, 403);
+    const raw = await req.text();
+    if (raw.length > 512) return json({ error: 'För stor.' }, 413);
+    let b: Partial<NewScore>;
+    try { b = JSON.parse(raw) as Partial<NewScore>; } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
+    if (!b || typeof b.game !== 'string' || !ARCADE_GAMES.includes(b.game)) return json({ error: 'Okänt spel.' }, 400);
+    if (typeof b.score !== 'number' || !Number.isInteger(b.score) || b.score < 1 || b.score > SCORE.max) return json({ error: 'Trasig poäng.' }, 400);
+    const list = await store.add(b.game, { pid: p.pid, name: p.name, score: b.score, at: sec }, now);
+    if (!list) return json({ error: 'Vänta en stund.' }, 429);
+    const i = list.findIndex((e) => e.pid === p.pid && e.score === b.score);
+    return json({ top: await store.all(sec), place: i + 1 } satisfies ScoresReply);
+}

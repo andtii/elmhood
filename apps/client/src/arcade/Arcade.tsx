@@ -1,0 +1,129 @@
+// The arcade (AGENTS.md "Arcade"): the machines tiles declare (town/tiles/<id>/arcade.ts). Only
+// their places are here: the machines themselves, their screens and every game are in scene.ts,
+// loaded when the player comes near an arcade and let go when they leave, so the rest of the town
+// never pays for them. While one is near its screens run the games' attract loops; walk up to a
+// machine and X (or a tap) plays it full screen (ArcadeHud.tsx).
+import { component } from 'sigx';
+import { Collider } from '@sigx/three-rapier';
+import { Group } from 'three';
+import type { GenTile } from '@elmhood/town-kit';
+import { useTimedFrame } from '../meter/timing.ts';
+import { me } from '../state.ts';
+import { tileData } from '../world/tileIndex.ts';
+import { addLamps, removeLamps } from '../sky/lamps.ts';
+import { machineInReach } from './reach.ts';
+import { arcadePress, arcadeSpot, arcadeUi } from './store.ts';
+import type { Arcade as Hall, ArcadeModule } from './types.ts';
+import type { Scene } from './scene.ts';
+import { followTop } from './top.ts';
+
+const modules = import.meta.glob<ArcadeModule['arcade']>('../../../../town/tiles/*/arcade.ts', { import: 'arcade', eager: true });
+/** Each tile's arcade maker, by tile id. */
+export const arcadesByTile = new Map<string, ArcadeModule['arcade']>();
+for (const [p, f] of Object.entries(modules)) arcadesByTile.set(p.match(/tiles\/([^/]+)\/arcade\.ts$/)?.[1] ?? '', f);
+
+/** The machines come within this far outside an arcade's circle (m), and go beyond the second. */
+const LOAD = 25, DROP = 110;
+
+type Scenes = typeof import('./scene.ts');
+type Built = { id: string; hall: Hall; scene: Scene | null; loading: boolean };
+
+export const Arcade = component((ctx) => {
+    const st = ctx.signal({ v: 0 });
+    const root = new Group();
+    root.name = 'arcade';
+    const seen = new Set<string>();
+    const halls: Built[] = [];
+    let mod: Scenes | null = null, gone = false;
+
+    function load(b: Built) {
+        b.loading = true;
+        import('./scene.ts').then((m) => {
+            mod = m;
+            b.loading = false;
+            if (gone || b.scene) return;
+            b.scene = m.buildScene(b.hall);
+            root.add(b.scene.root);
+            // the glow of the screens on the floor in front of the machines, at night
+            addLamps(`arcade-${b.id}`, b.hall.machines.filter((_, i) => i % 2 === 0).map((mc) => ({ x: mc.x + mc.fx * 0.8, z: mc.z + mc.fz * 0.8, y: mc.y + 2.2, r: 4.5, k: 0.5 })));
+            followTop(true);
+            st.v++;
+        }, (e) => { b.loading = false; console.warn('arcade: could not load its machines', e); });
+    }
+    function drop(b: Built) {
+        if (!b.scene) return;
+        root.remove(b.scene.root);
+        b.scene.dispose();
+        b.scene = null;
+        removeLamps(`arcade-${b.id}`);
+        if (!halls.some((h) => h.scene)) followTop(false);
+        st.v++;
+    }
+
+    if (import.meta.env.DEV) (window as unknown as { __arcade: unknown }).__arcade = { ui: arcadeUi, built: halls, atlas: () => halls.find((b) => b.scene)?.scene!.atlas.canvas.toDataURL() };
+
+    let lookIn = 0, drawIn = 0;
+    useTimedFrame('arcade', (_, dt) => {
+        for (const [id, fn] of arcadesByTile) {
+            if (seen.has(id) || !tileData.has(id)) continue;
+            seen.add(id);
+            const h = fn(tileData.get(id) as GenTile);
+            if (h) halls.push({ id, hall: h, scene: null, loading: false });
+        }
+        if (!halls.length) return;
+        const px = me.position.x, py = me.position.y, pz = me.position.z;
+        // the nearest arcade; machines loaded near, let go far off
+        let nearest = Infinity, here: Built | null = null;
+        for (const b of halls) {
+            const d = Math.hypot(px - b.hall.near.x, pz - b.hall.near.z) - b.hall.near.r;
+            if (d < nearest) { nearest = d; here = b; }
+            if (d < LOAD && !b.scene && !b.loading) load(b);
+            else if (d > DROP && b.scene && !arcadeUi.open) drop(b);
+        }
+        const inside = nearest < -b0(here);
+        if (arcadeUi.inside !== inside) arcadeUi.inside = inside;
+        // the screens: a few times a second inside, now and then within sight, never farther
+        drawIn -= dt;
+        const scene = here?.scene;
+        if (scene && nearest < 60 && drawIn <= 0 && !arcadeUi.open) {
+            const every = inside ? 1 / 8 : 0.5;
+            scene.atlas.update(Math.max(every, -drawIn + every));
+            drawIn = every;
+        }
+        lookIn -= dt;
+        if (lookIn <= 0) {
+            lookIn = 0.12;
+            const m = scene && mod && nearest < 0 && !arcadeUi.open ? machineInReach(here!.hall.machines, px, py, pz, me.yaw) : null;
+            const id = m?.id ?? '', game = m?.game ?? '';
+            if (arcadeUi.near !== id) arcadeUi.near = id;
+            if (m && !arcadeUi.open) Object.assign(arcadeSpot, { machine: `${here!.hall.id}:${m.id}`, x: m.x, z: m.z, seats: mod?.seatsOf(m.game) ?? 1 });
+            if (arcadeUi.game !== game && (game || !arcadeUi.open)) {
+                arcadeUi.game = game;
+                const t = mod?.titleOf(game);
+                arcadeUi.title = t?.title ?? ''; arcadeUi.tag = t?.tag ?? '';
+            }
+        }
+        if (arcadePress.pressed) {
+            arcadePress.pressed = false;
+            if (arcadeUi.near && arcadeUi.game) arcadeUi.open = true;
+        }
+    });
+    /** How far inside the circle counts as inside the arcade (its walls are near its edge). */
+    function b0(b: Built | null) { return b ? Math.min(10, b.hall.near.r * 0.2) : 0; }
+
+    ctx.onUnmounted(() => {
+        gone = true;
+        for (const b of halls) drop(b);
+        arcadeUi.open = false; arcadeUi.near = '';
+    });
+
+    return () => {
+        void st.v;
+        return (
+            <group>
+                <primitive object={root} />
+                {halls.filter((b) => b.scene).map((b) => <Collider key={b.id} shape="trimesh" args={[b.scene!.collider.vertices, b.scene!.collider.indices]} />)}
+            </group>
+        );
+    };
+});
