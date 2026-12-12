@@ -29,6 +29,7 @@ export type TownPlace = {
     address?: string;
     hours: string;            // opening hours (OSM syntax); "off": by appointment only
     guessed?: true;           // the hours are the usual ones for its kind, not known ones
+    website?: string;         // its own website (http or https), from OSM or the pipeline's hand list
 };
 
 /** A moment of the Swedish week: day 0 = Monday … 6 = Sunday, min = minutes since midnight. */
