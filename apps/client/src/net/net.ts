@@ -4,7 +4,7 @@
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
-import { play, setGames } from '../games/state.ts';
+import { onWelcome, play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, travel } from '../state.ts';
 import { save } from '../storage.ts';
@@ -203,7 +203,7 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': resetBikes(); myId = m.id; play.myId = m.id; signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null);
+        case 'welcome': resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null);
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             friendsOnWelcome();

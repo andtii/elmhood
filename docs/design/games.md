@@ -385,3 +385,13 @@ Then disc golf's third PR: roll-aways, skips, slopes, crowns, spit-outs, water.
 **As built in the hub's first pull request (the server):** play, join by id into a lobby or a round being played, `MISSED` holes and the winner against par, `hole` and `seats` in `GameInfo`, `bestGroup`, and the limits. Kurragömma's `play` stays the client's (join the nearest open lobby, else create).
 
 **As built in the hub's second pull request (the screen):** the full-screen hub with its scene, cards, groups and the three ways in; the jump-then-join; the choice after a game; L, the menu's Spel, the gamepad's Start and a board's prompt open it. A board's prompt opens the hub instead of opening the lobby on approach (walking past a board shouldn't cover the screen). Ny grupp is `game {action: 'host'}`: a lobby of your own even where another waits (the board's prompt still fills the waiting one first).
+
+## Reload-safe games, the owner's round 5 (2026-12-12)
+
+The owner reloaded by accident in the middle of a round and lost it. A player's connection id changes on every connect, and the server took whoever's connection closed out of their game.
+
+- **The seat is held.** When a connection closes (or a reload's new connection replaces it) and its player is in a game that isn't over, the server keeps the seat for `SEAT_HOLD_MS` (2 minutes), keyed by the player's pid (signed, so nobody takes another's seat; the name in dev mode). The player stays in the game's list (`GameInfo.away` says who is away).
+- **The round goes on.** Their turn is skipped while anybody else can throw; with only those away left on a hole the round waits for them (until the hold runs out).
+- **Coming back.** The same pid connecting within the hold gets the seat on its new connection id (`rekey` in `boardgames.velt`, `discgolf.velt`, `hideseek.velt`): the same game, hole, strokes and lie, host and seeker included. The page puts the player back at their disc (a jump the server allows while a round is played only to the player's own lie: `atLie`), and says "Du är tillbaka i rundan · hål n".
+- **Given up.** A hold that runs out takes the player out as before (a round without them, a host's place passing on). A moderator's drop holds nothing.
+- **Not yet:** a restart of the game server itself (a deploy) still ends every game; keeping the rounds in the Worker's Durable Object across one is the next step. Finished rounds are not kept.

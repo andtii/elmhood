@@ -16,7 +16,7 @@ import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
-import { GAME_ACT_MS } from "../../packages/protocol/src/games";
+import { GAME_ACT_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
@@ -111,8 +111,16 @@ export type Who = { pid: string; name: string; guest: bool; look: string };
  *  connection of the same player that this one replaces (null if none). */
 export type Joined = { error: string; name: string; replaced: WebSocket | null; replacedId: i64 };
 
+/** A player who dropped out of a game: the connection id their seat still has, and until when (Date.now ms). */
+type Away = { id: i64; until: number };
+
 /** Every snapshot of one tick, and the games (the same for everyone). */
 export type Tick = { out: Outgoing[]; games: GameInfo[] };
+
+/** Whose seat a held game place is: the pid, or in dev mode (no pid) the name asked for. */
+export function seatKey(pid: string, name: string): string {
+  return pid != "" ? pid.clone() : `~${name.trim().toLowerCase()}`;
+}
 
 /** A look code is short and only letters and digits; anything else becomes "". */
 export function cleanLook(look: string): string {
@@ -149,6 +157,8 @@ export class World {
   bodies: Bodies = new Bodies();
   /** car traffic (packages/traffic), null without a road graph */
   traffic: Traffic | null = null;
+  /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
+  private away: Map<string, Away> = new Map<string, Away>();
   /** players (by pid) a moderator put out, and until when they stay out (unix s) */
   private held: Map<string, number> = new Map<string, number>();
 
@@ -308,7 +318,7 @@ export class World {
         }
       }
       if (replacedId >= 0) {
-        this.leave(replacedId);
+        this.leave(replacedId, true);
       }
     }
     const name = this.freeName(clean);
@@ -335,6 +345,7 @@ export class World {
       chatsHeard: "",
       golfHeard: "",
     });
+    this.resume(id, seatKey(who.pid, clean), Date.now());
     return { error: "", name: name.clone(), replaced, replacedId };
   }
 
@@ -370,14 +381,78 @@ export class World {
     return false;
   }
 
-  leave(id: i64): string | null {
+  /** The seat `id` dropped out of comes back to them, if it is still held under `key`. */
+  private resume(id: i64, key: string, now: number) {
+    const a = this.away.get(key);
+    if (a == null) {
+      return;
+    }
+    this.away.delete(key);
+    if (a.until <= now) {
+      this.hideseek.leave(a.id, now);
+      this.boardGames.leave(a.id, now, this.names());
+      return;
+    }
+    this.hideseek.rekey(a.id, id);
+    this.boardGames.rekey(a.id, id);
+    this.boardGames.setAway(id, false);
+  }
+
+  /** Seats held longer than SEAT_HOLD_MS are given up: their players leave their games. */
+  private expireAway(now: number) {
+    const over: string[] = [];
+    for (const [k, a] of this.away) {
+      if (a.until <= now) {
+        over.push(k.clone());
+      }
+    }
+    for (const k of over) {
+      const a = this.away.get(k);
+      this.away.delete(k);
+      if (a != null) {
+        this.hideseek.leave(a.id, now);
+        this.boardGames.leave(a.id, now, this.names());
+      }
+    }
+  }
+
+  /** Whether connection id `id` is a seat held for a player who dropped out. */
+  private isAway(id: i64): bool {
+    for (const a of this.away.values()) {
+      if (a.id == id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Client `id` goes. `hold` (the connection dropped, or a reload replaced it): a game they are in
+   * keeps their seat for SEAT_HOLD_MS, so coming back puts them in the same round; otherwise
+   * (a moderator put them out) they leave it at once.
+   */
+  leave(id: i64, hold: bool = false): string | null {
     const m = this.members.get(id);
     if (m == null) {
       return null;
     }
     const name = m.name.clone();
-    this.hideseek.leave(id, Date.now());
-    this.boardGames.leave(id, Date.now(), this.names());
+    const now = Date.now();
+    const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
+    if (hold && inGame) {
+      const key = seatKey(m.pid, m.asked);
+      const before = this.away.get(key);
+      if (before != null && before.id != id) {
+        // an older seat of theirs that never came back: given up
+        this.hideseek.leave(before.id, now);
+        this.boardGames.leave(before.id, now, this.names());
+      }
+      this.away.set(key, { id, until: now + SEAT_HOLD_MS });
+      this.boardGames.setAway(id, true);
+    } else {
+      this.hideseek.leave(id, now);
+      this.boardGames.leave(id, now, this.names());
+    }
     this.gameActs.delete(id);
     this.chats.forget(id);
     this.friendBook.forget(id);
@@ -475,7 +550,8 @@ export class World {
       if (this.hideseek.playing(id)) {
         return "inga hopp under kurragömma";
       }
-      if (this.boardGames.playing(id)) {
+      if (this.boardGames.playing(id) && !this.boardGames.atLie(id, s.x, s.z)) {
+        // a jump back to your own disc is the one allowed (after a reload you may be anywhere)
         return "inga hopp under spelet";
       }
       if (now - m.lastTeleport < JUMP_EVERY) {
@@ -756,11 +832,21 @@ export class World {
 
   /** Moves the games on and lists them (sent with every snapshot). */
   games(now: number): GameInfo[] {
+    this.expireAway(now);
     this.hideseek.tick(now);
     this.boardGames.tick(now, this.positions(), this.names());
     const out = this.hideseek.list(now);
     for (const g of this.boardGames.list(now)) {
       out.push(g);
+    }
+    if (this.away.size > 0) {
+      for (const g of out) {
+        for (const p of g.players) {
+          if (this.isAway(p as i64)) {
+            g.away.push(p);
+          }
+        }
+      }
     }
     return out;
   }
