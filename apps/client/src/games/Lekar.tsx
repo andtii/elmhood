@@ -1,5 +1,5 @@
-// "Lekar" (games): the panel in the HUD's panel slot for the game you are in (the games hub, Hub.tsx,
-// is the way in: L, Spel in the menu, a board's prompt). Every game waits in
+// "Lekar" (games): the panel in the HUD's panel slot for the game you are in (each game's own lobby,
+// GameLobby.tsx, is the way in: its board's prompt in town, or Alla spel, Hub.tsx: L, Spel in the menu). Every game waits in
 // the same lobby (Lobby.tsx): who is in, ready marks, the host's Start, "Bjud in" (invite.ts).
 // Kurragömma: make a game (your figure starts to glow), others walk up and join, you start it. One
 // random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
@@ -7,19 +7,22 @@
 // you are ready, the first one there starts it and it counts down. While it is played the
 // screen has a game's frame and the hole's bar (discgolf/GolfHud.tsx).
 import { component } from 'sigx';
-import { boardMax, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
+import { boardMax, GOLF_REACH, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
-import { me } from '../state.ts';
+import { me, teleport, travel } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
-import { play, myGame, secondsLeft, endsAt, counting, isHide } from './state.ts';
-import { BOARDS, boardNear, waitingAt } from './boards.ts';
+import { play, myGame, secondsLeft, endsAt, counting, isHide, back, backText } from './state.ts';
+import { BOARDS, boardIcon, boardNear, waitingAt } from './boards.ts';
 import { GolfBanner, GolfCardTable, GolfPrompt } from '../discgolf/GolfHud.tsx';
 import { LobbyCard } from './Lobby.tsx';
 import { boardSpec, hideSpec, inLobby, readiness } from './lobbyRules.ts';
 import { nameOf } from './names.ts';
-import { myCard } from '../discgolf/store.ts';
+import { holeOf, meOn, myCard } from '../discgolf/store.ts';
 import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
-import { leaveGame, openHub, toggleHub } from './Hub.tsx';
+import { leaveGame, toggleHub } from './Hub.tsx';
+import { openLobby } from './GameLobby.tsx';
+import { lobbyScreen } from './lobbyScreen.ts';
+import { yawTo } from './hub.ts';
 import './lekar.css';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -125,6 +128,19 @@ function Panel() {
     );
 }
 
+/** Back in a round after a reload (the server held the seat): stand at my disc again, wherever the
+ *  page put me (the one jump a round allows while it is played). */
+function resumeAtLie() {
+    const g = myGame(), c = myCard();
+    if (!g || back.game !== g.id || back.jumped || !c || c.over) return;
+    const p = meOn(c), h = holeOf(c);
+    if (!p || !h) return;
+    back.jumped = true;
+    if (Math.hypot(p.x - me.position.x, p.z - me.position.z) > GOLF_REACH && !travel.target) {
+        teleport(p.x, p.z, yawTo(p.x, p.z, h.basket.x, h.basket.z), undefined, true);
+    }
+}
+
 export const Lekar = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
     const onKey = (e: KeyboardEvent) => {
@@ -134,7 +150,7 @@ export const Lekar = component((ctx) => {
         if (e.code === 'KeyJ') {
             const g = joinable(), here = boardHere();
             if (g) { play.note = ''; sendGame('join', g.id); }
-            else if (here) openHub(here.board.kind);
+            else if (here) openLobby(here.board.kind, here.board.id);
         }
     };
     window.addEventListener('keydown', onKey);
@@ -148,12 +164,13 @@ export const Lekar = component((ctx) => {
         const mineNow = myGame();
         const by = mineNow && !isHide(mineNow) && mineNow.phase === 'lobby' ? mineNow.board : '';
         if (by !== atBoard) {
-            if (by && !isOpen('lekar')) { openPanel('lekar'); opened = true; }
+            if (by && !isOpen('lekar') && !lobbyScreen.open) { openPanel('lekar'); opened = true; }
             else if (!by && opened && !mineNow) closePanel('lekar');
             if (!by) opened = false;
             atBoard = by;
         }
         const g = myGame();
+        resumeAtLie();
         if (!g || g.phase !== 'seeking' || g.seeker !== play.myId) return;
         const now = performance.now();
         for (const id of g.players) {
@@ -176,6 +193,8 @@ export const Lekar = component((ctx) => {
         return (
             <>
                 {isOpen('lekar') && <Panel />}
+                {/* a toast for 5 s under the game's own banner (not a piece of the layout) */}
+                {backText() && <div class="lk-pill lk-back" data-hud-free="">↩ {backText()}</div>}
                 {join && (
                     <div class="lk-join">
                         <span>🙈 {join.hostName} vill leka kurragömma</span>
@@ -184,8 +203,8 @@ export const Lekar = component((ctx) => {
                 )}
                 {here && (
                     <div class="lk-join">
-                        <span>🥏 {here.board.name}{here.waiting ? ` · ${here.waiting.hostName} väntar (${here.waiting.players.length} av ${boardMax(here.board.kind)})` : ''}</span>
-                        <button class="lk-btn" onClick={() => openHub(here.board.kind)}>Spela{TOUCH ? '' : ' (J)'}</button>
+                        <span>{boardIcon(here.board)} {here.board.name}{here.waiting ? ` · ${here.waiting.hostName} väntar (${here.waiting.players.length} av ${boardMax(here.board.kind)})` : ''}</span>
+                        <button class="lk-btn" onClick={() => openLobby(here.board.kind, here.board.id)}>Spela{TOUCH ? '' : ' (J)'}</button>
                     </div>
                 )}
                 {board && g.phase === 'lobby' && !isOpen('lekar') && (

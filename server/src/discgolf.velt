@@ -23,6 +23,7 @@ type Player = {
   y: number;
   z: number;
   done: bool;
+  away: bool;  // dropped out (a reload, a lost connection): their seat is held, their turn skipped
 };
 
 function ok(v: number): bool {
@@ -57,7 +58,7 @@ export class GolfRound {
     this.holes = holes;
     this.shelter = shelter;
     for (let i = 0; i < ids.length; i++) {
-      this.players.push({ id: ids[i], name: names[i].clone(), strokes: [], x: 0, y: 0, z: 0, done: false });
+      this.players.push({ id: ids[i], name: names[i].clone(), strokes: [], x: 0, y: 0, z: 0, done: false, away: false });
     }
     this.startHole();
   }
@@ -109,10 +110,10 @@ export class GolfRound {
     }
     if (this.fresh()) {
       strokes.push(0);
-      this.players.push({ id, name: name.clone(), strokes, x: h.tee.x, y: 0, z: h.tee.z, done: false });
+      this.players.push({ id, name: name.clone(), strokes, x: h.tee.x, y: 0, z: h.tee.z, done: false, away: false });
     } else {
       strokes.push(MISSED);
-      this.late.push({ id, name: name.clone(), strokes, x: h.tee.x, y: 0, z: h.tee.z, done: true });
+      this.late.push({ id, name: name.clone(), strokes, x: h.tee.x, y: 0, z: h.tee.z, done: true, away: false });
     }
     this.v = this.v + 1;
   }
@@ -156,8 +157,13 @@ export class GolfRound {
     const h = this.holes[k];
     let best: Player | null = null;
     let far = -1.0;
+    // somebody away is skipped while anybody else can throw; with only them left the hole waits
+    let someoneHere = false;
     for (const p of this.players) {
-      if (p.done) {
+      someoneHere = someoneHere || (!p.done && !p.away);
+    }
+    for (const p of this.players) {
+      if (p.done || (p.away && someoneHere)) {
         continue;
       }
       if (p.strokes[k] == 0) {
@@ -350,6 +356,62 @@ export class GolfRound {
     return why;
   }
 
+  /** Whether (x, z) is within reach of where `id`'s disc lies (their tee before the first throw). */
+  atLie(id: i64, x: number, z: number): bool {
+    const p = this.find(id);
+    return p != null && Math.hypot(x - p.x, z - p.z) <= GOLF_REACH;
+  }
+
+  /** `id` dropped out (`on`) or came back: while away their seat is held and their turn skipped. */
+  setAway(id: i64, on: bool) {
+    let p = this.find(id);
+    if (p == null) {
+      for (const q of this.late) {
+        if (q.id == id) {
+          p = q;
+        }
+      }
+    }
+    if (p == null || p.away == on) {
+      return;
+    }
+    p.away = on;
+    if (this.over) {
+      this.v = this.v + 1;
+    } else if (this.flight == null) {
+      this.nextTurn();
+    } else {
+      this.v = this.v + 1;
+    }
+  }
+
+  /** The player who was `old` is `id` now (they came back on a new connection). */
+  rekey(old: i64, id: i64) {
+    for (const p of this.players) {
+      if (p.id == old) {
+        p.id = id;
+      }
+    }
+    for (const p of this.late) {
+      if (p.id == old) {
+        p.id = id;
+      }
+    }
+    if (this.turn == old) {
+      this.turn = id;
+    }
+    const f = this.flight;
+    if (f != null && f.id as i64 == old) {
+      f.id = id as number;
+    }
+    for (let i = 0; i < this.winners.length; i++) {
+      if (this.winners[i] == old) {
+        this.winners[i] = id;
+      }
+    }
+    this.v = this.v + 1;
+  }
+
   /** `id` leaves the round. */
   remove(id: i64) {
     const late: Player[] = [];
@@ -430,7 +492,7 @@ export class GolfRound {
   card(): GolfCard {
     const players: GolfPlayer[] = [];
     for (const p of this.players) {
-      players.push({ id: p.id as number, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, z: p.z, done: p.done });
+      players.push({ id: p.id as number, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, z: p.z, done: p.done, away: p.away });
     }
     const f = this.flight;
     return {

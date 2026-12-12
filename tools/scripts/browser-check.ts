@@ -43,6 +43,12 @@
 //  13. folk      (after players) the townsfolk at a fixed hour: some near the square, the same people
 //                at the same places on both pages, and nobody inside a building. They are off
 //                (?townsfolk=off) during every other step, so nobody walks into a run
+//      lobby     each game's own lobby: the disc golf board's Spela opens disc golf's (course map,
+//                sessions, ways in), Ny runda shows its waiting room there; Alla spel (L) opens
+//                kurragömma's; nothing past the edge on a phone either way round
+//      resume    (last) A starts a round of disc golf at the course and reloads the page (its saved place
+//                gone): the server held the seat, so A is back in the same round on a new
+//                connection, at the tee again, told so ("Du är tillbaka i rundan")
 //      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
 //                noon, closed that night and on Sunday
 //
@@ -204,6 +210,9 @@ type Probe = {
     said(id: number): string;
     bikes(): { mine: number; prompt: string; slots: [number, number, number, number, number][]; away: { id: number; rider: number; slot: number }[] };
     sky(q: string): void;
+    games(): { games: { id: number; board: string; phase: string; players: number[]; away: number[]; hole: number }[]; mine: number; back: string };
+    play(action: string, board?: string, game?: number): void;
+    golf(): { card: { game: number; hole: number; turn: number; players: { id: number; x: number; z: number; strokes: number[] }[] } | null };
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -1125,6 +1134,93 @@ async function checkIdentity(a: P, b: P) {
     }
 }
 
+/** The disc golf course's board and first tee, from its games.json (tile +2_-3). */
+const COURSE = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+2_-3/games.json'), 'utf8')).boards[0] as { id: string; x: number; z: number; holes: { tee: { x: number; z: number }; basket: { x: number; z: number } }[] };
+const COURSE_BOARD = { x: COURSE.x, z: COURSE.z };
+
+/** Each game's own lobby: A walks up to the disc golf board, its prompt's Spela opens the disc golf
+ *  lobby (its course map, the sessions, the ways in); Ny runda makes a lobby of A's own, shown as the
+ *  waiting room in the same screen; Lämna; then Alla spel (L) opens kurragömma's own lobby. Each
+ *  screen fits a phone in both ways round with nothing past its edge. */
+async function checkLobby(a: P) {
+    const shown = (sel: string) => a.page.evaluate((q) => { const e = document.querySelector(q); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, sel);
+    const click = (sel: string) => a.page.evaluate((q) => { const e = document.querySelector<HTMLElement>(q); if (!e) throw new Error(`no ${q}`); e.click(); }, sel);
+    const wider = () => a.page.evaluate(() => Array.from(document.querySelectorAll('.gl-body *, .gl-title, .gl-x')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName.toLowerCase()}.${e.getAttribute('class') ?? ''}`).slice(0, 3));
+    try {
+        await place(a, [COURSE_BOARD.x + 3, COURSE_BOARD.z], 0);
+        await until('the board\'s prompt', 20000, () => shown('.lk-join .lk-btn'));
+        await click('.lk-join .lk-btn');
+        await until('the disc golf lobby', 10000, () => shown('.gl[data-kind="discgolf"] .dgl-map'));
+        const was = a.page.viewportSize();
+        const off: string[] = [];
+        for (const [w, h] of [[390, 844], [844, 390]] as const) {
+            await a.page.setViewportSize({ width: w, height: h });
+            await sleep(300);
+            const o = await wider();
+            if (o.length) off.push(`${w} × ${h}: ${o.join(', ')}`);
+        }
+        await click('.gl-actions .gl-btn:nth-child(2)');                    // Ny runda
+        await until('the waiting room', 20000, () => shown('.gl-room .lb-seat.lb-me'));
+        const g = await probe(a, (e) => e.games());
+        const mine = g.games.find((q) => q.id === g.mine);
+        await probe(a, (e) => e.play('leave'));
+        await until('the lobby to list no session of A', 10000, async () => !(await shown('.gl-room')));
+        await a.page.keyboard.press('Escape');
+        await a.page.keyboard.press('KeyL');
+        await until('Alla spel', 10000, () => shown('.hub-tile[data-kind="kurragomma"]'));
+        await click('.hub-tile[data-kind="kurragomma"]');
+        await until("kurragömma's lobby", 10000, () => shown('.gl[data-kind="kurragomma"] .khl-steps'));
+        for (const [w, h] of [[390, 844], [844, 390]] as const) {
+            await a.page.setViewportSize({ width: w, height: h });
+            await sleep(300);
+            const o = await wider();
+            if (o.length) off.push(`kurragömma ${w} × ${h}: ${o.join(', ')}`);
+        }
+        await a.page.keyboard.press('Escape');
+        if (was) await a.page.setViewportSize(was);
+        report('lobby', !!mine && mine.phase === 'lobby' && mine.board === COURSE.id && !off.length, `the board's Spela opened disc golf's lobby; Ny runda made lobby ${mine?.id} (${mine?.phase} at ${mine?.board}) shown as its waiting room; Alla spel opened kurragömma's lobby; ${off.length ? `past the edge: ${off.join('; ')}` : 'nothing past the edge at 390 × 844 and 844 × 390'}`);
+    } catch (e) {
+        report('lobby', false, (e as Error).message);
+    }
+}
+
+/** A plays a round, reloads mid-round, and is back in it: the same game on a new connection,
+ *  standing at the tee again (the reload forgot the saved place), with the line saying so. */
+async function checkResume(a: P) {
+    try {
+        const tee = COURSE.holes[0]!.tee, basket = COURSE.holes[0]!.basket;
+        await place(a, [tee.x, tee.z], Math.atan2(-(basket.x - tee.x), -(basket.z - tee.z)));
+        // a game may be entered once every 3 s (GAME_ACT_MS): ask again until it is
+        let asked = 0;
+        const before = await until('A to be in a round', 30000, async () => {
+            if (Date.now() - asked > 3500) { asked = Date.now(); await probe(a, (e, b) => e.play('play', b as string), COURSE.id); }
+            const [g, c] = await Promise.all([probe(a, (e) => e.games()), probe(a, (e) => e.golf().card)]);
+            const mine = g.games.find((q) => q.id === g.mine);
+            return mine && mine.phase === 'playing' && c && c.game === mine.id ? { mine, c } : null;
+        });
+        const id0 = await probe(a, (e) => e.state().id);
+        const t = Date.now();
+        await a.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+        if (a.touch) await until(`${a.name}'s probe`, 30000, () => probe(a, (e) => { e.draw(false); return true; }));
+        await a.page.locator('.join button[type=submit]').click({ timeout: 60000 });
+        const after = await until('A to be back in the round at the tee', 90000, async () => {
+            const r = await probe(a, (e) => ({ s: e.state(), g: e.games(), c: e.golf().card, me: e.player() }));
+            const mine = r.g.games.find((q) => q.id === r.g.mine);
+            const lie = r.c?.players.find((p) => p.id === r.s.id);
+            const there = !!r.me && !!lie && !r.s.travelling && Math.hypot(r.me.x - lie.x, r.me.z - lie.z) < 4;
+            return r.s.connected && r.s.id >= 0 && mine && r.c?.game === mine.id && there ? { ...r, mine } : null;
+        }, 500);
+        const ok = after.s.id !== id0 && after.mine.id === before.mine.id && after.mine.players.includes(after.s.id) && !after.mine.players.includes(id0)
+            && after.mine.away.length === 0 && after.c!.hole === before.c.hole && after.g.back.startsWith('Du är tillbaka i rundan');
+        report('resume', ok, `reloaded mid-round: game ${after.mine.id} (before ${before.mine.id}) on connection #${after.s.id} (before #${id0}), hole ${after.c!.hole + 1}, players [${after.mine.players}], away [${after.mine.away}], at the tee ${after.me!.x.toFixed(1)}, ${after.me!.z.toFixed(1)}, saying "${after.g.back}" after ${((Date.now() - t) / 1000).toFixed(0)} s`);
+        await probe(a, (e) => e.play('leave'));
+    } catch (e) {
+        report('resume', false, (e as Error).message);
+    } finally {
+        await close(a);
+    }
+}
+
 /** A and B stand together and chat: A starts it, B joins, they write to each other, and B jumps away. */
 async function checkChat(a: P, b: P) {
     const was = [a, b].map((p) => p.page.viewportSize());
@@ -1292,6 +1388,9 @@ try {
     }
     if (want('places')) await checkPlaces(a);
     if (want('events')) await checkEvents(a);
+    if (want('lobby')) await checkLobby(a);
+    // last: it reloads the page, which the steps before expect to have loaded once
+    if (want('resume')) await checkResume(a);
     await finish(0);
 } catch (e) {
     report('run', false, e instanceof Abort ? e.message : (e as Error).stack ?? String(e));

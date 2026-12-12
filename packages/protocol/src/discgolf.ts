@@ -126,7 +126,8 @@ export const TRAY_Y = 0.6;
 export type GolfThrow = { id: number; disc: DiscKind; style: ThrowStyle; x: number; y: number; z: number; vx: number; vy: number; vz: number; tilt: number; at: number };
 
 /** One player on the card: strokes per hole so far, where their disc lies, whether it is in this hole's basket. */
-export type GolfPlayer = { id: number; name: string; strokes: number[]; x: number; y: number; z: number; done: boolean };
+/** `away`: dropped out (a reload, a lost connection): their seat is held for SEAT_HOLD_MS (games.ts) and their turn skipped. */
+export type GolfPlayer = { id: number; name: string; strokes: number[]; x: number; y: number; z: number; done: boolean; away?: boolean };
 
 /**
  * A round of disc golf as the server keeps it, sent to its players whenever it changes. `hole`

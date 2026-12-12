@@ -52,6 +52,8 @@
 //                            its lines [from, text], and what hangs over player `id`'s head: said(id)
 //   __elmhood.golf()         disc golf (discgolf/): the round's card, the disc in hand, ready to throw, the meter,
 //                            and my disc in the air ({ x, y, z, phase } or null)
+//   __elmhood.games()        the games the server lists, mine (-1: none), and the "back in the game" line after a reload
+//   __elmhood.play(a, board) a game action (play, open, host, join, leave ...), as the games' buttons send it
 //   __elmhood.lifts()        the lifts found (lift/): id, the car's floor y, what it does (idle, opening, open,
 //                            closing, moving, remote), how open its doors are, the stop, solid near us
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
@@ -61,7 +63,9 @@
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { hud, me, travel, teleport } from './state.ts';
-import { clientId, remotes, myLookCode } from './net/net.ts';
+import { clientId, remotes, myLookCode, sendGame } from './net/net.ts';
+import { backText, myGame, play } from './games/state.ts';
+import type { GameAction } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
 import { traffic } from './traffic/store.ts';
 import { debug, stats } from './physics/loop.ts';
@@ -175,6 +179,8 @@ export function installProbe() {
             const d = golfLocal.disc;
             return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };
         },
+        games: () => ({ games: play.games, mine: myGame()?.id ?? -1, back: backText() }),
+        play: (action: GameAction, board?: string, game?: number) => { play.note = ''; sendGame(action, game, undefined, board); },
         said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
         redrawn: () => ({ ...redrawn }),

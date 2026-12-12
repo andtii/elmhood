@@ -1,0 +1,82 @@
+/* A game's own lobby (GameLobby.tsx): full screen, in the game's colours (set on .gl by its def). */
+.gl { position: absolute; inset: 0; z-index: 21; pointer-events: auto; background: var(--gl-bg); color: var(--gl-ink); text-shadow: none; font: 15px Nunito, system-ui, sans-serif; animation: gl-in 0.25s ease-out; }
+@keyframes gl-in { from { opacity: 0; transform: translateY(12px); } }
+.gl-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.gl-x { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 44px; height: 44px; border: 0; border-radius: 50%; background: #0007; color: #fff; font: 600 20px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
+
+.gl-head { position: relative; height: clamp(150px, 34vh, 330px); overflow: hidden; }
+.gl-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.gl-folk { position: absolute; display: flex; gap: 2px; align-items: flex-end; }
+.gl-fig { display: block; animation: gl-bob 2.4s ease-in-out infinite; }
+.gl-fig:nth-child(2n) { animation-delay: -0.8s; }
+.gl-fig:nth-child(3n) { animation-delay: -1.6s; }
+@keyframes gl-bob { 50% { transform: translateY(-5px); } }
+.gl-title { position: absolute; left: calc(18px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
+.gl-title h1 { margin: 0; font: 600 clamp(34px, 7vw, 56px)/1 Fredoka, Nunito, system-ui, sans-serif; color: #fff; text-shadow: 0 3px 0 #0005, 0 0 18px #0004; letter-spacing: 0.5px; }
+.gl-title span { display: inline-block; margin-top: 6px; padding: 3px 12px; border-radius: 999px; background: #000a; color: #fff; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; }
+
+.gl-body { max-width: 1120px; margin: 0 auto; padding: 16px calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .gl-body { grid-template-columns: 1fr; } .gl-side { order: -1; } }
+.gl-info, .gl-side { background: var(--gl-panel); border-radius: 18px; padding: 14px; box-shadow: 0 6px 18px #0003; }
+.gl-h { margin: 14px 0 8px; font: 600 17px Fredoka, Nunito, system-ui, sans-serif; }
+.gl-muted { opacity: 0.75; font-size: 13px; margin: 6px 0; }
+
+.gl-actions { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+@media (max-width: 420px) { .gl-actions { grid-template-columns: 1fr 1fr; } .gl-actions .gl-main { grid-column: 1 / -1; } }
+.gl-btn { min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background: #fffaf0; color: #23304d; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
+.gl-btn:disabled { opacity: 0.45; cursor: default; }
+.gl-btn.gl-main { background: var(--gl-accent); color: var(--gl-accent-ink); font-size: 18px; box-shadow: 0 4px 0 var(--gl-accent-edge); }
+.gl-btn.gl-main:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--gl-accent-edge); }
+.gl-btn.gl-ghost { background: #ffffff1c; color: var(--gl-ink); border: 2px solid #ffffff44; }
+.gl-btn.gl-small { min-height: 38px; font-size: 14px; border-radius: 999px; padding: 0 14px; white-space: nowrap; }
+.gl-btn.gl-wide { width: 100%; margin-top: 10px; }
+.gl-btn:focus-visible, .gl-btn.pad-focus, .gl-x.pad-focus, .gl-link.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
+.gl-link { border: 0; background: none; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; padding: 4px; }
+
+.gl-sessions, .gl-invite ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gl-session, .gl-invite li { display: flex; align-items: center; gap: 10px; background: #0000002a; border-radius: 14px; padding: 8px 10px; }
+.gl-session.gl-mine { outline: 2px solid var(--gl-accent); }
+.gl-figs { display: flex; flex: none; min-width: 64px; }
+.gl-mini { display: inline-block; margin-right: -8px; }
+.gl-mini.gl-away { opacity: 0.4; }
+.gl-session-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gl-session-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-session-text small { opacity: 0.8; }
+
+.gl-bar, .gl-pending, .gl-note { display: flex; gap: 10px; align-items: center; justify-content: space-between; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; background: #0000002a; }
+.gl-note { background: #f2c14e33; }
+.gl-spin { width: 16px; height: 16px; border: 3px solid #ffffff55; border-top-color: #fff; border-radius: 50%; animation: gl-spin 0.8s linear infinite; flex: none; }
+@keyframes gl-spin { to { transform: rotate(360deg); } }
+
+.gl-room .lk-card { background: #0000001f; box-shadow: none; }
+.gl-room .lb-seats { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); }
+.gl-invite { margin-top: 12px; }
+.gl-invite-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.gl-foot { text-align: center; opacity: 0.8; font-size: 13px; padding: 4px 0 calc(18px + env(safe-area-inset-bottom)); }
+
+/* disc golf's info: the course map, the wind, the holes */
+.dgl-map { width: 100%; height: auto; display: block; border-radius: 14px; background: #2f6b3f; }
+.dgl-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.dgl-fact { background: #0000002a; border-radius: 12px; padding: 6px 10px; display: flex; flex-direction: column; min-width: 72px; }
+.dgl-fact b { font: 600 18px Fredoka, Nunito, system-ui, sans-serif; }
+.dgl-fact small { opacity: 0.8; font-size: 12px; }
+.dgl-wind-arrow { display: inline-block; transition: transform 0.6s; }
+.dgl-holes { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; margin-top: 10px; font-size: 12px; text-align: center; }
+.dgl-holes span { background: #0000002a; border-radius: 6px; padding: 3px 0; }
+.dgl-holes span b { display: block; font: 600 13px Fredoka, Nunito, system-ui, sans-serif; }
+
+/* kurragömma's info: the rules as three steps */
+.khl-steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.khl-steps li { display: flex; gap: 10px; align-items: flex-start; background: #0000002a; border-radius: 14px; padding: 10px; }
+.khl-steps i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--gl-accent); color: var(--gl-accent-ink); display: grid; place-items: center; font: 600 18px Fredoka, Nunito, system-ui, sans-serif; font-style: normal; }
+
+.dgl-disc { offset-path: path('M300 290 Q560 60 968 182'); offset-rotate: auto; animation: dgl-fly 3s cubic-bezier(0.3, 0, 0.6, 1) infinite; }
+@keyframes dgl-fly { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.khl-peek { animation: khl-peek 3.6s ease-in-out infinite; }
+.khl-peek2 { animation-delay: -1.8s; }
+@keyframes khl-peek { 0%, 60%, 100% { transform: translateX(0); } 70%, 90% { transform: translateX(-14px); } }
+.khl-star { animation: khl-twinkle 2.6s ease-in-out infinite alternate; }
+@keyframes khl-twinkle { to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) {
+    .gl, .gl-fig, .gl-spin, .dgl-disc, .khl-peek, .khl-star { animation: none; }
+}

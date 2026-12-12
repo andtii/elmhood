@@ -1,27 +1,10 @@
-// The games hub, "Spel" (docs/design/games.md, "The games hub"): every game as a card, its open
-// groups, and three ways in that never wait at a board: "Spela nu" (a game of your own at once, at
-// the game's place), "Hitta en grupp" (quick match: bestGroup) and "Ny grupp" (a lobby to fill with
-// friends). An action that needs you somewhere first jumps you there (the map's jump), then asks the
-// server. The rules here are pure and tested (hub.test.ts); Hub.tsx draws them.
+// Getting into a game from a full-screen games view (each game's own lobby, GameLobby.tsx; Alla spel,
+// Hub.tsx): where a press must happen (a game of your own at once at the game's place, a lobby of your
+// own at its board, quick match: bestGroup, joining a group where it is), and the steps of carrying it
+// out (the jump, a moment standing, the message). Pure and tested (hub.test.ts); flow.ts carries it out.
 import { signal } from 'sigx';
-import { boardMax, bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, HIDE_MAX, JOIN_NEAR, type Board, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
+import { bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, JOIN_NEAR, type Board, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
 import { load, save } from '../storage.ts';
-
-/** A game on the hub: what its card says. */
-export type HubGame = { kind: GameKind; title: string; blurb: string; how: string; most: number };
-
-export const HUB_GAMES: HubGame[] = [
-    {
-        kind: 'discgolf', title: 'Discgolf', most: boardMax('discgolf'),
-        blurb: 'Nio hål genom skogen vid Haganäs. Kasta från utkastet, minst antal kast vinner.',
-        how: 'Ensam eller upp till fyra. Andra kan hoppa in från nästa hål.',
-    },
-    {
-        kind: 'kurragomma', title: 'Kurragömma', most: HIDE_MAX,
-        blurb: 'En räknar, de andra gömmer sig i stan. Hittar hen alla innan tiden är ute?',
-        how: `Minst två, högst ${HIDE_MAX}. Startar där värden står.`,
-    },
-];
 
 /** What a press on the hub asks the server for, and where it must happen. */
 export type Goal = { x: number; z: number; yaw: number; near: number };
@@ -64,24 +47,9 @@ export function nearestBoard(kind: GameKind, x: number, z: number, boards: Board
     return best;
 }
 
-/** The groups of `kind` to show: not over, those you can join first, then the fuller ones. */
-export function groupsOf(games: GameInfo[], kind: GameKind): GameInfo[] {
-    return games.filter((g) => g.kind === kind && g.phase !== 'over')
-        .sort((a, b) => (b.seats > 0 ? 1 : 0) - (a.seats > 0 ? 1 : 0) || (a.phase === 'lobby' ? 0 : 1) - (b.phase === 'lobby' ? 0 : 1) || b.players.length - a.players.length || a.id - b.id);
-}
-
 /** How many play `kind` now (in a game that isn't over). */
 export const playersIn = (games: GameInfo[], kind: GameKind) =>
     games.reduce((n, g) => n + (g.kind === kind && g.phase !== 'over' ? g.players.length : 0), 0);
-
-/** A group's line: "Väntar · 2 av 4", "Hål 3 · 3 av 4", "Räknar", "Letar". */
-export function groupLine(g: GameInfo, most: number): string {
-    const count = `${g.players.length} av ${most}`;
-    if (g.phase === 'lobby') return `Väntar · ${count}`;
-    if (g.phase === 'counting') return `Börjar · ${count}`;
-    if (g.kind === 'discgolf') return `Hål ${g.hole + 1} · ${count}`;
-    return g.phase === 'seeking' ? `Letar · ${count}` : count;
-}
 
 /** What "Gå med" says on a group: with a seat, the way in; without, why not. */
 export function joinWord(g: GameInfo): string {

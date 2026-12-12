@@ -332,7 +332,7 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, keys
     }
     m = await receive(ws);
   }
-  const name = world.with((w) => w.leave(id));
+  const name = world.with((w) => w.leave(id, true));
   if (name != null) {
     console.log(`- ${name} (#${id})`);
   }

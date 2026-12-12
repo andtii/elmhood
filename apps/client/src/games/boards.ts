@@ -22,5 +22,8 @@ export function waitingAt(board: Board, games: GameInfo[]): GameInfo | null {
     return games.find((g) => g.board === board.id && g.phase === 'lobby' && g.players.length < boardMax(board.kind)) ?? null;
 }
 
+/** A game's sign on its prompt and marker. */
+export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : '🥏');
+
 /** What the game is called on a prompt or a marker. */
 export const gameName = (b: Board) => b.name;

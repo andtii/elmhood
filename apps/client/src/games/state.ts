@@ -12,6 +12,16 @@ export const play = signal({
     note: '',
 });
 
+/** Coming back to a game after a reload or a lost connection (the server held the seat:
+ *  SEAT_HOLD_MS): `onWelcome` arms it, and the first snapshot after says whether we were put back
+ *  in a game; `backUntil` (performance.now) shows "Tillbaka i …" until then. */
+export const back = signal({ until: 0, game: -1, jumped: false });
+let welcomed = false;
+export function onWelcome() { welcomed = true; }
+
+/** Whether `id` dropped out of `g` and has their seat held. */
+export const isAway = (g: GameInfo, id: number) => (g.away ?? []).includes(id);
+
 /** performance.now() when each game's current phase ends (updated with every snapshot). */
 export const endsAt = new Map<number, number>();
 
@@ -21,9 +31,24 @@ export function setGames(games: GameInfo[]) {
     for (const g of games) {
         endsAt.set(g.id, now + g.left);
         g.ready ??= [];             // a server from before ready marks
+        g.away ??= [];              // a server from before held seats
     }
     const k = JSON.stringify(games.map((g) => ({ ...g, left: 0 })));
     if (k !== key) { key = k; play.games = games; }
+    if (welcomed && play.myId >= 0) {
+        welcomed = false;
+        const g = games.find((q) => q.players.includes(play.myId) && q.phase !== 'over');
+        if (g) { back.game = g.id; back.until = now + 5000; back.jumped = false; }
+    }
+}
+
+/** "Tillbaka i rundan · hål 3": shown a few seconds after a resume, else ''. */
+export function backText(): string {
+    const g = myGame();
+    if (!g || g.id !== back.game || performance.now() > back.until) return '';
+    if (isHide(g)) return 'Du är tillbaka i kurragömman';
+    if (g.phase === 'lobby') return 'Du är tillbaka i lobbyn';
+    return g.hole >= 0 ? `Du är tillbaka i rundan · hål ${g.hole + 1}` : 'Du är tillbaka i rundan';
 }
 
 export const myGame = (): GameInfo | null => play.games.find((g) => g.players.includes(play.myId) && g.phase !== 'over')
