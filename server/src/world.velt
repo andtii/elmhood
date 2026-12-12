@@ -123,7 +123,9 @@ const HELD_IDS: i64 = 1099511627776;
 /** Every snapshot of one tick, and the games (the same for everyone). */
 export type Tick = { out: Outgoing[]; games: GameInfo[] };
 
-/** Whose seat a held game place is: the pid, or in dev mode (no pid) the name asked for. */
+/** Whose seat a held game place is: the pid, or in dev mode (no pid) the name asked for. Dev mode
+ *  knows a player by nothing else, so there a player who comes back under another name is somebody
+ *  else, and the seat is not theirs. */
 export function seatKey(pid: string, name: string): string {
   return pid != "" ? pid.clone() : `~${name.trim().toLowerCase()}`;
 }
@@ -208,6 +210,14 @@ export class World {
     }
     if (gone >= 0) {
       this.leave(gone);
+    }
+    // put out while away from a game: the seat held for them is given up too
+    const a = pid == "" ? null : this.away.get(pid);
+    if (a != null) {
+      this.away.delete(pid);
+      const ms = Date.now();
+      this.hideseek.leave(a.id, ms);
+      this.boardGames.leave(a.id, ms, this.names());
     }
     return socket;
   }
@@ -405,7 +415,8 @@ export class World {
     }
     this.hideseek.rekey(a.id, id);
     this.boardGames.rekey(a.id, id);
-    this.boardGames.setAway(id, false);
+    this.boardGames.setAway(id, false, this.names());
+    this.hideseek.setAway(id, false, now, this.names());
   }
 
   /** The disc golf rounds being played, every player by seat, for the Worker to keep while this
@@ -457,11 +468,12 @@ export class World {
         const id = ids.get(seat);
         if (id != null && this.boardGames.gameOf(id) >= 0) {
           this.away.set(seat, { id, until: now + SEAT_HOLD_MS });
+          this.boardGames.setAway(id, true, this.names());
         }
       }
       for (const [seat, id] of ids) {
         if (online.has(seat)) {
-          this.boardGames.setAway(id, false);
+          this.boardGames.setAway(id, false, this.names());
         }
       }
     }
@@ -508,7 +520,8 @@ export class World {
     }
     const name = m.name.clone();
     const now = Date.now();
-    const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
+    // the seeker of a running round is never held: their round ends at once (the hiders win)
+    const inGame = (this.hideseek.gameOf(id) >= 0 && !this.hideseek.seeks(id)) || this.boardGames.gameOf(id) >= 0;
     if (hold && inGame) {
       const key = seatKey(m.pid, m.asked);
       const before = this.away.get(key);
@@ -517,8 +530,12 @@ export class World {
         this.hideseek.leave(before.id, now);
         this.boardGames.leave(before.id, now, this.names());
       }
+      if (this.hideseek.seeks(id)) {
+        this.hideseek.leave(id, now);
+      }
       this.away.set(key, { id, until: now + SEAT_HOLD_MS });
-      this.boardGames.setAway(id, true);
+      this.boardGames.setAway(id, true, this.names());
+      this.hideseek.setAway(id, true, now, this.names());
     } else {
       this.hideseek.leave(id, now);
       this.boardGames.leave(id, now, this.names());
