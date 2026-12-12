@@ -5,7 +5,7 @@
 // other kind (server/src/hideseek.velt).
 //
 // Written as plain TypeScript that the Velt server compiles too (like chat.ts).
-import { holesProblem, type CourseHole } from './discgolf.ts';
+import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
 
 /** Which game. */
 export type GameKind = 'kurragomma' | 'discgolf';
@@ -45,6 +45,23 @@ export const JOIN_NEAR = 40;
  *  coming back as the same player (the same pid; in dev mode the same name) puts them back in it,
  *  the same hole, strokes and lie. Meanwhile a round goes on without them (their turn is skipped). */
 export const SEAT_HOLD_MS = 120000;
+
+/** A player of a saved round (`GamesSave`): who by their seat (the pid; in dev mode `~` and the
+ *  name), never a connection id, which a restarted server hands out anew. `late`: joined while the
+ *  round was played, on the card from the next hole. */
+export type SavedGolfer = { seat: string; name: string; strokes: number[]; x: number; y: number; z: number; done: boolean; late: boolean };
+
+/** A disc golf round being played, as the game server saves it: the hole, whose turn (a seat),
+ *  the hole's wind if known, the course's shelter and every player. A disc in the air when it was
+ *  saved is not: its stroke isn't counted and its thrower throws again from the lie. */
+export type SavedRound = { board: string; host: string; hostName: string; hole: number; turn: string; wind: GolfWind | null; shelter: number; players: SavedGolfer[] };
+
+/** The rounds the game server hands the Worker (the `games` order) to keep while it restarts (a
+ *  deploy, a new key) and to hand back to the new server (the `restore` order). `at`: when (ms). */
+export type GamesSave = { v: number; at: number; rounds: SavedRound[] };
+
+/** A save older than this (ms) is not handed back: its seats would have run out anyway. */
+export const SAVE_FRESH_MS = 600000;
 
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {

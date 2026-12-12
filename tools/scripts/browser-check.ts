@@ -49,13 +49,17 @@
 //      resume    (last) A starts a round of disc golf at the course and reloads the page (its saved place
 //                gone): the server held the seat, so A is back in the same round on a new
 //                connection, at the tee again, told so ("Du är tillbaka i rundan")
+//      restart   (after resume) A plays a round again and the game server restarts under it, as on
+//                a deploy: the round is asked for (the `games` order), the server is stopped and a
+//                new one started and given the round back (`restore`), and A's page, reconnecting
+//                by itself, is back in it on the same hole (gameSave.ts)
 //      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
 //                noon, closed that night and on Sunday
 //
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,folk] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,folk,lobby,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -69,6 +73,8 @@ import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
+import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
+import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
 import { inRing } from './walknet.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
@@ -156,6 +162,33 @@ const JOIN_KEY = randomBytes(24).toString('base64url');
 /** What the chat's word filter stops here (the real list is never in the repo). */
 const BAD_WORD = 'blorf';
 
+/** The game server's binary, and the one running now (the restart step replaces it). */
+const SERVER_BIN = join(ROOT, 'server', 'target', 'velt', process.platform === 'win32' ? 'elmhood-server.exe' : 'elmhood-server');
+let gameServer: ChildProcess | null = null;
+
+function startGameServer(name: string): ChildProcess {
+    return start(name, SERVER_BIN, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY, NAME_BLOCKLIST: BAD_WORD });
+}
+
+/** Stops the game server and starts a new one in its place, as a deploy does; once it answers. */
+async function restartGameServer() {
+    const old = gameServer!;
+    const gone = new Promise<void>((ok) => { if (old.exitCode != null) ok(); else old.once('exit', () => ok()); });
+    if (old.pid != null) {
+        if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(old.pid), '/T', '/F'], { stdio: 'ignore' });
+        else process.kill(-old.pid, 'SIGTERM');
+    }
+    await Promise.race([gone, sleep(10000)]);
+    gameServer = startGameServer('server-after-restart');
+    await until(`the new server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 200);
+}
+
+/** An order to the game server, signed as the Worker signs it; its status and text. */
+async function gameOrder(o: Order, body?: string): Promise<{ status: number; text: string }> {
+    const r = await fetch(`http://127.0.0.1:${SERVER_PORT}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder(o, JOIN_KEY, Math.floor(Date.now() / 1000)) }, body });
+    return { status: r.status, text: await r.text() };
+}
+
 async function serve() {
     if (!argv.includes('--no-build')) {
         log('building the client (pnpm build) and the server (velt build)');
@@ -168,7 +201,7 @@ async function serve() {
     // the rush hour all day, so there are cars whatever the time
     // accounts on, as on elmhood.com: the preview's /api/join signs join tokens with this key
     // (apps/client/vite.config.ts, devAccounts) and the server checks them with it
-    start('server', bin, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY, NAME_BLOCKLIST: BAD_WORD });
+    gameServer = startGameServer('server');
     start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT,
         // songs as silent stand-ins of their length: the real ones live in R2, not on the runner
         { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1', ELMHOOD_FOLK_STANDIN: '1' });
@@ -1221,6 +1254,47 @@ async function checkResume(a: P) {
     }
 }
 
+/** A plays a round and the game server restarts under it, as on a deploy: the Worker's part
+ *  (gameSave.ts) done here by hand. A's page reconnects by itself and is back in the round. */
+async function checkRestart(a: P) {
+    try {
+        const tee = COURSE.holes[0]!.tee, basket = COURSE.holes[0]!.basket;
+        const yaw = Math.atan2(-(basket.x - tee.x), -(basket.z - tee.z));
+        await enter(a, [tee.x, tee.z], yaw);
+        await probe(a, (e, b) => e.play('play', b as string), COURSE.id);
+        const before = await until('A to be in a round', 30000, async () => {
+            const [g, c] = await Promise.all([probe(a, (e) => e.games()), probe(a, (e) => e.golf().card)]);
+            const mine = g.games.find((q) => q.id === g.mine);
+            return mine && mine.phase === 'playing' && c && c.game === mine.id ? { mine, c } : null;
+        });
+        const saved = await gameOrder({ act: 'games' });
+        const rounds = saved.status === 200 ? (JSON.parse(saved.text) as GamesSave).rounds.length : -1;
+        if (rounds !== 1) throw new Error(`the server's rounds: ${saved.status} ${saved.text.slice(0, 200)}`);
+        // the page notes when it loses the server, so what follows is the new server's answer
+        await a.page.evaluate(() => {
+            const w = window as unknown as { __dropped: boolean; __elmhood: { state(): { connected: boolean } } };
+            w.__dropped = false;
+            const t = setInterval(() => { if (!w.__elmhood.state().connected) { w.__dropped = true; clearInterval(t); } }, 20);
+        });
+        const t = Date.now();
+        await restartGameServer();
+        const back = await gameOrder({ act: 'restore', sum: await signSave(saved.text, JOIN_KEY) }, saved.text);
+        const after = await until('A to be back in the round after the restart', 90000, async () => {
+            const r = await probe(a, (e) => ({ s: e.state(), g: e.games(), c: e.golf().card }));
+            const dropped = await a.page.evaluate(() => (window as unknown as { __dropped: boolean }).__dropped);
+            const mine = r.g.games.find((q) => q.id === r.g.mine);
+            return dropped && r.s.connected && r.s.id >= 0 && mine && mine.phase === 'playing' && mine.players.includes(r.s.id) && mine.away.length === 0 && r.c?.game === mine.id ? { ...r, mine } : null;
+        }, 500);
+        const ok = back.status === 200 && after.mine.board === before.mine.board && after.c!.hole === before.c.hole && after.c!.players.length === before.c.players.length;
+        report('restart', ok, `the server restarted mid-round: restore answered ${back.status} ${back.text.trim()}; A on connection #${after.s.id} is in game ${after.mine.id} at ${after.mine.board}, hole ${after.c!.hole + 1} (before: game ${before.mine.id}, hole ${before.c.hole + 1}), players [${after.mine.players}], after ${((Date.now() - t) / 1000).toFixed(0)} s`);
+        await probe(a, (e) => e.play('leave'));
+    } catch (e) {
+        report('restart', false, (e as Error).message);
+    } finally {
+        await close(a);
+    }
+}
+
 /** A and B stand together and chat: A starts it, B joins, they write to each other, and B jumps away. */
 async function checkChat(a: P, b: P) {
     const was = [a, b].map((p) => p.page.viewportSize());
@@ -1391,6 +1465,8 @@ try {
     if (want('lobby')) await checkLobby(a);
     // last: it reloads the page, which the steps before expect to have loaded once
     if (want('resume')) await checkResume(a);
+    // after it: it stops the game server and starts another
+    if (want('restart')) await checkRestart(a);
     await finish(0);
 } catch (e) {
     report('run', false, e instanceof Abort ? e.message : (e as Error).stack ?? String(e));
