@@ -1,13 +1,12 @@
 // The things on the ground of the 9-hole Älmhult Discgolfpark (holes in discgolf9.ts): for each
 // hole a tee pad (artificial turf in a white board frame, on a gravel bed) with its hole sign on a
-// post beside it, and a DiscGolfPark basket (galvanised pole, tray, two rings of chains under a
-// yellow band). See refs.md.
+// post beside it, and where its DiscGolfPark basket stands (the client draws it). See refs.md.
 //
 // The course crosses three tiles, and a tile's heightAt only knows its own ground, so each tile
 // builds the parts that stand in it: this tile from park.ts, tiles +2_-4 and +1_-4 through
 // courseTile.tsx. Plain geometry, so it can be built without a scene.
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, frameBox } from '@elmhood/town-kit';
+import { BASKET, LocalFrame, MeshBuilder, frameBox, type DiscBasket } from '@elmhood/town-kit';
 import { NINE_HOLES, type XZ } from './discgolf9.ts';
 import type { Board } from './park.ts';
 import { NEON, type Night } from './night.ts';
@@ -15,8 +14,7 @@ import { NEON, type Night } from './night.ts';
 type H = (x: number, z: number) => number;
 
 const TURF = new Color('#3f8f45'), EDGE = new Color('#e9ebe6'), GRAVEL = new Color('#6f675b');
-const STEEL = new Color('#a9aeb1'), STEEL_DARK = new Color('#7d8285'), CHAIN = new Color('#c4c8ca');
-const BAND = new Color('#e3b22b'), WEAR = new Color('#6f5a43'), SIGN_BACK = new Color('#55595b');
+const STEEL = new Color('#a9aeb1'), WEAR = new Color('#6f5a43'), SIGN_BACK = new Color('#55595b');
 
 /** World bounds of a tile from its id (AGENTS.md section 3): x in [x0, x1), z in (z0, z1]. */
 export function tileBounds(id: string) {
@@ -79,8 +77,9 @@ export function padCollider(walk: MeshBuilder, f: LocalFrame, h: H) {
 }
 
 /** The parts of the course that stand in tile `id`: the drawn ones into `solid`, the ones you bump
- *  into into `walk` too, and the hole signs' faces into `boards`; what glows at night into `lit`. */
-export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilder, boards: Board[], lit: Night) {
+ *  into into `walk` too, and the hole signs' faces into `boards`; what glows at night into `lit`;
+ *  where its baskets stand into `baskets` (for `discBaskets.add`, while the tile is there). */
+export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilder, boards: Board[], lit: Night, baskets: DiscBasket[]) {
     const box = (f: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, col: Color, collide = true) => {
         frameBox(solid, f, u0, u1, v0, v1, y0, y1, col);
         if (collide) frameBox(walk, f, u0, u1, v0, v1, y0, y1, col);
@@ -127,44 +126,24 @@ export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilde
             const ring: [number, number][] = [];
             for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ring.push([Math.cos(a) * 1.3, Math.sin(a) * 1.3]); }
             patch(f, ring, 0.015, WEAR);                                           // worn ground round it
-            frameBox(walk, f, -0.32, 0.32, -0.32, 0.32, 0, 1.45, STEEL);           // bump into it as a box
-            box(f, -0.025, 0.025, -0.025, 0.025, -0.3, 1.8, STEEL, false);         // the pole
-            const n = 14;
-            const cyl = (r0: number, r1: number, y0: number, y1: number, col: Color) => {   // drawn double-sided
-                for (let i = 0; i < n; i++) {
-                    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-                    const p = (r: number, a: number, y: number) => f.P(Math.cos(a) * r, Math.sin(a) * r, y);
-                    const out: [number, number, number] = [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)];
-                    solid.quad(p(r0, a0, y0), p(r0, a1, y0), p(r1, a1, y1), p(r1, a0, y1), col, out);
+            // the basket itself, its chains and the text on its band are the client's
+            // (discgolf/Baskets.tsx): here where it stands, its text towards who comes down the fairway
+            const back = hole.fairway[hole.fairway.length - 2]!;
+            baskets.push({ x: b[0], y: f.base, z: b[1], yaw: Math.atan2(b[0] - back[0], b[1] - back[1]) });
+            // bump into the pole, and into the tray and the band as eight-sided drums
+            const drum = (r: number, y0: number, y1: number) => {
+                for (let i = 0; i < 8; i++) {
+                    const a0 = ((i - 0.5) / 8) * Math.PI * 2, a1 = ((i + 0.5) / 8) * Math.PI * 2, p = (a: number, y: number) => f.P(Math.cos(a) * r, Math.sin(a) * r, y);
+                    walk.quad(p(a0, y0), p(a1, y0), p(a1, y1), p(a0, y1), STEEL, [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)]);
+                    walk.tri(f.P(0, 0, y1), p(a0, y1), p(a1, y1), STEEL, [0, 1, 0]);
+                    walk.tri(f.P(0, 0, y0), p(a0, y0), p(a1, y0), STEEL, [0, -1, 0]);
                 }
             };
-            const disc = (r: number, y: number, col: Color) => {
-                for (let i = 0; i < n; i++) {
-                    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-                    solid.tri(f.P(0, 0, y), f.P(Math.cos(a0) * r, Math.sin(a0) * r, y), f.P(Math.cos(a1) * r, Math.sin(a1) * r, y), col, [0, 1, 0]);
-                }
-            };
-            disc(0.33, 0.56, STEEL_DARK);                                           // the tray: floor
-            cyl(0.33, 0.34, 0.56, 0.8, STEEL);                                     //   and its wall
-            cyl(0.28, 0.28, 1.32, 1.44, BAND);                                     // the yellow band
-            disc(0.06, 1.8, STEEL_DARK);                                           // the cap
-            // two rings of chains from the band in to the pole above the tray
-            for (const [r, y, k] of [[0.27, 1.32, 18], [0.17, 1.3, 12]] as const) {
-                for (let i = 0; i < k; i++) {
-                    const a = (i / k) * Math.PI * 2 + r, w = 0.012;
-                    const top = (d: number) => f.P(Math.cos(a) * r - Math.sin(a) * d, Math.sin(a) * r + Math.cos(a) * d, y);
-                    const bot = (d: number) => f.P(Math.cos(a) * 0.06 - Math.sin(a) * d, Math.sin(a) * 0.06 + Math.cos(a) * d, 0.86);
-                    solid.quad(top(-w), top(w), bot(w), bot(-w), CHAIN, [Math.cos(a), 0, Math.sin(a)]);
-                    // at night every other chain of the outer ring glows, a cage of light round the pole
-                    if (r > 0.2 && i % 2 === 0) {
-                        const tg = (d: number) => f.P(Math.cos(a) * (r + 0.006) - Math.sin(a) * d, Math.sin(a) * (r + 0.006) + Math.cos(a) * d, y);
-                        const bg = (d: number) => f.P(Math.cos(a) * 0.066 - Math.sin(a) * d, Math.sin(a) * 0.066 + Math.cos(a) * d, 0.86);
-                        lit.glow.quad(tg(-0.008), tg(0.008), bg(0.008), bg(-0.008), NEON.chains, [Math.cos(a), 0, Math.sin(a)]);
-                        lit.glow.quad(bg(-0.008), bg(0.008), tg(0.008), tg(-0.008), NEON.chains, [-Math.cos(a), 0, -Math.sin(a)]);
-                    }
-                }
-            }
-            // at night the band and the tray's rim glow, and a little light falls round the basket
+            drum(BASKET.poleR + 0.01, 0, BASKET.floor);
+            drum(BASKET.rimR, BASKET.floor, BASKET.rim);
+            drum(BASKET.bandR, BASKET.band0, BASKET.band1);
+            // at night the band's edges and the tray's rim glow, and a little light falls round the basket
+            const n = 20;
             const glowRing = (r: number, y0: number, y1: number) => {
                 for (let i = 0; i < n; i++) {
                     const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
@@ -174,8 +153,9 @@ export function addCourse(id: string, h: H, solid: MeshBuilder, walk: MeshBuilde
                     lit.glow.quad(p(a0, y1), p(a1, y1), p(a1, y0), p(a0, y0), NEON.band, [-out[0], 0, -out[2]]);
                 }
             };
-            glowRing(0.288, 1.33, 1.43);
-            glowRing(0.346, 0.775, 0.8);
+            glowRing(BASKET.bandR + 0.004, BASKET.band0, BASKET.band0 + 0.012);
+            glowRing(BASKET.bandR + 0.004, BASKET.band1 - 0.012, BASKET.band1);
+            glowRing(BASKET.rimR + 0.008, BASKET.rim - 0.008, BASKET.rim + 0.008);
             const top = f.P(0, 0, 1.4);
             lit.lamps.push({ x: top[0], y: top[1], z: top[2], r: 4, k: 0.35 });
         }
