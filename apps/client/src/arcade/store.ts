@@ -7,6 +7,9 @@ export const arcadeUi = signal({
     /** the machine X starts (its id) and its game, '' when none is in reach */
     near: '',
     game: '',
+    /** its game's name and tag, for the prompt */
+    title: '',
+    tag: '',
     /** the full-screen game is open: the player stands still, keys go to the game */
     open: false,
     /** inside an arcade (its `near` circle) */
