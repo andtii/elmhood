@@ -4,7 +4,7 @@
 // friends). An action that needs you somewhere first jumps you there (the map's jump), then asks the
 // server. The rules here are pure and tested (hub.test.ts); Hub.tsx draws them.
 import { signal } from 'sigx';
-import { boardMax, bestGroup, BOARD_RANGE, HIDE_JOIN_NEAR, HIDE_MAX, JOIN_NEAR, type Board, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
+import { boardMax, bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, HIDE_MAX, JOIN_NEAR, type Board, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
 import { load, save } from '../storage.ts';
 
 /** A game on the hub: what its card says. */
@@ -33,7 +33,8 @@ export const yawTo = (x: number, z: number, tx: number, tz: number) => Math.atan
 export function teeGoal(b: Board): Goal {
     const h = b.holes?.[0];
     if (!h) return boardGoal(b);
-    return { x: h.tee.x, z: h.tee.z, yaw: yawTo(h.tee.x, h.tee.z, h.basket.x, h.basket.z), near: BOARD_RANGE - 4 };
+    // on the tee itself: within throwing reach, or you'd be left to walk the last few metres
+    return { x: h.tee.x, z: h.tee.z, yaw: yawTo(h.tee.x, h.tee.z, h.basket.x, h.basket.z), near: GOLF_REACH - 1 };
 }
 
 /** The board itself (a lobby there). */

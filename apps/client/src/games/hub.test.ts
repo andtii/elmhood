@@ -15,7 +15,8 @@ describe('the games hub', () => {
         expect([g.x, g.z]).toEqual([0, 0]);
         expect(g.yaw).toBeCloseTo(0);                                     // north is −z: yaw 0
         expect(yawTo(0, -60, 40, -60)).toBeCloseTo(-Math.PI / 2);         // east
-        expect(within(g, 3, 4)).toBe(true);
+        expect(within(g, 1.5, 2)).toBe(true);
+        expect(within(g, 6, 8)).toBe(false);                              // 10 m off: jumped onto the tee
         expect(within(g, -30, 0)).toBe(false);                            // the board is 30 m off
     });
     it('joins a group where it is', () => {
