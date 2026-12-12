@@ -63,7 +63,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,folk,lobby,bus,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,openmic,folk,lobby,bus,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -218,6 +218,7 @@ async function serve() {
 
 type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
+    voice(): { openMic: boolean; muted: boolean; held: boolean; talking: boolean };
     busSound(): { cab: boolean; heard: string[]; running: boolean };
     bus(): { ride: { key: string; seat: number; asked: boolean }; ui: { main: string; more: string; riding: boolean; note: string }; solid: { key: string; x: number; y: number; z: number; yaw: number; v: number; standing: boolean; open: number; s: number; ahead: boolean; doors: [number, number][]; width: number }[] };
     redrawn(): { times: number; busy: number };
@@ -1089,6 +1090,41 @@ async function checkAmbience(a: P) {
     }
 }
 
+/** Open mic from the HUD: on a touch screen the small switch above Talk turns it on, the menu's
+ *  switch says so, a tap on Talk then mutes and another unmutes; the switch turns it off; U does the
+ *  same as the switch (a desktop's key). No microphone is needed: the switches are what is checked. */
+async function checkOpenMic(a: P) {
+    const voice = () => probe(a, (e) => e.voice());
+    const menuSays = async () => {
+        await a.page.locator('.dock-menu').dispatchEvent('click');
+        const on = await a.page.locator('.menu-row', { hasText: 'Öppen mikrofon' }).locator('input').isChecked({ timeout: 10000 * SLOW });
+        await a.page.locator('.dock-menu').dispatchEvent('click');
+        return on;
+    };
+    try {
+        const sw = a.page.locator('.tb-open');
+        if (await sw.count() !== 1) throw new Error('no open-mic switch (.tb-open) on the touch screen');
+        await sw.dispatchEvent('pointerdown');
+        await until('open mic on after a tap on its switch', 5000, async () => (await voice()).openMic);
+        if (!(await sw.getAttribute('class'))?.includes('on')) throw new Error('the switch does not show that open mic is on');
+        if (!await menuSays()) throw new Error('the menu\'s switch does not say open mic is on');
+        await a.page.locator('.tb-talk').dispatchEvent('pointerdown');
+        await until('a tap on Talk to mute the open mic', 5000, async () => (await voice()).muted);
+        await a.page.locator('.tb-talk').dispatchEvent('pointerdown');
+        await until('another tap to unmute it', 5000, async () => !(await voice()).muted);
+        await sw.dispatchEvent('pointerdown');
+        await until('open mic off after another tap', 5000, async () => !(await voice()).openMic);
+        if (await menuSays()) throw new Error('the menu\'s switch still says open mic is on');
+        await a.page.keyboard.press('KeyU');
+        await until('U to turn open mic on', 5000, async () => (await voice()).openMic);
+        await a.page.keyboard.press('KeyU');
+        await until('U again to turn it off', 5000, async () => !(await voice()).openMic);
+        report('openmic', true, 'the switch above Talk turned open mic on and off, the menu agreed both times, Talk muted and unmuted it, U did the same as the switch');
+    } catch (e) {
+        report('openmic', false, `${(e as Error).message}; ${JSON.stringify(await voice().catch(() => null))}`);
+    }
+}
+
 type Who = Awaited<ReturnType<Probe['who']>>;
 
 /** A third player joins with A's name, from Node (no page): POST /api/join through the preview,
@@ -1561,6 +1597,10 @@ try {
     if (want('ambience')) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkAmbience(a);
+    }
+    if (want('openmic')) {
+        if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+        await checkOpenMic(a);
     }
     if (want('places')) await checkPlaces(a);
     if (want('events')) await checkEvents(a);
