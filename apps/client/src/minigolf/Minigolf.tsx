@@ -11,7 +11,8 @@ import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
-import type { Course, CourseModule, Hole } from './course.ts';
+import type { Course, Hole } from './course.ts';
+import { coursesByTile } from './places.ts';
 import { HOLES } from './holes.ts';
 import { BALL_R, heightOf, pathAt, shoot, speedOf, type Shot } from './sim.ts';
 import { buildHole, HoleFrame, laneSolid } from './build.ts';
@@ -21,9 +22,7 @@ import { Labels } from './labels.ts';
 import { mini, miniHold, miniMove, miniPress, MOST, scoreWord } from './store.ts';
 import { sounds, themeSound } from './sound.ts';
 
-const modules = import.meta.glob<CourseModule['course']>('../../../../town/tiles/*/minigolf.ts', { import: 'course', eager: true });
-const byTile = new Map<string, CourseModule['course']>();
-for (const [p, f] of Object.entries(modules)) byTile.set(p.match(/tiles\/([^/]+)\/minigolf\.ts$/)?.[1] ?? '', f);
+const byTile = coursesByTile;
 
 /** How near the ball the player must stand to hit it, the passages' and the counter's reach. */
 const REACH = 2.2, DOOR_REACH = 1.6, COUNTER_REACH = 2.6;

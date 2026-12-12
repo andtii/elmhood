@@ -69,7 +69,7 @@ export function buildEntrance(m: MeshBuilder, _solid: MeshBuilder, course: Cours
     frameBox(m, f, -0.02, 0.12, -0.9, 0.9, -0.12, -0.04, CONCRETE);
     // the small sign over the door, and the course's board beside it
     labels.add(f.P(0.065, 0.45, 2.22), f.P(0.065, -0.45, 2.22), 0.3, board('#ffffff', '#2e3a5c', 'BANGOLF', ['18 hål · i källaren']));
-    labels.add(f.P(0.02, -0.75, 1.0), f.P(0.02, -1.45, 1.0), 0.95, board('#2e3a5c', '#f2c14e', '⛳', ['Bangolf', 'Öppet alla dagar']));
+    labels.add(f.P(0.02, -0.68, 0.12), f.P(0.02, -1.22, 0.12), 0.62, board('#2e3a5c', '#f2c14e', '⛳', ['Bangolf', 'Öppet alla dagar']));
     // a lamp over it
     frameBox(m, f, 0, 0.18, -0.1, 0.1, 2.45, 2.5, CABIN_TRIM);
     frameBox(m, f, 0.04, 0.16, -0.08, 0.08, 2.38, 2.45, c('#fff6d8'));
