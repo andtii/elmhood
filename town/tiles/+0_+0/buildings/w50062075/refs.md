@@ -27,7 +27,8 @@ everything visual is in `building.tsx`. The footbridge and stair are in `../../t
 - The south end, from the south cross gable to the end wall, is a room you can walk into
   (the client's hall layer, AGENTS.md section 18). The room's numbers are in `hall.ts`;
   `../../halls.ts` declares the hall and its door. The idea wall was here until December 2026: it
-  is in kommunhuset now (w70161560), and a sign on the north wall says so.
+  is in kommunhuset now (w70161560), and a strip on the north wall says so. Over the strip hang
+  three monitors (our own idea, not the real station's): trains, a live map, buses; the client draws them.
 - Its sliding glass door replaces the town-side window straight ahead from the square (u ≈ 19.3),
   with its own steps up the terrace and a break in the railing, a cream surround and a
   "VÄNTHALL" board over it. The glass leaves are drawn and slid by the client.
