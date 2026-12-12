@@ -10,6 +10,7 @@ import { World, Who } from "../src/world";
 import { Board, CourseHole, GolfMsg, decodeServer, ServerMessage, GameInfo, GolfCard, GamesSave } from "../src/protocol";
 import { BOARD_COUNT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { mint } from "./token.test";
+import { MAX_SAVE } from "../src/token";
 
 const KEY = "restore-test-key-0123456789";
 
@@ -254,6 +255,8 @@ export async function test_a_round_moves_to_a_new_server_through_the_orders() {
   const after = await startServer(0, "127.0.0.1", "../town", -1, [KEY]);
   assert((await give(after.port, order(`"act":"restore","sum":"${sum("another-key", text)}"`), text)).startsWith("403"), "a save signed with another key");
   assert((await give(after.port, order(`"act":"restore","sum":"${sum(KEY, text)}"`), `${text} `)).startsWith("403"), "a save changed on the way");
+  const huge = `${text}${" ".repeat(MAX_SAVE as i64)}`;
+  assertEq(await give(after.port, order(`"act":"restore","sum":"${sum(KEY, huge)}"`), huge), "413 too large\n");
   assertEq(await give(after.port, order(`"act":"restore","sum":"${sum(KEY, text)}"`), text), `200 {"ok":true,"rounds":1}`);
   // Ann's reloaded page reaches the new server: she is back in her round
   const b = await connectWebSocket(`ws://127.0.0.1:${after.port}/ws`);
