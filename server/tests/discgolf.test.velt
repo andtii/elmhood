@@ -55,6 +55,8 @@ export function test_turns_strokes_and_the_next_hole() {
   assertEq(r.throwDisc(1, shot(0, 0), 5), "gå till din disc först"); // from the lie, not the tee
   assertEq(r.throwDisc(1, shot(0, -29), 5), null);
   assertEq(r.landed(1, rest(0.2, -50.1, true), 6), null);             // in: 2 strokes
+  assertEq(r.card().players[0].x, 0.2);                               // lying where it came to rest in the tray
+  assertEq(r.card().players[0].z, -50.1);
   assertEq(r.card().turn, 2);
   assertEq(r.throwDisc(2, shot(2, -40), 7), null);
   assertEq(r.landed(2, rest(0, -42, false), 8), null);

@@ -115,13 +115,6 @@ export const GOLF_OUT = 60;
 export const GOLF_IN = 0.5;
 /** A hole ends for a player after this many strokes; the card says this many. */
 export const GOLF_MAX = 8;
-/** The basket's chains catch a disc between these heights over the basket's ground, within CHAINS_R. */
-export const CHAINS_LOW = 0.82;
-export const CHAINS_HIGH = 1.36;
-export const CHAINS_R = 0.32;
-/** The tray's floor over the basket's ground: where a caught disc comes to rest. */
-export const TRAY_Y = 0.6;
-
 /** A throw: from where (the hand), how fast, which disc, tilted how (radians, + hyzer: curves left), thrown how. */
 export type GolfThrow = { id: number; disc: DiscKind; style: ThrowStyle; x: number; y: number; z: number; vx: number; vy: number; vz: number; tilt: number; at: number };
 
