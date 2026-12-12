@@ -39,8 +39,8 @@ type Near = { links: InstancedMesh; frame: Group; basket: DiscBasket | null; dra
 export const Baskets = component((ctx) => {
     const three = useThree(), root = new Group();
     root.name = 'discgolf-baskets';
-    const steel = new MeshStandardMaterial({ color: '#b4babd', roughness: 0.42, metalness: 0.55 });
-    const chain = new MeshStandardMaterial({ color: '#c3c9cc', roughness: 0.34, metalness: 0.6, emissive: NIGHT, emissiveIntensity: 0 });
+    const steel = new MeshStandardMaterial({ color: '#bcc1c3', roughness: 0.42, metalness: 0.4 });
+    const chain = new MeshStandardMaterial({ color: '#cdd2d4', roughness: 0.34, metalness: 0.45, emissive: NIGHT, emissiveIntensity: 0 });
     const yellow = new MeshStandardMaterial({ color: BAND_YELLOW, roughness: 0.5 });
     const black = new MeshStandardMaterial({ color: '#17181a', roughness: 0.6 });
     const made: { dispose(): void }[] = [steel, chain, yellow, black];

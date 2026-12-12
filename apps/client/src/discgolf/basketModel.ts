@@ -1,7 +1,7 @@
 // The basket's shape (its measurements: BASKET in @elmhood/town-kit): the galvanised pole and wire
 // tray, the yellow rack and band with the text on it, and one link of chain. Near by every wire is
 // round; far off it has three sides. The band's text is drawn here from the owner's photo.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Float32BufferAttribute, RepeatWrapping, SRGBColorSpace } from 'three';
 import { BASKET as B } from '@elmhood/town-kit';
 
 type P = [number, number, number];
@@ -36,7 +36,7 @@ class Wires {
         }
         for (let i = 0; i < (closed ? n : n - 1); i++) for (let j = 0; j < s; j++) {
             const a = base + i * s + j, b = base + i * s + ((j + 1) % s), c = base + ((i + 1) % n) * s + j, d = base + ((i + 1) % n) * s + ((j + 1) % s);
-            this.idx.push(a, c, b, b, c, d);
+            this.idx.push(a, b, c, b, d, c);
         }
     }
     /** A level ring round the pole. */
@@ -123,7 +123,7 @@ export function bandShape(n: number): BufferGeometry {
                 pos.push(x * r, k ? B.band1 : B.band0, z * r);
                 nor.push(x * out, 0, z * out);
                 // seen from outside the text runs left to right against the angle's way round
-                uv.push(0.25 + i / n, out > 0 ? k : 0.985);
+                uv.push(1.25 - i / n, out > 0 ? k : 0.985);
             }
         }
         for (let i = 0; i < n; i++) {
@@ -195,6 +195,7 @@ export function bandTexture(wide: number): CanvasTexture {
         }
     }
     const t = new CanvasTexture(c);
+    t.wrapS = RepeatWrapping;
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 8;
     return t;

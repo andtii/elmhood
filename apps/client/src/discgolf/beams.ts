@@ -13,7 +13,7 @@ const BEAM_H = 70, CORE_R = 0.09, GLOW_R = 0.45;
 /** The name over a disc, this far up (m), and its size on screen (a fraction of the view's height). */
 const TAG_Y = 2.4, TAG_SIZE = 0.045;
 /** The trail: this many points, one a frame, and its width (m). */
-const TRAIL = 36, TRAIL_W = 0.07;
+const TRAIL = 36, TRAIL_W = 0.07, RUN_OUT = 3;
 
 /** A cylinder from the ground up, fading from `a0` at its foot to nothing at its top. */
 function beamGeometry(r: number, a0: number) {
@@ -129,15 +129,17 @@ export class Beams {
         for (let i = list.length; i < this.beams.length; i++) this.beams[i]!.root.visible = false;
     }
 
-    /** The disc in the air (null when none): one point a frame, the ribbon turned to the camera;
-     *  at night wider and added to the light, so it shows in the dark. */
+    /** The disc in the air (null when none, or among the chains: what is left of the ribbon runs
+     *  out): one point a frame, the ribbon turned to the camera; at night wider and added to the
+     *  light, so it shows in the dark. */
     setFlying(at: { x: number; y: number; z: number; colour: string } | null, camera: Camera | undefined) {
-        if (!at) { this.pts.length = 0; this.trail.visible = false; return; }
-        const p = this.pts.length >= TRAIL ? this.pts.shift()! : new Vector3();
-        p.set(at.x, at.y, at.z);
-        this.pts.push(p);
+        if (at) {
+            const p = this.pts.length >= TRAIL ? this.pts.shift()! : new Vector3();
+            p.set(at.x, at.y, at.z);
+            this.pts.push(p);
+            this.colour.set(at.colour);
+        } else this.pts.splice(0, RUN_OUT);
         if (this.pts.length < 2 || !camera) { this.trail.visible = false; return; }
-        this.colour.set(at.colour);
         const night = 1 - environment.daylight, width = TRAIL_W * (1 + night), blend = night > 0.5 ? AdditiveBlending : NormalBlending;
         if (this.trailMat.blending !== blend) { this.trailMat.blending = blend; this.trailMat.needsUpdate = true; }
         const eye = camera.position, n = this.pts.length, dir = new Vector3(), side = new Vector3(), view = new Vector3();

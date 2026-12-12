@@ -117,10 +117,11 @@ while it is yours to walk to.
   the same pure code (as built: no dynamic body, so every client settles the same throw alike).
   It keeps its nose's angle as it flies, so a falling disc meets the air from below and glides.
 - **The basket:**
-  - a disc into the chains' cylinder (as built: 0.32 m, 0.82..1.36 m up) loses its speed and drops into the
-    tray;
-  - a disc that comes to rest in the tray is in;
-  - the band and the pole bounce it off.
+  - as built: a DiscGolfPark Pro Target, the kind Älmhult has, with its 28 chains simulated link by link
+    (`chains.ts`). The disc is a stiff plate among them: they take its speed or don't, and nothing is
+    decided by a rule or by chance;
+  - a disc that comes to rest in the tray or held by the chains is in; on top of the band it isn't;
+  - the band, the rim and the pole bounce it off.
 
 **What the others see.** The thrower sends the throw once: disc, place, velocity, tilt and the
 server time it left the hand. Every client flies the same disc with the same integrator, so all
@@ -286,12 +287,14 @@ The camera aims the throw, as now: yaw is the direction, pitch the height. The t
   - A branch hit costs 65 % of the speed, deflects ±40° and drops the disc.
   - It is a hash, not chance, so every client sees the same.
 - **Basket:**
-  - The chains catch as now.
-  - Faster than 11 m/s and more than 0.18 m off the pole, the disc spits out (deflects and drops).
-  - Onto the band from above under 6 m/s, it drops in. Hitting the pole slower than 9 m/s, it drops in.
+  - The chains are simulated (`chains.ts`), so a spit-out, a blow-through and a disc that rattles down into
+    the tray all come from how it hits them. It replaced the first version's rules (spat out above 11 m/s and
+    0.18 m off the pole, in off the band below 6 m/s).
+  - 24 discs a case: 4..10 m/s within 0.18 m of the pole stay 88..100 % of the time, 22 m/s 63..92 %; 0.18..0.24 m
+    off, 83 % down to 4 %; farther out none.
 - **Water:** +1 stroke, played from where it went in (from the tiles' water areas). Off the course stays as now (+1, from the lie).
 
-**As built** (`flight.ts`, `around.ts`): all of the above, with these differences. Grass and paths slow a skid alike, since the ground's surface isn't in the ray casts' answer. A skip is one low hop, a few metres long and about 10 cm high, keeping 70 % of the speed. A spit-out leaves on the far side at 30 % of its speed, turned 30° away from the pole. The crowns are the trees of `placeTrees`; gardens' trees (planned in the tile worker) have none. The water penalty is `landed {water: true}`, checked like any landing (within the throw's reach, on the course).
+**As built** (`flight.ts`, `around.ts`): all of the above, with these differences. Grass and paths slow a skid alike, since the ground's surface isn't in the ray casts' answer. A skip is one low hop, a few metres long and about 10 cm high, keeping 70 % of the speed. The crowns are the trees of `placeTrees`; gardens' trees (planned in the tile worker) have none. The water penalty is `landed {water: true}`, checked like any landing (within the throw's reach, on the course).
 
 ### 6. What the others see
 
