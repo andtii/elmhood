@@ -328,9 +328,9 @@ export class GolfRound {
       why = "discen kom inte dit";
     } else if (m.basket) {
       if (Math.hypot(m.x - h.basket.x, m.z - h.basket.z) <= GOLF_IN) {
-        p.x = h.basket.x;
+        p.x = m.x;    // where it lies in the tray, not at the pole: everyone draws it there
         p.y = m.y;
-        p.z = h.basket.z;
+        p.z = m.z;
         p.done = true;
       } else {
         why = "discen är inte i korgen";

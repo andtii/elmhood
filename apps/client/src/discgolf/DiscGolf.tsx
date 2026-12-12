@@ -278,7 +278,7 @@ export const DiscGolf = component((ctx) => {
             else if (d.plate && (d.phase === 'chains' || d.phase === 'basket' || (d.phase === 'rest' && d.plate.still > 0))) put(d.x, d.y, d.z, d.spec.colour, 0, 0, d.plate);
             else put(d.x, d.y, d.z, d.spec.colour, d.phase === 'air' ? d.bank : 0, Math.atan2(-d.vx, -d.vz));
             const who = d === local.disc ? play.myId : f?.id ?? -1;
-            if (d.plate && d.phase === 'basket') lies.set(who, { x: d.x, z: d.z, plate: d.plate });
+            if (d.plate && (d.phase === 'basket' || d.phase === 'chains')) lies.set(who, { x: d.x, z: d.z, plate: d.plate });
             const i = c.players.findIndex((p) => p.id === who), colour = colourOf(i);
             if (d.phase === 'rest') lying.push({ x: d.x, y: d.y, z: d.z, colour, name: nameOf(who, c.players[i]?.name ?? '') });
             else if (d.phase !== 'basket' && d.phase !== 'chains') flying = { x: d.x, y: d.y, z: d.z, colour };
