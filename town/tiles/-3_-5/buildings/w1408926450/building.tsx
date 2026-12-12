@@ -5,7 +5,7 @@
 // fenced car yard. Built from OSM's footprint and tags and the usual look of a modern Swedish
 // räddningsstation: see refs.md for what is OSM and what is a guess.
 import { component } from 'sigx';
-import { Color, Group, Mesh } from 'three';
+import { Color, Group, Mesh, type BufferGeometry } from 'three';
 import {
     bigDoor, canopy, CladWall, createBuildingMaterial, downpipe, frameBox, LocalFrame, makeSite, MeshBuilder, midOf, ribbon,
     steelDoor, uvOf, works, footprintUV, glaze, barRail, type Band, type GenBuilding, type Site,
@@ -14,6 +14,8 @@ import type { BuildingDetailProps } from '../../../../../apps/client/src/world/d
 import { addLamps, removeLamps, type Lamp } from '../../../../../apps/client/src/sky/lamps.ts';
 import { allFences, EDGE, FENCE_H, FLAGS, lerp, POLICE_GATE, POLICE_YARD, TOWER, YARD_FENCE, YARD_GATE, type XZ } from './plan.ts';
 import { bollard, fence, flagPole, gate, line, slab, yardLight, type Ground } from './yard.ts';
+import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
+import { heightAt as worldHeight } from '../../../../../apps/client/src/world/terrain.ts';
 
 // ---- colours: dark red-brown brick, red standing-seam metal, graphite trim; the police in light grey panels
 const BRICK = new Color('#93402f'), PLINTH = new Color('#4d4844'), RED_METAL = new Color('#a3231f'), DARK_METAL = new Color('#4c5258');
@@ -164,10 +166,8 @@ export function collider(g: GenBuilding) {
     return m.trimesh();
 }
 
-function build(s: Site, lamps: Lamp[]) {
+function build(s: Site, lamps: Lamp[], G: Ground) {
     const g = s.g;
-    /** absolute ground height at a world point */
-    const G: Ground = (x, z) => { const [u, v] = uvOf(s.f, x, z); return s.f.base + s.ground(u, v); };
     const signs = s.signs;
     const { f, floor } = works(s, {
         eave: EAVE, street: [-545, 1080],
@@ -302,12 +302,12 @@ function build(s: Site, lamps: Lamp[]) {
     {
         const p = fp[EDGE.hallNorth] as XZ, q = fp[0] as XZ;
         const [po, qo] = out(p, q, 9);
-        slab(s.m, G, [p, lerp(p, q, 0.42), lerp(po, qo, 0.42), po], 0.07, CONCRETE, 3, 0.2);
+        slab(s.m, G, [p, lerp(p, q, 0.42), lerp(po, qo, 0.42), po], 0.15, CONCRETE, 2, 0.3);
     }
     // the yard: concrete, fenced across its open south side, a sliding gate
     {
         const yard: XZ[] = [fp[EDGE.officeYard] as XZ, fp[EDGE.hallYard] as XZ, YARD_FENCE[0], YARD_FENCE[1]];
-        slab(s.m, G, yard, 0.05, CONCRETE, 4, 0.3);
+        slab(s.m, G, yard, 0.15, CONCRETE, 2, 0.35);
         const [p, q] = YARD_FENCE, g0 = lerp(p, q, YARD_GATE[0]), g1 = lerp(p, q, YARD_GATE[1]);
         fence(s.m, G, p, g0, FENCE_H, FENCE_GREEN);
         fence(s.m, G, g1, q, FENCE_H, FENCE_GREEN);
@@ -325,17 +325,17 @@ function build(s: Site, lamps: Lamp[]) {
     {
         const p = fp[EDGE.office] as XZ, q = fp[EDGE.office + 1] as XZ;
         const [po, qo] = out(p, q, 13), [pi, qi] = out(p, q, 0.2);
-        slab(s.m, G, [pi, qi, qo, po], 0.06, ASPHALT, 3, 0.15);
+        slab(s.m, G, [pi, qi, qo, po], 0.12, ASPHALT, 2, 0.2);
         // the walk to the door, paved light
         const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m0 = (L / 2 - 2.6) / L, m1 = (L / 2 + 2.6) / L;
         const [w0, w1] = out(lerp(p, q, m0), lerp(p, q, m1), 13);
-        slab(s.m, G, [lerp(pi, qi, m0), lerp(pi, qi, m1), w1, w0], 0.08, CONCRETE, 3, 0.15);
+        slab(s.m, G, [lerp(pi, qi, m0), lerp(pi, qi, m1), w1, w0], 0.14, CONCRETE, 2, 0.2);
         // bays square to the wall, either side of the walk
         for (const [t0, t1] of [[m1 + 0.02, 0.96]]) {
             const n = Math.floor(((t1 - t0) * L) / 2.6);
             for (let i = 0; i <= n; i++) {
                 const t = t0 + (i * 2.6) / L, [a] = out(lerp(p, q, t), lerp(p, q, t + 0.01), 1.4), [b] = out(lerp(p, q, t), lerp(p, q, t + 0.01), 6.4);
-                line(s.m, G, a, b, 0.12, 0.08, PAINT);
+                line(s.m, G, a, b, 0.12, 0.15, PAINT);
             }
         }
         FLAGS.forEach(([x, z], i) => flagPole(s.m, G, x, z, 10, i === 1, Math.PI * 1.15));
@@ -344,11 +344,11 @@ function build(s: Site, lamps: Lamp[]) {
     {
         const p = fp[EDGE.police + 1] as XZ, q = fp[EDGE.police] as XZ;   // north to south
         const [qo, po] = out(q, p, 11);                                    // the wall faces west: out of q -> p
-        slab(s.m, G, [p, lerp(p, q, 0.55), lerp(po, qo, 0.55), po], 0.06, ASPHALT, 3, 0.15);
-        slab(s.m, G, POLICE_YARD, 0.065, ASPHALT, 3, 0.15);
+        slab(s.m, G, [p, lerp(p, q, 0.55), lerp(po, qo, 0.55), po], 0.12, ASPHALT, 2, 0.2);
+        slab(s.m, G, POLICE_YARD, 0.125, ASPHALT, 2, 0.2);
         for (const t of [0.03, 0.09, 0.15, 0.38, 0.44, 0.5]) {
             const a = lerp(p, q, t), b = lerp(p, q, t + 0.01), [a1] = out(b, a, 1.5), [a2] = out(b, a, 6.5);
-            line(s.m, G, a1, a2, 0.12, 0.08, PAINT);
+            line(s.m, G, a1, a2, 0.12, 0.15, PAINT);
         }
         const Y = POLICE_YARD, g0 = lerp(Y[1], Y[2], POLICE_GATE[0]), g1 = lerp(Y[1], Y[2], POLICE_GATE[1]);
         fence(s.m, G, Y[0], Y[1], FENCE_H, FENCE_GREEN);
@@ -361,14 +361,14 @@ function build(s: Site, lamps: Lamp[]) {
         // the yard's bays
         for (const t of [0.1, 0.32, 0.54, 0.76]) {
             const a = lerp(Y[0], Y[3], t), b = lerp(Y[1], Y[2], t);
-            line(s.m, G, lerp(a, b, 0.05), lerp(a, b, 0.5), 0.12, 0.085, PAINT);
+            line(s.m, G, lerp(a, b, 0.05), lerp(a, b, 0.5), 0.12, 0.155, PAINT);
         }
     }
     // a sign at the apron's edge: keep the way out clear
     {
         const x = -527.6, z = 1000.8, y = G(x, z);
         frameBoxW(s.m, x, z, 0, 0.08, 0.08, y - 0.2, y + 2.6, GALV);
-        signs.add([x + 0.05, y + 1.9, z + 0.55], [x + 0.05, y + 1.9, z - 0.55], 0.62, { text: 'UTFART RÄDDNINGSFORDON', fg: '#111111', bg: '#f6f3e6' });
+        signs.add([x - 0.05, y + 1.9, z - 0.55], [x - 0.05, y + 1.9, z + 0.55], 0.62, { text: 'UTFART RÄDDNINGSFORDON', fg: '#111111', bg: '#f6f3e6' });
     }
     void floor;
 }
@@ -390,18 +390,39 @@ function aOfZ(w: CladWall, z: number) {
     return aOf(w, x0 + (x1 - x0) * t, z);
 }
 
+/** The yard, the north apron and the tower stand in the next tile (-2_-5) east, whose ground this
+ *  tile's own heights don't have: the town's, once that tile is there. */
+const EAST: XZ = [-486, 1090];
+
 export default component<BuildingDetailProps>((ctx) => {
-    const s = makeSite(ctx.props.gen, ctx.props.heightAt);
-    const lamps: Lamp[] = [];
-    build(s, lamps);
-    addLamps(LAMPS, lamps);
-    const geo = s.m.geometry(), mat = createBuildingMaterial();
-    const mesh = new Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.name = 'blaljushuset';
-    const group = new Group();
-    const sheet = s.signs.build();
-    group.add(mesh, ...(sheet ? [sheet] : []), ...s.marks.meshes);
-    ctx.onUnmounted(() => { removeLamps(LAMPS); geo.dispose(); mat.dispose(); s.signs.dispose(); s.marks.dispose(); });
+    const gen = ctx.props.gen, heightAt = ctx.props.heightAt;
+    const mat = createBuildingMaterial(), group = new Group();
+    let made: { s: Site; geo: BufferGeometry; whole: boolean } | null = null;
+    const make = () => {
+        if (made) { group.clear(); made.geo.dispose(); made.s.signs.dispose(); made.s.marks.dispose(); }
+        const s = makeSite(gen, heightAt), lamps: Lamp[] = [];
+        const whole = worldHeight(...EAST) != null;
+        build(s, lamps, (x, z) => worldHeight(x, z) ?? heightAt(x, z));
+        addLamps(LAMPS, lamps);
+        const geo = s.m.geometry(), mesh = new Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.name = 'blaljushuset';
+        const sheet = s.signs.build();
+        group.add(mesh, ...(sheet ? [sheet] : []), ...s.marks.meshes);
+        made = { s, geo, whole };
+    };
+    make();
+    // once the next tile is there, its ground under the yard
+    let left = 0;
+    useTimedFrame('blåljus', (_s, dt) => {
+        left -= dt;
+        if (left > 0) return;
+        left = 1;
+        if (made && !made.whole && worldHeight(...EAST) != null) make();
+    });
+    ctx.onUnmounted(() => {
+        removeLamps(LAMPS); mat.dispose();
+        if (made) { made.geo.dispose(); made.s.signs.dispose(); made.s.marks.dispose(); }
+    });
     return () => <primitive object={group} />;
 });
