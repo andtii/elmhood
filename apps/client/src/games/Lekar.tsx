@@ -1,4 +1,5 @@
-// "Lekar" (games): a panel in the HUD's panel slot (key L, or Lekar in the menu). Every game waits in
+// "Lekar" (games): the panel in the HUD's panel slot for the game you are in (the games hub, Hub.tsx,
+// is the way in: L, Spel in the menu, a board's prompt). Every game waits in
 // the same lobby (Lobby.tsx): who is in, ready marks, the host's Start, "Bjud in" (invite.ts).
 // Kurragömma: make a game (your figure starts to glow), others walk up and join, you start it. One
 // random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
@@ -17,7 +18,8 @@ import { LobbyCard } from './Lobby.tsx';
 import { boardSpec, hideSpec, inLobby, readiness } from './lobbyRules.ts';
 import { nameOf } from './names.ts';
 import { myCard } from '../discgolf/store.ts';
-import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
+import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
+import { leaveGame, openHub, toggleHub } from './Hub.tsx';
 import './lekar.css';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -66,7 +68,7 @@ function BoardCard(props: { g: GameInfo }) {
                 <div class="lk-title">{card.over ? (won ? '🏆 Du vann!' : '🥏 Rundan är slut') : `🥏 ${titleOf(g)}`}</div>
                 <GolfCardTable />
                 <div class="lk-row" style={{ marginTop: '10px' }}>
-                    {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>Lämna</button>}
+                    {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={leaveGame}>Lämna</button>}
                 </div>
             </div>
         );
@@ -80,7 +82,7 @@ function BoardCard(props: { g: GameInfo }) {
             <ul class="lk-players">{g.players.map((id) => <li>{nameOf(id)}{id === g.host && g.phase === 'lobby' ? ' ⭐' : ''}</li>)}</ul>
             <div class="lk-row">
                 {host && g.phase === 'lobby' && <button class="lk-btn" onClick={() => sendGame('start')}>Starta</button>}
-                {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>Lämna</button>}
+                {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={leaveGame}>Lämna</button>}
             </div>
         </div>
     );
@@ -110,7 +112,7 @@ function Panel() {
                 <div class="lk-title">🙈 Kurragömma</div>
                 <p>{g.phase === 'over' ? 'Leken är slut.' : g.seeker === play.myId ? 'Du letar.' : 'Du gömmer dig.'} Räknare: {nameOf(g.seeker)}</p>
                 <ul class="lk-players">{g.players.map((id) => <li class={g.found.includes(id) ? 'found' : ''}>{nameOf(id)}{id === g.seeker ? ' 👀' : g.found.includes(id) ? ' ✓' : ''}</li>)}</ul>
-                {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>Lämna leken</button>}
+                {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={leaveGame}>Lämna leken</button>}
             </div>
         );
     }
@@ -128,23 +130,23 @@ export const Lekar = component((ctx) => {
     const onKey = (e: KeyboardEvent) => {
         const el = e.target as HTMLElement | null;
         if (e.repeat || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))) return;
-        if (e.code === 'KeyL') { togglePanel('lekar'); play.note = ''; }
+        if (e.code === 'KeyL') { toggleHub(); play.note = ''; }
         if (e.code === 'KeyJ') {
             const g = joinable(), here = boardHere();
             if (g) { play.note = ''; sendGame('join', g.id); }
-            else if (here) openHere(here.board);
+            else if (here) openHub(here.board.kind);
         }
     };
     window.addEventListener('keydown', onKey);
     // 4 times a second: redraw the clocks, blur the counting seeker's screen, report finds, and open
-    // a board's lobby when you walk up to it (and close it again when you walk off without joining)
+    // the lobby you wait in at a board (a board's prompt opens the hub: Hub.tsx)
     const reported = new Map<number, number>();
     let atBoard = '', opened = false;
     const timer = window.setInterval(() => {
         ui.tick++;
         document.body.classList.toggle('lk-blind', counting());
-        const mineNow = myGame(), here = boardHere();
-        const by = here?.board.id ?? (mineNow && !isHide(mineNow) && mineNow.phase === 'lobby' ? mineNow.board : '');
+        const mineNow = myGame();
+        const by = mineNow && !isHide(mineNow) && mineNow.phase === 'lobby' ? mineNow.board : '';
         if (by !== atBoard) {
             if (by && !isOpen('lekar')) { openPanel('lekar'); opened = true; }
             else if (!by && opened && !mineNow) closePanel('lekar');
@@ -183,7 +185,7 @@ export const Lekar = component((ctx) => {
                 {here && (
                     <div class="lk-join">
                         <span>🥏 {here.board.name}{here.waiting ? ` · ${here.waiting.hostName} väntar (${here.waiting.players.length} av ${boardMax(here.board.kind)})` : ''}</span>
-                        <button class="lk-btn" onClick={() => openHere(here.board)}>{here.waiting ? 'Var med' : 'Spela'}{TOUCH ? '' : ' (J)'}</button>
+                        <button class="lk-btn" onClick={() => openHub(here.board.kind)}>Spela{TOUCH ? '' : ' (J)'}</button>
                     </div>
                 )}
                 {board && g.phase === 'lobby' && !isOpen('lekar') && (

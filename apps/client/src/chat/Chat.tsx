@@ -20,6 +20,8 @@ import { bikeUi } from '../bikes/ui.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
 import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted, unhide } from './store.ts';
 import './chat.css';
+import { hub } from '../games/hub.ts';
+import { afterShown, lateShown } from '../games/Hub.tsx';
 
 /** Everyone in sight who can chat: not those hiding in a round of kurragömma. */
 function others(): Spot[] {
@@ -35,7 +37,7 @@ function others(): Spot[] {
 
 /** Another prompt, or something that covers the place, is up. */
 export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || eventsUi.near || eventsUi.open || !!hallUi.board || !!hallUi.moving || hallUi.writing
-    || mapState.open || emotes.open || searchUi.isOpen();
+    || mapState.open || emotes.open || searchUi.isOpen() || hub.open || afterShown() || lateShown();
 
 /** What a tap on the offer does, in words. */
 const offerText = () => {
