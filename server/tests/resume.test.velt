@@ -8,7 +8,7 @@ import { World, Who } from "../src/world";
 import { BoardGames } from "../src/boardgames";
 import { Board, CourseHole, GolfMsg, decodeServer, ServerMessage, GameInfo, GolfCard } from "../src/protocol";
 import { BOARD_COUNT_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
-import { Pos } from "../src/hideseek";
+import { Pos, HideSeek, COUNT, AWAY_GRACE } from "../src/hideseek";
 import { mint } from "./token.test";
 
 const KEY = "resume-test-key-0123456789";
@@ -31,6 +31,7 @@ function names(): Map<i64, string> {
   const out = new Map<i64, string>();
   out.set(1, "Ann");
   out.set(2, "Bo");
+  out.set(3, "Cy");
   out.set(5, "Ann");
   return out;
 }
@@ -59,29 +60,82 @@ export function test_a_round_skips_whoever_is_away_and_takes_them_back() {
   assertEq(g.golf(2, rest(0, -40, false), 4300), null);          // Bo lies 10 m short
   assertEq(g.cards()[0].card.turn, 1);                            // Ann is farther
   // Ann reloads: her seat is held, Bo throws meanwhile
-  g.setAway(1, true);
+  g.setAway(1, true, names());
   let c = g.cards()[0].card;
   assertEq(c.turn, 2);
   assertEq(c.players[0].away == true, true);
   assertEq(g.gameOf(1), gid);                                     // still in the game
-  // she comes back on connection 5: the same seat, strokes and lie
+  // she comes back on connection 5: the same seat, strokes and lie; Bo, about to throw, keeps
+  // his turn though she lies farther out
   g.rekey(1, 5);
-  g.setAway(5, false);
+  g.setAway(5, false, names());
   c = g.cards()[0].card;
   assertEq(c.players[0].id, 5);
   assertEq(c.players[0].strokes[0], 1);
   assertEq(c.players[0].z, -30);
   assertEq(c.players[0].away == true, false);
-  assertEq(c.turn, 5);                                            // farthest again: her throw
+  assertEq(c.turn, 2);
   assertEq(g.gameOf(5), gid);
   assertEq(g.gameOf(1), -1);
-  assertEq(g.golf(5, shot(0, -30), 5000), null);
+  assertEq(g.golf(2, shot(0, -40), 5000), null);                 // his throw isn't refused
+  assertEq(g.golf(2, rest(0, -50, true), 5100), null);           // Bo is in
+  assertEq(g.cards()[0].card.turn, 5);
   // with only those away left on a hole, it waits for them instead of moving on
-  assertEq(g.golf(5, rest(0, -50, true), 5100), null);           // Ann is in
-  g.setAway(2, true);
+  g.setAway(5, true, names());
   c = g.cards()[0].card;
   assertEq(c.hole, 0);
-  assertEq(c.turn, 2);
+  assertEq(c.turn, 5);
+}
+
+export function test_somebody_coming_back_never_takes_the_turn_from_a_thrower() {
+  // Ann (1), Bo (2), Cy (3) on the tee; Ann drops out before her first throw, so Bo throws
+  const g = new BoardGames();
+  g.setBoards(boards());
+  const nobody = new Map<i64, Pos>();
+  assertEq(g.host(1, "Ann", "nine", { x: -29, z: 1 }, 0), null);
+  const gid = g.gameOf(1);
+  assertEq(g.join(2, "Bo", gid, { x: -28, z: 2 }, 0, nobody), null);
+  assertEq(g.join(3, "Cy", gid, { x: -28, z: 3 }, 0, nobody), null);
+  assertEq(g.start(1, 0, names()), null);
+  g.tick(BOARD_COUNT_MS, nobody, names());
+  assertEq(g.cards()[0].card.turn, 1);
+  g.setAway(1, true, names());
+  assertEq(g.cards()[0].card.turn, 2);
+  // Cy drops out and comes back while Bo winds up: still Bo's throw
+  g.setAway(3, true, names());
+  assertEq(g.cards()[0].card.turn, 2);
+  g.setAway(3, false, names());
+  assertEq(g.cards()[0].card.turn, 2);
+  // Ann is back on the tee, first on the card: Bo still throws
+  g.setAway(1, false, names());
+  assertEq(g.cards()[0].card.turn, 2);
+  assertEq(g.golf(2, shot(0, 0), 4000), null);
+  // a thrower who goes away hands the turn on, and somebody coming back gets it if nobody else is here
+  assertEq(g.golf(2, rest(0, -30, false), 4100), null);
+  assertEq(g.cards()[0].card.turn, 1);                            // Ann, still on the tee
+  g.setAway(1, true, names());
+  assertEq(g.cards()[0].card.turn, 3);
+}
+
+export function test_an_away_host_passes_the_lobby_on() {
+  const g = new BoardGames();
+  g.setBoards(boards());
+  const nobody = new Map<i64, Pos>();
+  assertEq(g.host(1, "Ann", "nine", { x: -29, z: 1 }, 0), null);
+  const gid = g.gameOf(1);
+  assertEq(g.join(2, "Bo", gid, { x: -28, z: 2 }, 0, nobody), null);
+  g.setAway(1, true, names());
+  let info = g.list(0)[0];
+  assertEq(info.host, 2);
+  assertEq(info.hostName, "Bo");
+  assertEq(g.start(2, 0, names()), null);                         // Bo can start it
+  // a host alone in the lobby keeps it while away
+  const h = new BoardGames();
+  h.setBoards(boards());
+  assertEq(h.host(1, "Ann", "nine", { x: -29, z: 1 }, 0), null);
+  h.setAway(1, true, names());
+  info = h.list(0)[0];
+  assertEq(info.host, 1);
 }
 
 /** A World with two players in a round of their own; ids 1 (pid p_annannann) and 2. */
@@ -148,6 +202,131 @@ export async function test_a_moderators_drop_holds_no_seat() {
   const g = round(w, Date.now());
   assertEq(g.players.length, 1);
   assertEq(g.away.length, 0);
+}
+
+export async function test_a_moderators_drop_gives_up_a_seat_already_held() {
+  const w = await world();
+  w.leave(1, true);                                               // Ann's connection dropped: her seat is held
+  assertEq(round(w, Date.now()).away.length, 1);
+  w.drop("p_annannann", Date.now() / 1000 + 600, Date.now() / 1000);
+  const g = round(w, Date.now());
+  assertEq(g.players.length, 1);
+  assertEq(g.players[0], 2);
+  assertEq(g.away.length, 0);
+}
+
+/** Ann (1) seeks, Bo (2) and, with `cy`, Cy (3) hide: the round is seeking from COUNT on. */
+function hiding(cy: bool): HideSeek {
+  const h = new HideSeek();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, { x: 0, z: 0 });
+  pos.set(2, { x: 1, z: 0 });
+  pos.set(3, { x: 0, z: 1 });
+  assertEq(h.create(1, "Ann", 0), null);
+  const gid = h.gameOf(1);
+  assertEq(h.join(2, gid, pos), null);
+  if (cy) {
+    assertEq(h.join(3, gid, pos), null);
+  }
+  assertEq(h.start(1, 0, 0), null);                               // pick 0: the first player seeks
+  h.tick(COUNT);
+  assertEq(h.list(COUNT)[0].phase, "seeking");
+  assertEq(h.list(COUNT)[0].seeker, 1);
+  return h;
+}
+
+function near3(): Map<i64, Pos> {
+  const pos = new Map<i64, Pos>();
+  pos.set(1, { x: 0, z: 0 });
+  pos.set(2, { x: 1, z: 0 });
+  pos.set(3, { x: 0, z: 1 });
+  return pos;
+}
+
+export function test_an_away_hider_cant_be_found_and_doesnt_hold_the_round_up() {
+  const h = hiding(true);
+  const t = COUNT + 1000;
+  h.setAway(3, true, t, names());
+  assertEq(h.found(1, 3, near3(), t + 10) != null, true);         // nobody to find where Cy was
+  assertEq(h.found(1, 2, near3(), t + 20), null);
+  assertEq(h.list(t + 20)[0].phase, "seeking");                   // Cy may yet come back
+  h.tick(t + AWAY_GRACE - 1);
+  assertEq(h.list(t + AWAY_GRACE - 1)[0].phase, "seeking");
+  h.tick(t + AWAY_GRACE);
+  const g = h.list(t + AWAY_GRACE)[0];
+  assertEq(g.phase, "over");
+  assertEq(g.winner, "seeker");
+}
+
+export function test_a_hider_back_within_the_grace_is_found_as_ever() {
+  const h = hiding(true);
+  const t = COUNT + 1000;
+  h.setAway(3, true, t, names());
+  h.setAway(3, false, t + 5000, names());
+  h.tick(t + AWAY_GRACE + 1);
+  assertEq(h.list(t + AWAY_GRACE + 1)[0].phase, "seeking");
+  assertEq(h.found(1, 2, near3(), t + AWAY_GRACE + 2), null);
+  assertEq(h.list(t + AWAY_GRACE + 2)[0].phase, "seeking");
+  assertEq(h.found(1, 3, near3(), t + AWAY_GRACE + 3), null);
+  assertEq(h.list(t + AWAY_GRACE + 3)[0].winner, "seeker");
+}
+
+export function test_one_against_one_with_the_hider_away_doesnt_stall() {
+  const h = hiding(false);
+  const t = COUNT + 1000;
+  h.setAway(2, true, t, names());
+  h.tick(t + AWAY_GRACE);
+  const g = h.list(t + AWAY_GRACE)[0];
+  assertEq(g.phase, "over");
+  assertEq(g.winner, "seeker");
+}
+
+export function test_an_away_host_passes_a_kurragomma_lobby_on() {
+  const h = new HideSeek();
+  const pos = near3();
+  assertEq(h.create(1, "Ann", 0), null);
+  assertEq(h.join(2, h.gameOf(1), pos), null);
+  h.setAway(1, true, 10, names());
+  assertEq(h.list(10)[0].host, 2);
+  assertEq(h.start(2, 20, 0.99), null);                           // Bo starts it
+}
+
+export async function test_a_seeker_who_drops_ends_the_round_at_once() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  const ann: Who = { pid: "p_annannann", name: "Ann", guest: true, look: "" };
+  const bo: Who = { pid: "p_bobobobob", name: "Bo", guest: true, look: "" };
+  assertEq(w.join(1, ann, ws).error, "");
+  assertEq(w.join(2, bo, ws).error, "");
+  const t = performance.now();
+  assertEq(w.update(1, { kind: "player", x: 10, y: 140, z: 10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  assertEq(w.update(2, { kind: "player", x: 11, y: 140, z: 10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  const now = Date.now();
+  assertEq(w.game(1, "create", -1, -1, now, 0), null);
+  const gid = w.games(now)[0].id as i64;
+  assertEq(w.game(2, "join", gid, -1, now, 0), null);
+  assertEq(w.game(1, "start", -1, -1, now, 0), null);             // pick 0: Ann seeks
+  assertEq(w.games(now)[0].seeker, 1);
+  w.leave(1, true);                                               // her connection drops
+  const g = w.games(now + 10)[0];
+  assertEq(g.phase, "over");
+  assertEq(g.winner, "hiders");
+  assertEq(g.away.length, 0);
+  // a hider who drops is held instead
+  const w2 = new World();
+  assertEq(w2.join(1, ann, ws).error, "");
+  assertEq(w2.join(2, bo, ws).error, "");
+  assertEq(w2.update(1, { kind: "player", x: 10, y: 140, z: 10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  assertEq(w2.update(2, { kind: "player", x: 11, y: 140, z: 10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  assertEq(w2.game(1, "create", -1, -1, now, 0), null);
+  const gid2 = w2.games(now)[0].id as i64;
+  assertEq(w2.game(2, "join", gid2, -1, now, 0), null);
+  assertEq(w2.game(1, "start", -1, -1, now, 0), null);
+  w2.leave(2, true);
+  const g2 = w2.games(now + 10)[0];
+  assertEq(g2.phase, "counting");
+  assertEq(g2.away.length, 1);
 }
 
 /** The next message of `type` ("snapshot" with games, or "golf"), or null. */
