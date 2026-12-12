@@ -10,6 +10,8 @@ import type { Note } from './notes.ts';
 
 export const NOTE_MILESTONE = 'Anslagstavlan';
 export const NOTE_LABEL = 'anslagstavlan';
+/** The owner puts this on an issue: it goes up on Planeras (wishes.ts), and stays there whatever becomes of its note. */
+export const PLANNED_LABEL = 'planerad';
 /** at most this many issues are opened or closed per sync, so one request never waits long */
 export const SYNC_BATCH = 5;
 
@@ -140,12 +142,13 @@ export function noteIdOf(body: string | null | undefined): string | null {
     return m ? m[1]! : null;
 }
 
-type GhIssue = { number: number; state: string; body: string | null; pull_request?: unknown };
+type GhIssue = { number: number; state: string; body: string | null; labels?: ({ name?: string } | string)[]; pull_request?: unknown };
 
 /**
  * The sync's state read back from GitHub: the issues with the label, matched to their notes by the
  * marker. An open issue belongs to its note; a closed one only while its note is still up (closed
- * by hand: it isn't reopened, and the note doesn't get a second issue).
+ * by hand: it isn't reopened, and the note doesn't get a second issue). A planned one isn't closed
+ * when its note is taken down: it is work to do now, not a note.
  */
 export async function githubIssueStore(cfg: IssueConfig, liveNotes: Set<string>): Promise<IssueStore> {
     const map = new Map<string, number>();
@@ -153,7 +156,8 @@ export async function githubIssueStore(cfg: IssueConfig, liveNotes: Set<string>)
         const list = await gh<GhIssue[]>(cfg, 'GET', `/issues?labels=${NOTE_LABEL}&state=all&per_page=100&page=${page}`);
         for (const i of list) {
             const id = i.pull_request ? null : noteIdOf(i.body);
-            if (id && !map.has(id) && (i.state === 'open' || liveNotes.has(id))) map.set(id, i.number);
+            const planned = i.labels?.some((l) => (typeof l === 'string' ? l : l.name) === PLANNED_LABEL);
+            if (id && !map.has(id) && (liveNotes.has(id) || (i.state === 'open' && !planned))) map.set(id, i.number);
         }
         if (list.length < 100) break;
     }

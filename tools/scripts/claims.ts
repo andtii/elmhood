@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBody, claimOwner, lostRace, pushHint, type Lane } from './lanes.ts';
+import { claimBody, claimOwner, lostRace, pushHint, withClaimFor, type ClaimFor, type Lane } from './lanes.ts';
 
 export const CLAIMS_BRANCH = 'claims';
 export const CLAIMS_REF = `refs/remotes/origin/${CLAIMS_BRANCH}`;
@@ -108,10 +108,10 @@ export function commitClaim(path: string, content: string | null, message: strin
 const laneLabel = (l: Lane) => (l.kind === 'tile' ? l.name : `${l.kind}:${l.name}`);
 
 /** Claim a lane for `owner`; dies naming the owner when it is taken. */
-export function claim(lane: Lane, owner: string): string | null {
+export function claim(lane: Lane, owner: string, made: ClaimFor = {}): string | null {
   if (!lane.claim) return null;
   const file = lane.claim;
-  const c = commitClaim(file, claimBody(lane, owner, new Date()), `claim ${laneLabel(lane)}`, () => {
+  const c = commitClaim(file, claimBody(lane, owner, new Date(), made), `claim ${laneLabel(lane)}`, () => {
     if (lane.kind === 'tile' && tryGit(['cat-file', '-e', `refs/remotes/origin/main:town/tiles/${lane.name}/tile.gen.json`]) === null)
       die('claims', `town/tiles/${lane.name}/tile.gen.json is not on main: not a generated tile`);
     const text = readClaim(file);
@@ -119,6 +119,30 @@ export function claim(lane: Lane, owner: string): string | null {
     return true;
   });
   if (c) console.log(`claims: claimed ${lane.kind} ${lane.name} for ${owner} (${CLAIMS_BRANCH} ${c.slice(0, 7)})`);
+  if (c && (made.wish || made.what)) tellBoard();
+  return c;
+}
+
+/** Have the boards in the game worked out anew (.github/workflows/wishes.yml). They are within 10 minutes anyway, so failing is no harm. */
+function tellBoard() {
+  const r = spawnSync('gh', ['workflow', 'run', 'wishes.yml'], { encoding: 'utf8' });
+  console.log(r.status === 0 ? 'claims: Byggs nu in the game shows it in a few minutes' : 'claims: could not start the wishes workflow; Byggs nu shows it within 10 minutes or so');
+}
+
+/** Say what a claim is for (a lane already claimed: the next thing in it). Only the owner (or `force`). */
+export function setClaimFor(lane: Lane, owner: string | null, made: ClaimFor, force: boolean): string | null {
+  if (!lane.claim) return null;
+  const file = lane.claim;
+  let next = '';
+  const c = commitClaim(file, null, `${laneLabel(lane)}: ${made.wish ? `wish ${made.wish}` : made.what}`, () => {
+    const cur = readClaim(file);
+    if (!cur) die('claims', `${lane.kind} ${lane.name} is not claimed`);
+    const o = claimOwner(cur);
+    if (owner && o !== owner && !force) die('claims', `${file} is owned by "${o}", not "${owner}"`);
+    next = withClaimFor(cur, made);
+    return next !== cur;
+  }, () => next);
+  if (c) tellBoard();
   return c;
 }
 

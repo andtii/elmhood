@@ -117,3 +117,15 @@ test('the state is read back from GitHub: open issues, and closed ones only whil
   assert.equal(noteIdOf('<!-- elmhood-note:abc123 -->'), 'abc123');
   assert.equal(noteIdOf(null), null);
 });
+
+test('a planned wish keeps its issue when its note is taken down', async () => {
+  const body = (id: string) => `x\n<!-- elmhood-note:${id} -->`;
+  const list = [
+    { number: 1, state: 'open', body: body('a'), labels: [{ name: NOTE_LABEL }, { name: 'planerad' }] },
+    { number: 2, state: 'open', body: body('b'), labels: [{ name: NOTE_LABEL }] },
+    { number: 3, state: 'open', body: body('c'), labels: [{ name: NOTE_LABEL }, { name: 'planerad' }] },
+  ];
+  const cfg = { token: 't', repo: 'o/r', fetch: (async () => new Response(JSON.stringify(list))) as unknown as typeof fetch };
+  // only c still hangs on the wall: a is left alone, b will be closed, c doesn't get a second issue
+  assert.deepEqual([...await (await githubIssueStore(cfg, new Set(['c']))).issues()], [['b', 2], ['c', 3]]);
+});

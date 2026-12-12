@@ -13,6 +13,8 @@ Every branch belongs to exactly one lane. The branch name sets the lane, and `pn
 | **Core** | `core/<area>` (`core/client`, `core/server`, `core/pipeline`, `core/town-kit`, …) | `apps/`, `server/`, `packages/`, `tools/`, root files; **not** `town/tiles/**` | `claims/core-<area>.md` |
 | **Vehicle** | `vehicle/<name>` | `assets/vehicles/<name>/**` | none |
 
+Every lane may also add its news: `news/<slug>.json` and `news/<slug>.jpg` (section 41).
+
 - **Claims live on the `claims` branch**, not on `main`: `pnpm wt new` / `pnpm claim` commit them there for you, and `pnpm claim --list` shows who owns what. Never commit a `claims/*.md` file in a lane branch.
 - **Only one core agent per area at a time.** In `packages/town-kit`, put a new component in a **new file** instead of growing a shared one.
 - **Never edit `*.gen.json`.** The pipeline writes these files deterministically. To change them, fix `tools/pipeline` (core lane) and run `pnpm build-tile <id>`. A core branch may change `*.gen.json` only if the same branch also changes `tools/pipeline/`.
@@ -30,7 +32,7 @@ made by `pnpm wt`, next to the main checkout (`elmhood/main` → `elmhood/tile-+
 
 ```sh
 # 1. claim and get a worktree, in one step (run it from any checkout of the clone)
-pnpm wt new +0_+0 --agent <your-name>        # or core:client, vehicle:tram
+pnpm wt new +0_+0 --agent <your-name>        # or core:client, vehicle:tram; from a wish: --wish <issue>
 #    -> claims the lane on the claims branch (fails naming the owner if it's taken: pick another),
 #       creates ../tile-+0_+0 on a new branch tile/+0_+0 from origin/main, installs the pre-push
 #       hook, runs pnpm install, and gives the worktree its own dev ports (.worktree.json)
@@ -39,11 +41,12 @@ cd ../tile-+0_+0
 # 2. while working: commit often, rebase often (never merge main into your branch)
 git fetch origin && git rebase origin/main
 
-# 3. push and open a pull request (the pre-push hook runs check:scope)
+# 3. tell the players (section 41), then push and open a pull request (the pre-push hook runs check:scope)
+pnpm news new <slug> --title "…" --text "…" && pnpm news picture <slug> --from x,z,bearing
 pnpm check:scope && pnpm test
 git push -u origin tile/+0_+0
 gh pr create --base main --fill
-#    -> CI runs: lane scope, pnpm test, typecheck, client build, server velt test, and the
+#    -> CI runs: lane scope, the news, pnpm test, typecheck, client build, server velt test, and the
 #       browser check (the built game played in headless Chromium, section 17).
 
 # 4. stay with the pull request until it is merged: watch it and act on every line
@@ -60,6 +63,7 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 | `pnpm wt list` | This clone's worktrees (branch, owner, ports, ahead/behind, dirty) and every claim |
 | `pnpm wt remove <lane>` | Remove the worktree; release the claim once the branch is merged (`--release` to release anyway) |
 | `pnpm wt release <lane>` / `pnpm claim <lane> --release` | Give the lane up without removing anything |
+| `pnpm claim <lane> --wish <issue>` / `--what "Minigolf"` | What you are making in it now, for Byggs nu in the game (section 41); `pnpm wt new` takes both too |
 | `pnpm claim <lane> --note "text"` | Add a line to your claim's `Notes:` (pipeline problems, requests to other lanes) |
 | `pnpm claim --list` | Who owns what |
 | `pnpm wt ports` | This checkout's dev ports |
@@ -79,6 +83,7 @@ it is merged. Nobody else fixes it for you.
   | Line | What you do |
   |---|---|
   | `CI_FAILED … failing: <jobs>` | `gh pr checks` / `gh run view --log-failed`, fix, push |
+  | `… failing: news` | Section 41: add a file in `news/`, or say in the pull request's text why there is none and run the job again |
   | `CONFLICT` or `BEHIND` | `git fetch origin && git rebase origin/main`, rerun the tests, `git push --force-with-lease` |
   | `COMMENT` / `REVIEW` | Read it (`gh pr view --comments`), do what it asks or answer why not, push |
   | `READY` | Nothing: the maintainer merges and deploys it. Keep watching |
@@ -95,7 +100,8 @@ it is merged. Nobody else fixes it for you.
 - Runs `pnpm pr:watch --all` all the time. A `READY` pull request (not a draft, CI `ok` green,
   mergeable) is merged with `pnpm release <n>` without waiting to be asked: squash merge, CI on the
   new `main`, deploy, check that the live client is the new build and `/health` answers. A deploy
-  that changes `server/` restarts the game server by itself.
+  that changes `server/` restarts the game server by itself. The wishes that went live are marked
+  done on GitHub by the same command (section 41).
 - On `CONFLICT` it asks the author to rebase (a comment on the pull request); on `CI_FAILED` it
   checks the author is on it. It doesn't fix contributors' branches unless the human asks.
 - Keeps lanes apart: settles claim collisions, assigns core areas, and passes cross-lane requests
@@ -251,6 +257,7 @@ them (section 39).
 | `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |
 | `pnpm photos list\|get\|compare\|done` | Photo jobs: photos of the real town to build from (section 34) |
 | `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
+| `pnpm news new\|picture\|check\|list` | What players hear of your change (section 41) |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 | `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
 
@@ -1016,3 +1023,38 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 - **The moving things** (the train and the barriers, the wardrobe door, the duck, the moose's legs, the windmill's sails, the rabbits, the bus) and which pipe leads to the cup run on the shared clock (`serverNow()`, seconds of the day), so everyone sees them alike and the ball meets what is drawn.
 - Hole 3 (Platta paket) is flat-pack boxes in blue and yellow: no shop's name, logo or downloaded models.
 - Dev: `window.__minigolf` in dev builds (`begin`, `quit`, `move`, `auto` plays the hole by the solver).
+
+## 41. Wishes and news (core area `wishes`)
+
+What players wish for on Idéväggen (section 18) can be followed until it is in the game: Planeras,
+Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work itself moves a wish.
+
+| Where the wish is | What makes it so |
+|---|---|
+| Idéväggen | Somebody puts a note up; within 10 minutes it has an issue (label `anslagstavlan`), whose number is its ticket |
+| Planeras | The owner puts the label `planerad` on the issue. Only the owner does that |
+| Byggs nu | You start: `pnpm wt new <lane> --wish 217` writes the number in your claim |
+| Byggs nu, "Testas" | Your pull request is open (not a draft) |
+| Nytt | `pnpm release` has put it live, with your file in `news/`; it says so on the issue, and closes a planned one with the label `klar` |
+
+**What you do:**
+
+1. From a wish: `pnpm wt new <lane> --agent <you> --wish <issue>`. Not from one, but players will notice it: `--what "Minigolf"`, a few words of Swedish. In a lane you hold already: `pnpm claim <lane> --agent <you> --wish <issue>`. A claim that says neither isn't on the board (tiles being detailed, repairs).
+2. Before the pull request: `pnpm news new <slug> --title "Diskgolf på nio hål" --text "Kasta ensam eller i grupp." --wish 217 --at x,z,yaw`. Title at most 48 characters, text at most 200: what one can do now, in plain Swedish. `--at` is where "Ta mig dit" takes the player.
+3. Its picture, with `pnpm dev` and `pnpm run server` running: `pnpm news picture <slug> --from x,z,bearing[,up[,fov]]` (`--time`, `--date`, `--weather`; `--walk 3` walks in first and looks with the player's eyes). **Look at it.** A JPEG of your own, 1280 × 720, does too: of the game only, never a photo job's.
+4. Players won't notice the change? No file, but a line in the pull request's text: `Nyhet: ingen, <why>`. CI's `news` job wants one or the other. It reads the text as it is now: edit it and run the job again.
+
+| What | Where |
+|---|---|
+| The state worked out from GitHub's issues, pull requests and claims; reading it in the game (pure, tested) | `packages/protocol/src/wishes.ts` |
+| Working it out and putting it on the branch `wishes` (one file, one commit): when a label, a pull request or `main` changes, when somebody claims for a wish, and every 10 minutes | `tools/scripts/wishes.ts` (`--print` shows it), `.github/workflows/wishes.yml` |
+| `GET /wishes`: that file, read at most once a minute and only while somebody asks | `WishesFeed`, run by the Worker's Durable Object and in dev by a Vite middleware (`devWishes`; `ELMHOOD_WISHES=<file>` shows one of your own) |
+| News files: what they hold, what is wrong with one, whether a pull request has any (pure, tested) | `packages/protocol/src/news.ts`, `tools/scripts/newsFiles.ts` |
+| `pnpm news`; the picture | `tools/scripts/news.ts`, `newsPicture.ts` |
+| `/news/news.json` and the pictures, in the client's build: news is seen exactly when what it tells of is live | `newsFiles()` in `apps/client/vite.config.ts` |
+| What a release tells the issues (pure, tested) | `tools/scripts/wishesDone.ts` |
+
+- A note often holds several wishes. Planning one of them: make an issue of its own with `Önskat i #217` on a line of its text and the label `planerad`; the card shows that note's writer.
+- A planned wish stays on Planeras when its note is taken down. Work nobody has pushed to for a day leaves Byggs nu, and the wish goes back up on Planeras; an open pull request keeps it there.
+- The repository is public, anybody can write an issue: only labels, claims and merges count, which take write access. The game never asks GitHub's API, and there is no key or webhook.
+- `wishes.yml` runs on `pull_request_target`: never let it check out or run a pull request's own code.

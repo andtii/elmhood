@@ -2,7 +2,7 @@
 //   - Static assets (the built client, apps/client/dist) are served by Cloudflare directly.
 //   - /ws, /trains, /planes, /buses, /events and /health go to the game server: the Velt binary in a Cloudflare Container,
 //     owned by one Durable Object instance ("town"), so every player shares one world.
-//   - /notes (the waiting hall's sticky notes) is answered by that Durable Object itself and kept in
+//   - /notes (Idéväggen's sticky notes) is answered by that Durable Object itself and kept in
 //     its storage, so notes outlive deploys and the container's sleep, and need no running container.
 //   - /events (the event billboard's list and pictures) is answered by that Durable Object too: it
 //     reads Älmhults kommun's calendar page itself (packages/protocol/src/eventsFeed.ts), because
@@ -48,6 +48,7 @@ import { handleTurn, TURN_PATH } from '../../../packages/protocol/src/turn.ts';
 import { parseBlocklist } from '../../../packages/protocol/src/names.ts';
 import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsFeed.ts';
 import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
+import { WishesFeed, WISHES_PATH } from '../../../packages/protocol/src/wishes.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
 import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
@@ -108,7 +109,7 @@ interface Env {
 const PORT = 8080;
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
-const WORKER_PATHS = new Set(['/notes', '/weather']);
+const WORKER_PATHS = new Set(['/notes', '/weather', '/wishes']);
 /** The Durable Object answers /events itself, from the kommun's calendar page; an iCalendar feed
  *  (or a source named on purpose) is the game server's. */
 const eventsHere = (env: Env) => !env.EVENTS_ICS_URL && ['', 'auto', 'almhult'].includes((env.EVENTS_SOURCE ?? '').trim().toLowerCase());
@@ -281,12 +282,15 @@ export class GameServer extends DurableObject<Env> {
     private limiter = new PostLimiter();
     private feed: EventsFeed | null = null;
     private weather = new WeatherCache({ key: this.env.TRAFIKVERKET_API_KEY, radar: true });
+    /** where the players' wishes are (wishes.ts): GitHub's file, read at most once a minute and only while somebody asks */
+    private wishes = new WishesFeed({ fetch: (url, init) => fetch(url, init), get: () => this.ctx.storage.get('wishes'), put: (b) => this.ctx.storage.put('wishes', b) });
     /** when the rounds are next asked for (null: not while nobody plays; gameSave.ts) */
     private roundsAt: number | null = null;
 
     override async fetch(request: Request): Promise<Response> {
         const path = new URL(request.url).pathname;
         if (path === WEATHER_PATH) return this.weather.reply();
+        if (path === WISHES_PATH) return this.wishes.reply();
         if (WORKER_PATHS.has(path)) return this.notes(request);
         if (path === EVENTS_PATH && eventsHere(this.env)) return this.events(request);
         try {
