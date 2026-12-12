@@ -514,7 +514,7 @@ export class World {
     if (m == null) {
       return "say hello first";
     }
-    const enters = action == "open" || action == "play" || action == "create" || action == "join";
+    const enters = action == "open" || action == "play" || action == "host" || action == "create" || action == "join";
     const last = this.gameActs.get(id);
     if (enters && last != null && now - last < GAME_ACT_MS) {
       return "vänta lite innan nästa spel";
@@ -555,6 +555,13 @@ export class World {
         }
         const at: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
         return this.boardGames.play(id, m.name, board, at, now, this.names());
+      }
+      case "host": {
+        if (this.hideseek.gameOf(id) >= 0) {
+          return "du är redan med i en lek";
+        }
+        const at: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
+        return this.boardGames.host(id, m.name, board, at, now);
       }
       case "create":
         return this.hideseek.create(id, m.name, now);

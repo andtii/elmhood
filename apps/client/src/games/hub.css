@@ -77,3 +77,6 @@
     .hub-btn { min-height: 52px; font-size: 16px; }
     .hub-btn.hub-play { font-size: 20px; }
 }
+/* zone E after a game (AfterGame): one line, also on a phone */
+.hub-after, .hub-after .lk-btn { white-space: nowrap; }
+.hub-after { gap: 8px; }
