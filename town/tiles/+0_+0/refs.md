@@ -1,60 +1,97 @@
 # Tile +0_+0: references
 
-## Glazed footbridge over the railway (`footbridge.ts`, drawn by `tile.tsx`)
+## Glazed footbridge over the railway (`footbridge.ts`, `bridge-site.ts`, `bridge-parts.ts`, `lifts.ts`, drawn by `tile.tsx`)
 
-The bridge joins the station side (east) with the IKEA side (west). It has stairs down to
-platform 1 and the island platform, and a covered stair from the square by the station building
-that joins the platform 1 stair halfway up.
+Älmhult resecentrum's footbridge (glazed 2016) joins the station side (east) and the IKEA side
+(west). It has stairs and lifts down to platform 1 (track 1), to the island platform (tracks 2
+and 3) and to the IKEA side, and a stair down to the square by the station building's gable.
 
 ### Sources
 
-- OSM: the bridge way `w437879988` (ends at about (17, −30) and (−35, −40)), the steps
-  `w1183960111` (island platform), `w1183960112` (platform 1) and `w1183960113` (IKEA side),
-  the steps `w1446700353` from the square by the station building's south gable up to a walkway
-  (`w1446700351`, `w1183960115`) at the platform stair's mid level, and the lift passages at both
-  ends. © OpenStreetMap contributors, ODbL.
-  © OpenStreetMap contributors, ODbL.
-- Hammerglass / HMG Infra project page on Älmhult resecentrum (built 2016):
-  <https://www.hmginfra.se/sv/hammerglass-pa-almhults-resecentrum/>. Used as a visual
-  reference only (glazing, steel truss, timber ceiling). Its photos are not committed.
-- Street View, looked at by the project owner (not downloaded, traced or committed): the
-  station side shows the covered stair from the square rising to the platform stair's middle
-  landing, with the platform stair's open steel flights behind it. The IKEA side shows a long
-  covered stair with a canopy at its foot, beside a steel-framed lift tower.
+- OSM, © OpenStreetMap contributors, ODbL:
+  - the bridge way `w437879988`, from (17.1, −30.4) to (−35.4, −39.9)
+  - the three lifts `n3501428745` (platform 1), `n13041009894` (island platform) and
+    `n13052710049` (IKEA side)
+  - the steps `w1183960111` (island, 38 steps), `w1183960112` (platform 1) and `w1183960113`
+    (IKEA side)
+  - the walkway at half height (`w1446700351`, `w1183960115`), the steps on to platform 1 and
+    the Art Center, and the steps `w1446700353` down to the square
+- Photos, looked at but not committed:
+  - Wikimedia Commons "Station i Älmhult (1).jpg" (2026, CC BY 4.0): the station side. It shows
+    the dark tiled block glazed at the top, and the open black steel flights by the station
+    building's south gable.
+  - Wikimedia Commons "X11 Krösatåg … februari 2020.jpg" (public domain), from platform 1. It
+    shows:
+    - the light grey galvanised truss, with verticals and big diagonals
+    - the rounded silver roof edge, the downlights and the light strip under the deck
+    - the glazed lift tower with steel cross braces on platform 1, its door facing south
+  - Hammerglass / HMG Infra, Älmhult resecentrum
+    (<https://www.hmginfra.se/sv/hammerglass-pa-almhults-resecentrum/>). It shows:
+    - the lift towers' cross bracing, the point-fixed glass with stainless fittings
+    - the timber ceiling on glulam beams, the stainless rails on the glass
+    - the ticket machine, the white studded paving before the stairs
+    - the covered island stair, and the board-marked concrete piers
+- The project owner's earlier look at Street View (not downloaded, traced or committed): the
+  covered stair on the IKEA side with a canopy at its foot, beside a steel-framed lift tower.
+- Heights: platform tops from `tile.gen.json` (platform 1: 142.83; island: 142.74 / 142.88 at
+  its OSM north end), rail tops from `town/rail.gen.json`.
 
 ### Modelled
 
-- The deck is 7.2 m above the rails and 3.2 m wide. It has a dark steel truss with diagonals
-  outside the glass, full-height glazing on both sides, a timber-slat ceiling and stainless
-  handrails.
-- The glass is left open where the stairs leave the bridge, and both ends are closed with glass.
-- Stairs:
-  - a glazed switchback stair tower down to platform 1;
-  - a covered stair (glazed to a roof, steel diagonals outside, canopy at the foot) from the
-    square by the station building's south gable, up to a short covered walkway into the tower
-    at its first landing;
-  - a straight stair down to the island platform;
-  - a landing and a covered stair, with a canopy at its foot, down on the IKEA side.
-- Lift towers at the ends of the lift passages, with glazed passages to the deck. The station side's
-  lift has a solid shaft of dark tiles up to the deck, a stainless lift door at the bottom (on the
-  side away from the bridge), and the glazed box on top; the IKEA side's is glazed all the way.
-- Everything you can walk on or bump into has a collider: decks, stair ramps, glass and lift
-  shafts. A headless test walked all four routes down and back up with the real player body.
-- `buildFootbridge(h).paths` gives walking routes (deck → foot); `commuters.ts` builds the
-  commuter NPCs' routes from them.
+- **The span:**
+  - the walking surface is 149.65 (7.2 m over the highest ground at its ends) and 3.2 m wide
+    between the glass
+  - a galvanised truss with verticals at 4.55 m nodes and Warren diagonals, outside full-height
+    glass panels of about 1.5 m on stainless point fixings
+  - two stainless rails on the glass, a timber ceiling on glulam beams, downlights, a rounded
+    aluminium roof edge, and a light strip under the deck edge
+  - the downlights glow after dark, and lamps light the floor (`addLamps`)
+  - board-marked concrete piers with steel crossheads; the island's pier stands west of the
+    lift's door
+- **Three lift towers**, north of the deck at the OSM nodes. Each has:
+  - a light steel frame with crossed braces storey by storey, and glass all round
+  - a machine room on top, and a stainless portal with a lit call button at each door
+  - a glazed, roofed passage from the deck to its top door
+  - at the bottom, its door facing south: platform 1 (142.83), the island platform, and a paved
+    pad on the IKEA side (141.95)
+  - the lift layer runs the cars and doors (`lifts.ts`; car 1.4 × 2.1 m, door 1.0 × 2.1 m)
+- **The island platform** runs on north under the bridge to its lift: from where OSM's platform
+  ends to z −39.6. It has the same edge lines and white line, and its top follows the OSM end's
+  heights.
+- **Stairs**, each laid out as real steps (risers of at most about 17 cm, at most 14 to a flight,
+  landings between flights); you walk on a smooth ramp along the nosings:
+  - **Platform 1 and the square:** an open black steel flight from the deck down to a steel
+    walkway at half height. From there, open steel flights lead on south towards platform 1 and
+    the Art Center, and a covered stair (glass balustrade, glass canopy) leads north to the
+    square. Its foot now leaves 2.5 m of paving to the station building's gable, opening east;
+    before, it ended against the wall.
+  - **Island:** a 2.4 m wide covered stair with glass balustrades, three flights, down onto the
+    island.
+  - **IKEA side:** a landing, then a long covered stair west.
+- White studded paving before every stair head and lift door. Hanging dark-blue signs, readable
+  from both ways: "Spår 1 · Centrum", "Spår 2 och 3", "Västra sidan · IKEA", "Hiss". A ticket
+  machine by the station-side stair.
+- **The dark tiled block** between the steel flights and the gable: 60 cm tiles, a glazed top
+  storey and a flat roof.
+- **Collision:** everything you walk on or into is in one trimesh: the decks, the stairs'
+  ramps, the glass, the balustrades, the towers' walls (doorways left open), the piers and the
+  island platform's extension. A headless test walked every route (`paths`: platform1, square,
+  island, west) down and back up, walking and running, with the real player body.
 
 ### Guessed
 
-- The truss height (2.6 m), the bay spacing, the stair widths, the tower layout and the colours.
-  They come from the reference page's look, not from measurements.
-- The tile size (30 cm), colour and the side of the station lift's door are guessed from the
-  owner's look at Street View; the IKEA-side lift is still a simple glazed box.
-- The platform stair is glazed here; in reality its flights look like open steel stairs.
+- Bay spacing, truss height (2.6 m), stair widths and flight layout, the walkway's length, and
+  the lift cars' size: these fit OSM's lines and the photos' look, but nobody measured them.
+- The tiled block's shape and what is inside it.
+- How far north the island platform runs under the bridge: OSM's platform polygon ends short of
+  the lift. A claim note asks for the pipeline to extend it.
+- Where the piers stand.
 
 ### Known gaps
 
-- There are no photos of the IKEA side yet, so that stair and landing are the least certain.
-- Only the station-side lift has a ground door; there are no lift interiors, no lighting and no signs.
+- A photo job of the station side (the tiled block, the walkway and the stairs to platform 1)
+  and of the IKEA side would settle the flights and landings.
+- No lift interiors beyond what the lift layer draws.
 
 ## Street furniture (`props.ts`, pieces in `furniture.ts`)
 
