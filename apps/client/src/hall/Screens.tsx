@@ -78,7 +78,8 @@ export const Screens = component((ctx) => {
         for (const h of knownHalls) {
             if (seen.has(h)) continue;
             seen.add(h);
-            for (const s of h.screens ?? []) { const v = screenView(s); views.push(v); root.add(v.group); }
+            // (a tile may have screens this client doesn't know yet)
+            for (const s of (h.screens ?? []).filter((x) => UNITS[x.kind])) { const v = screenView(s); views.push(v); root.add(v.group); }
             if (h.model) { const t = new ModelTable(h.model); tables.push(t); root.add(t.group); }
         }
         if (!views.length) return;
