@@ -1,0 +1,274 @@
+// Rounds that outlive the game server (packages/protocol/src/games.ts, GamesSave): before a restart
+// the Worker asks for the rounds being played (the `games` order) and hands them to the new server
+// (`restore`, the save signed). Every player's seat is then held as after a reload, so coming back
+// puts them on the same hole with the same strokes and lie; a disc in the air is thrown again.
+import { hmacSha256 } from "velt/crypto";
+import { base64UrlEncode, utf8Encode } from "velt/encoding";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who } from "../src/world";
+import { Board, CourseHole, GolfMsg, decodeServer, ServerMessage, GameInfo, GolfCard, GamesSave } from "../src/protocol";
+import { BOARD_COUNT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
+import { mint } from "./token.test";
+import { MAX_SAVE } from "../src/token";
+
+const KEY = "restore-test-key-0123456789";
+
+// two par 3 holes running north (-z), no wind on this course; the board 30 m west of the first tee
+function holes(): CourseHole[] {
+  const out: CourseHole[] = [];
+  out.push({ n: 1, par: 3, length: 50, tee: { x: 0, z: 0 }, basket: { x: 0, z: -50 } });
+  out.push({ n: 2, par: 3, length: 40, tee: { x: 0, z: -60 }, basket: { x: 0, z: -100 } });
+  return out;
+}
+
+function boards(): Board[] {
+  const out: Board[] = [];
+  out.push({ id: "nine", kind: "discgolf", name: "Discgolf", x: -30, z: 0, holes: holes(), wind: 0 });
+  return out;
+}
+
+function shot(x: number, z: number): GolfMsg {
+  return { type: "golf", action: "throw", disc: "driver", style: "bh", x, y: 1, z, vx: 0, vy: 2, vz: -20, tilt: 0, basket: false, lost: false };
+}
+
+function rest(x: number, z: number): GolfMsg {
+  return { type: "golf", action: "landed", disc: "driver", style: "bh", x, y: 0, z, vx: 0, vy: 0, vz: 0, tilt: 0, basket: false, lost: false };
+}
+
+const ANN: Who = { pid: "p_annannann", name: "Ann", guest: true, look: "" };
+const BO: Who = { pid: "p_bobobobob", name: "Bo", guest: true, look: "" };
+
+async function socket(): Promise<WebSocket> {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  return await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+}
+
+function fresh(): World {
+  const w = new World();
+  w.boardGames.setBoards(boards());
+  return w;
+}
+
+/** Ann (1) and Bo (2) play a round: Ann lies 20 m short of the basket, Bo's first disc is in the air. */
+async function played(ws: WebSocket): Promise<World> {
+  const w = fresh();
+  assertEq(w.join(1, ANN, ws).error, "");
+  assertEq(w.join(2, BO, ws).error, "");
+  const t = performance.now();
+  assertEq(w.update(1, { kind: "player", x: -29, y: 140, z: 1, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  assertEq(w.update(2, { kind: "player", x: -28, y: 140, z: 2, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  const now = Date.now();
+  assertEq(w.game(1, "host", -1, -1, now, 0, "nine"), null);
+  assertEq(w.game(2, "join", w.boardGames.gameOf(1), -1, now, 0), null);
+  assertEq(w.game(1, "start", -1, -1, now, 0), null);
+  w.games(now + BOARD_COUNT_MS + 1);
+  assertEq(w.golf(1, shot(0, 0), now + 4000), null);
+  assertEq(w.golf(1, rest(0, -30), now + 4100), null);
+  assertEq(w.golf(2, shot(0, 0), now + 4200), null);
+  return w;
+}
+
+/** The save as it travels: through JSON, as the Worker keeps it. */
+function travelled(w: World, now: number): GamesSave {
+  return JSON.parse<GamesSave>(JSON.stringify(w.save(now)));
+}
+
+function cardOf(w: World): GolfCard {
+  const cards = w.boardGames.cards();
+  assertEq(cards.length, 1);
+  return cards[0].card;
+}
+
+function only(w: World, now: number): GameInfo {
+  const list = w.games(now);
+  assertEq(list.length, 1);
+  return list[0];
+}
+
+export async function test_a_saved_round_goes_on_after_a_restart() {
+  const ws = await socket();
+  const old = await played(ws);
+  const now = Date.now();
+  const save = travelled(old, now);
+  assertEq(save.rounds.length, 1);
+  assertEq(save.rounds[0].players[0].seat, "p_annannann");
+  // a new server: nobody is online yet, both seats are held
+  const w = fresh();
+  assertEq(w.restore(save, now + 1000), 1);
+  let g = only(w, now + 1000);
+  assertEq(g.board, "nine");
+  assertEq(g.phase, "playing");
+  assertEq(g.players.length, 2);
+  assertEq(g.away.length, 2);
+  let c = cardOf(w);
+  assertEq(c.hole, 0);
+  assertEq(c.players[0].strokes[0], 1);                          // Ann's throw counts
+  assertEq(c.players[0].z, -30);
+  assertEq(c.players[1].strokes[0], 0);                          // Bo's disc in the air doesn't: he throws again
+  assertEq(c.players[1].z, 0);
+  assertEq(c.flight == null, true);
+  // Ann comes back on connection 7: her seat, strokes and lie; Bo is still away, so it is her turn
+  assertEq(w.join(7, ANN, ws).error, "");
+  g = only(w, now + 2000);
+  assertEq(g.players.indexOf(7) >= 0, true);
+  assertEq(g.away.length, 1);
+  c = cardOf(w);
+  assertEq(c.players[0].id, 7);
+  assertEq(c.players[0].strokes[0], 1);
+  assertEq(c.turn, 7);
+  // Bo comes back too: farther from the basket, his throw
+  assertEq(w.join(8, BO, ws).error, "");
+  c = cardOf(w);
+  assertEq(c.turn, 8);
+  assertEq(only(w, now + 3000).away.length, 0);
+  assertEq(w.golf(8, shot(0, 0), now + 4000), null);
+}
+
+export async function test_a_player_online_before_the_restore_takes_their_seat_at_once() {
+  const ws = await socket();
+  const save = travelled(await played(ws), Date.now());
+  const w = fresh();
+  assertEq(w.join(3, BO, ws).error, "");                         // Bo reconnected first
+  assertEq(w.restore(save, Date.now()), 1);
+  const g = only(w, Date.now());
+  assertEq(g.players.indexOf(3) >= 0, true);
+  assertEq(g.away.length, 1);                                     // only Ann is held
+  assertEq(cardOf(w).turn, 3);
+}
+
+export async function test_held_seats_of_a_restored_round_run_out() {
+  const ws = await socket();
+  const now = Date.now();
+  const w = fresh();
+  assertEq(w.restore(travelled(await played(ws), now), now), 1);
+  assertEq(only(w, now + SEAT_HOLD_MS - 1000).players.length, 2);
+  const g = only(w, now + SEAT_HOLD_MS + 1000);
+  assertEq(g.players.length, 0);
+  assertEq(g.phase, "over");
+  assertEq(w.boardGames.gameOf(1), -1);
+}
+
+export async function test_a_save_is_taken_once_and_only_while_fresh() {
+  const ws = await socket();
+  const now = Date.now();
+  const save = travelled(await played(ws), now);
+  assertEq(fresh().restore(save, now + SAVE_FRESH_MS + 1), 0);   // too old
+  const w = fresh();
+  assertEq(w.restore(save, now), 1);
+  assertEq(w.restore(save, now), 0);                              // not twice
+  assertEq(w.games(now).length, 1);
+  // a board that is gone takes nothing back
+  const other = new World();
+  assertEq(other.restore(save, now), 0);
+}
+
+export async function test_nothing_but_rounds_being_played_is_saved() {
+  const ws = await socket();
+  const w = fresh();
+  assertEq(w.join(1, ANN, ws).error, "");
+  assertEq(w.update(1, { kind: "player", x: -29, y: 140, z: 1, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, performance.now(), false), null);
+  assertEq(w.game(1, "host", -1, -1, Date.now(), 0, "nine"), null);
+  assertEq(w.save(Date.now()).rounds.length, 0);                 // a lobby isn't
+}
+
+// Over HTTP, as the Worker does it: the orders are signed with the join key, the save with "games:".
+
+function now(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function order(json: string): string {
+  const body = base64UrlEncode(utf8Encode(`{${json},"exp":${now() + 30}}`));
+  return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(KEY), utf8Encode(`order:${body}`)))}`;
+}
+
+function sum(key: string, text: string): string {
+  return base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(`games:${text}`)));
+}
+
+async function give(port: number, o: string, body: string): Promise<string> {
+  const r = await fetch(`http://127.0.0.1:${port}/orders`, { method: "POST", headers: { "x-order": o }, body });
+  return `${r.status} ${await r.text()}`;
+}
+
+/** The next message of `type`, or null. */
+async function nextOf(ws: WebSocket, type: string): Promise<ServerMessage | null> {
+  let i = 0;
+  while (i < 400) {
+    const m = await ws.receive();
+    if (m == null) {
+      return null;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type == type) {
+      return msg;
+    }
+    i++;
+  }
+  return null;
+}
+
+async function hello(ws: WebSocket, token: string): Promise<number> {
+  await ws.send(JSON.stringify({ type: "hello", version: 2, token, name: "x" }));
+  const m = await nextOf(ws, "welcome");
+  return m != null && m.type === "welcome" ? m.id : -1;
+}
+
+async function at(ws: WebSocket, x: number, z: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+}
+
+/** The games in the next snapshot that lists any. */
+async function gamesOf(ws: WebSocket): Promise<GameInfo[]> {
+  let i = 0;
+  while (i < 100) {
+    const m = await nextOf(ws, "snapshot");
+    if (m != null && m.type === "snapshot") {
+      const g = m.games;
+      if (g != null && g.length > 0) {
+        return g;
+      }
+    }
+    i++;
+  }
+  return [];
+}
+
+export async function test_a_round_moves_to_a_new_server_through_the_orders() {
+  const exp = now() + 300;
+  // Ann plays the town's course alone on the old server
+  const before = await startServer(0, "127.0.0.1", "../town", -1, [KEY]);
+  const a = await connectWebSocket(`ws://127.0.0.1:${before.port}/ws`);
+  assert((await hello(a, mint(KEY, "p_annannann", "Ann", exp))) >= 0, "Ann joins");
+  await at(a, 527.7, 694.2);                                      // the first tee
+  await gamesOf(a);
+  await a.send(JSON.stringify({ type: "game", action: "play", board: "discgolf9" }));
+  assert((await nextOf(a, "golf")) != null, "a card for her round");
+  const got = await give(before.port, order(`"act":"games"`), "");
+  assert(got.startsWith("200 "), `the rounds: ${got}`);
+  const text = got.slice(4);
+  assertEq(JSON.parse<GamesSave>(text).rounds.length, 1);
+  assert((await give(before.port, `x${order(`"act":"games"`)}`, "")).startsWith("403"), "an order not signed is refused");
+  await a.close();
+  // the new server takes it back only with the save signed by the join key
+  const after = await startServer(0, "127.0.0.1", "../town", -1, [KEY]);
+  assert((await give(after.port, order(`"act":"restore","sum":"${sum("another-key", text)}"`), text)).startsWith("403"), "a save signed with another key");
+  assert((await give(after.port, order(`"act":"restore","sum":"${sum(KEY, text)}"`), `${text} `)).startsWith("403"), "a save changed on the way");
+  const huge = `${text}${" ".repeat(MAX_SAVE as i64)}`;
+  assertEq(await give(after.port, order(`"act":"restore","sum":"${sum(KEY, huge)}"`), huge), "413 too large\n");
+  assertEq(await give(after.port, order(`"act":"restore","sum":"${sum(KEY, text)}"`), text), `200 {"ok":true,"rounds":1}`);
+  // Ann's reloaded page reaches the new server: she is back in her round
+  const b = await connectWebSocket(`ws://127.0.0.1:${after.port}/ws`);
+  const id = await hello(b, mint(KEY, "p_annannann", "Ann", exp));
+  assert(id >= 0, "Ann joins the new server");
+  await at(b, 527.7, 694.2);
+  const games = await gamesOf(b);
+  assertEq(games.length, 1);
+  assertEq(games[0].board, "discgolf9");
+  assertEq(games[0].phase, "playing");
+  assertEq(games[0].players.length, 1);
+  assertEq(games[0].players[0], id);
+  assertEq(games[0].away.length, 0);
+  await b.close();
+}

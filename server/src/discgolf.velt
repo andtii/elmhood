@@ -12,7 +12,7 @@
 // nobody has thrown on it yet, else from the next one; the holes before count as MISSED, and the
 // winner is the lowest score against par over the holes each one played. A round nobody throws in
 // for GOLF_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
-import { CourseHole, GolfCard, GolfMsg, GolfPlayer, GolfThrow, GolfWind } from "./protocol";
+import { CourseHole, GolfCard, GolfMsg, GolfPlayer, GolfThrow, GolfWind, SavedGolfer, SavedRound } from "./protocol";
 import { armOf, discSpec, holeWind, offLine, GOLF_REACH, GOLF_LANDED_MS, GOLF_LONGEST, GOLF_OUT, GOLF_IN, GOLF_MAX, GOLF_TILT, GOLF_IDLE_MS, MISSED, WIND_MOST, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
 
 type Player = {
@@ -70,6 +70,15 @@ export class GolfRound {
   /** The ids of those still playing. */
   ids(): i64[] {
     return this.players.map((p) => p.id);
+  }
+
+  /** The ids of those playing and of those who join on the next hole. */
+  seated(): i64[] {
+    const out = this.ids();
+    for (const p of this.late) {
+      out.push(p.id);
+    }
+    return out;
   }
 
   /** The hole being played (0-based). */
@@ -487,6 +496,79 @@ export class GolfRound {
       this.flight = null;
       this.nextTurn();
     }
+  }
+
+  /** The round for a restart, every player by seat (`seats`: connection id to seat); null when it
+   *  is over. A disc in the air isn't saved: its stroke is taken back, and its thrower throws again. */
+  save(host: string, hostName: string, seats: Map<i64, string>): SavedRound | null {
+    if (this.over) {
+      return null;
+    }
+    const k = this.hole as usize;
+    const f = this.flight;
+    const players: SavedGolfer[] = [];
+    for (const p of this.players) {
+      const seat = seats.get(p.id);
+      if (seat != null) {
+        const strokes = p.strokes.clone();
+        if (f != null && f.id as i64 == p.id && strokes[k] > 0) {
+          strokes[k] = strokes[k] - 1;
+        }
+        players.push({ seat: seat.clone(), name: p.name.clone(), strokes, x: p.x, y: p.y, z: p.z, done: p.done, late: false });
+      }
+    }
+    for (const p of this.late) {
+      const seat = seats.get(p.id);
+      if (seat != null) {
+        players.push({ seat: seat.clone(), name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, z: p.z, done: p.done, late: true });
+      }
+    }
+    const t = seats.get(this.turn);
+    const w = this.wind;
+    return {
+      board: this.board.clone(), host: host.clone(), hostName: hostName.clone(), hole: this.hole as number, turn: t == null ? "" : t.clone(),
+      wind: w == null ? null : { v: w.v, from: w.from }, shelter: this.shelter, players,
+    };
+  }
+
+  /** A saved round played on as game `game` on `holes`, each seat's player as the connection id
+   *  `ids` gives (seats it lacks are left out), all of them away until they come back. Null when
+   *  the course no longer fits the save or nobody is left. */
+  static restored(game: i64, holes: CourseHole[], s: SavedRound, ids: Map<string, i64>): GolfRound | null {
+    const k = s.hole as i64;
+    if (k < 0 || k >= holes.length as i64) {
+      return null;
+    }
+    const r = new GolfRound(game, s.board, holes, [], [], s.shelter);
+    r.over = false;
+    r.hole = k;
+    r.players = [];
+    r.late = [];
+    for (const p of s.players) {
+      const id = ids.get(p.seat);
+      if (id == null || p.strokes.length != (k as usize) + 1) {
+        continue;
+      }
+      const q: Player = { id, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, z: p.z, done: p.done, away: true };
+      if (p.late) {
+        r.late.push(q);
+      } else {
+        r.players.push(q);
+      }
+    }
+    if (r.players.length == 0) {
+      return null;
+    }
+    const w = s.wind;
+    r.wind = w == null ? (s.shelter > 0 ? null : { v: 0, from: 0 }) : { v: w.v, from: w.from };
+    r.turn = -1;
+    const t = ids.get(s.turn);
+    if (t != null) {
+      r.turn = t;
+    }
+    // whose turn follows from where everyone lies, as after any throw
+    r.nextTurn();
+    return r;
   }
 
   card(): GolfCard {

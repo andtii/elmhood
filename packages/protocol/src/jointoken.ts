@@ -78,8 +78,12 @@ export async function verifyJoinToken(token: string, keys: string[], nowSec: num
  *  who: which players are online, by pid;
  *  drop: the player's connection goes, with `text` for them to read ('' none), and they aren't let
  *  in again for `hold` seconds (their join token may be good for a while yet);
- *  free: let in again. */
-export type Order = { act: 'who' } | { act: 'drop'; pid: string; hold: number; text: string } | { act: 'free'; pid: string };
+ *  free: let in again;
+ *  games: the disc golf rounds being played (games.ts `GamesSave`), for the Worker to keep while
+ *  the server restarts;
+ *  restore: a new server takes such rounds back from the request's body, which `sum` signs
+ *  (`signSave`); every player's seat is held as after a reload (SEAT_HOLD_MS). */
+export type Order = { act: 'who' } | { act: 'drop'; pid: string; hold: number; text: string } | { act: 'free'; pid: string } | { act: 'games' } | { act: 'restore'; sum: string };
 export const ORDERS_PATH = '/orders';
 /** The header with the signed order, and how long it is good for. */
 export const ORDER_HEADER = 'x-order';
@@ -89,6 +93,11 @@ const ORDER_SECONDS = 30;
 export async function signOrder(o: Order, key: string, nowSec: number): Promise<string> {
     const body = base64url(enc.encode(JSON.stringify({ ...o, exp: nowSec + ORDER_SECONDS })));
     return `${body}.${await hmacText(key, `order:${body}`)}`;
+}
+
+/** The `sum` of a `restore` order: the saved rounds' text signed with "games:" before it. */
+export function signSave(text: string, key: string): Promise<string> {
+    return hmacText(key, `games:${text}`);
 }
 
 /** HMAC-SHA256 of a text, base64url. */

@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, GamesSave } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -16,7 +16,7 @@ import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
-import { GAME_ACT_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
+import { GAME_ACT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
@@ -114,6 +114,12 @@ export type Joined = { error: string; name: string; replaced: WebSocket | null; 
 /** A player who dropped out of a game: the connection id their seat still has, and until when (Date.now ms). */
 type Away = { id: i64; until: number };
 
+/** What `save` writes; a save of another version is not restored. */
+const SAVE_VERSION: number = 1;
+
+/** Restored seats whose players haven't come back have ids from here up (connections count from 1). */
+const HELD_IDS: i64 = 1099511627776;
+
 /** Every snapshot of one tick, and the games (the same for everyone). */
 export type Tick = { out: Outgoing[]; games: GameInfo[] };
 
@@ -159,6 +165,10 @@ export class World {
   traffic: Traffic | null = null;
   /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
   private away: Map<string, Away> = new Map<string, Away>();
+  /** whether rounds a server before this one saved have been taken (once only) */
+  private restored: bool = false;
+  /** the next id for a restored seat whose player hasn't come back yet: far above any connection's */
+  private heldId: i64 = HELD_IDS;
   /** players (by pid) a moderator put out, and until when they stay out (unix s) */
   private held: Map<string, number> = new Map<string, number>();
 
@@ -396,6 +406,66 @@ export class World {
     this.hideseek.rekey(a.id, id);
     this.boardGames.rekey(a.id, id);
     this.boardGames.setAway(id, false);
+  }
+
+  /** The disc golf rounds being played, every player by seat, for the Worker to keep while this
+   *  server restarts (the `games` order). */
+  save(now: number): GamesSave {
+    const seats = new Map<i64, string>();
+    for (const [id, m] of this.members) {
+      seats.set(id, seatKey(m.pid, m.asked));
+    }
+    for (const [k, a] of this.away) {
+      seats.set(a.id, k.clone());
+    }
+    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats) };
+  }
+
+  /**
+   * Rounds a server before this one saved (the `restore` order) are played on here: a player online
+   * already takes their seat at once, everyone else's is held SEAT_HOLD_MS from `now`, as after a
+   * reload, under an id no connection has. Taken once, and only while fresh. How many rounds.
+   */
+  restore(s: GamesSave, now: number): number {
+    if (this.restored || s.v != SAVE_VERSION || now - s.at > SAVE_FRESH_MS || s.at > now + 60000) {
+      return 0;
+    }
+    this.restored = true;
+    const online = new Map<string, i64>();
+    for (const [id, m] of this.members) {
+      online.set(seatKey(m.pid, m.asked), id);
+    }
+    let n = 0;
+    for (const r of s.rounds) {
+      const ids = new Map<string, i64>();
+      const held: string[] = [];
+      for (const p of r.players) {
+        const on = online.get(p.seat);
+        if (on != null) {
+          ids.set(p.seat.clone(), on);
+        } else if (!this.away.has(p.seat) && !ids.has(p.seat)) {
+          ids.set(p.seat.clone(), this.heldId);
+          this.heldId = this.heldId + 1;
+          held.push(p.seat.clone());
+        }
+      }
+      if (!this.boardGames.restore(r, ids)) {
+        continue;
+      }
+      n = n + 1;
+      for (const seat of held) {
+        const id = ids.get(seat);
+        if (id != null && this.boardGames.gameOf(id) >= 0) {
+          this.away.set(seat, { id, until: now + SEAT_HOLD_MS });
+        }
+      }
+      for (const [seat, id] of ids) {
+        if (online.has(seat)) {
+          this.boardGames.setAway(id, false);
+        }
+      }
+    }
+    return n;
   }
 
   /** Seats held longer than SEAT_HOLD_MS are given up: their players leave their games. */

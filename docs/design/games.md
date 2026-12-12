@@ -394,7 +394,7 @@ The owner reloaded by accident in the middle of a round and lost it. A player's 
 - **The round goes on.** Their turn is skipped while anybody else can throw; with only those away left on a hole the round waits for them (until the hold runs out).
 - **Coming back.** The same pid connecting within the hold gets the seat on its new connection id (`rekey` in `boardgames.velt`, `discgolf.velt`, `hideseek.velt`): the same game, hole, strokes and lie, host and seeker included. The page puts the player back at their disc (a jump the server allows while a round is played only to the player's own lie: `atLie`), and says "Du är tillbaka i rundan · hål n".
 - **Given up.** A hold that runs out takes the player out as before (a round without them, a host's place passing on). A moderator's drop holds nothing.
-- **Not yet:** a restart of the game server itself (a deploy) still ends every game; keeping the rounds in the Worker's Durable Object across one is the next step. Finished rounds are not kept.
+- Finished rounds are not kept.
 
 ## Each game's own lobby, the owner's round 5 (2026-12-12)
 
@@ -404,3 +404,13 @@ The owner: the full-screen hub was not what was meant. You go to the disc golf s
 - **Kurragömma's lobby** is a summer evening in town, the seeker counting at a lamp post and the others peeking out; its rules as three steps; Ny lek här, Gå med i en lek, its sessions. Its own place in town (a sign of its own) comes in a tile's `games.json`.
 - **Built on one framework** (`GameLobby.tsx`, `lobbyScreen.ts`): a game declares its art, its info, its colours and its words; the screen, the sessions, the ways in, the waiting room, invites, keys and the gamepad are shared, so the next game gets a lobby of its own for the price of its drawing.
 - **The hub becomes Alla spel**: a tile per game in that game's art, opening its lobby. L, the menu's Spel and the gamepad's Start open it. After a round, "Till lobbyn" goes back to that game's lobby.
+
+## Rounds that outlive the server
+
+A deploy, a new key or a crash restarts the game server, which kept every game in memory. Disc golf rounds now go on across a restart; kurragömma rounds and lobbies are short and still end.
+
+- **The save** (`GamesSave` in `games.ts`): the disc golf rounds being played, each player by seat (pid, never a connection id), with hole, strokes, lie, the hole's wind, who joins on the next hole, and the host. A disc in the air isn't saved: its stroke is taken back and its thrower throws again. The server writes it for the `games` order (`World.save`).
+- **Who keeps it**: the Worker's Durable Object (`gameSave.ts`, run by `worker.ts`). It asks for the rounds every 20 s while anybody plays (the alarm it shares with the events' pictures; it stops asking when no round is played, so a server nobody visits still sleeps), and once more just before it stops the server for a deploy. The last answer is in its storage.
+- **Handing it back**: when a new server answers `/health`, before any connection reaches it, the Durable Object sends the save with the `restore` order, the text signed with the join key ("games:" before it, `signSave`). A save is handed back once, only within 10 minutes (`SAVE_FRESH_MS`), and the server takes one only once.
+- **On the new server** (`World.restore`) each round is played on from where it was, every player's seat held for `SEAT_HOLD_MS` as after a reload (under an id no connection has); a player already back takes theirs at once. Their pages reconnect by themselves and are back in the round, with "Du är tillbaka i rundan".
+- Without accounts (dev mode, no `JOIN_KEY`) nothing is saved: orders need the key.

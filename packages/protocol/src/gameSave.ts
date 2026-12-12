@@ -1,0 +1,65 @@
+// Keeping the disc golf rounds while the game server restarts (docs/design/games.md, "Rounds that
+// outlive the server"). The Worker's Durable Object asks the running server for its rounds (the
+// `games` order) every SAVE_EVERY_MS while anybody plays and once more just before it stops the
+// server for a deploy, keeps the last answer in its storage, and hands it to the next server once
+// that answers (`restore`, the text signed with the join key). The server holds every seat as after
+// a reload, so players coming back are on the same hole with the same strokes. Pure but for its
+// I/O, which the Worker passes in (deploy/cloudflare/src/worker.ts), tested on made-up I/O.
+import { SAVE_FRESH_MS, type GamesSave } from './games.ts';
+import type { Order } from './jointoken.ts';
+
+/** How often (ms) the rounds are asked for while anybody plays. */
+export const SAVE_EVERY_MS = 20000;
+/** The storage key the last save is kept under. */
+export const SAVE_KEY = 'games';
+
+/** What the keeper needs: the game server's answer to an order (null: no answer), and storage. */
+export type KeeperIo = {
+    order: (o: Order, body?: string) => Promise<{ status: number; text: string } | null>;
+    sign: (text: string) => Promise<string>;
+    get: (key: string) => Promise<string | undefined>;
+    put: (key: string, text: string) => Promise<void>;
+    delete: (key: string) => Promise<void>;
+};
+
+/** The rounds in a save's text (0 when it can't be read). */
+function roundsIn(text: string): GamesSave | null {
+    try {
+        const s = JSON.parse(text) as GamesSave;
+        return s && Array.isArray(s.rounds) ? s : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Asks the running server for its rounds and keeps them; with none, the old save goes. Whether
+ *  any round is being played (then ask again in SAVE_EVERY_MS). An unanswered ask keeps the last save. */
+export async function keepRounds(io: KeeperIo): Promise<boolean> {
+    const r = await io.order({ act: 'games' });
+    if (!r || r.status !== 200) return false;
+    const s = roundsIn(r.text);
+    if (!s) return false;
+    if (s.rounds.length === 0) {
+        await io.delete(SAVE_KEY);
+        return false;
+    }
+    await io.put(SAVE_KEY, r.text);
+    return true;
+}
+
+/** Hands the kept rounds to a server that has just started, if they are fresh; they are kept no
+ *  longer either way (a second server must not get them too). How many rounds it took back. */
+export async function handBack(io: KeeperIo, now: number): Promise<number> {
+    const text = await io.get(SAVE_KEY);
+    if (text === undefined) return 0;
+    await io.delete(SAVE_KEY);
+    const s = roundsIn(text);
+    if (!s || s.rounds.length === 0 || now - s.at > SAVE_FRESH_MS) return 0;
+    const r = await io.order({ act: 'restore', sum: await io.sign(text) }, text);
+    if (!r || r.status !== 200) return 0;
+    try {
+        return (JSON.parse(r.text) as { rounds?: number }).rounds ?? 0;
+    } catch {
+        return 0;
+    }
+}

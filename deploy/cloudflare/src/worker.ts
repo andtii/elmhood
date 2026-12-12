@@ -36,7 +36,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
-import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, type Order } from '../../../packages/protocol/src/jointoken.ts';
+import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order } from '../../../packages/protocol/src/jointoken.ts';
+import { handBack, keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
 import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
 import { handleAdmin, photoAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../../packages/protocol/src/adminTypes.ts';
@@ -280,6 +281,8 @@ export class GameServer extends DurableObject<Env> {
     private limiter = new PostLimiter();
     private feed: EventsFeed | null = null;
     private weather = new WeatherCache({ key: this.env.TRAFIKVERKET_API_KEY, radar: true });
+    /** when the rounds are next asked for (null: not while nobody plays; gameSave.ts) */
+    private roundsAt: number | null = null;
 
     override async fetch(request: Request): Promise<Response> {
         const path = new URL(request.url).pathname;
@@ -291,6 +294,12 @@ export class GameServer extends DurableObject<Env> {
             await this.starting;
         } catch (e) {
             return new Response(`game server is starting, try again shortly (${(e as Error).message})`, { status: 503 });
+        }
+        // somebody is here: ask for the rounds being played from now on (the alarm stops asking
+        // once none is, so a server nobody visits still goes to sleep)
+        if (this.roundsAt === null && accountsOn(this.env)) {
+            this.roundsAt = Date.now() + SAVE_EVERY_MS;
+            await this.wake(this.roundsAt);
         }
         const url = new URL(request.url);
         url.protocol = 'http:';
@@ -341,6 +350,36 @@ export class GameServer extends DurableObject<Env> {
         }
     }
 
+    /** The I/O of keeping the rounds over a restart (gameSave.ts): orders to the running server, this object's storage. */
+    private keeper(): KeeperIo {
+        const storage = this.ctx.storage;
+        const key = this.env.JOIN_KEY!;
+        return {
+            order: async (o, body) => {
+                const c = this.ctx.container!;
+                if (!c.running) return null;
+                try {
+                    const headers = { [ORDER_HEADER]: await signOrder(o, key, Math.floor(Date.now() / 1000)) };
+                    const r = await c.getTcpPort(PORT).fetch(`http://container${ORDERS_PATH}`, { method: 'POST', headers, body });
+                    return { status: r.status, text: await r.text() };
+                } catch (e) {
+                    console.error(`order ${o.act} failed: ${(e as Error).message}`);
+                    return null;
+                }
+            },
+            sign: (text) => signSave(text, key),
+            get: (k) => storage.get<string>(k),
+            put: (k, v) => storage.put(k, v),
+            delete: async (k) => { await storage.delete(k); },
+        };
+    }
+
+    /** An alarm at `at` unless one comes sooner (the rounds and the events' pictures share it). */
+    private async wake(at: number) {
+        const now = await this.ctx.storage.getAlarm();
+        if (now === null || at < now) await this.ctx.storage.setAlarm(at);
+    }
+
     private eventsFeed(): EventsFeed {
         const storage = this.ctx.storage;
         this.feed ??= new EventsFeed({
@@ -371,14 +410,23 @@ export class GameServer extends DurableObject<Env> {
         const board = await feed.board(Date.now(), (p) => { work.push(p); });
         await Promise.all(work);
         // the pictures: one at a time from the alarm, while someone is looking
-        if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + IMAGE_GAP_MS);
+        await this.wake(Date.now() + IMAGE_GAP_MS);
         return new Response(JSON.stringify(board), { headers: { ...cors, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
 
-    /** The next picture of the events' list, then the next alarm while more are wanted. */
+    /** The next picture of the events' list, and the rounds being played kept (gameSave.ts); then
+     *  the next alarm while either wants one. */
     override async alarm() {
-        const wait = await this.eventsFeed().nextPicture(Date.now());
-        if (wait !== null) await this.ctx.storage.setAlarm(Date.now() + wait);
+        const now = Date.now();
+        // nextPicture keeps its own pace: early calls only say how long to wait
+        const wait = eventsHere(this.env) ? await this.eventsFeed().nextPicture(now) : null;
+        let next = wait === null ? null : now + wait;
+        if (this.roundsAt !== null && now >= this.roundsAt) {
+            const playing = accountsOn(this.env) && (await keepRounds(this.keeper()));
+            this.roundsAt = playing ? now + SAVE_EVERY_MS : null;
+        }
+        if (this.roundsAt !== null) next = next === null ? this.roundsAt : Math.min(next, this.roundsAt);
+        if (next !== null) await this.ctx.storage.setAlarm(next);
     }
 
     private async start() {
@@ -391,10 +439,13 @@ export class GameServer extends DurableObject<Env> {
         const keys = accountsOn(this.env) ? this.env.JOIN_KEY! : '';
         const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}\n${this.env.NAME_BLOCKLIST ?? ''}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
+            // the rounds being played go to the new server (gameSave.ts)
+            if (accountsOn(this.env)) await keepRounds(this.keeper());
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
         }
-        if (!c.running) {
+        const fresh = !c.running;
+        if (fresh) {
             await this.ctx.storage.put('keyFingerprint', fp);
             const env: Record<string, string> = {};
             if (this.env.TRAFIKVERKET_API_KEY) env.TRAFIKVERKET_API_KEY = this.env.TRAFIKVERKET_API_KEY;
@@ -417,7 +468,15 @@ export class GameServer extends DurableObject<Env> {
         for (let i = 0; i < 60; i++) {
             try {
                 const r = await c.getTcpPort(PORT).fetch('http://container/health');
-                if (r.ok) return;
+                if (r.ok) {
+                    // a new server: the rounds the one before it played go on (gameSave.ts),
+                    // before anybody's connection reaches it
+                    if (fresh && accountsOn(this.env)) {
+                        const n = await handBack(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the rounds back failed: ${e.message}`); return 0; });
+                        if (n > 0) console.log(`games: ${n} round(s) handed to the new server`);
+                    }
+                    return;
+                }
             } catch { /* not listening yet */ }
             await new Promise((ok) => setTimeout(ok, 500));
         }

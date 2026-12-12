@@ -5,7 +5,7 @@
 // played is its kind's: disc golf's rounds are discgolf.velt's. Plain synchronous state, kept inside
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
-import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg } from "./protocol";
+import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, SavedRound } from "./protocol";
 import { GolfRound } from "./discgolf";
 import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
 import { boardMax, boardProblem, madeAtBoard, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
@@ -356,6 +356,50 @@ export class BoardGames {
         r.rekey(old, id);
       }
     }
+  }
+
+  /** The disc golf rounds being played (or counting down), for a restart; `seats`: connection id to seat. */
+  save(seats: Map<i64, string>): SavedRound[] {
+    const out: SavedRound[] = [];
+    for (const g of this.games.values()) {
+      const r = g.golf;
+      if (r == null || (g.phase != "playing" && g.phase != "counting")) {
+        continue;
+      }
+      const host = seats.get(g.host);
+      const s = r.save(host == null ? "" : host, g.hostName, seats);
+      if (s != null && s.players.length > 0) {
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  /** A saved round played on here (its board must still have holes), each seat's player as the
+   *  connection id `ids` gives; whoever is in a game already is left out. Whether it was. */
+  restore(s: SavedRound, ids: Map<string, i64>): bool {
+    const b = this.board(s.board);
+    const holes = b == null ? null : b.holes;
+    if (b == null || holes == null || b.kind != "discgolf" || this.games.size >= GAMES_MOST as usize) {
+      return false;
+    }
+    const free = new Map<string, i64>();
+    for (const [seat, id] of ids) {
+      if (this.gameOf(id) < 0) {
+        free.set(seat.clone(), id);
+      }
+    }
+    const gid = this.nextId;
+    const r = GolfRound.restored(gid, holes, s, free);
+    if (r == null) {
+      return false;
+    }
+    this.nextId = gid + 1;
+    const players = r.seated();
+    const h = free.get(s.host);
+    const host = h != null && contains(players, h) ? h : players[0];
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r });
+    return true;
   }
 
   /** `id` dropped out of their game (`on`) or came back: a round skips their turn meanwhile. */

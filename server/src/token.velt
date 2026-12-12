@@ -31,7 +31,23 @@ function signedBy(keys: string[], text: string, sig: string): bool {
 }
 
 /** What the Worker asks of us for the admin page (jointoken.ts `Order`): act who | drop | free. */
-export type Order = { act: string; pid?: string; hold?: number; text?: string; exp: number };
+export type Order = { act: string; pid?: string; hold?: number; text?: string; sum?: string; exp: number };
+
+/** Longest save of rounds we take back (60 rounds of 4 players fit many times over). */
+export const MAX_SAVE: usize = 262144;
+
+/** Whether `sum` (a `restore` order's) signs `text`, the saved rounds, with "games:" before it
+ *  (jointoken.ts `signSave`). */
+export function savedBy(text: string, sum: string, keys: string[]): bool {
+  if (text.length > MAX_SAVE || sum == "" || keys.length == 0) {
+    return false;
+  }
+  try {
+    return signedBy(keys, `games:${text}`, sum);
+  } catch (e) {
+    return false;
+  }
+}
 
 /** The order signed in `signed`, or null. Signed like a join token, but with "order:" before the
  *  body, so neither passes for the other. Without keys (dev mode) nobody can give orders. */

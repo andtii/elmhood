@@ -5,12 +5,12 @@ import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
 import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, CallOutgoing, RingOutgoing } from "./world";
-import { checkToken, checkOrder, checkFriendsPass } from "./token";
+import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
 import { loadBoards } from "./boardgames";
 import { ClaimResult } from "./bodies";
-import { decodeClient, Bike, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
+import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard } from "./trains";
 import { planeLoop, currentSky } from "./planes";
 import { roadLoop, roadPace } from "./road";
@@ -55,9 +55,9 @@ export function whoFrom(token: string, name: string, look: string, keys: string[
 const ORDERS: string = "/orders";
 
 /** Carries out a signed order (token.velt): who is online, or put a player out, or let one in again. */
-async function order(signed: string, world: shared<Mutex<World>>, keys: string[]): Promise<Response> {
+async function order(req: Request, world: shared<Mutex<World>>, keys: string[]): Promise<Response> {
   const now = Date.now() / 1000;
-  const o = checkOrder(signed, keys, now);
+  const o = checkOrder(req.headers.get("x-order") ?? "", keys, now);
   if (o == null) {
     return new Response("no\n", { status: 403 });
   }
@@ -87,6 +87,30 @@ async function order(signed: string, world: shared<Mutex<World>>, keys: string[]
     case "free": {
       world.with((w) => w.free(pid));
       return Response.json({ ok: true });
+    }
+    case "games": {
+      // the rounds being played, for the Worker to keep while this server restarts
+      const save = world.with((w) => w.save(Date.now()));
+      return new Response(JSON.stringify(save), { headers: { "content-type": "application/json; charset=utf-8" } });
+    }
+    case "restore": {
+      // the body only now that the order is signed, and only when it says it fits
+      const size = parseInt(req.headers.get("content-length") ?? "");
+      if (!(size >= 0 && size <= (MAX_SAVE as number))) {
+        return new Response("too large\n", { status: 413 });
+      }
+      const text = await req.text();
+      if (!savedBy(text, (o.sum ?? "").clone(), keys)) {
+        return new Response("no\n", { status: 403 });
+      }
+      try {
+        const save = JSON.parse<GamesSave>(text);
+        const n = world.with((w) => w.restore(save, Date.now()));
+        console.log(`games: ${n} round${n == 1 ? "" : "s"} taken back from before the restart`);
+        return Response.json({ ok: true, rounds: n });
+      } catch (e) {
+        return new Response("unreadable\n", { status: 400 });
+      }
     }
   }
   return new Response("no\n", { status: 400 });
@@ -467,7 +491,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
       return up.response;
     }
     if (path === ORDERS) {
-      return await order(req.headers.get("x-order") ?? "", world, keys.clone());
+      return await order(req, world, keys.clone());
     }
     if (path === "/health") {
       const n = world.with((w) => w.count());
