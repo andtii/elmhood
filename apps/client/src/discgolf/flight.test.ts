@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CHAINS_LOW, discSpec, holeWind, TRAY_Y, type DiscSpec, type GolfWind, type ThrowStyle } from '@elmhood/protocol';
-import { chainsOff, placeHash, CROWN_STEP, ROLL_BANK, type Around, launch, release, step, windVector, type Basket, type Cast, type Disc } from './flight.ts';
+import { discSpec, holeWind, type DiscSpec, type GolfWind, type ThrowStyle } from '@elmhood/protocol';
+import { BASKET } from '@elmhood/town-kit';
+import { placeHash, CROWN_STEP, ROLL_BANK, type Around, launch, release, step, windVector, type Basket, type Cast, type Disc } from './flight.ts';
 
 const disc = (k: string) => discSpec(k) as DiscSpec;
 /** Flat ground at y 0, and a wall (a trunk) where `wallZ` says. */
@@ -72,10 +73,11 @@ describe('disc flight', () => {
         expect(putts[0].phase).toBe('rest');                           // short
         const d = putts.find((p) => p.phase === 'basket');
         expect(d).toBeDefined();
-        expect(d!.y).toBe(TRAY_Y);
-        expect(d!.z).toBe(-6);
-        // too low: under the chains, it flies on (no basket collider here) and lands beyond
-        const low: Basket = { x: 0, y: 1.2 - CHAINS_LOW + 0.3, z: -3 };
+        expect(d!.y).toBeGreaterThan(BASKET.floor - 0.02);
+        expect(d!.y).toBeLessThan(BASKET.rim);
+        expect(Math.hypot(d!.x, d!.z + 6)).toBeLessThan(BASKET.rimR);
+        // too low: it meets the pole under the tray and falls by it
+        const low: Basket = { x: 0, y: 1.2 - BASKET.floor + 0.3, z: -3 };
         expect(fly('putter', 0.4, { style: 'putt', pitch: 0.12, basket: low }).phase).toBe('rest');
     });
     it('is knocked down by a trunk', () => {
@@ -170,23 +172,22 @@ describe('wind on a hole', () => {
         }
         expect(spruce).toBeGreaterThan(bare);
     });
-    it('spits out a hard throw through the edge of the chains, and takes a soft one off the band', () => {
+    it('goes through the edge of the chains thrown hard, and past a basket it misses as if it were not there', () => {
         const b: Basket = { x: 0, y: 0, z: -10 };
-        expect(chainsOff(b, 0.25, 1.1, 0, 0.25, 1.1, -20)).toBeCloseTo(0.25);
-        expect(chainsOff(b, 1, 1.1, 0, 1, 1.1, -20)).toBe(-1);
-        const throwAt = (x: number, speed: number, y = 1.1, vy = 0) => {
-            const d = launch(disc('putter'), 'putt', x, y, -8.5, 0, vy, -speed, 0, null, 0);    // 1.5 m out
-            for (let i = 0; i < 600 && d.phase !== 'rest' && d.phase !== 'basket'; i++) step(d, 1 / 60, ground(), b);
+        const throwAt = (x: number, speed: number) => {
+            const d = launch(disc('putter'), 'putt', x, 1.1, -8.5, 0, 0, -speed, 0, null, 0);    // 1.5 m out
+            for (let i = 0; i < 900 && d.phase !== 'rest' && d.phase !== 'basket'; i++) step(d, 1 / 60, ground(), b);
             return d.phase;
         };
-        expect(throwAt(0.25, 8)).toBe('basket');              // soft through the edge: caught
-        expect(throwAt(0.25, 16)).toBe('rest');               // hard through the edge: spat out
-        expect(throwAt(0.0, 8)).toBe('basket');               // at the pole, gently
-        expect(throwAt(0.0, 16)).toBe('rest');                // at the pole, hard: clang
-        // dropping onto the band from above, slowly
-        const d = launch(disc('putter'), 'putt', 0.1, 2.0, -9.9, 0, -2, -0.2, 0, null, 0);
-        for (let i = 0; i < 120 && d.phase !== 'basket' && d.phase !== 'rest'; i++) step(d, 1 / 60, ground(), b);
-        expect(d.phase).toBe('basket');
+        expect(throwAt(0.0, 8)).toBe('basket');
+        expect(throwAt(0.12, 8)).toBe('basket');
+        expect(throwAt(0.27, 16)).toBe('rest');
+        // just past the band it keeps flying
+        const by = launch(disc('putter'), 'bh', 0.45, 1.2, -6, 0, 1, -14, 0, null, 0);
+        for (let i = 0; i < 40; i++) step(by, 1 / 60, ground(), b);
+        expect(by.z).toBeLessThan(-12);
+        expect(by.phase).toBe('air');
+        expect(by.plate!.hit).toBe(false);
     });
     it('goes into the water where it lands in it', () => {
         const lake = (x: number, z: number) => z < -30;

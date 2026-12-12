@@ -6,7 +6,7 @@
 // like an LED glow disc, with a halo you can follow in flight from the tee.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
-import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial } from 'three';
+import { AdditiveBlending, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial, Vector3 } from 'three';
 import { lampMap } from '../sky/worldShading.ts';
 import { DISC_KINDS, GOLF_REACH, type GolfThrow, type GolfWind } from '@elmhood/protocol';
 import { onTick, sim, STEP } from '../physics/loop.ts';
@@ -23,6 +23,8 @@ import { colourOf, discFor, golf, holeOf, meOn, myCard, myTurn, onTee, OVER, PUT
 import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
+import { Baskets } from './Baskets.tsx';
+import type { Plate } from './chains.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
 const FIXED = 2 | 4 | 8;
@@ -106,6 +108,7 @@ export const DiscGolf = component((ctx) => {
     const flyTheirs = (f: GolfThrow, wind: GolfWind | null) => {
         const d = launch(specOf(f.disc), f.style, f.x, f.y, f.z, f.vx, f.vy, f.vz, f.tilt, wind, heightAt(f.x, f.z) ?? f.y - 1.15);
         const b = basketNow();
+        b?.chains?.reset();
         const behind = Math.min(20, Math.max(0, (serverNow() - f.at) / 1000));
         for (let t = 0; t < behind; t += STEP) step(d, STEP, cast, b, around);
         return d;
@@ -157,6 +160,9 @@ export const DiscGolf = component((ctx) => {
         if (theirs) step(theirs, STEP, cast, basketNow(), around);
     });
 
+    const UP = new Vector3(0, 1, 0), top = new Vector3();
+    /** How each player's disc lies in the basket, until the next throw moves it. */
+    const lies = new Map<number, { x: number; z: number; plate: Plate }>();
     let swing = 0, padHeld = false, lastHole = -1, lastOver = false, lieKey = '', windKey = '', windDeg = NaN;
     const padWas: boolean[] = [];
     useTimedFrame('discgolf', (_, rawDt) => {
@@ -245,14 +251,14 @@ export const DiscGolf = component((ctx) => {
         const night = lampMap.w;
         for (const m of mats.values()) m.emissiveIntensity = GLOW * night;
         for (const m of halos.values()) m.opacity = Math.min(1, night * 1.2);
-        const put = (x: number, y: number, z: number, colour: string, bank = 0, yaw = 0) => {
+        const put = (x: number, y: number, z: number, colour: string, bank = 0, yaw = 0, plate: Plate | null = null) => {
             const { mesh: m, halo } = discMesh(n++);
             m.visible = true;
             m.material = mat(colour);
             halo.material = haloMat(colour);
             halo.visible = night > 0.02;
             m.position.set(x, y + 0.012, z);
-            m.rotation.set(0, yaw, bank, 'YXZ');
+            if (plate) m.quaternion.setFromUnitVectors(UP, top.set(plate.nx, plate.ny, plate.nz)); else m.rotation.set(0, yaw, bank, 'YXZ');
         };
         const lying: Lying[] = [];
         let flying: { x: number; y: number; z: number; colour: string } | null = null;
@@ -260,7 +266,8 @@ export const DiscGolf = component((ctx) => {
         c.players.forEach((p, i) => {
             if (onTee(c, p) || (f && f.id === p.id) || (p.id === play.myId && local.disc)) return;
             const colour = colourOf(i);
-            put(p.x, p.y, p.z, colour);
+            const lay = lies.get(p.id);
+            put(p.x, p.y, p.z, colour, 0, 0, lay && Math.hypot(lay.x - p.x, lay.z - p.z) < 0.02 ? lay.plate : null);
             if (!p.done) lying.push({ x: p.x, y: p.y, z: p.z, colour, name: nameOf(p.id, p.name) });
         });
         for (const d of [local.disc, theirs]) {
@@ -268,8 +275,10 @@ export const DiscGolf = component((ctx) => {
             // rolling, it stands on its edge (a disc is 0.105 m across the middle), leaning over as it goes
             const up = Math.PI / 2 - d.lean;
             if (d.phase === 'roll') put(d.x, d.y + 0.105 * Math.sin(up), d.z, d.spec.colour, d.curl * up, Math.atan2(-d.vx, -d.vz));
+            else if (d.plate && (d.phase === 'chains' || d.phase === 'basket' || (d.phase === 'rest' && d.plate.still > 0))) put(d.x, d.y, d.z, d.spec.colour, 0, 0, d.plate);
             else put(d.x, d.y, d.z, d.spec.colour, d.phase === 'air' ? d.bank : 0, Math.atan2(-d.vx, -d.vz));
             const who = d === local.disc ? play.myId : f?.id ?? -1;
+            if (d.plate && d.phase === 'basket') lies.set(who, { x: d.x, z: d.z, plate: d.plate });
             const i = c.players.findIndex((p) => p.id === who), colour = colourOf(i);
             if (d.phase === 'rest') lying.push({ x: d.x, y: d.y, z: d.z, colour, name: nameOf(who, c.players[i]?.name ?? '') });
             else if (d.phase !== 'basket') flying = { x: d.x, y: d.y, z: d.z, colour };
@@ -308,5 +317,10 @@ export const DiscGolf = component((ctx) => {
         haloMap.dispose();
         (marker.material as MeshStandardMaterial).dispose();
     });
-    return () => <primitive object={root} />;
+    return () => (
+        <group>
+            <primitive object={root} />
+            <Baskets />
+        </group>
+    );
 });
