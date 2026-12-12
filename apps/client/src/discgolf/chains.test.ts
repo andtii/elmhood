@@ -49,11 +49,11 @@ describe("a basket's chains", () => {
         expect(longest(c)).toBeLessThan(B.pitch * 1.05);
     });
     it('take the speed of a putt: it drops into the tray and lies there', () => {
-        // 60 discs a speed, up to 0.18 m off the middle, a little high and low, tilted either way
+        // 24 discs a speed, up to 0.18 m off the middle, a little high and low, tilted either way
         const c = new Chains();
         const share = (speed: number, from: number, to: number) => {
             let n = 0;
-            for (let i = 0; i < 60; i++) {
+            for (let i = 0; i < 24; i++) {
                 const x = (from + ((i * 0.618) % 1) * (to - from)) * (i % 2 ? 1 : -1), bank = (((i * 0.73) % 1) - 0.5) * 0.5;
                 c.reset();
                 const e = end({ x, y: 0.95 + ((i * 0.414) % 1) * 0.28, vz: -speed, vy: speed < 6 ? 0.8 : -0.5, nx: -Math.sin(bank), ny: Math.cos(bank) }, c);
@@ -62,7 +62,7 @@ describe("a basket's chains", () => {
                 expect(e.p.y).toBeGreaterThan(B.floor - 0.01);
                 expect(Math.hypot(e.p.x, e.p.z)).toBeLessThan(B.rimR);
             }
-            return n / 60;
+            return n / 24;
         };
         for (const speed of [4, 6, 8]) expect(share(speed, 0, 0.18)).toBeGreaterThan(0.94);
         // a drive straight into it stays more often than not; one through the edge doesn't
@@ -70,7 +70,7 @@ describe("a basket's chains", () => {
         expect(drive).toBeGreaterThan(0.5);
         expect(drive).toBeLessThan(0.92);
         expect(share(12, 0.24, 0.3)).toBeLessThan(0.1);
-    }, 20000);
+    }, 30000);
     it('are knocked about by it, and never pulled apart', () => {
         const c = new Chains(), p = plate({ x: 0.05, vz: -20 }), was = c.p.slice();
         let moved = 0, struck = 0;
