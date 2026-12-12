@@ -9,6 +9,7 @@ import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
 import { FriendBook } from "./friends";
+import { PassGroup } from "./token";
 import { Calls } from "./calls";
 import { Bikes, Bike } from "./bikes";
 import { cleanChat } from "../../packages/protocol/src/chat";
@@ -67,6 +68,8 @@ export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "refused";
 /** A call's state for one client, and a ring to tell (calls.velt). */
 export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[] };
 export type RingOutgoing = { socket: WebSocket; call: number; sender: string; senderName: string; size: number };
+/** Where a group's notice goes (groupNotice). */
+export type GroupNotice = { error: string; sockets: WebSocket[]; from: string; name: string };
 export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: string } | { type: "refused"; error: string };
 
 /** How often a client with the town map open hears the roster (ms). */
@@ -796,7 +799,7 @@ export class World {
   }
 
   /** Client `id`'s friends, from a pass the server checked (`pid` must be its own). */
-  setFriends(id: i64, pid: string, friends: string[]): string | null {
+  setFriends(id: i64, pid: string, friends: string[], groups: PassGroup[]): string | null {
     const m = this.members.get(id);
     if (m == null) {
       return "say hello first";
@@ -804,8 +807,43 @@ export class World {
     if (m.pid == "" || m.guest || m.pid != pid) {
       return "not your friends";
     }
-    this.friendBook.set(id, friends);
+    this.friendBook.set(id, friends, groups);
     return null;
+  }
+
+  /**
+   * A new line in group `group` (groups.ts), from client `id`: the members online that its pass
+   * names hear `notice {kind: 'group', game: group}` and ask the Worker for the lines. As fast as
+   * chat lines. `error` is "" when it went out.
+   */
+  groupNotice(id: i64, group: number, now: number): GroupNotice {
+    const out: GroupNotice = { error: "", sockets: [], from: "", name: "" };
+    const m = this.members.get(id);
+    if (m == null || m.pid == "" || m.guest) {
+      out.error = "groups need an account";
+      return out;
+    }
+    const pids = this.friendBook.group(id, group);
+    if (pids == null) {
+      out.error = "not in that group";
+      return out;
+    }
+    if (!this.friendBook.allowLine(id, now)) {
+      out.error = "too many notices";
+      return out;
+    }
+    out.from = m.pid.clone();
+    out.name = m.name.clone();
+    for (const o of this.members.values()) {
+      if (o.pid != "" && !o.guest && o.pid != m.pid) {
+        for (const p of pids) {
+          if (p == o.pid) {
+            out.sockets.push(o.socket);
+          }
+        }
+      }
+    }
+    return out;
   }
 
   /**
@@ -856,7 +894,7 @@ export class World {
       return "calls need an account";
     }
     if (action == "ring") {
-      if (!this.friendBook.has(id, to)) {
+      if (!this.friendBook.reach(id, to)) {
         return "not a friend";
       }
       if (!this.friendBook.allow(id, now)) {

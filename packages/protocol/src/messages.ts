@@ -65,7 +65,7 @@ export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open
 /** A notice from one player to another anywhere in town (friends.ts): list: something between them
  *  changed (a request, a yes, a removal), so ask the Worker again; invite: come to game `game`
  *  (only to a friend the sender's pass names). */
-export type NoticeKind = 'list' | 'invite';
+export type NoticeKind = 'list' | 'invite' | 'group';
 
 export type ClientMessage =
   | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)

@@ -29,3 +29,20 @@
     .fr-invite > span { flex-basis: 100%; }
 }
 .fr-incall { font-size: 12px; opacity: 0.75; white-space: nowrap; }
+.fr-group { all: unset; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
+.fr-badge { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #e0533d; color: #fff; font: 700 12px Nunito, system-ui, sans-serif; text-align: center; }
+.fr-wide.ghost { margin-top: 6px; background: transparent; color: #F6EFE4; box-shadow: inset 0 0 0 2px #F6EFE455; }
+.fr-back { align-self: flex-start; border: 0; background: none; color: #F6EFE4cc; font: 600 13px Nunito, system-ui, sans-serif; padding: 0 0 6px; cursor: pointer; }
+.fr-gname { font: 800 18px Nunito, system-ui, sans-serif; color: #F6EFE4; margin: 0; }
+.fr-members { margin: 0 0 8px; font-size: 13px; opacity: 0.85; }
+.fr-x { border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; padding: 0 2px; font-size: 14px; }
+.fr-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.fr-pick { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
+.fr-log { max-height: min(38vh, 300px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 2px; margin: 4px 0; border-top: 1px solid #ffffff1a; }
+.fr-log .chat-line { margin: 0; }
+.friends-panel .chat-write { display: flex; gap: 6px; }
+.friends-panel .chat-write input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 10px; border: 0; background: #ffffff1a; color: inherit; font: 14px Nunito, system-ui, sans-serif; }
+.friends-panel .chat-write button { flex: 0 0 auto; display: grid; place-items: center; width: 40px; border: 0; border-radius: 10px; padding: 0; background: #F6EFE4; color: #2E3A5C; font: 700 14px Nunito, system-ui, sans-serif; cursor: pointer; }
+.friends-panel .chat-write button:disabled { opacity: 0.5; cursor: default; }
+/* a ring is answered at once: above an open panel (on a phone the panel is a sheet over zone E) */
+.fr-ring { z-index: 6; }

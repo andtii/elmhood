@@ -6,6 +6,8 @@ import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { FRIENDS_PATH, handleFriends, memoryFriendStore } from '../../packages/protocol/src/friends.ts';
+import { GROUPS_PATH, handleGroups, memoryGroupStore, passGroups } from '../../packages/protocol/src/groups.ts';
+import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
@@ -147,6 +149,9 @@ function devAccounts(): Plugin {
     // friends (packages/protocol/src/friends.ts) beside the players, in a file of their own
     const friendsFile = fileURLToPath(new URL('./node_modules/.elmhood-friends.json', import.meta.url));
     const loadFriends = () => { try { return JSON.parse(readFileSync(friendsFile, 'utf8')); } catch { return undefined; } };
+    // groups and their kept lines (packages/protocol/src/groups.ts), another file
+    const groupsFile = fileURLToPath(new URL('./node_modules/.elmhood-groups.json', import.meta.url));
+    const loadGroups = () => { try { return JSON.parse(readFileSync(groupsFile, 'utf8')); } catch { return undefined; } };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         const key = devSecret('JOIN_KEY');
         const clientId = devSecret('GOOGLE_CLIENT_ID'), clientSecret = devSecret('GOOGLE_CLIENT_SECRET');
@@ -171,7 +176,8 @@ function devAccounts(): Plugin {
                 return n;
             },
         };
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH]) server.middlewares.use(path, (req, res) => {
+        const words = new WordFilter(devSecret('NAME_BLOCKLIST') ?? '');
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
@@ -185,11 +191,14 @@ function devAccounts(): Plugin {
                 for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
                 const request = new Request(`http://${req.headers.host ?? 'localhost'}${(req as { originalUrl?: string }).originalUrl ?? path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
                 const friends = memoryFriendStore(() => store.rows.players, loadFriends());
-                const r = path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key })
+                const groups = memoryGroupStore(() => store.rows.players, loadGroups());
+                const r = path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                    : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
                 if (path === FRIENDS_PATH) writeFileSync(friendsFile, JSON.stringify(friends.rows));
+                if (path === GROUPS_PATH) writeFileSync(groupsFile, JSON.stringify(groups.rows));
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
                 res.setHeader('set-cookie', r.headers.getSetCookie());

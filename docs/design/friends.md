@@ -75,3 +75,12 @@
 - The voice mesh, in a call, holds calls with its members only and answers only them; the server lets their signaling through whatever the distance. No new connection type: the same `Peer`, the same relay.
 - The names come with the call state, since a member across town is in no snapshot of ours.
 - "Visa inte var jag är" and "Ring gruppen" wait for stage 3 (groups).
+
+## Stage 3 as built (PR 3): groups with their kept chat
+
+- `/api/groups` (`groups.ts`): make, add, remove (leave), rename, say; GET the list, or a group's lines after a number. Accounts only, as friends. The D1 tables `friend_groups` (GROUPS is a word of SQL's), `group_members`, `group_lines` sit in `deploy/cloudflare/src/friends.ts`.
+- The pass gains `groups` (id and members' public ids), so the game server passes a group's `notice group` to its members online and lets them ring each other; `handleFriends` signs it with the groups too, so the two replies never hand over passes that disagree.
+- The rate limit is counted from the kept lines in D1 (5 in 5 s, 40 a minute), so it holds across Worker isolates without a store of its own.
+- What each player has read is kept on their device, not on the server: nothing new about them is stored for it.
+- "Visa inte var jag är" still waits for the owner's answer.
+- Fixed on the way: a ring and a notice took tokens from one bucket by two different clocks (`Date.now()` and `performance.now()`), so after a ring a player's notices were refused; both use `Date.now()` now.

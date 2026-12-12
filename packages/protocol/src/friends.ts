@@ -41,11 +41,13 @@ export type FriendsError = { error: string; code?: 'guest' | 'signin' };
 export type FriendAct = 'ask' | 'answer' | 'remove' | 'block' | 'unblock';
 export type FriendRequest = { act: FriendAct; pid: string; yes?: boolean };
 
-/** What the pass says: whose it is, their friends, and until when it may be handed over. */
-export type FriendsPass = { pid: string; friends: string[]; exp: number };
+/** A group as the pass names it: its id and its members' public ids (groups.ts). */
+export type PassGroup = { id: number; members: string[] };
+/** What the pass says: whose it is, their friends, their groups, and until when it may be handed over. */
+export type FriendsPass = { pid: string; friends: string[]; groups?: PassGroup[]; exp: number };
 
-export async function signFriendsPass(pid: string, friends: string[], key: string, nowSec: number): Promise<string> {
-    const body = base64url(new TextEncoder().encode(JSON.stringify({ pid, friends, exp: nowSec + PASS_SECONDS })));
+export async function signFriendsPass(pid: string, friends: string[], key: string, nowSec: number, groups: PassGroup[] = []): Promise<string> {
+    const body = base64url(new TextEncoder().encode(JSON.stringify({ pid, friends, groups, exp: nowSec + PASS_SECONDS })));
     return `${body}.${await hmacText(key, `friends:${body}`)}`;
 }
 
@@ -87,6 +89,8 @@ export type FriendsConfig = {
     contact?: string;
     /** false when this session changes too much too fast (60 a minute) */
     allow?: (sessionHash: string) => Promise<boolean>;
+    /** the player's groups for the pass (groups.ts `passGroups`) */
+    groups?: (pid: string) => Promise<PassGroup[]>;
 };
 
 /** What a request may not do, in words for the player, or null. */
@@ -130,14 +134,14 @@ async function act(store: FriendStore, me: string, r: FriendRequest, sec: number
 }
 
 /** The list as its player sees it, with a fresh pass. */
-export async function friendsReply(store: FriendStore, pid: string, key: string, sec: number): Promise<FriendsReply> {
+export async function friendsReply(store: FriendStore, pid: string, key: string, sec: number, groups: PassGroup[] = []): Promise<FriendsReply> {
     const friends = await store.friends(pid);
     return {
         friends,
         incoming: await store.incoming(pid, sec - ASK_KEEP_S),
         outgoing: await store.outgoing(pid, sec - ASK_KEEP_S),
         blocked: await store.blocked(pid),
-        pass: await signFriendsPass(pid, friends.map((f) => f.pid), key, sec),
+        pass: await signFriendsPass(pid, friends.map((f) => f.pid), key, sec, groups),
     };
 }
 
@@ -168,7 +172,7 @@ export async function handleFriends(req: Request, players: PlayerStore, store: F
         if (why) return json({ error: why }, 409);
         await act(store, p.pid, body, sec);
     }
-    return json(await friendsReply(store, p.pid, cfg.key, sec));
+    return json(await friendsReply(store, p.pid, cfg.key, sec, cfg.groups ? await cfg.groups(p.pid) : []));
 }
 
 type Rows = {

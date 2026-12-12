@@ -86,10 +86,13 @@ export function checkToken(token: string, keys: string[], nowSec: number): Token
 
 /** What a friends pass says (packages/protocol/src/friends.ts): whose it is, their friends' public
  *  ids, until when it may be handed over. */
-export type FriendsPass = { pid: string; friends: string[]; exp: number };
+/** A group the pass names: its id and its members' public ids (groups.ts). */
+export type PassGroup = { id: number; members: string[] };
+export type FriendsPass = { pid: string; friends: string[]; groups?: PassGroup[]; exp: number };
 
-/** Longest pass we look at: 200 friends of 13 characters, quoted, in base64url, and the signature. */
-const MAX_PASS: usize = 8192;
+/** Longest pass we look at: 200 friends and 20 groups of 12, of 13 characters each, quoted, in
+ *  base64url, and the signature. */
+const MAX_PASS: usize = 24576;
 
 /** The friends pass signed in `signed`, or null. Signed like a join token, but with "friends:"
  *  before the body. Without keys (dev mode) there are no friends. */
