@@ -16,7 +16,8 @@ import { coursesByTile } from './places.ts';
 import { HOLES } from './holes.ts';
 import { BALL_R, heightOf, pathAt, shoot, speedOf, type Shot } from './sim.ts';
 import { buildHole, HoleFrame, laneSolid } from './build.ts';
-import { decorate, lampsView, moverView, type MoverView } from './deco.ts';
+import { decorate, lampsView, moverView, TOWER_AT, type MoverView } from './deco.ts';
+import { towerCopy } from './tower.ts';
 import { buildEntrance, buildRoom } from './room.ts';
 import { Labels } from './labels.ts';
 import { mini, miniHold, miniMove, miniPress, MOST, scoreWord } from './store.ts';
@@ -40,6 +41,9 @@ export const Minigolf = component((ctx) => {
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const lit = new MeshBasicMaterial({ color: '#7dff8a' }), dark = new MeshBasicMaterial({ color: '#444a50' });
     const geos: BufferGeometry[] = [];
+    /** what else to let go of: hole 2's tower */
+    const extras: (() => void)[] = [];
+    let gone = false;
     const cols: { vertices: Float32Array; indices: Uint32Array }[] = [];
     const seen = new Set<string>();
     let built: Built | null = null;
@@ -72,6 +76,7 @@ export const Minigolf = component((ctx) => {
             laneSolid(solid, h, p);
             frames.push(f);
             for (const mv of h.movers ?? []) views.push(moverView(mv, h, f, mat));
+            if (h.theme === 'tower') void towerCopy(f, ...TOWER_AT).then((t) => { if (!t) return; if (gone) { t.dispose(); return; } root.add(t.object); extras.push(t.dispose); });
             const lv = lampsView(h, f, lit, dark);
             if (lv) views.push(lv);
         });
@@ -287,6 +292,8 @@ export const Minigolf = component((ctx) => {
         window.removeEventListener('keyup', up);
         for (const id of seen) { removeLamps(`bangolf-${id}`); removeLamps(`bangolf-${id}-door`); }
         built?.views.forEach((v) => v.dispose());
+        gone = true;
+        extras.forEach((d) => d());
         geos.forEach((g) => g.dispose());
         [mat, lit, dark, ballGeo, ballMat, dotGeo, dotMat, confGeo].forEach((x) => x.dispose());
         quit();
