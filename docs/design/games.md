@@ -291,6 +291,8 @@ The camera aims the throw, as now: yaw is the direction, pitch the height. The t
   - Onto the band from above under 6 m/s, it drops in. Hitting the pole slower than 9 m/s, it drops in.
 - **Water:** +1 stroke, played from where it went in (from the tiles' water areas). Off the course stays as now (+1, from the lie).
 
+**As built** (`flight.ts`, `around.ts`): all of the above, with these differences. Grass and paths slow a skid alike, since the ground's surface isn't in the ray casts' answer. A skip is one low hop, a few metres long and about 10 cm high, keeping 70 % of the speed. A spit-out leaves on the far side at 30 % of its speed, turned 30° away from the pole. The crowns are the trees of `placeTrees`; gardens' trees (planned in the tile worker) have none. The water penalty is `landed {water: true}`, checked like any landing (within the throw's reach, on the course).
+
 ### 6. What the others see
 
 - The throw message gains its style (`bh` / `fh` / `putt`). The card carries the hole's wind.

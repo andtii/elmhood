@@ -138,13 +138,14 @@ export type GolfCard = { game: number; board: string; hole: number; turn: number
 
 /**
  * throw: the disc leaves the hand (`style` how); landed: where it came to rest (`basket`: in it;
- * `lost`: given up); wind: the town's wind as this client has it (`vx` m/s, `vz` the degrees it
- * blows from), for a hole that has none yet.
+ * `lost`: given up; `water`: it went into the water there: a penalty stroke, played from there);
+ * wind: the town's wind as this client has it (`vx` m/s, `vz` the degrees it blows from), for a
+ * hole that has none yet.
  */
 export type GolfMsg = {
   type: 'golf'; action: 'throw' | 'landed' | 'wind'; disc: DiscKind; style: ThrowStyle;
   x: number; y: number; z: number; vx: number; vy: number; vz: number; tilt: number;
-  basket: boolean; lost: boolean;
+  basket: boolean; lost: boolean; water?: boolean;
 };
 
 /** The server's card for the players of a round. */

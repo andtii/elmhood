@@ -331,6 +331,11 @@ export class GolfRound {
       }
     } else if (offLine(h, m.x, m.z) > GOLF_OUT) {
       p.strokes[k] = p.strokes[k] + 1;    // off the course: a penalty, played again from the lie
+    } else if (m.water == true) {
+      p.strokes[k] = p.strokes[k] + 1;    // into the water: a penalty, played from where it went in
+      p.x = m.x;
+      p.y = m.y;
+      p.z = m.z;
     } else {
       p.x = m.x;
       p.y = m.y;

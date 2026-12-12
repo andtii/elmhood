@@ -18,6 +18,7 @@ import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
 import { launch, step, type Cast, type Disc } from './flight.ts';
+import { around } from './around.ts';
 import { colourOf, discFor, golf, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
 import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
@@ -106,7 +107,7 @@ export const DiscGolf = component((ctx) => {
         const d = launch(specOf(f.disc), f.style, f.x, f.y, f.z, f.vx, f.vy, f.vz, f.tilt, wind, heightAt(f.x, f.z) ?? f.y - 1.15);
         const b = basketNow();
         const behind = Math.min(20, Math.max(0, (serverNow() - f.at) / 1000));
-        for (let t = 0; t < behind; t += STEP) step(d, STEP, cast, b);
+        for (let t = 0; t < behind; t += STEP) step(d, STEP, cast, b, around);
         return d;
     };
 
@@ -146,14 +147,14 @@ export const DiscGolf = component((ctx) => {
     const offTick = onTick('post', () => {
         const d = local.disc;
         if (d && local.landedV < 0) {
-            step(d, STEP, cast, local.basket);
-            if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost') {
+            step(d, STEP, cast, local.basket, around);
+            if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost' || d.phase === 'water') {
                 local.landedV = myCard()?.v ?? 0;
                 golf.flying = false;
-                sendGolf({ type: 'golf', action: 'landed', disc: d.spec.kind, style: golf.style, x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, tilt: 0, basket: d.phase === 'basket', lost: d.phase === 'lost' });
+                sendGolf({ type: 'golf', action: 'landed', disc: d.spec.kind, style: golf.style, x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, tilt: 0, basket: d.phase === 'basket', lost: d.phase === 'lost', water: d.phase === 'water' });
             }
         }
-        if (theirs) step(theirs, STEP, cast, basketNow());
+        if (theirs) step(theirs, STEP, cast, basketNow(), around);
     });
 
     let swing = 0, padHeld = false, lastHole = -1, lastOver = false, lieKey = '', windKey = '', windDeg = NaN;
@@ -263,8 +264,11 @@ export const DiscGolf = component((ctx) => {
             if (!p.done) lying.push({ x: p.x, y: p.y, z: p.z, colour, name: nameOf(p.id, p.name) });
         });
         for (const d of [local.disc, theirs]) {
-            if (!d || d.phase === 'lost') continue;
-            put(d.x, d.y, d.z, d.spec.colour, d.phase === 'air' ? d.bank : 0, Math.atan2(-d.vx, -d.vz));
+            if (!d || d.phase === 'lost' || d.phase === 'water') continue;
+            // rolling, it stands on its edge (a disc is 0.105 m across the middle), leaning over as it goes
+            const up = Math.PI / 2 - d.lean;
+            if (d.phase === 'roll') put(d.x, d.y + 0.105 * Math.sin(up), d.z, d.spec.colour, d.curl * up, Math.atan2(-d.vx, -d.vz));
+            else put(d.x, d.y, d.z, d.spec.colour, d.phase === 'air' ? d.bank : 0, Math.atan2(-d.vx, -d.vz));
             const who = d === local.disc ? play.myId : f?.id ?? -1;
             const i = c.players.findIndex((p) => p.id === who), colour = colourOf(i);
             if (d.phase === 'rest') lying.push({ x: d.x, y: d.y, z: d.z, colour, name: nameOf(who, c.players[i]?.name ?? '') });

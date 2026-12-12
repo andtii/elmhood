@@ -3,10 +3,14 @@
 // throw's speed less the wind), so a headwind makes it turn more and a tailwind fade sooner, as real
 // discs do. Its flight numbers (speed, glide, turn, fade: packages/protocol/src/discgolf.ts) set
 // them: thrown slower than its own best speed, a disc turns less and fades sooner. A forehand rolls
-// the other way; a putt flies straight. Then what it hits: the basket's chains catch it, a trunk or
-// a wall knocks it down, the ground lets it skid to a stop. Pure and deterministic, so every client
-// that flies the same throw sees the same flight; the world is asked through `cast` (Rapier in the
-// game, flat ground in the tests).
+// the other way; a putt flies straight. Then what it hits: the basket's chains catch it (or spit
+// it out when it comes too hard off-centre, or clangs off the pole), a disc dropping onto the band
+// slowly falls in; a trunk or a wall knocks it down; branches in a crown may stop it (a spruce more
+// often than a birch, a bare one least); on the ground it skips when it comes in flat and fast,
+// rolls away on its edge when it comes in steep, and otherwise skids, downhill on a slope; in
+// water it is gone. Pure and deterministic, so every client that flies the same throw sees the same
+// flight; the world is asked through `cast` (Rapier in the game, flat ground in the tests) and
+// `around` (the trees' crowns and the water: around.ts).
 import { armOf, CHAINS_HIGH, CHAINS_LOW, CHAINS_R, GOLF_LOST_MS, GOLF_TILT, TRAY_Y, type DiscSpec, type GolfWind, type ThrowStyle } from '@elmhood/protocol';
 
 const G = 9.81;
@@ -37,6 +41,22 @@ const STILL = 0.15;
 const FLAT = 0.55;
 /** Near the ground the wind is weaker: this share of it at the ground, all of it this high (m). */
 const WIND_LOW = 0.45, WIND_HIGH = 14;
+/** A skip: coming down flatter than SKIP_BANK and faster than SKIP_SPEED along the ground, at most
+ *  SKIP_STEEP (rise over run) steep, it leaves the ground again with SKIP_KEEP of its speed. */
+export const SKIP_BANK = (15 * Math.PI) / 180, SKIP_SPEED = 12, SKIP_STEEP = 0.4, SKIP_KEEP = 0.7, SKIP_UP = 0.35;
+/** A roll-away: coming down banked more than ROLL_BANK and faster than ROLL_SPEED, it runs on its
+ *  edge, leaning over LEAN_RATE a second, and falls flat at LEAN_FLAT from upright. */
+export const ROLL_BANK = (35 * Math.PI) / 180, ROLL_SPEED = 5, LEAN_RATE = 0.6, LEAN_FLAT = (80 * Math.PI) / 180;
+/** Rolling slows it this much (m/s²) plus a share of its speed a second: far less than skidding. */
+const ROLL_DRAG = 0.55, ROLL_K = 0.16;
+/** Through a crown: every CROWN_STEP metres in it, a branch with the crown's chance; a hit keeps
+ *  CROWN_KEEP of its speed, turns it by up to CROWN_TURN either way and it falls. */
+export const CROWN_STEP = 0.5, CROWN_KEEP = 0.35, CROWN_TURN = (40 * Math.PI) / 180;
+/** The chains spit out a disc faster than SPIT_SPEED more than SPIT_OFF off the pole; it clangs off
+ *  the pole (within POLE_OFF) faster than POLE_SPEED; slower than BAND_SPEED it drops in off the band. */
+export const SPIT_SPEED = 11, SPIT_OFF = 0.18, POLE_OFF = 0.08, POLE_SPEED = 9, BAND_SPEED = 6;
+/** The band on top of the chains: its height over the basket's ground and its radius (m). */
+const BAND_Y = CHAINS_HIGH + 0.12, BAND_R = 0.45;
 
 /** What the flight asks of the world: the first thing on the segment from (x, y, z) along unit (dx, dy, dz) within `len`. */
 export type Cast = (x: number, y: number, z: number, dx: number, dy: number, dz: number, len: number) => { t: number; nx: number; ny: number; nz: number } | null;
@@ -44,8 +64,13 @@ export type Cast = (x: number, y: number, z: number, dx: number, dy: number, dz:
 /** The basket of the hole: the foot of its pole. */
 export type Basket = { x: number; y: number; z: number };
 
-/** air: flying; drop: knocked down (no lift); skid: on the ground; rest: still; basket: caught; lost: given up. */
-export type Phase = 'air' | 'drop' | 'skid' | 'rest' | 'basket' | 'lost';
+/** What else the flight asks of the world: `crown(x, y, z)` the chance (0..1) that CROWN_STEP metres
+ *  of flight there meet a branch (0 outside every crown), `water(x, z)` whether that is open water. */
+export type Around = { crown: (x: number, y: number, z: number) => number; water: (x: number, z: number) => boolean };
+
+/** air: flying; drop: knocked down (no lift); skid: on the ground; roll: on its edge; rest: still;
+ *  basket: caught; water: in the water (where it went in); lost: given up. */
+export type Phase = 'air' | 'drop' | 'skid' | 'roll' | 'rest' | 'basket' | 'water' | 'lost';
 
 export type Disc = {
     spec: DiscSpec;
@@ -62,6 +87,12 @@ export type Disc = {
     /** seconds since it left the hand */
     t: number;
     phase: Phase;
+    /** rolling: how far it leans from upright (radians), and which way it curls (+1 left) */
+    lean: number; curl: number;
+    /** metres flown inside crowns since the last branch check */
+    run: number;
+    /** the slope under it: gravity's pull along the ground (m/s², x and z) */
+    sx: number; sz: number;
 };
 
 /** The way a wind blows (m/s along x and z) from its speed and the degrees it comes from. */
@@ -86,7 +117,7 @@ export function launch(spec: DiscSpec, style: ThrowStyle, x: number, y: number, 
     const nose = Math.atan2(vy, Math.hypot(vx, vz));
     const w = windVector(wind);
     const hand = style === 'fh' ? -1 : style === 'putt' ? 0 : 1;
-    return { spec, x, y, z, vx, vy, vz, bank: Math.max(-GOLF_TILT, Math.min(GOLF_TILT, tilt)), nose, hand, wx: w.x, wz: w.z, ground, t: 0, phase: 'air' };
+    return { spec, x, y, z, vx, vy, vz, bank: Math.max(-GOLF_TILT, Math.min(GOLF_TILT, tilt)), nose, hand, wx: w.x, wz: w.z, ground, t: 0, phase: 'air', lean: 0, curl: 0, run: 0, sx: 0, sz: 0 };
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -125,32 +156,98 @@ export function fly(d: Disc, dt: number, lift = true) {
     d.vx += ax * dt; d.vy += ay * dt; d.vz += az * dt;
 }
 
-/** Whether the segment from (x0, y0, z0) to (x1, y1, z1) passes through the basket's chains. */
-export function inChains(b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
+/** How far off the pole (m) the segment from (x0, y0, z0) to (x1, y1, z1) passes through the basket's
+ *  chains, or −1 when it misses them. */
+export function chainsOff(b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number {
     const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
     const t = l2 > 0 ? clamp01(((b.x - x0) * dx + (b.z - z0) * dz) / l2) : 0;
     const px = x0 + dx * t - b.x, pz = z0 + dz * t - b.z, y = y0 + (y1 - y0) * t - b.y;
-    return px * px + pz * pz <= CHAINS_R * CHAINS_R && y >= CHAINS_LOW && y <= CHAINS_HIGH;
+    const off = Math.sqrt(px * px + pz * pz);
+    return off <= CHAINS_R && y >= CHAINS_LOW && y <= CHAINS_HIGH ? off : -1;
+}
+
+/** Whether the segment passes through the basket's chains. */
+export const inChains = (b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => chainsOff(b, x0, y0, z0, x1, y1, z1) >= 0;
+
+/** Whether a falling segment crosses the top of the band, inside it. */
+function ontoBand(b: Basket, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
+    const top = b.y + BAND_Y;
+    if (!(y0 >= top && y1 < top)) return false;
+    const t = (y0 - top) / (y0 - y1), x = x0 + (x1 - x0) * t - b.x, z = z0 + (z1 - z0) * t - b.z;
+    return x * x + z * z <= BAND_R * BAND_R;
+}
+
+/** A steady 0..1 for a place and a salt (the same on every client). */
+export function placeHash(x: number, y: number, z: number, salt: number): number {
+    let h = Math.imul(Math.floor(x / CROWN_STEP) | 0, 0x27d4eb2d) ^ Math.imul(Math.floor(y / CROWN_STEP) | 0, 0x165667b1) ^ Math.imul(Math.floor(z / CROWN_STEP) | 0, 0x9e3779b1) ^ Math.imul(salt | 0, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+/** Turns (vx, vz) by `a` radians to the left (seen from above: x east, z south). */
+function turnLeft(d: Disc, a: number) {
+    const c = Math.cos(a), s = Math.sin(a), x = d.vx, z = d.vz;
+    d.vx = x * c + z * s;
+    d.vz = -x * s + z * c;
 }
 
 /** Moves the disc on by `dt` (seconds; the physics' 1/60 in the game). */
-export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null) {
-    if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost') return;
+export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, around: Around | null = null) {
+    if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost' || d.phase === 'water') return;
     d.t += dt;
     if (d.t * 1000 > GOLF_LOST_MS) { d.phase = 'lost'; return; }
-    if (d.phase === 'skid') { skid(d, dt, cast); return; }
-    fly(d, dt, d.phase === 'air');
-    const x1 = d.x + d.vx * dt, y1 = d.y + d.vy * dt, z1 = d.z + d.vz * dt;
-    // the chains: looking a little past this step, since the basket's collider (a box round the
-    // chains) would stop the disc before the step that reaches them
-    const sp = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz) || 1, k = REACH / sp;
-    if (basket && inChains(basket, d.x, d.y, d.z, x1 + d.vx * k, y1 + d.vy * k, z1 + d.vz * k)) {
-        d.x = basket.x; d.y = basket.y + TRAY_Y; d.z = basket.z;
-        d.vx = d.vy = d.vz = 0; d.bank = 0;
-        d.phase = 'basket';
+    if (d.phase === 'skid' || d.phase === 'roll') {
+        if (d.phase === 'skid') skid(d, dt, cast); else roll(d, dt, cast);
+        if (around && (d.phase as Phase) !== 'drop' && around.water(d.x, d.z)) toWater(d);
         return;
     }
+    fly(d, dt, d.phase === 'air');
+    const x1 = d.x + d.vx * dt, y1 = d.y + d.vy * dt, z1 = d.z + d.vz * dt;
+    const sp = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz) || 1;
+    if (basket) {
+        // the chains: looking a little past this step, since the basket's collider (a box round the
+        // chains) would stop the disc before the step that reaches them
+        const k = REACH / sp;
+        const off = chainsOff(basket, d.x, d.y, d.z, x1 + d.vx * k, y1 + d.vy * k, z1 + d.vz * k);
+        const h = Math.hypot(d.vx, d.vz);
+        if (off >= 0 && h > SPIT_SPEED && off > SPIT_OFF) {
+            // through the chains' edge too hard: out the other side, slowed, turned off its line
+            turnLeft(d, (off > 0 && (d.x - basket.x) * d.vz - (d.z - basket.z) * d.vx > 0 ? 1 : -1) * 0.5);
+            d.vx *= 0.3; d.vz *= 0.3; d.vy = Math.min(d.vy, 0);
+            d.x = x1; d.y = y1; d.z = z1;
+            d.phase = 'drop';
+            return;
+        }
+        if (off >= 0 && h > POLE_SPEED && off <= POLE_OFF) {
+            // square on the pole, too hard: it clangs back
+            d.vx *= -0.25; d.vz *= -0.25; d.vy = Math.min(d.vy, 0);
+            d.phase = 'drop';
+            return;
+        }
+        if (off >= 0 || (d.vy < 0 && sp < BAND_SPEED && ontoBand(basket, d.x, d.y, d.z, x1, y1, z1))) {
+            d.x = basket.x; d.y = basket.y + TRAY_Y; d.z = basket.z;
+            d.vx = d.vy = d.vz = 0; d.bank = 0;
+            d.phase = 'basket';
+            return;
+        }
+    }
     const mx = x1 - d.x, my = y1 - d.y, mz = z1 - d.z, len = Math.sqrt(mx * mx + my * my + mz * mz);
+    // a crown's branches, every CROWN_STEP metres inside it
+    const chance = around ? around.crown(d.x + mx / 2, d.y + my / 2, d.z + mz / 2) : 0;
+    if (chance > 0) {
+        d.run += len;
+        while (d.run >= CROWN_STEP) {
+            d.run -= CROWN_STEP;
+            if (placeHash(d.x, d.y, d.z, 1) < chance) {
+                turnLeft(d, (placeHash(d.x, d.y, d.z, 2) * 2 - 1) * CROWN_TURN);
+                d.vx *= CROWN_KEEP; d.vz *= CROWN_KEEP; d.vy = Math.min(d.vy, 0) * 0.5;
+                d.phase = 'drop';
+                d.run = 0;
+                return;
+            }
+        }
+    } else d.run = 0;
     const hit = len > 1e-6 ? cast(d.x, d.y, d.z, mx / len, my / len, mz / len, len) : null;
     if (!hit) { d.x = x1; d.y = y1; d.z = z1; return; }
     // up to the hit, a little short of it
@@ -158,8 +255,25 @@ export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null) {
     d.x += (mx / len) * t; d.y += (my / len) * t; d.z += (mz / len) * t;
     const vn = d.vx * hit.nx + d.vy * hit.ny + d.vz * hit.nz;
     if (hit.ny >= FLAT) {
+        if (around && around.water(d.x, d.z)) { toWater(d); return; }
+        const tx = d.vx - vn * hit.nx, tz = d.vz - vn * hit.nz, along = Math.hypot(tx, tz), bank = Math.abs(d.bank);
+        if (d.phase === 'air' && bank < SKIP_BANK && along > SKIP_SPEED && -vn < SKIP_STEEP * along) {
+            // flat and fast: it skips off the ground and flies on, slower, without lift
+            d.vx = tx * SKIP_KEEP; d.vz = tz * SKIP_KEEP; d.vy = Math.abs(vn) * SKIP_UP + 0.5;
+            d.phase = 'drop';
+            return;
+        }
+        if (bank > ROLL_BANK && along > ROLL_SPEED) {
+            // on its edge: it rolls away, curling towards the side it leans to
+            d.vx = tx * 0.8; d.vy = 0; d.vz = tz * 0.8;
+            d.lean = Math.PI / 2 - bank;
+            d.curl = d.bank > 0 ? 1 : -1;
+            slope(d, hit.nx, hit.ny, hit.nz);
+            d.phase = 'roll';
+            return;
+        }
         // onto the ground: it keeps some of its speed along it and skids
-        d.vx = (d.vx - vn * hit.nx) * 0.6; d.vy = 0; d.vz = (d.vz - vn * hit.nz) * 0.6;
+        d.vx = tx * 0.6; d.vy = 0; d.vz = tz * 0.6;
         d.bank = 0;
         d.phase = 'skid';
     } else {
@@ -169,19 +283,58 @@ export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null) {
     }
 }
 
-/** On the ground: slows, follows it, stops at what stands in the way, falls off an edge. */
+/** In the water, where it went in: gone (a penalty stroke, played from there). */
+function toWater(d: Disc) {
+    d.vx = d.vy = d.vz = 0;
+    d.phase = 'water';
+}
+
+/** Gravity's pull along the ground under normal (nx, ny, nz). */
+function slope(d: Disc, nx: number, ny: number, nz: number) {
+    d.sx = G * ny * nx; d.sz = G * ny * nz;
+}
+
+/** One step along the ground at speed `s` (after slowing): stops at what stands in the way, follows
+ *  the ground up and down, falls off an edge. False when it stopped or fell. */
+function along(d: Disc, s: number, dt: number, cast: Cast): boolean {
+    const dx = d.vx / s, dz = d.vz / s, len = s * dt;
+    // what stands in its way, a hand's height up
+    const wall = cast(d.x, d.y + 0.05, d.z, dx, 0, dz, len + 0.05);
+    if (wall && wall.ny < FLAT) { d.vx = d.vz = 0; d.phase = 'rest'; return false; }
+    const x1 = d.x + dx * len, z1 = d.z + dz * len;
+    // the ground under where it goes: up a small rise, down a slope, or off an edge
+    const g = cast(x1, d.y + 0.3, z1, 0, -1, 0, 0.9);
+    if (!g) { d.x = x1; d.z = z1; d.vy = 0; d.phase = 'drop'; return false; }
+    d.x = x1; d.z = z1; d.y = d.y + 0.3 - g.t + 0.01;
+    slope(d, g.nx, g.ny, g.nz);
+    return true;
+}
+
+/** On the ground: slows, runs downhill a little on a slope, stops. */
 function skid(d: Disc, dt: number, cast: Cast) {
+    d.vx += d.sx * dt; d.vz += d.sz * dt;
     let s = Math.hypot(d.vx, d.vz);
     const ns = Math.max(0, s - (SKID + SKID_K * s) * dt);
     if (ns < STILL) { d.vx = d.vz = 0; d.phase = 'rest'; return; }
     d.vx *= ns / s; d.vz *= ns / s; s = ns;
-    const dx = d.vx / s, dz = d.vz / s, len = s * dt;
-    // what stands in its way, a hand's height up
-    const wall = cast(d.x, d.y + 0.05, d.z, dx, 0, dz, len + 0.05);
-    if (wall && wall.ny < FLAT) { d.vx = d.vz = 0; d.phase = 'rest'; return; }
-    const x1 = d.x + dx * len, z1 = d.z + dz * len;
-    // the ground under where it goes: up a small rise, down a slope, or off an edge
-    const g = cast(x1, d.y + 0.3, z1, 0, -1, 0, 0.9);
-    if (!g) { d.x = x1; d.z = z1; d.vy = 0; d.phase = 'drop'; return; }
-    d.x = x1; d.z = z1; d.y = d.y + 0.3 - g.t + 0.01;
+    along(d, s, dt, cast);
+}
+
+/** On its edge: hardly slows, runs downhill, curls towards its low side ever harder as it leans
+ *  over, and falls flat to skid out. */
+function roll(d: Disc, dt: number, cast: Cast) {
+    d.lean += LEAN_RATE * dt;
+    d.vx += d.sx * dt; d.vz += d.sz * dt;
+    let s = Math.hypot(d.vx, d.vz);
+    if (d.lean >= LEAN_FLAT || s < 1) {
+        d.vx *= 0.5; d.vz *= 0.5; d.lean = 0; d.bank = 0;
+        d.phase = 'skid';
+        return;
+    }
+    // a leaning wheel turns towards its low side: g·tan(lean) / speed
+    turnLeft(d, d.curl * Math.min(1.5, (G * Math.tan(d.lean)) / Math.max(1, s)) * dt);
+    const ns = Math.max(0, s - (ROLL_DRAG + ROLL_K * s) * dt);
+    d.vx *= ns / s; d.vz *= ns / s; s = ns;
+    if (s < STILL) { d.vx = d.vz = 0; d.phase = 'rest'; return; }
+    along(d, s, dt, cast);
 }
