@@ -2,7 +2,7 @@
 // round, and what this player is doing with the bag. The server keeps the turns and strokes; the
 // throwing and flying is DiscGolf.tsx's, the HUD GolfHud.tsx's.
 import { signal } from 'sigx';
-import { discSpec, type CourseHole, type DiscKind, type DiscSpec, type GolfCard, type GolfMsg, type GolfPlayer, type ThrowStyle } from '@elmhood/protocol';
+import { discSpec, MISSED, type CourseHole, type DiscKind, type DiscSpec, type GolfCard, type GolfMsg, type GolfPlayer, type ThrowStyle } from '@elmhood/protocol';
 import { BOARDS } from '../games/boards.ts';
 import { myGame, play } from '../games/state.ts';
 
@@ -91,6 +91,7 @@ export function totals(c: GolfCard): { id: number; name: string; strokes: number
     return c.players.map((p) => {
         let strokes = 0, over = 0;
         p.strokes.forEach((s, k) => {
+            if (s === MISSED) return;                       // a hole before they joined
             strokes += s;
             if (holes[k] && (k < c.hole || c.over || p.done)) over += s - holes[k].par;
         });

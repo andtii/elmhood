@@ -8,9 +8,12 @@
 // that, whoever lies farthest from the basket. The wind is the hole's, the same for everyone: the
 // town's as the first client reports it (a breeze of its own after WIND_WAIT_MS), a little different
 // on each hole, times the course's shelter; nobody throws before it is known. A hole ends for a player when the disc is in, or
-// after GOLF_MAX strokes. Plain synchronous state, kept inside World behind its Mutex.
+// after GOLF_MAX strokes. Somebody may join a round being played (the games hub): on the hole if
+// nobody has thrown on it yet, else from the next one; the holes before count as MISSED, and the
+// winner is the lowest score against par over the holes each one played. A round nobody throws in
+// for GOLF_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
 import { CourseHole, GolfCard, GolfMsg, GolfPlayer, GolfThrow, GolfWind } from "./protocol";
-import { armOf, discSpec, holeWind, offLine, GOLF_REACH, GOLF_LANDED_MS, GOLF_LONGEST, GOLF_OUT, GOLF_IN, GOLF_MAX, GOLF_TILT, WIND_MOST, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
+import { armOf, discSpec, holeWind, offLine, GOLF_REACH, GOLF_LANDED_MS, GOLF_LONGEST, GOLF_OUT, GOLF_IN, GOLF_MAX, GOLF_TILT, GOLF_IDLE_MS, MISSED, WIND_MOST, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
 
 type Player = {
   id: i64;
@@ -36,6 +39,10 @@ export class GolfRound {
   private flight: GolfThrow | null = null;
   private over: bool = false;
   private winners: i64[] = [];
+  /** who joined while the round was being played: on the card from the next hole */
+  private late: Player[] = [];
+  /** when somebody last threw (0: the round hasn't been ticked yet): nobody for GOLF_IDLE_MS ends it */
+  private since: number = 0;
   /** the hole's wind (null until it is known), the course's shelter (0: no wind at all), and since when the server has waited for a report (0: not yet) */
   private wind: GolfWind | null = null;
   private shelter: number;
@@ -64,6 +71,52 @@ export class GolfRound {
     return this.players.map((p) => p.id);
   }
 
+  /** The hole being played (0-based). */
+  holeNow(): number {
+    return this.hole as number;
+  }
+
+  /** Whether nobody has thrown on this hole yet (a newcomer then plays it). */
+  private fresh(): bool {
+    if (this.flight != null) {
+      return false;
+    }
+    const k = this.hole as usize;
+    for (const p of this.players) {
+      if (p.strokes[k] != 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** How many more can join now, of `most` in all: none on the last hole once it has begun. */
+  seats(most: number): number {
+    if (this.over || (this.hole as number >= this.holes.length - 1 && !this.fresh())) {
+      return 0;
+    }
+    return Math.max(0, most - this.players.length - this.late.length);
+  }
+
+  /** `id` (called `name`) joins: on this hole if nobody has thrown on it, else from the next. The
+   *  holes before count as MISSED. Who calls it checks `seats`. */
+  join(id: i64, name: string) {
+    const k = this.hole as usize;
+    const h = this.holes[k];
+    const strokes: number[] = [];
+    for (let i: usize = 0; i < k; i++) {
+      strokes.push(MISSED);
+    }
+    if (this.fresh()) {
+      strokes.push(0);
+      this.players.push({ id, name: name.clone(), strokes, x: h.tee.x, y: 0, z: h.tee.z, done: false });
+    } else {
+      strokes.push(MISSED);
+      this.late.push({ id, name: name.clone(), strokes, x: h.tee.x, y: 0, z: h.tee.z, done: true });
+    }
+    this.v = this.v + 1;
+  }
+
   private find(id: i64): Player | null {
     for (const p of this.players) {
       if (p.id == id) {
@@ -77,6 +130,10 @@ export class GolfRound {
     const h = this.holes[this.hole as usize];
     this.wind = this.shelter > 0 ? null : { v: 0, from: 0 };
     this.waited = 0;
+    for (const p of this.late) {
+      this.players.push(p);
+    }
+    this.late = [];
     for (const p of this.players) {
       p.strokes.push(0);
       p.x = h.tee.x;
@@ -140,32 +197,59 @@ export class GolfRound {
     this.startHole();
   }
 
+  /** The end: the lowest score against par over the holes each one finished wins (more holes
+   *  breaks a tie), so a player who dropped in plays as fairly as the rest. */
   private finish() {
     this.over = true;
     this.turn = -1;
     this.flight = null;
+    this.late = [];
     let low = 1e9;
+    let most = 0;
     for (const p of this.players) {
-      low = Math.min(low, this.total(p));
+      const n = this.played(p);
+      if (n == 0) {
+        continue;
+      }
+      const s = this.toPar(p);
+      if (s < low || (s == low && n > most)) {
+        low = s;
+        most = n;
+      }
     }
     this.winners = [];
     for (const p of this.players) {
-      if (this.total(p) == low) {
+      if (this.played(p) == most && most > 0 && this.toPar(p) == low) {
         this.winners.push(p.id);
       }
     }
   }
 
-  private total(p: Player): number {
+  /** Holes `p` finished: neither MISSED nor the one under way. */
+  private played(p: Player): number {
+    let n = 0;
+    for (let k: usize = 0; k < p.strokes.length; k++) {
+      if (p.strokes[k] != MISSED && (this.over || k < (this.hole as usize))) {
+        n = n + 1;
+      }
+    }
+    return n;
+  }
+
+  /** Strokes over (+) or under par on those holes. */
+  private toPar(p: Player): number {
     let n = 0.0;
-    for (const s of p.strokes) {
-      n = n + s;
+    for (let k: usize = 0; k < p.strokes.length; k++) {
+      if (p.strokes[k] != MISSED && (this.over || k < (this.hole as usize))) {
+        n = n + p.strokes[k] - this.holes[k].par;
+      }
     }
     return n;
   }
 
   /** `id` throws: from their lie, on their turn, a disc of the bag no faster than it goes. */
   throwDisc(id: i64, m: GolfMsg, now: number): string | null {
+    this.since = now;
     if (this.over) {
       return "rundan är slut";
     }
@@ -263,6 +347,17 @@ export class GolfRound {
 
   /** `id` leaves the round. */
   remove(id: i64) {
+    const late: Player[] = [];
+    for (const p of this.late) {
+      if (p.id != id) {
+        late.push(p);
+      }
+    }
+    if (late.length != this.late.length) {
+      this.late = late;
+      this.v = this.v + 1;
+      return;
+    }
     if (this.find(id) == null) {
       return;
     }
@@ -296,6 +391,13 @@ export class GolfRound {
 
   /** A throw nobody reported in time counts as given up; a hole nobody reported the wind for gets a breeze of its own. */
   tick(now: number) {
+    if (this.since == 0) {
+      this.since = now;
+    } else if (!this.over && this.flight == null && now - this.since > GOLF_IDLE_MS) {
+      this.finish();
+      this.v = this.v + 1;
+      return;
+    }
     if (this.wind == null && !this.over) {
       if (this.waited == 0) {
         this.waited = now;

@@ -8,7 +8,7 @@ import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg } from "./protocol";
 import { GolfRound } from "./discgolf";
 import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
-import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS } from "../../packages/protocol/src/games";
+import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { Pos } from "./hideseek";
 
 /** Game ids start here, clear of kurragömma's (which count from 1). */
@@ -124,6 +124,25 @@ export class BoardGames {
     return null;
   }
 
+  /** Whether `gid` is a game at a board. */
+  has(gid: i64): bool {
+    return this.games.has(gid);
+  }
+
+  /** Room for one more game at board `b`: at most BOARD_LOBBIES waiting there, GAMES_MOST in all. */
+  private room(b: Board): string | null {
+    if (this.games.size >= GAMES_MOST as usize) {
+      return "det pågår för många spel just nu: försök snart igen";
+    }
+    let waiting = 0;
+    for (const g of this.games.values()) {
+      if (g.board == b.id && g.phase == "lobby") {
+        waiting = waiting + 1;
+      }
+    }
+    return waiting >= BOARD_LOBBIES ? "det väntar redan många grupper här: gå med i en" : null;
+  }
+
   /** `id` (called `name`, at `at`) opens the game at board `boardId`, or joins the one waiting there. */
   open(id: i64, name: string, boardId: string, at: Pos | null, now: number): string | null {
     if (this.gameOf(id) >= 0) {
@@ -147,12 +166,94 @@ export class BoardGames {
       }
     }
     // none waiting there, or the waiting one is full: a new one (a second group)
+    const why = this.room(b);
+    if (why != null) {
+      return why;
+    }
+    this.lobby(id, name, b, now);
+    return full ? "spelet var fullt: du väntar på ett nytt" : null;
+  }
+
+  /** A new lobby at `b` with `id` as its host; its id. */
+  private lobby(id: i64, name: string, b: Board, now: number): i64 {
     const gid = this.nextId;
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
     this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null });
-    return full ? "spelet var fullt: du väntar på ett nytt" : null;
+    return gid;
+  }
+
+  /** The games hub's "Spela nu": `id` starts a game of their own at board `boardId` at once (it
+   *  counts down, then is played; alone if nobody joins). Near the board or the first hole's tee. */
+  play(id: i64, name: string, boardId: string, at: Pos | null, now: number, names: Map<i64, string>): string | null {
+    if (this.gameOf(id) >= 0) {
+      return "du är redan med i ett spel";
+    }
+    const b = this.board(boardId);
+    if (b == null) {
+      return "det finns inget spel här";
+    }
+    const holes = b.holes;
+    const first = holes == null || holes.length == 0 ? null : holes[0].tee;
+    const nearBoard = at != null && Math.hypot(at.x - b.x, at.z - b.z) <= BOARD_RANGE;
+    const nearTee = at != null && first != null && Math.hypot(at.x - first.x, at.z - first.z) <= BOARD_RANGE;
+    if (!nearBoard && !nearTee) {
+      return "gå närmare tavlan";
+    }
+    if (this.games.size >= GAMES_MOST as usize) {
+      return "det pågår för många spel just nu: försök snart igen";
+    }
+    this.lobby(id, name, b, now);
+    return this.start(id, now, names);
+  }
+
+  /** `id` (called `name`, at `at`) joins game `gid`: a lobby with a seat, near its board; or a disc
+   *  golf round being played that takes one more (from its next hole), within JOIN_NEAR of its board,
+   *  a tee of its course or one of its players. `pos`: where everyone is. */
+  join(id: i64, name: string, gid: i64, at: Pos | null, now: number, pos: Map<i64, Pos>): string | null {
+    if (this.gameOf(id) >= 0) {
+      return "du är redan med i ett spel";
+    }
+    const g = this.games.get(gid);
+    const b = g == null ? null : this.board(g.board);
+    if (g == null || b == null || g.phase == "over") {
+      return "spelet finns inte längre";
+    }
+    if (at == null) {
+      return "gå närmare för att vara med";
+    }
+    if (g.phase == "lobby") {
+      if (g.players.length >= boardMax(g.kind) as usize) {
+        return "gruppen är full";
+      }
+      if (Math.hypot(at.x - b.x, at.z - b.z) > BOARD_RANGE) {
+        return "gå närmare tavlan";
+      }
+      g.players.push(id);
+      return null;
+    }
+    const r = g.golf;
+    if (r == null || r.seats(boardMax(g.kind)) <= 0) {
+      return "rundan tar inga fler just nu";
+    }
+    let near = Math.hypot(at.x - b.x, at.z - b.z) <= JOIN_NEAR;
+    const holes = b.holes;
+    if (holes != null) {
+      for (const h of holes) {
+        near = near || Math.hypot(at.x - h.tee.x, at.z - h.tee.z) <= JOIN_NEAR;
+      }
+    }
+    for (const p of g.players) {
+      const q = pos.get(p);
+      near = near || (q != null && Math.hypot(at.x - q.x, at.z - q.z) <= JOIN_NEAR);
+    }
+    if (!near) {
+      return "gå närmare för att vara med";
+    }
+    g.players.push(id);
+    r.join(id, name);
+    return null;
   }
 
   /** The host starts their game: it counts down, then is played. `names`: who is called what, for the card. */
@@ -290,9 +391,13 @@ export class BoardGames {
     const out: GameInfo[] = [];
     for (const g of this.games.values()) {
       const left = g.phase == "over" || g.phase == "counting" ? Math.max(0, g.ends - now) : 0;
+      const r = g.golf;
+      const most = boardMax(g.kind);
+      const seats = g.phase == "lobby" ? Math.max(0, most - g.players.length) : g.phase == "over" || r == null ? 0 : r.seats(most);
       out.push({
         id: g.id as number, kind: g.kind, board: g.board.clone(), host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
         players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "", ready: g.ready.map((p) => p as number),
+        hole: r != null && g.phase != "lobby" ? r.holeNow() : -1, seats,
       });
     }
     return out;

@@ -1,0 +1,201 @@
+// The games hub (docs/design/games.md, "The games hub"): "Spela nu" starts a round at once, alone
+// if need be; somebody joins a round being played (on the hole if nobody has thrown on it, else from
+// the next); the winner is the lowest score against par over the holes each one played; a round
+// nobody throws in ends; and nobody fills the town with games.
+import { BoardGames } from "../src/boardgames";
+import { Board, CourseHole, GolfMsg } from "../src/protocol";
+import { GOLF_IDLE_MS, MISSED } from "../../packages/protocol/src/discgolf";
+import { BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST } from "../../packages/protocol/src/games";
+import { Pos } from "../src/hideseek";
+
+// two par 3 holes running north (-z): tee at z 0, basket 50 m on; then tee at z -60, basket 40 m on.
+// The board stands 30 m west of the first tee; no wind on this course.
+function holes(): CourseHole[] {
+  const out: CourseHole[] = [];
+  out.push({ n: 1, par: 3, length: 50, tee: { x: 0, z: 0 }, basket: { x: 0, z: -50 } });
+  out.push({ n: 2, par: 3, length: 40, tee: { x: 0, z: -60 }, basket: { x: 0, z: -100 } });
+  return out;
+}
+
+function course(): BoardGames {
+  const g = new BoardGames();
+  const boards: Board[] = [];
+  boards.push({ id: "nine", kind: "discgolf", name: "Discgolf", x: -30, z: 0, holes: holes(), wind: 0 });
+  g.setBoards(boards);
+  return g;
+}
+
+function names(): Map<i64, string> {
+  const out = new Map<i64, string>();
+  out.set(1, "Ann");
+  out.set(2, "Bo");
+  out.set(3, "Cia");
+  return out;
+}
+
+function shot(x: number, z: number): GolfMsg {
+  return { type: "golf", action: "throw", disc: "driver", style: "bh", x, y: 1, z, vx: 0, vy: 2, vz: -20, tilt: 0, basket: false, lost: false };
+}
+
+function rest(x: number, z: number, basket: bool): GolfMsg {
+  return { type: "golf", action: "landed", disc: "driver", style: "bh", x, y: 0, z, vx: 0, vy: 0, vz: 0, tilt: 0, basket, lost: false };
+}
+
+function nobody(): Map<i64, Pos> {
+  return new Map<i64, Pos>();
+}
+
+export function test_play_now_alone() {
+  const g = course();
+  assertEq(g.play(1, "Ann", "nine", { x: 200, z: 0 }, 0, names()), "gå närmare tavlan");
+  assertEq(g.play(1, "Ann", "nowhere", { x: 0, z: 1 }, 0, names()), "det finns inget spel här");
+  assertEq(g.play(1, "Ann", "nine", { x: 1, z: 2 }, 0, names()), null);          // at the first tee: no walk to the board
+  assert(g.playing(1));
+  let l = g.list(0)[0];
+  assertEq(l.phase, "counting");
+  assertEq(l.players.length, 1);
+  assertEq(l.seats, 3);
+  assertEq(l.hole, 0);
+  assertEq(g.play(1, "Ann", "nine", { x: 1, z: 2 }, 0, names()), "du är redan med i ett spel");
+  g.tick(BOARD_COUNT_MS, nobody(), names());
+  assertEq(g.list(BOARD_COUNT_MS)[0].phase, "playing");
+  assertEq(g.golf(1, shot(0, 0), 4000), null);                                    // alone: always her turn
+  assertEq(g.golf(1, rest(0, -50, true), 4100), null);
+  assertEq(g.cards()[0].card.hole, 1);
+  // and at the board too
+  assertEq(g.play(2, "Bo", "nine", { x: -28, z: 3 }, 5000, names()), null);
+  assertEq(g.list(5000).length, 2);
+}
+
+export function test_joining_a_round_being_played() {
+  const g = course();
+  assertEq(g.play(1, "Ann", "nine", { x: 0, z: 0 }, 0, names()), null);
+  const gid = g.gameOf(1);
+  // before anybody has thrown: on this hole, at once
+  assertEq(g.join(2, "Bo", gid, { x: 200, z: 0 }, 1, nobody()), "gå närmare för att vara med");
+  assertEq(g.join(2, "Bo", gid, { x: 5, z: -20 }, 1, nobody()), null);
+  assertEq(g.cards()[0].card.players.length, 2);
+  assertEq(g.cards()[0].card.players[1].strokes[0], 0);
+  g.tick(BOARD_COUNT_MS, nobody(), names());
+  assertEq(g.golf(1, shot(0, 0), 4000), null);
+  assertEq(g.golf(1, rest(0, -40, false), 4100), null);
+  // once somebody has thrown: from the next hole; near one of the players counts
+  const pos = new Map<i64, Pos>();
+  pos.set(1, { x: 0, z: -40 });
+  assertEq(g.join(3, "Cia", gid, { x: 30, z: -50 }, 4200, pos), null);
+  assertEq(g.gameOf(3), gid);
+  let c = g.cards()[0];
+  assertEq(c.ids.length, 3);                                                        // she hears the card...
+  assertEq(c.card.players.length, 2);                                               // ...but isn't on it yet
+  assertEq(g.list(4200)[0].seats, 1);
+  // Bo and Ann finish the hole
+  assertEq(g.golf(2, shot(0, 0), 4300), null);
+  assertEq(g.golf(2, rest(0, -50, true), 4400), null);                              // Bo: 1
+  assertEq(g.golf(1, shot(0, -40), 4500), null);
+  assertEq(g.golf(1, rest(0, -50, true), 4600), null);                              // Ann: 2
+  c = g.cards()[0];
+  assertEq(c.card.hole, 1);
+  assertEq(c.card.players.length, 3);
+  assertEq(c.card.players[2].name, "Cia");                                          // last on the tee
+  assertEq(c.card.players[2].strokes[0], MISSED);
+  assertEq(c.card.players[2].strokes[1], 0);
+  assertEq(c.card.players[2].z, -60);
+  // the last hole, once begun, takes nobody
+  assertEq(g.golf(2, shot(0, -60), 4700), null);
+  assertEq(g.list(4700)[0].seats, 0);
+  pos.set(2, { x: 0, z: -60 });
+  assertEq(g.play(4, "Dan", "nine", { x: 0, z: 0 }, 4700, names()), null);
+  g.leave(4, 4700, names());
+  assertEq(g.join(4, "Dan", gid, { x: 0, z: -60 }, 4800, pos), "rundan tar inga fler just nu");
+}
+
+export function test_the_winner_against_par_over_the_holes_played() {
+  const g = course();
+  assertEq(g.play(1, "Ann", "nine", { x: 0, z: 0 }, 0, names()), null);
+  const gid = g.gameOf(1);
+  g.tick(BOARD_COUNT_MS, nobody(), names());
+  assertEq(g.golf(1, shot(0, 0), 4000), null);
+  assertEq(g.golf(1, rest(0, -50, true), 4100), null);                              // Ann: 1 on hole 1 (-2)
+  assertEq(g.golf(1, shot(0, -60), 4200), null);                                    // now hole 2 has begun...
+  assertEq(g.join(2, "Bo", gid, { x: 0, z: -60 }, 4300, nobody()), "rundan tar inga fler just nu");
+  assertEq(g.golf(1, rest(0, -90, false), 4400), null);
+  assertEq(g.golf(1, shot(0, -90), 4500), null);
+  assertEq(g.golf(1, rest(0, -95, false), 4600), null);
+  assertEq(g.golf(1, shot(0, -95), 4700), null);
+  assertEq(g.golf(1, rest(0, -98, false), 4800), null);
+  assertEq(g.golf(1, shot(0, -98), 4900), null);
+  assertEq(g.golf(1, rest(0, -100, true), 5000), null);                             // Ann: 4 on hole 2 (+1): -1 in all
+  assertEq(g.list(5000)[0].phase, "over");
+  assertEq(g.cards()[0].card.winners.length, 1);
+  assertEq(g.cards()[0].card.winners[0], 1);
+}
+
+export function test_a_late_player_can_win() {
+  // three holes this time, so somebody can join after the first and still play two
+  const g = new BoardGames();
+  const hs = holes();
+  hs.push({ n: 3, par: 3, length: 40, tee: { x: 0, z: -110 }, basket: { x: 0, z: -150 } });
+  const boards: Board[] = [];
+  boards.push({ id: "three", kind: "discgolf", name: "Discgolf", x: -30, z: 0, holes: hs, wind: 0 });
+  g.setBoards(boards);
+  assertEq(g.play(1, "Ann", "three", { x: 0, z: 0 }, 0, names()), null);
+  const gid = g.gameOf(1);
+  g.tick(BOARD_COUNT_MS, nobody(), names());
+  assertEq(g.golf(1, shot(0, 0), 4000), null);
+  assertEq(g.join(2, "Bo", gid, { x: 0, z: 0 }, 4050, nobody()), null);            // from hole 2
+  assertEq(g.golf(1, rest(0, -50, true), 4100), null);                              // Ann 1 (-2)
+  // hole 2: Ann 3 (0), Bo 1 (-2)
+  assertEq(g.golf(1, shot(0, -60), 4200), null);
+  assertEq(g.golf(1, rest(0, -90, false), 4300), null);
+  assertEq(g.golf(2, shot(0, -60), 4400), null);
+  assertEq(g.golf(2, rest(0, -100, true), 4500), null);
+  assertEq(g.golf(1, shot(0, -90), 4600), null);
+  assertEq(g.golf(1, rest(0, -95, false), 4700), null);
+  assertEq(g.golf(1, shot(0, -95), 4800), null);
+  assertEq(g.golf(1, rest(0, -100, true), 4900), null);
+  // hole 3: Bo tees first (best on hole 2): 1 (-2), Ann 3 (0). Ann -2 over three, Bo -4 over two
+  assertEq(g.golf(2, shot(0, -110), 5000), null);
+  assertEq(g.golf(2, rest(0, -150, true), 5100), null);
+  assertEq(g.golf(1, shot(0, -110), 5200), null);
+  assertEq(g.golf(1, rest(0, -140, false), 5300), null);
+  assertEq(g.golf(1, shot(0, -140), 5400), null);
+  assertEq(g.golf(1, rest(0, -145, false), 5500), null);
+  assertEq(g.golf(1, shot(0, -145), 5600), null);
+  assertEq(g.golf(1, rest(0, -150, true), 5700), null);
+  const c = g.cards()[0].card;
+  assert(c.over);
+  assertEq(c.winners.length, 1);
+  assertEq(c.winners[0], 2);
+}
+
+export function test_a_round_left_standing_ends() {
+  const g = course();
+  assertEq(g.play(1, "Ann", "nine", { x: 0, z: 0 }, 0, names()), null);
+  g.tick(BOARD_COUNT_MS, nobody(), names());
+  g.tick(BOARD_COUNT_MS + 1000, nobody(), names());
+  assertEq(g.list(BOARD_COUNT_MS + 1000)[0].phase, "playing");
+  g.tick(BOARD_COUNT_MS + GOLF_IDLE_MS + 1000, nobody(), names());
+  assertEq(g.list(BOARD_COUNT_MS + GOLF_IDLE_MS + 1000)[0].phase, "over");
+  assert(!g.playing(1));
+}
+
+export function test_nobody_floods_the_town_with_games() {
+  const g = course();
+  const n = new Map<i64, string>();
+  // full lobbies at one board: BOARD_LOBBIES of them, then no more
+  let id: i64 = 1;
+  for (let k = 0; k < BOARD_LOBBIES; k++) {
+    for (let i = 0; i < 4; i++) {
+      // the first of each new group hears that the one before was full
+      assertEq(g.open(id, `p${id}`, "nine", { x: -30, z: 1 }, 0), k > 0 && i == 0 ? "spelet var fullt: du väntar på ett nytt" : null);
+      id = id + 1;
+    }
+  }
+  assertEq(g.open(id, `p${id}`, "nine", { x: -30, z: 1 }, 0), "det väntar redan många grupper här: gå med i en");
+  // games in all: GAMES_MOST
+  while (g.list(0).length < GAMES_MOST) {
+    assertEq(g.play(id, `p${id}`, "nine", { x: 0, z: 0 }, 0, n), null);
+    id = id + 1;
+  }
+  assertEq(g.play(id, `p${id}`, "nine", { x: 0, z: 0 }, 0, n), "det pågår för många spel just nu: försök snart igen");
+}

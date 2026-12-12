@@ -13,6 +13,7 @@ import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
+import { GAME_ACT_MS } from "../../packages/protocol/src/games";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
@@ -126,6 +127,8 @@ export class World {
   private hideseek: HideSeek = new HideSeek();
   /** games at a board (boardgames.velt): set its boards with boardGames.setBoards */
   boardGames: BoardGames = new BoardGames();
+  /** when each player last made or entered a game (open, play, create, join): one every GAME_ACT_MS */
+  private gameActs: Map<i64, number> = new Map<i64, number>();
   private chats: Chats = new Chats();
   private bikes: Bikes = new Bikes();
   /** the words a chat line may not hold (none without a list) */
@@ -363,6 +366,7 @@ export class World {
     const name = m.name.clone();
     this.hideseek.leave(id, Date.now());
     this.boardGames.leave(id, Date.now(), this.names());
+    this.gameActs.delete(id);
     this.chats.forget(id);
     if (m.hasState) {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
@@ -510,6 +514,19 @@ export class World {
     if (m == null) {
       return "say hello first";
     }
+    const enters = action == "open" || action == "play" || action == "create" || action == "join";
+    const last = this.gameActs.get(id);
+    if (enters && last != null && now - last < GAME_ACT_MS) {
+      return "vänta lite innan nästa spel";
+    }
+    const why = this.gameAction(id, m, action, game, target, now, pick, board);
+    if (enters && why == null) {
+      this.gameActs.set(id, now);
+    }
+    return why;
+  }
+
+  private gameAction(id: i64, m: Member, action: string, game: i64, target: i64, now: number, pick: number, board: string): string | null {
     const atBoard = this.boardGames.gameOf(id) >= 0;
     if (atBoard && action == "start") {
       return this.boardGames.start(id, now, this.names());
@@ -532,10 +549,25 @@ export class World {
         const at: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
         return this.boardGames.open(id, m.name, board, at, now);
       }
+      case "play": {
+        if (this.hideseek.gameOf(id) >= 0) {
+          return "du är redan med i en lek";
+        }
+        const at: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
+        return this.boardGames.play(id, m.name, board, at, now, this.names());
+      }
       case "create":
         return this.hideseek.create(id, m.name, now);
-      case "join":
+      case "join": {
+        if (this.boardGames.has(game)) {
+          if (this.hideseek.gameOf(id) >= 0) {
+            return "du är redan med i en lek";
+          }
+          const at: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
+          return this.boardGames.join(id, m.name, game, at, now, this.positions());
+        }
         return this.hideseek.join(id, game, this.positions());
+      }
       case "start":
         return this.hideseek.start(id, now, pick);
       case "found":

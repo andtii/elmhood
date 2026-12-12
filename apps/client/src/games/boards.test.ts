@@ -3,7 +3,7 @@ import type { Board, GameInfo } from '@elmhood/protocol';
 import { boardNear, waitingAt } from './boards.ts';
 
 const nine: Board = { id: 'nine', kind: 'discgolf', name: 'Discgolf, 9 hål', x: 537.4, z: 687.1 };
-const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], ...o });
+const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 1, ...o });
 
 describe('boards', () => {
     it('finds the board you stand by', () => {

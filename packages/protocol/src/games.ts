@@ -31,6 +31,14 @@ export const BOARD_COUNT_MS = 3000;
 /** A finished game stays listed (its result shown) this many ms. */
 export const BOARD_OVER_MS = 60000;
 
+/** The games hub (docs/design/games.md, "The games hub"): one open, play or join that makes or
+ *  enters a game per player every this many ms; at most this many waiting lobbies at one board and
+ *  this many games in the town. */
+export const GAME_ACT_MS = 3000, BOARD_LOBBIES = 6, GAMES_MOST = 60;
+/** "Spela nu" is taken near the board or the first hole's tee (m; the client jumps there first); a
+ *  round being played is joined within this far of its board, a tee of its course or one of its players. */
+export const JOIN_NEAR = 40;
+
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
   return kind == 'discgolf' ? 4 : 12;

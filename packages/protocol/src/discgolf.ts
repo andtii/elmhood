@@ -74,6 +74,10 @@ export const WIND_MOST = 14;
 export const WIND_WAIT_MS = 3000;
 /** A course's shelter from the wind when its board doesn't say (the share of the town's wind on it). */
 export const WIND_SHELTER = 0.6;
+/** A round in which nobody has thrown for this many ms ends (someone left it standing). */
+export const GOLF_IDLE_MS = 300000;
+/** In a player's strokes: a hole played before they joined the round. */
+export const MISSED = -1;
 
 /** A whole-number hash, exact in doubles (the server and the client agree). */
 function hash3(a: number, b: number, c: number): number {

@@ -3,7 +3,7 @@
 // and the throw meter in zone E (on a touch screen the throw pad: drag back from it like a
 // slingshot), and the score card ("Protokoll") that the Lekar panel shows. Swedish labels.
 import { component } from 'sigx';
-import { DISC_KINDS } from '@elmhood/protocol';
+import { DISC_KINDS, MISSED } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { openPanel, isOpen } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
@@ -163,7 +163,7 @@ export function GolfCardTable() {
                     {c.players.map((p, i) => (
                         <tr class={`${p.id === play.myId ? 'me' : ''}${c.winners.includes(p.id) ? ' win' : ''}`}>
                             <td>{c.winners.includes(p.id) ? '🏆 ' : ''}{p.name}</td>
-                            {holes.map((_, k) => <td class={k === c.hole && !c.over && c.turn === p.id ? 'now' : ''}>{k < p.strokes.length && (k < c.hole || p.done || c.over || p.strokes[k] > 0) ? p.strokes[k] : ''}</td>)}
+                            {holes.map((_, k) => <td class={k === c.hole && !c.over && c.turn === p.id ? 'now' : ''}>{k < p.strokes.length && p.strokes[k] === MISSED ? '–' : k < p.strokes.length && (k < c.hole || p.done || c.over || p.strokes[k] > 0) ? p.strokes[k] : ''}</td>)}
                             <td>{t[i].strokes}</td><td>{parText(t[i].par)}</td>
                         </tr>
                     ))}
