@@ -26,7 +26,12 @@ describe('Frames', () => {
 describe('cause', () => {
     const spent = new Map([['rutor', 90], ['rita', 20], ['fysik', 3]]);
     it('names the system that took the time', () => expect(cause(130, spent, 0)).toBe('rutor'));
-    it('says when no system did', () => expect(cause(900, spent, 0)).toMatch(/^annat/));
+    it('says when no system did', () => expect(cause(900, spent, 0)).toBe('annat (gpu m.m.)'));
+    it('tells JavaScript outside the frame from the graphics card', () => {
+        expect(cause(400, spent, 0, 380)).toBe('annat (js utanför ramen)');
+        expect(cause(400, spent, 0, 60)).toBe('annat (gpu m.m.)');
+        expect(cause(130, spent, 0, 120)).toBe('rutor');   // a system that took the time comes first
+    });
     it('knows drawing with new shaders from drawing', () => {
         expect(cause(60, new Map([['rita', 50]]), 4)).toBe('4 nya shaders');
         expect(cause(60, new Map([['rita', 50]]), 0)).toBe('rita');
