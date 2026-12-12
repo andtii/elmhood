@@ -16,6 +16,7 @@
 - **The police** (the south-west wing): light grey panels on a dark brick plinth, a graphite stair bay with the entrance under a canopy and a blue POLISEN board, a blue lamp by the door, POLISEN high on the front, graphite pilasters, smaller ground-floor windows, a garage with two doors at the south end, a radio mast on the roof, visitors' bays and a fenced car yard with a sliding gate.
 - **The yard** between the wings: concrete, fenced across its open south side with a sliding gate; the **training and hose-drying tower** (18.5 m: brick with training windows on every floor, a balcony, the red metal drying loft with louvres and a hoist beam, a caged ladder, a radio mast with a red light), yard lights, hose racks.
 - Lights at night: the door floods, the entrances, the yard lights (lamps in the light map), and the lit windows of the building material.
+- **The vehicles standing at it** (`parked.ts`, from `assets/vehicles/blaljus`): the fire engine in the yard, nose to the gate; the turntable ladder on the north apron; police cars in their yard and in a visitors' bay by their door. Parked, lamps off, the same for everyone; solid as boxes.
 - What is solid: the footprint as one block, the tower, the fences and gates (shut), the flag poles.
 
 ## Guessed
