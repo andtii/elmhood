@@ -107,7 +107,7 @@ export const Ambience = component((ctx) => {
         const step = acc;
         slow += acc; acc = 0;
         const gain = ambienceGain();
-        engine.setMaster(document.hidden ? 0 : gain * hushGain(snowHush(air)) * duck(speaking.size > 0, !!radio.station && !radio.blocked, voiceHud.talking));
+        engine.setMaster(document.hidden ? 0 : gain * hushGain(snowHush(air)) * duck(speaking.size > 0, !!radio.station && !radio.blocked, voiceHud.speaking));
         if (!engine.alive) return;
         if (slow > 1) { slow = 0; airOf(environment, air); }
         const x = me.position.x, z = me.position.z;

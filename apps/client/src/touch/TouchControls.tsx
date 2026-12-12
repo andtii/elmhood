@@ -1,12 +1,11 @@
 // On-screen controls for phones and iPads: a floating joystick on the left half of the screen,
 // drag anywhere else to look around, and four buttons round the bottom right corner: Hoppa,
-// Spring, Prata (hold) and Hälsa (zone K in the HUD design), with a small Öppen mikrofon switch
-// above Prata (while it is on, Prata is a tap that mutes). Pick up / throw appears as a prompt
+// Spring, the mic (a tap: on or off) and Hälsa (zone K in the HUD design). Pick up / throw appears as a prompt
 // when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
 import { component, effect } from 'sigx';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
-import { setHeld, toggleMute, toggleOpenMic, voiceHud } from '../voice/mic.ts';
+import { toggleMic, voiceHud } from '../voice/mic.ts';
 import { toggleWheel } from '../emotes/state.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { Icon } from '../hud/icons.tsx';
@@ -70,14 +69,6 @@ export const TouchControls = component((ctx) => {
         onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); fn(); },
     });
 
-    // push-to-talk: sends while held (voice/mic.ts); with open mic on, a tap mutes and unmutes
-    const talk = {
-        onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); if (voiceHud.openMic) toggleMute(); else setHeld(true); },
-        onPointerUp: () => setHeld(false),
-        onPointerCancel: () => setHeld(false),
-        onPointerLeave: () => setHeld(false),
-    };
-
     // iOS Safari: no pinch-zoom or double-tap zoom of the page while playing
     const noGesture = (e: Event) => e.preventDefault();
     document.addEventListener('gesturestart', noGesture);
@@ -98,8 +89,7 @@ export const TouchControls = component((ctx) => {
             )}
             {!ui.stick && view.hints && <div class="stick-hint">Dra här för att gå</div>}
             {hud.carry && <button class="tprompt" {...tap(() => { touch.grabPressed = true; })}><Icon name="hand" />{hud.carry === 'held' ? 'Kasta' : 'Plocka upp'}</button>}
-            <button class={voiceHud.talking ? 'tbtn tb-talk on' : 'tbtn tb-talk'} aria-label={voiceHud.openMic ? (voiceHud.muted ? 'Slå på mikrofonen' : 'Stäng av mikrofonen') : 'Prata (håll)'} {...talk}><Icon name={voiceHud.muted ? 'micOff' : 'mic'} size={22} /></button>
-            <button class={voiceHud.openMic ? 'tbtn tb-open on' : 'tbtn tb-open'} aria-label="Öppen mikrofon" aria-pressed={voiceHud.openMic} {...tap(() => toggleOpenMic())}>Öppen</button>
+            <button class={voiceHud.on ? 'tbtn tb-mic on' : 'tbtn tb-mic'} aria-label={voiceHud.on ? 'Mikrofon på: tryck för att stänga av' : 'Mikrofon av: tryck för att slå på'} aria-pressed={voiceHud.on} {...tap(() => toggleMic())}><Icon name={voiceHud.on ? 'mic' : 'micOff'} size={22} /><span class="tb-mic-word">{voiceHud.on ? 'På' : 'Av'}</span></button>
             {hud.flying
                 ? <button class="tbtn tb-alt" aria-label="Ner" {...hold('down')}><Icon name="down" size={22} /></button>
                 : <button class="tbtn tb-alt" aria-label="Hälsa" {...tap(() => toggleWheel())}><Icon name="smile" size={22} /></button>}

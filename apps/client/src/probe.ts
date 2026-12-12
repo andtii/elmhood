@@ -196,7 +196,7 @@ export function installProbe() {
             const p = radioPlayer.current();
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };
         },
-        voice: () => ({ openMic: voiceHud.openMic, muted: voiceHud.muted, held: voiceHud.held, talking: voiceHud.talking }),
+        voice: () => ({ on: voiceHud.on, mic: voiceHud.mic, talking: voiceHud.talking }),
         environment: () => ({ ...environment }),
         sky: (q: string) => setOverrides(q),
         tune: (id: string) => tune(id),

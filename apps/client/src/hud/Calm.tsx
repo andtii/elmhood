@@ -24,7 +24,7 @@ export const CalmWatch = component((ctx) => {
         last = now;
         const moving = Math.hypot(me.velocity.x, me.velocity.z) > 0.4 || (hud.flying && me.velocity.lengthSq() > 0.2);
         if (moving && view.hints) { walked += dt; if (walked > HINTS_FOR) hintsDone(); }
-        const busy = !!panels.open || mapState.open || searchUi.isOpen() || emotes.open || voiceHud.talking || creator.open;
+        const busy = !!panels.open || mapState.open || searchUi.isOpen() || emotes.open || voiceHud.speaking || creator.open;
         const calm = view.calmOn && rule.step({ now, moving, pointerAt, busy });
         if (view.calm !== calm) view.calm = calm;
     };

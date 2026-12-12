@@ -52,8 +52,6 @@ export const VOICE = {
     /** Speaking indicator: RMS level (0..1) above which a voice counts as speaking, and how long it lingers (ms). */
     speakLevel: 0.02,
     speakHold: 350,
-    /** Push-to-talk key (KeyboardEvent.code). V is the camera and T the train board. */
-    talkKey: 'KeyQ',
-    /** Open mic on / off (KeyboardEvent.code); the chip's Öppen, the small button above Talk on touch. */
-    openKey: 'KeyU',
+    /** The mic on / off (KeyboardEvent.code); the voice chip's button, the mic button on touch. M is the map. */
+    micKey: 'KeyU',
 } as const;

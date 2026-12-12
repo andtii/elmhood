@@ -1,9 +1,10 @@
-// The microphone and when it is live. The mic is opened on first use only (never at page load).
-// While it is open its track stays attached to every call, but it is enabled only while you hold
-// the talk key or have open mic on (and are not muted): a disabled track sends silence, so no mic
-// audio leaves, and talking starts at once (swapping the track in with replaceTrack took about a
-// second to reach the other side). After MIC_IDLE ms without talking the mic is closed entirely:
-// the track is detached from the calls and the browser's recording indicator goes off.
+// The microphone: one switch, on or off (U, the voice chip, the mic button on a touch screen, the
+// menu). It starts off on every page load; turning it on opens the mic the first time (the browser
+// asks for permission). While the mic is open its track stays attached to every call, but it is
+// enabled only while the switch is on: a disabled track sends silence, so no mic audio leaves, and
+// turning it on again is heard at once (swapping the track in with replaceTrack took about a second
+// to reach the other side). After MIC_IDLE ms off the mic is closed entirely: the track is detached
+// from the calls and the browser's recording indicator goes off.
 import { signal } from 'sigx';
 
 /** Voice HUD state (VoicePanel.tsx, TouchControls). */
@@ -11,9 +12,8 @@ export const voiceHud = signal({
     mic: 'off' as 'off' | 'asking' | 'on' | 'error',
     /** Why voice (or the mic) doesn't work, shown in the panel; '' when fine. */
     message: '',
-    openMic: false,
-    muted: false,
-    held: false,     // push-to-talk key / button held
+    /** The switch: the player wants to be heard. */
+    on: false,
     talking: false,  // the mic track is enabled: others hear us
     speaking: false, // ...and the level meter hears a voice
     peers: 0,        // calls connected
@@ -76,15 +76,16 @@ function closeMic() {
     voiceHud.talking = false; voiceHud.speaking = false;
 }
 
-const wantTalk = () => !voiceHud.muted && (voiceHud.openMic || voiceHud.held);
+const wantTalk = () => voiceHud.on;
 
-/** Re-evaluate whether others hear us (after any change to held / openMic / muted). */
+/** Re-evaluate whether others hear us (after the switch changed). */
 export async function updateTalk() {
     clearTimeout(idleTimer);
     if (wantTalk()) {
         const t = track ?? await (asking ??= openMic().finally(() => { asking = null; }));
-        if (!t) return;
-        // the key may have been released while the permission prompt was up
+        // no mic (refused, none, in use): the switch goes back off, the message says why
+        if (!t) { voiceHud.on = false; return; }
+        // the switch may have been turned off while the permission prompt was up
         if (!wantTalk()) { updateTalk(); return; }
         t.enabled = true;
         voiceHud.talking = true;
@@ -98,9 +99,9 @@ export async function updateTalk() {
 /** The open mic's track, attached to new calls (null while the mic is closed). */
 export const micTrack = () => track;
 
-export function setHeld(on: boolean) { if (voiceHud.held !== on) { voiceHud.held = on; updateTalk(); } }
-export function toggleOpenMic() { voiceHud.openMic = !voiceHud.openMic; if (voiceHud.openMic) voiceHud.muted = false; updateTalk(); }
-export function toggleMute() { voiceHud.muted = !voiceHud.muted; updateTalk(); }
+/** The mic on (heard by those near, and in a call) or off. */
+export function setMic(on: boolean) { if (voiceHud.on !== on) { voiceHud.on = on; updateTalk(); } }
+export function toggleMic() { setMic(!voiceHud.on); }
 
 /** Stop everything (leaving the page / unmounting). */
 export function shutdownMic() { clearTimeout(idleTimer); closeMic(); }
