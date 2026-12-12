@@ -3,20 +3,20 @@
 # (`pnpm wt new … --wish` starts it by hand), the state is worked out and put on the branch `wishes`,
 # where the game reads it. Uses this workflow's own token: nothing to set up.
 #
-# pull_request_target, not pull_request: it runs main's version of this file and of the script. The
-# pull request's own code is never checked out or run here.
+# A pull request is noticed when its CI starts (workflow_run), and a merged one by the push to main: both
+# run main's version of this file and of the script. The pull request's own code is never checked out
+# or run here. (GitHub blocks pull_request_target in public repositories: don't go back to it.)
 name: wishes
 on:
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled, deleted]
-  pull_request_target:
-    types: [opened, closed, reopened, ready_for_review, converted_to_draft]
   push:
     branches: [main]
-  # new notes' issues, every 10 minutes (an issue made with a workflow's token starts nothing by itself)
+  # CI: a pull request opened or pushed to. The notes' issues, every 10 minutes (an issue made with a
+  # workflow's token starts nothing by itself): also what catches a pull request closed unmerged
   workflow_run:
-    workflows: [notes → issues]
-    types: [completed]
+    workflows: [CI, notes → issues]
+    types: [completed, requested]
   workflow_dispatch:
 permissions:
   contents: write
