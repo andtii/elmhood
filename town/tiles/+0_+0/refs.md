@@ -115,3 +115,16 @@ Both were looked at only, through the browser. Nothing was downloaded, traced or
 
 - The terraces are only as full as Street View shows them on the day it was taken.
 - The bicycles parked along the hedge by Stationsplan are not modelled. They stand in a loose row, and bike hoops at a guessed position would be wrong.
+
+## Kurragömma's sign on Stortorget (`kurragomma.ts`, its board in `games.json`)
+
+Not a real thing in town: a sign made for the game, where kurragömma (hide and seek) is started,
+as the disc golf course has its information board. It stands on the grass by the sandpit, north
+of the path across the square (112.5, −63.5), facing south to the path, clear of the trees (the
+birch at 108.9, −59.2 is 6 m off), the pavilion (5 m) and every spot the browser check walks to.
+The board in `games.json` is 1.5 m in front of it, where a jump to the game lands.
+
+- Painted board on two posts, 2.2 m wide, with the name, a little picture (a tree, a child
+  peeking out from behind it, a lamp post to count at) and "Göm dig, leta, lek här!".
+- The names are on the tile's sign sheet (no draw call of its own); the posts and the board are in
+  the tile's one collider.
