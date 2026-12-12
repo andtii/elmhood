@@ -34,3 +34,4 @@
 .hub-after { gap: 8px; }
 /* A phone held sideways: the tiles' names and buttons in sight. */
 @media (max-height: 500px) { .hub-h1 { font-size: 30px; } .hub-sub { margin-bottom: 8px; } .hub-tile-art { height: 96px; } }
+.hub-note { color: #F2C14E; opacity: 1; font-weight: 700; }

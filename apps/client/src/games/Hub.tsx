@@ -16,6 +16,7 @@ import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
 import { BOARDS } from './boards.ts';
 import { padNav } from './pad.ts';
 import type { GameKind } from '@elmhood/protocol';
+import { MinigolfTile, minigolfGo } from '../minigolf/HubTile.tsx';
 import './hub.css';
 
 export { joinGroup } from './flow.ts';
@@ -49,6 +50,7 @@ export const Hub = component((ctx) => {
         if (!hub.open) return;
         const defs = lobbyDefs(), i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
         if (i >= 0 && defs[i]) openLobby(defs[i]!.kind);
+        else if (i === defs.length) minigolfGo();   // bangolf has no lobby: its tile goes there
     };
     window.addEventListener('keydown', onKey, true);
     const timer = window.setInterval(() => {
@@ -98,7 +100,9 @@ export const Hub = component((ctx) => {
                                     </button>
                                 );
                             })}
+                            <MinigolfTile index={lobbyDefs().length} />
                         </div>
+                        {hub.note && <p class="hub-foot hub-note">{hub.note}</p>}
                         <p class="hub-foot">
                             {TOUCH ? '' : 'L öppnar och stänger · Esc stänger · '}Efter ett spel:{' '}
                             <button class={`hub-link${hub.after === 'hub' ? ' on' : ''}`} onClick={() => setAfter('hub')}>tillbaka till lobbyn</button>{' / '}

@@ -1,6 +1,6 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Themes from Älmhult: the station, the
-// water tower, the flat packs, Möckeln, the church, Linné's flowers, the bridge, the moose, hide and
+// water tower, the flat packs, Möckeln, a football goal, Linné's flowers, the bridge, the moose, hide and
 // seek, a windmill, a loop, winter ice, rabbits, the town bus, the radio, Stortorget, the cinnamon
 // bun, and the town sign. sim.test.ts plays every one of them through.
 import type { Hole, P2 } from './course.ts';
@@ -29,7 +29,7 @@ const bunSpiral = (): P2[] => {
 
 export const HOLES: Hole[] = [
     {
-        n: 1, name: 'Stationen', theme: 'station', par: 2,
+        n: 1, name: 'Tuff tuff, bommen ner!', theme: 'station', par: 2,
         rings: [rect(-0.6, 0, 0.6, 7.4)],
         // the level crossing: two barriers that come down while the train goes by
         movers: [
@@ -40,7 +40,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0, 6.6], line: [[0, 0.6], [0, 6.6]],
     },
     {
-        n: 2, name: 'Vattentornet', theme: 'tower', par: 3,
+        n: 2, name: 'Plask i tornet', theme: 'tower', par: 3,
         rings: [rect(-0.55, 0, 0.55, 3.62), [[-1.7, 4.45], [1.7, 4.45], [1.7, 7.45], [-1.7, 7.45]]],
         zones: [
             { k: 'ramp', box: [-0.55, 2.0, 0.55, 3.3], along: 'y', rise: 0.32 },
@@ -52,7 +52,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0.7, 6.55], line: [[0, 0.6], [0, 3.5], [-1.25, 4.75], [0.7, 6.55]],
     },
     {
-        n: 3, name: 'Platta paket', theme: 'flatpack', par: 3,
+        n: 3, name: 'Platta paket, raka puttar', theme: 'flatpack', par: 3,
         rings: [rect(-1.2, 0, 1.2, 7.4)],
         // shelves across the lane, a conveyor, and a wardrobe door that opens and shuts
         walls: [[[-1.2, 2.1], [0.45, 2.1]], [[-0.45, 4.0], [1.2, 4.0]]],
@@ -62,7 +62,7 @@ export const HOLES: Hole[] = [
         tee: [-0.5, 0.6], cup: [0.75, 6.65], line: [[-0.5, 0.6], [0.82, 1.6], [0.82, 2.6], [-0.82, 3.6], [-0.82, 4.6], [0.75, 6.65]],
     },
     {
-        n: 4, name: 'Möckeln', theme: 'lake', par: 3,
+        n: 4, name: 'Ankans revir', theme: 'lake', par: 3,
         rings: [rect(-1.3, 0, 1.3, 7.4)],
         // the lake across the lane, a narrow jetty over it, and a duck that walks across
         zones: [
@@ -74,16 +74,18 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0.6, 6.75], line: [[0, 0.6], [0, 5.0], [0.6, 6.75]],
     },
     {
-        n: 5, name: 'Kyrkan', theme: 'church', par: 2,
+        n: 5, name: 'Straffen i krysset', theme: 'football', par: 3,
         rings: [rect(-0.7, 0, 0.7, 7.4)],
-        // through the church door; the bell rings when it drops
+        // into the goal past two defenders and a keeper who slides across it: the crowd cheers
+        // and the ball comes out behind the net
         walls: [[[-0.7, 3.62], [0.7, 3.62]]],
-        tunnels: [{ a: [0, 3.45], ar: 0.14, to: [{ b: [0, 4.15], dir: 0 }], keep: 0.8, look: 'church' }],
+        tunnels: [{ a: [0, 3.45], ar: 0.14, to: [{ b: [0, 4.15], dir: 0 }], keep: 0.8, look: 'goal' }],
         posts: [[-0.45, 2.4, 0.1], [0.45, 2.4, 0.1]],
+        movers: [{ k: 'sine', p0: [-0.36, 3.24], p1: [0.36, 3.24], len: 0, r: 0.07, period: 3.2, look: 'keeper' }],
         tee: [0, 0.6], cup: [-0.25, 6.6], line: [[0, 0.6], [0, 3.45], [0, 4.15], [-0.25, 6.6]],
     },
     {
-        n: 6, name: 'Linnés trädgård', theme: 'garden', par: 3,
+        n: 6, name: 'Linnés blomsterkaos', theme: 'garden', par: 3,
         rings: [rect(-1.3, 0, 1.3, 7.4)],
         // flower pots to bounce between, and beds of sand
         posts: [[-0.6, 2.4, 0.18], [0.6, 2.4, 0.18], [0, 3.3, 0.18], [-0.85, 4.2, 0.18], [0.85, 4.2, 0.18], [-0.3, 5.1, 0.16], [0.4, 5.3, 0.16]],
@@ -91,7 +93,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0, 6.85], line: [[0, 0.6], [0, 6.85]],
     },
     {
-        n: 7, name: 'Bron', theme: 'bridge', par: 3,
+        n: 7, name: 'Puckelbron', theme: 'bridge', par: 3,
         rings: [[[-0.5, 0], [0.5, 0], [0.5, 5.6], [1.4, 5.6], [1.4, 7.4], [-0.5, 7.4]]],
         // a humpbacked bridge over the road: up and over, or back down again
         zones: [
@@ -101,7 +103,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0.95, 6.75], line: [[0, 0.6], [0, 6.2], [0.95, 6.75]],
     },
     {
-        n: 8, name: 'Älgen', theme: 'moose', par: 3,
+        n: 8, name: 'Älgen på vift', theme: 'moose', par: 3,
         rings: [rect(-1.0, 0, 1.0, 7.4)],
         // between the legs of the moose as it walks
         walls: [[[-1.0, 2.7], [-0.52, 3.3]], [[1.0, 2.7], [0.52, 3.3]], [[-1.0, 4.9], [-0.52, 4.3]], [[1.0, 4.9], [0.52, 4.3]]],
@@ -114,7 +116,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0.45, 6.6], line: [[0, 0.6], [0, 3.8], [0.45, 6.6]],
     },
     {
-        n: 9, name: 'Kurragömma', theme: 'hide', par: 3,
+        n: 9, name: 'Vilket rör, vilket rör?', theme: 'hide', par: 3,
         rings: [rect(-1.3, 0, 1.3, 3.42), rect(-1.3, 4.25, 1.3, 7.4)],
         // three pipes: the one with its lamp lit goes to the cup, the others back to the start
         tunnels: [
@@ -126,7 +128,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0, 6.8], line: [[0, 0.6], [0, 3.25], [0, 4.55], [0, 6.8]],
     },
     {
-        n: 10, name: 'Väderkvarnen', theme: 'windmill', par: 2,
+        n: 10, name: 'Vindsnurran', theme: 'windmill', par: 2,
         rings: [rect(-0.7, 0, 0.7, 4.62), rect(-1.0, 5.3, 1.0, 7.4)],
         // the sails sweep past the door: through it between two of them
         tunnels: [{ a: [0, 4.47], ar: 0.14, to: [{ b: [0, 5.6], dir: 0 }], keep: 0.8, look: 'mill' }],
@@ -134,14 +136,14 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0.4, 6.8], line: [[0, 0.6], [0, 4.47], [0, 5.6], [0.4, 6.8]],
     },
     {
-        n: 11, name: 'Loopen', theme: 'loop', par: 2,
+        n: 11, name: 'Snurr i loopen', theme: 'loop', par: 2,
         rings: [rect(-0.5, 0, 0.5, 7.4)],
         // round the loop if it goes fast enough, back down if not
         tunnels: [{ a: [0, 2.9], ar: 0.5, to: [{ b: [0, 4.45], dir: 0 }], need: 2.3, keep: 0.62, look: 'loop' }],
         tee: [0, 0.6], cup: [0, 6.75], line: [[0, 0.6], [0, 2.9], [0, 4.45], [0, 6.75]],
     },
     {
-        n: 12, name: 'Vinteris', theme: 'ice', par: 3,
+        n: 12, name: 'Snögubbarnas slalom', theme: 'ice', par: 3,
         rings: [rect(-1.3, 0, 1.3, 7.4)],
         // an ice rink between snowmen, and a drift of snow round the cup
         zones: [{ k: 'ice', box: [-1.3, 1.5, 1.3, 6.0] }, { k: 'snow', box: [-1.3, 6.0, 1.3, 7.4] }],
@@ -149,7 +151,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0.3, 6.85], line: [[0, 0.6], [0.3, 6.85]],
     },
     {
-        n: 13, name: 'Rådjur och kaniner', theme: 'rabbits', par: 3,
+        n: 13, name: 'Kaninkaos', theme: 'rabbits', par: 3,
         rings: [rect(-1.0, 0, 1.0, 7.4)],
         // rabbits pop up out of their holes
         movers: [
@@ -161,7 +163,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0, 6.8], line: [[0, 0.6], [0, 6.8]],
     },
     {
-        n: 14, name: 'Linje 1', theme: 'bus', par: 3,
+        n: 14, name: 'Spring, bussen går!', theme: 'bus', par: 3,
         rings: [rect(-1.4, 0, 1.4, 7.4)],
         // the town bus drives to and fro across the street; the shelter is in the way after
         movers: [{ k: 'sine', p0: [-0.85, 3.7], p1: [0.85, 3.7], len: 0.5, r: 0.22, period: 7, look: 'bus' }],
@@ -169,7 +171,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0.7, 6.6], line: [[0, 0.6], [0.7, 6.6]],
     },
     {
-        n: 15, name: 'Radio Möckeln', theme: 'radio', par: 3,
+        n: 15, name: 'Discoputten', theme: 'radio', par: 3,
         rings: [rect(-1.3, 0, 1.3, 7.4)],
         // bumpers that play notes, and loudspeakers whose sound pushes the ball
         posts: [[-0.7, 2.3, 0.13], [0.7, 2.3, 0.13], [0, 2.9, 0.13], [-0.5, 5.9, 0.13], [0.55, 6.0, 0.13]],
@@ -178,7 +180,7 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0, 6.85], line: [[0, 0.6], [0, 6.85]],
     },
     {
-        n: 16, name: 'Stortorget', theme: 'square', par: 3,
+        n: 16, name: 'Fontänfintan', theme: 'square', par: 3,
         rings: [rect(-1.4, 0, 1.4, 7.4)],
         // round the fountain, past the benches, and a dip round the cup
         posts: [[0, 3.6, 0.62]],
@@ -187,14 +189,14 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0, 6.6], line: [[0, 0.6], [-0.95, 3.6], [0, 6.6]],
     },
     {
-        n: 17, name: 'Kanelbullen', theme: 'bun', par: 3,
+        n: 17, name: 'Kanelbullespiralen', theme: 'bun', par: 3,
         rings: [bunRing()],
         walls: [bunSpiral()],
         zones: [{ k: 'hill', c: [BUN[0], BUN[1], 0.5], h: -0.04 }],
         tee: [0, 0.5], cup: BUN, line: [[0, 0.5], [0, 2.8], [1.55, 4.6], [0, 6.15], [-1.3, 4.6], [0, 3.45], [0.85, 4.6], [0, 5.4], BUN],
     },
     {
-        n: 18, name: 'Välkommen till Älmhult', theme: 'finale', par: 3,
+        n: 18, name: 'Hem till Älmhult!', theme: 'finale', par: 3,
         rings: [rect(-1.0, 0, 1.0, 7.4)],
         // under the town sign, up onto the green and into the bowl
         zones: [{ k: 'ramp', box: [-1.0, 3.0, 1.0, 4.2], along: 'y', rise: 0.28 }, { k: 'hill', c: [0, 6.4, 0.9], h: -0.1 }],
