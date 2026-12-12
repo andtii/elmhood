@@ -9,6 +9,9 @@ import { take, tiles, timing, add } from './timing.ts';
 type Three = { gl: unknown; scene: unknown; size: { dpr: number; width: number; height: number }; subscribe(cb: () => void, priority?: number): () => void };
 export type Hitch = { at: number; ms: number; what: string };
 
+/** ms between the beats that tell whether the main thread is free between frames */
+const BEAT = 4;
+
 export const frames = new Frames();
 /** The last frame that counts, and averages of them where it says so. */
 export const now = {
@@ -35,11 +38,27 @@ export function start(three: Three) {
     const spent = new Map<string, number>(), sums = new Map<string, number>();
     let last = -1, begin = 0, sumJs = 0, summed = 0, sumFrom = 0, programs = 0;
     let query: WebGLQuery | null = null;
+    // The main thread kept busy outside the frame: work that no system times (an await's
+    // continuation, a timer, a message, garbage collection) shows as a beat that came late. A beat
+    // every 4 ms while the overlay is on; the frame's own work between two beats is not counted.
+    // `blocked` is the longest such gap since the last frame (ms).
+    let lastBeat = performance.now(), ownWork = 0, blocked = 0, beatTimer = 0;
+    const late = (t: number) => t - lastBeat - ownWork - BEAT;
+    const beat = () => {
+        const t = performance.now();
+        blocked = Math.max(blocked, late(t));
+        lastBeat = t; ownWork = 0;
+        beatTimer = window.setTimeout(beat, BEAT);
+    };
+    beatTimer = window.setTimeout(beat, BEAT);
 
     // before everything else in a frame: what has happened since this moment in the last one
     const frame = () => {
         const t = performance.now();
         take(spent);
+        // a block that ended just before this frame: its late beat hasn't come yet
+        const outside = Math.max(blocked, late(t));
+        blocked = 0;
         const ms = t - last, first = last < 0;
         last = begin = t;
         r.info.reset();
@@ -47,7 +66,7 @@ export function start(three: Three) {
         frames.push(ms);
         if (ms > HITCH) {
             now.hitches++;
-            now.last.push({ at: Date.now(), ms, what: cause(ms, spent, now.programs - programs) });
+            now.last.push({ at: Date.now(), ms, what: cause(ms, spent, now.programs - programs, outside) });
             if (now.last.length > 12) now.last.shift();
         }
         programs = now.programs;
@@ -77,6 +96,7 @@ export function start(three: Three) {
         const t1 = performance.now();
         add('rita', t1 - t0);
         sumJs += t1 - begin;
+        ownWork += t1 - begin;
         const i = r.info;
         now.draws = i.render.calls; now.tris = i.render.triangles;
         now.programs = i.programs?.length ?? 0; now.geometries = i.memory.geometries; now.textures = i.memory.textures;
@@ -94,6 +114,7 @@ export function start(three: Three) {
     stopIt = () => {
         timing.on = false;
         unsubscribe();
+        clearTimeout(beatTimer);
         r.domElement.removeEventListener('webglcontextrestored', back);
         if (query) g.deleteQuery(query);
         if (r.render === mine) r.render = render;
