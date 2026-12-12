@@ -188,5 +188,138 @@ Each step is its own pull request, with tests and a `browser-check` step where i
 - **Getting to your disc:** walk. No button to jump there for now.
 - **Finding the game:** the boards are on the town map, so anyone can get to a game quickly.
 - **Group size:** at most 4 players.
-- **The discs:** three different ones (driver, midrange, putter).
+- **The discs:** three different ones (driver, midrange, putter). Since round 3: six, below.
 - **The end of a round:** celebrates the winners. Nothing is saved yet.
+
+## Disc golf as Disc Golf Valley plays (the owner's round 3, 2026-12-12)
+
+The owner wants disc golf to play like Disc Golf Valley (DGV). This plan covers how that game plays, what we build, the numbers behind it, and in what order. The mechanics come from public descriptions only (the game's patch notes and season news, reviews, its FAQ). Everything here is our own code, art and disc names.
+
+### What DGV does, in short (from its public notes)
+
+- **Throwing:** a slingshot. You pull back to set power, and the sideways part of the pull also sets hyzer or anhyzer. Backhand, forehand and putt are separate styles; backhand carries more power. A roller is a hard anhyzer thrown low.
+- **Preview:** when you pick a disc, it shows the flight the disc makes thrown hyzer, flat or anhyzer.
+- **Discs:** each has drag, lift, turn and fade. Drag runs from about 2.1 (drivers) to about 6.6 (putters), and lower drag means farther. Slower discs get more lift and less turn and fade. A bag holds 6 discs.
+- **Wind:** shown on a gauge, fixed for every player on a hole. It changes both distance and line. Putters resist it more.
+- **Ground:** downhill flies farther. Discs slide far after landing, a hyzer spike scoots forward, and a disc on its edge rolls.
+- **Trees:** a disc may stop dead or be deflected, and leaves can knock it down.
+- **Basket:** too much speed blasts through the chains or spits out, and a disc can drop in off the cage top.
+- **Penalties:** a stroke for water and out of bounds; you play on from your lie.
+- **Others' throws:** they fly live, with trails.
+
+### 1. The flight model (`apps/client/src/discgolf/flight.ts`, pure, deterministic)
+
+The step stays at 60 Hz, and every client flies the same throw alike. What changes:
+
+- **Air-relative speed.** Lift, drag and the disc's roll use the speed through the air, `va = v − wind`.
+  - That gives the real wind rules by itself: a headwind adds airspeed, so the disc turns more (flies more understable), and a tailwind takes it away, so it fades earlier (more overstable).
+  - A crosswind drifts the disc and lifts or pushes down a banked one.
+- **Wind near the ground is weaker:** `wind × clamp(0.45 + 0.04 × metres above the ground, 0.45, 1)`. Under the trees it is half; above 14 m it is full.
+- **Lift and drag** (from frisbee wind-tunnel work, tuned to the distances in the table below):
+  - `CL = CL0 + 1.9 α`, where `CL0 = 0.10 + 0.035 × glide`;
+  - `CD = CD0 + 0.7 α²`, where `CD0 = 0.20 − 0.009 × speed`;
+  - stall at α 0.35.
+- **Turn and fade** are a roll rate, set by how fast the disc flies compared with its own best speed `v★ = 13 + speed` m/s:
+  - `u = |va| / v★`;
+  - `roll = hand × (−0.55 × turn × ramp(u from 0.75 to 1.0) + 0.45 × fade × ramp(u from 0.7 down to 0.3))`, in rad/s.
+  - Thrown slower than its best, a disc turns less and fades sooner. That is the real reason a beginner's distance driver just hooks left.
+- **Hand:** +1 for a right-handed backhand, −1 for a forehand, which mirrors turn and fade. A putt has hand 0 (no turn or fade) and only flies straight and slow.
+
+### 2. The bag: six discs, our own names
+
+The numbers are Innova-style speed, glide, turn and fade, shown on the disc's card.
+
+| Key | Disc | Kind | Numbers | v★ (m/s) | Flat, calm, full power |
+|---|---|---|---|---|---|
+| 1 | Möckeln | putter | 2 · 3 · 0 · 1 | 15 | ~55 m |
+| 2 | Lilla Sjön | midrange | 5 · 5 · 0 · 1 | 18 | ~70 m |
+| 3 | Vinden | understable midrange (turns right) | 5 · 5 · −2 · 0 | 18 | ~72 m, right |
+| 4 | Haganäs | fairway driver | 7 · 5 · −1 · 2 | 20 | ~85 m |
+| 5 | Stormen | understable driver | 10 · 5 · −3 · 1 | 23 | ~95 m, S-curve |
+| 6 | Kroken | overstable driver (hooks left) | 12 · 4 · 0 · 3 | 25 | ~95 m, hard left |
+
+- **Arm speed:** at most 24 m/s backhand and 21.6 m/s forehand (90 %). A putt is at most 12 m/s.
+- So nobody throws the fastest driver at its best speed. It flies far, but fades early unless thrown with some anhyzer, as in real life.
+- The distances are a little longer than an amateur's, as DGV's are. The course's holes are 45–110 m, so the fairway driver is the everyday drive.
+
+### 3. Wind: the same for everyone in a round, from the town's weather
+
+- **Where it comes from:** the town's weather is already the same on every client (`environment.wind`, `windDirection`, from SMHI and the road station by the server clock). The game server doesn't read it.
+- **Setting it for a hole:** when a hole starts, the first client that sees no wind on the card reports its wind (`golf {action: 'wind'}`). The server keeps the first report and clamps it to 0..14 m/s.
+  - It varies the wind per hole by a hash of game and hole (±25 % strength, ±20° direction), so holes differ.
+  - It multiplies by the course's shelter: a new `wind` field in its `games.json`, 0.6 for the park.
+  - It puts the result on the card: `wind: {v, from}`.
+- **No report** within 3 s (no forecast): a seeded 1–4 m/s.
+- **During a hole the wind is steady**, with no gusts, so a throw's flight is the same for everyone and between throws.
+- **HUD:** an arrow in the game bar, turned to your view, with its strength in m/s ("↗ 3,2 m/s"). It turns as you aim.
+
+### 4. Controls
+
+The camera aims the throw, as now: yaw is the direction, pitch the height. The throw itself:
+
+| | Phone | Desktop | Gamepad |
+|---|---|---|---|
+| Power | Pull back from anywhere on the right half: the length is the power | Hold the mouse button or Space: the meter runs | Hold RT: the meter runs |
+| Hyzer / anhyzer | The sideways part of the same pull (as DGV), up to ±45° | Q / E in 5° steps (or A / D while holding) | Left stick sideways |
+| Style | Chips: Backhand · Forehand · Putt | F cycles them | Y |
+| Disc | Tap the bag (6 discs) | 1–6 or the mouse wheel | LB / RB |
+| Look and aim | Drag on the left half | Mouse | Right stick |
+
+- **Power and accuracy.** The meter goes to 110 %. 85–100 % is the green zone.
+  - Past 100 %, the release angle and direction go off by up to ±6° and ±3°.
+  - It is the thrower's own randomness, decided before the throw is sent, so others fly the same throw.
+- **Putts:** within 12 m of the basket the style turns to Putt by itself (the "Recommended" default, as DGV). The meter's range then covers 0–12 m/s, so a putt is fine to set.
+- **Preview line:** while you aim, a dotted line on the ground shows the first 60 % of the flight for the current disc, style, angle and power.
+  - It ignores wind and trees, so judging those stays the player's job. It is the same integrator, run at 10 Hz.
+  - On the disc's card, a small drawing shows its line thrown hyzer, flat and anhyzer (as DGV).
+- **Camera:** it follows your disc in flight (already built in #290).
+
+### 5. Ground, trees, basket
+
+- **Landing:**
+  - A disc landing flat skids, slowing faster on grass than on a path. On a slope it slides on downhill.
+  - A shallow, fast landing (under 15°, over 12 m/s) skips once.
+  - A disc landing on its edge rolls: bank over 35° and over 5 m/s along the ground. It rolls the way it leans, curving tighter as it slows, faster downhill, and falls flat when its lean reaches 80° (it grows 0.6 rad/s).
+- **Trunks:** as now, a hit knocks the disc back and down.
+- **Crowns are new:** each tree's crown is a volume from the same tree data the drawing and the trunks use (a spruce's cone starting 1.7 m up, a broadleaf's ellipsoid).
+  - For each half metre a disc passes through a crown, a hash of tree and place decides whether it hits a branch. The chance is 0.35 for spruce and 0.25 for broadleaf in leaf (0.1 bare), by the shared date.
+  - A branch hit costs 65 % of the speed, deflects ±40° and drops the disc.
+  - It is a hash, not chance, so every client sees the same.
+- **Basket:**
+  - The chains catch as now.
+  - Faster than 11 m/s and more than 0.18 m off the pole, the disc spits out (deflects and drops).
+  - Onto the band from above under 6 m/s, it drops in. Hitting the pole slower than 9 m/s, it drops in.
+- **Water:** +1 stroke, played from where it went in (from the tiles' water areas). Off the course stays as now (+1, from the lie).
+
+### 6. What the others see
+
+- The throw message gains its style (`bh` / `fh` / `putt`). The card carries the hole's wind.
+- With the same velocity, tilt, style, wind, ground and tree hash, every client flies the same flight, roll and branch hits, as now. The trails and beams stay.
+
+### 7. What the server checks (`server/src/discgolf.velt`; shared numbers in `packages/protocol/src/discgolf.ts`)
+
+- **Discs:** the six discs and their numbers in the shared file. Velt compiles it too.
+- **Release speed:** at most arm speed × 1.1 for the style (24, 21.6 or 12 m/s).
+- **Tilt:** within ±0.85 rad. The style must be one of the three.
+- **Wind:** the first report per hole, clamped to 0..14 m/s, varied, times the course's shelter. It is sent on the card.
+- **Water:** `landed` with `water: true` gives +1 stroke and a lie where it went in. The server checks that point as it checks a landing: within the longest flight of the lie and on the course.
+- **Longest flight:** 150 m becomes 170 m (wind and downhill).
+- **Unchanged:** turns, the order, strokes, the 8-stroke cap.
+
+### 8. Order: three pull requests
+
+1. **The flight and the bag:**
+   - the new model and the six discs (keys 1–6 work with today's controls), wind on the card and in the HUD, the server checks;
+   - tests: each disc's distance within range; headwind turns more and tailwind fades more; hyzer curves left; forehand mirrors backhand; the same throw gives the same flight.
+2. **Controls and HUD:** styles, the release angle gauge, the phone slingshot, the power zone, the preview line, the disc cards with numbers and line drawings, gamepad.
+3. **Ground and trees:** roll-aways, skips, slopes, crowns, spit-outs, water.
+
+Each is tried in the dev game with two players (desktop and phone), and on the phone with `pnpm perf` during a round. The preview line is one line of 64 points. The crowns are a grid built once per tile from data already loaded, used only in a round.
+
+### The owner's answers (2026-12-12)
+
+- The preview line shows the first 60 % of the flight.
+- The six disc names stay.
+- The wind is Älmhult's real wind, softened by the trees, and shown clearly while playing: an arrow and m/s in the bar, visible while aiming.
+
+**As built in the first pull request:** the flight model, the six discs, the throw styles (F; putts by themselves within 12 m), the wind on the card and in the bar, and the server's checks. The constants were tuned to the distances in the table: `CL0 = 0.04 + 0.025 × glide`, `CD0 = 0.175 − 0.011 × speed`, turn 0.14 and fade 0.4 rad/s a point, turn from 0.85 of the best speed, fade below 0.6 of it. A course with shelter 0 has no wind at all.

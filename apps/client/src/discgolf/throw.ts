@@ -5,6 +5,7 @@ import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { launch, release, type Basket, type Disc } from './flight.ts';
 import { golf, holeOf, myCard, sendGolf, specOf } from './store.ts';
+import { environment } from '../sky/environment.ts';
 
 /** The camera's pitch is the view; a disc thrown "straight ahead" goes out this much higher (radians). */
 const AIM_UP = 0.3;
@@ -28,12 +29,18 @@ export function throwNow() {
     const spec = specOf(golf.disc);
     const yaw = me.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const x = me.position.x + fx * HAND_AHEAD - fz * HAND_RIGHT, y = me.position.y + HAND_Y, z = me.position.z + fz * HAND_AHEAD + fx * HAND_RIGHT;
-    const v = release(spec, yaw, me.pitch + AIM_UP, golf.power);
-    local.disc = launch(spec, x, y, z, v.vx, v.vy, v.vz, golf.tilt);
+    const style = golf.style, wind = myCard()?.wind ?? null;
+    const v = release(style, yaw, me.pitch + AIM_UP, golf.power);
+    local.disc = launch(spec, style, x, y, z, v.vx, v.vy, v.vz, golf.tilt, wind, heightAt(x, z) ?? y - HAND_Y);
     local.basket = basketNow();
     local.landedV = -1;
     golf.flying = true; golf.charging = false; golf.ready = false;
-    sendGolf({ type: 'golf', action: 'throw', disc: spec.kind, x, y, z, vx: v.vx, vy: v.vy, vz: v.vz, tilt: local.disc.bank, basket: false, lost: false });
+    sendGolf({ type: 'golf', action: 'throw', disc: spec.kind, style, x, y, z, vx: v.vx, vy: v.vy, vz: v.vz, tilt: local.disc.bank, basket: false, lost: false });
+}
+
+/** Tells the server the town's wind, for a hole that has none yet (the first report holds for everyone). */
+export function reportWind() {
+    sendGolf({ type: 'golf', action: 'wind', disc: golf.disc, style: golf.style, x: 0, y: 0, z: 0, vx: environment.wind, vy: 0, vz: environment.windDirection, tilt: 0, basket: false, lost: false });
 }
 
 /** Starts the meter, if it is mine to throw. */

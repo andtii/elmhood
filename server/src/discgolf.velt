@@ -5,10 +5,12 @@
 // reach of it and on the course, and that a disc in the basket lies at the basket.
 //
 // Who throws: on the tee, the order of the last hole's scores (the joining order on hole 1); after
-// that, whoever lies farthest from the basket. A hole ends for a player when the disc is in, or
+// that, whoever lies farthest from the basket. The wind is the hole's, the same for everyone: the
+// town's as the first client reports it (a breeze of its own after WIND_WAIT_MS), a little different
+// on each hole, times the course's shelter; nobody throws before it is known. A hole ends for a player when the disc is in, or
 // after GOLF_MAX strokes. Plain synchronous state, kept inside World behind its Mutex.
-import { CourseHole, GolfCard, GolfMsg, GolfPlayer, GolfThrow } from "./protocol";
-import { discSpec, offLine, GOLF_REACH, GOLF_LANDED_MS, GOLF_LONGEST, GOLF_OUT, GOLF_IN, GOLF_MAX } from "../../packages/protocol/src/discgolf";
+import { CourseHole, GolfCard, GolfMsg, GolfPlayer, GolfThrow, GolfWind } from "./protocol";
+import { armOf, discSpec, holeWind, offLine, GOLF_REACH, GOLF_LANDED_MS, GOLF_LONGEST, GOLF_OUT, GOLF_IN, GOLF_MAX, GOLF_TILT, WIND_MOST, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
 
 type Player = {
   id: i64;
@@ -34,14 +36,19 @@ export class GolfRound {
   private flight: GolfThrow | null = null;
   private over: bool = false;
   private winners: i64[] = [];
+  /** the hole's wind (null until it is known), the course's shelter (0: no wind at all), and since when the server has waited for a report (0: not yet) */
+  private wind: GolfWind | null = null;
+  private shelter: number;
+  private waited: number = 0;
   /** counts the changes: a card goes out when it moves */
   v: i64 = 1;
 
-  /** A round for `ids` (in the order they joined, called `names`) on the board's holes. */
-  constructor(game: i64, board: string, holes: CourseHole[], ids: i64[], names: string[]) {
+  /** A round for `ids` (in the order they joined, called `names`) on the board's holes, `shelter` the share of the town's wind on the course. */
+  constructor(game: i64, board: string, holes: CourseHole[], ids: i64[], names: string[], shelter: number) {
     this.game = game;
     this.board = board;
     this.holes = holes;
+    this.shelter = shelter;
     for (let i = 0; i < ids.length; i++) {
       this.players.push({ id: ids[i], name: names[i].clone(), strokes: [], x: 0, y: 0, z: 0, done: false });
     }
@@ -68,6 +75,8 @@ export class GolfRound {
 
   private startHole() {
     const h = this.holes[this.hole as usize];
+    this.wind = this.shelter > 0 ? null : { v: 0, from: 0 };
+    this.waited = 0;
     for (const p of this.players) {
       p.strokes.push(0);
       p.x = h.tee.x;
@@ -167,9 +176,16 @@ export class GolfRound {
     if (this.flight != null) {
       return "discen är redan i luften";
     }
+    if (this.wind == null) {
+      return "vänta, vinden är inte känd än";
+    }
     const spec = discSpec(m.disc);
     if (spec == null) {
       return "ingen sådan disc";
+    }
+    const arm = armOf(m.style);
+    if (arm <= 0) {
+      return "kastet går inte att läsa";
     }
     if (!(ok(m.x) && ok(m.y) && ok(m.z) && ok(m.vx) && ok(m.vy) && ok(m.vz) && ok(m.tilt))) {
       return "kastet går inte att läsa";
@@ -177,12 +193,28 @@ export class GolfRound {
     if (Math.hypot(m.x - p.x, m.z - p.z) > GOLF_REACH) {
       return "gå till din disc först";
     }
-    if (Math.hypot(m.vx, m.vy, m.vz) > spec.speed * 1.1 || Math.abs(m.tilt) > 1.3) {
+    if (Math.hypot(m.vx, m.vy, m.vz) > arm * 1.1 || Math.abs(m.tilt) > GOLF_TILT + 0.01) {
       return "kastet går inte att läsa";
     }
     const k = this.hole as usize;
     p.strokes[k] = p.strokes[k] + 1;
-    this.flight = { id: id as number, disc: spec.kind, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, tilt: m.tilt, at: now };
+    this.flight = { id: id as number, disc: spec.kind, style: m.style, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, tilt: m.tilt, at: now };
+    this.v = this.v + 1;
+    return null;
+  }
+
+  /** The town's wind as `id`'s client has it (`vx` m/s, `vz` from where), for a hole that has none yet. */
+  reportWind(id: i64, m: GolfMsg): string | null {
+    if (this.over || this.find(id) == null) {
+      return "du spelar ingen runda";
+    }
+    if (this.wind != null) {
+      return null;
+    }
+    if (!(ok(m.vx) && ok(m.vz)) || m.vx < 0 || m.vx > WIND_MOST * 3) {
+      return "vinden går inte att läsa";
+    }
+    this.wind = holeWind(Math.min(m.vx, WIND_MOST), m.vz, this.game as number, this.hole as number, this.shelter);
     this.v = this.v + 1;
     return null;
   }
@@ -262,8 +294,16 @@ export class GolfRound {
     }
   }
 
-  /** A throw nobody reported in time counts as given up. */
+  /** A throw nobody reported in time counts as given up; a hole nobody reported the wind for gets a breeze of its own. */
   tick(now: number) {
+    if (this.wind == null && !this.over) {
+      if (this.waited == 0) {
+        this.waited = now;
+      } else if (now - this.waited > WIND_WAIT_MS) {
+        this.wind = holeWind(-1, 0, this.game as number, this.hole as number, 1);
+        this.v = this.v + 1;
+      }
+    }
     const f = this.flight;
     if (f != null && now - f.at > GOLF_LANDED_MS) {
       const p = this.find(f.id as i64);
@@ -288,7 +328,8 @@ export class GolfRound {
     const f = this.flight;
     return {
       game: this.game as number, board: this.board.clone(), hole: this.hole as number, turn: this.turn as number, players,
-      flight: f == null ? null : { id: f.id, disc: f.disc, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, tilt: f.tilt, at: f.at },
+      flight: f == null ? null : { id: f.id, disc: f.disc, style: f.style, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, tilt: f.tilt, at: f.at },
+      wind: this.wind == null ? null : { v: this.wind.v, from: this.wind.from },
       over: this.over, winners: this.winners.map((w) => w as number), v: this.v as number,
     };
   }

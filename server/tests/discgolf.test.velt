@@ -4,7 +4,7 @@
 import { GolfRound } from "../src/discgolf";
 import { BoardGames } from "../src/boardgames";
 import { Board, CourseHole, GolfMsg } from "../src/protocol";
-import { GOLF_LANDED_MS, GOLF_MAX } from "../../packages/protocol/src/discgolf";
+import { GOLF_LANDED_MS, GOLF_MAX, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
 import { BOARD_COUNT_MS } from "../../packages/protocol/src/games";
 import { Pos } from "../src/hideseek";
 
@@ -23,19 +23,19 @@ function round(n: i64): GolfRound {
     ids.push(i);
     names.push(`p${i}`);
   }
-  return new GolfRound(7, "nine", holes(), ids, names);
+  return new GolfRound(7, "nine", holes(), ids, names, 0);
 }
 
 function shot(x: number, z: number): GolfMsg {
-  return { type: "golf", action: "throw", disc: "driver", x, y: 1, z, vx: 0, vy: 2, vz: -20, tilt: 0, basket: false, lost: false };
+  return { type: "golf", action: "throw", disc: "driver", style: "bh", x, y: 1, z, vx: 0, vy: 2, vz: -20, tilt: 0, basket: false, lost: false };
 }
 
 function rest(x: number, z: number, basket: bool): GolfMsg {
-  return { type: "golf", action: "landed", disc: "driver", x, y: 0, z, vx: 0, vy: 0, vz: 0, tilt: 0, basket, lost: false };
+  return { type: "golf", action: "landed", disc: "driver", style: "bh", x, y: 0, z, vx: 0, vy: 0, vz: 0, tilt: 0, basket, lost: false };
 }
 
 function lost(): GolfMsg {
-  return { type: "golf", action: "landed", disc: "driver", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tilt: 0, basket: false, lost: true };
+  return { type: "golf", action: "landed", disc: "driver", style: "bh", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tilt: 0, basket: false, lost: true };
 }
 
 export function test_turns_strokes_and_the_next_hole() {
@@ -93,7 +93,7 @@ export function test_reports_the_server_cannot_believe() {
   assertEq(c.players[0].strokes[0], GOLF_MAX);                        // the card says 8, the hole ends
   assertEq(c.hole, 1);
   assertEq(c.flight == null, true);
-  const fast: GolfMsg = { type: "golf", action: "throw", disc: "putter", x: 0, y: 1, z: -60, vx: 0, vy: 0, vz: -30, tilt: 0, basket: false, lost: false };
+  const fast: GolfMsg = { type: "golf", action: "throw", disc: "putter", style: "bh", x: 0, y: 1, z: -60, vx: 0, vy: 0, vz: -30, tilt: 0, basket: false, lost: false };
   assertEq(r.throwDisc(1, fast, 9), "kastet går inte att läsa");     // (an unknown disc doesn't decode: protocol.test)
 }
 
@@ -150,17 +150,55 @@ export function test_a_round_from_the_board() {
   assertEq(g.golf(1, shot(0, 0), 1), "du spelar ingen runda");
   assertEq(g.start(1, 2, names), null);
   assertEq(g.golf(1, shot(0, 0), 3), "du spelar ingen runda");      // still counting down
+  assertEq(g.golf(2, windAt(4, 90), 3), null);                        // but the wind may come in already
   g.tick(2 + BOARD_COUNT_MS, new Map<i64, Pos>(), names);
   const cards = g.cards();
   assertEq(cards.length, 1);
   assertEq(cards[0].ids.length, 2);
   assertEq(cards[0].card.players[1].name, "Bo");
+  assertEq(g.golf(1, windAt(3, 0), 3), null);                         // the wind first, from the town
   assertEq(g.golf(1, shot(0, 0), 3), null);
   assertEq(g.golf(1, rest(0, -50, true), 4), null);
   g.leave(2, 5, names);                                               // Bo goes: Ann has finished hole 1, on to hole 2
   assertEq(g.cards()[0].card.hole, 1);
+  assertEq(g.golf(1, windAt(3, 0), 6), null);
   assertEq(g.golf(1, shot(0, -60), 6), null);
   assertEq(g.golf(1, rest(0, -100, true), 7), null);
   assertEq(g.list(8)[0].phase, "over");
   assertEq(g.cards()[0].card.winners[0], 1);
+}
+
+function windAt(v: number, from: number): GolfMsg {
+  return { type: "golf", action: "wind", disc: "driver", style: "bh", x: 0, y: 0, z: 0, vx: v, vy: 0, vz: from, tilt: 0, basket: false, lost: false };
+}
+
+export function test_the_wind_of_a_hole() {
+  const r = new GolfRound(7, "nine", holes(), [1, 2], ["p1", "p2"], 0.6);
+  assertEq(r.card().wind == null, true);
+  assertEq(r.throwDisc(1, shot(0, 0), 1), "vänta, vinden är inte känd än");
+  assertEq(r.reportWind(3, windAt(5, 270)), "du spelar ingen runda");
+  assertEq(r.reportWind(1, windAt(-2, 270)), "vinden går inte att läsa");
+  assertEq(r.reportWind(1, windAt(5, 270)), null);
+  const w = r.card().wind;
+  assert(w != null && w.v >= 5 * 0.75 * 0.6 - 0.1 && w.v <= 5 * 1.25 * 0.6 + 0.1);
+  // the first report holds for everyone
+  assertEq(r.reportWind(2, windAt(12, 90)), null);
+  const again = r.card().wind;
+  assert(again != null && w != null && again.v == w.v && again.from == w.from);
+  // a throw keeps how it was thrown; a forehand faster than an arm throws one is refused
+  const fh: GolfMsg = { type: "golf", action: "throw", disc: "fairway", style: "fh", x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: -23.9, tilt: 0, basket: false, lost: false };
+  assertEq(r.throwDisc(1, fh, 2), "kastet går inte att läsa");
+  fh.vz = -20;
+  assertEq(r.throwDisc(1, fh, 2), null);
+  const f = r.card().flight;
+  assert(f != null && f.style == "fh");
+}
+
+export function test_a_breeze_when_nobody_reports_the_wind() {
+  const r = new GolfRound(7, "nine", holes(), [1], ["p1"], 0.6);
+  r.tick(1000);
+  assertEq(r.card().wind == null, true);
+  r.tick(1000 + WIND_WAIT_MS + 1);
+  const w = r.card().wind;
+  assert(w != null && w.v >= 1 && w.v <= 4);
 }

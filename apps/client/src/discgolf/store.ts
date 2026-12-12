@@ -2,7 +2,7 @@
 // round, and what this player is doing with the bag. The server keeps the turns and strokes; the
 // throwing and flying is DiscGolf.tsx's, the HUD GolfHud.tsx's.
 import { signal } from 'sigx';
-import { discSpec, type CourseHole, type DiscKind, type DiscSpec, type GolfCard, type GolfMsg, type GolfPlayer } from '@elmhood/protocol';
+import { discSpec, type CourseHole, type DiscKind, type DiscSpec, type GolfCard, type GolfMsg, type GolfPlayer, type ThrowStyle } from '@elmhood/protocol';
 import { BOARDS } from '../games/boards.ts';
 import { myGame, play } from '../games/state.ts';
 
@@ -14,7 +14,11 @@ export const golf = signal({
     /** my round's card (null: in no round) */
     card: null as GolfCard | null,
     /** the disc in my hand */
-    disc: 'driver' as DiscKind,
+    disc: 'fairway' as DiscKind,
+    /** backhand or forehand (F); within PUTT_NEAR of the basket it is a putt */
+    hand: 'bh' as 'bh' | 'fh',
+    /** how this throw goes: the hand, or a putt near the basket */
+    style: 'bh' as ThrowStyle,
     /** my turn, standing at my lie, disc not in the air: a press throws */
     ready: false,
     /** holding the throw: the meter runs */
@@ -94,7 +98,16 @@ export function totals(c: GolfCard): { id: number; name: string; strokes: number
     });
 }
 
+/** Within this far (m) of the basket a throw is a putt (as a real player putts inside the circle). */
+export const PUTT_NEAR = 12;
+
 /** The disc a player would pick for a throw this far (m) from the basket. */
-export function discFor(dist: number, tee: boolean): DiscKind {
-    return tee && dist > 45 ? 'driver' : dist < 22 ? 'putter' : dist < 60 ? 'mid' : 'driver';
+export function discFor(dist: number): DiscKind {
+    return dist <= PUTT_NEAR ? 'putter' : dist < 45 ? 'mid' : dist < 80 ? 'fairway' : 'turndriver';
 }
+
+/** "Bakhand", "Forehand", "Putt". */
+export const styleName = (s: ThrowStyle) => (s === 'putt' ? 'Putt' : s === 'fh' ? 'Forehand' : 'Bakhand');
+
+/** A disc's flight numbers as printed on it: "7 | 5 | −1 | 2". */
+export const numbersOf = (s: DiscSpec) => [s.speed, s.glide, s.turn, s.fade].map((n) => (n < 0 ? `−${-n}` : `${n}`)).join(' | ');

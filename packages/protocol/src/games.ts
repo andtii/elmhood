@@ -11,8 +11,9 @@ import { holesProblem, type CourseHole } from './discgolf.ts';
 export type GameKind = 'kurragomma' | 'discgolf';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. A disc golf
- *  course's board lists its holes (discgolf.ts). */
-export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[] };
+ *  course's board lists its holes (discgolf.ts) and may say how sheltered it is from the wind
+ *  (`wind`, the share of the town's wind on the course; WIND_SHELTER when it doesn't). */
+export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[]; wind?: number };
 
 /** What a tile's games.json holds. */
 export type BoardsFile = { boards: Board[] };
