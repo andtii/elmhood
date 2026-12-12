@@ -1,4 +1,6 @@
 import { component } from 'sigx';
+import { Friends, FriendInvite } from './friends/Friends.tsx';
+import { startFriends } from './friends/store.ts';
 import { Canvas, useFrame } from '@sigx/three';
 import { Physics } from '@sigx/three-rapier';
 import { hud, me, teleport } from './state.ts';
@@ -164,6 +166,8 @@ const Hud = component(() => () => (
         <EventsView />
         <TownMap />
         <Hub />
+        <Friends />
+        <FriendInvite />
         <Hints />
         <PhotoExit />
         <div class="credit">© OpenStreetMap-bidragsgivare · Copernicus DEM</div>
@@ -172,6 +176,7 @@ const Hud = component(() => () => (
 
 export const App = component((ctx) => {
     ctx.onUnmounted(listenForCreatorKey());
+    startFriends();
     return () => (
     <div class={view.photo ? 'app photo' : 'app'}>
         {/* the first time: make a figure before the game starts (kuller/Creator.tsx) */}

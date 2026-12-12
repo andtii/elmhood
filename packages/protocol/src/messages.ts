@@ -87,7 +87,7 @@ export type ChatInfo = { id: number; members: number[] };
 export type ChatAction = 'start' | 'join' | 'leave' | 'say';
 
 /** One player on the town map: where they are, rounded to a metre. `look` as in Entity. */
-export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number };
+export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number; guest?: boolean };
 /** Every player in the town, about once a second, only to clients with the map open. `hidden`:
  *  you are in a running round of kurragömma, so the list holds only you. Players in a running
  *  round are left out of everyone else's list. */

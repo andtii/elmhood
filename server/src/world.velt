@@ -868,7 +868,7 @@ export class World {
     const everyone: RosterPlayer[] = [];
     for (const [oid, o] of this.members) {
       if (o.hasState && !this.hideseek.playing(oid)) {
-        everyone.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z) });
+        everyone.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z), guest: o.guest });
       }
     }
     for (const id of due) {
@@ -880,7 +880,7 @@ export class World {
       if (this.hideseek.playing(id)) {
         const self: RosterPlayer[] = [];
         if (m.hasState) {
-          self.push({ id: id as number, pid: m.pid.clone(), name: m.name.clone(), look: m.look.clone(), x: Math.round(m.state.x), z: Math.round(m.state.z) });
+          self.push({ id: id as number, pid: m.pid.clone(), name: m.name.clone(), look: m.look.clone(), x: Math.round(m.state.x), z: Math.round(m.state.z), guest: m.guest });
         }
         out.push({ socket: m.socket, players: self, hidden: true });
       } else {

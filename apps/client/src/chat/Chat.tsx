@@ -22,6 +22,7 @@ import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat,
 import './chat.css';
 import { hub } from '../games/hub.ts';
 import { afterShown, lateShown } from '../games/Hub.tsx';
+import { inviteShown } from '../friends/Friends.tsx';
 
 /** Everyone in sight who can chat: not those hiding in a round of kurragömma. */
 function others(): Spot[] {
@@ -120,7 +121,7 @@ export const Chat = component((ctx) => {
         const o = !hud.connected || play.myId < 0 || playing() ? null
             : offerFor({ id: play.myId, x: me.position.x, y: me.position.y, z: me.position.z }, others(), chat.list);
         if (JSON.stringify(o) !== JSON.stringify(chat.offer)) chat.offer = o;
-        const p = !!o && !promptTaken() && !isOpen('chat');
+        const p = !!o && !promptTaken() && !isOpen('chat') && !inviteShown();
         if (p !== ui.prompt) ui.prompt = p;
     };
     const timer = window.setInterval(look, 250);
