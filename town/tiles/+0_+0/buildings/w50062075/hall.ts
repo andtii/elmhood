@@ -8,6 +8,9 @@ export const GABLE_S = 11.7, GABLE_N = -12.5, GABLE_W = 7.6;
 /** the walls' thickness where you can walk in */
 export const WALL_T = 0.3;
 
+/** The monitors on the waiting hall's north wall, left to right: trains, the live map, buses. Their foot is above the floor. */
+export const MONITORS = { height: 1.4, y: 1.47, gap: 0.09, list: [['trains', 1.7], ['now', 2.0], ['buses', 1.7]] } as const;
+
 /** Local frame: u along the ridge (+ = south), v across (+ = west / track side), y up from the base. */
 export function stationFrame(g: GenBuilding) {
     const { cx, cz, angle, len, wid } = g.obb;

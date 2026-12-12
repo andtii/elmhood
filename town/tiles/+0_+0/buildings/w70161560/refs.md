@@ -76,3 +76,6 @@ The lobby, from photos on the web (December 2026), only looked at, nothing downl
   follow the front's rhythm.
 - The municipal flags are plain white: the emblem is not drawn.
 - The brick has no texture, only colour.
+
+The boards besides Idéväggen (Planeras, Byggs nu, Nytt) and the table with the town on it are the
+game's, not the real lobby's: the client draws them where `halls.ts` says (AGENTS.md section 41).

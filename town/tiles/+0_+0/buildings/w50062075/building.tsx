@@ -340,7 +340,7 @@ export default component<BuildingDetailProps>((ctx) => {
     // Drawn in its own mesh that takes no shadows (the roof would leave it in the dark): a stone
     // chequer floor, green panelling under cream plaster with the windows open through the wall,
     // a white ceiling with pendant lamps, and old wooden benches. On the north wall, where the
-    // idea wall was, a sign says where it is now.
+    // idea wall was, hang the monitors with trains and buses.
     const inside = new MeshBuilder(), lamps = new MeshBuilder();
     {
         const I = {
@@ -440,10 +440,9 @@ export default component<BuildingDetailProps>((ctx) => {
             ibox(inside, lu - 0.012, lu + 0.012, lv - 0.012, lv + 0.012, cy - 1.1, cy, I.iron);
             ibox(lamps, lu - 0.22, lu + 0.22, lv - 0.22, lv + 0.22, cy - 1.32, cy - 1.1, I.lamp);
         }
-        // where the idea wall was: where it is now
+        // where the idea wall was: the monitors (halls.ts; the client draws them), and under them where it is now
         const north = facade(u0, 0, 0, 1, 1, 0);
-        north.sign(0, fy + 1.75, 5.6, 0.5, 'Idéväggen har flyttat till kommunhuset', '#2e3a5c', '#f2c14e');
-        north.sign(0, fy + 1.4, 5.6, 0.3, 'Idéverkstan, Stortorget 1. Alla lappar är med!', '#2e3a5c', '#ffffff');
+        north.sign(0, fy + 1.15, 5.58, 0.26, 'Idéväggen har flyttat till kommunhuset, Stortorget 1. Alla lappar är med!', '#2e3a5c', '#f2c14e');
     }
 
     // ---- assemble ------------------------------------------------------------------------

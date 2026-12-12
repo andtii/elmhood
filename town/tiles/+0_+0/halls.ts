@@ -2,8 +2,8 @@
 // kommunhuset's lobby, Idéverkstan, with the idea wall where anyone can put up a sticky note, and
 // the station's waiting hall, where that wall was before.
 import type { GenBuilding, GenTile } from '@elmhood/town-kit';
-import { hallLayout, stationFrame, WALL_T } from './buildings/w50062075/hall.ts';
-import { BOARD, DOOR, ROOM, VN, WALL, bayAt, frame } from './buildings/w70161560/hall.ts';
+import { hallLayout, MONITORS, stationFrame, WALL_T } from './buildings/w50062075/hall.ts';
+import { BOARD, BUILDING, DOOR, MODEL, NEWS, PLANNED, ROOM, VN, WALL, bayAt, frame } from './buildings/w70161560/hall.ts';
 
 export function halls(tile: GenTile) {
     const at = (id: string) => tile.buildings.find((b) => b.id === id);
@@ -29,8 +29,23 @@ function lobby(g: GenBuilding) {
             width: BOARD.width,
             height: BOARD.height,
         }],
+        ...boards(f),
         doors: DOOR.bays.map((b) => ({ centre: f.room(bayAt(b) + VN, hd + WALL / 2, 0), along: f.dir(1, 0), width: DOOR.w, height: DOOR.h })),
         gaps: [],
+    };
+}
+
+/** What hangs in the lobby besides Idéväggen, and the town on its table (the client draws them: AGENTS.md section 41). */
+function boards(f: ReturnType<typeof frame>) {
+    const { hw, hd } = ROOM;
+    return {
+        screens: [
+            { kind: 'planned', origin: f.room(PLANNED.x, -hd, PLANNED.y), right: f.dir(1, 0), width: PLANNED.width, height: PLANNED.height },
+            { kind: 'news', origin: f.room(hw, NEWS.z - NEWS.width / 2, NEWS.y), right: f.dir(0, 1), width: NEWS.width, height: NEWS.height },
+            { kind: 'building', origin: f.room(BUILDING.x - BUILDING.width / 2, BUILDING.z, BUILDING.y), right: f.dir(1, 0), width: BUILDING.width, height: BUILDING.height },
+        ],
+        // it lies as the town does: the room's front looks west, so east is into the house
+        model: { centre: f.room(MODEL.x, MODEL.z, 0), east: f.dir(0, -1) },
     };
 }
 
@@ -38,6 +53,14 @@ function lobby(g: GenBuilding) {
 function waitingHall(g: GenBuilding) {
     const f = stationFrame(g), h = hallLayout(g);
     const corner = (u: number, v: number): [number, number] => { const p = f.P(u, v, 0); return [p[0], p[2]]; };
+    // the monitors, side by side round the middle of the north wall (seen from the hall, west is to the left)
+    const { list, gap, y, height } = MONITORS;
+    let v = (list.reduce((s, [, w]) => s + w, 0) + gap * (list.length - 1)) / 2;
+    const screens = list.map(([kind, width]) => {
+        const origin = f.P(h.u0, v, h.floor + y);
+        v -= width + gap;
+        return { kind, origin, right: f.dir(0, -1), width, height };
+    });
     return {
         id: 'vanthallen',
         name: 'Vänthallen',
@@ -45,6 +68,7 @@ function waitingHall(g: GenBuilding) {
         floorY: f.y0 + h.floor,
         ceilingY: f.y0 + h.ceiling,
         boards: [],
+        screens,
         doors: [{ centre: f.P(h.door, -f.W + WALL_T / 2, h.floor), along: f.dir(1, 0), width: h.doorW, height: h.doorH }],
         // the guard rail along the foot of the terrace (OSM w1446699176) opens in front of the hall's steps
         gaps: [{ x: f.P(h.door, -10.6, 0)[0], z: f.P(h.door, -10.6, 0)[2], r: 1.7 }],

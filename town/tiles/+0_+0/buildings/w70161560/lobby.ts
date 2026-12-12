@@ -4,7 +4,7 @@
 import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { LocalFrame, MeshBuilder, SignSheet, frameBox, type V3 } from '@elmhood/town-kit';
 import { cylinder, disc, wallMaker } from '../../kit.ts';
-import { BOARD, CHAIRS, COLUMNS, COUNTER, DOOR, PALMS, PANEL, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
+import { BOARD, BUILDING, CHAIRS, COLUMNS, COUNTER, DOOR, PALMS, PANEL, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
 import { LAMPS, followDay, roomMaterial } from './light.ts';
 
 const C = {
@@ -143,6 +143,9 @@ export function buildLobby(f: LocalFrame) {
             for (let k = 0; k < 3; k++) for (const up of [1, -1]) m.quad(p(k / 3, -1), p(k / 3, 1), p((k + 1) / 3, 1), p((k + 1) / 3, -1), col, r.N(-c * up, -s * up, 0.4 * up));
         }
     }
+
+    // what Byggs nu hangs in (the client draws the board itself)
+    for (const s of [-1, 1]) { const x = BUILDING.x + s * (BUILDING.width / 2 - 0.4); box(x - 0.015, x + 0.015, BUILDING.z, BUILDING.z + 0.03, BUILDING.y + BUILDING.height, height, C.skirting); }
 
     // ---- words -----------------------------------------------------------------------------
     const signs = new SignSheet(), round = 'Fredoka, Nunito, system-ui, sans-serif';

@@ -18,7 +18,7 @@ import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type GenBuil
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { addLamps, removeLamps } from '../../../../../apps/client/src/sky/lamps.ts';
 import { Signs, cylinder, disc, downpipe, hipRoof, latticeRail, spiralStair, steps, wallMaker, windowWithSill } from '../../kit.ts';
-import { CHAIRS, COLUMNS, COUNTER, DOOR, LANDING, PALMS, PANEL, PL, RAMP, ROOM, STEPS, TABLE, UW0, UW1, VN, VS, WALL, WINDOW, Z0, bayAt } from './hall.ts';
+import { CHAIRS, COLUMNS, COUNTER, DOOR, LANDING, MODEL, PALMS, PANEL, PL, RAMP, ROOM, STEPS, TABLE, UW0, UW1, VN, VS, WALL, WINDOW, Z0, bayAt } from './hall.ts';
 import { arc, buildLobby, roomFrame } from './lobby.ts';
 
 const C = {
@@ -289,6 +289,7 @@ export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uin
     for (const [a, b, h] of COUNTER.parts) arc(m, r, COUNTER.x, COUNTER.z, COUNTER.r0, COUNTER.r1, a, b, y0, y0 + h, k, 5);
     for (const [x, z] of CHAIRS) box(x - 0.36, x + 0.36, z - 0.36, z + 0.36, 0.8);
     box(TABLE[0] - 0.35, TABLE[0] + 0.35, TABLE[1] - 0.35, TABLE[1] + 0.35, 0.53);
+    box(MODEL.x - MODEL.w / 2, MODEL.x + MODEL.w / 2, MODEL.z - MODEL.d / 2, MODEL.z + MODEL.d / 2, MODEL.h);
     for (const [x, z] of PALMS) box(x - 0.18, x + 0.18, z - 0.18, z + 0.18, 1.6);
     // outside: a runs along the front, o out from it
     const out = (a0: number, a1: number, o0: number, o1: number, b: number) => solid(UW0 - o1, UW0 - o0, a0 + VN, a1 + VN, low, b);
