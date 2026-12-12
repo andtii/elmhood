@@ -1,5 +1,25 @@
-// What a board's lobby says (Lobby.tsx): pure, tested.
-import type { Board, GameInfo } from '@elmhood/protocol';
+// What a game's lobby says (Lobby.tsx), for any game: pure, tested.
+import { boardMax, HIDE_MAX, type Board, type GameInfo } from '@elmhood/protocol';
+
+/** What a lobby shows for one kind of game. */
+export type LobbySpec = {
+    icon: string;
+    title: string;
+    /** One line under the title. */
+    sub: string;
+    /** How many may play, and how many it needs to start. */
+    max: number;
+    min: number;
+    /** The button that starts a lobby when none waits here ("Spela"), and whether J does it. */
+    open: string;
+    openKey: boolean;
+    /** Whether the game ends when its host leaves the lobby (else the next player hosts). */
+    hostEnds: boolean;
+    /** What the host alone is told. */
+    alone: string;
+    /** A few words on how it is played, shown to those not in it ('' for none). */
+    about: string;
+};
 
 /** The course in a line: "9 hål · par 27 · 554 m" ('' for a board without holes). */
 export function courseLine(b: Board): string {
@@ -7,6 +27,30 @@ export function courseLine(b: Board): string {
     if (!h.length) return '';
     return `${h.length} hål · par ${h.reduce((s, x) => s + x.par, 0)} · ${h.reduce((s, x) => s + x.length, 0)} m`;
 }
+
+/** The lobby of the game at `b`. */
+export function boardSpec(b: Board): LobbySpec {
+    const max = boardMax(b.kind), course = courseLine(b);
+    return {
+        icon: b.kind === 'discgolf' ? '🥏' : '🎲', title: b.name, sub: `${course ? `${course} · ` : ''}upp till ${max} spelare`,
+        max, min: 1, open: 'Spela', openKey: true, hostEnds: false, alone: 'Vänta in fler, eller spela själv', about: '',
+    };
+}
+
+/** Kurragömma's lobby. */
+export const hideSpec = (): LobbySpec => ({
+    icon: '🙈', title: 'Kurragömma', sub: `en räknar, de andra gömmer sig · upp till ${HIDE_MAX} spelare`,
+    max: HIDE_MAX, min: 2, open: 'Skapa lek', openKey: false, hostEnds: true,
+    alone: 'Du lyser: de andra går fram till dig och trycker Gå med',
+    about: 'En räknar i 30 sekunder med suddig skärm medan de andra gömmer sig. Sedan har räknaren 3 minuter på sig att hitta alla. Gå fram till någon för att hitta den. Flygläget är avstängt under leken.',
+});
+
+/** Whether `g` is still in its lobby: waiting, or a game at a board counting down to its start
+ *  (kurragömma's counting is the seeker's, part of the game). */
+export const inLobby = (g: GameInfo) => g.phase === 'lobby' || (g.kind !== 'kurragomma' && g.phase === 'counting');
+
+/** How many seats the lobby shows: all of a small game's, else the players and one free (at least 4). */
+export const seatCount = (spec: LobbySpec, players: number) => Math.min(spec.max, Math.max(4, players + 1));
 
 /** Whether `id` counts as ready in `g`: the host always is. */
 export const isReady = (g: GameInfo, id: number) => id === g.host || (g.ready ?? []).includes(id);

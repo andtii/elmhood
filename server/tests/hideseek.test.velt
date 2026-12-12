@@ -72,3 +72,24 @@ export function test_hiders_win_on_time_and_leaving() {
   h.leave(1, 0);
   assertEq(h.list(0).length as i64, 0);
 }
+
+export function test_ready_marks_in_the_lobby() {
+  const h = new HideSeek();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(3, 0));
+  assertEq(h.ready(2), "leken har redan börjat");
+  h.create(1, "ann", 0);
+  const gid = h.gameOf(1);
+  h.join(2, gid, pos);
+  assertEq(h.ready(2), null);
+  assertEq(h.list(0)[0].ready.length, 1);
+  assertEq(h.ready(2), null);
+  assertEq(h.list(0)[0].ready.length, 0);
+  h.ready(2);
+  h.leave(2, 0);
+  assertEq(h.list(0)[0].ready.length, 0);
+  h.join(2, gid, pos);
+  h.start(1, 0, 0.1);
+  assertEq(h.ready(2), "leken har redan börjat");
+}
