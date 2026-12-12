@@ -1,5 +1,5 @@
 // Älmhults station's frame and the waiting hall (vänthallen) at its south end: numbers shared by
-// building.tsx (the drawing and the collider) and ../../halls.ts (the room, board and door).
+// building.tsx (the drawing and the collider) and ../../halls.ts (the room and its door).
 import type { GenBuilding } from '@elmhood/town-kit';
 
 export const WALL_H = 5.6;    // eaves above the terrace-side ground
@@ -38,7 +38,5 @@ export function hallLayout(g: GenBuilding) {
         u0: GABLE_S + GABLE_W / 2 + 0.1, u1: L - WALL_T, v0: -W + WALL_T, v1: W - WALL_T,
         floor: TERRACE_H, ceiling: WALL_H - 0.3,
         door, doorW: 1.8, doorH: 2.5,
-        /** the notice board on the north wall (the partition), centred */
-        board: { width: 6, height: 2.1, y: TERRACE_H + 0.95 },
     };
 }

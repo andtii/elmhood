@@ -26,6 +26,31 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 - **Norra Parkgatan and the park, looking south-west.** Shows the east block from the park and the
   north side.
 
+The lobby, from photos on the web (December 2026), only looked at, nothing downloaded or committed:
+
+- **Älmhults kommun, the servicecenter's page:** the curved dark grey counter with a lower part to
+  sit at, grey floor, white walls, a panelled ceiling with round downlights, square white columns.
+- **Smålänningen, "Vägen in till kommunen har blivit enklare":** the same counter from the side,
+  grey tub chairs and a round table, plants in white pots.
+
+## The lobby, Idéverkstan, open to walk into
+
+- Behind the portal: five of the front's bays, 16.5 x 9.4 m, 3 m high. The numbers are in `hall.ts`
+  (shared by the drawing, the collider and `../../halls.ts`), the room in `lobby.ts`.
+- **Idéväggen**, the wall of sticky notes, is on its north wall. It keeps the id it had in the
+  station's waiting hall (`vanthallen`), so every note came along. The notes and the sliding doors
+  are drawn by the client's hall layer (AGENTS.md section 18).
+- The room is lit by a material of its own (`light.ts`): the scene's light is the sky's and goes
+  through walls. In the dark its windows shine on the steps as they are.
+- The doors are not recorded as the shop doors are (`Wall.door`): they are the hall layer's. They
+  are always open to players, whatever kommunhuset's opening hours say.
+- **Seen in the photos:** the counter's shape and colours, floor, walls, ceiling, columns, chairs.
+  **Guessed:** the room's depth and height, where the columns stand, what is on the other side of
+  the counter. **The game's own:** the idea wall, the name on the rear wall, the mat, the sign in
+  the glass panel.
+- The steps have a landing in front of the doors, so the ramp leads to them; how deep it is, is
+  guessed. Steps, ramp and railings are solid (`collider` in `building.tsx`).
+
 ## Modelled
 
 - **West wing:**
@@ -46,7 +71,7 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 
 ## Known gaps
 
-- The glass is drawn opaque (dark teal), in the shared building material.
+- The glass is drawn opaque (dark teal), in the shared building material, but for the lobby's.
 - The north side of the west wing and the courtyard faces were not seen up close. Their windows
   follow the front's rhythm.
 - The municipal flags are plain white: the emblem is not drawn.

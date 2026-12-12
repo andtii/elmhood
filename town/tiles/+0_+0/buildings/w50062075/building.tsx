@@ -339,8 +339,8 @@ export default component<BuildingDetailProps>((ctx) => {
     // ---- the waiting hall inside ----------------------------------------------------------
     // Drawn in its own mesh that takes no shadows (the roof would leave it in the dark): a stone
     // chequer floor, green panelling under cream plaster with the windows open through the wall,
-    // a white ceiling with pendant lamps, and old wooden benches. The notice board on the north
-    // wall is the client's (apps/client/src/hall/).
+    // a white ceiling with pendant lamps, and old wooden benches. On the north wall, where the
+    // idea wall was, a sign says where it is now.
     const inside = new MeshBuilder(), lamps = new MeshBuilder();
     {
         const I = {
@@ -405,7 +405,7 @@ export default component<BuildingDetailProps>((ctx) => {
         wall(u1, v1, u0, v1, 0, -1, trackHoles, WALL_T);
         // south end wall (u1, facing -u), running -v: the two tall windows at v = ±3.2
         wall(u1, v0, u1, v1, -1, 0, [-3.2, 3.2].map((v) => ({ a0: v - v0 - 0.55, a1: v - v0 + 0.55, y0: fl + 1.15, y1: fl + 3.25 })), WALL_T);
-        // north wall (u0, facing +u): the notice board goes here
+        // north wall (u0, facing +u)
         wall(u0, v1, u0, v0, 1, 0, [], 0);
 
         const ibox = (m: MeshBuilder, ua: number, ub: number, va: number, vb: number, ya: number, yb: number, col: Color) => {
@@ -440,8 +440,10 @@ export default component<BuildingDetailProps>((ctx) => {
             ibox(inside, lu - 0.012, lu + 0.012, lv - 0.012, lv + 0.012, cy - 1.1, cy, I.iron);
             ibox(lamps, lu - 0.22, lu + 0.22, lv - 0.22, lv + 0.22, cy - 1.32, cy - 1.1, I.lamp);
         }
-        // a sign over the notice board
-        facade(u0, 0, 0, 1, 1, 0).sign(0, hall.board.y + hall.board.height + 0.3, 3.4, 0.46, 'IDÉTAVLAN', '#2a2a2a', '#f3f0e6');
+        // where the idea wall was: where it is now
+        const north = facade(u0, 0, 0, 1, 1, 0);
+        north.sign(0, fy + 1.75, 5.6, 0.5, 'Idéväggen har flyttat till kommunhuset', '#2e3a5c', '#f2c14e');
+        north.sign(0, fy + 1.4, 5.6, 0.3, 'Idéverkstan, Stortorget 1. Alla lappar är med!', '#2e3a5c', '#ffffff');
     }
 
     // ---- assemble ------------------------------------------------------------------------

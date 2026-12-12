@@ -5,16 +5,21 @@
 //     portal over the middle three bays with two glazed doors and "KOMMUNHUS" on its lintel,
 //     reached by wide granite steps, with a ramp and railings on the north side. An outdoor spiral
 //     steel stair climbs the south gable.
+//   - The doors are open ones: behind them is the lobby, Idéverkstan (hall.ts, lobby.ts), with the
+//     idea wall.
 //   - A glazed link in dark teal glass, with a rounded glass stair tower on its south side, joins
 //     it to the east block.
 //   - The east block: two brick storeys of closely set white windows under a dark grey mansard
 //     storey with a band of windows and small dormers.
-// See refs.md. The generated massing stays as the physics collider.
+// See refs.md. collider() replaces the generated massing: the same house with the lobby hollow.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type GenBuilding, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { addLamps, removeLamps } from '../../../../../apps/client/src/sky/lamps.ts';
 import { Signs, cylinder, disc, downpipe, hipRoof, latticeRail, spiralStair, steps, wallMaker, windowWithSill } from '../../kit.ts';
+import { CHAIRS, COLUMNS, COUNTER, DOOR, LANDING, PALMS, PANEL, PL, RAMP, ROOM, STEPS, TABLE, UW0, UW1, VN, VS, WALL, WINDOW, Z0, bayAt } from './hall.ts';
+import { arc, buildLobby, roomFrame } from './lobby.ts';
 
 const C = {
     brick: new Color('#9a7b4b'),
@@ -34,10 +39,10 @@ const C = {
     pipe: new Color('#3f5a4e'),
 };
 
-// frame: u runs east, v south. West wing u ∈ [UW0, UW1], v ∈ [VN, VS]; east block u ∈ [UE0, UE1], v ∈ [VEN, VES]
-const UW0 = -28.59, UW1 = -13.2, VN = -18.1, VS = 18.1;
+// frame: u runs east, v south (hall.ts). East block u ∈ [UE0, UE1], v ∈ [VEN, VES]
 const UE0 = -7.2, UE1 = 28.58, VEN = -6.63, VES = 12.97;
-const PL = 0.9, F1 = 3.4, F = 3.1, WEAVE = PL + F1 + 2 * F + 0.45;      // west wing heights above the square
+const LAMP_KEY = 'lobby w70161560';
+const F1 = 3.4, F = 3.1, WEAVE = PL + F1 + 2 * F + 0.45;      // west wing heights above the square
 const EEAVE = PL + 2 * 3.1 + 0.3, MANS = 2.4;                          // east block
 
 export default component<BuildingDetailProps>((ctx) => {
@@ -45,7 +50,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const f = LocalFrame.of(g);
     const body = new MeshBuilder();
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
-    const z0 = ground(UW0 - 3, 0);
+    const z0 = Z0;
     const low = Math.min(ground(UW0, VN), ground(UW0, VS), ground(UE1, VEN), ground(UE1, VES), z0) - 0.3;
     const y = (h: number) => z0 + h;
     const { walls, wall } = wallMaker(body, f);
@@ -67,42 +72,76 @@ export default component<BuildingDetailProps>((ctx) => {
     for (const w of wing) {
         w.plain(0, w.len, y(PL), top, C.brick);
         w.plain(0, w.len, low, y(PL), C.granite);
-        w.block(0, w.len, y(PL) - 0.04, y(PL) + 0.06, 0, 0.06, C.granite);
+        for (const [a0, a1] of w === front ? [[0, bayAt(4) - 1.15], [bayAt(6) + 1.15, w.len]] as const : [[0, w.len]] as const) w.block(a0, a1, y(PL) - 0.04, y(PL) + 0.06, 0, 0.06, C.granite);
         w.block(0, w.len, top - 0.12, top, 0, 0.05, C.brick.clone().multiplyScalar(0.9));
     }
     const yG = y(PL + 0.75), y2 = y(PL + F1 + 0.8), y3 = y(PL + F1 + F + 0.65);
-    const bay = front.len / 11, bc = (i: number) => (i + 0.5) * bay;
+    const bc = bayAt;
     for (let i = 0; i < 11; i++) {
         sill(front, bc(i), y2, 1.2, 1.5);
         sill(front, bc(i), y3, 1.2, 1.75);
         latticeRail(body, front, bc(i), y3, 1.3, 0.62, C.lattice, 0.12);
-        if (i < 4 || i > 6) sill(front, bc(i), yG, 1.6, 1.85, win3);
-        front.window(bc(i), y(PL - 0.7), 0.9, 0.42, { ...win, sashes: 1, casingW: 0.05 });
+        if (i < 3 || i > 7) sill(front, bc(i), yG, 1.6, 1.85, win3);
+        if (i < 3 || i > 7) front.window(bc(i), y(PL - 0.7), 0.9, 0.42, { ...win, sashes: 1, casingW: 0.05 });
     }
-    // the stone portal over the middle bays: two glazed doors, a glazed panel between, the name on the lintel
+    // what opens on the lobby: a frame in the middle of the wall, with the lobby's glass in it (lobby.ts)
+    const frames = (a: number, wd: number, y0: number, y1: number, col: Color, uprights: number[], bar?: number) => {
+        const v = a + VN, u = UW0 + WALL / 2, k = 0.04;
+        front.holes.push([a - wd / 2, a + wd / 2, y0, y1]);
+        const box = (v0: number, v1: number, ya: number, yb: number) => frameBox(body, f, u - k, u, v0, v1, ya, yb, col);
+        box(v - wd / 2, v - wd / 2 + 0.07, y0, y1); box(v + wd / 2 - 0.07, v + wd / 2, y0, y1);
+        box(v - wd / 2, v + wd / 2, y0, y0 + 0.07); box(v - wd / 2, v + wd / 2, y1 - 0.07, y1);
+        for (const d of uprights) box(v + d - 0.03, v + d + 0.03, y0, y1);
+        if (bar) box(v - wd / 2, v + wd / 2, bar - 0.025, bar + 0.025);
+        // the outer half of the reveal (the room draws the frame's and the reveal's inner halves)
+        const at = front.at, o = -WALL / 2, R = C.stone;
+        body.quad(at(a - wd / 2, y0, 0.001), at(a - wd / 2, y1, 0.001), at(a - wd / 2 + 0.002, y1, o), at(a - wd / 2 + 0.002, y0, o), R, f.N(0, 1, 0));
+        body.quad(at(a + wd / 2, y0, 0.001), at(a + wd / 2, y1, 0.001), at(a + wd / 2 - 0.002, y1, o), at(a + wd / 2 - 0.002, y0, o), R, f.N(0, -1, 0));
+        body.quad(at(a - wd / 2, y1 - 0.002, 0.001), at(a + wd / 2, y1 - 0.002, 0.001), at(a + wd / 2, y1 - 0.002, o), at(a - wd / 2, y1 - 0.002, o), R, [0, -1, 0]);
+        body.quad(at(a - wd / 2, y0 + 0.006, 0.001), at(a + wd / 2, y0 + 0.006, 0.001), at(a + wd / 2, y0 + 0.006, o), at(a - wd / 2, y0 + 0.006, o), R, [0, 1, 0]);
+    };
+    for (const i of [3, 7]) {
+        frames(bc(i), WINDOW.w, yG, yG + WINDOW.h, C.white, [-WINDOW.w / 6, WINDOW.w / 6], yG + 0.72 * WINDOW.h);
+        front.block(bc(i) - WINDOW.w / 2 - 0.05, bc(i) + WINDOW.w / 2 + 0.05, yG - 0.07, yG, -0.02, 0.08, C.stone);
+    }
+    // the stone portal over the middle bays: two doorways (the client's sliding doors stand in
+    // them), a glazed panel between, the name on the lintel
     {
         const p0 = bc(4) - 1.15, p1 = bc(6) + 1.15, yd = y(PL);
-        for (const a of [bc(4), bc(6)]) front.door(a, yd, 1.5, 2.55, { colour: C.door, casing: C.door, glazed: 0.85, sash: C.door, crown: false });
-        front.window(bc(5), yd + 0.35, 1.3, 2.2, { ...win, casing: C.door, sash: C.door, sashes: 1 });
+        frames(bc(5), PANEL.w, yd + PANEL.y, yd + PANEL.y + PANEL.h, C.door, []);
+        for (const b of DOOR.bays) {
+            const a = bc(b), e = DOOR.w / 2, o = -WALL / 2;
+            front.holes.push([a - e, a + e, yd, yd + DOOR.h]);
+            // the door's surround, in the wall's outer half
+            front.block(a - e, a - e + 0.06, yd, yd + DOOR.h, o, 0.02, C.door);
+            front.block(a + e - 0.06, a + e, yd, yd + DOOR.h, o, 0.02, C.door);
+            front.block(a - e, a + e, yd + DOOR.h - 0.08, yd + DOOR.h, o, 0.02, C.door);
+            body.quad(front.at(a - e, yd + 0.006, 0.02), front.at(a + e, yd + 0.006, 0.02), front.at(a + e, yd + 0.006, o), front.at(a - e, yd + 0.006, o), C.granite, [0, 1, 0]);
+        }
         front.block(p0, p0 + 0.45, yd, yd + 3.55, 0, 0.28, C.stone);
         front.block(p1 - 0.45, p1, yd, yd + 3.55, 0, 0.28, C.stone);
         for (const a of [bc(4) + 0.75 + 0.05, bc(6) - 0.75 - 0.4]) front.block(a, a + 0.35, yd, yd + 2.9, 0, 0.2, C.stone);
         front.block(p0, p1, yd + 2.75, yd + 3.55, 0, 0.3, C.stone);
         front.block(p0 - 0.1, p1 + 0.1, yd + 3.55, yd + 3.68, 0, 0.36, C.stone);
         signs.add([front.at(bc(5) - 1.6, yd + 2.92, 0.31), front.at(bc(5) + 1.6, yd + 2.92, 0.31)], 0.48, { bg: null, fg: '#2a2622', font: 'Georgia, "Times New Roman", serif', weight: '600', spacing: 0.12, lines: [{ text: 'KOMMUNHUS' }] });
-        // wide granite steps across the portal, a ramp with railings to the north
-        const gs = ground(UW0 - 4, bc(5) + VN);
-        steps(front, p0 - 2.2, p1 + 1.2, gs, yd - 0.02, C.granite, 0.36);
-        const ra0 = bc(1) - 1.0, ra1 = p0 - 2.3, rd = 1.6;
-        const P = (a: number, o: number, yy: number) => front.at(a, yy, o);
-        body.quad(P(ra0, 0.02, gs + 0.02), P(ra1, 0.02, yd - 0.05), P(ra1, rd, yd - 0.05), P(ra0, rd, gs + 0.02), C.granite, f.N(0, 0, 1));
-        front.block(ra0, ra1, low, gs, 0, rd, C.granite);
-        for (const o of [rd - 0.05, rd + 0.9]) {
-            for (let a = ra0; a <= ra1 + 1e-6; a += (ra1 - ra0) / 5) {
-                const yy = gs + ((a - ra0) / (ra1 - ra0)) * (yd - gs);
-                front.block(a - 0.025, a + 0.025, Math.min(yy, gs + 0.02), yy + 0.95, o - 0.025, o + 0.025, C.lattice);
+        signs.add([front.at(bc(5) - 0.5, yd + 1.5, 0.02 - WALL / 2 + 0.03), front.at(bc(5) + 0.5, yd + 1.5, 0.02 - WALL / 2 + 0.03)], 0.5, { bg: '#2e3a5c', fg: '#f2c14e', font: 'Fredoka, Nunito, system-ui, sans-serif', weight: '600', lines: [{ text: 'Idéverkstan', size: 1.3 }, { text: 'Kom in!', fg: '#ffffff' }] });
+        // a landing in front of the doors, wide granite steps down from it, a ramp with railings to the north
+        const gs = ground(UW0 - 4, bc(5) + VN), { a0, a1, o: lo } = LANDING, ra0 = RAMP.a0;
+        front.block(a0, a1, low, yd - 0.01, 0, lo, C.granite);
+        for (let i = 1; i < STEPS.n; i++) front.block(a0, a1, low, yd - 0.01 - (i * (yd - gs)) / STEPS.n, 0, lo + STEPS.tread * i, C.granite);
+        const P = (a: number, o: number, yy: number) => front.at(a, yy, o), yr = (a: number) => gs + ((a - ra0) / (a0 - ra0)) * (yd - 0.01 - gs);
+        body.quad(P(ra0, 0.02, gs + 0.02), P(a0, 0.02, yd - 0.01), P(a0, lo, yd - 0.01), P(ra0, lo, gs + 0.02), C.granite, f.N(0, 0, 1));
+        body.quad(P(ra0, lo, low), P(a0, lo, low), P(a0, lo, yd - 0.01), P(ra0, lo, gs + 0.02), C.granite, front.n);
+        for (const o of [0.1, lo - 0.06]) {
+            for (let i = 0; i <= 5; i++) {
+                const a = ra0 + 0.05 + (i * (a0 - ra0 - 0.1)) / 5;
+                front.block(a - 0.025, a + 0.025, yr(a) - 0.05, yr(a) + 0.93, o - 0.025, o + 0.025, C.lattice);
             }
-            body.quad(P(ra0, o, gs + 0.9), P(ra1, o, yd + 0.9), P(ra1, o, yd + 0.95), P(ra0, o, gs + 0.95), C.lattice, front.n);
+            for (const h of [0.45, 0.9]) {
+                body.quad(P(ra0, o + 0.025, gs + h), P(a0, o + 0.025, yd + h), P(a0, o + 0.025, yd + h + 0.05), P(ra0, o + 0.025, gs + h + 0.05), C.lattice, front.n);
+                body.quad(P(ra0, o - 0.025, gs + h), P(a0, o - 0.025, yd + h), P(a0, o - 0.025, yd + h + 0.05), P(ra0, o - 0.025, gs + h + 0.05), C.lattice, f.N(1, 0, 0));
+                body.quad(P(ra0, o - 0.025, gs + h + 0.05), P(a0, o - 0.025, yd + h + 0.05), P(a0, o + 0.025, yd + h + 0.05), P(ra0, o + 0.025, gs + h + 0.05), C.lattice, [0, 1, 0]);
+            }
         }
     }
     for (const a of [0.35, front.len - 0.35]) downpipe(front, a, low + 0.3, top, C.pipe);
@@ -213,8 +252,51 @@ export default component<BuildingDetailProps>((ctx) => {
     const mesh = new Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = 'Kommunhuset';
+    const lobby = buildLobby(f);
+    // what the client draws in the room (the notes, people) is lit by the town's lamps in the dark: two by the idea wall
+    addLamps(LAMP_KEY, [-1.4, 2.2].map((z) => { const [x, yy, zz] = roomFrame(f).P(-6, z, ROOM.floor + ROOM.height); return { x, y: yy, z: zz, r: 7, k: 1.3 }; }));
     const group = new Group();
-    group.add(mesh, ...signs.meshes);
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); signs.dispose(); });
+    group.add(mesh, ...signs.meshes, lobby.group);
+    ctx.onUnmounted(() => { removeLamps(LAMP_KEY); geo.dispose(); mat.dispose(); signs.dispose(); lobby.dispose(); });
     return () => <primitive object={group} />;
 });
+
+/**
+ * What is solid (apps/client/src/world/detail.ts): the house as its generated outline, hollow where
+ * the lobby is, with what stands in it; the landing, the steps and the ramp.
+ */
+export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uint32Array } {
+    const f = LocalFrame.of(g), r = roomFrame(f), m = new MeshBuilder(), k = new Color();
+    const low = Z0 - 0.8, top = g.height, y0 = ROOM.floor, yc = y0 + ROOM.height, T = 0.2, v1 = ROOM.hw, u0 = UW0 + WALL, u1 = u0 + 2 * ROOM.hd;
+    const solid = (ua: number, ub: number, va: number, vb: number, a: number, b: number) => frameBox(m, f, ua, ub, va, vb, a, b, k);
+    // the house round the room (the footprint's corners: tile.gen.json)
+    solid(UW0, UW1, VN, -v1 - T, low, top);
+    solid(UW0, -14.65, v1 + T, VS, low, top);
+    solid(u1, UW1, -v1 - T, v1 + T, low, top);
+    solid(UW0, u1, -v1 - T, v1 + T, yc, top);
+    solid(UW0, u1, -v1 - T, v1 + T, low, y0);
+    for (const s of [-1, 1]) solid(UW0, u1, Math.min(s * v1, s * (v1 + T)), Math.max(s * v1, s * (v1 + T)), y0, yc);
+    solid(UW1, -11.23, -4.4, 7.24, low, top);
+    solid(-11.23, UE0, -4.4, 12.97, low, top);
+    solid(UE0, UE1, VEN, VES, low, top);
+    // the front, with its two doorways
+    const [d0, d1] = DOOR.bays.map((b) => bayAt(b) + VN), e = DOOR.w / 2;
+    for (const [va, vb] of [[-v1, d0! - e], [d0! + e, d1! - e], [d1! + e, v1]] as const) solid(UW0, u0, va, vb, y0, yc);
+    for (const d of [d0!, d1!]) solid(UW0, u0, d - e, d + e, y0 + DOOR.h, yc);
+    // in the room
+    const box = (xa: number, xb: number, za: number, zb: number, h: number) => frameBox(m, r, xa, xb, za, zb, y0, y0 + h, k);
+    for (const [x, z] of COLUMNS.at) box(x - COLUMNS.w / 2, x + COLUMNS.w / 2, z - COLUMNS.w / 2, z + COLUMNS.w / 2, ROOM.height);
+    for (const [a, b, h] of COUNTER.parts) arc(m, r, COUNTER.x, COUNTER.z, COUNTER.r0, COUNTER.r1, a, b, y0, y0 + h, k, 5);
+    for (const [x, z] of CHAIRS) box(x - 0.36, x + 0.36, z - 0.36, z + 0.36, 0.8);
+    box(TABLE[0] - 0.35, TABLE[0] + 0.35, TABLE[1] - 0.35, TABLE[1] + 0.35, 0.53);
+    for (const [x, z] of PALMS) box(x - 0.18, x + 0.18, z - 0.18, z + 0.18, 1.6);
+    // outside: a runs along the front, o out from it
+    const out = (a0: number, a1: number, o0: number, o1: number, b: number) => solid(UW0 - o1, UW0 - o0, a0 + VN, a1 + VN, low, b);
+    const yd = y0 - 0.01, gs = Z0 - 0.01;
+    out(LANDING.a0, LANDING.a1, 0, LANDING.o, yd);
+    for (let i = 1; i < STEPS.n; i++) out(LANDING.a0, LANDING.a1, LANDING.o + STEPS.tread * (i - 1), LANDING.o + STEPS.tread * i, yd - (i * (yd - gs)) / STEPS.n);
+    const P = (a: number, o: number, y: number) => f.P(UW0 - o, a + VN, y), a0 = RAMP.a0, a1 = LANDING.a0;
+    m.quad(P(a0, 0, gs), P(a1, 0, yd), P(a1, LANDING.o, yd), P(a0, LANDING.o, gs), k);
+    for (const o of [0.1, LANDING.o - 0.06]) m.quad(P(a0, o, gs), P(a1, o, yd), P(a1, o, yd + 0.95), P(a0, o, gs + 0.95), k);
+    return m.trimesh();
+}
