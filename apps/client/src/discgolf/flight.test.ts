@@ -189,6 +189,18 @@ describe('wind on a hole', () => {
         expect(by.phase).toBe('air');
         expect(by.plate!.hit).toBe(false);
     });
+    it('says what it hits, for the sounds: once, at the step it happens', () => {
+        const events = (kind: string, cast: Cast, around: Around | null = null) => {
+            const v = release('bh', 0, 0.17, 1), d = launch(disc(kind), 'bh', 0, 1.2, 0, v.vx, v.vy, v.vz, 0, null, 0), all: string[] = [];
+            for (let i = 0; i < 60 * 20 && !['rest', 'basket', 'lost', 'water'].includes(d.phase); i++) { step(d, 1 / 60, cast, null, around); if (d.event) all.push(d.event); }
+            return all;
+        };
+        expect(events('mid', ground()).filter((e) => e === 'ground').length).toBe(1);
+        expect(events('mid', ground()).some((e) => e === 'trunk' || e === 'water' || e === 'branches')).toBe(false);
+        expect(events('mid', ground(-20))[0]).toBe('trunk');
+        expect(events('mid', ground(), { crown: () => 0, water: (_x, z) => z < -30 }).at(-1)).toBe('water');
+        expect(events('mid', ground(), { crown: () => 1, water: () => false })[0]).toBe('branches');
+    });
     it('goes into the water where it lands in it', () => {
         const lake = (x: number, z: number) => z < -30;
         const d = fly('fairway', 1, { around: { crown: () => 0, water: lake } });

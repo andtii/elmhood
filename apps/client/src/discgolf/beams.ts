@@ -10,6 +10,8 @@ import { environment } from '../sky/environment.ts';
 
 /** How high a beam reaches (m) and how wide its core and its glow are. */
 const BEAM_H = 70, CORE_R = 0.09, GLOW_R = 0.45;
+/** It is for finding the disc: gone this near the camera (m), whole from FULL. */
+const GONE = 7, FULL = 16;
 /** The name over a disc, this far up (m), and its size on screen (a fraction of the view's height). */
 const TAG_Y = 2.4, TAG_SIZE = 0.045;
 /** The trail: this many points, one a frame, and its width (m). */
@@ -104,8 +106,8 @@ export class Beams {
         return this.beams[i]!;
     }
 
-    /** The discs lying on the course now. */
-    setLying(list: readonly Lying[]) {
+    /** The discs lying on the course now, seen from `camera`. */
+    setLying(list: readonly Lying[], camera: Camera | undefined) {
         // brighter and added to the light at night, plain colour by day (added light vanishes in a bright sky)
         const night = 1 - environment.daylight;
         list.forEach((d, i) => {
@@ -118,13 +120,16 @@ export class Beams {
                 b.core.color.set(d.colour);
                 b.glow.color.set(d.colour);
                 b.tag.material.map?.dispose();
-                b.tag.material.map = tagTexture(d.name, d.colour);
+                b.tag.material.map = d.name ? tagTexture(d.name, d.colour) : null;
                 b.tag.material.needsUpdate = true;
+                b.tag.visible = !!d.name;
             }
             const blend = night > 0.5 ? AdditiveBlending : NormalBlending;
             for (const m of [b.core, b.glow]) if (m.blending !== blend) { m.blending = blend; m.needsUpdate = true; }
-            b.core.opacity = 0.75 + 0.25 * night;
-            b.glow.opacity = 0.6 + 0.4 * night;
+            const far = camera ? Math.hypot(d.x - camera.position.x, d.z - camera.position.z) : FULL;
+            const k = Math.max(0, Math.min(1, (far - GONE) / (FULL - GONE)));
+            b.core.opacity = (0.75 + 0.25 * night) * k;
+            b.glow.opacity = (0.6 + 0.4 * night) * k;
         });
         for (let i = list.length; i < this.beams.length; i++) this.beams[i]!.root.visible = false;
     }

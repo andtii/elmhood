@@ -522,7 +522,7 @@ const DESKTOP_SIZES = [[1280, 720], [1024, 640]] as const;
 const TOUCH_SIZES = [[390, 844], [844, 390]] as const;
 
 /** Resize `p`'s window to each size and look at where the HUD's pieces are (hud-overlap.ts). */
-async function checkHud(p: P, sizes: readonly (readonly [number, number])[]) {
+async function checkHud(p: P, sizes: readonly (readonly [number, number])[], meters = [false, true]) {
     const was = p.page.viewportSize();
     try {
         for (const [w, h] of sizes) {
@@ -531,7 +531,7 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[]) {
             await p.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
             await sleep(400);
             // as it is, and with the performance overlay on
-            for (const meter of [false, true]) {
+            for (const meter of meters) {
                 if (meter) { await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.meter(true)); await sleep(300); }
                 const { vw, vh, boxes } = await probe(p, (e) => e.hud());
                 await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.meter(false));
@@ -1231,6 +1231,11 @@ async function checkResume(a: P) {
             const mine = g.games.find((q) => q.id === g.mine);
             return mine && mine.phase === 'playing' && c && c.game === mine.id ? { mine, c } : null;
         });
+        // at the tee, my throw: the round's own HUD (which has the overlay's corner)
+        if (a.touch) {
+            await until('A to be at the tee with the disc in hand', 30000, async () => (await probe(a, (e) => e.golf().mode)) === 'aim');
+            await checkHud(a, TOUCH_SIZES, [false]);
+        }
         const id0 = await probe(a, (e) => e.state().id);
         const t = Date.now();
         await a.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });

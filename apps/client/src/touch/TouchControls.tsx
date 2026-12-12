@@ -2,13 +2,14 @@
 // drag anywhere else to look around, and four buttons round the bottom right corner: Hoppa,
 // Spring, Prata (hold) and Hälsa (zone K in the HUD design). Pick up / throw appears as a prompt
 // when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
-import { component } from 'sigx';
+import { component, effect } from 'sigx';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
 import { setHeld, voiceHud } from '../voice/mic.ts';
 import { toggleWheel } from '../emotes/state.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { Icon } from '../hud/icons.tsx';
+import { golfMode } from '../discgolf/store.ts';
 import { hintsDone, view } from '../hud/view.ts';
 import './touch.css';
 
@@ -16,14 +17,20 @@ const R = 56; // joystick travel radius, CSS px
 
 export const TouchControls = component((ctx) => {
     const ui = ctx.signal({ stick: false, bx: 0, by: 0, kx: 0, ky: 0 });
-    let stickId = -1, lookId = -1, lx = 0, ly = 0;
+    let stickId = -1, lookId = -1, lx = 0, ly = 0, sx = 0, sy = 0;
 
+    const aiming = () => golfMode() === 'aim' || golfMode() === 'pull';
+    const drop = () => { stickId = -1; ui.stick = false; touch.moveX = 0; touch.moveY = 0; };
+    // there with the thumb on the stick: it looks around from here on
+    const offAim = effect(() => { if (aiming() && stickId >= 0) { if (lookId < 0) { lookId = stickId; lx = sx; ly = sy; } drop(); } });
     const down = (e: PointerEvent) => {
         if (e.pointerType === 'mouse') return;
         // the left 45 % starts the joystick where the thumb lands; the rest looks around
-        if (stickId < 0 && e.clientX < innerWidth * 0.45) {
+        // (at my lie in disc golf all of it looks around: discgolf/)
+        if (stickId < 0 && e.clientX < innerWidth * 0.45 && !aiming()) {
             stickId = e.pointerId;
             hintsDone();
+            sx = e.clientX; sy = e.clientY;
             ui.stick = true; ui.bx = e.clientX; ui.by = e.clientY; ui.kx = 0; ui.ky = 0;
         } else if (lookId < 0) {
             lookId = e.pointerId; lx = e.clientX; ly = e.clientY;
@@ -33,6 +40,7 @@ export const TouchControls = component((ctx) => {
     };
     const move = (e: PointerEvent) => {
         if (e.pointerId === stickId) {
+            sx = e.clientX; sy = e.clientY;
             let dx = e.clientX - ui.bx, dy = e.clientY - ui.by;
             const d = Math.hypot(dx, dy);
             if (d > R) { dx *= R / d; dy *= R / d; }
@@ -47,9 +55,7 @@ export const TouchControls = component((ctx) => {
         }
     };
     const up = (e: PointerEvent) => {
-        if (e.pointerId === stickId) {
-            stickId = -1; ui.stick = false; touch.moveX = 0; touch.moveY = 0;
-        } else if (e.pointerId === lookId) lookId = -1;
+        if (e.pointerId === stickId) drop(); else if (e.pointerId === lookId) lookId = -1;
     };
 
     // buttons: held ones set a flag while pressed, tap ones raise a one-shot
@@ -76,6 +82,7 @@ export const TouchControls = component((ctx) => {
     document.addEventListener('gesturestart', noGesture);
     document.addEventListener('dblclick', noGesture);
     ctx.onUnmounted(() => {
+        offAim.stop();
         document.removeEventListener('gesturestart', noGesture);
         document.removeEventListener('dblclick', noGesture);
         Object.assign(touch, { moveX: 0, moveY: 0, lookX: 0, lookY: 0, jump: false, down: false });
