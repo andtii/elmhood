@@ -18,7 +18,7 @@ import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { TOUCH } from '../device.ts';
 import { Interior, cabinLight } from './interior.ts';
-import { displayText } from './next.ts';
+import { displayText, nextCall } from './next.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { busOffset, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
@@ -98,6 +98,10 @@ export class BusView {
     readonly frame = newFrame();
     /** somebody inside pressed stop (riding.ts): the display says STANNAR */
     asked = false;
+    /** the bus will stop at its next stop: the player pressed stop, or (it stops at every stop) somebody did, 150 m before it */
+    stopping = false;
+    /** what its display says (while it has an inside) */
+    next = '';
 
     constructor(public model: BusModel, line: string, head: string, /** who sits in it */ readonly seed: number, readonly key: string) {
         this.springs = { ...BUS, base: model.axles[1] - model.axles[0], r: model.wheelR };
@@ -212,7 +216,12 @@ export const Buses = component((ctx) => {
             Object.assign(v.frame, fr);
             v.seen = frame;
             v.dist = Math.hypot(fr.x - mx, fr.z - mz);
-            if (v.inside) v.inside.show({ line: route.short, next: displayText(p, run.trip, fr.s, fr.standing), stopping: v.asked, clock });
+            if (v.inside) {
+                const k = nextCall(p, run.trip, fr.s, false);
+                v.stopping = v.asked || (!fr.standing && k >= 0 && trip.c[4 * k + 3]! - fr.s < 150);
+                v.next = displayText(p, run.trip, fr.s, fr.standing);
+                v.inside.show({ line: route.short, next: v.next, stopping: v.stopping, clock });
+            }
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             v.night(light.night > 0.05);

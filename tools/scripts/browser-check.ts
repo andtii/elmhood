@@ -218,6 +218,7 @@ async function serve() {
 
 type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
+    busSound(): { cab: boolean; heard: string[]; running: boolean };
     bus(): { ride: { key: string; seat: number; asked: boolean }; ui: { main: string; more: string; riding: boolean; note: string }; solid: { key: string; x: number; y: number; z: number; yaw: number; v: number; standing: boolean; open: number; s: number; ahead: boolean; doors: [number, number][]; width: number }[] };
     redrawn(): { times: number; busy: number };
     state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
@@ -1479,9 +1480,13 @@ async function checkBus(a: P) {
             return !s.ride.key && me ? { me, bus: s.solid[0] } : null;
         }), 500);
         const ground = await probe(a, (e, q) => { const [x, z] = q as number[]; return e.ground(x, z); }, [off.me.x, off.me.z]);
+        // and heard it: the engine inside, the stop's sounds, the ding and the voice naming the next stop
+        const snd = await probe(a, (e) => e.busSound());
+        const want = ['leave (inside)', 'ding', 'squeal (inside)', 'air (inside)', 'open (inside)'], missing = snd.running ? want.filter((w) => !snd.heard.includes(w)) : [];
+        const said = snd.heard.find((h) => h.startsWith('say:'))?.slice(4) ?? '';
         const far = Math.hypot(off.me.x - start.x, off.me.z - start.z), side = off.bus ? Math.hypot(off.me.x - off.bus.x, off.me.z - off.bus.z) : 0;
-        const ok = far > 50 && ground != null && Math.abs(off.me.y - 0.85 - ground) < 0.6 && side < 9;
-        report('bus', ok, `A got on line ${w.trip}'s bus at ${w.stop}, sat down, rode ${rode.d.toFixed(0)} m seated in it (${rode.off.toFixed(1)} m from its middle), pressed stop and was put off ${far.toFixed(0)} m from where it got on, ${side.toFixed(1)} m from the bus, on the ground (${ground == null ? 'no ground' : (off.me.y - 0.85 - ground).toFixed(2)} m)`);
+        const ok = far > 50 && ground != null && Math.abs(off.me.y - 0.85 - ground) < 0.6 && side < 9 && (!snd.running || (!missing.length && !!said));
+        report('bus', ok, `A got on line ${w.trip}'s bus at ${w.stop}, sat down, rode ${rode.d.toFixed(0)} m seated in it (${rode.off.toFixed(1)} m from its middle), pressed stop and was put off ${far.toFixed(0)} m from where it got on, ${side.toFixed(1)} m from the bus, on the ground (${ground == null ? 'no ground' : (off.me.y - 0.85 - ground).toFixed(2)} m); ${snd.running ? `heard ${snd.heard.join(', ')}${missing.length ? `, NOT ${missing.join(', ')}` : ''}${said ? '' : ', no announcement'}` : 'sound not running (no gesture)'}`);
     } catch (e) {
         const s = await probe(a, (x) => JSON.stringify({ p: x.player(), bus: x.bus() })).catch(() => '');
         report('bus', false, `${(e as Error).message} ${s}`);
