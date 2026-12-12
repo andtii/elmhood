@@ -50,7 +50,7 @@ const places = build(await handDoors(new Set(build().map((p) => p.b!))));
 writeFileSync(PLACES_FILE, writeLines({
   generated: 'tools/pipeline - do not edit', osm: raw.osm3s?.timestamp_osm_base ?? 'unknown',
   licence: '© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)',
-  note: 'Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none.',
+  note: 'Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).',
 }, { places }));
 const n = (k: (p: (typeof places)[number]) => unknown) => places.filter(k).length;
-console.log(`places: ${places.length} (${n((p) => p.b)} in a building, ${n((p) => p.door)} with a door, ${n((p) => !p.guessed)} with known hours) -> town/places.gen.json`);
+console.log(`places: ${places.length} (${n((p) => p.b)} in a building, ${n((p) => p.door)} with a door, ${n((p) => !p.guessed)} with known hours, ${n((p) => p.website)} with a website) -> town/places.gen.json`);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseHours, type TownPlace } from '@elmhood/protocol';
-import { snapDoors, spreadDoors, buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
+import { cleanWebsite, websiteOf, snapDoors, spreadDoors, buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
 import { PLACES_FILE, TILES } from './paths.ts';
 import { pointInRing, type XZ } from './osm.ts';
 
@@ -117,4 +117,25 @@ test('neighbouring shops get the real doors nearest their own points, not the do
   const a = shop('a', 0, 0), b = shop('b', 1, 1);
   snapDoors([a, b], new Map([['w1', [real(0.5), real(0.6), real(9.5)]]]));
   assert.notEqual(Math.round(a.door!.x), Math.round(b.door!.x));
+});
+
+test('websites: made one http(s) address, the hand list first', () => {
+  assert.equal(cleanWebsite('https://www.ikea.se/'), 'https://www.ikea.se/');
+  assert.equal(cleanWebsite('elmhult.se'), 'https://elmhult.se/');
+  assert.equal(cleanWebsite(' http://a.se/x ; https://b.se '), 'http://a.se/x');
+  for (const bad of [undefined, '', 'mailto:a@b.se', 'javascript:alert(1)', 'localhost', 'a b.se', 'https://u:p@a.se']) {
+    assert.equal(cleanWebsite(bad), undefined, String(bad));
+  }
+  assert.equal(websiteOf('n1', { website: 'a.se', 'contact:website': 'b.se' }, {}), 'https://a.se/');
+  assert.equal(websiteOf('n1', { 'contact:website': 'b.se' }, {}), 'https://b.se/');
+  assert.equal(websiteOf('n1', { url: 'c.se' }, {}), 'https://c.se/');
+  assert.equal(websiteOf('n1', { website: 'a.se' }, { n1: 'https://hand.se/' }), 'https://a.se/');   // OSM first
+  assert.equal(websiteOf('n1', {}, { n1: 'https://hand.se/' }), 'https://hand.se/');                  // the hand list fills in
+  assert.equal(websiteOf('n1', { website: 'wrong.se' }, { n1: null }), undefined);
+  assert.equal(websiteOf('n1', {}, {}), undefined);
+});
+
+test('a place keeps its website', () => {
+  const [p] = buildPlaces([node({ name: 'Kagan', amenity: 'cafe', website: 'kagan.se' }, 5, 5)], [box('a', 0, 0)], [street], [], () => true);
+  assert.equal(p.website, 'https://kagan.se/');
 });

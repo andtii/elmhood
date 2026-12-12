@@ -3,6 +3,7 @@
 import { hoursFor, tileId, tileOfWorld, type PlaceKind, type TownPlace } from '@elmhood/protocol';
 import { centroid, pointInRing, signedArea, type Tags, type XZ } from './osm.ts';
 import { OUTDOORS, PLACE_SKIP } from './places-fixes.ts';
+import { WEBSITES } from './place-websites.ts';
 
 /** An OSM object: where it is, and its outline when it is an area. */
 export type PlaceSource = { id: string; tags: Tags; p: XZ; ring?: XZ[] };
@@ -42,6 +43,26 @@ export function placeKind(t: Tags): { kind: PlaceKind; type: string } | null {
   if (t.craft) return { kind: 'service', type: t.craft };
   if (t.office) return { kind: 'office', type: t.office };
   return null;
+}
+
+/** A website as OSM writes it (website, contact:website or url; maybe without the scheme, maybe
+ *  several split by ;) made one http(s) address, or undefined when it is none. */
+export function cleanWebsite(v: string | undefined): string | undefined {
+  const first = v?.split(';')[0].trim();
+  if (!first || /\s/.test(first)) return undefined;
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(first) ? first : `https://${first}`);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.') || u.username || u.password) return undefined;
+    return u.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A place's website: OSM's tags, else the hand list (place-websites.ts); null there drops OSM's. */
+export function websiteOf(id: string, t: Tags, hand: Record<string, string | null> = WEBSITES): string | undefined {
+  if (hand[id] === null) return undefined;
+  return cleanWebsite(t.website) ?? cleanWebsite(t['contact:website']) ?? cleanWebsite(t.url) ?? cleanWebsite(hand[id]);
 }
 
 /** Nearest point of a segment to p, and how far along it is (0..1). */
@@ -216,6 +237,8 @@ export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], 
     if (t['addr:street'] && t['addr:street'] !== 'undefined' && t['addr:housenumber']) place.address = `${t['addr:street']} ${t['addr:housenumber']}`;
     else if (b?.address) place.address = b.address;
     Object.assign(place, hoursFor(k.kind, k.type, t.opening_hours));
+    const website = websiteOf(s.id, t);
+    if (website) place.website = website;
     out.push(place);
   }
   spreadDoors(out, buildings);
