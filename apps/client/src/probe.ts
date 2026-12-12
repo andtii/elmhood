@@ -44,6 +44,8 @@
 //   __elmhood.places(t?)    the shop fronts drawn near the player, open or not, how far their doors are open, and the time of the week
 //                            they go by ({ day: 0 = Monday, min }); t: go by that time from now on
 //                            (null: the town's again); tag: the one shown over the place you look at
+//   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
+//                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
 //   __elmhood.glide()        Vattentornet (glide/): what the prompt offers, the gear worn, flying or in the lift, the
@@ -77,6 +79,7 @@ import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
 import { bikeProbe } from './bikes/Bikes.tsx';
+import { busProbe } from './buses/riding.ts';
 import { bikeUi } from './bikes/ui.ts';
 import { chat, speechOf } from './chat/store.ts';
 import { radio, tune } from './radio/store.ts';
@@ -173,6 +176,7 @@ export function installProbe() {
         draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
+        bus: busProbe,
         lifts: () => liftProbe(),
         glide: () => ({ ...glideUi }),
         golf: () => {

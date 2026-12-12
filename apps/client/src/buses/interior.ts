@@ -317,7 +317,7 @@ function drawDisplay(c: HTMLCanvasElement, d: DisplayText) {
     if (d.stopping) {
         g.fillStyle = '#ff3a2a';
         g.font = `bold ${Math.round(H * 0.5)}px system-ui, sans-serif`;
-        g.fillText('STANNAR', W - 250, H / 2 + 2, 240);
+        g.fillText('STANNAR', W - 210, H / 2 + 2, 200);
     } else {
         g.fillStyle = '#ffb21a';
         g.font = `${Math.round(H * 0.42)}px system-ui, sans-serif`;
@@ -326,7 +326,7 @@ function drawDisplay(c: HTMLCanvasElement, d: DisplayText) {
     g.fillStyle = '#ffb21a';
     g.font = `${Math.round(H * 0.5)}px system-ui, sans-serif`;
     let t = d.next;
-    const room = W - x0 - 270;
+    const room = W - x0 - 225;
     while (t.length > 3 && g.measureText(t).width > room) t = t.slice(0, -2) + '…';
     g.fillText(t, x0, H / 2 + 2);
 }
@@ -359,11 +359,11 @@ export class Interior {
         for (const m of [shell, people]) m.matrixAutoUpdate = false;
         glass.renderOrder = 2;
         glass.matrixAutoUpdate = false;
-        this.canvas.width = 512; this.canvas.height = 64;
+        this.canvas.width = 832; this.canvas.height = 64;
         this.tex = new CanvasTexture(this.canvas);
         this.tex.colorSpace = SRGBColorSpace;
         this.screen = new MeshBasicMaterial({ map: this.tex, toneMapped: false, side: DoubleSide });
-        this.plane = new PlaneGeometry(1.1, 0.14);
+        this.plane = new PlaneGeometry(1.6, 0.123);
         const p = e.plan;
         // under the ceiling behind the cab, facing back down the bus
         const display = new Mesh(this.plane, this.screen);

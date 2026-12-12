@@ -21,9 +21,11 @@ import { Interior, cabinLight } from './interior.ts';
 import { displayText } from './next.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
-import { busGround } from './ground.ts';
-import { busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
-import { headAt, placeBus, poseOf, schedOf, seenAt, stockholmOffset, type BusPose, type Place } from './plan.ts';
+import { busOffset, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
+import { headAt, schedOf, seenAt, stockholmOffset } from './plan.ts';
+import { frameAt, newFrame, type BusRun } from './frame.ts';
+import { renderTime } from '../physics/loop.ts';
+import { serverNow } from '../net/clock.ts';
 
 /** Draw buses within this distance of the player (m). */
 const VIEW = 650;
@@ -69,7 +71,7 @@ let fleetOf: Fleet | null = null;
 const busFleet = () => fleetOf ??= new Fleet('bus', [busModels().town.body, busModels().regional.body], vehicleMaterial, { near: 8, far: 16 });
 const WHITE = new Color(1, 1, 1);
 
-class BusView {
+export class BusView {
     group = new Group();
     /** what moves with the body */
     private sprung = new Group();
@@ -90,8 +92,14 @@ class BusView {
     /** its inside, while it is one of the nearest (interior.ts) */
     inside: Interior | null = null;
     dist = Infinity;         // m from the player this frame
+    /** its run and how it is eased: where it is at any moment (frame.ts) */
+    readonly run: BusRun = { trip: 0, base: 0, shown: 0, back: 0, side: 0, len: 12 };
+    /** where it is drawn this frame */
+    readonly frame = newFrame();
+    /** somebody inside pressed stop (riding.ts): the display says STANNAR */
+    asked = false;
 
-    constructor(public model: BusModel, line: string, head: string, /** who sits in it */ readonly seed: number) {
+    constructor(public model: BusModel, line: string, head: string, /** who sits in it */ readonly seed: number, readonly key: string) {
         this.springs = { ...BUS, base: model.axles[1] - model.axles[0], r: model.wheelR };
         this.tex = signTexture(line, head, model.sign.w, model.sign.h);
         this.mat = new MeshBasicMaterial({ map: this.tex, toneMapped: false });
@@ -156,15 +164,16 @@ export const Buses = component((ctx) => {
     const fleet = busFleet();
     root.add(fleet.root);
     const views = liveBuses;
-    const pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
-    const at: Place = { ax: 0, az: 0, bx: 0, bz: 0 };
+    const fr = newFrame();
     let frame = 0, lastT = 0;
 
     useTimedFrame('bussar', () => {
         const p = busPlan();
         if (!p || BUSES_OFF) return;
         frame++;
-        const t = busNow();
+        // the time the frame shows (between the last two physics ticks: the bus's colliders and
+        // whoever rides it are at the same place), on the buses' clock
+        const t = (renderTime() ?? serverNow()) + busOffset();
         const dt = lastT ? Math.min(1, Math.max(0, (t - lastT) / 1000)) : 0;
         lastT = t;
         const mx = me.position.x, mz = me.position.z;
@@ -180,41 +189,36 @@ export const Buses = component((ctx) => {
             // ease the shown delay towards the live one, so a new fix doesn't make the bus jump
             const target = run.delay;
             const shown = v ? (Math.abs(target - v.shown) > JUMP ? target : v.shown + Math.max(-CATCH_UP * dt, Math.min(CATCH_UP * dt, target - v.shown))) : target;
-            if (!poseOf(schedOf(p, run.trip), (t - run.base) / 1000 - shown, pose)) continue;
-            const line = p.lines[trip.sh];
             const m = route.town ? busModels().town : busModels().regional;
             const back = now.pose.s - now.s, ease = (from: number, to: number) => (v ? from + Math.max(-SHUFFLE * dt, Math.min(SHUFFLE * dt, to - from)) : to);
             const b = ease(v?.back ?? 0, back), side = ease(v?.side ?? 0, now.side);
-            placeBus(line, pose.s - b, m.len, side, at);
-            const cx = (at.ax + at.bx) / 2, cz = (at.az + at.bz) / 2, dx = at.ax - at.bx, dz = at.az - at.bz;
-            if (Math.hypot(cx - mx, cz - mz) > VIEW) continue;
-            const ya = busGround(at.ax, at.az, dx, dz), yb = busGround(at.bx, at.bz, dx, dz);
-            if (ya == null || yb == null) continue;
+            const want: BusRun = { trip: run.trip, base: run.base, shown, back: b, side, len: m.len };
+            if (v) { fr.yaw = v.frame.yaw; fr.slope = v.frame.slope; }
+            if (!frameAt(p, want, t, fr)) continue;
+            if (Math.hypot(fr.x - mx, fr.z - mz) > VIEW) continue;
             if (!v) {
                 // the sign shows where it goes from its next stop on
                 let k = 0;
                 const sc0 = schedOf(p, run.trip);
-                while (k < sc0.s.length - 1 && sc0.s[k] < pose.s - 1) k++;
-                v = new BusView(m, route.short, headAt(p, trip, k), hashString(run.key) % 1000 / 1000);
+                while (k < sc0.s.length - 1 && sc0.s[k] < fr.s - 1) k++;
+                v = new BusView(m, route.short, headAt(p, trip, k), hashString(run.key) % 1000 / 1000, run.key);
                 v.shown = target;
                 views.set(run.key, v);
                 root.add(v.group);
             }
             v.shown = shown;
             v.back = b; v.side = side;
+            Object.assign(v.run, want);
+            Object.assign(v.frame, fr);
             v.seen = frame;
-            v.dist = Math.hypot(cx - mx, cz - mz);
-            if (v.inside) v.inside.show({ line: route.short, next: displayText(p, run.trip, pose.s, pose.standing && pose.stop >= 0), stopping: false, clock });
-            const len = Math.hypot(dx, dz);
-            const g = v.group;
-            g.position.set(cx, (ya + yb) / 2, cz);
-            // model front is -z: yaw so that -z points from rear to front axle
-            const yaw = len > 0.01 ? Math.atan2(-dx, -dz) : g.rotation.y, slope = len > 0.01 ? Math.atan2(ya - yb, len) : g.rotation.x;
-            v.move(t, yaw, slope, pose.v, pose.standing && pose.stop >= 0);
+            v.dist = Math.hypot(fr.x - mx, fr.z - mz);
+            if (v.inside) v.inside.show({ line: route.short, next: displayText(p, run.trip, fr.s, fr.standing), stopping: v.asked, clock });
+            v.group.position.set(fr.x, fr.y, fr.z);
+            v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             v.night(light.night > 0.05);
-            const r = v.ride, brakes = pose.standing || pose.v < v.was - 0.004;
-            v.was = pose.v;
-            fleet.push(m === busModels().town ? 0 : 1, Math.hypot(cx - mx, cz - mz) < NEAR * 1.5, g.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
+            const r = v.ride, brakes = fr.standing || fr.v < v.was - 0.004;
+            v.was = fr.v;
+            fleet.push(m === busModels().town ? 0 : 1, v.dist < NEAR * 1.5, v.group.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
         }
         fleet.flush();
         pickInsides(views, frame);

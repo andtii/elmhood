@@ -3,7 +3,7 @@
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
-import { remotes, poseAt } from './net.ts';
+import { remotes, poseAt, INTERP_DELAY } from './net.ts';
 import { type Avatar } from '../player/avatar.ts';
 import { makeKullerAvatar, seedOf } from '../kuller/avatar.ts';
 import { decodeLook } from '../kuller/lookCode.ts';
@@ -19,6 +19,7 @@ import { riders } from '../bikes/store.ts';
 import { speechOf } from '../chat/store.ts';
 import { showSpeech } from '../chat/speech.ts';
 import { GearRig } from '../glide/gear.ts';
+import { alongBus } from '../buses/riding.ts';
 
 /** Each remote player's avatar root by id (voice chat hangs their voice on it). */
 export const avatarGroups = new Map<number, Group>();
@@ -55,6 +56,7 @@ export const RemotePlayers = component((ctx) => {
             }
             avatarGroups.set(id, e.a.group); // after a look change too
             poseAt(r, now, pose);
+            alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
             // velocity from the interpolated motion, lightly smoothed (the animator smooths more);
