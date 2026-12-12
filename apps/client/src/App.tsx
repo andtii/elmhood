@@ -63,6 +63,7 @@ import { AfterGame, Hub } from './games/Hub.tsx';
 import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
+import { Lifts } from './lift/Lifts.tsx';
 import { DiscGolf } from './discgolf/DiscGolf.tsx';
 import { HallHud } from './hall/HallHud.tsx';
 import { Billboard } from './events/Billboard.tsx';
@@ -193,6 +194,7 @@ export const App = component((ctx) => {
                         <RemoteBodies />
                         <MoverBodies />
                         <CarColliders />
+                        <Lifts />
                         <ParkedColliders />
                         <Props />
                         <Billboard />
