@@ -1,8 +1,10 @@
 // Disc golf in the scene (docs/design/games.md): reads the throw from the keys, the mouse and the
 // gamepad, flies my disc at the physics' 60 Hz against the world (Rapier ray casts) and the basket,
 // tells the server where it came to rest, flies the others' throws from the card the same way, and
-// draws the discs lying on the course and a marker over mine when it is my turn.
+// draws the discs lying on the course with a beam of light over each (beams.ts), a trail behind the
+// one in the air, and a marker over mine when it is my turn.
 import { component } from 'sigx';
+import { useThree } from '@sigx/three';
 import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import { GOLF_REACH, type GolfThrow } from '@elmhood/protocol';
 import { onTick, sim, STEP } from '../physics/loop.ts';
@@ -14,8 +16,9 @@ import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
 import { launch, step, type Cast, type Disc } from './flight.ts';
-import { discFor, golf, holeOf, meOn, myCard, myTurn, onTee, sendGolf, specOf } from './store.ts';
+import { colourOf, discFor, golf, holeOf, meOn, myCard, myTurn, onTee, sendGolf, specOf } from './store.ts';
 import { basketNow, charge, local, throwNow } from './throw.ts';
+import { Beams, type Lying } from './beams.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
 const FIXED = 2 | 4 | 8;
@@ -24,8 +27,6 @@ const FIXED = 2 | 4 | 8;
 const SWING = 1.0, SWING_PUTT = 1.5;
 /** Most tilt either way (radians), and how fast A and D change it. */
 const TILT = 0.45, TILT_RATE = 0.9;
-/** A player's discs, by their place on the card. */
-const COLOURS = ['#e8463a', '#f2c14e', '#3c8dde', '#5bbf6a'];
 
 const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
 const cast: Cast = (x, y, z, dx, dy, dz, len) => {
@@ -43,8 +44,11 @@ const typing = (e: Event) => {
 };
 
 export const DiscGolf = component((ctx) => {
+    const three = useThree();
     const root = new Group();
     root.name = 'discgolf';
+    const beams = new Beams();
+    root.add(beams.root);
     const shape = new CylinderGeometry(0.105, 0.1, 0.022, 20);
     const mats = new Map<string, MeshStandardMaterial>();
     const mat = (c: string) => { let m = mats.get(c); if (!m) { m = new MeshStandardMaterial({ color: c, roughness: 0.55 }); mats.set(c, m); } return m; };
@@ -171,14 +175,25 @@ export const DiscGolf = component((ctx) => {
             m.position.set(x, y + 0.012, z);
             m.rotation.set(0, yaw, bank, 'YXZ');
         };
+        const lying: Lying[] = [];
+        let flying: { x: number; y: number; z: number; colour: string } | null = null;
+        const nameOf = (id: number, name: string) => (id === play.myId ? 'Du' : name || '…');
         c.players.forEach((p, i) => {
             if (onTee(c, p) || (f && f.id === p.id) || (p.id === play.myId && local.disc)) return;
-            put(p.x, p.y, p.z, COLOURS[i % COLOURS.length]);
+            const colour = colourOf(i);
+            put(p.x, p.y, p.z, colour);
+            if (!p.done) lying.push({ x: p.x, y: p.y, z: p.z, colour, name: nameOf(p.id, p.name) });
         });
         for (const d of [local.disc, theirs]) {
             if (!d || d.phase === 'lost') continue;
             put(d.x, d.y, d.z, d.spec.colour, d.phase === 'air' ? d.bank : 0, Math.atan2(-d.vx, -d.vz));
+            const who = d === local.disc ? play.myId : f?.id ?? -1;
+            const i = c.players.findIndex((p) => p.id === who), colour = colourOf(i);
+            if (d.phase === 'rest') lying.push({ x: d.x, y: d.y, z: d.z, colour, name: nameOf(who, c.players[i]?.name ?? '') });
+            else if (d.phase !== 'basket') flying = { x: d.x, y: d.y, z: d.z, colour };
         }
+        beams.setLying(lying);
+        beams.setFlying(flying, three.camera);
         for (let i = n; i < discs.length; i++) discs[i].visible = false;
         marker.visible = myTurn(c) && !!mine && !!hole && !local.disc;
         if (marker.visible && mine && hole) {
@@ -196,7 +211,7 @@ export const DiscGolf = component((ctx) => {
         removeEventListener('mousedown', onMouseDown);
         removeEventListener('mouseup', onMouseUp);
         removeEventListener('blur', onBlur);
-        shape.dispose(); markerGeo.dispose();
+        shape.dispose(); markerGeo.dispose(); beams.dispose();
         for (const m of mats.values()) m.dispose();
         (marker.material as MeshStandardMaterial).dispose();
     });

@@ -6,6 +6,10 @@ import { discSpec, type CourseHole, type DiscKind, type DiscSpec, type GolfCard,
 import { BOARDS } from '../games/boards.ts';
 import { myGame, play } from '../games/state.ts';
 
+/** Each player's colour, by their place on the card: their discs, beams, name tags and HUD dots. */
+export const PLAYER_COLOURS = ['#e8463a', '#f2c14e', '#3c8dde', '#5bbf6a'];
+export const colourOf = (i: number) => PLAYER_COLOURS[Math.max(0, i) % PLAYER_COLOURS.length]!;
+
 export const golf = signal({
     /** my round's card (null: in no round) */
     card: null as GolfCard | null,

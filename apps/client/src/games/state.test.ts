@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameInfo } from '@elmhood/protocol';
 import { counting, isWaitingHost, myGame, play, playing, setGames } from './state.ts';
 
-const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1, kind: 'kurragomma', board: '', host: 1, hostName: 'Anna', phase: 'lobby', players: [1, 2], seeker: -1, found: [], left: 0, winner: '', ...o });
+const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1, kind: 'kurragomma', board: '', host: 1, hostName: 'Anna', phase: 'lobby', players: [1, 2], seeker: -1, found: [], left: 0, winner: '', ready: [], ...o });
 
 describe('kurragömma state', () => {
     it('knows my game, the glowing host, and when flying is off', () => {

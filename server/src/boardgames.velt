@@ -1,12 +1,13 @@
 // Games at a board (docs/design/games.md, packages/protocol/src/games.ts). A player near a board
-// opens a game there, or joins the one waiting; the host starts it; whoever leaves or walks away
-// from a waiting game is out of it, and the host's place passes on. What happens while a game is
+// opens a game there, or joins the one waiting; the others say they are ready, the host starts it
+// and it counts down; whoever leaves or walks away from a waiting game is out of it, and the host's
+// place passes on. What happens while a game is
 // played is its kind's: disc golf's rounds are discgolf.velt's. Plain synchronous state, kept inside
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg } from "./protocol";
 import { GolfRound } from "./discgolf";
-import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS } from "../../packages/protocol/src/games";
+import { boardMax, boardProblem, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS } from "../../packages/protocol/src/games";
 import { Pos } from "./hideseek";
 
 /** Game ids start here, clear of kurragömma's (which count from 1). */
@@ -18,9 +19,10 @@ type Game = {
   board: string;
   host: i64;
   hostName: string;
-  phase: GamePhase;  // lobby | playing | over
+  phase: GamePhase;  // lobby | counting | playing | over
   players: i64[];
-  ends: number;      // ms (server clock): the lobby's or the result's end; 0 while playing
+  ready: i64[];      // in the lobby: who said they are ready
+  ends: number;      // ms (server clock): the lobby's, the countdown's or the result's end; 0 while playing
   golf: GolfRound | null;  // disc golf, once started
 };
 
@@ -103,11 +105,22 @@ export class BoardGames {
     return -1;
   }
 
-  /** Whether `id` is in a game being played: no jumps. */
+  /** Whether `id` is in a game being played or counting down to it: no jumps. */
   playing(id: i64): bool {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    return g != null && g.phase == "playing";
+    return g != null && (g.phase == "playing" || g.phase == "counting");
+  }
+
+  /** `id`, waiting in a lobby, says they are ready, or (said again) that they aren't. */
+  ready(id: i64): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    if (g == null || g.phase != "lobby") {
+      return "spelet har redan börjat";
+    }
+    g.ready = contains(g.ready, id) ? without(g.ready, id) : g.ready.concat([id]);
+    return null;
   }
 
   /** `id` (called `name`, at `at`) opens the game at board `boardId`, or joins the one waiting there. */
@@ -137,11 +150,11 @@ export class BoardGames {
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ends: now + BOARD_LOBBY_MS, golf: null });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null });
     return full ? "spelet var fullt: du väntar på ett nytt" : null;
   }
 
-  /** The host starts their game. `names`: who is called what, for the card. */
+  /** The host starts their game: it counts down, then is played. `names`: who is called what, for the card. */
   start(id: i64, now: number, names: Map<i64, string>): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
@@ -161,8 +174,8 @@ export class BoardGames {
       }
       g.golf = new GolfRound(gid, g.board.clone(), holes, g.players.clone(), called);
     }
-    g.phase = "playing";
-    g.ends = 0;
+    g.phase = "counting";
+    g.ends = now + BOARD_COUNT_MS;
     return null;
   }
 
@@ -202,10 +215,11 @@ export class BoardGames {
       return;
     }
     g.players = without(g.players, id);
+    g.ready = without(g.ready, id);
     const r = g.golf;
     if (r != null) {
       r.remove(id);
-      if (r.isOver() && g.phase == "playing" && g.players.length > 0) {
+      if (r.isOver() && (g.phase == "playing" || g.phase == "counting") && g.players.length > 0) {
         g.phase = "over";
         g.ends = now + BOARD_OVER_MS;
       }
@@ -245,6 +259,10 @@ export class BoardGames {
       this.leave(p, now, names);
     }
     for (const g of this.games.values()) {
+      if (g.phase == "counting" && now >= g.ends) {
+        g.phase = "playing";
+        g.ends = 0;
+      }
       const r = g.golf;
       if (r != null && g.phase == "playing") {
         r.tick(now);
@@ -268,10 +286,10 @@ export class BoardGames {
   list(now: number): GameInfo[] {
     const out: GameInfo[] = [];
     for (const g of this.games.values()) {
-      const left = g.phase == "over" ? Math.max(0, g.ends - now) : 0;
+      const left = g.phase == "over" || g.phase == "counting" ? Math.max(0, g.ends - now) : 0;
       out.push({
         id: g.id as number, kind: g.kind, board: g.board.clone(), host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
-        players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "",
+        players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "", ready: g.ready.map((p) => p as number),
       });
     }
     return out;

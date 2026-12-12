@@ -503,7 +503,7 @@ export class World {
 
   /**
    * A game action from `id`: kurragömma's create | join | found, a game at a board's open (at
-   * `board`), and start | leave for whichever game `id` is in. `now` in ms (Date.now).
+   * `board`) and ready, and start | leave for whichever game `id` is in. `now` in ms (Date.now).
    */
   game(id: i64, action: string, game: i64, target: i64, now: number, pick: number, board: string = ""): string | null {
     const m = this.members.get(id);
@@ -517,6 +517,9 @@ export class World {
     if (atBoard && action == "leave") {
       this.boardGames.leave(id, now, this.names());
       return null;
+    }
+    if (action == "ready") {
+      return atBoard ? this.boardGames.ready(id) : "du väntar inte på något spel";
     }
     if (atBoard && (action == "create" || action == "join")) {
       return "du är redan med i ett spel";

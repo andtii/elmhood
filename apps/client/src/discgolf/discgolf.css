@@ -1,5 +1,25 @@
-/* Disc golf's HUD (GolfHud.tsx): the banner uses .lk-pill (zone B), the prompts zone E. */
-.lk-pill.dg-mine { box-shadow: 0 0 0 3px #F2C14E; }
+/* Disc golf's HUD (GolfHud.tsx): the game's bar (zone B), the frame round the screen while a round
+   is played, the countdown, the bag and meter (zone E). */
+.dg-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); max-width: calc(100vw - 20px); box-sizing: border-box; background: linear-gradient(180deg, #2E3A5Cf7, #24304ef2); color: #F6EFE4; border-radius: 14px; padding: 6px 10px; font: 14px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 2px #36d6b888, 0 4px 14px #0005; }
+.dg-bar.dg-mine { box-shadow: 0 0 0 3px #F2C14E, 0 4px 14px #0005; }
+.dg-bar-top { display: flex; align-items: center; gap: 10px; white-space: nowrap; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; }
+.dg-hole { color: #36d6b8; letter-spacing: 0.04em; }
+.dg-hole b { font-size: 17px; }
+.dg-seg { opacity: 0.9; letter-spacing: 0.04em; }
+.dg-seg b { font-size: 16px; }
+.dg-turn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 6px; border-radius: 999px; background: #F6EFE41a; }
+.dg-mine .dg-turn { background: #F2C14E; color: #2E3A5C; animation: dg-turn 1.2s ease-in-out infinite; }
+@keyframes dg-turn { 50% { filter: brightness(1.15); } }
+.dg-turn i, .dg-who i { width: 10px; height: 10px; border-radius: 50%; background: var(--dg-c); box-shadow: 0 0 0 2px #0003; display: inline-block; }
+.dg-cardbtn { border: 0; background: #F6EFE41a; border-radius: 8px; padding: 2px 6px; cursor: pointer; font-size: 14px; }
+.dg-bar-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 4px; font-size: 12px; }
+.dg-who { display: inline-flex; align-items: center; gap: 4px; opacity: 0.85; }
+.dg-who.now { opacity: 1; font-weight: 700; }
+.dg-who.done { opacity: 0.6; }
+.dg-frame { position: absolute; inset: 0; pointer-events: none; border-radius: 0; box-shadow: inset 0 0 0 3px #36d6b855, inset 0 0 40px 6px #36d6b822; }
+.dg-countdown .lk-count { animation: dg-tick 1s ease-out infinite; }
+@keyframes dg-tick { 0% { transform: scale(1.4); opacity: 0.4; } 25% { transform: scale(1); opacity: 1; } }
+@media (max-width: 520px) { .dg-bar-top { gap: 7px; font-size: 13px; } .dg-hole b, .dg-seg b { font-size: 14px; } }
 .lk-pill.dg-win { color: #F2C14E; cursor: pointer; animation: dg-cheer 1.4s ease-in-out infinite; }
 @keyframes dg-cheer { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
 

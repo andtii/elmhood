@@ -49,11 +49,13 @@ export type GameInfo = {
   phase: GamePhase;
   players: number[]; seeker: number; found: number[]; // kurragömma; seeker: -1 in the lobby
   left: number; winner: GameWinner;
+  ready: number[];    // a game at a board: who in its lobby has said they are ready (the host is always)
 };
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';
-/** create, join (by game id), found: kurragömma; open: open or join the game at `board`; start, leave: either. */
-export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open';
+/** create, join (by game id), found: kurragömma; open: open or join the game at `board`, ready: say
+ *  you are ready in its lobby (again: not ready); start, leave: either. */
+export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready';
 
 export type ClientMessage =
   | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)

@@ -1,4 +1,5 @@
-// Disc golf in the HUD (docs/design/games.md, "The HUD"): the hole and whose turn in zone B, the bag
+// Disc golf in the HUD (docs/design/games.md, "The HUD"): the game's bar in zone B (the hole, par,
+// length, whose turn, and each player with their colour and strokes on the hole), the bag
 // and the throw meter in zone E (on a touch screen the throw pad: drag back from it like a
 // slingshot), and the score card ("Protokoll") that the Lekar panel shows. Swedish labels.
 import { component } from 'sigx';
@@ -6,7 +7,7 @@ import { DISC_KINDS } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { openPanel, isOpen } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
-import { golf, holeOf, holesOf, myCard, myTurn, parText, specOf, totals } from './store.ts';
+import { colourOf, golf, holeOf, holesOf, myCard, myTurn, parText, specOf, totals } from './store.ts';
 import { throwNow } from './throw.ts';
 import './discgolf.css';
 
@@ -22,7 +23,7 @@ function turnText(): string {
     return p ? `${p.name}s tur` : '';
 }
 
-/** Zone B: the hole, or the winners. */
+/** Zone B: the game's bar, or the winners. */
 export function GolfBanner() {
     const c = myCard();
     if (!c) return null;
@@ -37,11 +38,25 @@ export function GolfBanner() {
     }
     const h = holeOf(c);
     if (!h) return null;
-    const mine = c.turn === play.myId;
+    const mine = c.turn === play.myId, turnAt = c.players.findIndex((p) => p.id === c.turn);
     return (
-        <div class={`lk-pill${mine ? ' dg-mine' : ''}`}>
-            🥏 Hål {h.n} · par {h.par} · {h.length} m · {turnText()}
-            {!isOpen('lekar') && <> · <button class="lk-link" onClick={() => openPanel('lekar')}>protokoll</button></>}
+        <div class={`dg-bar${mine ? ' dg-mine' : ''}`}>
+            <div class="dg-bar-top">
+                <span class="dg-hole"><b>HÅL {h.n}</b>/{holesOf(c).length}</span>
+                <span class="dg-seg">PAR <b>{h.par}</b></span>
+                <span class="dg-seg"><b>{h.length}</b> m</span>
+                <span class="dg-turn" style={{ '--dg-c': colourOf(turnAt) }}><i />{turnText()}</span>
+                {!isOpen('lekar') && <button class="dg-cardbtn" title="Protokoll" onClick={() => openPanel('lekar')}>📋</button>}
+            </div>
+            {c.players.length > 1 && (
+                <div class="dg-bar-players">
+                    {c.players.map((p, i) => (
+                        <span class={`dg-who${p.id === c.turn ? ' now' : ''}${p.done ? ' done' : ''}`} style={{ '--dg-c': colourOf(i) }}>
+                            <i />{p.id === play.myId ? 'Du' : p.name} <b>{p.strokes[c.hole] ?? 0}</b>{p.done ? ' ✓' : ''}
+                        </span>
+                    ))}
+                </div>
+            )}
         </div>
     );
 }
