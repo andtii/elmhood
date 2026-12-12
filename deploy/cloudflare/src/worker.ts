@@ -33,6 +33,8 @@
 //     TURN_KEY_API_TOKEN it gets a player credentials for Cloudflare's TURN relay.
 //   - /api/photos/* (photo jobs: builders' photos of the real town, AGENTS.md section 34) too, from
 //     D1 and the private R2 bucket `elmhood-photos` (photos.ts, set-up-photos.sh).
+//   - /api/scores (the arcade's shared top list, packages/protocol/src/scores.ts) too: who posts
+//     from D1, the lists in the Durable Object's storage.
 import { DurableObject } from 'cloudflare:workers';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
@@ -57,6 +59,7 @@ import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld } 
 import { d1FriendStore, d1GroupStore, ensureFriendsSchema, forgetFriends, forgetGroups } from './friends.ts';
 import { FRIENDS_PATH, handleFriends } from '../../../packages/protocol/src/friends.ts';
 import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protocol/src/groups.ts';
+import { fresh, handleScores, mergeTop, ScoreLimiter, SCORES_PATH, type TopEntry } from '../../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 
@@ -234,10 +237,11 @@ async function api(request: Request, env: Env): Promise<Response> {
     const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
     const friends = path === FRIENDS_PATH || path === GROUPS_PATH, dots = path === DOTS_PATH;
-    if (!account && !admin && !friends && !dots && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
+    const scores = path === SCORES_PATH;
+    if (!account && !admin && !friends && !dots && !scores && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
-        if (account || admin || friends || dots) return apiError('Finns inte.', 404);
+        if (account || admin || friends || dots || scores) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
         return new Response(JSON.stringify({ off: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
@@ -247,6 +251,11 @@ async function api(request: Request, env: Env): Promise<Response> {
             const game = env.GAME.getByName('town');
             const town: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id) };
             return await handleAdmin(request, d1AdminStore(env.DB!), town);
+        }
+        if (scores) {
+            // the arcade's top list: who from D1, the lists in the Durable Object (one place, no races)
+            const game = env.GAME.getByName('town');
+            return await handleScores(request, d1PlayerStore(env.DB!), { all: (sec) => game.topScores(sec), add: (g, e, now) => game.addScore(g, e, now) }, { contact: env.CONTROLLER_CONTACT });
         }
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
@@ -336,6 +345,23 @@ export class GameServer extends DurableObject<Env> {
 
     // For the admin page: called by the Worker's own code (api above) once it knows who asks, never
     // from outside.
+
+    // The arcade's top list (scores.ts): one value per game in this object's storage.
+    private scoreLimiter = new ScoreLimiter();
+
+    async topScores(sec: number): Promise<Record<string, TopEntry[]>> {
+        const top: Record<string, TopEntry[]> = {};
+        for (const [k, v] of await this.ctx.storage.list<TopEntry[]>({ prefix: 'score:' })) top[k.slice(6)] = v;
+        return fresh(top, sec);
+    }
+
+    async addScore(game: string, e: TopEntry, now: number): Promise<TopEntry[] | null> {
+        if (!this.scoreLimiter.take(e.pid, now)) return null;
+        const old = fresh({ [game]: (await this.ctx.storage.get<TopEntry[]>(`score:${game}`)) ?? [] }, Math.floor(now / 1000))[game] ?? [];
+        const list = mergeTop(old, e);
+        await this.ctx.storage.put(`score:${game}`, list);
+        return list;
+    }
 
     async allNotes(): Promise<Note[]> {
         return (await this.noteStore().all()).map((x) => x.note);

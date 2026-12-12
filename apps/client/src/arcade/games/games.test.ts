@@ -1,3 +1,4 @@
+import { ARCADE_GAMES } from '../../../../../packages/protocol/src/scores.ts';
 import { describe, expect, it } from 'vitest';
 import { GAMES } from './index.ts';
 import { NO_PAD, type Pad } from './types.ts';
@@ -47,4 +48,8 @@ describe('arcade games', () => {
         for (let i = 0; i < 4; i++) g.step({ ...NO_PAD, left: true }, NO_PAD);
         expect(g.balls[0]!.vy).toBeLessThan(-150);
     });
+});
+
+it('every game can be on the shared top list (packages/protocol/src/scores.ts)', () => {
+    for (const id of Object.keys(GAMES)) expect(ARCADE_GAMES).toContain(id);
 });

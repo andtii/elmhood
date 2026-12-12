@@ -5,7 +5,7 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
 import { GAMES } from './games/index.ts';
 import { NEON } from './games/kit.ts';
 import { GH, GW, NO_PAD, type Game, type Pad } from './games/types.ts';
-import { bests } from './store.ts';
+import { bestOf } from './top.ts';
 
 const CW = 96, CH = 128, COLS = 4, WW = 192, WH = 108, WCOLS = 2;
 
@@ -68,7 +68,8 @@ export class Atlas {
             }
             g.restore();
         }
-        const best = bests();
+        const best: Record<string, { score: number; name: string } | null> = {};
+        for (const id of Object.keys(GAMES)) best[id] = bestOf(id);
         for (const [show, [x, y]] of this.wide) {
             g.save();
             g.beginPath(); g.rect(x, y, WW, WH); g.clip();
@@ -97,14 +98,14 @@ export class Atlas {
         this.texture.needsUpdate = true;
     }
 
-    private scores(x: number, y: number, best: Record<string, { score: number; name: string }>) {
+    private scores(x: number, y: number, best: Record<string, { score: number; name: string } | null>) {
         const g = this.g;
         g.textBaseline = 'middle';
         g.font = 'bold 14px "Courier New", monospace'; g.textAlign = 'center';
         const hue = Math.floor(this.t * 2) % 2 ? NEON.pink : NEON.cyan;
         g.fillStyle = hue; g.fillText('TOPPLISTA', x + WW / 2, y + 11);
         g.strokeStyle = hue; g.lineWidth = 1; g.strokeRect(x + 2, y + 2, WW - 4, WH - 4);
-        const rows = Object.values(GAMES).map((d) => ({ d, b: best[d.id] })).sort((a, b) => (b.b?.score ?? -1) - (a.b?.score ?? -1));
+        const rows = Object.values(GAMES).map((d) => ({ d, b: best[d.id] }));
         g.font = 'bold 8px "Courier New", monospace';
         rows.slice(0, 10).forEach(({ d, b }, i) => {
             const ry = y + 26 + i * 8;

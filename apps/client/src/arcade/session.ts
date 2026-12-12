@@ -7,6 +7,7 @@ import { hud } from '../state.ts';
 import { GAMES } from './games/index.ts';
 import { DT, GH, GW, NO_PAD, type Game, type GameDef, type Pad } from './games/types.ts';
 import { bests, keepBest } from './store.ts';
+import { bestOf, refreshTop, sendScore } from './top.ts';
 
 /** Whether a machine plays this game. */
 export const hasGame = (id: string) => !!GAMES[id];
@@ -25,6 +26,8 @@ export class Session {
     /** 'ready': the demo runs under the title; 'play'; 'over' */
     phase: 'ready' | 'play' | 'over' = 'ready';
     record = false;
+    /** the score's place on the shared top list (0: not on it) */
+    place = 0;
     private keys: Pad = { ...NO_PAD };
     touch: Pad = { ...NO_PAD };
     private prev: Pad = { ...NO_PAD };
@@ -46,6 +49,7 @@ export class Session {
         window.addEventListener('blur', this.blur);
         this.last = performance.now();
         this.raf = requestAnimationFrame(this.frame);
+        refreshTop();
     }
 
     private down = (e: KeyboardEvent) => {
@@ -93,9 +97,12 @@ export class Session {
                 if (this.game.over) {
                     this.phase = 'over';
                     this.record = keepBest(this.id, this.game.score, hud.name || 'DU');
+                    this.place = 0;
+                    const game = this.game;
+                    void sendScore(this.id, game.score).then((p) => { if (p && this.game === game) this.place = p; });
                     this.overAt = this.t;
                 }
-            } else if (hit.a && this.t - this.overAt > 0.8) { this.game = GAMES[this.id]!.make(++this.seed); this.phase = 'play'; this.record = false; }
+            } else if (hit.a && this.t - this.overAt > 0.8) { this.game = GAMES[this.id]!.make(++this.seed); this.phase = 'play'; this.record = false; this.place = 0; }
         }
         this.draw();
     };
@@ -112,14 +119,15 @@ export class Session {
             g.font = 'bold 26px "Courier New", monospace'; g.fillStyle = def.colour; g.fillText(def.title.toUpperCase(), GW / 2, 100);
             g.font = 'bold 11px "Courier New", monospace'; g.fillStyle = '#f4f0ff';
             wrap(g, def.blurb, GW / 2, 130, GW - 30, 14);
-            const b = bests()[this.id];
-            g.fillStyle = '#ffc845'; g.fillText(b ? `BÄST HÄR: ${b.score} · ${b.name.toUpperCase()}` : 'INGET REKORD ÄN', GW / 2, 176);
+            const b = bestOf(this.id), mine = bests()[this.id];
+            g.fillStyle = '#ffc845'; g.fillText(b ? `REKORD: ${b.score} · ${b.name.toUpperCase().slice(0, 12)}` : 'INGET REKORD ÄN', GW / 2, 170);
+            if (mine) { g.fillStyle = '#2de2e6'; g.fillText(`DITT BÄSTA: ${mine.score}`, GW / 2, 184); }
             if (Math.floor(this.t * 2) % 2 === 0) { g.font = 'bold 14px "Courier New", monospace'; g.fillStyle = '#ff3ea5'; g.fillText(TOUCH ? 'TRYCK A' : 'TRYCK MELLANSLAG', GW / 2, 202); }
         }
-        if (this.phase === 'over' && this.record) {
+        if (this.phase === 'over' && (this.record || this.place)) {
             g.textAlign = 'center'; g.font = 'bold 14px "Courier New", monospace';
             g.fillStyle = Math.floor(this.t * 4) % 2 ? '#3dff9b' : '#2de2e6';
-            g.fillText('NYTT REKORD!', GW / 2, GH / 2 + 60);
+            g.fillText(this.place === 1 ? 'NYTT REKORD!' : this.place ? `PLATS ${this.place} PÅ TOPPLISTAN!` : 'DITT NYA BÄSTA!', GW / 2, GH / 2 + 60);
         }
     }
 

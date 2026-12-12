@@ -15,6 +15,7 @@ import { machineInReach } from './reach.ts';
 import { arcadePress, arcadeUi } from './store.ts';
 import type { Arcade as Hall, ArcadeModule } from './types.ts';
 import type { Scene } from './scene.ts';
+import { followTop } from './top.ts';
 
 const modules = import.meta.glob<ArcadeModule['arcade']>('../../../../town/tiles/*/arcade.ts', { import: 'arcade', eager: true });
 /** Each tile's arcade maker, by tile id. */
@@ -45,6 +46,7 @@ export const Arcade = component((ctx) => {
             root.add(b.scene.root);
             // the glow of the screens on the floor in front of the machines, at night
             addLamps(`arcade-${b.id}`, b.hall.machines.filter((_, i) => i % 2 === 0).map((mc) => ({ x: mc.x + mc.fx * 0.8, z: mc.z + mc.fz * 0.8, y: mc.y + 2.2, r: 4.5, k: 0.5 })));
+            followTop(true);
             st.v++;
         }, (e) => { b.loading = false; console.warn('arcade: could not load its machines', e); });
     }
@@ -54,6 +56,7 @@ export const Arcade = component((ctx) => {
         b.scene.dispose();
         b.scene = null;
         removeLamps(`arcade-${b.id}`);
+        if (!halls.some((h) => h.scene)) followTop(false);
         st.v++;
     }
 
