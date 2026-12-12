@@ -129,7 +129,8 @@ export class Beams {
         for (let i = list.length; i < this.beams.length; i++) this.beams[i]!.root.visible = false;
     }
 
-    /** The disc in the air (null when none): one point a frame, the ribbon turned to the camera. */
+    /** The disc in the air (null when none): one point a frame, the ribbon turned to the camera;
+     *  at night wider and added to the light, so it shows in the dark. */
     setFlying(at: { x: number; y: number; z: number; colour: string } | null, camera: Camera | undefined) {
         if (!at) { this.pts.length = 0; this.trail.visible = false; return; }
         const p = this.pts.length >= TRAIL ? this.pts.shift()! : new Vector3();
@@ -137,12 +138,14 @@ export class Beams {
         this.pts.push(p);
         if (this.pts.length < 2 || !camera) { this.trail.visible = false; return; }
         this.colour.set(at.colour);
+        const night = 1 - environment.daylight, width = TRAIL_W * (1 + night), blend = night > 0.5 ? AdditiveBlending : NormalBlending;
+        if (this.trailMat.blending !== blend) { this.trailMat.blending = blend; this.trailMat.needsUpdate = true; }
         const eye = camera.position, n = this.pts.length, dir = new Vector3(), side = new Vector3(), view = new Vector3();
         for (let i = 0; i < TRAIL; i++) {
             const k = Math.min(i, n - 1), q = this.pts[k]!, prev = this.pts[Math.max(0, k - 1)]!, next = this.pts[Math.min(n - 1, k + 1)]!;
             dir.subVectors(next, prev);
             view.subVectors(eye, q);
-            side.crossVectors(dir, view).normalize().multiplyScalar(TRAIL_W * (0.3 + 0.7 * (k / (n - 1))));
+            side.crossVectors(dir, view).normalize().multiplyScalar(width * (0.3 + 0.7 * (k / (n - 1))));
             this.trailPos.set([q.x + side.x, q.y + side.y, q.z + side.z, q.x - side.x, q.y - side.y, q.z - side.z], i * 6);
             const a = i < n ? 0.85 * Math.pow(k / (n - 1), 1.5) : 0;
             this.trailCol.set([this.colour.r, this.colour.g, this.colour.b, a, this.colour.r, this.colour.g, this.colour.b, a], i * 8);
