@@ -519,7 +519,7 @@ export class World {
       return null;
     }
     if (action == "ready") {
-      return atBoard ? this.boardGames.ready(id) : "du väntar inte på något spel";
+      return atBoard ? this.boardGames.ready(id) : this.hideseek.gameOf(id) >= 0 ? this.hideseek.ready(id) : "du väntar inte på något spel";
     }
     if (atBoard && (action == "create" || action == "join")) {
       return "du är redan med i ett spel";

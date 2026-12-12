@@ -16,6 +16,7 @@
 .lb-invite { white-space: nowrap; font: 600 11px Nunito, system-ui, sans-serif; color: #F6EFE4; background: #F6EFE422; border: 1px solid #F6EFE444; border-radius: 999px; padding: 2px 8px; cursor: pointer; }
 .lb-invite:disabled { opacity: 0.5; cursor: default; }
 .lb-help { font-size: 12px; opacity: 0.8; }
+.lb-about { margin: 6px 0 8px; font-size: 13px; opacity: 0.85; }
 .lb-go { background: #5bbf6a; color: #10301a; }
 .lb-count { text-align: center; font: 600 20px Fredoka, Nunito, system-ui, sans-serif; color: #F2C14E; padding: 4px 0; }
 .lb-counting { animation: lb-pulse 1s ease-in-out infinite; }

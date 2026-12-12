@@ -12,6 +12,8 @@ export const MAX_SIGNAL = 16384;
 /** A player may jump (a 'teleport' message) once in this many ms. */
 export const JUMP_EVERY = 1000;
 
+/** Kurragömma: how many may play in one game. */
+export const HIDE_MAX = 12;
 /** Kurragömma: how near (m) a waiting host the client offers to join... */
 export const HIDE_JOIN_NEAR = 8;
 /** ...and the server lets you: people move while a message travels. */

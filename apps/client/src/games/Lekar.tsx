@@ -1,8 +1,9 @@
-// "Lekar" (games): a panel in the HUD's panel slot (key L, or Lekar in the menu).
+// "Lekar" (games): a panel in the HUD's panel slot (key L, or Lekar in the menu). Every game waits in
+// the same lobby (Lobby.tsx): who is in, ready marks, the host's Start, "Bjud in" (invite.ts).
 // Kurragömma: make a game (your figure starts to glow), others walk up and join, you start it. One
 // random player counts for 30 s with a blurred screen, then has 3 minutes to find the rest.
-// Games at a board (docs/design/games.md): walk up to a board and its lobby opens (Lobby.tsx): join
-// (J), say you are ready, the first one there starts it and it counts down. While it is played the
+// Games at a board (docs/design/games.md): walk up to a board and its lobby opens: join (J), say
+// you are ready, the first one there starts it and it counts down. While it is played the
 // screen has a game's frame and the hole's bar (discgolf/GolfHud.tsx).
 import { component } from 'sigx';
 import { boardMax, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
@@ -13,7 +14,7 @@ import { play, myGame, secondsLeft, endsAt, counting, isHide } from './state.ts'
 import { BOARDS, boardNear, waitingAt } from './boards.ts';
 import { GolfBanner, GolfCardTable, GolfPrompt } from '../discgolf/GolfHud.tsx';
 import { LobbyCard } from './Lobby.tsx';
-import { readiness } from './lobbyRules.ts';
+import { boardSpec, hideSpec, inLobby, readiness } from './lobbyRules.ts';
 import { nameOf } from './names.ts';
 import { myCard } from '../discgolf/store.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
@@ -57,7 +58,7 @@ const openHere = (board: Board) => { play.note = ''; sendGame('open', undefined,
 function BoardCard(props: { g: GameInfo }) {
     const g = props.g, host = g.host === play.myId, max = boardMax(g.kind);
     const card = myCard(), board = boardOf(g);
-    if (board && (g.phase === 'lobby' || g.phase === 'counting')) return <LobbyCard board={board} game={g} onJoin={() => {}} />;
+    if (board && inLobby(g)) return <LobbyCard spec={boardSpec(board)} game={g} onJoin={() => {}} />;
     if (card && g.phase !== 'lobby') {
         const won = card.over && card.winners.includes(play.myId);
         return (
@@ -92,32 +93,17 @@ function Panel() {
     if (g && !isHide(g)) {
         body = <BoardCard g={g} />;
     } else if (!g) {
-        const here = boardHere();
+        const here = boardHere(), near = joinable();
         body = (
             <>
-                {here && <LobbyCard board={here.board} game={here.waiting} onJoin={() => openHere(here.board)} />}
-                <div class="lk-card">
-                    <div class="lk-title">🙈 Kurragömma</div>
-                    <p>En räknar i 30 sekunder med suddig skärm medan de andra gömmer sig. Sedan har räknaren 3 minuter på sig att hitta alla. Gå fram till någon för att hitta den. Flygläget är avstängt under leken.</p>
-                    <button class="lk-btn" onClick={() => { play.note = ''; sendGame('create'); }}>Skapa lek</button>
-                </div>
+                {here && <LobbyCard spec={boardSpec(here.board)} game={here.waiting} onJoin={() => openHere(here.board)} />}
+                <LobbyCard spec={hideSpec()} game={near} onJoin={() => { play.note = ''; if (near) sendGame('join', near.id); else sendGame('create'); }} />
                 <p class="lk-muted">Ser du någon som lyser? Gå fram till den och tryck {TOUCH ? '"Gå med"' : 'J'} för att vara med.</p>
                 {BOARDS.length > 0 && <p class="lk-muted">Spel vid en tavla: {BOARDS.map((b) => b.name).join(', ')}. Tavlorna finns på kartan.</p>}
             </>
         );
     } else if (g.phase === 'lobby') {
-        const host = g.host === play.myId;
-        body = (
-            <div class="lk-card">
-                <div class="lk-title">🙈 Kurragömma</div>
-                <p>{host ? 'Du lyser nu. Be de andra gå fram till dig och trycka "Gå med".' : `Du är med i ${g.hostName}s lek. Väntar på att ${g.hostName} startar.`}</p>
-                <ul class="lk-players">{g.players.map((id) => <li>{nameOf(id)}{id === g.host ? ' ⭐' : ''}</li>)}</ul>
-                <div class="lk-row">
-                    {host && <button class="lk-btn" disabled={g.players.length < 2} onClick={() => sendGame('start')}>{g.players.length < 2 ? 'Väntar på spelare…' : 'Starta'}</button>}
-                    <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>{host ? 'Avbryt' : 'Lämna'}</button>
-                </div>
-            </div>
-        );
+        body = <LobbyCard spec={hideSpec()} game={g} onJoin={() => {}} />;
     } else {
         body = (
             <div class="lk-card">

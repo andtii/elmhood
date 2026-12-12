@@ -4,13 +4,13 @@
 // The seeker finds someone by walking up to them (the seeker's client reports it; the server
 // checks the distance). Plain synchronous state, kept inside World behind its Mutex.
 import { GameInfo, GamePhase, GameWinner } from "./protocol";
-import { HIDE_JOIN_RANGE, HIDE_FIND_RANGE } from "../../packages/protocol/src/limits";
+import { HIDE_JOIN_RANGE, HIDE_FIND_RANGE, HIDE_MAX } from "../../packages/protocol/src/limits";
 
 export const COUNT: number = 30000;
 export const SEEK: number = 180000;
 const OVER: number = 12000;            // the result stays up this long
 const LOBBY: number = 300000;          // a game nobody starts goes away
-const MAX_PLAYERS: usize = 12;
+const MAX_PLAYERS: usize = HIDE_MAX as usize;
 
 export type Pos = { x: number; z: number };
 
@@ -24,6 +24,7 @@ type Game = {
   found: i64[];
   ends: number;      // ms (server clock) when the phase ends
   winner: GameWinner;
+  ready: i64[];      // who has said they are ready, in the lobby (the host always is)
 };
 
 function contains(list: i64[], id: i64): bool {
@@ -86,7 +87,7 @@ export class HideSeek {
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
-    this.games.set(gid, { id: gid, host: id, hostName: name.clone(), phase: "lobby", players, seeker: -1, found: [], ends: now + LOBBY, winner: "" });
+    this.games.set(gid, { id: gid, host: id, hostName: name.clone(), phase: "lobby", players, seeker: -1, found: [], ends: now + LOBBY, winner: "", ready: [] });
     return null;
   }
 
@@ -105,6 +106,17 @@ export class HideSeek {
       return "gå närmare för att vara med";
     }
     g.players.push(id);
+    return null;
+  }
+
+  /** `id` says it is ready in the lobby, or takes that back. */
+  ready(id: i64): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    if (g == null || g.phase != "lobby") {
+      return "leken har redan börjat";
+    }
+    g.ready = contains(g.ready, id) ? without(g.ready, id) : g.ready.concat([id]);
     return null;
   }
 
@@ -167,6 +179,7 @@ export class HideSeek {
         this.games.delete(gid);
       } else {
         g.players = without(g.players, id);
+        g.ready = without(g.ready, id);
       }
       return;
     }
@@ -212,7 +225,7 @@ export class HideSeek {
       const left = g.phase == "lobby" ? 0 : Math.max(0, g.ends - now);
       out.push({
         id: g.id as number, kind: "kurragomma", board: "", host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
-        players: g.players.map((p) => p as number), seeker: g.seeker as number, found: g.found.map((p) => p as number), left, winner: g.winner, ready: [],
+        players: g.players.map((p) => p as number), seeker: g.seeker as number, found: g.found.map((p) => p as number), left, winner: g.winner, ready: g.ready.map((p) => p as number),
       });
     }
     return out;
