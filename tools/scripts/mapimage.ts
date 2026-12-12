@@ -23,7 +23,7 @@ export type MapTile = {
     areas: { kind: string; ring: XZ[]; holes?: XZ[][] }[];
     roads: { kind: string; width: number; pts: XZ[]; tunnel?: boolean }[];
     rails: { kind: string; pts: XZ[] }[];
-    buildings: { footprint: XZ[]; holes?: XZ[][] }[];
+    buildings: { footprint: XZ[]; holes?: XZ[][]; height?: number }[];
 };
 
 /** World bounds of the picture: x east, z = -north (north edge = minZ). */
@@ -277,6 +277,28 @@ export function townBounds(area: { txMin: number; txMax: number; tyMin: number; 
     return { minX: area.txMin * tile, maxX: (area.txMax + 1) * tile, minZ: -(area.tyMax + 1) * tile, maxZ: -area.tyMin * tile };
 }
 
+/** The middle of town, for the model on the table in Idéverkstan (apps/client/src/hall/townModel.ts): 1:500 on 3.12 x 2.12 m. */
+export const MODEL_AREA: Bounds = { minX: -630, maxX: 930, minZ: -590, maxZ: 470 };
+/** model.json: the ground it shows, and its houses as [height, x, z, x, z, …] in decimetres from its north-west corner. */
+export type TownModel = { minX: number; minZ: number; w: number; d: number; picture: string; houses: number[][] };
+/** Houses smaller than this (m²) aren't on it: at 1:500 a shed is a crumb. */
+const MODEL_LEAST = 45;
+
+const ringArea = (r: XZ[]) => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+
+/** The model's ground without its houses (they stand on it), and the houses. */
+export function townModel(tiles: MapTile[], a: Bounds): Map<string, Buffer> {
+    const r = new Raster(a, 1);
+    draw(r, tiles.map((t) => ({ ...t, buildings: [] })));
+    const houses = tiles.flatMap((t) => t.buildings)
+        .filter((b) => b.footprint.every(([x, z]) => x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ) && ringArea(b.footprint) >= MODEL_LEAST)
+        .map((b) => [b.height ?? 5, ...b.footprint.flatMap(([x, z]) => [x - a.minX, z - a.minZ])].map((v) => Math.round(v * 10)));
+    const picture = palettePng(r, 0, 0, r.w, r.h);
+    const name = `model.${createHash('sha256').update(picture).digest('hex').slice(0, 10)}.png`;
+    const model: TownModel = { minX: a.minX, minZ: a.minZ, w: a.maxX - a.minX, d: a.maxZ - a.minZ, picture: name, houses };
+    return new Map([[name, picture], ['model.json', Buffer.from(JSON.stringify(model))]]);
+}
+
 /** Renders the map files from `tiles` over `b`: file name -> bytes (manifest.json included).
  *  Chunks start at the north-west corner; the last column and row may be narrower. */
 export function renderMap(tiles: MapTile[], b: Bounds): Map<string, Buffer> {
@@ -313,7 +335,7 @@ export function renderTown(root: string): Map<string, Buffer> {
         const f = join(dir, id, 'tile.gen.json');
         if (existsSync(f)) tiles.push(JSON.parse(readFileSync(f, 'utf8')) as MapTile);
     }
-    return renderMap(tiles, townBounds(grid.area, grid.tileSize));
+    return new Map([...renderMap(tiles, townBounds(grid.area, grid.tileSize)), ...townModel(tiles, MODEL_AREA)]);
 }
 
 if (import.meta.main) {

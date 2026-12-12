@@ -15,6 +15,7 @@ export * from './sweref.ts';
 export * from './notes.ts';
 export * from './news.ts';
 export * from './wishes.ts';
+export * from './dots.ts';
 export * from './names.ts';
 export * from './jointoken.ts';
 export * from './accounts.ts';

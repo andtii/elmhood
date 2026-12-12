@@ -59,6 +59,12 @@ test('work left lying for a day leaves the board and its wish is planned again',
   assert.equal(activeWork(wishBoard(NOW, issues, [pull(1, 'core/games')], idle), NOW).length, 1);
 });
 
+test('who wished what is in the news', () => {
+  const b = wishBoard(NOW, [ofNote(217, note('c', 'Spel')), issue(230, 'Skate', [], { state: 'closed', body: 'Önskat i #217' })], [], [], [230, 999]);
+  assert.deepEqual(b.told, { 230: { by: 'Ronnie', at: NOW + 230 } });
+  assert.deepEqual(readBoard(JSON.parse(JSON.stringify(b)))!.told, b.told);
+});
+
 test('claim files are their branches', () => {
   assert.equal(claimBranch('claims/+0_+0.md'), 'tile/+0_+0');
   assert.equal(claimBranch('claims/core-town-kit.md'), 'core/town-kit');

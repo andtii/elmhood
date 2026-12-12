@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
 import {
-    BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3,
+    BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { hud, me, teleport } from '../state.ts';
@@ -14,6 +14,7 @@ import { tileData } from '../world/tileIndex.ts';
 import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas } from './atlas.ts';
+import { wishes, wishesRev } from './wishes.ts';
 import type { Hall, HallBoard, HallDoor } from './types.ts';
 import { hallsByTile, hallsOf } from './found.ts';
 
@@ -29,8 +30,9 @@ const NEAR_POLL = 60;      // metres: poll notes often within this of a hall
 type BoardView = { board: HallBoard; group: Group; notes: Mesh; atlas: HTMLCanvasElement; tex: CanvasTexture; rev: number };
 type DoorView = { door: HallDoor; leaves: Group[]; open: number };
 
-const corkMat = new MeshStandardMaterial({ color: '#b98a5a', roughness: 0.95 });
-const frameMat = new MeshStandardMaterial({ color: '#6b4a2e', roughness: 0.7 });
+// a hall is lit the same day and night, whatever the sky does
+const corkMat = new MeshBasicMaterial({ color: '#b98a5a' });
+const frameMat = new MeshBasicMaterial({ color: '#6b4a2e' });
 const glassMat = new MeshStandardMaterial({ color: '#cfe6ee', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false });
 const aluMat = new MeshStandardMaterial({ color: '#b9bec2', roughness: 0.35, metalness: 0.7 });
 
@@ -49,7 +51,7 @@ function boardGroup(b: HallBoard): BoardView {
     const tex = new CanvasTexture(atlas);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = 4;
-    const notesMesh = new Mesh(new BufferGeometry(), new MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    const notesMesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ map: tex, color: '#e8e6e0', toneMapped: false }));
     for (const m of [back, cork, notesMesh]) { m.receiveShadow = false; m.castShadow = false; group.add(m); }
     return { board: b, group, notes: notesMesh, atlas, tex, rev: -1 };
 }
@@ -66,7 +68,7 @@ function fillBoard(v: BoardView) {
     const pos: number[] = [], nor: number[] = [], uv: number[] = [];
     const n = boardNormal(b), h = NOTE_SIZE / 2;
     list.forEach((note, i) => {
-        drawNote(v.atlas, i, note);
+        drawNote(v.atlas, i, note, wishes.board.notes[note.id]);
         const [u0, v0, u1, v1] = cellUv(i);
         const c = boardPoint(b, note.u, note.v, 0.065 + i * 0.0006);
         const cs = Math.cos(note.tilt), sn = Math.sin(note.tilt);
@@ -86,7 +88,7 @@ function fillBoard(v: BoardView) {
     v.notes.geometry.dispose();
     v.notes.geometry = geo;
     v.tex.needsUpdate = true;
-    v.rev = notesRev.v;
+    v.rev = notesRev.v + wishesRev.v;
 }
 
 function doorGroup(d: HallDoor): { group: Group; view: DoorView } {
@@ -184,7 +186,7 @@ export const Halls = component((ctx) => {
             const dist = Math.hypot(c[0] - px, c[2] - pz);
             v.group.visible = dist < SHOW;
             if (!v.group.visible) continue;
-            if (v.rev !== notesRev.v) fillBoard(v);
+            if (v.rev !== notesRev.v + wishesRev.v) fillBoard(v);
             const hit = aimAt(v.board, [eye.x, eye.y, eye.z], [dir.x, dir.y, dir.z], 7);
             if (hit) { aimed = v; au = hit.u; av = hit.v; }
             else if (dist < 4.5 && Math.abs(py - c[1]) < 3) by = v;
@@ -215,7 +217,7 @@ export const Halls = component((ctx) => {
         stopWatch();
         if (forced && hud.view === 'first') hud.view = before;
         root.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
-        for (const b of boards) { b.tex.dispose(); (b.notes.material as MeshStandardMaterial).dispose(); }
+        for (const b of boards) { b.tex.dispose(); (b.notes.material as MeshBasicMaterial).dispose(); }
     });
     return () => <primitive object={root} />;
 });

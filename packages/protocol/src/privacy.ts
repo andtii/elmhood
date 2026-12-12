@@ -8,7 +8,7 @@ export type Controller = { name: string; contact: string };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** `google`: players can sign in with Google. `day`: when this text last changed. */
-export function privacyPage(by: Controller, google: boolean, day = '2026-12-11'): string {
+export function privacyPage(by: Controller, google: boolean, day = '2026-12-12'): string {
     const contact = /^[^\s@<>"]+@[^\s@<>"]+$/.test(by.contact) ? `<a href="mailto:${esc(by.contact)}">${esc(by.contact)}</a>` : esc(by.contact);
     const row = (...cells: string[]) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     return `<!DOCTYPE html>
@@ -48,6 +48,7 @@ ${row('Vad moderatorerna gör: vem som stängdes av, bytte namn eller fick en la
 ${row('Vilka du är vän med och sedan när, vänförfrågningar du skickat och fått, och vilka du blockerat (bara för konton)', 'Så att du kan hitta och bjuda in dina vänner, och slippa dem du blockerat. Bara du ser vilka du blockerat', 'Vänner och blockeringar: tills någon av er tar bort dem eller kontot. Förfrågningar och nej: högst 30 dagar')}
 ${row('Grupper du är med i (namnet, vilka som är med och vem som gjorde den) och det som skrivs i gruppens chatt, med vem som skrev och när', 'Så att gruppen kan läsa det som skrevs medan de var borta. Bara gruppens medlemmar ser det; inte heller moderatorer läser det', 'Varje grupp sparar sina senaste 200 rader, ingen äldre än 30 dagar. Lämnar du en grupp ser du inte längre dess chatt; det du skrivit finns kvar för de andra tills det blir för gammalt. Tar du bort kontot försvinner allt du skrivit. En grupp tas bort när den sista lämnar den')}
 ${row('En discgolfrunda du spelar: ditt spelar-id och namn, dina kast på varje hål och var din disc ligger', 'Så att rundan kan fortsätta om spelets server startas om', 'Medan rundan pågår. Den tas bort när rundan är slut eller när den nya servern fått den')}
+${row('Dina prickar på Planeras i Idéverkstan: vilka önskningar, och när (bara för konton)', 'För att räkna hur många som vill ha något, en gång var. Andra ser bara antalet', 'Tills du tar bort pricken eller kontot, högst ett år')}
 ${row('Lappar du sätter upp på anslagstavlan', 'Så att andra kan läsa dem. De är inte kopplade till ditt konto', 'Tills du eller en moderator tar ner dem')}
 </table></div>
 <p>Grunden är att uppgifterna behövs för att du ska kunna spela och logga in (avtal), och för att skydda spelet mot missbruk (berättigat intresse).</p>
@@ -70,7 +71,7 @@ ${row('Lappar du sätter upp på anslagstavlan', 'Så att andra kan läsa dem. D
 
 <h2 id="english" lang="en">In English</h2>
 <div lang="en">
-<p>Elmhood keeps as little about you as it can: your name in the game, your figure and a random player id; if you make an account, your email address, the public keys of your passkeys${google ? ', Google’s id for you' : ''} and when you signed in; and the notes you put on the notice board. If a moderator bans you, it keeps for how long and why; a scrambled form of your IP address if you then try to come in, for a day; and what moderators do, for a year. If you delete an account while it is banned, a scrambled form of how you signed in is kept until the ban ends. Guests are deleted after 90 days away, accounts when you delete them, and backups after 30 days. We don’t store where you walk, what you write in the chat or what you say. Voice calls go straight between players, whose browsers then know each other’s IP addresses. There are no ads and no trackers, and only the cookies the game needs.</p>
+<p>Elmhood keeps as little about you as it can: your name in the game, your figure and a random player id; if you make an account, your email address, the public keys of your passkeys${google ? ', Google’s id for you' : ''} and when you signed in; the dots you put on planned wishes; and the notes you put on the notice board. If a moderator bans you, it keeps for how long and why; a scrambled form of your IP address if you then try to come in, for a day; and what moderators do, for a year. If you delete an account while it is banned, a scrambled form of how you signed in is kept until the ban ends. Guests are deleted after 90 days away, accounts when you delete them, and backups after 30 days. We don’t store where you walk, what you write in the chat or what you say. Voice calls go straight between players, whose browsers then know each other’s IP addresses. There are no ads and no trackers, and only the cookies the game needs.</p>
 <p>The database is in the EU, run by Cloudflare. You have to be 13 to make an account. Download or delete everything under <b>Konto</b> in the game’s menu. Responsible: ${esc(by.name)}, ${contact}. You can complain to the Swedish authority <a href="https://www.imy.se/en/">IMY</a>.</p>
 </div>
 </main></body>
