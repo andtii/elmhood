@@ -2,7 +2,7 @@
 // `commuters.ts` (found by path, like tile.tsx), people from the shared timetable and the server
 // clock. Only the nearest ones near the player get a figure; the rest are skipped.
 import { component } from 'sigx';
-import { useTimedFrame } from '../meter/timing.ts';
+import { timed, useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
 import { me } from '../state.ts';
 import { heightAt, platformTopAt } from '../world/terrain.ts';
@@ -12,16 +12,16 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { randomLook } from '../kuller/look.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { rng } from '../world/nature/rand.ts';
-import { prepRoute, tripPose, tripsAt, type Pose, type Route, type RouteSpec, type Trip } from './schedule.ts';
+import { prepRoute, tripPose, tripsAt, type Pose, type Route, type Trip } from './schedule.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { RADIUS, HEIGHT } from '../physics/playerBody.ts';
+import { routesFrom, worthRetry, type RoutesModule } from './routes.ts';
 
 const VIEW = 170;          // metres: draw commuters this close to the player
 const MAX = 48;            // figures at most
 const NEW_PER_TICK = 4;    // new figures per refresh (building one costs a little)
 const PLATFORM_H = 0.75;   // see world/ground/platforms.ts
 
-type RoutesModule = { commuterRoutes: (h: (x: number, z: number) => number) => RouteSpec[] };
 const files = import.meta.glob<RoutesModule>('../../../../town/tiles/*/commuters.ts');
 
 const trackToPlatform = new Map<string, string>();
@@ -42,7 +42,9 @@ export const Commuters = component((ctx) => {
     const root = new Group();
     root.name = 'commuters';
     let routes: Route[] = [];
-    let loading = false;
+    let loading = false, loaded = false;
+    /** Where the last try found no ground: the next waits until it has some (routes.ts). */
+    let missing: [number, number] | null = null;
     const live = new Map<string, { trip: Trip; a: Avatar }>();
     const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, visible: false };
     const solid = feed('commuters');
@@ -50,22 +52,19 @@ export const Commuters = component((ctx) => {
 
     async function loadRoutes() {
         loading = true;
-        const out: Route[] = [];
-        for (const load of Object.values(files)) {
-            const m = await load();
-            // the terrain under the routes must be loaded; try again later otherwise
-            let missing = false;
-            const h = (x: number, z: number) => { const y = heightAt(x, z); if (y == null) missing = true; return y ?? 0; };
-            const specs = m.commuterRoutes(h);
-            if (missing) { loading = false; return; }
-            for (const s of specs) out.push(prepRoute(s));
+        try {
+            const mods = await Promise.all(Object.values(files).map((load) => load()));
+            // after the await, outside the frame's own timing: counted by itself
+            const r = timed('pendlare', () => routesFrom(mods, heightAt));
+            if ('missing' in r) missing = r.missing;
+            else { missing = null; loaded = true; routes = r.specs.map((s) => prepRoute(s)); }
+        } finally {
+            loading = false;
         }
-        routes = out;
-        loading = false;
     }
 
     function refresh() {
-        if (!routes.length) { if (!loading && Object.keys(files).length) void loadRoutes(); return; }
+        if (!routes.length) { if (!loaded && !loading && Object.keys(files).length && worthRetry(missing, heightAt)) void loadRoutes(); return; }
         const t = serverNow();
         const near: { trip: Trip; d: number }[] = [];
         for (const trip of tripsAt(t, timetable.trains, routes, platformOf, platformTop)) {
