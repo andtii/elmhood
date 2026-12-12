@@ -13,6 +13,8 @@ import { me, teleport } from '../state.ts';
 import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { voiceGain } from './gain.ts';
 import { peers, selectTick, speaking, startMesh, stopMesh } from './mesh.ts';
+import { CALL_GAIN } from '@elmhood/protocol';
+import { inCall } from '../friends/calls.ts';
 import { micSink, micTrack, setHeld, shutdownMic, toggleOpenMic, voiceHud, voiceUnsupported } from './mic.ts';
 import { keepAudioRunning } from './unlock.ts';
 import { vlog, voiceDiag } from './diag.ts';
@@ -61,7 +63,14 @@ export const Voice = component((ctx) => {
             const g = avatarGroups.get(p.id);
             if (g && a.parent !== g) { g.add(a); a.position.set(0, EAR, 0); }
             let gain = 0;
-            if (g && a.parent === g) {
+            if (inCall.has(p.id)) {
+                // a call: as loud wherever they are; from where they stand if near, else just ahead
+                if (!g) {
+                    if (a.parent !== three.scene) three.scene?.add(a);
+                    a.position.set(0, 0, -1).applyQuaternion(listener.quaternion).add(listener.position);
+                }
+                gain = CALL_GAIN;
+            } else if (g && a.parent === g) {
                 head.copy(g.position); head.y += EAR;
                 gain = voiceGain(head.distanceTo(listener.position), VOICE);
             }

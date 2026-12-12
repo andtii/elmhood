@@ -31,7 +31,7 @@ const CHROME = opt('--chrome') ?? [
     '/usr/bin/google-chrome', '/usr/bin/chromium',
 ].find(existsSync);
 if (!CHROME) { console.error('voice-check: no Chrome found, pass --chrome <path>'); process.exit(1); }
-const CLIENT = `http://localhost:${info.clientPort}`;
+const CLIENT = `http://localhost:${process.env.ELMHOOD_CLIENT_PORT ?? info.clientPort}`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // The fake microphone plays this, looped by Chrome: 10 s of voice-like "syllables" (400 ms, each a

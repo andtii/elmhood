@@ -5,6 +5,7 @@
 // (server/src/protocol.velt), so keep it to types and constants Velt understands. Ids are whole
 // numbers; the server refuses others.
 
+import type { CallAction, CallState, RingMsg } from './calls.ts';
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
 import type { CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
@@ -80,6 +81,7 @@ export type ClientMessage =
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
   | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
+  | { type: 'call'; action: CallAction; to?: string; call?: number } // group calls between friends (calls.ts)
   | { type: 'bye' };
 
 /** A chat between players standing together (server/src/chat.velt): who is in it, by client id. */
@@ -105,4 +107,5 @@ export type ServerMessage =
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
-  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' };  // staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere
+  | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)
+  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' | 'call' };  // staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere

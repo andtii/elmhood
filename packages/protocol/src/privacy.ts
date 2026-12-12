@@ -58,7 +58,7 @@ ${row('Lappar du sätter upp på anslagstavlan', 'Så att andra kan läsa dem. D
 <p>En kaka, <code>eh_s</code>, håller reda på vem du är.${google ? ' När du loggar in med Google finns en till, <code>eh_g</code>, i högst tio minuter.' : ''} De behövs för att spelet ska fungera, så vi frågar inte om lov. Spelet minns också dina inställningar i webbläsaren.</p>
 
 <h2>Vilka som hjälper oss</h2>
-<p>Cloudflare driver servrarna, databasen (som ligger i EU) och mailen.${google ? ' Google vet om att du loggar in här, om du väljer att logga in med Google.' : ''} Röstsamtal använder Cloudflares och Googles STUN-servrar, som ser din IP-adress. Bolagen är amerikanska och kan behandla uppgifter i USA, enligt EU–USA-ramverket för dataskydd.</p>
+<p>Cloudflare driver servrarna, databasen (som ligger i EU) och mailen.${google ? ' Google vet om att du loggar in här, om du väljer att logga in med Google.' : ''} Röstsamtal använder Cloudflares och Googles STUN-servrar, som ser din IP-adress. Samtal med vänner går direkt mellan er, som rösten bland dem som står nära: servern vet bara vilka som är med medan samtalet pågår, och sparar ingenting om det. Bolagen är amerikanska och kan behandla uppgifter i USA, enligt EU–USA-ramverket för dataskydd.</p>
 
 <h2>Ålder</h2>
 <p>Du behöver ha fyllt 13 år för att skapa ett konto.</p>

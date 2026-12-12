@@ -58,6 +58,9 @@ export function decodeClient(text: string): ClientMessage {
     case "notice":
       whole(m.game ?? 0, "game");
       break;
+    case "call":
+      whole(m.call ?? 0, "call");
+      break;
     case "bike":
       whole(m.bike, "bike");
       whole(m.slot, "slot");

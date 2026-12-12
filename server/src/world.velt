@@ -9,6 +9,7 @@ import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
 import { FriendBook } from "./friends";
+import { Calls } from "./calls";
 import { Bikes, Bike } from "./bikes";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
@@ -63,6 +64,9 @@ export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 /** Where a signal goes, or why it is refused. */
 export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "refused"; error: string };
 /** Where a notice goes (to the player online with that public id), with who sends it, or why not. */
+/** A call's state for one client, and a ring to tell (calls.velt). */
+export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[] };
+export type RingOutgoing = { socket: WebSocket; call: number; sender: string; senderName: string; size: number };
 export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: string } | { type: "refused"; error: string };
 
 /** How often a client with the town map open hears the roster (ms). */
@@ -134,6 +138,7 @@ export class World {
   private gameActs: Map<i64, number> = new Map<i64, number>();
   private chats: Chats = new Chats();
   private friendBook: FriendBook = new FriendBook();
+  private calls: Calls = new Calls();
   private bikes: Bikes = new Bikes();
   /** the words a chat line may not hold (none without a list) */
   words: WordFilter = new WordFilter("");
@@ -373,6 +378,7 @@ export class World {
     this.gameActs.delete(id);
     this.chats.forget(id);
     this.friendBook.forget(id);
+    this.calls.forget(id);
     if (m.hasState) {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
     }
@@ -782,7 +788,8 @@ export class World {
     if (o == null) {
       return { type: "refused", error: `no player ${to}` };
     }
-    if (!m.hasState || !o.hasState || tileDistance(m.tile, o.tile) > INTEREST) {
+    // members of one call reach each other anywhere in town (calls.velt)
+    if (!this.calls.together(from, to) && (!m.hasState || !o.hasState || tileDistance(m.tile, o.tile) > INTEREST)) {
       return { type: "refused", error: `player ${to} is too far away` };
     }
     return { type: "ok", socket: o.socket };
@@ -833,6 +840,84 @@ export class World {
       }
     }
     return { type: "refused", error: "not online" };
+  }
+
+  /**
+   * A group call (calls.velt): `ring` friend `to` (a public id) into our call, or a new one;
+   * `answer` or `decline` the ring into `call`; `leave` ours. Accounts only; a ring only to a
+   * friend the pass names. Everyone concerned hears of it at the next tick.
+   */
+  call(id: i64, action: string, to: string, call: i64, now: number): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    if (m.pid == "" || m.guest) {
+      return "calls need an account";
+    }
+    if (action == "ring") {
+      if (!this.friendBook.has(id, to)) {
+        return "not a friend";
+      }
+      if (!this.friendBook.allow(id, now)) {
+        return "too many rings";
+      }
+      for (const [oid, o] of this.members) {
+        if (o.pid == to && !o.guest) {
+          return this.calls.ring(id, oid, to, now);
+        }
+      }
+      return "not online";
+    }
+    if (action == "answer") {
+      return this.calls.answer(id, call, now);
+    }
+    if (action == "decline") {
+      this.calls.decline(id, call);
+      return null;
+    }
+    if (action == "leave") {
+      this.calls.leave(id);
+      return null;
+    }
+    return "unknown call action";
+  }
+
+  /** Rings to tell, then every client's call as it is now, when it changed. */
+  callTick(now: number): CallOutgoing[] {
+    const out: CallOutgoing[] = [];
+    const ids: i64[] = [];
+    for (const id of this.members.keys()) {
+      ids.push(id);
+    }
+    for (const h of this.calls.tick(now, ids)) {
+      const m = this.members.get(h.id);
+      if (m == null) {
+        continue;
+      }
+      const members: number[] = [];
+      const names: string[] = [];
+      for (const x of h.members) {
+        members.push(x as number);
+        const o = this.members.get(x);
+        names.push(o == null ? "" : o.name.clone());
+      }
+      out.push({ socket: m.socket, call: h.call as number, members, names, ringing: h.ringing.clone() });
+    }
+    return out;
+  }
+
+  ringTick(): RingOutgoing[] {
+    const out: RingOutgoing[] = [];
+    for (const r of this.calls.newRings()) {
+      const m = this.members.get(r.to);
+      const f = this.members.get(r.from);
+      if (m == null || f == null) {
+        continue;
+      }
+      out.push({ socket: m.socket, call: r.call as number, sender: f.pid.clone(), senderName: f.name.clone(), size: r.size as number });
+    }
+    return out;
   }
 
   /** Client `id` opened (true) or closed the town map. Opening sends the roster at the next tick. */

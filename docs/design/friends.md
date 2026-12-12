@@ -67,3 +67,11 @@
 - The notices are `list` (ask the Worker again) and `invite`; a block is told like a removal (the other one's list loses you; they can't tell the two apart).
 - No key for the panel; the menu's "Vänner" tile shows "n vill" for requests waiting.
 - "Visa inte var jag är" isn't built: the map already shows everyone, so friends see no more than anybody with the map open. It waits for the owner's answer.
+
+## Stage 2 as built (PR 2): group calls
+
+- `calls.velt` keeps calls and rings; World checks accounts, the pass (a ring only to a friend) and the rate (shared with the notices). Each client hears its call (`call {call, members, names, ringing}`) when it changes, and a ring (`ring {call, sender, senderName, size}`) once.
+- At most 6 in a call, rings counted (why: `CALL_MOST` in `packages/protocol/src/calls.ts`). A ring stops after 30 s; a call with fewer than two and no ring out ends.
+- The voice mesh, in a call, holds calls with its members only and answers only them; the server lets their signaling through whatever the distance. No new connection type: the same `Peer`, the same relay.
+- The names come with the call state, since a member across town is in no snapshot of ours.
+- "Visa inte var jag är" and "Ring gruppen" wait for stage 3 (groups).

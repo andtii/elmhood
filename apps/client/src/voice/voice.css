@@ -15,3 +15,6 @@
 .voice-debug button { float: right; margin: 0 0 4px 8px; padding: 6px 10px; border: 0; border-radius: 6px; background: #F6EFE42f; color: inherit; font: inherit; pointer-events: auto; }
 /* on-screen Talk button (TouchControls) while sending */
 .tbtn.talk.on { background: #2e9b4fdd; }
+.voice-call { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-weight: 400; }
+.voice-call > span { flex: 1; min-width: 0; }
+.voice-hang { border: 0; border-radius: 999px; padding: 5px 12px; background: #c0392b; color: #fff; font: 700 13px Nunito, system-ui, sans-serif; cursor: pointer; pointer-events: auto; }

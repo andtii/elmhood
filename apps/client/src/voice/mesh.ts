@@ -12,7 +12,8 @@ import { VOICE } from '../config.ts';
 import { me } from '../state.ts';
 import { remotes, myIdNow, signaling } from '../net/net.ts';
 import { Peer } from './peer.ts';
-import { acceptCall, retryDelay, selectPeers, type Candidate } from './select.ts';
+import { acceptCall, answerInCall, callPeers, retryDelay, selectPeers, type Candidate } from './select.ts';
+import { inCall } from '../friends/calls.ts';
 import { micSink, micTrack, voiceHud } from './mic.ts';
 import { vlog } from './diag.ts';
 import { ice } from './ice.ts';
@@ -72,6 +73,13 @@ export function selectTick() {
     if (!listener || myId < 0 || !ice.ready()) return; // calls wait for the ICE servers
     const now = performance.now();
     let n = 0;
+    // in a group call: its members, wherever they are, and nobody standing near
+    if (inCall.size > 0) {
+        current.clear();
+        for (const id of peers.keys()) current.add(id);
+        callPeers(inCall, wanted);
+        return settle(myId, now);
+    }
     for (const id of remotes.keys()) {
         const d = distanceTo(id);
         if (!(d <= VOICE.dropRadius)) continue;
@@ -82,6 +90,11 @@ export function selectTick() {
     current.clear();
     for (const id of peers.keys()) current.add(id);
     selectPeers(cands, current, VOICE, wanted);
+    settle(myId, now);
+}
+
+/** Hang up on those not wanted, call those wanted (the lower id calls). */
+function settle(myId: number, now: number) {
     for (const id of current) {
         const p = peers.get(id)!;
         if (!wanted.has(id)) hangUp(id, true, false);
@@ -113,7 +126,8 @@ function onSignal(from: number, data: string) {
     if (s.k === 'bye') { if (p) hangUp(from, false, true); return; }
     if (p) { p.onSignal(s); return; }
     if (s.k !== 'offer') return; // a late answer / candidate for a call already gone
-    if (from > myIdNow() || !acceptCall(distanceTo(from), wanted.has(from), peers.size, VOICE)) {
+    const ok = inCall.size > 0 ? answerInCall(inCall, from) : acceptCall(distanceTo(from), wanted.has(from), peers.size, VOICE);
+    if (from > myIdNow() || !ok) {
         vlog(`#${from} offer declined (${from > myIdNow() ? 'they have the higher id' : `${distanceTo(from).toFixed(0)} m, ${peers.size} calls`})`);
         signaling.send(from, encodeSignal({ k: 'bye' }));
         return;

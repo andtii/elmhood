@@ -317,7 +317,7 @@ triangles and a couple of draw calls.
 | On-screen voice report for phones and tablets: `?voice=debug` in any build (calls, ICE path, RTP, Web Audio level, mic, events) | `apps/client/src/voice/VoiceDebug.tsx`, `diag.ts` |
 | Two-browser check (headless Chrome, fake mic; `--webkit` makes the listener Playwright's WebKit; `--relay`: only whether sound gets through the TURN relay) | `node tools/scripts/voice-check.ts` with `pnpm run server` and `pnpm dev` running |
 
-- Audio goes peer to peer (WebRTC). The server only relays the connection setup to the one named player, and it stores nothing. It refuses unknown ids, players outside each other's interest area, data over 16 KB and more than 50 signals/s per sender.
+- Audio goes peer to peer (WebRTC). The server only relays the connection setup to the one named player, and it stores nothing. It refuses unknown ids, players outside each other's interest area (unless they are in one group call, section 38), data over 16 KB and more than 50 signals/s per sender.
 - A client calls the nearest 8 players within 60 m and hangs up beyond 80 m. The lower id always makes the offer, so offers never collide. A callee declines (`bye`) when the caller is out of its range or it is full. A call that has not connected within 20 s is hung up. A declined, failed or timed-out call is retried after 3 s, doubling up to 60 s.
 - Each voice plays through an HRTF panner hung on the speaker's avatar at head height. The listener is at your own head (not the camera, which is 4.5 m behind you in third person) and faces where the camera looks. The panner only places the sound; loudness comes from `voiceGain`: full within 2 m, −12.6 dB at 15 m, −18 dB at 30 m, silent at 45 m.
 - Chrome feeds a remote WebRTC stream to Web Audio only while a media element plays it: each call keeps a muted `<audio>` element.
@@ -924,7 +924,7 @@ Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, 
 
 ## 38. Friends (core area `friends`)
 
-Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends between accounts, the list with Gå till and Gå med, invitations to a game, blocking.
+Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends between accounts, the list with Gå till and Gå med, invitations to a game, blocking; stage 2, group calls.
 
 | What | Where |
 |---|---|
@@ -933,6 +933,8 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 | The pass and the notices on the game server: whom a connection may invite, notices to a player anywhere in town, their rate | `server/src/friends.velt`, `token.velt` (`checkFriendsPass`), `world.velt` (`setFriends`, `notice`), `server.velt`; tests in `server/tests/friends.test.velt` |
 | The list: online first, where and what they do, whom to ask (pure, tested) | `apps/client/src/friends/rules.ts` |
 | The store on the page, the panel ("Vänner" in the menu), the invitation prompt (zone E) | `apps/client/src/friends/` (`store.ts`, `Friends.tsx`, `friends.css`) |
+| Group calls: the numbers and messages; who is in which call and who is being rung (tested); signaling between members across town | `packages/protocol/src/calls.ts`; `server/src/calls.velt`, `world.velt` (`call`, `callTick`, `routeSignal`); tests in `server/tests/calls.test.velt` |
+| The call on the page: our call, the ring; whom the voice mesh talks to in one; the call in the voice chip | `apps/client/src/friends/calls.ts`; `voice/select.ts` (`callPeers`), `mesh.ts`, `Voice.tsx`, `VoicePanel.tsx` |
 
 - **Accounts only.** A guest has no lasting identity: the panel offers to make an account. Players are their public ids (`pid`); nobody ever sees another's address or anything private.
 - **Asking.** "Bli vänner" on a player in town (the panel lists them nearest first, with a search). The other one sees the request in the panel and as a count on the menu's tile, at once if online (a notice), else the next time they come; "Ja" makes you friends, "Nej" keeps the same request away for a day. Asking someone who asked you is a yes. Either one can remove the other.
@@ -941,4 +943,6 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 - **The pass.** The game server never asks D1. After every change the Worker signs the player's friends (`signFriendsPass`, with `JOIN_KEY` and `friends:` before the body, 10 minutes to hand it over) and the page hands it over (`friends {pass}`); the server keeps it for the connection. An invitation goes only to a friend the pass names. A `notice list` (a request, a yes, a removal) goes to any account and only makes the other page ask the Worker again, so a forged one shows nothing. Notices: 6 at once, then one every 5 s.
 - **Gå till** jumps beside a friend (the map's jump), not into a game being played (Gå med instead, when it has room) and not during your own. **Gå med** joins their lobby, or their disc golf round from its next hole, through the games hub (`joinGroup`). The lobby's "+ Bjud in" (`games/invite.ts`) opens the panel to pick friends in town; the friend gets "Ann bjuder in dig till discgolf · Gå med · Nej tack" for a minute.
 - While the panel is open it asks for the roster (as the map and the games hub do): where friends are. A friend in a kurragömma round isn't on it.
-- **Whatever new thing is kept about players goes into `privacy.ts`**: friends, requests and blocks are there.
+- **Group calls.** "Ring" on a friend in town rings them into your call (a new one if you have none; "Lägg till" while you are in one); they get "Ann ringer dig · Svara · Nej tack" (zone E) for 30 s. A call is voice between its members only, wherever they are: the same peer-to-peer mesh as the voice of those standing near (section 12), with the relay when no direct path is found, every member as loud as someone 2 m away (`CALL_GAIN`), from where they stand if near, else just ahead. While you are in one you don't hear those standing near you. It lasts while two are in it; answering another call leaves the one you were in. The call shows in the voice chip (zone F; on a touch screen under the banners) with "Lägg på".
+- **At most 6 in a call** (`CALL_MOST`, rings counted): every member sends its voice to every other, so with 6 a phone keeps 5 connections and sends about 160 kbit/s; at 8 older phones crackle. A ring goes only to a friend the pass names, so a blocked player can't call; rings share the notices' rate. The server keeps who is in which call while it lasts, nothing after, and lets the members' signaling through across town (`Calls.together`).
+- **Whatever new thing is kept about players goes into `privacy.ts`**: friends, requests and blocks are there, and that calls keep nothing.

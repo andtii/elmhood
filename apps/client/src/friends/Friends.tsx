@@ -13,6 +13,8 @@ import { isAccount } from '../account/store.ts';
 import { promptTaken } from '../chat/Chat.tsx';
 import { currentInvite, dropInvite, friendAct, friends, invite, refreshFriends } from './store.ts';
 import { friendRows, howFar, knownPids, strangers, type FriendRow } from './rules.ts';
+import { answerRing, call, declineRing, ringFriend, ringing } from './calls.ts';
+import { CALL_MOST } from '@elmhood/protocol';
 import './friends.css';
 
 function goTo(f: FriendRow) {
@@ -35,6 +37,7 @@ function FriendLine(p: { f: FriendRow; inviting: boolean }) {
                 : <>
                     {f.join && <button class="fr-act" onClick={() => { closePanel('friends'); joinGroup(f.join!); }}>Gå med</button>}
                     {online && !f.join && <button class="fr-act" disabled={f.go !== true} title={f.go === true ? '' : f.go} onClick={() => goTo(f)}>Gå till</button>}
+                    {online && <CallButton f={f} />}
                     <details class="fr-more">
                         <summary aria-label={`Mer om ${f.name}`}>⋯</summary>
                         <button onClick={() => friendAct({ act: 'remove', pid: f.pid })}>Ta bort som vän</button>
@@ -43,6 +46,16 @@ function FriendLine(p: { f: FriendRow; inviting: boolean }) {
                 </>}
         </li>
     );
+}
+
+/** Ring a friend in town: into a new call, or the one we are in ("Lägg till"). */
+function CallButton(p: { f: FriendRow }) {
+    const f = p.f;
+    if (call.members.includes(f.id)) return <span class="fr-incall" title="I samtalet med dig">i samtalet</span>;
+    if (call.ringing.includes(f.pid)) return <span class="fr-incall">ringer…</span>;
+    const full = call.members.length + call.ringing.length >= CALL_MOST;
+    const label = call.id >= 0 ? 'Lägg till' : 'Ring';
+    return <button class="fr-act" disabled={full} title={full ? `Högst ${CALL_MOST} i ett samtal` : `${label} ${f.name} i ett samtal`} onClick={() => ringFriend(f.pid)}>{label}</button>;
 }
 
 export const Friends = component((ctx) => {
@@ -146,6 +159,17 @@ export const FriendInvite = component((ctx) => {
     ctx.onUnmounted(() => window.clearInterval(timer));
     return () => {
         void ui.tick;
+        const r = ringing();
+        if (r && !promptTaken()) {
+            const more = r.size > 1 ? ` (${r.size} i samtalet)` : '';
+            return (
+                <div class="lk-join fr-invite fr-ring" role="status">
+                    <span><b>{r.senderName}</b> ringer dig{more}</span>
+                    <button class="lk-btn" onClick={answerRing}>Svara</button>
+                    <button class="lk-btn ghost" onClick={declineRing}>Nej tack</button>
+                </div>
+            );
+        }
         const v = currentInvite();
         if (!v || promptTaken()) return null;
         const what = v.g.kind === 'discgolf' ? 'discgolf' : 'kurragömma';
@@ -160,4 +184,4 @@ export const FriendInvite = component((ctx) => {
 });
 
 /** Whether the invitation prompt shows (other prompts in zone E step aside). */
-export const inviteShown = () => !!currentInvite() && !promptTaken();
+export const inviteShown = () => (!!currentInvite() || !!ringing()) && !promptTaken();
