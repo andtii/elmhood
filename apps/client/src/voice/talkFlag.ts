@@ -5,8 +5,8 @@
 // keeps audio back, a client without voice chat).
 
 /** The value for EntityState.talk: true while we are on air and heard speaking, else left out. */
-export function talkFlag(h: { talking: boolean; speaking: boolean; muted: boolean }): true | undefined {
-    return h.talking && h.speaking && !h.muted ? true : undefined;
+export function talkFlag(h: { talking: boolean; speaking: boolean }): true | undefined {
+    return h.talking && h.speaking ? true : undefined;
 }
 
 /** Whether a remote player's latest state says they are speaking. */

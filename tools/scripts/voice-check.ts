@@ -9,7 +9,7 @@
 // Needs Chrome (or Edge, or Chrome for Testing); talks to it over the DevTools protocol.
 // --relay: both browsers may use only the TURN relay (?voice=relay); checks that A is heard by B
 // through it, and nothing else. `pnpm dev` needs TURN_KEY_ID and TURN_KEY_API_TOKEN in server/.env.
-// --webkit: B (the listener, and the push-to-talk sender later) is Playwright's WebKit instead
+// --webkit: B (the listener, and the sender with the mic switch later) is Playwright's WebKit instead
 // of a second Chrome, the closest thing to Safari on an iPad without one (install it once with
 // `pnpm exec playwright-core install webkit`). --touch gives that page a touch screen. WebKit's
 // fake microphone is its own test tone, and desktop WebKit doesn't hold an AudioContext back
@@ -218,8 +218,8 @@ check: try {
     // without a graphics card drawing holds the page up for seconds at a time; the relay needs no picture
     if (argv.includes('--relay')) for (const b of [A, B]) await b.call('window.__elmhood.draw(false), true');
     if (argv.includes('--relay')) await A.call(PAGE_MIC);
-    await A.call(`window.__voice.toggleOpenMic(), true`);
-    console.log(`client ${CLIENT}; A (ann) open mic with the fake device; B (bo, ${argv.includes('--webkit') ? 'WebKit' : 'Chrome'}) listens at x=76`);
+    await A.call(`window.__voice.setMic(true), true`);
+    console.log(`client ${CLIENT}; A (ann) mic on with the fake device; B (bo, ${argv.includes('--webkit') ? 'WebKit' : 'Chrome'}) listens at x=76`);
     let call: Record<string, unknown> = {};
     for (let i = 0; i < 60; i++) { await sleep(500); call = (await B.call(probe(500))) as Record<string, unknown>; if (call.state === 'connected' && (call.bytes as number) > 0) break; }
     console.log(`call: ${JSON.stringify(call)}`);
@@ -239,7 +239,7 @@ check: try {
     console.log(`voice peak RMS at 2 m, each second after the call connected: ${start.join(' ')}`);
     console.log('\n| A at x | distance (m) | calls | RTP bytes in 2.5 s | voice peak RMS | gain | gain (dB) | heard peak | speaking shown |');
     console.log('|---|---|---|---|---|---|---|---|---|');
-    // --skip-walk: just walk out of range and back, so the push-to-talk check runs on a fresh call
+    // --skip-walk: just walk out of range and back, so the mic switch check runs on a fresh call
     for (const dx of argv.includes('--skip-walk') ? [90] : [2, 5, 10, 15, 20, 30, 40, 50, 70, 90]) {
         await A.call(`window.__voice.teleport(${76 - dx}, -60, 0), true`);
         await sleep(3000); // land, send the teleport, interpolate, smooth the gain
@@ -250,7 +250,7 @@ check: try {
         console.log(`| ${ax} | ${Number.isFinite(d) ? d.toFixed(1) : '-'} | ${r.peers} | ${r.bytes ?? '-'} | ${peak.toFixed(3)} | ${g.toFixed(3)} | ${db} | ${(peak * g).toFixed(4)} | ${r.spoke ?? '-'} |`);
     }
 
-    // push-to-talk the other way (B answered the call, so this also checks the callee sends)
+    // the other way: B's mic switch on and off (B answered the call, so this also checks the callee sends)
     await A.call(`window.__voice.teleport(74, -60, 0), true`);
     const t1 = Date.now();
     for (let i = 0; i < 120 && (await A.call('window.__voice.hud.peers')) !== 1; i++) await sleep(250);
@@ -262,21 +262,21 @@ check: try {
         an.fftSize = 2048; src.connect(an); const buf = new Float32Array(2048); let peak = 0; const t0 = performance.now();
         while (performance.now() - t0 < ${ms}) { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; peak = Math.max(peak, Math.sqrt(s / 2048)); await new Promise((r) => setTimeout(r, 20)); }
         src.disconnect(); return +peak.toFixed(3); })()`;
-    const ptt = async (held: boolean) => {
-        await B.call(`window.__voice.setHeld(${held}), true`);
+    const mic = async (held: boolean) => {
+        await B.call(`window.__voice.setMic(${held}), true`);
         await sleep(500);
         const [r, local] = (await Promise.all([A.call(probe(2500)), B.call(LOCAL(2500))])) as [Record<string, number>, number];
         if (process.env.VOICE_CHECK_DEBUG) console.log(JSON.stringify({ ...r, bLocalMic: local }));
         return (r.peak ?? 0).toFixed(3);
     };
     const t0 = Date.now();
-    await B.call('window.__voice.setHeld(true), true');
+    await B.call('window.__voice.setMic(true), true');
     for (let i = 0; i < 120 && (await B.call('window.__voice.hud.mic')) !== 'on'; i++) await sleep(250);
-    console.log(`\nB mic opened ${((Date.now() - t0) / 1000).toFixed(1)} s after its first push-to-talk (held throughout)`);
-    await B.call('window.__voice.setHeld(false), true');
+    console.log(`\nB mic opened ${((Date.now() - t0) / 1000).toFixed(1)} s after its mic was first turned on (on throughout)`);
+    await B.call('window.__voice.setMic(false), true');
     await sleep(1000);
-    const quiet = await ptt(false), talking = await ptt(true), released = await ptt(false);
-    console.log(`\nB push-to-talk, A 2 m away, voice peak RMS heard by A: not holding ${quiet}, holding ${talking}, released ${released}`);
+    const quiet = await mic(false), talking = await mic(true), released = await mic(false);
+    console.log(`\nB's mic, A 2 m away, voice peak RMS heard by A: off ${quiet}, on ${talking}, off again ${released}`);
 
     // A records (machine clock, shared by both browsers) when its probe started and when it first
     // heard B; B records when it pressed. A press only counts if A was already listening.
@@ -290,14 +290,14 @@ check: try {
         const heard = A.call(HEARD) as Promise<{ start: number; heard: number }>;
         heard.catch(() => {}); // still awaited below; a failure there must not end the process before cleanup
         await sleep(400);
-        const pressed = (await B.call('(() => { const t = Date.now(); window.__voice.setHeld(true); return t; })()')) as number;
+        const pressed = (await B.call('(() => { const t = Date.now(); window.__voice.setMic(true); return t; })()')) as number;
         const h = await heard;
         lat.push(h.start > pressed ? 'n/a' : h.heard < 0 ? 'none' : String(h.heard - pressed));
         await sleep(1500);
-        await B.call('window.__voice.setHeld(false), true');
+        await B.call('window.__voice.setMic(false), true');
         await sleep(1500);
     }
-    console.log(`push-to-talk press to heard by A (ms; n/a: A's probe started late, none: not within 5 s): ${lat.join(' ')}`);
+    console.log(`mic switched on to heard by A (ms; n/a: A's probe started late, none: not within 5 s): ${lat.join(' ')}`);
     console.log(`B mic after release: ${await B.call('window.__voice.hud.mic')} (closed after 30 s idle)`);
 
     // a client without voice (it ignores signals) next to A: A's unanswered call must time out
@@ -324,7 +324,7 @@ check: try {
     const C = await launch('cy', 9313, false); browsers.push(C);
     await C.cdp('Browser.setPermission', { permission: { name: 'audioCapture' }, setting: 'denied', origin: CLIENT });
     await joinGame(C, 'cy', 90, -60);
-    await C.call(`window.__voice.toggleOpenMic(), true`);
+    await C.call(`window.__voice.setMic(true), true`);
     for (let i = 0; i < 80 && (await C.call('window.__voice.hud.mic')) === 'asking'; i++) await sleep(250);
     console.log(`mic denied: ${JSON.stringify(await C.call('({ mic: window.__voice.hud.mic, message: window.__voice.hud.message })'))}`);
 } finally {

@@ -7,7 +7,7 @@ import { hud, me, resetPosition } from '../state.ts';
 import { touch } from '../touch/input.ts';
 import { openCreator } from '../kuller/creatorState.ts';
 import { toggleWheel } from '../emotes/state.ts';
-import { voiceHud, toggleMute, toggleOpenMic } from '../voice/mic.ts';
+import { voiceHud, toggleMic } from '../voice/mic.ts';
 import { busPlan, BUSES_OFF } from '../buses/store.ts';
 import { isHide, play } from '../games/state.ts';
 import { chat, openChat } from '../chat/store.ts';
@@ -104,8 +104,7 @@ export const Menu = component(() => {
                     <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
                     <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />
                     {!AMBIENCE_OFF && <Sounds />}
-                    <Toggle icon="mic" label="Öppen mikrofon" k="U" on={voiceHud.openMic} onChange={() => toggleOpenMic()} />
-                    <Toggle icon="micOff" label="Stäng av mikrofonen" on={voiceHud.muted} onChange={() => toggleMute()} />
+                    <Toggle icon="mic" label="Mikrofon: de som står nära hör dig" k="U" on={voiceHud.on} onChange={() => toggleMic()} />
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />
                     <Toggle icon="gauge" label="Prestanda: fps, hack, vad tiden går till" on={view.perf} onChange={togglePerf} />
                 </div>

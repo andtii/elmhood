@@ -43,7 +43,7 @@ const TIPS = [
     'Rådjuren skuttar iväg om du kommer för nära.',
     'Skriv en lapp på idéväggen i kommunhuset vid Stortorget.',
     'Y sätter på radion: Möckeln FM spelar för alla samtidigt.',
-    'Håll in Q och prata med den som står nära dig.',
+    'Slå på mikrofonen (U, eller mikrofonknappen) och prata med dem som står nära dig.',
     'Vinka till folk med G, de vinkar tillbaka.',
     'Tryck M för kartan och hoppa till dina vänner.',
     'Gå fram till skärmen på Stortorget och se vad som händer i stan.',

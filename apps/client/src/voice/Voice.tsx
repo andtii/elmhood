@@ -15,7 +15,7 @@ import { voiceGain } from './gain.ts';
 import { peers, selectTick, speaking, startMesh, stopMesh } from './mesh.ts';
 import { CALL_GAIN } from '@elmhood/protocol';
 import { inCall } from '../friends/calls.ts';
-import { micSink, micTrack, setHeld, shutdownMic, toggleOpenMic, voiceHud, voiceUnsupported } from './mic.ts';
+import { micSink, micTrack, setMic, shutdownMic, toggleMic, voiceHud, voiceUnsupported } from './mic.ts';
 import { keepAudioRunning } from './unlock.ts';
 import { vlog, voiceDiag } from './diag.ts';
 
@@ -49,7 +49,7 @@ export const Voice = component((ctx) => {
 
     startMesh(listener);
     // dev builds only: lets tools/scripts/voice-check.ts drive two browsers and read the calls
-    if (import.meta.env.DEV) Object.assign(window, { __voice: { peers, speaking, hud: voiceHud, me, listener, toggleOpenMic, setHeld, teleport, micTrack } });
+    if (import.meta.env.DEV) Object.assign(window, { __voice: { peers, speaking, hud: voiceHud, me, listener, setMic, toggleMic, teleport, micTrack } });
     const timer = window.setInterval(selectTick, VOICE.selectEvery);
 
     const head = new Vector3();
