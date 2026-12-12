@@ -2,6 +2,7 @@
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
+import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
@@ -119,6 +120,7 @@ export async function connect(name: string, first?: Joined) {
     ws.onmessage = (ev) => onMessage(JSON.parse(ev.data) as ServerMessage);
     ws.onclose = () => {
         friendsOnClose();
+        callReset();
         hud.connected = false;
         clearInterval(sendTimer);
         remotes.clear();
@@ -205,10 +207,13 @@ function onMessage(m: ServerMessage) {
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             friendsOnWelcome();
+            callReset();
             break;
         case 'bikes': onBikes(m.list); break;
         case 'roster': onRoster(m); break;
         case 'notice': onNotice(m); break;
+        case 'call': onCallState(m); break;
+        case 'ring': onRing(m); break;
         case 'chats': onChats(m.list); break;
         case 'golf': onGolfCard(m.card); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
@@ -216,6 +221,7 @@ function onMessage(m: ServerMessage) {
         case 'error':
             console.warn('server:', m.message);
             if (m.code === 'chat') onChatError(m.message);
+            if (m.code === 'call') onCallError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (m.code === 'staff') hud.notice = m.message;
             if (performance.now() - lastGameAction < 3000) play.note = m.message;

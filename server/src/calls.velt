@@ -1,0 +1,228 @@
+// Group calls between friends (packages/protocol/src/calls.ts): who is in which call and who is
+// being rung. A call lasts while two are in it (or one, while a ring is out). World checks that a
+// ring goes to a friend; this only keeps the state and says who must hear of a change (`tick`).
+// Plain synchronous state, kept inside World behind its Mutex.
+import { CALL_MOST, RING_MS } from "../../packages/protocol/src/calls";
+
+/** A ring out: into call `call`, of connection `to`, by `from`, since `at` (ms); `toPid` for the
+ *  members' list; `sent` once the rung one has been told. */
+type Ring = { call: i64; to: i64; toPid: string; from: i64; at: number; sent: bool };
+
+/** What one member must hear: its call's state. */
+export type CallHeard = { id: i64; call: i64; members: i64[]; ringing: string[] };
+/** A ring to tell. */
+export type RingOut = { to: i64; call: i64; from: i64; size: i64 };
+
+function has(list: i64[], id: i64): bool {
+  for (const x of list) {
+    if (x == id) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function without(list: i64[], id: i64): i64[] {
+  const out: i64[] = [];
+  for (const x of list) {
+    if (x != id) {
+      out.push(x);
+    }
+  }
+  return out;
+}
+
+export class Calls {
+  private calls: Map<i64, i64[]> = new Map<i64, i64[]>(); // call -> its members, in the order they came
+  private rings: Ring[] = [];
+  private heard: Map<i64, string> = new Map<i64, string>(); // connection -> the state it last heard
+  private nextId: i64 = 1;
+
+  /** The call connection `id` is in, or -1. */
+  callOf(id: i64): i64 {
+    for (const [cid, list] of this.calls) {
+      if (has(list, id)) {
+        return cid;
+      }
+    }
+    return -1;
+  }
+
+  /** Whether `a` and `b` are in the same call (their signaling may cross town). */
+  together(a: i64, b: i64): bool {
+    const c = this.callOf(a);
+    return c >= 0 && c == this.callOf(b);
+  }
+
+  private ringsOf(call: i64): i64 {
+    let n: i64 = 0;
+    for (const r of this.rings) {
+      if (r.call == call) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /** `from` rings connection `to` (public id `toPid`) into its call, or a new one. Null, or why not. */
+  ring(from: i64, to: i64, toPid: string, now: number): string | null {
+    if (from == to) {
+      return "that is you";
+    }
+    let call = this.callOf(from);
+    if (call >= 0 && this.callOf(to) == call) {
+      return "already in the call";
+    }
+    if (call >= 0) {
+      const list = this.calls.get(call);
+      if (list != null && (list.length as i64) + this.ringsOf(call) >= (CALL_MOST as i64)) {
+        return "the call is full";
+      }
+    }
+    for (const r of this.rings) {
+      if (r.to == to && r.call == call && call >= 0) {
+        return "already ringing";
+      }
+    }
+    if (call < 0) {
+      call = this.nextId;
+      this.nextId++;
+      this.calls.set(call, [from]);
+    }
+    this.rings.push({ call, to, toPid: toPid.clone(), from, at: now, sent: false });
+    return null;
+  }
+
+  /** `id` answers the ring into `call`: it leaves the call it was in, if any. */
+  answer(id: i64, call: i64, now: number): string | null {
+    let found = false;
+    const left: Ring[] = [];
+    for (const r of this.rings) {
+      if (r.to == id && r.call == call && now - r.at <= RING_MS) {
+        found = true;
+      } else {
+        left.push(r);
+      }
+    }
+    if (!found) {
+      return "the ring has ended";
+    }
+    const list = this.calls.get(call);
+    if (list == null) {
+      this.rings = left;
+      return "the call has ended";
+    }
+    if ((list.length as i64) >= (CALL_MOST as i64)) {
+      this.rings = left;
+      return "the call is full";
+    }
+    this.rings = left;
+    this.leave(id);
+    const now2 = this.calls.get(call);
+    if (now2 == null) {
+      return "the call has ended";
+    }
+    now2.push(id);
+    return null;
+  }
+
+  /** `id` says no to the ring into `call`. */
+  decline(id: i64, call: i64) {
+    const left: Ring[] = [];
+    for (const r of this.rings) {
+      if (!(r.to == id && r.call == call)) {
+        left.push(r);
+      }
+    }
+    this.rings = left;
+    this.settle(call);
+  }
+
+  /** `id` leaves its call (also when it goes): its rings out stop. */
+  leave(id: i64) {
+    const call = this.callOf(id);
+    const left: Ring[] = [];
+    for (const r of this.rings) {
+      if (r.to != id && r.from != id) {
+        left.push(r);
+      }
+    }
+    this.rings = left;
+    if (call >= 0) {
+      const list = this.calls.get(call);
+      if (list != null) {
+        this.calls.set(call, without(list, id));
+      }
+      this.settle(call);
+    }
+  }
+
+  forget(id: i64) {
+    this.leave(id);
+    this.heard.delete(id);
+  }
+
+  /** A call with fewer than two in it and no ring out ends. */
+  private settle(call: i64) {
+    const list = this.calls.get(call);
+    if (list != null && list.length < 2 && this.ringsOf(call) == 0) {
+      this.calls.delete(call);
+    }
+  }
+
+  /** The rings not yet told, now marked told. */
+  newRings(): RingOut[] {
+    const out: RingOut[] = [];
+    for (const r of this.rings) {
+      if (!r.sent) {
+        r.sent = true;
+        const list = this.calls.get(r.call);
+        out.push({ to: r.to, call: r.call, from: r.from, size: list == null ? 0 : list.length as i64 });
+      }
+    }
+    return out;
+  }
+
+  /** Rings past RING_MS stop; then what each connection must hear, only when it changed. `ids`:
+   *  every connection online. */
+  tick(now: number, ids: i64[]): CallHeard[] {
+    const left: Ring[] = [];
+    const calls: i64[] = [];
+    for (const r of this.rings) {
+      if (now - r.at <= RING_MS) {
+        left.push(r);
+      } else {
+        calls.push(r.call);
+      }
+    }
+    this.rings = left;
+    for (const c of calls) {
+      this.settle(c);
+    }
+    const out: CallHeard[] = [];
+    for (const id of ids) {
+      const call = this.callOf(id);
+      let members: i64[] = [];
+      const ringing: string[] = [];
+      if (call >= 0) {
+        const list = this.calls.get(call);
+        if (list != null) {
+          members = list.clone();
+        }
+        for (const r of this.rings) {
+          if (r.call == call) {
+            ringing.push(r.toPid.clone());
+          }
+        }
+      }
+      const key = call < 0 ? "" : `${call}:${members.join(",")}:${ringing.join(",")}`;
+      const was = this.heard.get(id);
+      if ((was == null && key == "") || was == key) {
+        continue;
+      }
+      this.heard.set(id, key.clone());
+      out.push({ id, call, members, ringing });
+    }
+    return out;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { selectPeers, acceptCall, retryDelay, type Candidate } from './select.ts';
+import { selectPeers, acceptCall, retryDelay, callPeers, answerInCall, type Candidate } from './select.ts';
 import { voiceGain } from './gain.ts';
 
 const O = { connectRadius: 60, dropRadius: 80, maxPeers: 3, swapMargin: 5 };
@@ -81,5 +81,14 @@ describe('retryDelay', () => {
         let d: number | undefined;
         for (let i = 0; i < 7; i++) seq.push((d = retryDelay(d, 3000, 60000)));
         expect(seq).toEqual([3000, 6000, 12000, 24000, 48000, 60000, 60000]);
+    });
+});
+
+describe('in a group call', () => {
+    test('holds calls with its members wherever they are, and answers only them', () => {
+        const members = new Set([4, 9]);
+        expect([...callPeers(members, new Set([1, 2]))].sort()).toEqual([4, 9]);
+        expect(answerInCall(members, 9)).toBe(true);
+        expect(answerInCall(members, 3)).toBe(false);
     });
 });

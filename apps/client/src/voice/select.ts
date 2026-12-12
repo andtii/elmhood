@@ -44,3 +44,15 @@ export function acceptCall(d: number, wanted: boolean, peers: number, o: SelectO
 export function retryDelay(prev: number | undefined, min: number, max: number): number {
     return prev === undefined ? min : Math.min(prev * 2, max);
 }
+
+/**
+ * Whom to hold voice calls with while in a group call (friends/calls.ts): its other members,
+ * wherever they are, and nobody else; and whether to answer an offer from `from`. Out of a call
+ * the rules above hold.
+ */
+export function callPeers(members: ReadonlySet<number>, out: Set<number> = new Set()): Set<number> {
+    out.clear();
+    for (const id of members) out.add(id);
+    return out;
+}
+export const answerInCall = (members: ReadonlySet<number>, from: number) => members.has(from);

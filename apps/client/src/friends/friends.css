@@ -28,3 +28,4 @@
     .fr-invite { white-space: normal; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; border-radius: 22px; padding: 10px 12px; text-align: center; }
     .fr-invite > span { flex-basis: 100%; }
 }
+.fr-incall { font-size: 12px; opacity: 0.75; white-space: nowrap; }

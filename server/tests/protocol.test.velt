@@ -23,7 +23,7 @@ export function test_hello_and_state() {
 }
 
 export function test_bad_messages() {
-  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "signal", "map", "chat", "bike", "golf", "friends", "notice", "bye" at $.type`);
+  assertEq(clientError(`{"type":"dance"}`), `expected one of "hello", "look", "state", "teleport", "game", "claim", "bodies", "release", "signal", "map", "chat", "bike", "golf", "friends", "notice", "call", "bye" at $.type`);
   assert(clientError(`{"type":"golf","action":"throw","disc":"frisbee","x":0,"y":0,"z":0,"vx":0,"vy":0,"vz":0,"tilt":0,"basket":false,"lost":false}`).includes("$.disc"));
   assertEq(clientError(`{"type":"hello","name":5,"version":2}`), "expected string at $.name");
   // an action the protocol doesn't have

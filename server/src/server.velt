@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing } from "./world";
+import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, CallOutgoing, RingOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
@@ -246,6 +246,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "call": {
+        // group calls between friends (calls.velt): who is in which call, rings, leaving
+        const now = Date.now();
+        const err = world.with((w) => w.call(id, msg.action, msg.to ?? "", (msg.call ?? -1) as i64, now));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err, code: "call" });
+        }
+        return true;
+      }
       case "map": {
         // the town map: the roster goes to this client about once a second while it is open
         const open = msg.open;
@@ -350,6 +359,14 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const chats: ChatsOutgoing[] = world.with((w) => w.chatTick());
     for (const c of chats) {
       sends.push(reply(c.socket, { type: "chats", list: c.list }));
+    }
+    const rings: RingOutgoing[] = world.with((w) => w.ringTick());
+    for (const r of rings) {
+      sends.push(reply(r.socket, { type: "ring", call: r.call, sender: r.sender, senderName: r.senderName, size: r.size }));
+    }
+    const calls: CallOutgoing[] = world.with((w) => w.callTick(Date.now()));
+    for (const c of calls) {
+      sends.push(reply(c.socket, { type: "call", call: c.call, members: c.members, names: c.names, ringing: c.ringing }));
     }
     const golf: GolfOutgoing[] = world.with((w) => w.golfTick());
     for (const g of golf) {
