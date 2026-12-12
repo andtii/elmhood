@@ -56,9 +56,10 @@ export type GameInfo = {
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';
 /** create, found: kurragömma; open: open or join the game at `board`, play: start one there at once
- *  (the games hub's "Spela nu"), ready: say you are ready in its lobby (again: not ready); join (by
- *  game id), start, leave: either (a disc golf round being played is joined from its next hole). */
-export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play';
+ *  (the games hub's "Spela nu"), host: a new lobby of your own there ("Ny grupp"), ready: say you are
+ *  ready in its lobby (again: not ready); join (by game id), start, leave: either (a disc golf round
+ *  being played is joined from its next hole). */
+export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play' | 'host';
 
 export type ClientMessage =
   | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)

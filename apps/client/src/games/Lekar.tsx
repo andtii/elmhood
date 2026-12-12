@@ -118,7 +118,7 @@ function Panel() {
     }
     return (
         <div class="lk-panel panel" onClick={(e: MouseEvent) => e.stopPropagation()}>
-            <div class="lk-head"><b>Lekar</b><button class="lk-x" title="Stäng (L)" onClick={close}>✕</button></div>
+            <div class="lk-head"><b>Ditt spel</b><button class="lk-x" title="Stäng" onClick={close}>✕</button></div>
             {body}
             {play.note && <div class="lk-note">{play.note}</div>}
         </div>

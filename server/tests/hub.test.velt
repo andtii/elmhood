@@ -199,3 +199,15 @@ export function test_nobody_floods_the_town_with_games() {
   }
   assertEq(g.play(id, `p${id}`, "nine", { x: 0, z: 0 }, 0, n), "det pågår för många spel just nu: försök snart igen");
 }
+
+export function test_a_new_group_of_ones_own() {
+  const g = course();
+  assertEq(g.open(1, "Ann", "nine", { x: -30, z: 1 }, 0), null);
+  assertEq(g.host(2, "Bo", "nine", { x: 100, z: 1 }, 0), "gå närmare tavlan");
+  assertEq(g.host(2, "Bo", "nine", { x: -29, z: 2 }, 0), null);                    // not into Ann's: his own
+  assert(g.gameOf(1) != g.gameOf(2));
+  assertEq(g.list(0).length, 2);
+  assertEq(g.host(2, "Bo", "nine", { x: -29, z: 2 }, 0), "du är redan med i ett spel");
+  assertEq(g.open(3, "Cia", "nine", { x: -30, z: 1 }, 0), null);                   // the board still fills the first
+  assertEq(g.gameOf(3), g.gameOf(1));
+}

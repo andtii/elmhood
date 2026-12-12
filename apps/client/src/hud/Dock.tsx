@@ -51,9 +51,9 @@ export const Dock = component((ctx) => {
             <button class={mapState.open ? 'chip dock-map on' : 'chip dock-map'} title="Karta (M)" aria-label="Karta" onClick={() => mapToggle.fn?.(true)}>
                 <Icon name="map" /><span class="lbl">Karta</span><kbd>M</kbd>
             </button>
-            <button class={isOpen('menu') ? 'chip dock-menu on' : 'chip dock-menu'} title="Meny" aria-label="Meny: tåg, buss, lekar, figur, inställningar, hjälp" onClick={() => togglePanel('menu')}>
+            <button class={isOpen('menu') ? 'chip dock-menu on' : 'chip dock-menu'} title="Meny" aria-label="Meny: tåg, buss, spel, figur, inställningar, hjälp" onClick={() => togglePanel('menu')}>
                 <Icon name="menu" /><span class="lbl">Meny</span>
-                {gamesNews() && <span class="news" aria-label="något händer i Lekar" />}
+                {gamesNews() && <span class="news" aria-label="något händer i Spel" />}
             </button>
         </nav>
     );

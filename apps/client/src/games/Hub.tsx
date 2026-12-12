@@ -79,7 +79,7 @@ function press(kind: GameKind, what: 'play' | 'find' | 'new') {
     const b = nearestBoard(kind, me.position.x, me.position.z, BOARDS);
     if (!b) { hub.note = 'Det finns ingen bana i stan än.'; return; }
     if (what === 'play') return start({ action: 'play', kind, board: b.id, goal: teeGoal(b) });
-    if (what === 'new') return start({ action: 'open', kind, board: b.id, goal: boardGoal(b) });
+    if (what === 'new') return start({ action: 'host', kind, board: b.id, goal: boardGoal(b) });
     if (found) return joinGroup(found);
     hub.note = 'Ingen grupp är öppen just nu. Tryck Spela nu: andra kan hoppa in i din runda.';
 }
@@ -233,12 +233,16 @@ export const Hub = component((ctx) => {
     let roster0 = false, padIdx = -1;
     const padWas: boolean[] = [];
     const buttons = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.hub button:not(:disabled)'));
+    /** Move the gamepad's focus `k` buttons on; the first move (or A with nothing focused) lands on
+     *  the front card's Spela nu. */
     const focusPad = (k: number) => {
         const list = buttons();
         if (!list.length) return;
-        padIdx = (Math.max(0, padIdx) + k + list.length) % list.length;
+        if (padIdx < 0 || padIdx >= list.length) padIdx = Math.max(0, list.findIndex((b) => b.matches('.hub-focus .hub-play')));
+        else padIdx = (padIdx + k + list.length) % list.length;
         list.forEach((b, i) => b.classList.toggle('pad-focus', i === padIdx));
         list[padIdx]!.focus({ preventScroll: false });
+        list[padIdx]!.scrollIntoView({ block: 'nearest' });
     };
     const onKey = (e: KeyboardEvent) => {
         if (!gameKey(e)) return;
@@ -267,7 +271,7 @@ export const Hub = component((ctx) => {
         if (!hub.open) return;
         if (up) focusPad(-1);
         if (down) focusPad(1);
-        if (a && padIdx >= 0) buttons()[padIdx]?.click();
+        if (a) { if (padIdx < 0) focusPad(0); else buttons()[padIdx]?.click(); }
         if (b) closeHub();
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });
