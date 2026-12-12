@@ -15,7 +15,7 @@ let w = 0, hold = 0, seen = false;
 export function followDisc(cam: PerspectiveCamera, dt: number) {
     const d = local.disc;
     const flying = !!d && (d.phase === 'air' || d.phase === 'drop' || d.phase === 'skid');
-    if (d && d.phase !== 'lost') { last.set(d.x, d.y + 0.1, d.z); seen = true; }
+    if (d && d.phase !== 'lost' && d.phase !== 'water') { last.set(d.x, d.y + 0.1, d.z); seen = true; }
     hold = flying ? HOLD : Math.max(0, hold - dt);
     const want = seen && (flying || hold > 0) ? 1 : 0;
     w += (want - w) * Math.min(1, dt * (want ? IN : OUT));

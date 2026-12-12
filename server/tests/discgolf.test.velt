@@ -202,3 +202,14 @@ export function test_a_breeze_when_nobody_reports_the_wind() {
   const w = r.card().wind;
   assert(w != null && w.v >= 1 && w.v <= 4);
 }
+
+export function test_into_the_water() {
+  const r = round(1);
+  assertEq(r.throwDisc(1, shot(0, 0), 0), null);
+  const wet: GolfMsg = { type: "golf", action: "landed", disc: "driver", style: "bh", x: 1, y: 0, z: -30, vx: 0, vy: 0, vz: 0, tilt: 0, basket: false, lost: false, water: true };
+  assertEq(r.landed(1, wet, 1), null);
+  const p = r.card().players[0];
+  assertEq(p.strokes[0], 2);                                          // the throw and a penalty...
+  assertEq(p.z, -30);                                                 // ...played from where it went in
+  assertEq(r.throwDisc(1, shot(1, -30), 2), null);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAINS_LOW, discSpec, holeWind, TRAY_Y, type DiscSpec, type GolfWind, type ThrowStyle } from '@elmhood/protocol';
-import { launch, release, step, windVector, type Basket, type Cast, type Disc } from './flight.ts';
+import { chainsOff, placeHash, CROWN_STEP, ROLL_BANK, type Around, launch, release, step, windVector, type Basket, type Cast, type Disc } from './flight.ts';
 
 const disc = (k: string) => discSpec(k) as DiscSpec;
 /** Flat ground at y 0, and a wall (a trunk) where `wallZ` says. */
@@ -17,12 +17,12 @@ const ground = (wallZ: number | null = null): Cast => (x, y, z, dx, dy, dz, len)
     return best;
 };
 
-type Opts = { style?: ThrowStyle; pitch?: number; tilt?: number; wind?: GolfWind | null; cast?: Cast; basket?: Basket | null };
+type Opts = { style?: ThrowStyle; pitch?: number; tilt?: number; wind?: GolfWind | null; cast?: Cast; basket?: Basket | null; around?: Around | null; touch?: boolean };
 /** Throws north from 1.2 m up and flies it to rest; where it ends. */
 function fly(kind: string, power: number, o: Opts = {}): Disc {
     const style = o.style ?? 'bh', v = release(style, 0, o.pitch ?? 0.17, power);
     const d = launch(disc(kind), style, 0, 1.2, 0, v.vx, v.vy, v.vz, o.tilt ?? 0, o.wind ?? null, 0);
-    for (let i = 0; i < 60 * 20 && d.phase !== 'rest' && d.phase !== 'basket' && d.phase !== 'lost'; i++) step(d, 1 / 60, o.cast ?? ground(), o.basket ?? null);
+    for (let i = 0; i < 60 * 20 && d.phase !== 'rest' && d.phase !== 'basket' && d.phase !== 'lost' && d.phase !== 'water' && !(o.touch && d.phase !== 'air'); i++) step(d, 1 / 60, o.cast ?? ground(), o.basket ?? null, o.around ?? null);
     return d;
 }
 const far = (d: Disc) => -d.z;
@@ -52,13 +52,14 @@ describe('disc flight', () => {
         expect(fly('driver', 1, { style: 'fh' }).x).toBeGreaterThan(10);
     });
     it('turns more into a headwind and fades more and flies farther with a tailwind', () => {
-        const calm = fly('fairway', 1), head = fly('fairway', 1, { wind: { v: 6, from: 0 } }), tail = fly('fairway', 1, { wind: { v: 6, from: 180 } });
+        // where it first comes down: the flight, not what the ground does with it after
+        const calm = fly('fairway', 1, { touch: true }), head = fly('fairway', 1, { touch: true, wind: { v: 6, from: 0 } }), tail = fly('fairway', 1, { touch: true, wind: { v: 6, from: 180 } });
         expect(head.x).toBeGreaterThan(calm.x + 3);
         expect(far(head)).toBeLessThan(far(calm) - 5);
         expect(far(tail)).toBeGreaterThan(far(calm));
         expect(tail.x).toBeLessThan(calm.x);
         // a wind from the east carries it west
-        expect(fly('fairway', 1, { wind: { v: 6, from: 90 } }).x).toBeLessThan(calm.x - 5);
+        expect(fly('fairway', 1, { touch: true, wind: { v: 6, from: 90 } }).x).toBeLessThan(calm.x - 5);
     });
     it('putts straight and short', () => {
         const p = fly('putter', 1, { style: 'putt', pitch: 0.1 });
@@ -109,5 +110,89 @@ describe('wind on a hole', () => {
         const own = holeWind(-1, 0, 7, 3, 1);
         expect(own.v).toBeGreaterThanOrEqual(1);
         expect(own.v).toBeLessThanOrEqual(4);
+    });
+
+    it('skips when it comes in flat and fast, and rolls away on its edge when steep', () => {
+        // thrown low and hard at the ground: flat, it leaves the ground again
+        const v = release('bh', 0, -0.12, 1);
+        const flat = launch(disc('driver'), 'bh', 0, 1.2, 0, v.vx, v.vy, v.vz, 0, null, 0);
+        let skipped = false, touched = false;
+        for (let i = 0; i < 600 && flat.phase !== 'rest'; i++) {
+            const was = flat.phase;
+            step(flat, 1 / 60, ground(), null);
+            if (was === 'air' && flat.phase === 'drop') touched = true;
+            if (touched && flat.y > 0.05) skipped = true;          // a low hop of a few metres
+        }
+        expect(skipped).toBe(true);
+        // banked hard as it lands: it rolls, farther than it would skid, curling to its low side
+        const roller = launch(disc('mid'), 'bh', 0, 1.2, 0, v.vx, v.vy, v.vz, -0.85, null, 0);
+        const flatter = launch(disc('mid'), 'bh', 0, 1.2, 0, v.vx * 0.6, v.vy, v.vz * 0.6, 0, null, 0);
+        let rolled = false;
+        for (let i = 0; i < 1200 && roller.phase !== 'rest'; i++) { step(roller, 1 / 60, ground(), null); if (roller.phase === 'roll') rolled = true; }
+        for (let i = 0; i < 1200 && flatter.phase !== 'rest'; i++) step(flatter, 1 / 60, ground(), null);
+        expect(rolled).toBe(true);
+        expect(roller.phase).toBe('rest');
+        expect(ROLL_BANK).toBeLessThan(0.85);
+    });
+    it('rolls and skids downhill on a slope', () => {
+        // ground falling to the east (+x) one in four
+        const tilted: Cast = (x, y, z, dx, dy, dz, len) => {
+            const g = (px: number) => -0.25 * px;
+            const x1 = x + dx * len, y1 = y + dy * len;
+            if (y1 > g(x1)) return null;
+            const t = dy < 0 ? Math.min(len, Math.max(0, (y - g(x)) / (-dy + 0.25 * dx))) : 0;
+            const n = Math.hypot(0.25, 1);
+            return { t, nx: 0.25 / n, ny: 1 / n, nz: 0 };
+        };
+        const level = fly('mid', 0.7, { pitch: 0 });
+        const slope = fly('mid', 0.7, { pitch: 0, cast: tilted });
+        expect(slope.x).toBeGreaterThan(level.x + 0.3);
+    });
+    it('meets branches in crowns, the same on every client', () => {
+        const crown = (x: number, y: number, z: number) => (z < -20 && z > -40 && y > 0.5 ? 0.35 : 0);
+        const a = fly('fairway', 1, { around: { crown, water: () => false } });
+        const b = fly('fairway', 1, { around: { crown, water: () => false } });
+        const open = fly('fairway', 1);
+        expect(far(a)).toBeLessThan(45);                       // stopped in the tree, 20..40 m out
+        expect(far(open)).toBeGreaterThan(60);
+        expect([a.x, a.z]).toEqual([b.x, b.z]);
+        expect(placeHash(1.2, 3.4, -5.6, 1)).toBe(placeHash(1.2 + CROWN_STEP * 0.1, 3.4, -5.6, 1));
+        // a bare crown lets more through than a spruce
+        let spruce = 0, bare = 0;
+        for (let k = 0; k < 40; k++) {
+            const tree = (p: number) => (x: number, y: number, z: number) => (Math.abs(z + 25) < 3 && y > 0.3 ? p : 0);
+            const v = release('bh', 0.02 * k - 0.4, 0.17, 1);
+            const s1 = launch(disc('fairway'), 'bh', 0, 1.2, 0, v.vx, v.vy, v.vz, 0, null, 0), s2 = launch(disc('fairway'), 'bh', 0, 1.2, 0, v.vx, v.vy, v.vz, 0, null, 0);
+            for (let i = 0; i < 1200 && s1.phase !== 'rest'; i++) step(s1, 1 / 60, ground(), null, { crown: tree(0.35), water: () => false });
+            for (let i = 0; i < 1200 && s2.phase !== 'rest'; i++) step(s2, 1 / 60, ground(), null, { crown: tree(0.1), water: () => false });
+            if (far(s1) < 30) spruce++;
+            if (far(s2) < 30) bare++;
+        }
+        expect(spruce).toBeGreaterThan(bare);
+    });
+    it('spits out a hard throw through the edge of the chains, and takes a soft one off the band', () => {
+        const b: Basket = { x: 0, y: 0, z: -10 };
+        expect(chainsOff(b, 0.25, 1.1, 0, 0.25, 1.1, -20)).toBeCloseTo(0.25);
+        expect(chainsOff(b, 1, 1.1, 0, 1, 1.1, -20)).toBe(-1);
+        const throwAt = (x: number, speed: number, y = 1.1, vy = 0) => {
+            const d = launch(disc('putter'), 'putt', x, y, -8.5, 0, vy, -speed, 0, null, 0);    // 1.5 m out
+            for (let i = 0; i < 600 && d.phase !== 'rest' && d.phase !== 'basket'; i++) step(d, 1 / 60, ground(), b);
+            return d.phase;
+        };
+        expect(throwAt(0.25, 8)).toBe('basket');              // soft through the edge: caught
+        expect(throwAt(0.25, 16)).toBe('rest');               // hard through the edge: spat out
+        expect(throwAt(0.0, 8)).toBe('basket');               // at the pole, gently
+        expect(throwAt(0.0, 16)).toBe('rest');                // at the pole, hard: clang
+        // dropping onto the band from above, slowly
+        const d = launch(disc('putter'), 'putt', 0.1, 2.0, -9.9, 0, -2, -0.2, 0, null, 0);
+        for (let i = 0; i < 120 && d.phase !== 'basket' && d.phase !== 'rest'; i++) step(d, 1 / 60, ground(), b);
+        expect(d.phase).toBe('basket');
+    });
+    it('goes into the water where it lands in it', () => {
+        const lake = (x: number, z: number) => z < -30;
+        const d = fly('fairway', 1, { around: { crown: () => 0, water: lake } });
+        const down = fly('fairway', 1, { touch: true });
+        expect(d.phase).toBe('water');
+        expect(Math.abs(d.z - down.z)).toBeLessThan(0.5);      // where it came down, not where it would skid to
     });
 });
