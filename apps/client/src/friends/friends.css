@@ -1,0 +1,30 @@
+/* The friends panel (zone D) and the invitation prompt (zone E): the menu's look (hud.css). */
+.friends-panel h3 { margin: 14px 4px 6px; font: 700 12px Nunito, system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
+.fr-what { margin: 6px 4px 10px; line-height: 1.4; }
+.fr-note { margin: 4px 4px 8px; padding: 6px 10px; border-radius: 10px; background: #F2C14E33; }
+.fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fr-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 12px; background: #ffffff0f; min-height: 40px; }
+.fr-row.ask { background: #F2C14E26; }
+.fr-dot { width: 9px; height: 9px; border-radius: 50%; background: #ffffff40; flex: none; }
+.fr-row.on .fr-dot { background: #6FCF7F; }
+.fr-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fr-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-who small { opacity: 0.7; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-act { flex: none; border: 0; border-radius: 999px; padding: 7px 12px; background: #F6EFE4; color: #2E3A5C; font: 700 13px Nunito, system-ui, sans-serif; cursor: pointer; }
+.fr-act.yes { background: #6FCF7F; }
+.fr-act:disabled { opacity: 0.45; cursor: default; }
+.fr-more { position: relative; flex: none; }
+.fr-more summary { list-style: none; cursor: pointer; padding: 4px 8px; border-radius: 8px; font-weight: 700; }
+.fr-more summary::-webkit-details-marker { display: none; }
+.fr-more[open] summary { background: #ffffff1f; }
+.fr-more > button { position: absolute; right: 0; z-index: 1; display: block; white-space: nowrap; border: 0; border-radius: 10px; padding: 8px 12px; background: #F6EFE4; color: #2E3A5C; font: 600 13px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 14px #0005; }
+.fr-more > button:nth-of-type(1) { top: 30px; }
+.fr-more > button:nth-of-type(2) { top: 66px; }
+.fr-search { width: 100%; box-sizing: border-box; margin: 0 0 6px; padding: 8px 12px; border-radius: 10px; border: 0; background: #ffffff1a; color: inherit; font: 14px Nunito, system-ui, sans-serif; }
+.fr-wide { width: 100%; border: 0; border-radius: 12px; padding: 10px; background: #F6EFE4; color: #2E3A5C; font: 700 14px Nunito, system-ui, sans-serif; cursor: pointer; }
+.fr-invite { white-space: nowrap; }
+.fr-invite .ghost { background: transparent; color: #F6EFE4; box-shadow: inset 0 0 0 2px #F6EFE466; }
+@media (max-width: 560px) {
+    .fr-invite { white-space: normal; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; border-radius: 22px; padding: 10px 12px; text-align: center; }
+    .fr-invite > span { flex-basis: 100%; }
+}

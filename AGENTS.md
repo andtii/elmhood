@@ -921,3 +921,24 @@ Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, 
 - Down on the feet (or into a wall), the gear is spent: go up again for more. Nothing is kept on the server: the others see `anim` `chute` or `wings` in the state, and draw the gear from it. Positions aren't saved on the roof or in the air, so a reload starts at the door.
 - Both fly far better than the real things would from 50 m (about 9 m forward for every metre down), so they reach the town: tune it in `CHUTE` and `WINGS`.
 - `?probe=1` adds `__elmhood.glide()`.
+
+## 38. Friends (core area `friends`)
+
+Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends between accounts, the list with Gå till and Gå med, invitations to a game, blocking.
+
+| What | Where |
+|---|---|
+| The rules: asking, answering, removing, blocking, the limits, the list as its player sees it, the signed pass (pure but for its store, tested) | `packages/protocol/src/friends.ts` |
+| Its store: D1 tables of its own, made on first use; the daily cron forgets old requests and the rows of players who are gone (tested on SQLite against the memory store) | `deploy/cloudflare/src/friends.ts`, `tools/scripts/friends-d1.test.ts`; in dev a file (`friendsFile` in `devAccounts`, `apps/client/vite.config.ts`) |
+| The pass and the notices on the game server: whom a connection may invite, notices to a player anywhere in town, their rate | `server/src/friends.velt`, `token.velt` (`checkFriendsPass`), `world.velt` (`setFriends`, `notice`), `server.velt`; tests in `server/tests/friends.test.velt` |
+| The list: online first, where and what they do, whom to ask (pure, tested) | `apps/client/src/friends/rules.ts` |
+| The store on the page, the panel ("Vänner" in the menu), the invitation prompt (zone E) | `apps/client/src/friends/` (`store.ts`, `Friends.tsx`, `friends.css`) |
+
+- **Accounts only.** A guest has no lasting identity: the panel offers to make an account. Players are their public ids (`pid`); nobody ever sees another's address or anything private.
+- **Asking.** "Bli vänner" on a player in town (the panel lists them nearest first, with a search). The other one sees the request in the panel and as a count on the menu's tile, at once if online (a notice), else the next time they come; "Ja" makes you friends, "Nej" keeps the same request away for a day. Asking someone who asked you is a yes. Either one can remove the other.
+- **Limits** (`friends.ts`): 200 friends each, 20 requests sent an hour, 50 waiting at one player, a request forgotten after 30 days.
+- **Blocking** ends the friendship and every request both ways; a blocked player can't ask you or invite you. Only you see whom you blocked.
+- **The pass.** The game server never asks D1. After every change the Worker signs the player's friends (`signFriendsPass`, with `JOIN_KEY` and `friends:` before the body, 10 minutes to hand it over) and the page hands it over (`friends {pass}`); the server keeps it for the connection. An invitation goes only to a friend the pass names. A `notice list` (a request, a yes, a removal) goes to any account and only makes the other page ask the Worker again, so a forged one shows nothing. Notices: 6 at once, then one every 5 s.
+- **Gå till** jumps beside a friend (the map's jump), not into a game being played (Gå med instead, when it has room) and not during your own. **Gå med** joins their lobby, or their disc golf round from its next hole, through the games hub (`joinGroup`). The lobby's "+ Bjud in" (`games/invite.ts`) opens the panel to pick friends in town; the friend gets "Ann bjuder in dig till discgolf · Gå med · Nej tack" for a minute.
+- While the panel is open it asks for the roster (as the map and the games hub do): where friends are. A friend in a kurragömma round isn't on it.
+- **Whatever new thing is kept about players goes into `privacy.ts`**: friends, requests and blocks are there.

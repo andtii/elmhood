@@ -1,0 +1,163 @@
+// The friends panel (zone D, from the menu's "Vänner"): requests waiting, friends online first with
+// where they are and what they do (Gå till, Gå med), players in town to ask, the blocked; and
+// choosing whom to invite to your game (the lobby's "+ Bjud in"). The invitation prompt (zone E).
+import { component } from 'sigx';
+import { sendMessage } from '../net/net.ts';
+import { hud, me, teleport, jumpWait } from '../state.ts';
+import { roster, mapState } from '../map/store.ts';
+import { Icon } from '../hud/icons.tsx';
+import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
+import { busy, play, playing } from '../games/state.ts';
+import { joinGroup } from '../games/Hub.tsx';
+import { isAccount } from '../account/store.ts';
+import { promptTaken } from '../chat/Chat.tsx';
+import { currentInvite, dropInvite, friendAct, friends, invite, refreshFriends } from './store.ts';
+import { friendRows, howFar, knownPids, strangers, type FriendRow } from './rules.ts';
+import './friends.css';
+
+function goTo(f: FriendRow) {
+    if (f.go !== true) { friends.note = f.go; return; }
+    if (busy()) { friends.note = playing() ? 'Inga hopp under kurragömma.' : 'Inga hopp under spelet.'; return; }
+    if (jumpWait() > 0) { friends.note = 'Ett hopp i sekunden: försök igen strax.'; return; }
+    teleport(f.x, f.z, 0, 'beside');
+    closePanel('friends');
+}
+
+function FriendLine(p: { f: FriendRow; inviting: boolean }) {
+    const f = p.f, online = f.id >= 0;
+    const where = !online ? 'inte i stan' : f.doing || (Number.isNaN(f.x) ? 'i stan' : howFar(me.position.x, me.position.z, f.x, f.z));
+    return (
+        <li class={`fr-row${online ? ' on' : ''}`}>
+            <span class="fr-dot" aria-hidden="true" />
+            <span class="fr-who"><b>{f.name}</b><small>{where}</small></span>
+            {p.inviting
+                ? online && <button class="fr-act" onClick={() => friends.inviting && invite(f.pid, friends.inviting)}>Bjud in</button>
+                : <>
+                    {f.join && <button class="fr-act" onClick={() => { closePanel('friends'); joinGroup(f.join!); }}>Gå med</button>}
+                    {online && !f.join && <button class="fr-act" disabled={f.go !== true} title={f.go === true ? '' : f.go} onClick={() => goTo(f)}>Gå till</button>}
+                    <details class="fr-more">
+                        <summary aria-label={`Mer om ${f.name}`}>⋯</summary>
+                        <button onClick={() => friendAct({ act: 'remove', pid: f.pid })}>Ta bort som vän</button>
+                        <button onClick={() => friendAct({ act: 'block', pid: f.pid })}>Blockera</button>
+                    </details>
+                </>}
+        </li>
+    );
+}
+
+export const Friends = component((ctx) => {
+    const ui = ctx.signal({ q: '', rosterOn: false });
+    // the roster while the panel is open: where friends are, and who is in town (as the hub does)
+    const timer = window.setInterval(() => {
+        const open = isOpen('friends');
+        if (open !== ui.rosterOn) {
+            ui.rosterOn = open;
+            if (open) { sendMessage({ type: 'map', open: true }); if (isAccount()) void refreshFriends(); }
+            else if (!mapState.open) sendMessage({ type: 'map', open: false });
+            if (!open) { friends.inviting = null; friends.note = ''; }
+        }
+    }, 250);
+    ctx.onUnmounted(() => window.clearInterval(timer));
+    return () => {
+        if (!isOpen('friends')) return null;
+        const close = () => closePanel('friends');
+        const head = (title: string) => (
+            <header class="menu-head">
+                <b>{title}</b>
+                <button class="x" aria-label="Stäng" onClick={close}><Icon name="close" size={18} /></button>
+            </header>
+        );
+        if (!isAccount() || friends.why === 'guest') {
+            return (
+                <section class="panel hud-menu friends-panel" aria-label="Vänner" onPointerDown={(e: Event) => e.stopPropagation()}>
+                    {head('Vänner')}
+                    <p class="fr-what">Med ett konto kan du bli vän med andra: se var de är, gå dit och bjuda in dem till spel.</p>
+                    <button class="fr-wide" onClick={() => openPanel('account')}>Skapa konto eller logga in</button>
+                </section>
+            );
+        }
+        void mapState.version; // the roster is plain: redraw with each one
+        const list = friends.list;
+        const rows = list ? friendRows(list.friends, roster.players, play.games, play.myId) : [];
+        const inviting = friends.inviting;
+        const others = list ? strangers(roster.players, hud.pid, knownPids(list), ui.q, me.position.x, me.position.z) : [];
+        return (
+            <section class="panel hud-menu friends-panel" aria-label="Vänner" onPointerDown={(e: Event) => e.stopPropagation()}>
+                {head(inviting ? 'Bjud in en vän' : 'Vänner')}
+                {friends.note && <p class="fr-note" role="status">{friends.note}</p>}
+                {!list && <p class="fr-what">{friends.why && friends.why !== 'off' ? friends.why : 'Hämtar…'}</p>}
+                {list && !inviting && list.incoming.length > 0 && <>
+                    <h3>Vill bli vän med dig</h3>
+                    <ul class="fr-list">{list.incoming.map((q) => (
+                        <li class="fr-row ask" key={q.pid}>
+                            <span class="fr-who"><b>{q.name}</b></span>
+                            <button class="fr-act yes" disabled={friends.busy} onClick={() => friendAct({ act: 'answer', pid: q.pid, yes: true })}>Ja</button>
+                            <button class="fr-act" disabled={friends.busy} onClick={() => friendAct({ act: 'answer', pid: q.pid, yes: false })}>Nej</button>
+                        </li>
+                    ))}</ul>
+                </>}
+                {list && <>
+                    <h3>{inviting ? 'Vänner i stan' : `Dina vänner${rows.length ? ` · ${rows.filter((r) => r.id >= 0).length} i stan` : ''}`}</h3>
+                    {rows.length === 0 && <p class="fr-what">Inga vänner än. Fråga någon här nedanför.</p>}
+                    <ul class="fr-list">{(inviting ? rows.filter((r) => r.id >= 0 && !inviting.players.includes(r.id)) : rows).map((f) => <FriendLine f={f} inviting={!!inviting} />)}</ul>
+                </>}
+                {list && !inviting && <>
+                    <h3>Spelare i stan</h3>
+                    <input class="fr-search" type="search" placeholder="Sök ett namn" value={ui.q} aria-label="Sök en spelare"
+                        onInput={(e: Event) => { ui.q = (e.target as HTMLInputElement).value; }} />
+                    <ul class="fr-list">{others.map((p) => (
+                        <li class="fr-row" key={p.pid}>
+                            <span class="fr-who"><b>{p.name}</b><small>{howFar(me.position.x, me.position.z, p.x, p.z)}</small></span>
+                            <button class="fr-act" disabled={friends.busy} onClick={() => friendAct({ act: 'ask', pid: p.pid })}>Bli vänner</button>
+                            <details class="fr-more">
+                                <summary aria-label={`Mer om ${p.name}`}>⋯</summary>
+                                <button onClick={() => friendAct({ act: 'block', pid: p.pid })}>Blockera</button>
+                            </details>
+                        </li>
+                    ))}</ul>
+                    {list.outgoing.length > 0 && <>
+                        <h3>Du har frågat</h3>
+                        <ul class="fr-list">{list.outgoing.map((q) => (
+                            <li class="fr-row" key={q.pid}>
+                                <span class="fr-who"><b>{q.name}</b><small>väntar på svar</small></span>
+                                <button class="fr-act" onClick={() => friendAct({ act: 'remove', pid: q.pid })}>Ångra</button>
+                            </li>
+                        ))}</ul>
+                    </>}
+                    {list.blocked.length > 0 && <>
+                        <h3>Blockerade</h3>
+                        <ul class="fr-list">{list.blocked.map((q) => (
+                            <li class="fr-row" key={q.pid}>
+                                <span class="fr-who"><b>{q.name}</b></span>
+                                <button class="fr-act" onClick={() => friendAct({ act: 'unblock', pid: q.pid })}>Sluta blockera</button>
+                            </li>
+                        ))}</ul>
+                    </>}
+                </>}
+            </section>
+        );
+    };
+});
+
+/** "Ann bjuder in dig till discgolf · Gå med · Nej tack" (zone E), while an invitation stands. */
+export const FriendInvite = component((ctx) => {
+    const ui = ctx.signal({ tick: 0 });
+    const timer = window.setInterval(() => { ui.tick++; }, 1000);
+    ctx.onUnmounted(() => window.clearInterval(timer));
+    return () => {
+        void ui.tick;
+        const v = currentInvite();
+        if (!v || promptTaken()) return null;
+        const what = v.g.kind === 'discgolf' ? 'discgolf' : 'kurragömma';
+        return (
+            <div class="lk-join fr-invite" role="status">
+                <span><b>{v.name}</b> bjuder in dig till {what}</span>
+                <button class="lk-btn" onClick={() => { dropInvite(v.from); joinGroup(v.g); }}>Gå med</button>
+                <button class="lk-btn ghost" onClick={() => dropInvite(v.from)}>Nej tack</button>
+            </div>
+        );
+    };
+});
+
+/** Whether the invitation prompt shows (other prompts in zone E step aside). */
+export const inviteShown = () => !!currentInvite() && !promptTaken();

@@ -61,7 +61,8 @@ function start(p: Omit<Pending, 'began' | 'jumped' | 'there' | 'sent'>) {
     hub.pending = { ...p, began: performance.now(), jumped: 0, there: 0, sent: 0 };
 }
 
-function joinGroup(g: GameInfo) {
+/** Join group `g`: jump to it, then join (also from a friend's invitation, friends/). */
+export function joinGroup(g: GameInfo) {
     const board = BOARDS.find((b) => b.id === g.board);
     const goal = groupGoal(g, board, isHide(g) ? whereIs(g.host) : null);
     if (!goal) { hub.note = 'Hittar inte gruppen just nu: försök igen om en sekund.'; return; }

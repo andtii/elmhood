@@ -61,6 +61,11 @@ export type GameWinner = '' | 'seeker' | 'hiders';
  *  being played is joined from its next hole). */
 export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play' | 'host';
 
+/** A notice from one player to another anywhere in town (friends.ts): list: something between them
+ *  changed (a request, a yes, a removal), so ask the Worker again; invite: come to game `game`
+ *  (only to a friend the sender's pass names). */
+export type NoticeKind = 'list' | 'invite';
+
 export type ClientMessage =
   | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)
   | { type: 'look'; token?: string; look?: string }  // the player changed their figure: a fresh token from PUT /api/profile (look only counts without a join key, dev)
@@ -73,6 +78,8 @@ export type ClientMessage =
   | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
+  | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
+  | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
   | { type: 'bye' };
 
 /** A chat between players standing together (server/src/chat.velt): who is in it, by client id. */
@@ -80,7 +87,7 @@ export type ChatInfo = { id: number; members: number[] };
 export type ChatAction = 'start' | 'join' | 'leave' | 'say';
 
 /** One player on the town map: where they are, rounded to a metre. `look` as in Entity. */
-export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number };
+export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number; guest?: boolean };
 /** Every player in the town, about once a second, only to clients with the map open. `hidden`:
  *  you are in a running round of kurragömma, so the list holds only you. Players in a running
  *  round are left out of everyone else's list. */
@@ -97,4 +104,5 @@ export type ServerMessage =
   | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
+  | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' };  // staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere

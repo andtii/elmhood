@@ -5,6 +5,7 @@ import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
+import { FRIENDS_PATH, handleFriends, memoryFriendStore } from '../../packages/protocol/src/friends.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
@@ -143,6 +144,9 @@ function devSecret(name: string): string {
 function devAccounts(): Plugin {
     const file = fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url));
     const load = () => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return undefined; } };
+    // friends (packages/protocol/src/friends.ts) beside the players, in a file of their own
+    const friendsFile = fileURLToPath(new URL('./node_modules/.elmhood-friends.json', import.meta.url));
+    const loadFriends = () => { try { return JSON.parse(readFileSync(friendsFile, 'utf8')); } catch { return undefined; } };
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         const key = devSecret('JOIN_KEY');
         const clientId = devSecret('GOOGLE_CLIENT_ID'), clientSecret = devSecret('GOOGLE_CLIENT_SECRET');
@@ -167,7 +171,7 @@ function devAccounts(): Plugin {
                 return n;
             },
         };
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH]) server.middlewares.use(path, (req, res) => {
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
@@ -180,9 +184,12 @@ function devAccounts(): Plugin {
                 const headers = new Headers();
                 for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
                 const request = new Request(`http://${req.headers.host ?? 'localhost'}${(req as { originalUrl?: string }).originalUrl ?? path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
-                const r = path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
+                const friends = memoryFriendStore(() => store.rows.players, loadFriends());
+                const r = path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key })
+                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
+                if (path === FRIENDS_PATH) writeFileSync(friendsFile, JSON.stringify(friends.rows));
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
                 res.setHeader('set-cookie', r.headers.getSetCookie());

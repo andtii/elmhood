@@ -5,7 +5,7 @@ import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
 import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing } from "./world";
-import { checkToken, checkOrder } from "./token";
+import { checkToken, checkOrder, checkFriendsPass } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic } from "./traffic";
 import { loadBoards } from "./boardgames";
@@ -216,6 +216,33 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
           await reply(ws, { type: "error", message: route.error });
         } else {
           await reply(route.socket, { type: "signal", from: id as number, data: msg.data });
+        }
+        return true;
+      }
+      case "friends": {
+        // whom we may invite: our friends, as the Worker signed them (friends.ts)
+        const pass = checkFriendsPass(msg.pass, keys, Date.now() / 1000);
+        const err = pass == null ? "friends pass refused" : world.with((w) => w.setFriends(id, pass.pid, pass.friends));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
+      case "notice": {
+        // to a player anywhere in town: a request waits (they ask the Worker), or come and play
+        const now = performance.now();
+        const route = world.with((w) => w.notice(id, msg.to, msg.kind, now));
+        if (route.type === "ok") {
+          const sender = route.from.clone();
+          const senderName = route.name.clone();
+          const game = msg.game;
+          if (game != null) {
+            await reply(route.socket, { type: "notice", sender, senderName, kind: msg.kind, game });
+          } else {
+            await reply(route.socket, { type: "notice", sender, senderName, kind: msg.kind });
+          }
+        } else {
+          await reply(ws, { type: "error", message: route.error });
         }
         return true;
       }

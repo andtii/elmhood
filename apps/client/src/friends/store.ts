@@ -1,0 +1,120 @@
+// This player's friends (docs/design/friends.md): the list from the Worker (/api/friends,
+// packages/protocol/src/friends.ts), handed to the game server as a signed pass so we may invite
+// them, kept fresh by notices (a request, a yes, a removal: `notice list`) and a slow poll. Accounts
+// only: a guest sees why not.
+import { signal } from 'sigx';
+import { FRIENDS_PATH, type FriendRequest, type FriendsReply, type GameInfo, type ServerMessage } from '@elmhood/protocol';
+import { sendMessage } from '../net/net.ts';
+import { poll, type Poller } from '../net/poll.ts';
+import { isAccount } from '../account/store.ts';
+import { openPanel } from '../hud/panels.ts';
+import { play } from '../games/state.ts';
+import { inviteFriend } from '../games/invite.ts';
+
+/** An invitation to a game, from a friend. */
+export type Invite = { from: string; name: string; game: number; at: number };
+
+export const friends = signal({
+    /** the list, once fetched */
+    list: null as FriendsReply | null,
+    /** why there is no list: a guest, signed out, no accounts on this server, the network */
+    why: '',
+    /** a short answer to the last thing done ("Hen sa nej nyss…") */
+    note: '',
+    busy: false,
+    /** invitations waiting for an answer, newest last */
+    invites: [] as Invite[],
+    /** the panel is choosing whom to invite to this game */
+    inviting: null as GameInfo | null,
+});
+
+/** An invitation is shown this long (ms). */
+export const INVITE_MS = 60_000;
+/** Ask the Worker again this often while the page is visible, if nothing told us sooner (ms). */
+const EVERY = 120_000;
+
+let poller: Poller | null = null;
+let connected = false;
+
+async function ask(init?: RequestInit): Promise<boolean> {
+    try {
+        const r = await fetch(FRIENDS_PATH, { credentials: 'same-origin', ...init });
+        const b = (await r.json().catch(() => ({}))) as FriendsReply & { error?: string; code?: string; off?: boolean };
+        if (r.ok && Array.isArray(b.friends)) {
+            friends.list = b;
+            friends.why = '';
+            if (connected) sendMessage({ type: 'friends', pass: b.pass });
+            return true;
+        }
+        if (r.status === 404) friends.why = 'off';
+        else if (b.code === 'guest') friends.why = 'guest';
+        else if (init) friends.note = b.error ?? `Det gick inte (${r.status}).`;
+        else friends.why = b.error ?? 'Kunde inte hämta vännerna.';
+        return false;
+    } catch {
+        if (!init) friends.why = 'Kunde inte hämta vännerna just nu.';
+        else friends.note = 'Kunde inte nå servern. Försök igen.';
+        return false;
+    }
+}
+
+/** Fetch the list now. */
+export const refreshFriends = () => ask();
+
+/** Ask, answer, remove, block or unblock; tells the other one's client (if they are online) to look. */
+export async function friendAct(r: FriendRequest) {
+    if (friends.busy) return;
+    friends.busy = true;
+    friends.note = '';
+    const ok = await ask({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r) });
+    friends.busy = false;
+    // a block reads like a removal to the other one (their list loses us), so it is told the same way
+    if (ok && r.act !== 'unblock') sendMessage({ type: 'notice', to: r.pid, kind: 'list' });
+}
+
+/** Invite friend `pid` to the game we are in. */
+export function invite(pid: string, game: GameInfo) {
+    sendMessage({ type: 'notice', to: pid, kind: 'invite', game: game.id });
+    friends.note = 'Inbjudan skickad.';
+}
+
+/** A new connection: hand the pass over again (the server keeps it only per connection). */
+export function friendsOnWelcome() {
+    connected = true;
+    if (!isAccount()) return;
+    if (friends.list) sendMessage({ type: 'friends', pass: friends.list.pass });
+    void ask();
+}
+
+export function friendsOnClose() { connected = false; }
+
+/** A notice from another player. */
+export function onNotice(m: Extract<ServerMessage, { type: 'notice' }>) {
+    if (m.kind === 'list') { void ask(); return; }
+    if (m.kind === 'invite' && m.game != null) {
+        // only from a friend (the server checked the sender's pass); one per friend, the latest
+        if (!friends.list?.friends.some((f) => f.pid === m.sender)) return;
+        friends.invites = [...friends.invites.filter((i) => i.from !== m.sender), { from: m.sender, name: m.senderName, game: m.game, at: performance.now() }];
+    }
+}
+
+/** The invitation to show now: the newest still standing whose game is still there. */
+export function currentInvite(now = performance.now()): (Invite & { g: GameInfo }) | null {
+    for (let i = friends.invites.length - 1; i >= 0; i--) {
+        const v = friends.invites[i]!;
+        const g = play.games.find((x) => x.id === v.game && x.phase !== 'over');
+        if (g && now - v.at < INVITE_MS && !g.players.includes(play.myId)) return { ...v, g };
+    }
+    return null;
+}
+
+export function dropInvite(from: string) { friends.invites = friends.invites.filter((i) => i.from !== from); }
+
+/** Starts the slow poll and wires the lobby's "+ Bjud in". Once, at start. */
+export function startFriends() {
+    poller ??= poll(async () => { if (isAccount()) await ask(); }, EVERY);
+    inviteFriend.fn = (g) => { friends.inviting = g; openPanel('friends'); };
+}
+
+/** Incoming requests waiting: the menu's badge. */
+export const waiting = () => friends.list?.incoming.length ?? 0;

@@ -1,0 +1,54 @@
+// Friends on the game server (docs/design/friends.md): whom each connection may reach anywhere in
+// town, from the pass the Worker signed (token.velt `checkFriendsPass`), and how fast it may send
+// notices. Nothing is stored: a reconnect hands the pass over again. Plain synchronous state, kept
+// inside World behind its Mutex.
+
+/** Notices a player may send at once, and then a second. */
+export const NOTICE_BURST: number = 6;
+export const NOTICE_RATE: number = 0.2;
+
+type Tokens = { left: number; at: number };
+
+export class FriendBook {
+  private friends: Map<i64, string[]> = new Map<i64, string[]>(); // connection -> its friends' public ids
+  private tokens: Map<i64, Tokens> = new Map<i64, Tokens>();
+
+  /** Connection `id`'s friends, from a checked pass. */
+  set(id: i64, pids: string[]) {
+    this.friends.set(id, pids.clone());
+  }
+
+  /** Whether connection `id` has `pid` among its friends. */
+  has(id: i64, pid: string): bool {
+    const list = this.friends.get(id);
+    if (list == null) {
+      return false;
+    }
+    for (const p of list) {
+      if (p == pid) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** One more notice from `id` at `now` (ms), if it has one left. */
+  allow(id: i64, now: number): bool {
+    let t = this.tokens.get(id);
+    if (t == null) {
+      t = { left: NOTICE_BURST, at: now };
+    }
+    const left = Math.min(NOTICE_BURST, t.left + ((now - t.at) / 1000) * NOTICE_RATE);
+    if (left < 1) {
+      this.tokens.set(id, { left, at: now });
+      return false;
+    }
+    this.tokens.set(id, { left: left - 1, at: now });
+    return true;
+  }
+
+  forget(id: i64) {
+    this.friends.delete(id);
+    this.tokens.delete(id);
+  }
+}
