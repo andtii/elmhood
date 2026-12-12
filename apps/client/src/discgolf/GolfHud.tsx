@@ -7,12 +7,30 @@ import { DISC_KINDS } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { openPanel, isOpen } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
-import { colourOf, golf, holeOf, holesOf, myCard, myTurn, numbersOf, parText, specOf, styleName, totals } from './store.ts';
+import { angleName, colourOf, golf, GREEN_FROM, holeOf, holesOf, myCard, myTurn, numbersOf, OVER, parText, specOf, styleName, TILT_MAX, totals } from './store.ts';
+import { discLines } from './preview.ts';
+import type { DiscKind, ThrowStyle } from '@elmhood/protocol';
 import { throwNow } from './throw.ts';
 import './discgolf.css';
 
-/** Most tilt a drag gives (radians), and how far (px) a drag goes for full power or full tilt. */
-const TILT = 0.45, PULL = 150;
+/** How far (px) a drag goes for 100 % power, and sideways for the most angle. */
+const PULL = 150, SIDE = 90;
+
+/** The disc's line seen from above, thrown hyzer, flat and anhyzer (kept per disc and style). */
+const lines = new Map<string, number[][]>();
+function DiscLines(props: { disc: DiscKind; style: ThrowStyle }) {
+    const key = `${props.disc}:${props.style}`;
+    let ls = lines.get(key);
+    if (!ls) { ls = discLines(specOf(props.disc), props.style); lines.set(key, ls); }
+    const W = 54, H = 64, scale = (H - 6) / 110;
+    const path = (l: number[]) => l.reduce((s, v, i) => s + (i % 2 ? `${(H - 3 - v * scale).toFixed(1)} ` : `${i ? 'L' : 'M'}${(W / 2 + v * scale).toFixed(1)},`), '');
+    return (
+        <svg class="dg-lines" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
+            <line x1="2" x2={W - 2} y1={H - 3 - 50 * scale} y2={H - 3 - 50 * scale} class="dg-grid" />
+            <path d={path(ls[0]!)} class="dg-l-hyzer" /><path d={path(ls[2]!)} class="dg-l-anhyzer" /><path d={path(ls[1]!)} class="dg-l-flat" />
+        </svg>
+    );
+}
 
 /** "Annas tur", "Din tur". */
 function turnText(): string {
@@ -78,12 +96,12 @@ export const GolfPrompt = component(() => {
         if (!golf.ready) return;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         x0 = e.clientX; y0 = e.clientY; drag = true;
-        golf.dragging = true; golf.charging = true; golf.power = 0; golf.tilt = 0;
+        golf.dragging = true; golf.charging = true; golf.power = 0;
     };
     const move = (e: PointerEvent) => {
         if (!drag) return;
-        golf.power = Math.max(0, Math.min(1, (e.clientY - y0) / PULL));
-        golf.tilt = Math.max(-1, Math.min(1, -(e.clientX - x0) / PULL)) * TILT;
+        golf.power = Math.max(0, Math.min(OVER, (e.clientY - y0) / PULL));
+        golf.tilt = Math.max(-1, Math.min(1, -(e.clientX - x0) / SIDE)) * TILT_MAX;
     };
     const up = () => {
         if (!drag) return;
@@ -98,7 +116,7 @@ export const GolfPrompt = component(() => {
             if (!golf.toLie) return <div class="lk-join dg-walk"><span>Känner efter vinden…</span></div>;
             return <div class="lk-join dg-walk"><span>{tee ? 'Gå till utkastet' : 'Gå till din disc'} · {golf.toLie} m</span></div>;
         }
-        const tiltLabel = golf.tilt > 0.05 ? 'hyzer ↶' : golf.tilt < -0.05 ? 'anhyzer ↷' : 'plant';
+        const angle = angleName(golf.tilt, golf.style), pct = Math.round(golf.power * 100);
         return (
             <div class="dg-throw">
                 <div class="dg-bag">
@@ -109,13 +127,17 @@ export const GolfPrompt = component(() => {
                     ))}
                 </div>
                 <div class="dg-what">
+                    <DiscLines disc={golf.disc} style={golf.style} />
                     <b>{specOf(golf.disc).name}</b> · {specOf(golf.disc).type} · <span class={`dg-style${golf.style === 'putt' ? ' putt' : ''}`}>{styleName(golf.style)}</span>{golf.style !== 'putt' && !TOUCH && <kbd>F</kbd>}
                     {golf.style !== 'putt' && TOUCH && <button class="dg-hand" onClick={() => { if (!golf.charging) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh'; }}>{golf.hand === 'bh' ? 'Byt till forehand' : 'Byt till bakhand'}</button>}
                 </div>
-                <div class="dg-meter"><div class="dg-fill" style={{ width: `${Math.round(golf.power * 100)}%` }} /></div>
+                <div class={`dg-meter${golf.power > 1 ? ' over' : golf.power >= GREEN_FROM ? ' green' : ''}`}>
+                    <div class="dg-zone" style={{ left: `${(GREEN_FROM / OVER) * 100}%`, width: `${((1 - GREEN_FROM) / OVER) * 100}%` }} />
+                    <div class="dg-fill" style={{ width: `${(golf.power / OVER) * 100}%` }} />
+                </div>
                 <div class="dg-row">
-                    <span class="dg-tilt" style={{ transform: `rotate(${(-golf.tilt * 57).toFixed(0)}deg)` }}>▬</span>
-                    <span class="dg-hint">{golf.charging ? tiltLabel : TOUCH ? 'Dra bakåt från knappen: längre är hårdare, åt sidan lutar' : 'Håll mellanslag eller musknappen · A/D lutar · 1–6 disc · släpp för att kasta'}</span>
+                    <span class="dg-angle"><span class="dg-tilt" style={{ transform: `rotate(${(-golf.tilt * 57.3).toFixed(0)}deg)` }}>▬</span>{angle}</span>
+                    <span class="dg-hint">{golf.charging ? `${pct} %${golf.power > 1 ? ' · för hårt, går snett' : golf.power >= GREEN_FROM ? ' · bra' : ''}` : TOUCH ? 'Dra bakåt från Kasta: längre är hårdare, åt sidan vinklar' : 'Håll mellanslag · Z/X vinkel · 1–6 disc · F bakhand/forehand'}</span>
                     {TOUCH && <button class="dg-pad" onPointerdown={down} onPointermove={move} onPointerup={up} onPointercancel={up}>Kasta</button>}
                 </div>
                 {golf.note && <div class="lk-note">{golf.note}</div>}

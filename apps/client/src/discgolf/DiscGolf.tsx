@@ -18,8 +18,9 @@ import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
 import { launch, step, type Cast, type Disc } from './flight.ts';
-import { colourOf, discFor, golf, holeOf, meOn, myCard, myTurn, onTee, PUTT_NEAR, sendGolf, specOf } from './store.ts';
-import { basketNow, charge, local, reportWind, throwNow } from './throw.ts';
+import { colourOf, discFor, golf, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
+import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
+import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
@@ -27,8 +28,12 @@ const FIXED = 2 | 4 | 8;
 
 /** The meter goes up and down in this many seconds each way; slower with the putter, for fine putts. */
 const SWING = 1.0, SWING_PUTT = 1.5;
-/** Most tilt either way (radians), and how fast A and D change it. */
-const TILT = 0.45, TILT_RATE = 0.9;
+/** How fast A and D change the release angle while the meter runs (radians a second). */
+const TILT_RATE = 0.9;
+/** The preview line is worked out this often (ms), at this power before the meter runs. */
+const PREVIEW_EVERY = 100, PREVIEW_POWER = 0.92;
+/** The gamepad's buttons: the d-pad (angle, disc) and RB (backhand / forehand). */
+const PAD_UP = 12, PAD_DOWN = 13, PAD_LEFT = 14, PAD_RIGHT = 15, PAD_RB = 5;
 
 /** At night: how bright a disc glows, and its halo's size on screen (a fraction of the view's height). */
 const GLOW = 2.4, HALO = 0.04;
@@ -105,8 +110,16 @@ export const DiscGolf = component((ctx) => {
         return d;
     };
 
-    // keys and the mouse: Space or the mouse button (while the pointer is locked) throws, A and D tilt, 1..6 pick a disc, F backhand or forehand
+    // keys and the mouse: Space or the mouse button (while the pointer is locked) throws, Z and X set the angle (A and D while the meter runs), 1..6 pick a disc, F backhand or forehand
     const held = new Set<string>();
+    const stepTilt = (k: number) => {
+        if (!myTurn()) return;
+        golf.tilt = Math.max(-TILT_MAX, Math.min(TILT_MAX, Math.round(golf.tilt / TILT_STEP + k) * TILT_STEP));
+    };
+    const preview = new PreviewLine();
+    const previewCast = groundCast((x, z) => heightAt(x, z));
+    let previewAt = 0;
+    root.add(preview.object);
     const onDown = (e: KeyboardEvent) => {
         if (typing(e) || !myCard()) return;
         held.add(e.code);
@@ -114,6 +127,7 @@ export const DiscGolf = component((ctx) => {
         const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
         if (k >= 0 && !golf.charging) golf.disc = DISC_KINDS[k]!;
         if (e.code === 'KeyF' && !golf.charging && !e.repeat) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh';
+        if (e.code === 'KeyZ' || e.code === 'KeyX') stepTilt(e.code === 'KeyZ' ? 1 : -1);
     };
     const onUp = (e: KeyboardEvent) => {
         held.delete(e.code);
@@ -143,6 +157,7 @@ export const DiscGolf = component((ctx) => {
     });
 
     let swing = 0, padHeld = false, lastHole = -1, lastOver = false, lieKey = '', windKey = '', windDeg = NaN;
+    const padWas: boolean[] = [];
     useTimedFrame('discgolf', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);
         const c = myCard();
@@ -182,26 +197,38 @@ export const DiscGolf = component((ctx) => {
             const style = toBasket <= PUTT_NEAR ? 'putt' : golf.hand;
             if (golf.style !== style) golf.style = style;
             const key = `${c.game}:${c.hole}:${lx}:${lz}`;
-            if (key !== lieKey) { lieKey = key; golf.disc = discFor(toBasket); }
+            if (key !== lieKey) { lieKey = key; golf.disc = discFor(toBasket); golf.tilt = 0; }
         } else {
             if (golf.ready) golf.ready = false;
             if (golf.charging) golf.charging = false;
             if (golf.toLie) golf.toLie = 0;
         }
-        // the gamepad: the right trigger is the meter, the left stick's sideways part the tilt
+        // the gamepad: the right trigger is the meter, the left stick's sideways part the angle while it
+        // runs; the d-pad steps the angle (left, right) and the disc (up, down), RB backhand / forehand
         const pad = navigator.getGamepads?.()[0];
         const rt = pad?.buttons[7]?.value ?? 0;
         if (rt > 0.25 && !padHeld && golf.ready) { padHeld = true; charge(); }
         else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging) throwNow(); }
+        if (pad) {
+            const pressed = (b: number) => { const now = !!pad.buttons[b]?.pressed, was = !!padWas[b]; padWas[b] = now; return now && !was; };
+            if (pressed(PAD_LEFT)) stepTilt(1);
+            if (pressed(PAD_RIGHT)) stepTilt(-1);
+            const up = pressed(PAD_UP), downB = pressed(PAD_DOWN);
+            if ((up || downB) && !golf.charging) {
+                const i = DISC_KINDS.indexOf(golf.disc), j = Math.max(0, Math.min(DISC_KINDS.length - 1, i + (up ? 1 : -1)));
+                golf.disc = DISC_KINDS[j]!;
+            }
+            if (pressed(PAD_RB) && !golf.charging) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh';
+        }
         // the meter and the tilt
         if (golf.charging && !golf.dragging) {
             swing += dt / (golf.style === 'putt' ? SWING_PUTT : SWING);
             const ph = swing % 2;
-            golf.power = ph < 1 ? ph : 2 - ph;
+            golf.power = (ph < 1 ? ph : 2 - ph) * OVER;
             const stick = pad ? -(pad.axes[0] ?? 0) : 0;
             const keys = (held.has('KeyA') ? 1 : 0) - (held.has('KeyD') ? 1 : 0);
-            if (Math.abs(stick) > 0.2) golf.tilt = stick * TILT;
-            else if (keys) golf.tilt = Math.max(-TILT, Math.min(TILT, golf.tilt + keys * TILT_RATE * dt));
+            if (Math.abs(stick) > 0.2) golf.tilt = stick * TILT_MAX;
+            else if (keys) golf.tilt = Math.max(-TILT_MAX, Math.min(TILT_MAX, golf.tilt + keys * TILT_RATE * dt));
         } else swing = 0;
 
         // the others' throw in the air
@@ -243,6 +270,15 @@ export const DiscGolf = component((ctx) => {
             if (d.phase === 'rest') lying.push({ x: d.x, y: d.y, z: d.z, colour, name: nameOf(who, c.players[i]?.name ?? '') });
             else if (d.phase !== 'basket') flying = { x: d.x, y: d.y, z: d.z, colour };
         }
+        // the preview line: the first part of the throw in hand, without the wind or the trees
+        const now = performance.now();
+        if (golf.ready && !local.disc) {
+            if (now - previewAt > PREVIEW_EVERY) {
+                previewAt = now;
+                const h = handNow();
+                preview.show(previewPath(specOf(golf.disc), golf.style, h.x, h.y, h.z, h.yaw, h.pitch, golf.charging ? Math.min(1, golf.power) : PREVIEW_POWER, golf.tilt, previewCast));
+            }
+        } else if (preview.object.visible) preview.show(null);
         beams.setLying(lying);
         beams.setFlying(flying, three.camera);
         for (let i = n; i < discs.length; i++) discs[i]!.mesh.visible = false;
@@ -262,7 +298,7 @@ export const DiscGolf = component((ctx) => {
         removeEventListener('mousedown', onMouseDown);
         removeEventListener('mouseup', onMouseUp);
         removeEventListener('blur', onBlur);
-        shape.dispose(); markerGeo.dispose(); beams.dispose();
+        shape.dispose(); markerGeo.dispose(); beams.dispose(); preview.dispose();
         for (const m of mats.values()) m.dispose();
         for (const m of halos.values()) m.dispose();
         haloMap.dispose();
