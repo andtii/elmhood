@@ -7,6 +7,8 @@ import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN,
 
 /** Lamps that are on (the sum). */
 export const NIGHT = 1, BRAKING = 2, TO_LEFT = 4, TO_RIGHT = 8, DRIVING = 16;
+/** Not a lamp: a bus with a real inside drawn (buses/interior.ts): its painted-in saloon, entrance walls and windscreen are left out. */
+export const HOLLOW = 32;
 /** The body turns on its springs about a point this high (m). */
 export const SPRUNG_AT = 0.5;
 
@@ -18,7 +20,7 @@ attribute vec4 iBody;   // body: up, pitch, roll; a number of its own (0..1)
 attribute vec4 iPaint;   // and how far its doors are open
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed;
+flat varying float vSnow, vSeed, vHollow;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -32,7 +34,7 @@ vec3 vehicleTurn( vec3 p ) {
 const FRAG = /* glsl */ `
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed;
+flat varying float vSnow, vSeed, vHollow;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -100,14 +102,15 @@ float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 
 `;
 
 const COLOUR = /* glsl */ `
-vSurf = vec4( aSurf.x, aSurf.yz / 255.0, iCar.z > 15.5 ? 1.0 : 0.0 );
+vSurf = vec4( aSurf.x, aSurf.yz / 255.0, mod( iCar.z, 32.0 ) > 15.5 ? 1.0 : 0.0 );
+vHollow = iCar.z > 31.5 ? 1.0 : 0.0;
 vSnow = aPart.w > 0.5 ? 0.0 : iCar.w;
 vGlow = vec3( 0.0 );
 vSeed = iBody.w;
 vSheet = aPart.xy;
 if ( aSurf.x == ${PAINT}.0 ) vColor.rgb *= iPaint.rgb;
 else if ( aSurf.x > ${GLASS}.5 ) {
-    bool dark = mod( iCar.z, 2.0 ) > 0.5, brake = mod( iCar.z, 4.0 ) > 1.5, left = mod( iCar.z, 8.0 ) > 3.5, right = mod( iCar.z, 16.0 ) > 7.5, driving = iCar.z > 15.5;
+    bool dark = mod( iCar.z, 2.0 ) > 0.5, brake = mod( iCar.z, 4.0 ) > 1.5, left = mod( iCar.z, 8.0 ) > 3.5, right = mod( iCar.z, 16.0 ) > 7.5, driving = mod( iCar.z, 32.0 ) > 15.5;
     if ( aSurf.x == ${HEAD}.0 ) vGlow = dark ? vec3( 1.9, 1.75, 1.3 ) : driving ? vec3( 0.75 ) : vec3( 0.0 );
     else if ( aSurf.x == ${TAIL}.0 ) vGlow = brake ? vec3( 1.25, 0.035, 0.015 ) : dark ? vec3( 0.5, 0.012, 0.006 ) : vec3( 0.0 );
     else if ( aSurf.x == ${LEFT_LAMP}.0 ) vGlow = left ? vec3( 1.5, 0.5, 0.01 ) : vec3( 0.0 );
@@ -137,6 +140,7 @@ function letterSheet() {
 // A number plate: the blue band with an S, three letters and three digits. The first letter is one
 // that Swedish plates never have (I, Q or V), so it is nobody's.
 const COLOUR_OF = /* glsl */ `
+if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) ) ) discard;
 #include <color_fragment>
 #ifdef WORLD_SHADING
 wxSnow = vSnow;
@@ -191,7 +195,7 @@ vehicleMaterial.onBeforeCompile = (s) => {
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif ( aPart.w > 0.5 && aPart.w < 4.5 ) objectNormal = vehicleTurn( objectNormal );')
         .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
 if ( aPart.w > 5.5 ) {   // a wiper: to and fro in the rain, in a car that is driven
-    float a = iCar.z > 15.5 && uWipe.y > 0.0 ? 1.75 * ( 0.5 - 0.5 * cos( uWipe.x + iBody.w * 40.0 ) ) : 0.0;
+    float a = mod( iCar.z, 32.0 ) > 15.5 && uWipe.y > 0.0 ? 1.75 * ( 0.5 - 0.5 * cos( uWipe.x + iBody.w * 40.0 ) ) : 0.0;
     vec3 arm = transformed - aPart.xyz;
     transformed = aPart.xyz + arm * cos( a ) + cross( arm, normal ) * sin( a );
 } else if ( aPart.w > 4.5 ) transformed += vec3( 0.09 * smoothstep( 0.0, 0.3, iPaint.w ), 0.0, aPart.x * smoothstep( 0.2, 1.0, iPaint.w ) );
@@ -209,4 +213,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
         .replace('#include <emissivemap_fragment>', GLOW);
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-4';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-5';
