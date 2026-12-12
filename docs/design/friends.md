@@ -60,3 +60,10 @@
 
 - The panel key: V for Vänner? V is the voice panel today, so instead: no key, and the menu has it at the top with a dot for a waiting request.
 - Can a friend see where you are? Yes (the map shows everyone already), but "Visa inte var jag är" in the list hides your place from friends: Gå till is then refused and only Ring is offered.
+
+## Stage 1 as built (PR 1)
+
+- "Bli vänner" is on players in the Vänner panel's "Spelare i stan" (nearest first, with a name search), not on name tags yet: the map and the chat panel are other lanes' and the panel covers every player online.
+- The notices are `list` (ask the Worker again) and `invite`; a block is told like a removal (the other one's list loses you; they can't tell the two apart).
+- No key for the panel; the menu's "Vänner" tile shows "n vill" for requests waiting.
+- "Visa inte var jag är" isn't built: the map already shows everyone, so friends see no more than anybody with the map open. It waits for the owner's answer.
