@@ -43,7 +43,7 @@
 //  13. folk      (after players) the townsfolk at a fixed hour: some near the square, the same people
 //                at the same places on both pages, and nobody inside a building. They are off
 //                (?townsfolk=off) during every other step, so nobody walks into a run
-//      resume    A starts a round of disc golf at the course and reloads the page (its saved place
+//      resume    (last) A starts a round of disc golf at the course and reloads the page (its saved place
 //                gone): the server held the seat, so A is back in the same round on a new
 //                connection, at the tee again, told so ("Du är tillbaka i rundan")
 //      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
@@ -1164,6 +1164,8 @@ async function checkResume(a: P) {
         await probe(a, (e) => e.play('leave'));
     } catch (e) {
         report('resume', false, (e as Error).message);
+    } finally {
+        await close(a);
     }
 }
 
@@ -1332,9 +1334,10 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkAmbience(a);
     }
-    if (want('resume')) await checkResume(a);
     if (want('places')) await checkPlaces(a);
     if (want('events')) await checkEvents(a);
+    // last: it reloads the page, which the steps before expect to have loaded once
+    if (want('resume')) await checkResume(a);
     await finish(0);
 } catch (e) {
     report('run', false, e instanceof Abort ? e.message : (e as Error).stack ?? String(e));
