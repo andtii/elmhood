@@ -3,7 +3,7 @@
 // the station's waiting hall, where that wall was before.
 import type { GenBuilding, GenTile } from '@elmhood/town-kit';
 import { hallLayout, stationFrame, WALL_T } from './buildings/w50062075/hall.ts';
-import { BOARD, DOOR, ROOM, VN, WALL, bayAt, frame } from './buildings/w70161560/hall.ts';
+import { BOARD, BUILDING, DOOR, MODEL, NEWS, PLANNED, ROOM, VN, WALL, bayAt, frame } from './buildings/w70161560/hall.ts';
 
 export function halls(tile: GenTile) {
     const at = (id: string) => tile.buildings.find((b) => b.id === id);
@@ -29,8 +29,23 @@ function lobby(g: GenBuilding) {
             width: BOARD.width,
             height: BOARD.height,
         }],
+        ...boards(f),
         doors: DOOR.bays.map((b) => ({ centre: f.room(bayAt(b) + VN, hd + WALL / 2, 0), along: f.dir(1, 0), width: DOOR.w, height: DOOR.h })),
         gaps: [],
+    };
+}
+
+/** What hangs in the lobby besides Idéväggen, and the town on its table (the client draws them: AGENTS.md section 41). */
+function boards(f: ReturnType<typeof frame>) {
+    const { hw, hd } = ROOM;
+    return {
+        screens: [
+            { kind: 'planned', origin: f.room(PLANNED.x, -hd, PLANNED.y), right: f.dir(1, 0), width: PLANNED.width, height: PLANNED.height },
+            { kind: 'news', origin: f.room(hw, NEWS.z - NEWS.width / 2, NEWS.y), right: f.dir(0, 1), width: NEWS.width, height: NEWS.height },
+            { kind: 'building', origin: f.room(BUILDING.x - BUILDING.width / 2, BUILDING.z, BUILDING.y), right: f.dir(1, 0), width: BUILDING.width, height: BUILDING.height },
+        ],
+        // it lies as the town does: the room's front looks west, so east is into the house
+        model: { centre: f.room(MODEL.x, MODEL.z, 0), east: f.dir(0, -1) },
     };
 }
 

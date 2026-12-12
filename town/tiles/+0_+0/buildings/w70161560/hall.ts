@@ -31,6 +31,16 @@ export const ROOM_U = UW0 + WALL + ROOM.hd;
 /** Idéväggen, on the north end wall: its middle (z), its size and its foot above the floor. */
 export const BOARD = { z: 0.4, width: 6, height: 2.1, y: 0.62 } as const;
 
+/**
+ * Where the wishes are on their way (AGENTS.md section 41), each from its bottom left corner: Planeras
+ * on the rear wall, Nytt on the south end wall, Byggs nu hanging over the counter.
+ */
+export const PLANNED = { x: 3.0, width: 3.2, height: 2, y: 0.7 } as const;
+export const NEWS = { z: 0.5, width: 4.5, height: 2.53, y: 0.32 } as const;
+export const BUILDING = { x: -1.9, z: -2.95, width: 4.4, height: 0.99, y: 1.9 } as const;
+/** The table with the town on it: its middle, and its size as the client draws it (hall/townModel.ts). */
+export const MODEL = { x: 0.9, z: 1.0, w: 2.22, d: 3.22, h: 0.86 } as const;
+
 /** Outside: the landing in front of the doors, the steps down from it and the ramp to the north (a along the front, o out from it). */
 export const LANDING = { a0: bayAt(4) - 3.35, a1: bayAt(6) + 2.35, o: 1.6 } as const;
 export const STEPS = { n: 5, tread: 0.36 } as const;
