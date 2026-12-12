@@ -1,5 +1,6 @@
 // The boards in a hall that show where the wishes are (AGENTS.md section 41): Planeras, Byggs nu and
-// Nytt, and the model of the town on its table. Each board is one canvas, drawn anew only when what
+// Nytt, and the model of the town on its table; and the monitors with trains and buses in the
+// station's waiting hall (monitorDraw.ts). Each board is one canvas, drawn anew only when what
 // it shows changes and only while you are near. What you look at goes to `screenUi` (wishes.ts);
 // ScreenHud.tsx is the page's half.
 import { component } from 'sigx';
@@ -13,6 +14,7 @@ import { me } from '../state.ts';
 import { aimAt, boardNormal, boardPoint } from './geom.ts';
 import { cardAt, newsUp, NEWS_MOST, rowsUp } from './boards.ts';
 import { drawBuilding, drawNews, drawPlanned, fontsReady, UNITS } from './draw.ts';
+import { drawMonitor, isMonitor, monitorKey, MONITORS } from './monitorDraw.ts';
 import { knownHalls } from './Halls.tsx';
 import { ModelTable } from './townModel.ts';
 import { screenUi, watchWishes, wishes, wishesRev } from './wishes.ts';
@@ -24,11 +26,15 @@ const SHOW = 90, DRAW = 35;
 const REACH = 6.5;
 /** Canvas pixels per metre, and at most. */
 const PX = 420, PX_MOST = 1600;
+/** The monitors' small text needs more. */
+const MONITOR_PX = 540;
+
+const unitsOf = (kind: HallScreen['kind']) => (isMonitor(kind) ? MONITORS[kind] : UNITS[kind]);
 
 type View = { s: HallScreen; group: Group; g: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshBasicMaterial; drawn: string; k: number };
 
 function screenView(s: HallScreen): View {
-    const units = UNITS[s.kind], px = Math.min(PX_MOST, Math.round(s.width * PX));
+    const units = unitsOf(s.kind), px = Math.min(PX_MOST, Math.round(s.width * (isMonitor(s.kind) ? MONITOR_PX : PX)));
     const canvas = document.createElement('canvas');
     canvas.width = px; canvas.height = Math.round((px * units.h) / units.w);
     const tex = new CanvasTexture(canvas);
@@ -47,6 +53,13 @@ function screenView(s: HallScreen): View {
     return { s, group, g: canvas.getContext('2d')!, tex, mat, drawn: '', k: px / units.w };
 }
 
+function paint(v: View, key: string, draw: () => void) {
+    v.drawn = key;
+    v.g.setTransform(v.k, 0, 0, v.k, 0, 0);
+    draw();
+    v.tex.needsUpdate = true;
+}
+
 export const Screens = component((ctx) => {
     const three = useThree(), root = new Group();
     root.name = 'hall-screens';
@@ -56,7 +69,7 @@ export const Screens = component((ctx) => {
     let lettered = 0;
 
     const far = (p: readonly number[]) => Math.hypot(p[0]! - me.position.x, p[2]! - me.position.z);
-    const stop = watchWishes(() => views.some((v) => far(v.s.origin) < DRAW + 25));
+    const stop = watchWishes(() => views.some((v) => !isMonitor(v.s.kind) && far(v.s.origin) < DRAW + 25));
     void fontsReady().then(() => { lettered = 1; });
 
     /** the picture of a piece of news, once it has come */
@@ -79,7 +92,7 @@ export const Screens = component((ctx) => {
             if (seen.has(h)) continue;
             seen.add(h);
             // (a tile may have screens this client doesn't know yet)
-            for (const s of (h.screens ?? []).filter((x) => UNITS[x.kind])) { const v = screenView(s); views.push(v); root.add(v.group); }
+            for (const s of (h.screens ?? []).filter((x) => unitsOf(x.kind))) { const v = screenView(s); views.push(v); root.add(v.group); }
             if (h.model) { const t = new ModelTable(h.model); tables.push(t); root.add(t.group); }
         }
         if (!views.length) return;
@@ -92,6 +105,11 @@ export const Screens = component((ctx) => {
             const d = far(v.s.origin);
             v.group.visible = d < SHOW;
             if (d > DRAW) continue;
+            if (isMonitor(v.s.kind)) {
+                const kind = v.s.kind, key = `${lettered}|${monitorKey(kind, d < 12)}`;
+                if (key !== v.drawn) paint(v, key, () => drawMonitor(v.g, kind));
+                continue;
+            }
             const hit = d < REACH + v.s.width ? aimAt(v.s, [eye.x, eye.y, eye.z], [dir.x, dir.y, dir.z], REACH) : null;
             if (hit) looking = true;
             let key = `${lettered}|${wishesRev.v}`, draw: () => void;
@@ -111,11 +129,7 @@ export const Screens = component((ctx) => {
                 key += `|${up?.id}|${!!pic}`;
                 draw = () => drawNews(v.g, up, wishes.news.slice(0, NEWS_MOST), wishes.board.told, pic, TOUCH ? '' : 'O');
             }
-            if (key === v.drawn) continue;
-            v.drawn = key;
-            v.g.setTransform(v.k, 0, 0, v.k, 0, 0);
-            draw();
-            v.tex.needsUpdate = true;
+            if (key !== v.drawn) paint(v, key, draw);
         }
         if (screenUi.wish !== wish) screenUi.wish = wish;
         if (screenUi.news !== news) screenUi.news = news;

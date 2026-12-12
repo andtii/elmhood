@@ -1,6 +1,6 @@
 // Trains followed by their GPS: where they are along the line, when they get here, and the ones
 // that pass without stopping.
-import { Run, About, OFF, onFix, placeOf, pointOf, timeLeft, unknown, withGps } from "../src/trainpos";
+import { Run, About, OFF, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
 import { aboutFrom, aboutQuery, buildCalls, positionQuery, TvAnn } from "../src/trains";
 import { TrainCall } from "../src/protocol";
 
@@ -52,6 +52,23 @@ export function test_passing_train() {
   assertEq(c.arrGps ?? 0, T + 10000 + 290000);             // 14.5 km at 50 m/s
   // it is gone from the board five minutes after it passed
   assertEq(withGps(none, runs, about, T + 301000 + 300000).length as i64, 0);
+}
+
+export function test_where_they_are() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  about.set("528", FAST);
+  onFix(runs, "528", T, -15000, 180);
+  onFix(runs, "528", T + 10000, -14500, 180);
+  onFix(runs, "1136", T, 4000, 0);
+  onFix(runs, "9", T - 400000, 4000, 100);
+  const l = nearBoard(runs, [call("1136")], about, T + 12000);
+  assertEq(l.length as i64, 2);                             // the one seen long ago isn't there
+  assertEq(l[0].product, "SJ Snabbtåg");
+  assertEq(l[0].s, -14500);
+  assertEq(l[0].dir, 1);
+  assertEq(l[1].product, "Öresundståg");
+  assertEq(l[1].dir, 0);
 }
 
 export function test_an_arrival_settles() {

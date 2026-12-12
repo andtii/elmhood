@@ -45,6 +45,16 @@ export function arrives(c: TrainCall): number {
   return c.arrAct ?? c.arrEst ?? c.arr ?? 0;
 }
 
+/** A train near Älmhult as its GPS last saw it. */
+export type TrainNear = {
+  ident: string;
+  product: string;       // "" unknown
+  at: number;            // when it was seen there (epoch ms)
+  s: number;             // metres from the station along the main line, north positive
+  v: number;             // m/s, below 0 unknown
+  dir: number;           // 1 northbound, -1 southbound, 0 not known
+};
+
 export type TrainBoard = {
   source: string;        // 'live' (Trafikverket) or 'sample' (made-up pattern, no API key)
   station: string;       // "Älmhult"
@@ -52,4 +62,5 @@ export type TrainBoard = {
   updated: number;       // when the timetable was last fetched / made
   note: string;          // human-readable status ("Trafikverket open API", "sample: set TRAFIKVERKET_API_KEY", errors)
   trains: TrainCall[];
+  near?: TrainNear[];    // where the trains within 20 km are (read only while somebody plays)
 };
