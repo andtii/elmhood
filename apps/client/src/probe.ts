@@ -96,6 +96,7 @@ import { pretend, placeTime } from './places/store.ts';
 import { tagProbe } from './places/PlaceTag.tsx';
 import { shopProbe } from './places/Shops.tsx';
 import { routineProbe } from './places/Routine.tsx';
+import { voiceHud } from './voice/mic.ts';
 import { makePerf } from './perf.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
@@ -195,6 +196,7 @@ export function installProbe() {
             const p = radioPlayer.current();
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };
         },
+        voice: () => ({ openMic: voiceHud.openMic, muted: voiceHud.muted, held: voiceHud.held, talking: voiceHud.talking }),
         environment: () => ({ ...environment }),
         sky: (q: string) => setOverrides(q),
         tune: (id: string) => tune(id),

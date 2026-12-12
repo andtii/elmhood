@@ -18,3 +18,9 @@
 .voice-call { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-weight: 400; }
 .voice-call > span { flex: 1; min-width: 0; }
 .voice-hang { border: 0; border-radius: 999px; padding: 5px 12px; background: #c0392b; color: #fff; font: 700 13px Nunito, system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+/* open mic and, while it is on, mute: small switches on the chip */
+.voice-open, .voice-mute { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #F6EFE466; border-radius: 999px; padding: 3px 9px; background: transparent; color: inherit; font: 700 12px Nunito, system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+.voice-open kbd { font: 700 10px Nunito, system-ui, sans-serif; opacity: 0.7; }
+.voice-open.on { background: #2e9b4f; border-color: #7fe08a; color: #fff; }
+.voice-mute { padding: 3px 7px; }
+.voice-mute.on { background: #c0392b; border-color: #e57368; color: #fff; }

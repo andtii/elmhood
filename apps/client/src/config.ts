@@ -54,4 +54,6 @@ export const VOICE = {
     speakHold: 350,
     /** Push-to-talk key (KeyboardEvent.code). V is the camera and T the train board. */
     talkKey: 'KeyQ',
+    /** Open mic on / off (KeyboardEvent.code); the chip's Öppen, the small button above Talk on touch. */
+    openKey: 'KeyU',
 } as const;
