@@ -67,7 +67,7 @@ export default component<TileLayerProps>((ctx) => {
     // ---- the front to the west: setts up to the school, asphalt along the sports hall
     patch(-104.9, -89.6, -69, 34.6, SETTS); patch(-111.2, -107.2, -62, 18, SETTS);
     patch(-104.9, -72.7, 34.6, 42.6, ASPHALT);
-    rail(-93.4, -58, -42); rail(-93.4, -39.6, -8);
+    rail(-93.4, -58, -42); rail(-93.4, -39.6, -27.4); rail(-93.4, -25.2, -8);   // the gap: the way to bangolf's door (minigolf.ts)
     for (const v of [-50, -33, -24]) { const [x, z] = P(-94.6, v); bench(b, x, z, A - Math.PI / 2, 2, WARM); }
     for (const v of [-46, -28]) { const [x, z] = P(-94.4, v); litterBin(b, x, z, A); }
     for (const [u, v] of [[-103.8, -52], [-103.8, -30], [-103.8, -8], [-103.8, 20], [-98, 32]]) lamp(u, v);

@@ -15,3 +15,9 @@ To the west: the setts before the school, the black fence, benches, lamps, bike 
 
 - Where exactly lamps, bikes and shrubs stand, and the edges of the paving.
 - The willow is drawn with the linden's shape: there is no willow among the trees.
+
+## Bangolfen (minigolf.ts, halls.ts)
+
+- The entrance: a white door in the west wing's cellar wall, reached down a short ramp with a black rail, about where plus code H534+33 points. Seen in Google Street View (May 2026) only, through screenshots the owner looked at: nothing downloaded, traced or committed.
+- The rail before the school has a gap there (`tile.tsx`), so the door can be reached from the plaza.
+- The room itself is made up: no photos from inside. It is drawn under the plaza west of the school (clear of the school's collider), not where the real cellar is; the door leads down to it.
