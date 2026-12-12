@@ -73,7 +73,8 @@ export function resetPosition() {
  * tracks), 'beside' lands next to a player standing at (x, z), facing them (map/landing.ts).
  */
 export const travel = {
-    target: null as null | { x: number; z: number; yaw: number; land?: 'spot' | 'beside'; fromX: number; fromZ: number },
+    /** `free`: a jump a game allows while it is played (back to my own disc after a reload) */
+    target: null as null | { x: number; z: number; yaw: number; land?: 'spot' | 'beside'; fromX: number; fromZ: number; free?: boolean },
     arrived: false,
     /** performance.now() of the last jump that went out (the server takes one a second) */
     lastJump: -1e9,
@@ -82,8 +83,8 @@ export const travel = {
 /** The server refuses a second jump within JUMP_EVERY of the last (world.velt): ms still to wait. */
 export const jumpWait = () => Math.max(0, travel.lastJump + JUMP_EVERY + 100 - performance.now());
 
-export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside') {
-    travel.target = { x, z, yaw, land, fromX: me.position.x, fromZ: me.position.z };
+export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside', free?: boolean) {
+    travel.target = { x, z, yaw, land, fromX: me.position.x, fromZ: me.position.z, free };
     me.position.x = x; // lets the tile streamer start loading the destination at once
     me.position.z = z;
     me.velocity.set(0, 0, 0);

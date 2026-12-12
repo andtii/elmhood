@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, GameInfo } from '@elmhood/protocol';
-import { groupGoal, groupLine, groupsOf, joinWord, nearestBoard, nextStep, playersIn, teeGoal, within, yawTo, type Pending } from './hub.ts';
+import { groupGoal, joinWord, nearestBoard, nextStep, playersIn, teeGoal, within, yawTo, type Pending } from './hub.ts';
 
-const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 3, ...o });
+const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 3, away: [], ...o });
 const nine: Board = {
     id: 'nine', kind: 'discgolf', name: 'Discgolf', x: -30, z: 0,
     holes: [{ n: 1, par: 3, length: 50, tee: { x: 0, z: 0 }, basket: { x: 0, z: -50 } }, { n: 2, par: 3, length: 40, tee: { x: 0, z: -60 }, basket: { x: 40, z: -60 } }],
@@ -33,11 +33,8 @@ describe('the games hub', () => {
             game({ id: 4, phase: 'over', players: [8], seats: 0 }),
             game({ id: 5, kind: 'kurragomma', board: '', players: [9, 10] }),
         ];
-        expect(groupsOf(list, 'discgolf').map((g) => g.id)).toEqual([3, 2, 1]);
         expect(playersIn(list, 'discgolf')).toBe(7);
         expect(playersIn(list, 'kurragomma')).toBe(2);
-        expect(groupLine(list[0]!, 4)).toBe('Hål 5 · 4 av 4');
-        expect(groupLine(list[2]!, 4)).toBe('Väntar · 2 av 4');
         expect(joinWord(list[0]!)).toBe('Pågår');
         expect(joinWord(list[1]!)).toBe('Hoppa in');
         expect(joinWord(list[2]!)).toBe('Gå med');

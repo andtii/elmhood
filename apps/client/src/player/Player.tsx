@@ -46,6 +46,7 @@ import { besideSpot, landingSpot } from '../map/landing.ts';
 import { openPanel } from '../hud/panels.ts';
 import { eventsUi } from '../events/store.ts';
 import { hub } from '../games/hub.ts';
+import { lobbyScreen } from '../games/lobbyScreen.ts';
 import { eventsKey } from '../events/actions.ts';
 import { pinCamera } from './pin.ts';
 import { followDisc } from '../discgolf/follow.ts';
@@ -167,7 +168,7 @@ export const Player = component((ctx) => {
         if (!body && !spawn()) return;
         const b = body!;
         // no jumping to addresses while a game is played (the server would refuse it too)
-        if (travel.target && busy()) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
+        if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
@@ -286,7 +287,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) eventsKey();
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || hub.open || !!pilot.ride || golf.charging;
+        const frozen = counting() || mapState.open || eventsUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);

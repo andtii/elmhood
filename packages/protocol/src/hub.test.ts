@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bestGroup } from './hub.ts';
 import type { GameInfo } from './messages.ts';
 
-const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 3, ...o });
+const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 3, away: [], ...o });
 
 test('quick match takes the fullest waiting group with a seat, then the oldest', () => {
     const list = [game({ id: 1, players: [1] }), game({ id: 2, players: [2, 3] }), game({ id: 3, players: [4, 5, 6, 7], seats: 0 }), game({ id: 4, players: [8, 9] })];

@@ -6,7 +6,7 @@
 import type { GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { sendGame } from '../net/net.ts';
-import { play, secondsLeft } from './state.ts';
+import { isAway, play, secondsLeft } from './state.ts';
 import { Figure, lookOf } from './figure.tsx';
 import { nameOf } from './names.ts';
 import { inviteFriend } from './invite.ts';
@@ -15,7 +15,7 @@ import './lobby.css';
 
 /** The lobby of a `spec` game: `game` the one waiting (mine or one I can join), or null when none is;
  *  `onJoin` joins it, or with none opens one. */
-export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoin: () => void }) {
+export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoin: () => void; onInvite?: () => void }) {
     const { spec, game: g } = props;
     const mine = !!g && g.players.includes(play.myId);
     const host = mine && g.host === play.myId;
@@ -32,7 +32,7 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
                     <div class="lb-fig lb-empty">?</div>
                     <span class="lb-name">Ledig</span>
                     {mine && i === ids.length && !counting && (
-                        <button class="lb-invite" disabled={!inviteFriend.fn} title={inviteFriend.fn ? 'Bjud in en vän' : 'Snart: bjud in en vän'} onClick={() => g && inviteFriend.fn?.(g)}>+ Bjud in</button>
+                        <button class="lb-invite" disabled={!props.onInvite && !inviteFriend.fn} title="Bjud in en vän" onClick={() => (props.onInvite ? props.onInvite() : g && inviteFriend.fn?.(g))}>+ Bjud in</button>
                     )}
                 </li>,
             );
@@ -43,7 +43,7 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
             <li class={`lb-seat${ready_ ? ' lb-ready' : ''}${id === play.myId ? ' lb-me' : ''}`}>
                 <div class="lb-fig"><Figure look={lookOf(id, name)} size={54} /></div>
                 <span class="lb-name">{id === play.myId ? `${name} (du)` : name}</span>
-                <span class="lb-tag">{isHost ? '👑 Värd' : ready_ ? '✓ Redo' : 'Gör sig redo…'}</span>
+                <span class="lb-tag">{g && isAway(g, id) ? '↻ Kommer tillbaka…' : isHost ? '👑 Värd' : ready_ ? '✓ Redo' : 'Gör sig redo…'}</span>
             </li>,
         );
     }
