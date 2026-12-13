@@ -8,9 +8,10 @@ export const COURT_KEYS: ReadonlySet<string> = new Set([
     'Space', 'KeyJ', 'KeyE', 'KeyK', 'ShiftLeft', 'ShiftRight',
 ]);
 
-/** Whether the match takes this key: one of its own, while it is played, not typed in a text field. */
-export function takesKey(code: string, target: { tagName?: string; isContentEditable?: boolean } | null, playing: boolean): boolean {
-    if (!playing || !COURT_KEYS.has(code)) return false;
+/** Whether the match takes this key: one of its own (`own`, a court's by default), while it is
+ *  played, not typed in a text field. */
+export function takesKey(code: string, target: { tagName?: string; isContentEditable?: boolean } | null, playing: boolean, own: ReadonlySet<string> = COURT_KEYS): boolean {
+    if (!playing || !own.has(code)) return false;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return false;
     return true;
 }

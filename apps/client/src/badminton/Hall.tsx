@@ -15,6 +15,7 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { courtView, inKit } from '../court/Court.tsx';
+import { sidePeople } from '../court/sides.ts';
 import { badEvents, badFrame } from './session.ts';
 import { HALF_L, HALF_W, HALF_WD, NET_H, SHORT } from './sim.ts';
 import type { Frame } from './frame.ts';
@@ -125,9 +126,11 @@ export const Hall = component((ctx) => {
         return r;
     }
     function dropCast() { for (const f of figs) { f.group.parent?.remove(f.group); f.dispose(); } figs = []; castFor = ''; }
-    function cast(game: number, board: Board) {
+    function cast(game: number, board: Board, seat: number) {
         const gi = play.games.find((q) => q.id === game);
-        const humans = gi?.players ?? [play.myId];
+        // by side, not by place in players: after the host left, the one who stays is first there
+        // but plays the side they had
+        const humans = sidePeople(gi?.players ?? [play.myId], play.myId, seat);
         const key = `${game}:${humans.join(',')}`;
         if (key === castFor || !hall) return;
         dropCast();
@@ -187,7 +190,7 @@ export const Hall = component((ctx) => {
         if (!v) { if (hall) close(); camInit = false; return; }
         if (!hall || hall.board !== v.board) { close(); open(v.board); }
         const gi = play.games.find((q) => q.players.includes(play.myId) && q.kind === 'badminton');
-        cast(gi?.id ?? -1, v.board);
+        cast(gi?.id ?? -1, v.board, v.seat);
         draw(v.frame, dt);
         // the camera: on the +y side by the wall, high, a little towards the shuttle
         const c = v.board.court!, y = hall!.group.position.y;

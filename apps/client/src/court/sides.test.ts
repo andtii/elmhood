@@ -42,3 +42,11 @@ describe('the seat after a reload', () => {
         expect(seatFor(3, [9], 9, { game: 3 })).toBe(0);
     });
 });
+
+describe('the keys of another game on the relay', () => {
+    it('takes only the keys it is given', () => {
+        const own = new Set(['KeyE', 'Space']);
+        expect(takesKey('KeyE', null, true, own)).toBe(true);
+        expect(takesKey('ShiftLeft', null, true, own)).toBe(false);
+    });
+});

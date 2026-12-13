@@ -9,6 +9,7 @@ import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
 import { NO_PAD, newGame, step, type BadEvent, type Game, type Pad } from './sim.ts';
 import { blend, decodeFrame, decodePad, encodeFrame, encodePad, frameOf, type Frame } from './frame.ts';
+import { seatFor, takesKey } from '../court/sides.ts';
 
 const EVERY = 50, ALIVE = 2000, BEHIND = 110, DT = 1 / 60;
 
@@ -40,19 +41,31 @@ type Live = {
 let live: Live | null = null;
 const keys = new Set<string>();
 let listening = false;
+/** The keys the game uses (`readPad`): while it is played they are its alone. */
+export const BAD_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyE', 'KeyK']);
+/** In the capture phase, before the town's keys: the game's own keys stop here while it is played
+ *  (E would open the emote wheel, K the wardrobe, J another lobby), not under the result. A key let
+ *  go always goes on, so nothing in town stays held. */
 function onKey(e: KeyboardEvent) {
-    if (!live) return;
-    const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-    if (e.type === 'keydown') keys.add(e.code); else keys.delete(e.code);
+    if (e.type === 'keyup') { keys.delete(e.code); return; }
+    if (!takesKey(e.code, e.target as HTMLElement | null, !!live && !live.ended, BAD_KEYS)) return;
+    e.stopPropagation();
+    keys.add(e.code);
 }
+const onBlur = () => keys.clear();
 function listen(on: boolean) {
     if (on === listening) return;
     listening = on;
-    const f = on ? addEventListener : removeEventListener;
-    f('keydown', onKey as EventListener); f('keyup', onKey as EventListener); f('blur', () => keys.clear());
-    if (!on) keys.clear();
+    if (on) {
+        addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true); addEventListener('blur', onBlur);
+    } else {
+        removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); removeEventListener('blur', onBlur);
+        keys.clear();
+    }
 }
+
+/** The held keys, for the tests. */
+export const __keysForTest = keys;
 
 /** Our pad: screen right is the court's +x, up (W) is away from the camera (-y). */
 export function readPad(): Pad {
@@ -89,11 +102,20 @@ function gameFrom(f: Frame, humans: [boolean, boolean]): Game {
 }
 
 const KEEP = 'elmhood:badminton';
-function keep(game: number, g: Game) { try { sessionStorage.setItem(KEEP, JSON.stringify({ game, at: Date.now(), f: encodeFrame(g, []) })); } catch { /* refused */ } }
+type Kept = { game: number; at: number; f: string; seat?: number };
+/** With the frame goes the side we play: after the host has left we are first in `players` but
+ *  still play side 1, so a reload can't take the seat from there. */
+function keep(game: number, seat: number, g: Game) { try { sessionStorage.setItem(KEEP, JSON.stringify({ game, at: Date.now(), seat, f: encodeFrame(g, []) } satisfies Kept)); } catch { /* refused */ } }
+function kept(): Kept | null {
+    try {
+        const k = JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as Kept | null;
+        return k && Date.now() - k.at <= 180000 ? k : null;
+    } catch { return null; }
+}
 function restore(l: Live, two: boolean): Game | null {
     try {
-        const k = JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as { game: number; at: number; f: string } | null;
-        if (!k || k.game !== l.game || Date.now() - k.at > 180000) return null;
+        const k = kept();
+        if (!k || k.game !== l.game) return null;
         const f = decodeFrame(k.f);
         if (!f) return null;
         const humans: [boolean, boolean] = [false, false];
@@ -145,8 +167,8 @@ export function badFrame(dt: number, now: number): BadView | null {
     if (gi && (!live || live.game !== gi.id)) {
         const board = BOARDS.find((b) => b.id === gi.board && b.court);
         if (board) {
-            const seat = Math.max(0, gi.players.indexOf(play.myId));
-            live = { game: gi.id, board, host: seat === 0, seat, g: null, frames: [], remotePad: { ...NO_PAD }, padSent: '', padAt: -1e9, frameAt: -1e9, pending: [], acc: 0, ended: false, savedAt: 0 };
+            const seat = seatFor(gi.id, gi.players, play.myId, kept());
+            live = { game: gi.id, board, host: gi.players[0] === play.myId, seat, g: null, frames: [], remotePad: { ...NO_PAD }, padSent: '', padAt: -1e9, frameAt: -1e9, pending: [], acc: 0, ended: false, savedAt: 0 };
             bad.on = true; bad.name = board.name; bad.seat = seat; bad.two = gi.players.length > 1;
             bad.result = null; bad.score = [0, 0]; bad.banner = '';
             listen(true);
@@ -180,7 +202,7 @@ export function badFrame(dt: number, now: number): BadView | null {
     const pad = readPad();
     if (l.host) {
         const g = l.g ?? (l.g = restore(l, two) ?? newGame(l.seat === 0 ? [true, two] : [two, true], (gi!.id * 7919) | 1));
-        if (now - l.savedAt > 1000) { l.savedAt = now; keep(l.game, g); }
+        if (now - l.savedAt > 1000) { l.savedAt = now; keep(l.game, l.seat, g); }
         g.humans[l.seat] = true; g.humans[1 - l.seat] = two;
         l.acc = Math.min(l.acc + dt, 0.25);
         while (l.acc >= DT) {
