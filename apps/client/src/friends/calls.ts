@@ -1,6 +1,7 @@
 // Our group call (packages/protocol/src/calls.ts): who is in it, who is being rung, a ring into one.
 // The voice mesh (voice/mesh.ts) talks to the members only while we are in a call, wherever they
 // are; Voice.tsx plays them at CALL_GAIN.
+import { serverText } from '../net/serverText.ts';
 import { signal } from 'sigx';
 import { RING_MS, type CallState, type RingMsg } from '@elmhood/protocol';
 import { sendMessage } from '../net/net.ts';
@@ -43,12 +44,7 @@ export function ringing(now = performance.now()) {
     return r && now - r.at < RING_MS && r.call !== call.id ? r : null;
 }
 
-const WORDS: Record<string, string> = {
-    'not a friend': 'Ni är inte vänner.', 'not online': 'Hen är inte i stan.', 'the call is full': 'Samtalet är fullt.',
-    'already ringing': 'Det ringer redan hos hen.', 'already in the call': 'Hen är redan med.', 'the ring has ended': 'Det har slutat ringa.',
-    'the call has ended': 'Samtalet är slut.', 'too many rings': 'Vänta lite innan du ringer igen.',
-};
-export function onCallError(message: string) { call.note = WORDS[message] ?? message; }
+export function onCallError(message: string) { call.note = serverText(message); }
 
 export function ringFriend(pid: string) { call.note = ''; sendMessage({ type: 'call', action: 'ring', to: pid }); }
 export function answerRing() {

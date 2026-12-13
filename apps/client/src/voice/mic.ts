@@ -30,8 +30,8 @@ export const micSink = { onTrack: (_t: MediaStreamTrack | null) => {}, onStream:
 
 /** Why voice can't work in this page at all, or ''. */
 export function voiceUnsupported(): string {
-    if (typeof RTCPeerConnection === 'undefined') return 'Voice chat needs a browser with WebRTC.';
-    if (!window.isSecureContext) return 'Voice chat needs a secure page: open the https:// address (or localhost).';
+    if (typeof RTCPeerConnection === 'undefined') return 'Röstchatten behöver en webbläsare med WebRTC.';
+    if (!window.isSecureContext) return 'Röstchatten behöver en säker sida: öppna https://-adressen (eller localhost).';
     if (!navigator.mediaDevices?.getUserMedia) return 'Den här webbläsaren kan inte använda en mikrofon.';
     return '';
 }
