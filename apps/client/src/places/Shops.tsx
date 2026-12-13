@@ -19,7 +19,7 @@ import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { detailLoaders, tileData } from '../world/tileIndex.ts';
 import { environment } from '../sky/environment.ts';
-import { loadPlaces, placeTime, PLACES_OFF } from './store.ts';
+import { onPlaces, placeTime, PLACES_OFF } from './store.ts';
 import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
 import { doorFor, wayOpen } from './doors.ts';
@@ -103,7 +103,8 @@ export const Shops = component((ctx) => {
     shopProbe.door = (id) => doorSet.openOf(id);
 
     let fronts: Front[] = [];
-    loadPlaces().then((list) => { fronts = frontsOf(list); });
+    // Älmhult's places, and a town's when its tiles come (store.ts)
+    const unPlaces = onPlaces((list) => { fronts = frontsOf(list); });
     const near: Front[] = [];
     const spots = new Map<string, Spot>();
     let built = '', drawn = '', clock = EVERY;
@@ -290,6 +291,7 @@ export const Shops = component((ctx) => {
     });
 
     ctx.onUnmounted(() => {
+        unPlaces();
         shopUniforms.uShopCount.value = 0;
         doorSet.dispose();
         frames.geometry.dispose(); frameMat.dispose(); geo.dispose(); mat.dispose(); atlas.texture.dispose();

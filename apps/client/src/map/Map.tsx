@@ -10,7 +10,7 @@
 // only while the map is open; players near us move with the snapshots instead.
 import { component } from 'sigx';
 import { isOpen, type TownPlace } from '@elmhood/protocol';
-import { loadPlaces, placeTime } from '../places/store.ts';
+import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
 import { busy, play, playing } from '../games/state.ts';
@@ -128,7 +128,7 @@ function loadLabels(key: string): Promise<Label[]> {
     const had = labelsOf.get(key);
     if (had) return had;
     const source = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
-    const labelsP = Promise.all([source, key ? Promise.resolve([] as TownPlace[]) : loadPlaces()]).then(([m, towns]) => {
+    const labelsP = Promise.all([source, key ? loadTownPlaces(key) : loadPlaces()]).then(([m, towns]) => {
         const d = (m.default ?? m) as unknown as {
             streets: { s: string; x: number; z: number; yaw: number; len: number }[];
             places: { n: string; kind: string; x: number; z: number }[];
