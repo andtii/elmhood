@@ -42,6 +42,8 @@ const SPOTS: Record<string, [number, number, number]> = {
     discgolf: [530, 690, 0],       // the 9-hole disc golf course's first tee, in the wood (+2_-3)
     tower: [704, 114, 48.54],       // Vattentornet's door (+2_-1): the town all round, from the hill
     lokstallarna: [-140.3, 407.4, 1.36],  // inside Lokstallarna's middle door (-1_-2): the arcade, its screens and people, at the bar
+    lokdoor: [-107, 414.5, 1.36],  // 25 m out before Lokstallarna's middle door, looking in (-1_-2): what the arcade costs from outside
+    lokback: [-185, 397.7, -1.78], // behind Lokstallarna's back wall, looking at it (-1_-2): nothing of the arcade can be seen
     elljus: [-1731, 1093.7, 0],  // on Klöxhultsrundan at its start by OK Älme's club house (-7_-5): the lit track, along it
     pubs: [279, -308, 1.2],        // on Norra Esplanaden between Blackbird (+0_+1, ahead) and Two Guys (+1_+1, behind): an owner's iPad had 25 fps here
     blackbird: [257.96, -312.35, 2.773],  // Blackbird's pool table, from behind its head end (+0_+1)

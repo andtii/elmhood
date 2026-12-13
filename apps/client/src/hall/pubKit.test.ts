@@ -5,7 +5,7 @@ import { bakeOpenAndShut, LocalFrame, MeshBuilder, openBlock, PubFurniture, shut
 import { BOARDS, boardOf, hangPictures, layBoards } from './pictures.ts';
 import { upSpots } from '../seats/pick.ts';
 import { roomShows } from './room.ts';
-import { roomHides, tellRoom } from './shown.ts';
+import { roomHides, roomShown, tellRoom } from './shown.ts';
 
 const f = new LocalFrame(0, 0, 0, 100), RED = new Color('#aa2222');
 /** A builder's points: [x, y, z] each. */
@@ -106,6 +106,13 @@ describe('a table in a room', () => {
         expect(roomHides(halls, 5, 100, 4)).toBe(true);
         gone();
         expect(roomHides(halls, 5, 100, 4)).toBe(false);
+    });
+    it('a room asked by name: its word while it tells, shown when nothing tells', () => {
+        expect(roomShown('lokstallarna-test')).toBe(true);
+        const quiet = tellRoom('lokstallarna-test', () => false);
+        expect(roomShown('lokstallarna-test')).toBe(false);
+        quiet();
+        expect(roomShown('lokstallarna-test')).toBe(true);
     });
 });
 

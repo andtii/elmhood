@@ -19,3 +19,7 @@ export function roomHides(halls: readonly Hall[], x: number, y: number, z: numbe
     const h = halls.find((q) => inHall(q, x, y + 0.5, z));
     return !!h && rooms.get(h.name)?.() === false;
 }
+
+/** Whether the room that is hall `name`'s inside is drawn now: true when no room tells (nothing
+ *  of it is hidden). For what a tile draws in it by itself, as Lokstallarna's furniture. */
+export const roomShown = (name: string): boolean => rooms.get(name)?.() ?? true;
