@@ -3,6 +3,7 @@ import type { BufferGeometry } from 'three';
 import { ROOM } from '../cars/build.ts';
 import { widthAt } from '../cars/shapes.ts';
 import { SECTION as KROSA } from '../cars/krosatag.ts';
+import { SECTION as ORE } from '../cars/oresund.ts';
 import { SECTION as PAGA } from '../cars/pagatag.ts';
 import { besideCar } from '../carPose.ts';
 import { CARS, carModel, type CarType } from '../models.ts';
@@ -19,7 +20,7 @@ describe.each(TYPES)("a %s's inside, drawn", (type) => {
     it('costs little', () => { expect(tris(g)).toBeLessThan(11000); expect(tris(g)).toBeGreaterThan(2000); });
     it('is in its own light, all of it', () => { const k = g.attributes.aKind!; for (let i = 0; i < k.count; i++) expect(k.getX(i)).toBe(ROOM); });
     it('stays within the car: nothing of it shows outside', () => {
-        const section = type.startsWith('x11') ? KROSA : PAGA, half = CARS[type].len / 2;
+        const section = type.startsWith('x11') ? KROSA : type.startsWith('x31') ? ORE : PAGA, half = CARS[type].len / 2;
         for (let i = 0; i < p.count; i++) {
             const x = p.getX(i), y = p.getY(i), z = Math.abs(p.getZ(i));
             expect(z, `at ${x.toFixed(2)}, ${y.toFixed(2)}`).toBeLessThan(widthAt(section, y) + 0.001);

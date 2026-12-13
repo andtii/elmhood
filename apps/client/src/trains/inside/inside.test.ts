@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { krosatagInside } from './krosatag.ts';
 import { endInside, lowInside, midInside } from './pagatag.ts';
+import { endInside as oresundEnd, midInside as oresundMid } from './oresund.ts';
 import { floorAt, seatBox, yawOf, type Inside } from './plan.ts';
 
-const PLANS: [string, Inside][] = [['krosatag', krosatagInside], ['pagatag, by the cab', endInside], ['pagatag, one door', midInside], ['pagatag, two doors', lowInside]];
+const PLANS: [string, Inside][] = [['krosatag', krosatagInside], ['pagatag, by the cab', endInside], ['pagatag, one door', midInside], ['pagatag, two doors', lowInside], ['oresundstag, first and last', oresundEnd], ['oresundstag, middle', oresundMid]];
 const BODY = 0.22;   // half the width of somebody walking
 type Rect = [number, number, number, number];
 const meet = (a: Rect, b: Rect, by = 0.005) => a[0] < b[1] - by && a[1] > b[0] + by && a[2] < b[3] - by && a[3] > b[2] + by;
@@ -66,6 +67,7 @@ describe('who sits where', () => {
     });
     it('has about as many seats as the real trains', () => {
         expect(2 * krosatagInside.seats.length).toBe(128);
+        expect(2 * oresundEnd.seats.length + oresundMid.seats.length).toBe(228);   // (229)
         const x61 = 2 * endInside.seats.length + midInside.seats.length + lowInside.seats.length;
         expect(x61).toBeGreaterThan(180); expect(x61).toBeLessThan(245);   // (234 with the folding ones)
     });

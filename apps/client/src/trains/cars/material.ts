@@ -6,7 +6,7 @@ import { buildingUniforms } from '@elmhood/town-kit';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
-import { ARROWS, ATLAS, FOLDS, FROST, LAMP, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
+import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
 import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000 } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
@@ -306,6 +306,15 @@ vec3 room( vec3 base, vec3 n ) {
         vec2 at = vec2( floor( vWhat.w / ${ROW.rows}.0 ) * 0.5 + q.x, ${ROW.top.toFixed(6)} - ( mod( vWhat.w, ${ROW.rows}.0 ) + 1.0 - q.y ) * ${ROW.high.toFixed(6)} );
         c = mix( vec3( 0.012 ), c * 1.3, texture2D( tAtlas, at ).a );
     } else if ( t == ${FOLDS}.0 ) c *= 0.6 + 0.4 * smoothstep( 0.1, 0.5, abs( fract( vSpot.x * 16.0 ) - 0.5 ) );
+    else if ( t == ${DOTS}.0 ) {
+        vec2 g = vec2( vSpot.x, length( vSpot.yz - vec2( 3.12, sign( vSpot.z ) * 1.4 ) ) ) / 0.045;
+        float far = 1.0 - smoothstep( 0.15, 0.45, fwidth( g.x ) + fwidth( g.y ) );
+        c *= 1.0 - 0.06 - 0.4 * far * ( 1.0 - smoothstep( 0.16, 0.26, length( fract( g ) - 0.5 ) ) );
+    } else if ( t == ${RINGS}.0 ) {
+        vec2 g = q / 0.075; g.x += 0.5 * mod( floor( g.y ), 2.0 );
+        float far = 1.0 - smoothstep( 0.2, 0.5, fwidth( g.x ) + fwidth( g.y ) );
+        c *= 1.0 - 0.28 * far * ( 1.0 - smoothstep( 0.05, 0.1, abs( length( fract( g ) - 0.5 ) - 0.22 ) ) );
+    }
     return c;
 }
 `;
@@ -395,7 +404,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-10';
+    m.customProgramCacheKey = () => 'train-11';
     return m;
 }
 let material: MeshToonMaterial | null = null;

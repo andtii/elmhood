@@ -102,6 +102,12 @@ export function hull(b: CarBuilder, h: Hull) {
 
 /** A flat end wall at x, facing `dir`; `way`: an opening in it, half as wide as `z`, from lo to hi. */
 export function endWall(b: CarBuilder, x: number, dir: 1 | -1, section: [number, number][], s: Surface, way?: { z: number; lo: number; hi: number }) {
+    if (way && b.into === 'both') {   // (far off it needs no opening)
+        b.into = 'far'; endWall(b, x, dir, section, s);
+        b.into = 'near'; endWall(b, x, dir, section, s, way);
+        b.into = 'both';
+        return;
+    }
     const ys = way ? sorted([...section.map((p) => p[1]), way.lo, way.hi]) : section.map((p) => p[1]);
     for (let i = 0; i + 1 < ys.length; i++) {
         const ya = ys[i]!, yb = ys[i + 1]!, za = way ? widthAt(section, ya) : section[i]![0], zb = way ? widthAt(section, yb) : section[i + 1]![0];

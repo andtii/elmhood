@@ -8,10 +8,21 @@ import type { CarModel } from './car.ts';
 const grey = surface('#cfd2d6'), band = surface('#53575c'), dark = surface('#43464b'), skirt = surface('#4b4e53'), roof = surface('#9b9fa4'), red = surface('#e8452f');
 const ribs = surface('#6f7276', RIBS), rubber = surface('#29282a'), shoulder = surface('#3a383a'), rubberIn = surface('#1b1c1f'), gloss = surface('#101114'), hatch = surface('#b9bdc1'), hvac = surface('#8f989f');
 
-const SECTION: [number, number][] = [[1.3, 0.42], [1.4, 0.62], [1.47, 0.95], [1.485, 1.4], [1.485, 2.95], [1.44, 3.22], [1.28, 3.5], [1.0, 3.68], [0.62, 3.77], [0, 3.8]];
+export const SECTION: [number, number][] = [[1.3, 0.42], [1.4, 0.62], [1.47, 0.95], [1.485, 1.4], [1.485, 2.95], [1.44, 3.22], [1.28, 3.5], [1.0, 3.68], [0.62, 3.77], [0, 3.8]];
 const SILL = 0.78, HEAD_Y = 2.98, LO = 1.92, HI = 2.82;
-const END = 26.65, MID = 25.6, JOINT = 0.36;
+export const END = 26.65, MID = 25.6;
+const JOINT = 0.36;
 const win = (x: number, w: number, lo = LO): Win => ({ x, w, lo, hi: HI });
+/** A place so far behind the front, and where the cars' insides end at a joint. */
+export const at = (d: number) => END / 2 - d, REAR_END = -END / 2 + JOINT, REAR_MID = -MID / 2 + JOINT;
+/** Each car's doorways and windows, the same on both sides; the middle car's are lower between its doors. */
+export const END_DOORS: Door[] = [{ x: at(10.1), w: 1.5, sill: SILL, head: HEAD_Y }];
+export const END_WINS = [win(at(4.75), 1.9), win(at(6.95), 1.75), win(at(8.45), 0.8), win(at(11.75), 0.85), ...[13.45, 15.45, 17.45, 19.45, 21.45, 23.45, 25.1].map((d, i) => win(at(d), i === 6 ? 1.0 : 1.62))];
+export const MID_DOORS: Door[] = [-4.65, 4.65].map((x) => ({ x, w: 1.5, sill: SILL, head: HEAD_Y }));
+export const MID_WINS = [...[-11.2, -9.05, -6.9, 6.9, 9.05, 11.2].map((x) => win(x, 1.62)), ...[-2.7, -0.9, 0.9, 2.7].map((x) => win(x, 1.55, 1.5))];
+export const LEAF_WINDOW = { lo: 1.35, hi: 2.78, w: 0.5 };
+/** The way through from car to car, behind the bellows. */
+const WAY = { z: 0.42, lo: 1.18, hi: 3.14 };
 
 function roofOf(b: CarBuilder, x0: number, x1: number, boxes: [number, number][]) {
     b.into = 'both';
@@ -40,7 +51,7 @@ function sign(b: CarBuilder, d: Door, s: Surface) {
 
 /** Two leaves of dark glass; the end cars' have a kinked red line where they meet. */
 const leafOf = (paint: Surface, stripe: boolean): LeafLook => ({
-    paint, lo: 1.35, hi: 2.78, w: 0.5,
+    paint, ...LEAF_WINDOW,
     stripe: stripe ? (b, x0, z, side, dir) => {
         if (dir < 0) return;   // on the front leaf: down along the seam, then slanting off from it
         const q = (ya: number, xa: number, yb: number, xb: number, w: number) => b.quad([xa, ya, z(ya)], [xa + w, ya, z(ya)], [xb + w, yb, z(yb)], [xb, yb, z(yb)], red, [0, 0, side]);
@@ -72,16 +83,14 @@ function outline(x: number, g: Ring, n: number): V3[] {
 }
 
 function end(first: boolean): CarModel {
-    const b = new CarBuilder(), L = END / 2, cab = L - 0.98, rear = -L + JOINT, at = (d: number) => L - d;
-    const doors: Door[] = [{ x: at(10.1), w: 1.5, sill: SILL, head: HEAD_Y }];
-    const wins = [win(at(4.75), 1.9), win(at(6.95), 1.75), win(at(8.45), 0.8), win(at(11.75), 0.85), ...[13.45, 15.45, 17.45, 19.45, 21.45, 23.45, 25.1].map((d, i) => win(at(d), i === 6 ? 1.0 : 1.62))];
+    const b = new CarBuilder(), L = END / 2, cab = L - 0.98, rear = REAR_END, doors = END_DOORS, wins = END_WINS;
     const x1 = at(3.75);
     const paint = (x: number, y: number) => Math.abs(x - doors[0]!.x) < 0.93 && y > 0.5 && y < 3.6 ? dark : coat(x, y, rear, x1);
     hull(b, {
         x0: rear, x1: cab, section: SECTION, doors, wins, wells: [{ x0: at(6.85), x1: at(2.6), y: 0.74 }, { x0: -L + 1.75, x1: -L + 6.05, y: 0.74 }], cuts: [x1, at(9.17), at(11.03)], paint,
         far: { door: (_x, y) => y > 1.35 && y < 2.78 ? gloss : dark, rows: [0.95, 2.95, 3.5, 3.68] },
     });
-    endWall(b, rear, -1, SECTION, DARK);
+    endWall(b, rear, -1, SECTION, DARK, WAY);
     bellows(b, rear, -L, 1.32, 0.7, 3.62);
     doorway(b, doors[0]!, SECTION, leafOf(dark, true));
     sign(b, doors[0]!, dark);
@@ -140,9 +149,7 @@ function end(first: boolean): CarModel {
 /** The middle car: a low floor between its two red doorways. */
 function middle(): CarModel {
     const b = new CarBuilder(), L = MID / 2, e = L - JOINT;
-    const doors: Door[] = [-4.65, 4.65].map((x) => ({ x, w: 1.5, sill: SILL, head: HEAD_Y }));
-    const LOW = 1.5;
-    const wins = [...[-11.2, -9.05, -6.9, 6.9, 9.05, 11.2].map((x) => win(x, 1.62)), ...[-2.7, -0.9, 0.9, 2.7].map((x) => win(x, 1.55, LOW))];
+    const doors = MID_DOORS, wins = MID_WINS;
     const paint = (x: number, y: number) => {
         const a = Math.abs(x);
         if (y > 3.6) return roof;
@@ -154,7 +161,7 @@ function middle(): CarModel {
         x0: -e, x1: e, section: SECTION, doors, wins, wells: [-9.1, 9.1].map((x) => ({ x0: x - 2.15, x1: x + 2.15, y: 0.74 })), cuts: [-5.63, -3.67, 3.67, 5.63], paint,
         far: { door: (_x, y) => y > 1.35 && y < 2.78 ? gloss : red, rows: [0.95, 2.95, 3.5, 3.68] },
     });
-    for (const d of [-1, 1] as const) { endWall(b, d * e, d, SECTION, DARK); bellows(b, d * e, d * L, 1.32, 0.7, 3.62); }
+    for (const d of [-1, 1] as const) { endWall(b, d * e, d, SECTION, DARK, WAY); bellows(b, d * e, d * L, 1.32, 0.7, 3.62); }
     for (const d of doors) { doorway(b, d, SECTION, leafOf(red, false)); sign(b, d, red); }
     mark(b, 'pictograms', 0, 2.89, 0.42, dark);
     roofOf(b, -e + 0.3, e - 0.3, [[-8.6, -5.2], [1.5, 4.6]]);

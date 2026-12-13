@@ -13,8 +13,8 @@ export type Seat = {
     /** a seat that folds up when nobody sits in it */
     folds?: boolean;
 };
-/** Something solid: a table, a screen, a wall, up to y1. */
-export type Box = { what: 'table' | 'screen' | 'wall' | 'room'; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
+/** Something solid: a table, a screen, a wall, a toilet (`room`), a rack for bags on the floor, up to y1. */
+export type Box = { what: 'table' | 'screen' | 'wall' | 'room' | 'rack'; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
 /** A stretch of the floor and its height; the next one begins where it ends. A podium is beside the aisle only. */
 export type Floor = { x0: number; x1: number; y: number; z0?: number; z1?: number };
 
