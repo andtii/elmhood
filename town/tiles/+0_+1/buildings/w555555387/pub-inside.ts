@@ -1,27 +1,29 @@
 // Blackbird's room: its floor, walls and ceiling, what stands in it (pub.ts) and hangs on its walls
 // (pub-art.ts), in the light of its own lamps. Steps for hall/room.ts, each a few milliseconds.
 import { Color, type BufferGeometry } from 'three';
-import { bakeLamps, frameBox, LocalFrame, MeshBuilder, sheet, type RoomLamp, type V3 } from '@elmhood/town-kit';
+import { bakeOpenAndShut, frameBox, LocalFrame, MeshBuilder, sheet, shutGlow, type RoomLamp, type V3 } from '@elmhood/town-kit';
 import type { RoomOptions } from '../../../../../apps/client/src/hall/room.ts';
-import { hangPictures, type Hung } from '../../../../../apps/client/src/hall/pictures.ts';
+import { hangPictures, layBoards, paintBoards, type Hung } from '../../../../../apps/client/src/hall/pictures.ts';
 import { ART, pubArt, type ArtName } from './pub-art.ts';
 import { BAR, CEIL, DOOR, FLOOR, POOL, ROOM, VR, WINDOW, furnish } from './pub.ts';
 
 const C = {
-    plank: ['#70503a', '#664832', '#7a583f', '#6b4c38'].map((c) => new Color(c)), tile: [new Color('#8d877f'), new Color('#857f78')],
+    boards: new Color('#84604a'), tile: [new Color('#8a847c'), new Color('#888279')],
     wall: new Color('#54474a'), brick: new Color('#8a5142'), low: new Color('#33292a'), trim: new Color('#241c1a'), frame: new Color('#3e4247'), door: new Color('#4a3023'),
 };
 
 export function roomSteps(f: LocalFrame): RoomOptions['steps'] {
     return (add) => {
         const m = new MeshBuilder(), glow = new MeshBuilder(), lamps: RoomLamp[] = [];
+        const floor = new MeshBuilder(), ambient = [0.3, 0.26, 0.28] as const;
         let lit: BufferGeometry;
         return [
-            () => shell(m, f),
+            () => { shell(m, f); sheet(floor, f.P(ROOM.u0, VR, FLOOR), f.N(ROOM.u1 - ROOM.u0, 0, 0), f.N(0, ROOM.v1 - VR, 0), C.boards, f.N(0, 0, 1), 0.8); },
             () => furnish({ m, glow, lamps }, f),
             () => { lit = m.geometry(); },
-            () => { bakeLamps(lit, lamps, [0.3, 0.26, 0.28]); add('lit', lit); },
-            () => add('glow', glow.geometry()),
+            () => add('lit', bakeOpenAndShut(lit, lamps, ambient)),
+            () => add('floor', layBoards(bakeOpenAndShut(floor.geometry(), lamps, ambient), f), { picture: paintBoards() }),
+            () => add('glow', shutGlow(glow.geometry(), lamps)),
             () => add('art', pictures(f), { picture: pubArt() }),
         ];
     };
@@ -38,12 +40,7 @@ export function lid(f: LocalFrame) {
 function shell(m: MeshBuilder, f: LocalFrame) {
     const R = ROOM, n = (u: number, v: number, y: number): V3 => f.N(u, v, y);
     const wall = (u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, c: Color, nu: number, nv: number) => sheet(m, f.P(u0, v0, y0), n(u1 - u0, v1 - v0, 0), n(0, 0, y1 - y0), c, n(nu, nv, 0), 1);
-    // the floor in boards along the room, the ceiling in square tiles
-    const rows = Math.round((R.v1 - VR) / 0.3), b = (R.v1 - VR) / rows, len = (R.u1 - R.u0) / 8;
-    for (let i = 0; i < rows; i++) for (let j = 0; j < 8; j++) {
-        const v = VR + i * b, u = R.u0 + j * len;
-        m.quad(f.P(u, v, FLOOR), f.P(u + len, v, FLOOR), f.P(u + len, v + b, FLOOR), f.P(u, v + b, FLOOR), C.plank[(i * 5 + j * 3 + ((i * j) % 3)) % 4]!, n(0, 0, 1));
-    }
+    // the ceiling in square tiles (the floor is a mesh of its own)
     const nu = 20, nv = 18, du = (R.u1 - R.u0) / nu, dv = (R.v1 - R.v0) / nv;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
         const u = R.u0 + i * du, v = R.v0 + j * dv;

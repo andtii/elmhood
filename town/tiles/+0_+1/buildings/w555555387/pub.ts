@@ -56,7 +56,7 @@ export function furnish(p: PubParts, f: LocalFrame) {
     for (let u = B.u0 + 0.5; u < B.u1; u += 0.9) k.stool(u, B.v0 - 0.45, C.leather);
     k.cabinet(mid, ROOM.v1 - 0.25, 6.6, 0.5, 0.95, C.black);
     k.bottles(mid, ROOM.v1 - 0.02, 6.2, FACE.street, { back: C.purple, shelf: C.woodDark });
-    for (const u of [B.u0 + 0.7, mid - 1.5, mid + 1.5, B.u1 - 0.7]) k.pendant(u, (B.v0 + B.v1) / 2, ceil, 1.95, { shade: C.brass, reach: 4 });
+    for (const u of [B.u0 + 0.7, mid - 1.5, mid + 1.5, B.u1 - 0.7]) k.pendant(u, (B.v0 + B.v1) / 2, ceil, 1.95, { shade: C.brass, reach: 4, stays: u < mid - 2 });
     // a shelf to put a glass on, by the pool table, and the cues' rack over it
     k.cabinet(ROOM.u1 - 0.13, POOL.v, 0.26, 3.2, 0.05, C.wood, 0, 1.05);
     const g = f.sub(ROOM.u1, POOL.v, FACE.north);
@@ -66,10 +66,10 @@ export function furnish(p: PubParts, f: LocalFrame) {
         for (let i = 0; i < 6; i++) { const a = 1.9 + i * 0.14; box(a - 0.012, a + 0.012, 0.05, 0.075, 0.45, 1.2, C.woodDark); box(a - 0.008, a + 0.008, 0.05, 0.07, 1.2, 1.88, C.cue); }
     }
     // the game hangs its own lamps over the table; this is their light on the room
-    for (const d of [-0.75, 0, 0.75]) p.lamps?.push({ at: f.P(POOL.u + d, POOL.v, FLOOR + 1.75), reach: 3.6, light: [0.62, 0.6, 0.46] });
+    for (const d of [-0.75, 0, 0.75]) p.lamps?.push({ at: f.P(POOL.u + d, POOL.v, FLOOR + 1.75), reach: 3.6, light: [0.62, 0.6, 0.46], stays: true });
     // the bar's purple light, and one lamp by the door
     for (const u of [B.u0 + 1, mid, B.u1 - 1]) p.lamps?.push({ at: f.P(u, ROOM.v1 - 0.5, FLOOR + 2.3), reach: 3.4, light: [0.42, 0.2, 0.75] });
-    k.pendant(DOOR.u, -15.2, ceil, 2.3, { shade: C.black, reach: 5 });
+    k.pendant(DOOR.u, -15.2, ceil, 2.3, { shade: C.black, reach: 5, stays: true });
 }
 
 const xz = (f: LocalFrame, u: number, v: number): [number, number] => { const p = f.P(u, v, 0); return [p[0], p[2]]; };
