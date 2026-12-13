@@ -4,8 +4,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
-import { blockHeight, cellCorner, isLake, LAKE_MARGIN, LAKE_N, LIGHT_N, lightCell, pngIndices, railsNear } from '../light/lightWork.ts';
-import { LakeLevels, PIX, pixelOf } from './levels.ts';
+import { cellCorner, LAKE_MARGIN, LAKE_N, LIGHT_N, lightCell, pngIndices, railsNear } from '../light/lightWork.ts';
+import { levelAt, PIX } from './levels.ts';
+import { waterOf } from './farFiles.ts';
 
 const root = resolve(process.cwd(), '../..');
 const line = JSON.parse(readFileSync(resolve(root, 'town/line.gen.json'), 'utf8')) as { edges: { pts: [number, number, number][] }[] };
@@ -20,11 +21,12 @@ const block = (bx: number, by: number) => {
     })());
     return blocks.get(k)!;
 };
-const levels = new LakeLevels(block, (blk, x, z) => isLake(blk.b, blk.classes, x, z), (blk, x, z) => blockHeight(blk.b, x, z));
 
 async function cell(tx: number, ty: number) {
     const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W);
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = await levels.level(...pixelOf(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX));
+    const got = new Map<string, Float32Array | null>();
+    for (const bx of [-1, 0, 1]) for (const by of [-1, 0, 1]) got.set(`${bx}_${by}`, await waterOf(bx, by));
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => got.get(`${bx}_${by}`) ?? null);
     const blk = (await block(Math.floor((c.x + 1) / 5000), Math.floor(-(c.z + 1) / 5000)))!;
     return lightCell(blk.b, blk.classes, tx, ty, railsNear(line.edges, tx, ty), {}, {}, win);
 }

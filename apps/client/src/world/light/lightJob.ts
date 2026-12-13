@@ -2,8 +2,8 @@
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { blockHeight, cellCorner, isLake, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
-import { LakeLevels, PIX, pixelOf } from '../water/levels.ts';
+import { cellCorner, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
+import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
 
@@ -30,24 +30,31 @@ function blockOf(url: string) {
     return p;
 }
 
-/** Each lake's one level (water/levels.ts), the far blocks it reaches fetched as for the cells. */
-let lakes: LakeLevels | null = null;
-function lakeLevels(url: string): LakeLevels {
-    if (lakes) return lakes;
-    // the other blocks' files are named as the cell's, by their place
-    const named = (bx: number, by: number) => url.replace(/f-?\d+_-?\d+\.bin/, `f${bx}_${by}.bin`);
-    lakes = new LakeLevels((bx, by) => blockOf(named(bx, by)).catch(() => null), (blk, x, z) => isLake(blk.b, blk.classes, x, z), (blk, x, z) => blockHeight(blk.b, x, z));
-    return lakes;
+/** Each far block's lakes' levels by pixel (water/levels.ts), worked out once per block. */
+const waters = new Map<string, Promise<Float32Array | null>>();
+function waterOf(url: string, bx: number, by: number): Promise<Float32Array | null> {
+    const k = `${bx}_${by}`;
+    let p = waters.get(k);
+    if (!p) {
+        // the other blocks' files are named as the cell's, by their place
+        const named = url.replace(/f-?\d+_-?\d+\.bin/, `f${bx}_${by}.bin`);
+        p = blockOf(named).then(({ b, classes }) => blockWater(b, classes, bx, by), () => null);
+        waters.set(k, p);
+    }
+    return p;
 }
 
 export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
     const { b, classes } = await blockOf(url);
     // the levels of the lakes in and round the cell, one per lake
-    const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W), levels = lakeLevels(url);
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
-        const [gx, gz] = pixelOf(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX);
-        win[j * W + i] = await levels.level(gx, gz);
+    const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W);
+    // the blocks the window reaches (one, or two to four at a block's edge)
+    const got = new Map<string, Float32Array | null>();
+    for (const [x, z] of [[c.x - M * PIX, c.z - M * PIX], [c.x + 250 + M * PIX, c.z - M * PIX], [c.x - M * PIX, c.z + 250 + M * PIX], [c.x + 250 + M * PIX, c.z + 250 + M * PIX]] as const) {
+        const bx = Math.floor(x / BLOCK), by = Math.floor(-z / BLOCK);
+        if (!got.has(`${bx}_${by}`)) got.set(`${bx}_${by}`, await waterOf(url, bx, by));
     }
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => got.get(`${bx}_${by}`) ?? null);
     return lightCell(b, classes, tx, ty, rails, edges, colours, win);
 }
 
