@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { add, errorText, keep, listen, trouble } from './trouble.ts';
+import { add, errorText, keep, listen, slowNow, trouble, WAIT, worldUp } from './trouble.ts';
 
 describe('trouble', () => {
     it('makes one line of any error', () => {
@@ -33,5 +33,25 @@ describe('when the browser refuses storage', () => {
         expect(shown[0]).toBe('tile +0_+0:');
         expect(trouble.errors.some((e) => e.includes('no wasm'))).toBe(true);
         get.mockRestore(); base.mockRestore();
+    });
+});
+
+describe('the note that the world won\'t load', () => {
+    it('comes when nothing loads at all, after a while', () => {
+        expect(worldUp(0, false)).toBe(false);
+        expect(slowNow(10, 0, false, false)).toBe(false);
+        expect(slowNow(WAIT + 1, 0, false, false)).toBe(true);
+    });
+    it('a reload on a train between the towns: the light ground under the player is a world that has come up', () => {
+        expect(worldUp(0, true)).toBe(true);
+        expect(slowNow(WAIT + 60, 0, worldUp(0, true), false)).toBe(false);
+    });
+    it('tiles count as before; once up, it stays up (no tiles underfoot on a ride)', () => {
+        expect(slowNow(WAIT + 60, 0, worldUp(3, false), false)).toBe(false);
+        expect(slowNow(WAIT + 60, 0, false, true)).toBe(false);
+    });
+    it('a jump that waits too long for its ground is told of, whenever it is', () => {
+        expect(slowNow(500, WAIT + 1, false, true)).toBe(true);
+        expect(slowNow(500, 5, false, true)).toBe(false);
     });
 });

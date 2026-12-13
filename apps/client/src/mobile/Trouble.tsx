@@ -1,12 +1,10 @@
 // On a touch screen only (App.tsx mounts it when TOUCH): a note when the world won't come up, with
 // what went wrong (trouble.ts) and buttons to copy it or try again. Says nothing while all is well.
 import { component } from 'sigx';
-import { hud, travel } from '../state.ts';
-import { listen, loadingWorld, reloaded, report, trouble, worldLoaded } from './trouble.ts';
+import { hud, me, travel } from '../state.ts';
+import { listen, loadingWorld, reloaded, report, slowNow, trouble, worldLoaded, worldUp } from './trouble.ts';
+import { lightAt } from '../world/light/LightGround.tsx';
 import './trouble.css';
-
-/** How long going out into town may take before we say so (s). */
-const WAIT = 35;
 
 export const Trouble = component((ctx) => {
     listen();
@@ -19,10 +17,9 @@ export const Trouble = component((ctx) => {
         if (!s.joinedAt) { s.joinedAt = performance.now(); loadingWorld(); }
         // a jump that waits this long for its ground is told of, whenever it is
         if (travel.target) jumpSince ||= performance.now(); else jumpSince = 0;
-        if (jumpSince && performance.now() - jumpSince > WAIT * 1000) { s.slow = true; return; }
-        if (hud.tilesLoaded > 0) { worldLoaded(); loadedOnce = true; s.slow = false; return; }
-        if (loadedOnce) { s.slow = false; return; }
-        if (performance.now() - s.joinedAt > WAIT * 1000) s.slow = true;
+        const now = performance.now(), up = worldUp(hud.tilesLoaded, lightAt(me.position.x, me.position.z));
+        if (up) { worldLoaded(); loadedOnce = true; }
+        s.slow = slowNow((now - s.joinedAt) / 1000, jumpSince ? (now - jumpSince) / 1000 : 0, up, loadedOnce);
     }, 1000);
     ctx.onUnmounted(() => clearInterval(tick));
 
