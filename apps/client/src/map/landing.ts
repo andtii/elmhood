@@ -103,6 +103,13 @@ export function freeNear(x: number, z: number, free: (x: number, z: number) => b
     return null;
 }
 
+/** Where a jump puts one down at (x, z): when it lands on a room's floor (`room`, its height, from
+ *  `floorOver`), beside what stands there (`freeNear`); outside exactly where it was asked (null:
+ *  the ground's own bumps and kerbs are no furniture, and the town's data has the rest). */
+export function offFurniture(room: number | null, x: number, z: number, free: (x: number, z: number) => boolean): { x: number; z: number } | null {
+    return room == null ? null : freeNear(x, z, free);
+}
+
 /**
  * Beside a player at (x, z): the first clear point BESIDE m away (16 directions, starting behind
  * where we come from: `fromX, fromZ`), else the nearest clear spot farther out. Faces the player.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BESIDE, KERB, Obstacles, RAIL, WALL, besideSpot, faceYaw, freeNear, inside, landingSpot, type LandingTile } from './landing.ts';
+import { BESIDE, KERB, Obstacles, RAIL, WALL, besideSpot, faceYaw, freeNear, offFurniture, inside, landingSpot, type LandingTile } from './landing.ts';
 
 type XZ = [number, number];
 const square = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -87,5 +87,15 @@ describe('off a table', () => {
     it('a free spot stays, and nothing free within reach is null', () => {
         expect(freeNear(3, 0, free)).toEqual({ x: 3, z: 0 });
         expect(freeNear(0, 0, () => false)).toBeNull();
+    });
+});
+
+describe('a jump outside is never moved', () => {
+    it('outside (no room\'s floor) it stays where it was asked, even where the body test says no', () => {
+        expect(offFurniture(null, 58.2, -27.6, () => false)).toBeNull();
+    });
+    it('on a room\'s floor, off the table', () => {
+        const free = (x: number, z: number) => Math.abs(x) > 1.35 || Math.abs(z) > 0.95;
+        expect(offFurniture(143, 0, 0, free)).toEqual(freeNear(0, 0, free));
     });
 });
