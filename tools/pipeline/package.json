@@ -12,6 +12,8 @@
     "build-far": "node src/build-far.ts",
     "fetch-line": "node src/fetch-line.ts",
     "build-line": "node src/build-line.ts",
+    "fetch-trails": "node src/fetch-trails.ts",
+    "build-trails": "node src/build-trails.ts",
     "test": "node --test src/*.test.ts"
   },
   "dependencies": {

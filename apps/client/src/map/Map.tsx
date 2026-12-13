@@ -33,16 +33,21 @@ import { poseAt, type Pose } from '../trains/plan.ts';
 import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
+import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
     chunk: { size: number; mpp: number; cols: number; rows: number; files: string[] };
 };
 type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number; place?: TownPlace };
-type Sel = { kind: 'spot'; x: number; z: number } | { kind: 'away'; x: number; z: number; name?: string } | { kind: 'player'; id: number; name: string } | { kind: 'board'; id: string; name: string; x: number; z: number } | { kind: 'course'; id: string; name: string; x: number; z: number; yaw: number };
+/** A tapped spot may lie on a trail (the 🥾 layer): its card then names the trail. */
+type OnTrail = { trail?: { id: string; name: string; len: number } };
+type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'board'; id: string; name: string; x: number; z: number } | { kind: 'course'; id: string; name: string; x: number; z: number; yaw: number };
 type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
 
 const BASE = `${import.meta.env.BASE_URL}map/`;
+/** The trails layer, on or off: kept for the next time the map opens. */
+const trailsOn = { on: false };
 /** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load. */
 const CHUNKS_FROM = 0.3;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */
@@ -205,7 +210,15 @@ const others = (): Dot[] => {
 };
 
 export const TownMap = component((ctx) => {
-    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult' });
+    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult', trails: trailsOn.on });
+    let trails: Trail[] = [];
+    const showTrails = (on: boolean) => {
+        ui.trails = trailsOn.on = on;
+        const s = ui.sel;
+        if (!on) { if (s && (s.kind === 'spot' || s.kind === 'away') && s.trail) ui.sel = { ...s, trail: undefined }; return; }
+        loadTrails().then((f) => { trails = f.trails; }).catch((e) => { ui.failed = (e as Error).message; });
+    };
+    if (trailsOn.on) showTrails(true);
     let canvas: HTMLCanvasElement | null = null;
     // each built town's map, fetched the first time it is shown (its manifest, overview and labels)
     // (a manifest that failed is asked for again RETRY later, not every frame)
@@ -328,6 +341,9 @@ export const TownMap = component((ctx) => {
         // the tapped spot when it is in a built town; else, zoomed out, a town's name (which may lie a
         // little outside its box) counts as its middle
         const [x, z] = toWorld(view, sx, sy);
+        // on a trail (with the 🥾 layer shown) it is the tapped spot, its card naming the trail
+        const tp = ui.trails ? pickTrail(trails, view, sx, sy, reach * 0.7) : null;
+        if (tp) { ui.sel = { ...tapAt(x, z, BUILT.map((b) => b.b), null), trail: { id: tp.trail.id, name: tp.trail.name, len: tp.trail.len } }; return; }
         const t = view.scale < NAMES_UNTIL ? townNear(regionTowns, (px, pz) => toScreen(view, px, pz), sx, sy, reach + 16) : null;
         ui.sel = tapAt(x, z, BUILT.map((b) => b.b), t && { name: t.name, x: t.x, z: t.z, built: builtNames.has(t.name) });
     };
@@ -414,6 +430,8 @@ export const TownMap = component((ctx) => {
                 g.drawImage(rails, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
         }
+        const sel = ui.sel;
+        if (ui.trails) drawTrails(g, view, trails, sel && (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? sel.trail.id : null);
         drawLabels(g, w, h, shown);
         // the games' markers only where the town's own labels show (zoomed out they would hide its name)
         if (view.scale >= LABELS_FROM) { drawBoards(g); drawCourses(g); } else { mapProbe.boards = []; mapProbe.courses = []; }
@@ -608,6 +626,7 @@ export const TownMap = component((ctx) => {
                 <canvas class="map-canvas" ref={attach} />
                 <div class="map-top">
                     <b class="map-title">{ui.title}</b>
+                    <button class={`map-btn map-trails-btn${ui.trails ? ' on' : ''}`} title="Vandringsleder och motionsspår" aria-pressed={ui.trails} onClick={() => showTrails(!ui.trails)}>🥾</button>
                     {!inRound && <button class="map-btn map-people-btn" onClick={() => { ui.people = !ui.people; }}>👥 {people.length}</button>}
                     <button class="map-btn map-close" title="Close (M or Esc)" onClick={() => close()}>✕</button>
                 </div>
@@ -630,7 +649,7 @@ export const TownMap = component((ctx) => {
                 {ui.failed && <div class="map-banner">The map picture did not load ({ui.failed})</div>}
                 {sel && (
                     <div class="map-sel">
-                        <span>{sel.kind === 'spot' ? 'This spot' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
+                        <span>{(sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'This spot' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
                         {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : sel.kind === 'board' ? 'Go to the game' : sel.kind === 'course' ? 'Go to the game' : 'Teleport here'}</button>}
                         <button class="map-btn" onClick={() => { ui.sel = null; mapState.note = ''; }}>✕</button>
                         {mapState.note && <div class="map-note">{mapState.note}</div>}
