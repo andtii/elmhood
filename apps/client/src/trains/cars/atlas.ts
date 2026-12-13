@@ -1,0 +1,160 @@
+// What is written on the trains: names, marks and pictograms, all drawn here (no logo is copied),
+// and rows that are written as trains come: where one is going, as on its display, and its number.
+// One texture for every train there is.
+import { CanvasTexture, SRGBColorSpace } from 'three';
+
+const SIZE = 1024;
+/** The rows: two columns of `ROWS`, each with a display's picture and a number's. */
+const ROW_Y = 640, ROW_H = 48, ROWS = 8, SIGN_W = 384, NUMBER_W = 128;
+export const SLOTS = ROWS * 2;
+
+export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms';
+/** Where each is in the texture: x, y, width, height (pixels from the top left). */
+export const MARKS: Record<Mark, [number, number, number, number]> = {
+    oresundstag: [0, 0, 640, 88],
+    pagatagen: [0, 96, 420, 112],
+    skanetrafiken: [428, 96, 300, 64],
+    skanetrafikenFront: [428, 164, 300, 64],
+    skane: [736, 96, 110, 128],
+    first: [856, 96, 96, 112],
+    firstLine: [0, 232, 1000, 40],
+    quietLine: [0, 280, 1000, 40],
+    pictograms: [0, 328, 520, 108],
+};
+/** [u0, v0, u1, v1] of a mark, its bottom left first. */
+export const uvOf = (m: Mark): [number, number, number, number] => {
+    const [x, y, w, h] = MARKS[m];
+    return [x / SIZE, 1 - (y + h) / SIZE, (x + w) / SIZE, 1 - y / SIZE];
+};
+/** How wide a mark is for its height. */
+export const aspect = (m: Mark) => MARKS[m][2] / MARKS[m][3];
+
+/** The shader finds row `i`'s picture here (material.ts): x by its column, y of its bottom edge. */
+export const ROW = {
+    sign: [0, SIGN_W / SIZE], number: [SIGN_W / SIZE, (SIGN_W + NUMBER_W) / SIZE],
+    top: 1 - ROW_Y / SIZE, high: ROW_H / SIZE, rows: ROWS,
+} as const;
+
+const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', NARROW = '"Open Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+
+/** Text that fills the mark's box from the left, squeezed or stretched to its width. */
+function fit(g: CanvasRenderingContext2D, m: Mark, text: string, font: string, colour: string, high = 0.8) {
+    const [x, y, w, h] = MARKS[m];
+    g.save();
+    g.font = font.replace('#', String(Math.round(h * high)));
+    g.fillStyle = colour; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    const k = (w - 8) / g.measureText(text).width;
+    g.translate(x + 4, y + h * 0.78);
+    g.scale(k, 1);
+    g.fillText(text, 0, 0);
+    g.restore();
+}
+
+/** A ring cut by a slanting stroke: the first letter of the Öresund trains' name. */
+function slashedO(g: CanvasRenderingContext2D, x: number, y: number, r: number, t: number, colour: string) {
+    g.save();
+    g.strokeStyle = colour; g.lineWidth = t;
+    g.beginPath(); g.ellipse(x, y, r * 0.92, r, 0, 0, Math.PI * 2); g.stroke();
+    g.globalCompositeOperation = 'destination-out';
+    g.lineWidth = t * 0.5; g.beginPath(); g.moveTo(x - r * 1.1, y + r * 1.2); g.lineTo(x + r * 1.1, y - r * 1.2); g.stroke();
+    g.restore();
+}
+
+function drawMarks(g: CanvasRenderingContext2D) {
+    const RED = '#e8452f', GREY = '#3c4045';
+    {
+        const [x, y, , h] = MARKS.oresundstag;
+        g.save(); g.beginPath(); g.rect(x, y, 80, h); g.clip();
+        slashedO(g, x + 40, y + 48, 27, 17, RED);
+        g.restore();
+        g.save();
+        g.font = `900 72px ${SANS}`; g.fillStyle = RED; g.textBaseline = 'alphabetic';
+        const t = 'RESUNDSTÅG', k = 548 / g.measureText(t).width;
+        g.translate(x + 80, y + 75); g.scale(k, 1); g.fillText(t, 0, 0);
+        g.restore();
+    }
+    fit(g, 'pagatagen', 'Pågatågen', `600 #px ${NARROW}`, '#d9cdfb', 0.9);
+    fit(g, 'skanetrafiken', 'Skånetrafiken', `500 #px ${NARROW}`, '#241a5e');
+    fit(g, 'skanetrafikenFront', 'Skånetrafiken', `700 #px ${NARROW}`, '#f4f6fc');
+    {
+        // a wheel of petals over the county's name
+        const [x, y, w] = MARKS.skane;
+        g.save(); g.translate(x + w / 2, y + 46); g.fillStyle = '#eef0fa';
+        for (let i = 0; i < 8; i++) if (i !== 3) { g.save(); g.rotate((i / 8) * Math.PI * 2); g.beginPath(); g.ellipse(0, -28, 10.5, 16, 0.35, 0, Math.PI * 2); g.fill(); g.restore(); }
+        g.restore();
+        g.font = `700 27px ${SANS}`; g.fillStyle = '#eef0fa'; g.textAlign = 'center'; g.fillText('SKÅNE', x + w / 2, y + 118, w - 6); g.textAlign = 'left';
+    }
+    fit(g, 'first', '1’', `700 #px ${SANS}`, GREY, 1);
+    fit(g, 'firstLine', '1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE', `600 #px ${SANS}`, GREY);
+    fit(g, 'quietLine', 'SILENT ZONE   TYST KUPÉ   STILLEZONE   SILENT ZONE   TYST KUPÉ   STILLEZONE', `600 #px ${SANS}`, GREY);
+    pictograms(g);
+}
+
+/** Wheelchair, bicycle, suitcase and pram, in white. */
+function pictograms(g: CanvasRenderingContext2D) {
+    const [x, y] = MARKS.pictograms;
+    g.save();
+    g.translate(x, y); g.strokeStyle = g.fillStyle = '#f2f3f4'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round';
+    const ring = (cx: number, cy: number, r: number, a = 0, e = Math.PI * 2) => { g.beginPath(); g.arc(cx, cy, r, a, e); g.stroke(); };
+    const path = (...p: [number, number][]) => { g.beginPath(); p.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.stroke(); };
+    // wheelchair
+    g.beginPath(); g.arc(56, 14, 9, 0, 7); g.fill();
+    ring(54, 72, 26, -0.4, 3.9); path([56, 30], [58, 56], [82, 56], [92, 88], [100, 86]);
+    // bicycle
+    ring(158, 72, 23); ring(232, 72, 23); path([158, 72], [178, 36], [218, 36], [232, 72]); path([178, 36], [196, 72], [218, 36], [212, 22], [226, 20]); path([196, 72], [158, 72]); path([170, 28], [186, 28]);
+    // suitcase
+    g.beginPath(); g.roundRect(296, 32, 78, 62, 8); g.fill(); path([320, 30], [320, 14], [350, 14], [350, 30]);
+    // pram
+    g.beginPath(); g.moveTo(420, 46); g.arc(462, 46, 42, 0, Math.PI); g.closePath(); g.fill(); g.beginPath(); g.moveTo(466, 40); g.arc(466, 40, 36, -Math.PI / 2, 0); g.closePath(); g.fill();
+    ring(440, 96, 8); ring(486, 96, 8); path([420, 46], [406, 26]);
+    g.restore();
+}
+
+let canvas: HTMLCanvasElement | null = null, texture: CanvasTexture | null = null;
+export function atlas(): CanvasTexture {
+    if (texture) return texture;
+    canvas = document.createElement('canvas');
+    canvas.width = canvas.height = SIZE;
+    const g = canvas.getContext('2d');
+    if (g) drawMarks(g);
+    texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    texture.premultiplyAlpha = true;   // (a mark covers what is under it by its alpha, without a dark edge)
+    return texture;
+}
+
+/** Which row holds what: the least lately asked for goes first (pure). */
+export class Rows {
+    private of = new Map<string, number>();
+    constructor(private n: number) {}
+    /** The row of `key`, and whether it has to be written. */
+    take(key: string): { row: number; fresh: boolean } {
+        const had = this.of.get(key);
+        if (had !== undefined) { this.of.delete(key); this.of.set(key, had); return { row: had, fresh: false }; }
+        let row = this.of.size;
+        if (row >= this.n) { const [old, r] = this.of.entries().next().value!; this.of.delete(old); row = r; }
+        this.of.set(key, row);
+        return { row, fresh: true };
+    }
+}
+const rows = new Rows(SLOTS);
+
+/** The row with a train's display and number, written if it isn't there. */
+export function rowFor(to: string, number: string): number {
+    const { row, fresh } = rows.take(`${to}|${number}`);
+    if (fresh) {
+        const t = atlas(), g = canvas!.getContext('2d');
+        if (g) {
+            const x = Math.floor(row / ROWS) * 512, y = ROW_Y + (row % ROWS) * ROW_H;
+            g.clearRect(x, y, 512, ROW_H);
+            g.fillStyle = '#fff'; g.textBaseline = 'middle';
+            g.textAlign = 'center'; g.font = `600 34px ${SANS}`;
+            g.fillText(to, x + SIGN_W / 2, y + ROW_H / 2 + 2, SIGN_W - 24);
+            g.font = `600 42px ${SANS}`;
+            g.fillText(number, x + SIGN_W + NUMBER_W / 2, y + ROW_H / 2 + 3, NUMBER_W - 8);
+        }
+        t.needsUpdate = true;
+    }
+    return row;
+}

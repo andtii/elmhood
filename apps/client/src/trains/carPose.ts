@@ -50,15 +50,24 @@ export function basis(out: Matrix4, fx: number, fy: number, fz: number, px: numb
 }
 
 /**
- * The car's frame (x forward, y up from the top of rail, z across) when the train's head is at
- * `head` metres along `l`, written to `out`; its bogie points in A and B (at s1, s2). Returns
- * false when the car is off the line.
+ * The car's frame (x forward, y up from the top of rail, z across; its origin in the car's middle)
+ * when the train's head is at `head` metres along `l`, written to `out`; the two points of the line
+ * it hangs on in A and B, the one ahead first (at s1, s2). A car needn't hang by points as far from
+ * its middle: an articulated one hangs on its own bogie and on the one under its joint. Returns
+ * null when the car is off the line.
  */
 export function carFrame(l: Line, head: number, car: Car, out: Matrix4, A: At, B: At): { s1: number; s2: number } | null {
     const sc = head - car.offset - car.len / 2;
     if (sc + car.len / 2 < 0 || sc - car.len / 2 > l.len) return null;
-    const s1 = sc + car.bogie, s2 = sc - car.bogie;
+    const s1 = sc + (car.flip ? -car.rear : car.front), s2 = sc + (car.flip ? -car.front : car.rear);
     at(l, s1, A, A.i); at(l, s2, B, 0);
-    basis(out, A.x - B.x, A.y - B.y, A.z - B.z, (A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2, car.flip);
+    const f = (s1 - sc) / (s1 - s2);
+    basis(out, A.x - B.x, A.y - B.y, A.z - B.z, A.x + (B.x - A.x) * f, A.y + (B.y - A.y) * f, A.z + (B.z - A.z) * f, car.flip);
     return { s1, s2 };
+}
+
+/** How a bogie turns under the car whose frame is `m`, where the line runs along (tx, tz) (radians, about y). */
+export function bogieTurn(m: Matrix4, tx: number, tz: number, flip: boolean): number {
+    const e = m.elements, k = flip ? -1 : 1;
+    return Math.atan2(-k * (tx * e[8]! + tz * e[10]!), k * (tx * e[0]! + tz * e[2]!));
 }

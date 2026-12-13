@@ -1,0 +1,11 @@
+{
+  "title": "Tågen ser ut som de riktiga",
+  "text": "Pågatåg och Öresundståg har fått sina riktiga vagnar, färger och skyltar. Läs på tåget vart det ska.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 7,
+    "z": -30,
+    "yaw": 2.8
+  },
+  "kind": "vehicle"
+}

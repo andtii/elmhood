@@ -1,4 +1,4 @@
-// Trains as moving kinematic colliders: one body with one cuboid (the car model's bounding box)
+// Trains as moving kinematic colliders: one body with one cuboid (what the car's model says is solid)
 // per car within RANGE of the player. Each tick, before the world steps, every car is put at its
 // pose for the new sim time, the same pose the drawing uses (trains/carPose.ts). The cars are
 // carriers (carriers.ts): the player rides on them and is pushed out of their way. Loose props
@@ -10,7 +10,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { me } from '../state.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { carFrame, currentPlans, newAt } from '../trains/carPose.ts';
-import { carModels, type CarType } from '../trains/models.ts';
+import { carModel, type CarType } from '../trains/models.ts';
 import { onTick, clock } from './loop.ts';
 import { addCarrier, removeCarrier, newCarrier, moveCarrier, type Carrier } from './carriers.ts';
 
@@ -26,9 +26,8 @@ export const TrainColliders = component((ctx) => {
     const boxOf = (t: CarType) => {
         let b = boxes.get(t);
         if (!b) {
-            const geo = carModels().get(t)!.geo;
-            if (!geo.boundingBox) geo.computeBoundingBox();
-            b = geo.boundingBox!.clone();
+            const { box, width } = carModel(t);
+            b = new Box3(new Vector3(box.x0, box.y0, -width), new Vector3(box.x1, box.y1, width));
             boxes.set(t, b);
         }
         return b;

@@ -1,0 +1,197 @@
+// The one material every railway car has: the figures' two-tone toon light (kuller/material.ts),
+// and, from what each car says of itself (fleet.ts), its doors, bogies and wheels moved, its lamps,
+// windows and display lit and its marks drawn: no draw call or matrix of their own for any of it.
+import { Color, MeshToonMaterial } from 'three';
+import { buildingUniforms } from '@elmhood/town-kit';
+import { SHADE, figureMaterial } from '../../kuller/material.ts';
+import { figureLight } from '../../sky/materials.ts';
+import { ROW, atlas } from './atlas.ts';
+import { BOGIE, HEAD, INSIDE, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, TAIL, WHEELS } from './build.ts';
+
+/** Lamps that are on (the sum): white ahead, red behind, the light inside. */
+export const WHITE = 1, RED = 2, LIT = 4;
+
+const VERT = /* glsl */ `
+attribute vec4 aKind;    // what it is, how it moves, whose paint (a leaf: which way it slides + 1, and 4 x whose paint), how far a leaf slides (cm)
+attribute vec4 aData;    // a pane: place in it and half its size (a cab's: less than 0 wide); a mark: its place in the atlas; a wheel: middle, its bogie's pivot
+attribute vec4 iMove;    // wheels' turn, doors open on the right and on the left, lamps
+attribute vec4 iTrain;   // bogies' turn (front, rear), its row in the atlas, a number of its own
+flat varying vec4 vWhat; // kind, paint, lamps, row
+varying vec4 vData;
+varying vec3 vSpot, vRay;
+vec3 bogieTurn( vec3 p, bool point ) {
+    float at = point ? aData.z : 0.0;
+    if ( aKind.y > ${WHEELS}.0 - 0.5 ) {
+        vec2 m = point ? aData.xy : vec2( 0.0 );
+        float s = sin( iMove.x ), c = cos( iMove.x );
+        vec2 q = p.xy - m;
+        p.xy = m + vec2( q.x * c + q.y * s, q.y * c - q.x * s );
+    }
+    float a = mod( aKind.y, 2.0 ) > 0.5 ? iTrain.y : iTrain.x, s = sin( a ), c = cos( a );
+    float x = p.x - at;
+    return vec3( at + x * c + p.z * s, p.y, p.z * c - x * s );
+}
+`;
+
+const FRAG = /* glsl */ `
+flat varying vec4 vWhat;
+varying vec4 vData;
+varying vec3 vSpot, vRay;
+uniform sampler2D tAtlas;
+uniform vec3 uSkyZenith, uSkyHorizon, uSkyGround;
+uniform float uGlassLight;
+float lit( float d ) { return clamp( 0.5 - d / max( fwidth( d ), 1e-4 ), 0.0, 1.0 ); }   // inside a shape whose edge is at 0, smooth at any distance
+float boxed( vec2 q, vec2 h, float r ) { vec2 e = abs( q ) - h + r; return length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ) - r; }
+vec3 shine = vec3( 0.0 );
+float glassy = 0.0;
+
+// What is seen through a pane at p along d: the seats by it, those across the aisle, the windows over there.
+vec3 saloon( vec3 p, vec3 d, float light, vec3 sky ) {
+    float side = sign( p.z ), az = max( -d.z * side, 0.05 );
+    vec3 air = mix( vec3( 0.05, 0.055, 0.065 ), vec3( 0.78, 0.66, 0.48 ), light ), cloth = mix( vec3( 0.02, 0.022, 0.035 ), vec3( 0.16, 0.13, 0.2 ), light );
+    for ( int i = 0; i < 2; i++ ) {
+        vec3 q = p + d * ( ( i == 0 ? 0.35 : 2.1 ) / az );
+        if ( q.y > vData.w + p.y - vData.y + 0.25 ) return air * 1.25;
+        float s = abs( fract( q.x / 0.95 ) - 0.5 ) * 0.95, top = p.y - vData.y - vData.w + 0.42;
+        if ( q.y < top && s < 0.17 + 0.05 * step( q.y, top - 0.22 ) ) return i == 0 ? cloth : mix( cloth, air, 0.35 );
+    }
+    return mix( sky * 0.15, air * 0.55, light );
+}
+
+// Pågatåg: darker over the windscreen and the cab's roof, a paler band from under the headlamps up
+// and along the side, and rows of arrows towards the nearer end of the train, as far as the end car's door.
+vec3 pagatag( vec3 p, vec3 base ) {
+    float z = abs( p.z ), y = p.y, nose = vData.z;
+    vec3 c = base, pale = vec3( 0.44, 0.39, 0.83 ), deep = vec3( 0.045, 0.022, 0.2 );
+    float d = nose > 0.5 ? nose - p.x : 99.0;
+    // (how far a pixel reaches is the place's, not the pattern's: that jumps from one arrow to the next)
+    float px = max( fwidth( p.x ) + fwidth( y ), 1e-4 );
+    if ( d > 13.9 && y < 2.94 ) {
+        float row = floor( ( y - 0.39 ) / 0.85 ), v = abs( y - 0.39 - ( row + 0.5 ) * 0.85 );
+        float u = p.x * ( nose > 0.5 || nose > -1.5 ? 1.0 : -1.0 ) + row * 0.62 + 40.0;
+        u = fract( u / 1.65 ) * 1.65;
+        float arrow = max( max( 0.05 - u, u - 0.95 ), v - 0.215 ), head = max( 0.93 - u, v - ( 1.6 - u ) * 0.6 );
+        float ink = clamp( 0.5 - min( arrow, head ) / px, 0.0, 1.0 );
+        c = mix( c, pale, ink * 0.42 * smoothstep( 13.9, 14.8, d ) * ( 1.0 - smoothstep( 0.3, 1.2, px ) ) );
+    }
+    if ( d < 12.0 ) {
+        // the band along the side, which falls towards the headlamps
+        float k = max( 2.35 - d, 0.0 ), mid = 3.27 - 0.36 * k * k, slope = 0.72 * k;
+        float band = abs( y - mid ) / sqrt( 1.0 + slope * slope ) - 0.125 - 0.015 * k;
+        float front = smoothstep( 0.15, 0.55, d );
+        c = mix( c, pale, lit( band ) * front * ( 1.0 - 0.85 * smoothstep( 7.0, 11.0, d ) ) );
+        if ( d < 4.3 ) {
+            float half1 = y < 2.1 ? 0.93 - 0.42 * pow( clamp( ( 2.1 - y ) / 0.52, 0.0, 1.0 ), 2.6 ) : 0.93 + 0.12 * ( y - 2.1 );
+            float mask = max( z - half1, 1.57 + 0.03 * z * z - y );
+            // under the chin the band goes round from lamp to lamp
+            float chin = boxed( vec2( z, y - 2.3 ), vec2( 1.12, 1.02 ), 0.75 );
+            if ( y < 2.0 && d < 0.9 ) c = mix( c, pale, lit( abs( chin ) - 0.1 ) );
+            if ( y > 3.84 ) mask = min( mask, 3.86 - y );
+            c = mix( c, deep, lit( mask ) );
+            // the windscreen
+            float w = 0.79 + 0.11 * ( y - 2.1 ), pane = boxed( vec2( z, y - 2.79 ), vec2( w, 0.7 + 0.04 * ( 1.0 - z * z ) ), 0.16 );
+            float g = lit( pane );
+            c = mix( c, vec3( 0.012, 0.014, 0.02 ), g );
+            glassy = max( glassy, lit( pane + 0.04 ) );
+            // three lamps over it
+            for ( float i = -1.0; i < 1.5; i += 1.0 ) {
+                float l = length( vec2( p.z - i * 0.3, ( y - 3.76 ) * 1.15 ) );
+                c = mix( c, vec3( 0.55, 0.57, 0.62 ), lit( l - 0.125 ) );
+                if ( mod( vWhat.z, 2.0 ) > 0.5 && abs( i ) < 0.5 ) shine += vec3( 1.5, 1.4, 1.1 ) * lit( l - 0.1 );
+            }
+            // the headlamps' slanted glasses, a white and a red lamp in each
+            vec2 q = vec2( z - 1.2, y - 1.7 ) * mat2( 0.74, 0.67, -0.67, 0.74 );
+            float lens = max( abs( q.x ) - 0.36, abs( q.y ) - 0.135 * sqrt( max( 1.0 - q.x * q.x / 0.16, 0.0 ) ) );
+            if ( d < 1.1 ) {
+                c = mix( c, vec3( 0.02, 0.022, 0.03 ), lit( lens ) );
+                float a = length( q - vec2( 0.09, 0.0 ) ), b = length( q - vec2( -0.12, -0.01 ) );
+                c = mix( c, vec3( 0.75 ), lit( a - 0.085 ) ); c = mix( c, vec3( 0.3, 0.02, 0.02 ), lit( b - 0.055 ) );
+                if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ) * lit( a - 0.085 );
+                if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ) * lit( b - 0.065 );
+                // the opening the coupler comes out of
+                c = mix( c, vec3( 0.01 ), lit( boxed( vec2( z, y - 1.0 ), vec2( 0.62, 0.22 ), 0.06 ) ) );
+            }
+        }
+    }
+    return c;
+}
+`;
+
+const COLOUR = /* glsl */ `
+#include <color_fragment>
+{
+    float kind = vWhat.x;
+    bool lamps = vWhat.z > 3.5;
+    if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
+    if ( kind == ${PANE}.0 ) {
+        float e = boxed( vData.xy, abs( vData.zw ), min( 0.1, abs( vData.z ) * 0.45 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.013, 0.016 ), lit( e ) );
+        glassy = lit( e + 0.035 );
+    } else if ( kind == ${MARK}.0 ) {
+        vec4 t = texture2D( tAtlas, vData.xy );
+        diffuseColor.rgb = diffuseColor.rgb * ( 1.0 - t.a ) + t.rgb;
+    } else if ( kind == ${SIGN}.0 || kind == ${NUMBER}.0 ) {
+        vec2 at = vec2( floor( vWhat.w / ${ROW.rows}.0 ) * 0.5 + vData.x, ${ROW.top.toFixed(6)} - ( mod( vWhat.w, ${ROW.rows}.0 ) + 1.0 - vData.y ) * ${ROW.high.toFixed(6)} );
+        float ink = texture2D( tAtlas, at ).a;
+        if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85 ), ink );
+        else { diffuseColor.rgb = vec3( 0.01 ); shine += vec3( 1.0, 0.5, 0.06 ) * ink; }
+    } else if ( kind == ${HEAD}.0 ) { if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ); }
+    else if ( kind == ${TAIL}.0 ) { if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ); }
+    else if ( kind == ${INSIDE}.0 ) { if ( lamps ) shine += diffuseColor.rgb * vec3( 0.75, 0.66, 0.5 ); else diffuseColor.rgb *= 0.55; }
+    else if ( kind == ${RIBS}.0 ) diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.15, 0.5, abs( fract( vSpot.x * 11.0 ) - 0.5 ) );
+}
+`;
+
+const GLOW = /* glsl */ `
+#include <emissivemap_fragment>
+if ( glassy > 0.0 ) {
+    vec3 sky = uSkyHorizon * uGlassLight, seen = vWhat.x == ${PANE}.0 && vData.z > 0.0 ? saloon( vSpot, normalize( vRay ), vWhat.z > 3.5 ? 1.0 - 0.6 * min( uGlassLight, 1.0 ) : 0.0, sky ) : vec3( 0.02 ) + sky * 0.05;
+    vec3 gv = normalize( vViewPosition );
+    vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
+    float gf = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, gv ) ), 5.0 );
+    vec3 gs = mix( uSkyGround, mix( uSkyHorizon, uSkyZenith, saturate( gr.y * 1.4 ) ), smoothstep( -0.08, 0.06, gr.y ) );
+    diffuseColor.rgb *= 1.0 - glassy;
+    totalEmissiveRadiance += glassy * ( seen + gs * ( 0.06 + 0.5 * gf ) * uGlassLight );
+}
+totalEmissiveRadiance += shine;
+`;
+
+function make() {
+    const m = new MeshToonMaterial({ vertexColors: true, gradientMap: figureMaterial.gradientMap, toneMapped: false });
+    m.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, {
+            kullerShade: { value: SHADE }, uFigureLight: figureLight, uGlassLight: buildingUniforms.uGlassLight, tAtlas: { value: atlas() },
+            uSkyZenith: { value: new Color('#7fa6cc') }, uSkyHorizon: { value: new Color('#c4d8e8') }, uSkyGround: { value: new Color('#4a4f48') },
+        });
+        s.vertexShader = s.vertexShader
+            .replace('#include <common>', `#include <common>\n${VERT}`)
+            .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nif ( aKind.y > ${BOGIE}.0 - 0.5 ) objectNormal = bogieTurn( objectNormal, false );`)
+            .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+if ( aKind.y > ${BOGIE}.0 - 0.5 ) transformed = bogieTurn( transformed, true );
+else if ( aKind.y > ${LEAF}.0 - 0.5 ) {
+    float side = sign( position.z ), open = side > 0.0 ? iMove.y : iMove.z;
+    transformed += vec3( ( mod( aKind.z, 4.0 ) - 1.0 ) * aKind.w * 0.01 * smoothstep( 0.2, 1.0, open ), 0.0, side * 0.07 * smoothstep( 0.0, 0.25, open ) );
+}
+vWhat = vec4( aKind.x, aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? floor( aKind.z / 4.0 ) : aKind.z, iMove.w, iTrain.z );
+vData = aData;
+vSpot = aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? position : transformed;   // (what is painted on a leaf goes with it)
+#ifdef USE_INSTANCING
+vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
+#endif`);
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', `#include <common>\nuniform float kullerShade;\nuniform vec3 uFigureLight;\n${FRAG}`)
+            .replace('#include <color_fragment>', COLOUR)
+            .replace('#include <emissivemap_fragment>', GLOW)
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+reflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;
+#ifdef USE_FOG
+reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, vec3( 0.4, 0.4, 0.2 ) ) ), 0.75 );   // (a train keeps its colours in the dark: most of the night's blue is left out)
+reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'train-2';
+    return m;
+}
+let material: MeshToonMaterial | null = null;
+/** Shared by every car of every train. Never dispose it. */
+export const trainMaterial = () => material ??= make();
