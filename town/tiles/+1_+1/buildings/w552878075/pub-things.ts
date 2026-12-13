@@ -33,18 +33,18 @@ function street(k: PubFurniture, ceil: number) {
         k.pendant(ROOM.u0 + 1.0, v, ceil, 1.75, { kind: 'globe', shade: C.cream, reach: 4 });
     }
     // two small tables in the windows
-    for (const t of [-29.1, -22.5]) { k.table(t, 23.35, 0.65, 0.65, C.oak); k.chair(t - 0.58, 23.35, TO.south, C.shell, { shell: true }); k.chair(t + 0.58, 23.35, TO.north, C.shell, { shell: true }); k.pendant(t, 23.3, ceil, 1.85, { kind: 'globe', shade: C.cream, reach: 3.5 }); }
+    for (const t of [-29.1, -22.5]) { k.table(t, 23.35, 0.65, 0.65, C.oak); k.chair(t - 0.58, 23.35, TO.south, C.shell, { shell: true }); k.chair(t + 0.58, 23.35, TO.north, C.shell, { shell: true }); k.pendant(t, 23.3, ceil, 1.85, { kind: 'globe', shade: C.cream, reach: 3.5, stays: t < -25 }); }
     // the counter at the far end, its shelves behind it
     k.counter(-28.4, -23.6, 14.6, 15.2, { top: C.oak, front: C.wine, panel: C.oak });
     k.taps(-26, 14.8, 4, TO.yard, [C.oak, C.black]);
     k.cabinet(-26, ROOM.v0 + 0.22, 4.4, 0.44, 0.92, C.oak);
     k.bottles(-26, ROOM.v0 + 0.02, 4.2, TO.street, { shelf: C.oak });
     for (let s = -27.9; s < -23.8; s += 0.95) k.stool(s, 15.65, C.wine);
-    for (const s of [-27.6, -26, -24.4]) k.pendant(s, 14.9, ceil, 1.9, { kind: 'basket', shade: C.rattan, size: 0.8, reach: 4 });
+    for (const s of [-27.6, -26, -24.4]) k.pendant(s, 14.9, ceil, 1.9, { kind: 'basket', shade: C.rattan, size: 0.8, reach: 4, stays: s < -27 });
 }
 
 function cellar(k: PubFurniture, ceil: number, p: PubParts, f: LocalFrame) {
-    const lamp = (u: number, v: number, reach = 4.5) => k.pendant(u, v, ceil, 1.75, { shade: C.lamp, reach });
+    const lamp = (u: number, v: number, reach = 4.5, stays = false) => k.pendant(u, v, ceil, 1.75, { shade: C.lamp, reach, stays });
     // the bar: an L along the south wall, with a thick reddish top
     const B = BAR;
     k.counter(B.u0, B.u1, B.v0, B.v1, { top: C.red, front: C.black, panel: C.drawer, thick: 0.09 });
@@ -53,7 +53,7 @@ function cellar(k: PubFurniture, ceil: number, p: PubParts, f: LocalFrame) {
     k.cabinet(CELLAR.u1 - 0.22, 16.9, 5.0, 0.44, 0.92, C.drawer, TO.north);
     k.bottles(CELLAR.u1 - 0.02, 16.9, 4.8, TO.north, { shelf: C.dark });
     for (let v = B.v0 + 0.4; v < B.v1; v += 0.85) k.stool(B.u0 - 0.45, v, C.dark);
-    for (const v of [15.2, 17.4, 19.6]) lamp((B.u0 + B.u1) / 2, v);
+    for (const v of [15.2, 17.4, 19.6]) lamp((B.u0 + B.u1) / 2, v, 4.5, v > 19);
     // tables in the middle, barrels to stand at
     for (const [u, v] of [[-23.6, 14.5], [-20.7, 14.5], [-23.6, 17.4], [-20.7, 17.4]] as const) {
         k.table(u, v, 1.25, 0.75, C.wood);
@@ -71,10 +71,10 @@ function cellar(k: PubFurniture, ceil: number, p: PubParts, f: LocalFrame) {
     k.booth(-29.9, CELLAR.v0 + 0.36, 2.2, TO.street, C.grey, { back: 0.95 });
     k.table(-31.6, 19.5, 0.65, 0.65, C.wood, { h: 1.05 });
     for (const v of [18.9, 20.1]) k.stool(-31.6, v, C.black);
-    lamp(-31.6, 19.5); lamp(-36, 19.5, 4); lamp(-29.6, 14.6); lamp(-29.6, 22.6);
+    lamp(-31.6, 19.5); lamp(-36, 19.5, 4, true); lamp(-29.6, 14.6); lamp(-29.6, 22.6);
     // the light of the lamps the games hang over their tables
-    for (const d of [-0.75, 0, 0.75]) p.lamps?.push({ at: f.P(POOL.u + d, POOL.v, CELLAR_FLOOR + 1.75), reach: 3.6, light: [0.62, 0.6, 0.46] });
-    for (const d of [-1.4, 0, 1.4]) p.lamps?.push({ at: f.P(SHUFFLE.u + d, SHUFFLE.v, CELLAR_FLOOR + 1.75), reach: 3.4, light: [0.8, 0.7, 0.55] });
+    for (const d of [-0.75, 0, 0.75]) p.lamps?.push({ at: f.P(POOL.u + d, POOL.v, CELLAR_FLOOR + 1.75), reach: 3.6, light: [0.62, 0.6, 0.46], stays: true });
+    for (const d of [-1.4, 0, 1.4]) p.lamps?.push({ at: f.P(SHUFFLE.u + d, SHUFFLE.v, CELLAR_FLOOR + 1.75), reach: 3.4, light: [0.8, 0.7, 0.55], stays: true });
     // and one at the foot of the stairs
-    lamp(-26.6, 14.6);
+    lamp(-26.6, 14.6, 4.5, true);
 }

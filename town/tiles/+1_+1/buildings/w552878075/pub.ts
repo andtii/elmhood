@@ -113,8 +113,14 @@ export const RAILS = [
 /** The street floor is tiled from here to the doors. */
 const TILED = 21.8;
 
+/** The street floor's boards, round the stairwell. */
+export function woodFloor(m: MeshBuilder, f: LocalFrame, c: Color) {
+    const R = ROOM, S = STAIRS;
+    for (const [u0, u1, v1] of [[R.u0, S.u0, TILED], [S.u1, R.u1, TILED], [S.u0, S.u1, S.open]] as const) sheet(m, f.P(u0, R.v0, FLOOR), f.N(u1 - u0, 0, 0), f.N(0, v1 - R.v0, 0), c, f.N(0, 0, 1), 1);
+}
+
 /** The rooms' bare surfaces, seen from inside: floors, walls, ceilings, the steps. */
-export function shell(m: MeshBuilder, f: LocalFrame, c: Record<'floor' | 'tiles' | 'wall' | 'ceil' | 'cFloor' | 'cWall' | 'cCeil' | 'step' | 'rise', Color>) {
+export function shell(m: MeshBuilder, f: LocalFrame, c: Record<'tiles' | 'wall' | 'ceil' | 'cFloor' | 'cWall' | 'cCeil' | 'step' | 'rise', Color>) {
     const d = (u: number, v: number, y: number): V3 => f.N(u, v, y);
     const flat = (u0: number, u1: number, v0: number, v1: number, y: number, col: Color, up: 1 | -1) => sheet(m, f.P(u0, v0, y), d(u1 - u0, 0, 0), d(0, v1 - v0, 0), col, f.N(0, 0, up), 1.2);
     const upright = (u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, col: Color, nu: number, nv: number) => sheet(m, f.P(u0, v0, y0), d(u1 - u0, v1 - v0, 0), d(0, 0, y1 - y0), col, f.N(nu, nv, 0), 1.2);
@@ -124,9 +130,7 @@ export function shell(m: MeshBuilder, f: LocalFrame, c: Record<'floor' | 'tiles'
     };
     const R = ROOM, S = STAIRS, C = CELLAR, N = NOOK;
     // the street floor
-    // (wood, and grey tiles by the doors)
-    flat(R.u0, S.u0, R.v0, TILED, FLOOR, c.floor, 1); flat(S.u1, R.u1, R.v0, TILED, FLOOR, c.floor, 1);
-    flat(S.u0, S.u1, R.v0, S.open, FLOOR, c.floor, 1);
+    // (grey tiles by the doors; further in boards, a mesh of their own: woodFloor)
     flat(R.u0, S.u0, TILED, R.v1, FLOOR, c.tiles, 1); flat(S.u1, R.u1, TILED, R.v1, FLOOR, c.tiles, 1); flat(S.u0, S.u1, S.v1, N.v, FLOOR, c.tiles, 1);
     flat(R.u0, R.u1, R.v0, R.v1, CEIL, c.ceil, -1);
     round(R, FLOOR, CEIL, c.wall);
