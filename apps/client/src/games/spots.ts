@@ -81,4 +81,8 @@ export function gameSpots(boards: Board[] = BOARDS): GameSpot[] {
     return out;
 }
 
+/** Where a place's entrance stands, facing the game: a pub's on the street before its door
+ *  (`out`), never at a table inside; the others where the game starts. */
+export const entranceAt = (s: GameSpot): { x: number; z: number; yaw: number } => s.out ?? { x: s.x, z: s.z, yaw: s.yaw };
+
 export const GAME_SPOTS: GameSpot[] = gameSpots();

@@ -1,0 +1,11 @@
+{
+  "title": "Hitta till alla spel",
+  "text": "Varje spel har nu en tydlig skylt och en svävande ikon som syns långt ifrån, och under Spel finns fler ställen att spela. Uppe till vänster står var du är.",
+  "date": "2026-12-13",
+  "kind": "play",
+  "at": {
+    "x": 540.5,
+    "z": 694.5,
+    "yaw": 0.4
+  }
+}

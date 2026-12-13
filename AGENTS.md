@@ -566,7 +566,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 |---|---|
 | The design: zones, rules, desktop and phone mockups | the "Elmhood HUD redesign" canvas (ask the owner for the link) |
 | The layout by zones: A you (top left), B one banner (top centre), C the toolbar (top right), D one open panel (under the toolbar; a bottom sheet for the menu on a phone), E one prompt (bottom centre), F the voice chip (bottom left) | `apps/client/src/App.tsx` (`Hud`), `apps/client/src/hud/hud.css` |
-| You and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |
+| You, where you are (📍 a game's place, the street and a place by it, the lit track; pure, tested: `hud/where.ts`; a new place shows the corner for 4 s even in calm mode) and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |
 | The performance overlay (Prestanda in the menu, `?perf=1`): fps, hitches and what made them, what is drawn, ms by system, "Kopiera rapport" | `apps/client/src/meter/` (`Meter.tsx`, `meter.ts`; the frames' arithmetic in `frames.ts`, pure, tested); "Mät", what each part of the picture costs on this device (`trial.ts`, `parts.ts`, tested) |
 | The toolbar: search, map, menu, and one button for what is here (the chat you are in, else departures at the station, buses at a stop; pure, tested) | `apps/client/src/hud/Dock.tsx`, `context.ts` |
 | The one panel slot: trains, buses, games, chat, radio, account, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
@@ -933,9 +933,11 @@ Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, 
 | The client finds the boards by path; the prompt by a board (J), the banner, the countdown, the game's frame | `apps/client/src/games/boards.ts`, `Lekar.tsx` |
 | Each game's own lobby: full screen in the game's own art and colours, what you play on, the sessions of that game now (seats, host, hole), a game of your own now, a lobby of your own, quick match, the waiting room with friends to invite; a game declares a `GameLobbyDef` and registers it (pure parts tested) | `apps/client/src/games/GameLobby.tsx`, `lobbyScreen.ts`, `gamelobby.css`; disc golf's in `apps/client/src/discgolf/lobby.tsx`, kurragömma's in `games/hideLobby.tsx` |
 | Getting in from a games view: the jump, a moment standing, the message (pure, tested) and carrying it out; the gamepad in a games view | `apps/client/src/games/hub.ts`, `flow.ts`, `pad.ts` |
-| Alla spel (L, the menu's Spel, the gamepad's Start): a tile per game that opens its lobby; what after a game | `apps/client/src/games/Hub.tsx`, `hub.css` |
+| Alla spel (L, the menu's Spel, the gamepad's Start): a tile per game that opens its lobby; under "Fler ställen att spela" the places without a lobby (the arcade, the lit track) with "Ta mig dit"; what after a game | `apps/client/src/games/Hub.tsx`, `hub.css` |
 | Every game's lobby, kurragömma's too: seats with each player's figure, ready marks, the host's Start, the countdown; what differs per game is a `LobbySpec` (pure, tested); the small figure | `apps/client/src/games/Lobby.tsx`, `lobbyRules.ts`, `figure.tsx` |
 | "Bjud in" on a lobby's first free place, for any game: one hook, `inviteFriend.fn(game)`, which the friends lane sets (disabled until then) | `apps/client/src/games/invite.ts` |
+| Every place a game is played, in one list: the boards, the bangolf courses' doors, the arcades' doors (`ARCADE_DOORS`, checked against their tiles by `spots.test.ts`) and the lit tracks' starts | `apps/client/src/games/spots.ts` (`GAME_SPOTS`) |
+| The entrance at each: a lit pole with the game's sign turned to the camera, a ring on the ground, the game's icon floating high up and seen from 650 m; no colliders | `apps/client/src/games/Entrances.tsx` |
 | Boards on the town map: a mark at each, "Ta mig dit" beside it | `apps/client/src/map/pois.ts`, `Map.tsx` |
 | Disc golf: the discs, a course's holes (in its board), the messages, the card, the limits (pure, Velt compiles it) | `packages/protocol/src/discgolf.ts` |
 | A round on the server: turns, strokes, lies, penalties, what a landing must hold, the winners (tested) | `server/src/discgolf.velt`; tests in `server/tests/discgolf.test.velt` |

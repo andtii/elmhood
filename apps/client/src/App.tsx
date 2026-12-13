@@ -1,3 +1,4 @@
+import { Entrances } from './games/Entrances.tsx';
 import { component } from 'sigx';
 import { Friends, FriendInvite } from './friends/Friends.tsx';
 import { startFriends } from './friends/store.ts';
@@ -286,6 +287,7 @@ export const App = component((ctx) => {
                     <Screens />
                     <History />
                     <DiscGolf />
+                    <Entrances />
                     <Buses />
                     <BusStops />
                     <ParkedCars />
