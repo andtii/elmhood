@@ -1290,11 +1290,24 @@ const COURSE_BOARD = { x: COURSE.x, z: COURSE.z };
 /** Each game's own lobby: A walks up to the disc golf board, its prompt's Spela opens the disc golf
  *  lobby (its course map, the sessions, the ways in); Ny runda makes a lobby of A's own, shown as the
  *  waiting room in the same screen; Lämna; then Alla spel (L) opens kurragömma's own lobby. Each
- *  screen fits a phone in both ways round with nothing past its edge. */
+ *  screen fits a phone in both ways round with nothing past its edge, and no words or figures of its
+ *  art under the title, the tagline or ✕. */
 async function checkLobby(a: P) {
     const shown = (sel: string) => a.page.evaluate((q) => { const e = document.querySelector(q); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, sel);
     const click = (sel: string) => a.page.evaluate((q) => { const e = document.querySelector<HTMLElement>(q); if (!e) throw new Error(`no ${q}`); e.click(); }, sel);
     const wider = () => a.page.evaluate(() => Array.from(document.querySelectorAll('.gl-body *, .gl-title, .gl-x')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName.toLowerCase()}.${e.getAttribute('class') ?? ''}`).slice(0, 3));
+    // the art's words and figures under the title, its tagline or ✕ (the header is low on a phone held sideways)
+    const crowded = () => a.page.evaluate(() => {
+        const box = (e: Element) => e.getBoundingClientRect();
+        const meet = (p: DOMRect, q: DOMRect) => p.width > 0 && q.width > 0 && p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1;
+        const over = ['.gl-title h1', '.gl-title span', '.gl-x'].map((q) => ({ q, e: document.querySelector(q) })).filter((o): o is { q: string; e: Element } => !!o.e);
+        const out: string[] = [];
+        for (const e of document.querySelectorAll('.gl-head .gl-art text, .gl-head .gl-fig')) {
+            const hit = over.find((o) => meet(box(e), box(o.e)));
+            if (hit) out.push(`${e.tagName.toLowerCase() === 'text' ? `"${e.textContent}"` : 'a figure'} under ${hit.q}`);
+        }
+        return out.slice(0, 3);
+    });
     try {
         await place(a, [COURSE_BOARD.x + 3, COURSE_BOARD.z], 0);
         await until('the board\'s prompt', 20000, () => shown('.lk-join .lk-btn'));
@@ -1305,7 +1318,7 @@ async function checkLobby(a: P) {
         for (const [w, h] of [[390, 844], [844, 390]] as const) {
             await a.page.setViewportSize({ width: w, height: h });
             await sleep(300);
-            const o = await wider();
+            const o = [...await wider(), ...await crowded()];
             if (o.length) off.push(`${w} × ${h}: ${o.join(', ')}`);
         }
         await click('.gl-actions .gl-btn:nth-child(2)');                    // Ny runda
@@ -1322,12 +1335,12 @@ async function checkLobby(a: P) {
         for (const [w, h] of [[390, 844], [844, 390]] as const) {
             await a.page.setViewportSize({ width: w, height: h });
             await sleep(300);
-            const o = await wider();
+            const o = [...await wider(), ...await crowded()];
             if (o.length) off.push(`kurragömma ${w} × ${h}: ${o.join(', ')}`);
         }
         await a.page.keyboard.press('Escape');
         if (was) await a.page.setViewportSize(was);
-        report('lobby', !!mine && mine.phase === 'lobby' && mine.board === COURSE.id && !off.length, `the board's Spela opened disc golf's lobby; Ny runda made lobby ${mine?.id} (${mine?.phase} at ${mine?.board}) shown as its waiting room; Alla spel opened kurragömma's lobby; ${off.length ? `past the edge: ${off.join('; ')}` : 'nothing past the edge at 390 × 844 and 844 × 390'}`);
+        report('lobby', !!mine && mine.phase === 'lobby' && mine.board === COURSE.id && !off.length, `the board's Spela opened disc golf's lobby; Ny runda made lobby ${mine?.id} (${mine?.phase} at ${mine?.board}) shown as its waiting room; Alla spel opened kurragömma's lobby; ${off.length ? `past the edge or crowded: ${off.join('; ')}` : 'nothing past the edge, nor under the title or ✕, at 390 × 844 and 844 × 390'}`);
     } catch (e) {
         report('lobby', false, (e as Error).message);
     }

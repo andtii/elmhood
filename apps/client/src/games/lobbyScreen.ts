@@ -16,7 +16,10 @@ export type GameLobbyDef = {
     /** a line under the title */
     tagline: string;
     theme: LobbyTheme;
-    /** the picture across the top: the game's own art, with these figures in it */
+    /** the picture across the top: the game's own art, with these figures in it. The title and the
+     *  tagline lie over its top left, so it draws no words of its own across the top (the tagline
+     *  says them), and figures that stand at its left get the class `gl-folk-l`, those at its right `gl-folk-r`:
+     *  on a phone held sideways the header is low, and both stand at the right, left of ✕ (gamelobby.css). */
     Art: (p: { looks: CharacterLook[] }) => unknown;
     /** what you play on: a course map and the wind, the rules */
     Info: (p: { board: Board | null }) => unknown;

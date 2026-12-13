@@ -51,7 +51,7 @@ function Art(props: { looks: CharacterLook[] }) {
                 <text x="560" y="128" font-family="Fredoka, Nunito, sans-serif" font-size="22" font-weight="600" fill="#fff6dc" transform="rotate(-8 560 128)">…28, 29, 30!</text>
             </svg>
             {seeker && <div class="gl-folk" style={{ left: '47%', bottom: '4%' }}><span class="gl-fig"><Figure look={seeker} size={TOUCH ? 48 : 60} /></span></div>}
-            <div class="gl-folk" style={{ right: '4%', bottom: '4%' }}>{hiders.slice(0, 3).map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 42 : 54} /></span>)}</div>
+            <div class="gl-folk gl-folk-r" style={{ right: '4%', bottom: '4%' }}>{hiders.slice(0, 3).map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 42 : 54} /></span>)}</div>
         </>
     );
 }

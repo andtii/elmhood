@@ -53,7 +53,7 @@ function Art(props: { looks: CharacterLook[] }) {
                     <text x="0" y="-4" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="14" font-weight="600" fill="#23304d">HÅL 1 · PAR 3</text>
                 </g>
             </svg>
-            <div class="gl-folk" style={{ left: '14%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+            <div class="gl-folk gl-folk-l" style={{ left: '14%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
     );
 }
