@@ -311,7 +311,7 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
             ballastSegment(ballast, g, a, b, drop);
             for (const side of [-1, 1]) railSegment(RP, RN, RC, a, b, side * RAIL_C);
         }
-        placeSleepers(e, S, inTile, sleepers);
+        placeSleepers(e, S, inTile, sleepers, data);
     }
 
     const cat = getCatenary(data);
@@ -432,7 +432,7 @@ function railSegment(P: number[], N: number[], C: number[], A: Section, B: Secti
     }
 }
 
-function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[]) {
+function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData) {
     const total = S[S.length - 1].s;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
     const r = rank(e);
@@ -446,7 +446,7 @@ function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number)
         const y = a.y + (b.y - a.y) * f + SLEEPER_TOP;
         const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f;
         // where tracks overlap (turnouts) the more important track keeps its sleepers, made long
-        const other = nearestTrack(x, z, 2.9, (o) => o === e);
+        const other = nearestTrack(x, z, 2.9, (o) => o === e, data);
         let len = 1, shift = 0;
         if (other) {
             const wins = rank(other.e) > r || (rank(other.e) === r && other.e.id > e.id);
