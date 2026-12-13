@@ -1,0 +1,6 @@
+{
+  "boards": [
+    { "id": "haganas-fotboll", "kind": "fotboll", "name": "Fotboll vid Haganässkolan", "x": 1047.7, "z": 25.4,
+      "court": { "x": 1062.0, "z": 28.1, "yaw": -1.758, "len": 40, "wid": 24, "indoor": false } }
+  ]
+}
