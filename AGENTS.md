@@ -1179,7 +1179,7 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 | Level | What | Made from | Where |
 |---|---|---|---|
 | Full tiles (250 m) | everything, colliders, people | `town/tiles/<id>/` | within 300 / 360 / 450 m (phone / iPad / desktop), at most `TILE_CAP` |
-| Light ground (250 m) | between the towns: the ground at 10 m with its land's colours, forest trees, the line's track (ballast, sleepers, rails, masts, wires); no colliders yet | the far block it lies in and the line (`town/line.gen.json`), in a worker (`world/light/lightWork.ts`, pure, tested) | where there is no full tile, in the same radius as full tiles |
+| Light ground (250 m) | between the towns: the ground at 5 m (the tiles' step) with its land's colours at 10 m, forest trees, the line's track (ballast, sleepers, rails, masts, wires); solid and walkable (ground, trunks, the track's bed) | the far block it lies in and the line (`town/line.gen.json`), in a worker (`world/light/lightWork.ts`, pure, tested) | where there is no full tile, in the same radius as full tiles |
 | Mid blocks (1 km) | ground with its colours, canopy, every building as a box | the tiles, at build time (`tools/scripts/midblocks.ts`); nothing committed | to 700 / 800 / 900 m |
 | Far blocks (5 km) | the same, coarser; big buildings only where the town has tiles | OpenStreetMap and Copernicus DEM (`tools/pipeline/src/build-far.ts`), committed in `town/far/` | to the end of the view, `VIEW` in `config.ts`: 2 / 2.5 / 4 km |
 
@@ -1198,8 +1198,12 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 - A player who stays in Älmhult never downloads the list of another town's tiles. Whatever asks whether a tile is there (the streaming, a jump, a `?pos=` link) asks `hasTile(id)` and waits while it says undefined, never takes that for no tile.
 - Far blocks are seen only: no colliders. The towns of the region get full tiles of their own later, through the same pipeline as Älmhult's.
 - The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.
-- The light ground is drawn for everyone alike from the far blocks and the line, and only once the line has loaded (it grades to it). It is seen only for now: nobody stands out there but on a train, and the server keeps a rider where the train is. A light cell hides the far block under it.
-- `?mid=off`, `?far=off`, `?light=off` leave a layer out; `pnpm perf --off mid,far,light` prices them.
+- The light ground is made for everyone alike from the far blocks and the line, and only once the line has loaded (it grades to it). A light cell hides the far block under it, and full tiles and light cells share `TILE_CAP`.
+- **Walking out there.** A light cell is solid (one trimesh each for its ground, its trees' trunks and the track's bed) and gives `heightAt` its ground (`terrain.ts`). Where it meets a full tile it takes the tile's own edge row and eases into its own ground over 20 m (`stitchEdges`), so there is no step: `seams.test.ts` checks every such edge, found from `town/tiles`, the region and the far blocks. A cell waits up to 6 s for the data of a tile beside it, else is made with its own ground and made again (swapped, never a hole) when the tile comes.
+- **The edge of the ground there is** (`world/light/edge.ts`): a player on foot or on a bicycle never steps from ground onto none (a cell on its way, the region's end, no far block) nor into a lake (water with water round it; streams aren't lakes): they wait at the edge. Whoever is in a lake (a jump) may walk out. Lakes get their shores and water later.
+- Links (`?pos=`) and the map's taps land between the towns on clear ground (`landingOf`: not in a lake, not on the rails); beyond the region a link says "Dit kan man inte gå". Trains are drawn on the light ground too; their plan keeps the towns' fixed rule (`drawnAt`), so it is the same on every client.
+- The server has no bounds of its own: out there a player is what they are in town (the speed check, interest by tile; `server/tests/outthere.test.velt`). There are no cars between the towns.
+- `?mid=off`, `?far=off`, `?light=off` leave a layer out (with the light ground off there is no ground between the towns); `pnpm perf --off mid,far,light` prices them.
 
 ## 45. Team games on a court: innebandy, fotboll and ishockey (core areas `innebandy`, `hockey`)
 
