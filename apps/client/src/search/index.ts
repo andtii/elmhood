@@ -39,13 +39,16 @@ export function addressHits(d: Index, town = '', skip: Set<string> = new Set()):
 }
 
 const towns = region.towns as (TownBox & { x: number; z: number })[];
-/** The region's towns themselves, found by name from anywhere: you land at the town's middle (its station). */
-export const townHits = (list = towns, home = 'Älmhult'): Hit[] => list.filter((t) => t.name !== home)
-    .map((t) => ({ label: t.name, kind: 'place' as const, detail: 'ort', x: t.x, z: t.z, yaw: 0, key: norm(t.name) }));
-
 /** the towns' addresses, each its own chunk, fetched only near the town */
 const townAddresses = import.meta.glob<{ default: Index }>('../../../../town/areas/*/addresses.gen.json');
 const addressesOf = (key: string) => townAddresses[`../../../../town/areas/${key}/addresses.gen.json`];
+
+/** The region's towns themselves, found by name from anywhere: you land at the town's middle (its
+ *  station). Only those built (with data in town/areas/<key>/: `has`), so nobody lands where there is no ground. */
+export const townHits = (list = towns, has: (key: string) => boolean = (k) => addressesOf(k) !== undefined, home = 'Älmhult'): Hit[] =>
+    list.filter((t) => t.name !== home && has(areaKey(t.name)))
+        .map((t) => ({ label: t.name, kind: 'place' as const, detail: 'ort', x: t.x, z: t.z, yaw: 0, key: norm(t.name) }));
+
 const near = new Map<string, Promise<Hit[]>>();
 let nearKey = '';
 

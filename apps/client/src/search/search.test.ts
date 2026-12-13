@@ -36,6 +36,13 @@ describe('the region\'s towns', () => {
         expect(t.map((h) => h.label)).not.toContain('Älmhult');
         expect(search(t, 'dio')[0]).toMatchObject({ label: 'Diö', x: 4760, z: -9160 });
     });
+    it('only the towns that are built: no jump to where there is no ground', async () => {
+        const { townHits } = await import('./index.ts');
+        const names = townHits().map((h) => h.label).sort();
+        expect(names).toEqual(['Diö', 'Liatorp']);
+        expect(search(townHits(), 'osby')).toEqual([]);
+        expect(townHits(undefined, (k) => k === 'osby').map((h) => h.label)).toEqual(['Osby']);
+    });
     it('a town\'s addresses say which town', async () => {
         const { addressHits } = await import('./index.ts');
         const h = addressHits({ addresses: [{ a: 'Storgatan 1', x: 1, z: 2, sx: 3, sz: 4, yaw: 0 }], streets: [{ s: 'Storgatan', x: 0, z: 0, yaw: 0, len: 9 }], places: [] }, 'Diö');
