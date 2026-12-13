@@ -29,11 +29,23 @@ doors (which stand open here), cup holders, coat hooks.
 Guessed: rows the photos don't show, the two-door car's plan and where its toilet is. Left out: the
 safety cards, the ticket machines, the pattern printed on the windows.
 
-Both: sizes are set by the game's people, who are wider than real ones and 1.75 m tall: one who sits
+## Öresundståg (X31), `oresund.ts`, `oresundRoom.ts`
+
+- High black backs with white bent handles and orange signs, grey-green cloth with rings; round
+  tables of pale wood; a lit strip along the middle of the ceiling, racks of dotted metal; the end
+  wall with a picture as large as itself (a castle and the bridge to it); the low floor and the
+  folding seats of the middle car: Commons 171393080, 179471064, 178561962, 178396077, 178561965,
+  178396073, 175919500; as it is now: 178396085 (2025).
+- 84, 60 and 84 seats, 228 in all; the real one has 229.
+
+Guessed: the rows the photos don't show, and so where the tables are; what the folding seats hang on.
+The castle is drawn anew, much simpler than the one on the wall. Left out: the toilets.
+
+All three: sizes are set by the game's people, who are wider than real ones and 1.75 m tall: one who sits
 reaches 1.9 m over the floor, under the racks; one who stands has some 0.7 m to the ceiling. Their
 legs stick out before them, as in the buses.
 
-Both: an open door's leaf hangs before the car's side, so its pane is dark; a closed one is looked
+All three: an open door's leaf hangs before the car's side, so its pane is dark; a closed one is looked
 through.
 
-Both: the display says where the train goes, not yet which stop is next.
+All three: the display says where the train goes, not yet which stop is next.

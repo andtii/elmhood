@@ -29,7 +29,9 @@ const kit = (plan: Inside): Shell => {
 function seat(b: CarBuilder, s: Seat, n: number) {
     const at = seatFrame(s), inner = Math.sign(at(0, 0, 1)[2] - s.z) * Math.sign(s.z) < 0 ? 1 : -1, aisle = Math.abs(s.z) < 0.9;
     if (s.folds) {
-        // black, folded up against its back
+        // black, folded up against its back, on a rail along the wall
+        boxAt(b, at, -0.36, -0.31, 0.3, 0.37, -0.275, 0.275, steel, 'b');
+        for (const w of [-0.13, 0.13]) boxAt(b, at, -0.35, -0.2, 0.26, 0.42, w - 0.015, w + 0.015, steel);
         cushion(b, at, [{ f: [-0.28, 0.42], b: [-0.35, 0.4], w: 0.19, s: black }, { f: [-0.28, 0.8], b: [-0.35, 0.8], w: 0.2 }, { f: [-0.3, 0.9], b: [-0.35, 0.89], w: 0.14 }], { back: black, side: black });
         cushion(b, at, [{ f: [-0.18, 0.36], b: [-0.26, 0.36], w: 0.18, s: shellSide }, { f: [-0.15, 0.6], b: [-0.23, 0.62], w: 0.19 }, { f: [-0.17, 0.76], b: [-0.24, 0.76], w: 0.15 }], { back: black, side: black, ends: 'both' });
         return;

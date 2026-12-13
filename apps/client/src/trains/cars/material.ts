@@ -289,10 +289,9 @@ vec3 room( vec3 base, vec3 n ) {
         float s = abs( fract( q.y / 0.105 ) - 0.5 );
         c *= 1.0 - ( 1.0 - smoothstep( 0.01, 0.04, fwidth( q.y ) ) ) * step( abs( q.x ), 0.13 ) * step( abs( n.y ), 0.5 ) * 0.5 * ( 1.0 - smoothstep( 0.03, 0.16, s ) );
     } else if ( t == ${FROST}.0 ) {
-        // (bands of etched glass, clear between them)
+        // (bands of etched glass, a darker line between them)
         float b = abs( fract( vSpot.y / 0.12 ) - 0.5 );
-        if ( b > 0.465 ) discard;
-        c *= 0.96 + 0.08 * b;
+        c *= ( 0.96 + 0.08 * b ) * ( 1.0 - 0.28 * lit( ( 0.465 - b ) * 0.12 ) );
     } else if ( t == ${SLANTS}.0 ) {
         float u = fract( ( q.x + 0.55 * q.y ) / 0.82 );
         c = mix( c, vec3( 0.42, 0.045, 0.03 ), lit( max( abs( u - 0.5 ) - 0.27, abs( q.y - 0.21 ) / 0.82 - 0.17 ) ) );
@@ -404,7 +403,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-11';
+    m.customProgramCacheKey = () => 'train-12';
     return m;
 }
 let material: MeshToonMaterial | null = null;
