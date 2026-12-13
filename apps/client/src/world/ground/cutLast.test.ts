@@ -40,6 +40,25 @@ describe('the terrain\'s triangles, those a cut reaches last', () => {
     });
 });
 
+describe('a stairwell in a hall', () => {
+    it('is left out of the ground, drawn and solid, and nothing beside it is', () => {
+        const t = tile('+1_+1'), job = { tile: t, hand: t.buildings.map((b) => b.id), shops: [], gardens: false };
+        const cut: Cut = { a: [291, -294], b: [295, -294], hw: 0.8 }, plain = workTile(job), w = workTile({ ...job, cuts: [cut] });
+        expect(w.cuts).toEqual([...plain.cuts, cut]);
+        expect(w.clear).toBeLessThan(w.terrain.index!.length);
+        // is there ground at (x, z) in the terrain's collider pieces?
+        const over = (work: typeof w, x: number, z: number) => work.colliders.some(({ vertices: p, indices: q }) => {
+            for (let k = 0; k < q.length; k += 3) {
+                const s = [0, 1, 2].map((i) => { const a = q[k + i]! * 3, b = q[k + (i + 1) % 3]! * 3; return (p[b]! - p[a]!) * (z - p[a + 2]!) - (p[b + 2]! - p[a + 2]!) * (x - p[a]!); });
+                if (s.every((v) => v > 0) || s.every((v) => v < 0)) return true;
+            }
+            return false;
+        });
+        for (const [x, z] of [[291.3, -294.1], [293.1, -293.7], [294.9, -294.2]] as const) { expect(over(plain, x, z)).toBe(true); expect(over(w, x, z)).toBe(false); }
+        for (const [x, z] of [[293.1, -292.7], [293.1, -295.3], [297.1, -294.1]] as const) expect(over(w, x, z)).toBe(true);
+    });
+});
+
 describe('the terrain\'s material', () => {
     const text = (cuts?: Cut[]) => {
         const s = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>\n#include <map_fragment>' };

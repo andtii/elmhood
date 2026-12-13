@@ -8,6 +8,7 @@ import { placeTrees, trunkColliders } from './nature/placement.ts';
 import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
 import type { StreetData } from './ground/streetPaint.ts';
+import type { Cut } from './ground/surf.ts';
 import type { Gap } from './nature/gaps.ts';
 import { buildGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
@@ -35,9 +36,9 @@ export type TileObjects = {
 const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', skyHorizon: '#c6dbea' });
 
 /** What the worker is to make of a tile (tileWork.ts). */
-export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData): TileJob {
+export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = []): TileJob {
     const ids = new Set(t.buildings.map((b) => b.id));
-    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && ids.has(p.b) ? [p.b] : [])), gardens: !GARDENS_OFF };
+    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && ids.has(p.b) ? [p.b] : [])), gardens: !GARDENS_OFF, cuts };
 }
 
 /** A tile's objects, filled in by `steps`: short ones, to run in order over some frames (slots.ts). */

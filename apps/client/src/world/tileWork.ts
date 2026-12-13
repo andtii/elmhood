@@ -19,6 +19,8 @@ export type TileJob = {
     /** buildings with a shop's own front: no porch there */
     shops: string[];
     gardens: boolean;
+    /** where a hall has the terrain left out (a stairwell) */
+    cuts?: Cut[];
 };
 export type TileWork = {
     gardens: Garden[];
@@ -38,7 +40,7 @@ export type TileWork = {
 /** The physics takes about a millisecond for a thousand triangles (on a fast computer). */
 const PIECE = 6000;
 
-export function workTile({ tile: t, streets, hand, shops, gardens: garden }: TileJob): TileWork {
+export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts: halls = [] }: TileJob): TileWork {
     const skip = new Set(hand), shop = new Set(shops);
     const g = t.terrain[0], n = g.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
@@ -64,9 +66,9 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden }: Til
     if (streets) clearBays(gardens, streets);
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
     const ground = shapeGround(t, streets, gardens.flatMap((q) => q.strips));
-    const drawn = cutLast(pos, idx, ground.cuts);
+    const cuts = [...ground.cuts, ...halls], drawn = cutLast(pos, idx, cuts);
     tg.setIndex(new BufferAttribute(Uint16Array.from(drawn.index), 1));
-    const colliders: Trimesh[] = [cutTerrainCollider(pos, idx, ground.cuts), ...ground.colliders];
+    const colliders: Trimesh[] = [cutTerrainCollider(pos, idx, cuts), ...ground.colliders];
 
     // Generated buildings, merged into one mesh
     const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder();
@@ -85,7 +87,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden }: Til
     const stands = standsOf(t, streets);
     groundStands(stands, g, [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position.array, index: s.index!.array }));
     return {
-        gardens, terrain: pack(tg), clear: drawn.clear, cuts: ground.cuts, stands, buildings,
+        gardens, terrain: pack(tg), clear: drawn.clear, cuts, stands, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         mass: block.triangles ? block.trimesh() : null,

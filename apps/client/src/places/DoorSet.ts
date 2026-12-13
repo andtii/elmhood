@@ -1,7 +1,8 @@
 // Draws the shop doors near the player opening and closing: the leaves swing out over the street
 // (as shop doors in Sweden do) and the shop shows in the doorway. A shut door draws nothing here:
 // the shop front (Shops.tsx) or the hand-made building has it. Two or three draw calls, only while
-// some door isn't shut. The rules are in doors.ts.
+// some door isn't shut. A door into a room one can walk into (`way`) is drawn shut too, and has the
+// room itself behind it. The rules are in doors.ts.
 import {
     BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
     MeshStandardMaterial, Vector3, type Group, type Texture,
@@ -10,7 +11,7 @@ import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { poseAt, remotes } from '../net/net.ts';
 import { feeds } from '../physics/feeds.ts';
 import { me } from '../state.ts';
-import { AT_DOOR, angleOf, swing, type Swing } from './doors.ts';
+import { AT_DOOR, angleOf, opensFor, swing, type Swing } from './doors.ts';
 import type { Uv } from './atlas.ts';
 
 /** A shop's door: the middle of its threshold, the way out, its size, what shows behind it. */
@@ -24,19 +25,23 @@ export type Doorway = {
     uv: Uv; light: number;
     /** the shop is open */
     open: boolean;
+    /** leads into a hall (hall/): no leaf of its own in the building, nothing drawn behind it */
+    way: boolean;
 };
 
 /** Doors farther than this from the player stay as they are (m): the people's feeds end there. */
 const FAR = 30;
-const MAX = 8, LOOK = 0.15;              // doors open at once; seconds between looks for people
+const MAX = 8, WAYS = 4, LOOK = 0.15;    // doors open at once, and into rooms; seconds between looks for people
 
 /** The feeds that are people (the others are animals). */
 const PEOPLE = ['townsfolk', 'commuters'];
 
 const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
 
-/** Is anyone at this door? */
+/** Is anyone at this door that it opens for? */
 function someone(d: Doorway): boolean {
+    const lets = opensFor(d);
+    if (!lets.players) return false;
     const ax = d.x + d.nx * 0.5, az = d.z + d.nz * 0.5, bx = d.px + d.nx * 0.5, bz = d.pz + d.nz * 0.5;
     const at = (x: number, y: number, z: number) => Math.abs(y - d.y) < 2.5
         && ((x - ax) ** 2 + (z - az) ** 2 < AT_DOOR * AT_DOOR || (x - bx) ** 2 + (z - bz) ** 2 < AT_DOOR * AT_DOOR);
@@ -46,7 +51,7 @@ function someone(d: Doorway): boolean {
         poseAt(r, performance.now(), pose);
         if (at(pose.x, pose.y, pose.z)) return true;
     }
-    for (const name of PEOPLE) {
+    for (const name of lets.people ? PEOPLE : []) {
         const f = feeds.get(name);
         if (f) for (let i = 0; i < f.n; i++) { const p = f.items[i]; if (at(p.x, p.y, p.z)) return true; }
     }
@@ -77,8 +82,8 @@ export class DoorSet {
     private since = 0;
     private frameMat = new MeshStandardMaterial({ roughness: 0.6, side: DoubleSide });
     private glassMat = new MeshStandardMaterial({ color: '#9fb4bd', roughness: 0.1, transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false });
-    private frames = new InstancedMesh(leaf(false), this.frameMat, MAX * 2);
-    private panes = new InstancedMesh(leaf(true), this.glassMat, MAX * 2);
+    private frames = new InstancedMesh(leaf(false), this.frameMat, (MAX + WAYS) * 2);
+    private panes = new InstancedMesh(leaf(true), this.glassMat, (MAX + WAYS) * 2);
     private roomGeo = new BufferGeometry();
     private roomMat: MeshBasicMaterial;
     private rooms: Mesh;
@@ -106,7 +111,7 @@ export class DoorSet {
         for (const d of doors) {
             let s = this.swings.get(d.id);
             if (look) {
-                const here = d.open && Math.abs(d.x - me.position.x) < FAR && Math.abs(d.z - me.position.z) < FAR && someone(d);
+                const here = Math.abs(d.x - me.position.x) < FAR && Math.abs(d.z - me.position.z) < FAR && someone(d);
                 if (here && !s) this.swings.set(d.id, s = { open: 0, stay: 0, at: true });
                 if (s) s.at = here;
             }
@@ -122,10 +127,10 @@ export class DoorSet {
     private c = new Color();
 
     private draw(doors: readonly Doorway[]) {
-        let n = 0, k = 0;
+        let n = 0, k = 0, ways = 0;
         for (const d of doors) {
             const open = this.openOf(d.id);
-            if (open <= 0 || n >= MAX) continue;
+            if (d.way ? ways >= WAYS : open <= 0 || n >= MAX) continue;
             const a = angleOf(open), cos = Math.cos(a), sin = Math.sin(a), rx = d.nz, rz = -d.nx;      // right, seen from the street
             const lw = d.double ? d.w / 2 : d.w;
             for (const side of d.double ? [-1, 1] : [-1]) {
@@ -139,6 +144,7 @@ export class DoorSet {
                 this.panes.setMatrixAt(k, this.m);
                 k++;
             }
+            if (d.way) { ways++; continue; }
             const pos = this.roomGeo.attributes.position, uv = this.roomGeo.attributes.uv, col = this.roomGeo.attributes.color;
             for (let i = 0; i < 4; i++) {
                 const r = (i === 0 || i === 3 ? -1 : 1) * d.w / 2, up = i < 2 ? 0 : d.h;
@@ -153,7 +159,8 @@ export class DoorSet {
         if (this.frames.instanceColor) this.frames.instanceColor.needsUpdate = true;
         this.roomGeo.setDrawRange(0, n * 6);
         for (const a of ['position', 'uv', 'color']) this.roomGeo.attributes[a].needsUpdate = true;
-        this.frames.visible = this.panes.visible = this.rooms.visible = n > 0;
+        this.frames.visible = this.panes.visible = k > 0;
+        this.rooms.visible = n > 0;
     }
 
     dispose() {

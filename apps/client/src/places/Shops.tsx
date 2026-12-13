@@ -22,7 +22,7 @@ import { environment } from '../sky/environment.ts';
 import { loadPlaces, placeTime, PLACES_OFF } from './store.ts';
 import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
-import { doorFor } from './doors.ts';
+import { doorFor, wayOpen } from './doors.ts';
 import { DoorSet, type Doorway } from './DoorSet.ts';
 
 const FAR = 85, MAX = NAMES;             // metres, shops
@@ -205,7 +205,7 @@ export const Shops = component((ctx) => {
         const { nx, nz } = p.door, f = { id: p.id, px: p.door.x, pz: p.door.z, uv, light, open };
         if (s.shop) {
             const [x, y, z] = at(p, s, 0, 0.06, THICK + 0.07);
-            doorways.push({ ...f, x, y, z, nx, nz, w: DOOR_HW * 2, h: DOOR_TOP - 0.06, double: false, colour: new Color(frameOf(p)).getHex() });
+            doorways.push({ ...f, x, y, z, nx, nz, w: DOOR_HW * 2, h: DOOR_TOP - 0.06, double: false, colour: new Color(frameOf(p)).getHex(), way: false });
             return;
         }
         const d = doorFor(handDoors.values(), s.x, s.y, s.z, nx, nz);
@@ -213,6 +213,15 @@ export const Shops = component((ctx) => {
         const same = doorways.findIndex((q) => q.x === d.x && q.z === d.z && q.y === d.y);
         if (same < 0) doorways.push({ ...f, ...d, double: d.double || d.w > 1.4 });
         else if (open && !doorways[same].open) doorways[same] = { ...doorways[same], ...f, id: doorways[same].id };    // two shops' door: it opens while either is open
+    }
+
+    /** The doors into rooms one can walk into that are no front's own (a pub's second door, to its stairs). */
+    function ways() {
+        const t = placeTime(), by = near.flatMap((p) => { const s = spots.get(p.id); return s?.sure ? [{ x: s.x, z: s.z, nx: p.door.nx, nz: p.door.nz, open: isOpen(p, t) }] : []; });
+        for (const d of handDoors.values()) {
+            if (!d.way || Math.hypot(d.x - me.position.x, d.z - me.position.z) > FAR || doorways.some((q) => q.x === d.x && q.z === d.z && q.y === d.y)) continue;
+            doorways.push({ ...d, id: `way ${d.x.toFixed(1)} ${d.z.toFixed(1)}`, px: d.x, pz: d.z, uv: UV.blind, light: 0, double: d.double || d.w > 1.4, open: wayOpen(d, by) });
+        }
     }
 
     function draw(dark: number) {
@@ -252,6 +261,7 @@ export const Shops = component((ctx) => {
                 put(poolGeo, pools++, on(-w, POOL_D), on(w, POOL_D), on(w, 0.05), on(-w, 0.05), [0, 0, 1, 1], 0.42 * dark, 0.33 * dark, 0.21 * dark);
             }
         }
+        ways();
         shopUniforms.uShopCount.value = lights;
         geo.setDrawRange(0, q * 6);
         poolGeo.setDrawRange(0, pools * 6);

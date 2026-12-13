@@ -9,9 +9,9 @@ import {
     BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { hud, me, teleport } from '../state.ts';
+import { hud, me, savedInstead, teleport } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor } from './geom.ts';
+import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, inHall, NOTE_SIZE, noteAt, under as underFloor, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas } from './atlas.ts';
 import { wishes, wishesRev } from './wishes.ts';
@@ -131,7 +131,7 @@ export const Halls = component((ctx) => {
     const boards: BoardView[] = [], doors: DoorView[] = [];
     const seenTiles = new Set<string>();
     const eye = new Vector3(), dir = new Vector3();
-    let forced = false, before: 'first' | 'third' = 'third', look = 0;
+    let forced = false, before: 'first' | 'third' = 'third', look = 0, saved: Hall['out'] | null = null;
 
     const near = () => knownHalls.some((h) => Math.hypot(h.floor[0]![0] - me.position.x, h.floor[0]![1] - me.position.z) < NEAR_POLL);
     const stopWatch = watchNotes(near);
@@ -157,10 +157,12 @@ export const Halls = component((ctx) => {
         if (!inside && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
         // under a hall's floor (a reload or a fall puts you on the ground beneath it): out by the door
         for (const h of knownHalls) {
-            if (inside || !h.doors.length || py > h.floorY - 0.3 || py < h.floorY - 3 || !insidePolygon(h.floor, px, pz)) continue;
-            const o = outsideDoor(h, h.doors[0]!);
-            teleport(o.x, o.z, o.yaw);
+            const o = !inside && underFloor(h, px, py, pz) ? wayOut(h) : null;
+            if (o) teleport(o.x, o.z, o.yaw);
         }
+        // (a reload doesn't know how high up one was: not into a cellar's ceiling)
+        const out = inside?.out ?? null;
+        if (out !== saved) { if (out || savedInstead.at === saved) savedInstead.at = out; saved = out; }
         const hallName = inside?.name ?? '';
         if (hallUi.hall !== hallName) hallUi.hall = hallName;
 

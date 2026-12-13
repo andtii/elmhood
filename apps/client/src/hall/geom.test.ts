@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, fitOnBoard, freeSpot, inHall, NOTE_SIZE, noteAt, outsideDoor, spotNear } from './geom.ts';
+import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, spotNear, under, wayOut } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
@@ -35,6 +35,35 @@ describe('halls', () => {
         const o = outsideDoor(h, { centre: [10, 5, 5], along: [0, 0, 1], width: 2, height: 2.5 });
         expect(o.x).toBeCloseTo(15); expect(o.z).toBeCloseTo(5);
         expect(-Math.sin(o.yaw)).toBeCloseTo(-1); expect(-Math.cos(o.yaw)).toBeCloseTo(0);
+    });
+    // a pub: its street floor, and the cellar whose stairs come up through it
+    const square: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]], out = { x: 5, z: 15, yaw: 0 };
+    const pub: Hall = { id: 'pub', name: 'Pub', floor: square, floorY: 5, ceilingY: 8, boards: [], doors: [], out };
+    const cellar: Hall = { ...pub, id: 'cellar', floorY: 2, ceilingY: 4.6 };
+    it('counts every step of the stairs to a cellar as inside, and never as under a floor with no hall', () => {
+        for (let y = 2; y <= 5; y += 0.05) expect([cellar, pub].some((h) => inHall(h, 5, y, 5))).toBe(true);
+        expect(under(pub, 5, 2, 5)).toBe(true);
+        expect(under(pub, 5, 4.9, 5)).toBe(false);
+        expect(under(pub, 15, 2, 5)).toBe(false);
+    });
+    it('puts whoever is under a floor outside the way in: its sliding door, or where the tile says', () => {
+        const d = { centre: [10, 5, 5] as [number, number, number], along: [0, 0, 1] as [number, number, number], width: 2, height: 2.5 };
+        expect(wayOut(cellar)).toBe(out);
+        expect(wayOut({ ...pub, out: undefined, doors: [d] })!.x).toBeCloseTo(15);
+        expect(wayOut({ ...pub, out: undefined })).toBeNull();
+    });
+    it('keeps the weather out of the room and its cellar, and of nothing beside them', () => {
+        const a = 0.36, turn = (x: number, z: number): [number, number] => [100 + x * Math.cos(a) - z * Math.sin(a), 50 + x * Math.sin(a) + z * Math.cos(a)];
+        const floor = [turn(0, 0), turn(12, 0), turn(12, 5), turn(0, 5)], r = { ...pub, floor }, c = { ...cellar, floor };
+        const box = floorBox(r), mid = turn(6, 2.5);
+        expect([box.x, box.z, box.hu, box.hv].map((v) => +v.toFixed(6))).toEqual([...mid, 6, 2.5].map((v) => +v.toFixed(6)));
+        const dry = dryRoom([r, c], ...[mid[0], 2, mid[1]] as [number, number, number])!;
+        expect([dry.y0, dry.y1]).toEqual([1.5, 8.3]);
+        for (let x = 90; x < 120; x += 0.7) for (let z = 45; z < 70; z += 0.7) {
+            const u = (x - dry.x) * dry.dx + (z - dry.z) * dry.dz, v = (z - dry.z) * dry.dx - (x - dry.x) * dry.dz;
+            expect(Math.abs(u) < dry.hu && Math.abs(v) < dry.hv).toBe(insidePolygon(floor, x, z));
+        }
+        expect(dryRoom([r], 500, 5, 500)).toBeNull();
     });
     it('puts a note aimed at another one next to it, never on top', () => {
         const b: HallBoard = { id: 't', origin: [0, 0, 0], right: [1, 0, 0], width: 6, height: 2.1 };

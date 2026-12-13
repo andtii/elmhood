@@ -8,7 +8,7 @@
 // light after lights_fragment_end (kuller/material.ts). A material can say how the weather takes to
 // it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
 // `defines: { NO_WEATHER: '' }` keeps both off (animals).
-import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector3, Vector4 } from 'three';
 
 /** The lamp map (lamps.ts): texels on a side, and the metres it covers. */
 export const LAMP_TEXELS = 256, LAMP_SPAN = 320;
@@ -26,8 +26,9 @@ export const LAMP_Y0 = 100;
 // every material gets a copy of its shader's uniforms: these copies are the one shared object
 /** x: snow on the ground, y: how wet it is, z: frost and ice (0..1). */
 export const ground = new Vector3();
-/** A room's outline (least x, z; most x, z) and its floor and ceiling: dry inside it. */
-export const shelter = new Vector4(), shelterY = new Vector2();
+/** A room, dry inside: its middle (x, z) and the direction of its first wall; its floor and ceiling, and
+ *  half its sides along that wall and across it. */
+export const shelter = new Vector4(), shelterY = new Vector4();
 ground.clone = () => ground;
 shelterY.clone = () => shelterY;
 shelter.clone = () => shelter;
@@ -43,7 +44,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform sampler2D tLamps;
     uniform vec4 uLampMap, uShelter;
     uniform vec3 uGround;
-    uniform vec2 uShelterY;
+    uniform vec4 uShelterY;
     float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
 #endif
@@ -73,7 +74,8 @@ ShaderChunk.normal_fragment_maps += /* glsl */`
 #if defined( WORLD_SHADING ) && ! defined( TOON ) && ! defined( NO_WEATHER )
 if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
     vec3 gp = cameraPosition - vViewPosition * mat3( viewMatrix );
-    bool dry = gp.y > uShelterY.x && gp.y < uShelterY.y && all( greaterThan( gp.xz, uShelter.xy ) ) && all( lessThan( gp.xz, uShelter.zw ) );
+    vec2 sh = gp.xz - uShelter.xy;
+    bool dry = gp.y > uShelterY.x && gp.y < uShelterY.y && abs( dot( sh, uShelter.zw ) ) < uShelterY.z && abs( dot( sh, vec2( - uShelter.w, uShelter.z ) ) ) < uShelterY.w;
     if ( ! dry ) {
         float up = inverseTransformDirection( normal, viewMatrix ).y;
         // big soft patches, and smaller ones in them

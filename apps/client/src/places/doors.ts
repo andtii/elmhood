@@ -16,6 +16,23 @@ export function doorFor(doors: Iterable<HandDoor>, x: number, y: number, z: numb
     return best;
 }
 
+/** Is the place open that a door into a room belongs to: one of the fronts within 4 m of it in the
+ *  same wall is (a pub may have a second door, to its stairs). With no front near it, it is nobody's
+ *  and stays open. */
+export function wayOpen(d: HandDoor, fronts: Iterable<{ x: number; z: number; nx: number; nz: number; open: boolean }>): boolean {
+    let any = false;
+    for (const p of fronts) {
+        if (p.nx * d.nx + p.nz * d.nz < 0.8 || Math.hypot(p.x - d.x, p.z - d.z) > 4) continue;
+        if (p.open) return true;
+        any = true;
+    }
+    return !any;
+}
+
+/** Whom a door opens for. A shop's: everyone while it is open. One into a room you can walk into
+ *  (a hall): players at any hour, the townsfolk while the place is open. */
+export const opensFor = (d: { open: boolean; way: boolean }) => ({ players: d.open || d.way, people: d.open });
+
 /** Nearer than this to a point half a metre outside the door (m), somebody is at it. */
 export const AT_DOOR = 1.9;
 /** How long a door stays open after the last one left (s), and how long it takes to swing (s). */

@@ -95,6 +95,9 @@ export type DoorOptions = {
   fanlight?: number;
   sash?: Color;
   crown?: boolean;
+  /** a door into a room one can walk into (a hall, AGENTS.md section 18): only the opening is built;
+   *  the client draws the leaf, shut and swung open (apps/client/src/places/DoorSet.ts) */
+  way?: boolean;
 };
 
 /**
@@ -268,10 +271,10 @@ export class Wall {
     this.holes.push([a0, a1, base, top]);
     this.reveal(a0, a1, base, top, rec, o.casing);
     this.casing(a0, a1, base, top, o.casing, cw, o.crown ?? true, false);
-    recordDoor(this.at(a, base, -rec + 0.035), this.n, w, h, o.double ?? false, o.glazed ?? 0, o.colour.getHex());
+    recordDoor(this.at(a, base, -rec + 0.035), this.n, w, h, o.double ?? false, o.glazed ?? 0, o.colour.getHex(), o.way);
     const leaves = o.double ? 2 : 1, lw = w / leaves;
     const darker = o.colour.clone().multiplyScalar(0.8);
-    for (let i = 0; i < leaves; i++) {
+    for (let i = 0; i < leaves && !o.way; i++) {
       const l0 = a0 + i * lw, l1 = l0 + lw;
       this.rect(l0, l1, base, base + h, -rec, o.colour);
       // stiles/rails as slightly raised frame, panels recessed between
