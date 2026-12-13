@@ -21,6 +21,7 @@ import { GAME_ACT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protoco
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
+import { RIDE_ANIM } from "../../packages/protocol/src/trains";
 import { AreaTraffic } from "./traffic";
 
 /** How big a loose prop is to cars (m): they keep clear of it by this much more. */
@@ -309,7 +310,8 @@ export class World {
     const spots: Spot[] = [];
     for (const [id, m] of this.members) {
       if (m.hasState) {
-        spots.push({ id: id as number, x: m.state.x, z: m.state.z, vx: m.state.vx, vz: m.state.vz });
+        // a rider in a train (anim "train", trains/riding.ts) sees the cars but is never stopped for
+        spots.push({ id: id as number, x: m.state.x, z: m.state.z, vx: m.state.vx, vz: m.state.vz, rides: m.state.anim == RIDE_ANIM });
       }
     }
     const rest: Resting[] = [];

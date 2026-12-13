@@ -6,7 +6,8 @@ import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts
 import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { onWelcome, play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
-import { hud, me, travel } from '../state.ts';
+import { hud, me, sendHold, travel } from '../state.ts';
+import { RIDE_ANIM } from '../trains/ride.ts';
 import { save } from '../storage.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
@@ -168,6 +169,8 @@ export const myLookCode = myLook;
 /** Kurragömma: create, join, start, report a find, leave. */
 let lastGameAction = -1e9;
 export function sendGame(action: GameAction, game?: number, target?: number, board?: string) {
+    // no game starts on a train between the towns (trains/riding.ts): get off first
+    if (me.anim === RIDE_ANIM && action !== 'leave') { play.note = 'Inte medan du åker tåg'; return; }
     if (action !== 'found') lastGameAction = performance.now();
     send({ type: 'game', action, game, target, board });
 }
@@ -195,6 +198,8 @@ export const signaling = {
 const r2 = (v: number) => Math.round(v * 100) / 100;
 function sendState() {
     if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
+    if (sendHold.on) return;   // a rider's train going faster than trains do, where nothing is drawn
+    if (sendHold.jump) { sendHold.jump = false; travel.arrived = true; }
     const p = me.position, v = me.velocity;
     const type = travel.arrived ? 'teleport' : 'state';
     if (travel.arrived) travel.lastJump = performance.now();

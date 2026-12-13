@@ -1,0 +1,76 @@
+// A rider in a train between the towns (anim "train", apps/client/src/trains/riding.ts): the cars see
+// them but never stop for them, and claiming it gets nobody out of a game's or the chat's rules.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who } from "../src/world";
+import { EntityState } from "../src/protocol";
+import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
+import { Traffic, Spot } from "../../packages/traffic/src/sim";
+import { RIDE_ANIM } from "../../packages/protocol/src/trains";
+import { JUMP_EVERY } from "../../packages/protocol/src/limits";
+
+const T0 = 1800000000000;
+const CAR = 20000000;
+
+/** A two-way tertiary road from (0, 0) north, 600 m (as packages/traffic/src/stops.test.ts). */
+function road(): RoadsJson {
+  return {
+    nodes: [{ id: "a", x: 0, z: 0 }, { id: "b", x: 0, z: -600 }],
+    edges: [{ id: "e", from: "a", to: "b", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 50, width: 6.5, pts: [[0, 0], [0, -600]] }],
+  };
+}
+
+/** The slowest the car goes in 30 s with `who` standing in its lane 200 m ahead. */
+function slowest(who: Spot): number {
+  const g = buildGraph(road());
+  const tr = new Traffic(g, 1);
+  tr.spawning = false;
+  tr.place(CAR, 16, T0, 0, 20, 13.9);
+  let now = T0;
+  let least = 1000.0;
+  for (let i = 0; i < 300; i++) {
+    now += 100;
+    tr.step(now, [who]);
+    const c = tr.cars.get(CAR);
+    if (c != null && c.v < least) {
+      least = c.v;
+    }
+  }
+  return least;
+}
+
+export function test_cars_stop_for_a_walker_not_for_a_rider() {
+  assertEq(RIDE_ANIM, "train");
+  assert(slowest({ id: 1, x: 1.6, z: -200, vx: 0, vz: 0 }) < 0.1);
+  assert(slowest({ id: 1, x: 1.6, z: -200, vx: 0, vz: 0, rides: true }) > 13);
+}
+
+function state(x: number, z: number, anim: string): EntityState {
+  return { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim };
+}
+
+export async function test_a_rider_is_still_in_kurragommas_rules() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  const ann: Who = { pid: "", name: "Ann", guest: true, look: "" };
+  const bo: Who = { pid: "", name: "Bo", guest: true, look: "" };
+  assertEq(w.join(1, ann, ws).error, "");
+  assertEq(w.join(2, bo, ws).error, "");
+  const t = performance.now();
+  assertEq(w.update(1, state(10, 10, "idle"), t, false), null);
+  assertEq(w.update(2, state(12, 10, "idle"), t, false), null);
+  const now = Date.now();
+  assertEq(w.game(1, "create", -1, -1, now, 0), null);
+  const gid = w.games(now)[0].id as i64;
+  assertEq(w.game(2, "join", gid, -1, now, 0), null);
+  assertEq(w.game(1, "start", -1, -1, now, 0), null);
+  assertEq(w.games(now)[0].players.length, 2);
+  // Bo claims to ride a train: still in the round, no jump, no chat
+  assertEq(w.update(2, state(13, 10, RIDE_ANIM), t + 100, false), null);
+  assertEq(w.games(now)[0].players.length, 2);
+  assertEq(w.update(2, state(4000, -9000, RIDE_ANIM), t + 100 + JUMP_EVERY * 2, true), "inga hopp under kurragömma");
+  assertEq(w.chat(2, "start", -1, "", now).error, "ingen chatt under kurragömma");
+  // nor moves faster than anybody may
+  assertEq(w.update(2, state(4000, -9000, RIDE_ANIM), t + 200, false), "moved too fast");
+}

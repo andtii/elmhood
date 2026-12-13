@@ -26,6 +26,7 @@ import './chat.css';
 import { hub } from '../games/hub.ts';
 import { lobbyScreen } from '../games/lobbyScreen.ts';
 import { afterShown, lateShown } from '../games/Hub.tsx';
+import { RIDE_ANIM } from '../trains/ride.ts';
 import { inviteShown } from '../friends/Friends.tsx';
 
 /** Everyone in sight who can chat: not those hiding in a round of kurragömma. */
@@ -35,7 +36,7 @@ function others(): Spot[] {
     const out: Spot[] = [];
     for (const [id, r] of remotes) {
         const e = r.samples[r.samples.length - 1]?.e;
-        if (e && r.kind === 'player' && r.name && !hiding.has(id)) out.push({ id, x: e.x, y: e.y, z: e.z });
+        if (e && r.kind === 'player' && r.name && !hiding.has(id) && e.anim !== RIDE_ANIM) out.push({ id, x: e.x, y: e.y, z: e.z });
     }
     return out;
 }
@@ -122,7 +123,7 @@ export const Chat = component((ctx) => {
     const ui = ctx.signal({ prompt: false });
     // four times a second: who stands near
     const look = () => {
-        const o = !hud.connected || play.myId < 0 || playing() ? null
+        const o = !hud.connected || play.myId < 0 || playing() || me.anim === RIDE_ANIM ? null
             : offerFor({ id: play.myId, x: me.position.x, y: me.position.y, z: me.position.z }, others(), chat.list);
         if (JSON.stringify(o) !== JSON.stringify(chat.offer)) chat.offer = o;
         const p = !!o && !promptTaken() && !isOpen('chat') && !inviteShown();

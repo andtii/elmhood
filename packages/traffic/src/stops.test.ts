@@ -301,3 +301,16 @@ test('lights: indicators from 35 m before a turn until it is done, brake lights 
   assert.equal(lights(straight, -2, 0, T0 + 20000), BRAKE, 'standing');
   assert.equal(lights(straight, -2, 5, T0 + 20000), 0, 'slowed to its new speed: brakes off');
 });
+
+test('a player riding a train (rides) is seen but never stopped for', () => {
+  const g = buildGraph(road(600));
+  const tr = new Traffic(g, 1);
+  tr.spawning = false;
+  tr.place(CAR, 16, T0, northbound(g), 20, 13.9);
+  let minV = Infinity;
+  run(tr, [{ id: 1, x: 1.6, z: -200, vx: 0, vz: 0, rides: true }], [], T0, 20, () => {
+    const c = tr.cars.get(CAR);
+    if (c) minV = Math.min(minV, c.v);
+  });
+  assert.ok(minV > 13, `the car keeps its speed (min ${minV.toFixed(2)} m/s)`);
+});

@@ -16,6 +16,9 @@ export function railTownOf(tx: number, ty: number): string {
     return key && files[`../../../../../town/areas/${key}/rail.gen.json`] ? key : '';
 }
 
+/** Has the town `key` tiles with tracks of its own (a station one can stand at)? */
+export const builtTown = (key: string): boolean => !!files[`../../../../../town/areas/${key}/rail.gen.json`];
+
 /** Fetches the tracks of the town tile (tx, ty) lies in, if it has any (once per town). */
 export function loadTownRail(tx: number, ty: number): Promise<RailData | null> {
     const key = railTownOf(tx, ty);

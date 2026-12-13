@@ -126,6 +126,10 @@ export type TrainNear = {
 /** The other stations on the line through the region where trains call, and how far each is from
  *  Älmhult's along the line (m, north positive; the line's graph, town/line.gen.json). Liatorp has
  *  none: no train stops there. */
+/** A player's `anim` while riding a train between the towns (apps/client/src/trains/riding.ts): the
+ *  server's traffic never stops for them; others don't draw them or bump into them. */
+export const RIDE_ANIM = 'train';
+
 export const LINE_STATIONS: { name: string; s: number }[] = [
   { name: 'Diö', s: 10300 },
   { name: 'Killeberg', s: -8800 },

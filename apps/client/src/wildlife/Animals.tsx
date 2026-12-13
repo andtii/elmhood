@@ -17,6 +17,7 @@ import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.
 import { carsAt } from '../traffic/passing.ts';
 import { TOUCH } from '../device.ts';
 import { coarse } from './coarse.ts';
+import { RIDE_ANIM } from '../trains/ride.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 
 export type Rig = {
@@ -170,7 +171,7 @@ export function animalLayer(S: Species) {
                     // reacting to the local player
                     const bx = pose.x + L.fx, bz = pose.z + L.fz;
                     const dx = bx - px, dz = bz - pz, dist = Math.hypot(dx, dz);
-                    const near = Math.abs(py - (L.y || py)) < 20; // not while flying high above
+                    const near = Math.abs(py - (L.y || py)) < 20 && me.anim !== RIDE_ANIM; // not while flying high above, nor at a train's window
                     if (!CALM && near && dist < S.flee && L.flee <= 0) {
                         L.flee = S.fleeTime[0] + Math.random() * S.fleeTime[1]; L.rest = 8 + Math.random() * 6;
                         const a = Math.atan2(dz, dx) + (Math.random() - 0.5) * 0.8;
