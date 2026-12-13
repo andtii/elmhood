@@ -1,0 +1,443 @@
+// A round of bangolf at a board (packages/protocol/src/minigolf.ts, AGENTS.md section 40). The
+// server keeps whose turn it is, each player's strokes and where their ball lies; the hitter's
+// client rolls the ball (the putt is worked out whole by apps/client/src/minigolf/sim.ts on the
+// shared clock) and reports where it stopped, and the server checks what it can (it rolls no
+// ball and knows no lanes): that the putt starts at the hitter's lie (the first one on a hole at
+// its tee, which the client knows), on their turn, no harder than the putter hits, on the shared
+// clock, and that the ball stays within a lane's size.
+//
+// One ball on the lane at a time: whoever's turn it is plays the whole hole, then the next. On
+// hole 1 the order is the joining order, after that the last hole's scores (ties keep their
+// order). A hole ends for a player when the ball is in the cup, or after MINI_MOST strokes.
+// Somebody may join a round being played: on the hole if nobody has putted on it yet, else from
+// the next one; the holes before count as missed (-1), and the winner is the lowest score against
+// par over the holes each one played (more holes breaks a tie). A round nobody putts in for
+// MINI_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
+import { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "./protocol";
+import { MINI_PARS, MINI_MOST, MINI_V_MAX, MINI_SIZE, MINI_REACH, MINI_REST_MS, MINI_CLOCK_S, MINI_IDLE_MS } from "../../packages/protocol/src/minigolf";
+
+/** A hole played before the player joined (as disc golf's MISSED). */
+const MISSED: number = -1;
+
+type Player = {
+  id: i64;
+  name: string;
+  strokes: number[];
+  x: number;
+  y: number;
+  done: bool;
+  away: bool;  // dropped out (a reload, a lost connection): their seat is held, their turn skipped
+};
+
+function ok(v: number): bool {
+  return v == v && v > -1e6 && v < 1e6;
+}
+
+/** The shared clock in seconds of the day, as the clients' sim.ts runs on it. */
+function clockOf(now: number): number {
+  return (now / 1000) % 86400;
+}
+
+export class MiniRound {
+  private game: i64;
+  private board: string;
+  private players: Player[] = [];
+  private hole: i64 = 0;
+  private turn: i64 = -1;
+  private shot: MiniShot | null = null;
+  private over: bool = false;
+  private winners: i64[] = [];
+  /** who joined while the round was being played: on the card from the next hole */
+  private late: Player[] = [];
+  /** when somebody last putted (0: not ticked yet): nobody for MINI_IDLE_MS ends it */
+  private since: number = 0;
+  /** counts the changes: a card goes out when it moves */
+  v: i64 = 1;
+
+  /** A round for `ids` (in the order they joined, called `names`). */
+  constructor(game: i64, board: string, ids: i64[], names: string[]) {
+    this.game = game;
+    this.board = board;
+    for (let i = 0; i < ids.length; i++) {
+      this.players.push({ id: ids[i], name: names[i].clone(), strokes: [], x: 0, y: 0, done: false, away: false });
+    }
+    this.startHole();
+  }
+
+  isOver(): bool {
+    return this.over;
+  }
+
+  /** The ids of those playing and of those who join on the next hole. */
+  seated(): i64[] {
+    const out = this.players.map((p) => p.id);
+    for (const p of this.late) {
+      out.push(p.id);
+    }
+    return out;
+  }
+
+  /** The hole being played (0-based). */
+  holeNow(): number {
+    return this.hole as number;
+  }
+
+  /** Whether nobody has putted on this hole yet (a newcomer then plays it). */
+  private fresh(): bool {
+    if (this.shot != null) {
+      return false;
+    }
+    const k = this.hole as usize;
+    for (const p of this.players) {
+      if (p.strokes[k] != 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** How many more can join now, of `most` in all: none on the last hole once it has begun. */
+  seats(most: number): number {
+    if (this.over || (this.hole as number >= MINI_PARS.length - 1 && !this.fresh())) {
+      return 0;
+    }
+    return Math.max(0, most - this.players.length - this.late.length);
+  }
+
+  /** `id` (called `name`) joins: on this hole if nobody has putted on it, else from the next. Who
+   *  calls it checks `seats`. */
+  join(id: i64, name: string) {
+    const k = this.hole as usize;
+    const strokes: number[] = [];
+    for (let i: usize = 0; i < k; i++) {
+      strokes.push(MISSED);
+    }
+    if (this.fresh()) {
+      strokes.push(0);
+      this.players.push({ id, name: name.clone(), strokes, x: 0, y: 0, done: false, away: false });
+    } else {
+      strokes.push(MISSED);
+      this.late.push({ id, name: name.clone(), strokes, x: 0, y: 0, done: true, away: false });
+    }
+    this.v = this.v + 1;
+  }
+
+  private find(id: i64): Player | null {
+    for (const p of this.players) {
+      if (p.id == id) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  private startHole() {
+    const k = this.hole as usize;
+    for (const p of this.late) {
+      this.players.push(p);
+    }
+    this.late = [];
+    for (const p of this.players) {
+      p.strokes.push(0);
+      p.x = 0;    // on the tee: the client knows where that is (holes.ts); the first putt says
+      p.y = 0;
+      p.done = false;
+    }
+    this.turn = -1;
+    this.nextTurn();
+  }
+
+  /** Whose putt is next: the one playing the hole until they are done, then the next on the card;
+   *  or the next hole, or the end. */
+  private nextTurn() {
+    this.v = this.v + 1;
+    if (this.players.length == 0) {
+      this.turn = -1;
+      this.over = true;
+      return;
+    }
+    const t = this.find(this.turn);
+    if (t != null && !t.done && !t.away) {
+      return;
+    }
+    // somebody away is skipped while anybody else can putt; with only them left the hole waits
+    let next: Player | null = null;
+    for (const p of this.players) {
+      if (!p.done && !p.away && next == null) {
+        next = p;
+      }
+    }
+    if (next == null) {
+      for (const p of this.players) {
+        if (!p.done && next == null) {
+          next = p;
+        }
+      }
+    }
+    if (next != null) {
+      this.turn = next.id;
+      return;
+    }
+    // everyone is done: the order of the next hole is this hole's scores (ties keep their order)
+    const k = this.hole as usize;
+    const sorted: Player[] = [];
+    for (const p of this.players) {
+      let at = sorted.length;
+      for (let i = 0; i < sorted.length; i++) {
+        if (p.strokes[k] < sorted[i].strokes[k]) {
+          at = i;
+          break;
+        }
+      }
+      sorted.splice(at, 0, p);
+    }
+    this.players = sorted;
+    if (k + 1 >= MINI_PARS.length) {
+      this.finish();
+      return;
+    }
+    this.hole = this.hole + 1;
+    this.startHole();
+  }
+
+  /** Holes `p` finished: neither missed nor the one under way. */
+  private played(p: Player): number {
+    let n = 0;
+    for (let k: usize = 0; k < p.strokes.length; k++) {
+      if (p.strokes[k] != MISSED && (this.over || k < (this.hole as usize))) {
+        n = n + 1;
+      }
+    }
+    return n;
+  }
+
+  /** Strokes over (+) or under par on those holes. */
+  private toPar(p: Player): number {
+    let n = 0.0;
+    for (let k: usize = 0; k < p.strokes.length; k++) {
+      if (p.strokes[k] != MISSED && (this.over || k < (this.hole as usize))) {
+        n = n + p.strokes[k] - MINI_PARS[k];
+      }
+    }
+    return n;
+  }
+
+  /** The end: the lowest score against par over the holes each one finished wins (more holes breaks a tie). */
+  private finish() {
+    this.over = true;
+    this.turn = -1;
+    this.shot = null;
+    this.late = [];
+    let low = 1e9;
+    let most = 0;
+    for (const p of this.players) {
+      const n = this.played(p);
+      if (n == 0) {
+        continue;
+      }
+      const s = this.toPar(p);
+      if (s < low || (s == low && n > most)) {
+        low = s;
+        most = n;
+      }
+    }
+    this.winners = [];
+    for (const p of this.players) {
+      if (this.played(p) == most && most > 0 && this.toPar(p) == low) {
+        this.winners.push(p.id);
+      }
+    }
+  }
+
+  /** `id` putts: from their lie, on their turn, no harder than the putter, on the shared clock. */
+  hit(id: i64, m: MiniMsg, now: number): string | null {
+    this.since = now;
+    if (this.over) {
+      return "rundan är slut";
+    }
+    const p = this.find(id);
+    if (p == null || this.turn != id) {
+      return "det är inte din tur";
+    }
+    if (this.shot != null) {
+      return "bollen rullar redan";
+    }
+    if (!(ok(m.x) && ok(m.y) && ok(m.aim) && ok(m.v) && ok(m.t)) || m.v <= 0 || m.v > MINI_V_MAX * 1.01) {
+      return "slaget går inte att läsa";
+    }
+    const k = this.hole as usize;
+    if (p.strokes[k] > 0 && Math.hypot(m.x - p.x, m.y - p.y) > MINI_REACH) {
+      return "slå från där bollen ligger";
+    }
+    if (Math.abs(m.x) > MINI_SIZE || m.y < -2 || m.y > MINI_SIZE) {
+      return "slaget går inte att läsa";
+    }
+    const d = Math.abs(m.t - clockOf(now));
+    if (Math.min(d, 86400 - d) > MINI_CLOCK_S) {
+      return "klockan går fel: ladda om sidan";
+    }
+    // the first putt on a hole is from its tee (the server knows no lanes): that is the lie from now on
+    p.x = m.x;
+    p.y = m.y;
+    p.strokes[k] = p.strokes[k] + 1;
+    this.shot = { id: id as number, x: m.x, y: m.y, aim: m.aim, v: m.v, t: m.t, at: now };
+    this.v = this.v + 1;
+    return null;
+  }
+
+  /** Where `id`'s ball stopped. A report the server can't believe leaves the ball where it was hit from. */
+  rest(id: i64, m: MiniMsg): string | null {
+    const s = this.shot;
+    if (s == null || s.id as i64 != id) {
+      return "ingen boll rullar";
+    }
+    const p = this.find(id);
+    if (p == null) {
+      return "ingen boll rullar";
+    }
+    const k = this.hole as usize;
+    let why: string | null = null;
+    if (m.holed) {
+      p.done = true;
+    } else if (m.water) {
+      p.strokes[k] = p.strokes[k] + 1;    // in the water: a stroke added, played again from the lie
+    } else if (!(ok(m.x) && ok(m.y)) || Math.abs(m.x) > MINI_SIZE || m.y < -2 || m.y > MINI_SIZE) {
+      why = "bollen kom inte dit";
+    } else {
+      p.x = m.x;
+      p.y = m.y;
+    }
+    if (!p.done && p.strokes[k] >= MINI_MOST) {
+      p.strokes[k] = MINI_MOST;
+      p.done = true;
+    }
+    this.shot = null;
+    this.nextTurn();
+    return why;
+  }
+
+  /** `id` dropped out (`on`) or came back: while away their seat is held and their turn skipped. */
+  setAway(id: i64, on: bool) {
+    let p = this.find(id);
+    if (p == null) {
+      for (const q of this.late) {
+        if (q.id == id) {
+          p = q;
+        }
+      }
+    }
+    if (p == null || p.away == on) {
+      return;
+    }
+    p.away = on;
+    // the turn moves only off a player who is away: somebody coming back never takes it from the one putting
+    const t = this.find(this.turn);
+    if (!this.over && this.shot == null && (t == null || t.away)) {
+      this.nextTurn();
+    } else {
+      this.v = this.v + 1;
+    }
+  }
+
+  /** The player who was `old` is `id` now (they came back on a new connection). */
+  rekey(old: i64, id: i64) {
+    for (const p of this.players) {
+      if (p.id == old) {
+        p.id = id;
+      }
+    }
+    for (const p of this.late) {
+      if (p.id == old) {
+        p.id = id;
+      }
+    }
+    if (this.turn == old) {
+      this.turn = id;
+    }
+    const s = this.shot;
+    if (s != null && s.id as i64 == old) {
+      s.id = id as number;
+    }
+    for (let i = 0; i < this.winners.length; i++) {
+      if (this.winners[i] == old) {
+        this.winners[i] = id;
+      }
+    }
+    this.v = this.v + 1;
+  }
+
+  /** `id` leaves the round. */
+  remove(id: i64) {
+    const late: Player[] = [];
+    for (const p of this.late) {
+      if (p.id != id) {
+        late.push(p);
+      }
+    }
+    if (late.length != this.late.length) {
+      this.late = late;
+      this.v = this.v + 1;
+      return;
+    }
+    if (this.find(id) == null) {
+      return;
+    }
+    const left: Player[] = [];
+    for (const p of this.players) {
+      if (p.id != id) {
+        left.push(p);
+      }
+    }
+    this.players = left;
+    const s = this.shot;
+    if (s != null && s.id as i64 == id) {
+      this.shot = null;
+    }
+    if (this.over) {
+      this.v = this.v + 1;
+      return;
+    }
+    if (this.players.length == 0) {
+      this.over = true;
+      this.turn = -1;
+      this.v = this.v + 1;
+      return;
+    }
+    this.nextTurn();
+  }
+
+  /** A putt nobody reported in time stays where it was hit from (the stroke counts); a round left standing ends. */
+  tick(now: number) {
+    if (this.since == 0) {
+      this.since = now;
+    } else if (!this.over && this.shot == null && now - this.since > MINI_IDLE_MS) {
+      this.finish();
+      this.v = this.v + 1;
+      return;
+    }
+    const s = this.shot;
+    if (s != null && now - s.at > MINI_REST_MS) {
+      const p = this.find(s.id as i64);
+      const k = this.hole as usize;
+      if (p != null && !p.done && p.strokes[k] >= MINI_MOST) {
+        p.strokes[k] = MINI_MOST;
+        p.done = true;
+      }
+      this.shot = null;
+      this.nextTurn();
+    }
+  }
+
+  card(): MiniCard {
+    const players: MiniPlayer[] = [];
+    for (const p of this.players) {
+      players.push({ id: p.id as number, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, done: p.done, away: p.away });
+    }
+    const s = this.shot;
+    return {
+      game: this.game as number, board: this.board.clone(), hole: this.hole as number, turn: this.turn as number, players,
+      shot: s == null ? null : { id: s.id, x: s.x, y: s.y, aim: s.aim, v: s.v, t: s.t, at: s.at },
+      over: this.over, winners: this.winners.map((w) => w as number), v: this.v as number,
+    };
+  }
+}

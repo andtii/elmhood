@@ -897,7 +897,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 
 ## 36. Games at a board (core area `games`)
 
-Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, the map) and disc golf (the bag, throwing, the flight, the basket, turns, strokes, the score card). Its first course, the 9-hole one, comes with its tile's `games.json`.
+Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, the map), disc golf (the bag, throwing, the flight, the basket, turns, strokes, the score card; its first course, the 9-hole one, comes with its tile's `games.json`) and bangolf (kind `minigolf`, section 40).
 
 | What | Where |
 |---|---|
@@ -1023,15 +1023,19 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 | The ball (pure, deterministic, tested): rolling, slopes, walls, the cup's lip, water, tunnels, the moving things on the clock | `apps/client/src/minigolf/sim.ts`, `sim.test.ts` |
 | A perfect player (tests: every hole within par + 1) | `apps/client/src/minigolf/solve.ts` |
 | Drawing: lanes and signs, each theme's things, the room and the door, the moving things posed from the clock | `build.ts`, `deco.ts`, `themes.ts`, `room.ts`, `labels.ts` |
-| The round: the stairs, the meter, playing the shot back, strokes, the card; the HUD; the sounds | `Minigolf.tsx`, `store.ts`, `MinigolfHud.tsx`, `minigolf.css`, `sound.ts` |
-| Each course on the town map (a ⛳ marker at its door, "Go to the game" lands before it) and in Alla spel (a tile that goes there: bangolf has no lobby) | `apps/client/src/minigolf/places.ts`, `drawCourses` in `apps/client/src/map/Map.tsx`, `apps/client/src/minigolf/HubTile.tsx` |
+| The round on the client: the stairs, the meter, rolling my putt and playing the others' back, the card; the HUD; the sounds | `Minigolf.tsx`, `store.ts`, `MinigolfHud.tsx`, `minigolf.css`, `sound.ts` |
+| The round's rules, the card and the messages, shared (pure, Velt compiles it): pars, most strokes, the limits | `packages/protocol/src/minigolf.ts` |
+| A round on the server: turns, strokes, lies, water, what a report must hold, the winners (tested) | `server/src/minigolf.velt`; tests in `server/tests/minigolf.test.velt` |
+| Its lobby (section 36): the art, the 18 holes | `apps/client/src/minigolf/lobby.tsx` |
+| Each course on the town map (a ⛳ marker at its door, "Go to the game" lands before it) | `apps/client/src/minigolf/places.ts`, `drawCourses` in `apps/client/src/map/Map.tsx` (its board isn't drawn: the marker stands for it) |
 | Where each course's holes lie (in the room, apart; the doors) | `apps/client/src/minigolf/course.test.ts` |
 
 - **Bangolfen i Haganäs**: in the cellar of Haganässkolan (tile `+4_+0`). The door is in the west wing's cellar wall, across the setts from the plaza (the rail has a gap for it). X (or a tap) at the door: a fade, and you are at the counter below; "Gå upp" by the stair door goes back out. The room is drawn under the plaza west of the school, clear of the school's own collider.
-- **A round** is the local player's: "Spela bangolf" at the counter (X). Walk up to the ball (2.2 m), turn to aim, hold Space (on a touch screen Slå) for the meter, let go. Water costs a stroke and the ball goes back; 7 strokes and it is picked up. After the 18th the card shows. Nothing is sent or kept.
+- **A round is a game at a board** (section 36, kind `minigolf`, up to 4): the course's board stands at its counter (`games.json` in its tile), and "Spela bangolf" there (X), or its tile in Alla spel, opens its lobby: Spela ensam nu, Ny runda, Hoppa in. When the round starts everybody in it is taken down the stairs. **One ball on the lanes at a time**: whoever has the turn plays the whole hole, then the next (hole 1 in joining order, then by the last hole's score). Walk up to the ball (2.2 m), turn to aim, hold Space (on a touch screen Slå) for the meter, let go. Water costs a stroke and the ball goes back; 7 strokes and it is picked up. After the 18th everybody's card shows and the winners (lowest against par) are celebrated. Nothing is kept, and a restart of the server ends it.
+- **The server keeps turns and strokes and knows no lanes** (`MiniRound`): the hitter's client rolls the ball with `sim.ts` on the shared clock and sends `minigolf {action: 'hit'}` (where from, aim, speed, the clock), then `rest` (where it stopped, holed, water). The putt is on the card (`shot`), so the others roll the same ball from the same moment. A hit must come from the lie (0.05 m; strokes 0 is the tee, which the client knows), no faster than 6.5 m/s and on the clock within 10 s; a rest must come within 40 s and lie on the lanes' 20 m square. A late joiner plays from the next hole (those before count −1); a player away (a reload, section 36) is skipped; nobody putting for 5 minutes ends it.
 - **The moving things** (the train and the barriers, the wardrobe door, the duck, the moose's legs, the windmill's sails, the rabbits, the bus) and which pipe leads to the cup run on the shared clock (`serverNow()`, seconds of the day), so everyone sees them alike and the ball meets what is drawn.
 - Hole 3 (Platta paket) is flat-pack boxes in blue and yellow: no shop's name, logo or downloaded models.
-- Dev: `window.__minigolf` in dev builds (`begin`, `quit`, `move`, `auto` plays the hole by the solver).
+- Dev: `window.__minigolf` in dev builds (`mini`, `miniCard`, `quit`, `move`, `hit`, `auto` plays my turn on the hole by the solver). The board's `games.json` is the tile lane's: for a try, put one in `town/tiles/+4_+0/` (never committed from a core branch).
 
 ## 41. Wishes and news (core area `wishes`)
 

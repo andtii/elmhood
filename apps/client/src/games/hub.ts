@@ -54,7 +54,7 @@ export const playersIn = (games: GameInfo[], kind: GameKind) =>
 /** What "Gå med" says on a group: with a seat, the way in; without, why not. */
 export function joinWord(g: GameInfo): string {
     if (g.seats <= 0) return g.phase === 'lobby' ? 'Full' : 'Pågår';
-    if (g.kind === 'discgolf' && g.phase !== 'lobby' && g.phase !== 'counting') return 'Hoppa in';
+    if (g.kind !== 'kurragomma' && g.phase !== 'lobby' && g.phase !== 'counting') return 'Hoppa in';
     return 'Gå med';
 }
 

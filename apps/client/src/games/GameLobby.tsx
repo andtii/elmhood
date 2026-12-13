@@ -12,7 +12,7 @@ import { me } from '../state.ts';
 import { sendGame, sendMessage } from '../net/net.ts';
 import { mapState } from '../map/store.ts';
 import { closePanel, gameKey } from '../hud/panels.ts';
-import { BOARDS } from './boards.ts';
+import { BOARDS, holesAt } from './boards.ts';
 import { Figure } from './figure.tsx';
 import { myGame, play, isAway } from './state.ts';
 import { hub, joinWord, nearestBoard } from './hub.ts';
@@ -116,7 +116,7 @@ export const GameLobby = component((ctx) => {
         const def = lobbyDef(lobbyScreen.kind);
         if (!def) return null;
         const board = boardOf(def.kind);
-        const holes = board?.holes?.length ?? 0;
+        const holes = board ? holesAt(board.id) : 0;
         const mine = myGame();
         const here = mine && mine.phase !== 'over' && mine.kind === def.kind ? mine : null;
         const elsewhere = mine && mine.phase !== 'over' && !here ? mine : null;

@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, GamesSave } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, GamesSave } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -58,6 +58,7 @@ type Member = {
   bikesHeard: bool; // this client has been told of every bicycle away from home
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
   golfHeard: string; // the disc golf card this client was last sent: "<game>:<v>", "" for none
+  miniHeard: string; // the bangolf card this client was last sent: "<game>:<v>", "" for none
 };
 
 /** Car segments one client has not heard yet (traffic). */
@@ -89,6 +90,8 @@ export type ChatResult = { error: string; chat: i64; text: string; to: WebSocket
 export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
 /** A disc golf round's card, for one of its players. */
 export type GolfOutgoing = { socket: WebSocket; card: GolfCard };
+/** A bangolf round's card, for one of its players. */
+export type MiniOutgoing = { socket: WebSocket; card: MiniCard };
 
 /** The bicycles one client must hear of. */
 export type BikesOutgoing = { socket: WebSocket; list: Bike[] };
@@ -389,6 +392,7 @@ export class World {
       bikesHeard: false,
       chatsHeard: "",
       golfHeard: "",
+      miniHeard: "",
     });
     this.resume(id, seatKey(who.pid, clean), Date.now());
     return { error: "", name: name.clone(), replaced, replacedId };
@@ -981,6 +985,27 @@ export class World {
         const m = this.members.get(id);
         if (m != null && m.golfHeard != key) {
           m.golfHeard = key;
+          out.push({ socket: m.socket, card: c.card.clone() });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** A bangolf putt from `id`, or where it stopped (minigolf.velt). */
+  minigolf(id: i64, m: MiniMsg, now: number): string | null {
+    return this.boardGames.minigolf(id, m, now);
+  }
+
+  /** The bangolf cards each client must be sent: its round's, when it has changed. */
+  miniTick(): MiniOutgoing[] {
+    const out: MiniOutgoing[] = [];
+    for (const c of this.boardGames.miniCards()) {
+      const key = `${c.card.game}:${c.card.v}`;
+      for (const id of c.ids) {
+        const m = this.members.get(id);
+        if (m != null && m.miniHeard != key) {
+          m.miniHeard = key;
           out.push({ socket: m.socket, card: c.card.clone() });
         }
       }

@@ -183,7 +183,7 @@ export const FriendInvite = component((ctx) => {
         }
         const v = currentInvite();
         if (!v || promptTaken()) return null;
-        const what = v.g.kind === 'discgolf' ? 'discgolf' : 'kurragömma';
+        const what = v.g.kind === 'discgolf' ? 'discgolf' : v.g.kind === 'minigolf' ? 'bangolf' : 'kurragömma';
         return (
             <div class="lk-join fr-invite" role="status">
                 <span><b>{v.name}</b> bjuder in dig till {what}</span>
