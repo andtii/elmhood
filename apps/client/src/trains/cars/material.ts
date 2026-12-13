@@ -7,7 +7,7 @@ import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
-import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000 } from './build.ts';
+import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000 } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
 export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
@@ -155,7 +155,7 @@ vec3 x2000( vec3 p, vec3 base ) {
 // windscreens and a window in the cab's side, all in light frames, round windows and a door.
 // vData.z: the loco's front, or 0 a seat coach, -1 a sleeper, -2 a couchette (a door at one end only), -3 with a lift.
 vec3 sjBlack( vec3 p, vec3 base ) {
-    float z = abs( p.z ), y = p.y, ax = abs( p.x ), u = p.x * ( p.z > 0.0 ? 1.0 : -1.0 ), look = vData.z;
+    float z = abs( p.z ), y = p.y, ax = abs( p.x ), u = p.x * ( p.z > 0.0 ? -1.0 : 1.0 ), look = vData.z;
     float px = max( fwidth( y ) + fwidth( p.x ) + fwidth( z ), 1e-4 );
     vec3 c = base, frame = vec3( 0.52, 0.53, 0.53 ), glass = vec3( 0.012, 0.013, 0.016 );
     bool loco = look > 0.5;
@@ -349,7 +349,10 @@ const COLOUR = /* glsl */ `
     else if ( kind == ${TAIL}.0 ) { if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ); }
     else if ( kind == ${INSIDE}.0 ) { if ( lamps ) shine += diffuseColor.rgb * vec3( 0.75, 0.66, 0.5 ); else diffuseColor.rgb *= 0.55; }
     else if ( kind == ${ROOM}.0 ) { vec3 n = inverseTransformDirection( normalize( vNormal ), viewMatrix ), c = room( diffuseColor.rgb, n ); shine += c * ( vWhat.y == ${LAMP}.0 ? vec3( 1.0 ) : roomLight( n ) ); diffuseColor.rgb = vec3( 0.0 ); }
-    else if ( kind == ${RIBS}.0 ) diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.15, 0.5, abs( fract( vSpot.x * 11.0 ) - 0.5 ) );
+    else if ( kind == ${RIBS}.0 && vWhat.y == ${BOX}.0 ) {
+        float g = ( vSpot.x + vSpot.z ) * 3.6;
+        diffuseColor.rgb *= mix( 0.62 + 0.46 * smoothstep( 0.14, 0.3, abs( fract( g ) - 0.5 ) ), 0.88, smoothstep( 0.25, 0.7, fwidth( g ) ) );
+    } else if ( kind == ${RIBS}.0 ) diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.15, 0.5, abs( fract( vSpot.x * 11.0 ) - 0.5 ) );
     else if ( kind == ${STRIPES}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), clamp( 0.5 - ( abs( fract( ( vSpot.y + abs( vSpot.z ) ) * 9.0 ) - 0.5 ) - 0.25 ) / max( fwidth( vSpot.y ) * 9.0 + fwidth( vSpot.z ) * 9.0, 1e-4 ), 0.0, 1.0 ) );
 }
 `;

@@ -12,15 +12,21 @@
 // While somebody plays, the GPS of the trains near Älmhult (object type TrainPosition) is read
 // every 10 s as well: when each really gets here, and the ones that pass without stopping
 // (trainpos.velt).
+//
+// The freight trains are made up, as the open data has none (packages/protocol/src/freight.ts): settled
+// here, only where the line is free of the real ones, and sent in a list of their own.
 import { delay } from "velt/time";
 import { setting } from "./env";
-import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine } from "./protocol";
+import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
 import { Run, About, TvPos, NEAR, onFix, placeOf, pointOf, nearBoard, unknown, withGps } from "./trainpos";
 
 const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
 const STATION = "Älmhult";
 const SIGNATURE = "Äh";
+/** The stations north and south of it where the trains stop that don't stop here (Alvesta, Hässleholm C). */
+const NORTH = "Av";
+const SOUTH = "Hm";
 const LAT = 56.5509;          // Älmhult; destinations north of it -> northbound
 const REFRESH_MS: number = 60000;
 const GPS_MS: number = 10000;
@@ -66,13 +72,34 @@ let runs: Map<string, Run> = new Map<string, Run>();
 let about: Map<string, About> = new Map<string, About>();
 let lastAsked: number = 0;
 let lineKept: Map<string, LineKept> = new Map<string, LineKept>();   // the line's settled times, per run (settleLine)
+let freight: FreightRun[] = [];
+let freightTo: number = 0;                                    // settled up to here (0: not yet)
+let passes: Map<string, Busy> = new Map<string, Busy>();      // when those that don't stop here pass, by run
+
+/** The freight trains as they stand now, among these trains and the ones that pass. */
+function freightNow(trains: TrainCall[], now: number): FreightRun[] {
+  const busy = busyAt(trains);
+  for (const b of passes.values()) {
+    busy.push(b.clone());
+  }
+  freight = settleFreight(yieldFreight(freight, busy, now), busy, freightTo, now);
+  freightTo = now + FREIGHT_LEAD;
+  return freight.clone();
+}
+
+/** The sample, with the freight trains. */
+function samples(now: number, note: string): TrainBoard {
+  const b = sampleBoard(now, note);
+  b.freight = freightNow(b.trains, now);
+  return b;
+}
 
 /** The board as sent to a client, stamped with the server clock. Counts as a player asking. */
 export function currentBoard(): TrainBoard {
   const now = Date.now();
   lastAsked = now;
   if (board.source != "live" && now - board.updated > REFRESH_MS) {
-    board = sampleBoard(now, board.note);
+    board = samples(now, board.note);
   }
   const b = board.clone();
   b.now = now;
@@ -425,6 +452,7 @@ async function refreshGps(key: string) {
   }
   const now = Date.now();
   board.trains = boardTrains(announced, runs, about, lineKept, now);
+  board.freight = freightNow(board.trains, now);
   board.near = nearBoard(runs, announced, about, now);
 }
 
@@ -466,7 +494,7 @@ async function loadStations(key: string) {
 async function refresh(key: string) {
   const now = Date.now();
   if (key == "") {
-    board = sampleBoard(now, "sample timetable: no TRAFIKVERKET_API_KEY set on the server");
+    board = samples(now, "sample timetable: no TRAFIKVERKET_API_KEY set on the server");
     return;
   }
   try {
@@ -475,20 +503,22 @@ async function refresh(key: string) {
     }
     // the line's other stations by their names in Trafikverket's list: one request for them all
     const line = lineSignatures();
-    const r = await post(announcementQuery(key, line.map((l) => l.sig)));
+    const r = await post(announcementQuery(key, [...line.map((l) => l.sig), NORTH, SOUTH]));
     const all = r.TrainAnnouncement ?? [];
-    announced = buildCalls(line.length == 0 ? all : all.filter((a) => (a.LocationSignature ?? SIGNATURE) == SIGNATURE), now);
+    announced = buildCalls(all.filter((a) => (a.LocationSignature ?? SIGNATURE) == SIGNATURE), now);
+    const boardOf = (sig: string): TrainCall[] => buildCalls(all.filter((a) => a.LocationSignature == sig), now, sig);
+    keepPasses(passes, boardOf(NORTH), boardOf(SOUTH), announced, now);
     const others: StationBoard[] = [];
     for (const l of line) {
       others.push({ station: l.name, trains: buildCalls(all.filter((a) => a.LocationSignature == l.sig), now, l.sig) });
     }
     const trains = boardTrains(announced, runs, about, lineKept, now);
-    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others };
+    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others, freight: freightNow(trains, now) };
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);
     // keep a recent live board for a while; then fall back to the sample
     if (board.source != "live" || now - board.updated > 10 * 60000) {
-      board = sampleBoard(now, `sample timetable: Trafikverket failed (${e.message})`);
+      board = samples(now, `sample timetable: Trafikverket failed (${e.message})`);
     }
   }
 }

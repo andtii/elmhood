@@ -12,7 +12,7 @@
 //   originating     appears standing 8 min before departure (unless paired as above)
 //
 // A train whose GPS the server follows comes when that says (`arrives`).
-import { arrives, type TrainCall } from '@elmhood/protocol';
+import { arrives, FREIGHT_SPEED, type FreightRun, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line } from '../world/rail/railData.ts';
 import { route, stopOn, stationOn } from './route.ts';
 import { consist, type Car } from './consist.ts';
@@ -24,7 +24,7 @@ export const PROFILE: Record<string, Profile> = {
     krosatag: { V: 39, acc: 0.9, dec: 0.7, vPass: 39 },
     regional: { V: 39, acc: 0.8, dec: 0.7, vPass: 39 },
     sj: { V: 50, acc: 0.45, dec: 0.7, vPass: 55 },
-    freight: { V: 25, acc: 0.15, dec: 0.4, vPass: 25 },
+    freight: { V: FREIGHT_SPEED, acc: 0.15, dec: 0.4, vPass: FREIGHT_SPEED },
 };
 
 /** Distance covered from standstill (or to standstill) in tau seconds. */
@@ -50,6 +50,14 @@ export type Pose = { line: Line; head: number; v: number; flipped: boolean; stan
 
 const MIN = 60000;
 const pick = (...v: (number | undefined)[]) => v.find((x) => x != null && x > 0);
+
+/** A freight train (made up: packages/protocol/src/freight.ts) as a call that passes: for its plan alone, in no list of trains. */
+export function freightCall(r: FreightRun): TrainCall {
+    return { id: r.id, ident: r.id, kind: 'freight', product: r.load, operator: 'Green Cargo', from: '', to: '', dir: r.dir, track: '', arr: r.at, dep: r.at, pass: true, speed: FREIGHT_SPEED, cars: r.wagons };
+}
+
+/** `p`, nowhere from `off` on (a freight train that gave way). */
+export const goneFrom = (p: Plan, off: number | undefined): Plan => (off == null || off >= p.t1 ? p : { ...p, t1: off });
 
 export function makePlans(calls: TrainCall[]): Plan[] {
     const plans: Plan[] = [];

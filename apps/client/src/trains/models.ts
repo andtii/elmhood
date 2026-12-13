@@ -2,8 +2,8 @@
 // time one is needed. Each kind of train has a file of its own in cars/; its photos and what is
 // guessed: cars/refs.md.
 import type { CarModel } from './cars/car.ts';
+import { gods } from './cars/gods.ts';
 import { krosatag } from './cars/krosatag.ts';
-import { old } from './cars/old.ts';
 import { oresund } from './cars/oresund.ts';
 import { pagatag } from './cars/pagatag.ts';
 import { sj } from './cars/sj.ts';
@@ -36,11 +36,12 @@ export const CARS = {
     snNames: car(26.4, 9.5, -9.5, snalltaget.names),
     snTowns: car(26.4, 9.5, -9.5, snalltaget.towns),
     snKrog: car(26.4, 9.5, -9.5, snalltaget.krog),
-    // (no model of their own yet)
-    locoGC: car(19.5, 4.85, -4.85, old.locoGC),
-    locoTraxx: car(19.5, 4.85, -4.85, old.locoTraxx),
-    wagonContainer: car(20.3, 7.85, -7.85, old.wagonContainer),
-    wagonContainer2: car(20.3, 7.85, -7.85, old.wagonContainer2),
+    rd2: car(15.52, 3.85, -3.85, gods.rd2),
+    coilRed: car(12.04, 3.5, -3.5, gods.coilRed),
+    coilBlue: car(12.04, 3.5, -3.5, gods.coilBlue),
+    boxRed: car(19.74, 7.1, -7.1, gods.boxRed),
+    boxMixed: car(19.74, 7.1, -7.1, gods.boxMixed),
+    timber: car(19.74, 7.1, -7.1, gods.timber),
 };
 
 export type CarType = keyof typeof CARS;

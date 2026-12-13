@@ -5,10 +5,10 @@
 //
 // Dev: ?train=kind,track,dir,inSeconds[,dwellSeconds] adds a test train arriving that many
 // seconds after the page loads (track "-" = passing at that time), e.g.
-//   ?train=oresund,1,S,20   ?train=freight,-,N,15   ?train=sj,2,N,-30,300;pagatag,3,N,40
-// (SJ's trains with a loco: intercity, night)
+//   ?train=oresund,1,S,20   ?train=coil,-,N,15   ?train=sj,2,N,-30,300;pagatag,3,N,40
+// (SJ's trains with a loco: intercity, night; freight trains, which always pass: coil, box, timber)
 import { signal } from 'sigx';
-import { TRAINS_PATH, sampleTrains, sampleOthers, type StationBoard, type TrainBoard, type TrainCall, type TrainKind, type TrainNear } from '@elmhood/protocol';
+import { TRAINS_PATH, sampleTrains, sampleOthers, busyAt, settleFreight, yieldFreight, FREIGHT_LEAD, type FreightRun, type StationBoard, type TrainBoard, type TrainCall, type TrainKind, type TrainNear } from '@elmhood/protocol';
 import { serverNow, syncClock } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
 
@@ -24,11 +24,19 @@ export const timetable = signal({
     trains: [] as TrainCall[],
     /** the line's other stations (Diö, Killeberg, Osby): their calls, as `trains` is Älmhult's */
     others: [] as StationBoard[],
+    /** the freight trains: made up, and in no list of trains (the boards, the announcements and the rides never see them) */
+    freight: [] as FreightRun[],
 });
 
 const url = gameUrl(TRAINS_PATH);
 const loadedAt = Date.now();
-const devTrains = parseDev(new URLSearchParams(location.search).get('train'));
+const dev = new URLSearchParams(location.search).get('train');
+const LOADS = ['coil', 'box', 'timber'], isFreight = (part: string) => LOADS.includes(part.split(',')[0]!);
+const devTrains = parseDev(dev?.split(';').filter((p) => !isFreight(p)).join(';') ?? null);
+const devFreight: FreightRun[] = (dev?.split(';') ?? []).filter(isFreight).map((p, i) => {
+    const [load = 'box', , dir = 'S', inS = '20'] = p.split(',');
+    return { id: `devgods${i}`, dir, at: loadedAt + Number(inS) * 1000, load, wagons: 18 };
+});
 
 function parseDev(q: string | null): TrainCall[] {
     if (!q) return [];
@@ -37,13 +45,13 @@ function parseDev(q: string | null): TrainCall[] {
         const t = loadedAt + Number(inS) * 1000;
         const c: TrainCall = { id: `dev${i}`, ident: `T${i + 1}`, kind: (kind === 'intercity' || kind === 'night' || kind === 'snalltaget' ? 'sj' : kind) as TrainKind, product: `test ${kind}`, operator: 'dev', from: 'test', to: 'test', dir, track: track === '-' ? '' : track };
         if (track === '-') { c.pass = true; c.arr = t; c.dep = t; } else { c.arr = t; c.dep = t + Number(dwellS) * 1000; }
-        if (kind === 'freight') c.cars = 18;
         if (kind === 'oresund') c.cars = 6;
         return c;
     });
 }
 
-function apply(source: string, note: string, trains: TrainCall[], online: boolean, updated: number, others: StationBoard[] = []) {
+function apply(source: string, note: string, trains: TrainCall[], online: boolean, updated: number, others: StationBoard[] = [], freight: FreightRun[] = []) {
+    timetable.freight = [...freight, ...devFreight];
     timetable.others = others;
     timetable.source = source;
     timetable.note = note;
@@ -62,10 +70,10 @@ export async function askTrains() {
         syncClock(b.now, t0, Date.now());
         trainsSeen.list = b.near ?? [];
         // only replace when something changed (keeps plans and the board stable)
-        const sig = JSON.stringify(b.trains) + JSON.stringify(b.others ?? []);
+        const sig = JSON.stringify(b.trains) + JSON.stringify(b.others ?? []) + JSON.stringify(b.freight ?? []);
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
             lastSig = sig;
-            apply(b.source, b.note, b.trains, true, b.updated, b.others ?? []);
+            apply(b.source, b.note, b.trains, true, b.updated, b.others ?? [], b.freight ?? []);
         }
     } catch {
         // (the clock goes on as it was: net/clock.ts)
@@ -74,7 +82,8 @@ export async function askTrains() {
         if (timetable.online || !timetable.version || now - timetable.updated > 10 * 60000) {
             lastSig = '';
             const local = sampleTrains(now);
-            apply('sample', 'game server not reachable: sample timetable generated locally', local, false, now, sampleOthers(local));
+            const busy = busyAt(local);
+            apply('sample', 'game server not reachable: sample timetable generated locally', local, false, now, sampleOthers(local), settleFreight(yieldFreight(timetable.freight.filter((r) => !devFreight.includes(r)), busy, now), busy, timetable.version ? timetable.updated + FREIGHT_LEAD : 0, now));
         }
     }
 }

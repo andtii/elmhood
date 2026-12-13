@@ -12,12 +12,14 @@ const KEYS: [string, string][] = [
     ['Mellanslag', 'hoppa'], ['V', 'kameran: första / tredje person'], ['F', 'flyg (Mellanslag / C upp och ner)'],
     ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare); vid vattentornet: hissen, fallskärmen och vingarna'], [MIC, 'mikrofonen på / av: de som står nära (och de i ditt samtal) hör dig'], ['Enter', 'sök adress (i en chatt: skriv)'],
     ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['X, Z', 'vid ett tåg eller en buss: stig på, sätt dig'], ['L', 'spel: discgolf, kurragömma'], ['Y', 'radio: nästa kanal (och av)'], ['I', 'musik: spellistor, gillade låtar, kö'], ['J', 'gå med i en lek'], ['C', 'chatta med dem som står nära'], ['K', 'ändra figur'],
+    ['Tågen', 'går efter Trafikverkets tider; godstågen finns inte i öppna data, så när de kommer är påhittat'],
     ['Discgolf', 'håll Mellanslag eller musknappen och släpp; Z / X vinkeln, 1–6 disc, F bakhand / forehand'],
     ['N', 'sätt upp en lapp, eller din prick (i Idéverkstan)'], ['O', 'evenemang (vid skärmen på Stortorget), dit nyheten är (i Idéverkstan)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
 ];
 const TOUCHES: [string, string][] = [
     ['Dra till vänster', 'gå'], ['Dra till höger', 'titta runt'], ['Hoppa', 'hoppa (flygande: upp)'], ['Spring', 'spring på / av'],
     ['Mikrofonen', 'tryck: på (grön, de som står nära hör dig) / av'], ['Smilet', 'hälsa och gester'], ['Nära någon', 'Chatta: skriv till varandra'], ['Nära en cykel', 'Cykla: spaken styr, dra den bakåt för att bromsa'], ['Karta', 'hela staden, hoppa till någon'], ['Skärmen på Stortorget', 'gå fram till den: Öppna evenemang'], ['Vattentornet', 'hissen upp vid dörren; på taket fallskärm eller vingar: hoppa från kanten, spaken styr'],
+    ['Tågen', 'går efter Trafikverkets tider; godstågen finns inte i öppna data, så när de kommer är påhittat'],
     ['Discgolf', 'dra discen bakåt och släpp: längden är kraften, i sidled vinkeln; byt disc i väskan; hålets skylt öppnar protokollet'],
     ['Meny', 'tåg, buss, lekar, radio, musik, figur, flyg, kamera, fotoläge'],
 ];

@@ -1,5 +1,6 @@
 // The train timetable without the network: merging Trafikverket announcements, the sample
 // pattern, and helpers.
+import { busyAt, keepPasses, settleFreight, yieldFreight, Busy } from "../src/protocol";
 import { buildCalls, kindOf, latOf, sampleBoard, announcementQuery, TvAnn } from "../src/trains";
 
 // Shaped like a Trafikverket TrainAnnouncement reply (schema 1.9), trimmed.
@@ -98,4 +99,32 @@ export function test_sample_board_has_the_line() {
       }
     }
   }
+}
+
+// The same numbers as in Node (packages/protocol/src/freight.test.ts has the rules): the client settles
+// them by itself when there is no server, and must not show other trains than the server's.
+export function test_freight_trains_as_the_client_settles_them() {
+  const now = Date.parse("2026-12-08T22:05:00Z");
+  const runs = settleFreight([], [], 0, now);
+  assertEq(runs.map((r) => `${r.id} ${(r.at - now) / 1000} ${r.load} ${r.wagons}`).join(";"), "gods-N-998204 541 coil 22;gods-S-998204 359 coil 21");
+  // a real train in the way of one that isn't near yet: it doesn't run, or goes where nobody sees it
+  const at = runs[0].at;
+  const left = yieldFreight(runs, [{ dir: "N", track: "2", from: at, to: at }], now);
+  const north = left.find((r) => r.dir == "N");
+  assertEq(north == null || (north.off ?? 0) > now, true);
+  assertEq(left.find((r) => r.dir == "S")?.off ?? 0, 0);
+}
+
+export function test_freight_trains_know_the_trains_that_pass() {
+  const now = Date.parse("2026-12-08T13:05:00Z");
+  const at = (sig: string, dep: string) => `{"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-08T${dep}:00.000+01:00","AdvertisedTrainIdent":"537","LocationSignature":"${sig}","TrackAtLocation":"1","Operator":"SJ","ToLocation":[{"LocationName":"Cst","Priority":1,"Order":0}],"ProductInformation":[{"Code":"PNA023","Description":"SJ Snabbtåg"}],"ScheduledDepartureDateTime":"2026-12-08T00:00:00.000+01:00"}`;
+  const board = (sig: string, dep: string) => buildCalls(JSON.parse<TvAnn[]>(`[${at(sig, dep)}]`), 0, sig);
+  const passes = new Map<string, Busy>();
+  keepPasses(passes, board("Av", "14:00"), board("Hm", "14:50"), [], now);
+  assertEq(passes.size as i64, 1);
+  for (const b of passes.values()) {
+    assertEq(b.dir, "S");
+    assert(b.from > Date.parse("2026-12-08T13:00:00Z") && b.from < Date.parse("2026-12-08T13:50:00Z"));
+  }
+  assertEq(busyAt(board("Äh", "14:20")).length as i64, 1);
 }

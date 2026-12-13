@@ -139,6 +139,16 @@ export const LINE_STATIONS: { name: string; s: number }[] = [
 /** The trains calling at one of the other stations: `trains` as Älmhult's are, at that station. */
 export type StationBoard = { station: string; trains: TrainCall[] };
 
+/** A freight train running past Älmhult. Their times are made up (freight.ts): there are none in the open data. */
+export type FreightRun = {
+  id: string;
+  dir: string;       // 'N' or 'S'
+  at: number;        // when its front passes the station (epoch ms)
+  load: string;      // 'coil', 'box' or 'timber': its wagons
+  wagons: number;
+  off?: number;      // gone from here on (epoch ms): it gave way to a real train, where nobody sees it (yieldFreight)
+};
+
 export type TrainBoard = {
   source: string;        // 'live' (Trafikverket) or 'sample' (made-up pattern, no API key)
   station: string;       // "Älmhult"
@@ -148,4 +158,5 @@ export type TrainBoard = {
   trains: TrainCall[];
   near?: TrainNear[];    // where the trains within 20 km are (read only while somebody plays)
   others?: StationBoard[]; // the other stations on the line (LINE_STATIONS); a page from before them reads none
+  freight?: FreightRun[];  // the freight trains, made up: drawn, and in no list of trains
 };

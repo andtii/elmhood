@@ -85,6 +85,23 @@ restaurant "Krogen"); which coach has which words and where in the train the red
 in 202188083); the loco's roof; which loco a train has (`VECTRON_UNITS`: three that are in photos).
 Left out: the owner's and maker's small texts, a ribbed coach type that is in some of the trains.
 
+## Freight trains: Rd2 and the wagons, `gods.ts` (the loco's body: `rc.ts`)
+
+**Their times are made up.** Trafikverket's open data has no freight trains, though some pass here
+every day. How often, when and with what is worked out from the clock and a seed
+(`packages/protocol/src/freight.ts`), and only where the line is free of the real trains.
+
+- The loco, Green Cargo's Rd2: a rebuilt Rc2, with the Rc's body (15.52 m over the buffers, 7.7 m between the bogies). Sides and fronts: Commons 179111812 (1089), 179111823 (1119), 200958258 (1078 and 1133 with coil wagons, Nässjö 2022), 29613428 (1102, Svedala 2013). `RD2_UNITS` are three of those that have the red stripe.
+- Which door is whose on an Rc, seen from either side: the machine room's door to the left, the driver's to the right. Commons 200958255 (Rc4) and the photos of Rc6 under "InterCity"; the Rc6 here had them the other way round until these trains were made.
+- Steel coils under a hood (Shimmns): 12.04 m over the buffers, 7.0 m between the bogies. Commons 36393904, 26504952, 11958125, and behind the locos in 200958258.
+- Containers on a flat wagon (Sgns): 19.74 m over the buffers, 14.2 m between the bogies. The frame: Commons 50160835; a whole such train of Green Cargo's (Roskilde): 158331702, 172451925.
+- Timber on a red frame with yellow stakes: Commons 192024421 (Kolforsen), 184509081 (Nässjö); the kind of wagon: 24276499 (Laaps).
+
+Guessed: which wagons pass Älmhult at all, in what order, and how many (14 to 22); the loco's roof and
+the box at each end of it; the timber wagon's length (as the container wagon's); the small marks on
+containers and hoods (strokes, nobody's name or number). Every wagon has the last one's red lamps,
+dark; on the last one they are lit.
+
 ## All of them
 
 - **One set or two is a guess.** Nobody publishes it for an ordinary Öresundståg. `formation.ts` has two sets in the weekday rush (06–09, 15–18) and on Friday and Sunday afternoons, else one. Seen the real one? Put its number, weekdays and sets in `KNOWN` there.

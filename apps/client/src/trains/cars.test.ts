@@ -81,7 +81,7 @@ describe('the models', () => {
             expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
         }
     });
-    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette', 'snLoco', 'snNames', 'snTowns', 'snKrog'] as const)('%s is cheap, far off much more so', (t) => {
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette', 'snLoco', 'snNames', 'snTowns', 'snKrog', 'rd2', 'coilRed', 'coilBlue', 'boxRed', 'boxMixed', 'timber'] as const)('%s is cheap, far off much more so', (t) => {
         const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
         expect(near[1] / 3).toBeLessThan(4500);
         expect(far[1] / 3).toBeLessThan(1300);

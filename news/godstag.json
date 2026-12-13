@@ -1,0 +1,11 @@
+{
+  "title": "Godståg genom Älmhult",
+  "text": "Gröna lok drar stålrullar, containrar och timmer förbi stationen, mest på natten. Tiderna är påhittade: godstågen finns inte i öppna data.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 7,
+    "z": -30,
+    "yaw": 2.8
+  },
+  "kind": "vehicle"
+}
