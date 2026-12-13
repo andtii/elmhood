@@ -44,7 +44,7 @@ import { voiceHud } from '../voice/mic.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
-import { besideSpot, landingSpot } from '../map/landing.ts';
+import { besideSpot, freeNear, landingSpot } from '../map/landing.ts';
 import { openPanel } from '../hud/panels.ts';
 import { eventsUi } from '../events/store.ts';
 import { hub } from '../games/hub.ts';
@@ -217,6 +217,10 @@ export const Player = component((ctx) => {
             const ground = standAt(t.x, t.z);
             if (ground == null) return;
             const h = t.y ?? floorOver(loadedHalls(), t.x, t.z, ground) ?? ground; // into a room: on its floor
+            // a room's furniture isn't in the tiles' data: on a table or in a machine, beside it instead
+            // (the body would be pushed up onto it); when nothing near is free, where it was
+            const off = freeNear(t.x, t.z, (px, pz) => b.clearAt(px, h, pz));
+            if (off) { t.x = off.x; t.z = off.z; }
             b.place(t.x, h + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
             travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z };

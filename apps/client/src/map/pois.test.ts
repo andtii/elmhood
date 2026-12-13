@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { TownPlace } from '@elmhood/protocol';
-import { EXTRA, gamePois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
+import { rinkAt, type Rink } from '../skating/rink.ts';
+import { EXTRA, gamePois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
 import { GAME_SPOTS, TABLE_DOORS, gameSpots } from '../games/spots.ts';
 import { BOARDS } from '../games/boards.ts';
 
@@ -101,5 +102,22 @@ describe('drawing them', () => {
     });
     it('marks off the screen are left out', () => {
         expect(layoutPois([poi('a', 900, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5 })).toEqual([]);
+    });
+});
+
+describe('the rinks', () => {
+    const rinks = (town('tiles/-6_-1/rinks.json') as { rinks: Rink[] }).rinks;
+    it('every rink a mark at its gate; one lands outside the boards, facing the ice', () => {
+        const got = rinkPois(rinks);
+        expect(got.map((p) => p.name)).toEqual(rinks.map((r) => r.name));
+        for (const [i, p] of got.entries()) {
+            const r = rinks[i];
+            // the mark on the long side's middle, the landing 2 m beyond it, off the ice
+            expect(Math.hypot(p.x - r.x, p.z - r.z)).toBeCloseTo(r.wid / 2, 3);
+            expect(Math.hypot(p.land.x - r.x, p.land.z - r.z)).toBeCloseTo(r.wid / 2 + 2, 3);
+            expect(rinkAt(p.land.x, p.land.z, rinks, 0.5)).toBeNull();
+            // facing the middle
+            expect(-Math.sin(p.land.yaw) * (r.x - p.land.x) - Math.cos(p.land.yaw) * (r.z - p.land.z)).toBeCloseTo(r.wid / 2 + 2, 3);
+        }
     });
 });

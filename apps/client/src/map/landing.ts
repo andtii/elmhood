@@ -89,6 +89,20 @@ export function landingSpot(o: Obstacles, x: number, z: number): { x: number; z:
     return null;
 }
 
+/** Where one may stand near (x, z) when the spot itself is taken by something solid the tiles don't
+ *  know (a machine or a table in a room): the spot if `free`, else the first free point on rings
+ *  0.5 m apart out to `reach` m (16 points each, starting north, the same order every time), else null. */
+export function freeNear(x: number, z: number, free: (x: number, z: number) => boolean, reach = 4): { x: number; z: number } | null {
+    if (free(x, z)) return { x, z };
+    for (let r = 0.5; r <= reach + 1e-9; r += 0.5) {
+        for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * 2 * Math.PI, px = x + Math.sin(a) * r, pz = z - Math.cos(a) * r;
+            if (free(px, pz)) return { x: px, z: pz };
+        }
+    }
+    return null;
+}
+
 /**
  * Beside a player at (x, z): the first clear point BESIDE m away (16 directions, starting behind
  * where we come from: `fromX, fromZ`), else the nearest clear spot farther out. Faces the player.

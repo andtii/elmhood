@@ -11,6 +11,7 @@
 // one enters at the place, as one does walking there.
 import type { GameKind, TownPlace } from '@elmhood/protocol';
 import type { GameSpot } from '../games/spots.ts';
+import { world, type Rink } from '../skating/rink.ts';
 
 export type PoiGroup = 'spel' | 'plats';
 export type Poi = {
@@ -128,6 +129,16 @@ export const STATIONS: Poi[] = [
     { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4891.8, z: -9132.8, land: { x: 4891.8, z: -9132.8, yaw: -0.792 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
     { id: 'station:Killeberg', group: 'plats', icon: '🚉', name: 'Killeberg station', what: 'Tågstation', x: -2451.0, z: 8408.9, land: { x: -2451.0, z: 8408.9, yaw: -0.602 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
 ];
+
+/** The school rinks (skating/, section 50), while they are ice: a mark at the gate in the middle of
+ *  a long side, landing 2 m out from it, facing the ice. The rest of the year they are courts. */
+export function rinkPois(rinks: readonly Rink[]): Poi[] {
+    return rinks.map((r) => {
+        const [x, z] = world(r, 0, r.wid / 2), [lx, lz] = world(r, 0, r.wid / 2 + 2);
+        return { id: `rink:${r.id}`, group: 'spel', icon: '⛸️', name: r.name, what: 'Isbana', x, z,
+            land: { x: lx, z: lz, yaw: Math.atan2(-(r.x - lx), -(r.z - lz)) }, prio: 3, bg: '#1d3f5e', ink: '#e8f6ff' };
+    });
+}
 
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */
 export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>

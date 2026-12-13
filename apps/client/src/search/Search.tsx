@@ -75,7 +75,7 @@ export const Search = component((ctx) => {
                                 <span>{h.label}</span><small>{h.place ? `${h.detail} · ${hoursText(h.place, placeTime())}` : h.detail}</small>
                             </li>
                         ))}
-                        {st.q && !st.results.length && <li class="none">No match</li>}
+                        {st.q && !st.results.length && <li class="none">Inga träffar</li>}
                     </ul>
                 </div>
             )}
