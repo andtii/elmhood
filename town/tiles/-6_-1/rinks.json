@@ -1,0 +1,5 @@
+{
+  "rinks": [
+    { "id": "kloxhult-isbana", "name": "Isbanan vid Klöxhultsskolan", "x": -1292, "z": 140, "yaw": 2.12, "len": 40, "wid": 20, "corner": 6 }
+  ]
+}
