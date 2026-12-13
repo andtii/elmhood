@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+33_+50",
+  "osm": "2026-12-13T08:15:48Z",
+  "paint": [],
+  "signs": [
+    {"p":[8340.46,-12548.07],"names":[{"n":"Trädgårdsvägen","a":2.295},{"n":"Fornövägen","a":0.77}]},
+    {"p":[8492.63,-12573.87],"names":[{"n":"Allbogatan","a":-2.338},{"n":"Fornövägen","a":2.332}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

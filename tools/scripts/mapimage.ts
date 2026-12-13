@@ -14,8 +14,9 @@
 //   node tools/scripts/mapimage.ts [--out <dir>]     writes the files (to look at them)
 import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 
 type XZ = [number, number];
 /** The parts of a tile.gen.json the map draws. */
@@ -331,7 +332,7 @@ export function renderTown(root: string): Map<string, Buffer> {
     const grid = JSON.parse(readFileSync(join(root, 'town/grid.json'), 'utf8'));
     const dir = join(root, 'town/tiles');
     const tiles: MapTile[] = [];
-    for (const id of readdirSync(dir).sort()) {
+    for (const id of almhultTileIds(root)) {
         const f = join(dir, id, 'tile.gen.json');
         if (existsSync(f)) tiles.push(JSON.parse(readFileSync(f, 'utf8')) as MapTile);
     }

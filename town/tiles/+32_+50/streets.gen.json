@@ -1,0 +1,17 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+32_+50",
+  "osm": "2026-12-13T08:15:48Z",
+  "paint": [],
+  "signs": [
+    {"p":[8209.16,-12742.79],"a":1.897,"s":["speed50"]},
+    {"p":[8225.5,-12740.13],"a":-1.212,"s":["speed50"]},
+    {"p":[8235.26,-12668.17],"names":[{"n":"Trädgårdsvägen","a":-1.116},{"n":"Värpeshultsvägen","a":-2.736}]},
+    {"p":[8213.65,-12734.13],"names":[{"n":"Trädgårdsvägen","a":-1.267},{"n":"Växjövägen","a":-2.815}]},
+    {"p":[8063.72,-12529.61],"names":[{"n":"Regnbågsvägen","a":-0.782},{"n":"Värpeshultsvägen","a":-2.371}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

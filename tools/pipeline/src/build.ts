@@ -1,9 +1,12 @@
 // Builds generated town data from data/raw:
 //   node src/build.ts            all tiles in the grid area + town/roads.gen.json
 //   node src/build.ts +0_+0 ...  just these tiles (roads.gen.json untouched)
+//   node src/build.ts --area Diö [ids]  a town of the region (town/region.json, area.ts): its tiles,
+//                                and its own roads, rail and addresses in town/areas/<key>/
 // Writes ONLY *.gen.json files. Output is deterministic: same inputs -> same bytes.
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { areaArg, loadRegion, resolveArea } from './area.ts';
 import { BRIDGES, bridgeHeight, deckPoint, inTunnel, tileId, parseTileId, tileBounds, tileOfWorld, tunnelEdge, StreetGround, type TileCoord } from '@elmhood/protocol';
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
@@ -19,7 +22,7 @@ import { clipPolygon, clipPolyline, type Rect } from './clip.ts';
 const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
 import { writeLines } from './lines.ts';
-import { RAW, TILES, ROADS_FILE, ADDRESSES_FILE, TOWN } from './paths.ts';
+import { TILES } from './paths.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet, PLATFORM_TOP } from './rail.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
@@ -29,9 +32,11 @@ import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 const TERRAIN_STEP = 5; // metres between terrain samples
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-const grid = loadGrid();
+const { name: areaName, rest: args } = areaArg(process.argv.slice(2));
+const area = resolveArea(areaName, loadGrid(), loadRegion());
+const grid = area.grid;
 const f = frame(grid);
-const args = process.argv.slice(2);
+if (area.key) mkdirSync(dirname(area.roadsFile), { recursive: true });
 const all = args.length === 0;
 const tiles: TileCoord[] = [];
 if (all) {
@@ -39,20 +44,20 @@ if (all) {
     for (let tx = grid.area.txMin; tx <= grid.area.txMax; tx++) tiles.push({ tx, ty });
 } else tiles.push(...args.map(parseTileId));
 
-const osm = loadOsm(f.lonLatToWorld);
+const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
 const dem = withGroundFixes(await loadDem(grid));
-const osmStamp = (JSON.parse(readFileSync(join(RAW, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
+const osmStamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
 // Railway track graph + smoothed rail profile (rail.ts); also grades the terrain along the bed.
 const railNet = buildRailNet(osm, dem, {
   minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
   minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
 });
-writeFileSync(join(TOWN, 'rail.gen.json'), writeLines({
+writeFileSync(area.railFile, writeLines({
   generated: 'tools/pipeline - do not edit', osm: osmStamp,
   note: 'Railway track graph (rail.ts). pts: [x, y, z], y = top of rail. stops: platform ends a/b (south end first) per platform and the tracks along it. portals: where main tracks leave the extent.',
 }, { nodes: railNet.nodes, edges: railNet.edges, stops: railNet.stops, portals: railNet.portals }));
-console.log(`rail: ${railNet.nodes.length} nodes, ${railNet.edges.length} edges, ${railNet.stops.length} stops -> town/rail.gen.json`);
+console.log(`rail: ${railNet.nodes.length} nodes, ${railNet.edges.length} edges, ${railNet.stops.length} stops -> ${area.railFile}`);
 
 // Buildings belong to the tile containing their footprint centroid.
 const buildingsByTile = new Map<string, GenBuilding[]>();
@@ -138,17 +143,17 @@ function settle(p: XZ, m: Moves, crossingOk = false, what = ''): XZ | null {
 // Always computed (it also attaches address-node addresses to buildings); written on full builds.
 const index = buildAddressIndex(osm, [...buildingsByTile.values()].flat(), roads);
 if (all) {
-  writeFileSync(ADDRESSES_FILE, writeLines({ generated: 'tools/pipeline - do not edit', osm: osmStamp,
+  writeFileSync(area.addressesFile, writeLines({ generated: 'tools/pipeline - do not edit', osm: osmStamp,
     note: 'x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id' }, index));
-  console.log(`addresses: ${index.addresses.length}, streets: ${index.streets.length}, places: ${index.places.length} -> town/addresses.gen.json`);
+  console.log(`addresses: ${index.addresses.length}, streets: ${index.streets.length}, places: ${index.places.length} -> ${area.addressesFile}`);
 }
 
 if (all) {
-  writeFileSync(ROADS_FILE, writeLines({
+  writeFileSync(area.roadsFile, writeLines({
     generated: 'tools/pipeline - do not edit', osm: osmStamp,
     note: 'Road graph in world metres (see packages/protocol/src/grid.ts). Edges point in the driving direction when oneway.',
   }, { nodes: roads.nodes, edges: roads.edges }));
-  console.log(`roads: ${roads.nodes.length} nodes, ${roads.edges.length} edges -> town/roads.gen.json`);
+  console.log(`roads: ${roads.nodes.length} nodes, ${roads.edges.length} edges -> ${area.roadsFile}`);
 }
 
 const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem);

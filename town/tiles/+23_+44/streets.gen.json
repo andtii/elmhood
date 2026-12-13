@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+23_+44",
+  "osm": "2026-12-13T08:19:51Z",
+  "paint": [],
+  "signs": [
+    {"p":[5883.36,-11086.25],"names":[{"n":"Båtvägen","a":2.169},{"n":"Gamlegårdsvägen","a":0.939}]},
+    {"p":[5845.09,-11002.19],"names":[{"n":"Hasselvägen","a":-0.576},{"n":"Gamlegårdsvägen","a":-2.128}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

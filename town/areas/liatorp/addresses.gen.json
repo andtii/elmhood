@@ -1,0 +1,48 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-13T08:15:48Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [
+    {"a":"Värpeshultsvägen 12","street":"Värpeshultsvägen","num":"12","x":8122.55,"z":-12537.62,"sx":8100.66,"sz":-12563.04,"yaw":-2.43,"b":"w405011847"},
+    {"a":"Växjövägen 498","street":"Växjövägen","num":"498","x":7710.28,"z":-12629.34,"sx":7688.98,"sz":-12598.77,"yaw":-0.61,"b":"w405006500"},
+    {"a":"Växjövägen 500","street":"Växjövägen","num":"500","x":7776.66,"z":-12630.29,"sx":7782.82,"sz":-12609.88,"yaw":0.29,"b":"w192324257"},
+    {"a":"Växjövägen 501","street":"Växjövägen","num":"501","x":7681.35,"z":-12556.14,"sx":7698.41,"sz":-12580.62,"yaw":2.53,"b":"w192324259"}
+  ],
+  "streets": [
+    {"s":"Allbogatan","x":8621.95,"z":-12676.51,"yaw":2.34,"len":266},
+    {"s":"Baggåsvägen","x":9100,"z":-11601.48,"yaw":-2.71,"len":1255},
+    {"s":"Bergkvistavägen","x":8185.59,"z":-12313.74,"yaw":-2,"len":99},
+    {"s":"Boklidsvägen","x":7950.36,"z":-12496.89,"yaw":-1.45,"len":144},
+    {"s":"Fornövägen","x":8443.74,"z":-12625.18,"yaw":-2.01,"len":220},
+    {"s":"Gölshults gränd","x":8742.19,"z":-12480.2,"yaw":-0.76,"len":66},
+    {"s":"Havrestigen","x":7704.76,"z":-12384.42,"yaw":0.86,"len":57},
+    {"s":"Hjortholmsvägen","x":8461.87,"z":-12186.93,"yaw":0.4,"len":217},
+    {"s":"Kornstigen","x":7749.4,"z":-12447.5,"yaw":1.24,"len":46},
+    {"s":"Kvarnvägen","x":7712.7,"z":-12418.83,"yaw":-0.68,"len":71},
+    {"s":"Liljansvägen","x":8533.15,"z":-12766.27,"yaw":-1.22,"len":65},
+    {"s":"Lyckans gränd","x":8664.05,"z":-12503.47,"yaw":2.43,"len":45},
+    {"s":"Medborgargatan","x":8175.8,"z":-12365.23,"yaw":-0.79,"len":86},
+    {"s":"Mekanvägen","x":8059.68,"z":-12291.94,"yaw":-2.76,"len":192},
+    {"s":"Norrgatan","x":8634.72,"z":-12873.67,"yaw":2.2,"len":161},
+    {"s":"Regnbågsvägen","x":7942.85,"z":-12585.85,"yaw":-1.35,"len":272},
+    {"s":"Rågstigen","x":7671.38,"z":-12306.69,"yaw":1.1,"len":87},
+    {"s":"Skånegatan","x":8558.25,"z":-12397.03,"yaw":0.83,"len":120},
+    {"s":"Smålandsgatan","x":8513.12,"z":-12302.69,"yaw":-0.86,"len":110},
+    {"s":"Tegnérvägen","x":8250.39,"z":-12529.21,"yaw":-2.37,"len":196},
+    {"s":"Trädgårdsvägen","x":8255.11,"z":-12632.64,"yaw":-2.61,"len":171},
+    {"s":"Vetestigen","x":7639.88,"z":-12432.49,"yaw":2.93,"len":122},
+    {"s":"Virdavägen","x":9350.18,"z":-12268.95,"yaw":-1.71,"len":489},
+    {"s":"Virkenhultsvägen","x":8588.46,"z":-11215.18,"yaw":0.19,"len":898},
+    {"s":"Värpeshultsvägen","x":8214.87,"z":-12660.19,"yaw":-1.07,"len":223},
+    {"s":"Växjövägen","x":6732.05,"z":-11256.84,"yaw":-0.93,"len":1166}
+  ],
+  "places": [
+    {"n":"Björnhult","kind":"isolated_dwelling","x":7556.47,"z":-13034.95},
+    {"n":"Granelund","kind":"house","x":8717.34,"z":-13090.2},
+    {"n":"Gölshult","kind":"isolated_dwelling","x":8413.86,"z":-13482.57},
+    {"n":"Ica Nära Liatorp","kind":"retail","x":7776.66,"z":-12630.29},
+    {"n":"Liatorp","kind":"village","x":8062.76,"z":-12407.71},
+    {"n":"Nyadal","kind":"isolated_dwelling","x":8981,"z":-11774.97},
+    {"n":"Värpeshult","kind":"hamlet","x":7234.99,"z":-11825.02}
+  ]
+}

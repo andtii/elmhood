@@ -1,0 +1,18 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+30_+49",
+  "osm": "2026-12-13T08:15:48Z",
+  "paint": [],
+  "signs": [
+    {"p":[7748.89,-12484.35],"a":1.26,"s":["shared"]},
+    {"p":[7740.48,-12452.01],"names":[{"n":"Kvarnvägen","a":0.962},{"n":"Kornstigen","a":-0.327}]},
+    {"p":[7695.05,-12394.63],"names":[{"n":"Kvarnvägen","a":0.894},{"n":"Havrestigen","a":-0.711}]},
+    {"p":[7748.5,-12483.25],"names":[{"n":"Kvarnvägen","a":-2.18},{"n":"Bergkvistavägen","a":2.77}]},
+    {"p":[7656.04,-12374.12],"names":[{"n":"Vetestigen","a":1.718},{"n":"Kvarnvägen","a":0.719}]},
+    {"p":[7642.73,-12322.84],"names":[{"n":"Kvarnvägen","a":1.67},{"n":"Rågstigen","a":-0.485}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

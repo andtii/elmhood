@@ -8,7 +8,7 @@
 // chunk; nothing is committed.
 //
 //   node tools/scripts/walknet.ts        prints what it found
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { STREET } from '../../packages/protocol/src/street.ts';
 import type { TownPlace } from '../../packages/protocol/src/places.ts';
@@ -17,6 +17,7 @@ import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import { buildRideNet } from './ridenet.ts';
 import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
+import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 
 export type XZ = [number, number];
 type RoadsNode = { id: string; x: number; z: number; control?: string };
@@ -497,7 +498,7 @@ function largest(edges: E[], n: number): E[] {
 export function readTown(root: string): { roads: Roads; tiles: NetTile[]; places: TownPlace[] } {
     const roads = JSON.parse(readFileSync(join(root, 'town/roads.gen.json'), 'utf8')) as Roads;
     const tiles: NetTile[] = [];
-    for (const id of readdirSync(join(root, 'town/tiles')).sort()) {
+    for (const id of almhultTileIds(root)) {
         const f = join(root, 'town/tiles', id, 'tile.gen.json');
         if (!existsSync(f)) continue;
         const streets = join(root, 'town/tiles', id, 'streets.gen.json');

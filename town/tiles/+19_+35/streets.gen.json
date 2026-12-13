@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+19_+35",
+  "osm": "2026-12-13T08:19:51Z",
+  "paint": [],
+  "signs": [
+    {"p":[4879.56,-8824.04],"a":-0.443,"s":["speed50"]},
+    {"p":[4880.29,-8821.73],"names":[{"n":"Linnévägen","a":1.127},{"n":"Ågatan","a":-0.475}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

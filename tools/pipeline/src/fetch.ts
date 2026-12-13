@@ -1,9 +1,11 @@
 // Downloads raw data into data/raw (gitignored). Re-run to refresh.
 //   node src/fetch.ts [osm] [places] [dem]
+//   node src/fetch.ts --area Diö [osm] [places]   a town of the region, into data/raw/areas/<key>/ (area.ts)
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
+import { areaArg, loadRegion, resolveArea } from './area.ts';
 
 const UA = 'elmhood-pipeline/0.1';
 const OVERPASS = [
@@ -13,8 +15,11 @@ const OVERPASS = [
 ];
 const BUFFER = 300; // metres beyond the area, so roads/terrain at the edge are complete
 
+const { name: areaName, rest: what } = areaArg(process.argv.slice(2));
+const area = resolveArea(areaName, loadGrid(), loadRegion());
+
 function bbox() {
-  const g = loadGrid();
+  const g = area.grid;
   const f = frame(g);
   const s = g.tileSize;
   const minX = g.area.txMin * s - BUFFER, maxX = (g.area.txMax + 1) * s + BUFFER;
@@ -85,8 +90,8 @@ async function overpass(query: string, file: string) {
         continue;
       }
       const json = JSON.parse(text);
-      writeFileSync(join(RAW, file), text);
-      console.log(`  ok: ${json.elements.length} elements -> data/raw/${file}`);
+      writeFileSync(join(area.raw, file), text);
+      console.log(`  ok: ${json.elements.length} elements -> ${join(area.raw, file)}`);
       return;
     } catch (e) {
       console.warn('  error:', (e as Error).message);
@@ -111,8 +116,7 @@ async function fetchDem() {
   console.log('  ok ->', out);
 }
 
-mkdirSync(RAW, { recursive: true });
-const what = process.argv.slice(2);
+mkdirSync(area.raw, { recursive: true });
 const all = what.length === 0;
 if (all || what.includes('dem')) await fetchDem();
 if (all || what.includes('osm')) await fetchOsm();

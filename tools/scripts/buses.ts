@@ -11,11 +11,12 @@
 // or as TRAFIKLAB_GTFS_KEY=... in server/.env (git-ignored). Without one it uses the copy that the
 // Mobility Database keeps of the same feed (https://files.mobilitydatabase.org/mdb-3242/latest.zip,
 // refreshed daily-ish). The data is CC0 (Trafiklab / Samtrafiken).
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { asphalt } from './asphalt.ts';
 import { buildTimetable, unzip } from './busgtfs.ts';
 import { onRoads } from './busroads.ts';
+import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const OUT = join(ROOT, 'town', 'buses.json');
@@ -60,7 +61,7 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', y
 
 // the map's bus stop signs (OSM highway=bus_stop, tile props): a stop's name plate goes on its sign
 const poles: { x: number; z: number; a: number }[] = [];
-for (const id of readdirSync(join(ROOT, 'town', 'tiles'))) {
+for (const id of almhultTileIds(ROOT)) {
     const f = join(ROOT, 'town', 'tiles', id, 'tile.gen.json');
     if (!existsSync(f)) continue;
     for (const pr of JSON.parse(readFileSync(f, 'utf8')).props ?? []) {

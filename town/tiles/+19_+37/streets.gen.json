@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+19_+37",
+  "osm": "2026-12-13T08:19:51Z",
+  "paint": [],
+  "signs": [
+    {"p":[4813.06,-9292.66],"a":2.493,"s":["shared"]},
+    {"p":[4858.53,-9381.06],"names":[{"n":"Åspromenaden","a":3.044},{"n":"Store Backegatan","a":1.057}]},
+    {"p":[4825.37,-9299.37],"names":[{"n":"Store Backegatan","a":1.057},{"n":"Skyttegatan","a":-0.417}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}
