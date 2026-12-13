@@ -65,15 +65,47 @@ export function parseClipLines(txt: string): Map<string, string[]> {
 }
 
 /** `file` is the .md; `audio` (under data/radio/songs/) and `duration` (s) are written by `pnpm radio add`. */
-export type Song = { id: string; title: string; artist: string; station: string; status: string; tags: string[]; file: string; audio?: string; duration?: number };
+export type Song = {
+    id: string; title: string; artist: string; station: string; status: string; tags: string[]; file: string;
+    /** the other stations that play it too */
+    also: string[];
+    audio?: string; duration?: number;
+    /** the music player's: the album it is on, and its cover under town/radio/covers/ (`pnpm radio cover`) */
+    album?: string; cover?: string;
+};
 
 export function songFrom(md: string, file: string): Song | null {
     const { meta } = parseFrontmatter(md);
     const s = (k: string) => (typeof meta[k] === 'string' ? (meta[k] as string) : '');
     if (!s('id') || !s('title')) return null;
     return { id: s('id'), title: s('title'), artist: s('artist'), station: s('station'), status: s('status') || 'todo',
-        tags: Array.isArray(meta.tags) ? meta.tags : [], file,
-        ...(s('audio') ? { audio: s('audio') } : {}), ...(Number(s('duration')) > 0 ? { duration: Number(s('duration')) } : {}) };
+        tags: Array.isArray(meta.tags) ? meta.tags : [], file, also: Array.isArray(meta.also) ? meta.also : [],
+        ...(s('audio') ? { audio: s('audio') } : {}), ...(Number(s('duration')) > 0 ? { duration: Number(s('duration')) } : {}),
+        ...(s('album') ? { album: s('album') } : {}), ...(s('cover') ? { cover: s('cover') } : {}) };
+}
+
+/**
+ * A song's words as the music player shows them, from its `## Lyrics` block: Suno's `[Verse]`,
+ * `[Chorus: …]` and `(stage directions)` lines left out, one blank line between sections. Null for
+ * an instrumental (nothing left to sing).
+ */
+/** The hash in a song's words' file name (`/radio/lyrics/<id>-<hash>.txt`): new words, a new name. */
+export const wordsHash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 10);
+
+export function lyricsOf(md: string): string | null {
+    const block = fencedUnder(parseFrontmatter(md).body, 'Lyrics');
+    if (!block) return null;
+    const out: string[] = [];
+    for (const raw of block.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || /^\[[^\]]*\]$/.test(line) || /^\([^)]*\)$/.test(line)) {
+            if (out.length && out[out.length - 1] !== '') out.push('');
+            continue;
+        }
+        out.push(line.replace(/\s*\[[^\]]*\]\s*/g, ' ').trim());
+    }
+    while (out.length && out[out.length - 1] === '') out.pop();
+    return out.some((l) => /\p{L}/u.test(l)) ? out.join('\n') : null;
 }
 
 /** "Det var {artist} med {title}!" filled in. */

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, variantKey, fill, clipHash } from './radioContent.ts';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, variantKey, fill, clipHash, lyricsOf, wordsHash } from './radioContent.ts';
 import { allTalkPhrases } from '../../packages/protocol/src/radioTalk.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -21,6 +21,20 @@ test('the fenced block under a heading', () => {
     assert.equal(fencedUnder(md, 'lyrics'), '[Verse]\nla la');
     assert.equal(fencedUnder(md, 'Notes'), null);
     assert.equal(fencedUnder('## Style\n\nno block\n## Lyrics\n```\nx\n```', 'Style'), null);
+});
+
+test('lyrics for the music player: no Suno tags, one blank line between sections, none for an instrumental', () => {
+    const md = (lyrics: string) => `---\nid: x-01\ntitle: X\n---\n## Style\n\n\`\`\`\nfolk\n\`\`\`\n\n## Lyrics (paste)\n\n\`\`\`\n${lyrics}\n\`\`\`\n`;
+    assert.equal(lyricsOf(md('[Intro: saxophone]\n\n[Verse 1]\nDet var juni\nVi cyklade ner [softly]\n\n\n[Chorus]\n(oh-oh)\nSommarnatt\n[Outro]')),
+        'Det var juni\nVi cyklade ner\n\nSommarnatt');
+    assert.equal(lyricsOf(md('[Instrumental]\n[Intro]\n[Outro]')), null);
+    assert.equal(lyricsOf('---\nid: a\ntitle: A\n---\nno lyrics here'), null);
+});
+
+test('a song\'s album, cover and other stations', () => {
+    const s = songFrom('---\nid: a-01\ntitle: A\nalso: [pendel]\nalbum: Natt\ncover: a-01-12ab.jpg\n---\n', 'a.md')!;
+    assert.deepEqual([s.also, s.album, s.cover], [['pendel'], 'Natt', 'a-01-12ab.jpg']);
+    assert.deepEqual(songFrom('---\nid: a-01\ntitle: A\n---\n', 'a.md')!.also, []);
 });
 
 test('clip lines: key | text, comments, variants', () => {
@@ -122,4 +136,21 @@ test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manif
         assert.deepEqual([st.name, st.clock], [json.name, json.clock], `${st.id}: station.json changed since the manifest`);
     }
     assert.deepEqual(m.ads.map((a: { id: string }) => `ad.${a.id}`).sort(), mp3s('ads'));
+    // the music player's covers: every one the manifest names is committed, and none is left over
+    const covers = m.stations.flatMap((st: { songs: { cover?: string }[] }) => st.songs.map((s) => s.cover).filter(Boolean)).sort();
+    const dir = join(RADIO, 'covers');
+    assert.deepEqual(covers, existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort() : [], 'covers in the manifest vs town/radio/covers/');
+    // the hash of each song's words names their file (cached for good): it must be of the words as they are now
+    const mds = new Map<string, string>();
+    for (const st of ids) {
+        const d = join(RADIO, 'stations', st, 'songs');
+        for (const f of existsSync(d) ? readdirSync(d).filter((x) => x.endsWith('.md')) : []) {
+            const md = readFileSync(join(d, f), 'utf8'), s = songFrom(md, f);
+            if (s) mds.set(s.id, md);
+        }
+    }
+    for (const st of m.stations) for (const s of st.songs as { id: string; words?: string }[]) {
+        const w = mds.has(s.id) ? lyricsOf(mds.get(s.id)!) : null;
+        assert.equal(s.words, w ? wordsHash(w) : undefined, `${s.id}: its words changed since the manifest`);
+    }
 });

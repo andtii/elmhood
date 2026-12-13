@@ -13,6 +13,8 @@ import { isHide, play } from '../games/state.ts';
 import { chat, openChat } from '../chat/store.ts';
 import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambience/store.ts';
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
+import { current as musicNow, music, MUSIC_OFF } from '../music/store.ts';
+import { openMusic } from '../music/Music.tsx';
 import { account, canSignIn, isAccount, loadAccount } from '../account/store.ts';
 import { fotoUrl } from '../foto/key.ts';
 import { Icon, type IconName } from './icons.tsx';
@@ -93,6 +95,7 @@ export const Menu = component(() => {
                     <Tile icon="figure" label="Figur" k="K" onClick={act(openCreator)} />
                     <Tile icon="smile" label="Hälsa" k="E" onClick={act(() => toggleWheel(true))} />
                     {!RADIO_OFF && <Tile icon="radio" label="Radio" k="Y" badge={stationById(radio.station)?.name ?? ''} onClick={() => openPanel('radio')} />}
+                    {!MUSIC_OFF && <Tile icon="music" label="Musik" k="I" badge={music.playing ? musicNow()?.title ?? '' : ''} onClick={openMusic} />}
                     <Tile icon="home" label="Till torget" onClick={act(resetPosition)} />
                 </div>
                 <div class="menu-rows">

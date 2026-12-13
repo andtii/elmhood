@@ -36,6 +36,8 @@
 //                            [id, x, z]; folkDrawn(): where they are drawn now; folkAt(ms): show the
 //                            townsfolk as of that moment (null: none at all)
 //   __elmhood.sky(q)         show another time, date or weather: sky('time=23&weather=snow'), '' for now's
+//   __elmhood.music()        the music player: songs in the library, the song chosen, playing, where in it (s), and the element with the song cache (el.cache: kept, ready, fetching),
+//                            the queue (list, shuffle, repeat, what is queued) and the <audio> element's state
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.ambience()     the town's sounds: whether audio runs, the master gain now and the one it
 //                            glides to, the layers playing, moving things heard (cars, buses, trains), bird songs and other one-shots so far
@@ -88,6 +90,8 @@ import { radio, tune } from './radio/store.ts';
 import { environment, setOverrides } from './sky/environment.ts';
 import { folk, folkDrawn, state as folkState } from './townsfolk/state.ts';
 import { radioPlayer } from './radio/Radio.tsx';
+import { musicPlayer } from './music/Music.tsx';
+import { music } from './music/store.ts';
 import { ambienceProbe } from './ambience/Ambience.tsx';
 import { folkProbe } from './folksound/FolkSounds.tsx';
 import { folk as folkSound } from './folksound/manifest.ts';
@@ -196,6 +200,7 @@ export function installProbe() {
             const p = radioPlayer.current();
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };
         },
+        music: () => ({ tracks: music.tracks.length, song: music.queue.current, playing: music.playing, pos: music.pos, list: music.queue.list, shuffle: music.queue.shuffle, repeat: music.queue.repeat, upNext: [...music.queue.upNext], el: musicPlayer.state() }),
         voice: () => ({ on: voiceHud.on, mic: voiceHud.mic, talking: voiceHud.talking }),
         environment: () => ({ ...environment }),
         sky: (q: string) => setOverrides(q),

@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
@@ -22,6 +22,7 @@ import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
+import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
 import { readBoard, WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
@@ -281,11 +282,29 @@ function walkNet(): Plugin {
  * The radio (src/radio/, docs/design/radio.md): its manifest and voice clips (town/radio/, committed)
  * are copied into the build under radio/ and served from town/radio by `pnpm dev` and `vite
  * preview`. Songs (not in git) are served in dev from data/radio/songs/ (`pnpm radio add`).
+ * The music player (src/music/) gets the songs' covers (town/radio/covers/, committed) the same way,
+ * and their words as radio/lyrics/<id>-<hash>.txt, made from each song's .md (never committed).
  */
 function radioFiles(): Plugin {
     const town = root + 'town/radio', songs = root + 'data/radio/songs';
     let outDir = '';
-    const type = (f: string) => (f.endsWith('.json') ? 'application/json' : f.endsWith('.m4a') ? 'audio/mp4' : f.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg');
+    const type = (f: string) => (f.endsWith('.json') ? 'application/json' : f.endsWith('.jpg') ? 'image/jpeg' : f.endsWith('.m4a') ? 'audio/mp4' : f.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg');
+    /** every song in the manifest that has words: `<id>-<hash>` (its file's name) → the lyrics the player shows */
+    const lyrics = () => {
+        const man = JSON.parse(readFileSync(join(town, 'manifest.json'), 'utf8')) as { stations: { songs: { id: string }[] }[] };
+        const ids = new Set(man.stations.flatMap((s) => s.songs.map((x) => x.id)));
+        const out = new Map<string, string>();
+        const st = join(town, 'stations');
+        for (const d of readdirSync(st)) {
+            const dir = join(st, d, 'songs');
+            if (!existsSync(dir)) continue;
+            for (const f of readdirSync(dir).filter((x) => x.endsWith('.md'))) {
+                const md = readFileSync(join(dir, f), 'utf8'), song = songFrom(md, f), text = song && ids.has(song.id) ? lyricsOf(md) : null;
+                if (song && text) out.set(`${song.id}-${wordsHash(text)}`, text);
+            }
+        }
+        return out;
+    };
     /** a file under `base`, or null: never outside it */
     const inside = (base: string, rel: string) => {
         let d: string;
@@ -308,11 +327,22 @@ function radioFiles(): Plugin {
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, next: () => void) => void) => void } }) => {
         server.middlewares.use('/radio/', (req, res, next) => {
             const rel = (req.url ?? '').replace(/\?.*$/, '');
+            if (rel.startsWith('/lyrics/') && rel.endsWith('.txt')) {
+                let name = '';
+                try { name = decodeURIComponent(rel.slice(8, -4)); } catch { /* not a song */ }
+                const text = lyrics().get(name);
+                if (text === undefined) return next();
+                res.setHeader('content-type', 'text/plain; charset=utf-8');
+                res.setHeader('cache-control', 'no-cache');
+                res.end(text);
+                return;
+            }
             // the browser check (ELMHOOD_RADIO_STANDIN=1): every song is a silent stand-in of its
             // manifest length, so the check never depends on the song files (R2, not in CI)
             const stand = standIn && rel.startsWith('/songs/') ? standInSong(rel.slice(7)) : null;
             const f = stand ? null : rel === '/manifest.json' ? inside(town, 'manifest.json')
                 : rel.startsWith('/voice/') ? inside(join(town, 'voice'), rel.slice(7))
+                : rel.startsWith('/covers/') ? inside(join(town, 'covers'), rel.slice(8))
                 : rel.startsWith('/songs/') ? inside(songs, rel.slice(7)) : null;
             if (!stand && (!f || f.endsWith('index.json'))) return next();
             const size = stand ? stand.length : statSync(f!).size;
@@ -346,6 +376,9 @@ function radioFiles(): Plugin {
             // the clips as they are (mp3, ~45 KB each), without the render index
             cpSync(join(town, 'voice'), join(outDir, 'radio', 'voice'), { recursive: true, filter: (f) => !f.endsWith('index.json') });
             cpSync(join(town, 'manifest.json'), join(outDir, 'radio', 'manifest.json'));
+            if (existsSync(join(town, 'covers'))) cpSync(join(town, 'covers'), join(outDir, 'radio', 'covers'), { recursive: true });
+            mkdirSync(join(outDir, 'radio', 'lyrics'), { recursive: true });
+            for (const [name, text] of lyrics()) writeFileSync(join(outDir, 'radio', 'lyrics', `${name}.txt`), text);
         },
     };
 }

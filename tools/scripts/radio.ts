@@ -6,6 +6,8 @@
 //                                             render missing or changed clips with ElevenLabs
 //   pnpm radio add <file> --song <id>       a song you made in Suno: kept in data/radio/songs/, status → made,
 //                                             its length and file name written into the song's .md
+//   pnpm radio cover <image> --song <id>      a song's cover for the music player: a 600 px square JPEG in
+//                                             town/radio/covers/ (committed), named in the song's .md
 //   pnpm radio upload [--again]               the made songs to the R2 bucket elmhood.com plays them from
 //   pnpm radio manifest                       town/radio/manifest.json: what the game plays (every clip
 //                                             with its length, the songs that are made, the ads)
@@ -17,14 +19,14 @@
 // index.json of what each was rendered from; a clip is rendered again only when its text, voice or
 // model changes. Song audio stays out of git: data/radio/songs/ here, R2 for elmhood.com.
 // Key: ELEVENLABS_API_KEY, see eleven.ts.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { elevenlabs } from './eleven.ts';
 import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
 import { REPORT_PAUSE } from '../../packages/protocol/src/radio.ts';
-import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, type Song } from './radioContent.ts';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, lyricsOf, wordsHash, type Song } from './radioContent.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const RADIO = join(ROOT, 'town', 'radio');
@@ -202,11 +204,36 @@ function add() {
     let md = readFileSync(song.file, 'utf8');
     if (song.status === 'todo' || song.status === 'idea') md = md.replace(/^status:\s*\w+/m, 'status: made');
     // the length and file go in the frontmatter, so the manifest can be made where the audio isn't
-    for (const [k, v] of [['duration', String(dur)], ['audio', audio]] as const) {
-        md = new RegExp(`^${k}:.*$`, 'm').test(md) ? md.replace(new RegExp(`^${k}:.*$`, 'm'), `${k}: ${v}`) : md.replace(/^status:.*$/m, (l) => `${l}\n${k}: ${v}`);
-    }
+    for (const [k, v] of [['duration', String(dur)], ['audio', audio]] as const) md = setMeta(md, k, v);
     writeFileSync(song.file, md);
     console.log(`${song.title} (${song.artist}) → ${to}; ${dur} s, status: made.\nNext: pnpm radio upload, pnpm radio manifest, and commit (its DJ intro and outro are voiced already; pnpm radio status shows any missing).`);
+}
+
+/** Writes `key: value` into a song's frontmatter (after `status:` when it is new). */
+function setMeta(md: string, k: string, v: string): string {
+    const re = new RegExp(`^${k}:.*$`, 'm');
+    return re.test(md) ? md.replace(re, `${k}: ${v}`) : md.replace(/^status:.*$/m, (l) => `${l}\n${k}: ${v}`);
+}
+
+/** A cover for the music player (any picture ffmpeg reads): the middle square, 600 × 600, a JPEG
+ *  of about 50 KB in town/radio/covers/<id>-<hash>.jpg (a new picture is a new name: cached for a
+ *  year), named in the song's .md; the one it replaces is removed. */
+function cover() {
+    const file = args[1], id = opt('song');
+    if (!file || !existsSync(file) || !id) { console.log('pnpm radio cover <image> --song <id>'); process.exit(1); }
+    const song = stationIds().flatMap(songs).find((s) => s.id === id);
+    if (!song) { console.log(`no song with id ${id} in town/radio/stations/*/songs/`); process.exit(1); }
+    const dir = join(RADIO, 'covers');
+    mkdirSync(dir, { recursive: true });
+    const tmp = join(dir, `${id}.tmp.jpg`);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-frames:v', '1', '-map_metadata', '-1',
+        '-vf', "crop='min(iw,ih)':'min(iw,ih)',scale=600:600:flags=lanczos", '-q:v', '5', tmp]);
+    const hash = createHash('sha256').update(readFileSync(tmp)).digest('hex').slice(0, 10);
+    const name = `${id}-${hash}.jpg`;
+    renameSync(tmp, join(dir, name));
+    if (song.cover && song.cover !== name && existsSync(join(dir, song.cover))) unlinkSync(join(dir, song.cover));
+    writeFileSync(song.file, setMeta(readFileSync(song.file, 'utf8'), 'cover', name));
+    console.log(`${song.title} (${song.artist}) → town/radio/covers/${name}, ${Math.round(statSync(join(dir, name)).size / 1024)} KB.\nNext: pnpm radio manifest, and commit the cover, the .md and the manifest.`);
 }
 
 /** town/radio/manifest.json: the stations, every rendered clip and its length, the songs that are made, the ads. */
@@ -234,9 +261,12 @@ function manifest() {
         const made = songs(id).filter((s) => s.status !== 'todo' && s.status !== 'idea');
         const playable = made.filter((s) => s.duration! > 0 && s.audio);
         for (const s of made) if (!playable.includes(s)) console.log(`  ${s.id}: status ${s.status} but no duration/audio in its .md: run pnpm radio add again`);
+        const words = (s: Song) => { const w = lyricsOf(readFileSync(s.file, 'utf8')); return w ? { words: wordsHash(w) } : {}; };
         return {
             id, name: st.name, freq: st.freq, color: st.color, dj: st.dj.name, ads: st.ads !== false, clock: st.clock,
-            clips, report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags })),
+            clips, report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags,
+                ...(s.also.length ? { also: s.also } : {}), ...(s.album ? { album: s.album } : {}),
+                ...(s.cover && existsSync(join(RADIO, 'covers', s.cover)) ? { cover: s.cover } : {}), ...words(s) })),
         };
     });
     const adLen = lengths('ads');
@@ -277,9 +307,9 @@ function upload() {
     console.log(`${sent} uploaded${missing ? `, ${missing} not on this computer` : ''}.`);
 }
 
-const commands: Record<string, () => unknown> = { status, clips, say, add, report: reportCmd, manifest, upload };
+const commands: Record<string, () => unknown> = { status, clips, say, add, cover, report: reportCmd, manifest, upload };
 if (!commands[cmd]) {
-    console.log('pnpm radio status | clips | say | add | report | manifest | upload   (see the top of tools/scripts/radio.ts)');
+    console.log('pnpm radio status | clips | say | add | cover | report | manifest | upload   (see the top of tools/scripts/radio.ts)');
     process.exit(1);
 }
 await commands[cmd]();

@@ -1,0 +1,7 @@
+# elmhood.com's static files (Cloudflare reads this; it isn't served). Covers and words carry a hash
+# of what they hold in their names (town/radio/README.md), so browsers keep them for good. The songs
+# themselves are answered by the Worker (deploy/cloudflare/src/worker.ts), cached the same way.
+/radio/covers/*
+  Cache-Control: public, max-age=31536000, immutable
+/radio/lyrics/*
+  Cache-Control: public, max-age=31536000, immutable
