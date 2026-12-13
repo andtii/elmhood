@@ -1,5 +1,5 @@
 // What a game's lobby says (Lobby.tsx), for any game: pure, tested.
-import { boardMax, HIDE_MAX, type Board, type GameInfo } from '@elmhood/protocol';
+import { boardMax, HIDE_MAX, MINI_PARS, type Board, type GameInfo } from '@elmhood/protocol';
 
 /** What a lobby shows for one kind of game. */
 export type LobbySpec = {
@@ -21,8 +21,9 @@ export type LobbySpec = {
     about: string;
 };
 
-/** The course in a line: "9 hål · par 27 · 554 m" ('' for a board without holes). */
+/** The course in a line: "9 hål · par 27 · 554 m", bangolf's "18 hål · par 53" ('' for a board without holes). */
 export function courseLine(b: Board): string {
+    if (b.kind === 'minigolf') return `${MINI_PARS.length} hål · par ${MINI_PARS.reduce((s, p) => s + p, 0)}`;
     const h = b.holes ?? [];
     if (!h.length) return '';
     return `${h.length} hål · par ${h.reduce((s, x) => s + x.par, 0)} · ${h.reduce((s, x) => s + x.length, 0)} m`;
@@ -32,7 +33,7 @@ export function courseLine(b: Board): string {
 export function boardSpec(b: Board): LobbySpec {
     const max = boardMax(b.kind), course = courseLine(b);
     return {
-        icon: b.kind === 'discgolf' ? '🥏' : '🎲', title: b.name, sub: `${course ? `${course} · ` : ''}upp till ${max} spelare`,
+        icon: b.kind === 'discgolf' ? '🥏' : b.kind === 'minigolf' ? '⛳' : '🎲', title: b.name, sub: `${course ? `${course} · ` : ''}upp till ${max} spelare`,
         max, min: 1, open: 'Spela', openKey: true, hostEnds: false, alone: 'Vänta in fler, eller spela själv', about: '',
     };
 }

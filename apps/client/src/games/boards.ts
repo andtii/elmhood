@@ -1,6 +1,6 @@
 // The boards where games start (docs/design/games.md): every tile's games.json, found by path like
 // its tile.tsx, so adding a board never touches a shared list. The server reads the same files.
-import { boardMax, boardProblem, BOARD_NEAR, type Board, type BoardsFile, type GameInfo } from '@elmhood/protocol';
+import { boardMax, boardProblem, BOARD_NEAR, MINI_PARS, type Board, type BoardsFile, type GameInfo } from '@elmhood/protocol';
 
 const files = import.meta.glob<BoardsFile>('../../../../town/tiles/*/games.json', { eager: true, import: 'default' });
 
@@ -23,7 +23,13 @@ export function waitingAt(board: Board, games: GameInfo[]): GameInfo | null {
 }
 
 /** A game's sign on its prompt and marker. */
-export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : '🥏');
+export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : b.kind === 'minigolf' ? '⛳' : '🥏');
+
+/** How many holes the game at board `id` has (0: none): a disc golf course's own, bangolf's 18. */
+export function holesAt(id: string, boards: Board[] = BOARDS): number {
+    const b = boards.find((x) => x.id === id);
+    return !b ? 0 : b.kind === 'minigolf' ? MINI_PARS.length : b.holes?.length ?? 0;
+}
 
 /** What the game is called on a prompt or a marker. */
 export const gameName = (b: Board) => b.name;

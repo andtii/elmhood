@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GenTile } from '@elmhood/town-kit';
 import type { CourseModule } from './course.ts';
+import { MINI_PARS, MINI_SIZE } from '@elmhood/protocol';
 import { HOLES } from './holes.ts';
 import { HoleFrame } from './build.ts';
 
@@ -45,4 +46,18 @@ describe('the courses in the tiles', () => {
             expect(inRoom(c.start.x, c.start.z)).toBe(true);
         });
     }
+});
+
+describe('the holes the server counts', () => {
+    it('has the same pars as the protocol (the server knows no lanes)', () => {
+        expect(HOLES.map((h) => h.par)).toEqual(MINI_PARS);
+        expect(HOLES.map((h) => h.n)).toEqual(MINI_PARS.map((_, i) => i + 1));
+    });
+    it('keeps every tee and cup within a lane\'s size', () => {
+        for (const h of HOLES) for (const [x, y] of [h.tee, h.cup]) {
+            expect(Math.abs(x)).toBeLessThan(MINI_SIZE);
+            expect(y).toBeGreaterThan(-2);
+            expect(y).toBeLessThan(MINI_SIZE);
+        }
+    });
 });

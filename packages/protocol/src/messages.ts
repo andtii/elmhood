@@ -11,6 +11,7 @@ import type { AreaRoads, CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
 import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
+import type { MiniMsg, MiniCardMsg } from './minigolf.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
 export const PROTOCOL_VERSION = 2;
@@ -52,8 +53,8 @@ export type GameInfo = {
   players: number[]; seeker: number; found: number[]; // kurragömma; seeker: -1 in the lobby
   left: number; winner: GameWinner;
   ready: number[];    // a game at a board: who in its lobby has said they are ready (the host is always)
-  hole: number;       // disc golf being played: the hole (0-based); otherwise -1
-  seats: number;      // how many more can join it now (0: nobody; disc golf being played: from the next hole)
+  hole: number;       // disc golf or bangolf being played: the hole (0-based); otherwise -1
+  seats: number;      // how many more can join it now (0: nobody; a golf round being played: from the next hole)
   away: number[];     // players who dropped out (a reload, a lost connection): their seat is held SEAT_HOLD_MS (games.ts)
 };
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
@@ -81,6 +82,7 @@ export type ClientMessage =
   | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
+  | MiniMsg                                         // bangolf: a putt, where it stopped (minigolf.ts)
   | ArcadeMsg                                       // the arcade's machines for more than one: seats and the relay (arcade.ts)
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
   | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
@@ -109,6 +111,7 @@ export type ServerMessage =
   | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
+  | MiniCardMsg                                     // bangolf: your round's card, when it changes (minigolf.ts)
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)

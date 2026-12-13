@@ -39,6 +39,7 @@ export * from './photoview.ts';
 export * from './photos.ts';
 export * from './games.ts';
 export * from './discgolf.ts';
+export * from './minigolf.ts';
 export * from './hub.ts';
 export * from './friends.ts';
 export * from './calls.ts';

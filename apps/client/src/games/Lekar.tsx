@@ -16,6 +16,8 @@ import { BOARDS, boardIcon, boardNear, waitingAt } from './boards.ts';
 import { GolfCardTable, GolfHud } from '../discgolf/GolfHud.tsx';
 import { LobbyCard } from './Lobby.tsx';
 import { boardSpec, hideSpec, inLobby, readiness } from './lobbyRules.ts';
+import { myMiniCard } from '../minigolf/store.ts';
+import { MiniTable } from '../minigolf/MinigolfHud.tsx';
 import { nameOf } from './names.ts';
 import { holeOf, meOn, myCard } from '../discgolf/store.ts';
 import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
@@ -64,6 +66,19 @@ function BoardCard(props: { g: GameInfo }) {
     const g = props.g, host = g.host === play.myId, max = boardMax(g.kind);
     const card = myCard(), board = boardOf(g);
     if (board && inLobby(g)) return <LobbyCard spec={boardSpec(board)} game={g} onJoin={() => {}} />;
+    const mc = g.kind === 'minigolf' ? myMiniCard() : null;
+    if (mc && g.phase !== 'lobby') {
+        const won = mc.over && mc.winners.includes(play.myId);
+        return (
+            <div class={`lk-card${mc.over ? ' lk-result' : ''}`}>
+                <div class="lk-title">{mc.over ? (won ? '🏆 Du vann!' : '⛳ Rundan är slut') : `⛳ ${titleOf(g)}`}</div>
+                <MiniTable card={mc} />
+                <div class="lk-row" style={{ marginTop: '10px' }}>
+                    {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={leaveGame}>Lämna</button>}
+                </div>
+            </div>
+        );
+    }
     if (card && g.phase !== 'lobby') {
         const won = card.over && card.winners.includes(play.myId);
         return (
@@ -166,7 +181,7 @@ export const Lekar = component((ctx) => {
         if (by !== atBoard) {
             if (by && !isOpen('lekar') && !lobbyScreen.open) { openPanel('lekar'); opened = true; }
             // (a round of disc golf needs the screen for the throw)
-            else if (!by && (mineNow ? mineNow.kind === 'discgolf' : opened)) closePanel('lekar');
+            else if (!by && (mineNow ? mineNow.kind !== 'kurragomma' : opened)) closePanel('lekar');
             if (!by) opened = false;
             atBoard = by;
         }
@@ -186,7 +201,9 @@ export const Lekar = component((ctx) => {
         void ui.tick; void endsAt;
         const g = myGame();
         const join = joinable();
-        const here = join || isOpen('lekar') ? null : boardHere();
+        const near = join || isOpen('lekar') ? null : boardHere();
+        // bangolf's board stands at its counter, which has its own prompt (minigolf/)
+        const here = near && near.board.kind !== 'minigolf' ? near : null;
         const board = !!g && !isHide(g);
         const seeker = g?.seeker === play.myId;
         const s = g ? secondsLeft(g) : 0;
@@ -209,13 +226,13 @@ export const Lekar = component((ctx) => {
                     </div>
                 )}
                 {board && g.phase === 'lobby' && !isOpen('lekar') && (
-                    <div class="lk-pill">🥏 {titleOf(g)} · {g.players.length} av {boardMax(g.kind)}{g.players.length > 1 ? ` · ${readiness(g).all ? 'alla redo' : `${readiness(g).ready} redo`}` : ''} · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.host === play.myId ? 'starta' : 'lobbyn'}</button></div>
+                    <div class="lk-pill">{boardOf(g) ? boardIcon(boardOf(g)!) : '🥏'} {titleOf(g)} · {g.players.length} av {boardMax(g.kind)}{g.players.length > 1 ? ` · ${readiness(g).all ? 'alla redo' : `${readiness(g).ready} redo`}` : ''} · <button class="lk-link" onClick={() => openPanel('lekar')}>{g.host === play.myId ? 'starta' : 'lobbyn'}</button></div>
                 )}
                 {board && g.phase === 'counting' && <div class="dg-frame" data-hud-free="" />}
                 {board && g.phase === 'counting' && (
                     <div class="lk-big dg-countdown"><div class="lk-count">{Math.max(1, s)}</div><div>{titleOf(g)} börjar!</div></div>
                 )}
-                {g && !isHide(g) && g.phase === 'playing' && !isOpen('lekar') && !myCard() && (
+                {g && !isHide(g) && g.kind !== 'minigolf' && g.phase === 'playing' && !isOpen('lekar') && !myCard() && (
                     <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
                 )}
                 <GolfHud />

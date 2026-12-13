@@ -6,15 +6,18 @@
 //
 // Written as plain TypeScript that the Velt server compiles too (like chat.ts).
 import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
+import { MINI_PLAYERS } from './minigolf.ts';
 
 /** Which game. */
-export type GameKind = 'kurragomma' | 'discgolf';
+export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. Kurragömma's is
  *  only its sign: the place in town whose prompt opens its lobby (its games start where the host
  *  stands, server/src/hideseek.velt); disc golf's is where its games are made. A disc golf
  *  course's board lists its holes (discgolf.ts) and may say how sheltered it is from the wind
- *  (`wind`, the share of the town's wind on the course; WIND_SHELTER when it doesn't). */
+ *  (`wind`, the share of the town's wind on the course; WIND_SHELTER when it doesn't). A bangolf
+ *  board (minigolf.ts) stands by its course's door: the holes are the course's own (its tile's
+ *  minigolf.ts), the same 18 everywhere. */
 export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[]; wind?: number };
 
 /** What a tile's games.json holds. */
@@ -65,7 +68,7 @@ export const SAVE_FRESH_MS = 600000;
 
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
-  return kind == 'discgolf' ? 4 : 12;
+  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : 12;
 }
 
 /** A board read from a tile's games.json, or why it is refused. */
@@ -73,7 +76,7 @@ export function boardProblem(b: Board): string {
   if (b.id.length == 0 || b.id.length > 40) {
     return 'id: 1..40 characters';
   }
-  if (b.kind != 'discgolf' && b.kind != 'kurragomma') {
+  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf') {
     return `kind: ${b.kind} is not a game`;
   }
   if (b.name.length == 0 || b.name.length > 40) {
@@ -88,5 +91,5 @@ export function boardProblem(b: Board): string {
 /** Whether games of `kind` are made at their board on the server (BoardGames); kurragömma's board
  *  only marks its place in town. */
 export function madeAtBoard(kind: GameKind): boolean {
-  return kind == 'discgolf';
+  return kind == 'discgolf' || kind == 'minigolf';
 }

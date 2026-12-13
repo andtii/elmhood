@@ -14,11 +14,11 @@ export type FriendRow = Friend & {
     game: GameInfo | null;
     /** Gå till: allowed, or why not */
     go: true | string;
-    /** Gå med: the game to join (a lobby with room, or a disc golf round from its next hole), or null */
+    /** Gå med: the game to join (a lobby with room, or a golf round from its next hole), or null */
     join: GameInfo | null;
 };
 
-const KIND_WORD: Record<string, string> = { discgolf: 'discgolf', kurragomma: 'kurragömma' };
+const KIND_WORD: Record<string, string> = { discgolf: 'discgolf', kurragomma: 'kurragömma', minigolf: 'bangolf' };
 
 /** Where the online ones are and what they do, online first, then by name. */
 export function friendRows(friends: readonly Friend[], roster: readonly RosterPlayer[], games: readonly GameInfo[], myId: number): FriendRow[] {
@@ -30,7 +30,7 @@ export function friendRows(friends: readonly Friend[], roster: readonly RosterPl
         const doing = !game ? '' : game.phase === 'lobby' ? `väntar på ${word}` : isHide(game) ? `leker ${word}` : `spelar ${word}${game.hole >= 0 ? `, hål ${game.hole + 1}` : ''}`;
         const mine = games.some((g) => g.phase !== 'over' && g.players.includes(myId));
         const room = !!game && game.seats > 0;
-        const join = !game || mine || !room ? null : game.phase === 'lobby' || (game.kind === 'discgolf' && game.phase === 'playing') ? game : null;
+        const join = !game || mine || !room ? null : game.phase === 'lobby' || (game.kind !== 'kurragomma' && game.phase === 'playing') ? game : null;
         const go: true | string = id < 0 ? 'Inte i stan just nu.'
             : game && game.phase !== 'lobby' ? (join ? 'Gå med i stället: hen spelar.' : 'Hen spelar just nu.')
             : !r || Number.isNaN(r.x) ? 'Hittar inte hen just nu.' : true;

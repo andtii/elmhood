@@ -1,7 +1,9 @@
 // Bangolf (section 40): the courses tiles declare (town/tiles/<id>/minigolf.ts), drawn when their
-// tile has loaded; the stairs down and up; a round of 18 holes for the local player: walk up to
-// the ball, turn to aim, hold Space (or Slå) for the meter, let go. The ball runs by sim.ts on the
-// shared clock, so the moving things it meets are where everybody sees them.
+// tile has loaded; the stairs down and up; a round of 18 holes, alone or up to four together (a
+// game at a board: the server keeps the turns and strokes, server/src/minigolf.velt). On your turn
+// walk up to the ball, turn to aim, hold Space (or Slå) for the meter, let go. The putt is worked
+// out whole by sim.ts on the shared clock, so the moving things it meets are where everybody sees
+// them, and every player of the round rolls the same putt from the card.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Points, PointsMaterial, SphereGeometry } from 'three';
@@ -20,7 +22,13 @@ import { decorate, lampsView, moverView, TOWER_AT, type MoverView } from './deco
 import { towerCopy } from './tower.ts';
 import { buildEntrance, buildRoom } from './room.ts';
 import { Labels } from './labels.ts';
-import { mini, miniHold, miniMove, miniPress, MOST, scoreWord } from './store.ts';
+import { ballColour, meOnCard, mini, miniCard, miniHold, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
+import type { MiniCard, MiniPlayer } from '@elmhood/protocol';
+import { myGame, play } from '../games/state.ts';
+import { BOARDS } from '../games/boards.ts';
+import { sendGame } from '../net/net.ts';
+import { openLobby } from '../games/GameLobby.tsx';
+import { pressGame } from '../games/flow.ts';
 import { sounds, themeSound } from './sound.ts';
 
 const byTile = coursesByTile;
@@ -101,74 +109,73 @@ export const Minigolf = component((ctx) => {
         st.v++;
     }
 
-    // a round
-    let inCup = false, lie: [number, number] = [0, 0], shot: Shot | null = null, shotAt = 0, evAt = 0, nextAt = 0, meterAt = 0, held = false;
-    const hole = (): Hole => HOLES[mini.hole]!;
-    const frame = () => built!.frames[mini.hole]!;
+    // a round: the server's card (a game at a board) says whose turn, which hole and where each
+    // ball lies; a putt rolls on every player's screen from the same lie, aim, speed and clock
+    let shot: Shot | null = null, shotAt = 0, evAt = 0, shotMine = false, shotBy = -1, shotHole = -1, seenShot = '';
+    /** where the last putt stopped, shown until the card moves on (its `v` then) */
+    let rest: { x: number; y: number; v: number } | null = null;
+    let inCup = false, meterAt = 0, held = false, shownHole = -1, shownTurn = -1, shownOver = -1, downFor = -1;
     const note = (text: string, s = 2.2) => { mini.note = text; mini.noteUntil = performance.now() + s * 1000; };
-    const toTee = () => { lie = [...hole().tee] as [number, number]; shot = null; inCup = false; mini.rolling = false; };
-    const begin = () => {
-        mini.playing = true; mini.card = false; mini.hole = 0; mini.strokes = HOLES.map(() => 0);
-        toTee();
-        note(`Hål 1: ${hole().name} · gå fram till bollen`, 3);
-    };
-    const next = () => {
-        if (mini.hole + 1 >= HOLES.length) { mini.playing = false; mini.card = true; mini.ready = false; ball.visible = false; sounds.fanfare(true); return; }
-        mini.hole++;
-        toTee();
-        note(`Hål ${mini.hole + 1}: ${hole().name} · par ${hole().par}`, 3);
-    };
-    const quit = () => { mini.playing = false; mini.ready = false; mini.charging = false; ball.visible = false; shot = null; };
+    const nameIn = (c: MiniCard, id: number) => (id === play.myId ? 'Du' : c.players.find((p) => p.id === id)?.name ?? '…');
+    /** Where player `p`'s ball lies on hole `k`: the tee before the first putt. */
+    const lieOf = (p: MiniPlayer, k: number): [number, number] => ((p.strokes[k] ?? 0) <= 0 ? [...HOLES[k]!.tee] as [number, number] : [p.x, p.y]);
+    const board = () => BOARDS.find((b) => b.kind === 'minigolf') ?? null;
+    const quit = () => { if (myGame()?.kind === 'minigolf') sendGame('leave'); };
     (window as unknown as { __minigolfQuit?: () => void }).__minigolfQuit = quit;
-    if (import.meta.env.DEV) (window as unknown as { __minigolf: unknown }).__minigolf = { mini, get built() { return built; }, begin, quit, move: (x: number, y: number, z: number, yaw: number) => { miniMove.to = { x, y, z, yaw }; }, hit: (p: number) => hit(p), auto: () => autoHole(), get lie() { return lie; } };
 
-    const hit = (p: number) => {
-        const h = hole(), f = frame();
-        const aim = f.aimOf(me.yaw);
-        shot = shoot(h, lie[0], lie[1], aim, speedOf(p), clockNow());
-        shotAt = performance.now(); evAt = 0;
-        mini.strokes[mini.hole] = (mini.strokes[mini.hole] ?? 0) + 1;
-        mini.strokes = [...mini.strokes];
+    /** Putt from `lie` on hole `k`: rolls here at once, and goes to the server. */
+    const putt = (k: number, lie: [number, number], aim: number, v: number) => {
+        const t = clockNow();
+        shot = shoot(HOLES[k]!, lie[0], lie[1], aim, v, t);
+        shotAt = performance.now(); evAt = 0; shotMine = true; shotBy = play.myId; shotHole = k; rest = null;
         mini.rolling = true; mini.ready = false;
+        sendMini({ type: 'minigolf', action: 'hit', x: lie[0], y: lie[1], aim, v, t, holed: false, water: false });
+    };
+    const hit = (p: number) => {
+        const c = myMiniCard(), meP = c && meOnCard(c);
+        if (!c || !meP) return;
+        putt(c.hole, lieOf(meP, c.hole), built!.frames[c.hole]!.aimOf(me.yaw), speedOf(p));
         sounds.putt(p);
     };
-    /** Dev: play the hole by the solver (for checks, never in a build). */
+    /** Dev: play my hole by the solver (for checks, never in a build). */
     const autoHole = async () => {
+        const c0 = myMiniCard();
+        if (!c0 || c0.turn !== play.myId) return false;
         const { solve } = await import('./solve.ts');
-        const h = hole(), sol = solve(h, clockNow(), h.par + 2);
+        const k = c0.hole, h = HOLES[k]!, sol = solve(h, clockNow(), h.par + 2);
         if (!sol) return false;
-        for (const k of sol.strokes) {
-            while (clockNow() < k.t) await new Promise((r) => setTimeout(r, 5));
-            lie = [k.x, k.y];
-            shot = shoot(h, k.x, k.y, k.aim, k.v, clockNow());
-            shotAt = performance.now(); evAt = 0;
-            mini.strokes[mini.hole] = (mini.strokes[mini.hole] ?? 0) + 1; mini.strokes = [...mini.strokes];
-            mini.rolling = true; sounds.putt(0.5);
-            while (shot) await new Promise((r) => setTimeout(r, 20));
-            if (inCup) return true;
+        for (const st of sol.strokes) {
+            while (clockNow() < st.t) await new Promise((r) => setTimeout(r, 5));
+            putt(k, [st.x, st.y], st.aim, st.v);
+            sounds.putt(0.5);
+            while (shot || rest) await new Promise((r) => setTimeout(r, 20));
+            await new Promise((r) => setTimeout(r, 400));   // the card after the report
+            const now = myMiniCard();
+            if (!now || now.hole !== k || meOnCard(now)?.done) return true;
         }
-        return inCup;
+        return false;
     };
-    const finish = (s: Shot) => {
-        const h = hole(), n = mini.strokes[mini.hole]!;
-        mini.rolling = false; shot = null;
+    if (import.meta.env.DEV) (window as unknown as { __minigolf: unknown }).__minigolf = { mini, miniCard, get built() { return built; }, solo: () => pressGame('minigolf', 'solo', board()), quit, move: (x: number, y: number, z: number, yaw: number) => { miniMove.to = { x, y, z, yaw }; }, hit: (p: number) => hit(p), auto: () => autoHole() };
+
+    /** The putt rolling has come to its end: who putted reports it; everyone hears and sees it. */
+    const finish = (s: Shot, c: MiniCard | null) => {
+        const k = shotHole, h = HOLES[k]!;
+        mini.rolling = false;
+        if (shotMine) sendMini({ type: 'minigolf', action: 'rest', x: s.x, y: s.y, aim: 0, v: 0, t: 0, holed: s.holed, water: s.water });
+        const n = c?.players.find((p) => p.id === shotBy)?.strokes[k] ?? 0, who = shotBy === play.myId ? '' : `${c ? nameIn(c, shotBy) : ''}: `;
         if (s.holed) {
-            const w = scoreWord(n, h.par);
-            note(w, 2.6);
+            note(who + scoreWord(n, h.par), 2.6);
             sounds.fanfare(n === 1);
-            if (n <= h.par) burst(s.x, s.y);
+            if (n <= h.par) burst(k, s.x, s.y);
             inCup = true;
-            nextAt = performance.now() + 2600;
-            return;
-        }
-        if (s.water) {
-            mini.strokes[mini.hole] = n + 1; mini.strokes = [...mini.strokes];
-            note('Plask! +1 slag, tillbaka dit du slog', 2.2);
-        } else lie = [s.x, s.y];
-        if (mini.strokes[mini.hole]! >= MOST) { note(`${MOST} slag: bollen plockas upp`, 2.4); nextAt = performance.now() + 2400; }
+        } else if (s.water) note(shotBy === play.myId ? 'Plask! +1 slag, tillbaka dit du slog' : `${who}plask! +1 slag`, 2.2);
+        else if (n + 1 > MOST && shotBy === play.myId) note(`${MOST} slag: bollen plockas upp`, 2.4);
+        // shown where it stopped until the card says so: by whoever putted, or while the card still has the putt rolling
+        rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, v: c?.v ?? -1 };
+        shot = null; shotMine = false;
     };
-    function burst(x: number, y: number) {
-        const h = hole(), [wx, wy, wz] = frame().P(x, y, heightOf(h, x, y) + 0.05);
+    function burst(k: number, x: number, y: number) {
+        const h = HOLES[k]!, [wx, wy, wz] = built!.frames[k]!.P(x, y, heightOf(h, x, y) + 0.05);
         const pal = [[1, 0.35, 0.65], [0.95, 0.76, 0.3], [0.2, 0.84, 0.72], [0.3, 0.5, 1], [1, 1, 1]];
         for (let i = 0; i < N_CONF; i++) {
             confPos.set([wx, wy, wz], i * 3);
@@ -221,13 +228,13 @@ export const Minigolf = component((ctx) => {
             lookIn = 0.15;
             passage = course.passages.findIndex((p) => Math.hypot(px - p.x, pz - p.z) < DOOR_REACH && Math.abs(py - p.y) < 1.6);
             const atCounter = Math.hypot(px - course.start.x, pz - course.start.z) < COUNTER_REACH && Math.abs(py - course.start.y) < 1.6;
-            const p = fade ? '' : passage >= 0 ? (course.passages[passage]!.y > course.start.y + 1 ? 'down' : 'up') : atCounter && !mini.playing ? 'start' : '';
+            const p = fade ? '' : passage >= 0 ? (course.passages[passage]!.y > course.start.y + 1 ? 'down' : 'up') : atCounter && !myGame() && board() ? 'start' : '';
             if (mini.prompt !== p) mini.prompt = p;
         }
         if (miniPress.pressed) {
             miniPress.pressed = false;
             if (mini.prompt === 'down' || mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
-            else if (mini.prompt === 'start') begin();
+            else if (mini.prompt === 'start') { const b = board(); if (b) openLobby('minigolf', b.id); }
         }
 
         // confetti
@@ -242,14 +249,58 @@ export const Minigolf = component((ctx) => {
             if (confT <= 0) confetti.visible = false;
         }
 
-        if (!mini.playing) { ball.visible = false; for (const d of dots) d.visible = false; if (mini.ready) mini.ready = false; if (mini.charging) mini.charging = false; return; }
-        const h = hole(), f = frame();
-        if (nextAt && now >= nextAt) { nextAt = 0; next(); if (!mini.playing) return; }
-        // the ball: rolling along its shot, or lying
-        let bx = lie[0], by = lie[1], hidden = false;
+        const g = myGame(), mg = g?.kind === 'minigolf' ? g : null, c = mg ? myMiniCard() : null;
+        // a round begins (or I joined one): down the stairs, once
+        if (mg && (mg.phase === 'counting' || mg.phase === 'playing') && downFor !== mg.id && !fade && !inside && Math.hypot(px - course.start.x, pz - course.start.z) < 80) {
+            downFor = mg.id;
+            const p = course.passages.find((q) => q.y > course.start.y + 1);
+            if (p) fade = { to: p.to, half: false };
+        }
+        const live = !!mg && mg.phase === 'playing' && !!c && !c.over;
+        const meP = c ? meOnCard(c) : null;
+        if (mini.playing !== (live && !!meP)) mini.playing = live && !!meP;
+        if (c && c.over && shownOver !== c.game && meP) {
+            shownOver = c.game;
+            mini.card = true; mini.ready = false;
+            sounds.fanfare(c.winners.includes(play.myId));
+        }
+        if (!live || !c) {
+            if (shot) { shot = null; shotMine = false; mini.rolling = false; }
+            ball.visible = false; for (const d of dots) d.visible = false; if (mini.ready) mini.ready = false; if (mini.charging) mini.charging = false;
+            if (mini.note && now > mini.noteUntil) mini.note = '';
+            return;
+        }
+        // the hole shown: a putt still rolling keeps its own (the card may have moved on to the next)
+        const k = shot ? shotHole : c.hole, h = HOLES[k]!, f = built.frames[k]!;
+        if (k !== shownHole) {
+            shownHole = k; mini.hole = k; inCup = false; rest = null;
+            note(`Hål ${k + 1}: ${h.name} · par ${h.par}`, 3);
+        }
+        if (c.turn !== shownTurn) {
+            shownTurn = c.turn; inCup = false;
+            if (c.players.length > 1 && c.turn >= 0) setTimeout(() => { if (!mini.note) note(c.turn === play.myId ? 'Din tur!' : `${nameIn(c, c.turn)}s tur`, 2); }, 1200);
+        }
+        if (meP) { const s = meP.strokes; if (s.length !== mini.strokes.length || s.some((n, i) => n !== mini.strokes[i])) mini.strokes = [...s]; }
+        const turnName = c.turn === play.myId ? '' : nameIn(c, c.turn);
+        if (mini.turnName !== turnName) mini.turnName = turnName;
+        // another player's putt: roll it here too
+        if (c.shot) {
+            const key = `${c.game}:${c.shot.id}:${c.shot.at}`;
+            if (key !== seenShot) {
+                seenShot = key;
+                if (!(c.shot.id === play.myId && shotMine)) {
+                    shot = shoot(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t);
+                    shotAt = now; evAt = 0; shotMine = false; shotBy = c.shot.id; shotHole = c.hole; rest = null;
+                }
+            }
+        }
+        if (rest && rest.v !== c.v && !c.shot) rest = null;
+        // the ball: rolling along its putt, or lying where the one whose turn it is left it
+        const active = k === c.hole ? c.players.find((p) => p.id === c.turn) ?? null : null;
+        let bx = 0, by = 0, hidden = false, who = active?.id ?? -1;
         if (shot) {
             const el = (now - shotAt) / 1000, s = pathAt(shot, el);
-            bx = s.x; by = s.y; hidden = s.hidden;
+            bx = s.x; by = s.y; hidden = s.hidden; who = shotBy;
             while (evAt < shot.events.length && shot.events[evAt]!.t <= el) {
                 const e = shot.events[evAt++]!;
                 if (e.k === 'wall') sounds.wall(e.v);
@@ -261,13 +312,16 @@ export const Minigolf = component((ctx) => {
                 else if (e.k === 'lip') sounds.lip();
                 else if (e.k === 'cup') sounds.cup();
             }
-            if (el >= shot.time) finish(shot);
-        }
+            if (el >= shot.time) finish(shot, c);
+        } else if (rest) { bx = rest.x; by = rest.y; who = shotBy; }
+        else if (active) [bx, by] = lieOf(active, k);
+        else hidden = true;
         const [wx, wy, wz] = f.P(bx, by, heightOf(h, bx, by) + BALL_R);
         ball.position.set(wx, wy, wz);
         ball.visible = !hidden && !inCup;
-        // can it be hit?
-        const ready = !shot && !nextAt && Math.hypot(px - wx, pz - wz) < REACH && Math.abs(py - (wy - BALL_R)) < 1.2 && !fade;
+        if (who >= 0) ballMat.color.set(ballColour(c, who));
+        // can I putt?
+        const ready = c.turn === play.myId && !!meP && !meP.done && !shot && !rest && !c.shot && Math.hypot(px - wx, pz - wz) < REACH && Math.abs(py - (wy - BALL_R)) < 1.2 && !fade;
         if (mini.ready !== ready) mini.ready = ready;
         const holding = held || miniHold.down;
         if (ready && holding) {
@@ -281,7 +335,7 @@ export const Minigolf = component((ctx) => {
         // the aim: dots from the ball the way the player faces, as long as the power
         const aim = f.aimOf(me.yaw), len = mini.charging ? 0.25 + mini.power * 2.2 : 0.6;
         dots.forEach((d, i) => {
-            const k = (i + 1) / dots.length, x = bx + Math.sin(aim) * len * k, y = by + Math.cos(aim) * len * k;
+            const q = (i + 1) / dots.length, x = bx + Math.sin(aim) * len * q, y = by + Math.cos(aim) * len * q;
             d.visible = ready;
             if (ready) { const p = f.P(x, y, heightOf(h, x, y) + 0.02); d.position.set(p[0], p[1], p[2]); }
         });
@@ -296,7 +350,6 @@ export const Minigolf = component((ctx) => {
         extras.forEach((d) => d());
         geos.forEach((g) => g.dispose());
         [mat, lit, dark, ballGeo, ballMat, dotGeo, dotMat, confGeo].forEach((x) => x.dispose());
-        quit();
     });
 
     return () => (

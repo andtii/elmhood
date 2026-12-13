@@ -73,6 +73,7 @@ import { AfterGame, Hub } from './games/Hub.tsx';
 import { GameLobby } from './games/GameLobby.tsx';
 import './discgolf/lobby.tsx';
 import './games/hideLobby.tsx';
+import './minigolf/lobby.tsx';
 import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';

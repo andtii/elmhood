@@ -57,7 +57,7 @@ export function sessionsOf(games: GameInfo[], kind: GameKind, board: string, mos
 export function sessionState(g: GameInfo, holes: number): string {
     if (g.phase === 'lobby') return 'Väntar på spelare';
     if (g.phase === 'counting') return g.kind === 'kurragomma' ? 'Räknar' : 'Börjar';
-    if (g.kind === 'discgolf') return holes > 0 ? `Hål ${g.hole + 1} av ${holes}` : `Hål ${g.hole + 1}`;
+    if (g.kind === 'discgolf' || g.kind === 'minigolf') return holes > 0 ? `Hål ${g.hole + 1} av ${holes}` : `Hål ${g.hole + 1}`;
     return g.phase === 'seeking' ? 'Letar' : 'Pågår';
 }
 

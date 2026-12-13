@@ -329,6 +329,7 @@ export const TownMap = component((ctx) => {
         const sel = ui.sel, out: { id: string; sx: number; sy: number }[] = [];
         g.font = '700 12px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
         for (const b of BOARDS) {
+            if (b.kind === 'minigolf') continue;   // its course's ⛳ at the door stands for it (drawCourses)
             const [sx, sy] = toScreen(view, b.x, b.z);
             out.push({ id: b.id, sx, sy });
             const on = sel?.kind === 'board' && sel.id === b.id;

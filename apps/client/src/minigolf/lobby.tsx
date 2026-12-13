@@ -1,0 +1,73 @@
+// Bangolf's own lobby (games/GameLobby.tsx draws the screen): the cellar under Haganässkolan with
+// its ceiling lights, a windmill, the water tower in miniature and a ball on its way to the flag;
+// the 18 holes with their names and pars; the words of its buttons. Our own drawing (SVG).
+import { boardMax, MINI_PARS, type Board, type CharacterLook } from '@elmhood/protocol';
+import { TOUCH } from '../device.ts';
+import { Figure } from '../games/figure.tsx';
+import { boardSpec } from '../games/lobbyRules.ts';
+import { registerLobby } from '../games/lobbyScreen.ts';
+import { HOLES } from './holes.ts';
+
+/** The art across the top, with the players' figures by the first tee. */
+function Art(props: { looks: CharacterLook[] }) {
+    return (
+        <>
+            <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                    <linearGradient id="mg-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2f5e" /><stop offset="1" stop-color="#5a3f73" /></linearGradient>
+                    <radialGradient id="mg-glow" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#fff6c8" stop-opacity="0.55" /><stop offset="1" stop-color="#fff6c8" stop-opacity="0" /></radialGradient>
+                </defs>
+                <rect width="400" height="150" fill="url(#mg-wall)" />
+                <rect y="62" width="400" height="5" fill="#2f6fb0" /><rect y="67" width="400" height="3" fill="#f2c14e" /><rect y="70" width="400" height="2" fill="#e0503a" />
+                {[70, 200, 330].map((x) => <g><rect x={x - 28} y="0" width="56" height="7" fill="#fffbe8" /><ellipse cx={x} cy="8" rx="80" ry="60" fill="url(#mg-glow)" /></g>)}
+                <polygon points="0,150 400,150 400,96 0,96" fill="#24523f" />
+                <polygon points="70,150 330,150 268,98 132,98" fill="#a87b4f" />
+                <polygon points="80,150 320,150 262,101 138,101" fill="#3fa05a" />
+                <g transform="translate(300 52)">
+                    <polygon points="-16,46 16,46 10,0 -10,0" fill="#e8dcc8" /><polygon points="-13,0 13,0 0,-14" fill="#b54b3a" />
+                    <rect x="-4" y="30" width="8" height="16" fill="#3b2a1f" />
+                    <g transform="rotate(20)">{[0, 90, 180, 270].map((a) => <g transform={`rotate(${a})`}><rect x="-2" y="-40" width="4" height="40" fill="#6b4a2e" /><rect x="2" y="-38" width="9" height="28" fill="#efe3c6" /></g>)}</g>
+                </g>
+                <g transform="translate(70 70)">
+                    <rect x="-12" y="0" width="24" height="40" fill="#e2ddd2" /><ellipse cx="0" cy="0" rx="22" ry="10" fill="#e2ddd2" /><rect x="-22" y="-14" width="44" height="14" fill="#d8d4cc" /><ellipse cx="0" cy="-14" rx="22" ry="7" fill="#c9c4bb" />
+                </g>
+                <line x1="214" y1="106" x2="214" y2="72" stroke="#f4f4f0" stroke-width="2" />
+                <polygon points="214,72 234,78 214,84" fill="#ff5aa5" />
+                <ellipse cx="214" cy="107" rx="7" ry="2.5" fill="#15181c" />
+                <path d="M150 140 Q 175 118 206 108" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 5" opacity="0.8" />
+                <circle cx="150" cy="140" r="5" fill="#ff5aa5" stroke="#fff" stroke-width="1" />
+            </svg>
+            <div class="gl-folk" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+        </>
+    );
+}
+
+/** The course: the facts and every hole's name and par. */
+function Info(props: { board: Board | null }) {
+    const b = props.board;
+    if (!b) return <p class="gl-muted">Det finns ingen bangolfbana i stan än.</p>;
+    return (
+        <>
+            <h3 class="gl-h" style={{ marginTop: 0 }}>{b.name}</h3>
+            <div class="dgl-facts">
+                <span class="dgl-fact"><b>18</b><small>hål</small></span>
+                <span class="dgl-fact"><b>{MINI_PARS.reduce((s, p) => s + p, 0)}</b><small>par</small></span>
+                <span class="dgl-fact"><b>{boardMax('minigolf')}</b><small>spelare som mest</small></span>
+            </div>
+            <ol class="mgl-holes">{HOLES.map((h) => <li><b>{h.n}</b><span>{h.name}</span><small>par {h.par}</small></li>)}</ol>
+            <p class="gl-muted">En boll i taget: var och en spelar hela hålet, sedan nästa. Sju slag som mest på ett hål. Ensam eller upp till {boardMax('minigolf')}; andra kan hoppa in från nästa hål.</p>
+        </>
+    );
+}
+
+registerLobby({
+    kind: 'minigolf',
+    title: 'Bangolf',
+    tagline: '18 hål i Haganässkolans källare',
+    theme: { bg: '#2a1f45', panel: '#3a2f5e', accent: '#ff8fc4', accentInk: '#2a1f45', accentEdge: '#c9558f', ink: '#F6EFE4' },
+    Art,
+    Info,
+    spec: (b) => (b ? boardSpec(b) : { icon: '⛳', title: 'Bangolf', sub: '', max: boardMax('minigolf'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
+    words: { solo: 'Spela ensam nu', host: 'Ny runda', quick: 'Hoppa in', session: 'runda', none: 'Ingen spelar just nu: starta en runda' },
+    most: boardMax('minigolf'),
+});

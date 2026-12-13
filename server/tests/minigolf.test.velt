@@ -1,0 +1,179 @@
+// Bangolf rounds: one player plays the whole hole, then the next; the next hole's order by the last
+// hole's scores; strokes, the water and the most strokes; what a putt and a report must hold;
+// joining, leaving, dropping out; the end and the winners; and a round started from a board.
+import { MiniRound } from "../src/minigolf";
+import { BoardGames } from "../src/boardgames";
+import { Board, MiniMsg } from "../src/protocol";
+import { MINI_MOST, MINI_PARS, MINI_REST_MS } from "../../packages/protocol/src/minigolf";
+import { BOARD_COUNT_MS } from "../../packages/protocol/src/games";
+import { Pos } from "../src/hideseek";
+
+function round(n: i64): MiniRound {
+  const ids: i64[] = [];
+  const names: string[] = [];
+  for (let i: i64 = 1; i <= n; i++) {
+    ids.push(i);
+    names.push(`p${i}`);
+  }
+  return new MiniRound(7, "haganas", ids, names);
+}
+
+// the clock: `now` ms of the day is `now / 1000` s, which a putt must carry
+function hit(x: number, y: number, now: number): MiniMsg {
+  return { type: "minigolf", action: "hit", x, y, aim: 0, v: 2, t: now / 1000, holed: false, water: false };
+}
+
+function stop(x: number, y: number): MiniMsg {
+  return { type: "minigolf", action: "rest", x, y, aim: 0, v: 0, t: 0, holed: false, water: false };
+}
+
+function holed(): MiniMsg {
+  return { type: "minigolf", action: "rest", x: 0, y: 5, aim: 0, v: 0, t: 0, holed: true, water: false };
+}
+
+function splash(): MiniMsg {
+  return { type: "minigolf", action: "rest", x: 0, y: 3, aim: 0, v: 0, t: 0, holed: false, water: true };
+}
+
+/** `id` holes out from the tee in `n` putts, starting at `now`. */
+function play(r: MiniRound, id: i64, n: i64, now: number) {
+  let y = 0.4;
+  for (let i: i64 = 1; i < n; i++) {
+    assertEq(r.hit(id, hit(0, y, now), now), null);
+    y = y + 1;
+    assertEq(r.rest(id, stop(0, y)), null);
+  }
+  assertEq(r.hit(id, hit(0, y, now), now), null);
+  assertEq(r.rest(id, holed()), null);
+}
+
+export function test_one_player_plays_the_whole_hole_then_the_next() {
+  const r = round(2);
+  assertEq(r.card().turn, 1);                                          // the joining order on hole 1
+  assertEq(r.hit(2, hit(0, 0.4, 1000), 1000), "det är inte din tur");
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);                   // from the tee, wherever the client has it
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), "bollen rullar redan");
+  assertEq(r.card().shot != null, true);
+  assertEq(r.rest(2, stop(0, 2)), "ingen boll rullar");
+  assertEq(r.rest(1, stop(0.5, 3)), null);
+  assertEq(r.card().turn, 1);                                          // still p1's hole
+  assertEq(r.card().players[0].x, 0.5);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), "slå från där bollen ligger");
+  assertEq(r.hit(1, hit(0.5, 3, 1000), 1000), null);
+  assertEq(r.rest(1, holed()), null);                                  // 2 strokes
+  assertEq(r.card().turn, 2);
+  play(r, 2, 1, 1000);                                                 // a hole in one
+  const c = r.card();
+  assertEq(c.hole, 1);
+  assertEq(c.players[0].id, 2);                                        // the best score on the last hole goes first
+  assertEq(c.players[0].strokes[0], 1);
+  assertEq(c.players[1].strokes[0], 2);
+  assertEq(c.players[0].strokes[1], 0);
+  assertEq(c.turn, 2);
+}
+
+export function test_what_a_putt_and_a_report_must_hold() {
+  const r = round(1);
+  const fast: MiniMsg = { type: "minigolf", action: "hit", x: 0, y: 0.4, aim: 0, v: 9, t: 1, holed: false, water: false };
+  assertEq(r.hit(1, fast, 1000), "slaget går inte att läsa");          // harder than the putter hits
+  assertEq(r.hit(1, hit(0, 40, 1000), 1000), "slaget går inte att läsa");  // off any lane
+  assertEq(r.hit(1, hit(0, 0.4, 60000), 1000), "klockan går fel: ladda om sidan");
+  assertEq(r.hit(1, hit(0, 0.4, 86399000), 2000), null);               // the clock wraps at midnight
+  assertEq(r.rest(1, stop(0, 300)), "bollen kom inte dit");            // stays where it was hit from
+  assertEq(r.card().players[0].y, 0.4);
+  assertEq(r.card().players[0].strokes[0], 1);
+}
+
+export function test_water_and_the_most_strokes() {
+  const r = round(1);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);
+  assertEq(r.rest(1, splash()), null);                                 // a stroke added, again from the tee
+  let c = r.card();
+  assertEq(c.players[0].strokes[0], 2);
+  assertEq(c.players[0].y, 0.4);
+  for (let i = 0; i < 4; i++) {
+    assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);
+    assertEq(r.rest(1, stop(0, 0.4)), null);
+  }
+  c = r.card();
+  assertEq(c.players[0].strokes[0], 6);
+  assertEq(c.hole, 0);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);
+  assertEq(r.rest(1, stop(0, 0.4)), null);                             // the 7th: picked up
+  c = r.card();
+  assertEq(c.players[0].strokes[0], MINI_MOST);
+  assertEq(c.hole, 1);
+}
+
+export function test_a_putt_nobody_reports_counts_where_it_was_hit_from() {
+  const r = round(2);
+  r.tick(1000);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);
+  r.tick(1000 + MINI_REST_MS + 1);
+  const c = r.card();
+  assertEq(c.shot == null, true);
+  assertEq(c.players[0].strokes[0], 1);
+  assertEq(c.turn, 1);                                                 // still p1's hole
+}
+
+export function test_joining_dropping_out_and_leaving() {
+  const r = round(2);
+  r.join(3, "p3");                                                     // nobody has putted: on this hole
+  assertEq(r.card().players.length, 3);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);
+  r.join(4, "p4");                                                     // from the next hole
+  assertEq(r.card().players.length, 3);
+  assertEq(r.seats(4), 0);
+  assertEq(r.rest(1, holed()), null);
+  assertEq(r.card().turn, 2);
+  r.setAway(2, true);                                                  // dropped out: skipped
+  assertEq(r.card().turn, 3);
+  r.setAway(2, false);                                                 // back: p3 keeps the turn
+  assertEq(r.card().turn, 3);
+  play(r, 3, 2, 1000);
+  assertEq(r.card().turn, 2);
+  r.remove(2);                                                         // leaves: the hole is done
+  const c = r.card();
+  assertEq(c.hole, 1);
+  assertEq(c.players.length, 3);                                       // p4 joins now
+  assertEq(c.players[2].id, 4);
+  assertEq(c.players[2].strokes[0], -1);
+}
+
+export function test_the_end_and_the_winners() {
+  const r = round(2);
+  for (let k = 0; k < MINI_PARS.length; k++) {
+    play(r, r.card().turn as i64, MINI_PARS[k] as i64, 1000);          // par
+    play(r, r.card().turn as i64, (k == 4 ? MINI_PARS[k] - 1 : MINI_PARS[k]) as i64, 1000);  // somebody's birdie
+  }
+  const c = r.card();
+  assertEq(r.isOver(), true);
+  assertEq(c.turn, -1);
+  assertEq(c.winners.length, 1);
+}
+
+export function test_a_round_from_a_board() {
+  const g = new BoardGames();
+  const boards: Board[] = [];
+  boards.push({ id: "haganas", kind: "minigolf", name: "Bangolfen", x: 0, z: 0 });
+  g.setBoards(boards);
+  const names = new Map<i64, string>();
+  names.set(1, "ann");
+  names.set(2, "bo");
+  const here: Pos = { x: 1, z: 1 };
+  assertEq(g.open(1, "ann", "haganas", here, 0), null);
+  assertEq(g.open(2, "bo", "haganas", here, 0), null);
+  assertEq(g.start(1, 0, names), null);
+  const pos = new Map<i64, Pos>();
+  g.tick(BOARD_COUNT_MS + 1, pos, names);
+  const list = g.list(BOARD_COUNT_MS + 1);
+  assertEq(list[0].phase, "playing");
+  assertEq(list[0].hole, 0);
+  assertEq(g.minigolf(2, hit(0, 0.4, 5000), 5000), "det är inte din tur");
+  assertEq(g.minigolf(1, hit(0, 0.4, 5000), 5000), null);
+  const cards = g.miniCards();
+  assertEq(cards.length, 1);
+  assertEq(cards[0].ids.length, 2);
+  assertEq(cards[0].card.players[0].strokes[0], 1);
+  assertEq(g.cards().length, 0);                                       // no disc golf card for it
+}

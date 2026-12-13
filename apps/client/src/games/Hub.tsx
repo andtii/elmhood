@@ -11,12 +11,12 @@ import { TOUCH } from '../device.ts';
 import { isHide, myGame, play } from './state.ts';
 import { hub, playersIn, setAfter } from './hub.ts';
 import { myCard } from '../discgolf/store.ts';
+import { myMiniCard } from '../minigolf/store.ts';
 import { closeLobby, openLobby } from './GameLobby.tsx';
 import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
-import { BOARDS } from './boards.ts';
+import { holesAt } from './boards.ts';
 import { padNav } from './pad.ts';
 import type { GameKind } from '@elmhood/protocol';
-import { MinigolfTile, minigolfGo } from '../minigolf/HubTile.tsx';
 import './hub.css';
 
 export { joinGroup } from './flow.ts';
@@ -50,7 +50,6 @@ export const Hub = component((ctx) => {
         if (!hub.open) return;
         const defs = lobbyDefs(), i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
         if (i >= 0 && defs[i]) openLobby(defs[i]!.kind);
-        else if (i === defs.length) minigolfGo();   // bangolf has no lobby: its tile goes there
     };
     window.addEventListener('keydown', onKey, true);
     const timer = window.setInterval(() => {
@@ -81,7 +80,7 @@ export const Hub = component((ctx) => {
                         <p class="hub-sub">Varje spel har sin plats i stan och sin egen lobby. Välj ett spel för att se vilka som spelar och vara med.</p>
                         {mine && mine.phase !== 'over' && (
                             <div class="hub-mine-bar">
-                                <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, BOARDS.find((b) => b.id === mine.board)?.holes?.length ?? 0)}</span>
+                                <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, holesAt(mine.board))}</span>
                                 <button class="hub-btn hub-small" onClick={() => openLobby(mine.kind, mine.board)}>Till lobbyn</button>
                             </div>
                         )}
@@ -100,7 +99,6 @@ export const Hub = component((ctx) => {
                                     </button>
                                 );
                             })}
-                            <MinigolfTile index={lobbyDefs().length} />
                         </div>
                         {hub.note && <p class="hub-foot hub-note">{hub.note}</p>}
                         <p class="hub-foot">
@@ -123,7 +121,7 @@ export function afterShown(): boolean {
     return !!g && g.phase === 'over' && !dismissed.has(g.id) && !hub.open && !lobbyScreen.open;
 }
 export function lateShown(): boolean {
-    const g = myGame(), c = myCard();
+    const g = myGame(), c = g?.kind === 'minigolf' ? myMiniCard() : myCard();
     return !!g && !isHide(g) && g.phase === 'playing' && !!c && !c.players.some((p) => p.id === play.myId);
 }
 
@@ -149,7 +147,7 @@ export const AfterGame = component((ctx) => {
         const pick = (a: 'hub' | 'town') => { setAfter(a); dismissed.add(g.id); autoAt = 0; if (a === 'hub') openLobby(g.kind, g.board); };
         return (
             <div class="lk-join hub-after">
-                <span>{g.kind === 'discgolf' ? 'Rundan är slut' : 'Leken är slut'}</span>
+                <span>{g.kind === 'kurragomma' ? 'Leken är slut' : 'Rundan är slut'}</span>
                 <button class={`lk-btn${hub.after === 'hub' ? '' : ' lk-ghost'}`} onClick={() => pick('hub')}>Till lobbyn</button>
                 <button class={`lk-btn${hub.after === 'town' ? ' ' : ' lk-ghost'}`} onClick={() => pick('town')}>Stanna här</button>
             </div>
