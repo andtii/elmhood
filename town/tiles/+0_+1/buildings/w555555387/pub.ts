@@ -34,9 +34,14 @@ const C = {
 };
 const FACE = { west: 0, street: Math.PI, south: -Math.PI / 2, north: Math.PI / 2 } as const;   // which way a piece's front looks
 
-/** Everything that stands in the room: drawn, solid, or both (PubParts). */
-export function furnish(p: PubParts, f: LocalFrame) {
+/** Everything that stands in the room: drawn, solid, where one can sit (PubParts). */
+export function furnish(p: PubParts, f: LocalFrame) { for (const s of furnishing(p, f)) s(); }
+
+/** The same a part at a time, so that none is a long task on a phone. */
+export function furnishing(p: PubParts, f: LocalFrame): (() => void)[] {
     const k = new PubFurniture(p, f, FLOOR), ceil = CEIL - FLOOR;
+    const B = BAR, mid = (B.u0 + B.u1) / 2;
+    const tables = () => {
     // the booths along the north wall: two benches and a table each
     for (const v of [-15.4, -12.9, -10.4]) {
         k.table(-45.3, v, 1.5, 0.7, C.wood);
@@ -49,14 +54,17 @@ export function furnish(p: PubParts, f: LocalFrame) {
         k.chair(u - 0.62, -16.4, FACE.south, C.woodDark); k.chair(u + 0.62, -16.4, FACE.north, C.woodDark);
         k.pendant(u, -16.4, ceil, 1.8, { shade: C.black, reach: 4 });
     }
+    };
     // the bar: counter, taps, stools, what is on the wall behind
-    const B = BAR, mid = (B.u0 + B.u1) / 2;
+    const bar = () => {
     k.counter(B.u0, B.u1, B.v0, B.v1, { top: C.top, front: C.black, panel: C.panel });
     k.taps(mid, B.v1 - 0.2, 6, FACE.west, [C.black, C.leather, C.brass, C.wood]);
     for (let u = B.u0 + 0.5; u < B.u1; u += 0.9) k.stool(u, B.v0 - 0.45, C.leather);
     k.cabinet(mid, ROOM.v1 - 0.25, 6.6, 0.5, 0.95, C.black);
     k.bottles(mid, ROOM.v1 - 0.02, 6.2, FACE.street, { back: C.purple, shelf: C.woodDark });
     for (const u of [B.u0 + 0.7, mid - 1.5, mid + 1.5, B.u1 - 0.7]) k.pendant(u, (B.v0 + B.v1) / 2, ceil, 1.95, { shade: C.brass, reach: 4, stays: u < mid - 2 });
+    };
+    const rest = () => {
     // a shelf to put a glass on, by the pool table, and the cues' rack over it
     k.cabinet(ROOM.u1 - 0.13, POOL.v, 0.26, 3.2, 0.05, C.wood, 0, 1.05);
     const g = f.sub(ROOM.u1, POOL.v, FACE.north);
@@ -70,6 +78,8 @@ export function furnish(p: PubParts, f: LocalFrame) {
     // the bar's purple light, and one lamp by the door
     for (const u of [B.u0 + 1, mid, B.u1 - 1]) p.lamps?.push({ at: f.P(u, ROOM.v1 - 0.5, FLOOR + 2.3), reach: 3.4, light: [0.42, 0.2, 0.75] });
     k.pendant(DOOR.u, -15.2, ceil, 2.3, { shade: C.black, reach: 5, stays: true });
+    };
+    return [tables, bar, rest];
 }
 
 const xz = (f: LocalFrame, u: number, v: number): [number, number] => { const p = f.P(u, v, 0); return [p[0], p[2]]; };

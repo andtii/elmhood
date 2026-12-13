@@ -5,7 +5,7 @@ import { bakeOpenAndShut, frameBox, LocalFrame, MeshBuilder, sheet, shutGlow, ty
 import type { RoomOptions } from '../../../../../apps/client/src/hall/room.ts';
 import { hangPictures, layBoards, paintBoards, type Hung } from '../../../../../apps/client/src/hall/pictures.ts';
 import { ART, pubArt, type ArtName } from './pub-art.ts';
-import { BAR, CEIL, DOOR, FLOOR, POOL, ROOM, VR, WINDOW, furnish } from './pub.ts';
+import { BAR, CEIL, DOOR, FLOOR, POOL, ROOM, VR, WINDOW, furnishing } from './pub.ts';
 
 const C = {
     boards: new Color('#84604a'), tile: [new Color('#8a847c'), new Color('#888279')],
@@ -19,7 +19,7 @@ export function roomSteps(f: LocalFrame): RoomOptions['steps'] {
         let lit: BufferGeometry;
         return [
             () => { shell(m, f); sheet(floor, f.P(ROOM.u0, VR, FLOOR), f.N(ROOM.u1 - ROOM.u0, 0, 0), f.N(0, ROOM.v1 - VR, 0), C.boards, f.N(0, 0, 1), 0.8); },
-            () => furnish({ m, glow, lamps }, f),
+            ...furnishing({ m, glow, lamps }, f),
             () => { lit = m.geometry(); },
             () => add('lit', bakeOpenAndShut(lit, lamps, ambient)),
             () => add('floor', layBoards(bakeOpenAndShut(floor.geometry(), lamps, ambient), f), { picture: paintBoards() }),
