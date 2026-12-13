@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseHours, type TownPlace } from '@elmhood/protocol';
+import { isOpen, parseHours, type TownPlace } from '@elmhood/protocol';
 import { cleanWebsite, websiteOf, snapDoors, spreadDoors, buildPlaces, buildingOf, doorOf, placeKind, type PlaceBuilding, type PlaceSource } from './places.ts';
+import { streetDoors } from './hand-doors.ts';
 import { PLACES_FILE, TILES } from './paths.ts';
 import { pointInRing, type XZ } from './osm.ts';
 
@@ -138,4 +139,27 @@ test('websites: made one http(s) address, the hand list first', () => {
 test('a place keeps its website', () => {
   const [p] = buildPlaces([node({ name: 'Kagan', amenity: 'cafe', website: 'kagan.se' }, 5, 5)], [box('a', 0, 0)], [street], [], () => true);
   assert.equal(p.website, 'https://kagan.se/');
+});
+
+test('a place whose own site says its hours has them, until OSM does', () => {
+  const pub = (tags: Record<string, string>) => buildPlaces([node({ name: 'Two Guys gastro pub', amenity: 'restaurant', ...tags }, 5, 5, 'n13141363447')], [box('a', 0, 0)], [street], [], () => true)[0];
+  const p = pub({});
+  assert.equal(p.hours, 'Tu-Th 16:00-23:00; Fr-Sa 16:00-01:00');
+  assert.equal(p.guessed, undefined);
+  assert.equal(p.address, 'Norra Esplanaden 16A');
+  // Wednesday evening and the hour after midnight that belongs to Friday; not Monday (day 0)
+  assert.deepEqual([{ day: 2, min: 1200 }, { day: 5, min: 30 }, { day: 0, min: 1200 }].map((at) => isOpen(p, at)), [true, true, false]);
+  assert.equal(pub({ opening_hours: 'Mo-Su 10:00-12:00' }).hours, 'Mo-Su 10:00-12:00');
+});
+
+test('the doors into a hall from the street are doors of its building, those between its rooms are not', () => {
+  const ring: XZ[] = [[0, 0], [20, 0], [20, 10], [0, 10]];
+  const floor: XZ[] = [[1, 4], [9, 4], [9, 9.5], [1, 9.5]];
+  const door = (x: number, z: number, along: [number, number, number]) => ({ centre: [x, 3, z] as [number, number, number], along, width: 1.5, height: 2.3 });
+  for (const s of [1, -1]) {
+    const found = streetDoors([{ floor, doors: [door(5, 9.7, [s, 0, 0]), door(9.1, 6, [0, 0, s])] }], ring);
+    assert.deepEqual(found.map((d) => [d.x, d.z, d.nx + 0, d.nz]), [[5, 9.7, 0, 1]]);
+  }
+  // another building's
+  assert.equal(streetDoors([{ floor, doors: [door(5, 9.7, [1, 0, 0])] }], [[30, 0], [40, 0], [40, 10], [30, 10]]).length, 0);
 });
