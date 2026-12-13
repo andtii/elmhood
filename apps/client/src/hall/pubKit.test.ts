@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { LocalFrame, MeshBuilder, openBlock, PubFurniture, type GenBuilding, type RoomLamp } from '@elmhood/town-kit';
+import { hangPictures } from './pictures.ts';
 import { roomShows } from './room.ts';
 
 const f = new LocalFrame(0, 0, 0, 100), RED = new Color('#aa2222');
@@ -69,5 +70,23 @@ describe('a room drawn only near', () => {
     it('comes within its reach, and goes a little farther off', () => {
         expect([39, 41, 45, 47].map((d) => roomShows(d, 40, false))).toEqual([true, false, false, false]);
         expect([39, 41, 45, 47].map((d) => roomShows(d, 40, true))).toEqual([true, true, true, false]);
+    });
+});
+
+describe('pictures on a wall', () => {
+    it('hang upright, face the room and read from left to right, on every wall', () => {
+        for (const turned of [0, 0.7, -2]) for (const [nu, nv] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            const t = new LocalFrame(30, -20, turned, 100);
+            const g = hangPictures(t, { w: 100, h: 200, at: { a: [10, 20, 50, 60] } }, [{ art: 'a', u: 3, v: 4, y: 1, w: 2, h: 1, nu, nv }]);
+            const p = g.getAttribute('position'), uv = g.getAttribute('uv');
+            const at = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)] as const;
+            const [a, b, , d] = [at(0), at(1), at(2), at(3)], n = t.N(nu, nv, 0);
+            // a: bottom left, b: bottom right, d: top left; left to right times up looks out of the wall
+            const r = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], up = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+            const out = [r[1]! * up[2]! - r[2]! * up[1]!, r[2]! * up[0]! - r[0]! * up[2]!, r[0]! * up[1]! - r[1]! * up[0]!];
+            expect(out[0]! * n[0] + out[1]! * n[1] + out[2]! * n[2]).toBeCloseTo(2);
+            expect(a[1]).toBeCloseTo(101); expect(d[1]).toBeCloseTo(102);
+            expect([uv.getX(0), uv.getY(0), uv.getX(2), uv.getY(2)].map((v) => +v.toFixed(3))).toEqual([0.1, 0.6, 0.6, 0.9]);
+        }
     });
 });
