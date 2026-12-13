@@ -59,7 +59,7 @@ export const GABLE = { z: [1.6, -2.7], w: 1.2, h: 1.5, y: 0.75 } as const;
  */
 export const TIMELINE = { y: 0.5, h: 2.1, part: [4.45, -2.4], rear: [X0 + 0.2, X1 - 0.2] } as const;
 /** The kiosk: where its foot stands (lobby frame), and its screen. It faces the doorway. */
-export const KIOSK = { x: HX - 0.6, z: 0.9, w: 0.92, h: 0.59, y: 1.02 } as const;
+export const KIOSK = { x: HX - 0.6, z: 0.9, w: 0.92, h: 0.59, y: 0.92 } as const;
 /** The bench in the middle, to sit and look at the wall (x, z, length, depth). */
 export const BENCH = [HX + 1.9, -1.9, 2.4, 0.5] as const;
 

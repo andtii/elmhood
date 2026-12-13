@@ -96,8 +96,6 @@ export function buildHistoriken(f: LocalFrame) {
             for (let k = 0; k < 3; k++) for (const up of [1, -1]) m.quad(p(k / 3, -1), p(k / 3, 1), p((k + 1) / 3, 1), p((k + 1) / 3, -1), col, r.N(-c * up, -s * up, 0.4 * up));
         }
     }
-    // the kiosk's place on the floor: a dark mat round its foot
-    flat(KIOSK.x - HX - 0.5, KIOSK.x - HX + 0.6, KIOSK.z - 0.6, KIOSK.z + 0.6, y0 + 0.01, C.skirting, 1);
 
     // ---- words -------------------------------------------------------------------------------
     const signs = new SignSheet(), round = 'Fredoka, Nunito, system-ui, sans-serif';
@@ -129,6 +127,6 @@ export function historikenSolids(box: (xa: number, xb: number, za: number, zb: n
     const [bx, bz, bl, bd] = BENCH;
     box(bx - bl / 2, bx + bl / 2, bz - bd / 2, bz + bd / 2, 0.46);
     for (const [x, z] of HPALMS) box(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 1.4);
-    box(KIOSK.x - 0.25, KIOSK.x + 0.15, KIOSK.z - KIOSK.w / 2 - 0.05, KIOSK.z + KIOSK.w / 2 + 0.05, KIOSK.y + KIOSK.h + 0.05);
+    box(KIOSK.x - 0.1, KIOSK.x + 0.36, KIOSK.z - KIOSK.w * 0.36 - 0.02, KIOSK.z + KIOSK.w * 0.36 + 0.02, KIOSK.y + 0.1);
 }
 
