@@ -1,0 +1,521 @@
+// A game of shuffleboard at a table (packages/protocol/src/shuffle.ts, AGENTS.md section 51). As
+// pool's table (pool.velt): a player sends only the throw; the server runs it with the same
+// simulation every page runs (shuffleSim.ts), in pieces of the tables' shared budget, takes off
+// the pucks short of the foul line, and scores the round when all are thrown.
+//
+// Two sides: one or two players each (a second player on a side throws every other round), or a
+// player against the computer (SHUF_BOT), or one practising (side 0 alone, rounds of four, no
+// end). Somebody who comes to a table being played sits down from the next round, on the side
+// with fewer players. A throw clock keeps nobody waiting; a player who leaves takes their seat
+// with them, and a side with nobody left loses. Plain synchronous state, kept inside World.
+import { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "./protocol";
+import { SHUF_BOT, SHUF_PUCKS, SHUF_TO, SHUF_THROW_MS, SHUF_AWAY_MS, SHUF_IDLE_MS, SHUF_MSG_MS, SHUF_STEP_MS, shufThrowOk, shufScore, shufKeep, shufPucks, ShufSearch, shufBotStart, shufBotStep, shufBotThrow } from "../../packages/protocol/src/shuffle";
+import { ShufCue, ShufRun, shufStart, shufStep } from "../../packages/protocol/src/shuffleSim";
+
+const SETTLE_MS: number = 700;
+const BOT_THINK_MS: number = 1300;
+/** The pause (ms) after a round's last throw has rested on the pages, the pucks still drawn there. */
+const ROUND_PAUSE_MS: number = 2500;
+
+function botName(level: number): string {
+  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
+}
+
+type Seat = {
+  id: i64;
+  name: string;
+  side: number;
+  away: bool;
+};
+
+type Taken = {
+  by: i64;
+  side: number;
+  cue: ShufCue;
+  from: ShufSpot[];
+  at: number;
+};
+
+export class ShuffleRound {
+  private game: i64;
+  private board: string;
+  private len: number;
+  private chairs: Seat[] = [];
+  private late: Seat[] = [];
+  private level: number = 0;
+  private pucks: ShufSpot[] = [];
+  private thrown: number[] = [0, 0];
+  private round: number = 1;
+  private first: number = 0;
+  private turnSide: number = 0;
+  private turn: i64 = -1;
+  private score: number[] = [0, 0];
+  private last: number[] = [0, 0];
+  private shot: ShufShot | null = null;
+  private taken: Taken | null = null;
+  private run: ShufRun | null = null;
+  private readyAt: number = 0;
+  private clock: number = 0;
+  private over: bool = false;
+  private winner: number = -1;
+  private why: string = "";
+  private since: number = 0;
+  private now: number = 0;
+  private lastMsg: Map<i64, number> = new Map<i64, number>();
+  private bot: ShufSearch | null = null;
+  v: i64 = 1;
+
+  /** A table of bed length `len` for `ids` (in the order they joined): sides alternate. */
+  constructor(game: i64, board: string, len: number, ids: i64[], names: string[], now: number) {
+    this.game = game;
+    this.board = board;
+    this.len = len;
+    for (let i = 0; i < ids.length && i < 4; i++) {
+      this.chairs.push({ id: ids[i], name: names[i].clone(), side: (i % 2) as number, away: false });
+    }
+    this.since = now;
+    this.now = now;
+    this.startRound(now);
+  }
+
+  isOver(): bool {
+    return this.over;
+  }
+
+  seated(): i64[] {
+    const out: i64[] = [];
+    for (const s of this.chairs) {
+      if (s.id != SHUF_BOT as i64) {
+        out.push(s.id);
+      }
+    }
+    for (const s of this.late) {
+      out.push(s.id);
+    }
+    return out;
+  }
+
+  holeNow(): number {
+    return this.round - 1;
+  }
+
+  private humans(): number {
+    let n = 0;
+    for (const s of this.chairs) {
+      if (s.id != SHUF_BOT as i64) {
+        n = n + 1;
+      }
+    }
+    return n + (this.late.length as number);
+  }
+
+  /** Room for more: up to four, never beside the computer. */
+  seats(most: number): number {
+    if (this.over || this.level > 0) {
+      return 0;
+    }
+    const n = most - this.humans();
+    return n > 0 ? n : 0;
+  }
+
+  /** `id` sits down from the next round (at once before the first throw), on the side with fewer. */
+  join(id: i64, name: string, now: number) {
+    let a = 0;
+    let b = 0;
+    for (const s of this.chairs) {
+      if (s.side == 0) {
+        a = a + 1;
+      } else {
+        b = b + 1;
+      }
+    }
+    for (const s of this.late) {
+      if (s.side == 0) {
+        a = a + 1;
+      } else {
+        b = b + 1;
+      }
+    }
+    const seat: Seat = { id, name: name.clone(), side: b < a ? 1 : b > a ? 0 : 1, away: false };
+    // before the first throw, or beside somebody practising: a match starts now (or as soon as the
+    // throw that is sliding rests); else from the next round
+    this.late.push(seat);
+    if ((this.practice() || (this.round == 1 && this.thrown[0] + this.thrown[1] == 0)) && this.run == null) {
+      this.startRound(now);
+    }
+    this.v = this.v + 1;
+  }
+
+  private find(id: i64): Seat | null {
+    for (const s of this.chairs) {
+      if (s.id == id) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  private practice(): bool {
+    for (const s of this.chairs) {
+      if (s.side == 1) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Who throws for `side` this round: its players take the rounds in turn. */
+  private thrower(side: number): i64 {
+    const list: i64[] = [];
+    for (const s of this.chairs) {
+      if (s.side == side) {
+        list.push(s.id);
+      }
+    }
+    if (list.length == 0) {
+      return -1;
+    }
+    const k = ((this.round - 1) as i64) % (list.length as i64);
+    return list[k as usize];
+  }
+
+  private startRound(now: number) {
+    const wasPractice = this.practice();
+    for (const s of this.late) {
+      this.chairs.push(s);
+    }
+    this.late = [];
+    if (wasPractice && !this.practice()) {
+      // practice is over: a match starts from nothing (what was practised counts for nobody)
+      this.score = [0, 0];
+      this.last = [0, 0];
+      this.round = 1;
+      this.first = 0;
+    }
+    this.pucks = [];
+    this.thrown = [0, 0];
+    this.turnSide = this.practice() ? 0 : this.first;
+    this.turn = this.thrower(this.turnSide);
+    this.bot = null;
+    this.readyAt = now;
+    this.startClock(now);
+    this.v = this.v + 1;
+  }
+
+  private startClock(from: number) {
+    const s = this.find(this.turn);
+    if (s == null || s.id == SHUF_BOT as i64 || this.practice()) {
+      this.clock = 0;
+      return;
+    }
+    this.clock = from + (s.away ? SHUF_AWAY_MS : SHUF_THROW_MS);
+  }
+
+  msg(id: i64, m: ShufMsg, now: number): string | null {
+    this.now = now;
+    if (this.over) {
+      return "spelet är slut";
+    }
+    const last = this.lastMsg.get(id);
+    if (last != null && now - last < SHUF_MSG_MS) {
+      return "lugnt: en puck i taget";
+    }
+    this.lastMsg.set(id, now);
+    if (m.action == "level") {
+      return this.setLevel(id, m.level, now);
+    }
+    if (this.turn != id || this.find(id) == null) {
+      return "det är inte din tur";
+    }
+    if (this.taken != null || now < this.readyAt) {
+      return "vänta tills puckarna ligger still";
+    }
+    if (!shufThrowOk(m)) {
+      return "kastet går inte att läsa";
+    }
+    this.take(id, { x: m.x, dx: m.dx, dy: m.dy, power: m.power }, now);
+    return null;
+  }
+
+  private setLevel(id: i64, level: number, now: number): string | null {
+    const human = this.seated();
+    if (human.length != 1 || human[0] != id || this.round != 1 || this.thrown[0] + this.thrown[1] > 0 || this.taken != null) {
+      return "det går bara när du är ensam vid bordet, före första kastet";
+    }
+    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+      return "det finns ingen sådan nivå";
+    }
+    const me = this.find(id);
+    if (me == null) {
+      return "det går bara när du är ensam vid bordet, före första kastet";
+    }
+    this.chairs = [{ id: me.id, name: me.name.clone(), side: 0, away: me.away }];
+    this.level = level;
+    if (level > 0) {
+      this.chairs.push({ id: SHUF_BOT as i64, name: botName(level), side: 1, away: false });
+    }
+    this.startRound(now);
+    return null;
+  }
+
+  private take(id: i64, cue: ShufCue, now: number) {
+    this.taken = { by: id, side: this.turnSide, cue, from: this.pucks.clone(), at: now };
+    this.run = shufStart(shufPucks(this.pucks), this.len, this.turnSide, cue);
+    this.since = now;
+    this.clock = 0;
+  }
+
+  /** A puck thrown (or its throw given up): count it, and on to the next or the round's end. */
+  private next(side: number, now: number) {
+    this.thrown[side as usize] = this.thrown[side as usize] + 1;
+    const practice = this.practice();
+    const doneA = this.thrown[0] >= SHUF_PUCKS;
+    const doneB = practice || this.thrown[1] >= SHUF_PUCKS;
+    if (doneA && doneB) {
+      const pts = shufScore(this.len, this.pucks);
+      this.last = pts;
+      this.score[0] = this.score[0] + pts[0];
+      this.score[1] = this.score[1] + pts[1];
+      if (!practice && (this.score[0] >= SHUF_TO || this.score[1] >= SHUF_TO)) {
+        this.over = true;
+        this.winner = this.score[0] >= SHUF_TO ? 0 : 1;
+        this.why = `${this.score[0]}–${this.score[1]}`;
+        this.turn = -1;
+        this.clock = 0;
+        this.v = this.v + 1;
+        return;
+      }
+      // the side that scored throws first next; nobody scored: the other side starts
+      this.first = pts[0] > 0 ? 0 : pts[1] > 0 ? 1 : 1 - this.first;
+      this.round = this.round + 1;
+      // everybody looks at the bed when a round ends: a moment before the next throw
+      this.readyAt = this.readyAt + ROUND_PAUSE_MS;
+      this.startRound(this.readyAt > now ? this.readyAt : now);
+      return;
+    }
+    const other = 1 - side;
+    this.turnSide = practice ? 0 : (other == 0 ? !doneA : !doneB) ? other : side;
+    this.turn = this.thrower(this.turnSide);
+    this.bot = null;
+    this.startClock(this.readyAt > now ? this.readyAt : now);
+    this.v = this.v + 1;
+  }
+
+  private settle(now: number) {
+    const t = this.taken;
+    const r = this.run;
+    if (t == null || r == null) {
+      return;
+    }
+    this.taken = null;
+    this.run = null;
+    this.shot = { by: t.by as number, side: t.side, cue: t.cue, from: t.from, at: t.at, steps: r.steps };
+    this.readyAt = t.at + r.steps * SHUF_STEP_MS + SETTLE_MS;
+    this.pucks = shufKeep(this.len, r.pucks);
+    this.next(t.side, now);
+    if (!this.over && this.practice() && this.late.length > 0) {
+      this.startRound(this.readyAt > now ? this.readyAt : now);
+    }
+  }
+
+  setAway(id: i64, on: bool) {
+    for (const s of this.late) {
+      if (s.id == id) {
+        s.away = on;
+        return;
+      }
+    }
+    const s = this.find(id);
+    if (s == null || s.away == on) {
+      return;
+    }
+    s.away = on;
+    if (this.turn == id && this.clock > 0 && on) {
+      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + SHUF_AWAY_MS);
+    }
+    this.v = this.v + 1;
+  }
+
+  rekey(old: i64, id: i64) {
+    for (const s of this.chairs) {
+      if (s.id == old) {
+        s.id = id;
+      }
+    }
+    for (const s of this.late) {
+      if (s.id == old) {
+        s.id = id;
+      }
+    }
+    if (this.turn == old) {
+      this.turn = id;
+    }
+    const t = this.taken;
+    if (t != null && t.by == old) {
+      t.by = id;
+    }
+    const s = this.shot;
+    if (s != null && s.by as i64 == old) {
+      s.by = id as number;
+    }
+    this.v = this.v + 1;
+  }
+
+  /** `id` leaves: their seat goes; a side left with nobody loses; alone or with the computer, the table ends. */
+  remove(id: i64) {
+    const late: Seat[] = [];
+    for (const s of this.late) {
+      if (s.id != id) {
+        late.push(s);
+      }
+    }
+    this.late = late;
+    const me = this.find(id);
+    if (me == null || this.over) {
+      return;
+    }
+    const name = me.name.clone();
+    const side = me.side;
+    const left: Seat[] = [];
+    for (const s of this.chairs) {
+      if (s.id != id) {
+        left.push(s);
+      }
+    }
+    this.chairs = left;
+    let mine = 0;
+    let humans = 0;
+    for (const s of this.chairs) {
+      if (s.side == side) {
+        mine = mine + 1;
+      }
+      if (s.id != SHUF_BOT as i64) {
+        humans = humans + 1;
+      }
+    }
+    if (humans == 0) {
+      // somebody who was sitting down from the next round gets the table
+      if (this.late.length > 0) {
+        // everybody who was waiting sits down, the sides taking turns
+        const waiting = this.late;
+        this.late = [];
+        this.chairs = [];
+        for (let i = 0; i < waiting.length; i++) {
+          const n = waiting[i];
+          this.chairs.push({ id: n.id, name: n.name.clone(), side: (i % 2) as number, away: n.away });
+        }
+        this.level = 0;
+        this.score = [0, 0];
+        this.last = [0, 0];
+        this.first = 0;
+        this.round = 1;
+        this.taken = null;
+        this.run = null;
+        this.startRound(this.now);
+        return;
+      }
+      this.finish(-1, `${name} gick från bordet`);
+      return;
+    }
+    if (mine == 0) {
+      // somebody waiting for this side takes the seat at once; else the side has lost
+      let taker = -1;
+      for (let i = 0; i < this.late.length; i++) {
+        if (taker < 0 && this.late[i].side == side) {
+          taker = i as i64;
+        }
+      }
+      if (taker < 0) {
+        this.finish(1 - side, `${name} gick från bordet`);
+        return;
+      }
+      const n = this.late[taker as usize];
+      this.chairs.push({ id: n.id, name: n.name.clone(), side, away: n.away });
+      const rest: Seat[] = [];
+      for (let i = 0; i < this.late.length; i++) {
+        if (i as i64 != taker) {
+          rest.push(this.late[i]);
+        }
+      }
+      this.late = rest;
+    }
+    if (this.turn == id) {
+      this.turn = this.thrower(this.turnSide);
+      this.startClock(this.now);
+    }
+    this.v = this.v + 1;
+  }
+
+  private finish(winner: number, why: string) {
+    this.over = true;
+    this.winner = winner;
+    this.why = why;
+    this.turn = -1;
+    this.clock = 0;
+    this.bot = null;
+    this.taken = null;
+    this.run = null;
+    this.v = this.v + 1;
+  }
+
+  tick(now: number, budget: number): number {
+    this.now = now;
+    if (this.over) {
+      return 0;
+    }
+    if (now - this.since > SHUF_IDLE_MS && this.taken == null) {
+      this.finish(-1, "ingen har spelat på länge");
+      return 0;
+    }
+    const r = this.run;
+    if (r != null) {
+      const before = r.steps;
+      shufStep(r, budget);
+      if (r.done) {
+        this.settle(now);
+      }
+      return r.steps - before + 1;
+    }
+    if (now < this.readyAt) {
+      return 0;
+    }
+    if (this.clock > 0 && now >= this.clock) {
+      // the clock ran out: that puck isn't thrown
+      this.shot = null;
+      this.next(this.turnSide, now);
+      return 0;
+    }
+    if (this.turn == SHUF_BOT as i64) {
+      let s = this.bot;
+      if (s == null) {
+        const seed: number = (this.game as number) * 1000 + this.round * 10 + this.thrown[1];
+        s = shufBotStart(this.pucks.clone(), this.len, this.turnSide, this.level, seed);
+        this.bot = s;
+      }
+      const used = shufBotStep(s, budget);
+      if (s.done && now >= this.readyAt + BOT_THINK_MS) {
+        const cue = shufBotThrow(s);
+        this.bot = null;
+        this.take(SHUF_BOT as i64, cue, now);
+      }
+      return used;
+    }
+    return 0;
+  }
+
+  card(): ShufCard {
+    const seats: ShufSeat[] = [];
+    for (const s of this.chairs) {
+      seats.push({ id: s.id as number, name: s.name.clone(), side: s.side, away: s.away });
+    }
+    for (const s of this.late) {
+      seats.push({ id: s.id as number, name: s.name.clone(), side: s.side, away: s.away });
+    }
+    const sh = this.shot;
+    return {
+      game: this.game as number, board: this.board.clone(), len: this.len, seats, level: this.level, pucks: this.pucks.clone(),
+      thrown: this.thrown.clone(), round: this.round, turn: this.turn as number, score: this.score.clone(), last: this.last.clone(),
+      shot: sh == null ? null : sh.clone(), clock: this.clock, over: this.over, winner: this.winner, why: this.why.clone(), v: this.v as number,
+    };
+  }
+}

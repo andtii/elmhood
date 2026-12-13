@@ -14,7 +14,7 @@
 .pl-b.pl-gone { opacity: 0.18; }
 .pl-b1 { background: #f2c418; } .pl-b2 { background: #1a4fb4; } .pl-b3 { background: #d4231f; } .pl-b4 { background: #5a2a86; }
 .pl-b5 { background: #f07a1a; } .pl-b6 { background: #1d7a3a; } .pl-b7 { background: #7a1f22; }
-.pl-level { position: absolute; left: 50%; top: calc(var(--banner-top) + 64px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 10px; border-radius: 14px; background: #15291ff0; color: #F6EFE4; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; }
+.pl-level { position: absolute; left: 50%; top: calc(var(--banner-top) + 100px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 10px; border-radius: 14px; background: #15291ff0; color: #F6EFE4; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; }
 .pl-level button { border: 0; border-radius: 9px; padding: 6px 11px; background: #F6EFE41f; color: inherit; font: inherit; cursor: pointer; }
 .pl-level button.on { background: #F2C14E; color: #15291f; }
 .pl-note { position: absolute; left: 50%; top: calc(var(--banner-top) + 110px); transform: translateX(-50%); padding: 6px 16px; border-radius: 14px; background: #15291fd9; color: #F2C14E; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: none; }

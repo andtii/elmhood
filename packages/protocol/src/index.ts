@@ -43,6 +43,8 @@ export * from './minigolf.ts';
 export * from './pool.ts';
 export * from './poolSim.ts';
 export * from './poolBot.ts';
+export * from './shuffle.ts';
+export * from './shuffleSim.ts';
 export * from './hub.ts';
 export * from './friends.ts';
 export * from './calls.ts';

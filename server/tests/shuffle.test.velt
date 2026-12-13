@@ -1,0 +1,246 @@
+// Shuffleboard on the server: the simulation compiled from packages/protocol gives exactly what the
+// clients' TypeScript gives, and a table's turns, rounds, points, leaving and the computer.
+import { shufSummary } from "../../packages/protocol/src/shuffleCheck";
+import { SHUF_FIXTURE } from "../../packages/protocol/src/shuffleCheck.fixture";
+import { shufLen } from "../../packages/protocol/src/shuffleSim";
+import { ShuffleRound } from "../src/shuffle";
+import { ShufMsg } from "../src/protocol";
+
+export function test_simulation_matches_typescript() {
+  const s = shufSummary();
+  assertEq(s.length, SHUF_FIXTURE.length);
+  for (let i = 0; i < s.length; i++) {
+    assertEq(s[i], SHUF_FIXTURE[i]);
+  }
+}
+
+function slide(x: number, power: number): ShufMsg {
+  return { type: "shuffle", action: "throw", x, dx: 0, dy: 1, power, level: 0 };
+}
+
+function level(n: number): ShufMsg {
+  return { type: "shuffle", action: "level", x: 0, dx: 0, dy: 1, power: 0, level: n };
+}
+
+/** Ticks until the throw has rested and the pages played it; the time after. */
+function settle(r: ShuffleRound, now: number): number {
+  let t = now;
+  for (let i = 0; i < 400; i++) {
+    t = t + 67;
+    r.tick(t, 4000);
+    const c = r.card();
+    const s = c.shot;
+    if (c.over || (s != null && t > s.at + s.steps * 1.7 + 800)) {
+      // after a round's last throw the table pauses a moment more
+      return c.thrown[0] + c.thrown[1] == 0 ? t + 2600 : t;
+    }
+  }
+  return t;
+}
+
+function two(): ShuffleRound {
+  const ids: i64[] = [1, 2];
+  return new ShuffleRound(5, "twoguys", shufLen(4.3), ids, ["ann", "bo"], 1000);
+}
+
+export function test_sides_take_turns_and_a_round_is_scored() {
+  const r = two();
+  let t = 2000.0;
+  assertEq(r.card().turn, 1);
+  assertEq(r.msg(2, slide(0, 0.7), t), "det är inte din tur");
+  // ann lays hers 0.25 m short of the end (a 2), bo's go short of the foul line
+  for (let k = 0; k < 4; k++) {
+    const x = -0.15 + 0.1 * (k as number);
+    assertEq(r.msg(1, slide(x, 0.7), t), null);
+    t = settle(r, t);
+    assertEq(r.card().turn, 2);
+    assertEq(r.msg(2, slide(x, 0.2), t), null);
+    t = settle(r, t);
+  }
+  const c = r.card();
+  assertEq(c.round, 2);
+  assert(c.last[0] > 0);
+  assertEq(c.last[1], 0);
+  assertEq(c.score[0], c.last[0]);
+  // the side that scored throws first
+  assertEq(c.turn, 1);
+  assertEq(c.pucks.length, 0);
+}
+
+export function test_leaving_loses_and_the_clock_passes_the_turn() {
+  const r = two();
+  r.tick(2000, 4000);
+  r.tick(1000 + 45001, 4000);
+  const c = r.card();
+  assertEq(c.turn, 2);
+  assertEq(c.thrown[0], 1);
+  r.remove(2);
+  assert(r.card().over);
+  assertEq(r.card().winner, 0);
+}
+
+export function test_four_players_two_a_side() {
+  const ids: i64[] = [1, 2, 3, 4];
+  const r = new ShuffleRound(6, "twoguys", shufLen(4.3), ids, ["a", "b", "c", "d"], 1000);
+  const c = r.card();
+  assertEq(c.seats[0].side, 0);
+  assertEq(c.seats[1].side, 1);
+  assertEq(c.seats[2].side, 0);
+  assertEq(c.seats[3].side, 1);
+  assertEq(r.seats(4), 0);
+}
+
+export function test_a_late_comer_sits_down_from_the_next_round() {
+  const r = two();
+  assertEq(r.msg(1, slide(0, 0.7), 2000), null);
+  r.join(3, "cia", 2000);
+  assertEq(r.seated().length, 3);
+  let t = settle(r, 2000);
+  assertEq(r.card().turn, 2);
+  // bo's side still throws with bo, cia waits for round 2
+  for (let k = 0; k < 7; k++) {
+    const c = r.card();
+    r.msg(c.turn as i64, slide(0.1 * ((k % 3) as number) - 0.1, 0.4), t);
+    t = settle(r, t);
+  }
+  const c = r.card();
+  assertEq(c.round, 2);
+  let cia = -1.0;
+  for (const s of c.seats) {
+    if (s.id == 3) {
+      cia = s.side;
+    }
+  }
+  assertEq(cia, 1);
+}
+
+export function test_the_computer_plays_to_fifteen() {
+  const ids: i64[] = [1];
+  const r = new ShuffleRound(7, "twoguys", shufLen(4.3), ids, ["ann"], 1000);
+  assertEq(r.msg(1, level(4), 1000), null);
+  assertEq(r.card().seats[1].id, -1);
+  let t = 2000.0;
+  for (let i = 0; i < 400 && !r.card().over; i++) {
+    const c = r.card();
+    if (c.turn == 1) {
+      if (r.msg(1, slide(0, 0.2), t) != null) {
+        t = t + 67;
+        r.tick(t, 4000);
+        continue;
+      }
+    }
+    t = settle(r, t + 67);
+  }
+  const c = r.card();
+  assert(c.over);
+  assertEq(c.winner, 1);
+  assert(c.score[1] >= 15);
+}
+
+export function test_practice_has_no_end_and_no_clock() {
+  const ids: i64[] = [1];
+  const r = new ShuffleRound(8, "twoguys", shufLen(4.3), ids, ["ann"], 1000);
+  assertEq(r.card().clock, 0);
+  let t = 2000.0;
+  for (let k = 0; k < 4; k++) {
+    assertEq(r.msg(1, slide(0.05 * (k as number), 0.7), t), null);
+    t = settle(r, t);
+  }
+  const c = r.card();
+  assertEq(c.round, 2);
+  assertEq(c.turn, 1);
+  assert(!c.over);
+}
+
+export function test_ten_tables_stay_in_the_budget() {
+  // ten tables against the strong computer, counted in steps (never milliseconds)
+  const tables: ShuffleRound[] = [];
+  for (let k: i64 = 0; k < 10; k++) {
+    const ids: i64[] = [k + 1];
+    const r = new ShuffleRound(100 + k, "t", shufLen(6.7), ids, ["p"], 0);
+    r.msg(k + 1, level(4), 0);
+    tables.push(r);
+  }
+  let worst = 0.0;
+  let t = 1000.0;
+  for (let n = 0; n < 900; n++) {
+    t = t + 67;
+    let budget = 4000.0;
+    let used = 0.0;
+    for (const r of tables) {
+      const u = r.tick(t, Math.max(200, budget));
+      used = used + u;
+      budget = budget - u;
+      const c = r.card();
+      if (c.turn > 0) {
+        r.msg(c.turn as i64, slide(0, 0.3), t);
+      }
+    }
+    worst = used > worst ? used : worst;
+  }
+  console.log(`shuffleboard: ten tables, the most steps in a tick ${worst}`);
+  assert(worst <= 4000 + 10 * 601);
+}
+
+export function test_practice_doesnt_count_in_the_match_that_follows() {
+  const ids: i64[] = [1];
+  const r = new ShuffleRound(20, "twoguys", shufLen(4.3), ids, ["ann"], 1000);
+  // ann practises five rounds with every puck in the 3 zone or so: past 15
+  let t = 2000.0;
+  for (let k = 0; k < 20; k++) {
+    r.msg(1, slide(-0.18 + 0.12 * ((k % 4) as number), 0.71), t);
+    t = settle(r, t);
+  }
+  assert(r.card().score[0] >= 15);
+  r.join(2, "bo", t);
+  // the match starts at once: nothing carried over, and one round doesn't end it
+  const c0 = r.card();
+  assertEq(c0.seats.length, 2);
+  assertEq(c0.score[0], 0);
+  assertEq(c0.round, 1);
+  for (let k = 0; k < 8; k++) {
+    const c = r.card();
+    r.msg(c.turn as i64, slide(0.05 * ((k % 3) as number), 0.7), t);
+    t = settle(r, t);
+  }
+  const c = r.card();
+  assert(!c.over);
+  assert(c.score[0] < 15 && c.score[1] < 15);
+}
+
+export function test_everybody_waiting_sits_down_when_the_last_player_leaves() {
+  const ids: i64[] = [1];
+  const r = new ShuffleRound(21, "twoguys", shufLen(4.3), ids, ["ann"], 1000);
+  assertEq(r.msg(1, slide(0, 0.7), 2000), null);
+  r.join(2, "bo", 2000);
+  r.join(3, "cia", 2000);
+  r.remove(1);
+  const c = r.card();
+  assert(!c.over);
+  assertEq(c.seats.length, 2);
+  assertEq(c.seats[0].id, 2);
+  assertEq(c.seats[0].side, 0);
+  assertEq(c.seats[1].id, 3);
+  assertEq(c.seats[1].side, 1);
+  assertEq(c.score[0], 0);
+}
+
+export function test_somebody_waiting_for_a_side_takes_its_seat() {
+  // ann against bo, cia waits for bo's side; bo leaves: cia plays on in his place
+  const r = two();
+  assertEq(r.msg(1, slide(0, 0.7), 2000), null);
+  r.join(3, "cia", 2000);
+  r.remove(2);
+  const c = r.card();
+  assert(!c.over);
+  let cia = -1.0;
+  for (const s of c.seats) {
+    if (s.id == 3) {
+      cia = s.side;
+    }
+  }
+  assertEq(cia, 1);
+  const t = settle(r, 2000);
+  assertEq(r.card().turn, 3);
+  assert(t > 2000);
+}

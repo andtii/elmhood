@@ -63,6 +63,8 @@ import { windFor } from '../glide/sound.ts';
 import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 import { pool, poolPress } from '../pool/store.ts';
 import { poolCamera } from '../pool/Pool.tsx';
+import { shuf, shufPress } from '../shuffle/store.ts';
+import { shuffleCamera } from '../shuffle/Shuffle.tsx';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
 import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
@@ -316,6 +318,7 @@ export const Player = component((ctx) => {
             if (arcadeUi.near && !ride && !flying && !pilot.busy) arcadePress.pressed = true; // a machine in the arcade (arcade/)
             else if (mini.prompt && !ride && !flying && !pilot.busy) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
             else if (pool.prompt && !ride && !flying && !pilot.busy) poolPress.pressed = true; // the cue at a pool table (pool/)
+            else if (shuf.prompt && !ride && !flying && !pilot.busy) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)
             else if (pilot.ride || glideUi.prompt) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
             else bikeKey(b);
             lookIn = 0;
@@ -341,7 +344,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on || bad.on || pool.session;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on || bad.on || pool.session || shuf.session;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
@@ -453,6 +456,7 @@ export const Player = component((ctx) => {
         }
         followDisc(cam, dt);
         if (poolCamera(cam, dt)) avatar.group.visible = false;
+        if (shuffleCamera(cam, dt)) avatar.group.visible = false;
         if (pilot.liftCam(cam)) avatar.group.visible = false;
         if (pinCamera(cam)) avatar.group.visible = false;
         if (courtCam(cam)) avatar.group.visible = false;

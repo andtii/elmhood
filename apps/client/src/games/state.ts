@@ -48,6 +48,9 @@ export function backText(): string {
     if (!g || g.id !== back.game || performance.now() > back.until) return '';
     if (isHide(g)) return 'Du är tillbaka i kurragömman';
     if (g.phase === 'lobby') return 'Du är tillbaka i lobbyn';
+    // the table games count frames and rounds, not holes
+    if (g.kind === 'pool') return g.hole >= 0 ? `Du är tillbaka vid bordet · frame ${g.hole + 1}` : 'Du är tillbaka vid bordet';
+    if (g.kind === 'shuffleboard') return g.hole >= 0 ? `Du är tillbaka vid bordet · omgång ${g.hole + 1}` : 'Du är tillbaka vid bordet';
     return g.hole >= 0 ? `Du är tillbaka i rundan · hål ${g.hole + 1}` : 'Du är tillbaka i rundan';
 }
 

@@ -9,9 +9,10 @@ import { courtProblem, COURT_PLAYERS, type Court } from './court.ts';
 import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
 import { MINI_PLAYERS } from './minigolf.ts';
 import { POOL_PLAYERS } from './pool.ts';
+import { SHUF_PLAYERS } from './shuffle.ts';
 
 /** Which game. */
-export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'badminton' | 'pool';
+export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'badminton' | 'pool' | 'shuffleboard';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. Kurragömma's is
  *  only its sign: the place in town whose prompt opens its lobby (its games start where the host
@@ -76,7 +77,7 @@ export const SAVE_FRESH_MS = 600000;
 
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
-  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : 12;
+  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : 12;
 }
 
 /** A board read from a tile's games.json, or why it is refused. */
@@ -84,7 +85,7 @@ export function boardProblem(b: Board): string {
   if (b.id.length == 0 || b.id.length > 40) {
     return 'id: 1..40 characters';
   }
-  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'badminton' && b.kind != 'pool') {
+  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'badminton' && b.kind != 'pool' && b.kind != 'shuffleboard') {
     return `kind: ${b.kind} is not a game`;
   }
   if (b.name.length == 0 || b.name.length > 40) {
@@ -97,10 +98,10 @@ export function boardProblem(b: Board): string {
     const c = b.court;
     return c == null ? 'court: missing' : courtProblem(c);
   }
-  if (b.kind == 'pool') {
+  if (b.kind == 'pool' || b.kind == 'shuffleboard') {
     const t = b.table;
     if (t == null) {
-      return 'table: a pool board needs its table';
+      return 'table: a table game needs its table';
     }
     const fin = (v: number) => v == v && v > -1e6 && v < 1e6;
     if (!fin(t.x) || !fin(t.y) || !fin(t.z) || !fin(t.yaw) || !(t.length > 1 && t.length < 30) || !(t.width > 0.3 && t.width < 5)) {
@@ -117,11 +118,11 @@ export function isCourt(kind: GameKind): boolean {
 
 /** Whether only one game at a time is played at a board's place (a table): others wait in the lobby. */
 export function oneAtATime(kind: GameKind): boolean {
-  return kind == 'pool';
+  return kind == 'pool' || kind == 'shuffleboard';
 }
 
 /** Whether games of `kind` are made at their board on the server (BoardGames); kurragömma's board
  *  only marks its place in town. */
 export function madeAtBoard(kind: GameKind): boolean {
-  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind) || kind == 'pool';
+  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind) || kind == 'pool' || kind == 'shuffleboard';
 }
