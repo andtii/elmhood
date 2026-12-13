@@ -5,6 +5,8 @@ import { component } from 'sigx';
 import { promptTaken } from '../chat/Chat.tsx';
 import { TOUCH } from '../device.ts';
 import { Icon } from '../hud/icons.tsx';
+import { SeatButton } from '../seats/SeatPrompt.tsx';
+import { seatUi } from '../seats/state.ts';
 import { ridePress, rideUi } from './riding.ts';
 import '../buses/buses.css';
 import './trains.css';
@@ -24,6 +26,7 @@ export const RidePrompt = component((ctx) => {
                     <button class="chat-prompt" data-ride={rideUi.main} onClick={() => { ridePress.main = true; }} onPointerDown={stop}>
                         <Icon name="train" /><span>{TEXT[rideUi.main]}</span>{!TOUCH && <kbd>X</kbd>}
                     </button>
+                    {seatUi.act && <SeatButton stop={stop} />}
                 </div>
             ) : null}
             {rideUi.note ? <div class="bus-note">{rideUi.note}</div> : null}

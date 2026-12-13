@@ -14,6 +14,7 @@
 //   __elmhood.cars(t?)       every known car at server time t (default now): [id, x, z, yaw, v],
 //                            and carsHeard(): server time of the newest car message handled
 //   __elmhood.trains(t?)     every train on the tracks at server time t: [ident, product, x, z, m/s, standing]
+//   __elmhood.riders()       the others who are in a train (trains/inside/): [id, their place in it, where they are drawn or null]
 //   __elmhood.props()        loose props: id, kind, x, y, z, owner (0: nobody), remote
 //   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
@@ -77,6 +78,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { hud, me, travel, teleport } from './state.ts';
 import { clientId, remotes, myLookCode, sendGame } from './net/net.ts';
+import { avatarGroups } from './net/RemotePlayers.tsx';
 import { backText, myGame, play } from './games/state.ts';
 import type { GameAction } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
@@ -190,6 +192,10 @@ export function installProbe() {
         },
         /** Riding a train (trains/riding.ts): the ride, the prompt, where it stops; `press` presses X. */
         trainRide: (press?: boolean) => { if (press) ridePress.main = true; return rideProbe(); },
+        riders: () => [...remotes].flatMap(([id, r]) => {
+            const a = r.samples[r.samples.length - 1]?.e.aboard, g = avatarGroups.get(id);
+            return a ? [[id, a, g?.visible ? [r3(g.position.x), r3(g.position.y), r3(g.position.z)] : null] as const] : [];
+        }),
         trainDoors: () => doorsNear(me.position.x, me.position.z),
         props: () => debug.props?.() ?? [],
         physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),

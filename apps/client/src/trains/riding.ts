@@ -1,6 +1,8 @@
 // Riding a train between the towns, for the local player: "Stig på" at an open door of a train standing
-// at a platform, seated in it while it runs (the camera outside, the figure not drawn), "Stig av" at a
-// platform of a town with ground, and put off at the last one on its way. The train is the one
+// at a platform, "Stig av" (or just walking out) at a platform of a town with ground, and put off at
+// the last one on its way. In a train with an inside (inside/) one walks about and sits down, in the
+// car's own frame (inside/walk.ts): the place in the train is sent beside the place in the world, and
+// the others draw one there (inside/others.ts). In the others one sits unseen, the camera outside. The train is the one
 // everybody sees (the shared plan, carPose.ts): the rider's place is sent as usual, with anim
 // RIDE_ANIM, so two riders of one train are together (voice) and the streaming follows the train. The
 // rules are ride.ts's; this runs them each physics tick (player/Player.tsx).
@@ -14,23 +16,32 @@ import { at, rail } from '../world/rail/railData.ts';
 import { builtTown } from '../world/rail/towns.ts';
 import { areaKey, boxDistance, type TownBox } from '../world/stream/towns.ts';
 import { standAt } from '../world/terrain.ts';
-import { me, savedInstead, sendHold, teleport } from '../state.ts';
+import { aboard, me, savedInstead, sendHold, teleport } from '../state.ts';
+import { remotes } from '../net/net.ts';
 import { myGame } from '../games/state.ts';
 import { timetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
 import { carFrame, currentPlans, newAt } from './carPose.ts';
 import { carModel } from './models.ts';
 import { lineGraph, loadLine } from './lineGraph.ts';
-import { boardingRefused, canBoard, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, rideLost, rideStops, rideView, stationSpot, type RideStop } from './ride.ts';
+import { doorSide } from './doorSide.ts';
+import { seatPress, seatUi, type SeatAct } from '../seats/state.ts';
+import { LIFT } from './inside/plan.ts';
+import { enter, insideOf, keep, refusal, seatNear, sit, stand, walk, type Open, type Spot } from './inside/walk.ts';
+import type { CarType } from './models.ts';
+import { WAY_IN } from './route.ts';
+import { boardingRefused, canBoard, offYaw, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, rideLost, rideStops, rideView, staying, stationSpot, type RideStop } from './ride.ts';
 
-/** The prompt (X, the gamepad's RB, a tap), a line under the banner, and how dark the picture is. */
-export const rideUi = signal({ main: '' as '' | 'on' | 'off', note: '', black: 0 });
-/** The prompt's button was pressed (until the player's tick takes it). */
+/** The prompt (X, the gamepad's RB, a tap; a seat's, Z, is seats/'), whether one is inside a train, a line under the banner, and how dark the picture is. */
+export const rideUi = signal({ main: '' as '' | 'on' | 'off', inside: false, note: '', black: 0 });
+/** The prompt's button was pressed (until the player's tick takes them). */
 export const ridePress = { main: false };
 
 /** The local player's ride: the train (its call's id; '' when not riding), the car and door they sit by. */
 export const trainRide = {
     id: '', car: 0, door: 0,
+    /** in a train with an inside: the place in it (null in another, or not riding), and the kind of car that is */
+    spot: null as Spot | null, type: null as CarType | null,
     /** where a reload puts them: the platform they last stood at */
     home: null as null | { x: number; z: number; yaw: number },
     /** the last station with ground the train stood at (or where they got on) */
@@ -82,8 +93,12 @@ function carPoint(p: Plan, ci: number, x: number, y: number, z: number): Vector3
 let note = 0;
 function say(text: string) { rideUi.note = text; note = 4; }
 
-/** Take the rider off: beside their door on the platform's side, on their feet. */
-function alight(b: PlayerBody, p: Plan) {
+/** Take the rider off: beside their door (in a train with an inside the `nearest`) on the platform's side, on their feet. */
+function alight(b: PlayerBody, p: Plan, nearest = false) {
+    if (nearest && trainRide.spot) {
+        const doors = carModel(p.cars[trainRide.car]!.type).doors, x = trainRide.spot.x;
+        doors.forEach((d, i) => { if (Math.abs(d.x - x) < Math.abs(doors[trainRide.door]!.x - x)) trainRide.door = i; });
+    }
     const car = p.cars[trainRide.car]!, model = carModel(car.type);
     const d = model.doors[trainRide.door]?.x ?? 0, w = model.width + 0.9;
     const l = carPoint(p, trainRide.car, d, 0, -w), left = l && { x: l.x, y: l.y, z: l.z };
@@ -93,7 +108,10 @@ function alight(b: PlayerBody, p: Plan) {
     // on the platform (above the rail) or the ground, whichever is higher: the body drops onto the slab
     const y = Math.max(standAt(q.x, q.z) ?? q.y, q.y + 0.75);
     b.place(q.x, y, q.z);
-    me.yaw = Math.atan2(-(o.x - q.x), -(o.z - q.z));    // facing the train: the camera behind them stands on the platform
+    // out of an inside: along the platform, to the way off it; else facing the train (the camera behind them stands on the platform)
+    const here = stationAt(q.x, q.z), mid = stationSpot(platforms(), here), to = here === 'Älmhult' ? { x: WAY_IN[0], z: WAY_IN[1] } : mid ?? o;
+    const ax = o.z - q.z, az = q.x - o.x, al = Math.hypot(ax, az) || 1;
+    me.yaw = trainRide.spot ? offYaw(q, ax / al, az / al, to) : Math.atan2(-(o.x - q.x), -(o.z - q.z));
     end();
 }
 
@@ -108,7 +126,9 @@ function lost(why = 'Tåget går inte vidare – du är kvar på stationen') {
 }
 
 function end() {
-    trainRide.id = '';
+    trainRide.id = ''; trainRide.spot = null; trainRide.type = null; heading = NaN; told = '';
+    aboard.at = undefined; aboard.refused = false;
+    rideUi.inside = false;
     savedInstead.at = null;
     if (trainRide.hold) sendHold.jump = true;
     trainRide.hold = sendHold.on = false;
@@ -119,7 +139,7 @@ function end() {
  * One tick of the ride, before the player's own motion (player/Player.tsx). `can`: no game, flying or
  * bicycle in the way; `jumping`: a jump elsewhere is under way. Returns true while the player rides: then the train carries them.
  */
-export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: number): boolean {
+export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: number, walkIn: { ahead: number; run: boolean }): boolean {
     note = Math.max(0, note - dt);
     if (!note && rideUi.note) rideUi.note = '';
     const t = clock.t;
@@ -130,6 +150,12 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
         if (!can) { lost('Du kliver av tåget'); return finish(main, false); }
         if (!p || !p.cars.length || rideLost(true, !!p.call.canceled, t, p.t1)) { lost(); return finish(main, false); }
         // the plan is made anew when the board changes: a shorter train keeps us in a car it has
+        if (trainRide.spot) {
+            const s = keep(p.cars, trainRide.spot, trainRide.type!);
+            if (!s) { lost(); return finish(main, false); }
+            if (s !== trainRide.spot) { trainRide.spot = s; trainRide.type = p.cars[s.car]!.type; heading = NaN; }
+            trainRide.car = s.car;
+        }
         const w = within(trainRide.car, trainRide.door, p.cars.length, (c) => carModel(p.cars[c]!.type).doors.length);
         trainRide.car = w.car; trainRide.door = w.door;
         const posed = !!poseAt(p, t, pose);
@@ -137,12 +163,13 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
             // where nothing is drawn, faster than a train: dark until it is back (and nothing is sent)
             trainRide.hold = sendHold.on = true;
             rideUi.black = Math.min(1, rideUi.black + dt * 2);
-            if (posed) seat(b, p, dt);
+            if (posed) { if (trainRide.spot) inside(b, p, dt, STILL, SHUT); else seat(b, p, dt); }
             return finish(main, true);
         }
         if (trainRide.hold) { trainRide.hold = sendHold.on = false; sendHold.jump = true; }
         savedInstead.at = trainRide.home;
         rideUi.black = Math.max(0, rideUi.black - dt * 2);
+        if (trainRide.spot) return finish(...aboardTick(b, p, dt, walkIn));
         seat(b, p, dt);
         if (pose.stand && pose.since != null && pose.until != null) {
             at(pose.line, pose.head, H);
@@ -166,11 +193,115 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
     return finish(main, false);
 }
 
-function finish(main: '' | 'on' | 'off', riding: boolean): boolean {
+function finish(main: '' | 'on' | 'off', riding: boolean, more: SeatAct = ''): boolean {
     if (rideUi.main !== main) rideUi.main = main;
+    // (off the train the rooms' seats and the buses' say what Z does)
+    if (riding) { if (seatUi.act !== more) seatUi.act = more; seatPress.pressed = false; }
     ridePress.main = false;
     if (!riding && rideUi.black) rideUi.black = 0;
     return riding;
+}
+
+/** How fast one walks in a train (m/s), and runs. */
+const PACE = 2.2, HURRY = 3.6;
+const SHUT: Open = { right: false, left: false }, STILL = { ahead: 0, run: false };
+/** which way the car we are in pointed the last tick (yaw): we turn with it */
+let heading = NaN;
+/** the station where we were told that the train goes no farther for us */
+let told = '';
+
+/** no seat is offered for this long after a refusal (s) */
+let noSeat = 0;
+
+/** Does somebody else sit there, as far as we know? */
+function taken(train: string, car: number, seat: number): boolean {
+    for (const r of remotes.values()) {
+        const a = r.samples[r.samples.length - 1]?.e.aboard;
+        if (a && a.t === train && a.c === car && a.s === seat) return true;
+    }
+    return false;
+}
+
+/** One tick in the car's own frame, then put where the car is now. The door walked out of, or null. */
+function inside(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run: boolean }, open: Open): { door: number; side: 1 | -1 } | null {
+    let s = trainRide.spot!, out: { door: number; side: 1 | -1 } | null = null;
+    if (!carFrame(pose.line, pose.head, p.cars[s.car]!, m4, A, B)) return null;
+    const e = m4.elements, now = Math.atan2(-e[0]!, -e[2]!);
+    if (!Number.isNaN(heading)) me.yaw += Math.atan2(Math.sin(now - heading), Math.cos(now - heading));
+    heading = now;
+    // which way we look, in the car
+    const dx = -Math.sin(me.yaw), dz = -Math.cos(me.yaw), yaw = Math.atan2(dx * e[8]! + dz * e[10]!, dx * e[0]! + dz * e[2]!);
+    const v = s.seat >= 0 ? 0 : Math.max(-1, Math.min(1, go.ahead)) * (go.run ? HURRY : PACE) * dt;
+    if (v) {
+        const r = walk(p.cars, s, Math.cos(yaw) * v, Math.sin(yaw) * v, open);
+        out = r.out;
+        if (r.spot.car !== s.car) {
+            trainRide.car = r.spot.car; trainRide.type = p.cars[r.spot.car]!.type;
+            if (carFrame(pose.line, pose.head, p.cars[r.spot.car]!, m4, A, B)) heading = Math.atan2(-e[0]!, -e[2]!);
+        }
+        s = r.spot;
+    } else if (s.seat < 0) s = { ...s, yaw };
+    trainRide.spot = s;
+    const q = carPoint(p, s.car, s.x, s.y + (s.seat >= 0 ? LIFT : 0), s.z);
+    if (q) { b.reset(); b.moveTo(q.x, q.y + FOOT + 0.02, q.z, dt); }
+    const cm = (k: number) => Math.round(k * 100) / 100, turned = p.cars[s.car] ? Math.atan2(dx * e[8]! + dz * e[10]!, dx * e[0]! + dz * e[2]!) : yaw;
+    aboard.at = { t: p.call.id, c: s.car, x: cm(s.x), y: cm(s.y), z: cm(s.z), yaw: cm(turned), ...(s.seat >= 0 ? { s: s.seat } : {}) };
+    return out;
+}
+
+/** A tick in a train with an inside, posed at `pose`: walking, sitting, the doors, the last stop. */
+function aboardTick(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run: boolean }): ['' | 'off', boolean, SeatAct] {
+    let main: '' | 'off' = '', more: SeatAct = '';
+    const plan = insideOf(p.cars, trainRide.spot!.car)!, open: Open = { right: false, left: false };
+    if (pose.stand && pose.since != null && pose.until != null) {
+        at(pose.line, pose.head, H);
+        const here = stationAt(H.x, H.z), list = stopsOf(p);
+        if (here && list.some((s) => s.station === here)) {
+            if (trainRide.last !== here) {
+                trainRide.last = here;
+                const spot = stationSpot(platforms(), here);
+                if (spot) trainRide.home = { ...spot, yaw: me.yaw };
+            }
+            const goesOn = canBoard(list, here), stay = staying(goesOn, pose.until);
+            if (stay === 'off') { alight(b, p, true); say(`Tåget går vidare utan dig – du står kvar i ${here}`); return ['', false, '']; }
+            if (!goesOn && told !== `${here} ${stay}`) {
+                told = `${here} ${stay}`;
+                say(stay === 'told' ? 'Dörrarna stängs snart – dags att kliva av' : trainRide.last === here && pose.since > 8000 ? 'Du kan titta in, men kliva av innan tåget går' : `${here} – här kliver du av innan tåget går vidare`);
+            }
+            if (doorsOpen(pose.since, pose.until) >= OPEN) {
+                main = 'off';
+                const side = doorSide(pose.line, pose.head - p.length / 2), flip = p.cars[trainRide.spot!.car]!.flip;
+                open.right = side !== (flip ? 'right' : 'left'); open.left = side !== (flip ? 'left' : 'right');
+            }
+        }
+    }
+    const s = trainRide.spot!;
+    // somebody else was first on our seat
+    const no = refusal(aboard.refused, s.seat, noSeat, dt);
+    aboard.refused = false; noSeat = no.wait;
+    if (no.up) { trainRide.spot = stand(plan, s); say('Någon annan sitter där'); }
+    else if (s.seat >= 0) { more = 'up'; if (seatPress.pressed || Math.abs(go.ahead) > 0.5) { trainRide.spot = stand(plan, s); more = ''; } }
+    else {
+        const n = noSeat ? -1 : seatNear(plan, s, (i) => taken(p.call.id, s.car, i));
+        if (n >= 0) {
+            more = 'sit';
+            if (seatPress.pressed) {
+                trainRide.spot = sit(plan, s.car, n)!; more = 'up';
+                // looking the way the seat does
+                if (carFrame(pose.line, pose.head, p.cars[s.car]!, m4, A, B)) me.yaw = worldYaw(trainRide.spot.yaw);
+            }
+        }
+    }
+    const out = inside(b, p, dt, go, open);
+    if (out) trainRide.door = out.door;
+    if (out || (main && ridePress.main)) { alight(b, p, !out); return ['', false, '']; }
+    return [main, true, more];
+}
+
+/** A way to look in the car whose frame is in m4, as a yaw in the world. */
+function worldYaw(y: number): number {
+    const e = m4.elements, c = Math.cos(y), s = Math.sin(y);
+    return Math.atan2(-(c * e[0]! + s * e[8]!), -(c * e[2]! + s * e[10]!));
 }
 
 /** The rider on their seat (by their door, in the middle of the car), facing the way it goes. */
@@ -194,10 +325,13 @@ function boardTick(b: PlayerBody): '' | 'on' {
         if (Math.hypot(H.x - f.x, H.z - f.z) > p.length + 40) continue;
         if (doorsOpen(pose.since, pose.until) < OPEN) continue;
         const here = stationAt(H.x, H.z), list = stopsOf(p);
-        if (!canBoard(list, here)) continue;
+        // a train that doesn't go on to a town can be looked into, while it stands
+        const goesOn = canBoard(list, here);
+        if (!list.some((s) => s.station === here) || staying(goesOn, pose.until) === 'off') continue;
         if (here === 'Älmhult') loadLine();     // its run beyond Älmhult's tracks comes with the line
         for (let ci = 0; ci < p.cars.length; ci++) {
             const model = carModel(p.cars[ci]!.type), w = model.width;
+            if (!goesOn && !insideOf(p.cars, ci)) continue;
             for (let di = 0; di < model.doors.length; di++) for (const side of [-1, 1]) {
                 const q = carPoint(p, ci, model.doors[di]!.x, 0, side * w);
                 if (!q || Math.abs(q.y - f.y) > 2.5 || Math.hypot(q.x - f.x, q.z - f.z) > DOOR_REACH) continue;
@@ -209,8 +343,13 @@ function boardTick(b: PlayerBody): '' | 'on' {
                     trainRide.last = here; trainRide.home = { x: f.x, z: f.z, yaw: me.yaw };
                     trainRide.hold = false;
                     savedInstead.at = trainRide.home;
-                    const next = list[list.findIndex((s) => s.station === here) + 1]!;
-                    say(`Du åker mot ${next.station}`);
+                    const to = list[list.findIndex((s) => s.station === here) + 1];
+                    trainRide.spot = enter(p.cars, ci, di, side as 1 | -1);
+                    trainRide.type = trainRide.spot && p.cars[ci]!.type;
+                    rideUi.inside = !!trainRide.spot;
+                    heading = NaN; told = '';
+                    if (trainRide.spot && carFrame(pose.line, pose.head, p.cars[ci]!, m4, A, B)) me.yaw = worldYaw(trainRide.spot.yaw);
+                    if (to) say(`Du åker mot ${to.station}`);
                     return '';
                 }
                 return 'on';
@@ -243,7 +382,7 @@ export function doorsNear(x: number, z: number, r = 300): { id: string; x: numbe
 export function rideProbe() {
     const p = trainRide.id ? currentPlans().find((q) => q.call.id === trainRide.id) : null;
     return {
-        ride: { ...trainRide, home: trainRide.home && { ...trainRide.home } }, ui: { main: rideUi.main, note: rideUi.note, black: rideUi.black },
-        stops: p ? stopsOf(p) : [],
+        ride: { ...trainRide, home: trainRide.home && { ...trainRide.home } }, ui: { main: rideUi.main, seat: seatUi.act, note: rideUi.note, black: rideUi.black },
+        stops: p ? stopsOf(p) : [], at: aboard.at,
     };
 }

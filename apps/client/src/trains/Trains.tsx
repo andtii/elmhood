@@ -90,9 +90,9 @@ export const Trains = component((ctx) => {
                 o.lamps = (ci === 0 && !flip ? WHITE : 0) + (ci === last ? RED : 0) + (dark ? LIT : 0);
                 o.row = near ? rowFor(pl.call.to, car.number) : 0;
                 o.seed = k!.seed;
-                // a standing train beside the camera: what is in its cars (made a little before; never for one that only passes)
+                // a standing train beside the camera, or the one we ride: what is in its cars (made a little before; never for one that only passes)
                 const room = near && !pl.call.pass ? fleet.room(car.type) : null;
-                if (room && pose.stand && besideCar(m4, eye, car.len) < SEEN) { o.lamps += HOLLOW; room.push(m4, o); }
+                if (room && (pose.stand || ridden) && besideCar(m4, eye, car.len) < SEEN) { o.lamps += HOLLOW; room.push(m4, o); }
                 fleet.push(car.type, near, m4, o);
             });
         }

@@ -1,0 +1,11 @@
+{
+  "title": "Gå runt och sitt ner i tåget",
+  "text": "I Krösatåg, Pågatåg och Öresundståg går du nu omkring medan tåget rullar. Sätt dig bredvid en vän med Z, gå vidare till nästa vagn och kliv av där det stannar.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 6.9,
+    "z": 5.3,
+    "yaw": 1.39
+  },
+  "kind": "vehicle"
+}
