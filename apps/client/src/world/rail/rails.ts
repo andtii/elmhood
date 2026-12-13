@@ -2,7 +2,8 @@
 // is two or three pixels high, only its sides and its top (a fifth of the triangles; a station yard
 // has five kilometres of rail). In pieces of track, like the sleepers, so what is behind the camera
 // isn't drawn either.
-import { BufferAttribute, BufferGeometry, LOD, Mesh, MeshStandardMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, LOD, Mesh, MeshStandardMaterial, Vector3, type Camera } from 'three';
+import { letGo } from '../letGo.ts';
 
 /** A place along a track: the top of the rail in the middle of it, and which way the track runs. */
 export type Section = { x: number; y: number; z: number; tx: number; tz: number; s: number };
@@ -63,11 +64,87 @@ class Faces {
     }
 }
 
-type Piece = { full: Faces; plain: Faces; x: number; y: number; z: number; n: number };
+/** A rail from one place to the next, so far beside the middle of the track (m). */
+type Run = [A: Section, B: Section, c: number];
+
+function full(f: Faces, [A, B, c]: Run) {
+    for (let j = 0; j + 1 < PROFILE.length; j++) {
+        const colour = j === 6 ? TOP : j >= 4 && j <= 8 ? HEAD : WEB;
+        f.strip(A, B, c, PROFILE[j]!, PROFILE[j + 1]!, colour, colour);
+    }
+}
+function plain(f: Faces, [A, B, c]: Run) {
+    f.strip(A, B, c, PLAIN[0]!, PLAIN[1]!, WEB, HEAD);
+    f.strip(A, B, c, PLAIN[1]!, PLAIN[2]!, TOP, TOP);
+    f.strip(A, B, c, PLAIN[2]!, PLAIN[3]!, HEAD, WEB);
+}
+const geometry = (runs: readonly Run[], draw: typeof full, at: Vector3) => {
+    const f = new Faces();
+    for (const r of runs) draw(f, r);
+    return f.geometry(at.x, at.y, at.z);
+};
+
+/** In a piece's place until its full rails are made: nothing to see, but the same kind of vertices,
+ *  so the shader compiled ahead for it (shadersAhead.ts) is the one the rails are drawn with. */
+const O: Section = { x: 0, y: 0, z: 0, tx: 0, tz: 1, s: 0 };
+const nothing = geometry([[O, O, 0]], plain, new Vector3());
+/** ms between two pieces made in full (a millisecond or two each): one a frame. */
+const BREATH = 10;
+let last = -Infinity;
+const cam = new Vector3(), back = new Vector3();
+
+/** 50 m of track. Its full rails are made the first time somebody looks at them from near by: most
+ *  of a yard's never are, and the page would keep them. Until then it is plain. */
+class Piece extends LOD {
+    private near = this.mesh(nothing);
+    private far: Mesh;
+    private made = false;
+
+    constructor(private runs: readonly Run[]) {
+        super();
+        for (const [A, B] of runs) this.position.add(cam.set(A.x + B.x, A.y + B.y, A.z + B.z));
+        this.position.divideScalar(runs.length * 2);
+        this.name = 'rails';
+        this.far = this.mesh(geometry(runs, plain, this.position));
+        this.addLevel(this.near, 0);
+        this.addLevel(this.far, FAR);
+    }
+
+    private mesh(g: BufferGeometry) {
+        const m = new Mesh(g, railMaterial);
+        m.name = 'rails';
+        m.receiveShadow = true;
+        return m;
+    }
+
+    override update(camera: Camera) {
+        super.update(camera);
+        if (this.made || this.getCurrentLevel() !== 0) return;
+        // (a camera looks along its -z)
+        back.setFromMatrixColumn(camera.matrixWorld, 2);
+        const behind = cam.setFromMatrixPosition(camera.matrixWorld).sub(this.position).dot(back) < -PIECE, now = performance.now();
+        if (!behind && now - last > BREATH) {
+            last = now;
+            this.made = true;
+            this.near.geometry = geometry(this.runs, full, this.position);
+            // (as whoever has the piece did with the plain ones)
+            if (this.far.geometry.index!.onUploadCallback !== BufferAttribute.prototype.onUploadCallback) letGo(this.near);
+            this.runs = [];
+        } else {
+            this.near.visible = false;
+            this.far.visible = true;
+        }
+    }
+
+    dispose() {
+        this.far.geometry.dispose();
+        if (this.made) this.near.geometry.dispose();
+    }
+}
 
 /** The rails of any stretch of line: `track` for each pair of places along it, then `build`. */
 export class Rails {
-    private pieces = new Map<string, Piece>();
+    private pieces = new Map<string, Run[]>();
 
     /** Both rails of a track from `A` to `B`. */
     track(A: Section, B: Section) {
@@ -76,33 +153,14 @@ export class Rails {
 
     /** A rail from `A` to `B`, `c` m beside the middle of the track. */
     add(A: Section, B: Section, c: number) {
-        const x = (A.x + B.x) / 2, z = (A.z + B.z) / 2, key = `${Math.floor(x / PIECE)},${Math.floor(z / PIECE)}`;
-        let p = this.pieces.get(key);
-        if (!p) this.pieces.set(key, p = { full: new Faces(), plain: new Faces(), x: 0, y: 0, z: 0, n: 0 });
-        p.x += x; p.y += (A.y + B.y) / 2; p.z += z; p.n++;
-        for (let j = 0; j + 1 < PROFILE.length; j++) {
-            const colour = j === 6 ? TOP : j >= 4 && j <= 8 ? HEAD : WEB;
-            p.full.strip(A, B, c, PROFILE[j]!, PROFILE[j + 1]!, colour, colour);
-        }
-        p.plain.strip(A, B, c, PLAIN[0]!, PLAIN[1]!, WEB, HEAD);
-        p.plain.strip(A, B, c, PLAIN[1]!, PLAIN[2]!, TOP, TOP);
-        p.plain.strip(A, B, c, PLAIN[2]!, PLAIN[3]!, HEAD, WEB);
+        const key = `${Math.floor((A.x + B.x) / 2 / PIECE)},${Math.floor((A.z + B.z) / 2 / PIECE)}`, runs = this.pieces.get(key);
+        if (runs) runs.push([A, B, c]); else this.pieces.set(key, [[A, B, c]]);
     }
 
     /** What to draw; what to let go of later goes `into`. */
     build(into: { dispose(): void }[]): LOD[] {
-        return [...this.pieces.values()].map((p) => {
-            const lod = new LOD(), x = p.x / p.n, y = p.y / p.n, z = p.z / p.n;
-            lod.position.set(x, y, z);
-            lod.name = 'rails';
-            [p.full, p.plain].forEach((f, i) => {
-                const g = f.geometry(x, y, z), m = new Mesh(g, railMaterial);
-                m.name = 'rails';
-                m.receiveShadow = true;
-                lod.addLevel(m, i * FAR);
-                into.push(g);
-            });
-            return lod;
-        });
+        const all = [...this.pieces.values()].map((runs) => new Piece(runs));
+        into.push(...all);
+        return all;
     }
 }
