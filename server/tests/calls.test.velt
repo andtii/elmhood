@@ -1,5 +1,6 @@
 // Group calls (calls.velt): rings, answers, leaving, the limit, and a call that ends when one is
 // left; then on a real server: a ring only to a friend, and signaling between members across town.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { hmacSha256 } from "velt/crypto";
 import { base64UrlEncode, utf8Encode } from "velt/encoding";
@@ -108,7 +109,7 @@ async function next(ws: WebSocket, types: string[]): Promise<ServerMessage | nul
 
 async function join(url: string, pid: string, name: string, x: number): Promise<WebSocket> {
   const ws = await connectWebSocket(url);
-  await ws.send(JSON.stringify({ type: "hello", version: 2, token: mintKind(KEY, pid, "account", name, "", now() + 300) }));
+  await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token: mintKind(KEY, pid, "account", name, "", now() + 300) }));
   await next(ws, ["welcome"]);
   await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
   return ws;

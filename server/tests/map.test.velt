@@ -1,12 +1,13 @@
 // The town map's roster: every player, far ones too, about once a second, only to clients that
 // have the map open; players in a running kurragömma round are on nobody else's map.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, decodeClient, RosterPlayer } from "../src/protocol";
 import { delay } from "velt/time";
 
 async function hello(ws: WebSocket, name: string) {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
 }
 
 async function at(ws: WebSocket, x: number, z: number) {

@@ -1,4 +1,5 @@
 // The figure's look: sent in hello (optional) and with "look" when it changes, relayed in snapshots.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeClient, decodeServer } from "../src/protocol";
@@ -52,8 +53,8 @@ export async function test_look_is_relayed() {
   const url = `ws://127.0.0.1:${server.port}/ws`;
   const ann = await connectWebSocket(url);
   const bo = await connectWebSocket(url);
-  await ann.send(JSON.stringify({ type: "hello", name: "ann", version: 2, look: "0123450" }));
-  await bo.send(JSON.stringify({ type: "hello", name: "bo", version: 2 }));
+  await ann.send(JSON.stringify({ type: "hello", name: "ann", version: PROTOCOL_VERSION, look: "0123450" }));
+  await bo.send(JSON.stringify({ type: "hello", name: "bo", version: PROTOCOL_VERSION }));
   await at(ann, 10, -10);
   await at(bo, 20, -20);
   assertEq(await lookOf(bo, "ann"), "0123450");

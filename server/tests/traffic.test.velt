@@ -1,5 +1,6 @@
 // Car traffic on the server: the simulation compiled from packages/traffic behaves exactly like
 // the TypeScript the clients run, the real town's road graph loads, and a player gets cars.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
@@ -49,7 +50,7 @@ export async function test_real_town_traffic() {
 }
 
 async function hello(ws: WebSocket, name: string) {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
 }
 
 async function at(ws: WebSocket, x: number, z: number) {

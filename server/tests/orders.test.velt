@@ -1,6 +1,7 @@
 // What the Worker tells the game server to do for the admin page (POST /orders), on a real server:
 // only orders signed with the join key count; a player who is put out goes at once, hears why, and
 // isn't let in with the join token they have left until the time is up or they are let in again.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { hmacSha256 } from "velt/crypto";
 import { base64UrlEncode, utf8Encode } from "velt/encoding";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
@@ -35,7 +36,7 @@ async function give(port: number, order: string): Promise<string> {
 
 /** Says hello; "welcome", the error's code, or "closed". */
 async function hello(ws: WebSocket, pid: string): Promise<string> {
-  await ws.send(JSON.stringify({ type: "hello", version: 2, token: mint(KEY, pid, "Bo", now() + 300) }));
+  await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token: mint(KEY, pid, "Bo", now() + 300) }));
   return await heard(ws);
 }
 

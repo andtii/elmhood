@@ -1,5 +1,6 @@
 // Chat between players standing together: who may start, join and stay (chat.velt), and on a real
 // server that a line reaches those in the chat and nobody else.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, ChatInfo } from "../src/protocol";
@@ -147,7 +148,7 @@ export function test_clean_lines() {
 }
 
 async function hello(ws: WebSocket, name: string) {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
 }
 
 async function stand(ws: WebSocket, x: number, z: number) {

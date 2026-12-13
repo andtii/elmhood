@@ -6,6 +6,7 @@
 // ids, so "bicycle 7 stands in place 9" is two numbers, and "at home" is the same number twice.
 //
 // Written as plain TypeScript that the Velt server compiles too (like bodies.ts).
+import { TILE_BIAS, TILE_SPAN } from './bodies.ts';
 
 /** How near (m) somebody has to be to get on a bicycle; the server takes it from BIKE_SLACK farther. */
 export const BIKE_REACH = 2.2;
@@ -40,24 +41,24 @@ export function bikeId(x: number, z: number): number {
   const ty = Math.floor(-z / TILE);
   const kx = Math.max(0, Math.min(CELLS - 1, Math.floor((x - tx * TILE) * 10)));
   const kz = Math.max(0, Math.min(CELLS - 1, Math.floor((z + (ty + 1) * TILE) * 10)));
-  return ((tx + 64) * 128 + (ty + 64)) * PER_TILE + kx * CELLS + kz;
+  return ((tx + TILE_BIAS) * TILE_SPAN + (ty + TILE_BIAS)) * PER_TILE + kx * CELLS + kz;
 }
 
 /** A whole number that can be a place's id. */
 export function isBikeId(id: number): boolean {
-  return id >= 0 && id < 16384 * PER_TILE && Math.floor(id) == id;
+  return id >= 0 && id < TILE_SPAN * TILE_SPAN * PER_TILE && Math.floor(id) == id;
 }
 
 /** Where a place is, to the decimetre: x... */
 export function bikeHomeX(id: number): number {
   const tile = Math.floor(id / PER_TILE);
   const k = id - tile * PER_TILE;
-  return (Math.floor(tile / 128) - 64) * TILE + (Math.floor(k / CELLS) + 0.5) / 10;
+  return (Math.floor(tile / TILE_SPAN) - TILE_BIAS) * TILE + (Math.floor(k / CELLS) + 0.5) / 10;
 }
 /** ...and z. */
 export function bikeHomeZ(id: number): number {
   const tile = Math.floor(id / PER_TILE);
   const k = id - tile * PER_TILE;
-  const ty = tile - Math.floor(tile / 128) * 128 - 64;
+  const ty = tile - Math.floor(tile / TILE_SPAN) * TILE_SPAN - TILE_BIAS;
   return -(ty + 1) * TILE + (k - Math.floor(k / CELLS) * CELLS + 0.5) / 10;
 }

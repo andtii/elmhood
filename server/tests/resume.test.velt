@@ -2,6 +2,7 @@
 // SEAT_HOLD_MS): the seat is held, a round goes on without the player (their turn skipped), and the
 // same player on a new connection is back in it, the same hole, strokes and lie. A seat nobody comes
 // back to is given up; a moderator's drop gives it up at once.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { World, Who } from "../src/world";
@@ -347,7 +348,7 @@ async function nextOf(ws: WebSocket, type: string): Promise<ServerMessage | null
 }
 
 async function hello(ws: WebSocket, token: string): Promise<number> {
-  await ws.send(JSON.stringify({ type: "hello", version: 2, token, name: "x" }));
+  await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token, name: "x" }));
   const m = await nextOf(ws, "welcome");
   return m != null && m.type === "welcome" ? m.id : -1;
 }

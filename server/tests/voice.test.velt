@@ -1,11 +1,12 @@
 // Voice chat signaling on a real server: a signal reaches only the named player, tagged with the
 // sender's id, and malformed or out-of-range signals get an error instead.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
 
 async function join(ws: WebSocket, name: string, x: number, z: number): Promise<i64> {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
   let id: i64 = -1;
   while (id < 0) {
     const m = await ws.receive();

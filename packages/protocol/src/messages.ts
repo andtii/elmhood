@@ -18,7 +18,7 @@ import type { PoolMsg, PoolCardMsg } from './pool.ts';
 import type { ShufMsg, ShufCardMsg } from './shuffle.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const TICK_HZ = 15;
 
 export type EntityKind = 'player' | 'vehicle' | 'npc';
