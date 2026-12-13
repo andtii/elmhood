@@ -1,0 +1,12 @@
+{
+  "title": "Folk i stan",
+  "text": "Tusentals invånare går till jobbet, handlar, rastar hunden och cyklar. De vinkar tillbaka om du vinkar.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 150,
+    "z": -40,
+    "yaw": 1.5
+  },
+  "kind": "life",
+  "history": true
+}

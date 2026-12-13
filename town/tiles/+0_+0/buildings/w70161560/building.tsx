@@ -6,7 +6,7 @@
 //     reached by wide granite steps, with a ramp and railings on the north side. An outdoor spiral
 //     steel stair climbs the south gable.
 //   - The doors are open ones: behind them is the lobby, Idéverkstan (hall.ts, lobby.ts), with the
-//     idea wall.
+//     idea wall, and beside it Historiken (historiken.ts), behind the three southern bays.
 //   - A glazed link in dark teal glass, with a rounded glass stair tower on its south side, joins
 //     it to the east block.
 //   - The east block: two brick storeys of closely set white windows under a dark grey mansard
@@ -18,7 +18,8 @@ import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type GenBuil
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { addLamps, removeLamps } from '../../../../../apps/client/src/sky/lamps.ts';
 import { Signs, cylinder, disc, downpipe, hipRoof, latticeRail, spiralStair, steps, wallMaker, windowWithSill } from '../../kit.ts';
-import { CHAIRS, COLUMNS, COUNTER, DOOR, LANDING, MODEL, PALMS, PANEL, PL, RAMP, ROOM, STEPS, TABLE, UW0, UW1, VN, VS, WALL, WINDOW, Z0, bayAt } from './hall.ts';
+import { CHAIRS, COLUMNS, COUNTER, DOOR, HDOOR, LANDING, MODEL, PALMS, PANEL, PART, PL, RAMP, ROOM, ROOM_U, STEPS, TABLE, UW0, UW1, VN, VS, WALL, WINDOW, X1, Z0, bayAt } from './hall.ts';
+import { buildHistoriken, historikenFrame, historikenSolids } from './historiken.ts';
 import { arc, buildLobby, roomFrame } from './lobby.ts';
 
 const C = {
@@ -41,7 +42,7 @@ const C = {
 
 // frame: u runs east, v south (hall.ts). East block u ∈ [UE0, UE1], v ∈ [VEN, VES]
 const UE0 = -7.2, UE1 = 28.58, VEN = -6.63, VES = 12.97;
-const LAMP_KEY = 'lobby w70161560';
+const LAMP_KEY = 'lobby w70161560', HIST_LAMP_KEY = 'historiken w70161560';
 const F1 = 3.4, F = 3.1, WEAVE = PL + F1 + 2 * F + 0.45;      // west wing heights above the square
 const EEAVE = PL + 2 * 3.1 + 0.3, MANS = 2.4;                          // east block
 
@@ -81,7 +82,7 @@ export default component<BuildingDetailProps>((ctx) => {
         sill(front, bc(i), y2, 1.2, 1.5);
         sill(front, bc(i), y3, 1.2, 1.75);
         latticeRail(body, front, bc(i), y3, 1.3, 0.62, C.lattice, 0.12);
-        if (i < 3 || i > 7) sill(front, bc(i), yG, 1.6, 1.85, win3);
+        if (i < 3) sill(front, bc(i), yG, 1.6, 1.85, win3);
         if (i < 3 || i > 7) front.window(bc(i), y(PL - 0.7), 0.9, 0.42, { ...win, sashes: 1, casingW: 0.05 });
     }
     // what opens on the lobby: a frame in the middle of the wall, with the lobby's glass in it (lobby.ts)
@@ -100,7 +101,8 @@ export default component<BuildingDetailProps>((ctx) => {
         body.quad(at(a - wd / 2, y1 - 0.002, 0.001), at(a + wd / 2, y1 - 0.002, 0.001), at(a + wd / 2, y1 - 0.002, o), at(a - wd / 2, y1 - 0.002, o), R, [0, -1, 0]);
         body.quad(at(a - wd / 2, y0 + 0.006, 0.001), at(a + wd / 2, y0 + 0.006, 0.001), at(a + wd / 2, y0 + 0.006, o), at(a - wd / 2, y0 + 0.006, o), R, [0, 1, 0]);
     };
-    for (const i of [3, 7]) {
+    // bays 3 and 7 open on the lobby, 8 to 10 on Historiken
+    for (const i of [3, 7, 8, 9, 10]) {
         frames(bc(i), WINDOW.w, yG, yG + WINDOW.h, C.white, [-WINDOW.w / 6, WINDOW.w / 6], yG + 0.72 * WINDOW.h);
         front.block(bc(i) - WINDOW.w / 2 - 0.05, bc(i) + WINDOW.w / 2 + 0.05, yG - 0.07, yG, -0.02, 0.08, C.stone);
     }
@@ -252,18 +254,20 @@ export default component<BuildingDetailProps>((ctx) => {
     const mesh = new Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = 'Kommunhuset';
-    const lobby = buildLobby(f);
+    const lobby = buildLobby(f), hist = buildHistoriken(f);
     // what the client draws in the room (the notes, people) is lit by the town's lamps in the dark: two by the idea wall
     addLamps(LAMP_KEY, [-1.4, 2.2].map((z) => { const [x, yy, zz] = roomFrame(f).P(-6, z, ROOM.floor + ROOM.height); return { x, y: yy, z: zz, r: 7, k: 1.3 }; }));
+    // and Historiken's people and kiosk
+    addLamps(HIST_LAMP_KEY, [[0, -1.6], [0, 1.6]].map(([hx, z]) => { const [x, yy, zz] = historikenFrame(f).P(hx!, z!, ROOM.floor + ROOM.height); return { x, y: yy, z: zz, r: 6, k: 1.2 }; }));
     const group = new Group();
-    group.add(mesh, ...signs.meshes, lobby.group);
-    ctx.onUnmounted(() => { removeLamps(LAMP_KEY); geo.dispose(); mat.dispose(); signs.dispose(); lobby.dispose(); });
+    group.add(mesh, ...signs.meshes, lobby.group, hist.group);
+    ctx.onUnmounted(() => { removeLamps(LAMP_KEY); removeLamps(HIST_LAMP_KEY); geo.dispose(); mat.dispose(); signs.dispose(); lobby.dispose(); hist.dispose(); });
     return () => <primitive object={group} />;
 });
 
 /**
  * What is solid (apps/client/src/world/detail.ts): the house as its generated outline, hollow where
- * the lobby is, with what stands in it; the landing, the steps and the ramp.
+ * the lobby and Historiken are, with what stands in them; the landing, the steps and the ramp.
  */
 export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uint32Array } {
     const f = LocalFrame.of(g), r = roomFrame(f), m = new MeshBuilder(), k = new Color();
@@ -271,11 +275,22 @@ export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uin
     const solid = (ua: number, ub: number, va: number, vb: number, a: number, b: number) => frameBox(m, f, ua, ub, va, vb, a, b, k);
     // the house round the room (the footprint's corners: tile.gen.json)
     solid(UW0, UW1, VN, -v1 - T, low, top);
-    solid(UW0, -14.65, v1 + T, VS, low, top);
+    // south of the lobby: Historiken (v from X0 to X1), and the house east of it
+    const h0 = v1 + PART, h1 = X1;
+    solid(u1, -14.65, v1 + T, VS, low, top);
+    solid(UW0, u1, h1, VS, low, top);
+    solid(UW0, u1, v1, h1, yc, top);
+    solid(UW0, u1, v1, h1, low, y0);
+    solid(UW0, u0, h0, h1, y0, yc);
     solid(u1, UW1, -v1 - T, v1 + T, low, top);
     solid(UW0, u1, -v1 - T, v1 + T, yc, top);
     solid(UW0, u1, -v1 - T, v1 + T, low, y0);
-    for (const s of [-1, 1]) solid(UW0, u1, Math.min(s * v1, s * (v1 + T)), Math.max(s * v1, s * (v1 + T)), y0, yc);
+    solid(UW0, u1, -v1 - T, -v1, y0, yc);
+    // the partition, with the doorway to Historiken
+    const du = [ROOM_U - HDOOR.z - HDOOR.w / 2, ROOM_U - HDOOR.z + HDOOR.w / 2] as const;
+    solid(UW0, du[0], v1, h0, y0, yc);
+    solid(du[1], u1, v1, h0, y0, yc);
+    solid(du[0], du[1], v1, h0, y0 + HDOOR.h, yc);
     solid(UW1, -11.23, -4.4, 7.24, low, top);
     solid(-11.23, UE0, -4.4, 12.97, low, top);
     solid(UE0, UE1, VEN, VES, low, top);
@@ -291,6 +306,7 @@ export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uin
     box(TABLE[0] - 0.35, TABLE[0] + 0.35, TABLE[1] - 0.35, TABLE[1] + 0.35, 0.53);
     box(MODEL.x - MODEL.w / 2, MODEL.x + MODEL.w / 2, MODEL.z - MODEL.d / 2, MODEL.z + MODEL.d / 2, MODEL.h);
     for (const [x, z] of PALMS) box(x - 0.18, x + 0.18, z - 0.18, z + 0.18, 1.6);
+    historikenSolids(box);
     // outside: a runs along the front, o out from it
     const out = (a0: number, a1: number, o0: number, o1: number, b: number) => solid(UW0 - o1, UW0 - o0, a0 + VN, a1 + VN, low, b);
     const yd = y0 - 0.01, gs = Z0 - 0.01;

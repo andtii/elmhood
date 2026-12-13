@@ -1,0 +1,12 @@
+{
+  "title": "Gör din egen figur",
+  "text": "Välj hår, ansikte och kläder till din figur innan du går ut i stan. K öppnar garderoben när du vill byta.",
+  "date": "2026-12-08",
+  "at": {
+    "x": 60,
+    "z": -45,
+    "yaw": -1.2
+  },
+  "kind": "play",
+  "history": true
+}

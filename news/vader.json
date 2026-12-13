@@ -1,0 +1,12 @@
+{
+  "title": "Regn, snö och gatlyktor",
+  "text": "Vädret är Älmhults. Det regnar och snöar, gatlyktorna tänds och träden byter färg med årstiden.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 160,
+    "z": -48,
+    "yaw": 1.57
+  },
+  "kind": "sky",
+  "history": true
+}

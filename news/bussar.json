@@ -1,0 +1,12 @@
+{
+  "title": "Bussarna går som på riktigt",
+  "text": "Stadsbussarna och regionbussarna kör efter Länstrafikens tidtabell. B visar avgångarna.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 40,
+    "z": 30,
+    "yaw": -0.8
+  },
+  "kind": "vehicle",
+  "history": true
+}

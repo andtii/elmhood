@@ -1,0 +1,12 @@
+{
+  "title": "Kurragömma",
+  "text": "Starta en lek vid skylten på Stortorget. En räknar, de andra gömmer sig i stan.",
+  "date": "2026-12-08",
+  "at": {
+    "x": 112.5,
+    "z": -58.5,
+    "yaw": 0
+  },
+  "kind": "game",
+  "history": true
+}

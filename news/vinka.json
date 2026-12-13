@@ -1,0 +1,12 @@
+{
+  "title": "Vinka, dansa och skåla",
+  "text": "E öppnar ett hjul med rörelser: vinka till någon, dansa, ta en öl eller släpp en fis.",
+  "date": "2026-12-08",
+  "at": {
+    "x": 90,
+    "z": -70,
+    "yaw": 2
+  },
+  "kind": "play",
+  "history": true
+}

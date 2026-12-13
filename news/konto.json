@@ -1,0 +1,12 @@
+{
+  "title": "Ditt eget konto",
+  "text": "Logga in med en kod via mejl, en passkey eller Google, så behåller du namn och figur på alla enheter.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": -0.6
+  },
+  "kind": "voice",
+  "history": true
+}

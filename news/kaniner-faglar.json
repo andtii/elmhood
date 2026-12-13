@@ -1,0 +1,12 @@
+{
+  "title": "Kaniner och fåglar",
+  "text": "Kaniner skuttar på gräsmattorna och kajor och sparvar flyger mellan träden. Gå under ett träd så lyfter flocken.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 602,
+    "z": -452,
+    "yaw": 0
+  },
+  "kind": "life",
+  "history": true
+}

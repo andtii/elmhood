@@ -1,0 +1,12 @@
+{
+  "title": "Kommunhuset vid Stortorget",
+  "text": "Kommunhuset med stenportalen, flaggstängerna och spiraltrappan på gaveln står som i verkligheten.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 200,
+    "z": -36,
+    "yaw": -1.57
+  },
+  "kind": "place",
+  "history": true
+}

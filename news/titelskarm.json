@@ -1,0 +1,12 @@
+{
+  "title": "Ny startskärm",
+  "text": "Spelet börjar med Älmhult i kullerstil och en tågbiljett med ditt namn på.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": 3
+  },
+  "kind": "play",
+  "history": true
+}

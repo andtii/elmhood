@@ -1,0 +1,12 @@
+{
+  "title": "Spela på mobilen",
+  "text": "Styr med tummen på en mobil eller surfplatta: en spak för att gå, knappar för att hoppa och springa.",
+  "date": "2026-12-08",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": 0.6
+  },
+  "kind": "play",
+  "history": true
+}

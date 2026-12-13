@@ -1,0 +1,12 @@
+{
+  "title": "Stadens ljud",
+  "text": "Fåglar i träden, trafiken, tågen, stegen på gatan och kyrkklockan som slår. Det låter olika var du står.",
+  "date": "2026-12-10",
+  "at": {
+    "x": -457.2,
+    "z": -216.1,
+    "yaw": 1.42
+  },
+  "kind": "sound",
+  "history": true
+}

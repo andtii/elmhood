@@ -1,0 +1,12 @@
+{
+  "title": "Prata med dem som står nära",
+  "text": "Rösten hörs från den som pratar, starkare ju närmare du står. Ställ dig bredvid någon och säg hej.",
+  "date": "2026-12-08",
+  "at": {
+    "x": 150,
+    "z": -40,
+    "yaw": 1.5
+  },
+  "kind": "voice",
+  "history": true
+}

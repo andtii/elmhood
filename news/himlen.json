@@ -1,0 +1,12 @@
+{
+  "title": "Sol, måne och stjärnor",
+  "text": "Dag och natt följer klockan i Älmhult. Solen och månen står där de ska, och på kvällen lyser fönstren.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": 0
+  },
+  "kind": "sky",
+  "history": true
+}

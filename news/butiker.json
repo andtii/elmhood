@@ -1,0 +1,12 @@
+{
+  "title": "Butiker med riktiga öppettider",
+  "text": "Butiker och kaféer är öppna när de är det på riktigt. Dörrarna öppnas för dig, och skylten säger till när de stänger.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 235,
+    "z": -155.5,
+    "yaw": -1.74
+  },
+  "kind": "place",
+  "history": true
+}

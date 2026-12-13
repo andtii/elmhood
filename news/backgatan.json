@@ -1,0 +1,12 @@
+{
+  "title": "Bäckgatan",
+  "text": "Husen längs Bäckgatan i sydväst är byggda efter gatubilden.",
+  "date": "2026-12-11",
+  "at": {
+    "x": -500,
+    "z": 340,
+    "yaw": 3.14
+  },
+  "kind": "place",
+  "history": true
+}

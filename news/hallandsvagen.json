@@ -1,0 +1,12 @@
+{
+  "title": "Bron och rondellerna",
+  "text": "Hallandsvägen går på sin bro över järnvägen i rätt höjd, med två rondeller och en cykeltunnel.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 50,
+    "z": 160,
+    "yaw": 0.1
+  },
+  "kind": "place",
+  "history": true
+}

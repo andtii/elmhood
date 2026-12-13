@@ -1,0 +1,12 @@
+{
+  "title": "Bilar i åtta former",
+  "text": "Bilarna har riktiga karosser, nummerplåtar och svenska färger, hjul som svänger och torkare i regnet. Parkerade bilar står i fickorna.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 195.7,
+    "z": -241.8,
+    "yaw": -0.6
+  },
+  "kind": "vehicle",
+  "history": true
+}

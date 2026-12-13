@@ -1,14 +1,15 @@
 // Rooms you can walk into on this tile (read by the client's hall layer, apps/client/src/hall/):
-// kommunhuset's lobby, Idéverkstan, with the idea wall where anyone can put up a sticky note, and
-// the station's waiting hall, where that wall was before.
+// kommunhuset's lobby, Idéverkstan, with the idea wall where anyone can put up a sticky note;
+// Historiken beside it, with every piece of news there has been; and the station's waiting hall,
+// where the idea wall was before.
 import type { GenBuilding, GenTile } from '@elmhood/town-kit';
 import { hallLayout, MONITORS, stationFrame, WALL_T } from './buildings/w50062075/hall.ts';
-import { BOARD, BUILDING, DOOR, MODEL, NEWS, PLANNED, ROOM, VN, WALL, bayAt, frame } from './buildings/w70161560/hall.ts';
+import { BOARD, BUILDING, DOOR, HDOOR, HW, HX, KIOSK, MODEL, NEWS, PART, PLANNED, ROOM, TIMELINE, VN, WALL, X0, bayAt, frame } from './buildings/w70161560/hall.ts';
 
 export function halls(tile: GenTile) {
     const at = (id: string) => tile.buildings.find((b) => b.id === id);
     const station = at('w50062075'), kommunhus = at('w70161560');
-    return [...(kommunhus ? [lobby(kommunhus)] : []), ...(station ? [waitingHall(station)] : [])];
+    return [...(kommunhus ? [lobby(kommunhus), historiken(kommunhus)] : []), ...(station ? [waitingHall(station)] : [])];
 }
 
 /** Kommunhuset's lobby: Idéväggen on its north wall, two sliding doors from the square. */
@@ -46,6 +47,39 @@ function boards(f: ReturnType<typeof frame>) {
         ],
         // it lies as the town does: the room's front looks west, so east is into the house
         model: { centre: f.room(MODEL.x, MODEL.z, 0), east: f.dir(0, -1) },
+    };
+}
+
+/** The panes of the timeline wall: the length from a to b cut in parts no longer than `most`. */
+function parts(a: number, b: number, most: number): [number, number][] {
+    const n = Math.ceil(Math.abs(b - a) / most), d = (b - a) / n;
+    return Array.from({ length: n }, (_, i) => [a + i * d, a + (i + 1) * d]);
+}
+
+/**
+ * Historiken, south of the lobby through glass doors: the timeline wall along the partition and the
+ * rear wall, oldest first, and the kiosk in the middle (the client draws both: AGENTS.md section 41).
+ */
+function historiken(g: GenBuilding) {
+    const f = frame(g), { hd, floor, height } = ROOM, x1 = HX + HW;
+    const corner = (x: number, z: number): [number, number] => { const p = f.room(x, z, 0); return [p[0], p[2]]; };
+    const { y, h } = TIMELINE;
+    // along the partition, seen from the room (looking north): from the front (z+) to the doorway
+    const part = parts(TIMELINE.part[0], TIMELINE.part[1], 3.5).map(([a, b]) => ({ kind: 'history', origin: f.room(X0, a, y), right: f.dir(0, -1), width: a - b, height: h }));
+    // along the rear wall (looking east): from the partition to the gable
+    const rear = parts(TIMELINE.rear[0], TIMELINE.rear[1], 3.0).map(([a, b]) => ({ kind: 'history', origin: f.room(a, -hd, y), right: f.dir(1, 0), width: b - a, height: h }));
+    // the kiosk's screen faces the doorway (looking south)
+    const kiosk = { kind: 'kiosk', origin: f.room(KIOSK.x - 0.06, KIOSK.z - KIOSK.w / 2, KIOSK.y), right: f.dir(0, 1), width: KIOSK.w, height: KIOSK.h };
+    return {
+        id: 'historiken',
+        name: 'Historiken',
+        floor: [corner(X0, -hd), corner(x1, -hd), corner(x1, hd), corner(X0, hd)],
+        floorY: g.base + floor,
+        ceilingY: g.base + floor + height,
+        boards: [],
+        screens: [...part, ...rear, kiosk],
+        doors: [{ centre: f.room(X0 - PART / 2, HDOOR.z, 0), along: f.dir(0, 1), width: HDOOR.w, height: HDOOR.h }],
+        gaps: [],
     };
 }
 

@@ -4,7 +4,7 @@
 import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { LocalFrame, MeshBuilder, SignSheet, frameBox, type V3 } from '@elmhood/town-kit';
 import { cylinder, disc, wallMaker } from '../../kit.ts';
-import { BOARD, BUILDING, CHAIRS, COLUMNS, COUNTER, DOOR, PALMS, PANEL, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
+import { BOARD, BUILDING, CHAIRS, COLUMNS, COUNTER, DOOR, HDOOR, PALMS, PANEL, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
 import { LAMPS, followDay, roomMaterial } from './light.ts';
 
 const C = {
@@ -78,7 +78,11 @@ export function buildLobby(f: LocalFrame) {
     // each starts at its left end seen from the room
     const rear = wall(-hw, -hd, 0, 1, hw * 2), north = wall(-hw, hd, 1, 0, hd * 2), south = wall(hw, -hd, -1, 0, hd * 2), front = wall(hw, hd, 0, -1, hw * 2);
     for (const w of [rear, north, south, front]) w.plain(0, w.len, y0, y1, C.wall);
-    for (const w of [rear, north, south]) w.block(0, w.len, y0, y(0.1), 0, 0.015, C.skirting);
+    // the glass doors to Historiken in the south wall, near the rear (historiken.ts draws the way through)
+    const hd0 = HDOOR.z - HDOOR.w / 2 + hd, hd1 = HDOOR.z + HDOOR.w / 2 + hd;
+    south.holes.push([hd0, hd1, y0, y(HDOOR.h)]);
+    for (const w of [rear, north]) w.block(0, w.len, y0, y(0.1), 0, 0.015, C.skirting);
+    for (const [a0, a1] of [[0, hd0], [hd1, south.len]] as const) south.block(a0, a1, y0, y(0.1), 0, 0.015, C.skirting);
     // the front's openings: reveals as deep as the wall, and glass in those that aren't doors
     const open = (bay: number, w: number, ya: number, yb: number, glazed: boolean, col: Color, uprights: number[] = [], bar?: number) => {
         const a = hw - (bayAt(bay) + VN), a0 = a - w / 2, a1 = a + w / 2, at = front.at;
@@ -152,6 +156,8 @@ export function buildLobby(f: LocalFrame) {
     signs.on(north, hd - BOARD.z, y(BOARD.y + BOARD.height + 0.07), 1.7, 0.2, 0.01, { text: 'IDÉVÄGGEN', fg: '#2e3a5c', font: round, weight: '600' });
     signs.on(rear, hw - 1.9, y(1.95), 3.6, 0.42, 0.01, { text: 'Idéverkstan', fg: '#2e3a5c', font: round, weight: '600' });
     signs.on(rear, hw - 1.9, y(1.66), 2.2, 0.28, 0.01, { text: 'Vad ska vi bygga härnäst?', fg: '#5a5d66', font: round, weight: '500' });
+    signs.on(south, (hd0 + hd1) / 2, y(HDOOR.h + 0.36), 1.5, 0.26, 0.01, { text: 'Historiken', fg: '#2e3a5c', font: round, weight: '600' });
+    signs.on(south, (hd0 + hd1) / 2, y(HDOOR.h + 0.12), 1.5, 0.15, 0.01, { text: 'Allt som har byggts', fg: '#5a5d66', font: round, weight: '500' });
 
     for (const w of walls) w.done();
     const geos = [m.geometry(), lights.geometry(), glass.geometry()] as const;

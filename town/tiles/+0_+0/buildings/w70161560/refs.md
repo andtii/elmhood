@@ -51,6 +51,19 @@ The lobby, from photos on the web (December 2026), only looked at, nothing downl
 - The steps have a landing in front of the doors, so the ramp leads to them; how deep it is, is
   guessed. Steps, ramp and railings are solid (`collider` in `building.tsx`).
 
+## Historiken, beside the lobby
+
+- The game's own room, not the real house's: what is behind the front's three southern bays and the
+  south gable on the ground floor was not seen, so it is guessed, and given to Historiken. The house
+  keeps its shape: the room sits inside the west wing, 9.3 x 9.4 m, as deep and high as the lobby.
+- The way in is a pair of glass doors (the client's) in the lobby's south wall, near the rear wall,
+  with the name over them. The front's bays 8 to 10 and the gable's two ground-floor windows open on
+  it, as bays 3 and 7 do on the lobby.
+- The numbers are in `hall.ts`, the room in `historiken.ts` (its own lamps in `light.ts`'s room
+  material), what is solid of it in `collider` (`building.tsx`). The timeline wall along the
+  partition and the rear wall, and the kiosk in the middle, are the client's (AGENTS.md section 41):
+  `halls.ts` says where.
+
 ## Modelled
 
 - **West wing:**
