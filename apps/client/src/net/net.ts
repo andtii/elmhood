@@ -15,6 +15,7 @@ import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store
 import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
 import { mini, miniWire, onMiniCard } from '../minigolf/store.ts';
 import { onPoolCard, poolNote, poolWire } from '../pool/store.ts';
+import { onShufCard, shufNote, shufWire } from '../shuffle/store.ts';
 import { arcadeLink } from '../arcade/store.ts';
 import { courtWire } from '../court/session.ts';
 import { badWire } from '../badminton/session.ts';
@@ -188,6 +189,7 @@ miniWire.send = send;
 courtWire.send = send;
 badWire.send = send;
 poolWire.send = send;
+shufWire.send = send;
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 
@@ -234,6 +236,7 @@ function onMessage(m: ServerMessage) {
         case 'golf': onGolfCard(m.card); break;
         case 'minigolf': onMiniCard(m.card); break;
         case 'pool': onPoolCard(m.card); break;
+        case 'shuffle': onShufCard(m.card); break;
         case 'arcade': arcadeLink.onMsg?.(m); break;
         case 'court': courtWire.onMsg(m); badWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
@@ -248,6 +251,7 @@ function onMessage(m: ServerMessage) {
             if (performance.now() - golfWire.lastSent < 3000) golf.note = m.message;
             if (performance.now() - miniWire.lastSent < 3000) { mini.note = m.message; mini.noteUntil = performance.now() + 3000; }
             if (performance.now() - poolWire.lastSent < 3000) poolNote(m.message, 3);
+            if (performance.now() - shufWire.lastSent < 3000) shufNote(m.message, 3);
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
             break;

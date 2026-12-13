@@ -50,6 +50,7 @@
 //   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
 //                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
 //   __elmhood.busSound()     the buses' sounds (buses/sound.ts): the cab's sound runs, what was played lately
+//   __elmhood.shuffle()      shuffleboard: the tables, the card, the prompt, the aim
 //   __elmhood.pool()         pool: the tables, the card of mine or the one I stand by, the prompt, the aim
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
@@ -70,6 +71,7 @@
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
 import { poolProbe } from './pool/Pool.tsx';
+import { shuffleProbe } from './shuffle/Shuffle.tsx';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { hud, me, travel, teleport } from './state.ts';
@@ -215,6 +217,7 @@ export function installProbe() {
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
         pool: () => poolProbe(),
+        shuffle: () => shuffleProbe(),
         bus: busProbe,
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
