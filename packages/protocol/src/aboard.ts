@@ -1,5 +1,5 @@
 // Where somebody is in a train: which train, which car, the place in it, and the seat they sit in.
-// It comes with their state (`in`), beside their place in the world, which is still what the server
+// It comes with their state (`aboard`), beside their place in the world, which is still what the server
 // goes by for everything else. The train itself nobody sends: every client knows where it is.
 // Whose a seat is the server settles (seats.ts): the first one on it has it.
 //

@@ -9,6 +9,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, LineSegments, Poi
 import { TOUCH } from '../device.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { inHall } from '../hall/geom.ts';
+import { rideUi } from '../trains/riding.ts';
 import { me } from '../state.ts';
 import { environment } from './environment.ts';
 import { light } from './materials.ts';
@@ -117,7 +118,7 @@ export const Precipitation = component((ctx) => {
     useTimedFrame('himmel', (_, dt) => {
         const e = environment, p = me.position;
         const wet = e.rain > 0.02, white = e.snowfall > 0.02;
-        let inside = false;
+        let inside = rideUi.inside;   // (in a train, trains/riding.ts)
         if (wet || white) for (const h of knownHalls) if (inHall(h, p.x, p.y, p.z)) inside = true;
         rain.visible = wet && !inside;
         snow.visible = white && !inside;

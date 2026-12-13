@@ -8,7 +8,7 @@ import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts
 import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { onWelcome, play, setGames } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
-import { hud, me, sendHold, travel } from '../state.ts';
+import { aboard, hud, me, sendHold, travel } from '../state.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { save } from '../storage.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
@@ -216,7 +216,7 @@ function sendState() {
     travel.arrived = false;
     send({ type, state: {
         kind: 'player', x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(me.yaw),
-        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim, talk: talkFlag(voiceHud), seat: mySeatKey() || undefined,
+        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim, talk: talkFlag(voiceHud), seat: mySeatKey() || undefined, aboard: aboard.at,
     } });
 }
 
@@ -248,7 +248,7 @@ function onMessage(m: ServerMessage) {
             // what a note in the HUD says: in Swedish (the server's own words stay what is matched on)
             const said = serverText(m.message);
             if (m.code === 'chat') onChatError(said);
-            if (m.code === 'seat') seatRefused();   // somebody was on our seat first (seats/)
+            if (m.code === 'seat') { if (aboard.at) aboard.refused = true; else seatRefused(); }   // somebody was on our seat first (trains/, seats/)
             if (m.code === 'call') onCallError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (m.code === 'staff') hud.notice = said;

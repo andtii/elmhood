@@ -3,6 +3,7 @@
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
+import { me } from '../state.ts';
 import { remotes, poseAt, INTERP_DELAY } from './net.ts';
 import { type Avatar } from '../player/avatar.ts';
 import { makeKullerAvatar, seedOf } from '../kuller/avatar.ts';
@@ -21,6 +22,10 @@ import { showSpeech } from '../chat/speech.ts';
 import { GearRig } from '../glide/gear.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { alongBus } from '../buses/riding.ts';
+import { inTrain, type Rider } from '../trains/inside/others.ts';
+
+/** Somebody in a train is drawn within this of us (m): farther off its panes show nobody. */
+const INSIDE = 45;
 
 /** Each remote player's avatar root by id (voice chat hangs their voice on it). */
 export const avatarGroups = new Map<number, Group>();
@@ -39,7 +44,7 @@ export const RemotePlayers = component((ctx) => {
     const root = new Group();
     root.name = 'remote-players';
     const avatars = new Map<number, Entry>();
-    const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: 'idle' };
+    const pose: Rider = { x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', speed: 0, dir: 0 };
     const hiding = new Set<number>();
     const drop = (e: Entry) => { e.gear?.dispose(); root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
 
@@ -58,8 +63,9 @@ export const RemotePlayers = component((ctx) => {
             avatarGroups.set(id, e.a.group); // after a look change too
             poseAt(r, now, pose);
             alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
-            // riding a train between the towns (trains/riding.ts): inside it, not drawn
-            e.a.group.visible = pose.anim !== RIDE_ANIM;
+            // in a train: at their place in it when it has an inside (trains/inside/others.ts), else not drawn
+            const aboard = inTrain(r.samples, now - INTERP_DELAY, pose);
+            e.a.group.visible = aboard ? Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < INSIDE : pose.anim !== RIDE_ANIM;
             if (!e.a.group.visible) { e.fresh = true; continue; }
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
@@ -71,9 +77,9 @@ export const RemotePlayers = component((ctx) => {
                 else { const k = Math.min(1, dt * 15); e.vx += (vx - e.vx) * k; e.vy += (vy - e.vy) * k; e.vz += (vz - e.vz) * k; }
             }
             e.x = pose.x; e.y = pose.y; e.z = pose.z; e.fresh = false;
-            const speed = Math.hypot(e.vx, e.vz);
+            const speed = aboard ? pose.speed : Math.hypot(e.vx, e.vz);
             // direction of travel relative to facing, in rotation.y sense (forward = -z at yaw 0)
-            const dir = speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
+            const dir = aboard ? pose.dir : speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
             const ridden = riders.get(id);
             if (e.bike && e.bike.id !== ridden) { e.bike.unseat(); e.bike = undefined; }
             if (ridden && !e.bike) { e.bike = new RiddenBike(ridden); e.bike.seat(e.a); }

@@ -57,7 +57,7 @@ import { Pilot } from '../glide/pilot.ts';
 import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/riding.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
-import { seatPress, seatUi } from '../seats/state.ts';
+import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { GearRig } from '../glide/gear.ts';
@@ -81,7 +81,7 @@ const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
 const WALK = 3, RUN = 7, FLY = 35;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
-const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room (seats/)
+const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room (seats/) or a train
 /** Riding a train (trains/riding.ts): the camera behind and above the car, outside it. */
 const TRAIN_DIST = 24, TRAIN_UP = 7;
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
@@ -200,8 +200,8 @@ export const Player = component((ctx) => {
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         // on a train between the towns (trains/riding.ts): the train carries us
-        const onRail = trainStep(b, !busy() && !flying && !ride && !pilot.busy, !!travel.target, dt);
-        if (onRail) { if (seatUi.act) seatUi.act = ''; me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
+        const onRail = trainStep(b, !busy() && !flying && !ride && !pilot.busy, !!travel.target, dt, intent);
+        if (onRail) { if (!trainRide.spot) me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
             skiGlide = 0;   // a jump lands standing, whatever glide there was
@@ -372,7 +372,8 @@ export const Player = component((ctx) => {
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
-        const third = hud.view === 'third';
+        const within = !!trainRide.spot;   // in a train's inside one looks through one's own eyes
+        const third = hud.view === 'third' && !within;
         // sideways turns the player (and so the camera behind it)
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
@@ -456,13 +457,13 @@ export const Player = component((ctx) => {
         dip *= Math.exp(-7 * dt);
         const cam = three.camera as PerspectiveCamera;
         // the camera swings in behind the way the player faces (and walks)
-        const train = onTrain();
+        const train = onTrain() && !within;
         const facing = ride || pilot.flight ? aim : me.yaw;
         camYaw = third || ride || pilot.flight || train ? camYaw + wrap(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
         const fc = pilot.flightCam(), up = fc ? fc.up : train ? TRAIN_UP : 1.5, over = fc ? fc.over : 0;
         camDist += ((fc ? fc.dist : train ? TRAIN_DIST : ride ? BIKE_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
-        if (hud.view === 'first' && !train) {   // (a rider's camera is outside the train: there is no inside to see)
-            cam.position.set(nx, ny + EYE - dip - (sitting.seat ? SEATED_EYE : 0), nz);
+        if ((hud.view === 'first' || within) && !train) {   // (in a train without an inside the camera is outside it)
+            cam.position.set(nx, ny + EYE - dip - (sitting.seat || (within && trainRide.spot!.seat >= 0) ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || pilot.flight ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             camTarget.set(nx, ny + up - dip, nz);
