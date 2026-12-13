@@ -5,7 +5,7 @@ import { bakeOpenAndShut, frameBox, LocalFrame, MeshBuilder, sheet, shutGlow, ty
 import { hangPictures, layBoards, paintBoards, type Hung } from '../../../../../apps/client/src/hall/pictures.ts';
 import type { RoomOptions } from '../../../../../apps/client/src/hall/room.ts';
 import { ART, pubArt, type ArtName } from './pub-art.ts';
-import { furnish } from './pub-things.ts';
+import { furnishing } from './pub-things.ts';
 import { BEAM, BEAMS, CELLAR, CELLAR_CEIL, CELLAR_FLOOR, DART, DOOR_H, DOOR_W, DOWN_DOOR, FLOOR, FRONT, NOOK, POOL, RAILS, ROOM, ROOM_DOOR, SHUFFLE, SIGN_AT, SILL, STAGE, STAIRS, VF, shell, woodFloor } from './pub.ts';
 
 const C = {
@@ -27,7 +27,7 @@ export function roomSteps(f: LocalFrame): RoomOptions['steps'] {
             // (the stairs and the cellar are one mesh, the street floor the other: each lit by its own lamps)
             () => shell(down, f, C),
             () => { rails(up, f); panels(up, down, f); },
-            () => furnish({ m: up, glow, lamps }, { m: down, glow: deep, lamps: below }, f),
+            ...furnishing({ m: up, glow, lamps }, { m: down, glow: deep, lamps: below }, f),
             () => { upper = up.geometry(); },
             () => { lower = down.geometry(); },
             () => add('lit', bakeOpenAndShut(upper, lamps, ambient)),
