@@ -3,7 +3,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { World, Who, SEAT_TAKEN } from "../src/world";
-import { EntityState } from "../src/protocol";
+import { EntityState, decodeClient } from "../src/protocol";
 import { Aboard } from "../../packages/protocol/src/aboard";
 
 function at(train: string, car: number, seat: number): EntityState {
@@ -142,4 +142,21 @@ export async function test_no_game_in_a_train() {
   assert(w.update(1, at("T1", 0, 7), t, false) == null);
   assert(seen(w, 2, 1) == null);
   assert(w.update(2, at("T1", 0, 7), t, false) == null);
+}
+
+export function test_the_place_in_a_train_comes_through_the_wire() {
+  const m = decodeClient(`{"type":"state","state":{"kind":"player","x":1,"y":2,"z":3,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"train","aboard":{"t":"1084:1","c":1,"x":5.45,"y":1.08,"z":0.7,"yaw":0,"s":9}}}`);
+  assertEq(m.type, "state");
+  if (m.type == "state") {
+    const a = m.state.aboard;
+    assert(a != null);
+    const c = m.state.clone().aboard;
+    assert(c != null);
+    if (c != null) {
+      assertEq(c.t, "1084:1");
+      assertEq(c.s ?? -1, 9);
+    }
+    const q = JSON.stringify(m.state);
+    assert(q.includes("\"aboard\":{"));
+  }
 }
