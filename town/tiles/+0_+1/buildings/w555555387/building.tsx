@@ -10,13 +10,19 @@
 //     in a plain dark brick gable (Blackbird sign) at the north end.
 //   - Behind all of it: a single-storey hall towards the station car park, with a red brick
 //     base, high windows and light cladding above.
-// See refs.md. The generated massing stays as the physics collider.
+// Blackbird, at the arcade's north end, can be walked into (pub.ts: its measures and the collider, which
+// also opens the arcade; pub-inside.ts: the room; pub-art.ts: its pictures; ../../halls.ts). See refs.md.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, Wall, addFlatRoof, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Wall, addFlatRoof, createBuildingMaterial, frameBox, gableRoof, type GenBuilding, type WindowOptions } from '@elmhood/town-kit';
+import { useRoom } from '../../../../../apps/client/src/hall/room.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { TileWall } from '../../wall.ts';
 import { Signs } from '../../signs.ts';
+import { DOOR, FLOOR, PAVING, VR as PUB_V, WINDOW, columns, pubCollider } from './pub.ts';
+import { lid, roomSteps } from './pub-inside.ts';
+
+export const collider = (g: GenBuilding) => pubCollider(g);
 
 const C = {
     brick: new Color('#9c4c39'),
@@ -239,9 +245,19 @@ export default component<BuildingDetailProps>((ctx) => {
         rG.block(6.0, 6.7, y(0.9), y(1.9), 0, 0.15, C.atm);
         flat(rG, 5.65, y(2.05), 2.4, 0.32, { bg: '#ff5f00', fg: '#ffffff', weight: '700', lines: [{ text: 'Swedbank' }] }, 0.16);
         rG.door(8.2, y(0.02), 1.6, 2.4, { colour: C.frame, casing: C.frame, glazed: 0.9, sash: C.frame, fanlight: 0.5, crown: false });
-        glazing(rG, 9.6, 22.0, y(0.3), y(3.0), 2.4);
-        glazing(rG, 23.0, 33.0, y(0.3), y(3.0), 2.0);
-        rG.door(34.2, y(0.02), 1.6, 2.4, { colour: C.frame, casing: C.frame, glazed: 0.9, sash: C.frame, fanlight: 0.5, crown: false });
+        glazing(rG, 9.6, 24.0, y(0.3), y(3.0), 2.4);
+        // Blackbird: its window without panes (one sees the room), its door, a ramp up to it
+        {
+            const a0 = UBC - WINDOW.u1, a1 = UBC - WINDOW.u0, b = (a1 - a0) / WINDOW.bays;
+            rG.holes.push([a0, a1, WINDOW.y0, WINDOW.y1]);
+            for (let i = 0; i <= WINDOW.bays; i++) rG.block(a0 + i * b - 0.04, a0 + i * b + 0.04, WINDOW.y0, WINDOW.y1, -0.12, 0.02, C.frame);
+            for (const q of [WINDOW.y0 - 0.06, WINDOW.y1]) rG.block(a0, a1, q, q + 0.06, -0.14, 0.03, C.frame);
+            rG.door(UBC - DOOR.u, FLOOR, DOOR.w, DOOR.h, { colour: C.frame, casing: C.frame, glazed: 0.9, double: true, crown: false, way: true });
+            const d0 = DOOR.u - DOOR.w / 2 - 0.2, d1 = DOOR.u + DOOR.w / 2 + 0.2;
+            body.quad(f.P(d0, PUB_V - 0.8, PAVING - 0.03), f.P(d1, PUB_V - 0.8, PAVING - 0.03), f.P(d1, PUB_V, FLOOR), f.P(d0, PUB_V, FLOOR), C.flat, f.N(0, 0, 1));
+            body.quad(f.P(d0, PUB_V, FLOOR + 0.003), f.P(d1, PUB_V, FLOOR + 0.003), f.P(d1 - 0.2, PUB_V + 0.14, FLOOR + 0.003), f.P(d0 + 0.2, PUB_V + 0.14, FLOOR + 0.003), C.metal, f.N(0, 0, 1));
+            for (const q of [d0, d1]) body.tri(f.P(q, PUB_V - 0.8, PAVING - 0.03), f.P(q, PUB_V, FLOOR), f.P(q, PUB_V, PAVING - 0.03), C.flat, f.N(q < DOOR.u ? -1 : 1, 0, 0));
+        }
         // gallery floors: doors and windows behind the parapets
         for (const fl of F) {
             for (let a = 1.6; a < r.len - 1.0; a += 3.6) {
@@ -250,10 +266,7 @@ export default component<BuildingDetailProps>((ctx) => {
             }
         }
         // columns along the street line, gallery slabs, white parapet bands, top fascia
-        for (let a = 0.15; a <= r.len; a += 4.8) {
-            const u = UBC - Math.min(a, r.len - 0.15);
-            frameBox(body, f, u - 0.18, u + 0.18, VE + 0.05, VE + 0.41, low, y(F[0]), C.panel);
-        }
+        for (const u of columns()) frameBox(body, f, u - 0.18, u + 0.18, VE + 0.05, VE + 0.41, low, y(F[0]), C.panel);
         for (const fl of F) {
             frameBox(body, f, UN, UBC, VE, VR, y(fl) - 0.25, y(fl), C.panel);
             frameBox(body, f, UN, UBC, VE - 0.04, VE + 0.06, y(fl), y(fl + 1.05), C.panel);
@@ -285,7 +298,9 @@ export default component<BuildingDetailProps>((ctx) => {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = 'Norra Esplanaden 13 (Lindex, Olofssons, Swedbank)';
     const group = new Group();
-    group.add(mesh, ...signs.meshes);
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); signs.dispose(); });
+    const way = f.P(DOOR.u, PUB_V, 0);
+    const room = useRoom({ name: 'Blackbird', door: [way[0], way[2]], place: 'n12822689801', lid: lid(f), steps: roomSteps(f) });
+    group.add(mesh, ...signs.meshes, room.group);
+    ctx.onUnmounted(() => { room.dispose(); geo.dispose(); mat.dispose(); signs.dispose(); });
     return () => <primitive object={group} />;
 });
