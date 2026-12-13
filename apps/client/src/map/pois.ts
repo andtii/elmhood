@@ -9,7 +9,7 @@
 // A tap on one selects it; "Ta mig dit" jumps to just before its door or entrance, facing it
 // (`land`; map/landing.ts finds a clear spot there). Nothing is opened or started from the map:
 // one enters at the place, as one does walking there.
-import type { TownPlace } from '@elmhood/protocol';
+import type { GameKind, TownPlace } from '@elmhood/protocol';
 import type { GameSpot } from '../games/spots.ts';
 
 export type PoiGroup = 'spel' | 'plats';
@@ -32,15 +32,16 @@ export type Poi = {
 };
 
 /** What a game is called on its mark's card. */
-const GAME_WORD: Record<string, string> = {
-    discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', badminton: 'Badminton',
+/** Every kind of game a board can be (a new one doesn't typecheck without its word), the arcades and the lit tracks. */
+const GAME_WORD: Record<GameKind | 'arcade' | 'elljus', string> = {
+    discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', hockey: 'Ishockey', badminton: 'Badminton',
     kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', arcade: 'Arkad', elljus: 'Elljusspår',
 };
 
 /** The games' places: one mark each, at its entrance. */
 export function gamePois(spots: readonly GameSpot[]): Poi[] {
     return spots.map((s) => ({
-        id: `game:${s.id}`, group: 'spel', icon: s.icon, name: s.name, what: GAME_WORD[s.kind] ?? 'Spel',
+        id: `game:${s.id}`, group: 'spel', icon: s.icon, name: s.name, what: GAME_WORD[s.kind as keyof typeof GAME_WORD] ?? 'Spel',
         x: s.x, z: s.z, land: { x: s.x, z: s.z, yaw: s.yaw, ...(s.board ? { beside: true } : {}) }, prio: 3, bg: s.bg, ink: s.ink,
     }));
 }
