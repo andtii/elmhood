@@ -1,6 +1,6 @@
 {
   "generated": "tools/pipeline - do not edit",
-  "osm": "2026-12-13T16:10:52Z",
+  "osm": "2026-12-13T23:35:35Z",
   "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
   "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
   "places": [
@@ -125,7 +125,7 @@
     {"id":"n13104222101","name":"Shingal Salong","kind":"hair","type":"hairdresser","x":302.28,"z":-240.9,"tile":"+1_+1","hours":"Mo-Fr 09:00-18:00; Sa 09:00-14:00","b":"w552878075","door":{"x":303.46,"z":-243.96,"nx":0.361,"nz":-0.933},"address":"Norra Esplanaden 14","guessed":true},
     {"id":"n13104225967","name":"Haganäs Badet","kind":"sport","type":"swimming_pool","x":1202.05,"z":-106.78,"tile":"+4_+0","hours":"Mo-Fr 08:00-21:00; Sa-Su 09:00-18:00","b":"w260626004","door":{"x":1219.96,"z":-103.47,"nx":-0.174,"nz":0.985},"address":"Källargatan 38A","guessed":true},
     {"id":"n13140708622","name":"Låsakutten","kind":"shop","type":"locksmith","x":242.26,"z":-122.1,"tile":"+1_+0","hours":"Mo-Fr 10:00-18:00; Sa 10:00-14:00","b":"w552878046","door":{"x":239.46,"z":-122.77,"nx":-0.985,"nz":-0.172},"address":"Norra Esplanaden 6","guessed":true},
-    {"id":"n13141363447","name":"Two Guys gastro pub","kind":"restaurant","type":"restaurant","x":287.38,"z":-295.39,"tile":"+1_+1","hours":"Tu-Th 16:00-23:00; Fr-Sa 16:00-01:00","b":"w552878075","door":{"x":285.74,"z":-296.01,"nx":-0.936,"nz":-0.353},"address":"Norra Esplanaden 16A"},
+    {"id":"n13141363447","name":"Two Guys gastro pub","kind":"restaurant","type":"restaurant","x":287.38,"z":-295.39,"tile":"+1_+1","hours":"Tu-Th 16:00-23:00; Fr-Sa 16:00-01:00","b":"w552878075","door":{"x":286.67,"z":-295.02,"nx":-0.936,"nz":-0.353},"address":"Norra Esplanaden 16A"},
     {"id":"n13167244913","name":"Älmhults Bibliotek","kind":"library","type":"library","x":294.29,"z":-505.63,"tile":"+1_+1","hours":"Mo-Th 10:00-19:00; Fr-Sa 10:00-18:00; Sa 10:00-14:00","b":"w552187717","door":{"x":301.08,"z":-493.18,"nx":-0.251,"nz":0.968},"address":"Skolgatan 1","website":"https://bibliotek.almhult.se/"},
     {"id":"n13172171441","name":"Falck","kind":"office","type":"insurance","x":56.4,"z":-112.22,"tile":"+0_+0","hours":"Mo-Fr 08:00-17:00","b":"w378370234","door":{"x":53.94,"z":-116.25,"nx":-0.989,"nz":-0.149},"address":"Drottninggatan 2","guessed":true},
     {"id":"n13172171444","name":"Folkan Bio","kind":"culture","type":"cinema","x":468.59,"z":-718.77,"tile":"+1_+2","hours":"Fr-Su 17:00-22:00","b":"w378370238","door":{"x":459.1,"z":-712.84,"nx":-0.384,"nz":0.923},"address":"Skolgatan 18","guessed":true},
