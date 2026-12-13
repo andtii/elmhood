@@ -1,0 +1,11 @@
+{
+  "title": "Dart i Lokstallarna",
+  "text": "Tre elektroniska darttavlor i Lokstallarna: kasta själv eller turas om, upp till fyra vid en tavla. Poängjakt, Jorden runt eller 301.",
+  "date": "2026-12-13",
+  "at": {
+    "x": -131.5,
+    "z": 409.3,
+    "yaw": 1.36
+  },
+  "kind": "game"
+}

@@ -248,13 +248,7 @@ export default component<BuildingDetailProps>((ctx) => {
             // inside, the glass dark against the room (night) or bright (day): a plain blue-grey
             rect(m, O0, O1, [-nOut[0], -nOut[1]], 0.3, Lo - h[1], Lo - h[0], h[2], h[3], new Color('#3a4a5a'));
         }
-        // the darts' boards on stall 13's back wall
-        if (k === 13) for (const u of [-1.7, 0, 1.7]) {
-            const p = add(add(Q0, unit(sub(Q1, Q0)), Lq / 2 + u), nOut, -0.03), y = y0 + 1.73;
-            rod(m, [p[0], y, p[1]], [p[0] - nOut[0] * 0.04, y, p[1] - nOut[1] * 0.04], 0.23, C.black, 18);
-            rod(m, [p[0] - nOut[0] * 0.02, y, p[1] - nOut[1] * 0.02], [p[0] - nOut[0] * 0.05, y, p[1] - nOut[1] * 0.05], 0.17, new Color('#c9b48a'), 18);
-            rod(neon, [p[0] - nOut[0] * 0.05, y, p[1] - nOut[1] * 0.05], [p[0] - nOut[0] * 0.06, y, p[1] - nOut[1] * 0.06], 0.02, neonCol('#ff3ea5'), 8);
-        }
+        // (stall 13's dartboards are machines: arcade.ts)
 
         // ── the floor, rails to the door, the pits glazed over
         const fl = (s: number, t: number): V3 => { const p = add(add(I0, sub(I1, I0), s), sub(add(O0, sub(O1, O0), s), add(I0, sub(I1, I0), s)), t); return [p[0], y0, p[1]]; };
