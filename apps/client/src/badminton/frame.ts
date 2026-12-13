@@ -5,6 +5,8 @@ import type { BadEvent, Game, Pad, Phase, Shot } from './sim.ts';
 export type Frame = {
     phase: Phase; wait: number; score: [number, number]; server: number;
     s: { x: number; y: number; h: number; live: boolean; last: number };
+    /** where the shuttle in the air comes down (the ring on the floor) */
+    land: { x: number; y: number } | null;
     p: { x: number; y: number; face: number; swing: number; hard: boolean }[];
     events: BadEvent[];
 };
@@ -18,6 +20,7 @@ export function frameOf(g: Game): Frame {
     return {
         phase: g.phase, wait: g.wait, score: [g.score[0], g.score[1]], server: g.server,
         s: { x: g.s.x, y: g.s.y, h: g.s.h, live: g.s.live, last: g.s.last },
+        land: g.land ? { x: g.land.x, y: g.land.y } : null,
         p: g.p.map((p) => ({ x: p.x, y: p.y, face: p.face, swing: p.swing, hard: p.hard })),
         events: [],
     };
@@ -48,7 +51,8 @@ function evOf(c: string): BadEvent | null {
 
 export function encodeFrame(g: Game, events: BadEvent[]): string {
     const f = frameOf(g);
-    const head = [1, PHASES.indexOf(f.phase), r2(f.wait), f.score[0], f.score[1], f.server, r2(f.s.x), r2(f.s.y), r2(f.s.h), f.s.live ? 1 : 0, f.s.last];
+    const head = [2, PHASES.indexOf(f.phase), r2(f.wait), f.score[0], f.score[1], f.server, r2(f.s.x), r2(f.s.y), r2(f.s.h), f.s.live ? 1 : 0, f.s.last,
+        f.land ? 1 : 0, r2(f.land?.x ?? 0), r2(f.land?.y ?? 0)];
     const ps = f.p.flatMap((p) => [r2(p.x), r2(p.y), r2(p.face), r2(p.swing), p.hard ? 1 : 0]);
     return [...head, ...ps].join(',') + '|' + events.map(evCode).join(' ');
 }
@@ -56,13 +60,14 @@ export function encodeFrame(g: Game, events: BadEvent[]): string {
 export function decodeFrame(text: string): Frame | null {
     const [nums, evs = ''] = text.split('|');
     const n = (nums ?? '').split(',').map(Number);
-    if (n.length !== 21 || n[0] !== 1 || n.some((v) => !Number.isFinite(v))) return null;
+    if (n.length !== 24 || n[0] !== 2 || n.some((v) => !Number.isFinite(v))) return null;
     const phase = PHASES[n[1]!];
     if (!phase) return null;
-    const p = [0, 1].map((i) => { const o = 11 + i * 5; return { x: n[o]!, y: n[o + 1]!, face: n[o + 2]!, swing: n[o + 3]!, hard: n[o + 4] === 1 }; });
+    const p = [0, 1].map((i) => { const o = 14 + i * 5; return { x: n[o]!, y: n[o + 1]!, face: n[o + 2]!, swing: n[o + 3]!, hard: n[o + 4] === 1 }; });
     return {
         phase, wait: n[2]!, score: [n[3]!, n[4]!], server: n[5]!,
         s: { x: n[6]!, y: n[7]!, h: n[8]!, live: n[9] === 1, last: n[10]! },
+        land: n[11] === 1 ? { x: n[12]!, y: n[13]! } : null,
         p, events: evs.split(' ').filter(Boolean).map(evOf).filter((e): e is BadEvent => !!e),
     };
 }

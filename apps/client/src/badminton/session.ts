@@ -67,7 +67,10 @@ function listen(on: boolean) {
 /** The held keys, for the tests. */
 export const __keysForTest = keys;
 
-/** Our pad: screen right is the court's +x, up (W) is away from the camera (-y). */
+/** How the hall's camera looks (Hall.tsx sets it): from behind our end on an upright screen. */
+export const badView = { upright: false };
+
+/** Our pad: screen right is the court's +x, up (W) is away from the camera (-y); turned on an upright screen. */
 export function readPad(): Pad {
     const k = (...c: string[]) => c.some((x) => keys.has(x));
     let mx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -82,6 +85,11 @@ export function readPad(): Pad {
     }
     if (Math.hypot(touch.moveX, touch.moveY) > 0.1) { mx = touch.moveX; my = -touch.moveY; }
     a ||= badTouch.a; b ||= badTouch.b;
+    if (badView.upright) {
+        // seen from behind our own end: up the screen is towards the net, right is the court's +y for side 0
+        const d = (live?.seat ?? 0) === 0 ? 1 : -1;
+        return { mx: -my * d, my: mx * d, a, b };
+    }
     return { mx, my, a, b };
 }
 
@@ -128,8 +136,8 @@ function restore(l: Live, two: boolean): Game | null {
 export const badEvents = { on: (_e: BadEvent[], _seat: number) => {} };
 function happened(events: BadEvent[], seat: number) {
     for (const e of events) {
-        if (e.k === 'point') banner(e.why === 'net' ? 'Nät!' : e.why === 'out' ? 'Ute!' : e.why === 'serve' ? 'Serven var fel' : e.side === seat ? 'Poäng!' : 'Poäng till motståndaren', 1.5);
-        else if (e.k === 'hit' && e.shot === 'smash' && Math.random() < 0.25) banner('Smash!', 0.8);
+        if (e.k === 'point') banner(e.side === seat ? (e.why === 'out' ? 'Bollen gick ut – poäng till dig!' : 'Poäng till dig! 🎉') : e.why === 'out' ? 'Oj, den gick ut' : bad.two ? 'Poäng till motståndaren' : 'Poäng till datorn', 1.6);
+        else if (e.k === 'hit' && e.shot === 'smash' && e.side === seat) banner('SMASH! 💥', 0.9);
     }
     if (events.length) badEvents.on(events, seat);
 }

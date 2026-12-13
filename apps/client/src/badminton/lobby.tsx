@@ -34,10 +34,10 @@ function Info(props: { board: Board | null }) {
             <div class="dgl-facts">
                 <span class="dgl-fact"><b>1</b><small>mot 1</small></span>
                 <span class="dgl-fact"><b>{POINTS}</b><small>poäng</small></span>
-                <span class="dgl-fact"><b>inne</b><small>i hallen</small></span>
+                <span class="dgl-fact"><b>1</b><small>knapp</small></span>
             </div>
-            <p class="gl-muted">Singel inne i idrottshallen: spela ensam mot datorn, eller två mot varandra. Först till {POINTS}, två poäng före (högst 15). Den som vann bollen servar, från höger ruta när ens poäng är jämna.</p>
-            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Hårt: clear eller smash (när bollen är högt). Mjukt: stoppboll eller nätboll. Spaken åt sidan när du slår väljer håll.' : 'WASD springer. Mellanslag slår hårt (clear, smash när bollen är högt), E slår mjukt (stoppboll, nätboll). Håll en riktning när du slår för att välja håll.'}</p>
+            <p class="gl-muted">Spring dit den gula ringen på golvet visar att bollen landar – racketen slår tillbaka själv. Hamnar bollen på motståndarens sida får du poäng. Först till {POINTS} vinner!</p>
+            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll in Smash! när bollen kommer, så slår du extra hårt.' : 'WASD eller pilarna springer. Håll in mellanslag när bollen kommer, så slår du en smash.'}</p>
         </>
     );
 }
@@ -45,11 +45,11 @@ function Info(props: { board: Board | null }) {
 registerLobby({
     kind: 'badminton',
     title: 'Badminton',
-    tagline: 'Singel inomhus, först till 11',
+    tagline: `Spring till ringen, först till ${POINTS}`,
     theme: { bg: '#20283a', panel: '#2a3346', accent: '#ffe27a', accentInk: '#20283a', accentEdge: '#c9a93f', ink: '#F6EFE4' },
     Art,
     Info,
-    spec: (b) => (b ? { ...boardSpec(b), sub: `Singel · ${boardMax('badminton')} spelare som mest` } : { icon: '🏸', title: 'Badminton', sub: '', max: boardMax('badminton'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
+    spec: (b) => (b ? { ...boardSpec(b), sub: `Först till ${POINTS} · ${boardMax('badminton')} spelare som mest` } : { icon: '🏸', title: 'Badminton', sub: '', max: boardMax('badminton'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
     words: { solo: 'Spela mot datorn', host: 'Ny match', quick: 'Hoppa in', session: 'match', none: 'Ingen spelar just nu: starta en match' },
     most: boardMax('badminton'),
 });
