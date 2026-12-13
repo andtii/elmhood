@@ -1,6 +1,7 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
+import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
@@ -244,16 +245,18 @@ function onMessage(m: ServerMessage) {
         case 'cars': toCars(m); break;
         case 'error':
             console.warn('server:', m.message);
-            if (m.code === 'chat') onChatError(m.message);
+            // what a note in the HUD says: in Swedish (the server's own words stay what is matched on)
+            const said = serverText(m.message);
+            if (m.code === 'chat') onChatError(said);
             if (m.code === 'seat') seatRefused();   // somebody was on our seat first (seats/)
             if (m.code === 'call') onCallError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
-            if (m.code === 'staff') hud.notice = m.message;
-            if (performance.now() - lastGameAction < 3000) play.note = m.message;
-            if (performance.now() - golfWire.lastSent < 3000) golf.note = m.message;
-            if (performance.now() - miniWire.lastSent < 3000) { mini.note = m.message; mini.noteUntil = performance.now() + 3000; }
-            if (performance.now() - poolWire.lastSent < 3000) poolNote(m.message, 3);
-            if (performance.now() - shufWire.lastSent < 3000) shufNote(m.message, 3);
+            if (m.code === 'staff') hud.notice = said;
+            if (performance.now() - lastGameAction < 3000) play.note = said;
+            if (performance.now() - golfWire.lastSent < 3000) golf.note = said;
+            if (performance.now() - miniWire.lastSent < 3000) { mini.note = said; mini.noteUntil = performance.now() + 3000; }
+            if (performance.now() - poolWire.lastSent < 3000) poolNote(said, 3);
+            if (performance.now() - shufWire.lastSent < 3000) shufNote(said, 3);
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
             break;

@@ -16,7 +16,7 @@
 //                thrown, and where it lands
 //   6. cars      both see the server's cars at the same places at the same server time
 //   7. map       B goes far away; A opens the town map, sees B on it (not in its interest area),
-//                and taps "Go to" B: A lands on the ground beside B
+//                and taps "Gå till" B: A lands on the ground beside B
 //   8. identity  (after players) who is who, from signed join tokens: each page sees the other's
 //                name, public id and figure; a third player joining as "ann" is shown as "ann 2";
 //                B changes clothes in the wardrobe (K: sun hat, hoodie, skirt) and A sees them;
@@ -885,7 +885,7 @@ function farSpot(): { at: XZ; yaw: number; label: string } {
 }
 
 /** B goes far away; A opens the town map (the map button), finds B in the people list, taps
- *  "Go to": A must land on the ground a few metres from B. */
+ *  "Gå till": A must land on the ground a few metres from B. */
 async function checkMap(a: P, b: P) {
     try {
         const far = farSpot();
@@ -912,7 +912,7 @@ async function checkMap(a: P, b: P) {
         const gap = Math.hypot(landed.x - pb.x, landed.z - pb.z);
         const ok = gap > 1 && gap < 8 && landed.above > -0.2 && landed.above < 2;
         report('map', ok, `B jumped to ${far.label} (${Math.hypot(pb.x - HOME[0], pb.z - HOME[1]).toFixed(0)} m off); A's town map showed B ${off.toFixed(1)} m from where B is; `
-            + `A tapped Go to: landed ${gap.toFixed(2)} m from B (must be 1..8), body centre ${landed.above.toFixed(2)} m above the ground (must be -0.2..2)`);
+            + `A tapped Gå till: landed ${gap.toFixed(2)} m from B (must be 1..8), body centre ${landed.above.toFixed(2)} m above the ground (must be -0.2..2)`);
     } catch (e) {
         report('map', false, (e as Error).message);
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BESIDE, KERB, Obstacles, RAIL, WALL, besideSpot, faceYaw, inside, landingSpot, type LandingTile } from './landing.ts';
+import { BESIDE, KERB, Obstacles, RAIL, WALL, besideSpot, faceYaw, freeNear, offFurniture, inside, landingSpot, type LandingTile } from './landing.ts';
 
 type XZ = [number, number];
 const square = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -73,5 +73,29 @@ describe('landing from the town map', () => {
     it('faces north at yaw 0', () => {
         expect(faceYaw(0, 0, 0, -10)).toBeCloseTo(0, 9);
         expect(faceYaw(0, 0, -10, 0)).toBeCloseTo(Math.PI / 2, 9); // west: turning left
+    });
+});
+
+describe('off a table', () => {
+    // a 2 × 1.2 m table at the origin: the body (0.35 m round) can't stand within it
+    const free = (x: number, z: number) => Math.abs(x) > 1 + 0.35 || Math.abs(z) > 0.6 + 0.35;
+    it('a spot on the table moves to the nearest free one beside it', () => {
+        const s = freeNear(0, 0, free)!;
+        expect(free(s.x, s.z)).toBe(true);
+        expect(Math.hypot(s.x, s.z)).toBeCloseTo(1, 5);    // 1 m north: past the long side
+    });
+    it('a free spot stays, and nothing free within reach is null', () => {
+        expect(freeNear(3, 0, free)).toEqual({ x: 3, z: 0 });
+        expect(freeNear(0, 0, () => false)).toBeNull();
+    });
+});
+
+describe('a jump outside is never moved', () => {
+    it('outside (no room\'s floor) it stays where it was asked, even where the body test says no', () => {
+        expect(offFurniture(null, 58.2, -27.6, () => false)).toBeNull();
+    });
+    it('on a room\'s floor, off the table', () => {
+        const free = (x: number, z: number) => Math.abs(x) > 1.35 || Math.abs(z) > 0.95;
+        expect(offFurniture(143, 0, 0, free)).toEqual(freeNear(0, 0, free));
     });
 });

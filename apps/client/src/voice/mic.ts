@@ -30,9 +30,9 @@ export const micSink = { onTrack: (_t: MediaStreamTrack | null) => {}, onStream:
 
 /** Why voice can't work in this page at all, or ''. */
 export function voiceUnsupported(): string {
-    if (typeof RTCPeerConnection === 'undefined') return 'Voice chat needs a browser with WebRTC.';
-    if (!window.isSecureContext) return 'Voice chat needs a secure page: open the https:// address (or localhost).';
-    if (!navigator.mediaDevices?.getUserMedia) return 'This browser cannot use a microphone.';
+    if (typeof RTCPeerConnection === 'undefined') return 'Röstchatten behöver en webbläsare med WebRTC.';
+    if (!window.isSecureContext) return 'Röstchatten behöver en säker sida: öppna https://-adressen (eller localhost).';
+    if (!navigator.mediaDevices?.getUserMedia) return 'Den här webbläsaren kan inte använda en mikrofon.';
     return '';
 }
 
@@ -58,10 +58,10 @@ async function openMic(): Promise<MediaStreamTrack | null> {
         const name = (e as DOMException).name;
         voiceHud.mic = 'error';
         voiceHud.message = name === 'NotAllowedError' || name === 'SecurityError'
-            ? 'Microphone blocked: allow it for this site in the browser (the icon in the address bar), then try again.'
+            ? 'Mikrofonen är blockerad: tillåt den för sidan i webbläsaren (ikonen i adressfältet) och försök igen.'
             : name === 'NotFoundError' || name === 'OverconstrainedError'
-                ? 'No microphone found.'
-                : name === 'NotReadableError' ? 'The microphone is in use by another program.' : `Microphone error: ${name}`;
+                ? 'Ingen mikrofon hittades.'
+                : name === 'NotReadableError' ? 'Mikrofonen används av ett annat program.' : `Mikrofonfel: ${name}`;
         stream = null; track = null;
         return null;
     }

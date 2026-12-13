@@ -33,8 +33,9 @@ import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { EXTRA, gamePois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
+import { EXTRA, gamePois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
+import { RINKS, skating } from '../skating/state.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
 
 type Manifest = Bounds & {
@@ -55,6 +56,8 @@ const shows = { spel: true, plats: true, shops: true };
 type Show = keyof typeof shows;
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
 const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR)];
+/** The rinks' marks: drawn only while they are ice (section 50). */
+const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load. */
 const CHUNKS_FROM = 0.3;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */
@@ -85,7 +88,7 @@ const loadManifest = (key: string) => {
     let p = manifests.get(key);
     if (!p) {
         p = fetch(`${baseOf(key)}manifest.json`).then((r) => {
-            if (!r.ok) throw new Error(`map manifest: HTTP ${r.status}`);
+            if (!r.ok) throw new Error(`kartans innehållsfil: HTTP ${r.status}`);
             return r.json() as Promise<Manifest>;
         }).catch((e) => { manifests.delete(key); throw e; });
         manifests.set(key, p);
@@ -101,7 +104,7 @@ const loadRegion = (onFail: (why: string) => void) => {
     if (regionMan || regionAsking || !mayRetry(regionFailed, performance.now())) return;
     regionAsking = true;
     fetch(`${BASE}region/manifest.json`).then((r) => {
-        if (!r.ok) throw new Error(`region map: HTTP ${r.status}`);
+        if (!r.ok) throw new Error(`traktens karta: HTTP ${r.status}`);
         return r.json() as Promise<RegionManifest>;
     }).then((m) => { regionMan = m; }, (e) => { regionFailed = performance.now(); onFail((e as Error).message); })
         .finally(() => { regionAsking = false; });
@@ -117,7 +120,7 @@ class Picture {
         if (this.img || !mayRetry(this.failed, performance.now())) return null;
         const img = new Image();
         img.onload = () => this.onLoad();
-        img.onerror = () => { this.failed = performance.now(); this.img = null; this.onFail(`${this.src}: did not load`); };
+        img.onerror = () => { this.failed = performance.now(); this.img = null; this.onFail(`${this.src}: laddades inte`); };
         img.src = this.src;
         this.img = img;
         return null;
@@ -461,7 +464,7 @@ export const TownMap = component((ctx) => {
         if (ui.trails) drawTrails(g, view, trails, sel && (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? sel.trail.id : null);
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
-        const pois = [...STATIC_POIS, ...shown.flatMap((k) => layers.get(k)?.pois ?? [])].filter((p) => ui.show[p.group]);
+        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...shown.flatMap((k) => layers.get(k)?.pois ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
             { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });
@@ -623,14 +626,14 @@ export const TownMap = component((ctx) => {
     const go = () => {
         const sel = ui.sel;
         if (!sel || sel.kind === 'away') return;
-        if (busy()) { mapState.note = playing() ? 'No jumping during kurragömma' : 'No jumping during the game'; return; }
-        if (jumpWait() > 0) { mapState.note = 'One jump a second: try again in a moment'; return; }
+        if (busy()) { mapState.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; return; }
+        if (jumpWait() > 0) { mapState.note = 'Ett hopp i sekunden: försök igen strax'; return; }
         if (sel.kind === 'spot') teleport(sel.x, sel.z, me.yaw, 'spot');
         // a mark: just before its door or entrance, facing it; one goes in there, as walking up
         else if (sel.kind === 'poi') teleport(sel.poi.land.x, sel.poi.land.z, sel.poi.land.yaw, sel.poi.land.beside ? 'beside' : 'spot');
         else {
             const d = others().find((q) => q.id === sel.id);
-            if (!d) { mapState.note = `${sel.name} has left`; ui.sel = null; return; }
+            if (!d) { mapState.note = `${sel.name} har gått`; ui.sel = null; return; }
             teleport(d.x, d.z, 0, 'beside');
         }
         close();
@@ -653,7 +656,7 @@ export const TownMap = component((ctx) => {
                     <b class="map-title">{ui.title}</b>
                     <button class={`map-btn map-trails-btn${ui.trails ? ' on' : ''}`} title="Vandringsleder och motionsspår" aria-pressed={ui.trails} onClick={() => showTrails(!ui.trails)}>🥾</button>
                     {!inRound && <button class="map-btn map-people-btn" onClick={() => { ui.people = !ui.people; }}>👥 {people.length}</button>}
-                    <button class="map-btn map-close" title="Close (M or Esc)" onClick={() => close()}>✕</button>
+                    <button class="map-btn map-close" title="Stäng (M eller Esc)" onClick={() => close()}>✕</button>
                 </div>
                 {ui.people && !inRound && (
                     <ul class="map-people">
@@ -662,13 +665,13 @@ export const TownMap = component((ctx) => {
                                 <i style={{ background: p.colour }} />{p.name}<small>{fmtDist(dist(p.x, p.z))}</small>
                             </button></li>
                         ))}
-                        {!people.length && <li class="map-none">{roster.at ? 'Nobody else is in town' : 'Looking for players…'}</li>}
+                        {!people.length && <li class="map-none">{roster.at ? 'Ingen annan är i stan' : 'Letar efter spelare…'}</li>}
                     </ul>
                 )}
                 <div class="map-zoom">
-                    <button class="map-btn" title="Zoom in (+)" onClick={() => zoomBy(1.6)}>+</button>
-                    <button class="map-btn" title="Zoom out (−)" onClick={() => zoomBy(1 / 1.6)}>−</button>
-                    <button class="map-btn" title="Where am I" onClick={() => centreOn(me.position.x, me.position.z)}>◎</button>
+                    <button class="map-btn" title="Zooma in (+)" onClick={() => zoomBy(1.6)}>+</button>
+                    <button class="map-btn" title="Zooma ut (−)" onClick={() => zoomBy(1 / 1.6)}>−</button>
+                    <button class="map-btn" title="Var är jag" onClick={() => centreOn(me.position.x, me.position.z)}>◎</button>
                 </div>
                 <div class="map-filters" role="group" aria-label="Visa på kartan">
                     {(['spel', 'plats', 'shops'] as const).map((k) => (
@@ -677,17 +680,17 @@ export const TownMap = component((ctx) => {
                         </button>
                     ))}
                 </div>
-                {inRound && <div class="map-banner">Kurragömma is on: the other players are hidden and jumping is off until the round ends.</div>}
-                {ui.failed && <div class="map-banner">The map picture did not load ({ui.failed})</div>}
+                {inRound && <div class="map-banner">Kurragömma pågår: de andra spelarna syns inte och hopp går inte förrän rundan är slut.</div>}
+                {ui.failed && <div class="map-banner">Kartbilden gick inte att ladda ({ui.failed})</div>}
                 {sel && (
                     <div class="map-sel">
-                        <span>{sel.kind === 'poi' ? `${sel.poi.icon} ${sel.poi.name}${sel.poi.what === sel.poi.name ? '' : ` · ${sel.poi.what}`}${waitText(sel.poi)}` : (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'This spot' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
-                        {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : sel.kind === 'poi' ? 'Ta mig dit' : 'Teleport here'}</button>}
+                        <span>{sel.kind === 'poi' ? `${sel.poi.icon} ${sel.poi.name}${sel.poi.what === sel.poi.name ? '' : ` · ${sel.poi.what}`}${waitText(sel.poi)}` : (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'Den här platsen' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
+                        {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Gå till ${sel.name}` : sel.kind === 'poi' ? 'Ta mig dit' : 'Hoppa hit'}</button>}
                         <button class="map-btn" onClick={() => { ui.sel = null; mapState.note = ''; }}>✕</button>
                         {mapState.note && <div class="map-note">{mapState.note}</div>}
                     </div>
                 )}
-                {!sel && !TOUCH && <div class="map-help">Drag to move · wheel to zoom · click a spot or a player to jump there · M or Esc closes</div>}
+                {!sel && !TOUCH && <div class="map-help">Dra för att flytta · hjulet zoomar · klicka på en plats eller en spelare för att hoppa dit · M eller Esc stänger</div>}
             </div>
         );
     };
