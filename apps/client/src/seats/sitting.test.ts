@@ -6,7 +6,7 @@ import type { NamedSeat } from './types.ts';
 
 // a stool at (0, 0) facing −z; a body standing just in front of it
 const stool: NamedSeat = { key: 'room/pub/0', x: 0, z: 0, y: 0, h: 0.76, yaw: 0 };
-function body(clear = (x: number, z: number) => true) {
+function body(clear = (_x: number, _z: number) => true) {
     const b = { curr: { x: 0, y: 0, z: -0.8 }, placed: null as null | number[], held: 0,
         reset() {}, moveTo(x: number, y: number, z: number) { b.held++; b.curr = { x, y: y - 0.87, z }; },
         place(x: number, y: number, z: number) { b.placed = [x, y, z]; b.curr = { x, y, z }; }, clearAt: (x: number, _y: number, z: number) => clear(x, z) };
