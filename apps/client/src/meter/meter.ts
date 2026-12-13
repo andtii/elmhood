@@ -76,7 +76,7 @@ export function start(three: Three) {
         if (ms > HITCH) {
             now.hitches++;
             now.last.push({ at: Date.now(), ms, what: cause(ms, spent, now.programs - programs, outside, what) });
-            if (now.last.length > 12) now.last.shift();
+            if (now.last.length > 20) now.last.shift();
         }
         programs = now.programs;
         for (const [k, v] of spent) sums.set(k, (sums.get(k) ?? 0) + v);

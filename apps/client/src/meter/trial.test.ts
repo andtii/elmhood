@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Scene, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { labelOf } from './labels.ts';
-import { blockOf, groupOf, labelled, median, PARTS, type Stage } from './parts.ts';
+import { blockOf, groupOf, labelled, median, middleHalf, PARTS, type Stage } from './parts.ts';
 import { runOf, trialText } from './trial.ts';
 
 /** A town of one tile: generated ground and trees, a hand-made house, a car. */
@@ -50,6 +50,9 @@ describe('parts', () => {
         expect(median([9, 1, 2])).toBe(2);
         expect(median([4, 1, 2, 9])).toBe(3);
         expect(median([])).toBeNaN();
+        expect(middleHalf([9, 1, 2, 3, -40])).toEqual([1, 3]);   // one round gone wrong at either end doesn't count
+        expect(middleHalf([2, 1])).toEqual([1, 2]);
+        expect(middleHalf([])).toEqual([NaN, NaN]);
         expect([blockOf(26), blockOf(4), blockOf(0), blockOf(400)]).toEqual([5, 33, 40, 3]);
     });
 });
@@ -62,14 +65,14 @@ describe('the test in the report', () => {
         expect(runOf('', []).avg).toBeNaN();
     });
     it('tells what costs most first', () => {
-        const text = trialText([{ name: 'som det är', frames: 80, avg: 26.1, late: 0.56 }], { frame: 21, wall: 22.5, js: 4, shadows: 3.2, parts: [{ name: 'träd', saved: 1.5 }, { name: 'gator', saved: 4.25 }, { name: 'folk', saved: -0.1 }] });
+        const text = trialText([{ name: 'som det är', frames: 80, avg: 26.1, late: 0.56 }], { frame: 21, wall: 22.5, js: 4, shadows: 3.2, parts: [{ name: 'träd', saved: 1.5, low: 1.25, high: 2 }, { name: 'gator', saved: 4.25, low: 4, high: 5.5 }, { name: 'folk', saved: -0.1, low: -0.5, high: 0.3 }, { name: 'hus', saved: -0.3, low: -0.4, high: -0.1 }] });
         expect(text.split('\n')).toEqual([
             'test, bilder i spelet (ms per bild, andel över 20 ms):',
             '  som det är: 26,1 ms, 56 %',
             'test, ritat i ett sträck: 21,0 ms per bild (på klockan 22,5, varav sidan 4,0), skuggkartan +3,2 ms',
-            '  utan gator: -4,3 ms',
-            '  utan träd: -1,5 ms',
-            '  utan folk: 0,1 ms',
+            '  utan gator: -4,3 ms (-5,5 till -4,0)',
+            '  utan träd: -1,5 ms (-2,0 till -1,3)',
+            '  märks inte säkert: folk (-0,3 till 0,5), hus (0,1 till 0,4)',
         ]);
     });
 });
