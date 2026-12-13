@@ -72,7 +72,7 @@ function again(last: PoolCard) {
     }, 250);
 }
 
-function Score(props: { c: PoolCard }) {
+function Score(props: { c: PoolCard; level?: boolean }) {
     const c = props.c, secs = c.clock > 0 ? Math.max(0, Math.ceil((c.clock - serverNow()) / 1000)) : -1;
     const name = (s: PoolSeat) => (s.id === play.myId ? 'Du' : s.name);
     return (
@@ -85,6 +85,12 @@ function Score(props: { c: PoolCard }) {
                     {s.away && <small> borta</small>}
                 </div>
             ))}
+            {c.seats.some((s) => s.id === play.myId) && !pool.session && (
+                <div class="pl-end">
+                    {c.over && <button class="pl-again" onClick={() => again(c)}>Ny frame</button>}
+                    <button onClick={() => (c.over ? quitGame() : pressLeave(leaveTable))}>Lämna</button>
+                </div>
+            )}
             <div class="pl-line">
                 {!c.over && c.seats.some((s) => s.id === play.myId) && walkedOff(POOL_BOARDS.find((b) => b.id === c.board) ?? null, me.position.x, me.position.z) ? 'Du har gått från bordet: partiet slutar strax'
                     : c.over ? (c.winner === play.myId ? `Du vann! ${c.why}` : c.winner === 0 ? `Slut: ${c.why}` : `${c.seats.find((s) => s.id === c.winner)?.name ?? ''} vann · ${c.why}`)
@@ -93,12 +99,7 @@ function Score(props: { c: PoolCard }) {
                     : `${c.turn === play.myId ? 'Din tur' : `${c.seats.find((s) => s.id === c.turn)?.name ?? ''}s tur`}${c.inHand ? ' · fri vit' : ''}${secs >= 0 && secs <= 20 ? ` · ${secs} s` : ''}`}
                 {c.foul && !c.over ? <em> · Foul: {c.foul}</em> : ''}
             </div>
-            {c.seats.some((s) => s.id === play.myId) && !pool.session && (
-                <div class="pl-end">
-                    {c.over && <button class="pl-again" onClick={() => again(c)}>Ny frame</button>}
-                    <button onClick={() => (c.over ? quitGame() : pressLeave(leaveTable))}>Lämna</button>
-                </div>
-            )}
+            {props.level && <Level c={c} />}
         </div>
     );
 }
@@ -203,16 +204,17 @@ export const PoolHud = component((ctx) => {
     return () => {
         void ui.tick;
         const c = shownCard(), mine = myPoolCard();
+        // alone and nothing played yet: practice, or the computer and how strong
+        const strength = !!mine && mine.seats.length <= 2 && mine.seats.filter((s) => s.id !== POOL_BOT).length === 1 && mine.frame === 1 && !mine.shot && mine.kitchen;
         return (
             <>
-                {c && !pool.session && <Score c={c} />}
+                {c && !pool.session && <Score c={c} level={strength} />}
                 {pool.session && !pool.aiming && (
                     <div class="pl-watch" onPointerDown={stop}>
                         {c && <Score c={c} />}
                         <div class="pl-tools"><Out /></div>
                     </div>
                 )}
-                {mine && !pool.session && mine.seats.length <= 2 && mine.seats.filter((s) => s.id !== POOL_BOT).length === 1 && mine.frame === 1 && !mine.shot && mine.kitchen && <Level c={mine} />}
                 {pool.prompt === 'aim' && !pool.aiming && (
                     <button class="chat-prompt pl-prompt" onClick={() => { poolPress.pressed = true; }} onPointerDown={stop}>
                         <span>🎱 Ta kön{mine?.inHand ? ' · fri vit' : ''}</span>{!TOUCH && <kbd>X</kbd>}

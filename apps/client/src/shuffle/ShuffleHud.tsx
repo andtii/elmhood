@@ -57,7 +57,7 @@ function again(last: ShufCard) {
     }, 250);
 }
 
-function Score(props: { c: ShufCard }) {
+function Score(props: { c: ShufCard; level?: boolean }) {
     const c = props.c, practice = !c.seats.some((s) => s.side === 1);
     const secs = c.clock > 0 ? Math.max(0, Math.ceil((c.clock - serverNow()) / 1000)) : -1;
     const names = (side: number) => c.seats.filter((s) => s.side === side).map((s) => (s.id === play.myId ? 'Du' : s.name)).join(' & ');
@@ -72,6 +72,12 @@ function Score(props: { c: ShufCard }) {
                     <small>{'●'.repeat(Math.max(0, left(side)))}</small>
                 </div>
             ))}
+            {c.seats.some((s) => s.id === play.myId) && !shuf.session && (
+                <div class="pl-end">
+                    {c.over && <button class="pl-again" onClick={() => again(c)}>Nytt parti</button>}
+                    <button onClick={() => (c.over ? quitGame() : pressLeave(leaveTable))}>Lämna</button>
+                </div>
+            )}
             <div class="pl-line">
                 {!c.over && c.seats.some((s) => s.id === play.myId) && walkedOff(SHUF_BOARDS.find((b) => b.id === c.board) ?? null, me.position.x, me.position.z) ? 'Du har gått från bordet: partiet slutar strax'
                     : c.over ? (c.winner < 0 ? `Slut: ${c.why}` : `${names(c.winner)} vann · ${c.why}`)
@@ -79,12 +85,7 @@ function Score(props: { c: ShufCard }) {
                     : c.turn === SHUF_BOT ? 'Datorn siktar…'
                     : `${c.turn === play.myId ? 'Din tur' : `${c.seats.find((s) => s.id === c.turn)?.name ?? ''}s tur`} · till ${SHUF_TO}${c.round > 1 ? ` · förra omgången ${c.last[0]}–${c.last[1]}` : ''}${secs >= 0 && secs <= 15 ? ` · ${secs} s` : ''}`}
             </div>
-            {c.seats.some((s) => s.id === play.myId) && !shuf.session && (
-                <div class="pl-end">
-                    {c.over && <button class="pl-again" onClick={() => again(c)}>Nytt parti</button>}
-                    <button onClick={() => (c.over ? quitGame() : pressLeave(leaveTable))}>Lämna</button>
-                </div>
-            )}
+            {props.level && <Level c={c} />}
         </div>
     );
 }
@@ -149,9 +150,11 @@ export const ShuffleHud = component((ctx) => {
     return () => {
         void ui.tick;
         const c = shownCard(), mine = myShufCard();
+        // alone and nothing played yet: practice, or the computer and how strong
+        const strength = !!mine && mine.seats.filter((s) => s.id !== SHUF_BOT).length === 1 && mine.round === 1 && mine.thrown[0] === 0 && mine.thrown[1] === 0 && !mine.shot;
         return (
             <>
-                {c && !shuf.session && <Score c={c} />}
+                {c && !shuf.session && <Score c={c} level={strength} />}
                 {shuf.session && !shuf.aiming && (
                     <div class="pl-watch" onPointerDown={stop}>
                         {c && <Score c={c} />}
@@ -159,7 +162,6 @@ export const ShuffleHud = component((ctx) => {
                         {shuf.note && <div class="pl-note sh-note">{shuf.note}</div>}
                     </div>
                 )}
-                {mine && !shuf.session && mine.seats.filter((s) => s.id !== SHUF_BOT).length === 1 && mine.round === 1 && mine.thrown[0] === 0 && mine.thrown[1] === 0 && !mine.shot && <Level c={mine} />}
                 {shuf.prompt === 'aim' && !shuf.session && (
                     <button class="chat-prompt pl-prompt" onClick={() => { shufPress.pressed = true; }} onPointerDown={stop}>
                         <span>🥌 Ta en puck</span>{!TOUCH && <kbd>X</kbd>}

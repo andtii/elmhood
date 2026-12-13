@@ -420,3 +420,51 @@ export function test_kurragommas_sign_makes_no_game_at_a_board() {
   assertEq(g.host(1, "Ann", "kurra", { x: 100, z: 1 }, 0), "det finns inget spel här");
   assertEq(g.open(1, "Ann", "nine", { x: -29, z: 1 }, 0), null);
 }
+
+/** A finished game's result stays a minute: whoever plays on at the table must get the new table's
+ *  card, not the old one's, and so must whoever watches. */
+export async function test_the_newest_table_is_the_one_shown() {
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${(await startServer(0, "127.0.0.1", "", -1, [KEY])).port}/ws`);
+  const w = new World();
+  const tables: Board[] = [];
+  tables.push({ id: "pub", kind: "pool", name: "Biljard", x: 100, z: -50 });
+  tables.push({ id: "shuf", kind: "shuffleboard", name: "Shuffleboard", x: 100, z: -50 });
+  w.boardGames.setBoards(tables);
+  for (let id: i64 = 1; id <= 3; id++) {
+    assertEq(w.join(id, { pid: `p_playerno${id}`, name: `P${id}`, guest: true, look: "" }, ws).error, "");
+    assertEq(w.update(id, { kind: "player", x: 100 + (id as number), y: 140, z: -50, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, performance.now(), false), null);
+  }
+  let now = Date.now();
+  for (const board of ["pub", "shuf"]) {
+    let last: i64 = -1;
+    for (let k = 0; k < 3; k++) {
+      // 1 and 2 play, 3 watches; 2 leaves, so 1 still sits at a finished table
+      assertEq(w.game(1, "play", -1, -1, now, 0, board), null);
+      const gid = w.boardGames.gameOf(1);
+      assert(gid > last);
+      last = gid;
+      w.games(now);
+      const shown: i64[] = [];
+      if (board == "pub") {
+        for (const o of w.poolTick()) {
+          shown.push(o.card.game as i64);
+        }
+      } else {
+        for (const o of w.shuffleTick()) {
+          shown.push(o.card.game as i64);
+        }
+      }
+      assertEq(shown.length, 3);
+      for (const g of shown) {
+        assertEq(g, gid);
+      }
+      assertEq(w.game(2, "join", gid, -1, now, 0), null);
+      now = now + 4000;
+      w.games(now);
+      assertEq(w.game(2, "leave", -1, -1, now, 0), null);
+      assertEq(w.boardGames.gameOf(1), -1);
+      w.poolTick();
+      w.shuffleTick();
+    }
+  }
+}
