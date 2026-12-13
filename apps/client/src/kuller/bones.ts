@@ -25,7 +25,9 @@ function room(): Page {
     return p;
 }
 
-/** A skeleton with its matrices in a row of the shared texture. Its mesh's skinIndex counts from `first`. */
+/** A skeleton with its matrices in a row of the shared texture. Its mesh's skinIndex counts from `first`:
+ *  so three's own arithmetic in the page (applyBoneTransform, a ray at a figure) would read the wrong
+ *  bone. Whoever makes a figure disposes it, or its row is never free. */
 export class FigureSkeleton extends Skeleton {
     /** The number of its first bone in the texture. */
     readonly first: number;
