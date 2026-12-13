@@ -1,8 +1,8 @@
 // What the radio keeps ready and what it lets go (pure, tested in cache.test.ts). The voice clips are
 // in the browser's Cache Storage under their hashed addresses (store: files.ts): a clip's address
 // carries its content hash (`pnpm radio manifest`), so an address never changes what it holds and a
-// release fetches again only the clips that changed. Songs (megabytes, already hashed) are the music
-// player's cache's (apps/client/src/music/songCache.ts when it lands), not this one's.
+// release fetches again only the clips that changed. Songs (megabytes, already hashed) are kept by
+// the music player's cache (apps/client/src/music/songCache.ts), not this one.
 import { clipSrc, type RadioManifest, type RadioPlay } from '@elmhood/protocol';
 
 /** Have ready: everything starting within `window` ms, and at least the next `count` items. */
