@@ -5,6 +5,7 @@ import { at, type Line } from '../world/rail/railData.ts';
 import { timetable } from './timetable.ts';
 import { freightCall, goneFrom, makePlans, type Plan } from './plan.ts';
 import { onLine } from './line.ts';
+import { rideStops } from './ride.ts';
 import { drawnAt, lineGraph } from './lineGraph.ts';
 import type { TrainCall } from '@elmhood/protocol';
 import type { Car } from './consist.ts';
@@ -22,16 +23,15 @@ export function currentPlans(): Plan[] {
         version = timetable.version; lineVersion = lineGraph.version;
         const off = new Map(timetable.freight.map((r) => [r.id, r.off]));
         plans = makePlans([...timetable.trains, ...timetable.freight.map(freightCall)]);
-        const data = lineGraph.data;
-        if (data) {
-            const calls = new Map<string, Map<string, TrainCall>>();
-            for (const b of timetable.others) for (const c of b.trains) {
-                let m = calls.get(c.id);
-                if (!m) calls.set(c.id, (m = new Map()));
-                m.set(b.station, c);
-            }
-            plans = plans.map((p) => onLine(p, data, calls.get(p.call.id) ?? new Map(), drawnAt));
+        const calls = new Map<string, Map<string, TrainCall>>(), none = new Map<string, TrainCall>();
+        for (const b of timetable.others) for (const c of b.trains) {
+            let m = calls.get(c.id);
+            if (!m) calls.set(c.id, (m = new Map()));
+            m.set(b.station, c);
         }
+        for (const p of plans) p.calls = rideStops(p.call, calls.get(p.call.id) ?? none, () => true).map((s) => s.station);
+        const data = lineGraph.data;
+        if (data) plans = plans.map((p) => onLine(p, data, calls.get(p.call.id) ?? none, drawnAt));
         plans = plans.map((p) => goneFrom(p, off.get(p.call.id)));
         console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${plans.length} with a route`);
     }

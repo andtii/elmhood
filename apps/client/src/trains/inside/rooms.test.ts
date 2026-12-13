@@ -6,17 +6,18 @@ import { SECTION as KROSA } from '../cars/krosatag.ts';
 import { SECTION as ORE } from '../cars/oresund.ts';
 import { SECTION as PAGA } from '../cars/pagatag.ts';
 import { besideCar } from '../carPose.ts';
-import { CARS, carModel, type CarType } from '../models.ts';
+import { carModel } from '../cars/all.ts';
+import { CARS, type CarType } from '../models.ts';
 import { Matrix4 } from 'three';
-import { makeRoom } from './makeRoom.ts';
-import { geometryOf } from './roomWorker.ts';
+import { makeModel } from '../makeModel.ts';
+import { modelOf } from '../modelWorker.ts';
 import { INSIDES } from './rooms.ts';
 
 const TYPES = Object.keys(INSIDES) as CarType[];
 const tris = (g: BufferGeometry) => g.index!.count / 3;
 
 describe.each(TYPES)("a %s's inside, drawn", (type) => {
-    const { plan, room } = INSIDES[type]!, g = geometryOf(makeRoom(room)), p = g.attributes.position!;
+    const { plan, room } = INSIDES[type]!, g = modelOf(makeModel(`room:${room}`)).geo, p = g.attributes.position!;
     it('costs little', () => { expect(tris(g)).toBeLessThan(11000); expect(tris(g)).toBeGreaterThan(2000); });
     it('is in its own light, all of it', () => { const k = g.attributes.aKind!; for (let i = 0; i < k.count; i++) expect(k.getX(i)).toBe(ROOM); });
     it('stays within the car: nothing of it shows outside', () => {

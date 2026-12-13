@@ -7,7 +7,7 @@ import type { TrainCall } from '@elmhood/protocol';
 import { commuterRoutes } from '../../../../town/tiles/+0_+0/commuters.ts';
 import { at, project, rail, type RailData } from '../world/rail/railData.ts';
 import { carFrame, newAt } from './carPose.ts';
-import { carModel } from './models.ts';
+import { carModel } from './cars/all.ts';
 import { makePlans, type Phase, type Plan } from './plan.ts';
 import { onLine, type LineStop } from './line.ts';
 import { stationOn, WAY_IN } from './route.ts';

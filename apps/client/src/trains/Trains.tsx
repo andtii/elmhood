@@ -17,6 +17,7 @@ import { renderTime } from '../physics/loop.ts';
 import { buildingUniforms } from '@elmhood/town-kit';
 import { hash } from './consist.ts';
 import { SEEN } from './inside/rooms.ts';
+import { signText } from './inside/sign.ts';
 import { doorSide, type Side } from './doorSide.ts';
 import { doorSignal } from './doorSignal.ts';
 import { doorsOpen } from './ride.ts';
@@ -69,6 +70,7 @@ export const Trains = component((ctx) => {
                 if (!k.side || k.line !== l) { k.side = doorSide(l, pose.head - pl.length / 2); k.line = l; }
             }
             const last = pl.cars.length - 1;
+            let sign: string | null = null;
             const ridden = pl.call.id === trainRide.id;   // the one we ride is drawn wherever it is
             pl.cars.forEach((car, ci) => {
                 const f = carFrame(l, pose.head, car, m4, A, B);
@@ -93,7 +95,12 @@ export const Trains = component((ctx) => {
                 o.seed = k!.seed;
                 // a standing train beside the camera, or the one we ride: what is in its cars (made a little before; never for one that only passes)
                 const room = near && !pl.call.pass ? fleet.room(car.type) : null;
-                if (room && (pose.stand || ridden) && besideCar(m4, eye, car.len) < SEEN) { o.lamps += HOLLOW; room.push(m4, o); }
+                if (room && (pose.stand || ridden) && besideCar(m4, eye, car.len) < SEEN) { 
+                    o.lamps += HOLLOW;
+                    // (the displays inside say the next stop, the one outside where it goes)
+                    const outside = o.row;
+                    o.row = rowFor(sign ??= signText(pl, t), ''); room.push(m4, o); o.row = outside;
+                }
                 fleet.push(car.type, near, m4, o);
             });
         }

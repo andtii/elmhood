@@ -1,0 +1,11 @@
+{
+  "title": "Skylten i tåget visar nästa station",
+  "text": "Åk med till Diö, Killeberg eller Osby: skylten över gången säger var tåget stannar härnäst.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 6.9,
+    "z": 5.3,
+    "yaw": 1.39
+  },
+  "kind": "vehicle"
+}

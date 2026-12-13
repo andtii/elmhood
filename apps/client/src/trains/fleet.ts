@@ -5,8 +5,8 @@ import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, type Bu
 import { TOUCH } from '../device.ts';
 import { trainMaterial } from './cars/material.ts';
 import { INSIDES, type Room } from './inside/rooms.ts';
-import { roomModel } from './inside/roomWorker.ts';
-import { CAR_TYPES, carModel, type CarType } from './models.ts';
+import { CAR_TYPES, type CarType } from './models.ts';
+import { carModel, roomModel } from './modelWorker.ts';
 
 /** Drawn in full within this distance of the camera (m). */
 export const NEAR = TOUCH ? 55 : 90;
@@ -93,7 +93,11 @@ export class TrainFleet {
     push(type: CarType, near: boolean, m: Matrix4, o: Motion) {
         const list = near ? this.near : this.far, i = CAR_TYPES.indexOf(type);
         let p = list[i];
-        if (!p) { p = list[i] = new Pool(carModel(type).geo, near, near ? CAP.near : CAP.far); this.root.add(p.mesh); }
+        if (!p) {
+            const model = carModel(type);
+            if (!model) return;   // (it is being made: the train is far off yet, but for one that stands here when the game starts)
+            p = list[i] = new Pool(model.geo, near, near ? CAP.near : CAP.far); this.root.add(p.mesh);
+        }
         p.push(m, o);
     }
     /** What is inside such a car, if there is a model of it. The first time one asks it is begun (in a worker): ask a little before anybody looks in. */
