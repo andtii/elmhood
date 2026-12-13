@@ -174,8 +174,21 @@ function startGameServer(name: string): ChildProcess {
     return start(name, SERVER_BIN, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY, NAME_BLOCKLIST: BAD_WORD });
 }
 
+/**
+ * While the `restart` step has the game server down on purpose (and 3 s after it answers again),
+ * the pages' polls of it (/planes, /trains, /buses, …) get a 502 from `vite preview`'s proxy, and
+ * the browser logs "Failed to load resource … 502". That is the step's doing, not the game's: such
+ * answers then are logged on the page but not counted as errors (`expectedGap`).
+ */
+let serverGap: { from: number; until: number } | null = null;
+const GAP_STATUS = new Set([502, 503, 504]);
+const expectedGap = (status: number, at = Date.now()) =>
+    GAP_STATUS.has(status) && serverGap != null && at >= serverGap.from && at <= serverGap.until;
+const GAP_CONSOLE = /^Failed to load resource: the server responded with a status of (50[234])\b/;
+
 /** Stops the game server and starts a new one in its place, as a deploy does; once it answers. */
 async function restartGameServer() {
+    serverGap = { from: Date.now(), until: Infinity };
     const old = gameServer!;
     const gone = new Promise<void>((ok) => { if (old.exitCode != null) ok(); else old.once('exit', () => ok()); });
     if (old.pid != null) {
@@ -184,7 +197,11 @@ async function restartGameServer() {
     }
     await Promise.race([gone, sleep(10000)]);
     gameServer = startGameServer('server-after-restart');
-    await until(`the new server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 200);
+    try {
+        await until(`the new server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 200);
+    } finally {
+        serverGap = { from: serverGap!.from, until: Date.now() + 3000 };
+    }
 }
 
 /** An order to the game server, signed as the Worker signs it; its status and text. */
@@ -314,10 +331,18 @@ async function open(p: P) {
     page.on('console', (m) => {
         const line = `[${since()}] ${m.type()}: ${m.text()}`;
         p.console.push(line);
-        if (m.type() === 'error' && !ALLOWED.some((a) => a.re.test(m.text()))) p.errors.push(`console error: ${m.text()}`);
+        if (m.type() === 'error' && !ALLOWED.some((a) => a.re.test(m.text()))) {
+            const gap = GAP_CONSOLE.exec(m.text());
+            if (gap && expectedGap(Number(gap[1]))) p.console.push(`[${since()}] (the restart step had the server down: not counted)`);
+            else p.errors.push(`console error: ${m.text()}`);
+        }
     });
     page.on('pageerror', (e) => { p.console.push(`[${since()}] uncaught: ${e.stack ?? e.message}`); p.errors.push(`uncaught: ${e.message}`); });
-    page.on('response', (r) => { if (r.status() >= 400) p.errors.push(`HTTP ${r.status()} ${r.url()}`); });
+    page.on('response', (r) => {
+        if (r.status() < 400) return;
+        if (expectedGap(r.status())) p.console.push(`[${since()}] HTTP ${r.status()} ${r.url()} while the restart step had the server down: not counted`);
+        else p.errors.push(`HTTP ${r.status()} ${r.url()}`);
+    });
     page.on('crash', () => p.errors.push('the page crashed'));
 }
 
