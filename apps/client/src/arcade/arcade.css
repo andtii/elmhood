@@ -18,5 +18,16 @@
 .arc-ab { display: flex; align-items: flex-end; gap: 14px; }
 .arc-ab button { width: 70px; height: 70px; border-radius: 50%; }
 .arc-ab .a { background: #ff3ea5cc; margin-bottom: 40px; } .arc-ab .b { background: #2de2e6aa; }
-.touch-ui .arc-glass { height: min(640px, calc(100vh - 260px)); }
-@media (orientation: landscape) and (max-height: 520px) { .arc-glass { height: calc(100vh - 110px); } .arc-touch { bottom: 50%; transform: translateY(50%); } .arc-how { display: none; } }
+/* the screen is 3:4: never wider than the cabinet has room for (its padding and rim: 52px), nor taller than the window */
+.arc-glass { max-width: calc(100vw - 52px); }
+.touch-ui .arc-glass { height: min(640px, calc(100vh - 260px), calc((100vw - 52px) * 4 / 3)); }
+/* standing up: the cabinet under the Lämna button, clear of the controls at the bottom */
+@media (orientation: portrait) { .touch-ui .arc-over { align-items: flex-start; padding-top: calc(66px + env(safe-area-inset-top)); } }
+/* a phone on its side: the screen as tall as the window lets it, the controls either side of it */
+@media (orientation: landscape) and (max-height: 520px) {
+    .arc-cab { padding: 6px 10px; gap: 0; max-height: calc(100vh - 12px); }
+    .arc-marquee, .arc-how { display: none; }
+    /* (as specific as the touch screen's rule above, which it must beat: that left 130px of a 390px window) */
+    .arc-glass, .touch-ui .arc-glass { height: calc(100vh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+    .arc-touch { bottom: 50%; transform: translateY(50%); }
+}
