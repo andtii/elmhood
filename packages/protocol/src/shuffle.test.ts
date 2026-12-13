@@ -96,3 +96,13 @@ test('the computer scores more the stronger it is', () => {
     const weak = total(1), strong = total(4);
     assert.ok(strong > weak, `strong ${strong}, beginner ${weak}`);
 });
+
+test('the computer thinks within its budget, in pieces, and the same table gives the same throw', () => {
+    const a = shufBotStart([{ side: 1, x: 0, y: end - 0.3 }], len, 0, 4, 9);
+    let pieces = 0;
+    while (!a.done) { const u = shufBotStep(a, 700); assert.ok(u <= 701, `${u}`); pieces++; }
+    const b = shufBotStart([{ side: 1, x: 0, y: end - 0.3 }], len, 0, 4, 9);
+    while (!b.done) shufBotStep(b, 5000);
+    assert.ok(pieces > 3);
+    assert.deepEqual(shufBotThrow(a), shufBotThrow(b));
+});

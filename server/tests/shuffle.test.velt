@@ -150,3 +150,33 @@ export function test_practice_has_no_end_and_no_clock() {
   assertEq(c.turn, 1);
   assert(!c.over);
 }
+
+export function test_ten_tables_stay_in_the_budget() {
+  // ten tables against the strong computer, counted in steps (never milliseconds)
+  const tables: ShuffleRound[] = [];
+  for (let k: i64 = 0; k < 10; k++) {
+    const ids: i64[] = [k + 1];
+    const r = new ShuffleRound(100 + k, "t", shufLen(6.7), ids, ["p"], 0);
+    r.msg(k + 1, level(4), 0);
+    tables.push(r);
+  }
+  let worst = 0.0;
+  let t = 1000.0;
+  for (let n = 0; n < 900; n++) {
+    t = t + 67;
+    let budget = 4000.0;
+    let used = 0.0;
+    for (const r of tables) {
+      const u = r.tick(t, Math.max(200, budget));
+      used = used + u;
+      budget = budget - u;
+      const c = r.card();
+      if (c.turn > 0) {
+        r.msg(c.turn as i64, slide(0, 0.3), t);
+      }
+    }
+    worst = used > worst ? used : worst;
+  }
+  console.log(`shuffleboard: ten tables, the most steps in a tick ${worst}`);
+  assert(worst <= 4000 + 10 * 601);
+}

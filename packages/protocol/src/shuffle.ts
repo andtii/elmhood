@@ -10,7 +10,7 @@
 // over the end). The side that scored throws first in the next round. First to 15 wins.
 //
 // Plain TypeScript the Velt server compiles too.
-import { shufStart, shufStep, shufValue, SHUF_HW, SHUF_START, type ShufCue, type ShufPuck } from './shuffleSim.ts';
+import { shufStart, shufStep, shufValue, SHUF_HW, SHUF_START, type ShufCue, type ShufPuck, type ShufRun } from './shuffleSim.ts';
 
 /** Most players at one table: two sides of two. */
 export const SHUF_PLAYERS = 4;
@@ -114,7 +114,7 @@ export function shufPucks(spots: ShufSpot[]): ShufPuck[] {
 /** A throw it may make and how it went. */
 export type ShufPlan = { cue: ShufCue; score: number };
 /** A search under way (in pieces of a step budget, as pool's). */
-export type ShufSearch = { pucks: ShufSpot[]; len: number; side: number; level: number; seed: number; plans: ShufPlan[]; next: number; done: boolean; best: number };
+export type ShufSearch = { pucks: ShufSpot[]; len: number; side: number; level: number; seed: number; plans: ShufPlan[]; next: number; run: ShufRun | null; done: boolean; best: number };
 
 function hash(a: number, b: number): number {
   let h = (a % 1000003) * 7919 + (b % 1000003) * 104729 + 12345;
@@ -141,7 +141,7 @@ export function shufPowerFor(len: number, e: number): number {
  *  powers along a few lines (straight, and at the other side's farthest puck to knock it off). */
 export function shufBotStart(pucks: ShufSpot[], len: number, side: number, level: number, seed: number): ShufSearch {
   const lv = level < 1 ? 1 : level > 4 ? 4 : level;
-  const s: ShufSearch = { pucks, len, side, level: lv, seed, plans: [], next: 0, done: false, best: -1 };
+  const s: ShufSearch = { pucks, len, side, level: lv, seed, plans: [], next: 0, run: null, done: false, best: -1 };
   const xs: number[] = [0, -0.12, 0.12];
   let far = -1e9, fx = 0;
   for (const p of pucks) {
@@ -169,18 +169,26 @@ export function shufBotStart(pucks: ShufSpot[], len: number, side: number, level
 export function shufBotStep(s: ShufSearch, budget: number): number {
   let used = 0;
   while (!s.done && used < budget) {
-    if (s.next >= s.plans.length) {
-      s.done = true;
+    if (s.run == null) {
+      if (s.next >= s.plans.length) {
+        s.done = true;
+        break;
+      }
+      s.run = shufStart(shufPucks(s.pucks), s.len, s.side, s.plans[s.next].cue);
+    }
+    const run = s.run;
+    if (run == null) {
       break;
     }
-    const run = shufStart(shufPucks(s.pucks), s.len, s.side, s.plans[s.next].cue);
-    while (!shufStep(run, 500)) {
-      used = used + 500;
+    const before = run.steps;
+    shufStep(run, budget - used < 400 ? budget - used : 400);
+    used = used + (run.steps - before) + 1;
+    if (run.done) {
+      const pts = shufScore(s.len, shufKeep(s.len, run.pucks));
+      s.plans[s.next].score = pts[s.side] - pts[1 - s.side] + (hash(s.seed, s.next) % 100) / 1000;
+      s.next = s.next + 1;
+      s.run = null;
     }
-    used = used + run.steps % 500 + 1;
-    const pts = shufScore(s.len, shufKeep(s.len, run.pucks));
-    s.plans[s.next].score = pts[s.side] - pts[1 - s.side] + (hash(s.seed, s.next) % 100) / 1000;
-    s.next = s.next + 1;
   }
   if (s.done && s.best < 0) {
     let bi = 0;

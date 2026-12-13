@@ -183,25 +183,33 @@ export function test_ten_tables_fit_a_tick() {
     r.msg(k + 1, shot(0.01, 1, 1, 0, -0.5), 1000);
     tables.push(r);
   }
+  // counted in steps of the simulation, not milliseconds (a busy machine mustn't fail it): every
+  // tick stays within the shared budget, plus what each table's 200-step minimum and the
+  // computer's last piece of search (at most 400 steps) can add
   let worst = 0.0;
+  let slowest = 0.0;
   let t = 1000.0;
   for (let n = 0; n < 900; n++) {
     t = t + 67;
     const t0 = Date.now();
     let budget = 4000.0;
+    let used = 0.0;
     for (const r of tables) {
-      budget = budget - r.tick(t, Math.max(200, budget));
+      const u = r.tick(t, Math.max(200, budget));
+      used = used + u;
+      budget = budget - u;
       // the player misses, so the computer keeps playing
       const c = r.card();
       if (c.turn != -1 && c.turn > 0) {
         r.msg(c.turn as i64, shot(1, 0.05, 0.15, 0, -0.6), t);
       }
     }
+    worst = used > worst ? used : worst;
     const ms = Date.now() - t0;
-    worst = ms > worst ? ms : worst;
+    slowest = ms > slowest ? ms : slowest;
   }
-  console.log(`pool: ten tables, the dearest tick ${worst} ms`);
-  assert(worst < 25);
+  console.log(`pool: ten tables, the most steps in a tick ${worst}, the slowest tick ${slowest} ms (not checked)`);
+  assert(worst <= 4000 + 10 * 601);
 }
 
 export function test_the_one_sitting_down_gets_the_table_when_the_first_leaves() {
