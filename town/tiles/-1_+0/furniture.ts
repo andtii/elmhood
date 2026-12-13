@@ -84,7 +84,7 @@ export function concreteSofa(b: Build, x: number, z: number, angle: number) {
 }
 
 /** A square concrete tub with a mound of green and (in the warm half of the year) pale flowers. */
-export function flowerTub(b: Build, x: number, z: number, angle: number, flowers: boolean, s = 0.95, colour = CONCRETE) {
+export function flowerTub(b: Build, x: number, z: number, angle: number, flowers: boolean, s = 0.95, colour = CONCRETE, leaf = GREEN) {
     const f = spot(b, x, z, angle), m = b.m, h = s / 2, t = 0.72;
     frameBox(m, f, -h, h, -h, h, -0.1, t, colour);
     const ring = (r: number, y: number) => Array.from({ length: 8 }, (_, i) => {
@@ -94,19 +94,10 @@ export function flowerTub(b: Build, x: number, z: number, angle: number, flowers
     const lo = ring(h * 1.05, t + 0.02), hi = ring(h * 0.6, t + 0.34), top = f.P(0, 0, t + 0.44);
     for (let i = 0; i < 8; i++) {
         const j = (i + 1) % 8, a = ((i + 0.5) / 8) * Math.PI * 2, nn = f.N(Math.cos(a), Math.sin(a), 0.8);
-        m.quad(lo[i], lo[j], hi[j], hi[i], flowers && i % 2 ? FLOWER : GREEN, nn);
-        m.tri(hi[i], hi[j], top, flowers && i % 3 === 0 ? FLOWER : GREEN, [0, 1, 0]);
+        m.quad(lo[i], lo[j], hi[j], hi[i], flowers && i % 2 ? FLOWER : leaf, nn);
+        m.tri(hi[i], hi[j], top, flowers && i % 3 === 0 ? FLOWER : leaf, [0, 1, 0]);
     }
     frameBox(b.solid, f, -h, h, -h, h, -0.2, t, colour);
-}
-
-/** A thin post with two arms for a hanging banner along +u; returns the frame so a sign can hang there. */
-export function bannerPost(b: Build, x: number, z: number, angle: number) {
-    const f = spot(b, x, z, angle), m = b.m;
-    frameBox(m, f, -0.05, 0.05, -0.05, 0.05, -0.1, 5.2, STEEL);
-    for (const y of [3.1, 4.95]) frameBox(m, f, 0, 0.85, -0.02, 0.02, y, y + 0.04, STEEL);
-    frameBox(b.solid, f, -0.06, 0.06, -0.06, 0.06, -0.1, 3, STEEL);
-    return f;
 }
 
 /** A plain standing sign board, `w` × `h` metres, facing ±v. */
