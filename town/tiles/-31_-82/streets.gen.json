@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-31_-82",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-7642.27,20279.8],"a":2.535,"s":["speed40"]},
+    {"p":[-7533.36,20315.57],"names":[{"n":"Värmevägen","a":2.843},{"n":"Radiatorvägen","a":1.435}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

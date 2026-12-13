@@ -1,0 +1,16 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-42_-77",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-10379.87,19090.87],"a":-0.369,"s":["shared"]},
+    {"p":[-10403.26,19228.08],"names":[{"n":"Greve Holcks väg","a":-1.959},{"n":"Aron Nils väg","a":2.708}]},
+    {"p":[-10463.68,19194.39],"names":[{"n":"Aron Nils väg","a":-0.672},{"n":"Wivalliusvägen","a":-2.334}]},
+    {"p":[-10390.77,19098.84],"names":[{"n":"Wivalliusvägen","a":-1.921},{"n":"Solhemsgatan","a":2.747}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

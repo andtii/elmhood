@@ -1,0 +1,19 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-30_-74",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-7444.06,18362.42],"a":3.126,"s":["speed40"]},
+    {"p":[-7460.63,18356.65],"a":1.985,"s":["shared"]},
+    {"p":[-7449.79,18352.67],"names":[{"n":"Ekovägen","a":1.961},{"n":"Marklundavägen","a":0.387}]},
+    {"p":[-7340.62,18267.95],"names":[{"n":"Tangovägen","a":0.176},{"n":"Hambovägen","a":-1.8}]},
+    {"p":[-7445.66,18363.19],"names":[{"n":"Musikvägen","a":-1.586},{"n":"Marklundavägen","a":-2.754}]},
+    {"p":[-7351.32,18313.75],"names":[{"n":"Hambovägen","a":1.341},{"n":"Marklundavägen","a":0.231}]},
+    {"p":[-7459.06,18266.08],"names":[{"n":"Sångvägen","a":2.869},{"n":"Ekovägen","a":1.3}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

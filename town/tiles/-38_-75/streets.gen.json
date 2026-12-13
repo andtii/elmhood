@@ -1,0 +1,18 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-38_-75",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-9401.5,18725.76],"names":[{"n":"Idrottsgatan","a":1.088},{"n":"Fabriksgatan","a":-0.47}]},
+    {"p":[-9258.72,18657.24],"names":[{"n":"Skogsgatan","a":1.131},{"n":"Klockaregatan","a":-0.323}]},
+    {"p":[-9480.02,18585.69],"names":[{"n":"Linnéavägen","a":1.351},{"n":"Klockaregatan","a":-0.319}]},
+    {"p":[-9342.01,18543.86],"names":[{"n":"Granstigen","a":2.832},{"n":"Idrottsgatan","a":1.285}]},
+    {"p":[-9462.03,18505.46],"names":[{"n":"Linnéavägen","a":1.345},{"n":"Granstigen","a":-0.31}]},
+    {"p":[-9351.75,18627.92],"names":[{"n":"Idrottsgatan","a":1.324},{"n":"Klockaregatan","a":-0.304}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

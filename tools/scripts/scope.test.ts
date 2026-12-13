@@ -68,6 +68,41 @@ test('core places lane: refreshes town/places.gen.json on its own, no other gen 
   assert.deepEqual(checkScope('core/client', ['town/places.gen.json']).violations, ['town/places.gen.json']);
 });
 
+// Osby's box in town/region.json on 250 m tiles: x -11000..-6250, z 16500..21500
+const OSBY = { key: 'osby', txMin: -44, txMax: -26, tyMin: -86, tyMax: -67 };
+const DIO = { key: 'dio', txMin: 16, txMax: 24, tyMin: 35, tyMax: 44 };
+
+test('core town lane: its own generated files on their own', () => {
+  const own = [
+    'town/areas/osby/roads.gen.json', 'town/areas/osby/places.gen.json',
+    'town/tiles/-37_-76/tile.gen.json', 'town/tiles/-37_-76/streets.gen.json',
+    'town/tiles/-44_-86/tile.gen.json', 'town/tiles/-26_-67/tile.gen.json',
+  ];
+  assert.deepEqual(checkScope('core/osby', own, [OSBY, DIO]).violations, []);
+  assert.equal(checkScope('core/osby', own, [OSBY, DIO]).lane, 'core:osby');
+});
+
+test('core town lane: nothing of Älmhult\'s or another town\'s, no hand files in tiles', () => {
+  const r = checkScope('core/osby', [
+    'town/tiles/+0_+0/tile.gen.json', 'town/roads.gen.json', 'town/places.gen.json', 'town/line.gen.json',
+    'town/areas/dio/roads.gen.json', 'town/tiles/+20_+40/tile.gen.json',
+    'town/tiles/-45_-76/tile.gen.json', 'town/tiles/-37_-66/tile.gen.json',
+    'town/tiles/-37_-76/tile.tsx', 'town/areas/osby/x/roads.gen.json',
+  ], [OSBY, DIO]);
+  assert.deepEqual(r.violations, [
+    'town/areas/dio/roads.gen.json', 'town/areas/osby/x/roads.gen.json', 'town/line.gen.json', 'town/places.gen.json',
+    'town/roads.gen.json', 'town/tiles/+0_+0/tile.gen.json', 'town/tiles/+20_+40/tile.gen.json',
+    'town/tiles/-37_-66/tile.gen.json', 'town/tiles/-37_-76/tile.tsx', 'town/tiles/-45_-76/tile.gen.json',
+  ]);
+});
+
+test('core town lane: only a town\'s own key, and with a pipeline change as any core lane', () => {
+  const gen = ['town/areas/osby/roads.gen.json', 'town/tiles/-37_-76/tile.gen.json'];
+  assert.deepEqual(checkScope('core/osby-roads', gen, [OSBY]).violations, gen);
+  assert.deepEqual(checkScope('core/osby', gen).violations, gen);
+  assert.deepEqual(checkScope('core/osby', [...gen, 'town/roads.gen.json', 'tools/pipeline/src/build.ts'], [OSBY]).violations, []);
+});
+
 test('vehicle lane', () => {
   const r = checkScope('vehicle/volvo-240', ['assets/vehicles/volvo-240/model.glb', 'assets/vehicles/saab/model.glb', 'apps/client/x.ts']);
   assert.equal(r.lane, 'vehicle:volvo-240');

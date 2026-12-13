@@ -1,0 +1,16 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-40_-76",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-9919.83,18886.07],"names":[{"n":"Modellgatan","a":2.664},{"n":"Industrigatan","a":1.104}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": [
+    [-9969.23,18998.31],
+    [-9984.57,19003.22]
+  ]
+}

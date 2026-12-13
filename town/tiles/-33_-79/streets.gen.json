@@ -1,0 +1,17 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-33_-79",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-8081.14,19633.69],"names":[{"n":"Blåklintsvägen","a":-2.787},{"n":"Hörneledsvägen","a":1.746}]},
+    {"p":[-8061.23,19647.92],"names":[{"n":"Hörneledsvägen","a":2.143},{"n":"Genvägen","a":0.621}]},
+    {"p":[-8212.77,19537.07],"names":[{"n":"Hindergatan","a":1.295},{"n":"Vinkelgatan","a":0.252}]},
+    {"p":[-8115.07,19518.03],"names":[{"n":"Hörneledsvägen","a":-1.282},{"n":"Vinkelgatan","a":-2.705}]},
+    {"p":[-8230.76,19589.8],"names":[{"n":"Blåklintsvägen","a":-0.419},{"n":"Hindergatan","a":-1.996}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

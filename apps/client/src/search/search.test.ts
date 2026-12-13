@@ -39,9 +39,9 @@ describe('the region\'s towns', () => {
     it('only the towns that are built: no jump to where there is no ground', async () => {
         const { townHits } = await import('./index.ts');
         const names = townHits().map((h) => h.label).sort();
-        expect(names).toEqual(['Diö', 'Killeberg', 'Liatorp']);
-        expect(search(townHits(), 'osby')).toEqual([]);
-        expect(townHits(undefined, (k) => k === 'osby').map((h) => h.label)).toEqual(['Osby']);
+        expect(names).toEqual(['Diö', 'Killeberg', 'Liatorp', 'Osby']);
+        expect(search(townHits(), 'lönsboda')).toEqual([]);
+        expect(townHits(undefined, (k) => k === 'lonsboda').map((h) => h.label)).toEqual(['Lönsboda']);
     });
     it('a town\'s addresses say which town', async () => {
         const { addressHits } = await import('./index.ts');

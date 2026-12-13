@@ -46,10 +46,6 @@ export type XZ = [number, number];
 /** hw: half its width; top: its height above the ground at the door. */
 export type ShopSize = { hw: number; top: number };
 
-/**
- * How large a shop front there is room for round a door: to the ends of its wall, half way to the
- * next shop's door on it, and under the eaves. Null: no room (or no shop).
- */
 /** How far the wall a door is in goes on each way from it, the less of the two (m): along the whole
  *  straight run of the footprint's edges, since OpenStreetMap often cuts one straight wall into
  *  several (a node at every corner of the building next door). 0: the door is on no wall. */
@@ -76,6 +72,10 @@ export function wallRoom(door: { x: number; z: number; nx: number; nz: number },
     return room;
 }
 
+/**
+ * How large a shop front there is room for round a door: to the ends of its wall, half way to the
+ * next shop's door on it, and under the eaves. Null: no room (or no shop).
+ */
 export function shopSize(p: Front, ring: XZ[], eaves: number, others: Front[]): ShopSize | null {
     if (!SHOP.has(p.kind)) return null;
     const { x, z, nx, nz } = p.door;

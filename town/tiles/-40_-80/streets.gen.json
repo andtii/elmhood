@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-40_-80",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-9869.25,19980.94],"names":[{"n":"Industrigatan","a":2.322},{"n":"Hasslarödsvägen","a":0.761}]},
+    {"p":[-9951.32,19905.03],"names":[{"n":"Hasselvägen","a":-2.57},{"n":"Industrigatan","a":2.056}]},
+    {"p":[-9984.01,19827.28],"names":[{"n":"Industrigatan","a":-1.257},{"n":"Göran Håkans väg","a":-2.837}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

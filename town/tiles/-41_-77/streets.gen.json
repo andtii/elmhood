@@ -1,0 +1,18 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-41_-77",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-10162.51,19200.17],"a":2.465,"s":["shared"]},
+    {"p":[-10049.22,19175.72],"names":[{"n":"Industrigatan","a":1.135},{"n":"Solhemsgatan","a":-0.414}]},
+    {"p":[-10075.29,19243.13],"names":[{"n":"Industrigatan","a":1.211},{"n":"Fältskärsgatan","a":-0.451}]},
+    {"p":[-10141.91,19147.3],"names":[{"n":"Björkebergavägen","a":-1.986},{"n":"Solhemsgatan","a":2.726}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": [
+    [-10061.48,19190.39]
+  ]
+}

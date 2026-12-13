@@ -3,7 +3,9 @@
 //
 //   node tools/scripts/check-scope.ts [--base <ref>] [--branch <name>]
 import { execFileSync } from 'node:child_process';
-import { checkScope } from './scope.ts';
+import { readFileSync } from 'node:fs';
+import { checkScope, type TownTiles } from './scope.ts';
+import { areaKey, townTiles } from '../pipeline/src/town-tiles.ts';
 
 function git(args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -55,7 +57,7 @@ function main() {
   }
 
   const files = [...committedChanges(base), ...workingChanges()];
-  const { lane, violations } = checkScope(branch, files);
+  const { lane, violations } = checkScope(branch, files, regionTowns());
 
   if (lane === 'unknown') {
     console.error(`check:scope: branch "${branch}" is not a lane. Use tile/<id>, core/<area> or vehicle/<name> (see AGENTS.md).`);
@@ -68,6 +70,17 @@ function main() {
     process.exit(1);
   }
   console.log(`check:scope: ok - ${new Set(files).size} changed file(s), all inside lane ${lane}.`);
+}
+
+/** The region's towns but Älmhult, with the tiles of their boxes (town/region.json as checked out). */
+function regionTowns(): TownTiles[] {
+  try {
+    const grid = JSON.parse(readFileSync('town/grid.json', 'utf8')) as { name: string; tileSize: number };
+    const region = JSON.parse(readFileSync('town/region.json', 'utf8')) as { towns: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[] };
+    return region.towns.filter((t) => areaKey(t.name) !== areaKey(grid.name)).map((t) => ({ key: areaKey(t.name), ...townTiles(t, grid.tileSize) }));
+  } catch {
+    return [];
+  }
 }
 
 main();
