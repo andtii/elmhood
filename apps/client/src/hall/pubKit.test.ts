@@ -1,7 +1,7 @@
 // A pub's furniture and its house's walls (town-kit's pub-furniture.ts and open-block.ts).
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
-import { bakeOpenAndShut, LocalFrame, MeshBuilder, openBlock, PubFurniture, shutGlow, type GenBuilding, type RoomLamp } from '@elmhood/town-kit';
+import { bakeOpenAndShut, LocalFrame, MeshBuilder, openBlock, PubFurniture, shutGlow, type GenBuilding, type RoomLamp, type Seat } from '@elmhood/town-kit';
 import { BOARDS, boardOf, hangPictures, layBoards } from './pictures.ts';
 import { roomShows } from './room.ts';
 
@@ -119,5 +119,19 @@ describe('a room when its place is shut', () => {
     it('has its shelves and other lamps out', () => {
         const [on, off] = [0, 20].map((x) => { const g = shutGlow(spot(x, 2), [lamp(0, true), lamp(20, false)]); return g.userData.shut.getX(0) / g.getAttribute('color').getX(0); });
         expect(on).toBeCloseTo(1); expect(off).toBeLessThan(0.2);
+    });
+});
+
+describe('seats', () => {
+    it('are one per chair and stool and one every 0.6 m on a bench, on the floor, facing what they stand at', () => {
+        const seats: Seat[] = [], t = new LocalFrame(30, -20, 0.7, 100), k = new PubFurniture({ seats }, t, 2);
+        k.chair(0, -1, 0, RED); k.stool(5, 1, RED, Math.PI); k.booth(9, 0, 1.9, -Math.PI / 2, RED);
+        expect(seats.map((s) => s.h)).toEqual([0.47, 0.76, 0.46, 0.46, 0.46]);
+        for (const s of seats) expect(s.y).toBeCloseTo(102);
+        // which way each looks, in the frame: +v, -v, +u
+        const look = seats.map((s) => { const a = t.N(1, 0, 0), b = t.N(0, 1, 0), x = -Math.sin(s.yaw), z = -Math.cos(s.yaw); return [x * a[0] + z * a[2], x * b[0] + z * b[2]].map((v) => Math.round(v) + 0); });
+        expect(look).toEqual([[0, 1], [0, -1], [1, 0], [1, 0], [1, 0]]);
+        const [x, , z] = t.P(0, -1, 0);
+        expect(seats[0]!.x).toBeCloseTo(x); expect(seats[0]!.z).toBeCloseTo(z);
     });
 });

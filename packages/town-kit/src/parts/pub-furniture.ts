@@ -5,13 +5,18 @@
 //   glow   what shines by itself (lamps, lit bottles, neon): drawn as it is
 //   solid  what one bumps into, as plain boxes
 //   lamps  the light the lamps give
+//   seats  where one can sit: chairs, stools, and a place every 0.6 m on a bench
 // With only `solid` (a building's `collider`), nothing is drawn, so the tile's loading pays little.
 import { Color } from 'three';
 import { LocalFrame } from '../hand.ts';
 import type { RoomLamp } from '../lamplight.ts';
 import type { MeshBuilder, V3 } from '../mesh-builder.ts';
 
-export type PubParts = { m?: MeshBuilder; glow?: MeshBuilder; solid?: MeshBuilder; lamps?: RoomLamp[] };
+/** Somewhere to sit, in world metres: y the floor under the feet, `h` the seat above it, `yaw` which way
+ *  one looks (as a player's: facing (-sin yaw, -cos yaw)), `back` when a high back or a wall is close behind. */
+export type Seat = { x: number; y: number; z: number; yaw: number; h: number; back?: true };
+
+export type PubParts = { m?: MeshBuilder; glow?: MeshBuilder; solid?: MeshBuilder; lamps?: RoomLamp[]; seats?: Seat[] };
 
 const STEEL = new Color('#2a2c30'), CHROME = new Color('#b9bdc2'), NONE = new Color();
 const BOTTLES = ['#4f7a3a', '#8a4b1e', '#c98d2e', '#d7d2c0', '#7a2030', '#2f5f6b', '#3c4a2a'].map((c) => new Color(c));
@@ -48,6 +53,13 @@ export class PubFurniture {
         else m.quad(P(r0, a, y0), P(r0, b, y0), P(r1, b, y1), P(r1, a, y1), c, n);
       }
     }
+  }
+
+  /** A place to sit at (u, v) of a piece's own frame, facing its front. */
+  private seat(g: LocalFrame, u: number, v: number, h: number, back?: true) {
+    if (!this.p.seats) return;
+    const [x, y, z] = g.P(u, v, this.floor), n = g.N(0, 1, 0);
+    this.p.seats.push({ x, y, z, yaw: Math.atan2(-n[0], -n[2]), h, ...(back && { back }) });
   }
 
   /** Something plain to bump into. */
@@ -97,15 +109,17 @@ export class PubFurniture {
       }
     }
     this.block(u, v, 0.42, 0.42, 0.47, turn);
+    this.seat(g, 0, 0, 0.47);
   }
 
-  /** A bar stool: a round seat on one leg with a foot ring. */
-  stool(u: number, v: number, seat: Color, h = 0.76) {
-    const { m } = this.p, g = this.f.sub(u, v, 0);
+  /** A bar stool: a round seat on one leg with a foot ring; its sitter faces +v, turned. */
+  stool(u: number, v: number, seat: Color, turn = 0, h = 0.76) {
+    const { m } = this.p, g = this.f.sub(u, v, turn);
     this.round(m, g, 0, 0, [[0.2, 0], [0.19, 0.02], [0.03, 0.035], [0.03, h - 0.07]], STEEL, 8);
     this.round(m, g, 0, 0, [[0.15, 0.28], [0.15, 0.3]], CHROME, 8);
     this.round(m, g, 0, 0, [[0, h - 0.07], [0.17, h - 0.069], [0.19, h - 0.03], [0.17, h], [0, h + 0.005]], seat, 10);
     this.block(u, v, 0.34, 0.34, h);
+    this.seat(g, 0, 0, h);
   }
 
   /** A bench with a high padded back, w along it, its sitter facing +v. */
@@ -118,6 +132,7 @@ export class PubFurniture {
     for (let i = 1; i < seams && m; i++) { const x = -w / 2 + (w * i) / seams; this.box(m, g, x - 0.008, x + 0.008, -0.17, -0.155, 0.48, h - 0.03, dark); }
     this.box(this.p.solid, g, -w / 2, w / 2, -0.32, 0.3, 0, 0.46, NONE);
     this.box(this.p.solid, g, -w / 2, w / 2, -0.32, -0.16, 0.46, h, NONE);
+    for (let i = 0, n = Math.max(1, Math.floor(w / 0.6)); i < n; i++) this.seat(g, -w / 2 + ((i + 0.5) * w) / n, 0.05, 0.46, true);
   }
 
   /** A bar counter from (u0, v0) to (u1, v1), 1.1 m high: its front in panels, the top reaching out over it. */
