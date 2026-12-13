@@ -68,6 +68,11 @@ test('who wished what is in the news', () => {
 test('claim files are their branches', () => {
   assert.equal(claimBranch('claims/+0_+0.md'), 'tile/+0_+0');
   assert.equal(claimBranch('claims/core-town-kit.md'), 'core/town-kit');
+  // a tile's claim for a branch with a word after the id: that branch; nothing else of another lane
+  assert.equal(claimBranch('claims/-1_-2.md', '- branch: tile/-1_-2-darts\n'), 'tile/-1_-2-darts');
+  assert.equal(claimBranch('claims/-1_-2.md', '- branch: tile/-1_-2\n'), 'tile/-1_-2');
+  assert.equal(claimBranch('claims/-1_-2.md', '- branch: tile/+0_+0-x\n'), 'tile/-1_-2');
+  assert.equal(claimBranch('claims/core-hall.md', '- branch: core/hall-x\n'), 'core/hall');
 });
 
 test('reading the file: what isn\'t as it should be is left out', () => {

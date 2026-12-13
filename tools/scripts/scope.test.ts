@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkScope } from './scope.ts';
+import { checkScope, tileBranch } from './scope.ts';
 
 test('main has no lane and no violations', () => {
   assert.deepEqual(checkScope('main', ['apps/client/src/main.ts', 'town/tiles/+0_+0/tile.gen.json']), { lane: 'main', violations: [] });
@@ -95,4 +95,30 @@ test('no changes, no violations', () => {
 test('every lane may tell its news', () => {
   for (const b of ['tile/+0_+0', 'core/hall', 'vehicle/tram']) assert.deepEqual(checkScope(b, ['news/diskgolf.json', 'news/diskgolf.jpg', 'news/diskgolf.small.jpg']).violations, [], b);
   assert.deepEqual(checkScope('tile/+0_+0', ['news/run.sh', 'news/a/b.json']).violations, ['news/a/b.json', 'news/run.sh']);
+});
+
+test('tile lane with a word after the id: the same tile, nothing else', () => {
+  const r = checkScope('tile/-1_-2-darts', [
+    'town/tiles/-1_-2/buildings/w50059521/layout.ts',
+    'town/tiles/-1_-2/tile.gen.json',
+    'town/tiles/-1_-3/tile.tsx',
+    'town/tiles/-1_-2-darts/tile.tsx',
+    'apps/client/src/main.ts',
+    'news/dart-i-lokstallarna.json',
+  ]);
+  assert.equal(r.lane, 'tile:-1_-2');
+  assert.deepEqual(r.violations, ['apps/client/src/main.ts', 'town/tiles/-1_-2-darts/tile.tsx', 'town/tiles/-1_-2/tile.gen.json', 'town/tiles/-1_-3/tile.tsx']);
+  assert.deepEqual(checkScope('tile/+0_+0-ny-bro', ['town/tiles/+0_+0/tile.tsx']), { lane: 'tile:+0_+0', violations: [] });
+});
+
+test('tile lane: odd words after the id are no lane', () => {
+  for (const b of ['tile/-1_-2-', 'tile/-1_-2--darts', 'tile/-1_-2-Darts', 'tile/-1_-2_darts', 'tile/-1_-2.darts', 'tile/-1_-2-9lives',
+    'tile/-1_-2-+0_+0', 'tile/-1_-2/darts', 'tile/-1_-2-darts-', 'tile/-1_-2-dart s', 'tile/-1_-2-' + 'a'.repeat(25), 'tile/-1_-2darts']) {
+    const r = checkScope(b, ['town/tiles/-1_-2/tile.tsx']);
+    assert.equal(r.lane, 'unknown', b);
+    assert.deepEqual(r.violations, ['town/tiles/-1_-2/tile.tsx'], b);
+  }
+  assert.deepEqual(tileBranch('-1_-2-darts'), { id: '-1_-2', word: 'darts' });
+  assert.deepEqual(tileBranch('-1_-2-' + 'a'.repeat(24)), { id: '-1_-2', word: 'a'.repeat(24) });
+  assert.deepEqual(tileBranch('+0_+0'), { id: '+0_+0' });
 });

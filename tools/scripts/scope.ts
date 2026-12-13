@@ -1,6 +1,8 @@
 // Pure lane/scope rules for `pnpm check:scope` (see AGENTS.md). No I/O here so it's testable.
 //
 //   tile/<id>       town/tiles/<id>/** (except *.gen.json); claims live on the `claims` branch
+//   tile/<id>-<word> the same tile, the same scope and claim: a second piece of work on a tile whose
+//                   tile/<id> branch is taken (tile/-1_-2-darts)
 //   core/<area>     anything except town/tiles/**; *.gen.json only if tools/pipeline/ also changed
 //                   (core/places*: town/places.gen.json on its own too, a refresh)
 //   vehicle/<name>  assets/vehicles/<name>/**
@@ -9,6 +11,16 @@
 
 export const TILE_ID_RE = /^[+-]\d+_[+-]\d+$/;
 export const NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
+/** A tile branch's name: the id, and maybe a word after it (`-1_-2-darts`): lowercase letters and
+ *  digits, starting with a letter, words joined by single dashes, at most 24 characters. */
+export const TILE_BRANCH_RE = /^([+-]\d+_[+-]\d+)(?:-([a-z][a-z0-9]*(?:-[a-z0-9]+)*))?$/;
+
+/** The tile id and the word of a tile branch's name, or null when it is none. */
+export function tileBranch(name: string): { id: string; word?: string } | null {
+  const m = TILE_BRANCH_RE.exec(name);
+  if (!m || (m[2] && m[2].length > 24)) return null;
+  return m[2] ? { id: m[1]!, word: m[2] } : { id: m[1]! };
+}
 
 const NEWS_RE = /^news\/[a-z0-9-]+\.(json|jpg|small\.jpg)$/;
 
@@ -32,10 +44,11 @@ export function checkScope(branch: string, files: string[]): ScopeResult {
   const [, kind, name] = m;
 
   if (kind === 'tile') {
-    if (!TILE_ID_RE.test(name)) return { lane: 'unknown', violations: paths };
-    const dir = `town/tiles/${name}/`;
+    const t = tileBranch(name);
+    if (!t) return { lane: 'unknown', violations: paths };
+    const dir = `town/tiles/${t.id}/`;
     const ok = (f: string) => f.startsWith(dir) && !isGen(f);
-    return { lane: `tile:${name}`, violations: paths.filter((f) => !ok(f)) };
+    return { lane: `tile:${t.id}`, violations: paths.filter((f) => !ok(f)) };
   }
 
   if (kind === 'core') {

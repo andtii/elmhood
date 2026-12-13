@@ -32,8 +32,17 @@ test('parseLane: core and vehicle', () => {
   assert.equal(v.dir, 'vehicle-tram');
 });
 
+test('parseLane: a tile branch with a word after the id keeps the word in its branch and worktree, not its claim', () => {
+  for (const arg of ['-1_-2-darts', 'tile:-1_-2-darts', 'tile/-1_-2-darts']) {
+    assert.deepEqual(parseLane(arg), {
+      kind: 'tile', name: '-1_-2', branch: 'tile/-1_-2-darts', claim: 'claims/-1_-2.md', dir: 'tile--1_-2-darts',
+      scope: 'town/tiles/-1_-2/ (non-.gen files)',
+    }, arg);
+  }
+});
+
 test('parseLane: bad input is an error string', () => {
-  for (const arg of ['0_0', '+0_+0x', 'tile:abc', 'core:Client', 'core:', 'vehicle:../x', 'core:a/b', '']) {
+  for (const arg of ['0_0', '+0_+0x', '+0_+0-', '+0_+0--a', '+0_+0-A', '+0_+0_a', 'tile/+0_+0-a/b', 'tile:abc', 'core:Client', 'core:', 'vehicle:../x', 'core:a/b', '']) {
     assert.equal(typeof parseLane(arg), 'string', arg);
   }
 });
