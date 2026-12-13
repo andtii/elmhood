@@ -114,4 +114,21 @@ describe('light ground', () => {
             expect(nearestRail(rails, x, z, 9)).toBeNull();
         }
     });
+    it('a lake (Möckeln north of Älmhult): water over it, its bottom under the water, cells agree at their edge', async () => {
+        const blk = blockAt(1000, -3400);
+        const { px } = await pngIndices(blk.png, (z) => new Uint8Array(inflateSync(z)));
+        const a = lightCell(blk, px, 4, 13, railsNear(line.edges, 4, 13)), e = lightCell(blk, px, 5, 13, railsNear(line.edges, 5, 13));
+        const water = [...a.water].filter((v) => !Number.isNaN(v));
+        expect(water.length).toBeGreaterThan(50);
+        // the bottom under the water at a lake pixel well in: below the level
+        let under = 0;
+        for (let j = 0; j < 25; j++) for (let i = 0; i < 25; i++) {
+            if (!a.lake[j * 25 + i]) continue;
+            const h = a.heights[(j * 2 + 1) * LIGHT_N + i * 2 + 1]!, l = a.water[j * 25 + i]!;
+            if (h < l - 0.05) under++;
+        }
+        expect(under).toBeGreaterThan(20);
+        for (let j = 0; j < LIGHT_N; j++) expect(a.heights[j * LIGHT_N + LIGHT_N - 1]).toBeCloseTo(e.heights[j * LIGHT_N]!, 2);
+    });
 });
+

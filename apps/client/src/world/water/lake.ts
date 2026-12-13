@@ -60,3 +60,21 @@ export function shoreDistance(mask: Uint8Array, w: number, h: number, px: number
     for (let i = 0; i < w * h; i++) out[i] = mask[i] === 1 ? -Math.max(0, toLand[i]! - 0.5) * px : Math.max(0, toWater[i]! - 0.5) * px;
     return out;
 }
+
+/** The water surface over a grid of levels (`n` × `n` pixels of `px` m from (x0, z0), north row first; NaN: no
+ *  water): a quad at its level for each pixel that has one. Positions and indices, for one mesh. */
+export function waterQuads(x0: number, z0: number, levels: Float32Array, n: number, px: number): { position: Float32Array; index: Uint32Array } {
+    let q = 0;
+    for (let k = 0; k < n * n; k++) if (!Number.isNaN(levels[k]!)) q++;
+    const position = new Float32Array(q * 12), index = new Uint32Array(q * 6);
+    let v = 0, o = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const l = levels[j * n + i]!;
+        if (Number.isNaN(l)) continue;
+        const xa = x0 + i * px, xb = xa + px, za = z0 + j * px, zb = za + px, b = v / 3;
+        position.set([xa, l, za, xb, l, za, xa, l, zb, xb, l, zb], v); v += 12;
+        // facing up (+y): (a, c, d), (a, d, b) as the ground's triangles
+        index.set([b, b + 2, b + 3, b, b + 3, b + 1], o); o += 6;
+    }
+    return { position, index };
+}

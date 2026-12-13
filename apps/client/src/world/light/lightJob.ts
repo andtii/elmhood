@@ -34,4 +34,4 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     return lightCell(b, classes, tx, ty, rails, edges, colours);
 }
 
-export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer];
+export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer];

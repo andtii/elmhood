@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANK, DEEP, FREEBOARD, lakeDepth, SHALLOW, SHELF, shoreDistance, shoreGround } from './lake.ts';
+import { BANK, DEEP, FREEBOARD, lakeDepth, SHALLOW, SHELF, shoreDistance, shoreGround, waterQuads } from './lake.ts';
 
 describe('lakes', () => {
     it('the water deepens from the shore, smoothly', () => {
@@ -25,5 +25,12 @@ describe('lakes', () => {
         expect(d[0]).toBeCloseTo(25, 6);
         expect(d[3]).toBeCloseTo(-5, 6);
         expect(d[9]).toBeCloseTo(-65, 6);
+    });
+    it('a quad of water at its level over each pixel that has one', () => {
+        const levels = new Float32Array([NaN, 100, 100.2, NaN]);
+        const w = waterQuads(0, 0, levels, 2, 10);
+        expect(w.index.length).toBe(12);
+        expect(w.position[1]).toBe(100);
+        expect(w.position[13]).toBeCloseTo(100.2, 5);
     });
 });

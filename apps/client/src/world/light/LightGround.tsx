@@ -16,9 +16,11 @@ import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { buildTrees } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
-import { cellCorner, COLOUR_N, COLOUR_STEP, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
+import { cellCorner, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
+import { waterQuads } from '../water/lake.ts';
+import { WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
 import { landingOf, lightCap, remakeDue, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
@@ -35,7 +37,7 @@ const TILE_WAIT = 6;
 
 const LEVEL: Level = { size: LIGHT, load: LOAD_RADIUS, unload: UNLOAD_RADIUS, cap: TILE_CAP, perPlan: 2, ahead: 4 };
 /** A cell drawn: its ground for heightAt (registered while it is shown), and which sides meet tiles (edgeKey). */
-type Made = { group: Group; ground: GenTile | null; key: string; lake: Uint8Array; dispose(): void };
+type Made = { group: Group; ground: GenTile | null; key: string; lake: Uint8Array; water: Float32Array; dispose(): void };
 
 /** A cell's ground mesh, in world coordinates, its railway and its trees: three steps, each in a frame's
  *  slot (slots.ts), so a cell coming in never stalls a frame; `live()` says whether it is still wanted
@@ -49,7 +51,7 @@ async function draw(cell: LightCell & { key: string }, line: RailData, live: () 
     // what is solid of it: its ground, the trees' trunks, the track's bed (physics/trunks.ts, trackMesh.ts)
     const handles: number[] = [];
     const id = tileId(cell.tx, cell.ty);
-    const made: Made = { group, ground: null, key: cell.key, lake: cell.lake, dispose() {
+    const made: Made = { group, ground: null, key: cell.key, lake: cell.lake, water: cell.water, dispose() {
         for (const p of parts) p.dispose();
         if (solid) for (const h of handles) solid.remove(h);
     } };
@@ -87,6 +89,17 @@ async function draw(cell: LightCell & { key: string }, line: RailData, live: () 
             group.add(mesh);
             parts.push(geo, mat, tex);
             if (solid) handles.push(solid.create(pos, Uint32Array.from(index)));
+            // its lakes' water (world/water/): one mesh, the game's one water material
+            const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
+            if (wq.index.length) {
+                const wg = new BufferGeometry();
+                wg.setAttribute('position', new BufferAttribute(wq.position, 3));
+                wg.setIndex(new BufferAttribute(wq.index, 1));
+                wg.computeVertexNormals(); wg.computeBoundingSphere();
+                const wm = new Mesh(wg, waterMaterial());
+                wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
+                group.add(wm); parts.push(wg);
+            }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
             for (let t = 0; t < cell.trees.length; t += 3) trees.push([cell.trees[t]!, cell.trees[t + 1]!, cell.trees[t + 2]!, 'f']);
@@ -166,7 +179,7 @@ export const LightGround = component((ctx) => {
                 else if (replace) { m.dispose(); return; }     // let go meanwhile
                 made.set(id, m); root.add(m.group);
                 if (m.ground) registerTerrain(m.ground);
-                setLake(id, m.lake);
+                setLake(id, m.water);
                 lightLanding.set(id, landingOf(tx, ty, m.lake, railsNear(line.edges, tx, ty, 0)));
                 light.shown.add(id); light.version++;
             })

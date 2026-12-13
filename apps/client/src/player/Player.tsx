@@ -17,7 +17,8 @@ import { Group, Vector3, type PerspectiveCamera } from 'three';
 import { hud, me, savePosition, travel } from '../state.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
 import { atEdge } from '../world/light/edge.ts';
-import { lakeAt } from '../world/light/state.ts';
+import { deepAt } from '../world/light/state.ts';
+const deep = (x: number, z: number) => deepAt(x, z, heightAt);
 import { loadedHalls } from '../hall/found.ts';
 import { floorOver } from '../hall/geom.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
@@ -286,7 +287,7 @@ export const Player = component((ctx) => {
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
             prevYaw = r.yaw;
             // a bicycle stops at the edge of the ground there is too
-            const edge = (() => { const p = b.collider.translation(); return atEdge(heightAt, p.x, p.z, -Math.sin(r.yaw), -Math.cos(r.yaw), lakeAt) && intent.ahead > 0; })();
+            const edge = (() => { const p = b.collider.translation(); return atEdge(heightAt, p.x, p.z, -Math.sin(r.yaw), -Math.cos(r.yaw), deep) && intent.ahead > 0; })();
             cycleTick(r, b, { ahead: edge ? 0 : intent.ahead, aim, fast: intent.run, brake: intent.up || edge }, ridden?.fit.pitch ?? 0, dt);
             aim += b.turned; prevYaw += b.turned;
             me.yaw = r.yaw;
@@ -297,7 +298,7 @@ export const Player = component((ctx) => {
         } else {
             want.x = fwd.x * a * speed; want.z = fwd.z * a * speed; want.jump = intent.jump;
             // never off the ground there is (a cell on its way, the region's end): wait at its edge (world/light/edge.ts)
-            { const p = b.collider.translation(); if (atEdge(heightAt, p.x, p.z, want.x, want.z, lakeAt)) { want.x = 0; want.z = 0; } }
+            { const p = b.collider.translation(); if (atEdge(heightAt, p.x, p.z, want.x, want.z, deep)) { want.x = 0; want.z = 0; } }
             b.movers = movers.pool;
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
             b.step(dt, want);
