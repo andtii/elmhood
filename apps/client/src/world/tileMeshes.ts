@@ -48,7 +48,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     const disposables: { dispose(): void }[] = [];
     const { gardens, mass } = work;
     work.mass = null;
-    const mesh = (p: Packed | null, material: Material, name: string, shadow: boolean) => {
+    const mesh = (p: Packed | null, material: Material | Material[], name: string, shadow: boolean) => {
         if (!p) return;
         const g = unpack(p), m = new Mesh(g, material);
         p.attributes = {}; p.index = null;   // (the geometry's now, to let go of: letGo.ts)
@@ -57,6 +57,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         m.castShadow = shadow;
         root.add(m);
         disposables.push(g);
+        return m;
     };
     type Part = { object: Object3D; collider?: Trimesh | null; dispose(): void } | null;
     const part = (make: () => Part) => () => {
@@ -71,9 +72,12 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         () => {
             const tex = paintGround(t);
             tex.flipY = true;
-            const tm = terrainMaterial(tex, work.cuts); // trenches / underpasses cut holes in the terrain
-            disposables.push(tm, tex);
-            mesh(work.terrain, tm, 'terrain', false);
+            // trenches / underpasses cut holes in the terrain, in the triangles they reach
+            const tm = [terrainMaterial(tex), ...(work.cuts.length ? [terrainMaterial(tex, work.cuts)] : [])];
+            disposables.push(...tm, tex);
+            const ground = mesh(work.terrain, tm, 'terrain', false)!.geometry, all = ground.index!.count;
+            if (work.clear) ground.addGroup(0, work.clear, 0);
+            if (work.clear < all) ground.addGroup(work.clear, all - work.clear, 1);
             mesh(work.surface, surfaceMaterial, 'ground-surfaces', false);
             mesh(work.structures, surfaceMaterial, 'ground-structures', true);
             mesh(work.marks, markingMaterial, 'road-markings', false);
