@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { News, NewsKind } from '@elmhood/protocol';
-import { browse, cardRect, fold, kioskInReach, KINDS, KIND_ORDER, matches, paneGrid, periodOf, sections, wallCardAt, wallColumns, WALL } from './history.ts';
+import { browse, cardRect, fold, kioskInReach, KINDS, KIND_ORDER, matches, paneGrid, periodOf, sections, wallCardAt, wallColumns, wallStart, WALL } from './history.ts';
 import { NEWS_KINDS } from '@elmhood/protocol';
 
 const n = (id: string, date: string, kind?: NewsKind, title = id, text = 'Något nytt.'): News =>
@@ -65,16 +65,19 @@ test('browsing: words, then the kind, then one day; counts by kind for the chips
     assert.deepEqual(browse(LIST, { q: 'ingenting sådant' }).shown, []);
 });
 
-test('the wall reads oldest to newest, a section per column, and leaves out the oldest when full', () => {
+test('the wall reads oldest to newest, a section per column, ends with the newest, and leaves out the oldest when full', () => {
     const g = paneGrid(3, 2);
     assert.deepEqual(g, { cols: 4, rows: 3 });
     const many = [...LIST, ...['a', 'b', 'c', 'd'].map((x) => n(x, '2026-12-11', 'game'))];
     const w = wallColumns(many, [g, g]);
     assert.equal(w.more, 0);
-    const flat = w.panes.flat();
-    assert.deepEqual(flat.map((c) => c.head), ['8 december', '9 december', '11 december', '']);
-    assert.deepEqual(flat.map((c) => c.items.length), [1, 3, 3, 2]);
-    assert.deepEqual(w.panes.map((p) => p.length), [4, 0]);
+    const used = w.panes.flat().filter((c) => c.items.length);
+    assert.deepEqual(used.map((c) => c.head), ['8 december', '9 december', '11 december', '']);
+    assert.deepEqual(used.map((c) => c.items.length), [1, 3, 3, 2]);
+    assert.deepEqual(w.panes.map((p) => p.length), [4, 4], 'every pane has its columns');
+    assert.deepEqual(w.panes[0]!.map((c) => c.items.length), [0, 0, 0, 0], 'the first pane stands empty');
+    assert.deepEqual(wallStart(w.panes), { pane: 1, col: 0 });
+    assert.equal(w.panes[1]!.at(-1)!.key, '2026-12-11', 'the newest day last');
     // one pane of two columns: the newest day only, its first column named
     const small = wallColumns(many, [{ cols: 2, rows: 3 }]);
     assert.deepEqual(small.panes[0]!.map((c) => [c.head, c.items.length]), [['11 december', 3], ['', 2]]);
@@ -82,6 +85,9 @@ test('the wall reads oldest to newest, a section per column, and leaves out the 
     const cut = wallColumns(many, [{ cols: 1, rows: 3 }]);
     assert.deepEqual(cut.panes[0]!.map((c) => [c.head, c.items.length]), [['11 december', 2]], 'a section cut in two still has its name');
     assert.equal(wallColumns(many, []).more, many.length);
+    assert.deepEqual(wallStart([[], []]), { pane: -1, col: 0 });
+    const part = wallColumns(LIST, [{ cols: 5, rows: 3 }]);
+    assert.deepEqual(wallStart(part.panes), { pane: 0, col: 2 });
 });
 
 test('a card is found where it is drawn, and not between cards', () => {

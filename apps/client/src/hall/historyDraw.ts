@@ -20,16 +20,20 @@ function cover(g: G, img: HTMLImageElement, x: number, y: number, w: number, h: 
 
 /**
  * One part of the wall, `w` x `h` centimetres: the band with the line of time and the days on it, a
- * card per piece (its small picture, its kind, its title, its day). `first`/`last`: the line starts
- * or ends on this part. `aimed`: the card looked at.
+ * card per piece (its small picture, its kind, its title, its day). `start`: the column the line
+ * starts at on this part (-1: it starts on a later part, so none here); `last`: it ends on this
+ * part. `aimed`: the card looked at; `more`: the older pieces left out, said where the line starts.
  */
-export function drawWall(g: G, w: number, h: number, cols: Column[], pic: Pic, o: { first: boolean; last: boolean; aimed: string; more: number }) {
+export function drawWall(g: G, w: number, h: number, cols: Column[], pic: Pic, o: { start: number; last: boolean; aimed: string; more: number }) {
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.fillStyle = BACK; g.fillRect(0, 0, w, h);
     const ly = WALL.head * 0.62;
-    g.fillStyle = LINE;
-    g.fillRect(o.first ? WALL.margin : 0, ly - 0.6, (o.last ? w - WALL.margin : w) - (o.first ? WALL.margin : 0), 1.2);
-    if (o.last) { g.beginPath(); g.moveTo(w - WALL.margin + 3, ly); g.lineTo(w - WALL.margin - 2, ly - 3); g.lineTo(w - WALL.margin - 2, ly + 3); g.fill(); }
+    if (o.start >= 0) {
+        const x0 = o.start > 0 || o.more ? cardRect(o.start, 0).x : WALL.margin, x1 = o.last ? w - WALL.margin : w;
+        g.fillStyle = LINE;
+        g.fillRect(x0, ly - 0.6, x1 - x0, 1.2);
+        if (o.last) { g.beginPath(); g.moveTo(w - WALL.margin + 3, ly); g.lineTo(w - WALL.margin - 2, ly - 3); g.lineTo(w - WALL.margin - 2, ly + 3); g.fill(); }
+    }
     cols.forEach((c, i) => {
         const r = cardRect(i, 0);
         if (c.head) {
@@ -39,9 +43,13 @@ export function drawWall(g: G, w: number, h: number, cols: Column[], pic: Pic, o
         }
         c.items.forEach((n, k) => card(g, n, cardRect(i, k), pic(n.id), o.aimed === n.id));
     });
-    if (o.first && o.more > 0) {
+    if (o.start >= 0 && o.more > 0) {
         g.fillStyle = '#AEB8CF'; g.font = `600 4.4px ${BODY}`;
-        g.fillText(`${o.more} äldre finns i kiosken`, WALL.margin, h - 4);
+        g.fillText(`${o.more} äldre finns i kiosken`, cardRect(o.start, 0).x, h - 4);
+    }
+    if (o.start < 0 && o.last) {
+        // nothing at all yet
+        g.fillStyle = '#AEB8CF'; g.font = `600 8px ${HEAD}`; g.fillText('Historiken laddas…', WALL.margin, h / 2);
     }
 }
 

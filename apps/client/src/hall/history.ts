@@ -104,8 +104,9 @@ export type Column = { head: string; key: string; items: News[] };
 
 /**
  * The columns of the panes, in their order along the wall: oldest first, so the wall reads as a
- * timeline left to right, each section starting a column of its own. When they don't all fit, the
- * oldest are left out (the kiosk has them) and `more` says how many pieces.
+ * timeline left to right, each section starting a column of its own, and the newest at the wall's
+ * far end (the panes before the first piece stand empty: empty columns). When they don't all fit,
+ * the oldest are left out (the kiosk has them) and `more` says how many pieces.
  */
 export function wallColumns(list: readonly News[], panes: readonly { cols: number; rows: number }[]): { panes: Column[][]; more: number } {
     const rows = Math.min(...panes.map((p) => p.rows).filter((r) => r > 0), Infinity);
@@ -119,10 +120,20 @@ export function wallColumns(list: readonly News[], panes: readonly { cols: numbe
     const kept = cols.slice(Math.max(0, cols.length - room));
     if (kept[0] && !kept[0].head) kept[0] = { ...kept[0], head: sections(list).find((s) => s.key === kept[0]!.key)!.label };
     const more = cols.slice(0, cols.length - kept.length).reduce((t, c) => t + c.items.length, 0);
+    const all: Column[] = [...Array.from({ length: room - kept.length }, () => ({ head: '', key: '', items: [] })), ...kept];
     const out: Column[][] = [];
     let at = 0;
-    for (const p of panes) { out.push(kept.slice(at, at + p.cols)); at += p.cols; }
+    for (const p of panes) { out.push(all.slice(at, at + p.cols)); at += p.cols; }
     return { panes: out, more };
+}
+
+/** Where the line of time starts: the first pane with a card, and its first column with one. */
+export function wallStart(panes: readonly Column[][]): { pane: number; col: number } {
+    for (let p = 0; p < panes.length; p++) {
+        const c = panes[p]!.findIndex((x) => x.items.length);
+        if (c >= 0) return { pane: p, col: c };
+    }
+    return { pane: -1, col: 0 };
 }
 
 export type Rect = { x: number; y: number; w: number; h: number };

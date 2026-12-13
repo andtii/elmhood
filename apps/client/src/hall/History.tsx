@@ -14,7 +14,7 @@ import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
 import { fontsReady } from './draw.ts';
 import { aimAt, boardNormal, boardPoint } from './geom.ts';
-import { kioskInReach, newestFirst, paneGrid, shortDay, wallCardAt, wallColumns, type Column } from './history.ts';
+import { kioskInReach, newestFirst, paneGrid, shortDay, wallCardAt, wallColumns, wallStart, type Column } from './history.ts';
 import { drawKiosk, drawWall, KIOSK_UNITS } from './historyDraw.ts';
 import { historyUi } from './historyUi.ts';
 import { knownHalls } from './Halls.tsx';
@@ -182,7 +182,8 @@ export const History = component((ctx) => {
                     const key = `${lettered}|${layoutRev}|${loaded}|${card}`;
                     if (key === f.drawn) return;
                     const w = f.s.width * 100, h = f.s.height * 100;
-                    paint(f, key, () => drawWall(f.g, w, h, layout.panes[i] ?? [], pic, { first: i === 0, last: i === b.walls.length - 1, aimed: card, more: layout.more }));
+                    const st = wallStart(layout.panes), start = st.pane === i ? st.col : st.pane >= 0 && st.pane < i ? 0 : -1;
+                    paint(f, key, () => drawWall(f.g, w, h, layout.panes[i] ?? [], pic, { start, last: i === b.walls.length - 1, aimed: card, more: layout.more }));
                 });
                 const list = newestFirst(wishes.all), up: News | null = list.length ? list[Math.floor(serverNow() / KIOSK_EVERY) % list.length]! : null;
                 const img = up?.picture ? picture(up.id) : null;
