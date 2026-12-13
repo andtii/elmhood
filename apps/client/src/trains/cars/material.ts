@@ -5,11 +5,13 @@ import { Color, MeshToonMaterial } from 'three';
 import { buildingUniforms } from '@elmhood/town-kit';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
-import { ROW, atlas } from './atlas.ts';
-import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, SJBLACK, STRIPES, TAIL, WHEELS, X2000 } from './build.ts';
+import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
+import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000 } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. */
 export const WHITE = 1, RED = 2, LIT = 4;
+
+const glsl = (c: string) => { const { r, g, b } = new Color(c); return `vec3( ${[r, g, b].map((v) => v.toFixed(5)).join(', ')} )`; };
 
 const VERT = /* glsl */ `
 attribute vec4 aKind;    // what it is, how it moves, whose paint (a leaf: which way it slides + 1, and 4 x whose paint), how far a leaf slides (cm)
@@ -194,6 +196,47 @@ vec3 sjBlack( vec3 p, vec3 base ) {
     return c;
 }
 
+// Snälltåget's Vectron: the two windscreens in one dark frame with a display over them, white
+// grilles on a lid and the lamps at its corners; a door with a window in each side of each cab.
+vec3 vectron( vec3 p, vec3 base ) {
+    float z = abs( p.z ), y = p.y, ax = abs( p.x ), d = vData.z - ax;
+    vec3 c = base, black = vec3( 0.012, 0.013, 0.016 );
+    if ( d < 1.5 && z < 1.499 ) {
+        float lid = boxed( vec2( z, y - 1.97 ), vec2( 1.1, 0.5 ), 0.03 );
+        c = mix( c, base * 0.25, lit( abs( lid ) - 0.011 ) );
+        // three slats a side, cut off aslant towards the S
+        float top = 2.03 + 0.1 * z, slats = max( max( y - top, 1.55 - y ), max( z - 1.07, 0.2 + 0.3 * ( y - 1.55 ) - z ) );
+        c = mix( c, black, lit( slats - 0.016 ) );
+        c = mix( c, vec3( 0.78, 0.79, 0.79 ), lit( max( slats, ( abs( fract( ( y - 1.55 ) / ( top - 1.55 ) * 3.0 ) - 0.5 ) - 0.44 ) * 0.18 ) ) );
+        // the lamps: a white one over a red one under one glass
+        vec2 q = vec2( z - 1.3, y - 1.86 - 0.22 * ( z - 1.3 ) );
+        float unit = boxed( q, vec2( 0.18, 0.35 ), 0.05 );
+        c = mix( c, black, lit( unit ) );
+        c = mix( c, vec3( 0.3, 0.31, 0.32 ), lit( unit + 0.035 ) );
+        float white = length( vec2( z - 1.28, y - 1.99 ) ) - 0.095, red = length( vec2( z - 1.28, y - 1.73 ) ) - 0.095;
+        c = mix( c, vec3( 0.66 ), lit( white ) ); c = mix( c, vec3( 0.36, 0.06, 0.05 ), lit( red ) );
+        // (only the train's own ends shine: the other end of the loco is at the coaches)
+        if ( p.x > 0.0 && mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ) * lit( white );
+        if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ) * lit( red );
+        float pane = boxed( vec2( z, y - 3.24 ), vec2( 1.2 - 0.03 * ( y - 3.24 ), 0.52 ), 0.07 );
+        c = mix( c, black, lit( pane ) );
+        float seen = max( pane + 0.035, 0.035 - z );
+        glassy = max( glassy, lit( seen ) );
+        float sign = boxed( vec2( z, y - 3.925 ), vec2( 0.31, 0.115 ), 0.02 );
+        c = mix( c, vec3( 0.07, 0.075, 0.085 ), lit( sign ) );
+        c = mix( c, vec3( 0.2 ), lit( max( sign, z - 0.008 ) ) );
+    }
+    // (each distance one without jumps: never 'if' on what is drawn close to the edge of)
+    float far = 1.4 - z, door = boxed( vec2( ax - 5.9, y - 2.46 ), vec2( 0.38, 0.99 ), 0.05 ), hole = boxed( vec2( ax - 5.9, y - 2.86 ), vec2( 0.25, 0.37 ), 0.09 );
+    c = mix( c, base * 0.22, lit( max( abs( door ) - 0.012, far ) ) );
+    c = mix( c, base * 0.3, lit( max( abs( ax - 7.3 ) - 0.009, far ) ) );
+    c = mix( c, black, lit( max( hole, far ) ) );
+    glassy = max( glassy, lit( max( hole + 0.04, far ) ) );
+    return c;
+}
+// What is under a word on one of its cars (vData.z: the loco's front, 0 a white coach, -1 the red one).
+vec3 snall( vec3 p, vec3 base ) { return vData.z > 0.5 ? vectron( p, base ) : base; }
+
 // Krösatåg: a grey band round the windows that ends aslant behind the cab, ribbed sides below it, a
 // red lower edge, a yellow roof that comes down round the two windscreens.
 vec3 krosatag( vec3 p, vec3 base ) {
@@ -234,7 +277,11 @@ const COLOUR = /* glsl */ `
     else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${SJBLACK}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = sjBlack( vSpot, diffuseColor.rgb );
-    if ( kind == ${PANE}.0 ) {
+    else if ( vWhat.y == ${SNALL}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = snall( vSpot, diffuseColor.rgb );
+    if ( kind == ${WORD}.0 ) {
+        vec3 under = snall( vSpot, abs( vData.z ) > 0.5 ? ${glsl(SNALL_RED)} : ${glsl(SNALL_WHITE)} );
+        diffuseColor.rgb = mix( under, diffuseColor.rgb, texture2D( tAtlas, vData.xy ).a );
+    } else if ( kind == ${PANE}.0 ) {
         float e = boxed( vData.xy, abs( vData.zw ), min( 0.1, abs( vData.z ) * 0.45 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${SJBLACK}.0 ? vec3( 0.5, 0.51, 0.51 ) : vec3( 0.012, 0.013, 0.016 ), lit( e ) );   // (its rubber, or a metal frame)
         glassy = lit( e + 0.035 );
@@ -302,7 +349,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-6';
+    m.customProgramCacheKey = () => 'train-7';
     return m;
 }
 let material: MeshToonMaterial | null = null;

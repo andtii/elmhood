@@ -7,6 +7,7 @@ import { old } from './cars/old.ts';
 import { oresund } from './cars/oresund.ts';
 import { pagatag } from './cars/pagatag.ts';
 import { sj } from './cars/sj.ts';
+import { snalltaget } from './cars/snalltaget.ts';
 import { x2000 } from './cars/x2000.ts';
 
 /** Over the couplers (m); x of the pivots it hangs on, the front's and the rear's. */
@@ -31,6 +32,10 @@ export const CARS = {
     sjLift: car(26.4, 9.25, -9.25, sj.lift),
     sjSleeper: car(26.4, 9.25, -9.25, sj.sleeper),
     sjCouchette: car(26.4, 9.25, -9.25, sj.couchette),
+    snLoco: car(18.98, 4.75, -4.75, snalltaget.vectron),
+    snNames: car(26.4, 9.5, -9.5, snalltaget.names),
+    snTowns: car(26.4, 9.5, -9.5, snalltaget.towns),
+    snKrog: car(26.4, 9.5, -9.5, snalltaget.krog),
     // (no model of their own yet)
     locoGC: car(19.5, 4.85, -4.85, old.locoGC),
     locoTraxx: car(19.5, 4.85, -4.85, old.locoTraxx),

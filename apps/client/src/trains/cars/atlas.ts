@@ -8,7 +8,7 @@ const SIZE = 1024;
 const ROW_Y = 640, ROW_H = 48, ROWS = 8, SIGN_W = 384, NUMBER_W = 128;
 export const SLOTS = ROWS * 2;
 
-export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms' | 'krosatagen' | 'sj' | 'seats' | 'bistro' | 'wings' | 'class2' | 'sovvagn' | 'liggvagn' | 'coachId' | 'rcId' | 'asea';
+export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms' | 'krosatagen' | 'sj' | 'seats' | 'bistro' | 'wings' | 'class2' | 'sovvagn' | 'liggvagn' | 'coachId' | 'rcId' | 'asea' | 'snalltaget' | 'snallS' | 'loket' | 'are' | 'stockholm' | 'malmo' | 'berlin' | 'krogen';
 /** Where each is in the texture: x, y, width, height (pixels from the top left). */
 export const MARKS: Record<Mark, [number, number, number, number]> = {
     oresundstag: [0, 0, 640, 88],
@@ -31,6 +31,14 @@ export const MARKS: Record<Mark, [number, number, number, number]> = {
     coachId: [472, 516, 480, 26],
     rcId: [472, 548, 190, 26],
     asea: [672, 548, 112, 26],
+    snalltaget: [648, 0, 240, 62],
+    are: [896, 0, 110, 60],
+    snallS: [962, 100, 60, 60],
+    loket: [476, 576, 196, 60],
+    malmo: [680, 574, 170, 62],
+    berlin: [858, 586, 166, 46],
+    stockholm: [752, 446, 272, 50],
+    krogen: [824, 396, 200, 46],
 };
 /** [u0, v0, u1, v1] of a mark, its bottom left first. */
 export const uvOf = (m: Mark): [number, number, number, number] => {
@@ -45,6 +53,9 @@ export const ROW = {
     sign: [0, SIGN_W / SIZE], number: [SIGN_W / SIZE, (SIGN_W + NUMBER_W) / SIZE],
     top: 1 - ROW_Y / SIZE, high: ROW_H / SIZE, rows: ROWS,
 } as const;
+
+/** Snälltåget's red and white. */
+export const SNALL_RED = '#cd2029', SNALL_WHITE = '#d9dcdd';
 
 const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', NARROW = '"Open Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 
@@ -102,6 +113,7 @@ function drawMarks(g: CanvasRenderingContext2D) {
     krosatagen(g);
     sj(g);
     sjBlack(g);
+    snalltaget(g);
     fit(g, 'bistro', 'Bistro', `700 #px ${SANS}`, '#f1f3f2', 0.95);
 }
 
@@ -147,6 +159,43 @@ function sjBlack(g: CanvasRenderingContext2D) {
     fit(g, 'coachId', 'S-SJ  50 74 22-73      B7      160      52 t      SJ AB', `600 #px ${SANS}`, ink, 0.9);
     fit(g, 'rcId', 'S-SJ  91 74 106', `600 #px ${SANS}`, ink, 0.9);
     fit(g, 'asea', 'A S E A', `700 #px ${SANS}`, '#c9b48a', 0.9);
+}
+
+/** Snälltåget's words, in white (the shader gives them their colours): narrow letters with thick stems,
+ *  cut through where they are thin, as a stencil's are. Its mark: a red S on a white square. */
+function snalltaget(g: CanvasRenderingContext2D) {
+    const SERIF = '"Bodoni 72", Didot, "Times New Roman", "Noto Serif", serif';
+    const words: [Mark, string][] = [['snalltaget', 'Snälltåget'], ['loket', 'LOKET'], ['are', 'ÅRE'], ['stockholm', 'STOCKHOLM'], ['malmo', 'MALMÖ'], ['berlin', 'BERLIN'], ['krogen', 'KROGEN']];
+    g.save();
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    for (const [m, text] of words) {
+        const [x, y, w, h] = MARKS[m], low = /[a-z]/.test(text), ring = /[ÅÄÖ]/.test(text) && !low;
+        // (how high a capital is, and where the line it stands on is)
+        const cap = low ? h * 0.74 : ring ? h * 0.74 : h * 0.94, base = y + (low ? h * 0.78 : h * 0.97);
+        g.font = `700 100px ${SERIF}`;
+        const high = g.measureText('H').actualBoundingBoxAscent || 66, widths = [...text].map((c) => g.measureText(c).width), all = widths.reduce((a, c) => a + c, 0);
+        const ky = cap / high, kx = (w - 6) / all;
+        let at = 0;
+        [...text].forEach((c, i) => {
+            const cw = widths[i]!;
+            g.save();
+            g.beginPath(); g.rect(x, y, w, h); g.clip();
+            g.translate(x + 3 + at * kx, base); g.scale(kx, ky);
+            g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 3; g.fillText(c, 0, 0); g.strokeText(c, 0, 0);
+            g.globalCompositeOperation = 'destination-out';
+            const round = 'OÖCGSeåg'.includes(c), slit = 2.4 / kx, u = round ? cw * 0.5 : cw * ('MN'.includes(c) ? 0.3 : 0.46);
+            const top = low && c !== 'S' ? high * 0.72 : high;
+            if (round) { g.fillRect(u - slit / 2, -top - 4, slit, top * 0.22); g.fillRect(u - slit / 2, -top * 0.2, slit, top * 0.2 + 4); }
+            else if ('KRBEHÅAMN'.includes(c)) g.fillRect(u - slit / 2, -top - 4, slit, top + 8);
+            g.restore();
+            at += cw;
+        });
+    }
+    const [x, y, w, h] = MARKS.snallS;
+    g.fillStyle = '#eceeee'; g.fillRect(x, y, w, h);
+    g.fillStyle = SNALL_RED; g.textAlign = 'center'; g.font = `700 60px ${SERIF}`; g.fillText('S', x + w / 2, y + h * 0.84);
+    g.fillStyle = '#eceeee'; g.fillRect(x + w / 2 - 1.2, y + 4, 2.4, 12); g.fillRect(x + w / 2 - 1.2, y + h - 18, 2.4, 14);
+    g.restore();
 }
 
 /** Each letter as strokes on a grid 4 wide and 6 high, y down; a lone point is a dot. */

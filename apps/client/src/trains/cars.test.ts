@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import type { TrainCall, TrainKind } from '@elmhood/protocol';
 import { line, rail, type P3 } from '../world/rail/railData.ts';
 import { bogieTurn, carFrame, newAt } from './carPose.ts';
-import { KROSATAG_UNITS, RC6_UNITS, consist, rakeOf, unitNumber } from './consist.ts';
+import { KROSATAG_UNITS, RC6_UNITS, VECTRON_UNITS, consist, rakeOf, unitNumber } from './consist.ts';
 import { sideOf } from './doorSide.ts';
 import { setsOf } from './formation.ts';
 import { CARS, CAR_TYPES, carModel } from './models.ts';
@@ -81,7 +81,7 @@ describe('the models', () => {
             expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
         }
     });
-    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette'] as const)('%s is cheap, far off much more so', (t) => {
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette', 'snLoco', 'snNames', 'snTowns', 'snKrog'] as const)('%s is cheap, far off much more so', (t) => {
         const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
         expect(near[1] / 3).toBeLessThan(4500);
         expect(far[1] / 3).toBeLessThan(1300);
@@ -173,15 +173,15 @@ describe('the X2000', () => {
     });
 });
 
-describe("SJ's trains with a loco", () => {
+describe('trains with a loco', () => {
     const train = (product: string, dir: 'N' | 'S', ident = '381') => consist(call('sj', { product, dir, ident }));
     it('are told from the X2000 by their names', () => {
-        expect(['SJ InterCity', 'SJ Nattåg', 'RDC EuroNight', 'SJ Regional', 'SJ Snabbtåg', ''].map(rakeOf)).toEqual(['intercity', 'night', 'night', 'intercity', null, null]);
+        expect(['SJ InterCity', 'SJ Nattåg', 'RDC EuroNight', 'SJ Regional', 'Snälltåget', 'SJ Snabbtåg', ''].map(rakeOf)).toEqual(['intercity', 'night', 'night', 'intercity', 'snalltaget', null, null]);
     });
     it('have the loco in front whichever way they go, and the coaches in the same order along the line', () => {
-        for (const product of ['SJ InterCity', 'SJ Nattåg']) {
+        for (const [product, loco] of [['SJ InterCity', 'rc6'], ['SJ Nattåg', 'rc6'], ['Snälltåget', 'snLoco']] as const) {
             const south = train(product, 'S'), north = train(product, 'N');
-            for (const t of [south, north]) { expect(t[0]!.type).toBe('rc6'); expect(t.filter((c) => c.type === 'rc6')).toHaveLength(1); }
+            for (const t of [south, north]) { expect(t[0]!.type).toBe(loco); expect(t.filter((c) => c.type === loco)).toHaveLength(1); }
             expect(north.slice(1).map((c) => c.type)).toEqual(south.slice(1).map((c) => c.type).reverse());
             expect(north[1]!.flip).not.toBe(south[1]!.flip);
         }
@@ -190,16 +190,36 @@ describe("SJ's trains with a loco", () => {
         const length = (p: string) => train(p, 'S').reduce((l, c) => l + c.len, 0);
         expect(length('SJ InterCity')).toBeCloseTo(15.52 + 8 * 26.4, 3);
         expect(length('SJ Nattåg')).toBeCloseTo(15.52 + 10 * 26.4, 3);
+        expect(length('Snälltåget')).toBeCloseTo(18.98 + 8 * 26.4, 3);
     });
     it('have beds only at night', () => {
         const beds = (p: string) => train(p, 'S').filter((c) => c.type === 'sjSleeper' || c.type === 'sjCouchette').length;
         expect([beds('SJ InterCity'), beds('SJ Nattåg')]).toEqual([0, 9]);
     });
     it("have a real loco's number", () => {
-        for (let i = 0; i < 50; i++) expect(RC6_UNITS).toContain(Number(train('SJ InterCity', 'S', String(i))[0]!.number));
+        for (let i = 0; i < 50; i++) {
+            expect(RC6_UNITS).toContain(Number(train('SJ InterCity', 'S', String(i))[0]!.number));
+            expect(VECTRON_UNITS).toContain(train('Snälltåget', 'S', String(i))[0]!.number);
+        }
     });
-    it("turn the loco's larger wheels slower, by a share that has no jump when three turns are up", () => {
-        const g = carModel('rc6').geo, kind = g.attributes.aKind!, data = g.attributes.aData!, turns = new Set<number>();
+    it('have the restaurant once in a Snälltåget', () => {
+        expect(train('Snälltåget', 'N').filter((c) => c.type === 'snKrog')).toHaveLength(1);
+    });
+    it('write no word over a window: the panes are whole, the letters end beside them', () => {
+        for (const t of ['snTowns', 'snKrog'] as const) {
+            const { aKind: kind, position: p } = carModel(t).geo.attributes, index = carModel(t).geo.index!, panes: number[][] = [], words: number[][] = [];
+            for (let i = 0; i < index.count; i += 3) {
+                const v = [0, 1, 2].map((k) => index.getX(i + k)), is = kind!.getX(v[0]!);
+                if (is !== 1 && is !== 10) continue;
+                const xs = v.map((k) => p!.getX(k)), ys = v.map((k) => p!.getY(k));
+                (is === 1 ? panes : words).push([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), Math.sign(p!.getZ(v[0]!))]);
+            }
+            expect(words.length).toBeGreaterThan(20);
+            for (const w of words) for (const q of panes) expect(w[4] === q[4] && w[0]! < q[1]! && w[1]! > q[0]! && w[2]! < q[3]! && w[3]! > q[2]!).toBe(false);
+        }
+    });
+    it.each(['rc6', 'snLoco'] as const)("turn the larger wheels of %s slower, by a share that has no jump when three turns are up", (t) => {
+        const g = carModel(t).geo, kind = g.attributes.aKind!, data = g.attributes.aData!, turns = new Set<number>();
         for (let i = 0; i < kind.count; i++) if (kind.getY(i) >= 4) turns.add(Math.round(data.getW(i) * 1e4) / 1e4);
         expect([...turns]).toEqual([0.6667]);
     });
