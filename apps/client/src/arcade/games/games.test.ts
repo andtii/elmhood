@@ -1,4 +1,4 @@
-import { ARCADE_GAMES } from '../../../../../packages/protocol/src/scores.ts';
+import { ARCADE_GAMES, paceLimit } from '../../../../../packages/protocol/src/scores.ts';
 import { ARCADE_DATA_MAX } from '../../../../../packages/protocol/src/arcade.ts';
 import { Luftpuck } from './luftpuck.ts';
 import { Sparvaxel } from './sparvaxel.ts';
@@ -104,6 +104,30 @@ describe('games for more than one', () => {
     it('a pack fits in a message', () => {
         const g = seatGame('sparvaxel') as Sparvaxel;
         g.packAll();
-        expect(g.pack().length).toBeLessThan(ARCADE_DATA_MAX);
+        // with the frame's phase and step count before it (session.ts)
+        expect(g.pack().length + 12).toBeLessThan(ARCADE_DATA_MAX);
     });
+});
+
+describe('scores the top list takes', () => {
+    // The server refuses a score above paceLimit for the time played (packages/protocol/src/scores.ts).
+    // Real play must stay far from it: the demo player and random presses, at every step, under half.
+    let r = 12345;
+    const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const masher = (): Pad => ({ left: rnd() < 0.3, right: rnd() < 0.3, up: rnd() < 0.2, down: rnd() < 0.2, a: rnd() < 0.4, b: rnd() < 0.2 });
+    for (const id of Object.keys(GAMES)) {
+        it(`${id}: the demo player and random presses stay under half the pace limit`, () => {
+            for (const who of ['demo', 'random'] as const) for (let seed = 1; seed <= 3; seed++) {
+                const g = GAMES[id]!.make(seed);
+                let prev: Pad = NO_PAD, worst = 0;
+                for (let i = 1; i <= 60 * 60 * 8 && !g.over; i++) {
+                    const pad = who === 'demo' ? g.bot() : masher();
+                    g.step(pad, { left: pad.left && !prev.left, right: pad.right && !prev.right, up: pad.up && !prev.up, down: pad.down && !prev.down, a: pad.a && !prev.a, b: pad.b && !prev.b });
+                    prev = pad;
+                    worst = Math.max(worst, g.score / paceLimit(id, (i * 1000) / 60));
+                }
+                expect(worst, `${id} ${who} ${seed}`).toBeLessThan(0.5);
+            }
+        });
+    }
 });

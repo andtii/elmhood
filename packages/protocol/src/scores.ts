@@ -23,10 +23,41 @@ export const SCORE = {
 /** The games a score may be for: the arcade's (apps/client/src/arcade/games/index.ts, which a test checks). */
 export const ARCADE_GAMES: readonly string[] = ['ralsrusch', 'tegelkross', 'vandskivan', 'algen', 'sparvaxel', 'luftpuck', 'rullboll', 'anga', 'mockeln', 'platta'];
 
+/**
+ * How fast each game can score, at most: `first` points at once, then `perS` for every second of
+ * play, and never more than `cap` (a game that can't go on for ever). The page sends how long the
+ * game lasted, and a score above this is refused: it can't stop somebody who fakes both, but a
+ * pasted 9 999 999 no longer tops a list. Measured with each game's demo player and with random
+ * presses, then made about five times as generous; games.test.ts checks those players stay under
+ * half of it all through a game.
+ */
+export const SCORE_PACE: Record<string, { first: number; perS: number; cap?: number }> = {
+    ralsrusch: { first: 2_000, perS: 400 },           // 1.2 of distance a second at most, and the bonuses
+    tegelkross: { first: 1_000, perS: 100 },
+    vandskivan: { first: 4_000, perS: 600 },
+    algen: { first: 3_000, perS: 3_000, cap: 200_000 }, // 10 × length a berry, on 15 × 18 cells
+    sparvaxel: { first: 1_000, perS: 100 },
+    luftpuck: { first: 500, perS: 100 },
+    rullboll: { first: 1_000, perS: 150 },
+    anga: { first: 30_000, perS: 5_000 },
+    mockeln: { first: 6_000, perS: 1_000 },
+    platta: { first: 80_000, perS: 15_000 },
+};
+/** No game is longer than this (ms). */
+export const PLAY_MAX_MS = 3 * 3_600_000;
+
+/** The most `game` can have scored after `ms` of play. */
+export function paceLimit(game: string, ms: number): number {
+    const p = SCORE_PACE[game];
+    if (!p) return 0;
+    return Math.min(p.cap ?? SCORE.max, SCORE.max, Math.floor(p.first + (p.perS * Math.max(0, ms)) / 1000));
+}
+
 export type TopEntry = { pid: string; name: string; score: number; at: number };
 /** GET: every game's list. POST: the same, and where the new score came (1.., 0: not on the list). */
 export type ScoresReply = { top: Record<string, TopEntry[]>; place?: number };
-export type NewScore = { game: string; score: number };
+/** POST: the score, and how long its game was played (ms). */
+export type NewScore = { game: string; score: number; ms: number };
 
 /** `list` with `e` in it: one entry per player (their best), best first, the earlier first on a tie. */
 export function mergeTop(list: TopEntry[], e: TopEntry, keep = SCORE.keep): TopEntry[] {
@@ -103,6 +134,8 @@ export async function handleScores(req: Request, players: PlayerStore, store: Sc
     try { b = JSON.parse(raw) as Partial<NewScore>; } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
     if (!b || typeof b.game !== 'string' || !ARCADE_GAMES.includes(b.game)) return json({ error: 'Okänt spel.' }, 400);
     if (typeof b.score !== 'number' || !Number.isInteger(b.score) || b.score < 1 || b.score > SCORE.max) return json({ error: 'Trasig poäng.' }, 400);
+    if (typeof b.ms !== 'number' || !Number.isInteger(b.ms) || b.ms < 0 || b.ms > PLAY_MAX_MS) return json({ error: 'Trasig speltid.' }, 400);
+    if (b.score > paceLimit(b.game, b.ms)) return json({ error: 'Poängen går inte ihop med speltiden.' }, 422);
     const list = await store.add(b.game, { pid: p.pid, name: p.name, score: b.score, at: sec }, now);
     if (!list) return json({ error: 'Vänta en stund.' }, 429);
     const i = list.findIndex((e) => e.pid === p.pid && e.score === b.score);

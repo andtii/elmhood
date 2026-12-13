@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryPlayerStore, PLAIN, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { sha256Hex, type PlayerKind } from './jointoken.ts';
-import { handleScores, memoryScoreStore, mergeTop, SCORE, SCORES_PATH, type ScoresReply } from './scores.ts';
+import { ARCADE_GAMES, handleScores, memoryScoreStore, mergeTop, paceLimit, PLAY_MAX_MS, SCORE, SCORE_PACE, SCORES_PATH, type ScoresReply } from './scores.ts';
 
 const T0 = 1_800_000_000_000;
 
@@ -14,7 +14,9 @@ async function hall(...who: [string, PlayerKind][]) {
     }
     const store = memoryScoreStore();
     let now = T0;
-    const post = async (as: string, body: unknown, extra: Record<string, string> = {}) => {
+    // a minute of play, unless the test says how long
+    const post = async (as: string, body: Record<string, unknown>, extra: Record<string, string> = {}) => {
+        if (!('ms' in body)) body = { ...body, ms: 60_000 };
         const req = new Request(`https://elmhood.com${SCORES_PATH}`, {
             method: 'POST',
             headers: { cookie: `${SESSION_COOKIE}=secret-${as}`, 'content-type': 'application/json', origin: 'https://elmhood.com', ...extra },
@@ -73,4 +75,26 @@ test('scores: a banned player can\'t, and old entries go', async () => {
     assert.equal((await h.post('bo', { game: 'luftpuck', score: 7 })).status, 403);
     h.later(SCORE.keepS + 1);
     assert.deepEqual((await h.get()).top, {});
+});
+
+test('scores: every game has a pace, and the limit grows with the time played up to its cap', () => {
+    assert.deepEqual(Object.keys(SCORE_PACE).sort(), [...ARCADE_GAMES].sort());
+    assert.equal(paceLimit('tegelkross', 0), 1_000);
+    assert.equal(paceLimit('tegelkross', 60_000), 7_000);
+    assert.equal(paceLimit('algen', PLAY_MAX_MS), 200_000);
+    assert.ok(paceLimit('platta', PLAY_MAX_MS) <= SCORE.max);
+    assert.equal(paceLimit('pong', 60_000), 0);
+});
+
+test('scores: a score more than its game could make in the time played is refused, and so is a strange time', async () => {
+    const h = await hall(['ann', 'account']);
+    assert.equal((await h.post('ann', { game: 'tegelkross', score: SCORE.max, ms: 60_000 })).status, 422);
+    assert.equal((await h.post('ann', { game: 'tegelkross', score: 7_001, ms: 60_000 })).status, 422);
+    assert.equal((await h.post('ann', { game: 'algen', score: 250_000, ms: PLAY_MAX_MS })).status, 422);
+    for (const ms of [-1, 2.5, PLAY_MAX_MS + 1, '60000', null]) assert.equal((await h.post('ann', { game: 'tegelkross', score: 50, ms })).status, 400);
+    assert.equal((await h.post('ann', { game: 'tegelkross', score: 50, ms: undefined })).status, 400); // no time at all
+    // refused ones don't count against the rate: a real one goes in at once
+    const ok = await h.post('ann', { game: 'tegelkross', score: 7_000, ms: 60_000 });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.place, 1);
 });

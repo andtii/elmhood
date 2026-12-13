@@ -49,10 +49,11 @@ export function bestOf(game: string): { score: number; name: string } | null {
 export const myPlace = (game: string) => (top.lists[game]?.findIndex((e) => e.pid === hud.pid) ?? -1) + 1;
 
 /** Sends a score at a game over; resolves with its place on the list (0: not on it, null: not sent). */
-export async function sendScore(game: string, score: number): Promise<number | null> {
+/** Sends a score and how long its game was played (ms): the server refuses more than the game could make in that time. */
+export async function sendScore(game: string, score: number, ms: number): Promise<number | null> {
     if (score <= 0) return null;
     try {
-        const r = await fetch(SCORES_PATH, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game, score }) });
+        const r = await fetch(SCORES_PATH, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game, score, ms: Math.max(0, Math.round(ms)) }) });
         if (!r.ok) return null;
         const j = await r.json() as ScoresReply;
         return take(j) ? j.place ?? 0 : null;
