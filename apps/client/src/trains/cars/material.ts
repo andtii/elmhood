@@ -6,7 +6,7 @@ import { buildingUniforms } from '@elmhood/town-kit';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
 import { ROW, atlas } from './atlas.ts';
-import { BOGIE, HEAD, INSIDE, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, TAIL, WHEELS } from './build.ts';
+import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, STRIPES, TAIL, WHEELS } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. */
 export const WHITE = 1, RED = 2, LIT = 4;
@@ -115,6 +115,36 @@ vec3 pagatag( vec3 p, vec3 base ) {
     }
     return c;
 }
+
+// Krösatåg: a grey band round the windows that ends aslant behind the cab, ribbed sides below it, a
+// red lower edge, a yellow roof that comes down round the two windscreens.
+vec3 krosatag( vec3 p, vec3 base ) {
+    float z = abs( p.z ), y = p.y, d = vData.z - p.x;
+    float px = max( fwidth( p.x ) + fwidth( y ) + fwidth( z ), 1e-4 );
+    vec3 c = base, grey = vec3( 0.11, 0.118, 0.135 ), yellow = vec3( 0.9, 0.46, 0.014 ), red = vec3( 0.58, 0.033, 0.027 );
+    // ribs, between smooth posts: at the doors, and where there was a door in the middle once
+    if ( d > 2.45 && y < 2.02 ) {
+        float panel = max( max( 1.17 - y, y - 2.0 ), max( 2.5 - d, d - 24.1 ) );
+        panel = max( panel, max( 0.85 - abs( d - 6.4 ), 0.85 - abs( d - 19.6 ) ) );
+        panel = max( panel, max( 0.07 - abs( d - 12.5 ), 0.07 - abs( d - 14.2 ) ) );
+        float r = abs( fract( ( y - 1.17 ) / 0.046 ) - 0.5 );
+        c *= 1.0 - lit( panel ) * mix( 0.12, 0.42 * smoothstep( 0.2, 0.46, r ), 1.0 - smoothstep( 0.012, 0.035, fwidth( y ) ) );
+    }
+    c = mix( c, grey, lit( max( max( 2.04 - y, y - 3.08 ), ( 3.36 + 0.42 * ( y - 2.04 ) - d ) * 0.92 ) ) );
+    c = mix( c, red, lit( y - 1.14 ) );
+    c = mix( c, yellow, lit( 3.21 - y ) );
+    if ( d < 1.5 ) {
+        c = mix( c, yellow, lit( max( 2.2 - y, ( d - 0.5 - 0.5 * ( y - 2.2 ) ) * 0.9 ) ) );
+        if ( d < 0.95 ) {
+            // round the windscreens, narrower towards the roof
+            c = mix( c, grey, lit( max( max( 2.35 - y, y - 3.2 ), z - 1.32 + 0.12 * ( y - 2.35 ) ) ) );
+            float pane = boxed( vec2( z - 0.66 + 0.05 * ( y - 2.78 ), y - 2.78 ), vec2( 0.54, 0.38 ), 0.12 );
+            c = mix( c, vec3( 0.012, 0.013, 0.016 ), lit( pane ) );
+            glassy = max( glassy, lit( pane + 0.04 ) );
+        }
+    }
+    return c;
+}
 `;
 
 const COLOUR = /* glsl */ `
@@ -123,6 +153,7 @@ const COLOUR = /* glsl */ `
     float kind = vWhat.x;
     bool lamps = vWhat.z > 3.5;
     if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
     if ( kind == ${PANE}.0 ) {
         float e = boxed( vData.xy, abs( vData.zw ), min( 0.1, abs( vData.z ) * 0.45 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.013, 0.016 ), lit( e ) );
@@ -133,12 +164,13 @@ const COLOUR = /* glsl */ `
     } else if ( kind == ${SIGN}.0 || kind == ${NUMBER}.0 ) {
         vec2 at = vec2( floor( vWhat.w / ${ROW.rows}.0 ) * 0.5 + vData.x, ${ROW.top.toFixed(6)} - ( mod( vWhat.w, ${ROW.rows}.0 ) + 1.0 - vData.y ) * ${ROW.high.toFixed(6)} );
         float ink = texture2D( tAtlas, at ).a;
-        if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85 ), ink );
-        else { diffuseColor.rgb = vec3( 0.01 ); shine += vec3( 1.0, 0.5, 0.06 ) * ink; }
+        if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${KROSATAG}.0 ? vec3( 0.02 ) : vec3( 0.85 ), ink );
+        else { diffuseColor.rgb = vec3( 0.01 ); shine += ( vWhat.y == ${KROSATAG}.0 ? vec3( 0.55, 0.95, 0.12 ) : vec3( 1.0, 0.5, 0.06 ) ) * ink; }
     } else if ( kind == ${HEAD}.0 ) { if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ); }
     else if ( kind == ${TAIL}.0 ) { if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ); }
     else if ( kind == ${INSIDE}.0 ) { if ( lamps ) shine += diffuseColor.rgb * vec3( 0.75, 0.66, 0.5 ); else diffuseColor.rgb *= 0.55; }
     else if ( kind == ${RIBS}.0 ) diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.15, 0.5, abs( fract( vSpot.x * 11.0 ) - 0.5 ) );
+    else if ( kind == ${STRIPES}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), clamp( 0.5 - ( abs( fract( ( vSpot.y + abs( vSpot.z ) ) * 9.0 ) - 0.5 ) - 0.25 ) / max( fwidth( vSpot.y ) * 9.0 + fwidth( vSpot.z ) * 9.0, 1e-4 ), 0.0, 1.0 ) );
 }
 `;
 
@@ -189,7 +221,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-2';
+    m.customProgramCacheKey = () => 'train-3';
     return m;
 }
 let material: MeshToonMaterial | null = null;

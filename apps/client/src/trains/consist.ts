@@ -19,11 +19,15 @@ export type Car = {
 
 export function hash(s: string) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
 
+/** The X11 units that run as Krösatåg (cars/refs.md). */
+export const KROSATAG_UNITS = [3106, 3107, 3108, 3109, 3110, 3111, 3113, 3134, 3135, 3136, 3137, 3138, 3168, 3169, 3170, 3175, 3184, 3185, 3187, 3188];
+
 /** The number of unit `i` of a train: made up, but the same for everyone and within its class's series. */
 export function unitNumber(kind: string, ident: string, i: number): string {
     const h = hash(`${ident}/${i}`);
     if (kind === 'pagatag') return String(1 + (h % 99)).padStart(3, '0');
     if (kind === 'oresund') return String(h % 3 === 0 ? 4501 + (h >>> 4) % 84 : 4321 + (h >>> 4) % 78);
+    if (kind === 'krosatag' || kind === 'regional') return String(KROSATAG_UNITS[h % KROSATAG_UNITS.length]);
     return '';
 }
 
@@ -37,7 +41,7 @@ export function consist(c: TrainCall): Car[] {
         case 'oresund': unit(['x31First', false], ['x31Mid', false], ['x31Second', true]); break;
         // articulated: the pantograph's car, then the one with two doors
         case 'pagatag': unit(['pagaEnd', false], ['pagaMid', false], ['pagaLow', false], ['pagaEnd', true]); break;
-        case 'krosatag': case 'regional': unit(['krosaEndP', false], ['krosaEnd', true]); break;
+        case 'krosatag': case 'regional': unit(['x11Panto', false], ['x11', true]); break;
         case 'sj': {
             // X2000: the power car is at the north end
             const set: { type: CarType; flip: boolean; number: string }[] = [{ type: 'x2kPower', flip: false, number: '' }];

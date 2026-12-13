@@ -8,7 +8,7 @@ const SIZE = 1024;
 const ROW_Y = 640, ROW_H = 48, ROWS = 8, SIGN_W = 384, NUMBER_W = 128;
 export const SLOTS = ROWS * 2;
 
-export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms';
+export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms' | 'krosatagen';
 /** Where each is in the texture: x, y, width, height (pixels from the top left). */
 export const MARKS: Record<Mark, [number, number, number, number]> = {
     oresundstag: [0, 0, 640, 88],
@@ -20,6 +20,7 @@ export const MARKS: Record<Mark, [number, number, number, number]> = {
     firstLine: [0, 232, 1000, 40],
     quietLine: [0, 280, 1000, 40],
     pictograms: [0, 328, 520, 108],
+    krosatagen: [0, 444, 744, 60],
 };
 /** [u0, v0, u1, v1] of a mark, its bottom left first. */
 export const uvOf = (m: Mark): [number, number, number, number] => {
@@ -88,6 +89,38 @@ function drawMarks(g: CanvasRenderingContext2D) {
     fit(g, 'firstLine', '1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE', `600 #px ${SANS}`, GREY);
     fit(g, 'quietLine', 'SILENT ZONE   TYST KUPÉ   STILLEZONE   SILENT ZONE   TYST KUPÉ   STILLEZONE', `600 #px ${SANS}`, GREY);
     pictograms(g);
+    krosatagen(g);
+}
+
+/** Each letter as strokes on a grid 4 wide and 6 high, y down; a lone point is a dot. */
+const ANGULAR: Record<string, [number, number][][]> = {
+    R: [[[0, 6], [0, 0], [4, 0], [4, 3], [0, 3]], [[2.4, 3], [4, 6]]],
+    Ö: [[[0, 0], [4, 0], [4, 6], [0, 6], [0, 0]], [[1, -2.2]], [[3, -2.2]]],
+    S: [[[4, 0], [0, 0], [0, 3], [4, 3], [4, 6], [0, 6]]],
+    A: [[[0, 6], [0, 0], [4, 0], [4, 6]], [[0, 3.6], [4, 3.6]]],
+    T: [[[0, 0], [4, 0]], [[2, 0], [2, 6]]],
+    Å: [[[0, 6], [0, 0], [4, 0], [4, 6]], [[0, 3.6], [4, 3.6]], [[2, -2.2]]],
+    G: [[[4, 0], [0, 0], [0, 6], [4, 6], [4, 3.2], [2.2, 3.2]]],
+    E: [[[4, 0], [0, 0], [0, 6], [4, 6]], [[0, 3], [3.4, 3]]],
+    N: [[[0, 6], [0, 0], [4, 0], [4, 6]]],
+    // (the K is a row of dots and a broken slant)
+    K: [[[0, 0]], [[0, 1.5]], [[0, 3]], [[0, 4.5]], [[0, 6]], [[1.6, 3]], [[2.9, 1.6]], [[4, 0.2]], [[2.9, 4.4]], [[4, 5.8]]],
+};
+/** The Krösatåg's name, in square letters far apart. */
+function krosatagen(g: CanvasRenderingContext2D) {
+    const [x, y, w] = MARKS.krosatagen, name = 'KRÖSATÅGEN', step = (w - 44) / (name.length - 1), u = 6.2;
+    g.save();
+    g.strokeStyle = g.fillStyle = '#c4312c'; g.lineWidth = 11; g.lineCap = 'butt'; g.lineJoin = 'miter';
+    [...name].forEach((ch, i) => {
+        const at = ([a, b]: [number, number]): [number, number] => [x + 8 + i * step + a * u * 1.1, y + 18 + b * u];
+        for (const s of ANGULAR[ch]!) {
+            if (s.length === 1) { const [a, b] = at(s[0]!); g.fillRect(a - 5.5, b - 4, 11, 8); continue; }
+            g.beginPath(); s.forEach((p, k) => (k ? g.lineTo(...at(p)) : g.moveTo(...at(p))));
+            if (s.length === 5 && ch === 'Ö') g.closePath();
+            g.stroke();
+        }
+    });
+    g.restore();
 }
 
 /** Wheelchair, bicycle, suitcase and pram, in white. */

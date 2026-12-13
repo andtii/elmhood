@@ -1,5 +1,5 @@
 // The trains that don't have a model of their own yet: simple ones in the palette's colours, not any
-// real train's (Krösatåg and other regional trains, X2000, red freight locos and container wagons).
+// real train's (X2000, red freight locos and container wagons).
 // Car frame: x forward (the cab of an end car looks along +x), y up from the top of the rail, z across.
 import { CarBuilder, HEAD, TAIL, surface, type V3 } from './build.ts';
 import { bogie } from './shapes.ts';
@@ -12,7 +12,7 @@ type CarInfo = {
     cabFront: boolean;      // has a driving cab looking along +x
     lamps: { y: number; z: number; x: number }[];   // lamp positions on the +x face (cab cars) / tail
     doors?: number[];       // x centres of the side doors (both sides)
-    leaf?: 'x31' | 'paga' | 'krosa' | 'x2k';   // which door leaf model
+    leaf?: 'x2k';   // which door leaf model
     w?: number;             // half width at the doors
 };
 
@@ -191,7 +191,7 @@ function body(g: Geo, s: BodySpec) {
 const K = {
     skymning: hex('#2E3A5C'), falurott: hex('#C9503A'), smorgul: hex('#F2C14E'), mossa: hex('#6FA36B'),
     mockeln: hex('#6FB3D2'), glod: hex('#FFB85C'), kind: hex('#F08F86'), bjorkvit: hex('#F6EFE4'),
-    ore: hex('#E4E8EE'), krosaBand: hex('#4E8A5E'), paga: hex('#7B5AA0'), glass: hex('#4A5A80'),
+    ore: hex('#E4E8EE'), glass: hex('#4A5A80'),
     inside: hex('#3A3550'), roof: hex('#C9CED8'), under: hex('#3A3F52'), dark: hex('#262B3D'),
 };
 const C = {
@@ -235,29 +235,6 @@ function doorLeaf(kind: DoorKind) {
     return g;
 }
 
-function emuPaint(l: Layout, live: { body: RGB; band: RGB; stripe: RGB; door: RGB; lower: RGB; roof: RGB; front: RGB }, s: { floor: number; win: [number, number]; front?: Nose; len: number }): Paint {
-    return (x, y, z, face) => {
-        if (face === 'bottom') return C.under;
-        if (face === 'end') return y > s.floor + 0.2 && y < 3.1 && Math.abs(z) < 0.55 ? C.black : live.body;
-        if (face === 'roof') return live.roof;
-        if (face === 'front') {
-            const n = s.front;
-            if (n && y > n.screen[0] && y < n.screen[1] && Math.abs(z) < 1.35) return C.glass;
-            if (y < s.floor + 0.35) return live.lower;
-            return live.front;
-        }
-        const door = inAny(x, l.doors);
-        if (door) return y > s.floor + 0.05 && y < DOOR_TOP ? K.inside : live.body;   // the leaves are drawn on top
-        if (y >= s.win[0] && y <= s.win[1]) {
-            const inWin = inAny(x, l.windows.map(([a, b]) => [a + 0.1, b - 0.1] as [number, number]));
-            return inWin && y > s.win[0] + 0.1 && y < s.win[1] - 0.08 ? C.glass : live.band;
-        }
-        if (y > s.win[0] - 0.3 && y < s.win[0]) return live.stripe;
-        if (y < s.floor + 0.3) return live.lower;
-        return live.body;
-    };
-}
-
 function pantograph(g: Geo, x0: number, roof: number) {
     const dark = C.charcoal, ins = hex('#7a4b33');
     g.box(x0 - 0.9, roof, -0.7, x0 + 0.9, roof + 0.12, 0.7, dark);            // base frame
@@ -284,37 +261,10 @@ function underframe(g: Geo, len: number, floor: number, bogie: number) {
 }
 
 // ---- car types ----
-const EMU_FLOOR = 1.12, EMU_ROOF = 4.12, EMU_W = 1.6;
-const emuNose: Nose = { len: 3.4, slope: 1.15, round: 1.7, low: 1.6, screen: [2.0, 3.0] };
-
 export type Livery = { body: RGB; band: RGB; stripe: RGB; door: RGB; lower: RGB; roof: RGB; front: RGB };
-export const LIVERY: Record<'x31' | 'paga' | 'krosa' | 'x2k', Livery> = {
-    x31: { body: K.ore, band: K.skymning, stripe: K.mockeln, door: K.ore, lower: K.skymning, roof: K.roof, front: K.ore },
-    krosa: { body: K.bjorkvit, band: K.krosaBand, stripe: K.falurott, door: K.falurott, lower: K.krosaBand, roof: K.roof, front: K.bjorkvit },
-    paga: { body: K.bjorkvit, band: K.paga, stripe: K.smorgul, door: K.paga, lower: K.paga, roof: K.roof, front: K.bjorkvit },
+export const LIVERY: Record<'x2k', Livery> = {
     x2k: { body: K.skymning, band: hex('#232C47'), stripe: K.smorgul, door: K.smorgul, lower: K.smorgul, roof: hex('#5A6688'), front: K.skymning },
 };
-
-function emuCar(kind: 'x31' | 'paga' | 'krosa', cab: boolean, panto: boolean) {
-    const len = kind === 'x31' ? (cab ? 26.4 : 25.5) : (cab ? 25.0 : 24.4);
-    const L = len / 2;
-    const doors = cab ? [-L + 3.2, L - 6.6] : [-L + 3.2, L - 3.2];
-    const lay = emuLayout(len, cab, doors);
-    const live = LIVERY[kind];
-    const front = cab ? emuNose : undefined;
-    const spec: BodySpec = {
-        len, w: EMU_W, floor: EMU_FLOOR, roof: EMU_ROOF, eave: 3.0, bands: [1.17, 1.42, 1.72, 1.78, 1.88, 2.64, 2.72, 2.9],
-        xBreaks: breaksOf(lay), front,
-        paint: emuPaint(lay, live, { floor: EMU_FLOOR, win: [1.78, 2.72], front, len }),
-    };
-    const g = new Geo();
-    body(g, spec);
-    const bogie = L - 3.6;
-    underframe(g, len, EMU_FLOOR, bogie);
-    roofKit(g, len, EMU_ROOF, live.roof);
-    if (panto) pantograph(g, 2.5, EMU_ROOF);
-    return { g, info: { len, bogie, cabFront: cab, lamps: cab ? [{ y: 1.55, z: 0.8, x: L - 0.35 }, { y: 1.55, z: -0.8, x: L - 0.35 }, { y: 3.2, z: 0, x: L - 1.3 }] : [], ...doorsOf(doors, kind, EMU_W) } as CarInfo };
-}
 
 function x2kCar(type: 'power' | 'coach' | 'dvt') {
     const len = type === 'power' ? 17.3 : 24.4;
@@ -448,7 +398,6 @@ const conv = (m: { g: Geo; info: CarInfo }): CarModel => {
     };
 };
 export const old = {
-    krosaEnd: () => conv(emuCar('krosa', true, false)), krosaEndP: () => conv(emuCar('krosa', true, true)),
     x2kPower: () => conv(x2kCar('power')), x2kCoach: () => conv(x2kCar('coach')), x2kDvt: () => conv(x2kCar('dvt')),
     locoGC: () => conv(loco('gc')), locoTraxx: () => conv(loco('traxx')),
     wagonContainer: () => conv(wagon('container')), wagonContainer2: () => conv(wagon('container2')),
