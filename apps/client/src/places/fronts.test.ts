@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import town from '../../../../town/places.gen.json';
 import type { TownPlace } from '@elmhood/protocol';
-import { frontsOf, isFront, lookedAt, nearFronts, shopSize, type Front } from './fronts.ts';
+import { frontsOf, isFront, lookedAt, nearFronts, shopSize, wallRoom, type Front } from './fronts.ts';
 
 const shop = (id: string, x: number, z = 0, over: Partial<TownPlace> = {}): TownPlace =>
     ({ id, name: id, kind: 'shop', type: 'clothes', x, z, tile: '+0_+0', hours: '24/7', b: 'w1', door: { x, z, nx: 0, nz: 1 }, ...over });
@@ -37,6 +37,20 @@ test('the room for a shop front: the wall, the next shop, the eaves', () => {
     assert.equal(Math.round(shopSize(end, ring, 2.9, [end])!.hw * 10) / 10, 0.7);
     assert.equal(shopSize(a, ring, 2.5, [a]), null);                                   // too low
     assert.equal(shopSize({ ...a, kind: 'museum' } as Front, ring, 6, [a]), null);     // not a shop
+});
+
+test('a wall OpenStreetMap cuts in pieces is one wall: the room goes along all of it', () => {
+    // the same 20 m wall as above, cut at x = -2 and x = 6 (Systembolaget in Osby: 4 pieces)
+    const whole: [number, number][] = [[-10, 0], [10, 0], [10, -8], [-10, -8]];
+    const cut: [number, number][] = [[-10, 0], [-2, 0], [6, 0], [10, 0], [10, -8], [-10, -8]];
+    const door = { x: 5.2, z: 0, nx: 0, nz: 1 };                           // 0.8 m from a cut
+    assert.ok(Math.abs(wallRoom(door, cut) - wallRoom(door, whole)) < 1e-9);
+    assert.ok(Math.abs(wallRoom(door, cut) - 4.8) < 1e-9);
+    const a = shop('a', 5.2, 0, { b: 'w1' }) as Front;
+    assert.deepEqual(shopSize(a, cut, 6, [a]), { hw: 2.3, top: 3.05 });
+    // a corner is still a corner: the run stops where the wall turns
+    const bent: [number, number][] = [[-10, 0], [6, 0], [10, 0.5], [10, -8], [-10, -8]];
+    assert.ok(Math.abs(wallRoom(door, bent) - 0.8) < 1e-9);
 });
 
 test('the place you look at: near, ahead, from the street side', () => {

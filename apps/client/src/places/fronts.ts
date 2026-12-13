@@ -50,18 +50,36 @@ export type ShopSize = { hw: number; top: number };
  * How large a shop front there is room for round a door: to the ends of its wall, half way to the
  * next shop's door on it, and under the eaves. Null: no room (or no shop).
  */
+/** How far the wall a door is in goes on each way from it, the less of the two (m): along the whole
+ *  straight run of the footprint's edges, since OpenStreetMap often cuts one straight wall into
+ *  several (a node at every corner of the building next door). 0: the door is on no wall. */
+export function wallRoom(door: { x: number; z: number; nx: number; nz: number }, ring: XZ[]): number {
+    const { x, z, nx, nz } = door, n = ring.length;
+    const edge = (i: number) => {
+        const [ax, az] = ring[((i % n) + n) % n]!, [bx, bz] = ring[(((i + 1) % n) + n) % n]!;
+        const len = Math.hypot(bx - ax, bz - az);
+        return { ax, az, len, ux: len ? (bx - ax) / len : 0, uz: len ? (bz - az) / len : 0 };
+    };
+    let room = 0;
+    for (let i = 0; i < n; i++) {
+        const e = edge(i);
+        if (e.len < 0.1) continue;
+        const along = (x - e.ax) * e.ux + (z - e.az) * e.uz, off = Math.abs((x - e.ax) * e.uz - (z - e.az) * e.ux);
+        if (off >= 0.1 || along <= -0.1 || along >= e.len + 0.1 || Math.abs(e.ux * nx + e.uz * nz) >= 0.05) continue;
+        // the run goes on through edges in line with this one (within 2°, no more than 0.1 m off it)
+        const inLine = (f: ReturnType<typeof edge>) => f.len < 0.1 || (f.ux * e.ux + f.uz * e.uz > 0.9994 && Math.abs((f.ax - e.ax) * e.uz - (f.az - e.az) * e.ux) < 0.1);
+        let before = along, after = e.len - along;
+        for (let k = 1; k < n; k++) { const f = edge(i - k); if (!inLine(f)) break; before += f.len; }
+        for (let k = 1; k < n; k++) { const f = edge(i + k); if (!inLine(f)) break; after += f.len; }
+        room = Math.max(room, Math.min(before, after));
+    }
+    return room;
+}
+
 export function shopSize(p: Front, ring: XZ[], eaves: number, others: Front[]): ShopSize | null {
     if (!SHOP.has(p.kind)) return null;
     const { x, z, nx, nz } = p.door;
-    let room = 0;
-    for (let i = 0; i < ring.length; i++) {
-        const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
-        const len = Math.hypot(bx - ax, bz - az);
-        if (len < 0.1) continue;
-        const ux = (bx - ax) / len, uz = (bz - az) / len;
-        const along = (x - ax) * ux + (z - az) * uz, off = Math.abs((x - ax) * uz - (z - az) * ux);
-        if (off < 0.1 && along > -0.1 && along < len + 0.1 && Math.abs(ux * nx + uz * nz) < 0.05) room = Math.max(room, Math.min(along, len - along));
-    }
+    const room = wallRoom(p.door, ring);
     let hw = Math.min(room - 0.1, p.kind === 'grocery' ? 3.2 : 2.3);
     for (const o of others) {
         if (o === p || o.b !== p.b || Math.abs((o.door.x - x) * nx + (o.door.z - z) * nz) > 0.5 || o.door.nx * nx + o.door.nz * nz < 0.9) continue;
