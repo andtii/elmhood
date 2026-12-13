@@ -118,7 +118,7 @@ export const Hub = component((ctx) => {
                             {PLACES.map((p) => (
                                 <button class="hub-place" style={{ '--gl-bg': p.bg, '--gl-accent': p.ink }} onClick={() => goTo(p.id)}>
                                     <span class="hub-place-icon">{p.icon}</span>
-                                    <span class="hub-tile-text"><b>{p.name}</b><small>{p.kind === 'arcade' ? 'Spelautomater, dart och mer' : 'Längdskidor november–mars, löpning resten av året'}</small></span>
+                                    <span class="hub-tile-text"><b>{p.name}</b><small>{p.kind === 'arcade' ? 'Spelautomater, dart och mer' : 'Skidor när det är snö, löpning annars'}</small></span>
                                     <span class="hub-tile-go">Ta mig dit ›</span>
                                 </button>
                             ))}

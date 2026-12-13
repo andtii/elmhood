@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ARCADE_DOORS, GAME_SPOTS, TABLE_DOORS, arcadeTileIds, gameSpots } from './spots.ts';
+import { ARCADE_DOORS, GAME_SPOTS, TABLE_DOORS, arcadeTileIds, entranceAt, gameSpots } from './spots.ts';
 import type { Board } from '@elmhood/protocol';
 import { inHall, wayOut } from '../hall/geom.ts';
 import { BOARDS } from './boards.ts';
@@ -57,6 +57,18 @@ describe('the places where games are played', () => {
                 expect(Math.hypot(o.x - d.out.x, o.z - d.out.z), `${d.id}: its hall's way out is ${o.x.toFixed(2)}, ${o.z.toFixed(2)}, yaw ${o.yaw.toFixed(3)}`).toBeLessThan(1);
                 expect(Math.abs(o.yaw - d.out.yaw)).toBeLessThan(0.1);
             }
+        }
+    });
+    it('no entrance stands at a table inside a pub or a cellar: the pub\'s is on the street before its door', () => {
+        const boards = [table('two-guys-pool', 290, -300), table('two-guys-shuffleboard', 292, -302, 'shuffleboard'), table('blackbird-pool', 257.35, -310.76), ...BOARDS];
+        const spots = gameSpots(boards);
+        for (const b of boards) {
+            if (!b.table) continue;
+            for (const s of spots) expect(Math.hypot(entranceAt(s).x - b.table.x, entranceAt(s).z - b.table.z), `${s.id} by ${b.id}'s table`).toBeGreaterThan(3);
+        }
+        for (const d of TABLE_DOORS) {
+            const s = spots.find((q) => q.id === `pub-${d.id}`)!;
+            expect(entranceAt(s)).toEqual(d.out);
         }
     });
 });
