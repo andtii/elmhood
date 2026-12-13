@@ -106,8 +106,10 @@ export function hash01(x: number, z: number, salt: number): number {
 /** Within this of a rail (m) the land is railway land. */
 const BED_LAND = 7;
 
-/** Within this of a rail (m: a grid cell's diagonal) a vertex is at most the bed, falling BED_FALL a metre beyond 2.2 m. */
-const BED_REACH = LIGHT_STEP * Math.SQRT2 + 0.1, BED_FALL = 0.01;
+/** Within this of a rail (m: a grid cell's diagonal) a vertex is at most BED_UNDER under its top, falling BED_FALL a
+ *  metre beyond 2.2 m: under the ballast's crown (0.21 m under the top) by more than the rail climbs over a 10 m cell,
+ *  so the ground's triangles never come up through the ballast. */
+const BED_REACH = LIGHT_STEP * Math.SQRT2 + 0.1, BED_UNDER = 0.45, BED_FALL = 0.01;
 
 /** Forest trees: a point every 7 m, jittered, where the land is forest, clear of water, roads and the rail (9 m). */
 const TREE_GRID = 7, TREE_CLEAR = 9;
@@ -128,7 +130,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         // a vertex a grid diagonal from the rail is in a triangle that may cross it: at most the bed there,
         // so that no part of the drawn ground comes up over the rail (in a cutting the bed is that wide)
         const r = nearestRail(rails, x, z, BED_REACH);
-        if (r) h = Math.min(h, r.y - 0.25 - BED_FALL * Math.max(0, r.d - 2.2));
+        if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
         heights[j * LIGHT_N + i] = h;
     }
     const k = LIGHT / PX, colour = new Uint8Array(k * k * 4);
