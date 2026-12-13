@@ -73,7 +73,7 @@ export default component<TileLayerProps>((ctx) => {
     let trees: ReturnType<typeof buildTrees> = null;
     const root = new Group();
     root.name = 'tile +45_-69';
-    inParts(ctx, root, (function* () {
+    void inParts(ctx, root, (function* () {
         // the wall and the gravel walk from the gate to the door
         const m = new MeshBuilder();
         // each a big stone below and a smaller one on top, of another grey, set a little in, so the wall's
@@ -113,7 +113,7 @@ export default component<TileLayerProps>((ctx) => {
             sp: 'linden' as const, x, y: y(x, z) - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s: 0.36 + 0.06 * placeChance(x, z, 2), sy: 0.36, hsl: [0.24, 0.5, 0.7] as [number, number, number],
         })));
         if (trees) root.add(trees.object);
-    })(), 'tile +45_-69');
+    })(), 'tile +45_-69').catch((e: unknown) => console.warn('tile +45_-69: churchyard not built', e));
     ctx.onUnmounted(() => { trees?.dispose(); for (const g of geos) g.dispose(); mat.dispose(); });
     return () => (
         <group>
