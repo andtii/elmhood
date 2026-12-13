@@ -6,6 +6,7 @@ import { krosatag } from './cars/krosatag.ts';
 import { old } from './cars/old.ts';
 import { oresund } from './cars/oresund.ts';
 import { pagatag } from './cars/pagatag.ts';
+import { sj } from './cars/sj.ts';
 import { x2000 } from './cars/x2000.ts';
 
 /** Over the couplers (m); x of the pivots it hangs on, the front's and the rear's. */
@@ -25,6 +26,11 @@ export const CARS = {
     x2Coach: car(24.95, 8.85, -8.85, x2000.coach),
     x2Bistro: car(24.95, 8.85, -8.85, x2000.bistro),
     x2Trailer: car(21.98, 7.125, -7.125, x2000.trailer),
+    rc6: car(15.52, 3.85, -3.85, sj.rc6),
+    sjSeats: car(26.4, 9.25, -9.25, sj.seats),
+    sjLift: car(26.4, 9.25, -9.25, sj.lift),
+    sjSleeper: car(26.4, 9.25, -9.25, sj.sleeper),
+    sjCouchette: car(26.4, 9.25, -9.25, sj.couchette),
     // (no model of their own yet)
     locoGC: car(19.5, 4.85, -4.85, old.locoGC),
     locoTraxx: car(19.5, 4.85, -4.85, old.locoTraxx),

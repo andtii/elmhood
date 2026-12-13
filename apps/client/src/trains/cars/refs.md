@@ -56,6 +56,23 @@ Guessed: the power car's bogie distance (8.95 m); the place of each window to ab
 stands on the roofs; the numbers (power cars 2001-2043, driving trailers 2501-2543: any of them).
 Left out: the large SJ in the power car's ribs, the yaw dampers beside the bogies.
 
+## InterCity and the night trains: Rc6 and 1980s coaches, `sj.ts`
+
+InterCity 381 and 384 (Malmö-Stockholm) and night trains 1 and 2. None of them stops in Älmhult, so
+the doors are painted on and have nothing behind them.
+
+- Which coaches: Trafikverket's `TrainComposition` for these trains, read on 13 December 2026: "Vagnsordning Lok-2-3-4-5-6-7-8-9" to Malmö and the other way round to Stockholm (some days up to number 11), "Lok-7-8-9-10-11-12-13-14-15-17" for the night train (8 to 11 coaches). What each number is (`RAKES`): InterCity as photographed, see below; the night train's is a guess.
+- The loco: 15.52 m over the buffers, 3.1 m wide, 7.7 m between the bogies, 1.3 m wheels. https://www.jarnvag.net/lokguide/rc6, https://sv.wikipedia.org/wiki/Rc-lok. Its side and front: Commons 158364004 (1340, 2024), 129324060 (1380, 2022); straight on, for the heights: 196714714 (1393 on IC 384, 2025).
+- The coaches: 26.4 m over the buffers, 25.9 m body, 3.08 m wide, 4.4 m high, 18.5 m between the bogies. https://sv.wikipedia.org/wiki/1980-talsvagn
+- IC 384 in Malmö in July 2025, coach by coach: Commons 196714717 (its end), 196714722, 196714720, 196714723, 196714727, 196714712; number 5 with the lift: 196714721. The windows are 1.85 m apart, worked out from 196714720.
+- Night train 1 in Malmö, 2016: sleepers 184488265, 184488273, a couchette 184488294.
+
+Guessed: what the night train is made of today, and that all of it is black (in 2016 some coaches were
+blue); the places of the sleepers' and couchettes' windows to about 0.3 m; the loco's roof (seen
+from the side only); which loco a train has (`RC6_UNITS`: six that are in photos). Left out: each
+coach's own number. Snälltåget and the train to Berlin (RDC EuroNight) have no model of their own
+yet: they are drawn as these.
+
 ## All of them
 
 - **One set or two is a guess.** Nobody publishes it for an ordinary Öresundståg. `formation.ts` has two sets in the weekday rush (06–09, 15–18) and on Friday and Sunday afternoons, else one. Seen the real one? Put its number, weekdays and sets in `KNOWN` there.

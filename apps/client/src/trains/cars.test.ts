@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import type { TrainCall, TrainKind } from '@elmhood/protocol';
 import { line, rail, type P3 } from '../world/rail/railData.ts';
 import { bogieTurn, carFrame, newAt } from './carPose.ts';
-import { KROSATAG_UNITS, consist, unitNumber } from './consist.ts';
+import { KROSATAG_UNITS, RC6_UNITS, consist, rakeOf, unitNumber } from './consist.ts';
 import { sideOf } from './doorSide.ts';
 import { setsOf } from './formation.ts';
 import { CARS, CAR_TYPES, carModel } from './models.ts';
@@ -81,7 +81,7 @@ describe('the models', () => {
             expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
         }
     });
-    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer'] as const)('%s is cheap, far off much more so', (t) => {
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette'] as const)('%s is cheap, far off much more so', (t) => {
         const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
         expect(near[1] / 3).toBeLessThan(4500);
         expect(far[1] / 3).toBeLessThan(1300);
@@ -170,6 +170,38 @@ describe('the X2000', () => {
     });
     it('opens its doors towards the middle of the car', () => {
         for (const t of ['x2Coach', 'x2Bistro', 'x2Trailer'] as const) for (const d of carModel(t).doors) expect(Math.sign(d.slides!)).toBe(-Math.sign(d.x));
+    });
+});
+
+describe("SJ's trains with a loco", () => {
+    const train = (product: string, dir: 'N' | 'S', ident = '381') => consist(call('sj', { product, dir, ident }));
+    it('are told from the X2000 by their names', () => {
+        expect(['SJ InterCity', 'SJ Nattåg', 'RDC EuroNight', 'SJ Regional', 'SJ Snabbtåg', ''].map(rakeOf)).toEqual(['intercity', 'night', 'night', 'intercity', null, null]);
+    });
+    it('have the loco in front whichever way they go, and the coaches in the same order along the line', () => {
+        for (const product of ['SJ InterCity', 'SJ Nattåg']) {
+            const south = train(product, 'S'), north = train(product, 'N');
+            for (const t of [south, north]) { expect(t[0]!.type).toBe('rc6'); expect(t.filter((c) => c.type === 'rc6')).toHaveLength(1); }
+            expect(north.slice(1).map((c) => c.type)).toEqual(south.slice(1).map((c) => c.type).reverse());
+            expect(north[1]!.flip).not.toBe(south[1]!.flip);
+        }
+    });
+    it('are as long as the real ones', () => {
+        const length = (p: string) => train(p, 'S').reduce((l, c) => l + c.len, 0);
+        expect(length('SJ InterCity')).toBeCloseTo(15.52 + 8 * 26.4, 3);
+        expect(length('SJ Nattåg')).toBeCloseTo(15.52 + 10 * 26.4, 3);
+    });
+    it('have beds only at night', () => {
+        const beds = (p: string) => train(p, 'S').filter((c) => c.type === 'sjSleeper' || c.type === 'sjCouchette').length;
+        expect([beds('SJ InterCity'), beds('SJ Nattåg')]).toEqual([0, 9]);
+    });
+    it("have a real loco's number", () => {
+        for (let i = 0; i < 50; i++) expect(RC6_UNITS).toContain(Number(train('SJ InterCity', 'S', String(i))[0]!.number));
+    });
+    it("turn the loco's larger wheels slower, by a share that has no jump when three turns are up", () => {
+        const g = carModel('rc6').geo, kind = g.attributes.aKind!, data = g.attributes.aData!, turns = new Set<number>();
+        for (let i = 0; i < kind.count; i++) if (kind.getY(i) >= 4) turns.add(Math.round(data.getW(i) * 1e4) / 1e4);
+        expect([...turns]).toEqual([0.6667]);
     });
 });
 

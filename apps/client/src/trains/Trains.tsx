@@ -77,7 +77,7 @@ export const Trains = component((ctx) => {
                 if (away > AROUND && !seen.intersectsSphere(ball)) return;
                 const near = away < NEAR + car.len / 2;
                 const flip = car.flip, turn = f.s1 / WHEEL_R;
-                o.spin = ((flip ? -turn : turn) % (Math.PI * 2));
+                o.spin = (flip ? -turn : turn) % (Math.PI * 6);   // (three turns: a loco's larger wheels turn two)
                 at(l, f.s1, M, A.i); const ahead = bogieTurn(m4, M.tx, M.tz, flip);
                 at(l, f.s2, M, 0); const behind = bogieTurn(m4, M.tx, M.tz, flip);
                 o.front = flip ? behind : ahead; o.rear = flip ? ahead : behind;
