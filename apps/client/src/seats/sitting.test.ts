@@ -66,3 +66,12 @@ describe('sitting on a seat', () => {
         expect(seatUi.act).toBe('');
     });
 });
+
+describe('a seat with nowhere to stand up', () => {
+    it('is not offered (a bench inside something put there by hand)', () => {
+        const inside: NamedSeat = { ...stool, key: 'room/bench-x/0' };
+        offerSeats('t', [inside]);
+        seatStep(body(() => false) as unknown as PlayerBody, world(), 1 / 60, yaw);
+        expect(seatUi.act).toBe('');
+    });
+});
