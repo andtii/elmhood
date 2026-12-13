@@ -12,6 +12,8 @@ import { areaKey, tilesOf, townTiles } from './town-tiles.ts';
 export type Area = {
   /** '' for Älmhult */
   key: string;
+  /** z of the town's middle (Älmhult's station: 0), where its rail portals turn from south to north */
+  centreZ: number;
   /** the grid, its `area` the tiles to build */
   grid: Grid;
   /** where its raw data is (osm.json, places.json) */
@@ -24,14 +26,14 @@ export { areaKey, townTiles };
 /** The area called `name` (undefined: Älmhult, exactly as before). */
 export function resolveArea(name: string | undefined, grid: Grid, region: Region, roots = { raw: RAW, town: TOWN }): Area {
   if (!name || areaKey(name) === areaKey(grid.name)) {
-    return { key: '', grid, raw: roots.raw, roadsFile: roots.town === TOWN ? ROADS_FILE : join(roots.town, 'roads.gen.json'),
+    return { key: '', centreZ: 0, grid, raw: roots.raw, roadsFile: roots.town === TOWN ? ROADS_FILE : join(roots.town, 'roads.gen.json'),
       addressesFile: roots.town === TOWN ? ADDRESSES_FILE : join(roots.town, 'addresses.gen.json'), railFile: join(roots.town, 'rail.gen.json') };
   }
   const t = region.towns.find((x) => areaKey(x.name) === areaKey(name));
   if (!t) throw new Error(`no town ${name} in town/region.json (${region.towns.map((x) => x.name).join(', ')})`);
   const key = areaKey(t.name), out = join(roots.town, 'areas', key);
   return {
-    key, grid: { ...grid, name: t.name, area: townTiles(t, grid.tileSize) }, raw: join(roots.raw, 'areas', key),
+    key, centreZ: t.z, grid: { ...grid, name: t.name, area: townTiles(t, grid.tileSize) }, raw: join(roots.raw, 'areas', key),
     roadsFile: join(out, 'roads.gen.json'), addressesFile: join(out, 'addresses.gen.json'), railFile: join(out, 'rail.gen.json'),
   };
 }

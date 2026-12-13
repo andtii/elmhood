@@ -22,14 +22,15 @@ export function rank(e: RailEdge): number {
     return e.kind === 'main' ? 0 : e.kind === 'crossover' ? 2 : 1;
 }
 
-// ---- nearest track queries (hash grid of centreline segments) ----
+// ---- nearest track queries (hash grid of centreline segments), per graph ----
 type Seg = { e: RailEdge; ax: number; az: number; bx: number; bz: number };
 const CELL = 24;
-let grid: Map<string, Seg[]> | null = null;
-function segGrid() {
+const grids = new WeakMap<RailData, Map<string, Seg[]>>();
+function segGrid(data: RailData) {
+    let grid = grids.get(data);
     if (grid) return grid;
     grid = new Map();
-    for (const e of rail.edges) for (let i = 0; i + 1 < e.pts.length; i++) {
+    for (const e of data.edges) for (let i = 0; i + 1 < e.pts.length; i++) {
         const a = e.pts[i], b = e.pts[i + 1];
         const s: Seg = { e, ax: a[0], az: a[2], bx: b[0], bz: b[2] };
         const x0 = Math.floor(Math.min(a[0], b[0]) / CELL), x1 = Math.floor(Math.max(a[0], b[0]) / CELL);
@@ -40,14 +41,16 @@ function segGrid() {
             if (l) l.push(s); else grid.set(k, [s]);
         }
     }
+    grids.set(data, grid);
     return grid;
 }
 
 export type Near = { e: RailEdge; d: number; x: number; z: number };
 
-/** Nearest track centreline within `max` metres, optionally skipping some edges. */
-export function nearestTrack(x: number, z: number, max: number, skip?: (e: RailEdge) => boolean): Near | null {
-    const g = segGrid();
+/** Nearest track centreline within `max` metres, optionally skipping some edges; on Älmhult's
+ *  graph, or on `data` (a town of the region's, world/rail/towns.ts). */
+export function nearestTrack(x: number, z: number, max: number, skip?: (e: RailEdge) => boolean, data: RailData = rail): Near | null {
+    const g = segGrid(data);
     let best: Near | null = null;
     const r = Math.ceil(max / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
@@ -62,7 +65,6 @@ export function nearestTrack(x: number, z: number, max: number, skip?: (e: RailE
     return best;
 }
 
-// ---- polylines with chainage ----
 export type Line = { pts: P3[]; cum: number[]; len: number };
 
 export function line(pts: P3[]): Line {

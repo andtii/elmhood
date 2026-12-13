@@ -52,7 +52,7 @@ const roads = buildRoadGraph(osm);
 const railNet = buildRailNet(osm, dem, {
   minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
   minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
-});
+}, area.centreZ);
 writeFileSync(area.railFile, writeLines({
   generated: 'tools/pipeline - do not edit', osm: osmStamp,
   note: 'Railway track graph (rail.ts). pts: [x, y, z], y = top of rail. stops: platform ends a/b (south end first) per platform and the tracks along it. portals: where main tracks leave the extent.',

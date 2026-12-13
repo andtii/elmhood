@@ -16,7 +16,7 @@ import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
-import { rail, rank, nearestTrack, line, at, type RailEdge, type Line, type P3 } from './railData.ts';
+import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge, type Line, type P3 } from './railData.ts';
 
 type Grid = GenTile['terrain'][0];
 
@@ -167,9 +167,9 @@ const cantileverGeo = (() => {
 
 // ---- per-edge cross-sections (cached, shared by all tiles) ----
 type Section = { x: number; y: number; z: number; tx: number; tz: number; s: number };
-const sections = new Map<string, Section[]>();
+const sections = new WeakMap<RailEdge, Section[]>();
 function edgeSections(e: RailEdge): Section[] {
-    let out = sections.get(e.id);
+    let out = sections.get(e);
     if (out) return out;
     const l = line(e.pts);
     const n = Math.max(1, Math.ceil(l.len / STEP));
@@ -184,17 +184,18 @@ function edgeSections(e: RailEdge): Section[] {
         const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
         out.push({ x: o.x, y: o.y, z: o.z, tx, tz, s });
     }
-    sections.set(e.id, out);
+    sections.set(e, out);
     return out;
 }
 
 // ---- catenary: masts along continuous electrified "chains" of edges (cached) ----
 type Mast = { tile: string; x: number; z: number; R: number; dx: number; dz: number; off: number; attach: P3 };
 type Span = { tile: string; a: P3; b: P3 };
-let catenary: { masts: Mast[]; spans: Span[] } | null = null;
+/** per graph (Älmhult's, a town's): the edges' ids repeat between them */
+const catenaries = new WeakMap<RailData, { masts: Mast[]; spans: Span[] }>();
 
-function buildChains(): Line[] {
-    const edges = rail.edges.filter((e) => e.electrified)
+function buildChains(data: RailData): Line[] {
+    const edges = data.edges.filter((e) => e.electrified)
         .sort((a, b) => rank(a) - rank(b) || b.len - a.len || (a.id < b.id ? -1 : 1));
     const byNode = new Map<string, RailEdge[]>();
     for (const e of edges) for (const id of [e.from, e.to]) { const l = byNode.get(id); if (l) l.push(e); else byNode.set(id, [e]); }
@@ -240,11 +241,12 @@ function buildChains(): Line[] {
     return chains;
 }
 
-function getCatenary() {
-    if (catenary) return catenary;
+function getCatenary(data: RailData) {
+    const had = catenaries.get(data);
+    if (had) return had;
     const masts: Mast[] = [], spans: Span[] = [];
     const o = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
-    for (const ch of buildChains()) {
+    for (const ch of buildChains(data)) {
         if (ch.len < 60) continue;
         const n = Math.max(1, Math.ceil((ch.len - 10) / MAST_SPAN));
         const attach: P3[] = [];
@@ -263,8 +265,8 @@ function getCatenary() {
             for (const side of [1, -1]) {
                 for (let off = 3.1; off <= 13; off += 0.5) {
                     const px = o.x + nx * side * off, pz = o.z + nz * side * off;
-                    if (nearestTrack(px, pz, 2.6)) continue;
-                    const near = nearestTrack(o.x + nx * side * 4.5, o.z + nz * side * 4.5, 12);
+                    if (nearestTrack(px, pz, 2.6, undefined, data)) continue;
+                    const near = nearestTrack(o.x + nx * side * 4.5, o.z + nz * side * 4.5, 12, undefined, data);
                     const clear = near ? near.d : 99;
                     if (!pick || off < pick.off - 0.01 || (Math.abs(off - pick.off) < 0.01 && clear > pick.clear)) pick = { side, off, clear };
                     break;
@@ -281,12 +283,14 @@ function getCatenary() {
             spans.push({ tile: tileId(t.tx, t.ty), a: attach[k], b: attach[k + 1] });
         }
     }
-    catenary = { masts, spans };
+    const catenary = { masts, spans };
+    catenaries.set(data, catenary);
     return catenary;
 }
 
 // ---- the tile ----
-export function buildRailTile(t: GenTile): { object: Group; collider: Trimesh | null; dispose(): void } | null {
+/** The tracks in tile `t` from Älmhult's graph, or from `data` (a town of the region's). */
+export function buildRailTile(t: GenTile, data: RailData = rail): { object: Group; collider: Trimesh | null; dispose(): void } | null {
     const { minX, maxX, minZ, maxZ } = t.bounds;
     const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
     const g = t.terrain[0];
@@ -295,7 +299,7 @@ export function buildRailTile(t: GenTile): { object: Group; collider: Trimesh | 
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
 
-    for (const e of rail.edges) {
+    for (const e of data.edges) {
         let hit = false;
         for (const p of e.pts) if (p[0] >= minX - 30 && p[0] < maxX + 30 && p[2] > minZ - 30 && p[2] <= maxZ + 30) { hit = true; break; }
         if (!hit) continue;
@@ -307,10 +311,10 @@ export function buildRailTile(t: GenTile): { object: Group; collider: Trimesh | 
             ballastSegment(ballast, g, a, b, drop);
             for (const side of [-1, 1]) railSegment(RP, RN, RC, a, b, side * RAIL_C);
         }
-        placeSleepers(e, S, inTile, sleepers);
+        placeSleepers(e, S, inTile, sleepers, data);
     }
 
-    const cat = getCatenary();
+    const cat = getCatenary(data);
     const masts = cat.masts.filter((m) => m.tile === id);
     const spans = cat.spans.filter((s) => s.tile === id);
     if (!ballast.triangles && !RP.length && !masts.length && !spans.length) return null;
@@ -428,7 +432,7 @@ function railSegment(P: number[], N: number[], C: number[], A: Section, B: Secti
     }
 }
 
-function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[]) {
+function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData) {
     const total = S[S.length - 1].s;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
     const r = rank(e);
@@ -442,7 +446,7 @@ function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number)
         const y = a.y + (b.y - a.y) * f + SLEEPER_TOP;
         const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f;
         // where tracks overlap (turnouts) the more important track keeps its sleepers, made long
-        const other = nearestTrack(x, z, 2.9, (o) => o === e);
+        const other = nearestTrack(x, z, 2.9, (o) => o === e, data);
         let len = 1, shift = 0;
         if (other) {
             const wins = rank(other.e) > r || (rank(other.e) === r && other.e.id > e.id);

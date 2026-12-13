@@ -1,6 +1,6 @@
 {
   "generated": "tools/pipeline - do not edit",
-  "osm": "2026-12-13T08:15:48Z",
+  "osm": "2026-12-13T10:14:21Z",
   "note": "Railway track graph (rail.ts). pts: [x, y, z], y = top of rail. stops: platform ends a/b (south end first) per platform and the tracks along it. portals: where main tracks leave the extent.",
   "nodes": [
     {"id":"b309487650_0","x":9150,"y":158.72,"z":-13142.45,"kind":"border"},
@@ -15,8 +15,8 @@
   "stops": [],
   "portals": [
     {"node":"b309487650_0","side":"N","edge":"w309487650:0"},
-    {"node":"b309487650_1","side":"N","edge":"w309487650:0"},
-    {"node":"b60047350_0","side":"N","edge":"w60047350:0"},
+    {"node":"b309487650_1","side":"S","edge":"w309487650:0"},
+    {"node":"b60047350_0","side":"S","edge":"w60047350:0"},
     {"node":"b60047350_1","side":"N","edge":"w60047350:0"}
   ]
 }

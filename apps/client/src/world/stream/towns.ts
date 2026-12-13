@@ -38,3 +38,14 @@ export function nearTown(towns: TownBox[], has: (key: string) => boolean, x: num
     if (current !== '' && curD <= LEAVE && !(best !== current && bestD + NEARER < curD)) return current;
     return best;
 }
+
+/** The key of the town of the region whose box tile (tx, ty) lies in ('' for none: Älmhult's, or
+ *  the country between), as the pipeline cuts them (tools/pipeline/src/town-tiles.ts), `home` left out. */
+export function townOfTile(towns: TownBox[], tx: number, ty: number, size = 250, home = 'Älmhult'): string {
+    for (const t of towns) {
+        if (t.name === home) continue;
+        const x0 = Math.floor(t.minX / size), x1 = Math.ceil(t.maxX / size) - 1, y0 = Math.floor(-t.maxZ / size), y1 = Math.ceil(-t.minZ / size) - 1;
+        if (tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1) return areaKey(t.name);
+    }
+    return '';
+}
