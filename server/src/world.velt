@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, GamesSave, CourtAction } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, GamesSave, CourtAction } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -20,6 +20,7 @@ import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protoc
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
 import { GAME_ACT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { POOL_WATCH } from "../../packages/protocol/src/pool";
+import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
@@ -69,6 +70,7 @@ type Member = {
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
   golfHeard: string; // the disc golf card this client was last sent: "<game>:<v>", "" for none
   miniHeard: string; // the bangolf card this client was last sent: "<game>:<v>", "" for none
+  shufHeard: string; // the shuffleboard card this client was last sent: "<game>:<v>"
   poolHeard: string; // the pool card this client was last sent (playing or watching): "<game>:<v>"
 };
 
@@ -106,6 +108,7 @@ export type MiniOutgoing = { socket: WebSocket; card: MiniCard };
 /** A court game's pad, frame or end for one client (court.velt). */
 export type CourtOutgoing = { socket: WebSocket; game: number; from: number; action: CourtAction; data: string; error: string };
 export type PoolOutgoing = { socket: WebSocket; card: PoolCard };
+export type ShufOutgoing = { socket: WebSocket; card: ShufCard };
 
 /** The bicycles one client must hear of. */
 export type BikesOutgoing = { socket: WebSocket; list: Bike[] };
@@ -412,6 +415,7 @@ export class World {
       golfHeard: "",
       miniHeard: "",
       poolHeard: "",
+      shufHeard: "",
     });
     this.resume(id, seatKey(who.pid, clean), Date.now());
     return { error: "", name: name.clone(), replaced, replacedId };
@@ -1048,6 +1052,52 @@ export class World {
         if (m != null) {
           out.push({ socket: m.socket, game, from: c.from as number, action: c.action, data: c.data.clone(), error: "" });
         }
+      }
+    }
+    return out;
+  }
+
+  /** A shuffleboard throw, or the computer's strength, from `id` (shuffle.velt). */
+  shuffle(id: i64, m: ShufMsg, now: number): string | null {
+    return this.boardGames.shuffle(id, m, now);
+  }
+
+  /** The shuffleboard cards each client must be sent, as poolTick's: its table's, or the one it stands by. */
+  shuffleTick(): ShufOutgoing[] {
+    const out: ShufOutgoing[] = [];
+    const cards = this.boardGames.shuffleCards();
+    if (cards.length == 0) {
+      return out;
+    }
+    for (const [id, m] of this.members) {
+      let pick = -1;
+      for (let i = 0; i < cards.length && pick < 0; i++) {
+        for (const p of cards[i].ids) {
+          if (p == id) {
+            pick = i as i64;
+          }
+        }
+      }
+      if (pick < 0 && m.hasState) {
+        const st = m.state;
+        let best = SHUF_WATCH * SHUF_WATCH;
+        for (let i = 0; i < cards.length; i++) {
+          const dx = st.x - cards[i].x;
+          const dz = st.z - cards[i].z;
+          if (dx * dx + dz * dz < best) {
+            best = dx * dx + dz * dz;
+            pick = i as i64;
+          }
+        }
+      }
+      if (pick < 0) {
+        continue;
+      }
+      const c = cards[pick as usize];
+      const key = `${c.card.game}:${c.card.v}`;
+      if (m.shufHeard != key) {
+        m.shufHeard = key;
+        out.push({ socket: m.socket, card: c.card.clone() });
       }
     }
     return out;

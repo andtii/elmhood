@@ -15,6 +15,7 @@ export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfM
 export type { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "../../packages/protocol/src/minigolf";
 export type { Court, CourtAction, CourtMsg, CourtOutMsg } from "../../packages/protocol/src/court";
 export type { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "../../packages/protocol/src/pool";
+export type { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "../../packages/protocol/src/shuffle";
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
 export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKept } from "../../packages/protocol/src/trains";
 export { LINE_STATIONS, settleLine } from "../../packages/protocol/src/trains";
