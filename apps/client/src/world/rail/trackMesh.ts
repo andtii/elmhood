@@ -37,7 +37,10 @@ const COL = {
 };
 
 // ---- shared geometries / materials ----
-const sleeperMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+// (drawn as much nearer as the ballast is, surfaceMaterial: else the ballast, 3 cm lower, covers
+// them from some 60 m off, all in a line across the yard)
+const { polygonOffset, polygonOffsetFactor, polygonOffsetUnits } = surfaceMaterial;
+const sleeperMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset, polygonOffsetFactor, polygonOffsetUnits });
 const steelMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
 const wireMat = new LineBasicMaterial({ color: '#30302e' });
 
