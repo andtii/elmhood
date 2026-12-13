@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
-import { blockHeight, cellCorner, cellHeight, CLASS, classAt, graded, LIGHT, LIGHT_N, lightCell, nearestRail, pngIndices, railsNear } from './lightWork.ts';
+import { blockHeight, cellCorner, cellHeight, CLASS, classAt, COLOUR_N, graded, LIGHT, LIGHT_N, lightCell, nearestRail, pngIndices, railsNear } from './lightWork.ts';
 
 const root = resolve(process.cwd(), '../..');
 const line = JSON.parse(readFileSync(resolve(root, 'town/line.gen.json'), 'utf8')) as { edges: { kind: string; pts: [number, number, number][] }[] };
@@ -54,7 +54,7 @@ describe('light ground', () => {
         const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
         const { tx, ty } = tileOf(P[0], P[2]);
         const cell = lightCell(b, px, tx, ty, railsNear(line.edges, tx, ty)), c = cellCorner(tx, ty);
-        const i = Math.round((P[0] - c.x) / 10), j = Math.round((P[2] - c.z) / 10), o = (j * LIGHT_N + i) * 4;
+        const i = Math.round((P[0] - c.x) / 10), j = Math.round((P[2] - c.z) / 10), o = (j * COLOUR_N + i) * 4;
         const rgb = [cell.colour[o]!, cell.colour[o + 1]!, cell.colour[o + 2]!];
         // railway brown (#7d756a), softened at most a little by the land beside it
         expect(Math.abs(rgb[0]! - 0x7d) + Math.abs(rgb[1]! - 0x75) + Math.abs(rgb[2]! - 0x6a)).toBeLessThan(30);
@@ -74,9 +74,13 @@ describe('light ground', () => {
             const r = cell.colour[o]!, g = cell.colour[o + 1]!, bl = cell.colour[o + 2]!;
             expect(bl > g && bl > r, `blue at texel ${o / 4}`).toBe(false);
         }
-        for (let j = 0; j < LIGHT_N; j++) {
-            const oa = (j * LIGHT_N + LIGHT_N - 1) * 4, oe = j * LIGHT_N * 4;
+        for (let j = 0; j < COLOUR_N; j++) {
+            const oa = (j * COLOUR_N + COLOUR_N - 1) * 4, oe = j * COLOUR_N * 4;
             expect([...a.colour.subarray(oa, oa + 4)]).toEqual([...e.colour.subarray(oe, oe + 4)]);
+        }
+        for (let j = 0; j < LIGHT_N; j++) {
+            // the same ground on the shared edge: no step between two cells
+            expect(a.heights[j * LIGHT_N + LIGHT_N - 1]).toBe(e.heights[j * LIGHT_N]);
             // and are lit alike there: the same normal on the shared edge, of unit length, pointing up
             const na = (j * LIGHT_N + LIGHT_N - 1) * 3, ne = j * LIGHT_N * 3;
             for (let k = 0; k < 3; k++) expect(a.normals[na + k]).toBeCloseTo(e.normals[ne + k]!, 5);

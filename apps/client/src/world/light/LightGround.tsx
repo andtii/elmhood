@@ -15,7 +15,7 @@ import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { buildTrees } from '../nature/trees.ts';
 import { placeTrees } from '../nature/placement.ts';
-import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, type LightCell } from './lightWork.ts';
+import { cellCorner, COLOUR_N, COLOUR_STEP, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, type LightCell } from './lightWork.ts';
 import { makeLight } from './lightWorker.ts';
 import { lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
@@ -44,8 +44,8 @@ async function draw(cell: LightCell, line: RailData, live: () => boolean): Promi
             for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
                 const k = j * n + i;
                 pos[k * 3] = c.x + i * LIGHT_STEP; pos[k * 3 + 1] = cell.heights[k]!; pos[k * 3 + 2] = c.z + j * LIGHT_STEP;
-                // a texel's middle on each vertex (lightCell's colours are the vertices')
-                uv[k * 2] = (i + 0.5) / n; uv[k * 2 + 1] = (j + 0.5) / n;
+                // a texel's middle at every COLOUR_STEP (lightCell's colours are taken there)
+                uv[k * 2] = ((i * LIGHT_STEP) / COLOUR_STEP + 0.5) / COLOUR_N; uv[k * 2 + 1] = ((j * LIGHT_STEP) / COLOUR_STEP + 0.5) / COLOUR_N;
             }
             // the same split as the tiles' terrain (sampleGrid): diagonal from (i, j) to (i+1, j+1)
             const index = new Uint16Array((n - 1) * (n - 1) * 6);
@@ -61,7 +61,7 @@ async function draw(cell: LightCell, line: RailData, live: () => boolean): Promi
             geo.setAttribute('uv', new BufferAttribute(uv, 2));
             geo.setIndex(new BufferAttribute(index, 1));
             geo.computeBoundingSphere();
-            const tex = new DataTexture(cell.colour, n, n, RGBAFormat);
+            const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
             const mat = terrainMaterial(tex);
             const mesh = new Mesh(geo, mat);

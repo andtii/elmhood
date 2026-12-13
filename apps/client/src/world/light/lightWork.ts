@@ -8,8 +8,11 @@ import type { MidBlock } from '../mid/format.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
-/** Height samples per side, LIGHT_STEP apart. */
-export const LIGHT_N = 26, LIGHT_STEP = 10;
+/** Height samples per side, LIGHT_STEP apart: the full tiles' own step, so a cell's edge has the same
+ *  vertices as a tile's (seams, walking). */
+export const LIGHT_N = 51, LIGHT_STEP = 5;
+/** Colour samples per side, COLOUR_STEP apart (the far block's picture is 10 m a pixel). */
+export const COLOUR_N = 26, COLOUR_STEP = 10;
 /** The far blocks' land picture: metres a pixel. */
 const PX = 10;
 
@@ -26,7 +29,7 @@ export type LightCell = {
     tx: number; ty: number;
     /** LIGHT_N × LIGHT_N heights, row j from the north edge (z = minZ + j·step), column i from the west */
     heights: Float32Array;
-    /** LIGHT_N × LIGHT_N RGBA, one texel at each vertex (as `heights`), north row first */
+    /** COLOUR_N × COLOUR_N RGBA, a texel every COLOUR_STEP from the cell's corner, north row first */
     colour: Uint8Array;
     /** trees as [x, z, scale] (forest, the pipeline's 'f') */
     trees: Float32Array;
@@ -161,16 +164,16 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     }
     // the colour at every vertex (a texel each, so neighbouring cells meet in the same colours), soft:
     // the land round it within SOFT metres, weighted to the middle, so a border between two classes is a blend
-    const colour = new Uint8Array(LIGHT_N * LIGHT_N * 4);
-    for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
-        const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
+    const colour = new Uint8Array(COLOUR_N * COLOUR_N * 4);
+    for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
+        const x = c.x + i * COLOUR_STEP, z = c.z + j * COLOUR_STEP;
         let r = 0, g = 0, bl = 0, w = 0;
         const line = nearestRail(rails, x, z, BED_LAND + SOFT * Math.SQRT2) ? rails : NO_RAILS;
         for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) {
             const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2);
             r += rgb[0]! * wk; g += rgb[1]! * wk; bl += rgb[2]! * wk; w += wk;
         }
-        const o = (j * LIGHT_N + i) * 4;
+        const o = (j * COLOUR_N + i) * 4;
         colour[o] = Math.round(r / w); colour[o + 1] = Math.round(g / w); colour[o + 2] = Math.round(bl / w); colour[o + 3] = 255;
     }
     const trees: number[] = [];
