@@ -16,7 +16,7 @@ import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
+import { almhultTileIds, areaKey, townKeys, townTileIds, townTiles } from '../pipeline/src/town-tiles.ts';
 
 type XZ = [number, number];
 /** The parts of a tile.gen.json the map draws. */
@@ -325,6 +325,27 @@ export function renderMap(tiles: MapTile[], b: Bounds): Map<string, Buffer> {
     };
     files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
     return files;
+}
+
+/** A town of the region's map (map/areas/<key>/): its own tiles over its box (town/region.json). */
+export function renderArea(root: string, key: string): Map<string, Buffer> {
+    const grid = JSON.parse(readFileSync(join(root, 'town/grid.json'), 'utf8'));
+    const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[] };
+    const t = region.towns.find((x) => areaKey(x.name) === key);
+    if (!t) throw new Error(`no town ${key} in town/region.json`);
+    const tiles: MapTile[] = [];
+    for (const id of townTileIds(root, key)) {
+        const f = join(root, 'town/tiles', id, 'tile.gen.json');
+        if (existsSync(f)) tiles.push(JSON.parse(readFileSync(f, 'utf8')) as MapTile);
+    }
+    return renderMap(tiles, townBounds(townTiles(t, grid.tileSize), grid.tileSize));
+}
+
+/** Every map file of the build: Älmhult's at its root, each town's under areas/<key>/. */
+export function renderAll(root: string): Map<string, Buffer> {
+    const out = renderTown(root);
+    for (const key of townKeys(root)) for (const [name, b] of renderArea(root, key)) out.set(`areas/${key}/${name}`, b);
+    return out;
 }
 
 /** Reads every tile of the town under `root` and renders the map. */

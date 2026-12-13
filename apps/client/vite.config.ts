@@ -16,7 +16,7 @@ import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
 import { privacyPage } from '../../packages/protocol/src/privacy.ts';
-import { renderTown } from '../../tools/scripts/mapimage.ts';
+import { renderAll } from '../../tools/scripts/mapimage.ts';
 import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
@@ -243,7 +243,7 @@ function mapImage(): Plugin {
             server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) files = null; });
             server.middlewares.use('/map/', (req, res, next) => {
                 const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
-                files ??= renderTown(root);
+                files ??= renderAll(root);
                 const buf = files.get(name);
                 if (!buf) return next();
                 res.setHeader('content-type', name.endsWith('.json') ? 'application/json' : 'image/png');
@@ -252,7 +252,7 @@ function mapImage(): Plugin {
             });
         },
         generateBundle() {
-            for (const [name, source] of renderTown(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+            for (const [name, source] of renderAll(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
         },
     };
 }
