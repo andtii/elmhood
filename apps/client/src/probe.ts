@@ -81,7 +81,7 @@ import { redrawn } from './world/redraw.ts';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
-import { historyUi } from './hall/historyUi.ts';
+import { historyUi, kioskSpot } from './hall/historyUi.ts';
 import { wishes } from './hall/wishes.ts';
 import { bikeProbe } from './bikes/Bikes.tsx';
 import { busProbe } from './buses/riding.ts';
@@ -177,7 +177,7 @@ export function installProbe() {
         ground: (x: number, z: number) => heightAt(x, z),
         hud: () => hudBoxes(),
         meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },
-        history: () => ({ near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),
+        history: () => ({ kiosk: kioskSpot.at, near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         places: (t?: { day: number; min: number } | null) => {
             if (t !== undefined) pretend.time = t;

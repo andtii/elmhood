@@ -16,6 +16,9 @@ export const historyUi = signal({
     sel: '',
 });
 
+/** Where to stand to use the first kiosk found (2 m in front of it, facing it), for checks and links; null until a tile has one. */
+export const kioskSpot: { at: { x: number; z: number; yaw: number } | null } = { at: null };
+
 export function openHistory() {
     if (historyUi.open) return;
     closePanel();

@@ -16,7 +16,7 @@ import { fontsReady } from './draw.ts';
 import { aimAt, boardNormal, boardPoint } from './geom.ts';
 import { kioskInReach, newestFirst, paneGrid, shortDay, wallCardAt, wallColumns, wallStart, type Column } from './history.ts';
 import { drawKiosk, drawWall, KIOSK_UNITS } from './historyDraw.ts';
-import { historyUi } from './historyUi.ts';
+import { historyUi, kioskSpot } from './historyUi.ts';
 import { knownHalls } from './Halls.tsx';
 import { loadNews, wishes, wishesRev } from './wishes.ts';
 import type { Hall, HallScreen } from './types.ts';
@@ -153,6 +153,12 @@ export const History = component((ctx) => {
             const walls = (h.screens ?? []).filter((s) => s.kind === 'history'), kiosks = (h.screens ?? []).filter((s) => s.kind === 'kiosk');
             if (!walls.length && !kiosks.length) continue;
             const all = [...walls, ...kiosks];
+            const k = kiosks[0];
+            if (k && !kioskSpot.at) {
+                // forward is (−sin yaw, −cos yaw): towards the screen, against its normal
+                const n = boardNormal(k), c = boardPoint(k, 0.5, 0, 2);
+                kioskSpot.at = { x: c[0], z: c[2], yaw: Math.atan2(n[0], n[2]) };
+            }
             sites.push({ hall: h, walls, kiosks, built: null, centre: [all.reduce((t, s) => t + s.origin[0], 0) / all.length, all.reduce((t, s) => t + s.origin[2], 0) / all.length] });
         }
         let card = '', near = false;
