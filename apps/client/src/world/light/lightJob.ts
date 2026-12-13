@@ -7,6 +7,9 @@ import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
 
+/** A far block that isn't there (beyond the region): kept as having no lakes. */
+class Missing extends Error {}
+
 /** Far blocks decoded, by url: a few, the ones a ride or a walk is in. */
 const blocks = new Map<string, Promise<{ b: MidBlock; classes: Uint8Array }>>();
 const KEEP = 4;
@@ -20,6 +23,8 @@ function blockOf(url: string) {
     let p = blocks.get(url);
     if (p) { blocks.delete(url); blocks.set(url, p); return p; }
     p = fetch(url).then(async (r) => {
+        // (the site answers a path it hasn't with its page)
+        if (r.status === 404 || (r.headers.get('content-type') ?? '').includes('text/html')) throw new Missing(url);
         if (!r.ok) throw new Error(`${url}: ${r.status}`);
         const b = decodeMid(new Uint8Array(await r.arrayBuffer()));
         return { b, classes: (await pngIndices(b.png, inflate)).px };
@@ -30,17 +35,24 @@ function blockOf(url: string) {
     return p;
 }
 
-/** Each far block's lakes' levels by pixel (water/levels.ts), worked out once per block. */
+/** Each far block's lakes' levels by pixel (water/levels.ts), worked out once per block: a few kept (a megabyte
+ *  each), the latest used last out. A block that isn't there (404: beyond the region) has none; a fetch that
+ *  failed otherwise isn't kept, so the cell or tile asking asks again. */
 const waters = new Map<string, Promise<Float32Array | null>>();
+const KEEP_WATER = 6;
 function waterOf(url: string, bx: number, by: number): Promise<Float32Array | null> {
     const k = `${bx}_${by}`;
     let p = waters.get(k);
-    if (!p) {
-        // the other blocks' files are named as the cell's, by their place
-        const named = url.replace(/f-?\d+_-?\d+\.bin/, `f${bx}_${by}.bin`);
-        p = blockOf(named).then(({ b, classes }) => blockWater(b, classes, bx, by), () => null);
-        waters.set(k, p);
-    }
+    if (p) { waters.delete(k); waters.set(k, p); return p; }
+    // the other blocks' files are named as the cell's, by their place
+    const named = url.replace(/f-?\d+_-?\d+\.bin/, `f${bx}_${by}.bin`);
+    p = blockOf(named).then(({ b, classes }) => blockWater(b, classes, bx, by), (e: unknown) => {
+        if (e instanceof Missing) return null;
+        if (waters.get(k) === p) waters.delete(k);
+        throw e;
+    });
+    waters.set(k, p);
+    while (waters.size > KEEP_WATER) waters.delete(waters.keys().next().value!);
     return p;
 }
 

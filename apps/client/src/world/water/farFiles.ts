@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
-import { pngIndices } from '../light/lightWork.ts';
-import { blockWater } from './levels.ts';
+import { cellCorner, LAKE_MARGIN, LAKE_N, pngIndices } from '../light/lightWork.ts';
+import { blockWater, levelAt, PIX } from './levels.ts';
 
 const root = resolve(process.cwd(), '../..');
 export const cache = new Map<string, Float32Array | null>();
@@ -21,3 +21,11 @@ export async function waterOf(bx: number, by: number): Promise<Float32Array | nu
     return cache.get(k)!;
 }
 
+
+/** The lake field's window over tile (tx, ty), as the light worker gives it (lightJob.ts lakeWindow). */
+export async function windowOf(tx: number, ty: number): Promise<Float32Array> {
+    const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W);
+    for (const [x, z] of [[c.x - M * PIX, c.z - M * PIX], [c.x + 250 + M * PIX, c.z - M * PIX], [c.x - M * PIX, c.z + 250 + M * PIX], [c.x + 250 + M * PIX, c.z + 250 + M * PIX]] as const) await waterOf(Math.floor(x / 5000), Math.floor(-z / 5000));
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => cache.get(`${bx}_${by}`) ?? null);
+    return win;
+}

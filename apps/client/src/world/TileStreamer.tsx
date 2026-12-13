@@ -17,6 +17,7 @@ import { redraw, redrawn } from './redraw.ts';
 import { runSlots, slotTime } from './slots.ts';
 import { makeTextures } from './ground/textures.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../config.ts';
+import { forgetLakes, lateLakes } from './water/townWater.ts';
 
 export const TileStreamer = component((ctx) => {
     const state = ctx.signal({ ids: [] as string[] });
@@ -42,7 +43,7 @@ export const TileStreamer = component((ctx) => {
             held, (c) => tileId(c.cx, c.cy), (id) => hasTile(id) === true);
         if (plan.drop.length) {
             const out = new Set(plan.drop);
-            for (const id of plan.drop) if (pending.has(id)) cancelled.add(id); else if (tileData.delete(id)) tileVersion.n++;
+            for (const id of plan.drop) { forgetLakes(id); if (pending.has(id)) cancelled.add(id); else if (tileData.delete(id)) tileVersion.n++; }
             state.ids = state.ids.filter((id) => !out.has(id));
         }
         for (const id of plan.load) {
@@ -58,12 +59,37 @@ export const TileStreamer = component((ctx) => {
                 if (gone || far()) { const m = takeMade(id); if (!gone) unmake(m, world); return; }
                 tileData.set(id, data); tileVersion.n++;
                 state.ids.push(id);
-            })().catch((e) => console.error(`tile ${id}:`, e)).finally(() => { pending.delete(id); cancelled.delete(id); tiles.coming = pending.size; });
+            })().catch((e) => console.error(`tile ${id}:`, e)).finally(() => {
+                pending.delete(id); cancelled.delete(id); tiles.coming = pending.size;
+                if (again.delete(id)) remake(id);
+            });
         }
         const c = tileOfWorld(x, z);
         hud.tile = tileId(c.tx, c.ty);
         hud.tilesLoaded = state.ids.length;
     };
+
+    // a tile made before its lake field came (water/townWater.ts): made again with it, the new one shown in the
+    // old one's place in one go (its colliders are in the world before the old ones leave)
+    const made = new Map<string, number>();
+    const again = new Set<string>();
+    const remake = (id: string) => {
+        if (gone) return;
+        if (pending.has(id)) { again.add(id); return; }
+        if (!state.ids.includes(id)) return;
+        pending.add(id);
+        (async () => {
+            const data = await loadTile(id)!;
+            if (gone || cancelled.has(id) || !state.ids.includes(id)) return;
+            const world = rapier.world!;
+            await makeTile(data, rapier.rapier!, world);
+            if (gone || cancelled.has(id) || !state.ids.includes(id)) { const m = takeMade(id); if (!gone) unmake(m, world); return; }
+            tileData.set(id, data); tileVersion.n++;
+            made.set(id, (made.get(id) ?? 0) + 1);
+            state.ids = [...state.ids];
+        })().catch((e) => console.error(`tile ${id} with its lakes:`, e)).finally(() => { pending.delete(id); cancelled.delete(id); tiles.coming = pending.size; });
+    };
+    lateLakes.fn = remake;
 
     let last = performance.now();
     const eye = new Vector3();
@@ -79,7 +105,7 @@ export const TileStreamer = component((ctx) => {
     // (three.js has listened longer: it is ready for it by then)
     const canvas = (three.gl as unknown as WebGLRenderer).domElement;
     canvas.addEventListener('webglcontextrestored', redraw);
-    ctx.onUnmounted(() => { gone = true; canvas.removeEventListener('webglcontextrestored', redraw); });
+    ctx.onUnmounted(() => { gone = true; lateLakes.fn = null; canvas.removeEventListener('webglcontextrestored', redraw); });
 
-    return () => <group name="tiles">{state.ids.map((id) => <Tile key={id} id={id} />)}</group>;
+    return () => <group name="tiles">{state.ids.map((id) => <Tile key={`${id}#${made.get(id) ?? 0}`} id={id} />)}</group>;
 });

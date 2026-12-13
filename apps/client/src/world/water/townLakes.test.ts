@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseTileId, tileId } from '@elmhood/protocol';
-import { cellCorner, LAKE_MARGIN, LAKE_N, lakesOf } from '../light/lightWork.ts';
-import { levelAt, PIX } from './levels.ts';
-import { cache, waterOf } from './farFiles.ts';
+import { cellCorner, lakesOf } from '../light/lightWork.ts';
+import { windowOf } from './farFiles.ts';
 import { EMBANK, INSIDE, lakeGround, type LakeTile } from './townLakes.ts';
 
 const root = resolve(process.cwd(), '../..');
@@ -18,12 +17,7 @@ function segDist(a: [number, number], b: [number, number], x: number, z: number)
 }
 
 /** The lake field over tile (tx, ty), as the tile worker makes it. */
-async function fieldOf(tx: number, ty: number) {
-    const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W);
-    for (const [x, z] of [[c.x - M * PIX, c.z - M * PIX], [c.x + 250 + M * PIX, c.z - M * PIX], [c.x - M * PIX, c.z + 250 + M * PIX], [c.x + 250 + M * PIX, c.z + 250 + M * PIX]] as const) await waterOf(Math.floor(x / 5000), Math.floor(-z / 5000));
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => cache.get(`${bx}_${by}`) ?? null);
-    return lakesOf(null, null, c.x, c.z, win).at;
-}
+const fieldOf = async (tx: number, ty: number) => { const c = cellCorner(tx, ty); return lakesOf(null, null, c.x, c.z, await windowOf(tx, ty)).at; };
 
 describe('the towns\' lakes', () => {
     it('on the real tiles: no ground above the water in it; tiles side by side meet; the disc golf tile untouched', async () => {

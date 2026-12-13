@@ -20,8 +20,14 @@ import { AsIs, type DetailModule, type Made } from './detail.ts';
 
 type Props = Define.Prop<'id', string, true>;
 
+/** Which Tile has each id now: a tile made again (TileStreamer.tsx) is mounted beside the old one, in either order,
+ *  and the old one's leaving must not take what the new one has put in the town's lists. */
+const owner = new Map<string, object>();
+
 export const Tile = component<Props>((ctx) => {
     const t = tileData.get(ctx.props.id)! as GenTile;
+    const me = {};
+    owner.set(t.id, me);
     const rapier = useRapier();
     const heightAt = (x: number, z: number) => sampleGrid(t.terrain[0], x, z);
 
@@ -126,10 +132,13 @@ export const Tile = component<Props>((ctx) => {
     ctx.onUnmounted(() => {
         gone = true;
         stopRedraw();
-        unregisterTerrain(t.id);
-        removeSlots(t.id);
-        removeLamps(`halls ${t.id}`);
-        removeLamps(`platforms ${t.id}`);
+        if (owner.get(t.id) === me) {
+            owner.delete(t.id);
+            unregisterTerrain(t.id);
+            removeSlots(t.id);
+            removeLamps(`halls ${t.id}`);
+            removeLamps(`platforms ${t.id}`);
+        }
         unmake({ objs: shown, handles, mass: massHandle }, world);
     });
 
