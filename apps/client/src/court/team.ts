@@ -29,6 +29,9 @@ export type TeamRules = {
     ball: number;                      // the ball's radius (m), a little larger than life, to be seen
     loft: number;                      // how high a full shot goes (1: a floorball's)
     keeperReach: number; keeperSpeed: number;   // how far a keeper gets to a ball (m), how fast across (m/s)
+    /** on skates (ice hockey): a player let go glides on, slowing by this much (m/s²), and turning
+     *  or stopping against the way one goes takes the edges (`accel` × 1.8); on foot when left out */
+    glide?: number;
 };
 
 export const INNEBANDY: Omit<TeamRules, 'len' | 'wid'> = {
@@ -46,6 +49,18 @@ export const FOTBOLL: Omit<TeamRules, 'len' | 'wid'> = {
     shotMin: 13, shotMax: 27, passMax: 19, roll: 2, bounce: 0.6, shootFrom: 14,
     seconds: 300, overtime: 120,
     ball: 0.13, loft: 1.9, keeperReach: 1.15, keeperSpeed: 5.6,
+};
+
+/** Ice hockey on a rink: four skaters a side and a keeper, a puck that slides far and comes off
+ *  the boards lively, a goal line well in from the end so the play goes on behind the net. Skates:
+ *  a player gets up to speed slowly, keeps it when let go and stops with a hard turn of the edges. */
+export const HOCKEY: Omit<TeamRules, 'len' | 'wid'> = {
+    corner: 7, goalLine: 3.6, goalW: 1.83, goalH: 1.22, goalD: 1.0, team: 4,
+    speed: 7.2, sprint: 9.4, accel: 9, reach: 0.8,
+    shotMin: 15, shotMax: 34, passMax: 24, roll: 0.35, bounce: 0.82, shootFrom: 13,
+    seconds: 300, overtime: 120,
+    ball: 0.038, loft: 0.75, keeperReach: 0.8, keeperSpeed: 4.6,
+    glide: 1.4,
 };
 
 /** A player's body (m). */
@@ -187,7 +202,7 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         m.prevA[s] = pad.a; m.prevB[s] = pad.b;
         const len = hyp(pad.mx, pad.my), k = len > 1 ? 1 / len : 1;
         const sprint = pad.sprint && pl.stamina > 0.05;
-        drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt);
+        drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
         if (m.ball.owner === i) {
             if (pressA) pl.charge = 0;
             if (pl.charge >= 0 && pad.a) pl.charge = Math.min(1, pl.charge + dt / 0.8);
@@ -282,15 +297,22 @@ function end(m: Match) {
     m.events.push({ k: 'end' });
 }
 
-/** Runs `pl` towards a direction (unit or shorter) at up to `top` m/s. */
-function drive(m: Match, pl: Player, dx: number, dy: number, top: number, dt: number) {
+/** Runs `pl` towards a direction (unit or shorter) at up to `top` m/s. A person's player on skates
+ *  (`coast`) glides on when the stick is let go; the computer's skate to their spot and stop there. */
+function drive(m: Match, pl: Player, dx: number, dy: number, top: number, dt: number, coast = false) {
     const r = m.rules;
     if (pl.stun > 0) { dx = 0; dy = 0; }
     if (m.ball.owner >= 0 && m.p[m.ball.owner] === pl) top *= 0.9;
     if (pl.charge >= 0) top *= 0.55;
     const wx = dx * top, wy = dy * top;
     let ex = wx - pl.vx, ey = wy - pl.vy;
-    const e = hyp(ex, ey), most = r.accel * dt;
+    let most = r.accel * dt;
+    if (r.glide !== undefined) {
+        // skates: let go, glide on; against the way one goes, the edges bite harder
+        if (coast && hyp(dx, dy) < 0.15) { ex = -pl.vx; ey = -pl.vy; most = r.glide * dt; }
+        else if (wx * pl.vx + wy * pl.vy < 0) most *= 1.8;
+    }
+    const e = hyp(ex, ey);
     if (e > most) { ex *= most / e; ey *= most / e; }
     pl.vx += ex; pl.vy += ey;
     const sp = hyp(pl.vx, pl.vy);
@@ -452,6 +474,8 @@ function tackle(m: Match, i: number, chance: number) {
         b.owner = -1; b.last = i;
         b.vx = Math.cos(pl.face) * 3.5 + c.vx * 0.3; b.vy = Math.sin(pl.face) * 3.5 + c.vy * 0.3;
         c.cool = 0.6; c.stun = 0.25; c.charge = -1;
+        // on skates a tackle is a check: the one with the puck is sent sliding
+        if (r.glide !== undefined) { c.vx += Math.cos(pl.face) * 3; c.vy += Math.sin(pl.face) * 3; c.stun = 0.45; }
         m.events.push({ k: 'tackle', team: pl.team, who: i });
     } else pl.stun = 0.45;
 }

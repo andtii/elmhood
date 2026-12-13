@@ -6,6 +6,7 @@ import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import type { Court } from '@elmhood/protocol';
 import { goalX, type TeamRules } from './team.ts';
 import type { Sport } from './sports.ts';
+import { rinkLines } from './rink.ts';
 
 /** The floor's edge beyond the boards (m). */
 export const APRON = 0.6;
@@ -39,9 +40,10 @@ export function buildCourt(c: Court, r: TeamRules, sport: Sport, floor: number, 
     const w = (x: number, h: number, y: number): V3 => { const p = courtPoint(c, x, y); return [p.x, floor + h, p.z]; };
     const UP: V3 = [0, 1, 0];
     const indoor = !!c.indoor;
-    const floorC = new Color(indoor ? sport.floor.indoor : sport.floor.outdoor), apronC = new Color(indoor ? '#c9b48a' : '#2f6e3b');
+    const ice = sport.lines === 'hockey';
+    const floorC = new Color(indoor ? sport.floor.indoor : sport.floor.outdoor), apronC = new Color(ice ? '#3a4049' : indoor ? '#c9b48a' : '#2f6e3b');
     const stripeC = floorC.clone().offsetHSL(0, 0, 0.035);
-    const line = new Color('#f4f4f0'), board = new Color('#f2f2ee'), edge = new Color(indoor ? '#1f4f9a' : '#1c5a8f'), skirt = new Color('#6b6b66');
+    const line = new Color('#f4f4f0'), board = new Color('#f2f2ee'), edge = new Color(ice ? '#e8b730' : indoor ? '#1f4f9a' : '#1c5a8f'), skirt = new Color('#6b6b66');
 
     // the floor: a fan from the middle over the rounded rectangle, the apron round it, a skirt down to the ground
     const inner = outline(r, 0), outer = outline(r, APRON);
@@ -74,14 +76,15 @@ export function buildCourt(c: Court, r: TeamRules, sport: Sport, floor: number, 
     const box = (x0: number, y0: number, x1: number, y1: number) => {
         rect(x0, y0, x1, y0 + L); rect(x0, y1 - L, x1, y1); rect(x0, y0, x0 + L, y1); rect(x1 - L, y0, x1, y1);
     };
-    rect(-L / 2, -r.wid / 2, L / 2, r.wid / 2);
+    if (ice) rinkLines(m, w, r);
+    else rect(-L / 2, -r.wid / 2, L / 2, r.wid / 2);
     const R = sport.lines === 'fotboll' ? Math.min(3.5, r.wid * 0.15) : Math.min(1.5, r.wid * 0.17), n = 32;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < (ice ? 0 : n); i++) {
         const a0 = (i / n) * 2 * Math.PI, a1 = ((i + 1) / n) * 2 * Math.PI;
         m.quad(w(Math.cos(a0) * R, lh, Math.sin(a0) * R), w(Math.cos(a1) * R, lh, Math.sin(a1) * R), w(Math.cos(a1) * (R - L), lh, Math.sin(a1) * (R - L)), w(Math.cos(a0) * (R - L), lh, Math.sin(a0) * (R - L)), line, UP);
     }
-    rect(-0.1, -0.1, 0.1, 0.1);
-    for (const t of [0, 1]) {
+    if (!ice) rect(-0.1, -0.1, 0.1, 0.1);
+    for (const t of ice ? [] : [0, 1]) {
         const gx = goalX(r, t), s = t === 0 ? 1 : -1;
         if (sport.lines === 'fotboll') {
             // the penalty area, the goal area and the penalty spot, sized to the pitch

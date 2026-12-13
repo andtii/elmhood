@@ -482,13 +482,14 @@ export const TownMap = component((ctx) => {
     }
 
     /** A court a team game is played on (court/, section 45): its outline in the game's colour, with the middle line. */
-    function drawCourt(g: CanvasRenderingContext2D, c: NonNullable<(typeof BOARDS)[number]['court']>, grass: boolean) {
+    function drawCourt(g: CanvasRenderingContext2D, c: NonNullable<(typeof BOARDS)[number]['court']>, grass: boolean, ice = false) {
         const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
         const at = (x: number, y: number) => toScreen(view, c.x + x * cs + y * sn, c.z - x * sn + y * cs);
         const hl = c.len / 2, hw = c.wid / 2, ring = [at(-hl, -hw), at(hl, -hw), at(hl, hw), at(-hl, hw)];
         g.beginPath(); ring.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
-        g.fillStyle = grass ? '#3f8f45cc' : c.indoor ? '#3f6faecc' : '#3c8a4acc'; g.fill();
-        g.lineWidth = 1.5; g.strokeStyle = '#ffffff'; g.stroke();
+        g.fillStyle = ice ? '#e2eef3dd' : grass ? '#3f8f45cc' : c.indoor ? '#3f6faecc' : '#3c8a4acc'; g.fill();
+        g.lineWidth = 1.5; g.strokeStyle = ice ? '#8a96a0' : '#ffffff'; g.stroke();
+        if (ice) g.strokeStyle = '#c8272d';
         const [m0, m1] = [at(0, -hw), at(0, hw)];
         g.beginPath(); g.moveTo(m0[0], m0[1]); g.lineTo(m1[0], m1[1]); g.stroke();
     }
@@ -499,7 +500,7 @@ export const TownMap = component((ctx) => {
         g.font = '700 12px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
         for (const b of BOARDS) {
             if (b.kind === 'minigolf') continue;   // its course's ⛳ at the door stands for it (drawCourses)
-            if (b.court) drawCourt(g, b.court, b.kind === 'fotboll');
+            if (b.court) drawCourt(g, b.court, b.kind === 'fotboll', b.kind === 'hockey');
             const [sx, sy] = toScreen(view, b.x, b.z);
             out.push({ id: b.id, sx, sy });
             const on = sel?.kind === 'board' && sel.id === b.id;

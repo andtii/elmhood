@@ -1186,9 +1186,9 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 - The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.
 - `?mid=off`, `?far=off` leave a layer out; `pnpm perf --off mid,far` prices them.
 
-## 45. Team games on a court: innebandy and fotboll (core area `innebandy`)
+## 45. Team games on a court: innebandy, fotboll and ishockey (core areas `innebandy`, `hockey`)
 
-A court is a board whose `games.json` entry has a `court`: its middle (`x`, `z`), its direction (`yaw`, three.js `rotation.y`: court +x is world (cos yaw, −sin yaw)), its length and width in metres (`len` 8–44 along, `wid` 4–24 across, `len ≥ wid`) and whether it is `indoor`. The same court serves a hall or an outdoor pitch: indoors the floor is blue, outdoors green. The kind picks the game (`sports.ts`): innebandy 3 against 3, fotboll 4 against 4, each with a computer keeper, five minutes, then sudden death for two, then a draw.
+A court is a board whose `games.json` entry has a `court`: its middle (`x`, `z`), its direction (`yaw`, three.js `rotation.y`: court +x is world (cos yaw, −sin yaw)), its length and width in metres (`len` 8–61 along, `wid` 4–30 across, `len ≥ wid`), whether it is `indoor`, its floor's height `y` when it lies on a hall's floor (else just above the highest ground under it) and, in a hall with a roof, where the match camera may stand (`camera: { up, back }`: at most `up` m above the floor, at most `back` m out from the middle across the court). The same court serves a hall or an outdoor pitch: indoors the floor is blue, outdoors green, hockey's is ice. The kind picks the game (`sports.ts`): innebandy 3 against 3, fotboll 4 against 4, hockey 4 against 4, each with a computer keeper, five minutes, then sudden death for two, then a draw.
 
 One person plays the computer, or two play each other and the computer fills both teams. The page of the game's first player (the host) runs the match: it steps the simulation at 60 Hz and sends a frame 20 times a second; the other page sends its pad when it changes and draws the frames 110 ms behind. The server only checks and relays (`server/src/court.velt`): pads to the host, frames from the host, a rate cap, and the end of the match when the host sends `end`, after 30 s without a frame (a host alone sends an empty one every 2 s) or after 15 minutes. When the host leaves, the next player takes over from the last frame it had. A page reloaded within 3 minutes picks its match up again (sessionStorage).
 
@@ -1201,8 +1201,9 @@ One person plays the computer, or two play each other and the computer fills bot
 | Frames and pads on the wire | `apps/client/src/court/frame.ts` |
 | Host and guest, keys, pad, touch | `apps/client/src/court/session.ts` |
 | The court drawn, the players in kit, the camera | `apps/client/src/court/build.ts`, `Court.tsx` |
-| HUD, end card, lobbies, sounds | `CourtHud.tsx`, `lobby.tsx`, `sound.ts` |
+| HUD, end card, lobbies, sounds | `CourtHud.tsx`, `lobby.tsx`, `hockeyLobby.tsx`, `sound.ts` |
 
+- **Ishockey** (`HOCKEY` in `team.ts`, markings in `rink.ts`, lobby `hockeyLobby.tsx`): a rink with rounded 7 m corners, boards 1.1 m, the goal line 3.6 m from the end so the play goes on behind the nets, a puck that slides far and comes off the boards lively. Players skate (`glide`): they get up to speed slowly, a person's player glides on when the stick is let go and stops harder against the way it goes; a tackle is a check that sends the puck carrier sliding. A tile's board puts it in a hall, such as Diö ishall (tile `+20_+38`), with the camera under the roof.
 - The players are each person's own figure in team kit (red against yellow); the rest of each team and the keepers get looks from a seed.
 - Keys: WASD or arrows run, Shift sprints, Space shoots (hold for harder) or, without the ball, switches player; E passes or, without the ball, tackles. A pad and the touch buttons do the same.
 - A court is built only within 90 m of the player and let go beyond 140 m (the one being played stays); the town map draws every court's outline under its board's marker.
