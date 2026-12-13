@@ -2,7 +2,7 @@
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
 import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
-import { cutTerrainCollider, shapeGround } from './ground/shape.ts';
+import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
@@ -25,6 +25,8 @@ export type TileWork = {
     terrain: Packed;
     surface: Packed | null; structures: Packed | null; marks: Packed | null;
     cuts: Cut[];
+    /** this many of the terrain's indices come first that no cut reaches */
+    clear: number;
     /** the bicycle stands, on the ground */
     stands: Stand[];
     buildings: Packed | null;
@@ -53,7 +55,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden }: Til
     const tg = new BufferGeometry();
     tg.setAttribute('position', new BufferAttribute(pos, 3));
     tg.setAttribute('uv', new BufferAttribute(uv, 2));
-    tg.setIndex(new BufferAttribute(Uint16Array.from(idx), 1));
+    tg.setIndex(idx);
     tg.computeVertexNormals();
 
     const site = siteOf(t, streets ? standingIn(streets) : []);
@@ -62,6 +64,8 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden }: Til
     if (streets) clearBays(gardens, streets);
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
     const ground = shapeGround(t, streets, gardens.flatMap((q) => q.strips));
+    const drawn = cutLast(pos, idx, ground.cuts);
+    tg.setIndex(new BufferAttribute(Uint16Array.from(drawn.index), 1));
     const colliders: Trimesh[] = [cutTerrainCollider(pos, idx, ground.cuts), ...ground.colliders];
 
     // Generated buildings, merged into one mesh
@@ -81,7 +85,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden }: Til
     const stands = standsOf(t, streets);
     groundStands(stands, g, [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position.array, index: s.index!.array }));
     return {
-        gardens, terrain: pack(tg), cuts: ground.cuts, stands, buildings,
+        gardens, terrain: pack(tg), clear: drawn.clear, cuts: ground.cuts, stands, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         mass: block.triangles ? block.trimesh() : null,

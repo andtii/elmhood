@@ -154,9 +154,11 @@ for (int i = 0; i < ${MAX_CUTS}; i++) {
 `;
 
 /** Terrain: per-tile land-use canvas (`map`) times shared tiled grass / hard-ground detail.
- *  `cuts`: corridors (segment + half width) where the terrain is not drawn (trenches). */
+ *  `cuts`: corridors (segment + half width) where the terrain is not drawn (trenches). Give them only
+ *  to the triangles they reach (cutLast in shape.ts): a shader that may leave a pixel out costs an
+ *  iPad's graphics card what is hidden behind it too. */
 export function terrainMaterial(map: Texture, cuts: Cut[] = []): MeshStandardMaterial {
-    const m = new MeshStandardMaterial({ map, roughness: 1 });
+    const m = new MeshStandardMaterial({ map, roughness: 1 }), cut = cuts.length > 0;
     const segs = Array.from({ length: MAX_CUTS }, (_, i) => {
         const c = cuts[i];
         return c ? new Vector4(c.a[0], c.a[1], c.b[0], c.b[1]) : new Vector4();
@@ -166,17 +168,19 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = []): MeshStandardMat
         s.uniforms.uDetail = { value: detailTexture() };
         s.uniforms.uMacro = { value: macroTexture() };
         s.uniforms.uSeason = seasonLook;
-        s.uniforms.uCut = { value: segs };
-        s.uniforms.uCutW = { value: widths };
-        s.uniforms.uCutN = { value: Math.min(cuts.length, MAX_CUTS) };
+        if (cut) {
+            s.uniforms.uCut = { value: segs };
+            s.uniforms.uCutW = { value: widths };
+            s.uniforms.uCutN = { value: Math.min(cuts.length, MAX_CUTS) };
+        }
         s.vertexShader = s.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
         s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uSeason;\nuniform vec4 uCut[${MAX_CUTS}];\nuniform float uCutW[${MAX_CUTS}];\nuniform int uCutN;\nvarying vec2 vWxz;`)
-            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${CUT_FRAG}`)
+            .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uSeason;\n${cut ? `uniform vec4 uCut[${MAX_CUTS}];\nuniform float uCutW[${MAX_CUTS}];\nuniform int uCutN;\n` : ''}varying vec2 vWxz;`)
+            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? CUT_FRAG : ''}`)
             .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}`);
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-terrain-2';
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-3${cut ? '-cut' : ''}`;
     return m;
 }

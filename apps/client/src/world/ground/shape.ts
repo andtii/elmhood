@@ -39,20 +39,39 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
     return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts };
 }
 
+/** How far (x, z) is from the nearest cut's edge (m; less than 0: in it). */
+function toCuts(cuts: readonly Cut[], x: number, z: number): number {
+    let d = Infinity;
+    for (const c of cuts) {
+        const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], l2 = dx * dx + dz * dz || 1;
+        const s = Math.max(0, Math.min(1, ((x - c.a[0]) * dx + (z - c.a[1]) * dz) / l2));
+        d = Math.min(d, Math.hypot(x - c.a[0] - s * dx, z - c.a[1] - s * dz) - c.hw);
+    }
+    return d;
+}
+
+/** The terrain's triangles with those a cut may reach last, and how many indices come before them:
+ *  only the last ones need the shader that cuts (materials.ts), which costs every pixel it draws. */
+export function cutLast(pos: Float32Array, idx: readonly number[], cuts: readonly Cut[]): { index: number[]; clear: number } {
+    if (!cuts.length) return { index: [...idx], clear: idx.length };
+    const index: number[] = [], near: number[] = [];
+    for (let k = 0; k < idx.length; k += 3) {
+        const t = [idx[k], idx[k + 1], idx[k + 2]];
+        const x = t.reduce((s, v) => s + pos[v * 3], 0) / 3, z = t.reduce((s, v) => s + pos[v * 3 + 2], 0) / 3;
+        const r = Math.max(...t.map((v) => Math.hypot(pos[v * 3] - x, pos[v * 3 + 2] - z)));
+        (toCuts(cuts, x, z) > r + 0.01 ? index : near).push(...t);
+    }
+    const clear = index.length;
+    for (const v of near) index.push(v);
+    return { index, clear };
+}
+
 /** The terrain's collider with the trenches and passages (`cuts`) cut out of it: its triangles (metres
  *  wide) are split along a cut until each piece is clear of it or inside it, so the ground beside a
  *  passage, and before its mouth, stays solid. */
 export function cutTerrainCollider(pos: Float32Array, idx: number[], cuts: Cut[]): Trimesh {
     const vertices = Array.from(pos), indices: number[] = [];
-    const dist = (x: number, z: number) => {
-        let d = Infinity;
-        for (const c of cuts) {
-            const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], l2 = dx * dx + dz * dz || 1;
-            const s = Math.max(0, Math.min(1, ((x - c.a[0]) * dx + (z - c.a[1]) * dz) / l2));
-            d = Math.min(d, Math.hypot(x - c.a[0] - s * dx, z - c.a[1] - s * dz) - c.hw + WALL);
-        }
-        return d;
-    };
+    const dist = (x: number, z: number) => toCuts(cuts, x, z) + WALL;
     const mid = (a: number, b: number) => vertices.push((vertices[a * 3] + vertices[b * 3]) / 2, (vertices[a * 3 + 1] + vertices[b * 3 + 1]) / 2, (vertices[a * 3 + 2] + vertices[b * 3 + 2]) / 2) / 3 - 1;
     const put = (a: number, b: number, c: number) => {
         const x = (vertices[a * 3] + vertices[b * 3] + vertices[c * 3]) / 3, z = (vertices[a * 3 + 2] + vertices[b * 3 + 2] + vertices[c * 3 + 2]) / 3;

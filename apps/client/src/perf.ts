@@ -3,7 +3,7 @@
 // on; off, it costs nothing.
 import type { BufferAttribute, BufferGeometry, Camera, Material, Object3D, Scene, WebGLRenderer } from 'three';
 import { labelOf } from './meter/labels.ts';
-import { labelled, PARTS, price, type Prices } from './meter/parts.ts';
+import { labelled, PARTS, price, type Part, type Prices } from './meter/parts.ts';
 
 type Row = { draws: number; tris: number; shadowDraws: number; shadowTris: number };
 export type PerfReport = {
@@ -44,6 +44,8 @@ export function makePerf(gl: WebGLRenderer, scene: Scene, camera: () => Camera) 
         prices(labels: string[], rounds: number): Promise<Prices> {
             return price({ gl, scene, camera: camera() }, [...PARTS, ...labels.map(labelled)], { rounds });
         },
+        /** What a change of the picture saves: `parts` are made in the page by whoever asks (to price a shader against another). */
+        price: (parts: Part[], rounds: number): Promise<Prices> => price({ gl, scene, camera: camera() }, parts, { rounds }),
         /** The hand-made meshes, largest first: [their names from the tile down, triangles]. */
         handMade(): [string, number][] {
             const out: [string, number][] = [];
