@@ -238,9 +238,9 @@ export const Player = component((ctx) => {
         const seated = !flying && !ride && !pilot.busy && busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus);
         // on a seat in a room (seats/): the seat holds us; a jump gets us up, and the other prompts
         // near (a machine, bangolf's door, the tower, a bicycle) come before a seat's
-        // (a game at a pub's table: taking the cue gets one up, and its prompt comes before a seat's)
-        seatWorld.can = !flying && !ride && !pilot.busy && !busy() && !travel.target && !intent.jump && !pool.session;
-        seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !pool.prompt;
+        // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's)
+        seatWorld.can = !flying && !ride && !pilot.busy && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session;
+        seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !pool.prompt && !shuf.prompt;
         seatWorld.walk = intent.ahead;
         const wasOnSeat = !!sitting.seat;
         const onSeat = !seated && !busRide.key && seatStep(b, seatWorld, dt, turnBus);
