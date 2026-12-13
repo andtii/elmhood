@@ -7,6 +7,7 @@ export * from './building-material.ts';
 export * from './hand.ts';
 export * from './shop-light.ts';
 export * from './doors.ts';
+export * from './lamplight.ts';
 export * from './bike-places.ts';
 export * from './disc-baskets.ts';
 export * from './parts/index.ts';
