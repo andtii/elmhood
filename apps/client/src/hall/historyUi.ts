@@ -42,10 +42,12 @@ export function historyKey() {
     if (!historyUi.open && historyUi.near && performance.now() - closedAt > 400) openHistory();
 }
 
-/** "Ta mig dit": to where a piece of news is, as Nytt does. */
+/** "Ta mig dit": to where a piece of news is, as Nytt does (a moment later if you have just jumped: one a second). */
 export function goToNews(id: string) {
     const at = wishes.all.find((n) => n.id === id)?.at;
-    if (!at || jumpWait()) return;
+    if (!at) return;
     closeHistory();
-    teleport(at.x, at.z, at.yaw ?? 0, 'spot');
+    const go = () => teleport(at.x, at.z, at.yaw ?? 0, 'spot');
+    const wait = jumpWait();
+    if (wait > 0) window.setTimeout(go, wait); else go();
 }
