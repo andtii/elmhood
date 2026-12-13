@@ -16,6 +16,7 @@ import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/sr
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
 import { privacyPage } from '../../packages/protocol/src/privacy.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
+import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
@@ -61,7 +62,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -247,6 +248,40 @@ function mapImage(): Plugin {
         },
         generateBundle() {
             for (const [name, source] of renderTown(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+        },
+    };
+}
+
+/**
+ * The mid layer's blocks (src/world/mid/, made by tools/scripts/midblocks.ts from town/tiles): written
+ * into the build under mid/, and made one at a time on request by `pnpm dev` (again after a
+ * .gen.json changes). Nothing is committed.
+ */
+function midBlocks(): Plugin {
+    const made = new Map<string, Uint8Array | null>();
+    return {
+        name: 'elmhood:mid-blocks',
+        configureServer(server) {
+            server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) made.clear(); });
+            server.middlewares.use('/mid/', (req, res, next) => {
+                const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
+                let body: Uint8Array | null = null;
+                if (name === 'index.json') {
+                    body = new TextEncoder().encode(JSON.stringify({ blocks: midIds(townTileIds(root).map((d) => d.replace(/\+/g, ''))), hash: 'dev' }));
+                } else {
+                    const m = /^m(-?\d+)_(-?\d+)\.bin$/.exec(name);
+                    if (!m) return next();
+                    if (!made.has(name)) made.set(name, buildMid(Number(m[1]), Number(m[2]), readMidTiles(root, Number(m[1]), Number(m[2]))));
+                    body = made.get(name) ?? null;
+                }
+                if (!body) return next();
+                res.setHeader('content-type', name.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+                res.setHeader('cache-control', 'no-cache');
+                res.end(body);
+            });
+        },
+        generateBundle() {
+            for (const [name, source] of renderMid(root)) this.emitFile({ type: 'asset', fileName: `mid/${name}`, source });
         },
     };
 }

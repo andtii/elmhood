@@ -1,0 +1,185 @@
+// The mid layer (apps/client/src/world/mid/): every 1 km block of town as it looks from 0.4..1.5 km
+// away, made from the pipeline's own tiles (town/tiles/*/tile.gen.json): the ground at 25 m with
+// its colours as a small picture, the forest's share of each 25 m cell (for a canopy), and every
+// building as a box on its oriented rectangle with a flat, gabled or hipped roof.
+//
+// Deterministic: the same tiles give the same bytes. The client build (vite.config.ts, `midBlocks`)
+// writes them into the bundle under mid/, and `pnpm dev` makes each on first request; nothing is
+// committed. A block holds only its own 16 tiles, so a player far away never fetches it.
+//
+//   node tools/scripts/midblocks.ts [--out <dir>]     writes the files (to look at them)
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
+import { MID, MID_N, encodeMid, midCorner, midId, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
+
+type XZ = [number, number];
+/** The parts of a tile.gen.json a block needs. */
+export type MidTile = MapTile & {
+    id: string; tx: number; ty: number;
+    terrain: { step: number; n: number; origin: XZ; heights: number[] }[];
+    buildings: (MapTile['buildings'][0] & {
+        id: string; kind?: string; base: number; height: number;
+        roof?: { shape?: string; height?: number };
+        obb?: { cx: number; cz: number; angle: number; len: number; wid: number };
+    })[];
+};
+
+/** Metres per pixel of a block's ground picture. */
+export const MID_MPP = 5;
+
+/** The ground's colours as seen from afar, by the map's classes (mapimage.ts PALETTE). */
+export const MID_PALETTE: [number, number, number][] = [
+    [0x7f, 0x93, 0x55], //  0 open land
+    [0x84, 0x95, 0x60], //  1 residential (lawns, gardens)
+    [0x8a, 0x88, 0x82], //  2 industrial, commercial
+    [0x3c, 0x52, 0x2e], //  3 forest floor
+    [0x72, 0x92, 0x4a], //  4 grass, park
+    [0x5e, 0x8a, 0x44], //  5 pitch
+    [0x6a, 0x85, 0x4e], //  6 cemetery
+    [0x9a, 0x98, 0x60], //  7 farmland
+    [0xc4, 0xb5, 0x88], //  8 sand
+    [0x7b, 0x79, 0x75], //  9 paved
+    [0x7e, 0x76, 0x6c], // 10 railway land
+    [0x98, 0x94, 0x8e], // 11 platform
+    [0x3b, 0x58, 0x6c], // 12 water
+    [0x6c, 0x6a, 0x66], // 13 road casing
+    [0x98, 0x8a, 0x6e], // 14 path
+    [0x5c, 0x5c, 0x5d], // 15 street
+    [0x56, 0x56, 0x58], // 16 main road
+    [0x4a, 0x44, 0x40], // 17 rail
+    [0x7e, 0x7a, 0x74], // 18 under a building
+    [0x7e, 0x7a, 0x74], // 19 its edge
+];
+const FOREST = 3;
+
+/** A steady hash of a string, 0..1. */
+function hash01(s: string) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return ((h >>> 0) % 100000) / 100000;
+}
+
+const HOUSE: [number, number, number][] = [[0x8e, 0x2b, 0x22], [0x8e, 0x2b, 0x22], [0xd8, 0xc0, 0x7a], [0xe6, 0xe2, 0xd6], [0xb8, 0xa8, 0x8c], [0x6d, 0x7f, 0x8a]];
+const FLATS: [number, number, number][] = [[0xd6, 0xc8, 0xa8], [0xb8, 0x6a, 0x4a], [0xe0, 0xdc, 0xd2], [0xc8, 0xb0, 0x88]];
+const WORKS: [number, number, number][] = [[0x9a, 0x9c, 0x9e], [0x7d, 0x8a, 0x96], [0xb4, 0xb0, 0xa8], [0x5f, 0x6b, 0x74]];
+const HOUSE_KINDS = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'residential', 'farm', 'cabin', 'bungalow', 'yes', 'garage', 'shed', 'barn', 'farm_auxiliary']);
+
+/** A wall colour for a building, from what it is and its id (the same everywhere). */
+export function wallRgb(kind: string | undefined, id: string): [number, number, number] {
+    const k = kind ?? 'yes', r = hash01(id);
+    const set = k === 'apartments' ? FLATS : HOUSE_KINDS.has(k) ? HOUSE : WORKS;
+    return set[Math.floor(r * set.length) % set.length]!;
+}
+
+const ROOF: Record<string, number> = { gabled: 1, hipped: 2, mansard: 2, gambrel: 1, pyramidal: 2, half_hipped: 2, saltbox: 1 };
+
+/** A building as the mid layer draws it, or null when it is too small to see from afar. */
+export function midBuilding(b: MidTile['buildings'][0]): MidBuilding | null {
+    const o = b.obb;
+    if (!o || o.len * o.wid < 12 || !(b.height > 0)) return null;
+    const roof = ROOF[b.roof?.shape ?? ''] ?? 0;
+    const roofH = roof ? Math.min(b.roof?.height || o.wid * 0.35, o.wid * 0.6) : 0;
+    return { cx: o.cx, cz: o.cz, angle: o.angle, len: o.len, wid: o.wid, base: b.base, height: Math.max(b.height - roofH, 2), roofH, roof, rgb: wallRgb(b.kind, b.id) };
+}
+
+/** Bilinear height in a tile's grid (as world/terrain.ts samples it). */
+function sample(g: MidTile['terrain'][0], x: number, z: number) {
+    const fx = Math.min(Math.max((x - g.origin[0]) / g.step, 0), g.n - 1.0001);
+    const fz = Math.min(Math.max((z - g.origin[1]) / g.step, 0), g.n - 1.0001);
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = g.heights, n = g.n;
+    const a = h[j * n + i]!, b = h[j * n + i + 1]!, c = h[(j + 1) * n + i]!, d = h[(j + 1) * n + i + 1]!;
+    return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
+}
+
+/** One block's bytes from the tiles in it (any others are ignored), or null when it has none. */
+export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | null {
+    const tiles = all.filter((t) => Math.floor(t.tx / 4) === bx && Math.floor(t.ty / 4) === by);
+    if (!tiles.length) return null;
+    const byId = new Map(tiles.map((t) => [`${t.tx}_${t.ty}`, t]));
+    let cells = 0;
+    for (const t of tiles) cells |= 1 << subOf(bx, by, t.tx, t.ty);
+    const c = midCorner(bx, by), n = MID_N, step = MID / (n - 1);
+    const tileAt = (x: number, z: number) => {
+        const tx = Math.min(Math.floor(x / 250), bx * 4 + 3), ty = Math.min(Math.floor(-z / 250), by * 4 + 3);
+        return byId.get(`${tx}_${ty}`);
+    };
+    // heights: from the tile a sample lies in, else the nearest one that has it (the edges of the town)
+    const heights = new Float32Array(n * n);
+    let fill = NaN;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x = c.x + i * step, z = c.z + j * step;
+        const t = tileAt(Math.min(x, c.x + MID - 0.01), Math.max(z, c.z + 0.01)) ?? tileAt(x - 1, z + 1);
+        const h = t ? sample(t.terrain[0]!, x, z) : NaN;
+        heights[j * n + i] = h;
+        if (Number.isFinite(h) && !Number.isFinite(fill)) fill = h;
+    }
+    for (let k = 0; k < heights.length; k++) if (!Number.isFinite(heights[k])) heights[k] = fill;
+    // the ground's colours, and the forest's share of each cell
+    const r = new Raster({ minX: c.x, minZ: c.z, maxX: c.x + MID, maxZ: c.z + MID }, MID_MPP);
+    draw(r, tiles);
+    const forest = new Uint8Array((n - 1) * (n - 1)), per = step / MID_MPP;
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+        let f = 0;
+        for (let y = 0; y < per; y++) for (let x = 0; x < per; x++) if (r.px[(j * per + y) * r.w + i * per + x] === FOREST) f++;
+        forest[j * (n - 1) + i] = Math.round((f / (per * per)) * 255);
+    }
+    const buildings: MidBuilding[] = [];
+    for (const t of tiles) for (const b of t.buildings) { const m = midBuilding(b); if (m) buildings.push(m); }
+    return encodeMid({ bx, by, n, cells, heights, forest, buildings, png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, MID_PALETTE)) });
+}
+
+/** The blocks there are, from the tiles there are. */
+export function midIds(tileIds: string[]): string[] {
+    const s = new Set<string>();
+    for (const id of tileIds) {
+        const [tx, ty] = id.split('_').map(Number);
+        s.add(midId(Math.floor(tx! / 4), Math.floor(ty! / 4)));
+    }
+    return [...s].sort();
+}
+
+/** Reads the tiles of one block from `root`/town/tiles. */
+export function readMidTiles(root: string, bx: number, by: number): MidTile[] {
+    const out: MidTile[] = [];
+    for (let ty = by * 4; ty < by * 4 + 4; ty++) for (let tx = bx * 4; tx < bx * 4 + 4; tx++) {
+        const f = join(root, 'town/tiles', `${tx >= 0 ? '+' : '-'}${Math.abs(tx)}_${ty >= 0 ? '+' : '-'}${Math.abs(ty)}`, 'tile.gen.json');
+        if (existsSync(f)) out.push(JSON.parse(readFileSync(f, 'utf8')) as MidTile);
+    }
+    return out;
+}
+
+/** Every tile id under `root`. */
+export const townTileIds = (root: string) => readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))).sort();
+
+/** The index the client reads: the blocks there are, and a hash of all of them (for caching). */
+export type MidIndex = { blocks: string[]; hash: string };
+
+/** Every block of the town: file name -> bytes, and the index. */
+export function renderMid(root: string): Map<string, Uint8Array> {
+    const files = new Map<string, Uint8Array>(), h = createHash('sha256');
+    const ids = midIds(townTileIds(root).map((d) => d.replace(/\+/g, '')));
+    for (const id of ids) {
+        const [bx, by] = id.slice(1).split('_').map(Number);
+        const bytes = buildMid(bx!, by!, readMidTiles(root, bx!, by!));
+        if (!bytes) continue;
+        files.set(`${id}.bin`, bytes);
+        h.update(id).update(bytes);
+    }
+    const index: MidIndex = { blocks: [...files.keys()].map((f) => f.replace(/\.bin$/, '')), hash: h.digest('hex').slice(0, 12) };
+    files.set('index.json', new TextEncoder().encode(JSON.stringify(index)));
+    return files;
+}
+
+if (import.meta.main) {
+    const root = resolve(import.meta.dirname, '..', '..');
+    const i = process.argv.indexOf('--out');
+    const out = resolve(i >= 0 ? process.argv[i + 1]! : join(root, 'mid-out'));
+    const t = Date.now();
+    const files = renderMid(root);
+    mkdirSync(out, { recursive: true });
+    let bytes = 0;
+    for (const [name, b] of files) { writeFileSync(join(out, name), b); bytes += b.length; }
+    console.log(`mid: ${files.size - 1} blocks, ${(bytes / 1024).toFixed(0)} kB, ${Date.now() - t} ms -> ${out}`);
+}

@@ -212,14 +212,14 @@ function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: U
 }
 
 /** A palette PNG of the part of `r` from pixel (x0, y0), w × h (filter: none per row). */
-export function palettePng(r: Raster, x0: number, y0: number, w: number, h: number): Buffer {
+export function palettePng(r: Raster, x0: number, y0: number, w: number, h: number, palette: [number, number, number][] = PALETTE): Buffer {
     const rows = new Uint8Array(h * (w + 1));
     for (let y = 0; y < h; y++) {
         const src = (y0 + y) * r.w + x0;
         rows.set(r.px.subarray(src, src + w), y * (w + 1) + 1);
     }
-    const plte = new Uint8Array(PALETTE.length * 3);
-    PALETTE.forEach((c, i) => plte.set(c, i * 3));
+    const plte = new Uint8Array(palette.length * 3);
+    palette.forEach((c, i) => plte.set(c, i * 3));
     return png(w, h, 3, rows, plte);
 }
 
