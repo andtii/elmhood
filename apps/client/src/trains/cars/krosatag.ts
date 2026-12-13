@@ -9,19 +9,25 @@ const WHITE = '#e4e6e3', YELLOW = '#f3b41f', RED = '#c8332e';
 const paint = surface(WHITE, PAINT, KROSATAG), white = surface(WHITE), grey = surface('#5d6066'), yellow = surface(YELLOW), red = surface(RED), orange = surface('#e2672a');
 const box = surface('#54575c'), dark = surface('#33363a'), grille = surface('#9c7012'), shade = surface('#d3981a'), edge = surface('#8b8f90'), chrome = surface('#c9ccce'), glow = surface('#e8eaea', HEAD), tail = surface('#6a1512', TAIL);
 
-const SECTION: [number, number][] = [[1.5, 0.92], [1.54, 1.14], [1.54, 3.08], [1.52, 3.22], [1.34, 3.52], [0.85, 3.74], [0, 3.82]];
+export const SECTION: [number, number][] = [[1.5, 0.92], [1.54, 1.14], [1.54, 3.08], [1.52, 3.22], [1.34, 3.52], [0.85, 3.74], [0, 3.82]];
 const LO = 2.12, HI = 2.99;
-const LEN = 24.934, PIVOT = 8.75, L = LEN / 2, JOINT = 0.18;
+export const LEN = 24.934;
+const PIVOT = 8.75, L = LEN / 2, JOINT = 0.18;
 /** The front is this far behind the buffers' faces. */
 const BUFFER = 0.62;
-const NOSE = L - BUFFER, REAR = -L + JOINT;
-const at = (d: number) => NOSE - d;
+const NOSE = L - BUFFER;
+export const REAR = -L + JOINT;
+/** x of a place so far behind the front. */
+export const at = (d: number) => NOSE - d;
 /** Behind this the sides are straight and the roof is whole. */
 const CAB = at(1.4);
 
 const win = (d: number, w = 1.08): Win => ({ x: at(d), w, lo: LO, hi: HI });
 const door = (d: number): Door => ({ x: at(d), w: 1.4, sill: 1.08, head: 3.05 });
-const leaf = { paint: yellow, lo: 1.98, hi: 2.88, w: 0.34 };
+/** Its doorways and windows, the same in both cars and on both sides. */
+export const DOORS = [door(6.4), door(19.6)], WINS = [win(4.5, 1.14), ...Array.from({ length: 7 }, (_, i) => win(8.16 + i * 1.64)), win(21.18, 0.94), win(22.5, 0.94)];
+export const LEAF_WINDOW = { lo: 1.98, hi: 2.88, w: 0.34 };
+const leaf = { paint: yellow, ...LEAF_WINDOW };
 
 /** How far back the front's middle is at height y: upright below, the windscreens lean. */
 const BACK: [number, number][] = [[0.7, 0.1], [0.92, 0], [1.14, 0], [2.2, 0], [2.36, 0.06], [3.2, 0.6], [3.52, 0.8], [3.74, 1.05], [3.82, 1.3]];
@@ -157,13 +163,13 @@ function front(b: CarBuilder) {
 function car(panto: boolean): CarModel {
     const b = new CarBuilder();
     b.nose = NOSE;
-    const doors = [door(6.4), door(19.6)], wins = [win(4.5, 1.14), ...Array.from({ length: 7 }, (_, i) => win(8.16 + i * 1.64)), win(21.18, 0.94), win(22.5, 0.94)];
+    const doors = DOORS, wins = WINS;
     const inner = panto ? yellow : orange;
     const shut = (x: number, y: number) => y > leaf.lo && y < leaf.hi ? surface('#4b3a18') : x > 0 ? yellow : inner;
     // (what is round a window is plain grey: the shader knows a pane by its own measures, not by its place on the car)
     const coat = (x: number, y: number) => y > LO && y < HI && wins.some((w) => Math.abs(x - w.x) < w.w / 2) ? grey : paint;
     hull(b, { x0: REAR, x1: CAB, section: SECTION, doors, wins, paint: coat, far: { door: shut, rows: [1.14, 3.22, 3.52] } });
-    endWall(b, REAR, -1, SECTION, grey);
+    endWall(b, REAR, -1, SECTION, grey, { z: 0.42, lo: 1.08, hi: 3.1 });
     bellows(b, REAR, -L, 0.62, 1.1, 3.25);
     doorway(b, doors[0]!, SECTION, leaf);
     doorway(b, doors[1]!, SECTION, { ...leaf, paint: inner });

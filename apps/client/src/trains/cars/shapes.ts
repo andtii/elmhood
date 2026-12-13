@@ -100,11 +100,13 @@ export function hull(b: CarBuilder, h: Hull) {
     b.into = was;
 }
 
-/** A flat end wall at x, facing `dir`. */
-export function endWall(b: CarBuilder, x: number, dir: 1 | -1, section: [number, number][], s: Surface) {
-    for (let i = 0; i + 1 < section.length; i++) {
-        const [za, ya] = section[i]!, [zb, yb] = section[i + 1]!;
-        b.quad([x, ya, -za], [x, ya, za], [x, yb, zb], [x, yb, -zb], s, [dir, 0, 0]);
+/** A flat end wall at x, facing `dir`; `way`: an opening in it, half as wide as `z`, from lo to hi. */
+export function endWall(b: CarBuilder, x: number, dir: 1 | -1, section: [number, number][], s: Surface, way?: { z: number; lo: number; hi: number }) {
+    const ys = way ? sorted([...section.map((p) => p[1]), way.lo, way.hi]) : section.map((p) => p[1]);
+    for (let i = 0; i + 1 < ys.length; i++) {
+        const ya = ys[i]!, yb = ys[i + 1]!, za = way ? widthAt(section, ya) : section[i]![0], zb = way ? widthAt(section, yb) : section[i + 1]![0];
+        if (way && ya >= way.lo - 1e-6 && yb <= way.hi + 1e-6) for (const e of [1, -1]) b.quad([x, ya, e * way.z], [x, ya, e * za], [x, yb, e * zb], [x, yb, e * way.z], s, [dir, 0, 0]);
+        else b.quad([x, ya, -za], [x, ya, za], [x, yb, zb], [x, yb, -zb], s, [dir, 0, 0]);
     }
 }
 

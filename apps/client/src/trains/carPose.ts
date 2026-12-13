@@ -66,6 +66,13 @@ export function carFrame(l: Line, head: number, car: Car, out: Matrix4, A: At, B
     return { s1, s2 };
 }
 
+/** How far a point is from the wall of a car of this length whose frame is `m`: 0 in it (m, level with the ground). */
+export function besideCar(m: Matrix4, p: { x: number; y: number; z: number }, len: number): number {
+    const e = m.elements, x = p.x - e[12]!, y = p.y - e[13]!, z = p.z - e[14]!;
+    const along = Math.abs(x * e[0]! + y * e[1]! + z * e[2]!) - len / 2, out = Math.abs(x * e[8]! + y * e[9]! + z * e[10]!) - 1.5;
+    return Math.hypot(Math.max(along, 0), Math.max(out, 0));
+}
+
 /** How a bogie turns under the car whose frame is `m`, where the line runs along (tx, tz) (radians, about y). */
 export function bogieTurn(m: Matrix4, tx: number, tz: number, flip: boolean): number {
     const e = m.elements, k = flip ? -1 : 1;

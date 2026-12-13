@@ -11,17 +11,18 @@ import { me } from '../state.ts';
 import { drawnAt, followLine } from './lineGraph.ts';
 import { serverNow, startTimetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
-import { bogieTurn, carFrame, currentPlans, newAt } from './carPose.ts';
+import { besideCar, bogieTurn, carFrame, currentPlans, newAt } from './carPose.ts';
 import { renderTime } from '../physics/loop.ts';
 import { buildingUniforms } from '@elmhood/town-kit';
 import { hash } from './consist.ts';
+import { SEEN } from './inside/rooms.ts';
 import { doorSide, type Side } from './doorSide.ts';
 import { doorSignal } from './doorSignal.ts';
 import { doorsOpen } from './ride.ts';
 import { trainRide } from './riding.ts';
 import { NEAR, TrainFleet, type Motion } from './fleet.ts';
 import { rowFor } from './cars/atlas.ts';
-import { LIT, RED, WHITE } from './cars/material.ts';
+import { HOLLOW, LIT, RED, WHITE } from './cars/material.ts';
 import { WHEEL_R } from './cars/shapes.ts';
 
 const VIEW = 2000;      // draw trains within this distance of the player
@@ -89,6 +90,9 @@ export const Trains = component((ctx) => {
                 o.lamps = (ci === 0 && !flip ? WHITE : 0) + (ci === last ? RED : 0) + (dark ? LIT : 0);
                 o.row = near ? rowFor(pl.call.to, car.number) : 0;
                 o.seed = k!.seed;
+                // a standing train beside the camera: what is in its cars (made a little before; never for one that only passes)
+                const room = near && !pl.call.pass ? fleet.room(car.type) : null;
+                if (room && pose.stand && besideCar(m4, eye, car.len) < SEEN) { o.lamps += HOLLOW; room.push(m4, o); }
                 fleet.push(car.type, near, m4, o);
             });
         }

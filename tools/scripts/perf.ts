@@ -33,6 +33,7 @@ const GPU = argv.includes('--gpu');
 const SPOTS: Record<string, [number, number, number]> = {
     square: [74, -60, 0],          // the station square (tile +0_+0), where new players start
     station: [66, -54, 25.73],     // the square as an iPad's report had it (2026-12-13)
+    platform: [-27.7, 190.3, 1.57], // track 1's platform, four metres from a train's open door (--query train=krosatag,1,S,-30,900)
     stortorget: [128, -48, 0],     // the event billboard
     street: [380, -120, 0],        // Norra Esplanaden's houses and yards (+1_+0)
     gardens: [602, -452, 0],       // a street of houses nobody has detailed (+2_+1)

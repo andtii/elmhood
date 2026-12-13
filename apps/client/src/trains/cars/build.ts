@@ -9,7 +9,7 @@ export type V3 = [number, number, number];
 type V4 = [number, number, number, number];
 
 /** What a surface is (material.ts). */
-export const PAINT = 0, PANE = 1, HEAD = 2, TAIL = 3, INSIDE = 4, MARK = 5, SIGN = 6, NUMBER = 7, RIBS = 8, STRIPES = 9, /** letters in the surface's colour, on the paint of its livery */ WORD = 10;
+export const PAINT = 0, PANE = 1, HEAD = 2, TAIL = 3, INSIDE = 4, MARK = 5, SIGN = 6, NUMBER = 7, RIBS = 8, STRIPES = 9, /** letters in the surface's colour, on the paint of its livery */ WORD = 10, /** what is in the car, in its own light; the livery says what is drawn on it (inside/draw.ts) */ ROOM = 11;
 /** Whose paint it is: the plain colour, or one the shader works out from the place on the car. */
 export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3, SJBLACK = 4, SNALL = 5;
 /** How a part moves: with the car, a door's leaf, the front or the rear bogie, their wheels. */
@@ -36,6 +36,29 @@ const normalOf = (a: V3, b: V3, c: V3): V3 => {
 
 /** A window in a wall: its place in the wall's own frame (u along, v up), half its size; `cab`: no seats behind it. */
 export type Pane = { u: number; v: number; hw: number; hh: number; cab?: boolean };
+
+/** Numbers rows of whole numbers in the order they first come. */
+class Table {
+    size = 0;
+    private rows: number[] = [];
+    private first = new Map<number, number>();
+    private next: number[] = [];
+    constructor(private wide: number) {}
+    of(row: readonly number[]): number {
+        const { wide, rows } = this;
+        let h = 0;
+        for (let i = 0; i < wide; i++) h = Math.imul(h ^ (row[i]! | 0), 0x01000193) + (h >>> 15) | 0;
+        for (let k = this.first.get(h) ?? -1; k >= 0; k = this.next[k]!) {
+            let i = 0;
+            while (i < wide && rows[k * wide + i] === row[i]) i++;
+            if (i === wide) return k;
+        }
+        for (let i = 0; i < wide; i++) rows.push(row[i]!);
+        this.next.push(this.first.get(h) ?? -1);
+        this.first.set(h, this.size);
+        return this.size++;
+    }
+}
 
 export class CarBuilder {
     private lists: { near: Tri[]; both: Tri[]; far: Tri[] } = { near: [], both: [], far: [] };
@@ -120,31 +143,48 @@ export class CarBuilder {
     geometry(): BufferGeometry {
         const { near, both, far } = this.lists;
         const pos: number[] = [], nrm: number[] = [], col: number[] = [], kind: number[] = [], data: number[] = [], index: number[] = [];
-        const seen = new Map<string, number>();
+        // (found again by numbers, not by text made of them: a car's inside has some 25,000 corners)
+        const vertex = new Table(17), parts = new Map<string, number>(), ints = new Array<number>(17), q = new Array<number>(4);
         for (const list of [near, both, far]) {
-            const at = new Map<string, V3[]>();
-            const faces = list.map((t) => normalOf(t.v[0].p, t.v[1].p, t.v[2].p));
-            const key = (p: V3, t: Tri) => `${p.map((v) => Math.round(v * 2000)).join()},${t.part.how},${t.part.dir},${t.part.x}`;
-            list.forEach((t, i) => { for (const { p } of t.v) { const k = key(p, t); let l = at.get(k); if (!l) at.set(k, (l = [])); l.push(faces[i]!); } });
+            const places = new Table(4), faces = list.map((t) => normalOf(t.v[0].p, t.v[1].p, t.v[2].p)), size = faces.map((f) => Math.hypot(...f) || 1), meet: number[][] = [];
+            // where each corner is, and the faces that meet there (of one part)
+            const spot = new Int32Array(list.length * 3), place = new Array<number>(4);
             list.forEach((t, i) => {
-                const f = faces[i]!, fl = Math.hypot(...f) || 1, m = t.part;
-                for (const { p, d } of t.v) {
+                const k = `${t.part.how},${t.part.dir},${t.part.x}`;
+                let part = parts.get(k);
+                if (part === undefined) parts.set(k, (part = parts.size));
+                for (let c = 0; c < 3; c++) {
+                    const p = t.v[c]!.p;
+                    for (let j = 0; j < 3; j++) place[j] = Math.round(p[j]! * 2000);
+                    place[3] = part;
+                    const at = places.of(place);
+                    spot[i * 3 + c] = at;
+                    (meet[at] ??= []).push(i);
+                }
+            });
+            list.forEach((t, i) => {
+                const f = faces[i]!, fl = size[i]!, m = t.part;
+                for (let c = 0; c < 3; c++) {
+                    const { p, d } = t.v[c]!;
                     let x = 0, y = 0, z = 0;
-                    for (const n of at.get(key(p, t))!) {
-                        const nl = Math.hypot(...n) || 1;
-                        if ((n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) / (nl * fl) >= SMOOTH) { x += n[0]; y += n[1]; z += n[2]; }
+                    for (const j of meet[spot[i * 3 + c]!]!) {
+                        const n = faces[j]!;
+                        if ((n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) / (size[j]! * fl) >= SMOOTH) { x += n[0]; y += n[1]; z += n[2]; }
                     }
-                    const l = Math.hypot(x, y, z) || 1;
-                    const q = m.how >= BOGIE ? [m.x, m.y, m.pivot, m.turn] : d;
-                    const row = [p[0], p[1], p[2], ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, m.how, m.how === LEAF ? m.dir + 1 + 4 * t.s.livery : t.s.livery, Math.round(m.far * 100), ...q];
-                    const k = row.map((v) => Math.round(v * 5000)).join();
-                    let v = seen.get(k);
-                    if (v === undefined) {
-                        seen.set(k, (v = pos.length / 3));
-                        pos.push(...p); nrm.push(row[3]!, row[4]!, row[5]!, 0);
-                        col.push(...[t.s.c.r, t.s.c.g, t.s.c.b].map((c) => Math.round(c * 65535)), 65535);
-                        kind.push(row[9]!, row[10]!, row[11]!, row[12]!);
-                        data.push(...(q as number[]));
+                    const l = Math.hypot(x, y, z) || 1, nx = Math.round(x / l * 127), ny = Math.round(y / l * 127), nz = Math.round(z / l * 127);
+                    if (m.how >= BOGIE) { q[0] = m.x; q[1] = m.y; q[2] = m.pivot; q[3] = m.turn; } else for (let j = 0; j < 4; j++) q[j] = d[j]!;
+                    const paint = m.how === LEAF ? m.dir + 1 + 4 * t.s.livery : t.s.livery, slide = Math.round(m.far * 100);
+                    ints[0] = Math.round(p[0] * 5000); ints[1] = Math.round(p[1] * 5000); ints[2] = Math.round(p[2] * 5000);
+                    ints[3] = nx; ints[4] = ny; ints[5] = nz;
+                    ints[6] = Math.round(t.s.c.r * 5000); ints[7] = Math.round(t.s.c.g * 5000); ints[8] = Math.round(t.s.c.b * 5000);
+                    ints[9] = t.s.kind; ints[10] = m.how; ints[11] = paint; ints[12] = slide;
+                    for (let j = 0; j < 4; j++) ints[13 + j] = Math.round(q[j]! * 5000);
+                    const had = vertex.size, v = vertex.of(ints);
+                    if (v === had) {
+                        pos.push(p[0], p[1], p[2]); nrm.push(nx, ny, nz, 0);
+                        col.push(Math.round(t.s.c.r * 65535), Math.round(t.s.c.g * 65535), Math.round(t.s.c.b * 65535), 65535);
+                        kind.push(t.s.kind, m.how, paint, slide);
+                        data.push(q[0]!, q[1]!, q[2]!, q[3]!);
                     }
                     index.push(v);
                 }
