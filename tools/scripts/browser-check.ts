@@ -255,6 +255,7 @@ type Probe = {
     hud(): { vw: number; vh: number; boxes: Box[] };
     meter(on: boolean, small?: boolean): void;
     events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
+    history(): { kiosk: { x: number; z: number; yaw: number } | null; near: boolean; open: boolean; card: string; sel: string; count: number; fresh: number; shown: number };
     radio(): { station: string; blocked: boolean; loaded: boolean; src: string | null; at: number | null; started: boolean; pos: number | null; t: number };
     tune(id: string): void;
     places(t?: { day: number; min: number } | null): { time: { day: number; min: number }; near: { id: string; name: string; open: boolean }[]; tag: string };
@@ -933,6 +934,55 @@ async function checkEventsPrompt(d: P) {
             + `${box.width.toFixed(0)}×${box.height.toFixed(0)} in a ${size.width} × ${size.height} window (must be inside it)`);
     } catch (e) {
         report('events', false, `desktop page: ${(e as Error).message}`);
+    }
+}
+
+/** Historiken in kommunhuset (AGENTS.md section 41): the touch page stands in front of the kiosk,
+ *  its prompt shows, the view opens with every piece of news in the build (history told afterwards
+ *  too), a word narrows it, a piece opens whole, and "Ta mig dit" takes the player to its place. */
+async function checkHistory(a: P) {
+    try {
+        // on the square before kommunhuset, so its tile is loaded
+        if (!a.page || a.closed) await enter(a, [200, -36], -Math.PI / 2);
+        const k = await until('the kiosk to be found (tile +0_+0 loaded)', 60000, async () => (await probe(a, (e) => e.history())).kiosk);
+        await place(a, [k.x, k.z], k.yaw);
+        const st = await until('the kiosk\'s button to show', 30000, async () => {
+            const h = await probe(a, (e) => e.history());
+            return h.near && await a.page.locator('.hi-prompt').isVisible() ? h : null;
+        });
+        await a.page.locator('.hi-prompt').dispatchEvent('click');
+        const all = await until('the view with every piece of news', 20000, async () => {
+            const h = await probe(a, (e) => e.history());
+            const n = await a.page.locator('.hi .hi-card').count();
+            return h.open && h.count > 0 && n === h.count ? n : 0;
+        });
+        const told = await probe(a, (e) => e.history().count - e.history().fresh);
+        await a.page.locator('.hi-search input').fill('buss');
+        const found = await until('the search to narrow the list', 10000, async () => {
+            const n = await a.page.locator('.hi .hi-card').count();
+            return n > 0 && n < all ? n : 0;
+        });
+        // a bus: its place is at the station, far from here
+        await a.page.locator('.hi .hi-card').first().dispatchEvent('click');
+        await until('a piece shown whole', 10000, async () => await a.page.locator('.hi-detail').count() > 0);
+        const go = a.page.locator('.hi-detail .hi-go');
+        let went = 'no place to go to';
+        if (await go.count()) {
+            const before = (await probe(a, (e) => e.player()))!;
+            await go.dispatchEvent('click');
+            await until('the view to close and the player to jump', 60000, async () => {
+                const h = await probe(a, (e) => e.history()), p = (await probe(a, (e) => e.player()))!;
+                return !h.open && Math.hypot(p.x - before.x, p.z - before.z) > 20;
+            });
+            const p = (await probe(a, (e) => e.player()))!;
+            went = `jumped to ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`;
+        } else {
+            await a.page.locator('.hi-x').dispatchEvent('click');
+        }
+        const closed = !(await probe(a, (e) => e.history().open)) && await a.page.locator('.hi').count() === 0;
+        report('history', closed && found < all && st.near, `in front of the kiosk: button showed; opened: ${all} pieces (${told} told afterwards); "buss" left ${found}; the first piece: ${went}; closed`);
+    } catch (e) {
+        report('history', false, (e as Error).message);
     }
 }
 
@@ -1628,6 +1678,7 @@ try {
     }
     if (want('places')) await checkPlaces(a);
     if (want('events')) await checkEvents(a);
+    if (want('history')) await checkHistory(a);
     if (want('lobby')) await checkLobby(a);
     // it opens the page anew, with the buses' clock set
     if (want('bus')) await checkBus(a);
