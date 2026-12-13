@@ -143,4 +143,69 @@ describe('more than one at the board', () => {
         expect(g.players[1]!.away).toBe(true);
         expect(g.players[1]!.darts).toBeGreaterThan(0);
     });
+    it('a player who gets up and comes back scores nothing on the top list', () => {
+        const g = new Dart(10);
+        run(g, 30, [NO_PAD, NO_PAD, null, null]);
+        g.stepSeats([A, NO_PAD, null, null], [A, NO_PAD, null, null]);
+        g.cur = 1;
+        (g as unknown as { startDart(t: boolean): void }).startDart(true);
+        run(g, 60 * 6, [NO_PAD, null, null, null]);
+        expect(g.players[1]!.helped).toBe(true);
+        expect(g.players[0]!.helped).toBe(false);
+        g.players[1]!.score = 100;
+        expect(g.scoreOf(1)).toBe(0);
+        const guest = new Dart(98);
+        guest.view = 1;
+        guest.unpack(g.pack());
+        expect(guest.scoreOf(1)).toBe(0);
+        expect(guest.players[1]!.score).toBe(100);
+    });
+});
+
+describe('a player who does nothing', () => {
+    it('a game started and left alone puts nothing on the top list, though the board counts the darts', () => {
+        for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+            const g = new Dart(seed);
+            run(g, 30);
+            g.stepSeats([A, null, null, null], [A, null, null, null]);
+            let steps = 0;
+            while (!g.over && steps < 60 * 60 * 15) { g.stepSeats([NO_PAD, null, null, null], [NO_PAD, null, null, null]); steps++; }
+            expect(g.over).toBe(true);
+            expect(g.players[0]!.darts).toBe(24);
+            expect(g.players[0]!.score).toBeGreaterThan(0);
+            expect(g.scoreOf(0)).toBe(0);
+            expect(g.score).toBe(0);
+        }
+    });
+    it('the others wait 15 s once: an idle player stays idle until they touch something', () => {
+        const g = new Dart(11);
+        run(g, 30, [NO_PAD, NO_PAD, null, null]);
+        g.stepSeats([A, NO_PAD, null, null], [A, NO_PAD, null, null]);
+        g.stepSeats([NO_PAD, NO_PAD, null, null], [NO_PAD, NO_PAD, null, null]);
+        // seat 0 does nothing: its three darts take 15 s and a few, not 45
+        let steps = 0;
+        while (g.cur === 0 && steps < 60 * 60) { g.stepSeats([NO_PAD, NO_PAD, null, null], [NO_PAD, NO_PAD, null, null]); steps++; }
+        expect(g.cur).toBe(1);
+        expect(steps / 60).toBeLessThan(15 + 3 * 2.5);
+        // seat 1 throws its own three darts
+        for (let d = 0; d < 3; d++) { throwOne(g, 1, 20, 2); run(g, 60, [NO_PAD, NO_PAD, null, null]); }
+        run(g, 90, [NO_PAD, NO_PAD, null, null]);
+        expect(g.cur).toBe(0);
+        // still idle: the machine throws for seat 0 at once, without another 15 s
+        steps = 0;
+        while (g.cur === 0 && steps < 60 * 60) { g.stepSeats([NO_PAD, NO_PAD, null, null], [NO_PAD, NO_PAD, null, null]); steps++; }
+        expect(steps / 60).toBeLessThan(3 * 2.5);
+        expect(g.players[0]!.helped).toBe(true);
+        expect(g.players[1]!.helped).toBe(false);
+        // touching something makes it theirs again: the machine no longer throws
+        expect(g.cur).toBe(1);
+        run(g, 20, [NO_PAD, NO_PAD, null, null]);
+        for (let d = 0; d < 3; d++) { throwOne(g, 1, 20, 2); run(g, 60, [NO_PAD, NO_PAD, null, null]); }
+        run(g, 90, [NO_PAD, NO_PAD, null, null]);
+        expect(g.cur).toBe(0);
+        const darts = g.players[0]!.darts;
+        g.stepSeats([{ ...NO_PAD, left: true }, NO_PAD, null, null], [{ ...NO_PAD, left: true }, NO_PAD, null, null]);
+        run(g, 60 * 5, [NO_PAD, NO_PAD, null, null]);
+        expect(g.players[0]!.darts).toBe(darts);
+    });
 });

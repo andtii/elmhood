@@ -5,7 +5,8 @@
 // starts: Poängjakt (eight rounds, most points wins: the one on the top list), Jorden runt (1 to 20
 // and the bull, a double moves on two, a triple three) or 301 (down to exactly 0), and whether the
 // machine throws too. Only those seated when it starts play; a player who gets up mid-game has the
-// machine throw for them.
+// machine throw for them. Whoever the machine has thrown for (idle or away) scores nothing on the
+// top list for that game; the board still counts the darts, so the round can be finished.
 import { clamp, clear, NEON, rng, text } from './kit.ts';
 import { DT, GH, GW, NO_PAD, type GameDef, type Pad, type SeatGame } from './types.ts';
 
@@ -68,6 +69,9 @@ export type Player = {
     start: number;
     /** the machine throws for a player who got up */
     away: boolean;
+    /** the machine has thrown at least one of this player's darts (idle or away): the board still
+     *  counts it, but nothing of this game goes on the top list in their name */
+    helped: boolean;
 };
 
 type Stuck = { x: number; y: number; label: string };
@@ -124,7 +128,11 @@ export class Dart implements SeatGame {
     private cpuAim: [number, number] | null = null;
     /** how long the machine (and the demo player) holds A for this dart */
     private hold = 0.5;
-    private idle = 0;
+    /** the machine moved the sight last step */
+    private byMachine = false;
+    /** how long each seat has done nothing while it was their dart (s); kept from dart to dart and
+     *  turn to turn, so an idle player stays idle (the machine throwing at once) until they touch something */
+    private idle = [0, 0, 0, 0];
     private r: () => number;
     constructor(seed: number) { this.r = rng(seed); }
 
@@ -141,8 +149,12 @@ export class Dart implements SeatGame {
         if (this.phase === 'aim') {
             // a player who does nothing for a long while has the machine throw for them, so nobody waits for ever
             const pad = p.seat >= 0 && !p.away ? pads[p.seat] ?? NO_PAD : null;
-            if (pad && (pad.left || pad.right || pad.up || pad.down || pad.a)) this.idle = 0; else this.idle += DT;
-            this.aim(p, pad && this.idle < IDLE ? pad : this.cpuPad());
+            if (pad) {
+                if (pad.left || pad.right || pad.up || pad.down || pad.a) this.idle[p.seat] = 0;
+                else this.idle[p.seat] = Math.min(IDLE, this.idle[p.seat]! + DT);
+            }
+            const mine = !!pad && this.idle[p.seat]! < IDLE;
+            this.aim(p, mine ? pad : this.cpuPad(), !mine);
         }
         else if (this.phase === 'fly' && this.t >= FLY) this.land(p);
         else if (this.phase === 'look' && this.t >= LOOK) this.next(p);
@@ -163,22 +175,28 @@ export class Dart implements SeatGame {
     begin() {
         const first = this.mode === 'poang' ? 0 : this.mode === 'runt' ? 1 : 301;
         this.players = [];
-        for (let s = 0; s < 4; s++) if (this.seated[s]) this.players.push({ seat: s, score: first, darts: 0, start: first, away: false });
-        if (!this.players.length) this.players.push({ seat: 0, score: first, darts: 0, start: first, away: false });
-        if (this.cpu && this.players.length < 4) this.players.push({ seat: -1, score: first, darts: 0, start: first, away: false });
+        for (let s = 0; s < 4; s++) if (this.seated[s]) this.players.push({ seat: s, score: first, darts: 0, start: first, away: false, helped: false });
+        if (!this.players.length) this.players.push({ seat: 0, score: first, darts: 0, start: first, away: false, helped: false });
+        if (this.cpu && this.players.length < 4) this.players.push({ seat: -1, score: first, darts: 0, start: first, away: false, helped: false });
+        this.idle = [0, 0, 0, 0];
         this.cur = 0; this.round = 1; this.dart = 0;
         this.startDart(true);
     }
 
     private startDart(turn: boolean) {
-        this.phase = 'aim'; this.t = 0; this.held = 0; this.cpuAim = null; this.idle = 0;
+        this.phase = 'aim'; this.t = 0; this.held = 0; this.cpuAim = null;
+        this.byMachine = false;
         this.ph = this.r() * Math.PI * 2;
         this.hold = 0.3 + this.r() * 0.7;
         if (turn) { this.stuck = []; this.turnPts = 0; this.word = ''; this.players[this.cur]!.start = this.players[this.cur]!.score; this.ax = CX; this.ay = CY - 40; }
         this.needUp = this.prevA;
     }
 
-    private aim(p: Player, pad: Pad) {
+    private aim(p: Player, pad: Pad, machine: boolean) {
+        // a player who touches something while the machine aims for them takes the dart over: what the
+        // machine held of A isn't theirs to let go
+        if (this.byMachine && !machine) { this.held = 0; this.prevA = pad.a; this.needUp = pad.a; }
+        this.byMachine = machine;
         const v = AIM_SPEED * DT;
         this.ax = clamp(this.ax + ((pad.right ? 1 : 0) - (pad.left ? 1 : 0)) * v, CX - 118, CX + 118);
         this.ay = clamp(this.ay + ((pad.down ? 1 : 0) - (pad.up ? 1 : 0)) * v, CY - 118, CY + 118);
@@ -188,7 +206,10 @@ export class Dart implements SeatGame {
         if (this.needUp) return;
         if (pad.a) { this.held += DT; return; }
         // let go: the dart goes where the sight is now
-        if (was && this.held > 0 && this.t >= AIM_MIN) this.throwDart(p);
+        if (was && this.held > 0 && this.t >= AIM_MIN) {
+            if (machine && p.seat >= 0) p.helped = true;
+            this.throwDart(p);
+        }
         this.held = 0;
     }
 
@@ -214,7 +235,7 @@ export class Dart implements SeatGame {
             if (left < 0) { p.score = p.start; this.word = 'FÖR MYCKET!'; this.dart = 2; }
             else { p.score = left; this.turnPts += h.points; }
         }
-        this.score = this.mode === 'poang' ? this.players.find((q) => q.seat === 0)?.score ?? 0 : 0;
+        this.score = this.scoreOf(0);
     }
 
     private done(p: Player) { return (this.mode === 'runt' && p.score === 22) || (this.mode === '301' && p.score === 0); }
@@ -293,7 +314,12 @@ export class Dart implements SeatGame {
         return this.toward(this.cpuAim[0], this.cpuAim[1], this.hold);
     }
 
-    scoreOf(seat: number) { return this.mode === 'poang' ? this.players.find((q) => q.seat === seat)?.score ?? 0 : 0; }
+    /** What goes on the top list for a seat: Poängjakt's points, and only if the machine threw none of
+     *  that player's darts. */
+    scoreOf(seat: number) {
+        const p = this.players.find((q) => q.seat === seat);
+        return this.mode === 'poang' && p && !p.helped ? p.score : 0;
+    }
 
     // ── between the host and the others at the board
     packAll() { /* every pack is all of it */ }
@@ -304,7 +330,7 @@ export class Dart implements SeatGame {
             a: [r(this.ax), r(this.ay), r(this.sx), r(this.sy), r(this.held), r(this.t)],
             s: this.stuck.map((q) => [r(q.x), r(q.y), q.label]),
             l: this.last ? [this.last.points, this.last.n, this.last.mult, this.last.label] : 0,
-            q: this.players.map((q) => [q.seat, q.score, q.darts, q.away ? 1 : 0]),
+            q: this.players.map((q) => [q.seat, q.score, q.darts, q.away ? 1 : 0, q.helped ? 1 : 0]),
             t: this.turnPts, x: this.word, v: this.winners, e: this.seated.map((b) => (b ? 1 : 0)),
         });
     }
@@ -317,7 +343,7 @@ export class Dart implements SeatGame {
         this.stuck = (o.s as [number, number, string][]).map(([x, y, label]) => ({ x, y, label }));
         const l = o.l as [number, number, number, string] | 0;
         this.last = l ? { points: l[0], n: l[1], mult: l[2], label: l[3] } : null;
-        this.players = (o.q as [number, number, number, number][]).map(([seat, score, darts, away]) => ({ seat, score, darts, start: score, away: away === 1 }));
+        this.players = (o.q as [number, number, number, number, number][]).map(([seat, score, darts, away, helped]) => ({ seat, score, darts, start: score, away: away === 1, helped: helped === 1 }));
         this.turnPts = Number(o.t) || 0; this.word = String(o.x ?? ''); this.winners = (o.v as number[]) ?? [];
         this.seated = ((o.e as number[]) ?? []).map((b) => b === 1);
         this.over = this.phase === 'end';
