@@ -1,6 +1,6 @@
-// Which cars a train is made of (head first). Trafikverket's announcements carry no lengths,
-// so these are the formations that usually run here; how many sets: formation.ts. `cars` from the
-// timetable is the number of freight wagons.
+// Which cars a train is made of (head first). Trafikverket tells the order of SJ's and Snälltåget's
+// (`order` of a call); the rest, and those nobody tells of, are the formations that usually run here.
+// How many sets: formation.ts.
 import type { TrainCall } from '@elmhood/protocol';
 import { setsOf } from './formation.ts';
 import { CARS, type CarType } from './models.ts';
@@ -51,6 +51,36 @@ export function rakeOf(product: string): keyof typeof RAKES | null {
     return null;
 }
 
+/** The coaches of a train as Trafikverket numbers them, from its front, without the loco; null: not said. */
+export function carsTold(order: string | undefined): string[] | null {
+    const cars = (order ?? '').split('-').filter((w) => w && w.toLowerCase() !== 'lok');
+    return cars.length ? cars : null;
+}
+
+/** Which coach each number is (a guess but for how many there are: cars/refs.md). */
+export function coachesOf(rake: keyof typeof RAKES, told: string[], dir: string): CarType[] {
+    if (rake === 'snalltaget') {
+        // the restaurant is told by name on some days; else the fourth from the south, as in the photo
+        const south = dir === 'N' ? [...told].reverse() : told, named = south.findIndex((w) => w.toLowerCase() === 'krog');
+        const krog = named >= 0 ? named : Math.min(3, told.length - 1);
+        const types = south.map((_, i): CarType => (i === krog ? 'snKrog' : i % 4 === 1 || i % 4 === 2 ? 'snTowns' : 'snNames'));
+        return dir === 'N' ? types.reverse() : types;
+    }
+    // (SJ's number 5 has the lift)
+    if (rake === 'intercity') return told.map((w) => (w === '5' ? 'sjLift' : 'sjSeats'));
+    // SJ's night train from 7 up: seats, couchettes, sleepers; the one to Berlin (two-figure numbers from 15) likewise
+    const at = told.map(Number), low = Math.min(...at.filter(Number.isFinite));
+    return at.map((n) => (!(n > low) ? 'sjSeats' : n <= low + 3 ? 'sjCouchette' : 'sjSleeper'));
+}
+
+/** The coaches of each X2000 in the train, between its power car and its driving trailer: five as a rule,
+ *  six when there is a car more; two sets when the numbers go on past ten ("1-3-4-5-6-7-8-10-…-14"). */
+export function setsOfX2(told: string[] | null): number[] {
+    if (!told || told.length < 6) return [5];
+    if (told.length <= 8) return [told.length - 1];
+    return [(told.length >> 1) - 1, told.length - (told.length >> 1) - 1].map((n) => Math.max(4, Math.min(7, n)));
+}
+
 /** The number of unit `i` of a train: made up, but the same for everyone and within its class's series. */
 export function unitNumber(kind: string, ident: string, i: number): string {
     const h = hash(`${ident}/${i}`);
@@ -78,20 +108,23 @@ export function consist(c: TrainCall): Car[] {
         case 'krosatag': case 'regional': unit(['x11Panto', false], ['x11', true]); break;
         case 'sj': {
             const rake = rakeOf(c.product);
+            const told = carsTold(c.order);
             if (rake) {
-                const coaches = RAKES[rake].map((type) => ({ type, flip: false, number: '' }));
-                if (c.dir === 'N') { coaches.reverse(); for (const s of coaches) s.flip = true; }
+                const types = told ? coachesOf(rake, told, c.dir) : c.dir === 'N' ? [...RAKES[rake]].reverse() : RAKES[rake];
+                const coaches = types.map((type) => ({ type, flip: c.dir === 'N', number: '' }));
                 const loco = rake === 'snalltaget' ? 'snLoco' : 'rc6';
                 list.push({ type: loco, flip: false, number: unitNumber(loco, c.ident, 0) }, ...coaches);
                 break;
             }
             // X2000: the power car is at the north end
             const number = (i: number) => unitNumber('sj', c.ident, i);
-            const set: { type: CarType; flip: boolean; number: string }[] = [{ type: 'x2Power', flip: false, number: number(0) }];
-            for (const type of ['x2Coach', 'x2Coach', 'x2Bistro', 'x2Coach', 'x2Coach'] as const) set.push({ type, flip: false, number: '' });
-            set.push({ type: 'x2Trailer', flip: true, number: String(500 + Number(number(1))) });
-            if (c.dir === 'S') { set.reverse(); for (const s of set) s.flip = !s.flip; }
-            list.push(...set);
+            setsOfX2(told).forEach((coaches, i) => {
+                const set: { type: CarType; flip: boolean; number: string }[] = [{ type: 'x2Power', flip: false, number: number(2 * i) }];
+                for (let k = 0; k < coaches; k++) set.push({ type: k === coaches >> 1 ? 'x2Bistro' : 'x2Coach', flip: false, number: '' });
+                set.push({ type: 'x2Trailer', flip: true, number: String(500 + Number(number(2 * i + 1))) });
+                if (c.dir === 'S') { set.reverse(); for (const s of set) s.flip = !s.flip; }
+                list.push(...set);
+            });
             break;
         }
         case 'freight': {

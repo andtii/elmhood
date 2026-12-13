@@ -168,6 +168,16 @@ describe('the X2000', () => {
             expect(n.slice(1, -1).join('')).toBe('');
         }
     });
+    it('is as long as Trafikverket says: a coach more, or two sets', () => {
+        const types = (order: string, dir = 'S') => consist(call('sj', { dir, order })).map((c) => c.type);
+        expect(types('1-3-4-5-6-7')).toEqual(consist(call('sj', { dir: 'S' })).map((c) => c.type));
+        expect(types('7-6-5-4-3-2-1').length).toBe(8);
+        const two = types('14-13-12-11-10-8-7-6-5-4-3-1', 'N');
+        expect(two.length).toBe(14);
+        expect([two[0], two[6], two[7], two[13]]).toEqual(['x2Power', 'x2Trailer', 'x2Power', 'x2Trailer']);
+        expect(two.filter((t) => t === 'x2Bistro').length).toBe(2);
+        expect(new Set(consist(call('sj', { dir: 'N', order: '14-13-12-11-10-8-7-6-5-4-3-1' })).map((c) => c.number)).size).toBe(5);
+    });
     it('opens its doors towards the middle of the car', () => {
         for (const t of ['x2Coach', 'x2Bistro', 'x2Trailer'] as const) for (const d of carModel(t).doors) expect(Math.sign(d.slides!)).toBe(-Math.sign(d.x));
     });
@@ -175,6 +185,18 @@ describe('the X2000', () => {
 
 describe('trains with a loco', () => {
     const train = (product: string, dir: 'N' | 'S', ident = '381') => consist(call('sj', { product, dir, ident }));
+    it('have the coaches Trafikverket tells of, in their order, behind the loco', () => {
+        const of = (product: string, dir: string, order?: string) => consist(call('sj', { product, dir, order })).map((c) => c.type);
+        for (const [product, south, north] of [['SJ InterCity', 'Lok-2-3-4-5-6-7-8-9', 'Lok-9-8-7-6-5-4-3-2'], ['SJ Nattåg', 'Lok-7-8-9-10-11-12-13-14-15-17', 'Lok-17-15-14-13-12-11-10-9-8-7'], ['Snälltåget', 'Lok-9-10-11-12-13-14-15-16', 'Lok-16-15-14-13-12-11-10-9']] as const) {
+            expect(of(product, 'S', south)).toEqual(of(product, 'S'));
+            expect(of(product, 'N', north)).toEqual(of(product, 'N'));
+        }
+        expect(of('SJ InterCity', 'N', 'Lok-11-10-9-8-7-6-5-4-3-2').indexOf('sjLift')).toBe(7);
+        expect(of('SJ Nattåg', 'S', '17-16-15-14-13-12-11-10-9-8-7').length).toBe(12);
+        expect(of('Snälltåget', 'N', 'Lok-15-14-Krog-11-10')).toEqual(['snLoco', 'snNames', 'snNames', 'snKrog', 'snTowns', 'snNames']);
+        expect(of('RDC EuroNight', 'S', 'Lok-15-16-17-18-19-25-26-27-28-29-31-32').length).toBe(13);
+        expect(of('SJ InterCity', 'S', 'Lok').length).toBe(9);
+    });
     it('are told from the X2000 by their names', () => {
         expect(['SJ InterCity', 'SJ Nattåg', 'RDC EuroNight', 'SJ Regional', 'Snälltåget', 'SJ Snabbtåg', ''].map(rakeOf)).toEqual(['intercity', 'night', 'night', 'intercity', 'snalltaget', null, null]);
     });

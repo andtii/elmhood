@@ -1,7 +1,7 @@
 // The train timetable without the network: merging Trafikverket announcements, the sample
 // pattern, and helpers.
-import { busyAt, keepPasses, settleFreight, yieldFreight, Busy } from "../src/protocol";
-import { buildCalls, kindOf, latOf, sampleBoard, announcementQuery, TvAnn } from "../src/trains";
+import { busyAt, keepPasses, settleFreight, yieldFreight, Busy, Made, putMade, settleMade } from "../src/protocol";
+import { buildCalls, kindOf, latOf, sampleBoard, announcementQuery, toldOf, TvAnn } from "../src/trains";
 
 // Shaped like a Trafikverket TrainAnnouncement reply (schema 1.9), trimmed.
 const FIXTURE = `[
@@ -127,4 +127,26 @@ export function test_freight_trains_know_the_trains_that_pass() {
     assert(b.from > Date.parse("2026-12-08T13:00:00Z") && b.from < Date.parse("2026-12-08T13:50:00Z"));
   }
   assertEq(busyAt(board("Äh", "14:20")).length as i64, 1);
+}
+
+// A train's cars as Trafikverket tells them in Alvesta, put on the train that its GPS alone shows here.
+export function test_what_a_train_is_made_of() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Avgang","AdvertisedTimeAtLocation":"2026-12-08T14:00:00.000+01:00","AdvertisedTrainIdent":"381","LocationSignature":"Av","TrainComposition":[{"Code":"TNA001","Description":"Vagnsordning Lok-2-3-4[-5]"}]},
+    {"ActivityType":"Ankomst","AdvertisedTimeAtLocation":"2026-12-08T14:50:00.000+01:00","AdvertisedTrainIdent":"381","LocationSignature":"Hm"},
+    {"ActivityType":"Ankomst","AdvertisedTimeAtLocation":"2026-12-08T14:20:00.000+01:00","AdvertisedTrainIdent":"1097","LocationSignature":"Äh","ProductInformation":[{"Description":"Öresundståg"}],"TrainComposition":[{"Description":"Bakre delen går till Hyllie."}]}
+  ]`);
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  const told = toldOf(anns);
+  assertEq(told.map((t) => t.at).join(","), "N,S,here");
+  const made = new Map<string, Made>();
+  settleMade(made, told, now);
+  const calls = buildCalls(anns, now);
+  putMade(calls, made);
+  const ic = calls.find((c) => c.ident == "381");
+  const ore = calls.find((c) => c.ident == "1097");
+  assertEq(ic?.order ?? "", "Lok-2-3-4");
+  assertEq(ore?.order ?? "", "");
+  assertEq(ore?.cars ?? 0, 6);
+  assertEq(announcementQuery("k").includes("<INCLUDE>TrainComposition</INCLUDE>"), true);
 }

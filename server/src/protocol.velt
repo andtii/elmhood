@@ -19,6 +19,8 @@ export type { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "../../pack
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
 export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKept, FreightRun } from "../../packages/protocol/src/trains";
 export { LINE_STATIONS, settleLine } from "../../packages/protocol/src/trains";
+export type { Made, Told } from "../../packages/protocol/src/composition";
+export { putMade, settleMade } from "../../packages/protocol/src/composition";
 export type { Busy } from "../../packages/protocol/src/freight";
 export { FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight } from "../../packages/protocol/src/freight";
 export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
