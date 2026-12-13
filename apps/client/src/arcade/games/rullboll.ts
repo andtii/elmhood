@@ -1,7 +1,7 @@
 // Rullboll: roll nine balls up the lane, over the hump and into the rings. ← → aims (or let the
 // arrow swing), hold A for the power and let go. 10 to 50 for the rings, 100 in a corner hole.
 import { clamp, clear, gameOver, hud, NEON, rng, text } from './kit.ts';
-import { DT, GW, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
+import { DT, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
 
 const LANE_L = 50, LANE_R = 190, START = 300, HUMP = 150, BOARD = 74;
 const HOLES: { x: number; y: number; r: number; pts: number }[] = [

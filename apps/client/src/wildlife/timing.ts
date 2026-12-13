@@ -31,5 +31,5 @@ export function reference() {
 
 /** How long the reference takes right now (ms, best of 5). */
 export function referenceMs(): number {
-    return Math.max(bestOf(5, reference), 1e-3) + sink * 0;
+    return Math.max(bestOf(5, reference), 1e-3) + (sink < 0 ? 1 : 0);
 }

@@ -13,7 +13,7 @@ import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
-import type { Course, Hole } from './course.ts';
+import type { Course } from './course.ts';
 import { coursesByTile } from './places.ts';
 import { HOLES } from './holes.ts';
 import { BALL_R, heightOf, pathAt, shoot, speedOf, type Shot } from './sim.ts';

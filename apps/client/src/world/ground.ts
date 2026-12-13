@@ -24,7 +24,7 @@ export function paintGround(t: GenTile): CanvasTexture {
     g.fillRect(0, 0, S, S);
     noise(g, S, t.id, 0.05);
 
-    const path = (ring: XZ[]) => { ring.forEach((p, i) => { const [x, y] = px(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+    const path = (ring: XZ[]) => { ring.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); };
     for (const a of t.areas) {
         g.beginPath();
         path(a.ring);
@@ -34,7 +34,7 @@ export function paintGround(t: GenTile): CanvasTexture {
     }
     const line = (pts: XZ[], width: number, colour: string) => {
         g.beginPath();
-        pts.forEach((p, i) => { const [x, y] = px(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        pts.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
         g.lineWidth = width * k;
         g.strokeStyle = colour;
         g.stroke();

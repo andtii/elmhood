@@ -70,7 +70,7 @@ test('the next buses from the station, and where the buses are', () => {
     assert.equal(rows.length, 8);
     assert.ok(rows.every((r) => r.to !== STATION && r.line && /^\d\d:\d\d$/.test(r.time)));
     assert.deepEqual([...rows].sort((a, b) => a.time.localeCompare(b.time)), rows);
-    assert.ok(rows.some((r) => /^Via /.test(r.to)) && !rows.some((r) => r.to.startsWith(STATION)), 'the town\'s loops by the way they take');
+    assert.ok(rows.some((r) => r.to.startsWith('Via ')) && !rows.some((r) => r.to.startsWith(STATION)), 'the town\'s loops by the way they take');
     const dots = busDots(p, none, now);
     assert.ok(dots.length >= 2 && dots.every((d) => Math.abs(d.x) < 4000 && Math.abs(d.z) < 4000));
     // two late minutes and a cancelled one

@@ -100,7 +100,7 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
             } else if (run.k === 'emb') {
                 // earth slopes 1:1.5 down to the ground, both sides
                 for (const side of [-1, 1]) {
-                    const top = (s: Station) => side * (w + 0.3), foot = (s: Station) => side * (w + 0.3 + 1.5 * Math.max(0, s.h - s.g));
+                    const top = () => side * (w + 0.3), foot = (s: Station) => side * (w + 0.3 + 1.5 * Math.max(0, s.h - s.g));
                     const prof = side < 0
                         ? [{ o: foot, y: (s: Station) => sampleAt(g, s, foot(s)) - 0.05 }, { o: top, y: (s: Station) => s.h - 0.12 }, { o: () => -w, y: (s: Station) => s.h - 0.12 }]
                         : [{ o: () => w, y: (s: Station) => s.h - 0.12 }, { o: top, y: (s: Station) => s.h - 0.12 }, { o: foot, y: (s: Station) => sampleAt(g, s, foot(s)) - 0.05 }];

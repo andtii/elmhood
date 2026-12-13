@@ -11,7 +11,7 @@ import { board, type Labels } from './labels.ts';
 /** Where hole 2's water tower stands (tower.ts draws it). */
 export const TOWER_AT: [number, number] = [0, 4.05];
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), BRICK = c('#9a4a36'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), BROWN = c('#7a5233'), CARDBOARD = c('#c9a26b'), WATERC = c('#3d86cf');
+const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), BRICK = c('#9a4a36'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), CARDBOARD = c('#c9a26b'), WATERC = c('#3d86cf');
 
 // ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
 
