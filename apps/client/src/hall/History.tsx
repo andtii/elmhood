@@ -35,6 +35,8 @@ type Built = { root: Group; walls: Face[]; kiosks: Face[] };
 type Site = { hall: Hall; walls: HallScreen[]; kiosks: HallScreen[]; centre: [number, number]; built: Built | null };
 
 const dark = new MeshBasicMaterial({ color: '#1a1c21' });
+/** the kiosk's console: a blue-grey that reads as a shape in the room's light */
+const shell = new MeshBasicMaterial({ color: '#4a5468' });
 const gold = new MeshBasicMaterial({ color: '#c9a24a' });
 
 function face(s: HallScreen, px: number, aspect: number): Face {
@@ -62,13 +64,13 @@ function wallMesh(f: Face, root: Group) {
 function kioskMesh(f: Face, floorY: number, root: Group) {
     const s = f.s, n = boardNormal(s), foot = boardPoint(s, 0.5, 0), g = new Group();
     const low = s.origin[1] - floorY, lean = 0.22;
-    const body = new Mesh(new BoxGeometry(s.width * 0.72, low, 0.34), dark);
+    const body = new Mesh(new BoxGeometry(s.width * 0.72, low, 0.34), shell);
     body.position.set(0, -low / 2, -0.2);
     const trim = new Mesh(new BoxGeometry(s.width * 0.72 + 0.01, 0.04, 0.35), gold);
     trim.position.set(0, -low + 0.12, -0.2);
     const head = new Group();
     head.rotation.x = -lean;
-    const bezel = new Mesh(new BoxGeometry(s.width + 0.08, s.height + 0.08, 0.07), dark);
+    const bezel = new Mesh(new BoxGeometry(s.width + 0.08, s.height + 0.08, 0.07), shell);
     bezel.position.set(0, s.height / 2, -0.035);
     const screen = new Mesh(new PlaneGeometry(s.width, s.height), new MeshBasicMaterial({ map: f.tex, toneMapped: false }));
     screen.position.set(0, s.height / 2, 0.002);
@@ -130,7 +132,7 @@ export const History = component((ctx) => {
             if (!(o instanceof Mesh)) return;
             o.geometry.dispose();
             const m = o.material as MeshBasicMaterial;
-            if (m !== dark && m !== gold) m.dispose();
+            if (m !== dark && m !== gold && m !== shell) m.dispose();
         });
         for (const f of [...b.walls, ...b.kiosks]) { f.tex.dispose(); f.canvas.width = f.canvas.height = 0; }
         site.built = null;
