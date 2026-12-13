@@ -38,6 +38,8 @@ export class Session {
     touch: Pad = { ...NO_PAD };
     private prev: Pad = { ...NO_PAD };
     private acc = 0;
+    /** steps of the game being played (the host's, for a guest: it comes in its frames) */
+    private played = 0;
     private last = 0;
     private t = 0;
     private raf = 0;
@@ -108,7 +110,7 @@ export class Session {
             this.prev = held;
             const link = this.link;
             // somebody else runs it: our pad goes to them, their frames come back
-            if (link && !link.host) { link.pad(held, hit, now); continue; }
+            if (link && !link.host) { if (this.phase === 'play') this.played++; link.pad(held, hit, now); continue; }
             // we run it, with the others' pads in their seats; any player's A starts it
             const seats = link ? link.pads(held, hit, this.def.seats ?? 1) : null;
             const anyA = hit.a || !!seats?.hits.some((h, i) => i > 0 && h?.a);
@@ -117,13 +119,14 @@ export class Session {
                 const bot = this.game.bot();
                 this.game.step(bot, NO_PAD);
                 if (this.game.over) this.game = this.make();
-                if (anyA) { this.game = this.make(); this.phase = 'play'; }
+                if (anyA) { this.game = this.make(); this.phase = 'play'; this.played = 0; }
             } else if (this.phase === 'play') {
+                this.played++;
                 if (seats && isSeatGame(this.game)) this.game.stepSeats(seats.pads, seats.hits);
                 else this.game.step(held, hit);
                 if (this.game.over) this.gameOver(this.game.score);
-            } else if (anyA && this.t - this.overAt > 0.8) { this.game = this.make(); this.phase = 'play'; this.record = false; this.place = 0; }
-            link?.frame(() => `${this.phase[0]}|${(this.game as SeatGame).pack()}`, now);
+            } else if (anyA && this.t - this.overAt > 0.8) { this.game = this.make(); this.phase = 'play'; this.played = 0; this.record = false; this.place = 0; }
+            link?.frame(() => `${this.phase[0]}${this.played}|${(this.game as SeatGame).pack()}`, now);
         }
         this.draw();
     };
@@ -141,17 +144,19 @@ export class Session {
         this.record = keepBest(this.id, score, hud.name || 'DU');
         this.place = 0;
         const game = this.game;
-        void sendScore(this.id, score).then((p) => { if (p && this.game === game) this.place = p; });
+        void sendScore(this.id, score, (this.played * 1000) / 60).then((p) => { if (p && this.game === game) this.place = p; });
         this.overAt = this.t;
     }
 
     /** A frame from the host: its phase, and the game as it is now. */
     private onFrame = (data: string) => {
-        const k = data.indexOf('|'), ph = data[0], g = this.game;
-        if (k !== 1 || !isSeatGame(g)) return;
-        try { g.unpack(data.slice(2)); } catch { return; }
+        // "<phase><steps played>|<pack>"
+        const k = data.indexOf('|'), ph = data[0], g = this.game, steps = Number(data.slice(1, k));
+        if (k < 1 || k > 12 || !Number.isInteger(steps) || steps < 0 || !isSeatGame(g)) return;
+        try { g.unpack(data.slice(k + 1)); } catch { return; }
         g.view = this.link?.seat ?? 0;
         this.heard = true;
+        this.played = steps;
         const phase = ph === 'p' ? 'play' : ph === 'o' ? 'over' : 'ready';
         if (phase === 'over' && this.phase !== 'over') this.gameOver(g.scoreOf(g.view));
         if (phase !== 'over') { this.record = false; this.place = 0; }
