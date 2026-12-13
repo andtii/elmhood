@@ -40,7 +40,9 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
         if (up) { getUp(b); return false; }
         b.reset();
         b.moveTo(s.x, sitFeet(s, SIT_TOP) + FOOT + 0.02, s.z, dt);
-        if (seatUi.act !== 'up') seatUi.act = 'up';
+        // (another prompt near comes first: a cue's, a machine's; walking still gets one up)
+        const act = w.offer ? 'up' : '';
+        if (seatUi.act !== act) seatUi.act = act;
         return true;
     }
     const all = seatsOnOffer();
@@ -73,5 +75,13 @@ export function getUp(b: PlayerBody) {
     seatUi.act = '';
 }
 
-/** The server gave our seat to somebody who was there first. */
-export function seatRefused() { if (sitting.seat) sitting.refused = true; }
+/** The server gave our seat to somebody who was there first (or keeps it a while for one whose
+ *  connection was lost): up, with a word. */
+export function seatRefused() {
+    if (!sitting.seat) return;
+    sitting.refused = true;
+    seatUi.note = 'Någon annan sitter där';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { seatUi.note = ''; }, 4000);
+}
+let noteTimer: ReturnType<typeof setTimeout> | undefined;

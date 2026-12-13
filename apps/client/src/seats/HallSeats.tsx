@@ -7,12 +7,12 @@ import { me } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import type { Hall } from '../hall/types.ts';
 import { offerSeats, withdrawSeats } from './state.ts';
-import type { NamedSeat, Seat } from './types.ts';
+import type { NamedSeat } from './types.ts';
 
 const NEAR = 60;
 
 /** The seats of halls near (x, z), named. */
-export function hallSeats(halls: readonly (Hall & { seats?: Seat[] })[], x: number, z: number): Map<string, NamedSeat[]> {
+export function hallSeats(halls: readonly Hall[], x: number, z: number): Map<string, NamedSeat[]> {
     const out = new Map<string, NamedSeat[]>();
     for (const h of halls) {
         if (!h.seats?.length) continue;

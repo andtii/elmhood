@@ -6,7 +6,7 @@ import type { NamedSeat } from './types.ts';
 export type SeatAct = '' | 'sit' | 'up';
 
 /** What Z does now; written each tick by whoever has a seat to offer (a bus first, then a room). */
-export const seatUi = signal({ act: '' as SeatAct });
+export const seatUi = signal({ act: '' as SeatAct, note: '' });
 /** Z, or a tap on the prompt: taken by the next tick. */
 export const seatPress = { pressed: false };
 

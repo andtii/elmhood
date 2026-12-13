@@ -24,7 +24,10 @@ export const SeatPrompt = component((ctx) => {
     const timer = window.setInterval(() => { const f = !promptTaken(); if (f !== ui.free) ui.free = f; }, 250);
     ctx.onUnmounted(() => clearInterval(timer));
     const stop = (e: Event) => e.stopPropagation();
-    return () => (seatUi.act && !busUi.main && ui.free ? (
-        <div class="bus-prompt seat-prompt"><SeatButton stop={stop} /></div>
-    ) : null);
+    return () => (
+        <>
+            {seatUi.act && !busUi.main && ui.free ? <div class="bus-prompt seat-prompt"><SeatButton stop={stop} /></div> : null}
+            {seatUi.note && !busUi.note ? <div class="bus-note">{seatUi.note}</div> : null}
+        </>
+    );
 });

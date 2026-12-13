@@ -57,7 +57,7 @@ import { Pilot } from '../glide/pilot.ts';
 import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/riding.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
-import { seatPress } from '../seats/state.ts';
+import { seatPress, seatUi } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { GearRig } from '../glide/gear.ts';
@@ -201,7 +201,7 @@ export const Player = component((ctx) => {
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         // on a train between the towns (trains/riding.ts): the train carries us
         const onRail = trainStep(b, !busy() && !flying && !ride && !pilot.busy, !!travel.target, dt);
-        if (onRail) { me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
+        if (onRail) { if (seatUi.act) seatUi.act = ''; me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
             skiGlide = 0;   // a jump lands standing, whatever glide there was
@@ -238,8 +238,9 @@ export const Player = component((ctx) => {
         const seated = !flying && !ride && !pilot.busy && busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus);
         // on a seat in a room (seats/): the seat holds us; a jump gets us up, and the other prompts
         // near (a machine, bangolf's door, the tower, a bicycle) come before a seat's
-        seatWorld.can = !flying && !ride && !pilot.busy && !busy() && !travel.target && !intent.jump;
-        seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt;
+        // (a game at a pub's table: taking the cue gets one up, and its prompt comes before a seat's)
+        seatWorld.can = !flying && !ride && !pilot.busy && !busy() && !travel.target && !intent.jump && !pool.session;
+        seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !pool.prompt;
         seatWorld.walk = intent.ahead;
         const wasOnSeat = !!sitting.seat;
         const onSeat = !seated && !busRide.key && seatStep(b, seatWorld, dt, turnBus);
