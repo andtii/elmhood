@@ -13,8 +13,9 @@ import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, density
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 
-/** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s). */
-export type Spot = { id: number; x: number; z: number; vx: number; vz: number };
+/** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s);
+ *  `rides`: in a train (apps/client/src/trains/riding.ts), so seen from but never stopped for. */
+export type Spot = { id: number; x: number; z: number; vx: number; vz: number; rides?: boolean };
 /** Something lying in the road that cars stop for: a loose prop at rest (r: its radius, m). */
 export type Thing = { x: number; z: number; r: number };
 /** What one client should be sent this tick: changed or new segments, and cars it can drop. */
@@ -172,6 +173,8 @@ export class Traffic {
   private pr: Proj = { s: 0, d: 0 };
   private now: number = 0;
   private people: Spot[] = [];
+  /** every player, riders too: where cars may appear out of sight */
+  private all: Spot[] = [];
   private props: Thing[] = [];
   // the paths ahead of the car being decided, and how far ahead of it each starts (m)
   private routeLane: number[] = [];
@@ -215,7 +218,12 @@ export class Traffic {
   step(now: number, players: Spot[], props: Thing[] = []) {
     const t = Math.floor(now);
     this.now = t;
-    this.people = players;
+    this.all = players;
+    const walkers: Spot[] = [];
+    for (const p of players) {
+      if (!(p.rides ?? false)) walkers.push(p);
+    }
+    this.people = walkers;
     this.props = props;
     this.busy = this.fixedBusy >= 0 ? this.fixedBusy : trafficFactor(swedishTime(t, this.local).h, this.local.weekend);
     const active: Set<number> = new Set<number>();
@@ -354,7 +362,7 @@ export class Traffic {
   /** Distance from (x, z) to the nearest player (m). */
   private nearestPlayer(x: number, z: number): number {
     let best = 1e9;
-    for (const p of this.people) best = Math.min(best, len2(p.x - x, p.z - z));
+    for (const p of this.all) best = Math.min(best, len2(p.x - x, p.z - z));
     return best;
   }
 

@@ -10,6 +10,7 @@ import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { birdPose, KINDS, makeFlocks, type BirdPose } from './birds.ts';
 import { liveFlocks, scaredFlocks } from './liveFlocks.ts';
+import { RIDE_ANIM } from '../trains/ride.ts';
 import { birdBody, birdMaterial, birdWing, SIZE, TINT, WING_ROOT } from './birdModel.ts';
 
 const VIEW = 220;      // draw birds within this distance of the player
@@ -77,7 +78,7 @@ export const Birds = component((ctx) => {
                 birdPose(f, i, t, pose, sc0);
                 if (sc0 && pose.k !== sc0.k) { scared.delete(f.id); sc0 = undefined; }
                 // someone walks right under the tree: the whole flock takes off
-                if (!CALM && !sc0 && !pose.flying && Math.hypot(pose.x - px, pose.z - pz) < SCARE && pose.y - py < 18) {
+                if (!CALM && !sc0 && !pose.flying && me.anim !== RIDE_ANIM && Math.hypot(pose.x - px, pose.z - pz) < SCARE && pose.y - py < 18) {
                     sc0 = { k: pose.k, at: t };
                     scared.set(f.id, sc0);
                     birdPose(f, i, t, pose, sc0);

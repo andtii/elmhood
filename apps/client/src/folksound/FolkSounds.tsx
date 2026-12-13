@@ -29,6 +29,7 @@ import { folkNear, type Near } from './near.ts';
 import { folk, line, loadFolk, loopOf, sound } from './manifest.ts';
 import { FolkOut } from './out.ts';
 import { CarRadio } from './carRadio.ts';
+import { RIDE_ANIM } from '../trains/ride.ts';
 import { bump, carRadio, Cooldown, dogOf, greetingFor, hash, inFront, murmur, ringFor, schoolOut, voiceOf, weatherTalk } from './rules.ts';
 
 export const FOLK_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('folk') === 'off';
@@ -126,6 +127,7 @@ export const FolkSounds = component((ctx) => {
         three.camera!.getWorldDirection(fwd);
         // walking into somebody stops you: how fast you came, over the last half second
         const vel = Math.hypot(me.velocity.x, me.velocity.z);
+        const aboard = me.anim === RIDE_ANIM;   // on a train (trains/riding.ts): nobody greets or bumps into us
         rush = Math.max(vel, rush * Math.exp(-dt / 0.5));
         const speed = rush;
         const hour = environment.hour, weather = weatherTalk(environment);
@@ -146,7 +148,7 @@ export const FolkSounds = component((ctx) => {
             if (c.speed > 0.6 && w.d < 14 && hash(it.key) % 3 === 0) out.loop(`case:${it.key}`, loopOf(folk.manifest, 'resvaska', hash(it.key))!, 0.35 * carry(w.d, 14), pan(w.x, w.z), 9000);
             // waiting for the train
             if (c.speed < 0.2 && w.d < 14 && chance(0.0025)) say(w, chance(0.5) ? 'tag' : 'telefon', now);
-            const b = w.d < 1.2 ? bump(w.d, speed, TOUCH) : null;
+            const b = !aboard && w.d < 1.2 ? bump(w.d, speed, TOUCH) : null;
             if (b && cool.take(`bump:${w.key}`, now, 4000)) say(w, b, now);
         }
         for (const [k, c] of commuters) if (c.seen !== tick) commuters.delete(k);
@@ -154,7 +156,7 @@ export const FolkSounds = component((ctx) => {
         // waving back, bumps, greetings
         let greeted = false;
         for (const n of people) {
-            if (n.child || n.d > SPEECH) continue;
+            if (n.child || n.d > SPEECH || aboard) continue;
             const w = who(n);
             if (n.wave > 0 && n.d < 14 && cool.take(`wave:${n.key}:${n.wave}`, now, 600_000)) { say(w, 'svar', now, Math.max(0, (n.wave - now) / 1000) + 0.25); continue; }
             const b = !n.bike && n.d < 1.2 ? bump(n.d, speed, TOUCH) : null;
@@ -167,7 +169,7 @@ export const FolkSounds = component((ctx) => {
             }
         }
         for (const w of near) {
-            if (!greeted && w.d < 3 && inFront(px, pz, fwd.x, fwd.z, w.x, w.z, 50) && cool.free('greet', now, 5000) && cool.take(`greet:${w.key}`, now, 120_000)) {
+            if (!greeted && !aboard && w.d < 3 && inFront(px, pz, fwd.x, fwd.z, w.x, w.z, 50) && cool.free('greet', now, 5000) && cool.take(`greet:${w.key}`, now, 120_000)) {
                 greeted = true; cool.take('greet', now, 0);
                 say(w, greetingFor(hour, weather, r()), now);
             }
@@ -182,7 +184,7 @@ export const FolkSounds = component((ctx) => {
             const w = who(n);
             // bicycles: a bell for a player in the way, the freewheel going past
             if (n.bike) {
-                if (ringFor(n.x, n.z, n.fx, n.fz, n.speed, px, pz, vel > 0.5 ? me.velocity.x / vel : fwd.x, vel > 0.5 ? me.velocity.z / vel : fwd.z) && cool.take(`ring:${n.key}`, now, 20_000)) {
+                if (!aboard && ringFor(n.x, n.z, n.fx, n.fz, n.speed, px, pz, vel > 0.5 ? me.velocity.x / vel : fwd.x, vel > 0.5 ? me.velocity.z / vel : fwd.z) && cool.take(`ring:${n.key}`, now, 20_000)) {
                     const bell = hear('cykelklocka', n.x, n.z, n.d, 40, 0.9);
                     if (chance(0.35)) say(w, 'cykel', now, bell + 0.1);
                 } else if (n.d < 4 && n.speed > 3 && cool.take(`wheel:${n.key}`, now, 30_000) && chance(0.6)) hear('frihjul', n.x, n.z, n.d, 15, 0.6);

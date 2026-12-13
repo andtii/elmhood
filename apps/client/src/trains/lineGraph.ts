@@ -21,7 +21,13 @@ export const beyondAlmhult = (x: number, z: number) => boxDistance(almhult, x, z
 
 /** Called now and then with the player's place: fetches the line the first time they are beyond Älmhult. */
 export function followLine(x: number, z: number) {
-    if (asked || !beyondAlmhult(x, z)) return;
+    if (!beyondAlmhult(x, z)) return;
+    loadLine();
+}
+
+/** Fetches the line now (once): before somebody rides a train out of Älmhult (riding.ts). */
+export function loadLine() {
+    if (asked) return;
     asked = true;
     void import('../../../../town/line.gen.json').then((m) => {
         lineGraph.data = m.default as unknown as RailData & { stops: LineStop[] };

@@ -17,6 +17,8 @@ import { buildingUniforms } from '@elmhood/town-kit';
 import { hash } from './consist.ts';
 import { doorSide, type Side } from './doorSide.ts';
 import { doorSignal } from './doorSignal.ts';
+import { doorsOpen } from './ride.ts';
+import { trainRide } from './riding.ts';
 import { NEAR, TrainFleet, type Motion } from './fleet.ts';
 import { rowFor } from './cars/atlas.ts';
 import { LIT, RED, WHITE } from './cars/material.ts';
@@ -59,19 +61,19 @@ export const Trains = component((ctx) => {
             // doors: open 4 s after stopping, signal and close 8 s before leaving
             let open = 0;
             if (pose.stand && pose.since != null && pose.until != null) {
-                const ease = (x: number) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-                open = ease((pose.since - 4000) / 1500) * ease((pose.until - 6500) / 1500);
+                open = doorsOpen(pose.since, pose.until);
                 if (pose.until < 8000 && pose.since > 6000 && !signalled.has(pl.call.id)) { signalled.add(pl.call.id); doorSignal(far); }
                 if (pose.until > 9000) signalled.delete(pl.call.id);
                 if (!k.side || k.line !== l) { k.side = doorSide(l, pose.head - pl.length / 2); k.line = l; }
             }
             const last = pl.cars.length - 1;
+            const ridden = pl.call.id === trainRide.id;   // the one we ride is drawn wherever it is
             pl.cars.forEach((car, ci) => {
                 const f = carFrame(l, pose.head, car, m4, A, B);
                 if (!f) return;
                 const x = m4.elements[12]!, y = m4.elements[13]!, z = m4.elements[14]!;
                 // drawn where there are tiles with tracks: Älmhult's, and the line's towns' (not the country between)
-                if (!drawnAt(x, z)) return;
+                if (!ridden && !drawnAt(x, z)) return;
                 const away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
                 ball.center.set(x, y + 2, z); ball.radius = car.len / 2 + 1;
                 if (away > AROUND && !seen.intersectsSphere(ball)) return;

@@ -46,6 +46,7 @@ import { Lekar } from './games/Lekar.tsx';
 import { Bikes } from './bikes/Bikes.tsx';
 import { BikePrompt } from './bikes/BikePrompt.tsx';
 import { BusPrompt } from './buses/BusPrompt.tsx';
+import { RidePrompt } from './trains/RidePrompt.tsx';
 import { BusBodies } from './buses/BusBodies.tsx';
 import { GlideHud } from './glide/GlideHud.tsx';
 import { GlideSite } from './glide/Site.tsx';
@@ -178,6 +179,7 @@ const Hud = component(() => () => (
         <Chat />
         <BikePrompt />
         <BusPrompt />
+        <RidePrompt />
         <GlideHud />
         <MinigolfHud />
         <CourtHud />

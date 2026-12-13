@@ -19,6 +19,7 @@ import { riders } from '../bikes/store.ts';
 import { speechOf } from '../chat/store.ts';
 import { showSpeech } from '../chat/speech.ts';
 import { GearRig } from '../glide/gear.ts';
+import { RIDE_ANIM } from '../trains/ride.ts';
 import { alongBus } from '../buses/riding.ts';
 
 /** Each remote player's avatar root by id (voice chat hangs their voice on it). */
@@ -57,6 +58,9 @@ export const RemotePlayers = component((ctx) => {
             avatarGroups.set(id, e.a.group); // after a look change too
             poseAt(r, now, pose);
             alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
+            // riding a train between the towns (trains/riding.ts): inside it, not drawn
+            e.a.group.visible = pose.anim !== RIDE_ANIM;
+            if (!e.a.group.visible) { e.fresh = true; continue; }
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
             // velocity from the interpolated motion, lightly smoothed (the animator smooths more);

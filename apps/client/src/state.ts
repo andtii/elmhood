@@ -55,9 +55,18 @@ export const me = {
     anim: 'idle',
 };
 
+/** Saved instead of where the player is (a rider between the towns: the platform they last stood at, trains/riding.ts). */
+export const savedInstead = { at: null as null | { x: number; z: number; yaw: number } };
+
+/** Our place isn't sent while `on` (a rider whose train takes up time faster than a train: trains/riding.ts);
+ *  the first one sent after it is a jump (`jump`), as the server would refuse it as moving too fast. */
+export const sendHold = { on: false, jump: false };
+
 /** Remember the current position, so a reload puts the player back where they were. */
 export function savePosition() {
     if (travel.target) return;
+    const h = savedInstead.at;
+    if (h) { save(SAVED, `${h.x.toFixed(1)},${h.z.toFixed(1)},${h.yaw.toFixed(2)}`); return; }
     save(SAVED, `${me.position.x.toFixed(1)},${me.position.z.toFixed(1)},${me.yaw.toFixed(2)}`);
 }
 

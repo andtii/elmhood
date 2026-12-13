@@ -27,6 +27,7 @@ import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
 import type { Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
+import { RIDE_ANIM } from '../trains/ride.ts';
 import { folkNear, nearPush } from '../folksound/near.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
@@ -127,7 +128,7 @@ export const Townsfolk = component((ctx) => {
             if (Math.abs(right) > 0.8) return;
             out += (0.8 - Math.abs(right)) * (right > 0.05 ? -1 : 1);
         };
-        if (e.d < 6) round(me.position.x, me.position.z);
+        if (e.d < 6 && me.anim !== RIDE_ANIM) round(me.position.x, me.position.z);
         if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) round(o.x, o.z);
         return out > ASIDE ? ASIDE : out < -ASIDE ? -ASIDE : out;
     }
@@ -238,7 +239,7 @@ export const Townsfolk = component((ctx) => {
             let to = 0;
             if (d < WAVE + 10 && !k.w.bike) {
                 if (busy) to = wrap(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
-                else if (d < GLANCE) {
+                else if (d < GLANCE && me.anim !== RIDE_ANIM) {
                     const a = wrap(Math.atan2(e.x - px, e.z - pz) - k.yaw);
                     if (Math.abs(a) < 1.9) to = Math.max(-0.65, Math.min(0.65, a));
                 }
