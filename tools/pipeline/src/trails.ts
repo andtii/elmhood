@@ -96,6 +96,7 @@ export function fromOsm(raw: { elements: OsmEl[] }, toWorld: (lon: number, lat: 
     const tags = e.tags ?? {};
     const name = (tags.name ?? '').trim();
     if (!name) continue;
+    if (e.type === 'way' && !/(spår|spåret|rundan|slingan)$/i.test(name)) continue;   // a path fetched for lit.ts
     let lines: XZ[][] = [];
     if (e.type === 'relation') {
       const seen = new Set<number>();

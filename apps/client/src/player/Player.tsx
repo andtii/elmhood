@@ -62,6 +62,8 @@ import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
 import { court } from '../court/session.ts';
 import { courtCam } from '../court/Court.tsx';
+import { elljus, trackTick } from '../elljus/state.ts';
+import { glide, speedFor } from '../elljus/track.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -111,7 +113,7 @@ export const Player = component((ctx) => {
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
     const intent = { ahead: 0, run: false, jump: false, up: false, down: false };
-    let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false;
+    let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3();
     const want = { x: 0, z: 0, jump: false };
@@ -219,8 +221,11 @@ export const Player = component((ctx) => {
         if (!Number.isNaN(turnBus.set)) { me.yaw = camYaw = aim = turnBus.set; turnLeft = 0; }
         me.yaw += turnBus.add; camYaw += turnBus.add;
         fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
-        const speed = flying ? FLY * (intent.run ? 3 : 1) : intent.run ? RUN : WALK;
-        const a = Math.max(-1, Math.min(1, intent.ahead));
+        // on a lit track (elljus/) walking is jogging, and on skis a push glides on
+        const track = flying || ride || pilot.busy || seated ? '' : elljus.mode;
+        const speed = flying ? FLY * (intent.run ? 3 : 1) : speedFor(track, intent.run, WALK, RUN);
+        skiGlide = track === 'ski' ? glide(skiGlide, Math.max(-1, Math.min(1, intent.ahead)), dt) : 0;
+        const a = track === 'ski' ? skiGlide : Math.max(-1, Math.min(1, intent.ahead));
         if (seated) {
             // (busStep moved the body to the seat)
         } else if (!flying && pilot.busy) {
@@ -372,8 +377,11 @@ export const Player = component((ctx) => {
         if (me.anim !== 'idle' || ride) { gestureLeft = 0; blowLeft = 0; stillFor = 0; } else stillFor += dt;
         gestureLeft = Math.max(0, gestureLeft - dt);
         if (blowLeft > 0) blowLeft = Math.max(0, blowLeft - dt);
-        else if (stillFor > COLD_AFTER && gestureLeft === 0) { blowLeft = BLOW_TIME; stillFor = 0; }
+        else if (stillFor > COLD_AFTER && gestureLeft === 0 && !elljus.mode) { blowLeft = BLOW_TIME; stillFor = 0; }
         if (gestureLeft > 0) { me.anim = gesture; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
+        // on a lit track: jogging with a headband, or on skis (others see it by the anim)
+        trackTick(nx, nz, !flying && !ride && !pilot.busy && busRide.seat < 0 && !busy(), dt);
+        if (elljus.mode && (me.anim === 'idle' || me.anim === 'walk' || me.anim === 'run')) me.anim = elljus.mode;
 
         if (creator.version !== lookVersion) { // the creator closed: new figure (net/profile.ts tells the others)
             lookVersion = creator.version;
