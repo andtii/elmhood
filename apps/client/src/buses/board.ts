@@ -102,7 +102,9 @@ export function standSpot(p: SeatPlan, i: number): P3 {
     return { x: 0, y: p.floor, z: st.z + 0.2 };
 }
 
-export type Action = '' | 'on' | 'off' | 'stop' | 'sit' | 'up';
+export type Action = '' | 'on' | 'off' | 'stop';
+/** What the seats' prompt (Z) does in a bus (seats/). */
+export type SeatAction = '' | 'sit' | 'up';
 
 /** What the player can do now. `can`: no game, flying, bicycle or jump in the way. */
 export type Situation = {
@@ -116,12 +118,12 @@ export type Situation = {
     nearSeat: boolean;
 };
 
-/** The prompt: what X does (`main`) and what Z does (`more`). */
-export function actions(s: Situation): { main: Action; more: Action } {
-    if (!s.inside) return { main: s.can && s.atDoor ? 'on' : '', more: '' };
-    const sit: Action = s.seated ? 'up' : s.nearSeat ? 'sit' : '';
-    const main: Action = s.open ? 'off' : s.stopAhead && !s.asked ? 'stop' : sit;
-    return { main, more: main === sit ? '' : sit };
+/** The prompt: what X does (`main`), and what Z does (`seat`: the seats' prompt, seats/). */
+export function actions(s: Situation): { main: Action; seat: SeatAction } {
+    if (!s.inside) return { main: s.can && s.atDoor ? 'on' : '', seat: '' };
+    const seat: SeatAction = s.seated ? 'up' : s.nearSeat ? 'sit' : '';
+    const main: Action = s.open ? 'off' : s.stopAhead && !s.asked ? 'stop' : '';
+    return { main, seat };
 }
 
 /** Does the bus put the player off now? Doors open and stop pressed, or doors open where it goes no farther in town. */

@@ -15,16 +15,17 @@ import { serverNow } from '../net/clock.ts';
 import { standAt } from '../world/terrain.ts';
 import { liveBuses, type BusView } from './Buses.tsx';
 import { BusBodies } from './bodies.ts';
-import { actions, alightSpot, boardSpot, camInside, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame } from './board.ts';
+import { seatPress, seatUi } from '../seats/state.ts';
+import { actions, alightSpot, boardSpot, camInside, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
 import { nextCall } from './next.ts';
 import { busOffset, busPlan } from './store.ts';
 import { sittersOf } from './interior.ts';
 
 /** What the HUD shows: X's action, Z's, and a line under the banner. */
-export const busUi = signal({ main: '' as Action, more: '' as Action, riding: false, note: '' });
+export const busUi = signal({ main: '' as Action, riding: false, note: '' });
 /** The prompt's buttons were pressed (until the player's tick takes them). */
-export const busPress = { main: false, more: false };
+export const busPress = { main: false };
 
 /** The local player's ride: the bus (its run's key), the seat (-1: standing), stop pressed. */
 export const ride = { key: '', seat: -1, asked: false, yaw: 0 };
@@ -105,7 +106,7 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     note = Math.max(0, note - dt);
     if (!note && busUi.note) busUi.note = '';
 
-    let main: Action = '', more: Action = '';
+    let main: Action = '', seat: SeatAction = '';
     if (s) {
         const plan = s.v.inside!.plan, open = s.f.standing && s.v.open >= OPEN, ahead = stopAhead(s);
         if (!can) { off(b, s, 'Du kliver av bussen'); return false; }
@@ -116,16 +117,15 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
         }
         toLocal(s.f, feet.x, feet.y, feet.z, p3);
         const near = ride.seat < 0 ? seatNear(plan, p3, s.taken) : -1;
-        ({ main, more } = actions({ can, inside: true, atDoor: false, open, stopAhead: ahead, asked: ride.asked, seated: ride.seat >= 0, nearSeat: near >= 0 }));
-        const press = (a: Action) => {
-            if (a === 'off') off(b, s!);
-            else if (a === 'stop') { ride.asked = true; s!.v.asked = true; say('Stannar vid nästa hållplats'); }
-            else if (a === 'sit' && near >= 0) { ride.seat = near; s!.taken.add(near); yaw.set = ride.yaw = s!.f.yaw; }
-            else if (a === 'up') stand(b, s!);
-        };
-        if (busPress.main && main) press(main);
-        else if (busPress.more && more) press(more);
+        ({ main, seat } = actions({ can, inside: true, atDoor: false, open, stopAhead: ahead, asked: ride.asked, seated: ride.seat >= 0, nearSeat: near >= 0 }));
+        if (busPress.main && main === 'off') off(b, s);
+        else if (busPress.main && main === 'stop') { ride.asked = true; s.v.asked = true; say('Stannar vid nästa hållplats'); }
+        // sitting down and getting up are the seats' prompt (Z, a tap: seats/)
+        else if (seatPress.pressed && seat === 'sit' && near >= 0) { ride.seat = near; s.taken.add(near); yaw.set = ride.yaw = s.f.yaw; }
+        else if (seatPress.pressed && seat === 'up') stand(b, s);
         else if (ride.seat >= 0 && Math.abs(walk) > 0.5) stand(b, s);       // walking gets you up
+        seatPress.pressed = false;
+        if (ride.seat >= 0) seat = 'up';
         if (ride.seat >= 0 && ride.key) {
             const sp = seatSpot(plan, ride.seat);
             toWorld(s.f, sp.x, sp.y, sp.z, w3);
@@ -134,8 +134,8 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
             // turn with the bus
             let d = s.f.yaw - ride.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
             yaw.add = d; ride.yaw = s.f.yaw;
-            busUi.main = main; busUi.more = more; busUi.riding = true;
-            busPress.main = busPress.more = false;
+            busUi.main = main; busUi.riding = true; seatUi.act = seat;
+            busPress.main = false;
             return true;
         }
     } else if (can) {
@@ -157,8 +157,9 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
             break;
         }
     }
-    busUi.main = main; busUi.more = more; busUi.riding = !!s;
-    busPress.main = busPress.more = false;
+    busUi.main = main; busUi.riding = !!s;
+    if (s) seatUi.act = seat;
+    busPress.main = false;
     return false;
 }
 
@@ -250,7 +251,7 @@ export function alongBus(r: { samples: Sample[] }, now: number, pose: Pose, dela
 /** For the probe and the browser check: the ride, and the buses one could get on or is in. */
 export function busProbe() {
     return {
-        ride: { ...ride }, ui: { main: busUi.main, more: busUi.more, riding: busUi.riding, note: busUi.note },
+        ride: { ...ride }, ui: { main: busUi.main, seat: seatUi.act, riding: busUi.riding, note: busUi.note },
         solid: [...solid.values()].map((s) => ({ key: s.v.key, x: s.f.x, y: s.f.y, z: s.f.z, yaw: s.f.yaw, v: s.f.v, standing: s.f.standing, open: s.v.open, s: s.f.s, ahead: stopAhead(s), doors: s.v.model.spec.doors, width: s.v.model.spec.width })),
     };
 }
