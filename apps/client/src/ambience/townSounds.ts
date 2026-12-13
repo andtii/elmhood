@@ -22,7 +22,7 @@ import type { AmbienceEngine } from './engine.ts';
 import { carry, panOf } from './mix.ts';
 import type { Place } from './sense.ts';
 import { announcement, toAnnounce } from './station.ts';
-import { carSound, CHURCH, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { braking, carSound, churchAt, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -116,7 +116,7 @@ export class TownSounds {
             const s = trainSound(d, v), pan = this.pan(x, z), id = p.call.id;
             this.engine.move(`train${id}`, 'train', s.gain, pan, s.bright);
             // the brakes sing on the last stretch, and sigh when it has stopped
-            if (!stand && v > 0.5 && v < 7 && t < (p.phases[0]?.to ?? 0)) this.engine.move(`brake${id}`, 'squeal', 0.16 * carry(d, 120), pan, 2500 + v * 90);
+            if (!stand && v > 0.5 && v < 7 && braking(p.phases, t)) this.engine.move(`brake${id}`, 'squeal', 0.16 * carry(d, 120), pan, 2500 + v * 90);
             if (stand && since !== undefined && since < 2000 && !this.stopped.has(id)) {
                 this.stopped.add(id);
                 this.engine.puff([{ t: 0, d: 1.4, f: 3800, q: 0.5, g: 0.9 }], 0.3 * carry(d, 120), pan);
@@ -200,8 +200,10 @@ export class TownSounds {
         const fresh = this.struck >= 0 && n === this.struck + 1;
         this.struck = n;
         if (!fresh) return;
-        const m = Math.hypot(CHURCH.x - me.position.x, CHURCH.z - me.position.z);
-        this.engine.bell(CHURCH.note, 0.7 * carry(m, CHURCH.reach), this.pan(CHURCH.x, CHURCH.z), m);
+        const near = churchAt(me.position.x, me.position.z);
+        if (!near) return;
+        const { church: c, d } = near;
+        this.engine.bell(c.note, 0.7 * carry(d, c.reach), this.pan(c.x, c.z), d);
     }
 }
 

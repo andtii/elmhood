@@ -16,7 +16,6 @@ import { voiceHud } from '../voice/mic.ts';
 import { radio } from '../radio/store.ts';
 import { music } from '../music/store.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { nearestTrack } from '../world/rail/railData.ts';
 import { hashStr, rng } from '../world/nature/rand.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { birdPose, type BirdPose } from '../wildlife/birds.ts';
@@ -31,6 +30,7 @@ import { KIND, singersIn, SLOT, type Singing } from './singers.ts';
 import { sing } from './songs.ts';
 import { AMBIENCE_OFF, ambienceGain } from './store.ts';
 import { TownSounds } from './townSounds.ts';
+import { graphsAt, trackDist } from './tracks.ts';
 
 const TICK = 0.1;          // s between updates
 const LOOK = 2;            // m walked before looking around again
@@ -65,7 +65,7 @@ export const Ambience = component((ctx) => {
         lookX = x; lookZ = z; lookTiles = tileData.size;
         near.length = 0;
         for (const t of tileData.values()) if (tileDist(t.bounds, x, z) < EAR) near.push(sounding(t));
-        sense(x, z, near, nearestTrack(x, z, RAIL_EAR)?.d ?? Infinity, !!hall, place);
+        sense(x, z, near, trackDist(x, z, RAIL_EAR, graphsAt(x, z)), !!hall, place);
     };
 
     /** The birds that start singing in this slot. */

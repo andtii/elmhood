@@ -76,8 +76,23 @@ export function step(s: Surface, r: () => number, wet = 0): Grain[] {
 
 // ---------- the church bell ----------
 
-/** Älmhults kyrka (OSM w343321680). */
-export const CHURCH = { x: -492, z: -219, reach: 950, note: 311 };
+export type Church = { name: string; x: number; z: number; reach: number; note: number };
+/** The churches whose clocks strike the hour, each with a bell of its own: Älmhults kyrka (OSM
+ *  w343321680), Osby kyrka (w289041416) and Örkeneds kyrka in Lönsboda (w41841061). */
+export const CHURCHES: Church[] = [
+    { name: 'Älmhults kyrka', x: -492, z: -219, reach: 950, note: 311 },
+    { name: 'Osby kyrka', x: -8617, z: 18839, reach: 950, note: 294 },
+    { name: 'Örkeneds kyrka', x: 11325, z: 17158, reach: 950, note: 330 },
+];
+/** The church whose bell is heard at (x, z), nearest first; null when none carries there. */
+export function churchAt(x: number, z: number, list: Church[] = CHURCHES): { church: Church; d: number } | null {
+    let best: { church: Church; d: number } | null = null;
+    for (const church of list) {
+        const d = Math.hypot(church.x - x, church.z - z);
+        if (d < church.reach && (!best || d < best.d)) best = { church, d };
+    }
+    return best;
+}
 const STRIKE_EVERY = 2.4; // s
 
 /** How many strokes the clock has begun since the hour, `sec` seconds past it (0 once a
@@ -96,3 +111,11 @@ export const hum = (d: number, v: number) => carry(d, 260) * Math.min(1, v / 8) 
 export const carSound = (d: number, v: number, wet = 0) => ({ gain: carry(d, 55) * (0.04 + 0.24 * Math.min(1, v / 16)) * (1 + 0.3 * wet), bright: 250 + v * (85 + 170 * wet) });
 /** The same for a train at `v` m/s: standing, its fans. */
 export const trainSound = (d: number, v: number) => ({ gain: carry(d, 260) * (0.1 + 0.5 * Math.min(1, v / 30)), bright: 300 + v * 70 });
+
+/** Is a train braking for a stop at `t`: in a moving phase that ends where it stands? Älmhult's,
+ *  a town's on the line, or any stop of its run on the line (trains/line.ts adds those phases). */
+export function braking(phases: readonly { from: number; to: number; stand?: boolean }[], t: number): boolean {
+    const ph = phases.find((p) => t >= p.from && t < p.to);
+    if (!ph || ph.stand) return false;
+    return phases.some((q) => q.stand && Math.abs(q.from - ph.to) < 50);
+}
