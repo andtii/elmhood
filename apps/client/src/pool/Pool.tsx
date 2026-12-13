@@ -16,6 +16,7 @@ import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
+import { bedPoints, tableSight } from '../games/sight.ts';
 import { aimAt, BED_Y, tableOf, toTable, toWorld, turn } from './frame.ts';
 import { AimLine, BallSet, bulbs, buildTable, cueStick, LAMP_Y, LAMP_Z, tableGroup } from './model.ts';
 import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
@@ -186,6 +187,8 @@ export function poolCamera(cam: PerspectiveCamera, dt: number): boolean {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); if (Math.abs(cam.fov - fov) < 0.05) cam.fov = fov; cam.updateProjectionMatrix(); }
     if (camW < 0.01 || !b || !c) { camW = want ? camW : 0; return false; }
     const t = b.t, [cx, cy] = cueSpot(c);
+    // nobody in the way of it (games/sight.ts)
+    const see = () => { tableSight.now = { eye: cam.position.toArray(), bed: bedPoints(t, 2 * POOL_HW, 2 * POOL_HL, BED_Y) }; };
     if (!pool.aiming) {
         // watching: low over the head rail, the whole table in view
         camSpot(t, 0, -POOL_HL - 0.75, 1.05);
@@ -193,6 +196,7 @@ export function poolCamera(cam: PerspectiveCamera, dt: number): boolean {
         camLook.set(lx, t.y + BED_Y, lz);
         cam.position.lerp(camAt, camW);
         cam.lookAt(camLook);
+        see();
         return true;
     }
     if (top) {
@@ -205,6 +209,7 @@ export function poolCamera(cam: PerspectiveCamera, dt: number): boolean {
         cam.up.set(ux - wx, 0, uz - wz).normalize();
         cam.lookAt(camLook);
         cam.up.set(0, 1, 0);
+        see();
         return true;
     }
     // low behind the cue ball, looking along the aim
@@ -213,6 +218,7 @@ export function poolCamera(cam: PerspectiveCamera, dt: number): boolean {
     camLook.set(lx, t.y + BED_Y, lz);
     cam.position.lerp(camAt, camW);
     cam.lookAt(camLook);
+    see();
     return true;
 }
 

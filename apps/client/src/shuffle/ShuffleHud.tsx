@@ -9,6 +9,8 @@ import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
+import { sameRoom } from '../games/sight.ts';
+import { loadedHalls } from '../hall/found.ts';
 import { serverNow } from '../net/clock.ts';
 import { pullPower, tableOf } from '../pool/frame.ts';
 import { SIDE_COLOUR } from './model.ts';
@@ -27,7 +29,7 @@ function shownCard(): ShufCard | null {
     const b = SHUF_BOARDS.find((x) => x.id === c.board);
     if (!b) return null;
     const t = tableOf(b);
-    return Math.hypot(me.position.x - t.x, me.position.z - t.z) < SHUF_WATCH ? c : null;
+    return Math.hypot(me.position.x - t.x, me.position.z - t.z) < SHUF_WATCH && sameRoom(loadedHalls(), t, me.position) ? c : null;
 }
 
 /** Out of the game for good (games/Leave.tsx asks first when I play a person). */
