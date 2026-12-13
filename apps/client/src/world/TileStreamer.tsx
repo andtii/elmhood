@@ -6,7 +6,7 @@ import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { tiles, useTimedFrame } from '../meter/timing.ts';
 import { TILE_SIZE, parseTileId, tileId, tileOfWorld } from '@elmhood/protocol';
-import { tileLoaders, tileData, tileVersion } from './tileIndex.ts';
+import { hasTile, loadTile, tileData, tileVersion } from './tileIndex.ts';
 import { planLevel, type Cell, type Level } from './stream/plan.ts';
 import { Tile } from './Tile.tsx';
 import { hud, me, travel } from '../state.ts';
@@ -39,7 +39,7 @@ export const TileStreamer = component((ctx) => {
         for (const id of [...state.ids, ...pending]) if (!cancelled.has(id)) { const { tx, ty } = parseTileId(id); held.set(id, { cx: tx, cy: ty }); }
         // a couple started per tick keeps frames smooth
         const plan = planLevel(level, { x, z, vx: me.velocity.x, vz: me.velocity.z, fx: look.x / fl, fz: look.z / fl },
-            held, (c) => tileId(c.cx, c.cy), (id) => tileLoaders.has(id));
+            held, (c) => tileId(c.cx, c.cy), (id) => hasTile(id) === true);
         if (plan.drop.length) {
             const out = new Set(plan.drop);
             for (const id of plan.drop) if (pending.has(id)) cancelled.add(id); else if (tileData.delete(id)) tileVersion.n++;
@@ -51,7 +51,7 @@ export const TileStreamer = component((ctx) => {
             pending.add(id); tiles.coming = pending.size;
             const far = () => cancelled.has(id);
             (async () => {
-                const data = await tileLoaders.get(id)!();
+                const data = await loadTile(id)!;
                 if (gone || far()) return;
                 const world = rapier.world!;
                 await makeTile(data, rapier.rapier!, world);

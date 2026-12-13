@@ -5,7 +5,7 @@ import { mentionKey, mentionRuns, NOTE, NOTE_COLOURS, type Note } from '@elmhood
 import { hud, teleport } from '../state.ts';
 import { remotes } from '../net/net.ts';
 import { TOUCH } from '../device.ts';
-import { tileData, tileLoaders } from '../world/tileIndex.ts';
+import { loadTile, tileData } from '../world/tileIndex.ts';
 import type { GenTile } from '@elmhood/town-kit';
 import { freeSpot, outsideDoor, spotNear } from './geom.ts';
 import { aim } from './Halls.tsx';
@@ -46,7 +46,7 @@ function people(): string[] {
 /** Finds a board by id, loading its tile's data if it hasn't been visited yet, and the spot outside its hall's door. */
 async function spotByBoard(board: string): Promise<{ x: number; z: number; yaw: number } | null> {
     for (const id of hallsByTile.keys()) {
-        const t = tileData.get(id) ?? (await tileLoaders.get(id)?.());
+        const t = tileData.get(id) ?? (await loadTile(id));
         if (!t) continue;
         const h = hallsOf(t as GenTile).find((x) => x.boards.some((b) => b.id === board));
         if (h?.doors[0]) return outsideDoor(h, h.doors[0]);

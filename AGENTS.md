@@ -1182,8 +1182,10 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 | Making the far blocks (deterministic, about 40 s) | `pnpm build-far [<px>_<py> ...]` → `town/far/f<px>_<py>.bin` |
 | The blocks' bytes and meshes (pure, tested) | `apps/client/src/world/mid/format.ts`, `mesh.ts` |
 | The layers: what hides what, levels, how each is meshed | `apps/client/src/world/mid/MidLayer.tsx`, `BlockLayer.tsx` |
+| Which full tiles there are: Älmhult's list in the first download, each town's (`virtual:tiles/<key>`) fetched when one of its tiles is first wanted; until then its tiles wait (`hasTile`: undefined) | `tileLists()` in `apps/client/vite.config.ts`; `apps/client/src/world/tileIndex.ts`, `tileLists.ts` (pure, tested) |
 
 - A nearer level is never covered by a farther one: a mid block leaves out the tiles shown in full, a far block every tile a mid block or a full tile draws (a bit per tile in the shader). A farther level only starts a block while nothing nearer is on its way, so the first load is as quick as without them.
+- A player who stays in Älmhult never downloads the list of another town's tiles. Whatever asks whether a tile is there (the streaming, a jump, a `?pos=` link) asks `hasTile(id)` and waits while it says undefined, never takes that for no tile.
 - Far blocks are seen only: no colliders. The towns of the region get full tiles of their own later, through the same pipeline as Älmhult's.
 - The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.
 - `?mid=off`, `?far=off` leave a layer out; `pnpm perf --off mid,far` prices them.

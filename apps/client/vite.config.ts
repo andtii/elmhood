@@ -20,7 +20,7 @@ import { renderAll } from '../../tools/scripts/mapimage.ts';
 import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
-import { townKeys } from '../../tools/pipeline/src/town-tiles.ts';
+import { almhultTileIds, areaKey as areaKeyOf, townKeys, townTileIds as tilesOfTown } from '../../tools/pipeline/src/town-tiles.ts';
 import { POPULATION, townPopulation } from './src/townsfolk/plan.ts';
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
@@ -67,7 +67,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -92,6 +92,8 @@ function watchTown(): Plugin {
                 if (!file.startsWith(root + 'town/') || !/\.(tsx|json)$/.test(file)) return;
                 for (const m of server.moduleGraph.getModulesByFile(fileURLToPath(new URL('./src/world/tileIndex.ts', import.meta.url))) ?? [])
                     server.moduleGraph.invalidateModule(m);
+                // the tile lists (tileLists) are made from the folders in town/tiles
+                for (const m of server.moduleGraph.idToModuleMap.values()) if (m.id?.startsWith('\0virtual:tiles')) server.moduleGraph.invalidateModule(m);
                 server.ws.send({ type: 'full-reload' });
             };
             server.watcher.on('add', onChange);
@@ -362,6 +364,44 @@ function walkNet(): Plugin {
         },
         configureServer(server) {
             server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) { code.clear(); almHomes = 0; } });
+        },
+    };
+}
+
+/**
+ * The tiles the client can load (src/world/tileIndex.ts), made from the folders in town/tiles: each
+ * tile's tile.gen.json and streets.gen.json, a chunk each, fetched when the tile is. `virtual:tiles`
+ * lists Älmhult's (every tile in no other town's box: tools/pipeline/src/town-tiles.ts), in the first
+ * download; `virtual:tiles/<key>` a town of the region's (town/region.json), a chunk of its own that
+ * is fetched only when a tile of that town is wanted, and `virtual:tiles-towns` the loaders of those.
+ * So a player who stays in Älmhult never downloads the list of another town's tiles.
+ */
+function tileLists(): Plugin {
+    const id = 'virtual:tiles', list = 'virtual:tiles-towns';
+    const keys = () => {
+        const region = JSON.parse(readFileSync(root + 'town/region.json', 'utf8')) as { towns: { name: string }[] };
+        const grid = JSON.parse(readFileSync(root + 'town/grid.json', 'utf8')) as { name: string };
+        const home = areaKeyOf(grid.name);
+        return region.towns.map((t) => areaKeyOf(t.name)).filter((k) => k !== home).sort();
+    };
+    const listOf = (ids: string[]) => {
+        const at = (tile: string, f: string) => `${root}town/tiles/${tile}/${f}`;
+        const rows = ids.filter((t) => existsSync(at(t, 'tile.gen.json'))).map((t) => {
+            const streets = existsSync(at(t, 'streets.gen.json')) ? `() => import(${JSON.stringify(at(t, 'streets.gen.json'))}).then((m) => m.default)` : 'null';
+            return `${JSON.stringify(t)}: [() => import(${JSON.stringify(at(t, 'tile.gen.json'))}).then((m) => m.default), ${streets}]`;
+        });
+        return `export default {\n${rows.join(',\n')}\n};`;
+    };
+    return {
+        name: 'elmhood:tile-lists',
+        resolveId: (s) => (s === id || s === list || s.startsWith(id + '/') ? '\0' + s : undefined),
+        load(s) {
+            if (s === '\0' + list) return `export default {${keys().map((k) => `${JSON.stringify(k)}: () => import(${JSON.stringify(`${id}/${k}`)})`).join(', ')}};`;
+            if (s === '\0' + id) return listOf(almhultTileIds(root));
+            if (s.startsWith('\0' + id + '/')) {
+                const key = s.slice(id.length + 2);
+                return keys().includes(key) ? listOf(tilesOfTown(root, key)) : 'export default {};';
+            }
         },
     };
 }
