@@ -4,9 +4,9 @@
 // falls five metres across it, so the floor lies level with the highest ground (the generated base)
 // and the plinth stands tall on the low side. The way in is a glazed double door under a canopy
 // in the high long side, with the hall's name over it (the sliding leaves are the hall layer's:
-// ../../halls.ts). Inside: a 56 × 26 m rink with rounded corners, white boards with a yellow kick
-// plate and glass above, the red and blue lines, face-off circles and spots, two goals with nets and
-// creases, the players' benches by the door with gates onto the ice, five rows of stands along the
+// ../../halls.ts). Inside: the glass above the boards of a 56 × 26 m rink (the ice, its lines, the
+// boards and the goals are the hockey court's, ../../games.json, so a match is played on them), the
+// players' benches by the door with gates onto the ice, five rows of stands along the
 // far side, steel trusses with rows of lamps under a white ceiling, and the clock on the end wall.
 // The inside is drawn unlit (the lamps light it evenly, day and night) and only near.
 // Exports its collider: the walls, the floor, the boards (open at the gates), the stands, the roof.
@@ -20,7 +20,7 @@ import { beamBetween, createBuildingMaterial, frameBox, gableRoof, LocalFrame, M
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
 import {
-    BENCHES, BLUE_U, BOARDS_H, DOOR, DOOR_DROP, EAVE, FOOT, GATE_W, GLASS_H, GOAL, GOAL_U, HU, HV, RIDGE, RINK, rinkOutline, SPOT_U, SPOT_V, STANDS, WALL,
+    BENCHES, BOARDS_H, DOOR, DOOR_DROP, EAVE, FOOT, GATE_W, GLASS_H, HU, HV, RIDGE, RINK, rinkOutline, STANDS, WALL,
 } from './hall.ts';
 
 const C = {
@@ -29,9 +29,7 @@ const C = {
     band: new Color('#c9d6da'), bandFrame: new Color('#efede6'), door: new Color('#3b4048'),
     canopy: new Color('#efede6'), ramp: new Color('#8f8e89'),
     // inside (unlit: these are the colours as the lamps show them)
-    floor: new Color('#9a9da1'), ice: new Color('#eef5fa'), red: new Color('#d0453a'), blue: new Color('#3d6fb4'),
-    crease: new Color('#a9cdea'), board: new Color('#f7f7f3'), boardOut: new Color('#e4e3dd'), kick: new Color('#e8c13f'),
-    cap: new Color('#cfd3d6'), net: new Color('#f2f2ee'), post: new Color('#d33b30'),
+    floor: new Color('#9a9da1'), ice: new Color('#eef5fa'), boardOut: new Color('#e4e3dd'),
     panel: new Color('#b49a7c'), wallIn: new Color('#dfe3e5'), ceiling: new Color('#e8ebed'), truss: new Color('#6e747b'),
     lamp: new Color('#fffdf2'), rubber: new Color('#3a4049'), bench: new Color('#b98a55'),
     step: new Color('#a8aaad'), seatA: new Color('#F2C14E'), seatB: new Color('#2E3A5C'), rail: new Color('#5d636b'),
@@ -122,16 +120,6 @@ function flat(m: MeshBuilder, f: LocalFrame, u0: number, u1: number, v0: number,
     m.quad(f.P(u0, v0, y), f.P(u1, v0, y), f.P(u1, v1, y), f.P(u0, v1, y), col, f.N(0, 0, 1));
 }
 
-/** A ring (or a disc, r0 = 0) on the ice from angle t0 to t1. */
-function ring(m: MeshBuilder, f: LocalFrame, cu: number, cv: number, r0: number, r1: number, y: number, col: Color, t0 = 0, t1 = 2 * Math.PI, n = 36) {
-    for (let i = 0; i < n; i++) {
-        const a = t0 + ((t1 - t0) * i) / n, b = t0 + ((t1 - t0) * (i + 1)) / n;
-        const P = (r: number, t: number) => f.P(cu + r * Math.cos(t), cv + r * Math.sin(t), y);
-        if (r0 <= 0) m.tri(f.P(cu, cv, y), P(r1, a), P(r1, b), col, f.N(0, 0, 1));
-        else m.quad(P(r0, a), P(r1, a), P(r1, b), P(r0, b), col, f.N(0, 0, 1));
-    }
-}
-
 /** The boards' runs (u, v polylines round the rink), split at the gates by the benches. */
 export function boardRuns(): [number, number][][] {
     const o = rinkOutline(0, 10), runs: [number, number][][] = [];
@@ -151,30 +139,6 @@ export function boardRuns(): [number, number][][] {
     return runs;
 }
 
-/** The boards along a run: the white inner face with the yellow kick plate, the cap, the outer face. */
-function boards(m: MeshBuilder, f: LocalFrame, run: [number, number][]) {
-    for (let i = 0; i + 1 < run.length; i++) {
-        const [u0, v0] = run[i]!, [u1, v1] = run[i + 1]!;
-        const L = Math.hypot(u1 - u0, v1 - v0);
-        if (L < 1e-3) continue;
-        // the inward normal (towards the rink's middle) and the board's thickness outwards
-        let nu = -(v1 - v0) / L, nv = (u1 - u0) / L;
-        const mu = (u0 + u1) / 2, mv = (v0 + v1) / 2;
-        if (nu * -mu + nv * -mv < 0) { nu = -nu; nv = -nv; }
-        const T = 0.14, ou = -nu * T, ov = -nv * T;
-        const p = f.P, nIn = f.N(nu, nv, 0), nOut = f.N(-nu, -nv, 0);
-        m.quad(p(u0, v0, 0.06), p(u1, v1, 0.06), p(u1, v1, 0.26), p(u0, v0, 0.26), C.kick, nIn);
-        m.quad(p(u0, v0, 0.26), p(u1, v1, 0.26), p(u1, v1, BOARDS_H), p(u0, v0, BOARDS_H), C.board, nIn);
-        m.quad(p(u0, v0, BOARDS_H), p(u1, v1, BOARDS_H), p(u1 + ou, v1 + ov, BOARDS_H), p(u0 + ou, v0 + ov, BOARDS_H), C.cap, f.N(0, 0, 1));
-        m.quad(p(u0 + ou, v0 + ov, 0), p(u1 + ou, v1 + ov, 0), p(u1 + ou, v1 + ov, BOARDS_H), p(u0 + ou, v0 + ov, BOARDS_H), C.boardOut, nOut);
-    }
-    // the ends of a run (at a gate)
-    for (const [u, v] of [run[0]!, run[run.length - 1]!]) {
-        if (Math.abs(v + B) > 1e-6) continue;
-        frameBox(m, f, u - 0.07, u + 0.07, v - 0.14, v, 0, BOARDS_H, C.cap);
-    }
-}
-
 /** Glass above the boards: all round but along the benches. */
 function glass(m: MeshBuilder, f: LocalFrame, run: [number, number][]) {
     for (let i = 0; i + 1 < run.length; i++) {
@@ -185,50 +149,11 @@ function glass(m: MeshBuilder, f: LocalFrame, run: [number, number][]) {
     }
 }
 
-/** A goal on the goal line at u = s·GOAL_U, its mouth towards the rink's middle. */
-function goal(m: MeshBuilder, f: LocalFrame, s: number) {
-    const u = s * GOAL_U, back = u + s * GOAL.d, hw = GOAL.w / 2, h = GOAL.h, t = 0.03;
-    const p = f.P;
-    // posts and the crossbar
-    for (const v of [-hw, hw]) frameBox(m, f, u - t, u + t, v - t, v + t, 0.06, h, C.post);
-    frameBox(m, f, u - t, u + t, -hw - t, hw + t, h - 2 * t, h, C.post);
-    // the frame on the ice and the net: back, sides, top
-    frameBox(m, f, Math.min(u, back), Math.max(u, back), -hw - t, -hw + t, 0.06, 0.1, C.post);
-    frameBox(m, f, Math.min(u, back), Math.max(u, back), hw - t, hw + t, 0.06, 0.1, C.post);
-    frameBox(m, f, back - t, back + t, -hw, hw, 0.06, 0.1, C.post);
-    m.quad(p(back, -hw, 0.06), p(back, hw, 0.06), p(u + s * 0.35, hw, h), p(u + s * 0.35, -hw, h), C.net, f.N(-s, 0, 0.6));
-    for (const v of [-hw, hw]) m.quad(p(u, v, 0.06), p(back, v, 0.06), p(u + s * 0.35, v, h), p(u, v, h), C.net, f.N(0, Math.sign(v), 0));
-    m.quad(p(u, -hw, h), p(u + s * 0.35, -hw, h), p(u + s * 0.35, hw, h), p(u, hw, h), C.net, f.N(0, 0, 1));
-    // the crease: a half disc in front of the goal
-    ring(m, f, u, 0, 0, 1.8, 0.064, C.crease, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? 1.5 * Math.PI : Math.PI / 2, 18);
-    ring(m, f, u, 0, 1.75, 1.8, 0.066, C.red, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? 1.5 * Math.PI : Math.PI / 2, 18);
-}
-
 function inside(m: MeshBuilder, f: LocalFrame) {
     const iu = HU - WALL, iv = HV - WALL, g0 = f.base;
     flat(m, f, -iu, iu, -iv, iv, 0.01, C.floor);
-    // the ice, a fan from the middle, and its markings
-    const o = rinkOutline(0, 10);
-    for (let i = 0; i < o.length; i++) {
-        const [u0, v0] = o[i]!, [u1, v1] = o[(i + 1) % o.length]!;
-        m.tri(f.P(0, 0, 0.06), f.P(u0, v0, 0.06), f.P(u1, v1, 0.06), C.ice, f.N(0, 0, 1));
-    }
-    flat(m, f, -0.15, 0.15, -B, B, 0.063, C.red);
-    for (const s of [-1, 1]) {
-        flat(m, f, s * BLUE_U - 0.15, s * BLUE_U + 0.15, -B, B, 0.063, C.blue);
-        // the goal line, as far as the rounded corner lets it run
-        const gu = GOAL_U, cu = A - RINK.r, dv = gu > cu ? Math.sqrt(Math.max(0, RINK.r ** 2 - (gu - cu) ** 2)) + (B - RINK.r) : B;
-        flat(m, f, s * gu - 0.025, s * gu + 0.025, -dv + 0.05, dv - 0.05, 0.063, C.red);
-        for (const sv of [-1, 1]) {
-            ring(m, f, s * SPOT_U, sv * SPOT_V, 4.45, 4.5, 0.064, C.red);
-            ring(m, f, s * SPOT_U, sv * SPOT_V, 0, 0.3, 0.064, C.red, 0, 2 * Math.PI, 14);
-            ring(m, f, s * (BLUE_U - 1.5), sv * SPOT_V, 0, 0.3, 0.064, C.red, 0, 2 * Math.PI, 14);
-        }
-        goal(m, f, s);
-    }
-    ring(m, f, 0, 0, 4.45, 4.5, 0.064, C.blue);
-    ring(m, f, 0, 0, 0, 0.15, 0.066, C.blue, 0, 2 * Math.PI, 12);
-    for (const run of boardRuns()) boards(m, f, run);
+    // the ice, its lines, the boards and the goals are the hockey court's (games.json, apps/client/src/court):
+    // drawn on this floor where the old ones lay, so a match is played on what one sees
     // the players' benches behind the boards on the door's side: rubber floor, the bench, a low wall
     for (const b of BENCHES) {
         flat(m, f, b.u0, b.u1, -B - 1.7, -B - 0.14, 0.02, C.rubber);
