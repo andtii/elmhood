@@ -19,10 +19,8 @@ function Art(props: { looks: CharacterLook[] }) {
                 <rect x="196" y="82" width="8" height="40" fill="#1d222866" stroke="#f4f4ef" stroke-width="1.5" />
                 <path d="M150 128 Q 210 40 268 110" fill="none" stroke="#2f3a4a" stroke-width="2" stroke-dasharray="3 5" opacity="0.7" />
                 <g transform="translate(268 110) rotate(35)"><path d="M-6 0 L6 0 L3 -12 L-3 -12 Z" fill="#ffffff" stroke="#555" stroke-width="1" /><circle cx="0" cy="1" r="3" fill="#f1e7d0" /></g>
-                <rect x="0" y="0" width="400" height="20" fill="#2a3346" />
-                <text x="200" y="15" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="13" fill="#ffe27a">Singel · först till {POINTS}</text>
             </svg>
-            <div class="gl-folk" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+            <div class="gl-folk gl-folk-l" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
     );
 }

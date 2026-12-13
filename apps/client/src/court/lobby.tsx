@@ -23,10 +23,8 @@ function Art(props: { looks: CharacterLook[] }) {
                 ))}
                 <path d="M210 120 Q 270 80 318 92" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 5" opacity="0.8" />
                 <circle cx="318" cy="92" r="4" fill="#fbfbf6" />
-                <rect x="0" y="0" width="400" height="20" fill="#13203a" />
-                <text x="200" y="15" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="13" fill="#ffe27a">3 mot 3 · 5 minuter</text>
             </svg>
-            <div class="gl-folk" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+            <div class="gl-folk gl-folk-l" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
     );
 }
@@ -77,10 +75,8 @@ function FootArt(props: { looks: CharacterLook[] }) {
                 ))}
                 <path d="M220 124 Q 270 70 316 88" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 5" opacity="0.8" />
                 <circle cx="316" cy="88" r="6" fill="#fbfbf6" stroke="#1c1c1c" stroke-width="1.5" />
-                <rect x="0" y="0" width="400" height="20" fill="#0f2616" />
-                <text x="200" y="15" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="13" fill="#ffe27a">4 mot 4 · 5 minuter</text>
             </svg>
-            <div class="gl-folk" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+            <div class="gl-folk gl-folk-l" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
     );
 }

@@ -37,7 +37,7 @@ function Art(props: { looks: CharacterLook[] }) {
                 <path d="M150 140 Q 175 118 206 108" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 5" opacity="0.8" />
                 <circle cx="150" cy="140" r="5" fill="#ff5aa5" stroke="#fff" stroke-width="1" />
             </svg>
-            <div class="gl-folk" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+            <div class="gl-folk gl-folk-l" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
     );
 }

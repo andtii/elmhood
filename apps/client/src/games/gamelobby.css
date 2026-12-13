@@ -20,6 +20,9 @@
     .gl-title { top: calc(8px + env(safe-area-inset-top)); }
     .gl-title h1 { font-size: 32px; }
     .gl-title span { margin-top: 4px; font-size: 13px; }
+    /* no room under the title here: the figures that stand at the left go to the right, and those at
+       the right step left of ✕ */
+    .gl-folk-l, .gl-folk-r { left: auto !important; right: calc(64px + env(safe-area-inset-right)) !important; bottom: 4px !important; }
     .gl-body { padding-top: 10px; gap: 12px; }
     .gl-info, .gl-side { padding: 10px 12px; }
 }
