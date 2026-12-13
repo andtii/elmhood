@@ -35,7 +35,7 @@ type Built = { root: Group; walls: Face[]; kiosks: Face[] };
 type Site = { hall: Hall; walls: HallScreen[]; kiosks: HallScreen[]; centre: [number, number]; built: Built | null };
 
 const dark = new MeshBasicMaterial({ color: '#1a1c21' });
-const steel = new MeshBasicMaterial({ color: '#6d7480' });
+const gold = new MeshBasicMaterial({ color: '#c9a24a' });
 
 function face(s: HallScreen, px: number, aspect: number): Face {
     const canvas = document.createElement('canvas');
@@ -58,20 +58,23 @@ function wallMesh(f: Face, root: Group) {
     root.add(g);
 }
 
-/** The kiosk: a screen in a bezel on a foot standing on the floor. */
+/** The kiosk: a console standing on the floor, its screen leaning back a little at the top. */
 function kioskMesh(f: Face, floorY: number, root: Group) {
-    const s = f.s, n = boardNormal(s), c = boardPoint(s, 0.5, 0.5), g = new Group();
-    const low = s.origin[1] - floorY;
-    const bezel = new Mesh(new BoxGeometry(s.width + 0.1, s.height + 0.1, 0.08), dark);
-    bezel.position.z = -0.04;
+    const s = f.s, n = boardNormal(s), foot = boardPoint(s, 0.5, 0), g = new Group();
+    const low = s.origin[1] - floorY, lean = 0.22;
+    const body = new Mesh(new BoxGeometry(s.width * 0.72, low, 0.34), dark);
+    body.position.set(0, -low / 2, -0.2);
+    const trim = new Mesh(new BoxGeometry(s.width * 0.72 + 0.01, 0.04, 0.35), gold);
+    trim.position.set(0, -low + 0.12, -0.2);
+    const head = new Group();
+    head.rotation.x = -lean;
+    const bezel = new Mesh(new BoxGeometry(s.width + 0.08, s.height + 0.08, 0.07), dark);
+    bezel.position.set(0, s.height / 2, -0.035);
     const screen = new Mesh(new PlaneGeometry(s.width, s.height), new MeshBasicMaterial({ map: f.tex, toneMapped: false }));
-    screen.position.z = 0.002;
-    const foot = new Mesh(new BoxGeometry(0.22, low, 0.16), steel);
-    foot.position.set(0, -s.height / 2 - low / 2, -0.1);
-    const base = new Mesh(new BoxGeometry(0.7, 0.04, 0.5), steel);
-    base.position.set(0, -s.height / 2 - low + 0.02, -0.1);
-    g.add(bezel, screen, foot, base);
-    g.position.set(...c);
+    screen.position.set(0, s.height / 2, 0.002);
+    head.add(bezel, screen);
+    g.add(body, trim, head);
+    g.position.set(foot[0], foot[1], foot[2]);
     g.rotation.y = Math.atan2(n[0], n[2]);
     root.add(g);
 }
@@ -127,7 +130,7 @@ export const History = component((ctx) => {
             if (!(o instanceof Mesh)) return;
             o.geometry.dispose();
             const m = o.material as MeshBasicMaterial;
-            if (m !== dark && m !== steel) m.dispose();
+            if (m !== dark && m !== gold) m.dispose();
         });
         for (const f of [...b.walls, ...b.kiosks]) { f.tex.dispose(); f.canvas.width = f.canvas.height = 0; }
         site.built = null;
