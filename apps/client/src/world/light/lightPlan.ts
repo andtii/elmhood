@@ -16,3 +16,7 @@ export function wantsLight(tx: number, ty: number, farHas: (bx: number, by: numb
 
 /** Can a jump (a `?pos` link) land at world (x, z)? Only on a full tile: the light ground has no colliders yet. */
 export const landsAt = (x: number, z: number) => tileLoaders.has(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT)));
+
+/** How long to wait (s) before asking again for a cell that failed `n` times (a train out of signal for a
+ *  moment is the usual case): 2, 4, 8 … up to a minute. */
+export const retryIn = (n: number) => Math.min(60, 2 ** Math.max(1, n));

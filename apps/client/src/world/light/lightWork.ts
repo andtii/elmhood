@@ -30,6 +30,9 @@ export type LightCell = {
     colour: Uint8Array;
     /** trees as [x, z, scale] (forest, the pipeline's 'f') */
     trees: Float32Array;
+    /** a unit normal at each vertex (as `heights`), from the ground round it, across the cell's edge too, so
+     *  neighbouring cells are lit alike where they meet; made here so the main thread needn't */
+    normals: Float32Array;
 };
 
 /** A cell's corner: tile (tx, ty) covers x in [250·tx, 250·(tx+1)), z in (−250·(ty+1), −250·ty]. */
@@ -178,7 +181,20 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (nearestRail(rails, px, pz, TREE_CLEAR)) continue;
         trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees) };
+    // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
+    const at = (i: number, j: number) => {
+        if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
+        const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP, r = nearestRail(rails, x, z, BED_REACH);
+        const h = graded(rails, x, z, blockHeight(b, x, z));
+        return r ? Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2)) : h;
+    };
+    const normals = new Float32Array(LIGHT_N * LIGHT_N * 3);
+    for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
+        const nx = (at(i - 1, j) - at(i + 1, j)) / (2 * LIGHT_STEP), nz = (at(i, j - 1) - at(i, j + 1)) / (2 * LIGHT_STEP), l = Math.hypot(nx, 1, nz);
+        const o = (j * LIGHT_N + i) * 3;
+        normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
+    }
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals };
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landsAt, wantsLight } from './lightPlan.ts';
+import { landsAt, retryIn, wantsLight } from './lightPlan.ts';
 
 const all = () => true;
 const tile = (x: number, z: number) => ({ tx: Math.floor(x / 250), ty: Math.floor(-z / 250) });
@@ -20,5 +20,8 @@ describe('where light ground goes', () => {
     it('a jump lands in the towns only, never between them (no ground to stand on yet)', () => {
         for (const [x, z] of [[74, -60], [4760, -9160], [7920, -12490]] as const) expect(landsAt(x, z)).toBe(true);
         for (const [x, z] of [[2229, -4476], [2495, -5485], [-40000, 0]] as const) expect(landsAt(x, z)).toBe(false);
+    });
+    it('a cell that failed is asked for again after a while, longer each time, at most a minute', () => {
+        expect([1, 2, 3, 4, 5, 6, 7, 20].map(retryIn)).toEqual([2, 4, 8, 16, 32, 60, 60, 60]);
     });
 });

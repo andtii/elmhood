@@ -77,6 +77,11 @@ describe('light ground', () => {
         for (let j = 0; j < LIGHT_N; j++) {
             const oa = (j * LIGHT_N + LIGHT_N - 1) * 4, oe = j * LIGHT_N * 4;
             expect([...a.colour.subarray(oa, oa + 4)]).toEqual([...e.colour.subarray(oe, oe + 4)]);
+            // and are lit alike there: the same normal on the shared edge, of unit length, pointing up
+            const na = (j * LIGHT_N + LIGHT_N - 1) * 3, ne = j * LIGHT_N * 3;
+            for (let k = 0; k < 3; k++) expect(a.normals[na + k]).toBeCloseTo(e.normals[ne + k]!, 5);
+            expect(Math.hypot(a.normals[na]!, a.normals[na + 1]!, a.normals[na + 2]!)).toBeCloseTo(1, 5);
+            expect(a.normals[na + 1]!).toBeGreaterThan(0.5);
         }
     });
 
