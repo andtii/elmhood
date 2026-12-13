@@ -10,16 +10,17 @@
 // Tuning in mid-item starts it part way through, like a real radio. A hidden page stops the sound
 // (the game doesn't run); coming back picks up where the station is now.
 //
-// Ahead of time (cache.ts `ahead`): the item on air and the next ones are fetched into Cache Storage
-// (files.ts) by their hashed addresses, so they start on time without the network, and a song
-// already there plays from the disk. Only the decoded clips of those few items are held in memory.
-// A song off the schedule is nudged back by its speed (unheard), not by a jump.
+// Ahead of time (cache.ts `ahead`): the clips on air and next are fetched into Cache Storage
+// (files.ts) by their hashed addresses, so they start on time and are never fetched twice. Only the
+// decoded clips of those few items are held in memory. A song tuned into mid-way starts once the
+// audio there has arrived, in step; one off the schedule is nudged back by its speed (unheard), not
+// by a jump.
 import type { RadioManifest, RadioPlay, RadioStation } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
 import { keepAudioRunning } from '../voice/unlock.ts';
 import { playsAround, radio, stationById, loadManifest } from './store.ts';
 import { ahead, catchUp, manifestFiles } from './cache.ts';
-import { isCached, radioFile, setRadioFiles } from './files.ts';
+import { radioFile, setRadioFiles } from './files.ts';
 
 /** Schedule a clip this long before it plays (ms); a song's element is made this long before (ms). */
 const START_AHEAD = 2_000, SONG_AHEAD = 25_000;
@@ -29,7 +30,7 @@ const DRIFT_EVERY = 2_000;
 const LEAD = 1.2;
 const TICK = 250;
 
-type Live = { play: RadioPlay; stop: () => void; stopped?: boolean; started?: boolean; el?: HTMLAudioElement; checked?: number; url?: string; timer?: number; lead?: number };
+type Live = { play: RadioPlay; stop: () => void; stopped?: boolean; started?: boolean; el?: HTMLAudioElement; checked?: number; timer?: number; lead?: number };
 
 export class RadioPlayer {
     private ac: AudioContext | null = null;
@@ -40,8 +41,6 @@ export class RadioPlayer {
     private station: RadioStation | null = null;
     private manifest: RadioManifest | null = null;
     private files: Set<string> | null = null;
-    /** songs asked for ahead already (radioFile keeps them; this only saves asking again) */
-    private fetched = new Set<string>();
     private timer = 0;
 
     start() {
@@ -110,17 +109,12 @@ export class RadioPlayer {
         const now = serverNow();
         const list = ahead(playsAround(st, now), now);
         if (radio.manifest !== this.manifest) { this.manifest = radio.manifest; this.files = this.manifest && manifestFiles(this.manifest); }
-        setRadioFiles(this.files, new Set(list.map((p) => p.src)));
+        setRadioFiles(this.files, new Set(list.filter((p) => p.kind !== 'song').map((p) => p.src)));
         const keep = new Set<string>();
         for (const p of list) {
             const k = keyOf(p);
             if (p.kind === 'song') {
-                // fetched whole into the cache ahead, so it plays from the disk; its element a little before
-                if (p.at > now && !this.fetched.has(p.src)) {
-                    this.fetched.add(p.src);
-                    if (this.fetched.size > 20) this.fetched.delete(this.fetched.values().next().value!);
-                    void radioFile(p.src).then((r) => r?.body?.cancel());
-                }
+                // streamed (its element preloads it a little before; its name is hashed, so the browser keeps it)
                 if (p.at <= now + SONG_AHEAD) { keep.add(k); this.song(p, k, now); }
                 continue;
             }
@@ -168,26 +162,16 @@ export class RadioPlayer {
             el.preload = 'auto';
             const node = this.context().createMediaElementSource(el);
             node.connect(this.out!);
+            el.src = p.src;
             const entry: Live = { play: p, el, stop: () => {
                 entry.stopped = true;
                 clearTimeout(entry.timer);
                 el.pause(); el.removeAttribute('src'); el.load(); node.disconnect();
-                if (entry.url) URL.revokeObjectURL(entry.url);
             } };
             l = entry;
             this.live.set(k, l);
-            // from the disk when it is in the cache (no waiting on the network, exact seeks), else
-            // streamed: tuning in mid-song needn't wait for all of it
-            void isCached(p.src).then(async (hit) => {
-                const r = hit ? await radioFile(p.src) : null;
-                const blob = r ? await r.blob().catch(() => null) : null;
-                if (entry.stopped) return;
-                if (blob) entry.url = URL.createObjectURL(blob);
-                el.src = entry.url ?? p.src;
-            });
         }
         const el = l.el!;
-        if (!el.src) return;                                  // finding where it comes from
         if (el.paused) {
             // seek first, then play: playing before the metadata is in would start the song from
             // its beginning (heard, and reported as started) until the next tick seeks it

@@ -1,10 +1,10 @@
-// The radio's files in the browser's Cache Storage, keyed by their hashed addresses (cache.ts says
-// which to keep). A file is fetched once per address: a clip or song that hasn't changed is never
-// fetched again, not even across releases. Where Cache Storage isn't there (http, some private
+// The radio's voice clips in the browser's Cache Storage, keyed by their hashed addresses (cache.ts
+// says which to keep). A clip is fetched once per address: one that hasn't changed is never fetched
+// again, not even across releases. Where Cache Storage isn't there (http, some private
 // windows) the files come from the network each time, as before.
 import { evict } from './cache.ts';
 
-const NAME = 'elmhood-radio-1';
+const NAME = 'elmhood-radio-clips';
 /** Prune at most this often (ms): listing the cache isn't free. */
 const PRUNE_EVERY = 60_000;
 
@@ -39,12 +39,6 @@ export function radioFile(path: string): Promise<Response | null> {
     }
     // each caller gets a body of its own
     return p.then((r) => r?.clone() ?? null);
-}
-
-/** Whether a file is in the cache already (so it plays without the network). */
-export async function isCached(path: string): Promise<boolean> {
-    const cache = await open();
-    try { return !!(await cache?.match(path)); } catch { return false; }
 }
 
 let valid: Set<string> | null = null;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clipSrc, plays, hourPlan, type RadioManifest, type RadioPlay } from '@elmhood/protocol';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ahead, AHEAD, catchUp, evict, KEEP, manifestFiles } from './cache.ts';
+import { ahead, catchUp, evict, KEEP, manifestFiles } from './cache.ts';
 
 const clip = (at: number, dur: number, src = `/radio/clips/x/c${at}.0123456789.mp3`): RadioPlay => ({ src, at, dur, kind: 'link' });
 const song = (at: number, dur: number): RadioPlay => ({ src: `/radio/songs/s${at}-abcdef0123.mp3`, at, dur, kind: 'song' });
@@ -35,11 +35,9 @@ describe('ahead', () => {
     it('leaves out what is over, and works on an unsorted list', () => {
         expect(ahead([clip(20_000, 5), clip(0, 5), clip(6_000, 5)], 7_000).map((p) => p.at)).toEqual([6_000, 20_000]);
     });
-    it('a song only once it starts within the song window', () => {
-        const far = [clip(0, 10), song(AHEAD.songWindow + 20_000, 200)];
-        expect(ahead(far, 0).map((p) => p.kind)).toEqual(['link']);
-        const near = [clip(0, 10), song(30_000, 200)];
-        expect(ahead(near, 0).map((p) => p.kind)).toEqual(['link', 'song']);
+    it('a song counts as an item: what comes after a long song waits', () => {
+        const list = [clip(0, 10), song(10_600, 200), clip(211_000, 5), clip(216_000, 5)];
+        expect(ahead(list, 0).map((p) => p.kind)).toEqual(['link', 'song', 'link']);
     });
 });
 
@@ -49,11 +47,9 @@ describe('evict', () => {
         const paths = ['/radio/clips/a/x.0000000000.mp3', '/radio/clips/a/x.1111111111.mp3', '/radio/clips/a/y.2222222222.mp3'];
         expect(evict(paths, valid, new Set(['/radio/clips/a/y.2222222222.mp3']))).toEqual(['/radio/clips/a/x.0000000000.mp3']);
     });
-    it('keeps each kind within its limit, the oldest going first, never one in use', () => {
-        const songs = Array.from({ length: KEEP.songs + 2 }, (_, i) => `/radio/songs/s${i}.mp3`);
-        const clips = Array.from({ length: KEEP.clips + 1 }, (_, i) => `/radio/clips/a/c${i}.mp3`);
-        const out = evict([...songs, ...clips], null, new Set(['/radio/songs/s0.mp3']));
-        expect(out.sort()).toEqual(['/radio/clips/a/c0.mp3', '/radio/songs/s1.mp3', '/radio/songs/s2.mp3']);
+    it('keeps within the limit, the oldest going first, never one in use', () => {
+        const clips = Array.from({ length: KEEP + 2 }, (_, i) => `/radio/clips/a/c${i}.mp3`);
+        expect(evict(clips, null, new Set(['/radio/clips/a/c0.mp3']))).toEqual(['/radio/clips/a/c1.mp3', '/radio/clips/a/c2.mp3']);
     });
 });
 
