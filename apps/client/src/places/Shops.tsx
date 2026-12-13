@@ -253,7 +253,12 @@ export const Shops = component((ctx) => {
             } else {
                 // a hand-made building's own windows (the building material lights them)
                 if (lights < MAX_SHOPS) shopUniforms.uShops.value[lights++].set(s.x, s.y, s.z, open ? REACH : -REACH);
-                pic(ASIDE - PLATE_W / 2, ASIDE + PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, 0.04, plate, plateK);
+                const way = doorFor(handDoors.values(), s.x, s.y, s.z, p.door.nx, p.door.nz);
+                if (way?.way) {
+                    // over a door one can walk in through (windows and other doors beside it)
+                    const { x, y, z, nx, nz, h } = way, on = (r: number, up: number): V3 => [x + nz * r + nx * 0.12, y + h + 0.05 + up, z - nx * r + nz * 0.12];
+                    put(geo, q++, on(-PLATE_W / 2, 0), on(PLATE_W / 2, 0), on(PLATE_W / 2, PLATE_H), on(-PLATE_W / 2, PLATE_H), plate, plateK, plateK, plateK);
+                } else pic(ASIDE - PLATE_W / 2, ASIDE + PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, 0.04, plate, plateK);
             }
             if (open && dark > 0.05) {
                 const w = s.shop ? s.shop.hw + 1 : 2;
