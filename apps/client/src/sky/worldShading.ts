@@ -50,6 +50,29 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
 #endif
 `;
 
+/** Writes a piece of three's shaders anew. A three that has it otherwise keeps its own (the test tells). */
+export function rewrite(chunk: keyof typeof ShaderChunk, was: string | RegExp, now: string | ((m: string, ...g: string[]) => string)): boolean {
+    const text = ShaderChunk[chunk], to = text.replace(was, now as string);
+    ShaderChunk[chunk] = to;
+    return to !== text;
+}
+
+/** The same picture for less, on every lit surface (each is true when three's text was found). */
+export const cheaper = {
+    /** The five looks at the shadow map lie on a circle, turned by a new angle at each pixel: turned all
+     *  together, not each with a sine and a cosine of its own. None when there are no shadows to see. */
+    shadowTurn: rewrite('shadowmap_pars_fragment', /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;(\s+shadow = \([\s\S]*?\) \* 0\.2;)/, (_, looks) => 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;\n'
+        + 'float turnC = cos( phi ), turnS = sin( phi );\nmat2 turn = mat2( turnC, turnS, - turnS, turnC );'
+        + looks!.replace(/vogelDiskSample\( (\d), 5, phi \)/g, (_m, k) => {
+            const r = Math.sqrt((+k + 0.5) / 5), a = +k * 2.399963229728653;
+            return `( turn * vec2( ${(r * Math.cos(a)).toFixed(7)}, ${(r * Math.sin(a)).toFixed(7)} ) )`;
+        })),
+    noShadow: rewrite('shadowmap_pars_fragment', 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0;', 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0 && shadowIntensity > 0.0;'),
+    /** What is quite matt reflects the very same blurred sky as it is lit by: read it once. */
+    mattSky: rewrite('lights_fragment_maps', 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
+        'vec3 iblRadiance;\nif ( material.roughness > 0.999 ) iblRadiance = iblIrradiance * RECIPROCAL_PI;\nelse iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );'),
+};
+
 ShaderChunk.lights_fragment_end += /* glsl */`
 #ifdef WORLD_SHADING
 if ( uLampMap.w > 0.001 ) {
@@ -78,16 +101,20 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
     bool dry = gp.y > uShelterY.x && gp.y < uShelterY.y && abs( dot( sh, uShelter.zw ) ) < uShelterY.z && abs( dot( sh, vec2( - uShelter.w, uShelter.z ) ) ) < uShelterY.w;
     if ( ! dry ) {
         float up = inverseTransformDirection( normal, viewMatrix ).y;
-        // big soft patches, and smaller ones in them
+        // big soft patches, and smaller ones in them (only where something can lie in patches: the
+        // sines are dear, and walls have none of it, nor has wet grass)
         vec2 q = gp.xz;
-        float n = 0.5 + 0.25 * sin( q.x * 0.43 + 1.7 * sin( q.y * 0.31 ) ) + 0.25 * sin( q.y * 0.53 + 1.9 * sin( q.x * 0.37 ) );
-        float f = 0.5 + 0.5 * sin( q.x * 2.3 + 2.0 * sin( q.y * 1.9 ) ) * sin( q.y * 2.1 + 2.0 * sin( q.x * 1.7 ) );
+        float n = 0.5, f = 0.5, grain = 0.5;
+        if ( up > 0.24 && ( uGround.x * wxSnow > 0.0 || uGround.z > 0.0 || wxPuddle > 0.0 ) ) {
+            n = 0.5 + 0.25 * sin( q.x * 0.43 + 1.7 * sin( q.y * 0.31 ) ) + 0.25 * sin( q.y * 0.53 + 1.9 * sin( q.x * 0.37 ) );
+            f = 0.5 + 0.5 * sin( q.x * 2.3 + 2.0 * sin( q.y * 1.9 ) ) * sin( q.y * 2.1 + 2.0 * sin( q.x * 1.7 ) );
+            if ( uGround.z > 0.0 ) grain = 0.5 + 0.5 * sin( q.x * 9.1 + 2.0 * sin( q.y * 7.3 ) ) * sin( q.y * 8.7 + 2.0 * sin( q.x * 6.9 ) );
+        }
         float lies = uGround.x * wxSnow;
         float snow = smoothstep( 0.0, 0.3, lies * 1.35 - ( 0.75 * n + 0.25 * f ) ) * smoothstep( 0.3, 0.75, up + 0.12 * ( f - 0.5 ) );
         float wet = uGround.y * ( 1.0 - snow );
         // frost: white on what faces up, thinner on the streets, where it is trodden and driven to ice
         // (yellower than snow: a clear winter sky's light is so blue that thin white would look like water)
-        float grain = 0.5 + 0.5 * sin( q.x * 9.1 + 2.0 * sin( q.y * 7.3 ) ) * sin( q.y * 8.7 + 2.0 * sin( q.x * 6.9 ) );
         float frost = uGround.z * wxSnow * ( 1.0 - snow ) * smoothstep( 0.3, 0.8, up ) * ( 0.08 + 0.2 * n + 0.12 * f + 0.1 * grain ) * ( 1.0 - 0.7 * wxPuddle );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.97, 0.9, 0.68 ), frost );
         #ifdef STANDARD
