@@ -127,6 +127,7 @@ import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
 import type { Camera, Scene, WebGLRenderer } from 'three';
+import { light } from './world/light/state.ts';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -209,6 +210,8 @@ export function installProbe() {
             const r = mapProbe.canvas?.getBoundingClientRect(), p = mapProbe.at?.(x, z);
             return r && p && mapState.open ? [r3(r.left + p[0]), r3(r.top + p[1])] : null;
         },
+        /** Light ground between the towns (world/light/): cells drawn, coming, failed, waiting for the line. */
+        light: () => ({ shown: [...light.shown], coming: light.coming, failed: light.failed, waitingForLine: light.waitingForLine }),
         ground: (x: number, z: number) => heightAt(x, z),
         hud: () => hudBoxes(),
         meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },

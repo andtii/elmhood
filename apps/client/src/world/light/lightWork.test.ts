@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
+import { decodeMid } from '../mid/format.ts';
+import { blockHeight, cellCorner, cellHeight, CLASS, classAt, graded, LIGHT, LIGHT_N, lightCell, nearestRail, pngIndices, railsNear } from './lightWork.ts';
+
+const root = resolve(process.cwd(), '../..');
+const line = JSON.parse(readFileSync(resolve(root, 'town/line.gen.json'), 'utf8')) as { edges: { kind: string; pts: [number, number, number][] }[] };
+/** The far block a point lies in. */
+function blockAt(x: number, z: number) {
+    const bx = Math.floor(x / 5000), by = Math.floor(-z / 5000);
+    return decodeMid(new Uint8Array(readFileSync(resolve(root, `town/far/f${bx}_${by}.bin`))));
+}
+const tileOf = (x: number, z: number) => ({ tx: Math.floor(x / LIGHT), ty: Math.floor(-z / LIGHT) });
+
+describe('light ground', () => {
+    // a point on the main line between Älmhult and Diö (town/line.gen.json)
+    const P = [2228.77, 149.03, -4475.59] as const;
+    const b = blockAt(P[0], P[2]);
+
+    it('reads a far block\'s land picture back as its classes', async () => {
+        const { w, h, px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        expect([w, h]).toEqual([500, 500]);
+        expect(px.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(20);
+        // the line runs through rail and railway land
+        const near = [-2, -1, 0, 1, 2].some((dz) => [-2, -1, 0, 1, 2].some((dx) => [CLASS.rail, CLASS.railway].includes(classAt(b, px, P[0] + dx * 10, P[2] + dz * 10) as 17)));
+        expect(near).toBe(true);
+    });
+
+    it('its heights are the far block\'s, smooth between the samples', () => {
+        const n = b.n, step = b.size / (n - 1), x0 = b.bx * b.size, z0 = -(b.by + 1) * b.size;
+        // exactly a sample at the sample points
+        for (const [i, j] of [[10, 10], [57, 33], [90, 70]] as const) expect(blockHeight(b, x0 + i * step, z0 + j * step)).toBeCloseTo(b.heights[j * n + i]!, 3);
+    });
+
+    it('is graded to the rail as the pipeline grades the tiles: no train runs in the ground', async () => {
+        const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        const main = line.edges.filter((e) => e.kind === 'main');
+        let checked = 0;
+        for (const e of main) for (const p of e.pts) {
+            if (p[2] > -3600 || p[2] < -8600) continue;   // between Älmhult's and Diö's tiles
+            const { tx, ty } = tileOf(p[0], p[2]);
+            const cell = lightCell(blockAt(p[0], p[2]), px, tx, ty, railsNear(main, tx, ty));
+            // the ground under the rail is never above the bed (top of rail − 0.25 m)
+            expect(cellHeight(cell, p[0], p[2])).toBeLessThanOrEqual(p[1] - 0.25 + 1e-3);
+            checked++;
+            if (checked > 60) break;
+        }
+        expect(checked).toBeGreaterThan(30);
+    });
+
+    it('along the line the land is railway, between two tracks too', async () => {
+        const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        const { tx, ty } = tileOf(P[0], P[2]);
+        const cell = lightCell(b, px, tx, ty, railsNear(line.edges, tx, ty)), c = cellCorner(tx, ty);
+        const i = Math.round((P[0] - c.x) / 10), j = Math.round((P[2] - c.z) / 10), o = (j * LIGHT_N + i) * 4;
+        const rgb = [cell.colour[o]!, cell.colour[o + 1]!, cell.colour[o + 2]!];
+        // railway brown (#7d756a), softened at most a little by the land beside it
+        expect(Math.abs(rgb[0]! - 0x7d) + Math.abs(rgb[1]! - 0x75) + Math.abs(rgb[2]! - 0x6a)).toBeLessThan(30);
+        expect(rgb[2]!).toBeLessThan(rgb[1]!);
+    });
+
+    it('streams beside the line are no blue bands; neighbouring cells meet in the same colours', async () => {
+        // the stream along the line west of Diö (far block's water pixels one or two wide)
+        const S = [4384, -8456] as const, sb = blockAt(S[0], S[1]);
+        const { px } = await pngIndices(sb.png, (z) => new Uint8Array(inflateSync(z)));
+        const { tx, ty } = tileOf(S[0], S[1]);
+        let streamPx = 0;
+        for (let z = -8756; z < -8356; z += 10) for (let x = 4234; x < 4534; x += 10) if (classAt(sb, px, x, z) === CLASS.water) streamPx++;
+        expect(streamPx).toBeGreaterThan(10);
+        const a = lightCell(sb, px, tx, ty, railsNear(line.edges, tx, ty)), e = lightCell(sb, px, tx + 1, ty, railsNear(line.edges, tx + 1, ty));
+        for (const cell of [a, e]) for (let o = 0; o < cell.colour.length; o += 4) {
+            const r = cell.colour[o]!, g = cell.colour[o + 1]!, bl = cell.colour[o + 2]!;
+            expect(bl > g && bl > r, `blue at texel ${o / 4}`).toBe(false);
+        }
+        for (let j = 0; j < LIGHT_N; j++) {
+            const oa = (j * LIGHT_N + LIGHT_N - 1) * 4, oe = j * LIGHT_N * 4;
+            expect([...a.colour.subarray(oa, oa + 4)]).toEqual([...e.colour.subarray(oe, oe + 4)]);
+            // and are lit alike there: the same normal on the shared edge, of unit length, pointing up
+            const na = (j * LIGHT_N + LIGHT_N - 1) * 3, ne = j * LIGHT_N * 3;
+            for (let k = 0; k < 3; k++) expect(a.normals[na + k]).toBeCloseTo(e.normals[ne + k]!, 5);
+            expect(Math.hypot(a.normals[na]!, a.normals[na + 1]!, a.normals[na + 2]!)).toBeCloseTo(1, 5);
+            expect(a.normals[na + 1]!).toBeGreaterThan(0.5);
+        }
+    });
+
+    it('the bed: 0.25 m under the rail within 2.2 m, easing back to the land by 40 m', () => {
+        const rails = new Float32Array([0, 100, 0, 0, 100, -100]);
+        expect(graded(rails, 1, -50, 90)).toBeCloseTo(99.75, 5);
+        expect(graded(rails, 2.7, -50, 90)).toBeCloseTo(99.75 - 0.275, 5);
+        expect(graded(rails, 39, -50, 90)).toBeCloseTo(90, 5);       // beyond its ease (L = 25)
+        expect(graded(rails, 60, -50, 90)).toBe(90);                 // beyond 40 m: untouched
+        expect(nearestRail(rails, 3, -150)).toBeNull();
+    });
+
+    it('is the same on every client, and every tree stands on land the far block calls forest, clear of the rail', async () => {
+        const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        const { tx, ty } = tileOf(P[0] + 600, P[2]);
+        const rails = railsNear(line.edges, tx, ty);
+        const one = lightCell(b, px, tx, ty, rails), two = lightCell(b, px, tx, ty, rails);
+        expect(one.heights).toEqual(two.heights);
+        expect(one.trees).toEqual(two.trees);
+        expect(one.heights.length).toBe(LIGHT_N * LIGHT_N);
+        const c = cellCorner(tx, ty);
+        for (let k = 0; k < one.trees.length; k += 3) {
+            const x = one.trees[k]!, z = one.trees[k + 1]!;
+            expect(x >= c.x && x < c.x + LIGHT && z >= c.z && z < c.z + LIGHT).toBe(true);
+            expect(classAt(b, px, x, z)).toBe(CLASS.forest);
+            expect(nearestRail(rails, x, z, 9)).toBeNull();
+        }
+    });
+});

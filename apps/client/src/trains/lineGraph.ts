@@ -8,6 +8,7 @@ import type { RailData } from '../world/rail/railData.ts';
 import type { LineStop } from './line.ts';
 import grid from '../../../../town/grid.json';
 import { railTownOf } from '../world/rail/towns.ts';
+import { roundLine } from './roundLine.ts';
 
 /** Fetch the line when the player is this far out of Älmhult's box (m): its rail graph ends 400 m out. */
 export const LINE_FROM = 300;
@@ -30,7 +31,9 @@ export function loadLine() {
     if (asked) return;
     asked = true;
     void import('../../../../town/line.gen.json').then((m) => {
-        lineGraph.data = m.default as unknown as RailData & { stops: LineStop[] };
+        // rounded at its corners outside the towns' tracks: the trains and the light ground's drawing
+        // both read this one (roundLine.ts)
+        lineGraph.data = roundLine(m.default as unknown as RailData & { stops: LineStop[] }, drawnAt);
         lineGraph.version++;
     }).catch(() => { asked = false; });
 }

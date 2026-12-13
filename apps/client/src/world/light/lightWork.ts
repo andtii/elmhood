@@ -1,0 +1,242 @@
+// Light ground: what lies between the towns, near the player (or a rider), in 250 m cells where no
+// full tile is (AGENTS.md section 44). Made from the far block the cell lies in (town/far/*.bin, made
+// by the pipeline from the terrain model and OpenStreetMap): its heights every 50 m, smoothed to a
+// 10 m grid and graded to the rail as the pipeline grades the tiles' terrain (tools/pipeline/src/
+// rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
+// DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
+import type { MidBlock } from '../mid/format.ts';
+
+/** A cell's side (m): a tile's. */
+export const LIGHT = 250;
+/** Height samples per side, LIGHT_STEP apart. */
+export const LIGHT_N = 26, LIGHT_STEP = 10;
+/** The far blocks' land picture: metres a pixel. */
+const PX = 10;
+
+/** Land classes of the far blocks' picture (tools/scripts/mapimage.ts PALETTE). */
+export const CLASS = { open: 0, residential: 1, industrial: 2, forest: 3, grass: 4, pitch: 5, cemetery: 6, farmland: 7, sand: 8, paved: 9, railway: 10, platform: 11, water: 12, casing: 13, path: 14, street: 15, main: 16, rail: 17, building: 18, edge: 19 } as const;
+
+/** The ground's colour for each class: the tiles' own (packages/town-kit/src/palette.ts GROUND and ROAD). */
+export const CLASS_COLOUR: string[] = [
+    '#6f8f4e', '#7a9358', '#8a877f', '#3f6b35', '#6aa24c', '#4f9a4a', '#6d8a55', '#a3a05a', '#d4c59a', '#8f8b84',
+    '#7d756a', '#9a9894', '#3d6f8e', '#4a4b4d', '#a59f93', '#4a4b4d', '#4a4b4d', '#7d756a', '#8f8b84', '#8f8b84',
+];
+
+export type LightCell = {
+    tx: number; ty: number;
+    /** LIGHT_N × LIGHT_N heights, row j from the north edge (z = minZ + j·step), column i from the west */
+    heights: Float32Array;
+    /** LIGHT_N × LIGHT_N RGBA, one texel at each vertex (as `heights`), north row first */
+    colour: Uint8Array;
+    /** trees as [x, z, scale] (forest, the pipeline's 'f') */
+    trees: Float32Array;
+    /** a unit normal at each vertex (as `heights`), from the ground round it, across the cell's edge too, so
+     *  neighbouring cells are lit alike where they meet; made here so the main thread needn't */
+    normals: Float32Array;
+};
+
+/** A cell's corner: tile (tx, ty) covers x in [250·tx, 250·(tx+1)), z in (−250·(ty+1), −250·ty]. */
+export const cellCorner = (tx: number, ty: number) => ({ x: tx * LIGHT, z: -(ty + 1) * LIGHT });
+
+// ---------------------------------------------------------------- heights
+
+/** Catmull-Rom weight of the four samples round u in 0..1. */
+function cr(p0: number, p1: number, p2: number, p3: number, u: number): number {
+    return p1 + 0.5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)));
+}
+
+/** The far block's terrain at world (x, z): smooth between its 50 m samples (bicubic), clamped at its edge. */
+export function blockHeight(b: MidBlock, x: number, z: number): number {
+    const n = b.n, step = b.size / (n - 1), x0 = b.bx * b.size, z0 = -(b.by + 1) * b.size;
+    const fx = Math.min(Math.max((x - x0) / step, 0), n - 1.0001), fz = Math.min(Math.max((z - z0) / step, 0), n - 1.0001);
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const at = (ii: number, jj: number) => b.heights[Math.min(n - 1, Math.max(0, jj)) * n + Math.min(n - 1, Math.max(0, ii))]!;
+    const row = (jj: number) => cr(at(i - 1, jj), at(i, jj), at(i + 1, jj), at(i + 2, jj), u);
+    return cr(row(j - 1), row(j), row(j + 1), row(j + 2), v);
+}
+
+/** Rail near a cell: segments [x0, y0, z0, x1, y1, z1] of the line's tracks (y = top of rail). */
+export type RailSegs = Float32Array;
+
+const smooth = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+
+/** The nearest rail to (x, z) within `max` m: its distance and its top there, or null. */
+export function nearestRail(rails: RailSegs, x: number, z: number, max = 40): { d: number; y: number } | null {
+    let best: { d: number; y: number } | null = null;
+    for (let k = 0; k + 5 < rails.length; k += 6) {
+        const ax = rails[k]!, ay = rails[k + 1]!, az = rails[k + 2]!, bx = rails[k + 3]!, by = rails[k + 4]!, bz = rails[k + 5]!;
+        const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
+        const u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2));
+        const d = Math.hypot(x - ax - u * ex, z - az - u * ez);
+        if (d <= max && (!best || d < best.d)) best = { d, y: ay + (by - ay) * u };
+    }
+    return best;
+}
+
+/** The ground at natural height `h`, graded to the nearest rail as the pipeline grades the tiles'
+ *  (tools/pipeline/src/rail.ts `bed`, without platforms and crossings: there are none between the towns). */
+export function graded(rails: RailSegs, x: number, z: number, h: number): number {
+    const n = nearestRail(rails, x, z);
+    if (!n) return h;
+    const R = n.y;
+    if (n.d <= 2.2) return R - 0.25;
+    if (n.d <= 3.2) return R - 0.25 - 0.55 * (n.d - 2.2);
+    const foot = R - 0.8, L = Math.min(25, Math.max(4, Math.abs(h - foot) * 2));
+    if (n.d >= 3.2 + L) return h;
+    const u = smooth((n.d - 3.2) / L);
+    return foot * (1 - u) + h * u;
+}
+
+// ---------------------------------------------------------------- land
+
+/** The class of the far block's land at world (x, z) (`classes`: its picture's indices, 500 × 500, north row first). */
+export function classAt(b: MidBlock, classes: Uint8Array, x: number, z: number): number {
+    const w = Math.round(b.size / PX), x0 = b.bx * b.size, z0 = -(b.by + 1) * b.size;
+    const i = Math.min(w - 1, Math.max(0, Math.floor((x - x0) / PX))), j = Math.min(w - 1, Math.max(0, Math.floor((z - z0) / PX)));
+    return classes[j * w + i]!;
+}
+
+const hex = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const RGB = CLASS_COLOUR.map(hex);
+
+/** A steady hash of a point and a salt, 0..1 (the same on every device). */
+export function hash01(x: number, z: number, salt: number): number {
+    let h = Math.imul(Math.round(x * 10) | 0, 73856093) ^ Math.imul(Math.round(z * 10) | 0, 19349663) ^ Math.imul(salt, 83492791);
+    h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+}
+
+/** Within this of a rail (m) the land is railway land. */
+const BED_LAND = 7;
+
+/** Within this of a rail (m: a grid cell's diagonal) a vertex is at most BED_UNDER under its top, falling BED_FALL a
+ *  metre beyond 2.2 m: under the ballast's crown (0.21 m under the top) by more than the rail climbs over a 10 m cell,
+ *  so the ground's triangles never come up through the ballast. */
+const BED_REACH = LIGHT_STEP * Math.SQRT2 + 0.1, BED_UNDER = 0.45, BED_FALL = 0.01;
+
+/** How far round a vertex its colour is taken from (m): a border between two classes blends over twice this. */
+const SOFT = 10;
+
+/** A stream (3 m in OSM) is one or two of the far block's 10 m pixels wide: painted that wide as open water it
+ *  reads as blue bands on dry land. Water with fewer than this many water pixels in the 5 × 5 round it is a
+ *  stream, drawn as the damp green along it; lakes and ponds stay water. */
+const LAKE_PX = 12;
+const STREAM_RGB = hex('#4f6a3f');
+const NO_RAILS: RailSegs = new Float32Array(0);
+
+/** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m
+ *  picture blurs it green between two tracks); a stream as its damp banks; else its class's. */
+function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number): number[] {
+    if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
+    const k = classAt(b, classes, x, z);
+    if (k === CLASS.water) {
+        let n = 0;
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
+        if (n < LAKE_PX) return STREAM_RGB;
+    }
+    return RGB[k] ?? RGB[0]!;
+}
+
+/** Forest trees: a point every 7 m, jittered, where the land is forest, clear of water, roads and the rail (9 m). */
+const TREE_GRID = 7, TREE_CLEAR = 9;
+const OPEN_FOR_TREES = new Set<number>([CLASS.forest]);
+
+// ---------------------------------------------------------------- the cell
+
+/**
+ * The light cell (tx, ty) from far block `b` (its land picture's indices `classes`), graded to the
+ * rails near it. The same on every client: the far block, the line and the rules decide everything.
+ */
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs): LightCell {
+    const c = cellCorner(tx, ty);
+    const heights = new Float32Array(LIGHT_N * LIGHT_N);
+    for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
+        const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
+        let h = graded(rails, x, z, blockHeight(b, x, z));
+        // a vertex a grid diagonal from the rail is in a triangle that may cross it: at most the bed there,
+        // so that no part of the drawn ground comes up over the rail (in a cutting the bed is that wide)
+        const r = nearestRail(rails, x, z, BED_REACH);
+        if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
+        heights[j * LIGHT_N + i] = h;
+    }
+    // the colour at every vertex (a texel each, so neighbouring cells meet in the same colours), soft:
+    // the land round it within SOFT metres, weighted to the middle, so a border between two classes is a blend
+    const colour = new Uint8Array(LIGHT_N * LIGHT_N * 4);
+    for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
+        const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
+        let r = 0, g = 0, bl = 0, w = 0;
+        const line = nearestRail(rails, x, z, BED_LAND + SOFT * Math.SQRT2) ? rails : NO_RAILS;
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) {
+            const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2);
+            r += rgb[0]! * wk; g += rgb[1]! * wk; bl += rgb[2]! * wk; w += wk;
+        }
+        const o = (j * LIGHT_N + i) * 4;
+        colour[o] = Math.round(r / w); colour[o + 1] = Math.round(g / w); colour[o + 2] = Math.round(bl / w); colour[o + 3] = 255;
+    }
+    const trees: number[] = [];
+    for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
+        const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
+        const px = keep(x + (hash01(x, z, 1) - 0.5) * TREE_GRID * 0.8, c.x), pz = keep(z + (hash01(x, z, 2) - 0.5) * TREE_GRID * 0.8, c.z);
+        if (!OPEN_FOR_TREES.has(classAt(b, classes, px, pz))) continue;
+        if (nearestRail(rails, px, pz, TREE_CLEAR)) continue;
+        trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
+    }
+    // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
+    const at = (i: number, j: number) => {
+        if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
+        const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP, r = nearestRail(rails, x, z, BED_REACH);
+        const h = graded(rails, x, z, blockHeight(b, x, z));
+        return r ? Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2)) : h;
+    };
+    const normals = new Float32Array(LIGHT_N * LIGHT_N * 3);
+    for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
+        const nx = (at(i - 1, j) - at(i + 1, j)) / (2 * LIGHT_STEP), nz = (at(i, j - 1) - at(i, j + 1)) / (2 * LIGHT_STEP), l = Math.hypot(nx, 1, nz);
+        const o = (j * LIGHT_N + i) * 3;
+        normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
+    }
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals };
+}
+
+/** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */
+export function cellHeight(cell: LightCell, x: number, z: number): number {
+    const c = cellCorner(cell.tx, cell.ty), n = LIGHT_N;
+    const fx = Math.min(Math.max((x - c.x) / LIGHT_STEP, 0), n - 1.0001), fz = Math.min(Math.max((z - c.z) / LIGHT_STEP, 0), n - 1.0001);
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = cell.heights;
+    const a = h[j * n + i]!, bb = h[j * n + i + 1]!, cc = h[(j + 1) * n + i]!, d = h[(j + 1) * n + i + 1]!;
+    return u > v ? a + (bb - a) * u + (d - bb) * v : a + (d - cc) * u + (cc - a) * v;
+}
+
+/** The rails of `data` within `margin` m of cell (tx, ty), as segments for `graded`. */
+export function railsNear(edges: { pts: [number, number, number][] }[], tx: number, ty: number, margin = 60): RailSegs {
+    const c = cellCorner(tx, ty), minX = c.x - margin, maxX = c.x + LIGHT + margin, minZ = c.z - margin, maxZ = c.z + LIGHT + margin;
+    const out: number[] = [];
+    for (const e of edges) for (let k = 0; k + 1 < e.pts.length; k++) {
+        const a = e.pts[k]!, b = e.pts[k + 1]!;
+        if (Math.max(a[0], b[0]) < minX || Math.min(a[0], b[0]) > maxX || Math.max(a[2], b[2]) < minZ || Math.min(a[2], b[2]) > maxZ) continue;
+        out.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+    }
+    return new Float32Array(out);
+}
+
+/** A palette PNG as the pipeline writes them (8 bit, every row filtered "none") -> its indices, north
+ *  row first. `inflate` undoes zlib (the worker's DecompressionStream, Node's zlib in the tests). */
+export async function pngIndices(png: Uint8Array, inflate: (z: Uint8Array) => Promise<Uint8Array> | Uint8Array): Promise<{ w: number; h: number; px: Uint8Array }> {
+    const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    let o = 8, w = 0, h = 0, size = 0;
+    const idat: Uint8Array[] = [];
+    while (o + 8 <= png.length) {
+        const len = v.getUint32(o), type = String.fromCharCode(png[o + 4]!, png[o + 5]!, png[o + 6]!, png[o + 7]!);
+        if (type === 'IHDR') { w = v.getUint32(o + 8); h = v.getUint32(o + 12); }
+        else if (type === 'IDAT') { idat.push(png.subarray(o + 8, o + 8 + len)); size += len; }
+        o += 12 + len;
+    }
+    const z = new Uint8Array(size);
+    let at = 0;
+    for (const d of idat) { z.set(d, at); at += d.length; }
+    const raw = await inflate(z), px = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+        if (raw[y * (w + 1)] !== 0) throw new Error('a filtered PNG row: not one of the pipeline\'s');
+        px.set(raw.subarray(y * (w + 1) + 1, y * (w + 1) + 1 + w), y * w);
+    }
+    return { w, h, px };
+}

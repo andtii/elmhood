@@ -75,3 +75,21 @@ export function report(why: string): string {
         ...trouble.errors.map((e) => `  ${e}`),
     ].join('\n');
 }
+
+/** How long going out into town may take before we say so (s). */
+export const WAIT = 35;
+
+/** Has the world come up for the player? Full tiles loaded, or the light ground drawn where they are
+ *  (between the towns there are no tiles underfoot: a reload on a train, trains/riding.ts). */
+export const worldUp = (tilesLoaded: number, lightUnder: boolean) => tilesLoaded > 0 || lightUnder;
+
+/** Is the "won't load" note due? `since` s since joining, `jump` s a jump has waited for its ground (0: none),
+ *  `up` the world has come up where the player is (worldUp), `once` it had come up before, `jumpLit` the light
+ *  ground is drawn where the jump goes. A jump that waits too long is told of whatever else has loaded, but for
+ *  one to the light ground between the towns (a `?pos` link): it shows the place, though there is no ground to
+ *  stand on until the light ground gets its colliders. */
+export function slowNow(since: number, jump: number, up: boolean, once: boolean, jumpLit = false): boolean {
+    if (jump > WAIT) return !jumpLit;
+    if (up || once) return false;
+    return since > WAIT;
+}
