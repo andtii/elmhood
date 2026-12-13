@@ -32,11 +32,18 @@ export function sampleGrid(g: GenTile['terrain'][0], x: number, z: number): numb
     return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
 }
 
-/** Where someone who lands at (x, z) stands: on the ground, or on a bridge's deck where there is no
- *  room under it. */
+/** Floors raised over the ground by something in the world (a rink's level pad, skating/Rinks.tsx):
+ *  each answers the height of its top at (x, z), or null where it isn't. */
+const floors = new Map<string, (x: number, z: number) => number | null>();
+export function addFloor(key: string, top: (x: number, z: number) => number | null) { floors.set(key, top); }
+export function removeFloor(key: string) { floors.delete(key); }
+
+/** Where someone who lands at (x, z) stands: on the ground, on a raised floor, or on a bridge's deck
+ *  where there is no room under it. */
 export function standAt(x: number, z: number): number | null {
-    const h = heightAt(x, z);
+    let h = heightAt(x, z);
     if (h == null) return h;
+    for (const top of floors.values()) { const y = top(x, z); if (y != null && y > h) h = y; }
     for (const b of BRIDGES) {
         const at = onBridge(b, x, z), y = bridgeHeight(b, at.x);
         if (at.x < b.east && at.x > b.west && at.u > b.across.north && at.u < b.across.south && y > h && y - h < NO_ROOM) return y;

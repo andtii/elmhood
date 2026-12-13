@@ -44,6 +44,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     lokstallarna: [-140.3, 407.4, 1.36],  // inside Lokstallarna's middle door (-1_-2): the arcade, its screens and people, at the bar
     elljus: [-1731, 1093.7, 0],  // on Klöxhultsrundan at its start by OK Älme's club house (-7_-5): the lit track, along it
     blackbird: [257.96, -312.35, 2.773],  // Blackbird's pool table, from behind its head end (+0_+1)
+    rink: [-1296, 145, 0],         // on the ice by Klöxhultsskolan (-6_-1): the rink, its boards and lamps (--query rink=ice)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
 };
