@@ -225,7 +225,7 @@ export function installProbe() {
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
         glide: () => ({ ...glideUi }),
-        seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
+        seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, others: [...remotes.values()].map((r) => r.samples[r.samples.length - 1]?.e.seat ?? '').filter(Boolean), offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
         elljus: () => ({ ...elljus, anim: me.anim }),
         skating: () => ({ ...skating, anim: me.anim, rinks: RINKS.map((r) => r.id) }),
         golf: () => {
