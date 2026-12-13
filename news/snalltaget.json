@@ -1,0 +1,11 @@
+{
+  "title": "Röda LOKET och Snälltåget",
+  "text": "Snälltåget kör genom Älmhult med sitt röda lok, vita vagnar med ord i alla färger och en röd restaurangvagn i mitten.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 7,
+    "z": -30,
+    "yaw": 2.8
+  },
+  "kind": "vehicle"
+}

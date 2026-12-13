@@ -35,7 +35,7 @@ function parseDev(q: string | null): TrainCall[] {
     return q.split(';').map((part, i) => {
         const [kind = 'oresund', track = '1', dir = 'S', inS = '20', dwellS = '60'] = part.split(',');
         const t = loadedAt + Number(inS) * 1000;
-        const c: TrainCall = { id: `dev${i}`, ident: `T${i + 1}`, kind: (kind === 'intercity' || kind === 'night' ? 'sj' : kind) as TrainKind, product: `test ${kind}`, operator: 'dev', from: 'test', to: 'test', dir, track: track === '-' ? '' : track };
+        const c: TrainCall = { id: `dev${i}`, ident: `T${i + 1}`, kind: (kind === 'intercity' || kind === 'night' || kind === 'snalltaget' ? 'sj' : kind) as TrainKind, product: `test ${kind}`, operator: 'dev', from: 'test', to: 'test', dir, track: track === '-' ? '' : track };
         if (track === '-') { c.pass = true; c.arr = t; c.dep = t; } else { c.arr = t; c.dep = t + Number(dwellS) * 1000; }
         if (kind === 'freight') c.cars = 18;
         if (kind === 'oresund') c.cars = 6;

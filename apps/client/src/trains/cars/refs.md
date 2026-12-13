@@ -70,8 +70,20 @@ the doors are painted on and have nothing behind them.
 Guessed: what the night train is made of today, and that all of it is black (in 2016 some coaches were
 blue); the places of the sleepers' and couchettes' windows to about 0.3 m; the loco's roof (seen
 from the side only); which loco a train has (`RC6_UNITS`: six that are in photos). Left out: each
-coach's own number. Snälltåget and the train to Berlin (RDC EuroNight) have no model of their own
-yet: they are drawn as these.
+coach's own number. The train to Berlin (RDC EuroNight) is drawn as the night train.
+
+## Snälltåget: Siemens Vectron and white coaches, `snalltaget.ts`
+
+Trains 3940, 3943, 306 and 307. They pass Älmhult without stopping: painted doors.
+
+- How many coaches: Trafikverket's `TrainComposition`, read on 13 December 2026: "Lok,10,11,9,12,13,14,15,216,217,218", "Lok,15,14,13,12,11,10,9", "Lok,10,11,12,13,14,15,16", so 7 to 10. Here 8.
+- The loco: 18.98 m over the buffers and 9.50 m between the bogies (it says so on its own side: Commons 195518851, 193 254), 3.012 m wide, 4.248 m high, 1.25 m wheels 3.0 m apart (https://en.wikipedia.org/wiki/Siemens_Vectron). Heights on its front: Commons 196224921 (193 287). Where the words, doors and windows are on its side: 202188083 and, the other side, 202202120 (193 255), 195518851.
+- The coaches: 26.4 m over the buffers, 19.0 m between the bogies (written on their sides: Commons 176606045). Windows, the names in colours, the towns and the red coach: 202188083, 202188084; the towns close by: 176606045. All photos from 2025 and 2026 but the last.
+
+Guessed: what is written on the red coach (the photo shows four white words; Snälltåget calls its
+restaurant "Krogen"); which coach has which words and where in the train the red one is (fourth, as
+in 202188083); the loco's roof; which loco a train has (`VECTRON_UNITS`: three that are in photos).
+Left out: the owner's and maker's small texts, a ribbed coach type that is in some of the trains.
 
 ## All of them
 
