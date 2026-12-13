@@ -51,6 +51,12 @@ export function test_an_ice_rink_fits_and_its_camera_is_checked() {
   assertEq(boardProblem({ id: "h", kind: "hockey", name: "H", x: 0, z: 0, court: { x: 0, z: 0, yaw: 0, len: 70, wid: 26 } }) != "", true);
 }
 
+export function test_gates_in_the_boards_are_checked() {
+  assertEq(boardProblem({ id: "h", kind: "hockey", name: "H", x: 0, z: 0, court: { x: 0, z: 0, yaw: 0, len: 56, wid: 26, gates: [{ x: -5.5, w: 1.2, side: -1 }, { x: 5.5, w: 1.2, side: -1 }] } }), "");
+  assertEq(boardProblem({ id: "h", kind: "hockey", name: "H", x: 0, z: 0, court: { x: 0, z: 0, yaw: 0, len: 56, wid: 26, gates: [{ x: 40, w: 1.2, side: -1 }] } }) != "", true);
+  assertEq(boardProblem({ id: "h", kind: "hockey", name: "H", x: 0, z: 0, court: { x: 0, z: 0, yaw: 0, len: 56, wid: 26, gates: [{ x: 0, w: 1.2, side: 0 }] } }) != "", true);
+}
+
 export function test_two_players_at_most() {
   const g = games();
   const here: Pos = { x: 1, z: 1 };
