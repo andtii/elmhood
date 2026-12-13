@@ -2,7 +2,7 @@
 // its door is. Pure; build-places.ts reads the files and writes town/places.gen.json.
 import { hoursFor, tileId, tileOfWorld, type PlaceKind, type TownPlace } from '@elmhood/protocol';
 import { centroid, pointInRing, signedArea, type Tags, type XZ } from './osm.ts';
-import { OUTDOORS, PLACE_SKIP } from './places-fixes.ts';
+import { OUTDOORS, PLACE_SAYS, PLACE_SKIP } from './places-fixes.ts';
 import { WEBSITES } from './place-websites.ts';
 
 /** An OSM object: where it is, and its outline when it is an area. */
@@ -235,8 +235,8 @@ export function buildPlaces(sources: PlaceSource[], buildings: PlaceBuilding[], 
     const level = parseFloat(t.level ?? '');
     if (level > 0) place.level = level;
     if (t['addr:street'] && t['addr:street'] !== 'undefined' && t['addr:housenumber']) place.address = `${t['addr:street']} ${t['addr:housenumber']}`;
-    else if (b?.address) place.address = b.address;
-    Object.assign(place, hoursFor(k.kind, k.type, t.opening_hours));
+    else if (PLACE_SAYS[s.id]?.address ?? b?.address) place.address = PLACE_SAYS[s.id]?.address ?? b!.address;
+    Object.assign(place, hoursFor(k.kind, k.type, t.opening_hours || PLACE_SAYS[s.id]?.hours));
     const website = websiteOf(s.id, t);
     if (website) place.website = website;
     out.push(place);

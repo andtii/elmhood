@@ -55,3 +55,5 @@ writeFileSync(PLACES_FILE, writeLines({
 }, { places }));
 const n = (k: (p: (typeof places)[number]) => unknown) => places.filter(k).length;
 console.log(`places: ${places.length} (${n((p) => p.b)} in a building, ${n((p) => p.door)} with a door, ${n((p) => !p.guessed)} with known hours, ${n((p) => p.website)} with a website) -> town/places.gen.json`);
+// the client's files that the buildings import keep timers going
+process.exit(0);
