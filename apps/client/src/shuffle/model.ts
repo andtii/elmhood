@@ -1,4 +1,4 @@
-// What a shuffleboard table looks like (section 50): Two Guys' kind, a long dark brown wooden
+// What a shuffleboard table looks like (section 51): Two Guys' kind, a long dark brown wooden
 // cabinet on slanted legs with a lighter panel, black gutters round a pale, speckled bed with sand
 // on it, the lines and numbers at the far end; and its pucks, steel with a chrome rim, black for
 // one side and red for the other, all eight in one instanced mesh. In the table's own frame: x

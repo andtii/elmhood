@@ -1295,7 +1295,7 @@ A school rink (spolad isbana) in a cold winter: whoever steps on the ice gets sk
 - The DEM is rough, so a rink stands on a level pad over the highest ground under it, its bank walkable; set its long side along the slope's contour to keep the bank low.
 - Dev, in any build: `?rink=ice` or `?rink=court` holds the season whatever the weather; `?rinks=off` leaves them out (`pnpm perf --off rinks`, spot `rink`). `?probe=1` adds `__elmhood.skating()`.
 
-## 50. Shuffleboard (core area `shuffleboard`)
+## 51. Shuffleboard (core area `shuffleboard`)
 
 | What | Where |
 |---|---|

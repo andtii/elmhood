@@ -1,4 +1,4 @@
-// Shuffleboard as a game at a board (AGENTS.md sections 36 and 50): the pub table's rules, the
+// Shuffleboard as a game at a board (AGENTS.md sections 36 and 51): the pub table's rules, the
 // messages and the card. The server keeps the table (server/src/shuffle.velt): a player sends only
 // the throw; the server runs it (shuffleSim.ts), takes off the pucks short of the foul line, and at
 // the end of a round scores it; every page plays the same throw from the same pucks.

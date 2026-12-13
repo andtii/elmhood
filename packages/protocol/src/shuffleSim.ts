@@ -1,4 +1,4 @@
-// Shuffleboard (table shuffleboard, AGENTS.md section 50): the pucks on the long pub table from a
+// Shuffleboard (table shuffleboard, AGENTS.md section 51): the pucks on the long pub table from a
 // throw until they lie still. The game server runs it (server/src/shuffle.velt) and scores from
 // where they lie; every page runs the same throw from the same pucks to draw it and comes to the
 // same places bit for bit: fixed steps, only + - * / and sqrt, always the same order of work.

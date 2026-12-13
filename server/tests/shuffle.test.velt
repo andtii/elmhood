@@ -31,7 +31,8 @@ function settle(r: ShuffleRound, now: number): number {
     const c = r.card();
     const s = c.shot;
     if (c.over || (s != null && t > s.at + s.steps * 1.7 + 800)) {
-      return t;
+      // after a round's last throw the table pauses a moment more
+      return c.thrown[0] + c.thrown[1] == 0 ? t + 2600 : t;
     }
   }
   return t;
@@ -179,4 +180,67 @@ export function test_ten_tables_stay_in_the_budget() {
   }
   console.log(`shuffleboard: ten tables, the most steps in a tick ${worst}`);
   assert(worst <= 4000 + 10 * 601);
+}
+
+export function test_practice_doesnt_count_in_the_match_that_follows() {
+  const ids: i64[] = [1];
+  const r = new ShuffleRound(20, "twoguys", shufLen(4.3), ids, ["ann"], 1000);
+  // ann practises five rounds with every puck in the 3 zone or so: past 15
+  let t = 2000.0;
+  for (let k = 0; k < 20; k++) {
+    r.msg(1, slide(-0.18 + 0.12 * ((k % 4) as number), 0.71), t);
+    t = settle(r, t);
+  }
+  assert(r.card().score[0] >= 15);
+  r.join(2, "bo", t);
+  // the match starts at once: nothing carried over, and one round doesn't end it
+  const c0 = r.card();
+  assertEq(c0.seats.length, 2);
+  assertEq(c0.score[0], 0);
+  assertEq(c0.round, 1);
+  for (let k = 0; k < 8; k++) {
+    const c = r.card();
+    r.msg(c.turn as i64, slide(0.05 * ((k % 3) as number), 0.7), t);
+    t = settle(r, t);
+  }
+  const c = r.card();
+  assert(!c.over);
+  assert(c.score[0] < 15 && c.score[1] < 15);
+}
+
+export function test_everybody_waiting_sits_down_when_the_last_player_leaves() {
+  const ids: i64[] = [1];
+  const r = new ShuffleRound(21, "twoguys", shufLen(4.3), ids, ["ann"], 1000);
+  assertEq(r.msg(1, slide(0, 0.7), 2000), null);
+  r.join(2, "bo", 2000);
+  r.join(3, "cia", 2000);
+  r.remove(1);
+  const c = r.card();
+  assert(!c.over);
+  assertEq(c.seats.length, 2);
+  assertEq(c.seats[0].id, 2);
+  assertEq(c.seats[0].side, 0);
+  assertEq(c.seats[1].id, 3);
+  assertEq(c.seats[1].side, 1);
+  assertEq(c.score[0], 0);
+}
+
+export function test_somebody_waiting_for_a_side_takes_its_seat() {
+  // ann against bo, cia waits for bo's side; bo leaves: cia plays on in his place
+  const r = two();
+  assertEq(r.msg(1, slide(0, 0.7), 2000), null);
+  r.join(3, "cia", 2000);
+  r.remove(2);
+  const c = r.card();
+  assert(!c.over);
+  let cia = -1.0;
+  for (const s of c.seats) {
+    if (s.id == 3) {
+      cia = s.side;
+    }
+  }
+  assertEq(cia, 1);
+  const t = settle(r, 2000);
+  assertEq(r.card().turn, 3);
+  assert(t > 2000);
 }

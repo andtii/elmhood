@@ -1,4 +1,4 @@
-// A game of shuffleboard at a table (packages/protocol/src/shuffle.ts, AGENTS.md section 50). As
+// A game of shuffleboard at a table (packages/protocol/src/shuffle.ts, AGENTS.md section 51). As
 // pool's table (pool.velt): a player sends only the throw; the server runs it with the same
 // simulation every page runs (shuffleSim.ts), in pieces of the tables' shared budget, takes off
 // the pucks short of the foul line, and scores the round when all are thrown.
@@ -14,6 +14,8 @@ import { ShufCue, ShufRun, shufStart, shufStep } from "../../packages/protocol/s
 
 const SETTLE_MS: number = 700;
 const BOT_THINK_MS: number = 1300;
+/** The pause (ms) after a round's last throw has rested on the pages, the pucks still drawn there. */
+const ROUND_PAUSE_MS: number = 2500;
 
 function botName(level: number): string {
   return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
@@ -135,11 +137,11 @@ export class ShuffleRound {
       }
     }
     const seat: Seat = { id, name: name.clone(), side: b < a ? 1 : b > a ? 0 : 1, away: false };
-    if (this.round == 1 && this.thrown[0] + this.thrown[1] == 0 && this.run == null) {
-      this.chairs.push(seat);
+    // before the first throw, or beside somebody practising: a match starts now (or as soon as the
+    // throw that is sliding rests); else from the next round
+    this.late.push(seat);
+    if ((this.practice() || (this.round == 1 && this.thrown[0] + this.thrown[1] == 0)) && this.run == null) {
       this.startRound(now);
-    } else {
-      this.late.push(seat);
     }
     this.v = this.v + 1;
   }
@@ -178,10 +180,18 @@ export class ShuffleRound {
   }
 
   private startRound(now: number) {
+    const wasPractice = this.practice();
     for (const s of this.late) {
       this.chairs.push(s);
     }
     this.late = [];
+    if (wasPractice && !this.practice()) {
+      // practice is over: a match starts from nothing (what was practised counts for nobody)
+      this.score = [0, 0];
+      this.last = [0, 0];
+      this.round = 1;
+      this.first = 0;
+    }
     this.pucks = [];
     this.thrown = [0, 0];
     this.turnSide = this.practice() ? 0 : this.first;
@@ -278,6 +288,8 @@ export class ShuffleRound {
       // the side that scored throws first next; nobody scored: the other side starts
       this.first = pts[0] > 0 ? 0 : pts[1] > 0 ? 1 : 1 - this.first;
       this.round = this.round + 1;
+      // everybody looks at the bed when a round ends: a moment before the next throw
+      this.readyAt = this.readyAt + ROUND_PAUSE_MS;
       this.startRound(this.readyAt > now ? this.readyAt : now);
       return;
     }
@@ -301,6 +313,9 @@ export class ShuffleRound {
     this.readyAt = t.at + r.steps * SHUF_STEP_MS + SETTLE_MS;
     this.pucks = shufKeep(this.len, r.pucks);
     this.next(t.side, now);
+    if (!this.over && this.practice() && this.late.length > 0) {
+      this.startRound(this.readyAt > now ? this.readyAt : now);
+    }
   }
 
   setAway(id: i64, on: bool) {
@@ -381,11 +396,18 @@ export class ShuffleRound {
     if (humans == 0) {
       // somebody who was sitting down from the next round gets the table
       if (this.late.length > 0) {
-        const n = this.late[0];
+        // everybody who was waiting sits down, the sides taking turns
+        const waiting = this.late;
         this.late = [];
-        this.chairs = [{ id: n.id, name: n.name.clone(), side: 0, away: n.away }];
+        this.chairs = [];
+        for (let i = 0; i < waiting.length; i++) {
+          const n = waiting[i];
+          this.chairs.push({ id: n.id, name: n.name.clone(), side: (i % 2) as number, away: n.away });
+        }
         this.level = 0;
         this.score = [0, 0];
+        this.last = [0, 0];
+        this.first = 0;
         this.round = 1;
         this.taken = null;
         this.run = null;
@@ -395,14 +417,27 @@ export class ShuffleRound {
       this.finish(-1, `${name} gick från bordet`);
       return;
     }
-    if (mine == 0 && side == 0 && this.practice()) {
-      // the one practising went, the other side's player practises on
-      for (const s of this.chairs) {
-        s.side = 0;
+    if (mine == 0) {
+      // somebody waiting for this side takes the seat at once; else the side has lost
+      let taker = -1;
+      for (let i = 0; i < this.late.length; i++) {
+        if (taker < 0 && this.late[i].side == side) {
+          taker = i as i64;
+        }
       }
-    } else if (mine == 0) {
-      this.finish(1 - side, `${name} gick från bordet`);
-      return;
+      if (taker < 0) {
+        this.finish(1 - side, `${name} gick från bordet`);
+        return;
+      }
+      const n = this.late[taker as usize];
+      this.chairs.push({ id: n.id, name: n.name.clone(), side, away: n.away });
+      const rest: Seat[] = [];
+      for (let i = 0; i < this.late.length; i++) {
+        if (i as i64 != taker) {
+          rest.push(this.late[i]);
+        }
+      }
+      this.late = rest;
     }
     if (this.turn == id) {
       this.turn = this.thrower(this.turnSide);

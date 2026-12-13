@@ -1,4 +1,4 @@
-// Shuffleboard (section 50): the long tables the tiles' boards stand at (games.json, kind
+// Shuffleboard (section 51): the long tables the tiles' boards stand at (games.json, kind
 // 'shuffleboard', with a `table`), drawn when the player is near; the pucks as the server's card
 // says, and each throw played out here by the same simulation the server ran (shuffleSim.ts) on
 // the shared clock. On my turn by the table X takes a puck: the camera stands at my end; a drag on
@@ -19,19 +19,30 @@ import { AimLine, tableGroup } from '../pool/model.ts';
 import { lampLit } from '../pool/Pool.tsx';
 import { distGain } from '../pool/sound.ts';
 import { buildShuffle, Pucks, SHUF_BED_Y } from './model.ts';
-import { myShufCard, sendShuf, shuf, shufCard, shufPress } from './store.ts';
+import { myShufCard, sendShuf, shuf, shufCard, shufNote, shufPress } from './store.ts';
 import { shufSounds } from './sound.ts';
 
-const NEAR = 45, FAR = 60, REACH = 1.8, METER = 2.6, STEPS_FRAME = 1500;
+const NEAR = 45, FAR = 60, REACH = 1.8, METER = 2.6, STEPS_FRAME = 1500, HOLD_MS = 2500;
+
+/** What the last round gave, in words: "2 poäng till Ann", or that nobody scored. */
+export function roundWords(c: ShufCard): string {
+    const side = c.last[0]! > 0 ? 0 : c.last[1]! > 0 ? 1 : -1;
+    if (side < 0) return 'Inga poäng den omgången';
+    const who = c.seats.filter((s) => s.side === side).map((s) => (s.id === play.myId ? 'dig' : s.name)).join(' & ');
+    const n = c.last[side]!;
+    return `${n} poäng till ${who}`;
+}
 
 export const SHUF_BOARDS: Board[] = BOARDS.filter((b) => b.kind === 'shuffleboard' && !!b.table);
 
 type Built = {
     board: Board; t: BoardTable; len: number; group: Group; geo: BufferGeometry; bed: Mesh; pucks: Pucks; lines: AimLine;
     key: string; run: ShufRun | null; hit: number; at: number; steps: number;
+    /** the last throw's pucks, kept a moment when a round ends (the card's bed is empty then) */
+    hold: { side: number; x: number; y: number }[]; holdUntil: number;
 };
 
-const live: { built: Built | null; cam: PerspectiveCamera | null } = { built: null, cam: null };
+const live: { built: Built | null; cam: PerspectiveCamera | null; any: Built | null } = { built: null, cam: null, any: null };
 
 function cardFor(b: Board): ShufCard | null {
     const c = shufCard.card;
@@ -142,7 +153,7 @@ export const Shuffle = component((ctx) => {
         const lamps = [-0.3, 0, 0.3].map((k) => { const [x, z] = toWorld(t, 0, k * len); return { x, z, y: t.y + 2.1, r: 3, k: 0.7 }; });
         addLamps(`shuffle-${b.id}`, lamps);
         st.v++;
-        return { board: b, t, len, group, geo, bed, pucks, lines, key: '', run: null, hit: 0, at: 0, steps: 0 };
+        return { board: b, t, len, group, geo, bed, pucks, lines, key: '', run: null, hit: 0, at: 0, steps: 0, hold: [], holdUntil: 0 };
     }
 
     function drop(id: string, x: Built) {
@@ -192,12 +203,15 @@ export const Shuffle = component((ctx) => {
         live.built = mine ? built.get(mine.board) ?? null : null;
         let prompt: '' | 'aim' = '';
         for (const x of built.values()) {
+            live.any = x;
             const c = cardFor(x.board), shot = c?.shot ?? null;
             const key = c && shot ? `${c.game}:${shot.at}` : '';
             if (key && key !== x.key) {
                 x.key = key;
                 const late = sNow - shot!.at > shot!.steps * SHUF_STEP_MS + 200;
                 x.run = late ? null : shufStart(shufPucks(shot!.from), x.len, shot!.side, shot!.cue);
+                // a round's last throw this page didn't see: its points are said at once
+                if (late && c!.thrown[0]! + c!.thrown[1]! === 0 && c!.round > 1) shufNote(roundWords(c!), 3.5);
                 x.hit = 0; x.at = shot!.at; x.steps = shot!.steps;
             }
             const g = distGain(Math.hypot(px - x.t.x, pz - x.t.z));
@@ -208,12 +222,22 @@ export const Shuffle = component((ctx) => {
                 else {
                     shufStep(run, Math.min(STEPS_FRAME, Math.max(0, want - run.steps)));
                     while (x.hit < run.hits.length) { const h = run.hits[x.hit++]!; if (h.k === 0) shufSounds.clack(h.v, g); else shufSounds.drop(g); }
-                    if (run.done || run.steps >= x.steps) x.run = null;
+                    if (run.done || run.steps >= x.steps) {
+                        x.run = null;
+                        // the round's last throw: its pucks stay on the bed a moment, where everybody looks
+                        if (c && c.thrown[0]! + c.thrown[1]! === 0) {
+                            x.hold = run.pucks.filter((p) => p.on).map((p) => ({ side: p.side, x: p.x, y: p.y }));
+                            x.holdUntil = now + HOLD_MS;
+                            // and the round's points, now that everybody sees where the pucks lie
+                            if (c.round > 1 || c.over) shufNote(roundWords(c), 3.5);
+                        }
+                    }
                 }
             }
             x.pucks.begin();
             const r = x.run;
             if (r) { for (const p of r.pucks) if (p.on) x.pucks.put(p.side, p.x, p.y); }
+            else if (c && c.pucks.length === 0 && now < x.holdUntil) for (const p of x.hold) x.pucks.put(p.side, p.x, p.y);
             else if (c) for (const p of c.pucks) x.pucks.put(p.side, p.x, p.y);
             const aiming = shuf.aiming && live.built === x && !!mine;
             const mySide = mine?.seats.find((s) => s.id === play.myId)?.side ?? 0;
@@ -235,7 +259,8 @@ export const Shuffle = component((ctx) => {
         if (shuf.session && (!mine || mine.over || (otherHuman && !shuf.rolling))) shufAct.leave();
         if (shuf.aiming && mine && mine.turn !== play.myId) { shuf.aiming = false; shuf.pulling = false; shuf.power = 0; }
         const waiting = shuf.sentV === mine?.v && now - shuf.sentAt < 5000;
-        if (shuf.session && !shuf.aiming && mine && mine.turn === play.myId && !shuf.rolling && !waiting) takePuck();
+        const held = !!live.built && now < live.built.holdUntil;
+        if (shuf.session && !shuf.aiming && mine && mine.turn === play.myId && !shuf.rolling && !waiting && !held) takePuck();
         document.body.classList.toggle('sh-aiming', shuf.session);
         shuf.board = mine ? SHUF_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (shuf.note && now > shuf.noteUntil) shuf.note = '';
@@ -263,6 +288,7 @@ export function shuffleProbe() {
     return {
         tables: SHUF_BOARDS.map((b) => b.id),
         card: c ? { game: c.game, board: c.board, turn: c.turn, pucks: c.pucks.length, thrown: c.thrown, round: c.round, score: c.score, over: c.over, winner: c.winner, seats: c.seats.map((s) => ({ id: s.id, name: s.name, side: s.side })) } : null,
+        hold: live.any ? live.any.hold.length : 0, running: !!live.any?.run, cardPucks: c ? c.pucks : [], len: live.any ? live.any.len : 0, shot: c?.shot ?? null,
         aiming: shuf.aiming, prompt: shuf.prompt, rolling: shuf.rolling, aim: { x: shuf.x, dx: shuf.dx, dy: shuf.dy, power: shuf.power },
     };
 }

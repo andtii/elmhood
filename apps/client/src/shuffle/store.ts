@@ -1,4 +1,4 @@
-// Shuffleboard's state on the page (section 50): the card of the table I play at or stand by, the
+// Shuffleboard's state on the page (section 51): the card of the table I play at or stand by, the
 // throw being aimed, the prompt. As pool's (pool/store.ts).
 import { signal } from 'sigx';
 import type { Board, ClientMessage, ShufCard } from '@elmhood/protocol';

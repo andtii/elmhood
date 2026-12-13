@@ -1,4 +1,4 @@
-// Shuffleboard's HUD (section 50): the score over the table I play at or watch (zone B), practice
+// Shuffleboard's HUD (section 51): the score over the table I play at or watch (zone B), practice
 // or the computer before the first throw, the prompt by the table (zone E), and while I hold a puck
 // the aim's screen: drag the puck across the end, drag or tap down the table to aim, pull the power
 // bar down and let go. Pool's styles (pool/pool.css) and pull rules.
@@ -114,6 +114,7 @@ export const ShuffleHud = component(() => () => {
                 <div class="pl-watch" onPointerDown={stop}>
                     {c && <Score c={c} />}
                     <div class="pl-tools"><button class="pl-x" onClick={() => shufAct.leave()} aria-label="Gå från bordet">✕</button></div>
+                    {shuf.note && <div class="pl-note sh-note">{shuf.note}</div>}
                 </div>
             )}
             {mine && !shuf.session && mine.seats.filter((s) => s.id !== SHUF_BOT).length === 1 && mine.round === 1 && mine.thrown[0] === 0 && mine.thrown[1] === 0 && !mine.shot && <Level c={mine} />}
