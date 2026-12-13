@@ -4,7 +4,7 @@ import { consist } from '../consist.ts';
 import { BODY, between, enter, free, insideOf, keep, next, placeOf, seatNear, sit, stand, walk, type Coach, type Open, type Spot } from './walk.ts';
 
 const train = (kind: string, cars?: number) => consist({ id: 'x', ident: '1084', kind, product: '', operator: '', from: '', to: 'Kalmar C', dir: 'N', track: '1', cars } as unknown as TrainCall);
-const TRAINS: [string, Coach[]][] = [['krosatag', train('krosatag')], ['pagatag', train('pagatag')]];
+const TRAINS: [string, Coach[]][] = [['krosatag', train('krosatag')], ['pagatag', train('pagatag')], ['oresund', train('oresund')]];
 const SHUT: Open = { right: false, left: false }, OPEN: Open = { right: true, left: true };
 /** Walks on along the aisle towards an end of the train, as somebody does who holds the key down. */
 function along(cars: Coach[], s: Spot, towardsTail: boolean, metres: number) {

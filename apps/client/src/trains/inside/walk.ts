@@ -159,7 +159,7 @@ export function keep(cars: readonly Coach[], s: Spot, type: CarType): Spot | nul
 /**
  * Where to draw somebody whose state says they are in a train: null when we can't tell (a train with
  * fewer cars than that, a car without an inside, a place or a seat it hasn't), and then they are
- * drawn where they are in the world.
+ * treated as any rider is (RemotePlayers.tsx).
  */
 export function placeOf(cars: readonly Coach[], a: Aboard): Spot | null {
     const p = insideOf(cars, a.c), len = cars[a.c]?.len ?? 0;

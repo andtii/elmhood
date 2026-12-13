@@ -713,7 +713,8 @@ export class World {
       }
     }
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
-    const a = teleport || this.hideseek.playing(id) || this.boardGames.playing(id) ? null : placeIn(s);
+    // (nobody who is in a game, a lobby too, is in a train)
+    const a = teleport || this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0 ? null : placeIn(s);
     const taken = !this.seats.says(sitter(m.pid, id), a);
     if (taken && a != null) {
       a.s = undefined;
@@ -756,6 +757,9 @@ export class World {
     }
     const enters = action == "open" || action == "play" || action == "host" || action == "create" || action == "join";
     const last = this.gameActs.get(id);
+    if (enters && (m.aboard != null || (m.hasState && m.state.anim == RIDE_ANIM))) {
+      return "inte medan du åker tåg";
+    }
     if (enters && last != null && now - last < GAME_ACT_MS) {
       return "vänta lite innan nästa spel";
     }

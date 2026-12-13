@@ -1,6 +1,6 @@
 // Other players in trains with an inside, drawn at their place in the train where it is now: what they
 // send is the place in the car (protocol aboard.ts), so they sit still in it however fast it runs.
-// Who is in a train we don't know, or in a car it hasn't got here, stays where the world has them.
+// Who is in a train we don't know, or in a car it hasn't got here, isn't drawn (as in a train without an inside).
 import { Matrix4, Vector3 } from 'three';
 import type { Aboard } from '@elmhood/protocol';
 import { renderTime } from '../../physics/loop.ts';

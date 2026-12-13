@@ -372,7 +372,7 @@ export function doorsNear(x: number, z: number, r = 300): { id: string; x: numbe
 export function rideProbe() {
     const p = trainRide.id ? currentPlans().find((q) => q.call.id === trainRide.id) : null;
     return {
-        ride: { ...trainRide, home: trainRide.home && { ...trainRide.home } }, ui: { main: rideUi.main, note: rideUi.note, black: rideUi.black },
-        stops: p ? stopsOf(p) : [],
+        ride: { ...trainRide, home: trainRide.home && { ...trainRide.home } }, ui: { main: rideUi.main, more: rideUi.more, note: rideUi.note, black: rideUi.black },
+        stops: p ? stopsOf(p) : [], at: aboard.at,
     };
 }

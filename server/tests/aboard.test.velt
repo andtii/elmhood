@@ -105,3 +105,26 @@ export async function test_impossible_places_and_jumps_are_in_no_train() {
   assert(w.update(1, at("T1", 0, 7), t + 60000, true) == null);
   assert(seen(w, 2, 1) == null);
 }
+
+export async function test_no_game_in_a_train() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, who("ann"), ws).error, "");
+  assertEq(w.join(2, who("bo"), ws).error, "");
+  const t = performance.now();
+  const now = Date.now();
+  // in a train nobody makes a game, or joins one
+  assert(w.update(1, at("T1", 0, 7), t, false) == null);
+  assertEq(w.game(1, "create", -1, -1, now, 0) ?? "", "inte medan du åker tåg");
+  assert(w.update(1, outside(), t, false) == null);
+  assert(w.update(2, outside(), t, false) == null);
+  assert(w.game(1, "create", -1, -1, now, 0) == null);
+  const gid = w.games(now)[0].id as i64;
+  assert(w.update(2, at("T1", 0, 7), t, false) == null);
+  assertEq(w.game(2, "join", gid, -1, now, 0) ?? "", "inte medan du åker tåg");
+  // and who waits for a round to start is in no train, whatever they say: the seat is still Bo's
+  assert(w.update(1, at("T1", 0, 7), t, false) == null);
+  assert(seen(w, 2, 1) == null);
+  assert(w.update(2, at("T1", 0, 7), t, false) == null);
+}
