@@ -13,47 +13,62 @@ import type { Species } from '../../../apps/client/src/world/nature/placement.ts
 import { buildSigns, type Sign } from '../../../apps/client/src/world/props/signs.ts';
 import { BoardSheet, INK, arrow, keep, plate, word, type Board } from './boards.ts';
 import { island } from './island.ts';
+import { inParts } from '../../../apps/client/src/world/steps.ts';
 import { Paint, against, inside, lightMast, number, pointer, signpost, slatFence, type HeightAt, type P2 } from './road.ts';
 
 export default component<TileLayerProps>((ctx) => {
     const { heightAt, tile } = ctx.props;
     const root = new Group();
     root.name = 'varldens-hem';
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: raised(heightAt, tile), month: Number(environment.date.slice(5, 7)) };
-    const boards = new BoardSheet();
+    // built a part a frame (world/steps.ts): its painted boards are a lot for one
+    const ui = ctx.signal({ collider: null as null | { vertices: Float32Array; indices: Uint32Array } });
+    const made: { dispose(): void }[] = [];
+    void inParts(ctx, root, (function* () {
+        const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: raised(heightAt, tile), month: Number(environment.date.slice(5, 7)) };
+        const boards = new BoardSheet();
+        made.push(boards);
 
-    island(b, boards);
-    directions(b, boards);
-    slatFence(b, [[-351.2, -19.2], [-347.9, -16.2], [-340.6, -12.4], [-334.3, -10], [-327.5, -7.2]]);
-    lightMast(b, [-357.6, -34.3], 24, 0.9);
-    lightMast(b, [-406, -1.6], 24, -0.6);
+        island(b, boards);
+        directions(b, boards);
+        slatFence(b, [[-351.2, -19.2], [-347.9, -16.2], [-340.6, -12.4], [-334.3, -10], [-327.5, -7.2]]);
+        lightMast(b, [-357.6, -34.3], 24, 0.9);
+        lightMast(b, [-406, -1.6], 24, -0.6);
+        yield;
 
-    const signs = buildSigns({ ...tile, props: [] }, SIGNS);
-    for (const p of signs?.posts ?? []) frameBox(b.solid, new LocalFrame(p.x, p.z, 0, p.y), -0.05, 0.05, -0.05, 0.05, -0.2, p.h, BARK);
-    const trees = buildTrees(tile, TREES.map(([sp, x, z, k]) => {
-        const y = b.y(x, z), s = k * (0.92 + 0.16 * placeChance(x, z));
-        frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.25, 0.25, -0.25, 0.25, -0.2, 3, BARK);
-        const [h, l] = sp === 'birch' ? [0.18, 0.72] : [0.22, 0.66];
-        return { sp, x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * (0.95 + 0.15 * placeChance(x, z, 2)), hsl: [h + 0.04 * placeChance(x, z, 3), 0.42, l] };
-    }));
+        const signs = buildSigns({ ...tile, props: [] }, SIGNS);
+        if (signs) made.push(signs);
+        for (const p of signs?.posts ?? []) frameBox(b.solid, new LocalFrame(p.x, p.z, 0, p.y), -0.05, 0.05, -0.05, 0.05, -0.2, p.h, BARK);
+        const trees = buildTrees(tile, TREES.map(([sp, x, z, k]) => {
+            const y = b.y(x, z), s = k * (0.92 + 0.16 * placeChance(x, z));
+            frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.25, 0.25, -0.25, 0.25, -0.2, 3, BARK);
+            const [h, l] = sp === 'birch' ? [0.18, 0.72] : [0.22, 0.66];
+            return { sp, x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * (0.95 + 0.15 * placeChance(x, z, 2)), hsl: [h + 0.04 * placeChance(x, z, 3), 0.42, l] };
+        }));
+        if (trees) made.push(trees);
+        yield;
 
-    const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide });
-    const mesh = new Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    const faces = boards.build(), collider = b.solid.trimesh();
-    root.add(mesh, ...(faces ? [faces] : []), ...(signs ? signs.objects : []), ...(trees ? [trees.object] : []));
-    const lines = paint(heightAt, tile).b.geometry();
-    if (lines) {
-        const m = new Mesh(lines, markingMaterial);
-        m.receiveShadow = true;
-        root.add(m);
-    }
+        const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide });
+        made.push(geo, mat);
+        const mesh = new Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        const faces = yield* boards.parts();
+        root.add(mesh, ...(faces ? [faces] : []), ...(signs ? signs.objects : []), ...(trees ? [trees.object] : []));
+        yield;
+        const lines = paint(heightAt, tile).b.geometry();
+        if (lines) {
+            made.push(lines);
+            const m = new Mesh(lines, markingMaterial);
+            m.receiveShadow = true;
+            root.add(m);
+        }
+        ui.collider = b.solid.trimesh();
+    })(), `${tile.id} tile`).catch((e) => console.warn('-2_+0: not built', e));
 
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); boards.dispose(); signs?.dispose(); trees?.dispose(); lines?.dispose(); });
+    ctx.onUnmounted(() => { for (const d of made) d.dispose(); });
     return () => (
         <group>
             <primitive object={root} />
-            <Collider shape="trimesh" args={[collider.vertices, collider.indices]} />
+            {ui.collider && <Collider shape="trimesh" args={[ui.collider.vertices, ui.collider.indices]} />}
         </group>
     );
 });
