@@ -86,6 +86,9 @@ export const Court = component((ctx) => {
     const root = new Group();
     root.name = 'courts';
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    /** A court in a hall with a roof (its board gives `camera`) is drawn unlit, as the hall's own
+     *  inside is: the lamps light it evenly day and night, and the roof's shadow doesn't darken it. */
+    const hallMat = new MeshBasicMaterial({ vertexColors: true });
     const built = new Map<string, BuiltCourt & { mesh: Mesh }>();
     const st = { cols: new Map<string, { vertices: Float32Array; indices: Uint32Array }>() };
     const sig = ctx.signal({ v: 0 });
@@ -227,8 +230,8 @@ export const Court = component((ctx) => {
             }
             if (!hs.length) continue;
             const bc = buildCourt(c, r, sp, c.y ?? Math.max(...hs) + 0.04, Math.min(...hs));
-            const mesh = new Mesh(bc.geometry, mat);
-            mesh.receiveShadow = true;
+            const mesh = new Mesh(bc.geometry, c.camera ? hallMat : mat);
+            mesh.receiveShadow = !c.camera;
             root.add(mesh, bc.nets);
             built.set(b.id, { ...bc, mesh });
             st.cols.set(b.id, bc.collider);
