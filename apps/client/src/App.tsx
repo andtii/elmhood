@@ -145,11 +145,13 @@ function walkIn(name: string, j: Joined) {
     // a link between the towns has no ground to land on yet: said, not made (check pages, ?probe=1, may: their pictures)
     fromUrl().then(async (h) => {
         if (!h) return;
-        // where light ground can be is known once the far blocks' index is here (a moment after the start)
+        // in a town (or one whose list is on its way): at once, as ever
+        if (hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) !== false) { teleport(h.x, h.z, h.yaw); return; }
+        // between the towns: where light ground can be is known once the far blocks' index is here (a moment
+        // after the start); then on clear ground (not on the rails or in a lake), as a jump from the map
         for (let i = 0; i < 20 && !light.far; i++) await new Promise((r) => setTimeout(r, 250));
         if (!landsAt(h.x, h.z)) { sayNoGround(); return; }
-        // between the towns: on clear ground (not on the rails or in a lake), as a jump from the map
-        teleport(h.x, h.z, h.yaw, hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) === false ? 'spot' : undefined);
+        teleport(h.x, h.z, h.yaw, 'spot');
     });
 }
 
