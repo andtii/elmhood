@@ -3,7 +3,8 @@
 // town, made by the pipeline from OpenStreetMap, tools/pipeline/src/build-far.ts). Two draw calls
 // a block (the ground with its picture; the canopy and the buildings), no colliders, no shadows.
 // Where something nearer is shown (a full tile under a mid block; a mid block or a tile under a far
-// one) that part of the block is left out in the shader, so the two never meet. Blocks come and go
+// one) that part of the block is left out in the shader (a bit per 250 m tile of a far block), so
+// the two never meet. Blocks come and go
 // by the same plan as the tiles (stream/plan.ts), and only while nothing nearer is on its way and
 // the player has ground underfoot, so the first load is as quick as before.
 import { component } from 'sigx';
@@ -11,13 +12,12 @@ import { useThree } from '@sigx/three';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, Texture, Vector3, LinearFilter, SRGBColorSpace, type Material } from 'three';
 import { useTimedFrame } from '../../meter/timing.ts';
 import { me } from '../../state.ts';
-import { TOUCH } from '../../device.ts';
 import { heightAt } from '../terrain.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
 import { inSlots } from '../slots.ts';
 import { letGo } from '../letGo.ts';
 import { onRedraw } from '../redraw.ts';
-import type { MidMesh } from './mesh.ts';
+import type { MidMesh, MidOptions } from './mesh.ts';
 import { makeMid } from './midWorker.ts';
 
 export type BlockLayerSpec = {
@@ -28,16 +28,24 @@ export type BlockLayerSpec = {
     level: Level;
     /** what the performance overlay calls it */
     label: string;
-    /** which of block (bx, by)'s sub-cells something nearer draws now (a bit each) */
-    hidden(bx: number, by: number): number;
+    /** how its blocks are meshed (mesh.ts) */
+    mesh: MidOptions;
+    /** which of block (bx, by)'s sub-cells something nearer draws now: bit k of the mask is
+     *  `out[k >> 5] >> (k & 31)`; all clear when it comes */
+    hidden(bx: number, by: number, out: Int32Array): void;
     /** whether something nearer is still on its way (then no block is started) */
     waiting(): boolean;
+    /** changes whenever what `hidden` says may change (then the masks are worked out again) */
+    nearer(): number;
 };
 
 /** What a layer shows and has on its way, for the layers beyond it. */
-export type BlockState = { shown: Set<string>; coming: Set<string> };
+export type BlockState = { shown: Map<string, number>; coming: Set<string>; version: number };
 
-type Made = { group: Group; hide: { value: number }; dispose(): void; bx: number; by: number };
+/** Room for a bit per sub-cell: up to 32 x 13 = 416 (20 x 20 for a far block's tiles). */
+export const HIDE_WORDS = 13;
+
+type Made = { group: Group; hide: { value: Int32Array }; dispose(): void; bx: number; by: number };
 
 export const blockId = (letter: string, bx: number, by: number) => `${letter}${bx}_${by}`;
 export function parseBlockId(id: string) {
@@ -47,12 +55,12 @@ export function parseBlockId(id: string) {
 }
 
 /** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex). */
-function hiding(mat: Material, hide: { value: number }) {
+function hiding(mat: Material, hide: { value: Int32Array }) {
     mat.onBeforeCompile = (s) => {
         s.uniforms.uHide = hide;
         s.vertexShader = s.vertexShader
-            .replace('#include <common>', '#include <common>\nattribute float cell;\nuniform int uHide;')
-            .replace('#include <project_vertex>', '#include <project_vertex>\nif (((uHide >> int(cell + 0.5)) & 1) == 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }');
+            .replace('#include <common>', `#include <common>\nattribute float cell;\nuniform int uHide[${HIDE_WORDS}];`)
+            .replace('#include <project_vertex>', '#include <project_vertex>\n{ int c = int(cell + 0.5); if (((uHide[c >> 5] >> (c & 31)) & 1) == 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } }');
     };
     mat.customProgramCacheKey = () => 'block-hide';
 }
@@ -60,18 +68,18 @@ function hiding(mat: Material, hide: { value: number }) {
 function geometryOf(m: MidMesh): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(m.pos, 3));
+    g.setAttribute('normal', new BufferAttribute(m.normal, 3));
     g.setAttribute('cell', new BufferAttribute(m.cell, 1));
     if (m.uv) g.setAttribute('uv', new BufferAttribute(m.uv, 2));
     if (m.col) g.setAttribute('color', new BufferAttribute(m.col, 3));
     g.setIndex(new BufferAttribute(m.index, 1));
-    g.computeVertexNormals();
     g.computeBoundingSphere();
     return g;
 }
 
 /** A layer component for `spec`, and the state it shares with the layers beyond it. */
 export function blockLayer(spec: BlockLayerSpec) {
-    const state: BlockState = { shown: new Set(), coming: new Set() };
+    const state: BlockState = { shown: new Map(), coming: new Set(), version: 0 };
     const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get(spec.name) === 'off';
     const base = `${import.meta.env.BASE_URL}${spec.name}/`;
 
@@ -79,7 +87,7 @@ export function blockLayer(spec: BlockLayerSpec) {
         const three = useThree(), root = new Group();
         root.name = spec.name;
         const made = new Map<string, Made>(), coming = state.coming, cancelled = new Set<string>();
-        let blocks: Set<string> | null = null, version = '', gone = false, acc = 1;
+        let blocks: Set<string> | null = null, version = '', gone = false, acc = 1, seen = NaN;
         const look = new Vector3();
 
         if (!off) fetch(`${base}index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { blocks: [] }))
@@ -89,16 +97,17 @@ export function blockLayer(spec: BlockLayerSpec) {
         const drop = (id: string) => {
             const m = made.get(id);
             if (!m) { if (coming.has(id)) cancelled.add(id); return; }
-            root.remove(m.group); m.dispose(); made.delete(id); state.shown.delete(id);
+            root.remove(m.group); m.dispose(); made.delete(id); state.shown.delete(id); state.version++;
         };
 
         const come = async (id: string) => {
             coming.add(id);
             try {
-                const w = await makeMid({ url: new URL(`${base}${id}.bin?v=${version}`, location.href).href, stride: TOUCH ? 2 : 1 });
+                const w = await makeMid({ url: new URL(`${base}${id}.bin?v=${version}`, location.href).href, mesh: spec.mesh });
                 if (gone || cancelled.has(id)) { w.picture?.close(); return; }
                 await inSlots([() => {
-                    const hide = { value: spec.hidden(w.bx, w.by) };
+                    const hide = { value: new Int32Array(HIDE_WORDS) };
+                    spec.hidden(w.bx, w.by, hide.value);
                     const tex = w.picture ? new Texture(w.picture) : null;
                     if (tex) { tex.flipY = false; tex.colorSpace = SRGBColorSpace; tex.minFilter = LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; }
                     const gm = new MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x7f9355 });
@@ -115,7 +124,7 @@ export function blockLayer(spec: BlockLayerSpec) {
                     root.add(group);
                     letGo(group);   // once on the graphics card, the page needn't keep the vertices
                     made.set(id, { group, hide, bx: w.bx, by: w.by, dispose() { gg.dispose(); sg.dispose(); gm.dispose(); sm.dispose(); tex?.dispose(); w.picture?.close(); } });
-                    state.shown.add(id);
+                    state.shown.set(id, w.cells); state.version++;
                 }]);
             } catch (e) {
                 console.warn(`${spec.name} ${id}:`, e);
@@ -143,7 +152,9 @@ export function blockLayer(spec: BlockLayerSpec) {
             if (off) return;
             acc += dt;
             if (acc > 0.25) { acc = 0; update(); }
-            for (const m of made.values()) m.hide.value = spec.hidden(m.bx, m.by);
+            // the masks again only when what is nearer has changed (a tile, a mid block came or went)
+            const now = spec.nearer();
+            if (now !== seen) { seen = now; for (const m of made.values()) { m.hide.value.fill(0); spec.hidden(m.bx, m.by, m.hide.value); } }
         });
 
         // the graphics card has lost everything (redraw.ts): make them again as the plan asks

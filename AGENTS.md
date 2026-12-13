@@ -1125,3 +1125,28 @@ or `pnpm news small` for a JPEG of your own): the wall and the lists show those 
 - A song without a cover gets one drawn from its id in its station's colour (`coverStyle`), the same everywhere, and the lock screen a canvas of it. A list with four songs with covers shows them as a mosaic.
 - **Covers**: any picture ffmpeg reads; `pnpm radio cover` cuts the middle square to a 600 × 600 JPEG named by its hash (cached for a year), writes it into the song's `.md`, and removes the one it replaces. Then `pnpm radio manifest` and commit the cover, the `.md` and the manifest; `pnpm test` fails when the manifest and `town/radio/covers/` disagree. Only pictures you have the rights to (made by you, or with Suno's cover on a paid plan): never a real artist's or label's art.
 - `?music=off` hides it (`?radio=off` too). `?probe=1` adds `__elmhood.music()`.
+
+## 44. The region and how it loads (core areas `loading`, `region`)
+
+The world reaches beyond Älmhult's tiles: north to Diö and Liatorp, south over all of Osby kommun.
+What is drawn comes in three levels, each streamed by the same plan (`world/stream/plan.ts`: the
+cell underfoot first, nearest and in front of the camera next, a cap on how many are held):
+
+| Level | What | Made from | Where |
+|---|---|---|---|
+| Full tiles (250 m) | everything, colliders, people | `town/tiles/<id>/` | within 300 / 360 / 450 m (phone / iPad / desktop), at most `TILE_CAP` |
+| Mid blocks (1 km) | ground with its colours, canopy, every building as a box | the tiles, at build time (`tools/scripts/midblocks.ts`); nothing committed | to 700 / 800 / 900 m |
+| Far blocks (5 km) | the same, coarser; big buildings only where the town has tiles | OpenStreetMap and Copernicus DEM (`tools/pipeline/src/build-far.ts`), committed in `town/far/` | to the end of the view, `VIEW` in `config.ts`: 2 / 2.5 / 4 km |
+
+| What | Where |
+|---|---|
+| The region's bounds and its towns | `town/region.json`, `tools/pipeline/src/region.ts` |
+| Fetching it: Overpass in 5 km pieces, one at a time with a pause, a piece that times out in quarters; the DEM tiles | `pnpm fetch-region` (`fetch-region.ts`), into `data/raw/region/` (not committed) |
+| Making the far blocks (deterministic, about 40 s) | `pnpm build-far [<px>_<py> ...]` → `town/far/f<px>_<py>.bin` |
+| The blocks' bytes and meshes (pure, tested) | `apps/client/src/world/mid/format.ts`, `mesh.ts` |
+| The layers: what hides what, levels, how each is meshed | `apps/client/src/world/mid/MidLayer.tsx`, `BlockLayer.tsx` |
+
+- A nearer level is never covered by a farther one: a mid block leaves out the tiles shown in full, a far block every tile a mid block or a full tile draws (a bit per tile in the shader). A farther level only starts a block while nothing nearer is on its way, so the first load is as quick as without them.
+- Far blocks are seen only: no colliders. The towns of the region get full tiles of their own later, through the same pipeline as Älmhult's.
+- The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.
+- `?mid=off`, `?far=off` leave a layer out; `pnpm perf --off mid,far` prices them.

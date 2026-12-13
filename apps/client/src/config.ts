@@ -19,6 +19,8 @@ export const UNLOAD_RADIUS = PHONE ? 450 : TOUCH ? 520 : 650;
 /** At most this many full tiles loaded and coming at once (world/stream/plan.ts): memory stays
  *  bounded however fast one travels. */
 export const TILE_CAP = PHONE ? 16 : TOUCH ? 20 : 32;
+/** How far the camera sees (m): the far layer (world/mid/) fills it, the haze closes it on a clear day. */
+export const VIEW = PHONE ? 2000 : TOUCH ? 2500 : 4000;
 /** Ground texture resolution per 250 m tile. */
 export const GROUND_TEXTURE = TOUCH ? 512 : 1024;
 /** Sun shadow map resolution. */

@@ -1,0 +1,12 @@
+{
+  "note": "The region round Älmhult (tools/pipeline/src/region.ts): world metres from the station, x east, z = -north. North to Liatorp, south and east over all of Osby kommun. Towns get full tiles.",
+  "minX": -28000, "maxX": 24000, "minZ": -15000, "maxZ": 30000,
+  "towns": [
+    { "name": "Älmhult", "x": 0, "z": 0, "minX": -2000, "maxX": 2000, "minZ": -3250, "maxZ": 2500 },
+    { "name": "Diö", "x": 4760, "z": -9160, "minX": 3750, "maxX": 5750, "minZ": -10250, "maxZ": -8250 },
+    { "name": "Liatorp", "x": 7920, "z": -12490, "minX": 7250, "maxX": 8750, "minZ": -13250, "maxZ": -11750 },
+    { "name": "Killeberg", "x": -2440, "z": 8330, "minX": -3250, "maxX": -1500, "minZ": 7500, "maxZ": 9250 },
+    { "name": "Osby", "x": -8730, "z": 19060, "minX": -11000, "maxX": -6250, "minZ": 16500, "maxZ": 21500 },
+    { "name": "Lönsboda", "x": 11320, "z": 16860, "minX": 10000, "maxX": 12750, "minZ": 15500, "maxZ": 18250 }
+  ]
+}

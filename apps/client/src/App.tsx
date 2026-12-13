@@ -35,6 +35,7 @@ import { TouchControls } from './touch/TouchControls.tsx';
 import { Portrait } from './mobile/Portrait.tsx';
 import { Trouble } from './mobile/Trouble.tsx';
 import { DPR, TOUCH } from './device.ts';
+import { VIEW } from './config.ts';
 import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
 import { Rabbits } from './wildlife/Rabbits.tsx';
@@ -209,7 +210,7 @@ export const App = component((ctx) => {
         {/* the first time: make a figure before the game starts (kuller/Creator.tsx) */}
         {hud.joined && creator.first ? <Creator /> : hud.joined ? (
             <>
-                <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: 1200, position: [0, 160, 10] }}>
+                <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
                     <EnvironmentTick />
                     {TOUCH && <Portrait />}
                     <Sky />

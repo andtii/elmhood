@@ -1,0 +1,111 @@
+// The far layer (apps/client/src/world/mid/): the region round the town (town/region.json) in
+// blocks of 5 km, as seen from 1..4 km away: the ground every 50 m from the terrain model, its
+// colours (fields, forest, bog, lakes, roads, rails) as a picture at 10 m a pixel, the forest's share
+// of each 50 m cell for a canopy, and the buildings big enough to see as boxes with their roofs.
+// From data/raw/region (pnpm run fetch-region), written to town/far/f<px>_<py>.bin (committed:
+// the raw data isn't). Deterministic: the same data give the same bytes.
+//   node src/build-far.ts [<px>_<py> ...]     all pieces fetched, or only these
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RAW } from './paths.ts';
+import { loadGrid, frame, type Grid } from './proj.ts';
+import { loadDem, type Dem } from './dem.ts';
+import { loadOsm, centroid, type OsmData, type XZ } from './osm.ts';
+import { landAreas } from './land.ts';
+import { genBuilding } from './buildings.ts';
+import { regionPieces, type Piece, type Region } from './region.ts';
+import { Raster, draw, palettePng, type MapTile } from '../../scripts/mapimage.ts';
+import { MID_PALETTE, midBuilding } from '../../scripts/midblocks.ts';
+import { encodeMid, type MidBuilding } from '../../../apps/client/src/world/mid/format.ts';
+
+/** A far block: 5 km, 20 x 20 sub-cells of a tile each (all land), heights every 50 m, 10 m a pixel. */
+export const FAR = 5000, FAR_SUBS = 20, FAR_N = 101, FAR_MPP = 10;
+/** Buildings smaller than this (m², oriented rectangle) aren't seen from a kilometre away; where the
+ *  town has its tiles (the mid layer draws every house within a kilometre) only the big ones, its
+ *  silhouette from afar. */
+export const FAR_MIN_AREA = 60, FAR_MIN_AREA_TOWN = 200;
+
+const FOREST = 3, WATER = 12;
+const ROAD_W: Record<string, number> = {
+  motorway: 14, trunk: 11, primary: 8, secondary: 7, tertiary: 6.5, unclassified: 5, residential: 5,
+  motorway_link: 6, trunk_link: 6, primary_link: 6, secondary_link: 6, tertiary_link: 5, living_street: 5, service: 3.5, track: 3,
+};
+const RIVER_W: Record<string, number> = { river: 14, canal: 8, stream: 3 };
+
+/** The map-like parts of a piece's data, for the picture (mapimage.ts draw). */
+export function farMapTile(osm: OsmData): MapTile {
+  const areas = landAreas(osm.areas).map(({ area, kind }) => ({ kind, ring: area.outer, holes: area.holes }));
+  const roads: MapTile['roads'] = [];
+  const rails: MapTile['rails'] = [];
+  for (const w of osm.ways) {
+    const h = w.tags.highway;
+    if (h && ROAD_W[h] && w.tags.tunnel !== 'yes' && w.tags.area !== 'yes') roads.push({ kind: h, width: ROAD_W[h], pts: w.pts });
+    if (w.tags.railway === 'rail' && w.tags.tunnel !== 'yes') rails.push({ kind: 'rail', pts: w.pts });
+  }
+  return { areas, roads, rails, buildings: [] };
+}
+
+/** One block's bytes. `height` is the terrain at a world point. */
+export function buildFar(p: Piece, osm: OsmData, height: (x: number, z: number) => number, dem: Dem | null, inTown: (x: number, z: number) => boolean = () => false): Uint8Array {
+  const n = FAR_N, step = FAR / (n - 1);
+  const heights = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = height(p.minX + i * step, p.minZ + j * step);
+  const r = new Raster({ minX: p.minX, minZ: p.minZ, maxX: p.maxX, maxZ: p.maxZ }, FAR_MPP);
+  draw(r, [farMapTile(osm)]);
+  for (const w of osm.ways) { const k = RIVER_W[w.tags.waterway ?? '']; if (k && w.tags.tunnel !== 'yes') r.line(w.pts, k, WATER); }
+  const cn = n - 1, per = step / FAR_MPP, forest = new Uint8Array(cn * cn);
+  for (let j = 0; j < cn; j++) for (let i = 0; i < cn; i++) {
+    let f = 0;
+    for (let y = 0; y < per; y++) for (let x = 0; x < per; x++) if (r.px[(j * per + y) * r.w + i * per + x] === FOREST) f++;
+    forest[j * cn + i] = Math.round((f / (per * per)) * 255);
+  }
+  const buildings: MidBuilding[] = [];
+  if (dem) for (const a of osm.areas) {
+    if (!a.tags.building || a.tags.building === 'no') continue;
+    const [cx, cz] = centroid(a.outer);
+    if (cx < p.minX || cx >= p.maxX || cz < p.minZ || cz >= p.maxZ) continue;
+    const g = genBuilding(a, dem);
+    if (!g || g.obb.len * g.obb.wid < (inTown(cx, cz) ? FAR_MIN_AREA_TOWN : FAR_MIN_AREA)) continue;
+    const m = midBuilding(g);
+    if (m) buildings.push(m);
+  }
+  buildings.sort((a, b) => a.cx - b.cx || a.cz - b.cz);
+  return encodeMid({
+    bx: p.px, by: p.py, n, size: FAR, subs: FAR_SUBS, cells: 0xffffffff, heights, forest, buildings,
+    png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, MID_PALETTE)),
+  });
+}
+
+if (import.meta.main) {
+  const root = join(import.meta.dirname, '../../..');
+  const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
+  const grid = loadGrid(), f = frame(grid);
+  // the terrain model over the whole region (dem.ts reads it for the grid's area)
+  // (the pieces reach past the region's edges to whole 5 km squares)
+  const t = grid.tileSize, ps = regionPieces(region);
+  const minX = Math.min(...ps.map((p) => p.minX)), maxX = Math.max(...ps.map((p) => p.maxX)), minZ = Math.min(...ps.map((p) => p.minZ)), maxZ = Math.max(...ps.map((p) => p.maxZ));
+  // and 2 km more: dem.ts takes its window from two corners, and lon/lat lies skewed on the grid
+  const big: Grid = { ...grid, area: { txMin: Math.floor(minX / t) - 8, txMax: Math.ceil(maxX / t) + 8, tyMin: Math.floor(-maxZ / t) - 8, tyMax: Math.ceil(-minZ / t) + 8 } };
+  const dem = await loadDem(big);
+  const only = process.argv.slice(2);
+  // the tiles there are (town/tiles/<id>/tile.gen.json)
+  const tiles = new Set(readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))));
+  const inTown = (x: number, z: number) => { const tx = Math.floor(x / t), ty = Math.floor(-z / t); return tiles.has(`${tx < 0 ? '-' : '+'}${Math.abs(tx)}_${ty < 0 ? '-' : '+'}${Math.abs(ty)}`); };
+  const out = join(root, 'town/far');
+  mkdirSync(out, { recursive: true });
+  let made = 0, bytes = 0;
+  for (const p of regionPieces(region)) {
+    if (only.length && !only.includes(p.id)) continue;
+    const raw = join(RAW, 'region', `osm_${p.id}.json`);
+    if (!existsSync(raw)) { console.log(`far ${p.id}: not fetched yet`); continue; }
+    const t0 = Date.now();
+    const osm = loadOsm(f.lonLatToWorld, raw);
+    const b = buildFar(p, osm, (x, z) => dem.height(x, z), dem, inTown);
+    writeFileSync(join(out, `f${p.id}.bin`), b);
+    made++; bytes += b.length;
+    console.log(`far ${p.id}: ${(b.length / 1024).toFixed(0)} kB, ${Date.now() - t0} ms`);
+  }
+  console.log(`far: ${made} blocks, ${(bytes / 1024 / 1024).toFixed(1)} MB -> town/far`);
+}
+
+export type { XZ };

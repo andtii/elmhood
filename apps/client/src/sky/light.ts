@@ -136,3 +136,10 @@ export class BakedLook {
         return true;
     }
 }
+
+/** How much farther than light.ts' fog (900 m on a clear day) the haze closes when the camera sees
+ *  `view` m: all the way on a clear day, no farther in fog, rain and snow. */
+export function fogReach(q: Pick<LightIn, 'fog' | 'rain' | 'snowfall'>, view: number): number {
+    const haze = Math.min(1, Math.max(q.fog, q.rain * 0.22, q.snowfall * 0.5));
+    return Math.pow(Math.max(1, view / 900), 1 - haze);
+}
