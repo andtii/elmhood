@@ -15,7 +15,7 @@ import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
 import { fitDetail } from './lod.ts';
-import type { Component, DetailModule } from './detail.ts';
+import { AsIs, type DetailModule, type Made } from './detail.ts';
 
 type Props = Define.Prop<'id', string, true>;
 
@@ -56,7 +56,7 @@ export const Tile = component<Props>((ctx) => {
     };
     let gone = false;
 
-    const loaded = ctx.signal({ list: [] as { key: string; what: string; C: Component; gen?: unknown }[] });
+    const loaded = ctx.signal({ list: [] as { key: string; what: string; of: () => Made }[] });
     /** frames in which to look for new hand-made content, to let go of its vertices once drawn */
     let fresh = 0;
     const mount = (bid: string, gen: GenTile['buildings'][0], m: DetailModule) => {
@@ -67,7 +67,8 @@ export const Tile = component<Props>((ctx) => {
             own.add(bid);
             addMass();
         }
-        timed('handgjort', () => { loaded.list.push({ key: bid, what: bid, C: m.default, gen }); });
+        const made: Made = { C: m.default, props: { gen, heightAt } };
+        timed('handgjort', () => { loaded.list.push({ key: bid, what: bid, of: () => made }); }, `${t.id} ${bid}`);
         fresh = 3;
     };
     for (const [bid, load] of details) {
@@ -78,7 +79,12 @@ export const Tile = component<Props>((ctx) => {
         });
     }
     const layer = tileLayerLoaders.get(t.id);
-    layer?.().then((m) => inSlots([() => { if (!gone) timed('handgjort', () => { loaded.list.push({ key: '__tile', what: '__tile', C: m.default }); }); fresh = 3; }]));
+    layer?.().then((m) => inSlots([() => {
+        if (gone) return;
+        const made: Made = { C: m.default, props: { tile: t, heightAt } };
+        timed('handgjort', () => { loaded.list.push({ key: '__tile', what: '__tile', of: () => made }); }, `${t.id} tile`);
+        fresh = 3;
+    }]));
 
     // hand-made content: no more of it than shows from where the camera is
     const hand = objectRef<Group>(), three = useThree();
@@ -127,9 +133,7 @@ export const Tile = component<Props>((ctx) => {
         <group name={`tile-${t.id}`}>
             <primitive object={generated} />
             <group ref={hand} name="hand-made">
-                {loaded.list.map(({ key, what, C, gen }) => what === '__tile'
-                    ? <C key={key} tile={t} heightAt={heightAt} />
-                    : <C key={key} gen={gen} heightAt={heightAt} />)}
+                {loaded.list.map(({ key, of }) => <AsIs key={key} of={of} />)}
             </group>
         </group>
     );

@@ -7,19 +7,22 @@ export const timing = { on: false };
 
 /** ms by system since they were last taken */
 const spent = new Map<string, number>();
+/** the longest call of a system since they were last taken, when it said what it was */
+const longest = new Map<string, { ms: number; what: string }>();
 /** ms of timed calls inside the one running now */
 let inner = 0;
 
 export function add(label: string, ms: number) { spent.set(label, (spent.get(label) ?? 0) + ms); }
 
-/** Runs `fn` on `label`'s account. */
-export function timed<T>(label: string, fn: () => T): T {
+/** Runs `fn` on `label`'s account; `what`: the very thing it does, to tell a hitch by. */
+export function timed<T>(label: string, fn: () => T, what?: string): T {
     if (!timing.on) return fn();
     const t0 = performance.now(), outer = inner;
     inner = 0;
     try { return fn(); } finally {
         const ms = performance.now() - t0;
         add(label, ms - inner);
+        if (what && ms > (longest.get(label)?.ms ?? 0)) longest.set(label, { ms, what });
         inner = outer + ms;
     }
 }
@@ -40,9 +43,11 @@ export function useTimedFrame(label: string, cb: Frame) {
     });
 }
 
-/** Moves what has been spent into `into` (ms by system) and starts again. */
-export function take(into: Map<string, number>) {
-    into.clear();
+/** Moves what has been spent into `into` (ms by system), and what took longest into `what`, and starts again. */
+export function take(into: Map<string, number>, what: Map<string, string>) {
+    into.clear(); what.clear();
+    for (const [k, v] of longest) what.set(k, v.what);
+    longest.clear();
     for (const [k, v] of spent) { into.set(k, v); spent.set(k, 0); }
 }
 
