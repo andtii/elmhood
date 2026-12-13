@@ -8,7 +8,7 @@ import { useThree } from '@sigx/three';
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { tileId, parseTileId } from '@elmhood/protocol';
 import { useTimedFrame } from '../../meter/timing.ts';
-import { me } from '../../state.ts';
+import { hud, me } from '../../state.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../../config.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
 import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
@@ -17,7 +17,7 @@ import { buildTrees } from '../nature/trees.ts';
 import { placeTrees } from '../nature/placement.ts';
 import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, type LightCell } from './lightWork.ts';
 import { makeLight } from './lightWorker.ts';
-import { retryIn, wantsLight } from './lightPlan.ts';
+import { lightCap, retryIn, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { buildRailTile } from '../rail/trackMesh.ts';
 import type { RailData } from '../rail/railData.ts';
@@ -122,7 +122,8 @@ export const LightGround = component((ctx) => {
         const fl = Math.hypot(look.x, look.z) || 1;
         const held = new Map<string, Cell>();
         for (const id of [...made.keys(), ...coming]) if (!cancelled.has(id)) { const { tx, ty } = parseTileId(id); held.set(id, { cx: tx, cy: ty }); }
-        const plan = planLevel(LEVEL, { x: me.position.x, z: me.position.z, vx: me.velocity.x, vz: me.velocity.z, fx: look.x / fl, fz: look.z / fl },
+        // full tiles and light cells share the tiles' cap (lightPlan.ts)
+        const plan = planLevel({ ...LEVEL, cap: lightCap(TILE_CAP, hud.tilesLoaded) }, { x: me.position.x, z: me.position.z, vx: me.velocity.x, vz: me.velocity.z, fx: look.x / fl, fz: look.z / fl },
             held, (c) => tileId(c.cx, c.cy), (id) => { const f = failed.get(id); if (f && performance.now() < f.until) return false; const { tx, ty } = parseTileId(id); return wantsLight(tx, ty, farHas); });
         for (const id of plan.drop) drop(id);
         if (!plan.load.length) return;

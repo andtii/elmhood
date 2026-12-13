@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landsAt, retryIn, wantsLight } from './lightPlan.ts';
+import { landsAt, LIGHT_MIN, lightCap, retryIn, wantsLight } from './lightPlan.ts';
 
 const all = () => true;
 const tile = (x: number, z: number) => ({ tx: Math.floor(x / 250), ty: Math.floor(-z / 250) });
@@ -23,5 +23,11 @@ describe('where light ground goes', () => {
     });
     it('a cell that failed is asked for again after a while, longer each time, at most a minute', () => {
         expect([1, 2, 3, 4, 5, 6, 7, 20].map(retryIn)).toEqual([2, 4, 8, 16, 32, 60, 60, 60]);
+    });
+    it('full tiles and light cells share the tiles\' cap, but for the few cells ahead of a rider', () => {
+        expect(lightCap(16, 0)).toBe(16);
+        expect(lightCap(16, 11)).toBe(5);
+        expect(lightCap(16, 15)).toBe(LIGHT_MIN);
+        for (let t = 0; t <= 16 - LIGHT_MIN; t++) expect(t + lightCap(16, t)).toBe(16);
     });
 });

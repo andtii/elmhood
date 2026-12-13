@@ -20,3 +20,10 @@ export const landsAt = (x: number, z: number) => tileLoaders.has(tileId(Math.flo
 /** How long to wait (s) before asking again for a cell that failed `n` times (a train out of signal for a
  *  moment is the usual case): 2, 4, 8 … up to a minute. */
 export const retryIn = (n: number) => Math.min(60, 2 ** Math.max(1, n));
+
+/** At least this many light cells may be held, however many full tiles are (the cell underfoot and ahead of a rider). */
+export const LIGHT_MIN = 2;
+
+/** How many light cells may be held while `tiles` full tiles are: full tiles and light cells share the tiles' cap
+ *  (`cap`, TILE_CAP), so near a town the two together never hold more than a town alone, but for LIGHT_MIN. */
+export const lightCap = (cap: number, tiles: number) => Math.max(LIGHT_MIN, cap - tiles);
