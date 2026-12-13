@@ -55,7 +55,17 @@ export class People {
     /** s since the arcade loaded: everybody comes at once at first */
     private age = 0;
 
+    /** A guest's place a player sits on (seats/): no guest comes to it, and one there gets up. */
+    playerOn: (spot: number) => boolean = () => false;
+
     constructor(private readonly hall: Arcade) { this.root.name = `arcade-people-${hall.id}`; }
+
+    /** The places guests sit on now (their indexes in the crew's spots). */
+    seated(): Set<number> {
+        const out = new Set<number>();
+        for (const e of this.live.values()) if (e.p.role === 'guest' && e.p.seat) out.add(e.p.spot);
+        return out;
+    }
 
     private seen(cam: Camera | null, x: number, y: number, z: number, px: number, pz: number) {
         if (!cam || Math.hypot(x - px, z - pz) > SEEN) return false;
@@ -70,7 +80,7 @@ export class People {
         this.age += dt;
         if (cam) { cam.updateMatrixWorld(); this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
         const want = new Map<string, Person>(), held = new Set<string>();
-        for (const p of crewAt(crew, this.hall.machines, t, hour, weekday)) want.set(p.key, p);
+        for (const p of crewAt(crew, this.hall.machines, t, hour, weekday)) if (!(p.role === 'guest' && p.seat && this.playerOn(p.spot))) want.set(p.key, p);
         // who is gone, or someone else now: only out of sight (or after a while)
         for (const [key, e] of this.live) {
             const p = want.get(key), who = p ? this.who(p) : '';

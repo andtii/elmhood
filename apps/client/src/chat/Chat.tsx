@@ -22,6 +22,7 @@ import { searchUi } from '../search/Search.tsx';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { bikeUi } from '../bikes/ui.ts';
+import { seatUi } from '../seats/state.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
 import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted, unhide } from './store.ts';
 import './chat.css';
@@ -144,7 +145,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <button class={(TOUCH && hud.carry) || bikeUi.prompt ? 'chat-prompt up' : 'chat-prompt'} onClick={takeOffer} onPointerDown={(e: Event) => e.stopPropagation()}>
+                <button class={(TOUCH && hud.carry) || bikeUi.prompt || seatUi.act ? 'chat-prompt up' : 'chat-prompt'} onClick={takeOffer} onPointerDown={(e: Event) => e.stopPropagation()}>
                     <Icon name="chat" /><span>{offerText()}</span>{!TOUCH && <kbd>C</kbd>}
                 </button>
             )}

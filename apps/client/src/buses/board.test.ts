@@ -70,18 +70,18 @@ describe('getting on and off', () => {
 describe('what the prompt offers', () => {
     const base: Situation = { can: true, inside: false, atDoor: false, open: false, stopAhead: true, asked: false, seated: false, nearSeat: false };
     it('outside: get on at an open door, unless something is in the way', () => {
-        expect(actions({ ...base, atDoor: true })).toEqual({ main: 'on', more: '' });
-        expect(actions({ ...base, atDoor: true, can: false })).toEqual({ main: '', more: '' });
-        expect(actions(base)).toEqual({ main: '', more: '' });
+        expect(actions({ ...base, atDoor: true })).toEqual({ main: 'on', seat: '' });
+        expect(actions({ ...base, atDoor: true, can: false })).toEqual({ main: '', seat: '' });
+        expect(actions(base)).toEqual({ main: '', seat: '' });
     });
     it('inside: off while the doors are open, stop while it drives, sit and stand', () => {
         const inn = { ...base, inside: true };
-        expect(actions({ ...inn, open: true, nearSeat: true })).toEqual({ main: 'off', more: 'sit' });
-        expect(actions({ ...inn, nearSeat: true })).toEqual({ main: 'stop', more: 'sit' });
-        expect(actions({ ...inn, seated: true })).toEqual({ main: 'stop', more: 'up' });
-        expect(actions({ ...inn, seated: true, asked: true })).toEqual({ main: 'up', more: '' });
-        expect(actions({ ...inn, asked: true })).toEqual({ main: '', more: '' });
-        expect(actions({ ...inn, stopAhead: false, seated: true })).toEqual({ main: 'up', more: '' });
+        expect(actions({ ...inn, open: true, nearSeat: true })).toEqual({ main: 'off', seat: 'sit' });
+        expect(actions({ ...inn, nearSeat: true })).toEqual({ main: 'stop', seat: 'sit' });
+        expect(actions({ ...inn, seated: true })).toEqual({ main: 'stop', seat: 'up' });
+        expect(actions({ ...inn, seated: true, asked: true })).toEqual({ main: '', seat: 'up' });
+        expect(actions({ ...inn, asked: true })).toEqual({ main: '', seat: '' });
+        expect(actions({ ...inn, stopAhead: false, seated: true })).toEqual({ main: '', seat: 'up' });
     });
     it('the bus puts one off at an open door after stop was pressed, and where it goes no farther in town', () => {
         expect(putOff(true, true, true)).toBe(true);

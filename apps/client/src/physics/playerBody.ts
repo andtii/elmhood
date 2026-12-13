@@ -113,6 +113,17 @@ export class PlayerBody {
         this.record();
     }
 
+    /** Could one stand with the feet at (x, y, z): the capsule there touches nothing (walls, furniture,
+     *  other people), and there is floor under it within 0.4 m. For getting up from a seat. */
+    clearAt(x: number, y: number, z: number): boolean {
+        const R = this.R, at = { x, y: y + FOOT + 0.06, z };
+        let hit = false;
+        this.world.intersectionsWithShape(at, PlayerBody.ident, this.collider.shape, () => { hit = true; return false; }, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider);
+        if (hit) return false;
+        const ray = new R.Ray({ x, y: y + 0.3, z }, PlayerBody.down);
+        return !!this.world.castRay(ray, 0.7, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider);
+    }
+
     /** What is under the capsule (normal and the collider), from a short downward shape cast. */
     probe(): { n: Ground; handle: number; gap: number } | null {
         const col = this.collider;

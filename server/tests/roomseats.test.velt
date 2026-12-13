@@ -1,0 +1,130 @@
+// Seats in rooms (the client's seats/): a player's state names the seat ('room/<hall>/<n>'); the first
+// one on it has it, the others are told it is taken and don't show as sitting there. Free again
+// when they stand up, jump, leave, are put out, or are gone half a minute.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who, SEAT_TAKEN } from "../src/world";
+import { EntityState, decodeClient } from "../src/protocol";
+import { Aboard } from "../../packages/protocol/src/aboard";
+
+function on(seat: string): EntityState {
+  const s: EntityState = { kind: "player", x: -142.7, y: 143.9, z: 412.6, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "sit" };
+  if (seat != "") {
+    s.seat = seat.clone();
+  }
+  return s;
+}
+function who(name: string): Who {
+  return { pid: `p_${name}`, name: name.clone(), guest: true, look: "" };
+}
+/** The seat `to` is told `id` sits on ('' for none). */
+function seen(w: World, to: number, id: number): string {
+  for (const o of w.snapshots()) {
+    let mine = false;
+    for (const e of o.entities) {
+      if (e.id == to) {
+        mine = true;
+      }
+    }
+    if (!mine) {
+      continue;
+    }
+    for (const e of o.entities) {
+      if (e.id == id) {
+        return e.seat ?? "";
+      }
+    }
+  }
+  return "";
+}
+async function two(): Promise<World> {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, who("ann"), ws).error, "");
+  assertEq(w.join(2, who("bo"), ws).error, "");
+  return w;
+}
+
+export async function test_two_sit_down_on_one_seat_at_once() {
+  const w = await two();
+  const t = performance.now();
+  // both press at once: the first one heard has it, the other is told and shows on none
+  assert(w.update(1, on("room/lokstallarna/34"), t, false) == null);
+  assertEq(w.update(2, on("room/lokstallarna/34"), t, false) ?? "", SEAT_TAKEN);
+  assertEq(seen(w, 2, 1), "room/lokstallarna/34");
+  assertEq(seen(w, 1, 2), "");
+  // the stool beside it is another seat
+  assert(w.update(2, on("room/lokstallarna/33"), t, false) == null);
+  assertEq(seen(w, 1, 2), "room/lokstallarna/33");
+}
+
+export async function test_standing_up_or_a_jump_frees_the_seat() {
+  const w = await two();
+  const t = performance.now();
+  assert(w.update(1, on("room/lokstallarna/34"), t, false) == null);
+  assert(w.update(1, on(""), t, false) == null);
+  assert(w.update(2, on("room/lokstallarna/34"), t, false) == null);
+  // a jump sits on none, whatever the state says
+  assert(w.update(2, on("room/lokstallarna/34"), t + 60000, true) == null);
+  assertEq(seen(w, 1, 2), "");
+  assert(w.update(1, on("room/lokstallarna/34"), t + 60000, false) == null);
+}
+
+export async function test_a_dropped_player_leaves_the_seat() {
+  const w = await two();
+  const t = performance.now();
+  assert(w.update(1, on("room/lokstallarna/34"), t, false) == null);
+  assertEq(w.update(2, on("room/lokstallarna/34"), t, false) ?? "", SEAT_TAKEN);
+  const now = Date.now();
+  assert(w.drop("p_ann", now + 600000, now) != null);
+  assert(w.update(2, on("room/lokstallarna/34"), t, false) == null);
+}
+
+export async function test_a_lost_connection_keeps_it_a_while() {
+  const w = await two();
+  const t = performance.now();
+  assert(w.update(1, on("room/lokstallarna/34"), t, false) == null);
+  w.leave(1, true);
+  w.snapshots();
+  assertEq(w.update(2, on("room/lokstallarna/34"), t, false) ?? "", SEAT_TAKEN);
+}
+
+export async function test_back_on_a_new_connection_the_seat_is_still_hers() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, who("ann"), ws).error, "");
+  assertEq(w.join(2, who("bo"), ws).error, "");
+  const t = performance.now();
+  assert(w.update(1, on("room/lokstallarna/34"), t, false) == null);
+  w.leave(1, true);
+  assertEq(w.join(3, who("ann"), ws).error, "");
+  assert(w.update(3, on("room/lokstallarna/34"), t, false) == null);
+  assertEq(w.update(2, on("room/lokstallarna/34"), t, false) ?? "", SEAT_TAKEN);
+}
+
+export async function test_one_seat_at_a_time_and_names_the_server_doesnt_take() {
+  const w = await two();
+  const t = performance.now();
+  // a train's seat comes first: in a train the room's is none
+  const a: Aboard = { t: "T1", c: 0, x: 1.5, y: 1.2, z: 0.7, yaw: 0, s: 7 };
+  const s = on("room/lokstallarna/34");
+  s.aboard = a;
+  assert(w.update(1, s, t, false) == null);
+  assertEq(seen(w, 2, 1), "");
+  assert(w.update(2, on("room/lokstallarna/34"), t, false) == null);
+  // odd names sit on none, and take nothing from anybody
+  assert(w.update(1, on("room/ö/1"), t, false) == null);
+  assertEq(seen(w, 2, 1), "");
+  assert(w.update(1, on("train/0/7/T1"), t, false) == null);
+  assertEq(seen(w, 2, 1), "");
+}
+
+export function test_the_seat_comes_through_the_wire() {
+  const m = decodeClient(`{"type":"state","state":{"kind":"player","x":1,"y":2,"z":3,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"sit","seat":"room/lokstallarna/34"}}`);
+  assertEq(m.type, "state");
+  if (m.type == "state") {
+    assertEq(m.state.clone().seat ?? "", "room/lokstallarna/34");
+  }
+}

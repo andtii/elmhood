@@ -20,6 +20,11 @@ import { arcadePress, arcadeSpot, arcadeUi } from './store.ts';
 import type { Arcade as Hall, ArcadeModule } from './types.ts';
 import type { Scene } from './scene.ts';
 import { followTop } from './top.ts';
+import { yawOf } from './crew.ts';
+import { offerSeats, withdrawSeats } from '../seats/state.ts';
+import { sitting } from '../seats/sitting.ts';
+import { otherOn } from '../seats/others.ts';
+import type { NamedSeat } from '../seats/types.ts';
 
 const modules = import.meta.glob<ArcadeModule['arcade']>('../../../../town/tiles/*/arcade.ts', { import: 'arcade', eager: true });
 /** Each tile's arcade maker, by tile id. */
@@ -31,6 +36,20 @@ const LOAD = 25, DROP = 110;
 
 type Scenes = typeof import('./scene.ts');
 type Built = { id: string; hall: Hall; scene: Scene | null; loading: boolean };
+
+/** The arcade's stools and sofas are seats for players too (seats/): a guest on one makes it taken,
+ *  and no guest comes to one a player sits on. */
+function offerHallSeats(id: string, hall: Hall, people: { seated(): Set<number>; playerOn: (spot: number) => boolean }) {
+    const spots = hall.crew?.spots ?? [];
+    const seats: NamedSeat[] = [];
+    spots.forEach((s, i) => { if (s.y > 0) seats.push({ key: `room/${hall.id}/${i}`, x: s.x, z: s.z, y: s.floor, h: s.y, yaw: yawOf(s.fx, s.fz) }); });
+    const index = (key: string) => Number(key.slice(key.lastIndexOf('/') + 1));
+    offerSeats(`arcade-${id}`, seats, (key) => key.startsWith(`room/${hall.id}/`) && people.seated().has(index(key)));
+    people.playerOn = (spot) => {
+        const s = seats.find((q) => q.key === `room/${hall.id}/${spot}`);
+        return !!s && (sitting.seat?.key === s.key || otherOn(s.key));
+    };
+}
 
 export const Arcade = component((ctx) => {
     const st = ctx.signal({ v: 0 });
@@ -49,6 +68,7 @@ export const Arcade = component((ctx) => {
             if (gone || b.scene) return;
             b.scene = m.buildScene(b.hall);
             root.add(b.scene.root);
+            offerHallSeats(b.id, b.hall, b.scene.people);
             // the glow of the screens on the floor in front of the machines, at night
             addLamps(`arcade-${b.id}`, b.hall.machines.filter((_, i) => i % 2 === 0).map((mc) => ({ x: mc.x + mc.fx * 0.8, z: mc.z + mc.fz * 0.8, y: mc.y + 2.2, r: 4.5, k: 0.5 })));
             followTop(true);
@@ -61,6 +81,7 @@ export const Arcade = component((ctx) => {
         b.scene.dispose();
         b.scene = null;
         removeLamps(`arcade-${b.id}`);
+        withdrawSeats(`arcade-${b.id}`);
         if (!halls.some((h) => h.scene)) followTop(false);
         st.v++;
     }

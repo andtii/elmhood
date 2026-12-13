@@ -56,6 +56,7 @@
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
 //   __elmhood.glide()        Vattentornet (glide/): what the prompt offers, the gear worn, flying or in the lift, the
 //                            screen's dark, height over the ground and speed (km/h) while flying
+//   __elmhood.seats()        sitting (seats/): what Z offers, the seat we sit on, the anim, the seats on offer near
 //   __elmhood.elljus()       the lit track (elljus/): ski tracks or not, what the player does on one ('' / jog / ski), the anim
 //   __elmhood.skating()      the rinks (skating/): ice or not, whether the player skates, the anim, the rinks
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
@@ -118,6 +119,8 @@ import { makePerf } from './perf.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
 import { glideUi } from './glide/ui.ts';
+import { seatsOnOffer, seatUi } from './seats/state.ts';
+import { sitting } from './seats/sitting.ts';
 import { elljus } from './elljus/state.ts';
 import { RINKS, skating } from './skating/state.ts';
 import { liftProbe } from './lift/Lifts.tsx';
@@ -222,6 +225,7 @@ export function installProbe() {
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
         glide: () => ({ ...glideUi }),
+        seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, others: [...remotes.values()].map((r) => r.samples[r.samples.length - 1]?.e.seat ?? '').filter(Boolean), offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
         elljus: () => ({ ...elljus, anim: me.anim }),
         skating: () => ({ ...skating, anim: me.anim, rinks: RINKS.map((r) => r.id) }),
         golf: () => {

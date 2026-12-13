@@ -56,6 +56,9 @@ import { followDisc } from '../discgolf/follow.ts';
 import { Pilot } from '../glide/pilot.ts';
 import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/riding.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
+import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
+import { seatPress, seatUi } from '../seats/state.ts';
+import { otherOn } from '../seats/others.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { GearRig } from '../glide/gear.ts';
 import { glidePress, glideUi } from '../glide/ui.ts';
@@ -78,6 +81,7 @@ const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
 const WALK = 3, RUN = 7, FLY = 35;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
+const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room (seats/)
 /** Riding a train (trains/riding.ts): the camera behind and above the car, outside it. */
 const TRAIN_DIST = 24, TRAIN_UP = 7;
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
@@ -121,6 +125,7 @@ export const Player = component((ctx) => {
     const stick = { ahead: 0, aim: 0, pull: false };
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
+    const seatWorld: SeatWorld = { can: false, offer: false, walk: 0, taken: otherOn };
     const intent = { ahead: 0, run: false, jump: false, up: false, down: false, frozen: false };
     let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
@@ -193,9 +198,10 @@ export const Player = component((ctx) => {
         if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
+        if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         // on a train between the towns (trains/riding.ts): the train carries us
         const onRail = trainStep(b, !busy() && !flying && !ride && !pilot.busy, !!travel.target, dt);
-        if (onRail) { me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
+        if (onRail) { if (seatUi.act) seatUi.act = ''; me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
             skiGlide = 0;   // a jump lands standing, whatever glide there was
@@ -230,19 +236,28 @@ export const Player = component((ctx) => {
         // in a bus or at its door (buses/riding.ts): sitting, the seat carries us
         turnBus.set = NaN; turnBus.add = 0;
         const seated = !flying && !ride && !pilot.busy && busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus);
+        // on a seat in a room (seats/): the seat holds us; a jump gets us up, and the other prompts
+        // near (a machine, bangolf's door, the tower, a bicycle) come before a seat's
+        // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's)
+        seatWorld.can = !flying && !ride && !pilot.busy && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session;
+        seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !pool.prompt && !shuf.prompt;
+        seatWorld.walk = intent.ahead;
+        const wasOnSeat = !!sitting.seat;
+        const onSeat = !seated && !busRide.key && seatStep(b, seatWorld, dt, turnBus);
+        if (wasOnSeat) intent.jump = false;     // a jump from a seat only gets one up
         if (!Number.isNaN(turnBus.set)) { me.yaw = camYaw = aim = turnBus.set; turnLeft = 0; }
         me.yaw += turnBus.add; camYaw += turnBus.add;
         fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
         // on a lit track (elljus/) walking is jogging, and on skis a push glides on
         // on a rink's ice (skating/) skates glide longer still
-        const track = flying || ride || pilot.busy || seated ? '' : skating.on ? 'skate' : elljus.mode;
+        const track = flying || ride || pilot.busy || seated || onSeat ? '' : skating.on ? 'skate' : elljus.mode;
         const speed = flying ? FLY * (intent.run ? 3 : 1) : track === 'skate' ? (intent.run ? SKATE_FAST : SKATE) : speedFor(track, intent.run, WALK, RUN);
         // frozen (the map, a lobby, a game's screen …) stops the glide too: nobody drifts off behind it
         const push = Math.max(-1, Math.min(1, intent.ahead));
         skiGlide = track === 'ski' ? glide(skiGlide, push, dt, intent.frozen) : track === 'skate' ? skateGlide(skiGlide, push, dt, intent.frozen) : 0;
         const a = track === 'ski' || track === 'skate' ? skiGlide : push;
-        if (seated) {
-            // (busStep moved the body to the seat)
+        if (seated || onSeat) {
+            // (busStep or seatStep moved the body to the seat)
         } else if (!flying && pilot.busy) {
             stick.ahead = a; stick.aim = aim; stick.pull = intent.jump;
             pilot.tick(b, stick, dt);
@@ -310,7 +325,7 @@ export const Player = component((ctx) => {
         if ((input.justPressed('fly') || touch.flyPressed) && !inRound && !busUi.riding && !onTrain()) { if (ride) getOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
         if (inRound && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
-        if (input.justPressed('bus2')) busPress.more = true;
+        if (input.justPressed('bus2')) seatPress.pressed = true;   // Z: sit down, get up (seats/)
         if (input.justPressed('bike') && rideUi.main) { ridePress.main = true; lookIn = 0; } // at a train's door, on a train (trains/riding.ts)
         else if (input.justPressed('bike') && busUi.main) { busPress.main = true; lookIn = 0; } // at a bus's door, in a bus (buses/)
         else if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed) {
@@ -387,7 +402,7 @@ export const Player = component((ctx) => {
         if (saveIn <= 0) { if (pilot.keepsPosition(b) && !mini.inside) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
-        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : ride ? 'idle' : busRide.seat >= 0 ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
+        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : ride ? 'idle' : busRide.seat >= 0 || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') ? 'wave' : null);
@@ -439,7 +454,7 @@ export const Player = component((ctx) => {
         const fc = pilot.flightCam(), up = fc ? fc.up : train ? TRAIN_UP : 1.5, over = fc ? fc.over : 0;
         camDist += ((fc ? fc.dist : train ? TRAIN_DIST : ride ? BIKE_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         if (hud.view === 'first' && !train) {   // (a rider's camera is outside the train: there is no inside to see)
-            cam.position.set(nx, ny + EYE - dip, nz);
+            cam.position.set(nx, ny + EYE - dip - (sitting.seat ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || pilot.flight ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             camTarget.set(nx, ny + up - dip, nz);

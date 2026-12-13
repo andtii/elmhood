@@ -237,7 +237,7 @@ type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
     voice(): { on: boolean; mic: string; talking: boolean };
     busSound(): { cab: boolean; heard: string[]; running: boolean };
-    bus(): { ride: { key: string; seat: number; asked: boolean }; ui: { main: string; more: string; riding: boolean; note: string }; solid: { key: string; x: number; y: number; z: number; yaw: number; v: number; standing: boolean; open: number; s: number; ahead: boolean; doors: [number, number][]; width: number }[] };
+    bus(): { ride: { key: string; seat: number; asked: boolean }; ui: { main: string; seat: string; riding: boolean; note: string }; solid: { key: string; x: number; y: number; z: number; yaw: number; v: number; standing: boolean; open: number; s: number; ahead: boolean; doors: [number, number][]; width: number }[] };
     redrawn(): { times: number; busy: number };
     state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
     player(): Player | null;
@@ -1580,8 +1580,8 @@ async function checkBus(a: P) {
         await until('"Stig på" at its door', 15000, () => probe(a, (e) => e.bus().ui.main === 'on'));
         await a.page.locator('.bus-prompt [data-bus=on]').tap({ timeout: 10000 * SLOW });
         await until('A to be in the bus', 10000, () => probe(a, (e, k) => e.bus().ride.key.startsWith(k as string), key));
-        await until('"Sätt dig"', 10000, () => probe(a, (e) => e.bus().ui.more === 'sit' || e.bus().ui.main === 'sit'));
-        await a.page.locator('.bus-prompt [data-bus=sit]').tap({ timeout: 10000 * SLOW });
+        await until('"Sätt dig"', 10000, () => probe(a, (e) => e.bus().ui.seat === 'sit'));
+        await a.page.locator('.bus-prompt [data-seat=sit]').tap({ timeout: 10000 * SLOW });
         await until('A to sit', 10000, () => probe(a, (e) => e.bus().ride.seat >= 0));
         log(`ann sits in the bus of trip ${w.trip}`);
         const start = (await probe(a, (e) => e.player()))!;
