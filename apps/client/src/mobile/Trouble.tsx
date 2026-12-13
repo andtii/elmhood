@@ -1,7 +1,7 @@
 // On a touch screen only (App.tsx mounts it when TOUCH): a note when the world won't come up, with
 // what went wrong (trouble.ts) and buttons to copy it or try again. Says nothing while all is well.
 import { component } from 'sigx';
-import { hud } from '../state.ts';
+import { hud, travel } from '../state.ts';
 import { listen, loadingWorld, reloaded, report, trouble, worldLoaded } from './trouble.ts';
 import './trouble.css';
 
@@ -13,12 +13,15 @@ export const Trouble = component((ctx) => {
     const s = ctx.signal({ slow: false, shut: false, copied: false, joinedAt: 0 });
     // once the world has come up it isn't 'not loading' again: between the towns (a train ride,
     // trains/riding.ts) there are no tiles underfoot, and that is how it should be
-    let loadedOnce = false;
+    let loadedOnce = false, jumpSince = 0;
     const tick = setInterval(() => {
         if (!hud.joined) { s.joinedAt = 0; return; }
         if (!s.joinedAt) { s.joinedAt = performance.now(); loadingWorld(); }
+        // a jump that waits this long for its ground is told of, whenever it is
+        if (travel.target) jumpSince ||= performance.now(); else jumpSince = 0;
+        if (jumpSince && performance.now() - jumpSince > WAIT * 1000) { s.slow = true; return; }
         if (hud.tilesLoaded > 0) { worldLoaded(); loadedOnce = true; s.slow = false; return; }
-        if (loadedOnce) return;
+        if (loadedOnce) { s.slow = false; return; }
         if (performance.now() - s.joinedAt > WAIT * 1000) s.slow = true;
     }, 1000);
     ctx.onUnmounted(() => clearInterval(tick));

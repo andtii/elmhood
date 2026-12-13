@@ -1,0 +1,11 @@
+{
+  "title": "Åk tåg mellan Älmhult och Diö",
+  "text": "Stig på Krösatåget vid perrongen när dörrarna står öppna och åk med till nästa ort. Du kliver av i Diö eller Älmhult, och den som åker med samma tåg hörs.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 30,
+    "z": 40,
+    "yaw": 0
+  },
+  "kind": "play"
+}

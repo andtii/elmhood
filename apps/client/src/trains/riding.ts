@@ -92,7 +92,7 @@ function alight(b: PlayerBody, p: Plan) {
     // on the platform (above the rail) or the ground, whichever is higher: the body drops onto the slab
     const y = Math.max(standAt(q.x, q.z) ?? q.y, q.y + 0.75);
     b.place(q.x, y, q.z);
-    me.yaw = Math.atan2(-(q.x - o.x), -(q.z - o.z));    // facing away from the train
+    me.yaw = Math.atan2(-(o.x - q.x), -(o.z - q.z));    // facing the train: the camera behind them stands on the platform
     end();
 }
 
