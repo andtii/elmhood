@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { LocalFrame, MeshBuilder, openBlock, PubFurniture, type GenBuilding, type RoomLamp } from '@elmhood/town-kit';
+import { roomShows } from './room.ts';
 
 const f = new LocalFrame(0, 0, 0, 100), RED = new Color('#aa2222');
 /** A builder's points: [x, y, z] each. */
@@ -61,5 +62,12 @@ describe('a block with a stretch of its front left out', () => {
         expect(wall(0, 103, 5)).toBe(true);
         for (const x of [-19, -3.2, 4.2, 19]) expect(wall(x, 101, 5)).toBe(true);
         for (const x of [-19, 0, 19]) expect(wall(x, 101, -5)).toBe(true);
+    });
+});
+
+describe('a room drawn only near', () => {
+    it('comes within its reach, and goes a little farther off', () => {
+        expect([39, 41, 45, 47].map((d) => roomShows(d, 40, false))).toEqual([true, false, false, false]);
+        expect([39, 41, 45, 47].map((d) => roomShows(d, 40, true))).toEqual([true, true, true, false]);
     });
 });
