@@ -1,8 +1,8 @@
 // Trains followed by their GPS: where they are along the line, when they get here, and the ones
 // that pass without stopping.
 import { Run, About, OFF, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
-import { aboutFrom, aboutQuery, buildCalls, positionQuery, TvAnn } from "../src/trains";
-import { TrainCall } from "../src/protocol";
+import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, TvAnn } from "../src/trains";
+import { TrainCall, LineKept } from "../src/protocol";
 
 const T = Date.parse("2026-12-10T12:00:00Z");
 const FAST: About = { kind: "sj", product: "SJ Snabbtåg", operator: "SJ", from: "Malmö C", to: "Stockholm C", stops: false };
@@ -214,4 +214,28 @@ export function test_passed_trains_are_not_freight() {
      "TimeAtLocation":"2026-12-10T09:07:00.000+01:00","ScheduledDepartureDateTime":"2026-12-10T00:00:00.000+01:00"}
   ]`);
   assertEq(buildCalls(anns, T).length as i64, 0);
+}
+
+export function test_the_line_keeps_its_times_through_both_refreshes() {
+  // a passing SJ train seen by its GPS, 14.5 km south: settled when the timetable is read ...
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const none: TrainCall[] = [];
+  onFix(runs, "528", T, -15000, 180);
+  onFix(runs, "528", T + 10000, -14500, 180);
+  about.set("528", FAST);
+  const a = boardTrains(none, runs, about, kept, T + 12000);
+  assertEq(a.length as i64, 1);
+  const arr = a[0].lineArr ?? 0;
+  const speed = a[0].lineSpeed ?? 0;
+  assertEq(arr > 0, true);
+  assertEq(speed, 50);
+  // ... and the next GPS reading moves its time and speed at Älmhult, not the line's
+  onFix(runs, "528", T + 20000, -14100, 160);
+  const b = boardTrains(none, runs, about, kept, T + 22000);
+  assertEq(b.length as i64, 1);
+  assertEq((b[0].arrGps ?? 0) != (a[0].arrGps ?? 0), true);
+  assertEq(b[0].lineArr ?? 0, arr);
+  assertEq(b[0].lineSpeed ?? 0, speed);
 }

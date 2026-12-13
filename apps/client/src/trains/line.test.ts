@@ -133,3 +133,53 @@ describe('the line goes by the settled time', () => {
         });
     }
 });
+
+describe('whatever Älmhult\'s times do after the line settled (−6 to +10 minutes)', () => {
+    const grid = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/grid.json'), 'utf8'));
+    const region = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/region.json'), 'utf8'));
+    const boxes = (region.towns as { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[]).filter((t) => t.name === 'Diö' || t.name === 'Liatorp');
+    const area = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
+    const inBox = (b: typeof area, x: number, z: number) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+    const drawn = (x: number, z: number) => inBox(area, x, z) || boxes.some((b) => inBox(b, x, z));
+    const MIN = 60000;
+
+    /** Älmhult's part is the plan without the line, and where it is drawn it never steps further than it runs. */
+    function holds(withLine: Plan, alone: Plan, label: string) {
+        for (let t = alone.t0; t <= alone.t1; t += 3000) {
+            const a = poseAt(alone, t, newPose()), b = poseAt(withLine, t, newPose());
+            expect(!!b, `${label}: Älmhult at ${t - alone.t0}`).toBe(!!a);
+            if (a && b) { expect(b.line, label).toBe(a.line); expect(b.head, label).toBe(a.head); }
+        }
+        let prev: { x: number; z: number } | null = null;
+        for (let t = withLine.t0; t <= withLine.t1; t += 1000) {
+            const w = where(withLine, t);
+            const shown = w && drawn(w.x, w.z) ? w : null;
+            if (shown && prev) expect(Math.hypot(shown.x - prev.x, shown.z - prev.z), `${label} at ${Math.round((t - withLine.t0) / 1000)} s`).toBeLessThan(75);
+            prev = shown;
+        }
+    }
+
+    it('southbound, its time at Älmhult earlier or later than settled', () => {
+        for (const pick of [(c: TrainCall) => c.kind === 'krosatag' && c.dir === 'S', (c: TrainCall) => c.kind === 'oresund' && c.dir === 'S', (c: TrainCall) => c.kind === 'sj' && c.dir === 'S' && !!c.pass]) {
+            const c0 = trains.find(pick);
+            if (!c0) continue;
+            const settled = { lineArr: lineArrAt(c0), lineDep: lineDepAt(c0), lineSpeed: c0.pass ? 50 : undefined };
+            for (let d = -6; d <= 10; d++) {
+                const b: TrainCall = c0.pass
+                    ? { ...c0, ...settled, arrGps: (c0.arr ?? 0) + d * MIN, speed: 45 }
+                    : { ...c0, ...settled, arrEst: (c0.arr ?? 0) + d * MIN, depEst: (c0.dep ?? 0) + d * MIN };
+                const alone = makePlans([b])[0]!;
+                holds(onLine(alone, lineData, callsOf(c0.id), drawn), alone, `${c0.product} ${d} min`);
+            }
+        }
+    });
+    it('northbound, leaving Älmhult earlier or later than settled', () => {
+        const c0 = trains.find((c) => c.kind === 'krosatag' && c.dir === 'N')!;
+        for (let d = -6; d <= 10; d++) {
+            const b: TrainCall = { ...c0, lineArr: lineArrAt(c0), lineDep: c0.dep, depAct: (c0.dep ?? 0) + d * MIN };
+            if ((b.depAct ?? 0) < (c0.arr ?? 0) + MIN) continue; // it can't leave before it came
+            const alone = makePlans([b])[0]!;
+            holds(onLine(alone, lineData, callsOf(c0.id), drawn), alone, `Krösatåg N leaving ${d} min`);
+        }
+    });
+});

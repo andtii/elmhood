@@ -251,17 +251,28 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
     let t0 = p.t0;
     if (back && back.len > 50) {
         const way = line(back.pts.slice().reverse()), end = way.len + Math.min(0, h0);
-        // as planned from the settled time: where it would come into Älmhult's tracks then
-        const shift = c.lineArr ? c.lineArr - lineArrAt(c) : 0, Ev = p.t0 + shift;
-        let ph = backward(way, end, Ev, Math.max(first.v(p.t0), 1), stopsOn(way).filter((s) => s.s < way.len - 50), pr);
-        const g0 = way.len - undrawn(way, drawn).tail;   // from here on to Älmhult nothing is drawn
-        const Tg = shift ? whenAt(ph, Math.min(g0, end)) : null;
-        if (Tg != null && g0 < end) {
-            ph = ph.filter((x) => x.from < Tg).map((x) => (x.to > Tg ? { ...x, to: Tg } : x));
-            ph.push(takeUp(way, Tg, g0, p.t0, end));
+        const stops = stopsOn(way).filter((s) => s.s < way.len - 50), v = Math.max(first.v(p.t0), 1);
+        // as planned from the settled time (and a passing train's settled speed): where it comes
+        // into Älmhult's tracks then
+        const V = c.pass && c.lineSpeed ? c.lineSpeed : v;
+        const Ev = c.lineArr ? c.lineArr - ((lineArrAt(c) - p.t0) * v) / V : p.t0;
+        let ph = backward(way, end, Ev, V, stops, pr);
+        if (Ev !== p.t0) {
+            // the difference is taken up where nothing is drawn, from g0 to Älmhult's tracks
+            const g0 = Math.min(way.len - undrawn(way, drawn).tail, end);
+            const Tg = whenAt(ph, g0);
+            if (Tg != null && Tg <= p.t0 - 1000) {
+                ph = ph.filter((x) => x.from < Tg).map((x) => (x.to > Tg ? { ...x, to: Tg } : x));
+                ph.push(takeUp(way, Tg, g0, p.t0, end));
+            } else {
+                // no room (Älmhult's time came minutes earlier than settled): Älmhult wins; before it,
+                // the train is nowhere rather than somewhere it would have to jump from
+                ph = [];
+            }
         }
-        // the plan's own first phase holds its first moment (poseAt takes the first phase that has t)
-        if (ph.length) { ph[ph.length - 1]!.to = Math.min(ph[ph.length - 1]!.to, p.t0 - 0.001); out.push(...ph); t0 = ph[0]!.from; }
+        // the plan's own phases have their moments (poseAt takes the first phase that has t)
+        ph = ph.filter((x) => x.from < p.t0).map((x) => (x.to >= p.t0 ? { ...x, to: p.t0 - 0.001 } : x));
+        if (ph.length) { out.push(...ph); t0 = ph[0]!.from; }
     }
     out.push(...p.phases);
     // after: the way from where the last phase's line ends, onwards
@@ -270,14 +281,21 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
     const ahead = wayOut(data, o.x, o.z, o.tx, o.tz);
     let t1 = p.t1;
     if (ahead && ahead.len > 50 && !last.stand) {
-        const s0 = Math.max(0, h1 - last.line.len);
-        const shift = c.lineDep ? c.lineDep - lineDepAt(c) : 0, Ev = p.t1 + shift;
-        let ph = forward(ahead, s0, Ev, last.v(p.t1), stopsOn(ahead).filter((s) => s.s > 50), pr);
-        const g1 = undrawn(ahead, drawn).head;          // up to here from Älmhult nothing is drawn
-        const Tg = shift ? whenAt(ph, Math.max(g1, s0)) : null;
-        if (Tg != null && g1 > s0) {
-            ph = ph.filter((x) => x.to > Tg).map((x) => (x.from < Tg ? { ...x, from: Tg } : x));
-            ph.unshift(takeUp(ahead, p.t1, s0, Tg, g1));
+        const s0 = Math.max(0, h1 - last.line.len), stops = stopsOn(ahead).filter((s) => s.s > 50), v = last.v(p.t1);
+        const V = c.pass && c.lineSpeed ? c.lineSpeed : v;
+        const Ev = c.lineDep ? c.lineDep + ((p.t1 - lineDepAt(c)) * Math.max(v, 1)) / Math.max(V, 1) : p.t1;
+        let ph = forward(ahead, s0, Ev, V, stops, pr);
+        if (Ev !== p.t1) {
+            const g1 = Math.max(undrawn(ahead, drawn).head, s0);
+            const Tg = whenAt(ph, g1);
+            if (Tg != null && Tg >= p.t1 + 1000) {
+                ph = ph.filter((x) => x.to > Tg).map((x) => (x.from < Tg ? { ...x, from: Tg } : x));
+                ph.unshift(takeUp(ahead, p.t1, s0, Tg, g1));
+            } else {
+                // no room (it left Älmhult later than settled): planned from when it really left;
+                // until then it was in Älmhult, so it was nowhere on the line to jump from
+                ph = forward(ahead, s0, p.t1, v, stops, pr);
+            }
         }
         if (ph.length) { out.push(...ph); t1 = ph[ph.length - 1]!.to; }
     }
