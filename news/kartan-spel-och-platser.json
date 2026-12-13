@@ -1,0 +1,11 @@
+{
+  "title": "Alla spel och platser på kartan",
+  "text": "Kartan visar var varje spel finns och stadens platser: kommunhuset, stationerna, kyrkorna, skolorna, IKEA och fler. Tryck på en och välj Ta mig dit så står du vid dörren.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 231.6,
+    "z": -35.6,
+    "yaw": -1.74
+  },
+  "kind": "place"
+}

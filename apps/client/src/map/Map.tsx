@@ -354,7 +354,10 @@ export const TownMap = component((ctx) => {
     const tap = (sx: number, sy: number) => {
         mapState.note = '';
         const reach = TOUCH ? 22 : 14;
-        // a mark (a game's place, a sight): the nearest drawn within reach
+        // a player right under the finger first (one often stands at a game's place), then a mark
+        // (a game's place, a sight), the nearest drawn within reach, then a player farther off
+        const close = mapProbe.dots.find((q) => q.id === pick(mapProbe.dots, sx, sy, reach / 2));
+        if (close) { ui.sel = { kind: 'player', id: close.id, name: close.name }; return; }
         let best: Placed | null = null, bd = reach;
         for (const m of placed) { const d = Math.hypot(m.sx - sx, m.sy - sy); if (d <= bd) { bd = d; best = m; } }
         if (best) { ui.sel = { kind: 'poi', poi: best.poi }; return; }
