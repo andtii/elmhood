@@ -85,7 +85,7 @@ export const Trains = component((ctx) => {
                 o.right = flip ? left : right; o.left = flip ? right : left;
                 // white ahead, red behind
                 o.lamps = (ci === 0 && !flip ? WHITE : 0) + (ci === last ? RED : 0) + (dark ? LIT : 0);
-                o.row = car.number && near ? rowFor(pl.call.to, car.number) : 0;
+                o.row = near ? rowFor(pl.call.to, car.number) : 0;
                 o.seed = k!.seed;
                 fleet.push(car.type, near, m4, o);
             });

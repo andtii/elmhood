@@ -6,7 +6,7 @@ import { buildingUniforms } from '@elmhood/town-kit';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
 import { ROW, atlas } from './atlas.ts';
-import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, STRIPES, TAIL, WHEELS } from './build.ts';
+import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, STRIPES, TAIL, WHEELS, X2000 } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. */
 export const WHITE = 1, RED = 2, LIT = 4;
@@ -116,6 +116,38 @@ vec3 pagatag( vec3 p, vec3 base ) {
     return c;
 }
 
+// X2000: bright ribs under the windows and over them, a power car's all the way up; two windscreens,
+// a pair of lamps under each and one at each side below, gratings between those.
+vec3 x2000( vec3 p, vec3 base ) {
+    float z = abs( p.z ), y = p.y, nose = vData.z, d = nose > 0.5 ? nose - p.x : 99.0;
+    vec3 c = base;
+    float ends = nose < 0.0 ? abs( p.x ) - 10.5 : nose < 9.5 ? max( 4.98 - d, d - 16.9 ) : max( 4.98 - d, -9.15 - p.x );
+    float ribbed = max( ends, max( 1.02 - y, y - 3.24 ) );
+    if ( nose < 0.0 || nose > 9.5 ) ribbed = max( ribbed, min( y - 1.86, 2.8 - y ) );
+    if ( ribbed < 0.02 ) {
+        float step = fwidth( y ) / 0.0765, r = abs( fract( ( y - 1.02 ) / 0.0765 ) - 0.5 );
+        vec3 bright = mix( mix( base * 0.62, vec3( 0.42, 0.44, 0.46 ), smoothstep( 0.26, 0.26 + max( step, 0.1 ), r ) ), base * 0.5 + vec3( 0.12 ), smoothstep( 0.18, 0.5, step ) );
+        c = mix( c, bright, lit( ribbed ) );
+    }
+    if ( d < 3.2 && y > 1.2 && z < 1.3 ) {
+        float frame = boxed( vec2( z - 0.6, y - 2.9 ), vec2( 0.49, 0.33 ), 0.14 );
+        c = mix( c, base * 1.25, lit( abs( frame ) - 0.012 ) );
+        float pane = boxed( vec2( z - 0.6, y - 2.9 ), vec2( 0.42, 0.27 ), 0.1 );
+        c = mix( c, vec3( 0.012, 0.013, 0.016 ), lit( pane ) );
+        glassy = max( glassy, lit( pane + 0.03 ) );
+        float box = min( boxed( vec2( z - 0.36, y - 2.44 ), vec2( 0.2, 0.085 ), 0.03 ), boxed( vec2( z - 0.9, y - 1.74 + 0.08 * ( z - 0.9 ) ), vec2( 0.26, 0.135 ), 0.03 ) );
+        c = mix( c, vec3( 0.014, 0.015, 0.018 ), lit( box ) );
+        float white = min( length( vec2( z - 0.29, ( y - 2.44 ) * 1.3 ) ) - 0.06, length( vec2( z - 0.86, ( y - 1.74 ) * 1.1 ) ) - 0.095 ), red = length( vec2( z - 1.05, ( y - 1.73 ) * 1.1 ) ) - 0.05;
+        c = mix( c, vec3( 0.7 ), lit( white ) ); c = mix( c, vec3( 0.3, 0.02, 0.02 ), lit( red ) );
+        if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ) * lit( white );
+        if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ) * lit( red - 0.015 );
+        float grate = boxed( vec2( z - 0.43, y - 1.74 ), vec2( 0.13, 0.085 ), 0.01 );
+        c = mix( c, base * 0.3, lit( grate ) * step( 0.4, fract( y * 28.0 ) ) );
+        c = mix( c, base * 0.45, lit( abs( y - 1.5 ) - 0.008 ) );   // the lid over the coupler
+    }
+    return c;
+}
+
 // Krösatåg: a grey band round the windows that ends aslant behind the cab, ribbed sides below it, a
 // red lower edge, a yellow roof that comes down round the two windscreens.
 vec3 krosatag( vec3 p, vec3 base ) {
@@ -154,6 +186,7 @@ const COLOUR = /* glsl */ `
     bool lamps = vWhat.z > 3.5;
     if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
     if ( kind == ${PANE}.0 ) {
         float e = boxed( vData.xy, abs( vData.zw ), min( 0.1, abs( vData.z ) * 0.45 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.013, 0.016 ), lit( e ) );
@@ -221,7 +254,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-3';
+    m.customProgramCacheKey = () => 'train-4';
     return m;
 }
 let material: MeshToonMaterial | null = null;

@@ -6,6 +6,7 @@ import { krosatag } from './cars/krosatag.ts';
 import { old } from './cars/old.ts';
 import { oresund } from './cars/oresund.ts';
 import { pagatag } from './cars/pagatag.ts';
+import { x2000 } from './cars/x2000.ts';
 
 /** Over the couplers (m); x of the pivots it hangs on, the front's and the rear's. */
 export type Measures = { len: number; front: number; rear: number };
@@ -20,10 +21,11 @@ export const CARS = {
     x31Second: car(26.65, 8.625, -9.425, oresund.second),
     x11: car(24.934, 8.75, -8.75, krosatag.plain),
     x11Panto: car(24.934, 8.75, -8.75, krosatag.panto),
+    x2Power: car(17.447, 4.475, -4.475, x2000.power),
+    x2Coach: car(24.95, 8.85, -8.85, x2000.coach),
+    x2Bistro: car(24.95, 8.85, -8.85, x2000.bistro),
+    x2Trailer: car(21.98, 7.125, -7.125, x2000.trailer),
     // (no model of their own yet)
-    x2kPower: car(17.9, 5.25, -5.25, old.x2kPower),
-    x2kCoach: car(25, 9.5, -9.5, old.x2kCoach),
-    x2kDvt: car(25, 9.5, -9.5, old.x2kDvt),
     locoGC: car(19.5, 4.85, -4.85, old.locoGC),
     locoTraxx: car(19.5, 4.85, -4.85, old.locoTraxx),
     wagonContainer: car(20.3, 7.85, -7.85, old.wagonContainer),

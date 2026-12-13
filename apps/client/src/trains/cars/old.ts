@@ -1,5 +1,5 @@
 // The trains that don't have a model of their own yet: simple ones in the palette's colours, not any
-// real train's (X2000, red freight locos and container wagons).
+// real train's (red freight locos and container wagons).
 // Car frame: x forward (the cab of an end car looks along +x), y up from the top of the rail, z across.
 import { CarBuilder, HEAD, TAIL, surface, type V3 } from './build.ts';
 import { bogie } from './shapes.ts';
@@ -11,9 +11,6 @@ type CarInfo = {
     bogie: number;          // distance from car centre to each bogie pivot
     cabFront: boolean;      // has a driving cab looking along +x
     lamps: { y: number; z: number; x: number }[];   // lamp positions on the +x face (cab cars) / tail
-    doors?: number[];       // x centres of the side doors (both sides)
-    leaf?: 'x2k';   // which door leaf model
-    w?: number;             // half width at the doors
 };
 
 type RGB = [number, number, number];
@@ -202,39 +199,6 @@ const C = {
     rust: hex('#6a4a36'), lamp: hex('#f2f2e8'),
 };
 
-/** Door / window layout helpers along x. */
-const inAny = (x: number, spans: [number, number][]) => spans.some(([a, b]) => x > a && x < b);
-
-type Layout = { doors: [number, number][]; windows: [number, number][] };
-function emuLayout(len: number, cab: boolean, doors: number[]): Layout {
-    const L = len / 2;
-    const d: [number, number][] = doors.map((c) => [c - 0.65, c + 0.65]);
-    const w: [number, number][] = [];
-    const start = cab ? -L + 0.8 : -L + 0.8, end = cab ? L - 3.6 : L - 0.8;
-    for (let x = start; x + 1.2 < end; x += 2.35) {
-        const span: [number, number] = [x + 0.12, x + 2.2];
-        if (!d.some(([a, b]) => span[1] > a - 0.25 && span[0] < b + 0.25)) w.push(span);
-    }
-    return { doors: d, windows: w };
-}
-function breaksOf(l: Layout) { return [...l.doors.flat(), ...l.windows.flat(), ...l.windows.map(([a, b]) => [a + 0.1, b - 0.1]).flat()]; }
-
-// ---- doors: openings in the body, separate sliding leaves ----
-const DOOR_TOP = 2.9, DOOR_BOTTOM = 1.17, LEAF_W = 0.62;
-type DoorKind = keyof typeof LIVERY;
-function doorsOf(doors: number[], leaf: DoorKind, w: number) { return { doors, leaf, w }; }
-
-/** One door leaf (half a door) for a livery, centred on its origin, facing +z. */
-function doorLeaf(kind: DoorKind) {
-    const live = LIVERY[kind], g = new Geo();
-    const h0 = DOOR_BOTTOM, h1 = DOOR_TOP, x = LEAF_W / 2, t = 0.03;
-    g.box(-x, h0, -t, x, 1.95, t, live.door);
-    g.box(-x, 1.95, -t, x, 2.65, t, C.glass);
-    g.box(-x, 2.65, -t, x, h1, t, live.door);
-    for (const side of [-1, 1]) g.box(side > 0 ? x - 0.06 : -x, 1.95, -t - 0.005, side > 0 ? x : -x + 0.06, 2.65, t + 0.005, live.door);
-    return g;
-}
-
 function pantograph(g: Geo, x0: number, roof: number) {
     const dark = C.charcoal, ins = hex('#7a4b33');
     g.box(x0 - 0.9, roof, -0.7, x0 + 0.9, roof + 0.12, 0.7, dark);            // base frame
@@ -249,10 +213,6 @@ function pantograph(g: Geo, x0: number, roof: number) {
     g.beam([head[0], head[1] + 0.02, -0.8], [head[0], head[1] - 0.2, -1.0], 0.02, dark);
 }
 
-function roofKit(g: Geo, len: number, roof: number, col: RGB) {
-    for (const x of [-len / 4, len / 4]) g.box(x - 1.4, roof - 0.05, -0.75, x + 1.4, roof + 0.32, 0.75, col);   // HVAC units
-}
-
 function underframe(g: Geo, len: number, floor: number, bogie: number) {
     // equipment boxes between the bogies, couplers
     const a = -bogie + 1.9, b = bogie - 1.9;
@@ -261,47 +221,6 @@ function underframe(g: Geo, len: number, floor: number, bogie: number) {
 }
 
 // ---- car types ----
-export type Livery = { body: RGB; band: RGB; stripe: RGB; door: RGB; lower: RGB; roof: RGB; front: RGB };
-export const LIVERY: Record<'x2k', Livery> = {
-    x2k: { body: K.skymning, band: hex('#232C47'), stripe: K.smorgul, door: K.smorgul, lower: K.smorgul, roof: hex('#5A6688'), front: K.skymning },
-};
-
-function x2kCar(type: 'power' | 'coach' | 'dvt') {
-    const len = type === 'power' ? 17.3 : 24.4;
-    const L = len / 2;
-    const floor = 1.18, roof = 4.0;
-    const nose: Nose | undefined = type === 'power' ? { len: 4.4, slope: 1.6, round: 1.9, low: 1.7, screen: [2.15, 2.9] }
-        : type === 'dvt' ? { len: 2.0, slope: 0.7, round: 1.0, low: 1.5, screen: [2.1, 2.85] } : undefined;
-    const doors = type === 'power' ? [] : type === 'dvt' ? [-L + 1.6] : [-L + 1.6, L - 1.6];
-    const lay = type === 'power' ? { doors: [] as [number, number][], windows: [[L - 6.5, L - 5.6]] as [number, number][] } : emuLayout(len, type === 'dvt', doors);
-    const live = LIVERY.x2k;
-    const paint: Paint = (x, y, z, face) => {
-        if (face === 'bottom') return C.under;
-        if (face === 'roof') return live.roof;
-        if (face === 'end') return y > floor + 0.2 && y < 3.0 && Math.abs(z) < 0.5 ? C.black : live.body;
-        if (face === 'front') {
-            if (nose && y > nose.screen[0] && y < nose.screen[1] && Math.abs(z) < 1.3) return C.glass;
-            return y < 1.75 ? live.lower : live.front;
-        }
-        if (inAny(x, lay.doors)) return y > DOOR_BOTTOM && y < DOOR_TOP ? K.inside : live.body;
-        if (y > 1.8 && y < 2.65) {
-            const inWin = inAny(x, lay.windows.map(([a, b]) => [a + 0.1, b - 0.1] as [number, number]));
-            return inWin && y > 1.9 && y < 2.57 ? C.glass : live.band;
-        }
-        if (y > 1.5 && y < 1.75) return live.stripe;
-        return live.body;
-    };
-    const spec: BodySpec = { len, w: 1.55, floor, roof, eave: 2.95, bands: [1.17, 1.5, 1.75, 1.8, 1.9, 2.57, 2.65, 2.9], xBreaks: breaksOf(lay), front: nose, paint };
-    const g = new Geo();
-    body(g, spec);
-    const bogie = type === 'power' ? L - 3.4 : L - 2.7;
-    underframe(g, len, floor, bogie);
-    if (type === 'power') { pantograph(g, -2.5, roof); g.box(-6, roof - 0.05, -0.6, -3.8, roof + 0.25, 0.6, live.roof); }
-    else roofKit(g, len, roof, live.roof);
-    const lamps = nose ? [{ y: 1.5, z: 0.8, x: L - (type === 'power' ? 1.1 : 0.4) }, { y: 1.5, z: -0.8, x: L - (type === 'power' ? 1.1 : 0.4) }, { y: 3.3, z: 0, x: L - (type === 'power' ? 3.0 : 1.0) }] : [];
-    return { g, info: { len, bogie, cabFront: !!nose, lamps, ...(type === 'power' ? {} : doorsOf(doors, 'x2k', 1.55)) } as CarInfo };
-}
-
 function loco(livery: 'gc' | 'traxx') {
     const len = 18.9, L = len / 2, floor = 1.2, roof = 3.95;
     const nose: Nose = { len: 1.6, slope: 0.45, round: 1.0, low: 1.5, screen: [2.35, 3.1] };
@@ -375,15 +294,14 @@ function wagon(type: 'container' | 'container2' | 'van' | 'tank' | 'timber') {
 /** They stand this far apart (m). */
 const GAP = 0.6;
 
-/** An old model as the fleet wants it: with its bogies, wheels, doors' leaves and lamps on it. */
+/** An old model as the fleet wants it: with its bogies, wheels and lamps on it. */
 const conv = (m: { g: Geo; info: CarInfo }): CarModel => {
-    const b = new CarBuilder(), { len, lamps, cabFront, doors = [], leaf, w = 1.6 } = m.info, pivot = m.info.bogie;
+    const b = new CarBuilder(), { len, lamps, cabFront } = m.info, pivot = m.info.bogie;
     const put = ({ P, N, C }: Geo, x: number, z: number) => {
         const v = (i: number): V3 => [P[i]! + x, P[i + 1]!, P[i + 2]! + z];
         for (let i = 0; i < P.length; i += 9) b.tri(v(i), v(i + 3), v(i + 6), { ...surface('#000'), c: new Color(C[i], C[i + 1], C[i + 2]) }, [N[i]!, N[i + 1]!, N[i + 2]!]);
     };
     put(m.g, 0, 0);
-    if (leaf) for (const d of doors) for (const side of [-1, 1]) for (const k of [-1, 1] as const) b.leaf(k, LEAF_W * 0.95, () => put(doorLeaf(leaf), d + k * LEAF_W / 2, side * (w + 0.035)));
     b.into = 'near';
     const lamp = (x: number, y: number, z: number, s = surface('#d8d4c4', HEAD)) => b.box(x - 0.03, x + 0.03, y - 0.09, y + 0.09, z - 0.09, z + 0.09, s);
     const red = surface('#551512', TAIL);
@@ -392,13 +310,11 @@ const conv = (m: { g: Geo; info: CarInfo }): CarModel => {
     for (const e of cabFront ? [-1] : [-1, 1]) lamp(e * (len / 2 + 0.02), 1.4, 1, red);
     bogie(b, pivot, false); bogie(b, -pivot, true);
     return {
-        geo: b.geometry(), len: len + GAP, front: pivot, rear: -pivot, cab: cabFront, width: w,
-        doors: doors.map((x) => ({ x, w: 2 * LEAF_W, sill: DOOR_BOTTOM, head: DOOR_TOP })),
+        geo: b.geometry(), len: len + GAP, front: pivot, rear: -pivot, cab: cabFront, width: 1.6, doors: [],
         box: { x0: -len / 2, x1: len / 2, y0: 0.2, y1: 4 },
     };
 };
 export const old = {
-    x2kPower: () => conv(x2kCar('power')), x2kCoach: () => conv(x2kCar('coach')), x2kDvt: () => conv(x2kCar('dvt')),
     locoGC: () => conv(loco('gc')), locoTraxx: () => conv(loco('traxx')),
     wagonContainer: () => conv(wagon('container')), wagonContainer2: () => conv(wagon('container2')),
 };

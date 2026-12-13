@@ -8,7 +8,7 @@ const SIZE = 1024;
 const ROW_Y = 640, ROW_H = 48, ROWS = 8, SIGN_W = 384, NUMBER_W = 128;
 export const SLOTS = ROWS * 2;
 
-export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms' | 'krosatagen';
+export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms' | 'krosatagen' | 'sj' | 'seats' | 'bistro';
 /** Where each is in the texture: x, y, width, height (pixels from the top left). */
 export const MARKS: Record<Mark, [number, number, number, number]> = {
     oresundstag: [0, 0, 640, 88],
@@ -21,6 +21,9 @@ export const MARKS: Record<Mark, [number, number, number, number]> = {
     quietLine: [0, 280, 1000, 40],
     pictograms: [0, 328, 520, 108],
     krosatagen: [0, 444, 744, 60],
+    sj: [540, 328, 160, 96],
+    seats: [708, 328, 110, 102],
+    bistro: [824, 328, 196, 64],
 };
 /** [u0, v0, u1, v1] of a mark, its bottom left first. */
 export const uvOf = (m: Mark): [number, number, number, number] => {
@@ -90,6 +93,27 @@ function drawMarks(g: CanvasRenderingContext2D) {
     fit(g, 'quietLine', 'SILENT ZONE   TYST KUPÉ   STILLEZONE   SILENT ZONE   TYST KUPÉ   STILLEZONE', `600 #px ${SANS}`, GREY);
     pictograms(g);
     krosatagen(g);
+    sj(g);
+    fit(g, 'bistro', 'Bistro', `700 #px ${SANS}`, '#f1f3f2', 0.95);
+}
+
+/** SJ's letters over a pair of wings; the green sign with a seat on the X2000's doors (round at its right end). */
+function sj(g: CanvasRenderingContext2D) {
+    let [x, y, w, h] = MARKS.sj;
+    g.save();
+    g.translate(x + w / 2, y); g.fillStyle = g.strokeStyle = '#eef0f0';
+    g.font = `800 46px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('SJ', 0, 40);
+    g.lineWidth = 9; g.lineJoin = 'round';
+    for (const [out, top, deep] of [[74, 52, 26], [52, 64, 24]] as const) {
+        g.beginPath(); g.moveTo(-out, top); g.lineTo(-34, top); g.bezierCurveTo(-18, top, -22, top + deep, 0, top + deep); g.bezierCurveTo(22, top + deep, 18, top, 34, top); g.lineTo(out, top); g.stroke();
+    }
+    g.restore();
+    [x, y, w, h] = MARKS.seats;
+    g.save();
+    g.fillStyle = '#17a552'; g.beginPath(); g.roundRect(x, y, w, h, [0, h / 2, h / 2, 0]); g.fill();
+    g.strokeStyle = '#f4f6f5'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x + 36, y + 28); g.lineTo(x + 42, y + 58); g.lineTo(x + 66, y + 58); g.lineTo(x + 68, y + 76); g.stroke();
+    g.restore();
 }
 
 /** Each letter as strokes on a grid 4 wide and 6 high, y down; a lone point is a dot. */
