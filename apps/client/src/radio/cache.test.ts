@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { clipSrc, plays, hourPlan, type RadioManifest, type RadioPlay } from '@elmhood/protocol';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ahead, catchUp, evict, KEEP, manifestFiles } from './cache.ts';
+import { ahead, catchUp, evict, KEEP, manifestFiles, radioSongs } from './cache.ts';
 
 const clip = (at: number, dur: number, src = `/radio/clips/x/c${at}.0123456789.mp3`): RadioPlay => ({ src, at, dur, kind: 'link' });
-const song = (at: number, dur: number): RadioPlay => ({ src: `/radio/songs/s${at}-abcdef0123.mp3`, at, dur, kind: 'song' });
+const song = (at: number, dur: number): RadioPlay => ({ src: `/radio/songs/s${at}-abcdef0123.mp3`, at, dur, kind: 'song', song: { id: `s${at}`, title: '', artist: '', dur, file: `s${at}-abcdef0123.mp3` } });
 
 describe('clip addresses', () => {
     it('carry the content hash when the manifest has one, the plain name otherwise', () => {
@@ -38,6 +38,15 @@ describe('ahead', () => {
     it('a song counts as an item: what comes after a long song waits', () => {
         const list = [clip(0, 10), song(10_600, 200), clip(211_000, 5), clip(216_000, 5)];
         expect(ahead(list, 0).map((p) => p.kind)).toEqual(['link', 'song', 'link']);
+    });
+});
+
+describe('radioSongs', () => {
+    it('the song on air and the next one once it is near, nothing beyond', () => {
+        const list = [song(0, 200), clip(200_600, 10), song(211_000, 180), song(392_000, 180)];
+        expect(radioSongs(list, 10_000)).toEqual(['s0-abcdef0123.mp3', 's211000-abcdef0123.mp3']);
+        expect(radioSongs(list, 10_000, 60_000)).toEqual(['s0-abcdef0123.mp3']);
+        expect(radioSongs([clip(0, 10), song(400_000, 180)], 0)).toEqual([]);
     });
 });
 

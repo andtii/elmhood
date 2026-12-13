@@ -19,7 +19,9 @@ import type { RadioManifest, RadioPlay, RadioStation } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
 import { keepAudioRunning } from '../voice/unlock.ts';
 import { playsAround, radio, stationById, loadManifest } from './store.ts';
-import { ahead, catchUp, manifestFiles } from './cache.ts';
+import { ahead, catchUp, manifestFiles, radioSongs } from './cache.ts';
+import { songCache } from '../music/songCache.ts';
+import { music } from '../music/store.ts';
 import { radioFile, setRadioFiles } from './files.ts';
 
 /** Schedule a clip this long before it plays (ms); a song's element is made this long before (ms). */
@@ -41,6 +43,8 @@ export class RadioPlayer {
     private station: RadioStation | null = null;
     private manifest: RadioManifest | null = null;
     private files: Set<string> | null = null;
+    /** the songs last asked of the song cache */
+    private songPlan = '';
     private timer = 0;
 
     start() {
@@ -94,6 +98,8 @@ export class RadioPlayer {
     private stopAll() {
         for (const l of this.live.values()) l.stop();
         this.live.clear();
+        // stop fetching songs for the radio, unless the music player has taken over (its own plan stands)
+        if (this.songPlan) { this.songPlan = ''; if (!music.playing) songCache.want([], new Set()); }
     }
 
     private tick() {
@@ -107,7 +113,18 @@ export class RadioPlayer {
         radio.blocked = ac.state !== 'running';
         this.out!.gain.setTargetAtTime(radio.volume * radio.volume, ac.currentTime, 0.05);
         const now = serverNow();
-        const list = ahead(playsAround(st, now), now);
+        const around = playsAround(st, now);
+        const list = ahead(around, now);
+        // the songs: the music player's cache keeps them on the device (one download at a time), so
+        // the next one plays from the disk, and a song heard before needs no network at all
+        const songs = radioSongs(around, now);
+        const plan = songs.join(',');
+        if (plan !== this.songPlan) {
+            this.songPlan = plan;
+            // fetch only the next one: the one on air streams already (or plays from the device)
+            const onAir = new Set(around.filter((p) => p.kind === 'song' && p.at <= now && p.song).map((p) => p.song!.file));
+            songCache.want(songs.filter((f) => !onAir.has(f) && !songCache.has(f)), new Set(songs));
+        }
         if (radio.manifest !== this.manifest) { this.manifest = radio.manifest; this.files = this.manifest && manifestFiles(this.manifest); }
         setRadioFiles(this.files, new Set(list.filter((p) => p.kind !== 'song').map((p) => p.src)));
         const keep = new Set<string>();
@@ -162,7 +179,11 @@ export class RadioPlayer {
             el.preload = 'auto';
             const node = this.context().createMediaElementSource(el);
             node.connect(this.out!);
-            el.src = p.src;
+            // from the device when the song cache has it (exact seeks, no waiting), else streamed
+            const file = p.song?.file, ready = file ? songCache.ready(file) : null;
+            if (ready) el.src = ready;
+            else if (file && songCache.has(file)) void songCache.url(file).then((u) => { if (!entry.stopped) el.src = u ?? p.src; });
+            else el.src = p.src;
             const entry: Live = { play: p, el, stop: () => {
                 entry.stopped = true;
                 clearTimeout(entry.timer);
@@ -172,6 +193,7 @@ export class RadioPlayer {
             this.live.set(k, l);
         }
         const el = l.el!;
+        if (!el.getAttribute('src')) return;                  // reading it from the song cache
         if (el.paused) {
             // seek first, then play: playing before the metadata is in would start the song from
             // its beginning (heard, and reported as started) until the next tick seeks it

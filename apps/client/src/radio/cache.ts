@@ -24,6 +24,20 @@ export function ahead(plays: readonly RadioPlay[], now: number, o: Ahead = AHEAD
     return out;
 }
 
+/** The songs the music player's song cache should have for the radio at `now`: the one on air and
+ *  the next one once it starts within `within` ms (a passer-by who listens a minute downloads no song
+ *  ahead). Their files, in the order they play. */
+export function radioSongs(plays: readonly RadioPlay[], now: number, within = 240_000): string[] {
+    const out: string[] = [];
+    for (const p of [...plays].sort((a, b) => a.at - b.at)) {
+        if (p.kind !== 'song' || !p.song || p.at + p.dur * 1000 <= now) continue;
+        if (p.at > now + within) break;
+        out.push(p.song.file);
+        if (p.at > now) break;                                         // the next one is enough
+    }
+    return out;
+}
+
 /** Every clip address the manifest can play, under their hashes. */
 export function manifestFiles(m: RadioManifest): Set<string> {
     const out = new Set<string>();
