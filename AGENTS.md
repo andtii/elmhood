@@ -1172,6 +1172,7 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 | Level | What | Made from | Where |
 |---|---|---|---|
 | Full tiles (250 m) | everything, colliders, people | `town/tiles/<id>/` | within 300 / 360 / 450 m (phone / iPad / desktop), at most `TILE_CAP` |
+| Light ground (250 m) | between the towns: the ground at 10 m with its land's colours, forest trees, the line's track (ballast, sleepers, rails, masts, wires); no colliders yet | the far block it lies in and the line (`town/line.gen.json`), in a worker (`world/light/lightWork.ts`, pure, tested) | where there is no full tile, in the same radius as full tiles |
 | Mid blocks (1 km) | ground with its colours, canopy, every building as a box | the tiles, at build time (`tools/scripts/midblocks.ts`); nothing committed | to 700 / 800 / 900 m |
 | Far blocks (5 km) | the same, coarser; big buildings only where the town has tiles | OpenStreetMap and Copernicus DEM (`tools/pipeline/src/build-far.ts`), committed in `town/far/` | to the end of the view, `VIEW` in `config.ts`: 2 / 2.5 / 4 km |
 
@@ -1183,12 +1184,15 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 | The blocks' bytes and meshes (pure, tested) | `apps/client/src/world/mid/format.ts`, `mesh.ts` |
 | The layers: what hides what, levels, how each is meshed | `apps/client/src/world/mid/MidLayer.tsx`, `BlockLayer.tsx` |
 | Which full tiles there are: Älmhult's list in the first download, each town's (`virtual:tiles/<key>`) fetched when one of its tiles is first wanted; until then its tiles wait (`hasTile`: undefined) | `tileLists()` in `apps/client/vite.config.ts`; `apps/client/src/world/tileIndex.ts`, `tileLists.ts` (pure, tested) |
+| The light ground: a cell (heights graded to the rail as the pipeline grades its bed, soft land colours, streams, trees), where it goes, drawing and streaming it | `apps/client/src/world/light/` (`lightWork.ts`, `lightPlan.ts`, `LightGround.tsx`) |
+| The line rounded at its corners outside the towns, once as it loads: the trains and the drawing go by the same rails | `apps/client/src/trains/roundLine.ts` (tested), `lineGraph.ts` |
 
 - A nearer level is never covered by a farther one: a mid block leaves out the tiles shown in full, a far block every tile a mid block or a full tile draws (a bit per tile in the shader). A farther level only starts a block while nothing nearer is on its way, so the first load is as quick as without them.
 - A player who stays in Älmhult never downloads the list of another town's tiles. Whatever asks whether a tile is there (the streaming, a jump, a `?pos=` link) asks `hasTile(id)` and waits while it says undefined, never takes that for no tile.
 - Far blocks are seen only: no colliders. The towns of the region get full tiles of their own later, through the same pipeline as Älmhult's.
 - The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.
-- `?mid=off`, `?far=off` leave a layer out; `pnpm perf --off mid,far` prices them.
+- The light ground is drawn for everyone alike from the far blocks and the line, and only once the line has loaded (it grades to it). It is seen only for now: nobody stands out there but on a train, and the server keeps a rider where the train is. A light cell hides the far block under it.
+- `?mid=off`, `?far=off`, `?light=off` leave a layer out; `pnpm perf --off mid,far,light` prices them.
 
 ## 45. Team games on a court: innebandy, fotboll and ishockey (core areas `innebandy`, `hockey`)
 
