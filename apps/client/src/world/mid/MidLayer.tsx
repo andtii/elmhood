@@ -7,7 +7,7 @@ import { PHONE, TOUCH } from '../../device.ts';
 import { tileData, tileVersion } from '../tileIndex.ts';
 import type { Level } from '../stream/plan.ts';
 import { MID, subOf } from './format.ts';
-import { light } from '../light/LightGround.tsx';
+import { light } from '../light/state.ts';
 import { blockId, blockLayer } from './BlockLayer.tsx';
 
 /** Out to where the fog closes on a clear day. */

@@ -127,7 +127,7 @@ import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
 import type { Camera, Scene, WebGLRenderer } from 'three';
-import { light } from './world/light/LightGround.tsx';
+import { light } from './world/light/state.ts';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;

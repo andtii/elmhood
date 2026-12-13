@@ -3,7 +3,7 @@
 import { component } from 'sigx';
 import { hud, me, travel } from '../state.ts';
 import { listen, loadingWorld, reloaded, report, slowNow, trouble, worldLoaded, worldUp } from './trouble.ts';
-import { lightAt } from '../world/light/LightGround.tsx';
+import { lightAt } from '../world/light/state.ts';
 import './trouble.css';
 
 export const Trouble = component((ctx) => {
