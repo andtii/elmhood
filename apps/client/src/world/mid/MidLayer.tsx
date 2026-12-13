@@ -51,8 +51,8 @@ function nearer(tx: number, ty: number) {
 const far = blockLayer({
     name: 'far', letter: 'f', level: FAR_LEVEL, label: 'fjärran',
     // 100 m apart; no skirts, a little lower: what is nearer always lies over it at the seams
-    // (on a phone 200 m apart, and only the bigger buildings: houses are a pixel at 1.5 km there)
-    mesh: { stride: PHONE ? 4 : 2, sink: 1.5, skirts: false, minArea: PHONE ? 160 : 0 },
+    // (on phones and iPads 200 m apart, and only the bigger buildings: a house is a pixel or two at 1.5 km)
+    mesh: { stride: TOUCH ? 4 : 2, sink: 1.5, skirts: false, minArea: TOUCH ? 160 : 0 },
     hidden: (bx, by, out) => farHidden(bx, by, nearer, out),
     waiting: () => tiles.coming > 0 || mid.state.coming.size > 0,
     // both only grow: the sum changes whenever either does
