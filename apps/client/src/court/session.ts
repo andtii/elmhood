@@ -8,7 +8,8 @@ import { isCourt, type Board, type ClientMessage, type CourtOutMsg, type GameInf
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
-import { INNEBANDY, NO_PAD, newMatch, step, type Match, type Pad, type TeamEvent, type TeamRules } from './team.ts';
+import { NO_PAD, newMatch, step, type Match, type Pad, type TeamEvent, type TeamRules } from './team.ts';
+import { rulesFor } from './sports.ts';
 import { blend, decodeFrame, decodePad, encodeFrame, encodePad, type Frame } from './frame.ts';
 
 /** How often pads and frames go at most (ms). */
@@ -45,12 +46,6 @@ export const courtWire = { send: (_m: ClientMessage) => {}, onMsg: (_m: CourtOut
 
 /** The touch buttons (CourtHud.tsx) write these. */
 export const courtTouch = { a: false, b: false, sprint: false };
-
-/** The rules of a board's game. */
-export function rulesFor(b: Board): TeamRules {
-    const c = b.court!;
-    return { ...INNEBANDY, len: c.len, wid: c.wid };
-}
 
 type Live = {
     game: number; board: Board; rules: TeamRules; host: boolean; seat: number;

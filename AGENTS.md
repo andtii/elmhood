@@ -910,7 +910,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 
 ## 36. Games at a board (core area `games`)
 
-Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, the map), disc golf (the bag, throwing, the flight, the basket, turns, strokes, the score card; its first course, the 9-hole one, comes with its tile's `games.json`) and bangolf (kind `minigolf`, section 40).
+Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, the map), disc golf (the bag, throwing, the flight, the basket, turns, strokes, the score card; its first course, the 9-hole one, comes with its tile's `games.json`), bangolf (kind `minigolf`, section 40) and the team games on a court, innebandy and fotboll (section 45).
 
 | What | Where |
 |---|---|
@@ -1172,3 +1172,25 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 - Far blocks are seen only: no colliders. The towns of the region get full tiles of their own later, through the same pipeline as Älmhult's.
 - The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.
 - `?mid=off`, `?far=off` leave a layer out; `pnpm perf --off mid,far` prices them.
+
+## 45. Team games on a court: innebandy and fotboll (core area `innebandy`)
+
+A court is a board whose `games.json` entry has a `court`: its middle (`x`, `z`), its direction (`yaw`, three.js `rotation.y`: court +x is world (cos yaw, −sin yaw)), its length and width in metres (`len` 8–44 along, `wid` 4–24 across, `len ≥ wid`) and whether it is `indoor`. The same court serves a hall or an outdoor pitch: indoors the floor is blue, outdoors green. The kind picks the game (`sports.ts`): innebandy 3 against 3, fotboll 4 against 4, each with a computer keeper, five minutes, then sudden death for two, then a draw.
+
+One person plays the computer, or two play each other and the computer fills both teams. The page of the game's first player (the host) runs the match: it steps the simulation at 60 Hz and sends a frame 20 times a second; the other page sends its pad when it changes and draws the frames 110 ms behind. The server only checks and relays (`server/src/court.velt`): pads to the host, frames from the host, a rate cap, and the end of the match when the host sends `end`, after 30 s without a frame (a host alone sends an empty one every 2 s) or after 15 minutes. When the host leaves, the next player takes over from the last frame it had. A page reloaded within 3 minutes picks its match up again (sessionStorage).
+
+| What | Where |
+|---|---|
+| The court, its limits, the messages | `packages/protocol/src/court.ts` |
+| The relay and its tests | `server/src/court.velt`, `server/tests/court.test.velt` |
+| The match: players, ball, boards, keepers, the computer's play (pure, seeded, tested) | `apps/client/src/court/team.ts` |
+| Each sport's rules and look | `apps/client/src/court/sports.ts` |
+| Frames and pads on the wire | `apps/client/src/court/frame.ts` |
+| Host and guest, keys, pad, touch | `apps/client/src/court/session.ts` |
+| The court drawn, the players in kit, the camera | `apps/client/src/court/build.ts`, `Court.tsx` |
+| HUD, end card, lobbies, sounds | `CourtHud.tsx`, `lobby.tsx`, `sound.ts` |
+
+- The players are each person's own figure in team kit (red against yellow); the rest of each team and the keepers get looks from a seed.
+- Keys: WASD or arrows run, Shift sprints, Space shoots (hold for harder) or, without the ball, switches player; E passes or, without the ball, tackles. A pad and the touch buttons do the same.
+- A new sport is a `TeamRules` preset and a `Sport` entry; a new court is a tile's `games.json` entry. The computer-against-computer test in `team.test.ts` keeps the goals and the sides balanced: run it after changing the rules.
+

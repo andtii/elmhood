@@ -5,9 +5,10 @@ import { BufferGeometry, Color, Float32BufferAttribute, LineBasicMaterial, LineS
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import type { Court } from '@elmhood/protocol';
 import { goalX, type TeamRules } from './team.ts';
+import type { Sport } from './sports.ts';
 
-/** The boards' height (m) and the floor's edge beyond them. */
-export const BOARD_H = 0.5, APRON = 0.6;
+/** The floor's edge beyond the boards (m). */
+export const APRON = 0.6;
 
 /** A court point (x along its length, y across, both from its middle; h up from the floor) in the world. */
 export function courtPoint(c: Court, x: number, y: number): { x: number; z: number } {
@@ -32,12 +33,14 @@ export function outline(r: TeamRules, out: number, perCorner = 6): [number, numb
 export type BuiltCourt = { geometry: BufferGeometry; nets: LineSegments; collider: { vertices: Float32Array; indices: Uint32Array }; floor: number };
 
 /** The court on a floor at height `floor`, the ground under its edge at `low` (for the skirt). */
-export function buildCourt(c: Court, r: TeamRules, floor: number, low: number): BuiltCourt {
+export function buildCourt(c: Court, r: TeamRules, sport: Sport, floor: number, low: number): BuiltCourt {
+    const BOARD_H = sport.boardH;
     const m = new MeshBuilder(), solid = new MeshBuilder();
     const w = (x: number, h: number, y: number): V3 => { const p = courtPoint(c, x, y); return [p.x, floor + h, p.z]; };
     const UP: V3 = [0, 1, 0];
     const indoor = !!c.indoor;
-    const floorC = new Color(indoor ? '#3f6fae' : '#3c8a4a'), apronC = new Color(indoor ? '#c9b48a' : '#2f6e3b');
+    const floorC = new Color(indoor ? sport.floor.indoor : sport.floor.outdoor), apronC = new Color(indoor ? '#c9b48a' : '#2f6e3b');
+    const stripeC = floorC.clone().offsetHSL(0, 0, 0.035);
     const line = new Color('#f4f4f0'), board = new Color('#f2f2ee'), edge = new Color(indoor ? '#1f4f9a' : '#1c5a8f'), skirt = new Color('#6b6b66');
 
     // the floor: a fan from the middle over the rounded rectangle, the apron round it, a skirt down to the ground
@@ -55,6 +58,16 @@ export function buildCourt(c: Court, r: TeamRules, floor: number, low: number): 
         m.quad(w(oa[0], -0.005, oa[1]), w(ob[0], -0.005, ob[1]), w(ob[0], down, ob[1]), w(oa[0], down, oa[1]), skirt, [oo.x - c.x, 0, oo.z - c.z]);
     }
 
+    // football's grass mown in stripes across the pitch (inside the corners' straight part)
+    if (sport.floor.stripes) {
+        const n = Math.max(4, Math.round(r.len / 4)), sw = r.len / n, hy = r.wid / 2 - 0.02;
+        for (let i = 0; i < n; i += 2) {
+            const x0 = -r.len / 2 + i * sw, x1 = x0 + sw;
+            const cut = (x: number) => { const e = Math.abs(x) - (r.len / 2 - r.corner); return e > 0 ? hy - (r.corner - Math.sqrt(Math.max(0, r.corner * r.corner - e * e))) : hy; };
+            m.quad(w(x0, 0.002, -cut(x0)), w(x1, 0.002, -cut(x1)), w(x1, 0.002, cut(x1)), w(x0, 0.002, cut(x0)), stripeC, UP);
+        }
+    }
+
     // the lines: the middle, its circle and dot, each goal's area and the keeper's square
     const L = 0.05, lh = 0.004;
     const rect = (x0: number, y0: number, x1: number, y1: number) => m.quad(w(x0, lh, y0), w(x1, lh, y0), w(x1, lh, y1), w(x0, lh, y1), line, UP);
@@ -62,7 +75,7 @@ export function buildCourt(c: Court, r: TeamRules, floor: number, low: number): 
         rect(x0, y0, x1, y0 + L); rect(x0, y1 - L, x1, y1); rect(x0, y0, x0 + L, y1); rect(x1 - L, y0, x1, y1);
     };
     rect(-L / 2, -r.wid / 2, L / 2, r.wid / 2);
-    const R = Math.min(1.5, r.wid * 0.17), n = 32;
+    const R = sport.lines === 'fotboll' ? Math.min(3.5, r.wid * 0.15) : Math.min(1.5, r.wid * 0.17), n = 32;
     for (let i = 0; i < n; i++) {
         const a0 = (i / n) * 2 * Math.PI, a1 = ((i + 1) / n) * 2 * Math.PI;
         m.quad(w(Math.cos(a0) * R, lh, Math.sin(a0) * R), w(Math.cos(a1) * R, lh, Math.sin(a1) * R), w(Math.cos(a1) * (R - L), lh, Math.sin(a1) * (R - L)), w(Math.cos(a0) * (R - L), lh, Math.sin(a0) * (R - L)), line, UP);
@@ -70,13 +83,23 @@ export function buildCourt(c: Court, r: TeamRules, floor: number, low: number): 
     rect(-0.1, -0.1, 0.1, 0.1);
     for (const t of [0, 1]) {
         const gx = goalX(r, t), s = t === 0 ? 1 : -1;
-        const areaD = Math.min(3.5, r.len * 0.18), areaW = Math.min(4.5, r.wid * 0.5);
-        const x0 = Math.min(gx - s * areaD, gx + s * 0.6), x1 = Math.max(gx - s * areaD, gx + s * 0.6);
-        box(x0, -areaW / 2, x1, areaW / 2);
-        const kx0 = Math.min(gx - s * 1, gx), kx1 = Math.max(gx - s * 1, gx);
-        box(kx0, -r.goalW * 0.8, kx1, r.goalW * 0.8);
+        if (sport.lines === 'fotboll') {
+            // the penalty area, the goal area and the penalty spot, sized to the pitch
+            const pd = Math.min(6, r.len * 0.15), pw = Math.min(r.wid - 2, r.goalW + 8);
+            box(Math.min(gx, gx - s * pd), -pw / 2, Math.max(gx, gx - s * pd), pw / 2);
+            const gd = Math.min(2, r.len * 0.05), gw = r.goalW + 2;
+            box(Math.min(gx, gx - s * gd), -gw / 2, Math.max(gx, gx - s * gd), gw / 2);
+            const sx = gx - s * pd * 0.75;
+            rect(sx - 0.1, -0.1, sx + 0.1, 0.1);
+        } else {
+            const areaD = Math.min(3.5, r.len * 0.18), areaW = Math.min(4.5, r.wid * 0.5);
+            const x0 = Math.min(gx - s * areaD, gx + s * 0.6), x1 = Math.max(gx - s * areaD, gx + s * 0.6);
+            box(x0, -areaW / 2, x1, areaW / 2);
+            const kx0 = Math.min(gx - s * 1, gx), kx1 = Math.max(gx - s * 1, gx);
+            box(kx0, -r.goalW * 0.8, kx1, r.goalW * 0.8);
+        }
         // the goal line between the posts, in red
-        m.quad(w(gx - 0.03, lh * 2, -r.goalW / 2), w(gx + 0.03, lh * 2, -r.goalW / 2), w(gx + 0.03, lh * 2, r.goalW / 2), w(gx - 0.03, lh * 2, r.goalW / 2), new Color('#d0342c'), UP);
+        m.quad(w(gx - 0.03, lh * 2, -r.goalW / 2), w(gx + 0.03, lh * 2, -r.goalW / 2), w(gx + 0.03, lh * 2, r.goalW / 2), w(gx - 0.03, lh * 2, r.goalW / 2), sport.lines === 'fotboll' ? line : new Color('#d0342c'), UP);
     }
 
     // the boards: a white wall with a coloured top edge, both faces, round the outline
@@ -94,15 +117,16 @@ export function buildCourt(c: Court, r: TeamRules, floor: number, low: number): 
     }
 
     // the goals: red posts and bar, the cage's frame behind, and a net of lines
-    const red = new Color('#d0342c');
-    const post = (x: number, y: number, h0: number, h1: number, sx = 0.025, sy = 0.025) => {
+    const red = new Color(sport.lines === 'fotboll' ? '#f4f4f0' : '#d0342c');
+    const pt = sport.lines === 'fotboll' ? 0.05 : 0.025;
+    const post = (x: number, y: number, h0: number, h1: number, sx = pt, sy = pt) => {
         const q = [w(x - sx, h0, y - sy), w(x + sx, h0, y - sy), w(x + sx, h0, y + sy), w(x - sx, h0, y + sy)];
         const top = [w(x - sx, h1, y - sy), w(x + sx, h1, y - sy), w(x + sx, h1, y + sy), w(x - sx, h1, y + sy)];
         for (let k = 0; k < 4; k++) m.quad(q[k]!, q[(k + 1) % 4]!, top[(k + 1) % 4]!, top[k]!, red);
         m.quad(top[0]!, top[1]!, top[2]!, top[3]!, red, UP);
     };
     const bar = (x0: number, y0: number, x1: number, y1: number, h: number) => {
-        const s = 0.025;
+        const s = pt;
         const a = [w(x0, h - s, y0), w(x1, h - s, y1), w(x1, h + s, y1), w(x0, h + s, y0)];
         const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * s, ny = (dx / l) * s;
         const b = [w(x0 + nx, h - s, y0 + ny), w(x1 + nx, h - s, y1 + ny), w(x1 + nx, h + s, y1 + ny), w(x0 + nx, h + s, y0 + ny)];

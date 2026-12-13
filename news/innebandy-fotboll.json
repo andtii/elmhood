@@ -1,0 +1,12 @@
+{
+  "title": "Innebandy och fotboll",
+  "text": "Spela innebandy vid Paradisskolan eller fotboll vid Haganässkolan: ensam mot datorn eller två mot varandra, i lagdräkt. Tre mot tre i innebandy, fyra mot fyra i fotboll, fem minuter.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 1040.4,
+    "z": 24,
+    "yaw": -1.758
+  },
+  "kind": "play",
+  "history": true
+}

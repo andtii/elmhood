@@ -23,7 +23,7 @@ export function waitingAt(board: Board, games: GameInfo[]): GameInfo | null {
 }
 
 /** A game's sign on its prompt and marker. */
-export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : b.kind === 'minigolf' ? '⛳' : b.kind === 'innebandy' ? '🏑' : '🥏');
+export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : b.kind === 'minigolf' ? '⛳' : b.kind === 'innebandy' ? '🏑' : b.kind === 'fotboll' ? '⚽' : '🥏');
 
 /** How many holes the game at board `id` has (0: none): a disc golf course's own, bangolf's 18. */
 export function holesAt(id: string, boards: Board[] = BOARDS): number {

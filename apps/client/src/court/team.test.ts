@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INNEBANDY, NO_PAD, goalX, newMatch, step, type Match, type Pad, type TeamRules } from './team.ts';
+import { FOTBOLL, INNEBANDY, NO_PAD, goalX, newMatch, step, type Match, type Pad, type TeamRules } from './team.ts';
 
 const rules: TeamRules = { ...INNEBANDY, len: 18, wid: 9 };
 const DT = 1 / 60;
@@ -90,6 +90,21 @@ describe('a team match', () => {
         expect((a + b) / 12).toBeGreaterThan(4);
         expect((a + b) / 12).toBeLessThan(30);
         expect(Math.abs(a - b) / (a + b)).toBeLessThan(0.2);
+    });
+
+    it('football on a small pitch: goals both ways, keepers that save some', () => {
+        const fr: TeamRules = { ...FOTBOLL, len: 40, wid: 24 };
+        let a = 0, b = 0, saves = 0;
+        for (let s = 1; s <= 8; s++) {
+            const m = newMatch(fr, [false, false], s);
+            expect(m.p.length).toBe(8);
+            for (const e of run(m, 700)) if (e === 'save') saves++;
+            a += m.score[0]; b += m.score[1];
+        }
+        expect(saves).toBeGreaterThan(8);
+        expect((a + b) / 8).toBeGreaterThan(3);
+        expect((a + b) / 8).toBeLessThan(25);
+        expect(Math.abs(a - b) / (a + b)).toBeLessThan(0.3);
     });
 
     it('level after time goes to sudden death', () => {

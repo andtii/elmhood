@@ -26,6 +26,9 @@ export type TeamRules = {
     bounce: number;                    // what the boards give back of the speed across them
     shootFrom: number;                 // the computer shoots from nearer than this (m)
     seconds: number; overtime: number;
+    ball: number;                      // the ball's radius (m), a little larger than life, to be seen
+    loft: number;                      // how high a full shot goes (1: a floorball's)
+    keeperReach: number; keeperSpeed: number;   // how far a keeper gets to a ball (m), how fast across (m/s)
 };
 
 export const INNEBANDY: Omit<TeamRules, 'len' | 'wid'> = {
@@ -33,12 +36,20 @@ export const INNEBANDY: Omit<TeamRules, 'len' | 'wid'> = {
     speed: 5.2, sprint: 6.8, accel: 22, reach: 0.55,
     shotMin: 11, shotMax: 24, passMax: 15, roll: 1.5, bounce: 0.72, shootFrom: 7.5,
     seconds: 300, overtime: 120,
+    ball: 0.06, loft: 1, keeperReach: 0.55, keeperSpeed: 4.2,
+};
+
+/** Football on a small pitch with low boards: four a side and a keeper, five-a-side goals. */
+export const FOTBOLL: Omit<TeamRules, 'len' | 'wid'> = {
+    corner: 2, goalLine: 1.5, goalW: 4.2, goalH: 1.9, goalD: 0.9, team: 4,
+    speed: 6, sprint: 7.8, accel: 20, reach: 0.42,
+    shotMin: 13, shotMax: 27, passMax: 19, roll: 2, bounce: 0.6, shootFrom: 14,
+    seconds: 300, overtime: 120,
+    ball: 0.13, loft: 1.9, keeperReach: 1.15, keeperSpeed: 5.6,
 };
 
 /** A player's body (m). */
 export const BODY = 0.34;
-/** The ball's radius as drawn and as it meets things (a little larger than life, to be seen). */
-export const BALL = 0.06;
 
 export type Pad = { mx: number; my: number; a: boolean; b: boolean; sprint: boolean };
 export const NO_PAD: Pad = { mx: 0, my: 0, a: false, b: false, sprint: false };
@@ -232,7 +243,7 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
             const s = stick(r, pl), w = Math.sin(m.clock * 9) * 0.06;
             b.x = s.x - Math.sin(pl.face) * w; b.y = s.y + Math.cos(pl.face) * w; b.h = 0;
             b.vx = pl.vx; b.vy = pl.vy; b.vh = 0;
-            keepIn(r, b, BALL);
+            keepIn(r, b, r.ball);
             b.vx = pl.vx; b.vy = pl.vy;
         }
     }
@@ -243,10 +254,10 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         // bodies in its way
         for (let i = 0; i < m.p.length; i++) {
             const pl = m.p[i]!, dx = b.x - pl.x, dy = b.y - pl.y, d = hyp(dx, dy);
-            if (d < BODY + BALL && d > 1e-6 && b.h < 1.4 && i !== b.last) {
+            if (d < BODY + r.ball && d > 1e-6 && b.h < 1.4 && i !== b.last) {
                 const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
                 if (vn < 0) { b.vx -= 1.4 * vn * nx; b.vy -= 1.4 * vn * ny; b.vx *= 0.5; b.vy *= 0.5; }
-                b.x = pl.x + nx * (BODY + BALL); b.y = pl.y + ny * (BODY + BALL);
+                b.x = pl.x + nx * (BODY + r.ball); b.y = pl.y + ny * (BODY + r.ball);
             }
         }
         // taking it
@@ -341,16 +352,16 @@ function moveBall(m: Match, dt: number) {
         const slow = (b.h > 0.05 ? 0.15 : r.roll + sp * 0.06) * dt, k = Math.max(0, sp - slow) / sp;
         b.vx *= k; b.vy *= k;
     }
-    if (keepIn(r, b, BALL, r.bounce) && sp > 2 && m.phase === 'play') m.events.push({ k: 'board' });
+    if (keepIn(r, b, r.ball, r.bounce) && sp > 2 && m.phase === 'play') m.events.push({ k: 'board' });
     // the goals: the posts, the cage, and a ball that crosses the line between the posts
     for (const t of [0, 1]) {
         const gx = goalX(r, t), s = t === 0 ? 1 : -1, back = gx + s * r.goalD, hw = r.goalW / 2;
         for (const py of [-hw, hw]) {
             const dx = b.x - gx, dy = b.y - py, d = hyp(dx, dy);
-            if (d < BALL + 0.04 && d > 1e-6 && b.h < r.goalH) {
+            if (d < r.ball + 0.04 && d > 1e-6 && b.h < r.goalH) {
                 const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
                 if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; if (m.phase === 'play') m.events.push({ k: 'post' }); }
-                b.x = gx + nx * (BALL + 0.04); b.y = py + ny * (BALL + 0.04);
+                b.x = gx + nx * (r.ball + 0.04); b.y = py + ny * (r.ball + 0.04);
             }
         }
         const inside = s * (b.x - gx) > 0 && s * (b.x - back) < 0 && Math.abs(b.y) < hw;
@@ -363,16 +374,16 @@ function moveBall(m: Match, dt: number) {
                 b.vx *= 0.25; b.vy *= 0.25;
             } else if (m.phase === 'play') {
                 // over the bar: it drops on the cage's roof and off behind
-                b.x = back + s * BALL; b.vx = s * Math.abs(b.vx) * 0.3;
+                b.x = back + s * r.ball; b.vx = s * Math.abs(b.vx) * 0.3;
             }
         } else if (inside && m.phase === 'play') {
             // from behind or the side: the net sends it back out
             const dBack = Math.abs(b.x - back), dSide = hw - Math.abs(b.y);
-            if (dBack < dSide) { b.x = back + s * BALL; b.vx = s * Math.abs(b.vx) * 0.3; }
-            else { b.y = Math.sign(b.y || 1) * (hw + BALL); b.vy = -b.vy * 0.3; }
+            if (dBack < dSide) { b.x = back + s * r.ball; b.vx = s * Math.abs(b.vx) * 0.3; }
+            else { b.y = Math.sign(b.y || 1) * (hw + r.ball); b.vy = -b.vy * 0.3; }
         } else if (inside) {
             // in the net after a goal: it stays there
-            if (s * (b.x - back) > -BALL) { b.x = back - s * BALL; b.vx = 0; }
+            if (s * (b.x - back) > -r.ball) { b.x = back - s * r.ball; b.vx = 0; }
         }
     }
 }
@@ -395,7 +406,7 @@ function shoot(m: Match, i: number, charge: number) {
     const v = r.shotMin + (r.shotMax - r.shotMin) * charge;
     b.owner = -1; b.last = i;
     b.vx = Math.cos(dir) * v + pl.vx * 0.3; b.vy = Math.sin(dir) * v + pl.vy * 0.3;
-    b.h = 0.05; b.vh = 0.6 + charge * (1.2 + rnd(m) * 1.6);
+    b.h = 0.05; b.vh = (0.6 + charge * (1.2 + rnd(m) * 1.6)) * r.loft;
     pl.charge = -1; pl.cool = 0.35;
     m.events.push({ k: 'shot', team: pl.team, who: i });
 }
@@ -549,7 +560,7 @@ function keepers(m: Match, dt: number) {
             if (tt > 0 && tt < 1.2) want = b.y + b.vy * tt;
         }
         want = clamp(want, -hw + 0.2, hw - 0.2);
-        const top = k.dive > 0 ? 7 : 4.2;
+        const top = k.dive > 0 ? r.keeperSpeed * 1.7 : r.keeperSpeed;
         k.vy = clamp((want - k.y) * 9, -top, top);
         if (k.hold <= 0) k.y += k.vy * dt;
         if (b.keep === t) {
@@ -560,7 +571,7 @@ function keepers(m: Match, dt: number) {
         }
         if (b.owner >= 0 || b.keep >= 0 || m.phase !== 'play') { k.tried = false; continue; }
         const dx = b.x - k.x, dy = b.y - k.y, d = hyp(dx, dy), sp = hyp(b.vx, b.vy);
-        const reach = 0.55 + (sp > 8 ? 0.3 : 0);
+        const reach = r.keeperReach + (sp > 8 ? 0.3 : 0);
         if (d > reach + 0.4) k.tried = false;
         if (d < reach && b.h < r.goalH && !k.tried) {
             k.tried = true;
