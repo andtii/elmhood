@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { TownPlace } from '@elmhood/protocol';
 import { rinkAt, type Rink } from '../skating/rink.ts';
-import { EXTRA, gamePois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
+import { EXTRA, gamePois, isMade, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
 import { GAME_SPOTS, TABLE_DOORS, gameSpots } from '../games/spots.ts';
 import { BOARDS } from '../games/boards.ts';
 
 // vitest runs in apps/client: the town is two folders up
 const town = (f: string) => JSON.parse(readFileSync(`${process.cwd()}/../../town/${f}`, 'utf8'));
 const places = (f: string) => (town(f) as { places: TownPlace[] }).places;
+/** what we have made: a building with a building.tsx of its own, as the client's detailLoaders know it */
+const hand = (tile: string, b: string) => existsSync(`${process.cwd()}/../../town/tiles/${tile}/buildings/${b}/building.tsx`);
 
 describe('every game on the map', () => {
     const games = gamePois(GAME_SPOTS);
@@ -33,16 +35,27 @@ describe('every game on the map', () => {
 });
 
 describe('the sights', () => {
-    const alm = placePois(places('places.gen.json'));
+    const alm = placePois(places('places.gen.json'), hand);
     const names = alm.map((p) => p.name);
-    it('the town hall, the library, the churches, schools, halls, IKEA\'s: from the places, at their doors', () => {
-        for (const n of ['Kommunhus', 'Älmhults Bibliotek', 'IKEA Museum', 'IKEA Hotell', 'IKEA Älmhult', 'Älmhults kyrka', 'Haganässkolan', 'Linnéhallen', 'Haganäs Badet', 'Kulturhuset Blohmé', 'Räddningstjänsten i Älmhult'])
+    it('the town hall, the library, the schools, halls, IKEA\'s we have made: from the places, at their doors', () => {
+        for (const n of ['Kommunhus', 'Älmhults Bibliotek', 'IKEA Museum', 'IKEA Älmhult', 'Haganässkolan', 'Haganäs Badet', 'Kulturhuset Blohmé', 'Räddningstjänsten i Älmhult'])
             expect(names, n).toContain(n);
         expect(alm.find((p) => p.name === 'Kommunhus')!.what).toBe('Kommunhus');
         // one lands 2.2 m out from the door, facing it
         const k = alm.find((p) => p.name === 'Kommunhus')!;
         expect(Math.hypot(k.land.x - k.x, k.land.z - k.z)).toBeCloseTo(2.2, 1);
         expect(-Math.sin(k.land.yaw) * (k.x - k.land.x) - Math.cos(k.land.yaw) * (k.z - k.land.z)).toBeGreaterThan(2);
+    });
+    it('only what we have made: a sight has a mark exactly when its building has a building.tsx', () => {
+        for (const p of places('places.gen.json')) if (sightOf(p)) expect(names.includes(p.name), p.name).toBe(isMade(p, hand));
+        // a place without a building of its own is never made
+        expect(isMade({ tile: '+0_+0', b: undefined }, () => true)).toBe(false);
+    });
+    it('a mark comes and goes with its building.tsx, by itself: nothing to list', () => {
+        const all = places('places.gen.json'), sight = all.find((p) => sightOf(p) && p.b)!;
+        expect(placePois(all, () => false)).toEqual([]);
+        const only = (tile: string, b: string) => tile === sight.tile && b === sight.b;
+        expect(placePois(all, only).map((p) => p.name)).toContain(sight.name);
     });
     it('shops, offices, hairdressers and preschools stay the map\'s dots', () => {
         for (const p of places('places.gen.json')) {
@@ -51,13 +64,13 @@ describe('the sights', () => {
         }
     });
     it('the other towns\' too: Diö\'s ishall', () => {
-        expect(placePois(places('areas/dio/places.gen.json')).map((p) => [p.name, p.what])).toContainEqual(['Diö ishall', 'Ishall']);
+        expect(placePois(places('areas/dio/places.gen.json'), hand).map((p) => [p.name, p.what])).toContainEqual(['Diö ishall', 'Ishall']);
     });
-    it('the line\'s stations in the built towns: Diö, Killeberg; not Osby, which isn\'t built', () => {
-        const towns = (town('region.json').towns as { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[]).filter((t) => t.name !== 'Osby' && t.name !== 'Lönsboda');
+    it('the line\'s stations in the built towns where trains stop: Diö, Killeberg, Osby (not Liatorp: they pass it)', () => {
+        const towns = town('region.json').towns as { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
         const built = (x: number, z: number) => towns.some((t) => x >= t.minX && x <= t.maxX && z >= t.minZ && z <= t.maxZ);
         const st = stationPois(town('line.gen.json').stops, built).map((p) => p.name);
-        expect(st.toSorted()).toEqual(['Diö station', 'Killeberg station']);
+        expect(st.toSorted()).toEqual(['Diö station', 'Killeberg station', 'Osby station']);
         // the marks the map draws without fetching the line are these
         for (const p of stationPois(town('line.gen.json').stops, built)) {
             const q = STATIONS.find((s) => s.id === p.id)!;
