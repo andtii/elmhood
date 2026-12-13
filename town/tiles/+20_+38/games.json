@@ -1,6 +1,7 @@
 {
   "boards": [
     { "id": "dio-hockey", "kind": "hockey", "name": "Ishockey i Diö ishall", "x": 5147.7, "z": -9708.4,
-      "court": { "x": 5120.25, "z": -9698.73, "yaw": -2.202, "len": 56, "wid": 26, "indoor": true, "camera": { "up": 6.2, "back": 18 }, "y": 145.92 } }
+      "court": { "x": 5120.25, "z": -9698.73, "yaw": -2.202, "len": 56, "wid": 26, "indoor": true, "camera": { "up": 6.2, "back": 18 }, "y": 145.92,
+        "gates": [ { "x": -5.5, "w": 1.2, "side": -1 }, { "x": 5.5, "w": 1.2, "side": -1 } ] } }
   ]
 }
