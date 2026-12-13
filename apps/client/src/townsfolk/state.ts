@@ -1,5 +1,6 @@
 // The townsfolk of this client: the network (its own chunk), the people near the player, the clock.
 import { serverNow } from '../trains/timetable.ts';
+import { timed } from '../meter/timing.ts';
 import { eventsData } from '../events/store.ts';
 import { forecast, overrides, shownTime } from '../sky/environment.ts';
 import { fairWeather, weatherFrom, type Weather } from '../sky/weather.ts';
@@ -33,7 +34,7 @@ function make(key: string, load: () => Promise<Nets>) {
     towns.set(key, null);
     void load().then((m) => {
         if (!towns.has(key)) return; // let go while it came
-        const t = new Town(prepNet(m.default.walk), prepNet(m.default.ride), m.default.people);
+        const t = timed('bybor', () => new Town(prepNet(m.default.walk), prepNet(m.default.ride), m.default.people));
         t.weather = weatherAt;
         towns.set(key, t);
         if (here === key) state.town = t;

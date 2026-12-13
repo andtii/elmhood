@@ -2,6 +2,7 @@
 // showing it, waits for the card to finish, and does it again with one part left out. No timer
 // query (Safari has none), and no display to wait for: what is saved shows below 16.7 ms a frame
 // too. For the performance overlay's test (Meter.tsx) and `pnpm perf --gpu`.
+import { ahead } from '../world/shadersAhead.ts';
 import { MeshBasicMaterial, WebGLRenderTarget, type Camera, type Object3D, type Scene, type WebGLRenderer } from 'three';
 import { labelOf } from './labels.ts';
 import { ground } from '../sky/worldShading.ts';
@@ -110,6 +111,12 @@ export const blockOf = (ms: number) => Math.max(3, Math.min(40, Math.round(130 /
  *  speed drifts). `step` hears which part it is at, and how far it has come (0..1); it ends the
  *  whole thing by throwing. */
 export async function price(s: Stage, parts: readonly Part[], { rounds = 3, step = (_: string, __: number) => {} } = {}): Promise<Prices> {
+    const was = ahead.on;
+    ahead.on = false;   // (a part's own material is drawn with at once)
+    try { return await priced(s, parts, rounds, step); } finally { ahead.on = was; }
+}
+
+async function priced(s: Stage, parts: readonly Part[], rounds: number, step: (what: string, share: number) => void): Promise<Prices> {
     const whole: number[] = [], wall: number[] = [], js: number[] = [], shadow: number[] = [], saved = parts.map(() => [] as number[]);
     // the card runs slowly until it has had something to do for a while
     let n = 4;

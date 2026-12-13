@@ -3,6 +3,7 @@
 // drawn. Pure but for the loaders it is given (store.ts gives it the real ones).
 import { decodeCars, type CarsMsg, type CarSeg } from '@elmhood/protocol';
 import { buildGraph, CarView, type Graph, type RoadsJson } from '@elmhood/traffic';
+import { timed } from '../meter/timing.ts';
 import { nearTown, type TownBox } from '../world/stream/towns.ts';
 
 export type RoadsLoader = () => Promise<{ default: RoadsJson }>;
@@ -36,7 +37,7 @@ export class TrafficAreas {
         this.areas.set(key, a);
         return load().then((mod) => {
             if (this.areas.get(key) !== a) return; // let go while it came
-            const g = buildGraph(mod.default);
+            const g = timed('trafik', () => buildGraph(mod.default));
             a.graph = g;
             a.view = new CarView(g);
             const list: CarSeg[] = [], gone: number[] = [];
