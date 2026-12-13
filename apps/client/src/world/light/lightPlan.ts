@@ -67,3 +67,10 @@ export function landingOf(tx: number, ty: number, lake: Uint8Array, rails: Float
     for (let k = 0; k + 5 < rails.length; k += 6) out.push({ pts: [[rails[k]!, rails[k + 2]!], [rails[k + 3]!, rails[k + 5]!]] });
     return { buildings: [], areas, roads: [], rails: out };
 }
+
+/** Is a cell made before a tile beside it came due to be made again? When `now` (edgeKey of the tiles there now)
+ *  has a side its made key (`made`) lacks, and not while a failure waits (`until`, performance.now() ms). Pure. */
+export function remakeDue(now: string, made: string, until: number | undefined, t: number): boolean {
+    if (until !== undefined && t < until) return false;
+    return [...now].some((ch, i) => ch !== '-' && made[i] === '-');
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landingOf, landsAt, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { landingOf, landsAt, remakeDue, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { light } from './state.ts';
 import { Obstacles } from '../../map/landing.ts';
 import { LAKE_N } from './lightWork.ts';
@@ -60,5 +60,12 @@ describe('where light ground goes', () => {
         expect(o.clear(50, -195)).toBe(false);         // in the lake (z -200..-190)
         expect(o.clear(50, -150)).toBe(true);
         expect(new Obstacles([t], 200, -100, 80).clear(200.5, -100)).toBe(false);       // on the rails
+    });
+    it('a cell is made again when a tile beside it comes, but a failed remake waits like a failed load', () => {
+        expect(remakeDue('n---', '----', undefined, 0)).toBe(true);
+        expect(remakeDue('n---', 'n---', undefined, 0)).toBe(false);
+        expect(remakeDue('----', 'n---', undefined, 0)).toBe(false);     // a tile gone: kept as it is
+        expect(remakeDue('n--e', 'n---', 5000, 1000)).toBe(false);       // failed: not before 5 s
+        expect(remakeDue('n--e', 'n---', 5000, 6000)).toBe(true);
     });
 });

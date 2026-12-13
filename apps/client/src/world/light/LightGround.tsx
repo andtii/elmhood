@@ -19,7 +19,7 @@ import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { cellCorner, COLOUR_N, COLOUR_STEP, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
 import { makeLight } from './lightWorker.ts';
-import { landingOf, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { landingOf, lightCap, remakeDue, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { registerTerrain, unregisterTerrain } from '../terrain.ts';
 import { trunkTrimesh } from '../../physics/trunks.ts';
@@ -212,7 +212,7 @@ export const LightGround = component((ctx) => {
         for (const [id, m] of made) {
             if (coming.has(id)) continue;
             const { tx, ty } = parseTileId(id), edges = edgesOf(tx, ty), k = edgeKey(edges);
-            if ([...k].some((ch, i) => ch !== '-' && m.key[i] === '-')) make(id, line, edges, true);
+            if (remakeDue(k, m.key, failed.get(id)?.until, now)) make(id, line, edges, true);
         }
     };
 
