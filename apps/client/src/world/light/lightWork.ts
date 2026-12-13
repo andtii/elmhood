@@ -155,6 +155,19 @@ function lakesOf(b: MidBlock, classes: Uint8Array, x0: number, z0: number) {
     }
     const own = new Uint8Array(LAKE_N * LAKE_N), water = new Float32Array(LAKE_N * LAKE_N).fill(NaN);
     if (!any) return { mask: own, water, at: (_x: number, _z: number) => null as null | { d: number; level: number } };
+    // the terrain model's level has noise of a few cm from pixel to pixel: each lake pixel takes the mean of the
+    // lake round it (3 pixels), so the water lies flat and neighbouring cells, which see the same, agree
+    const raw = level.slice();
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+        if (!mask[j * W + i]) continue;
+        let sum = 0, n = 0;
+        for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
+            const ii = i + u, jj = j + v;
+            if (ii < 0 || jj < 0 || ii >= W || jj >= W || !mask[jj * W + ii]) continue;
+            sum += raw[jj * W + ii]!; n++;
+        }
+        level[j * W + i] = Math.round((sum / n) * 100) / 100;
+    }
     const dist = shoreDistance(mask, W, W, PX);
     /** the level of the lake pixel nearest pixel (i, j), within 2 pixels (the lowest of the nearest: one answer) */
     const levelNear = (i: number, j: number) => {

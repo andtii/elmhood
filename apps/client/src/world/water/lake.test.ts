@@ -30,7 +30,11 @@ describe('lakes', () => {
         const levels = new Float32Array([NaN, 100, 100.2, NaN]);
         const w = waterQuads(0, 0, levels, 2, 10);
         expect(w.index.length).toBe(12);
-        expect(w.position[1]).toBe(100);
-        expect(w.position[13]).toBeCloseTo(100.2, 5);
+        // the corners are shared: 2 quads side by side on a diagonal share one corner (7 corners, not 8)
+        expect(w.position.length / 3).toBe(7);
+        // the shared corner (10, 10) is the mean of the two pixels' levels
+        let shared = NaN;
+        for (let k = 0; k < w.position.length; k += 3) if (w.position[k] === 10 && w.position[k + 2] === 10) shared = w.position[k + 1]!;
+        expect(shared).toBeCloseTo(100.1, 5);
     });
 });
