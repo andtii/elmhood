@@ -28,6 +28,7 @@ export const POOL = { u: -37.4, v: -11.9, length: 2.2, width: 1.25, clear: 1.5 }
 export const BAR = { u0: -42.6, u1: -35.4, v0: -8.6, v1: -8.0 };
 
 const C = {
+    cue: new Color('#e0c08c'),
     wood: new Color('#6b4428'), woodDark: new Color('#3d2819'), top: new Color('#7a4a26'), black: new Color('#2a2729'),
     leather: new Color('#8e2f2c'), panel: new Color('#4a3023'), steel: new Color('#3a3c40'), brass: new Color('#c79a45'), purple: new Color('#8d52d8'),
 };
@@ -55,14 +56,14 @@ export function furnish(p: PubParts, f: LocalFrame) {
     for (let u = B.u0 + 0.5; u < B.u1; u += 0.9) k.stool(u, B.v0 - 0.45, C.leather);
     k.cabinet(mid, ROOM.v1 - 0.25, 6.6, 0.5, 0.95, C.black);
     k.bottles(mid, ROOM.v1 - 0.02, 6.2, FACE.street, { back: C.purple, shelf: C.woodDark });
-    for (const u of [B.u0 + 0.9, mid, B.u1 - 0.9]) k.pendant(u, (B.v0 + B.v1) / 2, ceil, 1.95, { shade: C.brass, reach: 4 });
+    for (const u of [B.u0 + 0.7, mid - 1.5, mid + 1.5, B.u1 - 0.7]) k.pendant(u, (B.v0 + B.v1) / 2, ceil, 1.95, { shade: C.brass, reach: 4 });
     // a shelf to put a glass on, by the pool table, and the cues' rack over it
     k.cabinet(ROOM.u1 - 0.13, POOL.v, 0.26, 3.2, 0.05, C.wood, 0, 1.05);
     const g = f.sub(ROOM.u1, POOL.v, FACE.north);
     if (p.m) {
         const box = (a0: number, a1: number, o0: number, o1: number, y0: number, y1: number, c: Color) => frameBox(p.m!, g, a0, a1, o0, o1, FLOOR + y0, FLOOR + y1, c);
-        box(1.8, 2.7, 0, 0.05, 0.5, 0.58, C.woodDark); box(1.8, 2.7, 0, 0.05, 1.55, 1.63, C.woodDark);
-        for (let i = 0; i < 6; i++) { const a = 1.9 + i * 0.14; box(a - 0.012, a + 0.012, 0.05, 0.075, 0.45, 1.2, C.woodDark); box(a - 0.008, a + 0.008, 0.05, 0.07, 1.2, 1.88, C.top); }
+        box(1.8, 2.7, 0, 0.05, 0.5, 0.58, C.top); box(1.8, 2.7, 0, 0.05, 1.55, 1.63, C.top);
+        for (let i = 0; i < 6; i++) { const a = 1.9 + i * 0.14; box(a - 0.012, a + 0.012, 0.05, 0.075, 0.45, 1.2, C.woodDark); box(a - 0.008, a + 0.008, 0.05, 0.07, 1.2, 1.88, C.cue); }
     }
     // the game hangs its own lamps over the table; this is their light on the room
     for (const d of [-0.75, 0, 0.75]) p.lamps?.push({ at: f.P(POOL.u + d, POOL.v, FLOOR + 1.75), reach: 3.6, light: [0.62, 0.6, 0.46] });

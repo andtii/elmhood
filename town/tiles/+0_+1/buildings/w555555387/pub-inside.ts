@@ -39,7 +39,7 @@ function shell(m: MeshBuilder, f: LocalFrame) {
     const R = ROOM, n = (u: number, v: number, y: number): V3 => f.N(u, v, y);
     const wall = (u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, c: Color, nu: number, nv: number) => sheet(m, f.P(u0, v0, y0), n(u1 - u0, v1 - v0, 0), n(0, 0, y1 - y0), c, n(nu, nv, 0), 1);
     // the floor in boards along the room, the ceiling in square tiles
-    const rows = Math.round((R.v1 - VR) / 0.45), b = (R.v1 - VR) / rows, len = (R.u1 - R.u0) / 8;
+    const rows = Math.round((R.v1 - VR) / 0.3), b = (R.v1 - VR) / rows, len = (R.u1 - R.u0) / 8;
     for (let i = 0; i < rows; i++) for (let j = 0; j < 8; j++) {
         const v = VR + i * b, u = R.u0 + j * len;
         m.quad(f.P(u, v, FLOOR), f.P(u + len, v, FLOOR), f.P(u + len, v + b, FLOOR), f.P(u, v + b, FLOOR), C.plank[(i * 5 + j * 3 + ((i * j) % 3)) % 4]!, n(0, 0, 1));
@@ -75,7 +75,7 @@ function pictures(f: LocalFrame): BufferGeometry {
     const hang = (art: ArtName, u: number, v: number, y: number, w: number, h: number, nu: number, nv: number) => hung.push({ art, u, v, y: FLOOR + y, w, h, nu, nv });
     hang('board', R.u1, POOL.v, 1.45, 3.0, 1.125, -1, 0);
     hang('name', (BAR.u0 + BAR.u1) / 2, R.v1, 2.38, 2.2, 0.41, 0, -1);
-    hang('menu', BAR.u1 + 0.55, R.v1, 1.2, 0.76, 1.0, 0, -1);
+    hang('menu', BAR.u0 - 0.75, R.v1, 1.2, 0.76, 1.0, 0, -1);
     hang('wc', R.u1 - 1.0, R.v1, 2.2, 0.24, 0.24, 0, -1);
     for (const [i, n] of (['record', 'bolt', 'star', 'burger', 'amp', 'mic'] as const).entries()) hang(n, R.u0, -16.1 + i * 1.5, 1.42, 0.62, 0.77, 1, 0);
     return hangPictures(f, ART, hung);
