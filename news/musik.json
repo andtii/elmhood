@@ -1,5 +1,6 @@
 {
   "title": "Musikspelare med radions låtar",
   "text": "Lyssna på vilken låt du vill, när du vill: spellistor per kanal och stämning, sök, gillade låtar, kö och sångtexter. Tryck I eller välj Musik i menyn.",
-  "date": "2026-12-12"
+  "date": "2026-12-12",
+  "kind": "sound"
 }

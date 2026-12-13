@@ -13,8 +13,8 @@ export type Size = { w: number; h: number };
 /** The units each is drawn in. */
 export const UNITS: Record<'planned' | 'building' | 'news', Size> = { planned: PLANNED, building: { w: 1600, h: 360 }, news: { w: 1600, h: 900 } };
 
-const HEAD = 'Fredoka, system-ui, sans-serif', BODY = 'Nunito, system-ui, sans-serif';
-const INK = '#1B2440', CREAM = '#F6EFE4', RED = '#C9503A', GOLD = '#F2C14E';
+export const HEAD = 'Fredoka, system-ui, sans-serif', BODY = 'Nunito, system-ui, sans-serif';
+export const INK = '#1B2440', CREAM = '#F6EFE4', RED = '#C9503A', GOLD = '#F2C14E';
 /** The notes' own colours, for the tickets' tags. */
 const TAGS = ['#FFE873', '#9FD3FF', '#A8E6A1', '#FFC98A'];
 const tag = (n: number) => TAGS[n % TAGS.length]!;
@@ -24,7 +24,7 @@ let fonts: Promise<unknown> | null = null;
 export const fontsReady = () => (fonts ??= Promise.all([document.fonts.load(`600 40px ${HEAD}`, 'Åäö'), document.fonts.load(`600 40px ${BODY}`, 'Åäö')]).catch(() => null));
 
 /** Words broken into at most `most` lines no wider than `width`; the last one cut with "…". */
-function lines(g: G, text: string, width: number, most: number): string[] {
+export function lines(g: G, text: string, width: number, most: number): string[] {
     const out: string[] = [];
     let line = '';
     const words = text.split(' ');
@@ -45,7 +45,7 @@ function lines(g: G, text: string, width: number, most: number): string[] {
 }
 
 /** Text in the largest of `sizes` that fits in `height`; returns where it ends. */
-function block(g: G, text: string, x: number, y: number, width: number, height: number, sizes: number[], font: string, lead = 1.1): number {
+export function block(g: G, text: string, x: number, y: number, width: number, height: number, sizes: number[], font: string, lead = 1.1): number {
     for (const s of sizes) {
         g.font = `600 ${s}px ${font}`;
         const most = Math.max(1, Math.floor(height / (s * lead))), l = lines(g, text, width, most);

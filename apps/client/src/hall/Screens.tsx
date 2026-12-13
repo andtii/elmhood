@@ -29,12 +29,13 @@ const PX = 420, PX_MOST = 1600;
 /** The monitors' small text needs more. */
 const MONITOR_PX = 540;
 
-const unitsOf = (kind: HallScreen['kind']) => (isMonitor(kind) ? MONITORS[kind] : UNITS[kind]);
+// (Historiken's wall and kiosk are History.tsx's)
+const unitsOf = (kind: HallScreen['kind']): { w: number; h: number } | undefined => (isMonitor(kind) ? MONITORS[kind] : kind === 'history' || kind === 'kiosk' ? undefined : UNITS[kind]);
 
 type View = { s: HallScreen; group: Group; g: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshBasicMaterial; drawn: string; k: number };
 
 function screenView(s: HallScreen): View {
-    const units = unitsOf(s.kind), px = Math.min(PX_MOST, Math.round(s.width * (isMonitor(s.kind) ? MONITOR_PX : PX)));
+    const units = unitsOf(s.kind)!, px = Math.min(PX_MOST, Math.round(s.width * (isMonitor(s.kind) ? MONITOR_PX : PX)));
     const canvas = document.createElement('canvas');
     canvas.width = px; canvas.height = Math.round((px * units.h) / units.w);
     const tex = new CanvasTexture(canvas);

@@ -48,6 +48,7 @@ import { eventsUi } from '../events/store.ts';
 import { hub } from '../games/hub.ts';
 import { lobbyScreen } from '../games/lobbyScreen.ts';
 import { eventsKey } from '../events/actions.ts';
+import { historyKey, historyUi } from '../hall/historyUi.ts';
 import { pinCamera } from './pin.ts';
 import { followDisc } from '../discgolf/follow.ts';
 import { Pilot } from '../glide/pilot.ts';
@@ -309,9 +310,9 @@ export const Player = component((ctx) => {
         // gamepad Back opens and closes the town map (M and the button: map/Map.tsx)
         if (input.justPressed('map')) mapToggle.fn?.();
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
-        if (input.justPressed('events')) eventsKey();
+        if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);

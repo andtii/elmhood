@@ -1,0 +1,100 @@
+/* Historiken's prompt (HUD zone E) and its full-screen kiosk view (HistoryView.tsx). The wall's
+   night blue and its gold line of time; Kuller colours: skymning #2E3A5C, smörgul #F2C14E, björkvit
+   #F6EFE4. No backdrop blur: cheap on a phone. */
+
+.hi-prompt { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); pointer-events: auto; animation: hi-prompt-in 0.25s ease-out; }
+.hi-prompt.chip { position: absolute; background: #F2C14E; color: #2E3A5C; padding: 0 14px; }
+.hi-prompt.chip:hover { background: #f6cf6c; }
+.hi-prompt.chip kbd { background: #2E3A5C1f; }
+.hi-prompt.touch { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #F2C14E; color: #2E3A5C; font: 700 16px Nunito, system-ui, sans-serif; box-shadow: 0 6px 18px #0004; white-space: nowrap; }
+@keyframes hi-prompt-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+.hi {
+  position: fixed; inset: 0; z-index: 50; pointer-events: auto; display: flex; flex-direction: column;
+  color: #F6EFE4; text-shadow: none; font: 15px Nunito, system-ui, sans-serif;
+  background: linear-gradient(180deg, #1E2A47 0%, #141c33 70%, #10172b 100%);
+  padding: calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+  animation: hi-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  -webkit-user-select: text; user-select: text; touch-action: pan-y;
+}
+@keyframes hi-in { from { opacity: 0; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .hi, .hi-card { animation: none !important; } }
+
+.hi-head { display: flex; align-items: flex-start; gap: 12px; }
+.hi-title { flex: 1; min-width: 0; }
+.hi-title small { color: #F2C14E; font: 700 12px Nunito, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; }
+.hi-title h1 { margin: 2px 0; font: 600 clamp(26px, 4vw, 42px) Fredoka, Nunito, sans-serif; line-height: 1.05; }
+.hi-title p { margin: 0; opacity: 0.75; font-size: 13px; }
+.hi-x { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: #F6EFE41a; color: inherit; font: inherit; cursor: pointer; }
+.hi-x:hover { background: #F6EFE42e; }
+.hi kbd { font: 700 12px Nunito, sans-serif; background: #F6EFE426; border-radius: 5px; padding: 2px 6px; }
+
+.hi-tools { display: flex; gap: 10px; align-items: center; margin: 12px 0 8px; min-width: 0; }
+.hi-search { flex: 0 1 300px; min-width: 150px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 999px; background: #F6EFE414; box-shadow: inset 0 0 0 1px #F6EFE422; }
+.hi-search:focus-within { box-shadow: inset 0 0 0 2px #F2C14E; }
+.hi-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: 600 15px Nunito, sans-serif; }
+.hi-search input::placeholder { color: #F6EFE48c; }
+.hi-search input::-webkit-search-cancel-button { filter: invert(1); }
+.hi-kinds { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.hi-kinds::-webkit-scrollbar, .hi-time::-webkit-scrollbar { display: none; }
+.hi-kinds button { flex: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: #F6EFE414; color: inherit; font: 700 14px Nunito, sans-serif; cursor: pointer; }
+.hi-kinds button span { opacity: 0.6; font-weight: 600; }
+.hi-kinds button.on { background: #F6EFE4; color: #1b2446; }
+.hi-kinds button.kind { box-shadow: inset 0 0 0 2px var(--c); background: transparent; }
+.hi-kinds button.kind.on { background: var(--c); color: #fff; }
+.hi-kinds button:disabled { opacity: 0.3; cursor: default; }
+
+/* the line of time: a day (or month) per stop */
+.hi-time { position: relative; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px 8px; margin-bottom: 4px; }
+.hi-time::before { content: ''; position: absolute; left: 0; right: 0; top: 22px; height: 2px; background: #C9A24A88; }
+.hi-time button { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; padding: 2px 8px 0; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.hi-time button b { font: 600 13px Fredoka, Nunito, sans-serif; white-space: nowrap; order: 2; }
+.hi-time button span { order: 3; font-size: 11px; opacity: 0.6; }
+.hi-time button i { order: 1; width: 12px; height: 12px; margin: 6px 0 2px; border-radius: 50%; background: #1E2A47; box-shadow: inset 0 0 0 3px #C9A24A; }
+.hi-time button.on b { color: #F2C14E; }
+.hi-time button.on i { background: #F2C14E; box-shadow: 0 0 0 3px #F2C14E44; }
+.hi-time button:hover { background: #F6EFE40d; }
+
+.hi-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; }
+.hi-list { list-style: none; margin: 0; padding: 0 4px 12px 0; overflow-y: auto; overscroll-behavior: contain; }
+.hi-day h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 10px 2px 8px; font: 600 17px Fredoka, Nunito, sans-serif; color: #F2C14E; }
+.hi-day h3 span { font: 600 12px Nunito, sans-serif; color: #F6EFE4; opacity: 0.55; }
+.hi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.hi-card { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: #F6EFE412; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 -3px 0 var(--c); animation: hi-rise 0.36s calc(0.08s + var(--i) * 0.03s) both; transition: background 0.15s, transform 0.15s; }
+.hi-card:hover { background: #F6EFE41f; }
+.hi-card.on, .hi-card:focus-visible, .hi-card.pad-focus { outline: 3px solid #F2C14E; outline-offset: 0; }
+.hi-card img, .hi-card .hi-nopic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--c); }
+.hi-card-text { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; min-width: 0; }
+.hi-card-text em { font: normal 700 11px Nunito, sans-serif; color: var(--c); filter: brightness(1.6); letter-spacing: 0.02em; }
+.hi-card-text b { font: 600 15px Fredoka, Nunito, sans-serif; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hi-card-text small { font-size: 12px; opacity: 0.65; }
+@keyframes hi-rise { from { opacity: 0; transform: translateY(8px); } }
+.hi-empty { display: flex; flex-direction: column; gap: 4px; padding: 30px 8px; opacity: 0.85; }
+
+.hi-detail { overflow-y: auto; overscroll-behavior: contain; padding: 0 2px 16px; }
+.hi-hero { display: block; width: 100%; max-height: 48vh; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; background: var(--c); box-shadow: 0 10px 30px #0006; }
+.hi-meta { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-size: 13px; opacity: 0.9; }
+.hi-kind { padding: 3px 10px; border-radius: 999px; background: var(--c); color: #fff; font: 700 12px Nunito, sans-serif; }
+.hi-detail h2 { margin: 0 0 6px; font: 600 clamp(22px, 2.6vw, 32px) Fredoka, Nunito, sans-serif; line-height: 1.1; }
+.hi-text { margin: 0 0 10px; font-size: 16px; line-height: 1.5; max-width: 60ch; }
+.hi-wish { margin: 0 0 12px; font-size: 13px; opacity: 0.8; }
+.hi-go { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; border: 0; border-radius: 14px; background: #F2C14E; color: #2E3A5C; font: 600 18px Fredoka, Nunito, sans-serif; cursor: pointer; }
+.hi-go:hover { background: #f6cf6c; }
+.hi-go kbd { background: #2E3A5C22; color: #2E3A5C; }
+.hi-go.pad-focus, .hi-go:focus-visible { outline: 3px solid #F6EFE4; }
+.hi-back { margin-bottom: 10px; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: #F6EFE41a; color: inherit; font: 700 15px Nunito, sans-serif; cursor: pointer; }
+
+/* a phone: the list, or one piece whole */
+.hi.narrow { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); }
+.hi.narrow .hi-tools { flex-direction: column; align-items: stretch; gap: 8px; }
+.hi.narrow .hi-search { flex: none; }
+.hi.narrow .hi-body { grid-template-columns: minmax(0, 1fr); }
+.hi.narrow.reading .hi-list, .hi.narrow.reading .hi-tools, .hi.narrow.reading .hi-time { display: none; }
+.hi.narrow .hi-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.hi.narrow .hi-card-text b { font-size: 14px; }
+@media (max-height: 480px) {
+  .hi-title p, .hi-title small { display: none; }
+  .hi-tools { margin: 6px 0 4px; }
+  .hi-time { padding-bottom: 2px; }
+}
