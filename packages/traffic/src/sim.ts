@@ -13,8 +13,8 @@ import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, density
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 
-/** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s). */
-/** A player: where, how fast; `rides`: in a train (trains/riding.ts), so seen from but never stopped for. */
+/** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s);
+ *  `rides`: in a train (apps/client/src/trains/riding.ts), so seen from but never stopped for. */
 export type Spot = { id: number; x: number; z: number; vx: number; vz: number; rides?: boolean };
 /** Something lying in the road that cars stop for: a loose prop at rest (r: its radius, m). */
 export type Thing = { x: number; z: number; r: number };

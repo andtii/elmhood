@@ -15,12 +15,13 @@ import { builtTown } from '../world/rail/towns.ts';
 import { areaKey, boxDistance, type TownBox } from '../world/stream/towns.ts';
 import { standAt } from '../world/terrain.ts';
 import { me, savedInstead, sendHold, teleport } from '../state.ts';
+import { myGame } from '../games/state.ts';
 import { timetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
 import { carFrame, currentPlans, newAt } from './carPose.ts';
 import { carModel } from './models.ts';
 import { lineGraph, loadLine } from './lineGraph.ts';
-import { canBoard, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, rideLost, rideStops, rideView, stationSpot, type RideStop } from './ride.ts';
+import { boardingRefused, canBoard, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, rideLost, rideStops, rideView, stationSpot, type RideStop } from './ride.ts';
 
 /** The prompt (X, the gamepad's RB, a tap), a line under the banner, and how dark the picture is. */
 export const rideUi = signal({ main: '' as '' | 'on' | 'off', note: '', black: 0 });
@@ -127,7 +128,10 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
         const p = currentPlans().find((q) => q.call.id === trainRide.id);
         if (jumping) { end(); return finish(main, false); }      // a jump elsewhere (the map, the search) takes us off
         if (!can) { lost('Du kliver av tåget'); return finish(main, false); }
-        if (!p || rideLost(true, !!p.call.canceled, t, p.t1)) { lost(); return finish(main, false); }
+        if (!p || !p.cars.length || rideLost(true, !!p.call.canceled, t, p.t1)) { lost(); return finish(main, false); }
+        // the plan is made anew when the board changes: a shorter train keeps us in a car it has
+        const w = within(trainRide.car, trainRide.door, p.cars.length, (c) => carModel(p.cars[c]!.type).doors.length);
+        trainRide.car = w.car; trainRide.door = w.door;
         const posed = !!poseAt(p, t, pose);
         if (rideView(posed, posed ? pose.v : 0) === 'fade') {
             // where nothing is drawn, faster than a train: dark until it is back (and nothing is sent)
@@ -197,6 +201,9 @@ function boardTick(b: PlayerBody): '' | 'on' {
             for (let di = 0; di < model.doors.length; di++) for (const side of [-1, 1]) {
                 const q = carPoint(p, ci, model.doors[di]!.x, 0, side * w);
                 if (!q || Math.abs(q.y - f.y) > 2.5 || Math.hypot(q.x - f.x, q.z - f.z) > DOOR_REACH) continue;
+                // nobody in a game gets on: a round starting between the towns would leave them there
+                const no = boardingRefused(!!myGame());
+                if (no) { if (!rideUi.note) say(no); return ''; }
                 if (ridePress.main) {
                     trainRide.id = p.call.id; trainRide.car = ci; trainRide.door = di;
                     trainRide.last = here; trainRide.home = { x: f.x, z: f.z, yaw: me.yaw };

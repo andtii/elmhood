@@ -47,6 +47,18 @@ export function canBoard(list: RideStop[], here: string): boolean {
     return i >= 0 && i < list.length - 1;
 }
 
+/** Why one may not get on now, or '' when one may: nobody in a game (a lobby too) gets on, since a
+ *  round starting between the towns would leave them there, where no jump is allowed. */
+export function boardingRefused(inGame: boolean): string {
+    return inGame ? 'Inte medan du är med i ett spel' : '';
+}
+
+/** A car and door index kept within what the train has now (its plan is made anew when the board changes). */
+export function within(car: number, door: number, cars: number, doors: (car: number) => number): { car: number; door: number } {
+    const c = Math.max(0, Math.min(car, cars - 1));
+    return { car: c, door: Math.max(0, Math.min(door, doors(c) - 1)) };
+}
+
 /** Is `here` the last station on the way where a rider can get off (everybody is put off there)? */
 export function lastStop(list: RideStop[], here: string): boolean {
     return list.length > 0 && list[list.length - 1]!.station === here;

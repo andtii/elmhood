@@ -5,7 +5,7 @@ import { sampleTrains, sampleOthers, lineArrAt, lineDepAt, type TrainCall } from
 import type { RailData } from '../world/rail/railData.ts';
 import { makePlans, poseAt, type Pose } from './plan.ts';
 import { onLine, type LineStop } from './line.ts';
-import { canBoard, doorsOpen, FADE_V, lastStop, platformSide, rideLost, rideStops, rideView, stationSpot, voiceTogether } from './ride.ts';
+import { boardingRefused, within, canBoard, doorsOpen, FADE_V, lastStop, platformSide, rideLost, rideStops, rideView, stationSpot, voiceTogether } from './ride.ts';
 
 const now = Date.parse('2026-12-08T13:05:00Z');
 const trains = sampleTrains(now), others = sampleOthers(trains);
@@ -42,6 +42,16 @@ describe('where a rider gets on and off', () => {
 });
 
 describe('the ride', () => {
+    it('nobody in a game gets on (a round starting between the towns would leave them there)', () => {
+        expect(boardingRefused(true)).toBe('Inte medan du är med i ett spel');
+        expect(boardingRefused(false)).toBe('');
+    });
+    it('a train that gets shorter keeps the rider in a car and at a door it has', () => {
+        const doors = (c: number) => (c === 0 ? 2 : 3);
+        expect(within(3, 2, 4, doors)).toEqual({ car: 3, door: 2 });
+        expect(within(3, 2, 2, doors)).toEqual({ car: 1, door: 2 });     // four cars became two
+        expect(within(1, 2, 1, doors)).toEqual({ car: 0, door: 1 });     // one car, with two doors
+    });
     it('the doors open 4 s after the stop and are shut 5 s before it leaves', () => {
         expect(doorsOpen(3000, 60000)).toBe(0);
         expect(doorsOpen(6000, 60000)).toBe(1);
