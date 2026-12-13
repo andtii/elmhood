@@ -200,6 +200,8 @@ export function installProbe() {
                 open: mapState.open, hidden: mapState.hidden,
                 roster: roster.players.map((p) => [p.id, p.name, p.x, p.z]),
                 drawn: r ? mapProbe.dots.map((d) => [d.id, r3(r.left + d.sx), r3(r.top + d.sy)]) : [],
+                /** the marks drawn (games, sights): id, where on the page, whether its name shows */
+                marks: r ? mapProbe.marks.map((m) => [m.id, r3(r.left + m.sx), r3(r.top + m.sy), m.label] as const) : [],
             };
         },
         /** Where world (x, z) is on the open map, in CSS px from the page's corner (null while it is closed). */

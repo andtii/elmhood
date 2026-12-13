@@ -14,8 +14,7 @@ import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
 import { busy, play, playing } from '../games/state.ts';
-import { BOARDS, boardIcon, waitingAt } from '../games/boards.ts';
-import { COURSE_SPOTS } from '../minigolf/places.ts';
+import { BOARDS, waitingAt } from '../games/boards.ts';
 import { boardMax } from '@elmhood/protocol';
 import { decodeLook } from '../kuller/lookCode.ts';
 import { TOUCH } from '../device.ts';
@@ -34,6 +33,9 @@ import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
+import { EXTRA, gamePois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
+import { GAME_SPOTS } from '../games/spots.ts';
+import { DOOR as TOWER_DOOR } from '../glide/site.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -42,12 +44,17 @@ type Manifest = Bounds & {
 type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number; place?: TownPlace };
 /** A tapped spot may lie on a trail (the 🥾 layer): its card then names the trail. */
 type OnTrail = { trail?: { id: string; name: string; len: number } };
-type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'board'; id: string; name: string; x: number; z: number } | { kind: 'course'; id: string; name: string; x: number; z: number; yaw: number };
+type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'poi'; poi: Poi };
 type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
 
 const BASE = `${import.meta.env.BASE_URL}map/`;
 /** The trails layer, on or off: kept for the next time the map opens. */
 const trailsOn = { on: false };
+/** What the map shows of the marks and the shops' names (the filter row): kept for the next time it opens. */
+const shows = { spel: true, plats: true, shops: true };
+type Show = keyof typeof shows;
+/** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
+const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR)];
 /** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load. */
 const CHUNKS_FROM = 0.3;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */
@@ -56,6 +63,9 @@ const KEEP_CHUNKS = 30;
 const OPEN_SCALE = TOUCH ? 0.6 : 0.8;
 /** Farther out than this (px per metre) a town's streets and places have no labels. */
 const LABELS_FROM = 0.08;
+/** From this zoom (px per metre) the marks have their names beside them, where there is room. */
+const NAMES_FROM = 0.12;
+const MARK_FONT = '700 12px Nunito, system-ui, sans-serif';
 
 // A town of the region has a map of its own (map/areas/<key>/, made like Älmhult's): the map shows
 // the one of the town the player is at (world/stream/towns.ts), so a player in Älmhult never fetches
@@ -134,15 +144,19 @@ function loadLabels(key: string): Promise<Label[]> {
             places: { n: string; kind: string; x: number; z: number }[];
         };
         const out: Label[] = [];
+        // the sights have marks of their own (pois.ts): no label for them, nor for a landmark a mark stands at
+        const marks = [...STATIC_POIS, ...placePois(towns)];
+        const marked = (n: string, x: number, z: number) => marks.some((q) => q.name === n || Math.hypot(q.x - x, q.z - z) < 80);
         // shops, cafés …: from close up, with a dot that says whether they are open
         const mapped = new Set(d.places.map((p) => p.n));
         for (const p of towns) {
-            if (mapped.has(p.name)) continue;                       // a landmark below
+            if (mapped.has(p.name) || sightOf(p)) continue;          // a landmark below, or a mark
             const main = p.kind === 'grocery' || p.kind === 'library';
             out.push({ text: p.name, x: p.x, z: p.z, angle: 0, tier: main ? 3 : 4, font: '600 11px Nunito, system-ui, sans-serif', colour: '#6b4a2a', minScale: main ? 0.9 : p.kind === 'office' || p.kind === 'service' ? 3 : 1.8, place: p });
         }
         for (const p of d.places) {
             if (p.kind === 'municipality') continue;
+            if (LANDMARK.has(p.kind) && p.kind !== 'supermarket' && marked(p.n, p.x, p.z)) continue;
             const big = SETTLEMENT.has(p.kind) || p.kind === 'train_station' || p.n === 'IKEA Älmhult';
             const mid = LANDMARK.has(p.kind);
             out.push({
@@ -190,7 +204,14 @@ function colourOf(look: string): string {
 }
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
-export const mapProbe = { trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, boards: [] as { id: string; sx: number; sy: number }[], courses: [] as { id: string; sx: number; sy: number }[] };
+export const mapProbe = { trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
+
+/** For a game's mark: who waits at its board (" · 2 av 4 väntar"), else nothing. */
+const waitText = (p: Poi): string => {
+    const b = p.id.startsWith('game:') ? BOARDS.find((q) => `game:${q.id}` === p.id) : undefined;
+    const w = b && waitingAt(b, play.games);
+    return w ? ` · ${w.players.length} av ${boardMax(b.kind)} väntar` : '';
+};
 
 const dist = (x: number, z: number) => Math.hypot(x - me.position.x, z - me.position.z);
 const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
@@ -210,7 +231,8 @@ const others = (): Dot[] => {
 };
 
 export const TownMap = component((ctx) => {
-    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult', trails: trailsOn.on });
+    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult', trails: trailsOn.on, show: { ...shows } });
+    const flip = (k: Show) => { shows[k] = !shows[k]; ui.show = { ...shows }; const s = ui.sel; if (s?.kind === 'poi' && !shows[s.poi.group]) ui.sel = null; };
     let trails: Trail[] = [];
     const showTrails = (on: boolean) => {
         ui.trails = trailsOn.on = on;
@@ -222,17 +244,18 @@ export const TownMap = component((ctx) => {
     let canvas: HTMLCanvasElement | null = null;
     // each built town's map, fetched the first time it is shown (its manifest, overview and labels)
     // (a manifest that failed is asked for again RETRY later, not every frame)
-    type Layer = { man: Manifest | null; labels: Label[]; asking: boolean; failed: number };
+    type Layer = { man: Manifest | null; labels: Label[]; pois: Poi[]; asking: boolean; failed: number };
     const layers = new Map<string, Layer>();
     const layerOf = (key: string): Layer => {
         let l = layers.get(key);
-        if (!l) layers.set(key, (l = { man: null, labels: [], asking: false, failed: 0 }));
+        if (!l) layers.set(key, (l = { man: null, labels: [], pois: [], asking: false, failed: 0 }));
         if (!l.man && !l.asking && mayRetry(l.failed, performance.now())) {
             const made = l;
             made.asking = true;
             loadManifest(key).then((m) => { made.man = m; ui.failed = ''; }, (e) => { made.failed = performance.now(); ui.failed = (e as Error).message; })
                 .finally(() => { made.asking = false; });
             if (!made.labels.length) loadLabels(key).then((x) => { made.labels = x; }).catch(() => { labelsOf.delete(key); });
+            if (!made.pois.length) (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => { made.pois = placePois(ps); }).catch(() => {});
         }
         return l;
     };
@@ -241,6 +264,8 @@ export const TownMap = component((ctx) => {
     const chunks = new Map<string, HTMLImageElement>();
     let view: MapView = { cx: me.position.x, cz: me.position.z, scale: OPEN_SCALE, w: 1, h: 1 };
     let raf = 0;
+    /** the marks drawn in the last frame (a tap picks among them) */
+    let placed: Placed[] = [];
 
     const bounds = (): Bounds => REGION;
     const homeBounds = () => layers.get(home)?.man ?? BUILT.find((b) => b.key === home)?.b ?? HOME_BOUNDS;
@@ -329,12 +354,10 @@ export const TownMap = component((ctx) => {
     const tap = (sx: number, sy: number) => {
         mapState.note = '';
         const reach = TOUCH ? 22 : 14;
-        const bm = mapProbe.boards.find((q) => Math.hypot(q.sx - sx, q.sy - sy) <= reach);
-        const board = bm && BOARDS.find((q) => q.id === bm.id);
-        if (board) { ui.sel = { kind: 'board', id: board.id, name: board.name, x: board.x, z: board.z }; return; }
-        const cm = mapProbe.courses.find((q) => Math.hypot(q.sx - sx, q.sy - sy) <= reach);
-        const course = cm && COURSE_SPOTS.find((q) => q.id === cm.id);
-        if (course) { ui.sel = { kind: 'course', ...course }; return; }
+        // a mark (a game's place, a sight): the nearest drawn within reach
+        let best: Placed | null = null, bd = reach;
+        for (const m of placed) { const d = Math.hypot(m.sx - sx, m.sy - sy); if (d <= bd) { bd = d; best = m; } }
+        if (best) { ui.sel = { kind: 'poi', poi: best.poi }; return; }
         const id = pick(mapProbe.dots, sx, sy, reach);
         const d = mapProbe.dots.find((q) => q.id === id);
         if (d) { ui.sel = { kind: 'player', id: d.id, name: d.name }; return; }
@@ -431,18 +454,30 @@ export const TownMap = component((ctx) => {
             }
         }
         const sel = ui.sel;
+        if (ui.show.spel && view.scale >= LABELS_FROM) for (const b of BOARDS) if (b.court) drawCourt(g, b.court, b.kind === 'fotboll', b.kind === 'hockey');
         if (ui.trails) drawTrails(g, view, trails, sel && (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? sel.trail.id : null);
-        drawLabels(g, w, h, shown);
-        // the games' markers only where the town's own labels show (zoomed out they would hide its name)
-        if (view.scale >= LABELS_FROM) { drawBoards(g); drawCourses(g); } else { mapProbe.boards = []; mapProbe.courses = []; }
+        // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
+        const boxes = drawTownNames(g);
+        const pois = [...STATIC_POIS, ...shown.flatMap((k) => layers.get(k)?.pois ?? [])].filter((p) => ui.show[p.group]);
+        g.font = MARK_FONT;
+        placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
+            { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });
+        for (const m of placed) {
+            const r = MARK / 2;
+            boxes.push([m.sx - r, m.sy - r, m.sx + r, m.sy + r]);
+            if (m.label) { const tw = g.measureText(m.poi.name).width / 2 + 3; boxes.push([m.sx - tw, m.sy - r - LABEL_H - 2, m.sx + tw, m.sy - r - 2]); }
+        }
+        drawLabels(g, w, h, shown, boxes);
+        drawMarks(g, placed);
         drawTrains(g);
         drawPlayers(g, w);
         const title = titleAt(regionTowns, view.cx, view.cz);
         if (ui.title !== title) ui.title = title;
     }
 
-    function drawLabels(g: CanvasRenderingContext2D, w: number, h: number, shown: string[]) {
-        const boxes: [number, number, number, number][] = [], time = placeTime();
+    /** Zoomed out: the towns' names, the built ones dark (a tap on one is a tap in the town), the rest grey. Their boxes. */
+    function drawTownNames(g: CanvasRenderingContext2D): [number, number, number, number][] {
+        const boxes: [number, number, number, number][] = [];
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
         // zoomed out: the towns' names, the built ones dark (a tap on one is a tap in the town), the rest grey
         if (view.scale < NAMES_UNTIL) {
@@ -458,9 +493,16 @@ export const TownMap = component((ctx) => {
                 g.fillStyle = built ? '#1f2433' : '#8a867f'; g.fillText(t.name, sx, sy - 16);
             }
         }
+        return boxes;
+    }
+
+    /** The towns' streets and places, where none meets `boxes` (what is drawn already). */
+    function drawLabels(g: CanvasRenderingContext2D, w: number, h: number, shown: string[], boxes: [number, number, number, number][]) {
+        const time = placeTime();
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
         const labels = view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels ?? []);
         for (const l of labels) {
-            if (view.scale < l.minScale) continue;
+            if (view.scale < l.minScale || (l.place && !ui.show.shops)) continue;
             const [sx, sy] = toScreen(view, l.x, l.z);
             if (sx < -150 || sx > w + 150 || sy < -20 || sy > h + 20) continue;
             g.font = l.font;
@@ -494,46 +536,25 @@ export const TownMap = component((ctx) => {
         g.beginPath(); g.moveTo(m0[0], m0[1]); g.lineTo(m1[0], m1[1]); g.stroke();
     }
 
-    /** The boards where games start (games/boards.ts): a marker, the game's name, who waits. */
-    function drawBoards(g: CanvasRenderingContext2D) {
-        const sel = ui.sel, out: { id: string; sx: number; sy: number }[] = [];
-        g.font = '700 12px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-        for (const b of BOARDS) {
-            if (b.kind === 'minigolf') continue;   // its course's ⛳ at the door stands for it (drawCourses)
-            if (b.court) drawCourt(g, b.court, b.kind === 'fotboll', b.kind === 'hockey');
-            const [sx, sy] = toScreen(view, b.x, b.z);
-            out.push({ id: b.id, sx, sy });
-            const on = sel?.kind === 'board' && sel.id === b.id;
-            const r = on ? 11 : 9;
-            g.beginPath(); g.roundRect(sx - r, sy - r, r * 2, r * 2, 4);
-            g.fillStyle = '#F2C14E'; g.fill(); g.lineWidth = 2; g.strokeStyle = on ? '#C9503A' : '#2E3A5C'; g.stroke();
-            g.fillStyle = '#2E3A5C'; g.textAlign = 'center'; g.fillText(boardIcon(b), sx, sy + 1); g.textAlign = 'left';
-            // the name above the marker: players standing at the board have theirs to the right
-            const w = waitingAt(b, play.games), text = w ? `${b.name} · ${w.players.length} of ${boardMax(b.kind)} waiting` : b.name;
-            g.textAlign = 'center';
-            g.lineWidth = 3; g.strokeStyle = '#ffffffe0'; g.strokeText(text, sx, sy - r - 9);
-            g.fillStyle = '#1f2433'; g.fillText(text, sx, sy - r - 9);
-            g.textAlign = 'left';
-        }
-        mapProbe.boards = out;
-    }
-
-    /** The bangolf courses (minigolf/places.ts): a marker at the door and the course's name. */
-    function drawCourses(g: CanvasRenderingContext2D) {
-        const sel = ui.sel, out: { id: string; sx: number; sy: number }[] = [];
-        g.font = '700 12px Nunito, system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center';
-        for (const c of COURSE_SPOTS) {
-            const [sx, sy] = toScreen(view, c.x, c.z);
-            out.push({ id: c.id, sx, sy });
-            const on = sel?.kind === 'course' && sel.id === c.id, r = on ? 11 : 9;
-            g.beginPath(); g.roundRect(sx - r, sy - r, r * 2, r * 2, 4);
-            g.fillStyle = '#ff8fc4'; g.fill(); g.lineWidth = 2; g.strokeStyle = on ? '#C9503A' : '#2E3A5C'; g.stroke();
-            g.fillStyle = '#2E3A5C'; g.fillText('⛳', sx, sy + 1);
-            g.lineWidth = 3; g.strokeStyle = '#ffffffe0'; g.strokeText(c.name, sx, sy - r - 9);
-            g.fillStyle = '#1f2433'; g.fillText(c.name, sx, sy - r - 9);
+    /** The marks: a game's a rounded square in its colours, a sight's a round sign; the name above where it fits. */
+    function drawMarks(g: CanvasRenderingContext2D, list: Placed[]) {
+        const sel = ui.sel;
+        g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round';
+        for (const m of list) {
+            const on = sel?.kind === 'poi' && sel.poi.id === m.poi.id, r = MARK / 2 - (on ? 0 : 2);
+            // a game a rounded square in its colours, a sight a round sign (a train is a square: section 19)
+            g.beginPath();
+            if (m.poi.group === 'spel') g.roundRect(m.sx - r, m.sy - r, r * 2, r * 2, 5); else g.arc(m.sx, m.sy, r, 0, Math.PI * 2);
+            g.fillStyle = m.poi.bg; g.fill(); g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#C9503A' : '#ffffff'; g.stroke();
+            g.font = '12px system-ui, sans-serif'; g.fillStyle = m.poi.ink; g.fillText(m.poi.icon, m.sx, m.sy + 1);
+            if (!m.label) continue;
+            g.font = MARK_FONT;
+            const y = m.sy - MARK / 2 - 2 - LABEL_H / 2;
+            g.lineWidth = 3; g.strokeStyle = '#ffffffe0'; g.strokeText(m.poi.name, m.sx, y);
+            g.fillStyle = '#1f2433'; g.fillText(m.poi.name, m.sx, y);
         }
         g.textAlign = 'left';
-        mapProbe.courses = out;
+        mapProbe.marks = list.map((m) => ({ id: m.poi.id, sx: m.sx, sy: m.sy, label: m.label }));
     }
 
     /** The trains: exactly where they run in a town (the plans), and on the line between the towns
@@ -602,8 +623,8 @@ export const TownMap = component((ctx) => {
         if (busy()) { mapState.note = playing() ? 'No jumping during kurragömma' : 'No jumping during the game'; return; }
         if (jumpWait() > 0) { mapState.note = 'One jump a second: try again in a moment'; return; }
         if (sel.kind === 'spot') teleport(sel.x, sel.z, me.yaw, 'spot');
-        else if (sel.kind === 'board') teleport(sel.x, sel.z, 0, 'beside');
-        else if (sel.kind === 'course') teleport(sel.x, sel.z, sel.yaw, 'spot');
+        // a mark: just before its door or entrance, facing it; one goes in there, as walking up
+        else if (sel.kind === 'poi') teleport(sel.poi.land.x, sel.poi.land.z, sel.poi.land.yaw, sel.poi.land.beside ? 'beside' : 'spot');
         else {
             const d = others().find((q) => q.id === sel.id);
             if (!d) { mapState.note = `${sel.name} has left`; ui.sel = null; return; }
@@ -620,7 +641,7 @@ export const TownMap = component((ctx) => {
         const sel = ui.sel;
         const people = inRound ? [] : others().toSorted((a, b) => dist(a.x, a.z) - dist(b.x, b.z));
         const selP = sel?.kind === 'player' ? people.find((q) => q.id === sel.id) : undefined;
-        const selDist = sel && sel.kind !== 'player' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
+        const selDist = sel?.kind === 'poi' ? dist(sel.poi.x, sel.poi.z) : sel && sel.kind !== 'player' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
         const canGo = !!sel && sel.kind !== 'away';
         return (
             <div class="map">
@@ -646,12 +667,19 @@ export const TownMap = component((ctx) => {
                     <button class="map-btn" title="Zoom out (−)" onClick={() => zoomBy(1 / 1.6)}>−</button>
                     <button class="map-btn" title="Where am I" onClick={() => centreOn(me.position.x, me.position.z)}>◎</button>
                 </div>
+                <div class="map-filters" role="group" aria-label="Visa på kartan">
+                    {(['spel', 'plats', 'shops'] as const).map((k) => (
+                        <button class={`map-btn map-filter${ui.show[k] ? ' on' : ''}`} data-filter={k} aria-pressed={ui.show[k]} onClick={() => flip(k)}>
+                            {k === 'spel' ? 'Spel' : k === 'plats' ? 'Platser' : 'Affärer'}
+                        </button>
+                    ))}
+                </div>
                 {inRound && <div class="map-banner">Kurragömma is on: the other players are hidden and jumping is off until the round ends.</div>}
                 {ui.failed && <div class="map-banner">The map picture did not load ({ui.failed})</div>}
                 {sel && (
                     <div class="map-sel">
-                        <span>{(sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'This spot' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
-                        {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : sel.kind === 'board' ? 'Go to the game' : sel.kind === 'course' ? 'Go to the game' : 'Teleport here'}</button>}
+                        <span>{sel.kind === 'poi' ? `${sel.poi.icon} ${sel.poi.name}${sel.poi.what === sel.poi.name ? '' : ` · ${sel.poi.what}`}${waitText(sel.poi)}` : (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'This spot' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
+                        {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : sel.kind === 'poi' ? 'Ta mig dit' : 'Teleport here'}</button>}
                         <button class="map-btn" onClick={() => { ui.sel = null; mapState.note = ''; }}>✕</button>
                         {mapState.note && <div class="map-note">{mapState.note}</div>}
                     </div>

@@ -1,0 +1,171 @@
+// Everything worth going to on the town map (pure, tested in pois.test.ts): every game's place
+// (games/spots.ts: the boards, bangolf, the arcades, the lit tracks), and the sights: the town hall,
+// the stations, the bus terminal, the library, the churches, the schools, sports halls and the
+// ishall, the culture houses, hotels, the health centre, IKEA, Stortorget, the water tower.
+// The sights come from the towns' places (places.gen.json, areas/<town>/places.gen.json) and the
+// line's stations (line.gen.json); a short list here only for what neither has, and the tower's door. Shops and offices
+// stay the map's dots with names (Map.tsx).
+//
+// A tap on one selects it; "Ta mig dit" jumps to just before its door or entrance, facing it
+// (`land`; map/landing.ts finds a clear spot there). Nothing is opened or started from the map:
+// one enters at the place, as one does walking there.
+import type { TownPlace } from '@elmhood/protocol';
+import type { GameSpot } from '../games/spots.ts';
+
+export type PoiGroup = 'spel' | 'plats';
+export type Poi = {
+    id: string;
+    group: PoiGroup;
+    icon: string;
+    name: string;
+    /** what it is, a word ("Kyrka", "Bangolf") */
+    what: string;
+    /** where the mark stands */
+    x: number; z: number;
+    /** where "Ta mig dit" puts one: before the door, facing it (forward (−sin yaw, −cos yaw));
+     *  `beside` for a board, a sign one can't stand on: beside it, facing it (map/landing.ts) */
+    land: { x: number; z: number; yaw: number; beside?: boolean };
+    /** who wins where marks would meet: 3 the most important */
+    prio: 1 | 2 | 3;
+    /** the mark's colours: its ground and its sign */
+    bg: string; ink: string;
+};
+
+/** What a game is called on its mark's card. */
+const GAME_WORD: Record<string, string> = {
+    discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', badminton: 'Badminton',
+    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', arcade: 'Arkad', elljus: 'Elljusspår',
+};
+
+/** The games' places: one mark each, at its entrance. */
+export function gamePois(spots: readonly GameSpot[]): Poi[] {
+    return spots.map((s) => ({
+        id: `game:${s.id}`, group: 'spel', icon: s.icon, name: s.name, what: GAME_WORD[s.kind] ?? 'Spel',
+        x: s.x, z: s.z, land: { x: s.x, z: s.z, yaw: s.yaw, ...(s.board ? { beside: true } : {}) }, prio: 3, bg: s.bg, ink: s.ink,
+    }));
+}
+
+type Sight = { icon: string; what: string; prio: 1 | 2 | 3 };
+const SIGHT_BG = '#2E3A5C', SIGHT_INK = '#ffffff';
+
+/** Which places are sights, and how they are shown: by OSM's word for them (`type`). Shops,
+ *  offices, cafés and the like are none. */
+export function sightOf(p: Pick<TownPlace, 'kind' | 'type' | 'name'>): Sight | null {
+    const n = p.name.toLowerCase();
+    if (p.kind === 'public') {
+        if (p.type === 'townhall') return { icon: '🏛️', what: 'Kommunhus', prio: 3 };
+        if (p.type === 'fire_station') return { icon: '🚒', what: 'Räddningstjänst', prio: 2 };
+        if (p.type === 'police') return { icon: '🚓', what: 'Polis', prio: 1 };
+        return null;
+    }
+    if (p.kind === 'library') return { icon: '📚', what: 'Bibliotek', prio: 2 };
+    if (p.kind === 'museum') return { icon: '🖼️', what: 'Museum', prio: 3 };
+    if (p.kind === 'church') return { icon: '⛪', what: 'Kyrka', prio: 2 };
+    if (p.kind === 'school') return { icon: '🏫', what: 'Skola', prio: 2 };
+    if (p.kind === 'sport') {
+        if (n.includes('ishall') || p.type === 'ice_rink') return { icon: '⛸️', what: 'Ishall', prio: 2 };
+        if (p.type === 'swimming_pool') return { icon: '🏊', what: 'Badhus', prio: 2 };
+        if (p.type === 'sports_centre' || p.type === 'sports_hall') return { icon: '🏟️', what: 'Sporthall', prio: 2 };
+        return null;
+    }
+    if (p.kind === 'culture') {
+        if (p.type === 'cinema') return { icon: '🎬', what: 'Bio', prio: 2 };
+        if (p.type === 'community_centre' || p.type === 'arts_centre' || p.type === 'events_venue') return { icon: '🎭', what: 'Kulturhus', prio: n.includes('kulturhus') ? 2 : 1 };
+        return null;
+    }
+    if (p.kind === 'hotel' && (p.type === 'hotel' || p.type === 'hostel')) return { icon: '🏨', what: p.type === 'hostel' ? 'Vandrarhem' : 'Hotell', prio: n.startsWith('ikea') ? 3 : 1 };
+    if (p.kind === 'health' && p.type === 'clinic') return { icon: '🏥', what: 'Vårdcentral', prio: 2 };
+    if (p.kind === 'shop' && p.type === 'furniture' && n.startsWith('ikea')) return { icon: '🛋️', what: 'Varuhus', prio: 3 };
+    return null;
+}
+
+/** The sights among a town's places. One stands before a place's door, facing it. */
+export function placePois(places: readonly TownPlace[]): Poi[] {
+    const out: Poi[] = [];
+    for (const p of places) {
+        const s = sightOf(p);
+        if (!s) continue;
+        const d = p.door;
+        const land = d ? { x: d.x + d.nx * 2.2, z: d.z + d.nz * 2.2, yaw: Math.atan2(d.nx, d.nz) } : { x: p.x, z: p.z, yaw: 0 };
+        out.push({ id: `place:${p.id}`, group: 'plats', icon: s.icon, name: p.name, what: s.what, x: d ? d.x : p.x, z: d ? d.z : p.z, land, prio: s.prio, bg: SIGHT_BG, ink: SIGHT_INK });
+    }
+    return out;
+}
+
+type LineStop = { station?: string; a: [number, number]; b: [number, number] };
+
+/** The line's stations but Älmhult's (which is in EXTRA, at its waiting hall's door), in a built
+ *  town (`built`: there is ground to land on): a mark at the middle of each station's first
+ *  platform, landing on it. (Liatorp has no stop: the trains pass it.) */
+export function stationPois(stops: readonly LineStop[], built: (x: number, z: number) => boolean): Poi[] {
+    const first = new Map<string, LineStop>();
+    for (const s of stops) if (s.station && s.station !== 'Älmhult' && !first.has(s.station) && built((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2)) first.set(s.station, s);
+    return [...first.entries()].map(([name, s]) => {
+        const x = (s.a[0] + s.b[0]) / 2, z = (s.a[1] + s.b[1]) / 2;
+        const yaw = Math.atan2(-(s.b[0] - s.a[0]), -(s.b[1] - s.a[1]));
+        return { id: `station:${name}`, group: 'plats', icon: '🚉', name: `${name} station`, what: 'Tågstation', x, z, land: { x, z, yaw }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK };
+    });
+}
+
+const extra = (id: string, icon: string, name: string, what: string, x: number, z: number, yaw: number, lx = x, lz = z): Poi =>
+    ({ id: `extra:${id}`, group: 'plats', icon, name, what, x, z, land: { x: lx, z: lz, yaw }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK });
+
+/** What neither the places nor the line have. `pois.test.ts` checks each against where its town has
+ *  it (the waiting hall's door in tile +0_+0's halls.ts, the bus stop, the tower's door). */
+export const EXTRA: Poi[] = [
+    // the waiting hall's door on the station square; one lands 2.5 m out on the square, facing it
+    extra('alm-station', '🚉', 'Älmhult station', 'Tågstation', 33.85, -43.97, 1.387, 36.3, -43.5),
+    // the bus terminal: bay B, where most buses leave (town/buses.json)
+    extra('bussterminal', '🚌', 'Bussterminalen', 'Bussar', 65.1, 11.3, 1.57),
+    // Stortorget: the middle of its paving
+    extra('stortorget', '🌳', 'Stortorget', 'Torg', 128.0, -48.0, 0),
+];
+
+/** The other built towns' stations, as `stationPois` finds them in line.gen.json (300 kB, too much to
+ *  fetch for two marks: `pois.test.ts` checks these against it). */
+export const STATIONS: Poi[] = [
+    { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4891.8, z: -9132.8, land: { x: 4891.8, z: -9132.8, yaw: -0.792 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
+    { id: 'station:Killeberg', group: 'plats', icon: '🚉', name: 'Killeberg station', what: 'Tågstation', x: -2451.0, z: 8408.9, land: { x: -2451.0, z: 8408.9, yaw: -0.602 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
+];
+
+/** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */
+export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>
+    extra('vattentornet', '🗼', 'Vattentornet', 'Utsikt', door.x, door.z, door.yaw);
+
+/** A mark drawn: where on the screen, and whether its name fits beside it. */
+export type Placed = { poi: Poi; sx: number; sy: number; label: boolean };
+
+/** How big a mark is on the screen (px), and its name's height. */
+export const MARK = 22, LABEL_H = 15;
+
+/**
+ * Which marks to draw and with which names: the most important first, none on top of another,
+ * a name only where there is room for it (and from `namesFrom` px per metre). `taken` is drawn
+ * already and nothing goes on it; `soft` (the towns' names) a mark may cover, its name not. `width` measures a
+ * name in px; `onScreen` maps the world to the screen. Pure.
+ */
+export function layoutPois(pois: readonly Poi[], onScreen: (x: number, z: number) => [number, number], w: number, h: number,
+    scale: number, width: (text: string) => number, opts: { namesFrom: number; selected?: string; taken?: [number, number, number, number][]; soft?: [number, number, number, number][] }): Placed[] {
+    const boxes: [number, number, number, number][] = [...(opts.taken ?? [])], soft = opts.soft ?? [];
+    const meets = (list: [number, number, number, number][], b: [number, number, number, number]) => list.some((o) => o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3]);
+    const hit = (b: [number, number, number, number]) => meets(boxes, b);
+    const order = pois.toSorted((p, q) => Number(q.id === opts.selected) - Number(p.id === opts.selected) || q.prio - p.prio || p.id.localeCompare(q.id));
+    const out: Placed[] = [];
+    // far out only what matters most: the games and the main sights
+    const minPrio = scale < 0.05 ? 3 : scale < 0.25 ? 2 : 1;
+    for (const p of order) {
+        if (p.prio < minPrio && p.id !== opts.selected) continue;
+        const [sx, sy] = onScreen(p.x, p.z);
+        if (sx < -MARK || sx > w + MARK || sy < -MARK || sy > h + MARK) continue;
+        const m = MARK / 2, mark: [number, number, number, number] = [sx - m, sy - m, sx + m, sy + m];
+        if (hit(mark)) continue;
+        boxes.push(mark);
+        let label = false;
+        if (scale >= opts.namesFrom || p.id === opts.selected) {
+            const tw = width(p.name) / 2 + 3, lb: [number, number, number, number] = [sx - tw, sy - m - LABEL_H - 2, sx + tw, sy - m - 2];
+            if (lb[0] >= 0 && lb[2] <= w && lb[1] >= 0 && !hit(lb) && !meets(soft, lb)) { boxes.push(lb); label = true; }
+        }
+        out.push({ poi: p, sx, sy, label });
+    }
+    return out;
+}

@@ -18,7 +18,7 @@
 
 .map-zoom { position: absolute; right: calc(8px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
 
-.map-banner { position: absolute; left: 50%; top: calc(50px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); background: #C9503A; color: #fff; padding: 6px 12px; border-radius: 10px; font-weight: 600; text-align: center; }
+.map-banner { position: absolute; left: 50%; top: calc(92px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); background: #C9503A; color: #fff; padding: 6px 12px; border-radius: 10px; font-weight: 600; text-align: center; }
 
 .map-sel { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; max-width: calc(100vw - 16px); background: #2E3A5Cf2; color: #F6EFE4; padding: 6px 6px 6px 14px; border-radius: 999px; box-shadow: 0 6px 24px #0004; white-space: nowrap; }
 .map-go { pointer-events: auto; border: 0; border-radius: 999px; padding: 7px 16px; background: #F2C14E; color: #2E3A5C; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
@@ -35,3 +35,9 @@
     .map-go { padding: 4px 10px; font-size: 13px; }
 }
 .map-trails-btn.on { background: #2f6b3c; }
+/* what the map shows: the games' and the sights' marks, the shops' names */
+.map-filters { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); display: flex; gap: 6px; }
+.map-filter { background: #ffffffe0; color: #2E3A5C; font-size: 14px; }
+.map-filter:hover { background: #fff; }
+.map-filter.on { background: #2E3A5Ce8; color: #F6EFE4; }
+@media (max-height: 420px) { .map-filters { top: calc(42px + env(safe-area-inset-top)); gap: 4px; } }
