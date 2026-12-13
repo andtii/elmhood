@@ -9,7 +9,7 @@ import { me } from '../state.ts';
 import { inSlots } from '../world/slots.ts';
 
 /** How light the room is when its place is shut: what its lamps light, what shines by itself, its pictures. */
-export const SHUT = { lit: 0.5, glow: 0.3, art: 0.5 } as const;
+export const SHUT = { lit: 0.62, glow: 0.35, art: 0.6 } as const;
 export type RoomKind = keyof typeof SHUT;
 
 /** Drawn within `reach` of the door, and let be until a little farther off, so it doesn't flicker on the line. */
