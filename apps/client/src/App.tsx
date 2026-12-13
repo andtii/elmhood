@@ -32,6 +32,7 @@ import { Commuters } from './commuters/Commuters.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { Portrait } from './mobile/Portrait.tsx';
+import { Trouble } from './mobile/Trouble.tsx';
 import { DPR, TOUCH } from './device.ts';
 import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
@@ -260,6 +261,7 @@ export const App = component((ctx) => {
                 {hud.out && <Out />}
             </>
         ) : <Gate onJoin={walkIn} />}
+        {TOUCH && <Trouble />}
     </div>
     );
 });
