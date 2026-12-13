@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { every, follow, FOLLOW_AFTER, glide, modeOf, nearest, NOT_FOLLOWING, skiSeason, speedFor, TRACKS, type Follow, type Track } from './track.ts';
+import { every, follow, FOLLOW_AFTER, glide, modeOf, nearest, NOT_FOLLOWING, skiWeather, speedFor, TRACKS, type Follow, type Track } from './track.ts';
 
 // a square loop 100 m on a side
 const sq: Track = { id: 'sq', name: 'Rundan', len: 400, pts: [0, 0, 100, 0, 100, 100, 0, 100, 0, 0] };
@@ -13,14 +13,16 @@ describe('elljusspår', () => {
         expect(nearest(102, 50, [sq])!.along).toBeCloseTo(150);
     });
 
-    it('is a ski track from November to March, whatever the weather, and a jogging track otherwise', () => {
-        expect(skiSeason('2026-11-01')).toBe(true);
-        expect(skiSeason('2026-12-13')).toBe(true);
-        expect(skiSeason('2027-01-20')).toBe(true);
-        expect(skiSeason('2027-03-31')).toBe(true);
-        expect(skiSeason('2027-04-01')).toBe(false);
-        expect(skiSeason('2026-07-15')).toBe(false);
-        expect(skiSeason('2026-10-31')).toBe(false);
+    it('is a ski track at +2 and colder with snow on the ground, with a little give; never without snow', () => {
+        expect(skiWeather(5, 1, false)).toBe(false);
+        expect(skiWeather(2, 1, false)).toBe(true);
+        expect(skiWeather(2.3, 1, true)).toBe(true);      // doesn't thaw at once
+        expect(skiWeather(2.6, 1, true)).toBe(false);
+        // cold but green: no white strip through the wood
+        expect(skiWeather(-8, 0, false)).toBe(false);
+        expect(skiWeather(-8, 0.1, false)).toBe(false);
+        expect(skiWeather(-8, 0.25, true)).toBe(true);    // the snow doesn't go at once either
+        expect(skiWeather(-8, 0.1, true)).toBe(false);
         expect(modeOf({ t: 2, on: true }, false)).toBe('jog');
         expect(modeOf({ t: 2, on: true }, true)).toBe('ski');
         expect(modeOf(NOT_FOLLOWING, true)).toBe('');

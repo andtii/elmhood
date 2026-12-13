@@ -37,7 +37,7 @@ function signTexture(s: GameSpot): CanvasTexture {
     g.fillText(name, 166, 82);
     g.font = '500 30px Fredoka, system-ui, sans-serif';
     g.globalAlpha = 0.8;
-    g.fillText(s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor nov–mars, annars löpning' : 'Spela här!', 168, 140);
+    g.fillText(s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor när det är snö, annars löpning' : 'Spela här!', 168, 140);
     const t = new CanvasTexture(c);
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 4;

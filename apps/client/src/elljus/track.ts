@@ -8,11 +8,9 @@ export type Track = { id: string; name: string; len: number; pts: number[] };
 
 /** Within this (m) of a track's middle you are on it. */
 export const ON = 3.2;
-/** The ski season, by the calendar (the owner's choice): November to March the track is groomed and
- *  snow lies round it (`SNOW_AREA`) whatever the weather; the rest of the year it is a jogging track. */
-export const SKI_MONTHS = [11, 12, 1, 2, 3];
-/** Within this (m) of a track's line it is the ski area: snow on the ground in the ski season. */
-export const SNOW_AREA = 300;
+/** At this temperature (°C) and colder, with this much snow on the ground (environment.snowCover,
+ *  0..1), a track is a ski track; it goes back above THAW or below SNOW_GONE. No artificial snow. */
+export const SKI_AT = 2, THAW = 2.5, SNOW_ON = 0.3, SNOW_GONE = 0.2;
 /** The speeds (m/s): jogging, and skiing with Shift. Walking is 3, running 7 (player/Player.tsx). */
 export const JOG = 3.6, SKI = 4.6, SKI_FAST = 7.5;
 
@@ -40,9 +38,10 @@ export function nearest(x: number, z: number, tracks = TRACKS): Near | null {
     return best;
 }
 
-/** Whether the tracks are ski tracks on the town's date (`YYYY-MM-DD`): November to March. */
-export function skiSeason(date: string): boolean {
-    return SKI_MONTHS.includes(Number(date.slice(5, 7)));
+/** Whether the tracks are ski tracks: from SKI_AT down with snow on the ground, until it is warmer
+ *  than THAW or the snow is mostly gone (so weather hovering at the edge doesn't flick them to and fro). */
+export function skiWeather(temp: number, snow: number, was: boolean): boolean {
+    return was ? temp <= THAW && snow >= SNOW_GONE : temp <= SKI_AT && snow >= SNOW_ON;
 }
 
 export type Mode = '' | 'jog' | 'ski';

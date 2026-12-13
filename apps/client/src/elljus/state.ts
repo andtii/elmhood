@@ -1,11 +1,10 @@
 // Whether the player is on a lit track now, and whether the tracks are ski tracks: looked at five
 // times a second by the player (player/Player.tsx), read by the drawing and the sounds.
 import { environment } from '../sky/environment.ts';
-import { snowHere } from '../sky/weather.ts';
-import { follow, modeOf, nearest, NOT_FOLLOWING, skiSeason, SNOW_AREA, TRACKS, type Follow, type Mode } from './track.ts';
+import { follow, modeOf, nearest, NOT_FOLLOWING, skiWeather, type Follow, type Mode } from './track.ts';
 
 export const elljus = {
-    /** the tracks are ski tracks (November to March) */
+    /** the tracks are ski tracks (+2 °C and colder, with snow on the ground) */
     winter: false,
     /** what the player does on one: '' (not following a track), 'jog' or 'ski' */
     mode: '' as Mode,
@@ -23,10 +22,7 @@ export function trackTick(x: number, z: number, free: boolean, dt: number) {
     lookIn -= dt; since += dt;
     if (lookIn > 0) return;
     lookIn = 0.2;
-    elljus.winter = forced === 'ski' ? true : forced === 'jog' ? false : skiSeason(environment.date);
-    // the ski area has snow in the season, whatever the town has (sky/weather.ts)
-    const near = elljus.winter ? nearest(x, z, TRACKS) : null;
-    snowHere.on = !!near && near.d < SNOW_AREA;
+    elljus.winter = forced === 'ski' ? true : forced === 'jog' ? false : skiWeather(environment.airTemperature, environment.snowCover, elljus.winter);
     const vx = (x - lastX) / since, vz = (z - lastZ) / since, jumped = !(Math.hypot(vx, vz) < JUMPED);
     following = free && !jumped ? follow(following, nearest(x, z), vx, vz, since) : NOT_FOLLOWING;
     lastX = x; lastZ = z; since = 0;
