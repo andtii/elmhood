@@ -5,7 +5,7 @@
 //   staggered contact wire 5.5 m above the rail and a sagging messenger wire with droppers.
 // Geometry is generated along each edge with chainage from the edge start, and a tile only
 // emits the pieces whose midpoint lies inside it, so tracks continue seamlessly across tiles.
-// Draw calls per tile: ballast, rails, sleepers, masts, cantilevers, wires (6).
+// Draw calls per tile: ballast, masts, cantilevers, wires, and rails (rails.ts) and sleepers by the piece.
 import {
     BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, LineBasicMaterial, LineSegments, Matrix4,
     MeshStandardMaterial, Mesh, Quaternion, Vector3,
@@ -16,13 +16,12 @@ import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
+import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
 import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge, type Line, type P3 } from './railData.ts';
 
 type Grid = GenTile['terrain'][0];
 
-export const GAUGE = 1.435;
-const RAIL_C = GAUGE / 2 + 0.036;      // rail centre from track centre (head 72 mm wide)
-const RAIL_H = 0.172;                  // UIC60
+export { GAUGE };
 const PAD = 0.012;
 export const SLEEPER_TOP = -(RAIL_H + PAD);   // relative to top of rail
 const CROWN = -0.21;                   // ballast crown relative to top of rail
@@ -35,11 +34,9 @@ const MAST_SPAN = 55;
 
 const COL = {
     ballast: tint('#8f8a82'), ballastDirty: tint('#6e655d'),
-    railTop: [0.78, 0.77, 0.75], railHead: [0.5, 0.44, 0.39], railWeb: [0.42, 0.31, 0.24],
 };
 
 // ---- shared geometries / materials ----
-const railMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35 });
 const sleeperMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
 const steelMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
 const wireMat = new LineBasicMaterial({ color: '#30302e' });
@@ -166,7 +163,6 @@ const cantileverGeo = (() => {
 })();
 
 // ---- per-edge cross-sections (cached, shared by all tiles) ----
-type Section = { x: number; y: number; z: number; tx: number; tz: number; s: number };
 const sections = new WeakMap<RailEdge, Section[]>();
 function edgeSections(e: RailEdge): Section[] {
     let out = sections.get(e);
@@ -295,7 +291,7 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
     const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
     const g = t.terrain[0];
     const ballast = new SurfaceBuilder();
-    const RP: number[] = [], RN: number[] = [], RC: number[] = [];
+    const rails = new Rails();
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
 
@@ -309,7 +305,7 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
             ballastSegment(ballast, g, a, b, drop);
-            for (const side of [-1, 1]) railSegment(RP, RN, RC, a, b, side * RAIL_C);
+            rails.track(a, b);
         }
         placeSleepers(e, S, inTile, sleepers, data);
     }
@@ -317,7 +313,7 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
     const cat = getCatenary(data);
     const masts = cat.masts.filter((m) => m.tile === id);
     const spans = cat.spans.filter((s) => s.tile === id);
-    if (!ballast.triangles && !RP.length && !masts.length && !spans.length) return null;
+    if (!ballast.triangles && !masts.length && !spans.length) return null;
 
     const root = new Group();
     root.name = 'railway';
@@ -328,12 +324,8 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
         m.name = 'ballast'; m.receiveShadow = true;
         root.add(m); disposables.push(bg);
     }
-    if (RP.length) {
-        const rg = geo(RP, RN, RC);
-        const m = new Mesh(rg, railMat);
-        m.name = 'rails'; m.receiveShadow = true;
-        root.add(m); disposables.push(rg);
-    }
+    const pieces = rails.build(disposables);
+    if (pieces.length) root.add(...pieces);
     if (sleepers.length) root.add(...sleeperMeshes(sleepers, disposables));
     if (masts.length) {
         const mi = new InstancedMesh(mastGeo, steelMat, masts.length);
@@ -400,35 +392,6 @@ function ballastSegment(b: SurfaceBuilder, g: Grid, A: Section, B: Section, drop
         }
         const useA = [ra[k], ra[k + 1]];
         b.triUp(useA[0], useA[1], rb[k + 1]); b.triUp(useA[0], rb[k + 1], rb[k]);
-    }
-}
-
-// UIC60-ish rail cross-section: [lateral, height above rail foot], foot -> head -> foot
-const PROFILE: [number, number][] = [
-    [-0.075, 0], [-0.075, 0.011], [-0.0085, 0.035], [-0.0085, 0.125], [-0.036, 0.135], [-0.036, 0.163],
-    [-0.028, RAIL_H], [0.028, RAIL_H], [0.036, 0.163], [0.036, 0.135], [0.0085, 0.125], [0.0085, 0.035], [0.075, 0.011], [0.075, 0],
-];
-
-function railSegment(P: number[], N: number[], C: number[], A: Section, B: Section, c: number) {
-    for (let j = 0; j + 1 < PROFILE.length; j++) {
-        const [u0, v0] = PROFILE[j], [u1, v1] = PROFILE[j + 1];
-        // face normal in the cross-section plane (outward, profile runs clockwise seen from behind)
-        let nu = v1 - v0, nv = -(u1 - u0);
-        const l = Math.hypot(nu, nv) || 1; nu /= l; nv /= l;
-        const col = j === 6 ? COL.railTop : (j >= 4 && j <= 8) ? COL.railHead : COL.railWeb;
-        const pt = (S: Section, u: number, v: number) => {
-            const nx = -S.tz, nz = S.tx;
-            return [S.x + nx * (c + u), S.y - RAIL_H + v, S.z + nz * (c + u)];
-        };
-        const a0 = pt(A, u0, v0), a1 = pt(A, u1, v1), b0 = pt(B, u0, v0), b1 = pt(B, u1, v1);
-        const nAx = -A.tz * nu, nAz = A.tx * nu;
-        // winding: make the triangle normal agree with the face normal
-        const ex = b0[0] - a0[0], ey = b0[1] - a0[1], ez = b0[2] - a0[2];
-        const fx = a1[0] - a0[0], fy = a1[1] - a0[1], fz = a1[2] - a0[2];
-        const cx = ey * fz - ez * fy, cy = ez * fx - ex * fz, cz = ex * fy - ey * fx;
-        const flip = cx * nAx + cy * nv + cz * nAz < 0;
-        const tri = flip ? [a0, a1, b1, a0, b1, b0] : [a0, b1, a1, a0, b0, b1];
-        for (const p of tri) { P.push(p[0], p[1], p[2]); N.push(nAx, nv, nAz); C.push(col[0], col[1], col[2]); }
     }
 }
 

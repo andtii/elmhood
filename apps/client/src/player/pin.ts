@@ -6,8 +6,8 @@ import { standAt } from '../world/terrain.ts';
 /** How high a phone is held (m). */
 const HELD = 1.55;
 
-/** World metres; radians (yaw as a player's, pitch up from the horizon); the picture's height in degrees. */
-export type Pin = { x: number; z: number; yaw: number; pitch: number; fov: number };
+/** World metres (`y`: how high the camera is, else a phone's height above the ground); radians (yaw as a player's, pitch up from the horizon); the picture's height in degrees. */
+export type Pin = { x: number; y?: number; z: number; yaw: number; pitch: number; fov: number };
 
 export const pin = { at: null as Pin | null };
 
@@ -21,7 +21,7 @@ export function pinCamera(cam: PerspectiveCamera): boolean {
     if (!p) own = 0;
     if (fov && cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     if (!p) return false;
-    cam.position.set(p.x, (standAt(p.x, p.z) ?? 0) + HELD, p.z);
+    cam.position.set(p.x, p.y ?? (standAt(p.x, p.z) ?? 0) + HELD, p.z);
     cam.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
     return true;
 }
