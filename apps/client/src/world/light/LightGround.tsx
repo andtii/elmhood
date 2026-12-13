@@ -18,6 +18,7 @@ import { buildTrees } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { cellCorner, COLOUR_N, COLOUR_STEP, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
+import { tileEdgeColours } from './tileColour.ts';
 import { makeLight } from './lightWorker.ts';
 import { landingOf, lightCap, remakeDue, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
@@ -153,7 +154,9 @@ export const LightGround = component((ctx) => {
         const { tx, ty } = parseTileId(id), c = cellCorner(tx, ty);
         const bx = Math.floor((c.x + 1) / 5000), by = Math.floor(-(c.z + 1) / 5000);
         coming.add(id);
-        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges })
+        // the tiles' painted colours along the same edges, which the cell's colours blend into (tileColour.ts)
+        const colours = tileEdgeColours(tx, ty, (x, y) => tileData.get(tileId(x, y)));
+        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours })
             .then((cell) => draw({ ...cell, key: edgeKey(edges) }, line, () => !gone && !cancelled.has(id), solid))
             .then((m) => {
                 if (!m) return;
