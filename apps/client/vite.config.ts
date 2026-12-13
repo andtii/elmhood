@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
@@ -64,7 +65,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -284,6 +285,38 @@ function midBlocks(): Plugin {
         },
         generateBundle() {
             for (const [name, source] of renderMid(root)) this.emitFile({ type: 'asset', fileName: `mid/${name}`, source });
+        },
+    };
+}
+
+/**
+ * The far layer's blocks (src/world/mid/): the region round the town in 5 km blocks, made by the
+ * pipeline from OpenStreetMap and committed in town/far/ (tools/pipeline/src/build-far.ts). Copied
+ * into the build under far/ with an index of them; served from town/far by `pnpm dev`.
+ */
+function farBlocks(): Plugin {
+    const dir = root + 'town/far';
+    const names = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort() : []);
+    const index = () => {
+        const h = createHash('sha256'), files = names();
+        for (const f of files) h.update(f).update(readFileSync(`${dir}/${f}`));
+        return JSON.stringify({ blocks: files.map((f) => f.replace(/\.bin$/, '')), hash: h.digest('hex').slice(0, 12) });
+    };
+    return {
+        name: 'elmhood:far-blocks',
+        configureServer(server) {
+            server.middlewares.use('/far/', (req, res, next) => {
+                const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
+                if (name === 'index.json') { res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-cache'); res.end(index()); return; }
+                if (!names().includes(name)) return next();
+                res.setHeader('content-type', 'application/octet-stream');
+                res.setHeader('cache-control', 'no-cache');
+                res.end(readFileSync(`${dir}/${name}`));
+            });
+        },
+        generateBundle() {
+            for (const f of names()) this.emitFile({ type: 'asset', fileName: `far/${f}`, source: readFileSync(`${dir}/${f}`) });
+            this.emitFile({ type: 'asset', fileName: 'far/index.json', source: index() });
         },
     };
 }

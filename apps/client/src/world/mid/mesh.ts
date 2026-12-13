@@ -3,7 +3,7 @@
 // from its north-west corner, so 20 km from the station nothing shakes. Each vertex knows its
 // sub-tile (`cell`), so the shader can leave out what a full tile already draws. Pure: it runs in
 // the mid worker.
-import { MID, type MidBlock } from './format.ts';
+import type { MidBlock } from './format.ts';
 
 export type MidMesh = {
     pos: Float32Array; cell: Float32Array; index: Uint32Array;
@@ -21,7 +21,11 @@ export const SKIRT = 6;
 /** A canopy's height over the ground (m), and how much of a cell must be forest to have one. */
 export const CANOPY = 15, FORESTED = 110;
 
-const subAt = (x: number, z: number) => Math.min(3, Math.floor(z / 250)) * 4 + Math.min(3, Math.floor(x / 250));
+/** The sub-cell a point in the block's frame lies in. */
+const subAt = (b: MidBlock, x: number, z: number) => {
+    const c = b.size / b.subs, k = b.subs - 1;
+    return Math.min(k, Math.max(0, Math.floor(z / c))) * b.subs + Math.min(k, Math.max(0, Math.floor(x / c)));
+};
 
 class Out {
     pos: number[] = []; cell: number[] = []; index: number[] = []; uv: number[] = []; col: number[] = [];
@@ -39,11 +43,11 @@ class Out {
 
 /** The ground: per sub-tile its own grid (so a sub-tile can be left out whole) with skirts round it. */
 export function midGround(b: MidBlock, o: MidOptions): MidMesh {
-    const out = new Out(), n = b.n, step = MID / (n - 1), per = Math.round(250 / step), s = o.stride;
+    const out = new Out(), n = b.n, step = b.size / (n - 1), per = Math.round((n - 1) / b.subs), s = o.stride;
     const h = (i: number, j: number) => b.heights[j * n + i]! - SINK;
-    for (let sub = 0; sub < 16; sub++) {
+    for (let sub = 0; sub < b.subs * b.subs; sub++) {
         if (!(b.cells & (1 << sub))) continue;
-        const i0 = (sub % 4) * per, j0 = Math.floor(sub / 4) * per, m = Math.ceil(per / s) + 1;
+        const i0 = (sub % b.subs) * per, j0 = Math.floor(sub / b.subs) * per, m = Math.ceil(per / s) + 1;
         const at = (k: number) => Math.min(k * s, per);
         const first = out.pos.length / 3;
         for (let b2 = 0; b2 < m; b2++) for (let a = 0; a < m; a++) {
@@ -76,7 +80,7 @@ const noise = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 7
 
 /** The forest's canopy and the buildings, in one vertex-coloured mesh. */
 export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
-    const out = new Out(), n = b.n, step = MID / (n - 1), s = o.stride, cn = n - 1;
+    const out = new Out(), n = b.n, step = b.size / (n - 1), s = o.stride, cn = n - 1;
     const has = (sub: number) => !!(b.cells & (1 << sub));
     // canopy over cells (stride × stride grid cells) that are forest enough
     const fc = Math.floor(cn / s);
@@ -89,7 +93,7 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
     const hAt = (i: number, j: number) => b.heights[Math.min(j, n - 1) * n + Math.min(i, n - 1)]! - SINK;
     for (let cj = 0; cj < fc; cj++) for (let ci = 0; ci < fc; ci++) {
         if (!wood(ci, cj)) continue;
-        const x0 = ci * s * step, z0 = cj * s * step, x1 = x0 + s * step, z1 = z0 + s * step, sub = subAt(x0 + 1, z0 + 1);
+        const x0 = ci * s * step, z0 = cj * s * step, x1 = x0 + s * step, z1 = z0 + s * step, sub = subAt(b, x0 + 1, z0 + 1);
         if (!has(sub)) continue;
         const i0 = ci * s, j0 = cj * s, i1 = i0 + s, j1 = j0 + s;
         const k = 0.85 + 0.3 * noise(ci + b.bx * 97, cj + b.by * 89), g: [number, number, number] = [0.13 * k, 0.21 * k, 0.11 * k];
@@ -113,9 +117,9 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
         side([x1, 1, 0], [x1, 1, 1], !wood(ci + 1, cj));   // east
     }
     // buildings: a box on the oriented rectangle, a flat, gabled or hipped roof
-    const ox = b.bx * MID, oz = -(b.by + 1) * MID;
+    const ox = b.bx * b.size, oz = -(b.by + 1) * b.size;
     for (const k of b.buildings) {
-        const cx = k.cx - ox, cz = k.cz - oz, sub = subAt(Math.max(0, Math.min(MID - 1, cx)), Math.max(0, Math.min(MID - 1, cz)));
+        const cx = k.cx - ox, cz = k.cz - oz, sub = subAt(b, cx, cz);
         if (!has(sub)) continue;
         const ca = Math.cos(k.angle), sa = Math.sin(k.angle), hl = k.len / 2, hw = k.wid / 2;
         // corners round the rectangle: along the length (ca, sa), across (−sa, ca)
