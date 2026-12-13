@@ -16,6 +16,8 @@ import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
 import { hud, me, savePosition, travel } from '../state.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
+import { loadedHalls } from '../hall/found.ts';
+import { floorOver } from '../hall/geom.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
@@ -200,11 +202,12 @@ export const Player = component((ctx) => {
                 if (s) { t.x = s.x; t.z = s.z; if ('yaw' in s) t.yaw = s.yaw as number; }
                 t.land = undefined;
             }
-            const ground = standAt(t.x, t.z), h = t.y ?? ground;
-            if (ground == null || h == null) return;
+            const ground = standAt(t.x, t.z);
+            if (ground == null) return;
+            const h = t.y ?? floorOver(loadedHalls(), t.x, t.z, ground) ?? ground; // into a room: on its floor
             b.place(t.x, h + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
-            travel.target = null; travel.arrived = true;
+            travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z };
             me.position.set(t.x, h, t.z);
             return;
         }

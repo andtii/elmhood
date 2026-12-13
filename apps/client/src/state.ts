@@ -86,6 +86,8 @@ export const travel = {
      *  to stand on there, not the ground (a hall's) */
     target: null as null | { x: number; z: number; yaw: number; land?: 'spot' | 'beside'; fromX: number; fromZ: number; free?: boolean; y?: number },
     arrived: false,
+    /** where the last jump landed */
+    landed: null as null | { x: number; z: number },
     /** performance.now() of the last jump that went out (the server takes one a second) */
     lastJump: -1e9,
 };

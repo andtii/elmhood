@@ -9,10 +9,10 @@ import {
     BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { hud, me, savedInstead, teleport, travel } from '../state.ts';
+import { hud, jumpWait, me, savedInstead, teleport, travel } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, inHall, NOTE_SIZE, noteAt, trappedUnder, wayOut } from './geom.ts';
+import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas } from './atlas.ts';
 import { wishes, wishesRev } from './wishes.ts';
@@ -156,12 +156,14 @@ export const Halls = component((ctx) => {
         const inside = knownHalls.find((h) => inHall(h, px, py, pz));
         if (inside && !forced) { forced = true; before = hud.view; hud.view = 'first'; }
         if (!inside && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
-        // under a hall's floor (a jump, a reload or a fall puts you on the ground beneath it): out by the
-        // door, or up onto the floor when the hall names no way in
+        // under a hall's floor (a reload, a fall or a jump puts you on the ground beneath it): out by the
+        // door, or up onto the floor when the hall names no way in, or when you jumped to this very spot and
+        // fell through, because the house wasn't solid yet
         if (!travel.target) {
-            const h = trappedUnder(knownHalls, px, py, pz, heightAt(px, pz)), o = h && wayOut(h);
-            if (o) teleport(o.x, o.z, o.yaw);
-            else if (h) teleport(px, pz, me.yaw, undefined, undefined, h.floorY);
+            const ground = heightAt(px, pz), h = trappedUnder(knownHalls, px, py, pz, ground), o = h && wayOut(h), at = travel.landed;
+            const meant = h && ground != null && at && Math.hypot(at.x - px, at.z - pz) < 1 && floorOver([h], px, pz, ground) != null;
+            if (o && !meant) teleport(o.x, o.z, o.yaw);
+            else if (h && jumpWait() === 0) teleport(px, pz, me.yaw, undefined, undefined, h.floorY);
         }
         // (a reload doesn't know how high up one was: not into a cellar's ceiling)
         const out = inside?.out ?? null;

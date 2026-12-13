@@ -36,6 +36,16 @@ export function trappedUnder(halls: readonly Hall[], x: number, y: number, z: nu
     return null;
 }
 
+/** A jump that aims into a room lands on its floor when that lies at most this far above the ground (m). */
+export const STEP_UP = 1.2;
+
+/** The floor somebody who jumps to (x, z) stands on: a room's, a little above the ground there; null when
+ *  there is none, or it is farther up (then one goes in by the door). */
+export function floorOver(halls: readonly Hall[], x: number, z: number, ground: number): number | null {
+    for (const h of halls) if (h.floorY > ground && h.floorY - ground <= STEP_UP && insidePolygon(h.floor, x, z)) return h.floorY;
+    return null;
+}
+
 /** The box round a hall's floor, turned as its first wall: its middle, that wall's direction, half its sides. */
 export type FloorBox = { x: number; z: number; dx: number; dz: number; hu: number; hv: number };
 const boxes = new WeakMap<Hall, FloorBox>();

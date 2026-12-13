@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, spotNear, trappedUnder, under, wayOut } from './geom.ts';
+import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, spotNear, trappedUnder, under, wayOut } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
@@ -58,6 +58,14 @@ describe('halls', () => {
         expect(trappedUnder(alone, 15, 3.5, 5, 3.5)).toBeNull();        // beside the house
         // on the way down to the cellar, and in it, one is where one should be
         for (const y of [4.5, 3.5, 2.5, cellar.floorY]) expect(trappedUnder([pub, cellar], 5, y, 5, 4.6)).toBeNull();
+    });
+    it('lands a jump into a room on its floor when that is a step up, not a storey', () => {
+        // floorY 5; a cellar under it, whose floor is in the ground
+        expect(floorOver([pub, cellar], 5, 5, 4.1)).toBe(5);        // 0.9 m up, as Kommunhuset's
+        expect(floorOver([cellar, pub], 5, 5, 4.8)).toBe(5);
+        expect(floorOver([pub], 5, 5, 3.5)).toBeNull();             // 1.5 m up: in by the door
+        expect(floorOver([pub], 15, 5, 4.1)).toBeNull();            // beside the house
+        expect(floorOver([pub], 5, 5, 5.02)).toBeNull();            // the ground reaches the floor
     });
     it('puts whoever is under a floor outside the way in: its sliding door, or where the tile says', () => {
         const d = { centre: [10, 5, 5] as [number, number, number], along: [0, 0, 1] as [number, number, number], width: 2, height: 2.5 };
