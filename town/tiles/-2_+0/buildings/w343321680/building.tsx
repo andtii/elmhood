@@ -45,8 +45,9 @@ export default detail('almhults-kyrka', (s) => {
     const oculus = (w: CladWall, a: number, y: number, r: number) => { wallFan(w, a, y, r + 0.14, 0, Math.PI * 2, 0.02, TRIM, 16); wallFan(w, a, y, r, 0, Math.PI * 2, 0.04, GLASS, 16); };
     const door = (w: CladWall, a: number, wd: number, h: number) => {
         w.door(a, 0, wd, h, { colour: DOOR, casing: TRIM, casingW: 0.2, double: true, crown: false });
-        wallFan(w, a, h, wd / 2 + 0.2, 0, Math.PI, 0.03, TRIM, 12);
-        wallFan(w, a, h, wd / 2, 0, Math.PI, 0.05, DOOR, 12);
+        // the arch starts a centimetre below the leaves' top, so no pale line shows between them
+        wallFan(w, a, h - 0.01, wd / 2 + 0.2, 0, Math.PI, 0.03, TRIM, 12);
+        wallFan(w, a, h - 0.01, wd / 2, 0, Math.PI, 0.05, DOOR, 12);
     };
 
     // the aisles: six tall arched windows a side, a round one by the tower; a door under a porch on the east
@@ -68,6 +69,10 @@ export default detail('almhults-kyrka', (s) => {
             m.quad(P(u, a, AISLE_EAVE), P(u, b, AISLE_EAVE), P(u, b, ya(b)), P(u, a, ya(a)), RENDER, f.N(nu, 0, 0));
         }
     }
+    // the nave's ends up to its eaves: beside the tower in the north (the tower is narrower than the nave),
+    // over the choir's roof in the south
+    wall(NAVE.u0, NAVE.v0, NAVE.u0, NAVE.v1, -1, 0, CLERE);
+    wall(NAVE.u1, NAVE.v1, NAVE.u1, NAVE.v0, 1, 0, CLERE);
     // the clerestory: the nave's walls above the aisles' roofs
     wall(NAVE.u0, NAVE.v1, NAVE.u1, NAVE.v1, 0, 1, CLERE, undefined, AISLE_TOP - 0.2);
     wall(NAVE.u1, NAVE.v0, NAVE.u0, NAVE.v0, 0, -1, CLERE, undefined, AISLE_TOP - 0.2);
