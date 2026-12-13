@@ -18,7 +18,7 @@ import { me, savedInstead, sendHold, teleport } from '../state.ts';
 import { timetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
 import { carFrame, currentPlans, newAt } from './carPose.ts';
-import { carModels } from './models.ts';
+import { carModel } from './models.ts';
 import { lineGraph, loadLine } from './lineGraph.ts';
 import { canBoard, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, rideLost, rideStops, rideView, stationSpot, type RideStop } from './ride.ts';
 
@@ -83,8 +83,8 @@ function say(text: string) { rideUi.note = text; note = 4; }
 
 /** Take the rider off: beside their door on the platform's side, on their feet. */
 function alight(b: PlayerBody, p: Plan) {
-    const car = p.cars[trainRide.car]!, info = carModels().get(car.type)!.info;
-    const d = info.doors?.[trainRide.door] ?? 0, w = (info.w ?? 1.6) + 0.9;
+    const car = p.cars[trainRide.car]!, model = carModel(car.type);
+    const d = model.doors[trainRide.door]?.x ?? 0, w = model.width + 0.9;
     const l = carPoint(p, trainRide.car, d, 0, -w), left = l && { x: l.x, y: l.y, z: l.z };
     const r = carPoint(p, trainRide.car, d, 0, w), right = r && { x: r.x, y: r.y, z: r.z };
     if (!left || !right) { lost(); return; }
@@ -171,8 +171,8 @@ function finish(main: '' | 'on' | 'off', riding: boolean): boolean {
 
 /** The rider on their seat (by their door, in the middle of the car), facing the way it goes. */
 function seat(b: PlayerBody, p: Plan, dt: number) {
-    const car = p.cars[trainRide.car]!, info = carModels().get(car.type)!.info;
-    const d = info.doors?.[trainRide.door] ?? 0;
+    const car = p.cars[trainRide.car]!, model = carModel(car.type);
+    const d = model.doors[trainRide.door]?.x ?? 0;
     const q = carPoint(p, trainRide.car, d + (car.flip ? -1.4 : 1.4), 1.25, 0);
     if (!q) return;
     at(pose.line, pose.head, H);
@@ -193,11 +193,9 @@ function boardTick(b: PlayerBody): '' | 'on' {
         if (!canBoard(list, here)) continue;
         if (here === 'Älmhult') loadLine();     // its run beyond Älmhult's tracks comes with the line
         for (let ci = 0; ci < p.cars.length; ci++) {
-            const info = carModels().get(p.cars[ci]!.type)!.info;
-            if (!info.doors) continue;
-            const w = info.w ?? 1.6;
-            for (let di = 0; di < info.doors.length; di++) for (const side of [-1, 1]) {
-                const q = carPoint(p, ci, info.doors[di]!, 0, side * w);
+            const model = carModel(p.cars[ci]!.type), w = model.width;
+            for (let di = 0; di < model.doors.length; di++) for (const side of [-1, 1]) {
+                const q = carPoint(p, ci, model.doors[di]!.x, 0, side * w);
                 if (!q || Math.abs(q.y - f.y) > 2.5 || Math.hypot(q.x - f.x, q.z - f.z) > DOOR_REACH) continue;
                 if (ridePress.main) {
                     trainRide.id = p.call.id; trainRide.car = ci; trainRide.door = di;
@@ -223,8 +221,8 @@ export function doorsNear(x: number, z: number, r = 300): { id: string; x: numbe
         at(pose.line, pose.head, H);
         if (Math.hypot(H.x - x, H.z - z) > r + p.length) continue;
         for (let ci = 0; ci < p.cars.length; ci++) {
-            const info = carModels().get(p.cars[ci]!.type)!.info, w = (info.w ?? 1.6) + 1.2;
-            for (const d of info.doors ?? []) {
+            const model = carModel(p.cars[ci]!.type), w = model.width + 1.2;
+            for (const { x: d } of model.doors) {
                 const l = carPoint(p, ci, d, 0, -w), left = l && { x: l.x, z: l.z };
                 const q = carPoint(p, ci, d, 0, w), right = q && { x: q.x, z: q.z };
                 if (left && right) out.push({ id: p.call.id, ...(platformSide(left, right, platforms()) ? right : left) });
