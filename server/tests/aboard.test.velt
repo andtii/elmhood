@@ -90,6 +90,21 @@ export async function test_a_lost_connection_keeps_the_seat_a_while() {
   assert(w.update(3, at("T1", 0, 7), t, false) == null);
 }
 
+export async function test_a_player_put_out_leaves_the_seat() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, who("ann"), ws).error, "");
+  assertEq(w.join(2, who("bo"), ws).error, "");
+  const t = performance.now();
+  // both press at once: the first one heard has it, the other stands
+  assert(w.update(1, at("T1", 0, 7), t, false) == null);
+  assertEq(w.update(2, at("T1", 0, 7), t, false) ?? "", SEAT_TAKEN);
+  const now = Date.now();
+  assert(w.drop("p_ann", now + 600000, now) != null);
+  assert(w.update(2, at("T1", 0, 7), t, false) == null);
+}
+
 export async function test_impossible_places_and_jumps_are_in_no_train() {
   const server = await startServer(0, "127.0.0.1", "");
   const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);

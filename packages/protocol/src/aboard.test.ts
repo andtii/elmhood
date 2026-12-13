@@ -7,7 +7,7 @@ const a = (s?: number, c = 0, t = 'T1'): Aboard => ({ t, c, x: 1, y: 1.1, z: 0.7
 describe('what the server passes on', () => {
     it('is possible numbers only', () => {
         assert.equal(okAboard(a()), true); assert.equal(okAboard(a(63)), true);
-        const bad: Partial<Aboard>[] = [{ t: '' }, { t: 'x'.repeat(65) }, { c: -1 }, { c: 1.5 }, { c: 99 }, { c: NaN }, { x: 21 }, { x: NaN }, { y: -1 }, { y: Infinity }, { z: 2.5 }, { yaw: NaN }, { s: -1 }, { s: 0.5 }, { s: 500 }, { s: NaN }];
+        const bad: Partial<Aboard>[] = [{ t: '' }, { t: 'x'.repeat(65) }, { t: 'a b' }, { t: '<b>' }, { t: 'å' }, { t: 'a\u0000' }, { c: -1 }, { c: 1.5 }, { c: 99 }, { c: NaN }, { x: 21 }, { x: NaN }, { y: -1 }, { y: Infinity }, { z: 2.5 }, { yaw: NaN }, { s: -1 }, { s: 0.5 }, { s: 500 }, { s: NaN }];
         for (const b of bad) assert.equal(okAboard({ ...a(1), ...b }), false, JSON.stringify(b));
     });
     it('is a seat only for those who sit, and never one of a room', () => {

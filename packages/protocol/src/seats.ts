@@ -5,6 +5,19 @@
 
 /** A seat is kept this long (ms) for somebody whose connection was lost. */
 export const SEAT_KEPT = 30000;
+/** A seat's name is at most this long. */
+export const SEAT_MAX = 80;
+
+/** Is this a name of plain characters (a-z, A-Z, 0-9 and - . / : _ +), 1 to `most` long? The server takes no other from a client. */
+export function plainName(name: string, most: number): boolean {
+    if (name.length == 0 || name.length > most) return false;
+    for (let i = 0; i < name.length; i++) {
+        const c = name.charCodeAt(i);
+        const ok = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 45 && c <= 58) || c == 95 || c == 43;
+        if (!ok) return false;
+    }
+    return true;
+}
 
 /** Who has which seat. A seat is its name, the same for everybody: `trainSeat` (aboard.ts) names a train's. `who` is the player (their public id, or their connection's). */
 export class SeatTable {

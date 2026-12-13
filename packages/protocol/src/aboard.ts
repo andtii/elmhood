@@ -5,6 +5,8 @@
 //
 // Written as plain TypeScript that the Velt server compiles too (like chat.ts).
 
+import { plainName } from './seats.ts';
+
 export type Aboard = {
     /** the train: its call's id (trains.ts) */
     t: string;
@@ -26,7 +28,7 @@ function within(v: number, lo: number, hi: number): boolean {
 
 /** Are the numbers possible ones? The server passes nothing else on. */
 export function okAboard(a: Aboard): boolean {
-    if (a.t.length == 0 || a.t.length > ABOARD_MAX_ID) return false;
+    if (!plainName(a.t, ABOARD_MAX_ID)) return false;
     if (!within(a.c, 0, ABOARD_MAX_CARS - 1) || a.c != Math.floor(a.c)) return false;
     if (!within(a.x, -20, 20) || !within(a.y, 0, 6) || !within(a.z, -2, 2) || !within(a.yaw, -100, 100)) return false;
     const s = a.s ?? 0;
