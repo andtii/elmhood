@@ -1192,5 +1192,6 @@ One person plays the computer, or two play each other and the computer fills bot
 
 - The players are each person's own figure in team kit (red against yellow); the rest of each team and the keepers get looks from a seed.
 - Keys: WASD or arrows run, Shift sprints, Space shoots (hold for harder) or, without the ball, switches player; E passes or, without the ball, tackles. A pad and the touch buttons do the same.
+- A court is built only within 90 m of the player and let go beyond 140 m (the one being played stays); the town map draws every court's outline under its board's marker.
 - A new sport is a `TeamRules` preset and a `Sport` entry; a new court is a tile's `games.json` entry. The computer-against-computer test in `team.test.ts` keeps the goals and the sides balanced: run it after changing the rules.
 

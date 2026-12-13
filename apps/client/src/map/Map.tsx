@@ -14,7 +14,7 @@ import { loadPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
 import { busy, play, playing } from '../games/state.ts';
-import { BOARDS, waitingAt } from '../games/boards.ts';
+import { BOARDS, boardIcon, waitingAt } from '../games/boards.ts';
 import { COURSE_SPOTS } from '../minigolf/places.ts';
 import { boardMax } from '@elmhood/protocol';
 import { decodeLook } from '../kuller/lookCode.ts';
@@ -463,19 +463,32 @@ export const TownMap = component((ctx) => {
         }
     }
 
+    /** A court a team game is played on (court/, section 45): its outline in the game's colour, with the middle line. */
+    function drawCourt(g: CanvasRenderingContext2D, c: NonNullable<(typeof BOARDS)[number]['court']>, grass: boolean) {
+        const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+        const at = (x: number, y: number) => toScreen(view, c.x + x * cs + y * sn, c.z - x * sn + y * cs);
+        const hl = c.len / 2, hw = c.wid / 2, ring = [at(-hl, -hw), at(hl, -hw), at(hl, hw), at(-hl, hw)];
+        g.beginPath(); ring.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+        g.fillStyle = grass ? '#3f8f45cc' : c.indoor ? '#3f6faecc' : '#3c8a4acc'; g.fill();
+        g.lineWidth = 1.5; g.strokeStyle = '#ffffff'; g.stroke();
+        const [m0, m1] = [at(0, -hw), at(0, hw)];
+        g.beginPath(); g.moveTo(m0[0], m0[1]); g.lineTo(m1[0], m1[1]); g.stroke();
+    }
+
     /** The boards where games start (games/boards.ts): a marker, the game's name, who waits. */
     function drawBoards(g: CanvasRenderingContext2D) {
         const sel = ui.sel, out: { id: string; sx: number; sy: number }[] = [];
         g.font = '700 12px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
         for (const b of BOARDS) {
             if (b.kind === 'minigolf') continue;   // its course's ⛳ at the door stands for it (drawCourses)
+            if (b.court) drawCourt(g, b.court, b.kind === 'fotboll');
             const [sx, sy] = toScreen(view, b.x, b.z);
             out.push({ id: b.id, sx, sy });
             const on = sel?.kind === 'board' && sel.id === b.id;
             const r = on ? 11 : 9;
             g.beginPath(); g.roundRect(sx - r, sy - r, r * 2, r * 2, 4);
             g.fillStyle = '#F2C14E'; g.fill(); g.lineWidth = 2; g.strokeStyle = on ? '#C9503A' : '#2E3A5C'; g.stroke();
-            g.fillStyle = '#2E3A5C'; g.textAlign = 'center'; g.fillText(b.kind === 'kurragomma' ? '🙈' : '🥏', sx, sy + 1); g.textAlign = 'left';
+            g.fillStyle = '#2E3A5C'; g.textAlign = 'center'; g.fillText(boardIcon(b), sx, sy + 1); g.textAlign = 'left';
             // the name above the marker: players standing at the board have theirs to the right
             const w = waitingAt(b, play.games), text = w ? `${b.name} · ${w.players.length} of ${boardMax(b.kind)} waiting` : b.name;
             g.textAlign = 'center';

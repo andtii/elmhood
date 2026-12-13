@@ -6,7 +6,7 @@
 // them, and every player of the round rolls the same putt from the card.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Points, PointsMaterial, SphereGeometry } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Points, PointsMaterial, SphereGeometry } from 'three';
 import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -40,7 +40,11 @@ const METER = 1.6;
 /** The shared clock in seconds of the day: what sim.ts's movers run on. */
 const clockNow = () => (serverNow() / 1000) % 86400;
 
-type Built = { course: Course; frames: HoleFrame[]; views: MoverView[] };
+type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; objs: Object3D[]; geos: BufferGeometry[]; extras: (() => void)[] };
+
+/** The hall is built when the player comes within NEAR metres of it and let go beyond FAR (not
+ *  while it is played or the player is inside): nothing ahead of time, nothing kept. */
+const NEAR = 120, FAR = 200;
 
 export const Minigolf = component((ctx) => {
     const st = ctx.signal({ v: 0 });
@@ -49,9 +53,9 @@ export const Minigolf = component((ctx) => {
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const lit = new MeshBasicMaterial({ color: '#7dff8a' }), dark = new MeshBasicMaterial({ color: '#444a50' });
     const geos: BufferGeometry[] = [];
-    /** what else to let go of: hole 2's tower */
-    const extras: (() => void)[] = [];
     let gone = false;
+    /** the courses the loaded tiles have told of, kept after their tiles go (plain data) */
+    const found = new Map<string, Course>();
     const cols: { vertices: Float32Array; indices: Uint32Array }[] = [];
     const seen = new Set<string>();
     let built: Built | null = null;
@@ -73,6 +77,7 @@ export const Minigolf = component((ctx) => {
 
     function build(id: string, course: Course) {
         const m = new MeshBuilder(), solid = new MeshBuilder(), labels = new Labels();
+        const objs: Object3D[] = [], own: BufferGeometry[] = [], extras: (() => void)[] = [];
         buildRoom(m, solid, course, labels);
         buildEntrance(m, solid, course, labels);
         const places = [...course.holes].sort((a, b) => a.n - b.n), frames: HoleFrame[] = [], views: MoverView[] = [];
@@ -84,19 +89,21 @@ export const Minigolf = component((ctx) => {
             laneSolid(solid, h, p);
             frames.push(f);
             for (const mv of h.movers ?? []) views.push(moverView(mv, h, f, mat));
-            if (h.theme === 'tower') void towerCopy(f, ...TOWER_AT).then((t) => { if (!t) return; if (gone) { t.dispose(); return; } root.add(t.object); extras.push(t.dispose); });
+            if (h.theme === 'tower') void towerCopy(f, ...TOWER_AT).then((t) => { if (!t) return; if (gone || built?.extras !== extras) { t.dispose(); return; } root.add(t.object); objs.push(t.object); extras.push(t.dispose); });
             const lv = lampsView(h, f, lit, dark);
             if (lv) views.push(lv);
         });
+        cols.length = 0;
         cols.push(solid.trimesh());
         const geo = m.geometry();
-        geos.push(geo);
+        own.push(geo);
         const mesh = new Mesh(geo, mat);
         mesh.castShadow = true;
-        root.add(mesh);
+        objs.push(mesh);
         const signs = labels.mesh();
-        if (signs) { root.add(signs); geos.push(signs.geometry); }
-        for (const v of views) root.add(v.object);
+        if (signs) { objs.push(signs); own.push(signs.geometry); }
+        for (const v of views) objs.push(v.object);
+        root.add(...objs);
         // lights: a grid under the ceiling, one over the stair house's door
         const r = course.room;
         if (r) {
@@ -105,9 +112,26 @@ export const Minigolf = component((ctx) => {
             addLamps(`bangolf-${id}`, list);
         }
         if (course.entrance) addLamps(`bangolf-${id}-door`, [{ x: course.entrance.x - Math.sin(course.entrance.yaw) * 0.6, z: course.entrance.z - Math.cos(course.entrance.yaw) * 0.6, y: course.entrance.y + 2.3, r: 6, k: 0.7 }]);
-        built = { course, frames, views };
+        built = { id, course, frames, views, objs, geos: own, extras };
         st.v++;
     }
+
+    /** Let the hall go: its meshes, colliders, lamps and moving things. */
+    function drop() {
+        if (!built) return;
+        const b = built;
+        built = null;
+        root.remove(...b.objs);
+        b.views.forEach((v) => v.dispose());
+        b.extras.forEach((d) => d());
+        b.geos.forEach((g) => g.dispose());
+        removeLamps(`bangolf-${b.id}`); removeLamps(`bangolf-${b.id}-door`);
+        cols.length = 0;
+        st.v++;
+    }
+
+    /** How far the player is from a course: its counter, or its hall's middle. */
+    const farFrom = (c: Course, x: number, z: number) => Math.min(Math.hypot(x - c.start.x, z - c.start.z), c.room ? Math.hypot(x - c.room.cx, z - c.room.cz) : Infinity);
 
     // a round: the server's card (a game at a board) says whose turn, which hole and where each
     // ball lies; a putt rolls on every player's screen from the same lie, aim, speed and clock
@@ -200,8 +224,11 @@ export const Minigolf = component((ctx) => {
             if (seen.has(id) || !tileData.has(id)) continue;
             seen.add(id);
             const c = fn(tileData.get(id) as GenTile);
-            if (c && !built) build(id, c);
+            if (c) found.set(id, c);
         }
+        if (!built) {
+            for (const [id, c] of found) if (farFrom(c, me.position.x, me.position.z) < NEAR) { build(id, c); break; }
+        } else if (farFrom(built.course, me.position.x, me.position.z) > FAR && !mini.inside && myGame()?.kind !== 'minigolf') drop();
         if (!built) return;
         const { course } = built, t = clockNow(), now = performance.now();
         const px = me.position.x, py = me.position.y, pz = me.position.z;
@@ -344,10 +371,8 @@ export const Minigolf = component((ctx) => {
     ctx.onUnmounted(() => {
         window.removeEventListener('keydown', down);
         window.removeEventListener('keyup', up);
-        for (const id of seen) { removeLamps(`bangolf-${id}`); removeLamps(`bangolf-${id}-door`); }
-        built?.views.forEach((v) => v.dispose());
+        drop();
         gone = true;
-        extras.forEach((d) => d());
         geos.forEach((g) => g.dispose());
         [mat, lit, dark, ballGeo, ballMat, dotGeo, dotMat, confGeo].forEach((x) => x.dispose());
     });

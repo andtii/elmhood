@@ -23,7 +23,8 @@ import type { Frame } from './frame.ts';
 import { courtSound } from './sound.ts';
 
 /** Courts are drawn within this far (m). */
-const NEAR = 220;
+/** A court is built when the player comes within NEAR metres and let go beyond FAR: nothing ahead of time. */
+const NEAR = 90, FAR = 140;
 /** The two sides' kits: shirt, shorts, the keeper's jersey. */
 export const KITS = [
     { shirt: '#d8342c', shorts: '#1c2230', keeper: '#2d3340' },
@@ -76,7 +77,7 @@ export const Court = component((ctx) => {
     root.name = 'courts';
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
     const built = new Map<string, BuiltCourt & { mesh: Mesh }>();
-    const st = { cols: [] as { vertices: Float32Array; indices: Uint32Array }[] };
+    const st = { cols: new Map<string, { vertices: Float32Array; indices: Uint32Array }>() };
     const sig = ctx.signal({ v: 0 });
 
     // the match's things: a group in the court's frame (x along it, z across, y up)
@@ -186,10 +187,21 @@ export const Court = component((ctx) => {
 
     useTimedFrame('court', (_s, dt) => {
         // the courts near the player
+        const playing = court.on ? fieldBoard?.id : undefined;   // the court of the match I play stays
         for (const b of BOARDS) {
             const c = b.court;
-            if (!c || built.has(b.id)) continue;
-            if (Math.hypot(c.x - me.position.x, c.z - me.position.z) > NEAR) continue;
+            if (!c) continue;
+            const d = Math.hypot(c.x - me.position.x, c.z - me.position.z);
+            const has = built.get(b.id);
+            if (has) {
+                if (d > FAR && playing !== b.id) {
+                    root.remove(has.mesh, has.nets);
+                    has.geometry.dispose(); has.nets.geometry.dispose();
+                    built.delete(b.id); st.cols.delete(b.id); sig.v++;
+                }
+                continue;
+            }
+            if (d > NEAR && playing !== b.id) continue;
             const r = rulesFor(b), sp = sportOf(b.kind);
             const hs: number[] = [];
             for (const [x, y] of [[0, 0], [r.len / 2, r.wid / 2], [-r.len / 2, r.wid / 2], [r.len / 2, -r.wid / 2], [-r.len / 2, -r.wid / 2]] as const) {
@@ -204,7 +216,7 @@ export const Court = component((ctx) => {
             mesh.receiveShadow = true;
             root.add(mesh, bc.nets);
             built.set(b.id, { ...bc, mesh });
-            st.cols.push(bc.collider);
+            st.cols.set(b.id, bc.collider);
             sig.v++;
         }
 
@@ -275,7 +287,7 @@ export const Court = component((ctx) => {
     return () => (
         <group>
             <primitive object={root} />
-            {sig.v >= 0 && st.cols.map((c) => <Collider shape="trimesh" args={[c.vertices, c.indices]} />)}
+            {sig.v >= 0 && [...st.cols.values()].map((c) => <Collider shape="trimesh" args={[c.vertices, c.indices]} />)}
         </group>
     );
 });
