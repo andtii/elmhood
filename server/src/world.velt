@@ -25,7 +25,8 @@ import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
 import { AreaTraffic } from "./traffic";
-import { type Aboard, SeatTable, okAboard } from "../../packages/protocol/src/aboard";
+import { type Aboard, okAboard, trainSeat } from "../../packages/protocol/src/aboard";
+import { SeatTable } from "../../packages/protocol/src/seats";
 
 /** What `update` says when somebody else sits in the seat of a train (they stand there instead). */
 export const SEAT_TAKEN: string = "någon annan sitter där";
@@ -177,7 +178,7 @@ export class World {
   /** when each player last made or entered a game (open, play, create, join): one every GAME_ACT_MS */
   private gameActs: Map<i64, number> = new Map<i64, number>();
   private chats: Chats = new Chats();
-  /** who sits where in the trains (aboard.ts) */
+  /** who sits where (seats.ts) */
   private seats: SeatTable = new SeatTable();
   private friendBook: FriendBook = new FriendBook();
   private calls: Calls = new Calls();
@@ -715,7 +716,7 @@ export class World {
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
     // (nobody who is in a game, a lobby too, is in a train)
     const a = teleport || this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0 ? null : placeIn(s);
-    const taken = !this.seats.says(sitter(m.pid, id), a);
+    const taken = !this.seats.says(sitter(m.pid, id), trainSeat(a));
     if (taken && a != null) {
       a.s = undefined;
     }
