@@ -79,8 +79,23 @@ describe('who fetches the line, whose board', () => {
     });
     it('in Diö the board is Diö\'s, in Älmhult Älmhult\'s', async () => {
         const { boardAt } = await import('./lineGraph.ts');
-        expect(boardAt(others, 4760, -9160)).toBe('Diö');
-        expect(boardAt(others, 0, 0)).toBe('');
+        expect(boardAt(others, 4760, -9160)).toMatchObject({ station: 'Diö', here: true });
+        expect(boardAt(others, 0, 0)).toMatchObject({ station: '', here: true });
+        expect(boardAt(others, -8730, 19060)).toMatchObject({ station: 'Osby', here: true });
+        expect(boardAt(others, -2440, 8330)).toMatchObject({ station: 'Killeberg', here: true });
+    });
+    it('in a town without a station the board is the nearest one\'s, and says so', async () => {
+        const { boardAt } = await import('./lineGraph.ts');
+        // Liatorp: Diö's, 4.6 km off; Lönsboda: Killeberg's, some 16 km off; never as if it were here
+        const lia = boardAt(others, 7920, -12490), lon = boardAt(others, 11320, 16860);
+        expect(lia).toMatchObject({ station: 'Diö', here: false });
+        expect(lia.m).toBeGreaterThan(4000);
+        expect(lon).toMatchObject({ station: 'Killeberg', here: false });
+        expect(lon.m).toBeGreaterThan(15000);
+        // and out in the country between Älmhult and Diö, the nearer of the two
+        expect(boardAt(others, 1000, -4000)).toMatchObject({ station: '', here: false });
+        // without the line's boards (a server from before them) it is Älmhult's everywhere
+        expect(boardAt([], 4760, -9160)).toMatchObject({ station: '', here: false });
     });
 });
 

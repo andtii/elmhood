@@ -12,5 +12,6 @@
 .trains .late { color: #ff9b6a; }
 .trains tr.cancel td { text-decoration: line-through; color: #ff7a7a; }
 .trains .muted { color: #9fb3c8; }
+.trains-far { font-size: 11px; margin: 0 0 4px; color: #f2c14e; }
 .trains-foot { font-size: 10px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ride-dark { position: fixed; inset: 0; background: #0b0f17; pointer-events: none; z-index: 0; }
