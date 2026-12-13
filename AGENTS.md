@@ -270,7 +270,10 @@ them (section 39).
 | Platforms (slabs, edges) | `apps/client/src/world/ground/platforms.ts` (roads lane) |
 | Timetable server side (Trafikverket API or sample), `GET /trains` | `server/src/trains.velt`; types in `packages/protocol/src/trains.ts`, sample pattern in `trainSample.ts` |
 | The trains' GPS: when each really gets here, and the ones that pass without stopping (pure, tested) | `server/src/trainpos.velt` |
-| Train simulation, models, HUD board (key T) | `apps/client/src/trains/` |
+| Train simulation, HUD board (key T) | `apps/client/src/trains/` |
+| The cars' models, one file per kind of train; what they follow and what is guessed | `apps/client/src/trains/cars/` (`refs.md`); building them, near and far: `build.ts`, `shapes.ts`; the one material: `material.ts`; names, marks, displays and numbers: `atlas.ts` |
+| Drawing them: one draw call per type of car, near and far | `apps/client/src/trains/fleet.ts`, `Trains.tsx` |
+| Which cars a train has; one set or two (a guess, and a list of trains somebody has seen that beats it) | `apps/client/src/trains/consist.ts`, `formation.ts` (pure, tested) |
 
 - Trafikverket announces a train that doesn't stop here (SJ's fast trains and the night trains, some 40 a day) only once it has passed, so those come from its GPS (`TrainPosition`), read every 10 s while somebody plays. A train within 20 km gets its arrival from its own place and speed: `arrGps` in `TrainCall`, which moves the train (`arrives`) but not the times on the boards. It isn't changed in the last 190 s, so a train on the tracks never jumps. A train that stops here is told of only within 8.4 km (the local trains also stop at Killeberg and Diö). Some trains (Krösatågen) have no GPS of their own: they are seen about once a minute, at signals, and their "0 km/h" means nothing.
 - **The region's towns** have tracks of their own (`town/areas/<key>/rail.gen.json`, built with the town): a tile in a town's box draws them (`world/rail/towns.ts`, fetched with the town's first tile). Where no platform in a station has an OSM `ref` (Diö), those along a track are numbered 1, 2 … from the east; a portal leads north or south of the town's middle.

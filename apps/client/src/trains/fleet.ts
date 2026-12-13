@@ -42,7 +42,6 @@ class Pool {
         const [from, count] = model.userData[near ? 'near' : 'far'] as [number, number], far = model.userData.far as [number, number];
         this.geo.setDrawRange(from, count);
         const m = (this.mesh = new InstancedMesh(this.geo, trainMaterial(), cap));
-        m.name = `${type} ${near ? 'near' : 'far'}`;
         m.instanceMatrix.setUsage(35048);
         this.attrs = [m.instanceMatrix, this.move, this.train];
         for (const a of this.attrs) a.updateRanges.push({ start: 0, count: 0 });

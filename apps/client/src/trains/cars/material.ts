@@ -12,7 +12,7 @@ import { BOGIE, HEAD, INSIDE, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, TAI
 export const WHITE = 1, RED = 2, LIT = 4;
 
 const VERT = /* glsl */ `
-attribute vec4 aKind;    // what it is, how it moves, whose paint (a leaf: which way it slides + 1), how far a leaf slides (cm)
+attribute vec4 aKind;    // what it is, how it moves, whose paint (a leaf: which way it slides + 1, and 4 x whose paint), how far a leaf slides (cm)
 attribute vec4 aData;    // a pane: place in it and half its size (a cab's: less than 0 wide); a mark: its place in the atlas; a wheel: middle, its bogie's pivot
 attribute vec4 iMove;    // wheels' turn, doors open on the right and on the left, lamps
 attribute vec4 iTrain;   // bogies' turn (front, rear), its row in the atlas, a number of its own
@@ -59,18 +59,20 @@ vec3 saloon( vec3 p, vec3 d, float light, vec3 sky ) {
 }
 
 // Pågatåg: darker over the windscreen and the cab's roof, a paler band from under the headlamps up
-// and along the side, and arrows towards the middle of the train.
+// and along the side, and rows of arrows towards the nearer end of the train, as far as the end car's door.
 vec3 pagatag( vec3 p, vec3 base ) {
     float z = abs( p.z ), y = p.y, nose = vData.z;
     vec3 c = base, pale = vec3( 0.44, 0.39, 0.83 ), deep = vec3( 0.045, 0.022, 0.2 );
     float d = nose > 0.5 ? nose - p.x : 99.0;
-    if ( d > 13.0 && y < 2.95 ) {
-        float row = floor( ( y - 0.42 ) / 0.84 ), v = abs( ( y - 0.42 ) / 0.84 - row - 0.5 );
-        float u = p.x * ( nose > 0.5 ? -1.0 : 1.0 ) + row * 0.83 + 40.0;
-        u = fract( u / 2.05 ) * 2.05;
-        float arrow = min( min( u - 0.06, 1.0 - u ), 0.31 - v ), head = min( u - 1.0, ( 1.88 - u ) * 0.53 - v );
-        float in1 = max( lit( -arrow ), lit( -head ) ), fade = smoothstep( 13.0, 14.0, d );
-        c = mix( c, pale * 0.78, in1 * 0.5 * fade );
+    // (how far a pixel reaches is the place's, not the pattern's: that jumps from one arrow to the next)
+    float px = max( fwidth( p.x ) + fwidth( y ), 1e-4 );
+    if ( d > 13.9 && y < 2.94 ) {
+        float row = floor( ( y - 0.39 ) / 0.85 ), v = abs( y - 0.39 - ( row + 0.5 ) * 0.85 );
+        float u = p.x * ( nose > 0.5 || nose > -1.5 ? 1.0 : -1.0 ) + row * 0.62 + 40.0;
+        u = fract( u / 1.65 ) * 1.65;
+        float arrow = max( max( 0.05 - u, u - 0.95 ), v - 0.215 ), head = max( 0.93 - u, v - ( 1.6 - u ) * 0.6 );
+        float ink = clamp( 0.5 - min( arrow, head ) / px, 0.0, 1.0 );
+        c = mix( c, pale, ink * 0.42 * smoothstep( 13.9, 14.8, d ) * ( 1.0 - smoothstep( 0.3, 1.2, px ) ) );
     }
     if ( d < 12.0 ) {
         // the band along the side, which falls towards the headlamps
@@ -168,11 +170,11 @@ function make() {
 if ( aKind.y > ${BOGIE}.0 - 0.5 ) transformed = bogieTurn( transformed, true );
 else if ( aKind.y > ${LEAF}.0 - 0.5 ) {
     float side = sign( position.z ), open = side > 0.0 ? iMove.y : iMove.z;
-    transformed += vec3( ( aKind.z - 1.0 ) * aKind.w * 0.01 * smoothstep( 0.2, 1.0, open ), 0.0, side * 0.07 * smoothstep( 0.0, 0.25, open ) );
+    transformed += vec3( ( mod( aKind.z, 4.0 ) - 1.0 ) * aKind.w * 0.01 * smoothstep( 0.2, 1.0, open ), 0.0, side * 0.07 * smoothstep( 0.0, 0.25, open ) );
 }
-vWhat = vec4( aKind.x, aKind.y > ${LEAF}.0 - 0.5 ? 0.0 : aKind.z, iMove.w, iTrain.z );
+vWhat = vec4( aKind.x, aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? floor( aKind.z / 4.0 ) : aKind.z, iMove.w, iTrain.z );
 vData = aData;
-vSpot = transformed;
+vSpot = aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? position : transformed;   // (what is painted on a leaf goes with it)
 #ifdef USE_INSTANCING
 vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
 #endif`);
@@ -183,11 +185,11 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
             .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 reflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;
 #ifdef USE_FOG
-reflectedLight.indirectDiffuse *= uFigureLight;
+reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, vec3( 0.4, 0.4, 0.2 ) ) ), 0.75 );   // (a train keeps its colours in the dark: most of the night's blue is left out)
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-1';
+    m.customProgramCacheKey = () => 'train-2';
     return m;
 }
 let material: MeshToonMaterial | null = null;

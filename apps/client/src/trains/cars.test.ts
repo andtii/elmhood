@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { Matrix4, Vector3 } from 'three';
+import type { TrainCall, TrainKind } from '@elmhood/protocol';
+import { line, rail, type P3 } from '../world/rail/railData.ts';
+import { bogieTurn, carFrame, newAt } from './carPose.ts';
+import { consist, unitNumber } from './consist.ts';
+import { sideOf } from './doorSide.ts';
+import { setsOf } from './formation.ts';
+import { CARS, CAR_TYPES, carModel } from './models.ts';
+import { route, stopOn } from './route.ts';
+import { Rows } from './cars/atlas.ts';
+
+const call = (kind: TrainKind, o: Partial<TrainCall> = {}): TrainCall => ({ id: 'x', ident: '1084', kind, product: '', operator: '', from: '', to: '', dir: 'S', track: '1', ...o });
+const long = (kind: TrainKind, o: Partial<TrainCall> = {}) => consist(call(kind, o)).reduce((l, c) => l + c.len, 0);
+
+describe('what a train is made of', () => {
+    it('is as long as the real ones', () => {
+        expect(long('pagatag')).toBeCloseTo(74.3, 1);            // X61
+        expect(long('oresund')).toBeCloseTo(78.9, 1);            // X31K
+        expect(long('oresund', { cars: 6 })).toBeCloseTo(157.8, 1);
+    });
+    it('has its cars one behind the other, a cab at each end', () => {
+        for (const kind of ['pagatag', 'oresund'] as const) {
+            const cars = consist(call(kind));
+            let at = 0;
+            for (const c of cars) { expect(c.offset).toBeCloseTo(at, 6); at += c.len; }
+            expect([cars[0]!.flip, cars.at(-1)!.flip]).toEqual([false, true]);
+            expect(carModel(cars[0]!.type).cab && carModel(cars.at(-1)!.type).cab).toBe(true);
+        }
+    });
+    it('gives every unit a number of its class, the same each time', () => {
+        for (let i = 0; i < 300; i++) {
+            expect(unitNumber('pagatag', String(i), 0)).toMatch(/^0(0[1-9]|[1-9]\d)$/);
+            expect(unitNumber('oresund', String(i), 0)).toMatch(/^4[35]\d\d$/);
+        }
+        const double = consist(call('oresund', { cars: 6 }));
+        expect(new Set(double.map((c) => c.number)).size).toBe(2);
+        expect(double).toEqual(consist(call('oresund', { cars: 6 })));
+    });
+});
+
+describe('one set or two', () => {
+    const due = (day: string, o: Partial<TrainCall> = {}) => setsOf(call('oresund', { arr: Date.parse(`${day}+01:00`), ...o }));
+    it('is what the timetable says, when it says', () => {
+        expect(due('2026-12-16T07:30', { cars: 3 })).toBe(1);
+        expect(due('2026-12-16T23:30', { cars: 6 })).toBe(2);
+    });
+    it('is else a guess by the hour and the day', () => {
+        expect(['07:30', '16:10'].map((h) => due(`2026-12-16T${h}`))).toEqual([2, 2]);                          // a Wednesday's rush
+        expect(['05:10', '09:00', '12:00', '18:00', '22:40'].map((h) => due(`2026-12-16T${h}`))).toEqual([1, 1, 1, 1, 1]);
+        expect(due('2026-12-18T14:00')).toBe(2);                                                                // Friday
+        expect([due('2026-12-19T07:30'), due('2026-12-19T16:00')]).toEqual([1, 1]);                             // Saturday
+        expect([due('2026-12-20T10:00'), due('2026-12-20T17:00')]).toEqual([1, 2]);                             // Sunday
+        expect(setsOf(call('pagatag', { arr: Date.parse('2026-12-16T07:30+01:00') }))).toBe(1);
+    });
+    it('stays the same when the train is late, and goes by Swedish time in summer too', () => {
+        const arr = Date.parse('2026-12-16T08:50+01:00');
+        for (const late of [0, 20, 90]) expect(setsOf(call('oresund', { arr, arrEst: arr + late * 60000, arrAct: arr + late * 60000 }))).toBe(2);
+        expect(setsOf(call('oresund', { arr: Date.parse('2026-07-15T06:10+02:00') }))).toBe(2);
+    });
+    it('is what somebody has seen, on the days they saw it', () => {
+        const known = [{ ident: '1084', days: [2], sets: 1 as const }], at = (d: string) => setsOf(call('oresund', { arr: Date.parse(`${d}T07:30+01:00`) }), known);
+        expect([at('2026-12-16'), at('2026-12-17')]).toEqual([1, 2]);
+    });
+});
+
+describe('the models', () => {
+    it.each(CAR_TYPES)('%s: what is known without it is true of it', (t) => {
+        const m = carModel(t), c = CARS[t];
+        expect(m.len).toBeCloseTo(c.len, 6);
+        expect(m.front).toBeCloseTo(c.front, 6);
+        expect(m.rear).toBeCloseTo(c.rear, 6);
+        const p = m.geo.attributes.position!;
+        for (let i = 0; i < p.count; i++) {
+            expect(Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i))).toBe(true);
+            expect(Math.abs(p.getX(i))).toBeLessThan(m.len / 2 + 2);   // (a joint's bogie reaches under the next car)
+            expect(p.getY(i)).toBeLessThan(5.6);                       // under the wire
+            expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
+        }
+    });
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second'] as const)('%s is cheap, far off much more so', (t) => {
+        const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
+        expect(near[1] / 3).toBeLessThan(4500);
+        expect(far[1] / 3).toBeLessThan(1300);
+    });
+});
+
+describe('where a car is', () => {
+    const along: P3[] = [[0, 0, 0], [400, 0, 0]], straight = line(along), A = newAt(), B = newAt(), m = new Matrix4();
+    it('touches the next one, whichever way round each is', () => {
+        for (const kind of ['pagatag', 'oresund', 'sj'] as const) {
+            let tail = 300;
+            for (const car of consist(call(kind))) {
+                expect(carFrame(straight, 300, car, m, A, B)).not.toBeNull();
+                const ends = [-1, 1].map((e) => new Vector3(e * car.len / 2, 0, 0).applyMatrix4(m).x).sort((a, b) => b - a);
+                expect(ends[0]).toBeCloseTo(tail, 5);
+                tail = ends[1]!;
+                expect(bogieTurn(m, 1, 0, car.flip)).toBeCloseTo(0, 6);
+            }
+        }
+    });
+    it('keeps an articulated train together in a bend, and turns the bogies into it', () => {
+        const R = 400, bend = line(Array.from({ length: 200 }, (_, i): P3 => [R * Math.sin(i / 100), 0, R * (1 - Math.cos(i / 100))]));
+        let joint: Vector3 | null = null;
+        for (const car of consist(call('pagatag'))) {
+            const f = carFrame(bend, 500, car, m, A, B)!;
+            const ahead = new Vector3(car.flip ? -car.len / 2 : car.len / 2, 0, 0).applyMatrix4(m), behind = new Vector3(car.flip ? car.len / 2 : -car.len / 2, 0, 0).applyMatrix4(m);
+            if (joint) expect(ahead.distanceTo(joint)).toBeLessThan(0.1);
+            joint = behind;
+            // the line bends to the right (towards +z from +x): the bogie ahead turns that way
+            const turn = bogieTurn(m, A.tx, A.tz, car.flip);
+            expect(turn).toBeLessThan(0);
+            expect(Math.abs(turn)).toBeLessThan(0.06);
+            expect(f.s1).toBeGreaterThan(f.s2);
+        }
+    });
+});
+
+describe('the doors', () => {
+    it('open on the side where the platform is', () => {
+        const p = [{ a: [-100, 4], b: [100, 4] }] as const;
+        expect(sideOf(0, 0, 1, 0, p)).toBe('right');       // going east, south (+z) is to the right
+        expect(sideOf(0, 0, -1, 0, p)).toBe('left');
+        expect(sideOf(0, 8, 1, 0, p)).toBe('left');
+        expect(sideOf(0, 40, 1, 0, p)).toBe('both');
+    });
+    it('are all at the platform, whichever train stops in Älmhult', () => {
+        for (const kind of ['pagatag', 'oresund'] as const) for (const cars of [3, 6]) for (const [dir, track] of [['S', '1'], ['N', '2']] as const) {
+            const list = consist(call(kind, { cars, dir, track })), length = list.reduce((l, c) => l + c.len, 0);
+            const l = route(dir, track, 'through')!, head = stopOn(l, track, length)!, stop = rail.stops.find((s) => s.tracks.includes(track))!;
+            const dx = stop.b[0] - stop.a[0], dz = stop.b[1] - stop.a[1], L2 = dx * dx + dz * dz;
+            for (const car of list) {
+                const m = new Matrix4();
+                carFrame(l, head, car, m, newAt(), newAt());
+                for (const d of carModel(car.type).doors) {
+                    const p = new Vector3(d.x, 0, 0).applyMatrix4(m), u = ((p.x - stop.a[0]) * dx + (p.z - stop.a[1]) * dz) / L2;
+                    expect(u, `${kind} ${cars} ${dir} ${car.type}`).toBeGreaterThan(0.01);
+                    expect(u, `${kind} ${cars} ${dir} ${car.type}`).toBeLessThan(0.99);
+                }
+            }
+        }
+    });
+});
+
+describe('rows of the atlas', () => {
+    it('are written once, and the least lately asked for makes room', () => {
+        const r = new Rows(2);
+        expect(r.take('a')).toEqual({ row: 0, fresh: true });
+        expect(r.take('b')).toEqual({ row: 1, fresh: true });
+        expect(r.take('a')).toEqual({ row: 0, fresh: false });
+        expect(r.take('c')).toEqual({ row: 1, fresh: true });
+        expect(r.take('a').fresh).toBe(false);
+        expect(r.take('b')).toEqual({ row: 1, fresh: true });
+    });
+});

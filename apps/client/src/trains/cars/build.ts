@@ -42,7 +42,7 @@ export class CarBuilder {
     /** which model what comes next belongs to */
     into: 'near' | 'both' | 'far' = 'both';
     private part: Part = STILL;
-    /** where the car's nose ends (x), for paint that goes by it; 0: no cab */
+    /** where the car's nose ends (x), for paint that goes by it; a car without: -1 when the nearer end of the train is ahead of it, -2 when behind */
     nose = 0;
 
     private put(a: Corner, b: Corner, c: Corner, s: Surface, out: V3) {
@@ -134,7 +134,7 @@ export class CarBuilder {
                     }
                     const l = Math.hypot(x, y, z) || 1;
                     const q = m.how >= BOGIE ? [m.x, m.y, m.pivot, 0] : d;
-                    const row = [p[0], p[1], p[2], ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, m.how, m.how === LEAF ? m.dir + 1 : t.s.livery, Math.round(m.far * 100), ...q];
+                    const row = [p[0], p[1], p[2], ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, m.how, m.how === LEAF ? m.dir + 1 + 4 * t.s.livery : t.s.livery, Math.round(m.far * 100), ...q];
                     const k = row.map((v) => Math.round(v * 5000)).join();
                     let v = seen.get(k);
                     if (v === undefined) {

@@ -73,9 +73,9 @@ function drawMarks(g: CanvasRenderingContext2D) {
         g.translate(x + 80, y + 75); g.scale(k, 1); g.fillText(t, 0, 0);
         g.restore();
     }
-    fit(g, 'pagatagen', 'Pågatågen', `400 #px ${NARROW}`, '#b9a2ee', 0.82);
+    fit(g, 'pagatagen', 'Pågatågen', `600 #px ${NARROW}`, '#d9cdfb', 0.9);
     fit(g, 'skanetrafiken', 'Skånetrafiken', `500 #px ${NARROW}`, '#241a5e');
-    fit(g, 'skanetrafikenFront', 'Skånetrafiken', `500 #px ${NARROW}`, '#dfe6f2');
+    fit(g, 'skanetrafikenFront', 'Skånetrafiken', `700 #px ${NARROW}`, '#f4f6fc');
     {
         // a wheel of petals over the county's name
         const [x, y, w] = MARKS.skane;

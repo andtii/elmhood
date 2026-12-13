@@ -13,9 +13,9 @@ const SECTION: [number, number][] = [[1.46, 0.36], [1.57, 0.62], [1.63, 1.25], [
 const SILL = 0.78, HEAD_Y = 2.98, LO = 1.54, HI = 2.51;
 const win = (x: number, w = 1.14): Win => ({ x, w, lo: LO, hi: HI });
 const door = (x: number): Door => ({ x, w: 1.36, sill: SILL, head: HEAD_Y });
-const leaf = { paint: plain, lo: 1.4, hi: 2.62, w: 0.36 };
+const leaf = { paint, lo: 1.4, hi: 2.62, w: 0.36 };
 
-const END = 20.75, MID = 16.4, JOINT = 0.34;
+const END = 20.75, MID = 16.4, JOINT = 0.24;
 /** The nose is this far behind the coupler's face. */
 const COUPLER = 0.5;
 
@@ -145,12 +145,13 @@ function end(): CarModel {
 
 function middle(two: boolean): CarModel {
     const b = new CarBuilder(), L = MID / 2, e = L - JOINT;
+    b.nose = two ? -2 : -1;
     const doors = two ? [door(-3.9), door(3.9)] : [door(3.7)];
     const wins = (two ? [-6.9, -5.75 + 0.02, -1.9, 0, 1.9, 5.75, 6.95] : [7.0, 5.55, 1.85, 0.2, -1.45, -3.1, -4.75, -6.4]).map((x) => win(x, two && Math.abs(x) > 5 ? 0.94 : 1.14));
     hull(b, { x0: -e, x1: e, section: SECTION, doors, wins, wells: [{ x0: -e, x1: -e + 1.75, y: 0.84 }, { x0: e - 1.75, x1: e, y: 0.84 }], paint: coat, far: { door: shut, rows: [1.25, 2.7, 3.41, 3.74, 3.86] } });
     for (const d of [-1, 1] as const) { endWall(b, d * e, d, SECTION, DARK); bellows(b, d * e, d * L, 1.38, 0.62, 3.62); }
-    // one door is the way in with a wheelchair or a bicycle: yellow edges round its glass
-    for (const d of doors) doorway(b, d, SECTION, leaf);
+    // one door is the way in with a wheelchair or a bicycle: orange beside its glass
+    for (const d of doors) doorway(b, d, SECTION, two ? leaf : { ...leaf, rim: surface('#ee7a2c') });
     b.into = 'near';
     sign(b, two ? 5.75 : 5.55, 2.62, 1.0, 0.17);
     roofBoxes(b, two ? [[-7.2, -3.2, 0.36], [0.5, 6.8, 0.42]] : [[-7.4, -4.6, 0.4], [4.4, 7.2, 0.36]]);

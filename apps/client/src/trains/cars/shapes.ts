@@ -114,7 +114,7 @@ export function bellows(b: CarBuilder, x: number, to: number, z: number, lo: num
 }
 
 /** How a leaf of a door is painted, and its window. */
-export type LeafLook = { paint: Surface; lo: number; hi: number; w: number; stripe?: (b: CarBuilder, x0: number, z: (y: number) => number, side: number, dir: number) => void };
+export type LeafLook = { paint: Surface; lo: number; hi: number; w: number; /** beside its window */ rim?: Surface; stripe?: (b: CarBuilder, x0: number, z: (y: number) => number, side: number, dir: number) => void };
 
 /** A doorway on both sides: what is seen through it, and its leaves (two, or one that slides back). */
 export function doorway(b: CarBuilder, d: Door, section: [number, number][], look: LeafLook, leaves: 1 | 2 = 2) {
@@ -127,9 +127,14 @@ export function doorway(b: CarBuilder, d: Door, section: [number, number][], loo
         const deep = zo - side * 0.1;
         b.quad([x0, d.sill, zo], [x1, d.sill, zo], [x1, d.sill, deep], [x0, d.sill, deep], EDGE, [0, 1, 0]);
         b.quad([x0, d.sill, deep], [x1, d.sill, deep], [x1, d.sill, zi], [x0, d.sill, zi], FLOOR, [0, 1, 0]);
-        b.quad([x0, d.head, zo], [x1, d.head, zo], [x1, d.head, zi], [x0, d.head, zi], LIGHT, [0, -1, 0]);
+        const top = side * widthAt(section, d.head);
+        b.quad([x0, d.head, top], [x1, d.head, top], [x1, d.head, zi], [x0, d.head, zi], LIGHT, [0, -1, 0]);
         b.quad([x0, d.sill, zi], [x1, d.sill, zi], [x1, d.head, zi], [x0, d.head, zi], WALL, [0, 0, side]);
-        for (const [x, o] of [[x0, 1], [x1, -1]] as const) b.quad([x, d.sill, zo], [x, d.sill, zi], [x, d.head, zi], [x, d.head, side * widthAt(section, d.head)], WALL, [o, 0, 0]);
+        const jamb = bends(section, d.sill, d.head);
+        for (const [x, o] of [[x0, 1], [x1, -1]] as const) for (let i = 0; i + 1 < jamb.length; i++) {
+            const p = jamb[i]!, q = jamb[i + 1]!;
+            b.quad([x, p, side * widthAt(section, p)], [x, p, zi], [x, q, zi], [x, q, side * widthAt(section, q)], WALL, [o, 0, 0]);
+        }
         // the leaves
         const n = leaves, w = d.w / n;
         for (let k = 0; k < n; k++) {
@@ -140,6 +145,7 @@ export function doorway(b: CarBuilder, d: Door, section: [number, number][], loo
                     const q: [V3, V3, V3, V3] = [[xs[j]!, ys[i]!, z(ys[i]!)], [xs[j + 1]!, ys[i]!, z(ys[i]!)], [xs[j + 1]!, ys[i + 1]!, z(ys[i + 1]!)], [xs[j]!, ys[i + 1]!, z(ys[i + 1]!)]];
                     if (i === 1 && j === 1) b.glass(q, (p) => [p[0], p[1]], { u: m, v: (look.lo + look.hi) / 2, hw: look.w / 2, hh: (look.hi - look.lo) / 2 }, look.paint, [0, 0, side]);
                     else b.quad(...q, look.paint, [0, 0, side]);
+                    if (look.rim && i === 1 && j === (dir < 0 ? 0 : 2)) { const e = dir < 0 ? xs[1]! - 0.09 : xs[2]! + 0.02; b.quad([e, look.lo, z(look.lo) + side * 0.004], [e + 0.07, look.lo, z(look.lo) + side * 0.004], [e + 0.07, look.hi, z(look.hi) + side * 0.004], [e, look.hi, z(look.hi) + side * 0.004], look.rim, [0, 0, side]); }
                 }
                 // its rubber edges: the seam between the leaves
                 const e = dir < 0 ? c : a, back = side * 0.05;

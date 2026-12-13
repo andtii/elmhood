@@ -1,7 +1,8 @@
 // Which cars a train is made of (head first). Trafikverket's announcements carry no lengths,
-// so these are the formations that usually run here; `cars` from the timetable picks single or
-// double units and the number of freight wagons.
+// so these are the formations that usually run here; how many sets: formation.ts. `cars` from the
+// timetable is the number of freight wagons.
 import type { TrainCall } from '@elmhood/protocol';
+import { setsOf } from './formation.ts';
 import { CARS, type CarType } from './models.ts';
 
 export type Car = {
@@ -28,7 +29,7 @@ export function unitNumber(kind: string, ident: string, i: number): string {
 
 export function consist(c: TrainCall): Car[] {
     const list: { type: CarType; flip: boolean; number: string }[] = [];
-    const units = (c.cars ?? 3) >= 6 ? 2 : 1;
+    const units = setsOf(c);
     const unit = (...of: [CarType, boolean][]) => {
         for (let i = 0; i < units; i++) { const number = unitNumber(c.kind, c.ident, i); for (const [type, flip] of of) list.push({ type, flip, number }); }
     };

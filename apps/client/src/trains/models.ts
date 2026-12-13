@@ -11,14 +11,14 @@ export type Measures = { len: number; front: number; rear: number };
 const car = (len: number, front: number, rear: number, make: () => CarModel) => ({ len, front, rear, make });
 
 export const CARS = {
-    pagaEnd: car(20.75, 5.625, -10.375, pagatag.end),
+    pagaEnd: car(20.75, 5.125, -10.375, pagatag.end),
     pagaMid: car(16.4, 8.2, -8.2, pagatag.mid),
     pagaLow: car(16.4, 8.2, -8.2, pagatag.low),
     x31First: car(26.65, 8.625, -9.425, oresund.first),
     x31Mid: car(25.6, 9.1, -9.1, oresund.mid),
     x31Second: car(26.65, 8.625, -9.425, oresund.second),
-    krosaEnd: car(25, 9.5, -9.5, old.krosaEnd),
-    krosaEndP: car(25, 9.5, -9.5, old.krosaEndP),
+    krosaEnd: car(25, 8.9, -8.9, old.krosaEnd),
+    krosaEndP: car(25, 8.9, -8.9, old.krosaEndP),
     x2kPower: car(17.3, 5.25, -5.25, old.x2kPower),
     x2kCoach: car(24.4, 9.5, -9.5, old.x2kCoach),
     x2kDvt: car(24.4, 9.5, -9.5, old.x2kDvt),
