@@ -150,14 +150,14 @@ export const LAKE_MARGIN = 6;
 /** A cell's lakes: its mask (LAKE_N², 1: lake), the water's level by its pixels and those round them (NaN: none),
  *  and `at(x, z)`: how far (x, z) is from the nearest shore (d < 0: in the water) and the level there, or null
  *  beyond BANK of any lake. Worked out over the cell and LAKE_MARGIN pixels round it, so cells agree. */
-function lakesOf(b: MidBlock, classes: Uint8Array, x0: number, z0: number, given?: Float32Array) {
+export function lakesOf(b: MidBlock | null, classes: Uint8Array | null, x0: number, z0: number, given?: Float32Array) {
     const M = LAKE_MARGIN, W = LAKE_N + 2 * M;
     const mask = new Uint8Array(W * W), level = new Float32Array(W * W).fill(NaN);
     let any = false;
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
         const x = x0 + (i - M + 0.5) * PX, z = z0 + (j - M + 0.5) * PX;
         // each lake's one level (water/levels.ts) when the worker has worked it out; else this block's model
-        const l = given ? given[j * W + i]! : isLake(b, classes, x, z) ? blockHeight(b, x, z) : NaN;
+        const l = given ? given[j * W + i]! : b && classes && isLake(b, classes, x, z) ? blockHeight(b, x, z) : NaN;
         if (!Number.isNaN(l)) { mask[j * W + i] = 1; level[j * W + i] = l; any = true; }
     }
     const own = new Uint8Array(LAKE_N * LAKE_N), water = new Float32Array(LAKE_N * LAKE_N).fill(NaN);

@@ -154,7 +154,24 @@ if (import.meta.main) {
         const t = JSON.parse(readFileSync(f, 'utf8')) as { areas: { kind: string; ring: [number, number][]; holes?: [number, number][][] }[] };
         const water = t.areas.filter((a) => a.kind === 'water');
         if (!water.length) continue;
-        const levels = water.map((a) => areaLevel(a, out));
+        const g = (t as unknown as { terrain: { n: number; step: number; origin: [number, number]; heights: number[] }[] }).terrain[0]!;
+        // a lake's level only where the town's own terrain inside the area lies at it (its water's surface):
+        // a pond next to a lake, caught by a few of its 10 m pixels, keeps none
+        const levels = water.map((a) => {
+            const l = areaLevel(a, out);
+            if (l === null) return null;
+            const inner: number[] = [];
+            for (let j = 1; j < g.n - 1; j++) for (let i = 1; i < g.n - 1; i++) {
+                const x = g.origin[0] + i * g.step, z = g.origin[1] + j * g.step;
+                if (inside(a.ring, x, z) && !(a.holes ?? []).some((h) => inside(h, x, z))) inner.push(g.heights[j * g.n + i]!);
+            }
+            if (!inner.length) return l;
+            inner.sort((p, q) => p - q);
+            // its water's surface: the lower part of the ground inside it (its polygon reaches up the shore too)
+            const m = inner[Math.floor(inner.length * 0.1)]!;
+            if (Math.abs(m - l) > SPREAD) { console.log(`  ${id}: water area at ${a.ring[0]![0].toFixed(0)}, ${a.ring[0]![1].toFixed(0)} lies at ${m.toFixed(2)} m, not at the lake's ${l} m: none`); return null; }
+            return l;
+        });
         if (levels.some((l) => l !== null)) tiles[id] = levels;
     }
     console.log(`${Object.keys(tiles).length} tiles with water that has a level`);
