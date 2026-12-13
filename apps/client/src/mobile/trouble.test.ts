@@ -53,5 +53,7 @@ describe('the note that the world won\'t load', () => {
     it('a jump that waits too long for its ground is told of, whenever it is', () => {
         expect(slowNow(500, WAIT + 1, false, true)).toBe(true);
         expect(slowNow(500, 5, false, true)).toBe(false);
+        // a ?pos link between the towns: the light ground is drawn where it goes
+        expect(slowNow(500, WAIT + 1, worldUp(0, true), false)).toBe(false);
     });
 });
