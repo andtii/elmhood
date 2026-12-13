@@ -141,7 +141,7 @@ export const HistoryView = component((ctx) => {
                 </div>
                 {all.length > 1 && (
                     <nav class="hi-time" aria-label="När">
-                        <button class={ui.section === '' ? 'on' : ''} aria-pressed={ui.section === ''} onClick={() => { ui.section = ''; historyUi.sel = ''; }}><b>Hela tiden</b></button>
+                        <button class={ui.section === '' ? 'on' : ''} aria-pressed={ui.section === ''} onClick={() => { ui.section = ''; historyUi.sel = ''; }}><i aria-hidden="true" /><b>Hela tiden</b><span>{all.reduce((t, x) => t + x.items.length, 0)}</span></button>
                         {all.map((s) => (
                             <button class={ui.section === s.key ? 'on' : ''} aria-pressed={ui.section === s.key} onClick={() => { ui.section = ui.section === s.key ? '' : s.key; historyUi.sel = ''; }}>
                                 <i aria-hidden="true" /><b>{s.short}</b><span>{s.items.length}</span>
