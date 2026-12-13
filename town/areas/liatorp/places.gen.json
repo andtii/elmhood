@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-13T18:11:51Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13016702483","name":"Räddningstjänsten i Liatorp","kind":"public","type":"fire_station","x":7710.28,"z":-12629.34,"tile":"+30_+50","hours":"24/7","b":"w405006500","door":{"x":7714.52,"z":-12630.64,"nx":0.956,"nz":-0.293},"address":"Växjövägen 498","guessed":true},
+    {"id":"n13016996147","name":"Liatorps förskola","kind":"preschool","type":"kindergarten","x":8122.55,"z":-12537.62,"tile":"+32_+50","hours":"Mo-Fr 06:30-18:00","b":"w405011847","door":{"x":8118.96,"z":-12541.86,"nx":-0.646,"nz":-0.763},"address":"Värpeshultsvägen 12","guessed":true},
+    {"id":"n13016996199","name":"Liatorps skola","kind":"school","type":"school","x":8140.76,"z":-12518.88,"tile":"+32_+50","hours":"Mo-Fr 07:30-16:00","b":"w405011847","door":{"x":8135.66,"z":-12513.48,"nx":-0.761,"nz":0.648},"address":"Värpeshultsvägen 12","guessed":true},
+    {"id":"n1862927053","name":"Pizzeria","kind":"fastfood","type":"fast_food","x":7656.78,"z":-12591.49,"tile":"+30_+50","hours":"Mo-Su 10:00-22:00","b":"w405006498","door":{"x":7653.35,"z":-12587.1,"nx":0.616,"nz":-0.788},"guessed":true},
+    {"id":"n1862927055","name":"Oljeshejkerna Johnsson Liatorp","kind":"fuel","type":"fuel","x":7681.35,"z":-12556.14,"tile":"+30_+50","hours":"24/7","b":"w192324259","door":{"x":7679.4,"z":-12556.15,"nx":-1,"nz":-0.006},"address":"Växjövägen 501","website":"https://www.oljeshejkerna.se/station/liatorp/"},
+    {"id":"w192324257","name":"Ica Nära Liatorp","kind":"grocery","type":"supermarket","x":7776.66,"z":-12630.29,"tile":"+31_+50","hours":"Mo-Fr 08:00-20:00;Sa-Su 09:00-18:00","b":"w192324257","door":{"x":7761.62,"z":-12631.72,"nx":-0.957,"nz":0.291},"address":"Växjövägen 500","website":"https://www.ica.se/butiker/nara/almhult/ica-nara-liatorp-2254/start/"}
+  ]
+}

@@ -5,7 +5,7 @@ import { refineBuildings, type GenTile } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
-import { loadPlaces } from '../places/store.ts';
+import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { loadTownRail } from './rail/towns.ts';
 
@@ -33,8 +33,9 @@ for (const [p, load] of Object.entries(tiles)) {
     const streets = streetFiles[p.replace(/tile\.gen\.json$/, 'streets.gen.json')];
     tileLoaders.set(id, async () => {
         const { tx, ty } = parseTileId(id);
-        // a town of the region's tile draws its town's tracks (rail/towns.ts): fetched with its first tile
-        const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => []), loadTownRail(tx, ty)]);
+        // a town of the region's tile draws its town's tracks (rail/towns.ts) and has its town's places
+        // (places/store.ts): both fetched with its first tile
+        const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
         const tile = clearTrees(t, clearingsByTile.get(id) ?? []), hand = detailLoaders.get(id);
         return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };

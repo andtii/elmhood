@@ -1,0 +1,17 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-13T17:52:36Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13003910790","name":"59:ans Livs","kind":"grocery","type":"convenience","x":-2633.24,"z":8387.1,"tile":"-11_-34","hours":"Mo-Su 08:00-20:00","b":"w1450382755","door":{"x":-2632.33,"z":8388.48,"nx":0.552,"nz":0.834},"address":"Storgatan 59","guessed":true},
+    {"id":"n13018473567","name":"Killebergsskolan","kind":"school","type":"school","x":-2624.51,"z":7871.98,"tile":"-11_-32","hours":"Mo-Fr 07:30-16:00","address":"Såggatan 17","guessed":true},
+    {"id":"n13301882090","name":"Solicentrum Konst & Hantverk","kind":"culture","type":"arts_centre","x":-3267.95,"z":9472.61,"tile":"-14_-38","hours":"Tu-Th 12:00-20:00; Sa 11:00-15:00","b":"w1450382777","door":{"x":-3269.98,"z":9480.18,"nx":0.223,"nz":-0.975},"guessed":true},
+    {"id":"n13301909748","name":"Killebergs Pizzeria","kind":"fastfood","type":"fast_food","x":-2623.54,"z":8380.34,"tile":"-11_-34","hours":"Mo-Su 10:00-22:00","b":"w1450382755","door":{"x":-2621.13,"z":8378.74,"nx":0.833,"nz":-0.553},"address":"Storgatan 59","guessed":true},
+    {"id":"n13301929383","name":"Johnsons Sadelmakeri","kind":"shop","type":"leather","x":-2650.4,"z":8395.23,"tile":"-11_-34","hours":"Mo-Fr 10:00-18:00; Sa 10:00-14:00","b":"w1450382740","door":{"x":-2649.57,"z":8396.34,"nx":0.597,"nz":0.802},"guessed":true},
+    {"id":"n3710981752","name":"Oljeshejkerna Johnsson Killeberg","kind":"fuel","type":"fuel","x":-2920.84,"z":8553.34,"tile":"-12_-35","hours":"24/7","address":"Storgatan 33","guessed":true,"website":"https://www.oljeshejkerna.se/station/killeberg/"},
+    {"id":"n9563089988","name":"MIA´s smedja","kind":"shop","type":"gift","x":-3444.88,"z":8155.07,"tile":"-14_-33","hours":"Mo-Fr 10:00-18:00; Sa 10:00-14:00","b":"w1039020987","door":{"x":-3446.33,"z":8155.61,"nx":-1,"nz":-0.018},"address":"Killeboda 506","guessed":true,"website":"https://miassmedja.se/"},
+    {"id":"w1450375874","name":"Strandhs Bageri","kind":"cafe","type":"bakery","x":-2434.83,"z":8244.19,"tile":"-10_-33","hours":"Mo-Fr 07:00-17:00; Sa 08:00-14:00","b":"w1450375874","door":{"x":-2447.91,"z":8244.38,"nx":-0.904,"nz":-0.428},"guessed":true},
+    {"id":"w1450390649","name":"Killeberg Kettingfabrik","kind":"service","type":"metal_construction","x":-2769.67,"z":8433.42,"tile":"-12_-34","hours":"Mo-Fr 08:00-17:00","b":"w1450390649","door":{"x":-2763.02,"z":8445.32,"nx":0.486,"nz":0.874},"guessed":true}
+  ]
+}

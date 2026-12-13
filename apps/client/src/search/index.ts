@@ -3,7 +3,7 @@
 // name from anywhere (town/region.json); a town's own addresses (town/areas/<key>/addresses.gen.json)
 // only near it (world/stream/towns.ts), so a player in Älmhult never downloads them.
 import { placeWord, type TownPlace } from '@elmhood/protocol';
-import { loadPlaces } from '../places/store.ts';
+import { allTownPlaces, loadPlaces, loadTownPlaces } from '../places/store.ts';
 import region from '../../../../town/region.json';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 
@@ -21,11 +21,12 @@ let index: Promise<Hit[]> | null = null;
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/** A shop, café … in the search: you land in front of its door, facing it. */
-export function placeHit(p: TownPlace): Hit {
+/** A shop, café … in the search: you land in front of its door, facing it. `town`: a town of the
+ *  region's, said after what it is ("Pizzeria · Killeberg"). */
+export function placeHit(p: TownPlace, town = ''): Hit {
     const word = placeWord(p), d = p.door;
     const at = d ? { x: d.x + 3 * d.nx, z: d.z + 3 * d.nz, yaw: Math.atan2(d.nx, d.nz) } : { x: p.x, z: p.z + 3, yaw: 0 };
-    return { label: p.name, kind: 'place', detail: word, ...at, key: norm(p.name), also: norm(word), place: p };
+    return { label: p.name, kind: 'place', detail: town ? `${word} · ${town}` : word, ...at, key: norm(p.name), also: norm(word), place: p };
 }
 
 /** The hits of an addresses.gen.json: its addresses, streets and named places (`town`: the town's
@@ -53,20 +54,22 @@ const near = new Map<string, Promise<Hit[]>>();
 let nearKey = '';
 
 /** Everything the search finds for a player at (x, z): Älmhult's addresses and places, the towns of the
- *  region by name, and the addresses of the town the player is at. */
+ *  region by name and their places (fetched the first time the search is used), and the addresses of
+ *  the town the player is at. */
 export function loadIndex(x = 0, z = 0): Promise<Hit[]> {
-    index ??= Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
-        // in the order they always were: addresses, streets, places, then the towns
+    index ??= Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces(), allTownPlaces()]).then(([m, places, inTowns]) => {
+        // in the order they always were: addresses, streets, places, then the towns, then their places
         const d = (m.default ?? m) as unknown as Index, named = new Set(places.map((p) => norm(p.name)));
         const own = addressHits({ ...d, places: [] }), extra = addressHits({ addresses: [], streets: [], places: d.places }, '', named);
-        return [...own, ...places.map(placeHit), ...extra, ...townHits()];
+        return [...own, ...places.map((p) => placeHit(p)), ...extra, ...townHits(), ...inTowns.flatMap((t) => t.list.map((p) => placeHit(p, t.town)))];
     });
     nearKey = nearTown(towns, (k) => addressesOf(k) !== undefined, x, z, nearKey);
     const key = nearKey;
     if (!key) return index;
     if (!near.has(key)) {
         const name = towns.find((t) => areaKey(t.name) === key)?.name ?? key;
-        near.set(key, addressesOf(key)!().then((m) => addressHits(m.default, name)));
+        // its named places once: as places (with their doors and hours) when it has them
+        near.set(key, Promise.all([addressesOf(key)!(), loadTownPlaces(key)]).then(([m, list]) => addressHits(m.default, name, new Set(list.map((p) => norm(p.name))))));
     }
     return Promise.all([index, near.get(key)!]).then(([a, b]) => [...a, ...b]);
 }

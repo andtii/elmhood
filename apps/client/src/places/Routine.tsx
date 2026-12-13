@@ -14,7 +14,7 @@ import { environment } from '../sky/environment.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { loadPlaces, placeTime, PLACES_OFF } from './store.ts';
+import { onPlaces, placeTime, PLACES_OFF } from './store.ts';
 import { frontsOf, nearFronts, type Front } from './fronts.ts';
 import { binOut, binsOf, boardOf, type Bins, type BoardText } from './routine.ts';
 
@@ -163,7 +163,8 @@ export const Routine = component((ctx) => {
     for (const m of [things, bins]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; root.add(m); }
 
     let fronts: Front[] = [], fishVan: TownPlace | undefined, library: TownPlace | undefined;
-    loadPlaces().then((list) => {
+    // Älmhult's places, and a town's when its tiles come (store.ts)
+    const unPlaces = onPlaces((list) => {
         fronts = frontsOf(list);
         fishVan = list.find((p) => p.id === VAN);
         library = list.find((p) => p.id === LIBRARY);
@@ -264,6 +265,7 @@ export const Routine = component((ctx) => {
     });
 
     ctx.onUnmounted(() => {
+        unPlaces();
         body.n = 0;
         things.geometry.dispose(); mat.dispose(); texture.dispose();
         bins.geometry.dispose(); bins.dispose(); binMat.dispose();

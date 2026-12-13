@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-13T18:11:51Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13016996178","name":"Bokhultets förskola","kind":"preschool","type":"kindergarten","x":5370.76,"z":-10237.48,"tile":"+21_+40","hours":"Mo-Fr 06:30-18:00","b":"w375777574","door":{"x":5378.62,"z":-10232.77,"nx":0.67,"nz":0.743},"address":"Växjövägen 349A","guessed":true},
+    {"id":"n13016998901","name":"Diö skola","kind":"school","type":"school","x":5411.17,"z":-10290.7,"tile":"+21_+41","hours":"Mo-Fr 07:30-16:00","address":"Växjövägen 349","guessed":true},
+    {"id":"n14246545001","name":"Urania","kind":"culture","type":"community_centre","x":5030.86,"z":-9479.68,"tile":"+20_+37","hours":"Tu-Th 12:00-20:00; Sa 11:00-15:00","b":"w1450111595","door":{"x":5028.29,"z":-9474.39,"nx":-0.437,"nz":0.9},"address":"Föreningsgatan 4","guessed":true,"website":"https://uraniadio.se/"},
+    {"id":"n3725380650","name":"Diö Pizzeria & Kiosk","kind":"restaurant","type":"restaurant","x":5201.95,"z":-9440.2,"tile":"+20_+37","hours":"Mo-Th 11:00-21:00; Fr-Sa 11:00-22:00; Su 12:00-20:00","b":"w368690269","door":{"x":5198.1,"z":-9442.79,"nx":-0.83,"nz":-0.558},"address":"Växjövägen 310","guessed":true},
+    {"id":"w368690226","name":"Funkisfabriken","kind":"culture","type":"arts_centre","x":5119.97,"z":-9872.36,"tile":"+20_+39","hours":"Tu-Th 12:00-20:00; Sa 11:00-15:00","b":"w368690226","door":{"x":5080.25,"z":-9888.34,"nx":-0.411,"nz":-0.912},"guessed":true},
+    {"id":"w368690259","name":"Diö ishall","kind":"sport","type":"sports_centre","x":5120.25,"z":-9698.73,"tile":"+20_+38","hours":"Mo-Fr 08:00-21:00; Sa-Su 09:00-18:00","b":"w368690259","door":{"x":5104.87,"z":-9709.92,"nx":-0.807,"nz":-0.59},"guessed":true},
+    {"id":"w368694919","name":"Aqua Level Svenska AB","kind":"office","type":"company","x":4831.63,"z":-9204.25,"tile":"+19_+36","hours":"Mo-Fr 08:00-17:00","b":"w368694919","door":{"x":4812.22,"z":-9197.51,"nx":-0.697,"nz":0.717},"guessed":true}
+  ]
+}

@@ -1,10 +1,10 @@
 // Which part of the world a pipeline run works on: Älmhult (the grid's own area, as always) or one of
 // the region's towns (town/region.json) by name. A town's raw data and its whole-town files live
 // apart from Älmhult's, so building a town never touches Älmhult's: data/raw/areas/<key>/ and
-// town/areas/<key>/ (roads, rail, addresses). Pure but for reading the region file.
+// town/areas/<key>/ (roads, rail, addresses, places). Pure but for reading the region file.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADDRESSES_FILE, RAW, ROADS_FILE, TOWN } from './paths.ts';
+import { ADDRESSES_FILE, PLACES_FILE, RAW, ROADS_FILE, TOWN } from './paths.ts';
 import type { Grid } from './proj.ts';
 import type { Region } from './region.ts';
 import { areaKey, tilesOf, townTiles } from './town-tiles.ts';
@@ -18,7 +18,7 @@ export type Area = {
   grid: Grid;
   /** where its raw data is (osm.json, places.json) */
   raw: string;
-  roadsFile: string; addressesFile: string; railFile: string;
+  roadsFile: string; addressesFile: string; railFile: string; placesFile: string;
 };
 
 export { areaKey, townTiles };
@@ -27,7 +27,8 @@ export { areaKey, townTiles };
 export function resolveArea(name: string | undefined, grid: Grid, region: Region, roots = { raw: RAW, town: TOWN }): Area {
   if (!name || areaKey(name) === areaKey(grid.name)) {
     return { key: '', centreZ: 0, grid, raw: roots.raw, roadsFile: roots.town === TOWN ? ROADS_FILE : join(roots.town, 'roads.gen.json'),
-      addressesFile: roots.town === TOWN ? ADDRESSES_FILE : join(roots.town, 'addresses.gen.json'), railFile: join(roots.town, 'rail.gen.json') };
+      addressesFile: roots.town === TOWN ? ADDRESSES_FILE : join(roots.town, 'addresses.gen.json'), railFile: join(roots.town, 'rail.gen.json'),
+      placesFile: roots.town === TOWN ? PLACES_FILE : join(roots.town, 'places.gen.json') };
   }
   const t = region.towns.find((x) => areaKey(x.name) === areaKey(name));
   if (!t) throw new Error(`no town ${name} in town/region.json (${region.towns.map((x) => x.name).join(', ')})`);
@@ -35,6 +36,7 @@ export function resolveArea(name: string | undefined, grid: Grid, region: Region
   return {
     key, centreZ: t.z, grid: { ...grid, name: t.name, area: townTiles(t, grid.tileSize) }, raw: join(roots.raw, 'areas', key),
     roadsFile: join(out, 'roads.gen.json'), addressesFile: join(out, 'addresses.gen.json'), railFile: join(out, 'rail.gen.json'),
+    placesFile: join(out, 'places.gen.json'),
   };
 }
 
