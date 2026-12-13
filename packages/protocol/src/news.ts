@@ -15,7 +15,19 @@ export type NewsFile = {
     wish?: number;
     /** where in town it is, for "Ta mig dit": world x and z, and which way one looks there (yaw, radians) */
     at?: { x: number; z: number; yaw?: number };
+    /** what it is about, for Historiken's filters (NEWS_KINDS) */
+    kind?: NewsKind;
+    /**
+     * Told afterwards: a piece of the game's history written after it went live (the features from
+     * before the news check). Only Historiken shows it: never Nytt, and `pnpm release` never tells
+     * its wish. Its date is the day it went live.
+     */
+    history?: true;
 };
+
+/** What a piece of news can be about; Historiken's filters (apps/client/src/hall/history.ts) name them. */
+export const NEWS_KINDS = ['game', 'place', 'vehicle', 'sound', 'voice', 'life', 'sky', 'play'] as const;
+export type NewsKind = typeof NEWS_KINDS[number];
 
 /** One piece as the game gets it. */
 export type News = NewsFile & { id: string; picture: boolean };
@@ -24,10 +36,12 @@ export const NEWS_PATH = '/news';
 export const NEWS_TITLE_MAX = 48, NEWS_TEXT_MAX = 200;
 /** Pictures are JPEGs, 16:9, no larger than this. */
 export const NEWS_PICTURE = { w: 1280, h: 720, maxBytes: 250_000 };
+/** And a small one beside each, `<slug>.small.jpg`, for Historiken's wall and lists. */
+export const NEWS_THUMB = { w: 320, h: 180, maxBytes: 24_000 };
 /** A slug: the file's name without its ending. */
 export const NEWS_ID = /^[a-z0-9][a-z0-9-]{1,59}$/;
 
-const KEYS = new Set(['title', 'text', 'date', 'wish', 'at']);
+const KEYS = new Set(['title', 'text', 'date', 'wish', 'at', 'kind', 'history']);
 
 /** What is wrong with a news file (empty: nothing). */
 export function newsProblems(id: string, o: unknown): string[] {
@@ -51,6 +65,10 @@ export function newsProblems(id: string, o: unknown): string[] {
         const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
         if (typeof at !== 'object' || at === null || !num(at.x) || !num(at.z) || (at.yaw !== undefined && !num(at.yaw))) bad.push('"at" must be { "x": …, "z": …, "yaw": … } in world metres');
     }
+    if (n.kind !== undefined && !(NEWS_KINDS as readonly unknown[]).includes(n.kind)) bad.push(`"kind" must be one of ${NEWS_KINDS.join(', ')}`);
+    if (n.history !== undefined && n.history !== true) bad.push('"history" is true or left out');
+    if (n.history === true && n.kind === undefined) bad.push('a piece of history needs a "kind"');
+    if (n.history === true && n.at === undefined) bad.push('a piece of history needs an "at": where it is in town');
     return bad;
 }
 
@@ -58,6 +76,9 @@ export function newsProblems(id: string, o: unknown): string[] {
 export function sortNews(list: News[]): News[] {
     return [...list].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
 }
+
+/** What Nytt and `pnpm release` go by: the news told when it went live, not the history told afterwards. */
+export const freshNews = <T extends NewsFile>(list: readonly T[]): T[] => list.filter((n) => !n.history);
 
 /** "Nyhet: ingen, <why>" on a line of its own in a pull request's text: a change players don't notice. The reason, or null. */
 export function noNews(body: string | null | undefined): string | null {

@@ -1047,6 +1047,15 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 2. Before the pull request: `pnpm news new <slug> --title "Diskgolf på nio hål" --text "Kasta ensam eller i grupp." --wish 217 --at x,z,yaw`. Title at most 48 characters, text at most 200: what one can do now, in plain Swedish. `--at` is where "Ta mig dit" takes the player.
 3. Its picture, with `pnpm dev` and `pnpm run server` running: `pnpm news picture <slug> --from x,z,bearing[,up[,fov]]` (`--time`, `--date`, `--weather`; `--walk 3` walks in first and looks with the player's eyes). **Look at it.** A JPEG of your own, 1280 × 720, does too: of the game only, never a photo job's.
 4. Players won't notice the change? No file, but a line in the pull request's text: `Nyhet: ingen, <why>`. CI's `news` job wants one or the other. It reads the text as it is now: edit it and run the job again.
+5. Optional: `--kind game|place|vehicle|sound|voice|life|sky|play` says what it is about, for Historiken's filters.
+
+**Historiken**, in kommunhuset beside Idéverkstan, keeps every piece of news there has been: a timeline
+wall of cards (by day while the history spans a month, then by month) and a kiosk to browse it by kind
+and words, with "Ta mig dit". What went live before the news check is told afterwards: `pnpm news new
+<slug> --history --on <merge day> --kind <kind> --at x,z,yaw` (and a picture). Such a file has
+`"history": true`: only Historiken shows it, never Nytt, and `pnpm release` never tells its wish.
+Every picture has a small one beside it (`<slug>.small.jpg`, 320 × 180, made by `pnpm news picture`,
+or `pnpm news small` for a JPEG of your own): the wall and the lists show those.
 
 | What | Where |
 |---|---|
@@ -1058,6 +1067,7 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 | `/news/news.json` and the pictures, in the client's build: news is seen exactly when what it tells of is live | `newsFiles()` in `apps/client/vite.config.ts` |
 | What a release tells the issues (pure, tested) | `tools/scripts/wishesDone.ts` |
 | What the boards show and where on them; how far a note's wish has come (pure, tested) | `apps/client/src/hall/boards.ts` |
+| Historiken: sorting and grouping by day or month, kinds, words, the wall's cards, the kiosk's reach (pure, tested); drawing the wall and the kiosk, made only near the room; the full-screen view | `apps/client/src/hall/history.ts`, `historyDraw.ts`, `History.tsx`, `HistoryView.tsx`, `historyUi.ts`; the room's `history` and `kiosk` screens in its tile's `halls.ts` |
 | Drawing them on canvases; the boards in the scene; N and O in front of them; asking for `/wishes`, the dots and the news | `apps/client/src/hall/draw.ts`, `Screens.tsx`, `ScreenHud.tsx`, `wishes.ts` |
 | Dots on planned wishes, `/api/dots` (pure but for its store, tested); its D1 table, tested on SQLite | `packages/protocol/src/dots.ts`; `deploy/cloudflare/src/dots.ts`, `tools/scripts/dots.test.ts` |
 | The middle of town on a table, 1:500: its ground and houses, made with the town map; drawing it, the flags and the lights | `townModel` in `tools/scripts/mapimage.ts`; `apps/client/src/hall/townModel.ts` |

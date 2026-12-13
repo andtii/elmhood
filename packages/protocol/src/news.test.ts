@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newsMissing, newsProblems, noNews, sortNews, type News } from './news.ts';
+import { freshNews, newsMissing, newsProblems, noNews, sortNews, type News } from './news.ts';
 
 const good = { title: 'Diskgolf på nio hål', text: 'Kasta ensam eller i grupp.', date: '2026-12-11', wish: 217, at: { x: 1, z: -2, yaw: 0.5 } };
 
@@ -12,6 +12,16 @@ test('a news file is checked field by field', () => {
     ['x1', { ...good, text: 'a\nb' }], ['x1', { ...good, date: '11 december' }], ['x1', { ...good, date: '2026-13-41' }], ['x1', { ...good, wish: '217' }],
     ['x1', { ...good, at: { x: 1 } }], ['x1', { ...good, at: { x: 1, z: 2, yaw: 'n' } }], ['x1', { ...good, colour: 'red' }],
   ] as const) assert.equal(newsProblems(id, o).length, 1, `${id} ${JSON.stringify(o)}`);
+});
+
+test('a piece of history says what it is about and where it is', () => {
+  const told = { title: 'Bussarna', text: 'Åk med.', date: '2026-12-09', kind: 'vehicle', history: true, at: { x: 1, z: 2 } };
+  assert.deepEqual(newsProblems('bussar', told), []);
+  assert.deepEqual(newsProblems('bussar', { ...good, kind: 'game' }), [], 'news may say its kind too');
+  for (const o of [{ ...told, kind: 'boat' }, { ...told, history: false }, { ...told, history: 'yes' }, { ...told, kind: undefined }, { ...told, at: undefined }])
+    assert.equal(newsProblems('bussar', o).length, 1, JSON.stringify(o));
+  const n = (id: string, history?: true): News => ({ ...good, id, picture: true, ...(history ? { history, kind: 'game' as const } : {}) });
+  assert.deepEqual(freshNews([n('a'), n('b', true), n('c')]).map((x) => x.id), ['a', 'c'], 'Nytt never shows history');
 });
 
 test('newest first, the same order everywhere', () => {

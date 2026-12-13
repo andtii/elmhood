@@ -22,9 +22,12 @@ export type Pane = Omit<HallBoard, 'id'>;
 
 /**
  * Planeras (the magnet board with the planned wishes), Byggs nu (the queue display), Nytt (the big
- * screen): AGENTS.md section 41. The station's monitors: trains, the live map, buses (section 18).
+ * screen): AGENTS.md section 41. Historiken: `history`, a part of the timeline wall (the parts are
+ * filled in the order the tile lists them, oldest first), and `kiosk`, the screen of a standing
+ * terminal where it is browsed (its pane is the screen; the layer stands it on the hall's floor).
+ * The station's monitors: trains, the live map, buses (section 18).
  */
-export type HallScreenKind = 'planned' | 'building' | 'news' | 'trains' | 'now' | 'buses';
+export type HallScreenKind = 'planned' | 'building' | 'news' | 'history' | 'kiosk' | 'trains' | 'now' | 'buses';
 export type HallScreen = Pane & { kind: HallScreenKind };
 
 /** A table with the middle of town on it, 1:500 and lying as the town does: what is new has a flag. */

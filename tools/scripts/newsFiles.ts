@@ -2,7 +2,7 @@
 // checking them, for `pnpm news` (news.ts), the tests, the build and `pnpm release`.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { NEWS_PICTURE, newsProblems, sortNews, type News, type NewsFile } from '../../packages/protocol/src/news.ts';
+import { NEWS_PICTURE, NEWS_THUMB, newsProblems, sortNews, type News, type NewsFile } from '../../packages/protocol/src/news.ts';
 
 export const NEWS_DIR = resolve(import.meta.dirname, '../../news');
 
@@ -20,7 +20,7 @@ export function jpegSize(b: Uint8Array): { w: number; h: number } | null {
   return null;
 }
 
-/** What is wrong with the picture of a piece of news. */
+/** What is wrong with the picture of a piece of news (and its small one beside it). */
 export function pictureProblems(file: string): string[] {
   if (!existsSync(file)) return ['no picture: `pnpm news picture <slug>`, or a JPEG of your own beside it'];
   const size = statSync(file).size, d = jpegSize(readFileSync(file));
@@ -28,15 +28,25 @@ export function pictureProblems(file: string): string[] {
   if (!d) return ['the picture is not a JPEG'];
   if (d.w !== NEWS_PICTURE.w || d.h !== NEWS_PICTURE.h) bad.push(`the picture is ${d.w} x ${d.h}, not ${NEWS_PICTURE.w} x ${NEWS_PICTURE.h}`);
   if (size > NEWS_PICTURE.maxBytes) bad.push(`the picture is ${Math.round(size / 1000)} kB, at most ${NEWS_PICTURE.maxBytes / 1000}`);
+  const small = smallOf(file);
+  if (!existsSync(small)) bad.push('no small picture beside it: `pnpm news small`');
+  else {
+    const t = jpegSize(readFileSync(small)), tb = statSync(small).size;
+    if (!t || t.w !== NEWS_THUMB.w || t.h !== NEWS_THUMB.h) bad.push(`the small picture must be a JPEG of ${NEWS_THUMB.w} x ${NEWS_THUMB.h}: \`pnpm news small\``);
+    else if (tb > NEWS_THUMB.maxBytes) bad.push(`the small picture is ${Math.round(tb / 1000)} kB, at most ${NEWS_THUMB.maxBytes / 1000}`);
+  }
   return bad;
 }
+
+/** `<slug>.jpg` → `<slug>.small.jpg`. */
+export const smallOf = (file: string) => file.replace(/\.jpg$/, '.small.jpg');
 
 /** Every piece of news, newest first, and what is wrong with any of them. */
 export function readNews(dir = NEWS_DIR): { news: News[]; problems: string[] } {
   const news: News[] = [], problems: string[] = [];
   const files = existsSync(dir) ? readdirSync(dir).sort() : [];
   for (const f of files) {
-    if (f.endsWith('.jpg')) { if (!files.includes(f.replace(/\.jpg$/, '.json'))) problems.push(`news/${f}: no ${f.replace(/\.jpg$/, '.json')} beside it`); continue; }
+    if (f.endsWith('.jpg')) { const j = f.replace(/(\.small)?\.jpg$/, '.json'); if (!files.includes(j)) problems.push(`news/${f}: no ${j} beside it`); continue; }
     if (!f.endsWith('.json')) { if (f !== 'README.md') problems.push(`news/${f}: only <slug>.json and <slug>.jpg belong here`); continue; }
     const id = f.slice(0, -5);
     let o: unknown;

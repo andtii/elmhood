@@ -497,7 +497,8 @@ function devWishes(): Plugin {
 }
 
 /** /news/: what is new (news/ in the repository, packages/protocol/src/news.ts), as one list and its
- *  pictures. In the build, so a piece of news is seen exactly when what it tells of is live. */
+ *  pictures, large and small. In the build, so a piece of news is seen exactly when what it tells of
+ *  is live. History told afterwards (`history`) is in the list too: only Historiken shows it. */
 function newsFiles(): Plugin {
     let outDir = '';
     return {
@@ -507,7 +508,7 @@ function newsFiles(): Plugin {
             server.middlewares.use(`${NEWS_PATH}/`, (req, res, next) => {
                 const name = (req.url ?? '').replace(/\?.*$/, '').slice(1);
                 if (name === 'news.json') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(readNews().news)); return; }
-                const f = /^[a-z0-9-]+\.jpg$/.test(name) ? join(NEWS_DIR, name) : '';
+                const f = /^[a-z0-9-]+(\.small)?\.jpg$/.test(name) ? join(NEWS_DIR, name) : '';
                 if (!f || !existsSync(f)) return next();
                 res.setHeader('content-type', 'image/jpeg');
                 createReadStream(f).pipe(res);
@@ -517,7 +518,7 @@ function newsFiles(): Plugin {
             const out = join(outDir, 'news'), { news } = readNews();
             mkdirSync(out, { recursive: true });
             writeFileSync(join(out, 'news.json'), JSON.stringify(news));
-            for (const n of news) if (n.picture) cpSync(join(NEWS_DIR, `${n.id}.jpg`), join(out, `${n.id}.jpg`));
+            for (const n of news) if (n.picture) for (const f of [`${n.id}.jpg`, `${n.id}.small.jpg`]) if (existsSync(join(NEWS_DIR, f))) cpSync(join(NEWS_DIR, f), join(out, f));
         },
     };
 }

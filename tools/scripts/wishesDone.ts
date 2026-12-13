@@ -11,8 +11,8 @@ const DAYS = 30;
 
 const marker = (n: News) => `<!-- elmhood-news:${n.id} -->`;
 
-/** The news whose wishes may not have been told yet. */
-export const wishesToMark = (news: News[], now: number) => news.filter((n) => n.wish && now - Date.parse(n.date) < DAYS * 86_400_000);
+/** The news whose wishes may not have been told yet (history told afterwards never is: it went live long ago). */
+export const wishesToMark = (news: News[], now: number) => news.filter((n) => n.wish && !n.history && now - Date.parse(n.date) < DAYS * 86_400_000);
 
 /**
  * The `gh` commands that tell an issue its wish is live; none if it has been told. A planned wish is

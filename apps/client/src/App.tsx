@@ -80,6 +80,8 @@ import { DiscGolf } from './discgolf/DiscGolf.tsx';
 import { HallHud } from './hall/HallHud.tsx';
 import { Screens } from './hall/Screens.tsx';
 import { ScreenHud } from './hall/ScreenHud.tsx';
+import { History } from './hall/History.tsx';
+import { HistoryView } from './hall/HistoryView.tsx';
 import { Billboard } from './events/Billboard.tsx';
 import { EventsView } from './events/EventsView.tsx';
 import { Corner } from './hud/Corner.tsx';
@@ -187,6 +189,7 @@ const Hud = component(() => () => (
         <HallHud />
         <ScreenHud />
         <EventsView />
+        <HistoryView />
         <TownMap />
         <Hub />
         <GameLobby />
@@ -239,6 +242,7 @@ export const App = component((ctx) => {
                     <Planes />
                     <Halls />
                     <Screens />
+                    <History />
                     <DiscGolf />
                     <Buses />
                     <BusStops />
