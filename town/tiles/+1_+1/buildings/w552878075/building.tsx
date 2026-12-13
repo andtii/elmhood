@@ -9,20 +9,16 @@
 // Two Guys can be walked into (pub.ts: its rooms' measures and the collider; pub-inside.ts: the rooms;
 // pub-front.ts: its front; ../../halls.ts). See refs.md.
 import { component } from 'sigx';
-import { useFrame } from '@sigx/three';
-import { Color, Mesh, MeshBasicMaterial } from 'three';
+import { Color } from 'three';
 import { dormer, gableRoof, type GableRoofOptions, type GenBuilding } from '@elmhood/town-kit';
-import { me } from '../../../../../apps/client/src/state.ts';
+import { useRoom } from '../../../../../apps/client/src/hall/room.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { CladWall, Site, awning, balcony, clipU, downpipe, flatRoof, frenchRail, glaze, mansard, shopDoor, shopWindows, spread } from '../../kit.ts';
 import { pubCollider } from './pub.ts';
 import { pubFront } from './pub-front.ts';
-import { pubInside } from './pub-inside.ts';
+import { lid, roomSteps } from './pub-inside.ts';
 
 export const collider = (g: GenBuilding) => pubCollider(g);
-
-/** The pub's rooms are drawn within this far of its door (m). */
-const NEAR = 40;
 
 const C = {
     brick: new Color('#b89a68'), brickDark: new Color('#8d7450'), tiles: new Color('#8b4636'), white: new Color('#e9e7e1'),
@@ -195,17 +191,10 @@ export default component<BuildingDetailProps>((ctx) => {
     }
 
     const built = s.finish('Norra Esplanaden 14');
-    // the pub's rooms: made when somebody first comes near, drawn only near
-    const mat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), door = f.P(-26, 24, 0);
-    let rooms: Mesh | null = null, wait = Math.random() * 0.4;
-    useFrame((_, dt) => {
-        if ((wait -= dt) > 0) return;
-        wait = 0.4;
-        const near = Math.hypot(me.position.x - door[0], me.position.z - door[2]) < NEAR;
-        if (near && !rooms) { rooms = new Mesh(pubInside(f), mat); rooms.name = 'Two Guys'; built.group.add(rooms); }
-        if (rooms) rooms.visible = near;
-    });
-    ctx.onUnmounted(() => { built.dispose(); rooms?.geometry.dispose(); mat.dispose(); });
+    const way = f.P(-25.9, 24, 0);
+    const room = useRoom({ name: 'Two Guys', door: [way[0], way[2]], place: 'n13141363447', lid: lid(f), steps: roomSteps(f) });
+    built.group.add(room.group);
+    ctx.onUnmounted(() => { room.dispose(); built.dispose(); });
     return () => <primitive object={built.group} />;
 });
 

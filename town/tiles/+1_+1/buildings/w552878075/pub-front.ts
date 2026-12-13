@@ -5,7 +5,7 @@
 import { Color } from 'three';
 import type { CladWall, Site } from '../../kit.ts';
 import { Wall, sheet, type V3 } from '@elmhood/town-kit';
-import { DOOR_H, DOOR_W, DOWN_DOOR, FLOOR, FRONT, NOOK, ROOM_DOOR, SILL, VF } from './pub.ts';
+import { DOOR_H, DOOR_W, DOWN_DOOR, FLOOR, FRONT, NOOK, ROOM_DOOR, SIGN_AT, SILL, VF } from './pub.ts';
 
 const C = {
     tile: new Color('#2c4f86'), band: new Color('#e6e8e6'), plinth: new Color('#b9b8b2'), steel: new Color('#9aa0a4'),
@@ -29,7 +29,8 @@ export function pubFront(s: Site, front: CladWall) {
     tiles(main, 0.4, L - 0.4, N.top, SIGN);
     for (const [p, q] of [[0, at(N.u0)], [at(N.u1), L]]) main.plain(p!, q!, s.low, SILL, C.plinth);
     front.block(a(FRONT.u0) < a(FRONT.u1) ? a(FRONT.u0) : a(FRONT.u1), Math.max(a(FRONT.u0), a(FRONT.u1)), SIGN, TOP, 0.14, 0.17, C.black);
-    s.signs.on(front, a(-25.8), SIGN + 0.06, 3.4, 0.44, 0.19, { text: 'Two Guys', fg: '#f1efe8', font: 'Georgia, serif' });
+    // (lit while the pub is open: the same words hang before it, in pub-art.ts)
+    s.signs.on(front, a(SIGN_AT.u), SIGN_AT.y, SIGN_AT.w, SIGN_AT.h, 0.19, { text: 'Two Guys', fg: '#f1efe8', font: 'Georgia, serif' });
     // the windows' steel frames: the two in the front, the two that slant in
     const frames = (w: Wall, p: number, q: number, n: number) => {
         for (let i = 0; i <= n; i++) { const x = p + ((q - p) * i) / n; w.block(x - 0.03, x + 0.03, SILL, N.top, -0.06, 0.02, C.steel); }
