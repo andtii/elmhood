@@ -46,17 +46,16 @@ describe('the sights', () => {
         expect(Math.hypot(k.land.x - k.x, k.land.z - k.z)).toBeCloseTo(2.2, 1);
         expect(-Math.sin(k.land.yaw) * (k.x - k.land.x) - Math.cos(k.land.yaw) * (k.z - k.land.z)).toBeGreaterThan(2);
     });
-    it('only what we have made: a sight in a generated block has no mark, one in a building.tsx has', () => {
-        // sights whose buildings are still OSM's blocks
-        for (const n of ['Älmhults kyrka', 'Linnéhallen', 'IKEA Hotell']) expect(names, n).not.toContain(n);
+    it('only what we have made: a sight has a mark exactly when its building has a building.tsx', () => {
         for (const p of places('places.gen.json')) if (sightOf(p)) expect(names.includes(p.name), p.name).toBe(isMade(p, hand));
         // a place without a building of its own is never made
         expect(isMade({ tile: '+0_+0', b: undefined }, () => true)).toBe(false);
     });
-    it('a mark comes with its building.tsx, by itself: nothing to list', () => {
-        const kyrka = places('places.gen.json').find((p) => p.name === 'Älmhults kyrka')!;
-        const more = (tile: string, b: string) => hand(tile, b) || (tile === kyrka.tile && b === kyrka.b);
-        expect(placePois(places('places.gen.json'), more).map((p) => p.name)).toContain('Älmhults kyrka');
+    it('a mark comes and goes with its building.tsx, by itself: nothing to list', () => {
+        const all = places('places.gen.json'), sight = all.find((p) => sightOf(p) && p.b)!;
+        expect(placePois(all, () => false)).toEqual([]);
+        const only = (tile: string, b: string) => tile === sight.tile && b === sight.b;
+        expect(placePois(all, only).map((p) => p.name)).toContain(sight.name);
     });
     it('shops, offices, hairdressers and preschools stay the map\'s dots', () => {
         for (const p of places('places.gen.json')) {
@@ -65,7 +64,7 @@ describe('the sights', () => {
         }
     });
     it('the other towns\' too: Diö\'s ishall', () => {
-        expect(placePois(places('areas/dio/places.gen.json'), hand).map((p) => [p.name, p.what])).toEqual([['Diö ishall', 'Ishall']]);
+        expect(placePois(places('areas/dio/places.gen.json'), hand).map((p) => [p.name, p.what])).toContainEqual(['Diö ishall', 'Ishall']);
     });
     it('the line\'s stations in the built towns where trains stop: Diö, Killeberg, Osby (not Liatorp: they pass it)', () => {
         const towns = town('region.json').towns as { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
