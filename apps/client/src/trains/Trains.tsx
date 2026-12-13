@@ -9,6 +9,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { at } from '../world/rail/railData.ts';
 import { me } from '../state.ts';
 import { drawnAt, followLine } from './lineGraph.ts';
+import { lightAt } from '../world/light/state.ts';
 import { serverNow, startTimetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
 import { besideCar, bogieTurn, carFrame, currentPlans, newAt } from './carPose.ts';
@@ -73,8 +74,8 @@ export const Trains = component((ctx) => {
                 const f = carFrame(l, pose.head, car, m4, A, B);
                 if (!f) return;
                 const x = m4.elements[12]!, y = m4.elements[13]!, z = m4.elements[14]!;
-                // drawn where there are tiles with tracks: Älmhult's, and the line's towns' (not the country between)
-                if (!ridden && !drawnAt(x, z)) return;
+                // drawn where there are tiles with tracks (Älmhult's, the line's towns') and on the light ground between
+                if (!ridden && !drawnAt(x, z) && !lightAt(x, z)) return;
                 const away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
                 ball.center.set(x, y + 2, z); ball.radius = car.len / 2 + 1;
                 if (away > AROUND && !seen.intersectsSphere(ball)) return;

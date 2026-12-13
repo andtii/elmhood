@@ -34,9 +34,10 @@ export function townsShown(v: MapView, towns: { key: string; b: Bounds }[], load
     };
 }
 
-/** May one jump to (x, z)? Only where there is ground: inside a built town's map (`ground`). */
-export function jumpable(x: number, z: number, ground: Bounds[]): boolean {
-    return ground.some((b) => inside(b, x, z));
+/** May one jump to (x, z)? Only where there is ground: inside a built town's map (`ground`), or where
+ *  `also` says there is (the light ground between the towns). */
+export function jumpable(x: number, z: number, ground: Bounds[], also: (x: number, z: number) => boolean = () => false): boolean {
+    return ground.some((b) => inside(b, x, z)) || also(x, z);
 }
 
 /** The town whose name (at its middle, x and z) is within `r` px of screen point (sx, sy), or null. */
@@ -82,9 +83,9 @@ export const mayRetry = (failedAt: number, now: number) => failedAt <= 0 || now 
  * tapped spot when it is in a built town (`ground`); else, near a town's name (`name`), that town's
  * middle when it is built, or that it isn't; else that there is no ground there.
  */
-export function tapAt(x: number, z: number, ground: Bounds[], name: { name: string; x: number; z: number; built: boolean } | null):
+export function tapAt(x: number, z: number, ground: Bounds[], name: { name: string; x: number; z: number; built: boolean } | null, also: (x: number, z: number) => boolean = () => false):
     { kind: 'spot'; x: number; z: number } | { kind: 'away'; x: number; z: number; name?: string } {
-    if (jumpable(x, z, ground)) return { kind: 'spot', x, z };
+    if (jumpable(x, z, ground, also)) return { kind: 'spot', x, z };
     if (name?.built) return { kind: 'spot', x: name.x, z: name.z };
     if (name) return { kind: 'away', x: name.x, z: name.z, name: name.name };
     return { kind: 'away', x, z };

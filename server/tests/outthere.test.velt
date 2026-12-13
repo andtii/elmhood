@@ -1,0 +1,39 @@
+// Walking out of a town onto the light ground between the towns (apps/client/src/world/light/): the
+// server has no bounds of its own, so a player walking 2 km out of Älmhult is accepted step by step and
+// one following them sees them all the way, as in town (interest by tile).
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who } from "../src/world";
+import { EntityState } from "../src/protocol";
+
+function state(x: number, z: number): EntityState {
+  return { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: -4, anim: "walk" };
+}
+
+export async function test_walking_out_of_town_is_as_in_town() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  const ann: Who = { pid: "", name: "Ann", guest: true, look: "" };
+  const bo: Who = { pid: "", name: "Bo", guest: true, look: "" };
+  assertEq(w.join(1, ann, ws).error, "");
+  assertEq(w.join(2, bo, ws).error, "");
+  let t = performance.now();
+  // from Älmhult's north edge (z -3250) out along x 1310 to z -5250, 4 m/s, a state every 0.25 s; Bo 6 m behind
+  let z = -3200.0;
+  while (z > -5250) {
+    assertEq(w.update(1, state(1310, z), t, false), null);
+    assertEq(w.update(2, state(1310, z + 6), t, false), null);
+    let sawAnn = false;
+    for (const o of w.snapshots()) {
+      for (const e of o.entities) {
+        if (e.id == 1 && o.entities.length == 2) {
+          sawAnn = true;
+        }
+      }
+    }
+    assert(sawAnn);
+    z -= 1;
+    t += 250;
+  }
+}

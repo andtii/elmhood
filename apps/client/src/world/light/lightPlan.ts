@@ -2,7 +2,9 @@
 import region from '../../../../../town/region.json';
 import { tileId } from '@elmhood/protocol';
 import { hasTile } from '../tileIndex.ts';
-import { cellCorner, LIGHT } from './lightWork.ts';
+import { light } from './state.ts';
+import { cellCorner, LAKE_N, LIGHT } from './lightWork.ts';
+import type { LandingTile } from '../../map/landing.ts';
 
 const R = region as { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -15,8 +17,18 @@ export function wantsLight(tx: number, ty: number, farHas: (bx: number, by: numb
     return farHas(Math.floor((c.x + 1) / 5000), Math.floor(-(c.z + 1) / 5000));
 }
 
-/** Can a jump (a `?pos` link) land at world (x, z)? Only on a full tile (or one whose town's list is on its way: the jump waits for it): the light ground has no colliders yet. */
-export const landsAt = (x: number, z: number) => hasTile(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT))) !== false;
+/** Will there be ground at world (x, z) to land on? A full tile (or one whose town's list is on its way: the jump
+ *  waits for it), or light ground: in the region where a far block is (`light.far`, its index; before that
+ *  is here, only the tiles). Not whether a lake is there: the landing looks at that (map/landing.ts). */
+export function groundWillBe(x: number, z: number): boolean {
+    const tx = Math.floor(x / LIGHT), ty = Math.floor(-z / LIGHT);
+    if (hasTile(tileId(tx, ty)) !== false) return true;
+    const far = light.far;
+    return !!far && wantsLight(tx, ty, (bx, by) => far.has(`f${bx}_${by}`));
+}
+
+/** Can a jump (a `?pos` link) land at world (x, z)? Where there will be ground (groundWillBe). */
+export const landsAt = groundWillBe;
 
 /** How long to wait (s) before asking again for a cell that failed `n` times (a train out of signal for a
  *  moment is the usual case): 2, 4, 8 … up to a minute. */
@@ -34,4 +46,31 @@ export const lightCap = (cap: number, tiles: number) => Math.max(LIGHT_MIN, cap 
 export function stepGate(live: () => boolean): () => boolean {
     let skipped = false;
     return () => { if (!live()) skipped = true; return !skipped; };
+}
+
+/** What a jump landing in a light cell must keep clear of (map/landing.ts): its lakes (a rectangle for each run
+ *  of lake pixels along a row) and the line's rails through it (`rails`: segments as railsNear gives them). Pure. */
+export function landingOf(tx: number, ty: number, lake: Uint8Array, rails: Float32Array): LandingTile {
+    const c = cellCorner(tx, ty), px = LIGHT / LAKE_N;
+    const areas: LandingTile['areas'] = [];
+    for (let j = 0; j < LAKE_N; j++) {
+        for (let i = 0; i < LAKE_N; i++) {
+            if (!lake[j * LAKE_N + i]) continue;
+            let k = i;
+            while (k + 1 < LAKE_N && lake[j * LAKE_N + k + 1]) k++;
+            const x0 = c.x + i * px, x1 = c.x + (k + 1) * px, z0 = c.z + j * px, z1 = z0 + px;
+            areas.push({ kind: 'water', ring: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] });
+            i = k;
+        }
+    }
+    const out: LandingTile['rails'] = [];
+    for (let k = 0; k + 5 < rails.length; k += 6) out.push({ pts: [[rails[k]!, rails[k + 2]!], [rails[k + 3]!, rails[k + 5]!]] });
+    return { buildings: [], areas, roads: [], rails: out };
+}
+
+/** Is a cell made before a tile beside it came due to be made again? When `now` (edgeKey of the tiles there now)
+ *  has a side its made key (`made`) lacks, and not while a failure waits (`until`, performance.now() ms). Pure. */
+export function remakeDue(now: string, made: string, until: number | undefined, t: number): boolean {
+    if (until !== undefined && t < until) return false;
+    return [...now].some((ch, i) => ch !== '-' && made[i] === '-');
 }
