@@ -13,3 +13,6 @@ export function wantsLight(tx: number, ty: number, farHas: (bx: number, by: numb
     if (tileLoaders.has(tileId(tx, ty))) return false;
     return farHas(Math.floor((c.x + 1) / 5000), Math.floor(-(c.z + 1) / 5000));
 }
+
+/** Can a jump (a `?pos` link) land at world (x, z)? Only on a full tile: the light ground has no colliders yet. */
+export const landsAt = (x: number, z: number) => tileLoaders.has(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT)));

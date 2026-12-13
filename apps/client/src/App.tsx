@@ -16,6 +16,8 @@ import { Precipitation } from './sky/Precipitation.tsx';
 import { Sky } from './sky/Sky.tsx';
 import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
 import { LightGround } from './world/light/LightGround.tsx';
+import { NoGround, sayNoGround } from './world/light/NoGround.tsx';
+import { landsAt } from './world/light/lightPlan.ts';
 import { Landmarks } from './world/Landmarks.tsx';
 import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
@@ -135,7 +137,8 @@ function walkIn(name: string, j: Joined) {
     hud.joined = true;
     connect(name, j);
     // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
-    fromUrl().then((h) => { if (h) teleport(h.x, h.z, h.yaw); });
+    // a link between the towns has no ground to land on yet: said, not made (check pages, ?probe=1, may: their pictures)
+    fromUrl().then((h) => { if (!h) return; if (!landsAt(h.x, h.z) && new URLSearchParams(location.search).get('probe') !== '1') { sayNoGround(); return; } teleport(h.x, h.z, h.yaw); });
 }
 
 /** The same player joined in another window or tab: that one plays now. */
@@ -197,6 +200,7 @@ const Hud = component(() => () => (
         <SeatPrompt />
         <RidePrompt />
         <GlideHud />
+        <NoGround />
         <MinigolfHud />
         <CourtHud />
         <BadHud />

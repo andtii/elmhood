@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wantsLight } from './lightPlan.ts';
+import { landsAt, wantsLight } from './lightPlan.ts';
 
 const all = () => true;
 const tile = (x: number, z: number) => ({ tx: Math.floor(x / 250), ty: Math.floor(-z / 250) });
@@ -16,5 +16,9 @@ describe('where light ground goes', () => {
     it('not beyond the region', () => {
         const { tx, ty } = tile(-40000, 0);
         expect(wantsLight(tx, ty, all)).toBe(false);
+    });
+    it('a jump lands in the towns only, never between them (no ground to stand on yet)', () => {
+        for (const [x, z] of [[74, -60], [4760, -9160], [7920, -12490]] as const) expect(landsAt(x, z)).toBe(true);
+        for (const [x, z] of [[2229, -4476], [2495, -5485], [-40000, 0]] as const) expect(landsAt(x, z)).toBe(false);
     });
 });
