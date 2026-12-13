@@ -3,7 +3,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { at, type Line } from '../world/rail/railData.ts';
 import { timetable } from './timetable.ts';
-import { makePlans, type Plan } from './plan.ts';
+import { freightCall, goneFrom, makePlans, type Plan } from './plan.ts';
 import { onLine } from './line.ts';
 import { drawnAt, lineGraph } from './lineGraph.ts';
 import type { TrainCall } from '@elmhood/protocol';
@@ -20,7 +20,8 @@ let version = -1, lineVersion = -1;
 export function currentPlans(): Plan[] {
     if (version !== timetable.version || lineVersion !== lineGraph.version) {
         version = timetable.version; lineVersion = lineGraph.version;
-        plans = makePlans(timetable.trains);
+        const off = new Map(timetable.freight.map((r) => [r.id, r.off]));
+        plans = makePlans([...timetable.trains, ...timetable.freight.map(freightCall)]);
         const data = lineGraph.data;
         if (data) {
             const calls = new Map<string, Map<string, TrainCall>>();
@@ -31,6 +32,7 @@ export function currentPlans(): Plan[] {
             }
             plans = plans.map((p) => onLine(p, data, calls.get(p.call.id) ?? new Map(), drawnAt));
         }
+        plans = plans.map((p) => goneFrom(p, off.get(p.call.id)));
         console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${plans.length} with a route`);
     }
     return plans;

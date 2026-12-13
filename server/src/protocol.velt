@@ -17,8 +17,10 @@ export type { Court, CourtAction, CourtMsg, CourtOutMsg } from "../../packages/p
 export type { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "../../packages/protocol/src/pool";
 export type { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "../../packages/protocol/src/shuffle";
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
-export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKept } from "../../packages/protocol/src/trains";
+export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKept, FreightRun } from "../../packages/protocol/src/trains";
 export { LINE_STATIONS, settleLine } from "../../packages/protocol/src/trains";
+export type { Busy } from "../../packages/protocol/src/freight";
+export { FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight } from "../../packages/protocol/src/freight";
 export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
 export type { BusVehicle, BusUpdate, BusLive } from "../../packages/protocol/src/buses";
 export type { TownEvent, EventBoard } from "../../packages/protocol/src/events";

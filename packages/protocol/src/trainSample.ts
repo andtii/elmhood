@@ -7,7 +7,7 @@
 //   Öresundståg   hourly each way, northbound :13/:15 track 2, southbound :44/:46 track 1
 //   SJ Snabbtåg   every 2 h each way, stopping; one extra non-stopping X2000 every 4 h
 //   Pågatåg       every 2 h from Hässleholm, terminates on track 3 and turns back south
-//   freight       every 90 min, alternating direction, passing at line speed
+// (The freight trains are made up too, whatever the timetable: freight.ts.)
 // Written as plain TypeScript that the Velt server compiles too (server/src/trains.velt).
 import { LINE_STATIONS, type StationBoard, type TrainCall, type TrainKind } from './trains.ts';
 
@@ -67,15 +67,6 @@ export function sampleTrains(now: number): TrainCall[] {
       x.arr = t + 7 * MIN; x.dep = t + 7 * MIN; x.pass = true;
       out.push(x);
     }
-  }
-  const ops = ['Green Cargo', 'Hector Rail', 'CargoNet', 'TX Logistik'];
-  const k0 = Math.floor(now / (90 * MIN));
-  for (let k = k0 - 1; k <= k0 + 2; k++) {
-    const north = k % 2 == 0;
-    const f = call(`4${(k % 900) + 100}`, Math.floor(k / 16), 'freight', 'Godståg', ops[k % 4], north ? 'Malmö Godsbangård' : 'Hallsberg', north ? 'Hallsberg' : 'Malmö Godsbangård', north ? 'N' : 'S', '');
-    f.arr = k * 90 * MIN + 23 * MIN; f.dep = k * 90 * MIN + 23 * MIN; f.pass = true;
-    f.cars = 14 + (k % 9);
-    out.push(f);
   }
   out.sort((a, b) => (a.dep ?? a.arr ?? 0) - (b.dep ?? b.arr ?? 0));
   return out;

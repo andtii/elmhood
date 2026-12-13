@@ -28,6 +28,9 @@ export const RC6_UNITS = [1340, 1380, 1384, 1392, 1393, 1413];
 /** Vectrons seen with Snälltåget (cars/refs.md). */
 export const VECTRON_UNITS = ['193 254', '193 255', '193 287'];
 
+/** Rd2 with the red stripe, seen with Green Cargo's trains (cars/refs.md). */
+export const RD2_UNITS = [1078, 1089, 1133];
+
 /** Trains with a loco: their coaches from the lowest number up, which is from the south end.
  *  Trafikverket has "Vagnsordning Lok-2-3-4-5-6-7-8-9" for an InterCity to Malmö and
  *  "Lok-9-8-7-6-5-4-3-2" for one to Stockholm (the loco changes ends), 7 to 17 for the night trains,
@@ -37,6 +40,8 @@ export const RAKES: Record<'intercity' | 'night' | 'snalltaget', CarType[]> = {
     night: ['sjSeats', 'sjCouchette', 'sjCouchette', 'sjCouchette', 'sjSleeper', 'sjSleeper', 'sjSleeper', 'sjSleeper', 'sjSleeper', 'sjSleeper'],
     snalltaget: ['snNames', 'snTowns', 'snTowns', 'snKrog', 'snNames', 'snTowns', 'snTowns', 'snNames'],
 };
+/** The wagons of a freight train, by what it carries (`product`; packages/protocol/src/freight.ts). */
+export const LOADS: Record<string, CarType[]> = { coil: ['coilRed', 'coilBlue'], box: ['boxRed', 'boxMixed'], timber: ['timber'] };
 /** Which of them a train of kind 'sj' is, by its product's name; null: an X2000. */
 export function rakeOf(product: string): keyof typeof RAKES | null {
     const p = product.toLowerCase();
@@ -53,6 +58,7 @@ export function unitNumber(kind: string, ident: string, i: number): string {
     if (kind === 'oresund') return String(h % 3 === 0 ? 4501 + (h >>> 4) % 84 : 4321 + (h >>> 4) % 78);
     if (kind === 'krosatag' || kind === 'regional') return String(KROSATAG_UNITS[h % KROSATAG_UNITS.length]);
     if (kind === 'rc6') return String(RC6_UNITS[h % RC6_UNITS.length]);
+    if (kind === 'rd2') return String(RD2_UNITS[h % RD2_UNITS.length]);
     if (kind === 'snLoco') return VECTRON_UNITS[h % VECTRON_UNITS.length]!;
     // (a power car's; the driving trailers' are 500 higher)
     if (kind === 'sj') return String(2001 + h % 43);
@@ -88,18 +94,13 @@ export function consist(c: TrainCall): Car[] {
             list.push(...set);
             break;
         }
-        case 'freight': default: {
-            const h = hash(c.ident);
-            list.push({ type: h % 3 === 0 ? 'locoGC' : 'locoTraxx', flip: false, number: '' });
-            const n = Math.max(6, Math.min(26, c.cars ?? 16));
-            // container wagons in the palette colours
-            const kinds: CarType[] = ['wagonContainer', 'wagonContainer2'];
-            // trains carry blocks of the same wagon type
-            let k = h % kinds.length, run = 0;
-            for (let i = 0; i < n; i++) {
-                if (run <= 0) { k = (k + 1 + ((h >> (i % 24)) & 1)) % kinds.length; run = 3 + ((h >> (i % 20)) & 3); }
-                list.push({ type: kinds[k]!, flip: !!((h >> (i % 30)) & 1), number: '' });
-                run--;
+        case 'freight': {
+            const h = hash(c.ident), load = LOADS[c.product] ?? LOADS.box!, n = Math.max(4, Math.min(24, c.cars ?? 16));
+            list.push({ type: 'rd2', flip: false, number: unitNumber('rd2', c.ident, 0) });
+            // wagons of one kind stand a few together
+            for (let i = 0, k = h % load.length, left = 1 + h % 4; i < n; i++, left--) {
+                if (!left) { const g = hash(`${c.ident}/${i}`); k = (k + 1) % load.length; left = 1 + g % 4; }
+                list.push({ type: load[k]!, flip: false, number: '' });
             }
         }
     }
