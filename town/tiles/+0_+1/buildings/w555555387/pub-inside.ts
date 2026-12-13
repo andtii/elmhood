@@ -22,7 +22,7 @@ export function roomSteps(f: LocalFrame): RoomOptions['steps'] {
             () => { lit = m.geometry(); },
             () => { bakeLamps(lit, lamps, [0.3, 0.26, 0.28]); add('lit', lit); },
             () => add('glow', glow.geometry()),
-            () => add('art', pictures(f), pubArt()),
+            () => add('art', pictures(f), { picture: pubArt() }),
         ];
     };
 }
