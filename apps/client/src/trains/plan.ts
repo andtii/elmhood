@@ -2,8 +2,8 @@
 // kinematic profile along it. Everything is a pure function of the timetable and the (server)
 // clock, so every client computes the same positions.
 //
-//   stopping train  approaches at line speed, brakes at DEC m/s² to stop with its head at the
-//                   platform's far end (or centred when longer than the platform) on the
+//   stopping train  approaches at line speed, brakes at DEC m/s² to stop by the way onto the
+//                   platform (stand.ts) on the
 //                   announced track, waits until the (estimated) departure, accelerates away
 //   passing train   runs through at line speed (its own, by its GPS), passing the station at the
 //                   announced time

@@ -2,6 +2,7 @@
 // through the announced station track to a portal on the other side, never turning sharper than
 // a turnout allows. Swedish double track runs on the LEFT, so the left-hand main track is
 // preferred for entering and leaving (penalty for the other one, used only when needed).
+import { headAt } from './stand.ts';
 import { rail, nodeById, edgeById, line, project, type RailEdge, type P3, type Line } from '../world/rail/railData.ts';
 
 type State = { e: RailEdge; fwd: boolean };
@@ -111,15 +112,16 @@ const trackEdge = (track: string) => {
 };
 const hasTrack = (track: string) => rail.edges.some((e) => e.track === track);
 
+/** Where people come onto Älmhult's platforms: the station house, and the footbridge's stairs (x, z). */
+export const WAY_IN: [number, number] = [3, -3];
+
 /** Where the head of a train of length `len` stops on `l` for `track` (null: no platform found). */
 export function stopOn(l: Line, track: string, len: number): number | null {
     for (const st of rail.stops) {
         if (!st.tracks.includes(track)) continue;
         const a = project(l, st.a[0], st.a[1]), b = project(l, st.b[0], st.b[1]);
         if (a.d > 15 || b.d > 15) continue;
-        const p0 = Math.min(a.s, b.s), p1 = Math.max(a.s, b.s);
-        if (len <= p1 - p0 - 14) return Math.min(p1 - 12, Math.max(p0 + len + 2, p1 - 12));
-        return (p0 + p1) / 2 + len / 2;     // longer than the platform: centred
+        return headAt(Math.min(a.s, b.s), Math.max(a.s, b.s), len, project(l, WAY_IN[0], WAY_IN[1]).s);
     }
     return null;
 }

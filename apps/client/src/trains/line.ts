@@ -6,6 +6,7 @@
 // with the line and one without see the same train wherever both draw it. Pure.
 import { lineArrAt, lineDepAt, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line, type P3, type RailData, type RailEdge } from '../world/rail/railData.ts';
+import { headAt } from './stand.ts';
 import { PROFILE, type Phase, type Plan, type Profile } from './plan.ts';
 
 /** How far along the line beyond Älmhult's tracks a train is followed (m). */
@@ -181,15 +182,19 @@ function backward(way: Line, s1: number, t1: number, v1: number, stops: Stop[], 
 /** A station's stop on the line's graph: its platforms' ends. */
 export type LineStop = { station: string; platform: string; tracks: string[]; a: [number, number]; b: [number, number] };
 
-/** Where along `way` the train stops at `station` on `track` (its head at the platform's far end), or null. */
-function stopOnWay(way: Line, stops: LineStop[], station: string, track: string, len: number): number | null {
-    const st = stops.filter((s) => s.station === station);
-    const pick = st.find((s) => s.tracks.includes(track)) ?? st[0];
-    if (!pick) return null;
-    const pa = project(way, pick.a[0], pick.a[1]), pb = project(way, pick.b[0], pick.b[1]);
-    if (pa.d > 30 || pb.d > 30) return null;
-    const far = Math.max(pa.s, pb.s), near = Math.min(pa.s, pb.s);
-    return far - near >= len ? far - 5 : (far + near) / 2 + len / 2;
+/**
+ * Where along `way` the head of a train stops at `station`, by the middle of the platform, or null.
+ * The platform is the one beside the way, whatever track the board says: the way follows the main
+ * track on its side, and two platforms across from each other needn't lie side by side (Diö's are 30 m apart).
+ */
+export function stopOnWay(way: Line, stops: LineStop[], station: string, len: number): number | null {
+    let best: { p0: number; p1: number; d: number } | null = null;
+    for (const s of stops) {
+        if (s.station !== station) continue;
+        const a = project(way, s.a[0], s.a[1]), b = project(way, s.b[0], s.b[1]), d = Math.max(a.d, b.d);
+        if (d <= 30 && (!best || d < best.d)) best = { p0: Math.min(a.s, b.s), p1: Math.max(a.s, b.s), d };
+    }
+    return best && headAt(best.p0, best.p1, len, (best.p0 + best.p1) / 2);
 }
 
 /** When the head of a train following `phs` is at `s` (its phases in order, heads going forwards). */
@@ -238,7 +243,7 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
         const list: Stop[] = [];
         for (const [station, sc] of calls) {
             if (sc.canceled || sc.pass) continue;
-            const s = stopOnWay(way, data.stops, station, sc.track || (c.dir === 'N' ? '2' : '1'), p.length);
+            const s = stopOnWay(way, data.stops, station, p.length);
             // only whether it stops: when, follows from the settled time at Älmhult
             if (s != null) list.push({ s });
         }
