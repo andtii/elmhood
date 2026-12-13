@@ -1,0 +1,12 @@
+{
+  "title": "Idéväggen",
+  "text": "Sätt upp en lapp med din idé eller önskan för spelet. Alla som spelar kan läsa den.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 238,
+    "z": -33.7,
+    "yaw": -0.17
+  },
+  "kind": "place",
+  "history": true
+}

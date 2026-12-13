@@ -1,0 +1,12 @@
+{
+  "title": "Bilar i stan",
+  "text": "Bilar kör på stans gator, stannar vid övergångsställen och väntar om du står i vägen. Alla ser samma bilar.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 190,
+    "z": -232,
+    "yaw": 0.52
+  },
+  "kind": "vehicle",
+  "history": true
+}

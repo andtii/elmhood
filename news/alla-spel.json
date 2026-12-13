@@ -1,0 +1,12 @@
+{
+  "title": "Alla spel på ett ställe",
+  "text": "L visar alla spel. Varje spel har sin lobby: spela själv nu, starta en egen runda eller hoppa in hos andra.",
+  "date": "2026-12-12",
+  "at": {
+    "x": 535.5,
+    "z": 688.9,
+    "yaw": -0.81
+  },
+  "kind": "game",
+  "history": true
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Radio i stan",
+  "text": "Fem kanaler med egna DJ:er, låtar om Älmhult, väder och reklam. Y slår på radion och byter kanal.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 128,
+    "z": -48,
+    "yaw": -0.59
+  },
+  "kind": "sound",
+  "history": true
+}

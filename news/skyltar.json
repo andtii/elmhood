@@ -1,0 +1,12 @@
+{
+  "title": "Vägskyltar och gatunamn",
+  "text": "Väjningsplikt, hastigheter och enkelriktat står där det gäller, och gatunamnen sitter i hörnen.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 175,
+    "z": 150,
+    "yaw": 1.57
+  },
+  "kind": "place",
+  "history": true
+}

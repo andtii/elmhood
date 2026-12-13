@@ -1,0 +1,12 @@
+{
+  "title": "Plocka upp och kasta",
+  "text": "Bollar, koner och lådor ligger runt om i stan. Ta upp en med R och kasta, så ser alla andra var den landar.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 80,
+    "z": -55,
+    "yaw": 0.3
+  },
+  "kind": "game",
+  "history": true
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Köpmantunneln",
+  "text": "Den breda tunneln under spåren med gatan, cykelbanan, trapporna och gångbron.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 75,
+    "z": -263,
+    "yaw": 1.86
+  },
+  "kind": "place",
+  "history": true
+}

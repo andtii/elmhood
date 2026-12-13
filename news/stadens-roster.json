@@ -1,0 +1,12 @@
+{
+  "title": "Folket pratar",
+  "text": "Folk i stan hälsar, pratar om vädret, säger oj när du krockar och småpratar med varandra. Hundarna skäller.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 185,
+    "z": -236,
+    "yaw": 0.3
+  },
+  "kind": "sound",
+  "history": true
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Pendlare till IKEA",
+  "text": "På vardagsmorgnar kliver folk av tåget och går över gångbron till IKEA, och på eftermiddagen tillbaka.",
+  "date": "2026-12-08",
+  "at": {
+    "x": 60,
+    "z": -60,
+    "yaw": 2.16
+  },
+  "kind": "life",
+  "history": true
+}

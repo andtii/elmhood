@@ -1,0 +1,12 @@
+{
+  "title": "Utrop på stationen",
+  "text": "Stationen ropar ut tåg som kommer, försenade och inställda, med spår och tid.",
+  "date": "2026-12-11",
+  "at": {
+    "x": -5,
+    "z": 40,
+    "yaw": 3.14
+  },
+  "kind": "sound",
+  "history": true
+}

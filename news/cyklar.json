@@ -1,0 +1,12 @@
+{
+  "title": "Cykla",
+  "text": "Ta en cykel ur ett ställ och cykla runt i stan. Ställ tillbaka den när du är klar, eller låt den stå.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 195.7,
+    "z": -241.8,
+    "yaw": 0
+  },
+  "kind": "vehicle",
+  "history": true
+}

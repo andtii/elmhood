@@ -1,0 +1,12 @@
+{
+  "title": "Karta över hela stan",
+  "text": "M öppnar kartan med alla spelare på. Tryck på en plats eller en spelare för att hoppa dit.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 160,
+    "z": -48,
+    "yaw": 1.57
+  },
+  "kind": "play",
+  "history": true
+}

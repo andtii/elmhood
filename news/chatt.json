@@ -1,0 +1,12 @@
+{
+  "title": "Chatta med dem nära dig",
+  "text": "Stå nära någon och tryck C för att skriva. Raderna syns i en ruta och i en pratbubbla över huvudet.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": 2.4
+  },
+  "kind": "voice",
+  "history": true
+}

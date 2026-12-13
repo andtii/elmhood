@@ -1,0 +1,12 @@
+{
+  "title": "Rådjur i skogen",
+  "text": "Rådjur strövar i skogarna runt stan, och ett och annat i trädgårdarna. Kommer du för nära tittar de upp och skuttar iväg.",
+  "date": "2026-12-08",
+  "at": {
+    "x": 500,
+    "z": 650,
+    "yaw": 2.36
+  },
+  "kind": "life",
+  "history": true
+}

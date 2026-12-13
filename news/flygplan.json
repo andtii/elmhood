@@ -1,0 +1,12 @@
+{
+  "title": "Riktiga flygplan på himlen",
+  "text": "Flygplanen som just nu flyger över Älmhult syns på himlen. Titta upp på ett så ser du vart det ska.",
+  "date": "2026-12-09",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": 0
+  },
+  "kind": "vehicle",
+  "history": true
+}

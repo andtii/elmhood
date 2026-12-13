@@ -1,0 +1,12 @@
+{
+  "title": "Hus och trädgårdar",
+  "text": "Varje villa har sina färger och sitt tak, och en trädgård med häck, studsmatta, bod eller bil.",
+  "date": "2026-12-10",
+  "at": {
+    "x": 602,
+    "z": -452,
+    "yaw": 3.14
+  },
+  "kind": "place",
+  "history": true
+}

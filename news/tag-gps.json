@@ -1,0 +1,12 @@
+{
+  "title": "Tågen kommer på riktigt",
+  "text": "Tågen kommer när deras GPS säger att de är här, också snabbtågen som susar förbi utan att stanna.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 5,
+    "z": 0,
+    "yaw": 3.14
+  },
+  "kind": "vehicle",
+  "history": true
+}

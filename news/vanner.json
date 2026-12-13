@@ -1,0 +1,12 @@
+{
+  "title": "Vänner, samtal och grupper",
+  "text": "Bli vänner, se var de är och gå dit. Ring en vän var som helst i stan, eller samla en grupp med egen chatt.",
+  "date": "2026-12-12",
+  "at": {
+    "x": 128,
+    "z": -48,
+    "yaw": 0.4
+  },
+  "kind": "voice",
+  "history": true
+}

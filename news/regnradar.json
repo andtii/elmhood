@@ -1,0 +1,12 @@
+{
+  "title": "Regnet kommer när det regnar",
+  "text": "Skurarna börjar när radarn ser dem, och vägarna blir hala när det fryser. Bilarna kör då försiktigare.",
+  "date": "2026-12-11",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": 0.6
+  },
+  "kind": "sky",
+  "history": true
+}
