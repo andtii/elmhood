@@ -8,9 +8,10 @@
 import { courtProblem, COURT_PLAYERS, type Court } from './court.ts';
 import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
 import { MINI_PLAYERS } from './minigolf.ts';
+import { POOL_PLAYERS } from './pool.ts';
 
 /** Which game. */
-export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'badminton';
+export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'badminton' | 'pool';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. Kurragömma's is
  *  only its sign: the place in town whose prompt opens its lobby (its games start where the host
@@ -19,7 +20,13 @@ export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'f
  *  (`wind`, the share of the town's wind on the course; WIND_SHELTER when it doesn't). A bangolf
  *  board (minigolf.ts) stands by its course's door: the holes are the course's own (its tile's
  *  minigolf.ts), the same 18 everywhere. */
-export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[]; wind?: number; court?: Court };
+export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[]; wind?: number; court?: Court; table?: BoardTable };
+
+/** A table a game is played at (pool): its middle (x, z world metres), the floor under it (y, a
+ *  room's floor rather than the ground), its long axis along (sin yaw, cos yaw) from the end one
+ *  plays from (the head), and its outer size (m); the cloth's colour ('#rrggbb', green when not
+ *  given). The game draws the table, its lamps and what is on it; the room leaves the place clear. */
+export type BoardTable = { x: number; y: number; z: number; yaw: number; length: number; width: number; cloth?: string };
 
 /** What a tile's games.json holds. */
 export type BoardsFile = { boards: Board[] };
@@ -69,7 +76,7 @@ export const SAVE_FRESH_MS = 600000;
 
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
-  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isCourt(kind) ? COURT_PLAYERS : 12;
+  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : 12;
 }
 
 /** A board read from a tile's games.json, or why it is refused. */
@@ -77,7 +84,7 @@ export function boardProblem(b: Board): string {
   if (b.id.length == 0 || b.id.length > 40) {
     return 'id: 1..40 characters';
   }
-  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'badminton') {
+  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'badminton' && b.kind != 'pool') {
     return `kind: ${b.kind} is not a game`;
   }
   if (b.name.length == 0 || b.name.length > 40) {
@@ -90,6 +97,16 @@ export function boardProblem(b: Board): string {
     const c = b.court;
     return c == null ? 'court: missing' : courtProblem(c);
   }
+  if (b.kind == 'pool') {
+    const t = b.table;
+    if (t == null) {
+      return 'table: a pool board needs its table';
+    }
+    const fin = (v: number) => v == v && v > -1e6 && v < 1e6;
+    if (!fin(t.x) || !fin(t.y) || !fin(t.z) || !fin(t.yaw) || !(t.length > 1 && t.length < 30) || !(t.width > 0.3 && t.width < 5)) {
+      return 'table: x, y, z, yaw numbers, length 1..30 m, width 0.3..5 m';
+    }
+  }
   return b.kind == 'discgolf' ? holesProblem(b.holes ?? []) : '';
 }
 
@@ -98,8 +115,13 @@ export function isCourt(kind: GameKind): boolean {
   return kind == 'innebandy' || kind == 'fotboll' || kind == 'badminton';
 }
 
+/** Whether only one game at a time is played at a board's place (a table): others wait in the lobby. */
+export function oneAtATime(kind: GameKind): boolean {
+  return kind == 'pool';
+}
+
 /** Whether games of `kind` are made at their board on the server (BoardGames); kurragömma's board
  *  only marks its place in town. */
 export function madeAtBoard(kind: GameKind): boolean {
-  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind);
+  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind) || kind == 'pool';
 }

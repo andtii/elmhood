@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
+import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic } from "./traffic";
@@ -366,6 +366,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         await Promise.all(sends);
         return true;
       }
+      case "pool": {
+        // pool (pool.velt): a shot, run here; the card goes out once its balls lie still
+        const m = msg.clone();
+        const err = world.with((w) => w.pool(id, m, Date.now()));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
       case "bye":
         return false;
     }
@@ -449,6 +458,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const mini: MiniOutgoing[] = world.with((w) => w.miniTick());
     for (const g of mini) {
       sends.push(reply(g.socket, { type: "minigolf", card: g.card }));
+    }
+    const pool: PoolOutgoing[] = world.with((w) => w.poolTick());
+    for (const g of pool) {
+      sends.push(reply(g.socket, { type: "pool", card: g.card }));
     }
     const bikes: BikesOutgoing[] = world.with((w) => w.bikeTick(t));
     for (const b of bikes) {

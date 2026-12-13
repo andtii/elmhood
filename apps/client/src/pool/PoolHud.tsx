@@ -1,0 +1,183 @@
+// Pool's HUD (section 49): the prompt by the table on my turn (zone E), the score line over the
+// table I play at or watch (zone B), the choice of practice or the computer before the break, and
+// while I hold the cue the aim's own screen: drag to aim, pull the power bar down and let go to
+// shoot, the spin pad for side and draw, the top view (where the cue ball is put when it is in hand).
+import { component } from 'sigx';
+import { POOL_BOT, POOL_WATCH, type PoolCard, type PoolSeat } from '@elmhood/protocol';
+import { TOUCH } from '../device.ts';
+import { me } from '../state.ts';
+import { play } from '../games/state.ts';
+import { serverNow } from '../net/clock.ts';
+import { tableOf, groupWord, padSpin, pullPower } from './frame.ts';
+import { POOL_BOARDS, poolAct } from './Pool.tsx';
+import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
+import { load, save } from '../storage.ts';
+import './pool.css';
+
+/** How many times this device has pulled the cue: the way to take a pull back is told the first few. */
+let pulls = Number(load('elmhood:pool-pulls') ?? '0') || 0;
+
+const stop = (e: Event) => e.stopPropagation();
+
+/** The card shown: mine, or one I stand by. */
+function shownCard(): PoolCard | null {
+    const c = poolCard.card;
+    if (!c || !play.games.some((g) => g.id === c.game)) return null;
+    if (c.seats.some((s) => s.id === play.myId)) return c;
+    const b = POOL_BOARDS.find((x) => x.id === c.board);
+    if (!b) return null;
+    const t = tableOf(b);
+    return Math.hypot(me.position.x - t.x, me.position.z - t.z) < POOL_WATCH ? c : null;
+}
+
+/** A seat's group as seven little balls, those still on the table bright. */
+function Left(props: { c: PoolCard; s: PoolSeat }) {
+    const g = props.s.group;
+    if (g === 0) return <span class="pl-open">öppet bord</span>;
+    const first = g === 1 ? 1 : 9;
+    return (
+        <span class="pl-left">{Array.from({ length: 7 }, (_, i) => first + i).map((n) => (
+            <i class={`pl-b pl-b${n > 8 ? n - 8 : n}${n > 8 ? ' pl-stripe' : ''}${props.c.balls.some((b) => b.n === n) ? '' : ' pl-gone'}`} />
+        ))}</span>
+    );
+}
+
+function Score(props: { c: PoolCard }) {
+    const c = props.c, secs = c.clock > 0 ? Math.max(0, Math.ceil((c.clock - serverNow()) / 1000)) : -1;
+    const name = (s: PoolSeat) => (s.id === play.myId ? 'Du' : s.name);
+    return (
+        <div class="pl-score" onPointerDown={stop}>
+            {c.seats.map((s) => (
+                <div class={`pl-seat${c.turn === s.id && !c.over ? ' pl-turn' : ''}${s.away ? ' pl-away' : ''}`}>
+                    <b>{name(s)}</b>
+                    {c.seats.length > 1 && <small>{groupWord(s.group) || ' '}</small>}
+                    {c.seats.length > 1 && <Left c={c} s={s} />}
+                    {s.away && <small> borta</small>}
+                </div>
+            ))}
+            <div class="pl-line">
+                {c.over ? (c.winner === play.myId ? `Du vann! ${c.why}` : c.winner === 0 ? `Slut: ${c.why}` : `${c.seats.find((s) => s.id === c.winner)?.name ?? ''} vann · ${c.why}`)
+                    : c.seats.length === 1 ? (c.inHand ? 'Träning · lägg den vita och stöt' : 'Träning')
+                    : c.turn === POOL_BOT ? 'Datorn tänker…'
+                    : `${c.turn === play.myId ? 'Din tur' : `${c.seats.find((s) => s.id === c.turn)?.name ?? ''}s tur`}${c.inHand ? ' · fri vit' : ''}${secs >= 0 && secs <= 20 ? ` · ${secs} s` : ''}`}
+                {c.foul && !c.over ? <em> · Foul: {c.foul}</em> : ''}
+            </div>
+        </div>
+    );
+}
+
+/** Alone before the break: practice, or the computer at a strength. */
+function Level(props: { c: PoolCard }) {
+    const c = props.c, set = (level: number) => sendPool({ type: 'pool', action: 'level', dx: 0, dy: 1, power: 0, side: 0, spin: 0, cx: 0, cy: 0, level });
+    return (
+        <div class="pl-level" onPointerDown={stop}>
+            <button class={c.level === 0 ? 'on' : ''} onClick={() => set(0)}>Träna</button>
+            <span>Mot datorn:</span>
+            {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={c.level === i + 1 ? 'on' : ''} onClick={() => set(i + 1)}>{w}</button>)}
+        </div>
+    );
+}
+
+/** The screen while I hold the cue. */
+const Aim = component(() => {
+    let drag: { id: number; x: number; y: number; what: 'turn' | 'place' | 'point' } | null = null;
+    let bar: { id: number; y: number; h: number; x: number; w: number } | null = null;
+    const down = (e: PointerEvent) => {
+        e.stopPropagation(); e.preventDefault();
+        const c = myPoolCard();
+        const what = pool.top && c?.inHand && poolAct.onCue(e.clientX, e.clientY) ? 'place' : pool.top ? 'point' : 'turn';
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, what };
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        if (what === 'point') poolAct.aimAt(e.clientX, e.clientY);
+    };
+    const move = (e: PointerEvent) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        e.stopPropagation();
+        // the white is put a little above a finger, so the finger doesn't hide it
+        if (drag.what === 'place') poolAct.place(e.clientX, e.clientY - (e.pointerType === 'touch' ? 64 : 0));
+        else if (drag.what === 'point') poolAct.aimAt(e.clientX, e.clientY);
+        else {
+            // a slow drag aims finely: a full screen's width turns about 70°, a little more when fast
+            const dx = e.clientX - drag.x, k = 1.2 / Math.max(innerWidth, 1);
+            poolAct.rotate(-dx * k * (Math.abs(dx) > 12 ? 1.6 : 1));
+            drag.x = e.clientX; drag.y = e.clientY;
+        }
+    };
+    const end = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) drag = null; };
+    const barDown = (e: PointerEvent) => {
+        e.stopPropagation(); e.preventDefault();
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        bar = { id: e.pointerId, y: e.clientY, h: r.height, x: r.left + r.width / 2, w: r.width };
+        pool.pulling = true; pool.power = 0;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    };
+    const barMove = (e: PointerEvent) => {
+        if (!bar || e.pointerId !== bar.id) return;
+        e.stopPropagation();
+        // off the bar sideways: taken back, nothing is shot
+        if (Math.abs(e.clientX - bar.x) > bar.w * 1.3) { bar = null; pool.pulling = false; pool.power = 0; poolNote('Ångrat', 1.2); return; }
+        pool.power = pullPower(e.clientY - bar.y, bar.h * 0.9);
+    };
+    const barUp = (e: PointerEvent) => {
+        if (!bar || e.pointerId !== bar.id) return;
+        e.stopPropagation();
+        bar = null;
+        if (pool.power >= 0.02) { pulls++; save('elmhood:pool-pulls', String(pulls)); }
+        poolAct.shoot();
+    };
+    const spin = (e: PointerEvent) => {
+        e.stopPropagation(); e.preventDefault();
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        if (e.type === 'pointerdown') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        if (e.type === 'pointermove' && !(e.buttons & 1) && e.pointerType === 'mouse') return;
+        [pool.side, pool.spin] = padSpin(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2, r.width / 2);
+    };
+    return () => {
+        const c = myPoolCard();
+        return (
+            <div class="pl-aim" data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+                <div class="pl-tools" onPointerDown={stop}>
+                    <button onClick={() => { pool.top = !pool.top; }}>{pool.top ? 'Bakom kön' : 'Ovanifrån'}</button>
+                    <button class="pl-x" onClick={() => poolAct.leave()} aria-label="Lägg ner kön">✕</button>
+                </div>
+                <div class="pl-hint">
+                    {pool.pulling ? (pulls < 3 ? 'Släpp för att stöta · dra tillbaka upp eller ut åt sidan för att ångra' : 'Släpp för att stöta')
+                        : c?.inHand && pool.top ? 'Dra den vita dit du vill ha den · tryck på bordet för att sikta' : pool.top ? 'Tryck där du vill sikta' : TOUCH ? 'Dra åt sidan för att sikta' : 'Dra eller A/D för att sikta · Skift fint · V ovanifrån'}
+                    {pool.note ? <b> · {pool.note}</b> : ''}
+                </div>
+                <div class="pl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={barUp}>
+                    <div class="pl-fill" style={{ height: `${Math.round(pool.power * 100)}%` }} />
+                    <span>{pool.pulling ? `${Math.round(pool.power * 100)} %` : TOUCH ? 'Dra ner\nsläpp' : 'Håll\nSpace'}</span>
+                </div>
+                <div class="pl-spin" onPointerDown={spin} onPointerMove={spin}>
+                    <small>{pool.spin > 0.2 ? 'Följ' : pool.spin < -0.2 ? 'Dra' : 'Effekt'}</small>
+                    <i style={{ left: `${50 + pool.side * 38}%`, top: `${50 - pool.spin * 38}%` }} />
+                </div>
+            </div>
+        );
+    };
+});
+
+export const PoolHud = component(() => () => {
+    const c = shownCard(), mine = myPoolCard();
+    return (
+        <>
+            {c && !pool.session && <Score c={c} />}
+            {pool.session && !pool.aiming && (
+                <div class="pl-watch" onPointerDown={stop}>
+                    {c && <Score c={c} />}
+                    <div class="pl-tools"><button class="pl-x" onClick={() => poolAct.leave()} aria-label="Gå från bordet">✕</button></div>
+                </div>
+            )}
+            {mine && !pool.session && mine.seats.length <= 2 && mine.seats.filter((s) => s.id !== POOL_BOT).length === 1 && mine.frame === 1 && !mine.shot && mine.kitchen && <Level c={mine} />}
+            {pool.prompt === 'aim' && !pool.aiming && (
+                <button class="chat-prompt pl-prompt" onClick={() => { poolPress.pressed = true; }} onPointerDown={stop}>
+                    <span>🎱 Ta kön{mine?.inHand ? ' · fri vit' : ''}</span>{!TOUCH && <kbd>X</kbd>}
+                </button>
+            )}
+            {pool.aiming && <Aim />}
+            {pool.note && !pool.session && <div class="pl-note">{pool.note}</div>}
+        </>
+    );
+});
+
