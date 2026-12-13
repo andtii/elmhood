@@ -1210,19 +1210,20 @@ One person plays the computer, or two play each other and the computer fills bot
 
 ## 46. Badminton (core area `badminton`)
 
-Singles indoors: one person against the computer, or two against each other, first to 11 with two clear (at most 15). The one who won the rally serves, from the right court when their score is even. Its board has a `court` like the team games' (section 45) and rides on the same relay (`server/src/court.velt`): the host's page runs the game at 60 Hz and sends frames, the other sends its pad, the next player takes over when the host leaves, a reload within 3 minutes picks it up again.
+Made for children (about 8 and up): one person against the computer, or two against each other, first to 7 (no two clear). You only run: a ring on the floor shows where the shuttle comes down (yellow and pulsing when it comes to you), and the racket hits it back by itself when it comes within 2 m. One button smashes. The serve goes by itself after 1.4 s (a person's button sends it sooner), always high to the middle; any shuttle that lands on the other half, out to the doubles lines, is in, and no shot goes into the net. Its board has a `court` like the team games' (section 45) and rides on the same relay (`server/src/court.velt`): the host's page runs the game at 60 Hz and sends frames, the other sends its pad, the next player takes over when the host leaves, a reload within 3 minutes picks it up again.
 
 | What | Where |
 |---|---|
-| The game: the shuttle (drag makes 6.7 m/s its fastest fall), the serve and its box, swings and shots (clear, smash, drop, net shot), net and out, points; the computer's play (pure, seeded, tested) | `apps/client/src/badminton/sim.ts` |
-| Frames and pads on the wire | `apps/client/src/badminton/frame.ts` |
-| Host and guest, keys, pad, touch | `apps/client/src/badminton/session.ts` |
-| The hall, the players with rackets, the shuttle, the camera | `apps/client/src/badminton/Hall.tsx` |
+| The game: the shuttle (drag makes 6.7 m/s its fastest fall), the serve, the hits by themselves and the smash, out, points, where the shuttle lands (`land`); the computer's kind play (pure, seeded, tested) | `apps/client/src/badminton/sim.ts` |
+| Frames (with the landing spot) and pads on the wire | `apps/client/src/badminton/frame.ts` |
+| Host and guest, keys, pad, touch; the pad turned for an upright screen (`badView`) | `apps/client/src/badminton/session.ts` |
+| The hall, the players with rackets, the shuttle, the ring, the camera | `apps/client/src/badminton/Hall.tsx` |
 | HUD (the court games' look), lobby, sounds | `BadHud.tsx`, `lobby.tsx`, `sound.ts` |
 
 - **The hall is drawn only while a game is played there**, inside the building's own block (22 × 16 × 6.2 m, its floor over the highest ground under it), and let go when the game ends: nobody walking past pays for it. Its walls close round the court, so the camera inside sees the hall, not the town. The player's town figure stands by the board outside meanwhile. The board's `court` places the hall: its middle and `yaw` (court +x along the hall); `len`/`wid` are the court's own, 13.4 × 6.1.
-- Keys: WASD or arrows run, Space hits hard (a clear, or a smash when the shuttle is high), E hits soft (a drop, or a net shot near the net); hold a direction when you hit to aim. On the serve Space serves high and deep, E short. A serve comes by itself after 8 s. A pad and the touch buttons (Hårt, Mjukt) do the same.
-- The computer's play is tuned by the test in `sim.test.ts` and a run of games against itself: about 7 shots a point, a game in some 2.5 minutes, both sides as good.
+- **The camera**: on a screen held across, from the side by the wall, following the shuttle; on an upright one (a phone), from behind your own end with the whole court up the screen, and the keys and the stick turned with it (up is towards the net).
+- Keys: WASD or arrows run; Space (held, or let go less than 0.7 s before the hit) makes the next hit a smash. A pad's buttons and the one touch button (Smash!) do the same.
+- **The computer is kind**: it places the shuttle a few steps from you (2.5–4.2 m, more as a rally goes on), never on the lines; it misses now and then (more against a smash and in long rallies), and stops short of one it lets go. `sim.test.ts` holds it there with a made-up child who runs to the ring: one who starts at once wins most games, a slow one some, one who never moves none; a game lasts a few minutes at most.
 
 ## 47. Trails on the map (core area `trails`)
 

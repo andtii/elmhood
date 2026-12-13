@@ -4,7 +4,7 @@
 // hall and not the town: the court, the net, wall bars, benches, the lights; the two players in
 // kit with rackets; the shuttle. The camera looks at it from the side, high and at an angle.
 import { component } from 'sigx';
-import { BackSide, BoxGeometry, BufferGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3, type Material } from 'three';
+import { BackSide, BoxGeometry, CircleGeometry, BufferGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3, type Material } from 'three';
 import { decodeLook, lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -15,7 +15,7 @@ import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { courtView, inKit } from '../court/Court.tsx';
 import { sidePeople } from '../court/sides.ts';
-import { badEvents, badFrame } from './session.ts';
+import { badEvents, badFrame, badView } from './session.ts';
 import { HALF_L, HALF_W, HALF_WD, NET_H, SHORT } from './sim.ts';
 import type { Frame } from './frame.ts';
 import { badSound } from './sound.ts';
@@ -106,6 +106,14 @@ export const Hall = component((ctx) => {
     // the cork at the group's origin, the skirt opening towards -y: the group's +y is the way it flies
     shuttle.add(cork, skirt);
     const shadow = new Mesh(new PlaneGeometry(0.22, 0.22).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
+    // where the shuttle comes down: a ring on the floor to run to, yellow when it comes to us
+    const ringGeo = new TorusGeometry(0.5, 0.06, 6, 32).rotateX(-Math.PI / 2);
+    const ringMat = new MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.85, depthWrite: false });
+    const ring = new Mesh(ringGeo, ringMat);
+    const dotGeo = new CircleGeometry(0.16, 20).rotateX(-Math.PI / 2);
+    const dot = new Mesh(dotGeo, ringMat);
+    ring.add(dot);
+    ring.visible = false;
     const handleGeo = new BoxGeometry(0.025, 0.25, 0.025), headGeo = new TorusGeometry(0.11, 0.012, 6, 18), stringGeo = new PlaneGeometry(0.2, 0.26);
     const handleMat = new MeshStandardMaterial({ color: '#2a2a2a' }), headMats = ['#e84a3a', '#2d6fd6'].map((c) => new MeshStandardMaterial({ color: c, metalness: 0.3, roughness: 0.4 }));
     const stringMat = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.25, side: 2, depthWrite: false });
@@ -161,7 +169,7 @@ export const Hall = component((ctx) => {
         if (!Number.isFinite(y)) y = heightAt(c.x, c.z) ?? 0;
         built.group.position.set(c.x, y + 0.02, c.z);
         built.group.rotation.y = c.yaw;
-        built.group.add(shuttle, shadow);
+        built.group.add(shuttle, shadow, ring);
         root.add(built.group);
         hall = { ...built, board };
         // the lamps light what is in the hall, by night too
@@ -172,14 +180,14 @@ export const Hall = component((ctx) => {
     function close() {
         if (!hall) return;
         dropCast();
-        hall.group.remove(shuttle, shadow);
+        hall.group.remove(shuttle, shadow, ring);
         root.remove(hall.group);
         hall.dispose();
         hall = null;
         removeLamps('badminton-hall');
         courtView.on = false;
     }
-    ctx.onUnmounted(() => { close(); [cork.geometry, skirtGeo, shadow.geometry, handleGeo, headGeo, stringGeo].forEach((x) => x.dispose()); });
+    ctx.onUnmounted(() => { close(); [cork.geometry, skirtGeo, shadow.geometry, handleGeo, headGeo, stringGeo, ringGeo, dotGeo].forEach((x) => x.dispose()); ringMat.dispose(); });
 
     badEvents.on = (e, seat) => badSound(e, seat);
     let camX = 0, camInit = false;
@@ -190,20 +198,34 @@ export const Hall = component((ctx) => {
         if (!hall || hall.board !== v.board) { close(); open(v.board); }
         const gi = play.games.find((q) => q.players.includes(play.myId) && q.kind === 'badminton');
         cast(gi?.id ?? -1, v.board, v.seat);
-        draw(v.frame, dt);
-        // the camera: on the +y side by the wall, high, a little towards the shuttle
+        draw(v.frame, dt, v.seat);
         const c = v.board.court!, y = hall!.group.position.y;
+        const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+        const at = (x: number, z: number) => ({ x: c.x + x * cs + z * sn, z: c.z - x * sn + z * cs });
+        // a screen held upright (a phone): from behind our own end, the whole court up the screen;
+        // the keys and the stick turn with it (`badView`)
+        badView.upright = innerWidth / Math.max(1, innerHeight) < 0.95;
+        if (badView.upright) {
+            const d = v.seat === 0 ? 1 : -1;
+            const ty = Math.max(-1.2, Math.min(1.2, v.frame.s.y * 0.3));
+            camX = camInit ? camX + (ty - camX) * Math.min(1, dt * 2.5) : ty;
+            camInit = true;
+            const p = at(-d * (HALL.len / 2 - 0.4), camX), a = at(d * 0.6, camX * 0.8);
+            courtView.pos.set(p.x, y + 4.8, p.z); courtView.at.set(a.x, y - 0.3, a.z);
+            courtView.fov = 62; courtView.on = true;
+            return;
+        }
+        // a screen held across: on the +y side by the wall, high, a little towards the shuttle
         const tx = Math.max(-3, Math.min(3, v.frame.s.x * 0.45));
         camX = camInit ? camX + (tx - camX) * Math.min(1, dt * 2.5) : tx;
         camInit = true;
-        const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
-        const at = (x: number, z: number) => ({ x: c.x + x * cs + z * sn, z: c.z - x * sn + z * cs });
         const p = at(camX, HALL.wid / 2 - 0.6), a = at(camX * 0.9, -0.6);
         courtView.pos.set(p.x, y + 5.2, p.z); courtView.at.set(a.x, y + 0.4, a.z);
         courtView.fov = 62; courtView.on = true;
     });
 
-    function draw(f: Frame, dt: number) {
+    let pulse = 0;
+    function draw(f: Frame, dt: number, seat: number) {
         f.p.forEach((q, i) => {
             const fig = figs[i];
             if (!fig) return;
@@ -228,6 +250,16 @@ export const Hall = component((ctx) => {
         prev.set(s.x, s.h, s.y);
         shadow.position.set(s.x, 0.015, s.y);
         shadow.visible = s.h > 0.03;
+        const l = f.land;
+        ring.visible = !!l && s.live && s.h > 0.15;
+        if (l) {
+            pulse += dt * 5;
+            const mine = s.last !== seat;
+            ring.position.set(l.x, 0.02, l.y);
+            ring.scale.setScalar(mine ? 1 + Math.sin(pulse) * 0.12 : 0.7);
+            ringMat.color.set(mine ? '#ffe27a' : '#ffffff');
+            ringMat.opacity = mine ? 0.9 : 0.35;
+        }
     }
 
     return () => <primitive object={root} />;
