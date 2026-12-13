@@ -13,8 +13,10 @@ import { blockHeight, isLake, pngIndices } from '../../../apps/client/src/world/
 import { blockLakes } from '../../../apps/client/src/world/water/blockLakes.ts';
 
 export const LAKE_PX = 10, LAKE_BLOCK = 5000, LAKE_PER = LAKE_BLOCK / LAKE_PX;
-/** How deep inside a lake (pixels) its level is taken. */
-const INNER = 2;
+/** How deep inside a lake (pixels) its level is taken: the far blocks' heights are 50 m samples, so a lake's own
+ *  level shows only where no land sample is within reach of the interpolation. A lake with fewer than INNER_MIN
+ *  such pixels has no clear level and is left as it is (no water drawn, its ground untouched). */
+const INNER = 10, INNER_MIN = 4;
 
 type Block = { bx: number; by: number; b: MidBlock; lake: Int32Array };
 
@@ -61,18 +63,19 @@ export function lakeLevels(blocks: { bx: number; by: number; b: MidBlock; classe
             (inner ? h : all!).push(blockHeight(blk.b, x, z));
         }
     }
-    const level = new Map<string, number>(), lakes: { root: string; x: number; z: number; pixels: number; level: number; spread: number }[] = [];
+    const level = new Map<string, number>(), lakes: { root: string; x: number; z: number; pixels: number; inner: number; level: number; spread: number }[] = [];
     for (const [root, inner] of heights) {
-        const h = inner.length >= 4 ? inner : [...inner, ...edgeHeights.get(root)!];
+        if (inner.length < INNER_MIN) continue;
+        const h = inner;
         h.sort((a, b) => a - b);
         const l = Math.round(h[h.length >> 1]! * 100) / 100, spread = h[Math.floor(h.length * 0.95)]! - h[Math.floor(h.length * 0.05)]!;
         level.set(root, l);
-        lakes.push({ root, x: where.get(root)![0], z: where.get(root)![1], pixels: inner.length + edgeHeights.get(root)!.length, level: l, spread: Math.round(spread * 100) / 100 });
+        lakes.push({ root, x: where.get(root)![0], z: where.get(root)![1], pixels: inner.length + edgeHeights.get(root)!.length, inner: inner.length, level: l, spread: Math.round(spread * 100) / 100 });
     }
     const byBlock: Record<string, Record<string, number>> = {};
     for (const k of [...parent.keys()].sort()) {
-        const [b, name] = k.split(':');
-        (byBlock[b!] ??= {})[name!] = level.get(find(k))!;
+        const [b, name] = k.split(':'), l = level.get(find(k));
+        if (l !== undefined) (byBlock[b!] ??= {})[name!] = l;
     }
     lakes.sort((a, b) => b.pixels - a.pixels);
     return { byBlock, lakes, labelled, levelOf: (b: string, name: number) => level.get(find(`${b}:${name}`)) };
@@ -88,7 +91,7 @@ if (import.meta.main) {
     for (const blk of blocks) blk.classes = (await pngIndices(blk.b.png, async (z) => new Uint8Array(inflateSync(z)))).px;
     const out = lakeLevels(blocks);
     console.log(`${out.lakes.length} lakes`);
-    for (const l of out.lakes) console.log(`  ${l.pixels * 100} m² at ${l.x}, ${l.z}: level ${l.level} m, spread ${l.spread} m${l.spread > 0.5 ? '  <- more than one level?' : ''}`);
+    for (const l of out.lakes) console.log(`  ${l.pixels * 100} m² (${l.inner * 100} m² inside) at ${l.x}, ${l.z}: level ${l.level} m, spread ${l.spread} m${l.spread > 0.5 ? '  <- more than one level?' : ''}`);
     // where a track would lie under a lake's water (line and towns' rails) or near its level
     const rails: [number, number, number][] = [];
     for (const f of [join(root, 'town/line.gen.json'), join(root, 'town/rail.gen.json'), ...readdirSync(join(root, 'town/areas')).map((a) => join(root, 'town/areas', a, 'rail.gen.json'))]) {
