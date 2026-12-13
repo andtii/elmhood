@@ -140,25 +140,27 @@ const NO_RAILS: RailSegs = new Float32Array(0);
 /** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m
  *  picture blurs it green between two tracks); a stream as its damp banks; else its class's. */
 /** Pixels round a cell that its shores are worked out from (the lakes beside it count too). */
-const LAKE_MARGIN = 6;
+export const LAKE_MARGIN = 6;
 
 /** A cell's lakes: its mask (LAKE_N², 1: lake), the water's level by its pixels and those round them (NaN: none),
  *  and `at(x, z)`: how far (x, z) is from the nearest shore (d < 0: in the water) and the level there, or null
  *  beyond BANK of any lake. Worked out over the cell and LAKE_MARGIN pixels round it, so cells agree. */
-function lakesOf(b: MidBlock, classes: Uint8Array, x0: number, z0: number) {
+function lakesOf(b: MidBlock, classes: Uint8Array, x0: number, z0: number, given?: Float32Array) {
     const M = LAKE_MARGIN, W = LAKE_N + 2 * M;
     const mask = new Uint8Array(W * W), level = new Float32Array(W * W).fill(NaN);
     let any = false;
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
         const x = x0 + (i - M + 0.5) * PX, z = z0 + (j - M + 0.5) * PX;
-        if (isLake(b, classes, x, z)) { mask[j * W + i] = 1; level[j * W + i] = blockHeight(b, x, z); any = true; }
+        // each lake's one level (water/levels.ts) when the worker has worked it out; else this block's model
+        const l = given ? given[j * W + i]! : isLake(b, classes, x, z) ? blockHeight(b, x, z) : NaN;
+        if (!Number.isNaN(l)) { mask[j * W + i] = 1; level[j * W + i] = l; any = true; }
     }
     const own = new Uint8Array(LAKE_N * LAKE_N), water = new Float32Array(LAKE_N * LAKE_N).fill(NaN);
     if (!any) return { mask: own, water, at: (_x: number, _z: number) => null as null | { d: number; level: number } };
     // the terrain model's level has noise of a few cm from pixel to pixel: each lake pixel takes the mean of the
     // lake round it (3 pixels), so the water lies flat and neighbouring cells, which see the same, agree
     const raw = level.slice();
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    for (let j = 0; j < W && !given; j++) for (let i = 0; i < W; i++) {
         if (!mask[j * W + i]) continue;
         let sum = 0, n = 0;
         for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
@@ -197,7 +199,7 @@ function lakesOf(b: MidBlock, classes: Uint8Array, x0: number, z0: number) {
 }
 
 /** Is (x, z) in a lake (water with water round it; a stream isn't)? */
-function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): boolean {
+export function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): boolean {
     if (classAt(b, classes, x, z) !== CLASS.water) return false;
     let n = 0;
     for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
@@ -303,9 +305,11 @@ export function tileEdges(tx: number, ty: number, grid: (tx: number, ty: number)
 /** Which sides of a cell are stitched to tiles: 'nswe' order, e.g. 'n-w-'. */
 export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w ? 'w' : '-'}${e.e ? 'e' : '-'}`;
 
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}): LightCell {
+/** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
+ *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). */
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array): LightCell {
     const c = cellCorner(tx, ty);
-    const lakes = lakesOf(b, classes, c.x, c.z);
+    const lakes = lakesOf(b, classes, c.x, c.z, lakeWindow);
     const heights = new Float32Array(LIGHT_N * LIGHT_N);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
