@@ -1,0 +1,513 @@
+// A frame of pool at a table (packages/protocol/src/pool.ts, AGENTS.md section 45). The server
+// keeps the table: a player sends only the shot; the server runs it with the same simulation
+// every page runs (packages/protocol/src/poolSim.ts), in pieces of a step budget per tick, judges
+// it (poolJudge) and puts the result on the card. Nobody reports where balls stopped, so there is
+// nothing to believe or disagree on.
+//
+// Two seats: two players, a player and the computer (POOL_BOT, which plays here, in the same
+// budget: poolBot.ts), or one player practising. A player alone may be joined by a second: the
+// table is racked again for a frame between them. A shot clock keeps nobody waiting long; a player
+// who leaves gives the frame to the other; the table ends when nobody is left, or nobody shoots.
+// Plain synchronous state, kept inside World behind its Mutex.
+import { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "./protocol";
+import { POOL_BOT, POOL_SHOT_MS, POOL_AWAY_MS, POOL_IDLE_MS, POOL_MSG_MS, POOL_STEP_MS, poolBalls, poolSpots, poolJudge, poolRespotEight, poolHeadSpot, poolShotOk } from "../../packages/protocol/src/pool";
+import { PoolBall, PoolCue, PoolRun, poolRack, poolStart, poolStep, poolCanPlace, poolBall } from "../../packages/protocol/src/poolSim";
+import { PoolSearch, poolBotStart, poolBotStep, poolBotShot } from "../../packages/protocol/src/poolBot";
+
+/** The pause (ms) after the balls stop on the pages before the next shot may come. */
+const SETTLE_MS: number = 700;
+/** The computer thinks at least this long (ms) before it shoots, so people see it is its turn. */
+const BOT_THINK_MS: number = 1500;
+
+/** The computer's name on the card, by its strength. */
+function botName(level: number): string {
+  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
+}
+
+type Seat = {
+  id: i64;
+  name: string;
+  group: number;
+  away: bool;
+};
+
+/** A shot taken and being run: who, the cue, where the cue ball was put, the table before it. */
+type Taken = {
+  by: i64;
+  cue: PoolCue;
+  cx: number;
+  cy: number;
+  placed: bool;
+  from: PoolSpot[];
+  before: number[];
+  at: number;
+};
+
+export class PoolRound {
+  private game: i64;
+  private board: string;
+  private chairs: Seat[] = [];
+  private level: number = 0;
+  private balls: PoolBall[] = [];
+  private turn: i64 = -1;
+  private inHand: bool = true;
+  private kitchen: bool = true;
+  private isBreak: bool = true;
+  private frame: number = 1;
+  private shot: PoolShot | null = null;
+  /** the shot being run (its run in `run`): the card gets it when the balls lie still */
+  private taken: Taken | null = null;
+  private run: PoolRun | null = null;
+  /** when the last shot's balls stop on the pages (and the next turn starts) */
+  private readyAt: number = 0;
+  private clock: number = 0;
+  private foul: string = "";
+  private over: bool = false;
+  private winner: i64 = 0;
+  private why: string = "";
+  /** when somebody last shot (or the table began) */
+  private since: number = 0;
+  private lastMsg: Map<i64, number> = new Map<i64, number>();
+  private bot: PoolSearch | null = null;
+  /** a second player who sat down while a shot was being run: racked in once it rests */
+  private late: Seat | null = null;
+  /** the server's clock at the last tick or message */
+  private now: number = 0;
+  v: i64 = 1;
+
+  /** A table for `ids` (one or two, in the order they joined, called `names`). */
+  constructor(game: i64, board: string, ids: i64[], names: string[], now: number) {
+    this.game = game;
+    this.board = board;
+    for (let i = 0; i < ids.length && i < 2; i++) {
+      this.chairs.push({ id: ids[i], name: names[i].clone(), group: 0, away: false });
+    }
+    this.since = now;
+    this.now = now;
+    this.rack(now);
+  }
+
+  isOver(): bool {
+    return this.over;
+  }
+
+  /** The players' ids (the computer isn't one). */
+  seated(): i64[] {
+    const out: i64[] = [];
+    for (const s of this.chairs) {
+      if (s.id != POOL_BOT as i64) {
+        out.push(s.id);
+      }
+    }
+    const l = this.late;
+    if (l != null) {
+      out.push(l.id);
+    }
+    return out;
+  }
+
+  /** The frame (counted from 0, as a hole). */
+  holeNow(): number {
+    return this.frame - 1;
+  }
+
+  /** Room for one more: only beside a player practising alone. */
+  seats(most: number): number {
+    return !this.over && this.chairs.length == 1 && this.late == null && most >= 2 ? 1 : 0;
+  }
+
+  /** `id` (called `name`) sits down at a table where one practises: a frame between the two, racked
+   *  anew (once the shot being run rests). Who calls it checks `seats`. */
+  join(id: i64, name: string, now: number) {
+    const s: Seat = { id, name: name.clone(), group: 0, away: false };
+    if (this.run != null) {
+      this.late = s;
+      return;
+    }
+    this.chairs.push(s);
+    this.level = 0;
+    this.frame = this.frame + 1;
+    this.rack(now);
+  }
+
+  private find(id: i64): Seat | null {
+    for (const s of this.chairs) {
+      if (s.id == id) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  private seatOf(id: i64): number {
+    for (let i = 0; i < this.chairs.length; i++) {
+      if (this.chairs[i].id == id) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** A fresh rack; the first seat breaks. */
+  private rack(now: number) {
+    const seed: number = (this.game as number) * 31 + this.frame;
+    this.balls = poolRack(seed);
+    for (const s of this.chairs) {
+      s.group = 0;
+    }
+    this.turn = this.chairs.length > 0 ? this.chairs[0].id : -1;
+    this.inHand = true;
+    this.kitchen = true;
+    this.isBreak = true;
+    this.shot = null;
+    this.foul = "";
+    this.bot = null;
+    this.readyAt = now;
+    this.startClock(now);
+    this.v = this.v + 1;
+  }
+
+  /** The shot clock for whoever's turn it is: none for practice and the computer. */
+  private startClock(from: number) {
+    const s = this.find(this.turn);
+    if (s == null || s.id == POOL_BOT as i64 || this.chairs.length < 2) {
+      this.clock = 0;
+      return;
+    }
+    this.clock = from + (s.away ? POOL_AWAY_MS : POOL_SHOT_MS);
+  }
+
+  /** A message from `id`: the shot, or (alone, before the break) the computer's strength. */
+  msg(id: i64, m: PoolMsg, now: number): string | null {
+    this.now = now;
+    if (this.over) {
+      return "spelet är slut";
+    }
+    const last = this.lastMsg.get(id);
+    if (last != null && now - last < POOL_MSG_MS) {
+      return "lugnt: ett slag i taget";
+    }
+    this.lastMsg.set(id, now);
+    if (m.action == "level") {
+      return this.setLevel(id, m.level, now);
+    }
+    if (this.turn != id || this.find(id) == null) {
+      return "det är inte din tur";
+    }
+    if (this.taken != null || now < this.readyAt) {
+      return "vänta tills bollarna ligger still";
+    }
+    if (!poolShotOk(m)) {
+      return "slaget går inte att läsa";
+    }
+    return this.take(id, m.dx, m.dy, m.power, m.side, m.spin, m.cx, m.cy, now);
+  }
+
+  /** Alone, before the first shot: practice (0) or the computer at strength 1..4. */
+  private setLevel(id: i64, level: number, now: number): string | null {
+    const human = this.seated();
+    if (human.length != 1 || human[0] != id || !this.isBreak || this.taken != null) {
+      return "det går bara när du är ensam vid bordet, före avslaget";
+    }
+    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+      return "det finns ingen sådan nivå";
+    }
+    const me = this.find(id);
+    if (me == null) {
+      return "det går bara när du är ensam vid bordet, före avslaget";
+    }
+    this.chairs = [{ id: me.id, name: me.name.clone(), group: 0, away: me.away }];
+    this.level = level;
+    if (level > 0) {
+      this.chairs.push({ id: POOL_BOT as i64, name: botName(level), group: 0, away: false });
+    }
+    this.rack(now);
+    return null;
+  }
+
+  /** Starts running a shot by `id` (checked): the cue ball put first if it is in hand. */
+  private take(id: i64, dx: number, dy: number, power: number, side: number, spin: number, cx: number, cy: number, now: number): string | null {
+    let cueOn = false;
+    for (const b of this.balls) {
+      cueOn = cueOn || (b.n == 0 && b.hole < 0);
+    }
+    let px = cx;
+    let py = cy;
+    if (this.inHand) {
+      const others: PoolBall[] = [];
+      for (const b of this.balls) {
+        if (b.n != 0) {
+          others.push(b);
+        }
+      }
+      if (!poolCanPlace(others, px, py, this.kitchen)) {
+        return this.kitchen ? "lägg den vita bakom linjen, fritt från bollarna" : "lägg den vita på bordet, fritt från bollarna";
+      }
+      const kept: PoolBall[] = [];
+      for (const b of this.balls) {
+        if (b.n != 0) {
+          kept.push(b);
+        }
+      }
+      kept.push(poolBall(0, px, py));
+      this.balls = kept;
+    } else if (!cueOn) {
+      const at = poolHeadSpot(this.balls);
+      px = at[0];
+      py = at[1];
+      this.balls.push(poolBall(0, px, py));
+    }
+    const from = poolSpots(this.balls);
+    const before: number[] = [];
+    for (const s of from) {
+      before.push(s.n);
+    }
+    this.taken = { by: id, cue: { dx, dy, power, side, spin }, cx: px, cy: py, placed: this.inHand, from, before, at: now };
+    this.run = poolStart(poolBalls(from), { dx, dy, power, side, spin });
+    this.since = now;
+    this.clock = 0;
+    return null;
+  }
+
+  /** The shot has come to rest: judge it, and on to the next turn. */
+  private settle(now: number) {
+    const t = this.taken;
+    const r = this.run;
+    if (t == null || r == null) {
+      return;
+    }
+    this.taken = null;
+    this.run = null;
+    const seat = this.seatOf(t.by);
+    const ends = t.at + r.steps * POOL_STEP_MS;
+    this.shot = { by: t.by as number, cue: t.cue, cx: t.cx, cy: t.cy, placed: t.placed, from: t.from, at: t.at, steps: r.steps, potted: r.potted.clone() };
+    this.readyAt = ends + SETTLE_MS;
+    // the table as it lies now (a ball still hanging in a jaw is on it)
+    const groups: number[] = [];
+    for (const s of this.chairs) {
+      groups.push(s.group);
+    }
+    const practice = this.chairs.length == 1;
+    const v = poolJudge(practice ? [0] : groups, seat < 0 ? 0 : seat, t.before, r.first, r.potted, r.rail, this.isBreak);
+    this.isBreak = false;
+    this.kitchen = false;
+    this.foul = v.foul;
+    let after: PoolBall[] = [];
+    for (const b of r.balls) {
+      if (b.hole < 0) {
+        after.push(poolBall(b.n, b.x, b.y));
+      }
+    }
+    if (v.spot8) {
+      after = poolRespotEight(after);
+    }
+    for (let i = 0; i < this.chairs.length && !practice; i++) {
+      this.chairs[i].group = v.groups[i];
+    }
+    if (v.won >= 0 && !practice) {
+      this.balls = after;
+      this.finish(this.chairs[v.won as usize].id, v.won == seat ? "svarta i hål: vunnen" : `${this.chairs[seat as usize].name}: ${v.foul == "" ? "svarta för tidigt" : v.foul.clone()}`);
+      return;
+    }
+    this.balls = after;
+    if (v.cleared) {
+      this.frame = this.frame + 1;
+      this.rack(this.readyAt);
+      return;
+    }
+    this.inHand = v.foul != "";
+    if (this.inHand) {
+      // the cue ball comes off the table into the next player's hand
+      const kept: PoolBall[] = [];
+      for (const b of this.balls) {
+        if (b.n != 0) {
+          kept.push(b);
+        }
+      }
+      this.balls = kept;
+    }
+    if (!v.again && seat >= 0 && this.chairs.length > 1) {
+      this.turn = this.chairs[(1 - seat) as usize].id;
+    }
+    this.bot = null;
+    this.startClock(this.readyAt);
+    this.v = this.v + 1;
+    const l = this.late;
+    if (l != null) {
+      this.late = null;
+      this.join(l.id, l.name, now);
+    }
+  }
+
+  private finish(winner: i64, why: string) {
+    this.over = true;
+    this.winner = winner;
+    this.why = why;
+    this.turn = -1;
+    this.clock = 0;
+    this.bot = null;
+    this.taken = null;
+    this.run = null;
+    this.v = this.v + 1;
+  }
+
+  /** `id` dropped out (`on`) or came back: on their turn the clock is short while they are away. */
+  setAway(id: i64, on: bool) {
+    const now = this.now;
+    const s = this.find(id);
+    if (s == null || s.away == on) {
+      return;
+    }
+    s.away = on;
+    if (this.turn == id && this.clock > 0 && on) {
+      this.clock = Math.min(this.clock, Math.max(now, this.readyAt) + POOL_AWAY_MS);
+    }
+    this.v = this.v + 1;
+  }
+
+  /** The player who was `old` is `id` now (a new connection). */
+  rekey(old: i64, id: i64) {
+    for (const s of this.chairs) {
+      if (s.id == old) {
+        s.id = id;
+      }
+    }
+    const l = this.late;
+    if (l != null && l.id == old) {
+      l.id = id;
+    }
+    if (this.turn == old) {
+      this.turn = id;
+    }
+    if (this.winner == old) {
+      this.winner = id;
+    }
+    const t = this.taken;
+    if (t != null && t.by == old) {
+      t.by = id;
+    }
+    const s = this.shot;
+    if (s != null && s.by as i64 == old) {
+      s.by = id as number;
+    }
+    this.v = this.v + 1;
+  }
+
+  /** `id` leaves: the other player wins the frame; alone, or with the computer, the table ends. */
+  remove(id: i64) {
+    const l = this.late;
+    if (l != null && l.id == id) {
+      this.late = null;
+      return;
+    }
+    const seat = this.seatOf(id);
+    if (seat < 0 || this.over) {
+      return;
+    }
+    const name = this.chairs[seat as usize].name.clone();
+    const left: Seat[] = [];
+    for (const s of this.chairs) {
+      if (s.id != id) {
+        left.push(s);
+      }
+    }
+    this.chairs = left;
+    if (left.length == 1 && left[0].id != POOL_BOT as i64) {
+      this.finish(left[0].id, `${name} gick från bordet`);
+    } else {
+      this.finish(0, `${name} gick från bordet`);
+    }
+  }
+
+  /** Moves the table on by at most `budget` steps of simulation (a shot, the computer's search);
+   *  how many it used. The shot clock and a table left standing too. */
+  tick(now: number, budget: number): number {
+    this.now = now;
+    if (this.over) {
+      return 0;
+    }
+    if (now - this.since > POOL_IDLE_MS && this.taken == null) {
+      this.finish(0, "ingen har spelat på länge");
+      return 0;
+    }
+    let used = 0;
+    const r = this.run;
+    if (r != null) {
+      const before = r.steps;
+      poolStep(r, budget);
+      used = r.steps - before + 1;
+      if (r.done) {
+        this.settle(now);
+      }
+      return used;
+    }
+    if (now < this.readyAt) {
+      return 0;
+    }
+    if (this.clock > 0 && now >= this.clock) {
+      // the shot clock ran out: a foul, ball in hand for the other
+      const seat = this.seatOf(this.turn);
+      this.foul = "Tiden gick ut";
+      this.inHand = true;
+      this.kitchen = false;
+      this.isBreak = false;
+      const kept: PoolBall[] = [];
+      for (const b of this.balls) {
+        if (b.n != 0) {
+          kept.push(b);
+        }
+      }
+      this.balls = kept;
+      if (seat >= 0 && this.chairs.length > 1) {
+        this.turn = this.chairs[(1 - seat) as usize].id;
+      }
+      this.shot = null;
+      this.startClock(now);
+      this.v = this.v + 1;
+      return 0;
+    }
+    if (this.turn == POOL_BOT as i64) {
+      used = this.think(now, budget);
+    }
+    return used;
+  }
+
+  /** The computer's turn: search in pieces, then shoot once it has thought long enough. */
+  private think(now: number, budget: number): number {
+    let s = this.bot;
+    if (s == null) {
+      const me = this.seatOf(POOL_BOT as i64);
+      const other = me == 0 ? 1 : 0;
+      const g = me < 0 ? 0 : this.chairs[me as usize].group;
+      const og = other < this.chairs.length as i64 ? this.chairs[other as usize].group : 0;
+      const seed: number = (this.game as number) * 1000 + this.frame * 100 + ((this.v % 97) as number);
+      s = poolBotStart(this.balls, g, og, this.level, this.inHand, this.kitchen, seed);
+      this.bot = s;
+    }
+    const used = poolBotStep(s, budget);
+    if (s.done && now >= this.readyAt + BOT_THINK_MS) {
+      const p = poolBotShot(s);
+      this.bot = null;
+      const why = this.take(POOL_BOT as i64, p.cue.dx, p.cue.dy, p.cue.power, p.cue.side, p.cue.spin, p.cx, p.cy, now);
+      if (why != null) {
+        // its place for the cue ball was taken after all: the head spot
+        const at = poolHeadSpot(this.balls);
+        this.take(POOL_BOT as i64, p.cue.dx, p.cue.dy, p.cue.power, p.cue.side, p.cue.spin, at[0], at[1], now);
+      }
+    }
+    return used;
+  }
+
+  card(): PoolCard {
+    const seats: PoolSeat[] = [];
+    for (const s of this.chairs) {
+      seats.push({ id: s.id as number, name: s.name.clone(), group: s.group, away: s.away });
+    }
+    const s = this.shot;
+    return {
+      game: this.game as number, board: this.board.clone(), seats, level: this.level, balls: poolSpots(this.balls), turn: this.turn as number,
+      inHand: this.inHand, kitchen: this.kitchen, shot: s == null ? null : s.clone(), clock: this.clock, foul: this.foul.clone(),
+      over: this.over, winner: this.winner as number, why: this.why.clone(), frame: this.frame, v: this.v as number,
+    };
+  }
+}

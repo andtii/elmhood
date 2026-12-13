@@ -1,0 +1,205 @@
+// Pool on the server: the simulation compiled from packages/protocol gives exactly what the
+// clients' TypeScript gives (the same fixture), and what a break costs a tick.
+import { poolSummary } from "../../packages/protocol/src/poolCheck";
+import { POOL_FIXTURE } from "../../packages/protocol/src/poolCheck.fixture";
+import { poolRack, poolStart, poolStep } from "../../packages/protocol/src/poolSim";
+import { PoolRound } from "../src/pool";
+import { PoolMsg } from "../src/protocol";
+
+export function test_simulation_matches_typescript() {
+  const s = poolSummary();
+  assertEq(s.length, POOL_FIXTURE.length);
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] != POOL_FIXTURE[i]) {
+      console.log(`pool: number ${i}: ${s[i]} here, ${POOL_FIXTURE[i]} in TypeScript`);
+    }
+    assertEq(s[i], POOL_FIXTURE[i]);
+  }
+}
+
+export function test_break_cost() {
+  const t0 = Date.now();
+  let steps = 0;
+  for (let k = 0; k < 20; k++) {
+    const run = poolStart(poolRack(k), { dx: 0.01, dy: 1, power: 1, side: 0, spin: 0 });
+    while (!poolStep(run, 500)) {
+    }
+    steps = steps + run.steps;
+  }
+  const ms = Date.now() - t0;
+  console.log(`pool: 20 breaks, ${steps} steps in ${ms} ms (${ms * 1000 / steps} us a step)`);
+}
+
+// --- the table as the server keeps it ---
+
+function shot(dx: number, dy: number, power: number, cx: number, cy: number): PoolMsg {
+  return { type: "pool", action: "shot", dx, dy, power, side: 0, spin: 0, cx, cy, level: 0 };
+}
+
+function level(n: number): PoolMsg {
+  return { type: "pool", action: "level", dx: 0, dy: 1, power: 0, side: 0, spin: 0, cx: 0, cy: 0, level: n };
+}
+
+/** Ticks the table until its shot has rested and the pages have played it; the time after. */
+function settle(r: PoolRound, now: number): number {
+  let t = now;
+  for (let i = 0; i < 400; i++) {
+    t = t + 67;
+    r.tick(t, 4000);
+    const c = r.card();
+    if (c.shot != null && t > c.shot.at + c.shot.steps * 1.25 + 800) {
+      return t;
+    }
+  }
+  return t;
+}
+
+function two(): PoolRound {
+  const ids: i64[] = [1, 2];
+  return new PoolRound(5, "blackbird", ids, ["ann", "bo"], 1000);
+}
+
+export function test_the_break_and_turns() {
+  const r = two();
+  const c0 = r.card();
+  assertEq(c0.balls.length, 16);
+  assertEq(c0.turn, 1);
+  assert(c0.inHand && c0.kitchen);
+  assertEq(r.msg(2, shot(0, 1, 1, 0, -0.5), 1000), "det är inte din tur");
+  assertEq(r.msg(1, shot(0, 1, 1, 0, 0.2), 1000), "lägg den vita bakom linjen, fritt från bollarna");
+  assertEq(r.msg(1, shot(0, 1, 2, 0, -0.5), 1500), "slaget går inte att läsa");
+  assertEq(r.msg(1, shot(0.01, 1, 1, 0, -0.5), 2000), null);
+  // a second shot while the balls run is refused
+  assertEq(r.msg(1, shot(0, 1, 1, 0, -0.5), 2500), "vänta tills bollarna ligger still");
+  const t = settle(r, 2500);
+  const c = r.card();
+  const s = c.shot;
+  assert(s != null);
+  if (s != null) {
+    assertEq(s.from.length, 16);
+    assert(s.steps > 100);
+  }
+  assert(!c.kitchen);
+  assert(c.turn == 1 || c.turn == 2);
+  assert(t > 2000);
+}
+
+export function test_messages_are_rate_limited() {
+  const r = two();
+  assertEq(r.msg(2, shot(0, 1, 0.5, 0, -0.5), 1000), "det är inte din tur");
+  assertEq(r.msg(2, shot(0, 1, 0.5, 0, -0.5), 1100), "lugnt: ett slag i taget");
+}
+
+export function test_the_shot_clock_gives_ball_in_hand() {
+  const r = two();
+  r.tick(2000, 4000);
+  r.tick(1000 + 60001, 4000);
+  const c = r.card();
+  assertEq(c.turn, 2);
+  assertEq(c.foul, "Tiden gick ut");
+  assert(c.inHand && !c.kitchen);
+}
+
+export function test_away_shortens_the_clock() {
+  const r = two();
+  r.tick(2000, 4000);
+  r.setAway(1, true);
+  r.tick(2000 + 15001, 4000);
+  assertEq(r.card().turn, 2);
+}
+
+export function test_leaving_gives_the_frame_to_the_other() {
+  const r = two();
+  r.remove(1);
+  const c = r.card();
+  assert(c.over);
+  assertEq(c.winner, 2);
+  assertEq(c.why, "ann gick från bordet");
+}
+
+export function test_a_reload_keeps_the_seat() {
+  const r = two();
+  r.rekey(1, 11);
+  const c = r.card();
+  assertEq(c.turn, 11);
+  assertEq(c.seats[0].id, 11);
+  assertEq(c.seats[0].name, "ann");
+  assertEq(r.msg(11, shot(0.01, 1, 1, 0, -0.5), 2000), null);
+}
+
+export function test_practice_then_a_second_player_sits_down() {
+  const ids: i64[] = [1];
+  const r = new PoolRound(6, "blackbird", ids, ["ann"], 1000);
+  assertEq(r.seats(2), 1);
+  assertEq(r.card().clock, 0);
+  assertEq(r.msg(1, shot(0.01, 1, 1, 0, -0.5), 2000), null);
+  const t = settle(r, 2000);
+  assertEq(r.card().turn, 1);
+  r.join(2, "bo", t);
+  const c = r.card();
+  assertEq(c.seats.length, 2);
+  assertEq(c.balls.length, 16);
+  assert(c.kitchen);
+  assertEq(r.seats(2), 0);
+}
+
+export function test_the_computer_plays_its_frame() {
+  const ids: i64[] = [1];
+  const r = new PoolRound(7, "blackbird", ids, ["ann"], 1000);
+  assertEq(r.msg(1, level(4), 1000), null);
+  assertEq(r.card().seats.length, 2);
+  assertEq(r.card().seats[1].id, -1);
+  assertEq(r.msg(1, level(5), 2000), "det finns ingen sådan nivå");
+  // ann breaks softly and then misses on purpose (a soft shot into nothing): the computer plays on
+  let t = 3000.0;
+  let botShots = 0;
+  for (let i = 0; i < 300 && !r.card().over; i++) {
+    const c = r.card();
+    if (c.turn == 1) {
+      const why = r.msg(1, shot(1, 0.05, 0.15, 0, -0.6), t);
+      if (why != null) {
+        t = t + 67;
+        r.tick(t, 4000);
+        continue;
+      }
+    } else {
+      botShots = botShots + 1;
+    }
+    t = settle(r, t + 67);
+  }
+  const c = r.card();
+  assert(c.over);
+  assert(botShots > 3);
+  console.log(`pool: the computer's frame: over after ${botShots} turns of its own, winner ${c.winner}: ${c.why}`);
+}
+
+export function test_ten_tables_fit_a_tick() {
+  // ten tables against the strong computer, everyone just watching it: what one tick costs at most
+  const tables: PoolRound[] = [];
+  for (let k: i64 = 0; k < 10; k++) {
+    const ids: i64[] = [k + 1];
+    const r = new PoolRound(100 + k, "t", ids, ["p"], 0);
+    r.msg(k + 1, level(4), 0);
+    r.msg(k + 1, shot(0.01, 1, 1, 0, -0.5), 1000);
+    tables.push(r);
+  }
+  let worst = 0.0;
+  let t = 1000.0;
+  for (let n = 0; n < 900; n++) {
+    t = t + 67;
+    const t0 = Date.now();
+    let budget = 4000.0;
+    for (const r of tables) {
+      budget = budget - r.tick(t, Math.max(200, budget));
+      // the player misses, so the computer keeps playing
+      const c = r.card();
+      if (c.turn != -1 && c.turn > 0) {
+        r.msg(c.turn as i64, shot(1, 0.05, 0.15, 0, -0.6), t);
+      }
+    }
+    const ms = Date.now() - t0;
+    worst = ms > worst ? ms : worst;
+  }
+  console.log(`pool: ten tables, the dearest tick ${worst} ms`);
+  assert(worst < 25);
+}

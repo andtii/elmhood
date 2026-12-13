@@ -10,6 +10,7 @@ import { play, playing } from '../games/state.ts';
 import { boardHere, joinable } from '../games/Lekar.tsx';
 import { golfPromptShown } from '../discgolf/GolfHud.tsx';
 import { miniPromptShown } from '../minigolf/store.ts';
+import { poolPromptShown } from '../pool/store.ts';
 import { arcadePromptShown } from '../arcade/store.ts';
 import { eventsUi } from '../events/store.ts';
 import { historyUi } from '../hall/historyUi.ts';
@@ -42,7 +43,7 @@ function others(): Spot[] {
 }
 
 /** Another prompt, or something that covers the place, is up. */
-export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
+export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || poolPromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
     || mapState.open || emotes.open || searchUi.isOpen() || hub.open || lobbyScreen.open || afterShown() || lateShown();
 
 /** What a tap on the offer does, in words. */
