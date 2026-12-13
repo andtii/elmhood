@@ -12,6 +12,7 @@ import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
 import { BoardSheet } from '../-2_+0/boards.ts';
 import { PICTURE, PICTURES, TREES, kopmantunneln, onNorthWall, treeFoot } from './kopmantunneln.ts';
 import { PAINTED } from './tunnelSigns.ts';
+import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 const BARK = new Color('#5a4a3c');
 
@@ -19,35 +20,49 @@ export default component<TileLayerProps>((ctx) => {
     const { heightAt, tile } = ctx.props;
     const root = new Group();
     root.name = 'kopmantunneln';
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: (x, z) => heightAt(x, z) + 0.01, month: Number(environment.date.slice(5, 7)) };
-    const boards = new BoardSheet(), glass = new MeshBuilder(), screens = new MeshBuilder();
-    const { posts, walls } = kopmantunneln(b, boards, glass, screens);
+    // built a part a frame (world/steps.ts): the tunnel, its banks and plantings are a lot for one
+    const ui = ctx.signal({ collider: null as null | { vertices: Float32Array; indices: Uint32Array } });
+    const made: { dispose(): void }[] = [];
+    let lamps = false;
+    void inParts(ctx, root, (function* () {
+        const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: (x, z) => heightAt(x, z) + 0.01, month: Number(environment.date.slice(5, 7)) };
+        const boards = new BoardSheet(), glass = new MeshBuilder(), screens = new MeshBuilder();
+        made.push(boards);
+        const { posts, walls } = yield* kopmantunneln(b, boards, glass, screens);
 
-    const trees = buildTrees(tile, TREES.map((t) => {
-        const [x, y, z] = treeFoot(b, t), s = t[2] * (0.92 + 0.16 * placeChance(x, z));
-        frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.18, 0.18, -0.18, 0.18, -0.2, 2.5, BARK);
-        return { sp: 'linden' as const, x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * (0.95 + 0.15 * placeChance(x, z, 2)), hsl: [0.23 + 0.03 * placeChance(x, z, 3), 0.24, 0.72] as [number, number, number] };
-    }));
+        const trees = buildTrees(tile, TREES.map((t) => {
+            const [x, y, z] = treeFoot(b, t), s = t[2] * (0.92 + 0.16 * placeChance(x, z));
+            frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.18, 0.18, -0.18, 0.18, -0.2, 2.5, BARK);
+            return { sp: 'linden' as const, x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * (0.95 + 0.15 * placeChance(x, z, 2)), hsl: [0.23 + 0.03 * placeChance(x, z, 3), 0.24, 0.72] as [number, number, number] };
+        }));
+        if (trees) made.push(trees);
+        yield;
 
-    const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
-    const mesh = new Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    // lit by day too: it is dark in there
-    const glassGeo = glass.geometry(), glassMat = new MeshBasicMaterial({ color: '#fff3d6', side: DoubleSide });
-    const paneGeo = screens.geometry(), paneMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false });
-    const faces = boards.build(), pictures = paintings(), collider = b.solid.trimesh(), halos = lampHalos(posts);
-    root.add(mesh, new Mesh(glassGeo, glassMat), new Mesh(paneGeo, paneMat), halos, ...(faces ? [faces] : []), ...(pictures ? [pictures.mesh] : []), ...(trees ? [trees.object] : []));
-    addLamps('kopmantunneln', [...posts, ...walls]);
+        const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
+        const mesh = new Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        // lit by day too: it is dark in there
+        const glassGeo = glass.geometry(), glassMat = new MeshBasicMaterial({ color: '#fff3d6', side: DoubleSide });
+        const paneGeo = screens.geometry(), paneMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false });
+        made.push(geo, mat, glassGeo, glassMat, paneGeo, paneMat);
+        yield;
+        const faces = boards.build(), pictures = paintings(), halos = lampHalos(posts);
+        made.push(halos.geometry);
+        if (pictures) made.push(pictures);
+        root.add(mesh, new Mesh(glassGeo, glassMat), new Mesh(paneGeo, paneMat), halos, ...(faces ? [faces] : []), ...(pictures ? [pictures.mesh] : []), ...(trees ? [trees.object] : []));
+        addLamps('kopmantunneln', [...posts, ...walls]);
+        lamps = true;
+        ui.collider = b.solid.trimesh();
+    })(), `${tile.id} tile`).catch((e) => console.warn('kopmantunneln: not built', e));
 
     ctx.onUnmounted(() => {
-        removeLamps('kopmantunneln');
-        for (const d of [geo, mat, glassGeo, glassMat, paneGeo, paneMat, halos.geometry, boards]) d.dispose();
-        pictures?.dispose(); trees?.dispose();
+        if (lamps) removeLamps('kopmantunneln');
+        for (const d of made) d.dispose();
     });
     return () => (
         <group>
             <primitive object={root} />
-            <Collider shape="trimesh" args={[collider.vertices, collider.indices]} />
+            {ui.collider && <Collider shape="trimesh" args={[ui.collider.vertices, ui.collider.indices]} />}
         </group>
     );
 });

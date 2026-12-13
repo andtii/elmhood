@@ -300,26 +300,27 @@ function slabs(b: Yard) {
     }
 }
 
-function banks(b: Yard) {
+/** The banks, a part at a time (a yield between: world/steps.ts). */
+function* banks(b: Yard): Generator<void, void, undefined> {
     slabs(b);
     // west of the railway, to the north: rows of small shrubs in bark, ivy at the foot
-    cover(b.m, 1, -38, 20.9, MULCH, 0.04, 0.9);
-    shrubs(b, 1, -38, 21, { k: [0.1, 0.1], every: 0.8, rows: 1, r: [0.45, 0.65], h: [0.12, 0.25], col: ['#6f9440', '#7da048'] });
-    shrubs(b, 1, -36, 21, { k: [0.3, 0.55], every: 1.25, rows: 2, r: [0.38, 0.52], h: [0.35, 0.55], col: ['#4a5f35', '#53683a', '#5b5a3a'] });
-    shrubs(b, 1, -30, 20.5, { k: [0.8, 0.8], every: 1.7, rows: 1, r: [0.4, 0.6], h: [0.3, 0.6], col: ['#6f7a3f', '#8a7a45', '#5d7a3c'] });
+    cover(b.m, 1, -38, 20.9, MULCH, 0.04, 0.9); yield;
+    shrubs(b, 1, -38, 21, { k: [0.1, 0.1], every: 0.8, rows: 1, r: [0.45, 0.65], h: [0.12, 0.25], col: ['#6f9440', '#7da048'] }); yield;
+    shrubs(b, 1, -36, 21, { k: [0.3, 0.55], every: 1.25, rows: 2, r: [0.38, 0.52], h: [0.35, 0.55], col: ['#4a5f35', '#53683a', '#5b5a3a'] }); yield;
+    shrubs(b, 1, -30, 20.5, { k: [0.8, 0.8], every: 1.7, rows: 1, r: [0.4, 0.6], h: [0.3, 0.6], col: ['#6f7a3f', '#8a7a45', '#5d7a3c'] }); yield;
     // to the south: thick shrubs
-    shrubs(b, -1, -40, 19, { k: [0.2, 0.95], every: 1.5, rows: 3, r: [0.9, 1.25], h: [0.6, 1.1], col: ['#5f8a3a', '#567f38', '#6a9140', '#4e7636'] });
+    shrubs(b, -1, -40, 19, { k: [0.2, 0.95], every: 1.5, rows: 3, r: [0.9, 1.25], h: [0.6, 1.1], col: ['#5f8a3a', '#567f38', '#6a9140', '#4e7636'] }); yield;
     // east of it, to the south: thick shrubs, right down to the wall
-    shrubs(b, -1, 65.5, 107, { k: [0.12, 0.95], every: 1.3, rows: 3, r: [0.8, 1.15], h: [0.5, 1], col: ['#5f8f35', '#6b9a3a', '#54822f'] });
+    shrubs(b, -1, 65.5, 107, { k: [0.12, 0.95], every: 1.3, rows: 3, r: [0.8, 1.15], h: [0.5, 1], col: ['#5f8f35', '#6b9a3a', '#54822f'] }); yield;
     // and to the north: low brown ones by the stairs, then flower beds
-    cover(b.m, 1, 73, 101, MULCH, 0.04, 0.9);
-    shrubs(b, 1, 73, 86, { k: [0.2, 0.68], every: 1.1, rows: 2, r: [0.7, 0.95], h: [0.35, 0.6], col: ['#6b6a40', '#75693f', '#667040'] });
-    shrubs(b, 1, 86, 106, { k: [0.2, 0.75], every: 1, rows: 2, r: [0.45, 0.7], h: [0.25, 0.55], col: ['#6c9240', '#83a04c', '#5b8238', '#8f8a4a'] });
+    cover(b.m, 1, 73, 101, MULCH, 0.04, 0.9); yield;
+    shrubs(b, 1, 73, 86, { k: [0.2, 0.68], every: 1.1, rows: 2, r: [0.7, 0.95], h: [0.35, 0.6], col: ['#6b6a40', '#75693f', '#667040'] }); yield;
+    shrubs(b, 1, 86, 106, { k: [0.2, 0.75], every: 1, rows: 2, r: [0.45, 0.7], h: [0.25, 0.55], col: ['#6c9240', '#83a04c', '#5b8238', '#8f8a4a'] }); yield;
     // gravel by the faces of the tunnel
-    cover(b.m, 1, 21, WEST, GRAVEL);
-    cover(b.m, -1, 19.5, WEST, GRAVEL);
-    cover(b.m, 1, EAST, 72.9, BARK);
-    cover(b.m, -1, EAST, 66.5, BARK);
+    cover(b.m, 1, 21, WEST, GRAVEL); yield;
+    cover(b.m, -1, 19.5, WEST, GRAVEL); yield;
+    cover(b.m, 1, EAST, 72.9, BARK); yield;
+    cover(b.m, -1, EAST, 66.5, BARK); yield;
     // the bed between the street and the cycle path, where the low wall ends: one thick mound of small leaves
     for (let x = 98; x < 110.5; x += 0.95) for (let u = low(x) + 1; u < along(T.inner, x) - 0.75; u += 0.95) {
         const c = (n: number) => placeChance(x * 3.3 + u, u, n), k = (u - low(x)) / (along(T.inner, x) - low(x)), [px, , pz] = at(x + (c(1) - 0.5) * 0.5, u + (c(2) - 0.5) * 0.3, 0);
@@ -457,14 +458,16 @@ function dashes(m: MeshBuilder) {
     }
 }
 
-/** All of it. Gives its lamps. */
-export function kopmantunneln(b: Yard, boards: BoardSheet, glass: MeshBuilder, screens: MeshBuilder): { posts: Lamp[]; walls: Lamp[] } {
-    railings(b);
-    faces(b, boards);
-    footbridge(b, boards, screens);
-    stairs(b);
-    banks(b);
-    corners(b, boards);
-    dashes(b.m);
-    return { posts: lampRow(b, boards), walls: inside(b, glass) };
+/** All of it, a part at a time (world/steps.ts: a yield between parts, so no frame waits for all of
+ *  it); gives its lamps at the end. The parts come in the same order as ever, so it comes out the same. */
+export function* kopmantunneln(b: Yard, boards: BoardSheet, glass: MeshBuilder, screens: MeshBuilder): Generator<void, { posts: Lamp[]; walls: Lamp[] }, undefined> {
+    railings(b); yield;
+    faces(b, boards); yield;
+    footbridge(b, boards, screens); yield;
+    stairs(b); yield;
+    yield* banks(b);
+    corners(b, boards); yield;
+    dashes(b.m); yield;
+    const posts = lampRow(b, boards); yield;
+    return { posts, walls: inside(b, glass) };
 }
