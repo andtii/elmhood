@@ -4,7 +4,7 @@
 //   node src/build.ts --area Diö [ids]  a town of the region (town/region.json, area.ts): its tiles,
 //                                and its own roads, rail and addresses in town/areas/<key>/
 // Writes ONLY *.gen.json files. Output is deterministic: same inputs -> same bytes.
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { areaArg, loadRegion, resolveArea } from './area.ts';
 import { BRIDGES, bridgeHeight, deckPoint, inTunnel, tileId, parseTileId, tileBounds, tileOfWorld, tunnelEdge, StreetGround, type TileCoord } from '@elmhood/protocol';
@@ -22,7 +22,8 @@ import { clipPolygon, clipPolyline, type Rect } from './clip.ts';
 const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
 import { writeLines } from './lines.ts';
-import { TILES } from './paths.ts';
+import { TILES, TOWN } from './paths.ts';
+import { LINE_TOWNS } from './line.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet, PLATFORM_TOP } from './rail.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
@@ -49,12 +50,17 @@ const dem = withGroundFixes(await loadDem(grid));
 const osmStamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
 // Railway track graph + smoothed rail profile (rail.ts); also grades the terrain along the bed.
+// A town on the line (line.ts) takes the line's heights for its tracks (town/line.gen.json), so trains
+// on the line and on the town's own tracks run at the same height; the file says so (`heights`), and
+// the line then keeps its own smoothing there (build-line.ts).
+const onLine = !!area.key && LINE_TOWNS.includes(grid.name ?? '') && existsSync(join(TOWN, 'line.gen.json'));
+const lineTracks = onLine ? (JSON.parse(readFileSync(join(TOWN, 'line.gen.json'), 'utf8')).edges as { pts: [number, number, number][] }[]).map((e) => e.pts) : [];
 const railNet = buildRailNet(osm, dem, {
   minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
   minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
-}, area.centreZ);
+}, area.centreZ, false, [], lineTracks);
 writeFileSync(area.railFile, writeLines({
-  generated: 'tools/pipeline - do not edit', osm: osmStamp,
+  generated: 'tools/pipeline - do not edit', osm: osmStamp, ...(onLine ? { heights: 'line' } : {}),
   note: 'Railway track graph (rail.ts). pts: [x, y, z], y = top of rail. stops: platform ends a/b (south end first) per platform and the tracks along it. portals: where main tracks leave the extent.',
 }, { nodes: railNet.nodes, edges: railNet.edges, stops: railNet.stops, portals: railNet.portals }));
 console.log(`rail: ${railNet.nodes.length} nodes, ${railNet.edges.length} edges, ${railNet.stops.length} stops -> ${area.railFile}`);

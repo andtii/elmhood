@@ -81,3 +81,12 @@ test('the ground is graded round a station with numbered platforms (it threw onc
   assert.ok(Math.abs(net.grade(5, 0, 100) - (rail - 0.25)) < 1e-9, `numbered: ${net.grade(5, 0, 100)} vs ${rail - 0.25}`);
   assert.ok(Math.abs(net.grade(-5, 130, 100) - (net.top(0, 130) - 0.25)) < 1e-9, 'without a number');
 });
+
+test('a town on the line takes the line\'s heights for its tracks', () => {
+  // the line's copy of the same track 3 m higher than the town's own ground would put it
+  const line: [number, number, number][][] = [[[0, 103.65, -500], [0, 103.65, 500]]];
+  const net = buildRailNet(station(), { source: 'flat', height: () => 100 }, { minX: -200, maxX: 200, minZ: -300, maxZ: 300 }, 0, false, [], line);
+  for (const e of net.edges) for (const p of e.pts) assert.equal(p[1], 103.65);
+  const own = buildRailNet(station(), { source: 'flat', height: () => 100 }, { minX: -200, maxX: 200, minZ: -300, maxZ: 300 });
+  assert.ok(own.edges.every((e) => e.pts.every((p) => Math.abs(p[1] - 100.65) < 1e-9)), 'without the line, its own ground as before');
+});

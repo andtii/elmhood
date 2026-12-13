@@ -50,7 +50,10 @@ type Piece = { way: string; tags: Record<string, string>; ids: string[]; pos: XZ
 
 /** `centreZ`: the z of the town's middle (Älmhult's station: 0); portals north of it lead north.
  *  `named`: the stops say which station they are at (the line's graph, where there are several). */
-export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, named = false, towns: Rect[] = []): RailNet {
+/** `towns` (the line's graph): the towns whose tracks are built on their own, where the line keeps a
+ *  town's smoothing (mainChainHeights). `line` (a town on the line): the line's tracks, whose heights
+ *  the town's take, so a train runs on the line and on the town's tracks at the same height. */
+export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, named = false, towns: Rect[] = [], line: [number, number, number][][] = []): RailNet {
   const E: Rect = { minX: area.minX - EXTENT_PAD, maxX: area.maxX + EXTENT_PAD, minZ: area.minZ - EXTENT_PAD, maxZ: area.maxZ + EXTENT_PAD };
   const inside = (p: XZ) => p[0] >= E.minX && p[0] <= E.maxX && p[1] >= E.minZ && p[1] <= E.maxZ;
   const ways = osm.ways.filter((w) => w.tags.railway === 'rail').sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -83,7 +86,18 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
   const own = pieces.map((pc) => ownProfile(pc.pos, dem, named ? TOWN_WINDOW : undefined));
   const mainLen = (pc: Piece) => (isMain(pc) ? polyLen(pc.pos) : 0);
   if (named) mainChainHeights(pieces, dem, towns);
-  else {
+  else if (line.length) {
+    const index = new SegIndex([]);
+    for (const l of line) index.addLine(l);
+    pieces.forEach((pc, k) => {
+      pc.y = pc.pos.map((p, i) => {
+        const n = index.nearest(p[0], p[1], 70);
+        if (!n) return own[k][i];
+        const w = smoothstep((n.d - 25) / 40);
+        return n.y * (1 - w) + own[k][i] * w;
+      });
+    });
+  } else {
     const refIdx = pieces.reduce((best, pc, i) => (mainLen(pc) > mainLen(pieces[best]) ? i : best), 0);
     const ref = pieces[refIdx], refY = own[refIdx];
     const refIndex = new SegIndex(ref.pos.map((p, i) => [p[0], refY[i], p[1]] as [number, number, number]));
