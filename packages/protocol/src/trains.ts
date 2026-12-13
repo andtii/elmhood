@@ -32,6 +32,7 @@ export type TrainCall = {
   speed?: number;        // m/s a passing train runs at, by its GPS
   canceled?: boolean;
   cars?: number;         // vehicles / units if known
+  order?: string;        // its cars from the front, as Trafikverket numbers them: "Lok-2-3-4" (composition.ts)
   info?: string;         // deviation text, e.g. "Inställt", "Spårändrat"
   lineArr?: number;      // its time at Älmhult (lineArrAt) as the line before Älmhult is planned: settled by the server (settleLine)
   lineDep?: number;      // the same for the line after Älmhult (lineDepAt)
