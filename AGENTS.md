@@ -566,7 +566,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 |---|---|
 | The design: zones, rules, desktop and phone mockups | the "Elmhood HUD redesign" canvas (ask the owner for the link) |
 | The layout by zones: A you (top left), B one banner (top centre), C the toolbar (top right), D one open panel (under the toolbar; a bottom sheet for the menu on a phone), E one prompt (bottom centre), F the voice chip (bottom left) | `apps/client/src/App.tsx` (`Hud`), `apps/client/src/hud/hud.css` |
-| You and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |
+| You, where you are (📍 a game's place, the street and a place by it, the lit track; pure, tested: `hud/where.ts`; a new place shows the corner for 4 s even in calm mode) and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |
 | The performance overlay (Prestanda in the menu, `?perf=1`): fps, hitches and what made them, what is drawn, ms by system, "Kopiera rapport" | `apps/client/src/meter/` (`Meter.tsx`, `meter.ts`; the frames' arithmetic in `frames.ts`, pure, tested); "Mät", what each part of the picture costs on this device (`trial.ts`, `parts.ts`, tested) |
 | The toolbar: search, map, menu, and one button for what is here (the chat you are in, else departures at the station, buses at a stop; pure, tested) | `apps/client/src/hud/Dock.tsx`, `context.ts` |
 | The one panel slot: trains, buses, games, chat, radio, account, menu, help; opening one closes the other | `apps/client/src/hud/panels.ts` |
@@ -933,9 +933,11 @@ Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, 
 | The client finds the boards by path; the prompt by a board (J), the banner, the countdown, the game's frame | `apps/client/src/games/boards.ts`, `Lekar.tsx` |
 | Each game's own lobby: full screen in the game's own art and colours, what you play on, the sessions of that game now (seats, host, hole), a game of your own now, a lobby of your own, quick match, the waiting room with friends to invite; a game declares a `GameLobbyDef` and registers it (pure parts tested) | `apps/client/src/games/GameLobby.tsx`, `lobbyScreen.ts`, `gamelobby.css`; disc golf's in `apps/client/src/discgolf/lobby.tsx`, kurragömma's in `games/hideLobby.tsx` |
 | Getting in from a games view: the jump, a moment standing, the message (pure, tested) and carrying it out; the gamepad in a games view | `apps/client/src/games/hub.ts`, `flow.ts`, `pad.ts` |
-| Alla spel (L, the menu's Spel, the gamepad's Start): a tile per game that opens its lobby; what after a game | `apps/client/src/games/Hub.tsx`, `hub.css` |
+| Alla spel (L, the menu's Spel, the gamepad's Start): a tile per game that opens its lobby; under "Fler ställen att spela" the places without a lobby (the arcade, the lit track) with "Ta mig dit"; what after a game | `apps/client/src/games/Hub.tsx`, `hub.css` |
 | Every game's lobby, kurragömma's too: seats with each player's figure, ready marks, the host's Start, the countdown; what differs per game is a `LobbySpec` (pure, tested); the small figure | `apps/client/src/games/Lobby.tsx`, `lobbyRules.ts`, `figure.tsx` |
 | "Bjud in" on a lobby's first free place, for any game: one hook, `inviteFriend.fn(game)`, which the friends lane sets (disabled until then) | `apps/client/src/games/invite.ts` |
+| Every place a game is played, in one list: the boards, the bangolf courses' doors, the arcades' doors (`ARCADE_DOORS`, checked against their tiles by `spots.test.ts`) and the lit tracks' starts | `apps/client/src/games/spots.ts` (`GAME_SPOTS`) |
+| The entrance at each: a lit pole with the game's sign turned to the camera, a ring on the ground, the game's icon floating high up and seen from 650 m; no colliders | `apps/client/src/games/Entrances.tsx` |
 | Boards on the town map: a mark at each, "Ta mig dit" beside it | `apps/client/src/map/pois.ts`, `Map.tsx` |
 | Disc golf: the discs, a course's holes (in its board), the messages, the card, the limits (pure, Velt compiles it) | `packages/protocol/src/discgolf.ts` |
 | A round on the server: turns, strokes, lies, penalties, what a landing must hold, the winners (tested) | `server/src/discgolf.velt`; tests in `server/tests/discgolf.test.velt` |
@@ -1252,19 +1254,20 @@ The kommun's hiking trails and running tracks, on the town map behind its 🥾 b
 
 ## 48. The lit track (core area `elljus`)
 
-Klöxhultsrundan, the 2.4 km lit track from OK Älme's clubhouse: jogging in summer, cross-country skiing at +2 °C and colder with snow on the ground.
+Klöxhultsrundan, the 2.4 km lit track from OK Älme's clubhouse: cross-country skiing from November to March (by the calendar, whatever the weather: the owner's choice), jogging the rest of the year.
 
 | What | Where |
 |---|---|
 | Its line: hand-picked via points, the shortest way between them over OpenStreetMap's paths round the clubhouse (fetched by `pnpm fetch-trails`), pure, tested | `tools/pipeline/src/lit.ts` (`LIT_TRACKS`) |
 | `town/elljus.gen.json` (one track per line), and the same track among the trails on the map | `pnpm build-trails` (`build-trails.ts`) |
-| Following the track or not, the weather with its hysteresis (ski at 2 °C with snow cover 0.3, back at 2.5 °C or below 0.2), speeds, the glide (pure, tested) | `apps/client/src/elljus/track.ts`; checked five times a second in `state.ts`, used by `player/Player.tsx` |
+| Following the track or not, the ski season (`SKI_MONTHS`, November to March), speeds, the glide (pure, tested) | `apps/client/src/elljus/track.ts`; checked five times a second in `state.ts`, used by `player/Player.tsx` |
 | The figures' `jog` and `ski` (stride, kick and glide, the poles' push, panting that lasts after) | `apps/client/src/kuller/animate.ts`; the headband, skis and poles `elljus/gear.ts`, hung on by `kuller/avatar.ts` |
-| Lamp posts every 40 m with their light (`addLamps`) and a collider, the start sign, in winter a groomed strip with two classic tracks; made in 100 m pieces near the player, each once its ground is loaded, drawn merged (two draw calls, one shadow) | `apps/client/src/elljus/Elljus.tsx` |
+| Lamp posts every 40 m with their light (`addLamps`) and a collider, the start sign, in the ski season a groomed strip with two classic tracks; made in 100 m pieces near the player, each once its ground is loaded, drawn merged (two draw calls, one shadow) | `apps/client/src/elljus/Elljus.tsx` |
 | The breath and the skis' swish and the poles, on the soundscape's bus | `apps/client/src/elljus/sound.ts` |
 
 - Following the track (within 3.2 m of its line for 1.2 s, moving within about 37° of the way it runs; `follow` in `track.ts`) walking is jogging (3.6 m/s, Shift runs as usual), and in winter it is skiing: W pushes up to 4.6 m/s (7.5 with Shift), let go and the skis glide on. Crossing it changes nothing; farther than 4 m from its line the gear comes off. Not flying, riding, seated or in a game; held still (the map, a lobby, a game's screen) or after a jump the glide stops at once. `anim` is `jog` or `ski`, so others see it without a new message.
-- No artificial snow: without snow on the ground (`environment.snowCover`) it stays a jogging track and no white strip is drawn, however cold.
+- The season goes by the town's date (`environment.date`, so `?date=2027-01-15` shows it), not the temperature or the snow: the groomed white strip is there all of November to March.
+- **The ski area** (within `SNOW_AREA`, 300 m, of the track) has snow on the ground in the season whatever the forecast: while the player is there `snowHere.on` (`sky/weather.ts`) makes the weather `wintry` (white ground, snow instead of rain, −1 °C at most), easing in and out like any weather. The rest of the town keeps the real weather.
 - Nobody has mapped the track itself in OpenStreetMap, so it is routed over the paths that are there (within 50 m of the real track). Mapping it (`route=fitness_trail`) and taking it from there is better. A part of it west of x −2000 lies outside the built tiles: it is drawn once those tiles are.
 - Dev, in any build: `?track=jog` or `?track=ski` holds the season whatever the weather. `?probe=1` adds `__elmhood.elljus()`.
 

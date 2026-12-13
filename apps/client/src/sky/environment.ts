@@ -10,7 +10,7 @@ import { WEATHER_PATH, fromSwedish, toSwedish, type WeatherReply } from '@elmhoo
 import { serverNow } from '../net/clock.ts';
 import { poll } from '../net/poll.ts';
 import { daylightOf, sunAt, type SkyPos } from './sun.ts';
-import { fairWeather, weatherFrom, weatherOverride, type Weather } from './weather.ts';
+import { fairWeather, snowHere, weatherFrom, weatherOverride, wintry, type Weather } from './weather.ts';
 
 export interface Environment {
     /** shared server time, ms (serverNow()) */
@@ -115,7 +115,7 @@ const KEYS = ['airTemperature', 'wind', 'windDirection', 'cloudCover', 'rain', '
 const EASE = 20;
 const sun: SkyPos = { elevation: 0, azimuth: 0 };
 let target: Weather | null = null, settled = false;
-let nextLook = 0, dayNo = NaN;
+let nextLook = 0, dayNo = NaN, snowWas = false;
 
 /** Once a frame. Allocates only when the day or the weather it is heading for changes. */
 export function updateEnvironment(dt: number, now = serverNow()) {
@@ -133,10 +133,12 @@ export function updateEnvironment(dt: number, now = serverNow()) {
     e.sunElevation = sun.elevation;
     e.daylight = daylightOf(sun.elevation);
 
-    if (now >= nextLook || now < nextLook - 60_000) {
+    if (now >= nextLook || now < nextLook - 60_000 || snowHere.on !== snowWas) {
         nextLook = now + 10_000;
         // the real weather, also with ?time: the forecast is for now
-        target = { ...((reply && weatherFrom(reply, now)) ?? fairWeather(Number(e.date.slice(5, 7)))), ...overrides.weather };
+        const real = (reply && weatherFrom(reply, now)) ?? fairWeather(Number(e.date.slice(5, 7)));
+        target = { ...(snowHere.on ? wintry(real) : real), ...overrides.weather };
+        snowWas = snowHere.on;
     }
     if (!target) return;
     const snap = !settled, k = snap ? 1 : 1 - Math.exp(-Math.min(dt, 1) / EASE);

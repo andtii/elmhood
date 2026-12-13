@@ -12,6 +12,15 @@ export type Weather = {
 
 /** With no forecast: a fair day, about as warm as Älmhult usually is that month. */
 const MONTH_TEMP = [-1, -1, 2, 6, 11, 15, 17, 16, 12, 7, 3, 0];
+/** Snow laid where it is needed whatever the forecast says (the lit track's ski area in its season,
+ *  elljus/state.ts): `on` while the player is there. The rest of the town has the real weather. */
+export const snowHere = { on: false };
+
+/** The weather in a place with laid snow: white ground, snow instead of rain, no warmer than −1 °C. */
+export function wintry(w: Weather): Weather {
+    return { ...w, snowCover: 1, snowfall: Math.max(w.snowfall, w.rain), rain: 0, wetness: 0, airTemperature: Math.min(w.airTemperature, -1) };
+}
+
 export function fairWeather(month: number): Weather {
     return { airTemperature: MONTH_TEMP[month - 1] ?? 8, wind: 3, windDirection: 225, cloudCover: 0.35, rain: 0, snowfall: 0, snowCover: 0, wetness: 0, ice: 0, fog: 0 };
 }

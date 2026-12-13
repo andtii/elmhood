@@ -16,6 +16,9 @@ import { closeLobby, openLobby } from './GameLobby.tsx';
 import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
 import { holesAt } from './boards.ts';
 import { padNav } from './pad.ts';
+import { GAME_SPOTS } from './spots.ts';
+import { teleport } from '../state.ts';
+import { busy } from './state.ts';
 import type { GameKind } from '@elmhood/protocol';
 import './hub.css';
 
@@ -30,6 +33,16 @@ export function openHub() {
     document.exitPointerLock?.();
 }
 export const closeHub = () => { hub.open = false; };
+
+/** The places to play that have no lobby of their own (the arcade, the lit track): a jump there. */
+const PLACES = GAME_SPOTS.filter((s) => s.kind === 'arcade' || s.kind === 'elljus');
+function goTo(id: string) {
+    const s = PLACES.find((p) => p.id === id);
+    if (!s) return;
+    if (busy()) { hub.note = 'Inga hopp mitt i ett spel'; return; }
+    closeHub();
+    teleport(s.x, s.z, s.yaw, 'spot');
+}
 /** L and the gamepad's Start: the list, or close whichever games view is open. */
 export const toggleHub = () => (hub.open || lobbyScreen.open ? (closeHub(), closeLobby()) : openHub());
 
@@ -42,7 +55,7 @@ export function leaveGame() {
 
 export const Hub = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
-    const pad = padNav('.hub', '.hub-tile');
+    const pad = padNav('.hub', '.hub-tile, .hub-place');
     let roster0 = false;
     const onKey = (e: KeyboardEvent) => {
         if (!gameKey(e)) return;
@@ -99,6 +112,16 @@ export const Hub = component((ctx) => {
                                     </button>
                                 );
                             })}
+                        </div>
+                        <h2 class="hub-h2">Fler ställen att spela</h2>
+                        <div class="hub-places">
+                            {PLACES.map((p) => (
+                                <button class="hub-place" style={{ '--gl-bg': p.bg, '--gl-accent': p.ink }} onClick={() => goTo(p.id)}>
+                                    <span class="hub-place-icon">{p.icon}</span>
+                                    <span class="hub-tile-text"><b>{p.name}</b><small>{p.kind === 'arcade' ? 'Spelautomater, dart och mer' : 'Längdskidor november–mars, löpning resten av året'}</small></span>
+                                    <span class="hub-tile-go">Ta mig dit ›</span>
+                                </button>
+                            ))}
                         </div>
                         {hub.note && <p class="hub-foot hub-note">{hub.note}</p>}
                         <p class="hub-foot">

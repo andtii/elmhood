@@ -92,3 +92,7 @@
 .photo-exit { position: absolute; top: var(--edge-t); right: var(--edge-r); width: auto !important; padding: 0 12px !important; animation: photo-exit 4s forwards; }
 .photo-exit:hover { animation: none; opacity: 1; }
 @keyframes photo-exit { 0%, 50% { opacity: 1; } 100% { opacity: 0.25; } }
+
+/* where am I, under your name (hud/where.ts); a new place shows the corner a moment even in calm mode */
+.hud-where { padding: 4px 10px; border-radius: 999px; background: #1f2433cc; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; max-width: min(70vw, 320px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud.calm .hud-tl.where-new { opacity: 1; }
