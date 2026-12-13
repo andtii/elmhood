@@ -70,6 +70,31 @@ Floor levels come from the ground in front of each part.
 
 **Signs** are text textures from `../../signs.ts`.
 
+## Inside Blackbird (2026-12-13)
+
+The room behind the door at Norra Esplanaden 13 (`pub.ts`: its measures, `pub-inside.ts`, `pub-art.ts`).
+There is little to go by: the place has no site of its own with pictures of the room. Only looked at,
+nothing downloaded or committed.
+
+**Known**
+- "Burgare, bärs och rock n' roll": a burger bar with a rock theme, in what used to be Café Olé, since about
+  2020. Open Tuesday to Thursday 16-22, Friday and Saturday 16-00.
+- Seen faintly through the window and in small pictures: the bar across the far end in purple light, a
+  low ceiling of square tiles, bar stools, tables along both sides, and a large board painted in many
+  colours with a black bird, guitars and flowers.
+- There is a pool table (told by somebody who knows the place, not seen).
+
+**Guessed** (all of it plain numbers in `pub.ts`)
+- The room's size (13.0 × 11.0 m), its height (2.86 m), and that the floor is a step above the arcade's.
+- Where the pool table stands (by the south wall) and its size (7 feet, 2.2 × 1.25 m).
+- Where the booths, the small tables, the board and the shelf by the pool table are, and how many.
+- The dark wooden floor, the red seats, brick on the north wall and dark paint on the others.
+- The door's and the window's exact places in the arcade wall.
+- Behind the two doors in the back wall (kitchen, toilets) there is nothing.
+
+The painted board, the posters and the menu are drawn for the game: they show the same kind of things,
+but are not copies. The blackboard names no real dish or price.
+
 ## Known gaps
 
 - The generated height (9.5 m, 3 levels) is too low for the Swedbank block. It has a ground floor
