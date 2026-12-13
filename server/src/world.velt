@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, GamesSave } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, GamesSave, CourtAction } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -13,6 +13,7 @@ import { PassGroup } from "./token";
 import { Calls } from "./calls";
 import { Bikes, Bike } from "./bikes";
 import { Arcades, ArcadeSend } from "./arcade";
+import { CourtSend } from "./court";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
@@ -92,6 +93,8 @@ export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
 export type GolfOutgoing = { socket: WebSocket; card: GolfCard };
 /** A bangolf round's card, for one of its players. */
 export type MiniOutgoing = { socket: WebSocket; card: MiniCard };
+/** A court game's pad, frame or end for one client (court.velt). */
+export type CourtOutgoing = { socket: WebSocket; game: number; from: number; action: CourtAction; data: string; error: string };
 
 /** The bicycles one client must hear of. */
 export type BikesOutgoing = { socket: WebSocket; list: Bike[] };
@@ -995,6 +998,27 @@ export class World {
   /** A bangolf putt from `id`, or where it stopped (minigolf.velt). */
   minigolf(id: i64, m: MiniMsg, now: number): string | null {
     return this.boardGames.minigolf(id, m, now);
+  }
+
+  /** A court game's pad, frame or end from `id` (court.velt): what goes to whom, or why it is refused. */
+  court(id: i64, action: string, data: string, a: number, b: number, now: number): CourtOutgoing[] {
+    const sends: CourtSend[] = [];
+    const why = this.boardGames.court(id, action, data, a, b, now, sends);
+    const out: CourtOutgoing[] = [];
+    const me = this.members.get(id);
+    if (why != null && me != null) {
+      out.push({ socket: me.socket, game: -1, from: 0, action: "end", data: "", error: why.clone() });
+    }
+    const game = this.boardGames.gameOf(id) as number;
+    for (const c of sends) {
+      for (const t of c.to) {
+        const m = this.members.get(t);
+        if (m != null) {
+          out.push({ socket: m.socket, game, from: c.from as number, action: c.action, data: c.data.clone(), error: "" });
+        }
+      }
+    }
+    return out;
   }
 
   /** The bangolf cards each client must be sent: its round's, when it has changed. */

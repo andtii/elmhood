@@ -58,6 +58,8 @@ import { glidePress, glideUi } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
 import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
+import { court } from '../court/session.ts';
+import { courtCam } from '../court/Court.tsx';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -312,7 +314,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
@@ -415,6 +417,7 @@ export const Player = component((ctx) => {
         followDisc(cam, dt);
         if (pilot.liftCam(cam)) avatar.group.visible = false;
         if (pinCamera(cam)) avatar.group.visible = false;
+        if (courtCam(cam)) avatar.group.visible = false;
     });
 
     ctx.onUnmounted(() => {

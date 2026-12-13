@@ -13,6 +13,7 @@ export type { Bike } from "../../packages/protocol/src/bikes";
 export type { Board, BoardsFile, GameKind, GamesSave, SavedRound, SavedGolfer } from "../../packages/protocol/src/games";
 export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfMsg, GolfWind, ThrowStyle } from "../../packages/protocol/src/discgolf";
 export type { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "../../packages/protocol/src/minigolf";
+export type { Court, CourtAction, CourtMsg, CourtOutMsg } from "../../packages/protocol/src/court";
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
 export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKept } from "../../packages/protocol/src/trains";
 export { LINE_STATIONS, settleLine } from "../../packages/protocol/src/trains";

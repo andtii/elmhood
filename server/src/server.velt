@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
+import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic } from "./traffic";
@@ -350,6 +350,20 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }
+        return true;
+      }
+      case "court": {
+        // a court game (court.velt): a pad to the host, a frame from it, the end; passed straight on
+        const out: CourtOutgoing[] = world.with((w) => w.court(id, msg.action, msg.data ?? "", msg.a ?? 0, msg.b ?? 0, Date.now()));
+        const sends: Promise<void>[] = [];
+        for (const o of out) {
+          if (o.error != "") {
+            sends.push(reply(o.socket, { type: "error", message: o.error }));
+          } else {
+            sends.push(reply(o.socket, { type: "court", game: o.game, from: o.from, action: o.action, data: o.data }));
+          }
+        }
+        await Promise.all(sends);
         return true;
       }
       case "bye":

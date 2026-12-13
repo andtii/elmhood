@@ -1,0 +1,247 @@
+// The courts in town and a match on one (AGENTS.md section 45): every board with a `court` is
+// drawn as it stands (build.ts) when the player is near; while we play on one (session.ts) its
+// players are drawn on it in their team's kit (our own figure for the people, a shirt number of
+// the computer's for the rest), with their sticks, the ball and the keepers, and the camera looks
+// at it from the side, high and at an angle, following the ball (`courtView`, used by Player.tsx).
+import { component } from 'sigx';
+import { Collider } from '@sigx/three-rapier';
+import { BoxGeometry, CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SphereGeometry, Vector3, type PerspectiveCamera } from 'three';
+import { decodeLook, lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
+import { useTimedFrame } from '../meter/timing.ts';
+import { hud, me } from '../state.ts';
+import { heightAt } from '../world/terrain.ts';
+import { BOARDS } from '../games/boards.ts';
+import { play } from '../games/state.ts';
+import { peers } from '../net/net.ts';
+import { makeKullerAvatar } from '../kuller/avatar.ts';
+import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
+import { buildCourt, courtPoint, type BuiltCourt } from './build.ts';
+import { court, courtEvents, courtFrame, rulesFor } from './session.ts';
+import { BALL, keeperX, type TeamRules } from './team.ts';
+import type { Frame } from './frame.ts';
+import { courtSound } from './sound.ts';
+
+/** Courts are drawn within this far (m). */
+const NEAR = 220;
+/** The two sides' kits: shirt, shorts, the keeper's jersey. */
+export const KITS = [
+    { shirt: '#d8342c', shorts: '#1c2230', keeper: '#2d3340' },
+    { shirt: '#f2c230', shorts: '#1f3a8a', keeper: '#6b3fa8' },
+];
+const RINGS = ['#ffffff', '#5ad1ff'];
+
+/** Where the camera stands while we play (null: not playing); Player.tsx puts it there. */
+export const courtView = { on: false, pos: new Vector3(), at: new Vector3(), fov: 50 };
+
+/** Hands the camera to the court while a match is on; true when it did (the town figure hides). */
+export function courtCam(cam: PerspectiveCamera): boolean {
+    if (!courtView.on) return false;
+    cam.position.copy(courtView.pos);
+    cam.lookAt(courtView.at);
+    if (Math.abs(cam.fov - courtView.fov) > 0.01) { cam.fov = courtView.fov; cam.updateProjectionMatrix(); }
+    return true;
+}
+
+/** A player's look in kit: their own face and hair, the side's shirt and shorts. */
+function inKit(l: CharacterLook, t: number, keeper = false): CharacterLook {
+    const k = KITS[t]!;
+    return { ...l, top: keeper ? 'hoodie' : 'tshirt', jacket: keeper ? k.keeper : k.shirt, bottom: keeper ? 'trousers' : 'shorts', trousers: k.shorts, hat: 'none', accessories: [] };
+}
+
+type Figure = ReturnType<typeof makeKullerAvatar> & { stick: Group | null; px: number; py: number; speed: number };
+
+export const Court = component((ctx) => {
+    const root = new Group();
+    root.name = 'courts';
+    const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    const built = new Map<string, BuiltCourt & { mesh: Mesh }>();
+    const st = { cols: [] as { vertices: Float32Array; indices: Uint32Array }[] };
+    const sig = ctx.signal({ v: 0 });
+
+    // the match's things: a group in the court's frame (x along it, z across, y up)
+    const field = new Group();
+    field.visible = false;
+    root.add(field);
+    const ballMat = new MeshStandardMaterial({ color: '#fbfbf6', roughness: 0.4 });
+    // drawn a little larger than the ball the match plays with, to be seen from the camera
+const ball = new Mesh(new SphereGeometry(BALL * 1.5, 14, 10), ballMat);
+    const shadowMat = new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false });
+    const shadowGeo = new CircleGeometry(1, 16).rotateX(-Math.PI / 2);
+    const ballShadow = new Mesh(shadowGeo, shadowMat);
+    ballShadow.scale.setScalar(BALL * 1.8);
+    field.add(ball, ballShadow);
+    const ringGeo = new RingGeometry(0.42, 0.52, 28).rotateX(-Math.PI / 2);
+    const rings = RINGS.map((c) => { const r = new Mesh(ringGeo, new MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false })); r.visible = false; field.add(r); return r; });
+    const chargeMat = new MeshBasicMaterial({ color: '#ff5a3c', transparent: true, opacity: 0.85, depthWrite: false });
+    const chargeRing = new Mesh(new RingGeometry(0.53, 0.62, 28, 1, 0, Math.PI * 2).rotateX(-Math.PI / 2), chargeMat);
+    chargeRing.visible = false;
+    field.add(chargeRing);
+    const shaftGeo = new BoxGeometry(0.03, 0.03, 1), bladeGeo = new BoxGeometry(0.2, 0.07, 0.02);
+    const shaftMat = new MeshStandardMaterial({ color: '#202020', roughness: 0.6 });
+    const bladeMats = KITS.map((k) => new MeshStandardMaterial({ color: k.shirt, roughness: 0.6 }));
+
+    let figs: Figure[] = [];
+    let keepers: Figure[] = [];
+    let castFor = '';
+    ctx.onUnmounted(() => { dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
+    let fieldBoard: Board | null = null;
+    let floor = 0;
+
+    function makeStick(t: number): Group {
+        const g = new Group();
+        // the shaft from the hands (in front of the hip) down to the blade at the floor ahead
+        const shaft = new Mesh(shaftGeo, shaftMat);
+        const top = new Vector3(0.16, 0.62, -0.12), low = new Vector3(0.05, 0.04, -0.55);
+        shaft.position.copy(top).add(low).multiplyScalar(0.5);
+        shaft.scale.z = top.distanceTo(low);
+        shaft.lookAt(low);
+        const blade = new Mesh(bladeGeo, bladeMats[t]!);
+        blade.position.set(0.02, 0.04, -0.56);
+        g.add(shaft, blade);
+        return g;
+    }
+
+    function dropCast() {
+        for (const f of [...figs, ...keepers]) { field.remove(f.group); f.dispose(); }
+        figs = []; keepers = [];
+        castFor = '';
+    }
+
+    /** The figures for a match: people in their own looks, the computer's in seeded ones. */
+    function cast(frame: Frame, rules: TeamRules, game: number) {
+        const g = play.games.find((q) => q.id === game);
+        const humans = g?.players ?? [play.myId];
+        const key = `${game}:${humans.join(',')}:${frame.p.length}`;
+        if (key === castFor) return;
+        dropCast();
+        castFor = key;
+        const lookOf = (id: number): { look: CharacterLook; name: string } => {
+            if (id === play.myId) return { look: savedLook() ?? DEFAULT_LOOK, name: hud.onlineName || hud.name };
+            const p = peers.get(id);
+            return { look: decodeLook(p?.look) ?? lookFromSeed(p?.name ?? String(id)), name: p?.name ?? '' };
+        };
+        for (let i = 0; i < frame.p.length; i++) {
+            const t = i < rules.team ? 0 : 1;
+            const first = i % rules.team === 0;
+            // each side's first player is the person on that side, when there is one
+            const person = first && humans[t] !== undefined ? lookOf(humans[t]!) : null;
+            const look = inKit(person?.look ?? lookFromSeed(`innebandy-${t}-${i}`), t);
+            const a = makeKullerAvatar(look, undefined, i * 0.13);
+            const stick = makeStick(t);
+            a.group.add(stick);
+            field.add(a.group);
+            figs.push({ ...a, stick, px: frame.p[i]!.x, py: frame.p[i]!.y, speed: 0 });
+        }
+        for (const t of [0, 1]) {
+            const a = makeKullerAvatar(inKit(lookFromSeed(`innebandy-keeper-${t}`), t, true), undefined, 0.7 + t * 0.1);
+            field.add(a.group);
+            keepers.push({ ...a, stick: null, px: keeperX(rules, t), py: 0, speed: 0 });
+        }
+    }
+
+    function place(f: Figure, x: number, y: number, face: number, dt: number) {
+        const d = Math.hypot(x - f.px, y - f.py);
+        const v = dt > 0 ? Math.min(12, d / dt) : 0;
+        f.speed += (v - f.speed) * Math.min(1, dt * 10);
+        f.px = x; f.py = y;
+        f.group.position.set(x, 0, y);
+        f.group.rotation.y = -face - Math.PI / 2;
+        const anim = f.speed > 3.2 ? 'run' : f.speed > 0.3 ? 'walk' : 'idle';
+        f.update(dt, f.speed, anim, 0);
+    }
+
+    courtEvents.on = (events, seat) => courtSound(events, seat);
+
+    const camPos = new Vector3(), camAt = new Vector3();
+    let camX = 0, camInit = false;
+
+    useTimedFrame('court', (_s, dt) => {
+        // the courts near the player
+        for (const b of BOARDS) {
+            const c = b.court;
+            if (!c || built.has(b.id)) continue;
+            if (Math.hypot(c.x - me.position.x, c.z - me.position.z) > NEAR) continue;
+            const r = rulesFor(b);
+            const hs: number[] = [];
+            for (const [x, y] of [[0, 0], [r.len / 2, r.wid / 2], [-r.len / 2, r.wid / 2], [r.len / 2, -r.wid / 2], [-r.len / 2, -r.wid / 2]] as const) {
+                const p = courtPoint(c, x * 1.05, y * 1.1);
+                const h = heightAt(p.x, p.z);
+                if (h == null) { hs.length = 0; break; }
+                hs.push(h);
+            }
+            if (!hs.length) continue;
+            const bc = buildCourt(c, r, Math.max(...hs) + 0.04, Math.min(...hs));
+            const mesh = new Mesh(bc.geometry, mat);
+            mesh.receiveShadow = true;
+            root.add(mesh, bc.nets);
+            built.set(b.id, { ...bc, mesh });
+            st.cols.push(bc.collider);
+            sig.v++;
+        }
+
+        const now = performance.now();
+        const live = courtFrame(Math.min(dt, 0.1), now);
+        if (!live) {
+            if (field.visible) { field.visible = false; dropCast(); }
+            courtView.on = false; camInit = false;
+            return;
+        }
+        const { frame, rules, board } = live;
+        const c = board.court!;
+        if (fieldBoard !== board) {
+            fieldBoard = board;
+            const bc = built.get(board.id);
+            floor = bc?.floor ?? (heightAt(c.x, c.z) ?? 0) + 0.04;
+            field.position.set(c.x, floor, c.z);
+            field.rotation.y = c.yaw;
+        }
+        const g = play.games.find((q) => q.players.includes(play.myId) && q.board === board.id);
+        cast(frame, rules, g?.id ?? -1);
+        field.visible = true;
+
+        frame.p.forEach((p, i) => {
+            const f = figs[i];
+            if (!f) return;
+            place(f, p.x, p.y, p.face, dt);
+            if (f.stick) {
+                // the stick swings back while a shot is wound up, and drops when stumbling
+                f.stick.rotation.x = p.charge >= 0 ? -0.4 - p.charge * 1.1 : p.stun ? 0.5 : 0;
+            }
+        });
+        keepers.forEach((k, t) => place(k, keeperX(rules, t), frame.keepers[t]!, t === 0 ? 0 : Math.PI, dt));
+
+        ball.position.set(frame.ball.x, BALL * 1.5 + frame.ball.h, frame.ball.y);
+        ballShadow.position.set(frame.ball.x, 0.012, frame.ball.y);
+        ballShadow.visible = frame.ball.h < 2;
+
+        // a ring under each person's player; the wind-up round ours
+        for (let s = 0; s < 2; s++) {
+            const ring = rings[s === court.seat ? 0 : 1]!;
+            const i = frame.ctl[s]!;
+            const p = i >= 0 ? frame.p[i] : undefined;
+            ring.visible = !!p && (s === court.seat || court.two);
+            if (p) ring.position.set(p.x, 0.015, p.y);
+        }
+        const mine = frame.p[frame.ctl[court.seat] ?? -1];
+        chargeRing.visible = !!mine && mine.charge >= 0;
+        if (mine && mine.charge >= 0) { chargeRing.position.set(mine.x, 0.016, mine.y); chargeRing.scale.setScalar(1 + mine.charge * 0.5); }
+
+        // the camera: on the court's +y side, high, following the ball along the court
+        const targetX = Math.max(-rules.len * 0.32, Math.min(rules.len * 0.32, frame.ball.x * 0.8));
+        camX = camInit ? camX + (targetX - camX) * Math.min(1, dt * 3) : targetX;
+        camInit = true;
+        const back = rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = Math.max(7, rules.len * 0.45);
+        const p = courtPoint(c, camX, back), a = courtPoint(c, camX, 0.6);
+        camPos.set(p.x, floor + up, p.z);
+        camAt.set(a.x, floor, a.z);
+        courtView.pos.copy(camPos); courtView.at.copy(camAt); courtView.on = true;
+        courtView.fov = rules.len > 30 ? 55 : 50;
+    });
+
+    return () => (
+        <group>
+            <primitive object={root} />
+            {sig.v >= 0 && st.cols.map((c) => <Collider shape="trimesh" args={[c.vertices, c.indices]} />)}
+        </group>
+    );
+});

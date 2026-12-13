@@ -2,14 +2,15 @@
 // opens a game there, or joins the one waiting; the others say they are ready, the host starts it
 // and it counts down; whoever leaves or walks away from a waiting game is out of it, and the host's
 // place passes on. What happens while a game is
-// played is its kind's: disc golf's rounds are discgolf.velt's, bangolf's minigolf.velt's. Plain synchronous state, kept inside
+// played is its kind's: disc golf's rounds are discgolf.velt's, bangolf's minigolf.velt's, a court game's court.velt's. Plain synchronous state, kept inside
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, SavedRound } from "./protocol";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
+import { CourtMatch, CourtSend } from "./court";
 import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
-import { boardMax, boardProblem, madeAtBoard, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
+import { boardMax, boardProblem, madeAtBoard, isCourt, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { Pos } from "./hideseek";
 
 /** Game ids start here, clear of kurragömma's (which count from 1). */
@@ -27,6 +28,7 @@ type Game = {
   ends: number;      // ms (server clock): the lobby's, the countdown's or the result's end; 0 while playing
   golf: GolfRound | null;  // disc golf, once started
   mini: MiniRound | null;  // bangolf, once started
+  court: CourtMatch | null;  // a court game (innebandy), once started
   away: i64[];       // who dropped out and is held (World.leave): no host while away
 };
 
@@ -214,7 +216,7 @@ export class BoardGames {
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null, mini: null, away: [] });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null, mini: null, court: null, away: [] });
     return gid;
   }
 
@@ -325,6 +327,9 @@ export class BoardGames {
       }
       g.mini = new MiniRound(gid, g.board.clone(), g.players.clone(), called);
     }
+    if (isCourt(g.kind)) {
+      g.court = new CourtMatch(now + BOARD_COUNT_MS);
+    }
     g.phase = "counting";
     g.ends = now + BOARD_COUNT_MS;
     return null;
@@ -357,6 +362,22 @@ export class BoardGames {
     }
     const why = m.action == "hit" ? r.hit(id, m, now) : r.rest(id, m);
     if (r.isOver()) {
+      g.phase = "over";
+      g.ends = now + BOARD_OVER_MS;
+    }
+    return why;
+  }
+
+  /** A pad, a frame or the end from `id` in their court game: what goes to whom is added to `out`. */
+  court(id: i64, action: string, data: string, a: number, b: number, now: number, out: CourtSend[]): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    const c = g == null ? null : g.court;
+    if (g == null || c == null || (g.phase != "playing" && g.phase != "counting")) {
+      return action == "end" ? null : "du spelar ingen match";
+    }
+    const why = c.message(id, g.players, action, data, a, b, now, out);
+    if (c.isOver()) {
       g.phase = "over";
       g.ends = now + BOARD_OVER_MS;
     }
@@ -450,7 +471,7 @@ export class BoardGames {
     const players = r.seated();
     const h = free.get(s.host);
     const host = h != null && contains(players, h) ? h : players[0];
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r, mini: null, away: [] });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r, mini: null, court: null, away: [] });
     return true;
   }
 
@@ -525,6 +546,10 @@ export class BoardGames {
       }
       return;
     }
+    const cm = g.court;
+    if (cm != null && g.players.length > 0 && g.players[0] != id) {
+      cm.newHost(now);
+    }
     if (g.host == id) {
       g.host = g.players[0];
       const n = names.get(g.host);
@@ -570,6 +595,14 @@ export class BoardGames {
       if (mr != null && g.phase == "playing") {
         mr.tick(now);
         if (mr.isOver()) {
+          g.phase = "over";
+          g.ends = now + BOARD_OVER_MS;
+        }
+      }
+      const cm = g.court;
+      if (cm != null && g.phase == "playing") {
+        cm.tick(now);
+        if (cm.isOver()) {
           g.phase = "over";
           g.ends = now + BOARD_OVER_MS;
         }
