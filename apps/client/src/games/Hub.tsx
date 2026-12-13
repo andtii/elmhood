@@ -19,6 +19,7 @@ import { padNav } from './pad.ts';
 import { GAME_SPOTS } from './spots.ts';
 import { teleport } from '../state.ts';
 import { busy } from './state.ts';
+import { pressLeave } from './Leave.tsx';
 import type { GameKind } from '@elmhood/protocol';
 import './hub.css';
 
@@ -95,6 +96,7 @@ export const Hub = component((ctx) => {
                             <div class="hub-mine-bar">
                                 <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, holesAt(mine.board))}</span>
                                 <button class="hub-btn hub-small" onClick={() => openLobby(mine.kind, mine.board)}>Till lobbyn</button>
+                                <button class="hub-btn hub-small hub-ghost" onClick={() => pressLeave()}>Lämna</button>
                             </div>
                         )}
                         <div class="hub-tiles">
@@ -138,10 +140,12 @@ export const Hub = component((ctx) => {
 
 /** Zone E after a game, and for whoever dropped into a round: what now. */
 const dismissed = new Set<number>();
+const ownEnd = (k: GameKind) => k === 'pool' || k === 'shuffleboard';
 let autoAt = 0;
 export function afterShown(): boolean {
     const g = myGame();
-    return !!g && g.phase === 'over' && !dismissed.has(g.id) && !hub.open && !lobbyScreen.open;
+    // the tables show their own end, with "Ny frame" and "Lämna" (pool/PoolHud.tsx, shuffle/ShuffleHud.tsx)
+    return !!g && !ownEnd(g.kind) && g.phase === 'over' && !dismissed.has(g.id) && !hub.open && !lobbyScreen.open;
 }
 export function lateShown(): boolean {
     const g = myGame(), c = g?.kind === 'minigolf' ? myMiniCard() : myCard();
@@ -158,7 +162,7 @@ export const AfterGame = component((ctx) => {
         if (g && g.phase === 'over' && g.id !== seen) { seen = g.id; autoAt = performance.now() + 6000; }
         if (autoAt && performance.now() > autoAt) {
             autoAt = 0;
-            if (hub.after === 'hub' && g && g.phase === 'over' && !dismissed.has(g.id)) { dismissed.add(g.id); openLobby(g.kind, g.board); }
+            if (hub.after === 'hub' && g && !ownEnd(g.kind) && g.phase === 'over' && !dismissed.has(g.id)) { dismissed.add(g.id); openLobby(g.kind, g.board); }
         }
     }, 500);
     ctx.onUnmounted(() => clearInterval(timer));

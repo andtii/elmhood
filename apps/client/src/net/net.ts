@@ -6,7 +6,7 @@ import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
-import { onWelcome, play, setGames } from '../games/state.ts';
+import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { hud, me, sendHold, travel } from '../state.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
@@ -177,6 +177,7 @@ let lastGameAction = -1e9;
 export function sendGame(action: GameAction, game?: number, target?: number, board?: string) {
     // no game starts on a train between the towns (trains/riding.ts): get off first
     if (me.anim === RIDE_ANIM && action !== 'leave') { play.note = 'Inte medan du åker tåg'; return; }
+    if (action === 'join' && game !== undefined) takeBack(game);
     if (action !== 'found') lastGameAction = performance.now();
     send({ type: 'game', action, game, target, board });
 }

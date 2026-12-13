@@ -79,7 +79,7 @@ export const ArcadeHud = component((ctx) => {
                             <div class="arc-glass" ref={(el: HTMLElement | null) => { if (el && !el.contains(s.canvas)) el.appendChild(s.canvas); }} />
                             <div class="arc-how">{def.howto}{!TOUCH && ' · Esc går därifrån'}</div>
                         </div>
-                        <button class="arc-x" onClick={close} aria-label="Stäng">✕</button>
+                        <button class="arc-x" onClick={close}>Lämna</button>
                         {TOUCH && <TouchPad s={s} />}
                     </div>
                 )}

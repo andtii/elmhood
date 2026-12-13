@@ -38,6 +38,8 @@ export const BOARD_NEAR = 8;
 export const BOARD_RANGE = 14;
 /** A player waiting for the start who walks this far (m) from the board leaves the lobby. */
 export const BOARD_LEAVE = 40;
+/** ...and one at a table (pool, shuffleboard) who stays that far away this long (ms) leaves the game. */
+export const BOARD_GONE_MS = 30000;
 /** A lobby nobody starts goes away after this many ms. */
 export const BOARD_LOBBY_MS = 600000;
 /** The host's start counts down this many ms (phase `counting`, `left` the time to go) before play. */

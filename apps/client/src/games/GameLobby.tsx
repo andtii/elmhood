@@ -9,7 +9,7 @@ import { component } from 'sigx';
 import { lookFromSeed, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
-import { sendGame, sendMessage } from '../net/net.ts';
+import { sendMessage } from '../net/net.ts';
 import { mapState } from '../map/store.ts';
 import { closePanel, gameKey } from '../hud/panels.ts';
 import { BOARDS, holesAt } from './boards.ts';
@@ -22,6 +22,7 @@ import { LobbyCard } from './Lobby.tsx';
 import { inLobby } from './lobbyRules.ts';
 import { lobbyDef, lobbyScreen, sessionsOf, sessionState, type GameLobbyDef } from './lobbyScreen.ts';
 import { padNav } from './pad.ts';
+import { pressLeave } from './Leave.tsx';
 import type { GameKind } from '@elmhood/protocol';
 import './gamelobby.css';
 
@@ -143,13 +144,14 @@ export const GameLobby = component((ctx) => {
                     {elsewhere && (
                         <div class="gl-bar">
                             <span>Du är med i {lobbyDef(elsewhere.kind)?.title ?? 'ett annat spel'}.</span>
-                            <button class="gl-btn gl-small gl-ghost" onClick={() => sendGame('leave')}>Lämna det</button>
+                            <button class="gl-btn gl-small gl-ghost" onClick={() => pressLeave()}>Lämna det</button>
                         </div>
                     )}
                     {here && here.phase !== 'lobby' && (
                         <div class="gl-bar">
                             <span>Du är med: {sessionState(here, holes).toLowerCase()}.</span>
                             <button class="gl-btn gl-small" onClick={closeLobby}>Tillbaka till spelet</button>
+                            <button class="gl-btn gl-small gl-ghost" onClick={() => pressLeave()}>Lämna</button>
                         </div>
                     )}
                     <div class="gl-actions">

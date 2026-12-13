@@ -47,6 +47,7 @@ import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Birds } from './wildlife/Birds.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { Lekar } from './games/Lekar.tsx';
+import { LeaveAsk } from './games/Leave.tsx';
 import { Bikes } from './bikes/Bikes.tsx';
 import { BikePrompt } from './bikes/BikePrompt.tsx';
 import { BusPrompt } from './buses/BusPrompt.tsx';
@@ -193,6 +194,7 @@ const Hud = component(() => () => (
         <Search />
         <TrainBoard />
         <BusBoard />
+        <LeaveAsk />
         <Lekar />
         <AfterGame />
         <Chat />

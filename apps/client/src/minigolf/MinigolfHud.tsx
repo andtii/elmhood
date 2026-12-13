@@ -8,6 +8,7 @@ import { TOUCH } from '../device.ts';
 import { play } from '../games/state.ts';
 import { HOLES } from './holes.ts';
 import { ballColour, mini, miniCard, miniHold, miniPress, overPar, parText, played, totalPar } from './store.ts';
+import { pressLeave } from '../games/Leave.tsx';
 import './minigolf.css';
 
 const TEXT = { down: 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
@@ -74,7 +75,7 @@ export const MinigolfHud = component(() => {
                         <span class={m.turnName ? 'mg-turn' : 'mg-turn mine'}>{m.turnName ? `${m.turnName}s tur` : 'Din tur'}</span>
                         <span>Slag <b>{Math.max(0, strokes)}</b></span>
                         <span class="mg-tot">{parText(overPar())}</span>
-                        <button class="mg-quit" onClick={quit}>Lämna</button>
+                        <button class="mg-quit" onClick={() => pressLeave(quit)}>Lämna</button>
                     </div>
                 )}
                 {m.note && <div class="mg-note"><b>{m.note}</b></div>}

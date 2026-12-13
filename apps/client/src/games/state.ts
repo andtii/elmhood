@@ -54,8 +54,20 @@ export function backText(): string {
     return g.hole >= 0 ? `Du är tillbaka i rundan · hål ${g.hole + 1}` : 'Du är tillbaka i rundan';
 }
 
-export const myGame = (): GameInfo | null => play.games.find((g) => g.players.includes(play.myId) && g.phase !== 'over')
-    ?? play.games.find((g) => g.players.includes(play.myId)) ?? null;
+/** The game this player has left, or whose result they have closed: gone for them, also before the
+ *  server's next word about it (a finished game stays a minute for those who still look at it). */
+export const putAway = signal({ games: [] as number[] });
+export const isPutAway = (id: number): boolean => putAway.games.includes(id);
+export function setAside(id: number) { if (!isPutAway(id)) putAway.games = [...putAway.games.slice(-9), id]; }
+/** Joined again after leaving (a table of four goes on meanwhile). */
+export function takeBack(id: number) { if (isPutAway(id)) putAway.games = putAway.games.filter((g) => g !== id); }
+
+export const myGame = (): GameInfo | null => play.games.find((g) => g.players.includes(play.myId) && g.phase !== 'over' && !isPutAway(g.id))
+    ?? play.games.find((g) => g.players.includes(play.myId) && !isPutAway(g.id)) ?? null;
+
+/** Whether I still play in game `id` (a table's card alone can be old: I left, or was too far away
+ *  to be sent the last one). */
+export const iPlayIn = (id: number): boolean => !isPutAway(id) && play.games.some((g) => g.id === id && g.phase !== 'over' && g.players.includes(play.myId));
 
 /** A game of kurragömma (one not at a board). */
 export const isHide = (g: GameInfo) => !g.board;

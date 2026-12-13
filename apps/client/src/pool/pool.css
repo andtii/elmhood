@@ -7,6 +7,9 @@
 .pl-away { opacity: 0.55; }
 .pl-line { width: 100%; text-align: center; font-weight: 500; font-size: 13px; }
 .pl-line em { color: #ffb4a0; font-style: normal; }
+.pl-end { display: flex; justify-content: center; gap: 8px; }
+.pl-end button { border: 0; border-radius: 9px; padding: 6px 14px; background: #F6EFE42b; color: inherit; font: 600 13px Nunito, system-ui, sans-serif; cursor: pointer; }
+.pl-end .pl-again { background: #F2C14E; color: #15291f; }
 .pl-open { font-size: 12px; opacity: 0.7; font-weight: 500; }
 .pl-left { display: inline-flex; gap: 2px; }
 .pl-b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0006; }
@@ -22,8 +25,8 @@
 .pl-aim { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
 .pl-tools { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 8px; }
 .pl-tools button { border: 0; border-radius: 12px; padding: 9px 14px; background: #15291fe6; color: #F6EFE4; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
-.pl-tools .pl-x { padding: 9px 13px; font-size: 16px; }
-.pl-hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: 190px; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+.pl-tools .pl-quit { background: #8f2f26f0; }
+.pl-hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: 330px; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 .pl-hint b { color: #F2C14E; }
 .pl-bar { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(50% + 20px); transform: translateY(-50%); width: 58px; height: min(52vh, 320px, calc(100vh - 150px)); border-radius: 18px; background: #15291fd0; box-shadow: inset 0 0 0 2px #c9a25a99, 0 4px 14px #0005; overflow: hidden; cursor: ns-resize; touch-action: none; }
 .pl-fill { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(180deg, #36d6b8, #F2C14E 60%, #ff5a5a); }
@@ -32,7 +35,12 @@
 .pl-spin i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #d23a3a; box-shadow: 0 0 0 2px #fff; }
 .pl-spin small { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 4px; text-align: center; color: #fff; font: 600 12px Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px #000a; }
 /* while the cue is in hand nothing of the town's HUD shows: the aim has the screen */
-body.pl-aiming .hud > :not(.pl-aim):not(.pl-watch), body.pl-aiming .touch { display: none !important; }
+body.pl-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask), body.pl-aiming .touch { display: none !important; }
 .pl-watch { position: absolute; inset: 0; pointer-events: none; }
 .pl-watch .pl-tools { pointer-events: auto; }
-.pl-watch .pl-score { top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 90px); }
+.pl-watch .pl-score { top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 480px); }
+/* a phone upright: the buttons take the top row, the hint and the score come under it */
+@media (max-width: 760px) {
+    .pl-hint { top: calc(62px + env(safe-area-inset-top)); right: 10px; }
+    .pl-watch .pl-score { top: calc(62px + env(safe-area-inset-top)); max-width: calc(100vw - 20px); }
+}

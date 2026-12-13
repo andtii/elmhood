@@ -20,6 +20,7 @@
 
 .hub-btn { min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: #F6EFE4; color: #2E3A5C; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
 .hub-btn.hub-small { min-height: 36px; font-size: 14px; border-radius: 999px; padding: 0 14px; white-space: nowrap; }
+.hub-btn.hub-ghost { background: #F6EFE422; color: #F6EFE4; }
 .hub-btn:focus-visible, .hub-btn.pad-focus, .hub-x.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
 .hub-mine-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px; background: #2E3A5C; border: 2px solid #F2C14E88; }
 .hub-mine-bar span { flex: 1; min-width: 180px; }

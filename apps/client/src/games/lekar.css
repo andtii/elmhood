@@ -20,7 +20,7 @@
 .lk-link { background: none; border: 0; color: #F2C14E; font: inherit; text-decoration: underline; cursor: pointer; pointer-events: auto; padding: 0; }
 
 .lk-join { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: #2E3A5Cf2; color: #F6EFE4; border-radius: 999px; padding: 8px 8px 8px 18px; font: 15px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 3px #F2C14E88; }
-.lk-pill { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); background: #2E3A5Cf2; color: #F6EFE4; border-radius: 999px; padding: 6px 16px; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; white-space: nowrap; }
+.lk-pill { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); background: #2E3A5Cf2; color: #F6EFE4; border-radius: 999px; padding: 6px 16px; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; }
 .lk-big { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; color: #F6EFE4; font: 18px Nunito, system-ui, sans-serif; text-shadow: 0 2px 8px #0008; }
 .lk-count { font: 600 120px/1 Fredoka, Nunito, system-ui, sans-serif; color: #F2C14E; }
 .lk-result { background: #2E3A5Cf2; border-radius: 18px; padding: 18px 28px; text-shadow: none; }
@@ -29,5 +29,7 @@
 /* the seeker counting: the world is a blur */
 body.lk-blind canvas { filter: blur(22px) brightness(0.85); transition: filter 0.6s; }
 @media (max-width: 520px) { .lk-pill { font-size: 13px; } }
+.lk-pill { box-sizing: border-box; width: max-content; max-width: calc(100vw - 20px); white-space: normal; text-align: center; }
+.lk-big .lk-out { margin-top: 14px; background: #2E3A5Cf2; }
 .lk-pill.lk-back { top: calc(var(--banner-top) + 76px); background: #5bbf6af2; color: #12301a; animation: lk-back-in 0.3s ease-out; }
 @keyframes lk-back-in { from { opacity: 0; transform: translate(-50%, -8px); } }

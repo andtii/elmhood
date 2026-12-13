@@ -13,7 +13,7 @@ import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
 import { PoolRound } from "./pool";
 import { ShuffleRound } from "./shuffle";
 import { shufLen } from "../../packages/protocol/src/shuffleSim";
-import { boardMax, boardProblem, madeAtBoard, isCourt, oneAtATime, BOARD_RANGE, BOARD_LEAVE, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
+import { boardMax, boardProblem, madeAtBoard, isCourt, oneAtATime, BOARD_RANGE, BOARD_LEAVE, BOARD_GONE_MS, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { Pos } from "./hideseek";
 
 /** Game ids start here, clear of kurragömma's (which count from 1). */
@@ -103,6 +103,8 @@ export class BoardGames {
   private nextId: i64 = FIRST_ID;
   /** which pool table goes first with the budget this tick */
   private poolNext: i64 = 0;
+  /** players of a table (pool, shuffleboard) who are far from it, and since when (BOARD_GONE_MS) */
+  private strayed: Map<i64, number> = new Map<i64, number>();
 
   setBoards(boards: Board[]) {
     this.boards = boards;
@@ -642,6 +644,7 @@ export class BoardGames {
 
   /** `id` leaves its game (or disconnects). `names`: the names of those still here, for a new host. */
   leave(id: i64, now: number, names: Map<i64, string>) {
+    this.strayed.delete(id);
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
     if (g == null) {
@@ -709,13 +712,29 @@ export class BoardGames {
   tick(now: number, pos: Map<i64, Pos>, names: Map<i64, string>) {
     const away: i64[] = [];
     for (const g of this.games.values()) {
-      if (g.phase != "lobby") {
+      const table = g.phase == "playing" && oneAtATime(g.kind);
+      if (g.phase != "lobby" && !table) {
         continue;
       }
       const b = this.board(g.board);
       for (const p of g.players) {
         const at = pos.get(p);
-        if (b != null && at != null && Math.hypot(at.x - b.x, at.z - b.z) > BOARD_LEAVE) {
+        const off = b != null && at != null && Math.hypot(at.x - b.x, at.z - b.z) > BOARD_LEAVE;
+        if (!table) {
+          if (off) {
+            away.push(p);
+          }
+          continue;
+        }
+        // at a table: not for a stroll to the bar and back, but the table isn't held by nobody
+        if (!off) {
+          this.strayed.delete(p);
+          continue;
+        }
+        const since = this.strayed.get(p);
+        if (since == null) {
+          this.strayed.set(p, now);
+        } else if (now - since >= BOARD_GONE_MS) {
           away.push(p);
         }
       }
