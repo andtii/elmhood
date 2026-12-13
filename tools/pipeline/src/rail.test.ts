@@ -1,8 +1,8 @@
 // What makes a stop, and which way a portal leads (rail.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numberedPlatforms, type RailEdge } from './rail.ts';
-import type { XZ } from './osm.ts';
+import { buildRailNet, numberedPlatforms, type RailEdge } from './rail.ts';
+import type { OsmData, XZ } from './osm.ts';
 
 const sq = (x: number, z: number): XZ[] => [[x - 2, z - 60], [x + 2, z - 60], [x + 2, z + 60], [x - 2, z + 60]];
 const track = (x: number) => ({ id: `t${x}`, way: 'w', from: 'a', to: 'b', kind: 'main', electrified: true, len: 200, pts: [[x, 140, -100], [x, 140, 100]] }) as unknown as RailEdge;
@@ -56,4 +56,28 @@ test('Älmhult\'s committed tracks agree with the rules as they now are (built w
   const r = JSON.parse(readFileSync(join(TOWN, 'rail.gen.json'), 'utf8'));
   for (const p of r.portals) assert.equal(p.side, r.nodes.find((x: { id: string }) => x.id === p.node).z < 0 ? 'N' : 'S', p.node);
   assert.deepEqual(r.stops.map((s: { platform: string; tracks: string[] }) => [s.platform, s.tracks]), [['1', ['1', '20']], ['2', ['2', '3']]]);
+});
+
+/** A straight north-south track at x 0 over flat ground at 100 m, with a numbered platform beside it. */
+function station(): OsmData {
+  const nodePos = new Map<number, XZ>();
+  const nodes: number[] = [];
+  for (let k = 0; k <= 40; k++) { nodePos.set(k + 1, [0, -400 + k * 20]); nodes.push(k + 1); }
+  return {
+    ways: [{ id: 'w1', tags: { railway: 'rail', usage: 'main' }, nodes, pts: nodes.map((n) => nodePos.get(n)!), closed: false }],
+    areas: [
+      { id: 'w2', tags: { railway: 'platform', ref: '1' }, outer: [[3, -60], [7, -60], [7, 60], [3, 60]], holes: [] },
+      { id: 'w3', tags: { railway: 'platform' }, outer: [[-7, 100], [-3, 100], [-3, 160], [-7, 160]], holes: [] },
+    ],
+    points: [], nodePos,
+  };
+}
+
+test('the ground is graded round a station with numbered platforms (it threw once platforms became stops, #362)', () => {
+  const net = buildRailNet(station(), { source: 'flat', height: () => 100 }, { minX: -200, maxX: 200, minZ: -300, maxZ: 300 });
+  assert.equal(net.stops.length, 1);
+  const rail = net.top(0, 0);
+  // under a numbered platform and under one without a number: the bed (the platform stands on it)
+  assert.ok(Math.abs(net.grade(5, 0, 100) - (rail - 0.25)) < 1e-9, `numbered: ${net.grade(5, 0, 100)} vs ${rail - 0.25}`);
+  assert.ok(Math.abs(net.grade(-5, 130, 100) - (net.top(0, 130) - 0.25)) < 1e-9, 'without a number');
 });

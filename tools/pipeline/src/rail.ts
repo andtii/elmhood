@@ -186,7 +186,8 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
   const all = new SegIndex([]);
   for (const e of edges) all.addLine(e.pts);
   const crossings = osm.points.filter((p) => p.tags.railway === 'level_crossing' || p.tags.railway === 'crossing').map((p) => p.p);
-  const platRings = platforms.map((p) => p.outer).concat(osm.areas.filter((a) => a.tags.railway === 'platform' && !a.tags.ref).map((a) => a.outer));
+  // every platform, numbered or not (`platforms` holds stops since #362, not areas)
+  const platRings = osm.areas.filter((a) => a.tags.railway === 'platform').map((a) => a.outer);
   const grade = (x: number, z: number, h: number) => {
     const n = all.nearest(x, z, 70);
     if (!n) return h;
