@@ -132,7 +132,9 @@ export class PubFurniture {
     for (let i = 1; i < seams && m; i++) { const x = -w / 2 + (w * i) / seams; this.box(m, g, x - 0.008, x + 0.008, -0.17, -0.155, 0.48, h - 0.03, dark); }
     this.box(this.p.solid, g, -w / 2, w / 2, -0.32, 0.3, 0, 0.46, NONE);
     this.box(this.p.solid, g, -w / 2, w / 2, -0.32, -0.16, 0.46, h, NONE);
-    for (let i = 0, n = Math.max(1, Math.floor(w / 0.6)); i < n; i++) this.seat(g, -w / 2 + ((i + 0.5) * w) / n, 0.05, 0.46, true);
+    // the outer ones 0.3 m from the ends: one gets up beside the bench, the table being in front
+    const n = Math.max(1, Math.floor(w / 0.6)), out = w / 2 - 0.3;
+    for (let i = 0; i < n; i++) this.seat(g, n > 1 ? -out + (2 * out * i) / (n - 1) : 0, 0.05, 0.46, true);
   }
 
   /** A bar counter from (u0, v0) to (u1, v1), 1.1 m high: its front in panels, the top reaching out over it. */
