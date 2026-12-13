@@ -1,29 +1,22 @@
 // What hangs on Blackbird's walls, drawn for the game (nothing is copied from the real pictures): the
 // large painted board with a black bird among guitars and flowers, the name over the bar, the menu on
 // a blackboard, and posters. All on one canvas.
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import type { CanvasTexture } from 'three';
+import { paintArt, type ArtSheet } from '../../../../../apps/client/src/hall/pictures.ts';
 
-const W = 1024, H = 1024;
-/** Where each picture is on the canvas (pixels): x, y, w, h. */
-export const ART = {
+const AT = {
     board: [0, 0, 1024, 384], name: [0, 392, 640, 120], menu: [0, 520, 384, 504], wc: [648, 392, 120, 120],
     record: [392, 520, 200, 248], bolt: [600, 520, 200, 248], mic: [808, 520, 200, 248],
     amp: [392, 776, 200, 248], burger: [600, 776, 200, 248], star: [808, 776, 200, 248],
 } as const;
-export type ArtName = keyof typeof ART;
-
-/** A picture's corner coordinates on the texture: u0, v0 (its foot), u1, v1. */
-export const artUv = (n: ArtName): [number, number, number, number] => { const [x, y, w, h] = ART[n]; return [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H]; };
+export type ArtName = keyof typeof AT;
+export const ART: ArtSheet<ArtName> = { w: 1024, h: 1024, at: AT };
 
 export function pubArt(): CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    const g = c.getContext('2d')!;
+    let g!: CanvasRenderingContext2D;
+    const all = {} as Record<ArtName, (g: CanvasRenderingContext2D, w: number, h: number) => void>;
     const on = (n: ArtName, bg: string, draw: (w: number, h: number) => void) => {
-        const [x, y, w, h] = ART[n];
-        g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
-        g.fillStyle = bg; g.fillRect(0, 0, w, h);
-        draw(w, h); g.restore();
+        all[n] = (to, w, h) => { g = to; g.fillStyle = bg; g.fillRect(0, 0, w, h); draw(w, h); };
     };
     const dot = (x: number, y: number, r: number, col: string) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
     const text = (t: string, x: number, y: number, px: number, col: string, o: { font?: string; align?: CanvasTextAlign } = {}) => {
@@ -80,7 +73,5 @@ export function pubArt(): CanvasTexture {
     poster('amp', '#c9c2b0', 'ELVA', '#1d1a17', (w) => { g.fillStyle = '#1f1d1e'; g.fillRect(34, 34, w - 68, 164); g.fillStyle = '#b89a5a'; g.fillRect(44, 44, w - 88, 26); for (let i = 0; i < 5; i++) dot(60 + i * 20, 57, 6, '#1f1d1e'); dot(w / 2, 134, 52, '#3a3738'); dot(w / 2, 134, 18, '#1f1d1e'); });
     poster('burger', '#2d6b5c', 'MER OST', '#f6e7c1', (w) => { const b = (y: number, h: number, col: string, r = 14) => { g.fillStyle = col; g.beginPath(); g.roundRect(32, y, w - 64, h, r); g.fill(); }; b(50, 52, '#d08a3c', 40); b(96, 14, '#5fa548', 7); b(110, 12, '#f2c14e', 4); b(122, 26, '#5a3420', 10); b(148, 30, '#c98236', 12); });
     poster('star', '#14120f', 'ROCK N ROLL', '#e8506e', (w) => { bird(w / 2 + 4, 108, 82, '#e8506e'); });
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
-    return t;
+    return paintArt(ART, all);
 }

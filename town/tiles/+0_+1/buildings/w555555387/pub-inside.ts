@@ -1,9 +1,10 @@
 // Blackbird's room: its floor, walls and ceiling, what stands in it (pub.ts) and hangs on its walls
 // (pub-art.ts), in the light of its own lamps. Steps for hall/room.ts, each a few milliseconds.
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { Color, type BufferGeometry } from 'three';
 import { bakeLamps, frameBox, LocalFrame, MeshBuilder, sheet, type RoomLamp, type V3 } from '@elmhood/town-kit';
 import type { RoomOptions } from '../../../../../apps/client/src/hall/room.ts';
-import { artUv, pubArt, type ArtName } from './pub-art.ts';
+import { hangPictures, type Hung } from '../../../../../apps/client/src/hall/pictures.ts';
+import { ART, pubArt, type ArtName } from './pub-art.ts';
 import { BAR, CEIL, DOOR, FLOOR, POOL, ROOM, VR, WINDOW, furnish } from './pub.ts';
 
 const C = {
@@ -68,27 +69,14 @@ function shell(m: MeshBuilder, f: LocalFrame) {
     }
 }
 
-/** The pictures on the walls, each a flat quad with its part of the texture. */
+/** The pictures on the walls. */
 function pictures(f: LocalFrame): BufferGeometry {
-    const pos: number[] = [], uv: number[] = [], index: number[] = [];
-    /** Its middle at (u, v), its foot at y above the floor, w × h, facing (nu, nv). */
-    const hang = (name: ArtName, u: number, v: number, y: number, w: number, h: number, nu: number, nv: number) => {
-        const [u0, v0, u1, v1] = artUv(name), k = pos.length / 3, ru = -nv, rv = nu;     // to the right, seen from the front
-        for (const [a, b, s, t] of [[-1, 0, u0, v0], [1, 0, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]] as const) {
-            pos.push(...f.P(u + nu * 0.05 + (ru * a * w) / 2, v + nv * 0.05 + (rv * a * w) / 2, FLOOR + y + b * h)); uv.push(s, t);
-        }
-        index.push(k, k + 1, k + 2, k, k + 2, k + 3);
-    };
-    const R = ROOM;
-    hang('board', R.u1, -11.9, 1.45, 3.0, 1.125, -1, 0);
+    const R = ROOM, hung: Hung<ArtName>[] = [];
+    const hang = (art: ArtName, u: number, v: number, y: number, w: number, h: number, nu: number, nv: number) => hung.push({ art, u, v, y: FLOOR + y, w, h, nu, nv });
+    hang('board', R.u1, POOL.v, 1.45, 3.0, 1.125, -1, 0);
     hang('name', (BAR.u0 + BAR.u1) / 2, R.v1, 2.38, 2.2, 0.41, 0, -1);
     hang('menu', BAR.u1 + 0.55, R.v1, 1.2, 0.76, 1.0, 0, -1);
     hang('wc', R.u1 - 1.0, R.v1, 2.2, 0.24, 0.24, 0, -1);
     for (const [i, n] of (['record', 'bolt', 'star', 'burger', 'amp', 'mic'] as const).entries()) hang(n, R.u0, -16.1 + i * 1.5, 1.42, 0.62, 0.77, 1, 0);
-    void POOL;
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-    geo.setIndex(index);
-    return geo;
+    return hangPictures(f, ART, hung);
 }
