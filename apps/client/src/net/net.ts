@@ -16,6 +16,7 @@ import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
 import { mini, miniWire, onMiniCard } from '../minigolf/store.ts';
 import { arcadeLink } from '../arcade/store.ts';
 import { courtWire } from '../court/session.ts';
+import { badWire } from '../badminton/session.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
@@ -184,6 +185,7 @@ wire.send = (action, chat, text) => send({ type: 'chat', action, chat, text });
 golfWire.send = send;
 miniWire.send = send;
 courtWire.send = send;
+badWire.send = send;
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 
@@ -230,7 +232,7 @@ function onMessage(m: ServerMessage) {
         case 'golf': onGolfCard(m.card); break;
         case 'minigolf': onMiniCard(m.card); break;
         case 'arcade': arcadeLink.onMsg?.(m); break;
-        case 'court': courtWire.onMsg(m); break;
+        case 'court': courtWire.onMsg(m); badWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':

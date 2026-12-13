@@ -1,5 +1,5 @@
 /* A court match's HUD (CourtHud.tsx): the town's HUD steps aside but the menu, as in a golf round. */
-.court-play .hud-tl, .court-play .hud-tr > :not(.dock-menu), .court-play .hud-hints, .court-play .chat-prompt, .court-play .voice.chip:not(.talking) { display: none; }
+.court-play .hud-tl, .court-play .hud-tr > :not(.dock-menu), .court-play .hud-hints, .court-play .chat-prompt, .court-play .voice.chip:not(.talking), .court-play .lk-pill { display: none; }
 .court-play .touch .tbtn, .court-play .touch .tprompt, .court-play .touch .stick-hint, .court-play .touch .tb-mic-word { display: none; }
 
 .ct-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 8px; border-radius: 14px; background: linear-gradient(180deg, #1d2333f7, #151a28f2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: 0 4px 14px #0006; }

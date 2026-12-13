@@ -10,7 +10,7 @@ import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
 import { MINI_PLAYERS } from './minigolf.ts';
 
 /** Which game. */
-export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll';
+export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'badminton';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. Kurragömma's is
  *  only its sign: the place in town whose prompt opens its lobby (its games start where the host
@@ -77,7 +77,7 @@ export function boardProblem(b: Board): string {
   if (b.id.length == 0 || b.id.length > 40) {
     return 'id: 1..40 characters';
   }
-  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll') {
+  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'badminton') {
     return `kind: ${b.kind} is not a game`;
   }
   if (b.name.length == 0 || b.name.length > 40) {
@@ -93,9 +93,9 @@ export function boardProblem(b: Board): string {
   return b.kind == 'discgolf' ? holesProblem(b.holes ?? []) : '';
 }
 
-/** Whether games of `kind` are played on a court by the players' pages (court.ts): the team games. */
+/** Whether games of `kind` are played on a court by the players' pages (court.ts): the team games and badminton. */
 export function isCourt(kind: GameKind): boolean {
-  return kind == 'innebandy' || kind == 'fotboll';
+  return kind == 'innebandy' || kind == 'fotboll' || kind == 'badminton';
 }
 
 /** Whether games of `kind` are made at their board on the server (BoardGames); kurragömma's board
