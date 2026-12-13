@@ -20,7 +20,8 @@ import { cellCorner, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIG
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
 import { waterQuads } from '../water/lake.ts';
-import { WATER_ORDER, waterMaterial } from '../water/material.ts';
+import { tickWater, WATER_ORDER, waterMaterial } from '../water/material.ts';
+import { environment } from '../../sky/environment.ts';
 import { makeLight } from './lightWorker.ts';
 import { landingOf, lightCap, remakeDue, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
@@ -233,6 +234,7 @@ export const LightGround = component((ctx) => {
     };
 
     useTimedFrame('mark', (_, dt) => {
+        tickWater(performance.now() / 1000, environment.wind);
         acc += dt;
         if (acc > 0.25) { acc = 0; update(); }
     });

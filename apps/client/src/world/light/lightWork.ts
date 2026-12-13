@@ -139,6 +139,11 @@ const NO_RAILS: RailSegs = new Float32Array(0);
 
 /** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m
  *  picture blurs it green between two tracks); a stream as its damp banks; else its class's. */
+/** The waterline's colour: wet sand and stones. */
+const SHORE_RGB = [0x86, 0x7a, 0x5e];
+/** How much of it at `d` m from the shore (d < 0: in the water): all at the line, none 8 m up the bank or in deep water. */
+export const shoreTint = (d: number) => (d >= 0 ? Math.max(0, 1 - d / 8) : Math.max(0, 1 + d / 6)) * 0.85;
+
 /** Pixels round a cell that its shores are worked out from (the lakes beside it count too). */
 export const LAKE_MARGIN = 6;
 
@@ -337,6 +342,13 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         }
         const o = (j * COLOUR_N + i) * 4;
         colour[o] = Math.round(r / w); colour[o + 1] = Math.round(g / w); colour[o + 2] = Math.round(bl / w); colour[o + 3] = 255;
+    }
+    // the waterline: a strip of wet sand and stones by a lake's shore, in the ground's colour (no triangles)
+    for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
+        const sh = lakes.at(c.x + i * COLOUR_STEP, c.z + j * COLOUR_STEP);
+        if (!sh) continue;
+        const w = shoreTint(sh.d), o = (j * COLOUR_N + i) * 4;
+        for (let ch = 0; ch < 3; ch++) colour[o + ch] = Math.round(colour[o + ch]! * (1 - w) + SHORE_RGB[ch]! * w);
     }
     blendColours(colour, colours);
     const trees: number[] = [];
