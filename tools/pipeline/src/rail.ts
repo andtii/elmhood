@@ -260,8 +260,8 @@ function trackNumber(t: Record<string, string>): string | undefined {
 const PLATFORM_REACH = 600, STATION_REACH = 3000;
 
 /** The platforms that make stops, with their numbers and station: OSM's `ref`; or, at a station
- *  where no platform has one (Diö, Killeberg), those along a track numbered 1, 2 … from the east,
- *  as Älmhult's are. Platforms near no station keep to OSM's refs, unless the data knows no station
+ *  where no platform has one (Diö, Killeberg), those along a track numbered 1, 2 … from the east
+ *  across the tracks (Diö's lie 30 m apart along a slanting line), as Älmhult's are. Platforms near no station keep to OSM's refs, unless the data knows no station
  *  at all (a town's own: then they are one). */
 export function numberedPlatforms<A extends { outer: XZ[]; tags: Record<string, string> }>(all: A[], edges: RailEdge[], stations: { name: string; p: XZ }[] = []): { pl: A; ref: string; station?: string }[] {
   const mid = (r: XZ[]): XZ => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
@@ -282,8 +282,13 @@ export function numberedPlatforms<A extends { outer: XZ[]; tags: Record<string, 
       out.push(...reffed.sort((a, b) => (a.tags.ref < b.tags.ref ? -1 : 1)).map((pl) => ({ pl, ref: pl.tags.ref!, station })));
       continue;
     }
-    out.push(...g.filter((a) => edges.some((e) => edgeAlongRing(e, a.outer)))
-      .sort((a, b) => mid(b.outer)[0] - mid(a.outer)[0] || (a.outer[0]![1] - b.outer[0]![1]))
+    const along = g.filter((a) => edges.some((e) => edgeAlongRing(e, a.outer)));
+    if (!along.length) continue;
+    // how far to the right of the line, going north as the longest of them does
+    const [s, n] = along.map((a) => platformEnds(a.outer)).reduce((p, q) => (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) > Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) ? q : p));
+    const right = (a: A) => { const [x, z] = mid(a.outer); return x * (s[1] - n[1]) + z * (n[0] - s[0]); };
+    out.push(...along
+      .sort((a, b) => right(b) - right(a) || (a.outer[0]![1] - b.outer[0]![1]))
       .map((pl, i) => ({ pl, ref: String(i + 1), station })));
   }
   return out;
