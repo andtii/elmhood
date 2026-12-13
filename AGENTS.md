@@ -1313,3 +1313,21 @@ A school rink (spolad isbana) in a cold winter: whoever steps on the ice gets sk
 - **Players**: one against one, two against two (a side's players throw every other round), one against the computer (Nybörjare, Lätt, Medel, Svår; its seat is `SHUF_BOT`, nothing it does is anybody's), or one practising (rounds of four, no end). Somebody who comes to a table being played sits down from the next round, on the side with fewer players. 45 s a throw (15 s away), then that puck is lost. A side with nobody left loses; a seat is held 2 minutes after a reload.
 - **On the page**: on my turn by the table X takes a puck; from then until the other side's turn the table has the camera and the screen (pool's rules: the town's HUD away, only Space's keyup is the game's, Esc or ✕ walks away). Low behind my end: drag the puck across the end, drag or tap farther down the table to aim, pull the power bar down and let go (back up or off it sideways takes it back). Desktop: A/D move the puck, Q/E aim (Shift finely), Space held runs the meter. While pucks slide the camera watches from over the far end.
 - Dev: a table to try is a `games.json` board in any tile, never committed from a core branch. `?probe=1` adds `__elmhood.shuffle()`.
+
+## 52. Sitting down (core area `seats`)
+
+| What | Where |
+|---|---|
+| A seat: `{ x, z, y (the floor under the feet), h (the seat's top above it), yaw (where the sitter faces, like me.yaw), back? }`, named `room/<hall>/<n>` | `apps/client/src/seats/types.ts`; town-kit's furniture gives the same shape (`Hall.seats`) |
+| Which seat one can sit on, where one stands up (pure, tested) | `apps/client/src/seats/pick.ts` |
+| The seats on offer: a hall's `seats` within 60 m (`HallSeats.tsx`), Lokstallarna's stools and sofas (the arcade's guests' places, `arcade/Arcade.tsx`) | `apps/client/src/seats/state.ts` (`offerSeats`, `withdrawSeats`) |
+| Sitting: the press, holding the player on the seat each physics tick, getting up | `apps/client/src/seats/sitting.ts`, run by `player/Player.tsx` |
+| The prompt "Sätt dig" / "Res dig" (Z, a tap; zone E), for rooms and buses alike | `apps/client/src/seats/SeatPrompt.tsx`; in a bus it stands in the bus's prompt |
+| Who else sits on a seat | `apps/client/src/seats/others.ts` |
+
+- Near a free seat (1.15 m from its front edge, on its floor) "Sätt dig" shows, unless a machine's, bangolf's, the tower's or a bicycle's prompt is near: those come first. The player sits on it facing its way, the figure in the `sit` pose with its seat on the seat's top (feet `h − 0.42` above the floor, like the arcade's guests), the eyes 0.32 m lower; looking round, chatting, talking and waving go on. Others see the `sit` pose from the snapshots; nothing new is sent.
+- "Res dig" (Z), walking, a jump (which then doesn't jump), a game, flying or a jump to somewhere else gets one up: onto the first clear spot in front of the seat, beside it either way, or behind it, on its floor (`clearAt` in `physics/playerBody.ts`: no wall, furniture or person there, floor under it); with none clear, back where one sat down from.
+- A seat somebody sits on is not offered: another player in the `sit` pose on it, or one of Lokstallarna's guests (and no guest comes to a seat a player sits on). Two who sit down at once: the lower id keeps it, the other gets up.
+- Who sits down and then reloads or loses the connection comes back as anybody does (a hall puts them before its door); the seat is free again.
+- A bus's seats are its own (`buses/riding.ts`, `board.ts`), but "Sätt dig" / "Res dig" there is the same prompt and key (`seatUi`, `seatPress`). X stays the bus's "Stig på" / "Stopp" / "Stig av".
+- `?probe=1` adds `__elmhood.seats()` (what Z offers, the seat we sit on, the nearest, the anim, the seats on offer).

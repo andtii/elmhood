@@ -63,3 +63,14 @@ describe('who sits on a seat', () => {
         expect(sitsOn(s, 0, 3.3, 0, 'sit')).toBe(false);           // upstairs
     });
 });
+
+import { hallSeats } from './HallSeats.tsx';
+describe('a hall\'s seats', () => {
+    const hall = (id: string, x: number, n: number) => ({ id, name: id, floor: [[x - 2, -2], [x + 2, -2], [x + 2, 2], [x - 2, 2]] as [number, number][], floorY: 0, ceilingY: 3, boards: [], doors: [],
+        seats: Array.from({ length: n }, (_, i) => ({ x: x + i, z: 0, y: 0, h: 0.47, yaw: 0 })) });
+    it('near halls offer theirs, named by hall and number; far ones and halls without seats none', () => {
+        const got = hallSeats([hall('blackbird', 0, 3), hall('far', 500, 2), { ...hall('none', 1, 0) }], 5, 5);
+        expect([...got.keys()]).toEqual(['blackbird']);
+        expect(got.get('blackbird')!.map((s) => s.key)).toEqual(['room/blackbird/0', 'room/blackbird/1', 'room/blackbird/2']);
+    });
+});
