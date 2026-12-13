@@ -4,6 +4,7 @@ import { Color } from 'three';
 import { bakeOpenAndShut, LocalFrame, MeshBuilder, openBlock, PubFurniture, shutGlow, type GenBuilding, type RoomLamp, type Seat } from '@elmhood/town-kit';
 import { BOARDS, boardOf, hangPictures, layBoards } from './pictures.ts';
 import { roomShows } from './room.ts';
+import { roomHides, tellRoom } from './shown.ts';
 
 const f = new LocalFrame(0, 0, 0, 100), RED = new Color('#aa2222');
 /** A builder's points: [x, y, z] each. */
@@ -66,10 +67,44 @@ describe('a block with a stretch of its front left out', () => {
     });
 });
 
-describe('a room drawn only near', () => {
+describe('a room drawn only where one can look into it', () => {
+    const street = (distance: number, open = true) => ({ distance, front: distance, inside: false, open });
     it('comes within its reach, and goes a little farther off', () => {
-        expect([39, 41, 45, 47].map((d) => roomShows(d, 40, false))).toEqual([true, false, false, false]);
-        expect([39, 41, 45, 47].map((d) => roomShows(d, 40, true))).toEqual([true, true, true, false]);
+        expect([39, 41, 45, 47].map((d) => roomShows(street(d), 40, false))).toEqual([true, false, false, false]);
+        expect([39, 41, 45, 47].map((d) => roomShows(street(d), 40, true))).toEqual([true, true, true, false]);
+    });
+    it('is dark from the street when its place is shut, but for right by the door', () => {
+        expect([5, 8, 13].map((d) => roomShows(street(d, false), 40, false))).toEqual([true, false, false]);
+        expect([5, 8, 13].map((d) => roomShows(street(d, false), 40, true))).toEqual([true, true, false]);
+    });
+    it('is not drawn to somebody behind or inside the house beside it', () => {
+        expect(roomShows({ distance: 9, front: -6, inside: false, open: true }, 40, true)).toBe(false);
+        expect(roomShows({ distance: 1, front: -0.8, inside: false, open: true }, 40, false)).toBe(true);
+    });
+    it('is drawn to those in it, however far in, open or shut', () => {
+        for (const open of [true, false]) expect(roomShows({ distance: 14, front: -12, inside: true, open }, 40, false)).toBe(true);
+    });
+});
+
+describe('a table in a room', () => {
+    const floor = [[0, 0], [10, 0], [10, 8], [0, 8]] as [number, number][];
+    const hall = (name: string, floorY: number, ceilingY: number) => ({ id: name, name, floor, floorY, ceilingY, boards: [], doors: [] });
+    const halls = [hall('krogen', 100, 103), hall('källaren', 97, 99.7), hall('lobbyn', 200, 203)];
+    it('is hidden while its room is, on its own floor only', () => {
+        tellRoom('krogen', () => true); tellRoom('källaren', () => false);
+        expect(roomHides(halls, 5, 100, 4)).toBe(false);
+        expect(roomHides(halls, 5, 97, 4)).toBe(true);
+        tellRoom('källaren', () => true);
+        expect(roomHides(halls, 5, 97, 4)).toBe(false);
+    });
+    it('is never hidden out of doors, in a hall without such a room, or when the house is gone', () => {
+        const old = tellRoom('krogen', () => true), gone = tellRoom('krogen', () => false);
+        old();   // the house that was there before: the new one's word stands
+        expect(roomHides(halls, 15, 100, 4)).toBe(false);
+        expect(roomHides(halls, 5, 200, 4)).toBe(false);
+        expect(roomHides(halls, 5, 100, 4)).toBe(true);
+        gone();
+        expect(roomHides(halls, 5, 100, 4)).toBe(false);
     });
 });
 
