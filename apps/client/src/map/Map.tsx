@@ -1,5 +1,7 @@
 // The town map (M, the map button, gamepad Back): a flat, north-up map of the whole town with
-// every player on it, and a jump to any spot or to any player.
+// every player on it, and a jump to any spot or to any player. Zoomed out past the town's edge it
+// is the region's map (region.ts): one small picture of it, the towns' names, every player and
+// train at their places, and each built town's own map over it when zoomed in on that town.
 //
 // The picture is drawn at build time from the gen files (tools/scripts/mapimage.ts): a small
 // overview of the whole town, and 500 m chunks at 1 m per pixel loaded only when zoomed in.
@@ -23,14 +25,21 @@ import { clampView, facing, panBy, pick, toScreen, toWorld, visible, zoomAt, typ
 import './map.css';
 import region from '../../../../town/region.json';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
-import { townsToGo } from './towns.ts';
+import grid from '../../../../town/grid.json';
+import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
+import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
+import { currentPlans } from '../trains/carPose.ts';
+import { poseAt, type Pose } from '../trains/plan.ts';
+import { at as atLine } from '../world/rail/railData.ts';
+import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
+import { trainsOnLine } from '../hall/monitors.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
     chunk: { size: number; mpp: number; cols: number; rows: number; files: string[] };
 };
 type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number; place?: TownPlace };
-type Sel = { kind: 'spot'; x: number; z: number } | { kind: 'town'; name: string; x: number; z: number } | { kind: 'player'; id: number; name: string } | { kind: 'board'; id: string; name: string; x: number; z: number } | { kind: 'course'; id: string; name: string; x: number; z: number; yaw: number };
+type Sel = { kind: 'spot'; x: number; z: number } | { kind: 'away'; x: number; z: number; name?: string } | { kind: 'player'; id: number; name: string } | { kind: 'board'; id: string; name: string; x: number; z: number } | { kind: 'course'; id: string; name: string; x: number; z: number; yaw: number };
 type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
 
 const BASE = `${import.meta.env.BASE_URL}map/`;
@@ -40,6 +49,8 @@ const CHUNKS_FROM = 0.3;
 const KEEP_CHUNKS = 30;
 /** The zoom a map opens at, and the closest a tap on a person in the list zooms out to. */
 const OPEN_SCALE = TOUCH ? 0.6 : 0.8;
+/** Farther out than this (px per metre) a town's streets and places have no labels. */
+const LABELS_FROM = 0.08;
 
 // A town of the region has a map of its own (map/areas/<key>/, made like Älmhult's): the map shows
 // the one of the town the player is at (world/stream/towns.ts), so a player in Älmhult never fetches
@@ -66,6 +77,44 @@ const loadManifest = (key: string) => {
     }
     return p;
 };
+
+// The region (region.ts): its picture is fetched only once the map shows something beyond the
+// player's own town's map, so a player in Älmhult who never zooms out never downloads it.
+let regionMan: RegionManifest | null = null, regionFailed = 0, regionAsking = false;
+/** Fetches the region's manifest (once; again RETRY after a failure). */
+const loadRegion = (onFail: (why: string) => void) => {
+    if (regionMan || regionAsking || !mayRetry(regionFailed, performance.now())) return;
+    regionAsking = true;
+    fetch(`${BASE}region/manifest.json`).then((r) => {
+        if (!r.ok) throw new Error(`region map: HTTP ${r.status}`);
+        return r.json() as Promise<RegionManifest>;
+    }).then((m) => { regionMan = m; }, (e) => { regionFailed = performance.now(); onFail((e as Error).message); })
+        .finally(() => { regionAsking = false; });
+};
+/** A picture that is asked for again RETRY after it failed to load. */
+class Picture {
+    img: HTMLImageElement | null = null;
+    failed = 0;
+    constructor(private src: string, private onFail: (why: string) => void, private onLoad: () => void) {}
+    /** The picture when it has loaded, else null (and asking for it, when it may). */
+    get(): HTMLImageElement | null {
+        if (this.img?.complete && this.img.naturalWidth) return this.img;
+        if (this.img || !mayRetry(this.failed, performance.now())) return null;
+        const img = new Image();
+        img.onload = () => this.onLoad();
+        img.onerror = () => { this.failed = performance.now(); this.img = null; this.onFail(`${this.src}: did not load`); };
+        img.src = this.src;
+        this.img = img;
+        return null;
+    }
+}
+let regionPics: { picture: Picture; rails: Picture } | null = null;
+const REGION = { minX: region.minX, minZ: region.minZ, maxX: region.maxX, maxZ: region.maxZ };
+/** Älmhult's map covers its grid. */
+const HOME_BOUNDS = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
+/** The built towns with a map of their own: Älmhult (''), and those with addresses; where each has ground. */
+const BUILT = [{ key: '', b: HOME_BOUNDS }, ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => ({ key: areaKey(t.name), b: { minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ } }))];
+const builtNames = new Set(['Älmhult', ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => t.name)]);
 
 const labelsOf = new Map<string, Promise<Label[]>>();
 const SETTLEMENT = new Set(['town', 'locality', 'neighbourhood', 'hamlet', 'suburb', 'village', 'quarter']);
@@ -136,7 +185,7 @@ function colourOf(look: string): string {
 }
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
-export const mapProbe = { dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, boards: [] as { id: string; sx: number; sy: number }[], courses: [] as { id: string; sx: number; sy: number }[] };
+export const mapProbe = { trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, boards: [] as { id: string; sx: number; sy: number }[], courses: [] as { id: string; sx: number; sy: number }[] };
 
 const dist = (x: number, z: number) => Math.hypot(x - me.position.x, z - me.position.z);
 const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
@@ -156,35 +205,42 @@ const others = (): Dot[] => {
 };
 
 export const TownMap = component((ctx) => {
-    const ui = ctx.signal({ sel: null as Sel | null, people: false, towns: false, failed: '', title: 'Älmhult' });
+    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult' });
     let canvas: HTMLCanvasElement | null = null;
-    let man: Manifest | null = null, manKey = '';
-    let labels: Label[] = [];
-    const chunks = new Map<number, HTMLImageElement>();
+    // each built town's map, fetched the first time it is shown (its manifest, overview and labels)
+    // (a manifest that failed is asked for again RETRY later, not every frame)
+    type Layer = { man: Manifest | null; labels: Label[]; asking: boolean; failed: number };
+    const layers = new Map<string, Layer>();
+    const layerOf = (key: string): Layer => {
+        let l = layers.get(key);
+        if (!l) layers.set(key, (l = { man: null, labels: [], asking: false, failed: 0 }));
+        if (!l.man && !l.asking && mayRetry(l.failed, performance.now())) {
+            const made = l;
+            made.asking = true;
+            loadManifest(key).then((m) => { made.man = m; ui.failed = ''; }, (e) => { made.failed = performance.now(); ui.failed = (e as Error).message; })
+                .finally(() => { made.asking = false; });
+            if (!made.labels.length) loadLabels(key).then((x) => { made.labels = x; }).catch(() => { labelsOf.delete(key); });
+        }
+        return l;
+    };
+    /** the map of the town the player is at: always drawn, prefetched */
+    let home = '';
+    const chunks = new Map<string, HTMLImageElement>();
     let view: MapView = { cx: me.position.x, cz: me.position.z, scale: OPEN_SCALE, w: 1, h: 1 };
     let raf = 0;
 
-    const bounds = (): Bounds => man ?? { minX: -2000, minZ: -3250, maxX: 2000, maxZ: 2500 };
+    const bounds = (): Bounds => REGION;
+    const homeBounds = () => layers.get(home)?.man ?? BUILT.find((b) => b.key === home)?.b ?? HOME_BOUNDS;
 
     const open = () => {
         if (mapState.open) return;
         document.exitPointerLock?.();
         mapState.open = true; mapState.note = ''; ui.failed = '';
-        ui.sel = null; ui.people = false; ui.towns = false;
+        ui.sel = null; ui.people = false;
         view = { ...view, cx: me.position.x, cz: me.position.z, scale: Math.max(view.scale, OPEN_SCALE) };
         sendMessage({ type: 'map', open: true });
-        const key = mapAt(me.position.x, me.position.z);
-        ui.title = key ? towns.find((t) => areaKey(t.name) === key)?.name ?? key : 'Älmhult';
-        if (key !== manKey) { // another town's map: its own pictures and labels
-            man = null; labels = [];
-            for (const img of chunks.values()) img.src = '';
-            chunks.clear();
-        }
-        loadManifest(key).then((m) => {
-            if (mapKey !== key) return;
-            man = m; manKey = key;
-        }).catch((e) => { ui.failed = (e as Error).message; });
-        loadLabels(key).then((l) => { if (mapKey === key) labels = l; });
+        home = mapAt(me.position.x, me.position.z);
+        layerOf(home);
         raf = requestAnimationFrame(frame);
     };
     const close = () => {
@@ -269,9 +325,11 @@ export const TownMap = component((ctx) => {
         const id = pick(mapProbe.dots, sx, sy, reach);
         const d = mapProbe.dots.find((q) => q.id === id);
         if (d) { ui.sel = { kind: 'player', id: d.id, name: d.name }; return; }
+        // the tapped spot when it is in a built town; else, zoomed out, a town's name (which may lie a
+        // little outside its box) counts as its middle
         const [x, z] = toWorld(view, sx, sy);
-        const b = bounds();
-        ui.sel = x >= b.minX && x < b.maxX && z >= b.minZ && z < b.maxZ ? { kind: 'spot', x, z } : null;
+        const t = view.scale < NAMES_UNTIL ? townNear(regionTowns, (px, pz) => toScreen(view, px, pz), sx, sy, reach + 16) : null;
+        ui.sel = tapAt(x, z, BUILT.map((b) => b.b), t && { name: t.name, x: t.x, z: t.z, built: builtNames.has(t.name) });
     };
     const attach = (el: HTMLCanvasElement | null) => {
         if (el === canvas) return;
@@ -285,12 +343,13 @@ export const TownMap = component((ctx) => {
     };
 
     // ------------------------------------------------------------ drawing
-    const chunkImage = (i: number): HTMLImageElement | null => {
-        let img = chunks.get(i);
-        if (img) { chunks.delete(i); chunks.set(i, img); return img.complete && img.naturalWidth ? img : null; }
+    const chunkImage = (key: string, man: Manifest, i: number): HTMLImageElement | null => {
+        const id = `${key}|${i}`;
+        let img = chunks.get(id);
+        if (img) { chunks.delete(id); chunks.set(id, img); return img.complete && img.naturalWidth ? img : null; }
         img = new Image();
-        img.src = baseOf(manKey) + man!.chunk.files[i];
-        chunks.set(i, img);
+        img.src = baseOf(key) + man.chunk.files[i];
+        chunks.set(id, img);
         while (chunks.size > KEEP_CHUNKS) {
             const [k, old] = chunks.entries().next().value!;
             old.src = ''; chunks.delete(k);
@@ -311,9 +370,26 @@ export const TownMap = component((ctx) => {
         g.fillStyle = '#e4e8d2';
         g.fillRect(0, 0, w, h);
         g.imageSmoothingEnabled = true;
-        if (man) {
+        // the region under it all, once the screen shows anything beyond the player's town
+        if (!regionMan && beyond(view, homeBounds())) loadRegion((why) => { ui.failed = why; });
+        if (regionMan) {
+            const fail = (why: string) => { ui.failed = why; }, ok = () => { ui.failed = ''; };
+            regionPics ??= { picture: new Picture(`${BASE}region/${regionMan.picture.file}`, fail, ok), rails: new Picture(`${BASE}region/${regionMan.rails}`, fail, ok) };
+            const img = regionPics.picture.get();
+            if (img) {
+                const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
+                g.drawImage(img, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
+            }
+        }
+        mapProbe.at = (x, z) => toScreen(view, x, z);
+        const want = townsShown(view, BUILT, (k) => !!layers.get(k)?.man);
+        for (const key of want.fetch) layerOf(key);
+        const shown = want.draw;
+        for (const key of shown) {
+            const man = layers.get(key)?.man;
+            if (!man) continue;
             const [ox, oy] = toScreen(view, man.minX, man.minZ);
-            const overview = overviewOf(man, manKey);
+            const overview = overviewOf(man, key);
             if (overview.complete && overview.naturalWidth)
                 g.drawImage(overview, ox, oy, man.overview.w * man.overview.mpp * view.scale, man.overview.h * man.overview.mpp * view.scale);
             if (view.scale >= CHUNKS_FROM) {
@@ -321,7 +397,7 @@ export const TownMap = component((ctx) => {
                 const c0 = Math.max(0, Math.floor((v.minX - man.minX) / s)), c1 = Math.min(man.chunk.cols - 1, Math.floor((v.maxX - man.minX) / s));
                 const r0 = Math.max(0, Math.floor((v.minZ - man.minZ) / s)), r1 = Math.min(man.chunk.rows - 1, Math.floor((v.maxZ - man.minZ) / s));
                 for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
-                    const img = chunkImage(row * man.chunk.cols + col);
+                    const img = chunkImage(key, man, row * man.chunk.cols + col);
                     if (!img) continue;
                     const [sx, sy] = toScreen(view, man.minX + col * s, man.minZ + row * s);
                     const k = man.chunk.mpp * view.scale;
@@ -330,15 +406,41 @@ export const TownMap = component((ctx) => {
                 }
             }
         }
-        drawLabels(g, w, h);
-        drawBoards(g);
-        drawCourses(g);
+        // zoomed out, the towns' rails are too thin to see: the region's railways over their maps, so the line runs through
+        if (regionMan && regionPics && view.scale < LABELS_FROM) {
+            const rails = regionPics.rails.get();
+            if (rails) {
+                const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
+                g.drawImage(rails, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
+            }
+        }
+        drawLabels(g, w, h, shown);
+        // the games' markers only where the town's own labels show (zoomed out they would hide its name)
+        if (view.scale >= LABELS_FROM) { drawBoards(g); drawCourses(g); } else { mapProbe.boards = []; mapProbe.courses = []; }
+        drawTrains(g);
         drawPlayers(g, w);
+        const title = titleAt(regionTowns, view.cx, view.cz);
+        if (ui.title !== title) ui.title = title;
     }
 
-    function drawLabels(g: CanvasRenderingContext2D, w: number, h: number) {
+    function drawLabels(g: CanvasRenderingContext2D, w: number, h: number, shown: string[]) {
         const boxes: [number, number, number, number][] = [], time = placeTime();
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        // zoomed out: the towns' names, the built ones dark (a tap on one is a tap in the town), the rest grey
+        if (view.scale < NAMES_UNTIL) {
+            g.font = '800 14px Nunito, system-ui, sans-serif';
+            for (const t of regionTowns) {
+                const [sx, sy] = toScreen(view, t.x, t.z), built = builtNames.has(t.name);
+                const on = ui.sel?.kind === 'away' && ui.sel.name === t.name;
+                g.beginPath(); g.arc(sx, sy, on ? 6 : 4.5, 0, Math.PI * 2);
+                g.fillStyle = built ? '#2E3A5C' : '#9a968f'; g.fill(); g.lineWidth = 2; g.strokeStyle = on ? '#F2C14E' : '#fff'; g.stroke();
+                const tw = g.measureText(t.name).width;
+                boxes.push([sx - tw / 2 - 3, sy - 26, sx + tw / 2 + 3, sy - 8]);
+                g.lineWidth = 3.5; g.strokeStyle = '#ffffffe0'; g.strokeText(t.name, sx, sy - 16);
+                g.fillStyle = built ? '#1f2433' : '#8a867f'; g.fillText(t.name, sx, sy - 16);
+            }
+        }
+        const labels = view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels ?? []);
         for (const l of labels) {
             if (view.scale < l.minScale) continue;
             const [sx, sy] = toScreen(view, l.x, l.z);
@@ -402,6 +504,32 @@ export const TownMap = component((ctx) => {
         mapProbe.courses = out;
     }
 
+    /** The trains: exactly where they run in a town (the plans), and on the line between the towns
+     *  from their GPS or their times (hall/monitors.ts), on the region's line. */
+    const tq: Pose = { line: null as never, head: 0, v: 0, flipped: false }, to = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
+    function drawTrains(g: CanvasRenderingContext2D) {
+        const t = serverNow(), drawn = new Set<string>(), out: { x: number; z: number }[] = [];
+        for (const p of currentPlans()) {
+            if (!poseAt(p, t, tq)) continue;
+            atLine(tq.line, Math.max(0, Math.min(tq.line.len, tq.head - p.length / 2)), to);
+            out.push({ x: to.x, z: to.z }); drawn.add(p.call.ident);
+        }
+        if (regionMan) for (const o of trainsOnLine(timetable.trains, trainsSeen.list, t, 42, 30000)) {
+            if (drawn.has(o.ident)) continue;
+            const [x, z] = onTheLine(regionMan.line, o.s);
+            out.push({ x, z });
+        }
+        g.font = '13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (const q of out) {
+            const [sx, sy] = toScreen(view, q.x, q.z);
+            if (sx < -20 || sy < -20 || sx > view.w + 20 || sy > view.h + 20) continue;
+            g.beginPath(); g.roundRect(sx - 9, sy - 9, 18, 18, 5);
+            g.fillStyle = '#2E3A5C'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+            g.fillText('🚆', sx, sy + 1);
+        }
+        mapProbe.trains = out.length;
+    }
+
     function drawPlayers(g: CanvasRenderingContext2D, w: number) {
         const dots = others();
         const sel = ui.sel;
@@ -438,11 +566,10 @@ export const TownMap = component((ctx) => {
     // ------------------------------------------------------------ jumping
     const go = () => {
         const sel = ui.sel;
-        if (!sel) return;
+        if (!sel || sel.kind === 'away') return;
         if (busy()) { mapState.note = playing() ? 'No jumping during kurragömma' : 'No jumping during the game'; return; }
         if (jumpWait() > 0) { mapState.note = 'One jump a second: try again in a moment'; return; }
         if (sel.kind === 'spot') teleport(sel.x, sel.z, me.yaw, 'spot');
-        else if (sel.kind === 'town') teleport(sel.x, sel.z, 0, 'spot');
         else if (sel.kind === 'board') teleport(sel.x, sel.z, 0, 'beside');
         else if (sel.kind === 'course') teleport(sel.x, sel.z, sel.yaw, 'spot');
         else {
@@ -461,15 +588,14 @@ export const TownMap = component((ctx) => {
         const sel = ui.sel;
         const people = inRound ? [] : others().toSorted((a, b) => dist(a.x, a.z) - dist(b.x, b.z));
         const selP = sel?.kind === 'player' ? people.find((q) => q.id === sel.id) : undefined;
-        const selDist = sel?.kind === 'spot' || sel?.kind === 'board' || sel?.kind === 'course' || sel?.kind === 'town' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
-        const places = townsToGo(regionTowns, (k) => addressesOf(k) !== undefined, me.position.x, me.position.z);
+        const selDist = sel && sel.kind !== 'player' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
+        const canGo = !!sel && sel.kind !== 'away';
         return (
             <div class="map">
                 <canvas class="map-canvas" ref={attach} />
                 <div class="map-top">
                     <b class="map-title">{ui.title}</b>
-                    {!inRound && places.length > 1 && <button class="map-btn map-towns-btn" title="Orter" onClick={() => { ui.towns = !ui.towns; ui.people = false; }}>🏘</button>}
-                    {!inRound && <button class="map-btn map-people-btn" onClick={() => { ui.people = !ui.people; ui.towns = false; }}>👥 {people.length}</button>}
+                    {!inRound && <button class="map-btn map-people-btn" onClick={() => { ui.people = !ui.people; }}>👥 {people.length}</button>}
                     <button class="map-btn map-close" title="Close (M or Esc)" onClick={() => close()}>✕</button>
                 </div>
                 {ui.people && !inRound && (
@@ -482,15 +608,6 @@ export const TownMap = component((ctx) => {
                         {!people.length && <li class="map-none">{roster.at ? 'Nobody else is in town' : 'Looking for players…'}</li>}
                     </ul>
                 )}
-                {ui.towns && !inRound && (
-                    <ul class="map-people map-towns">
-                        {places.map((p) => (
-                            <li><button class="map-person" data-town={p.name} onClick={() => { ui.sel = { kind: 'town', name: p.name, x: p.x, z: p.z }; ui.towns = false; }}>
-                                {p.name}<small>{fmtDist(dist(p.x, p.z))}</small>
-                            </button></li>
-                        ))}
-                    </ul>
-                )}
                 <div class="map-zoom">
                     <button class="map-btn" title="Zoom in (+)" onClick={() => zoomBy(1.6)}>+</button>
                     <button class="map-btn" title="Zoom out (−)" onClick={() => zoomBy(1 / 1.6)}>−</button>
@@ -500,8 +617,8 @@ export const TownMap = component((ctx) => {
                 {ui.failed && <div class="map-banner">The map picture did not load ({ui.failed})</div>}
                 {sel && (
                     <div class="map-sel">
-                        <span>{sel.kind === 'spot' ? 'This spot' : sel.name} · {fmtDist(selDist)}</span>
-                        {!inRound && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : sel.kind === 'town' ? `Gå till ${sel.name}` : sel.kind === 'board' ? 'Go to the game' : sel.kind === 'course' ? 'Go to the game' : 'Teleport here'}</button>}
+                        <span>{sel.kind === 'spot' ? 'This spot' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
+                        {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Go to ${sel.name}` : sel.kind === 'board' ? 'Go to the game' : sel.kind === 'course' ? 'Go to the game' : 'Teleport here'}</button>}
                         <button class="map-btn" onClick={() => { ui.sel = null; mapState.note = ''; }}>✕</button>
                         {mapState.note && <div class="map-note">{mapState.note}</div>}
                     </div>

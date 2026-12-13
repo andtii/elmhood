@@ -108,9 +108,12 @@ test('a town of the region has a map of its own over its box, and Älmhult\'s fi
     const root = resolve(import.meta.dirname, '..', '..');
     const all = renderAll(root), alm = renderTown(root);
     for (const [k, v] of alm) assert.ok(all.get(k)?.equals(v), k);
-    const own = [...all.keys()].filter((k) => !k.startsWith('areas/'));
+    const own = [...all.keys()].filter((k) => !k.startsWith('areas/') && !k.startsWith('region/'));
     assert.deepEqual(own.sort(), [...alm.keys()].sort());
     const m = JSON.parse(all.get('areas/dio/manifest.json')!.toString());
     assert.deepEqual([m.minX, m.maxX, m.minZ, m.maxZ], [4000, 6250, -11250, -8750]);
     for (const f of [m.overview.file, ...m.chunk.files]) assert.ok(all.has(`areas/dio/${f}`), f);
+    // and the region's (regionmap.ts)
+    const r = JSON.parse(all.get('region/manifest.json')!.toString());
+    assert.ok(all.has(`region/${r.picture.file}`));
 });

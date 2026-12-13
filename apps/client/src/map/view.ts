@@ -24,12 +24,14 @@ export function fitScale(v: MapView, b: Bounds): number {
     return Math.min(v.w / (b.maxX - b.minX), v.h / (b.maxZ - b.minZ));
 }
 
-/** Keeps the scale within limits (never smaller than what shows the whole town, at most MAX_SCALE)
- *  and the middle of the screen over the town. */
+/** Keeps the scale within limits (never smaller than what shows the whole map, at most MAX_SCALE)
+ *  and the screen on the map. */
 export function clampView(v: MapView, b: Bounds): MapView {
     const scale = Math.min(MAX_SCALE, Math.max(v.scale, fitScale(v, b) * 0.9));
-    const cx = Math.min(b.maxX, Math.max(b.minX, v.cx)), cz = Math.min(b.maxZ, Math.max(b.minZ, v.cz));
-    return { ...v, scale, cx, cz };
+    // the screen's edges stay on the map where it is larger than the screen; else its middle does
+    const hw = v.w / 2 / scale, hh = v.h / 2 / scale;
+    const keep = (c: number, lo: number, hi: number, half: number) => (hi - lo > 2 * half ? Math.min(hi - half, Math.max(lo + half, c)) : Math.min(hi, Math.max(lo, c)));
+    return { ...v, scale, cx: keep(v.cx, b.minX, b.maxX, hw), cz: keep(v.cz, b.minZ, b.maxZ, hh) };
 }
 
 /** Zooms by `k` keeping the world point under screen point (sx, sy) where it is. */

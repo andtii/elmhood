@@ -187,6 +187,11 @@ export function installProbe() {
                 drawn: r ? mapProbe.dots.map((d) => [d.id, r3(r.left + d.sx), r3(r.top + d.sy)]) : [],
             };
         },
+        /** Where world (x, z) is on the open map, in CSS px from the page's corner (null while it is closed). */
+        mapAt: (x: number, z: number) => {
+            const r = mapProbe.canvas?.getBoundingClientRect(), p = mapProbe.at?.(x, z);
+            return r && p && mapState.open ? [r3(r.left + p[0]), r3(r.top + p[1])] : null;
+        },
         ground: (x: number, z: number) => heightAt(x, z),
         hud: () => hudBoxes(),
         meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },

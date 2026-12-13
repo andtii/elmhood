@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { almhultTileIds, areaKey, townKeys, townTileIds, townTiles } from '../pipeline/src/town-tiles.ts';
+import { renderRegion } from './regionmap.ts';
 
 type XZ = [number, number];
 /** The parts of a tile.gen.json the map draws. */
@@ -199,7 +200,8 @@ function chunk(type: string, data: Uint8Array): Buffer {
     b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length);
     return b;
 }
-function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: Uint8Array): Buffer {
+/** A PNG of filtered-none `rows`; a palette one may have a transparency per palette entry (`trns`). */
+export function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: Uint8Array, trns?: Uint8Array): Buffer {
     const ihdr = Buffer.alloc(13);
     ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
     ihdr[8] = 8; ihdr[9] = colourType; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
@@ -207,6 +209,7 @@ function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: U
         Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
         chunk('IHDR', ihdr),
         ...(plte ? [chunk('PLTE', plte)] : []),
+        ...(trns ? [chunk('tRNS', trns)] : []),
         chunk('IDAT', deflateSync(rows, { level: 9 })),
         chunk('IEND', new Uint8Array(0)),
     ]);
@@ -341,10 +344,12 @@ export function renderArea(root: string, key: string): Map<string, Buffer> {
     return renderMap(tiles, townBounds(townTiles(t, grid.tileSize), grid.tileSize));
 }
 
-/** Every map file of the build: Älmhult's at its root, each town's under areas/<key>/. */
+/** Every map file of the build: Älmhult's at its root, each town's under areas/<key>/, the region's
+ *  under region/ (regionmap.ts). */
 export function renderAll(root: string): Map<string, Buffer> {
     const out = renderTown(root);
     for (const key of townKeys(root)) for (const [name, b] of renderArea(root, key)) out.set(`areas/${key}/${name}`, b);
+    for (const [name, b] of renderRegion(root)) out.set(`region/${name}`, b);
     return out;
 }
 
