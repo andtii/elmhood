@@ -191,6 +191,8 @@ export const LightGround = component((ctx) => {
             held, (c) => tileId(c.cx, c.cy), (id) => { const f = failed.get(id); if (f && performance.now() < f.until) return false; const { tx, ty } = parseTileId(id); return wantsLight(tx, ty, farHas); });
         for (const id of plan.drop) drop(id);
         // graded to the line's rails, so every client makes the same ground: not before the line is here
+        // nothing to make or to make again: nothing fetched (a player in Älmhult never downloads the line)
+        if (!plan.load.length && !made.size) return;
         const line = lineGraph.data;
         light.waitingForLine = !line;
         if (!line) { loadLine(); return; }
