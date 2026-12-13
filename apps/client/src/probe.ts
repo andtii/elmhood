@@ -13,6 +13,7 @@
 //   __elmhood.serverNow()    the server clock (ms)
 //   __elmhood.cars(t?)       every known car at server time t (default now): [id, x, z, yaw, v],
 //                            and carsHeard(): server time of the newest car message handled
+//   __elmhood.trains(t?)     every train on the tracks at server time t: [ident, product, x, z, m/s, standing]
 //   __elmhood.props()        loose props: id, kind, x, y, z, owner (0: nobody), remote
 //   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
@@ -72,6 +73,9 @@ import { clientId, remotes, myLookCode, sendGame } from './net/net.ts';
 import { backText, myGame, play } from './games/state.ts';
 import type { GameAction } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
+import { currentPlans } from './trains/carPose.ts';
+import { poseAt, type Pose } from './trains/plan.ts';
+import { at as atLine } from './world/rail/railData.ts';
 import { traffic } from './traffic/store.ts';
 import { debug, stats } from './physics/loop.ts';
 import { PROBE } from './physics/debug.ts';
@@ -162,6 +166,15 @@ export function installProbe() {
             return out;
         },
         carsHeard: () => traffic.lastT,
+        trains: (t?: number) => {
+            const out: (string | number)[][] = [], q: Pose = { line: null as never, head: 0, v: 0, flipped: false }, o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
+            for (const p of currentPlans()) {
+                if (!poseAt(p, t ?? serverNow(), q)) continue;
+                const w = atLine(q.line, q.head, o);
+                out.push([p.call.ident, p.call.product, Math.round(w.x), Math.round(w.z), Math.round(q.v * 10) / 10, q.stand ? 1 : 0]);
+            }
+            return out;
+        },
         props: () => debug.props?.() ?? [],
         physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
         go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },

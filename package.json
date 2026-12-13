@@ -14,6 +14,8 @@
     "build-streets": "pnpm --filter pipeline build-streets",
     "fetch-region": "pnpm --filter pipeline run fetch-region",
     "build-far": "pnpm --filter pipeline build-far",
+    "fetch-line": "pnpm --filter pipeline run fetch-line",
+    "build-line": "pnpm --filter pipeline run build-line",
     "buses": "node tools/scripts/buses.ts",
     "radio": "node tools/scripts/radio.ts",
     "server": "node tools/scripts/server.ts",

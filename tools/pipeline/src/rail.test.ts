@@ -15,7 +15,20 @@ test('platforms with OSM refs make stops as they always did, and only they', () 
 
 test('a station where no platform has a ref numbers those along a track 1, 2 … from the east', () => {
   const all = [{ outer: sq(0, 0), tags: { railway: 'platform' } }, { outer: sq(10, 0), tags: { railway: 'platform' } }, { outer: sq(300, 0), tags: { railway: 'platform' } }];
-  assert.deepEqual(numberedPlatforms(all, edges).map((p) => [p.ref, p.pl.outer[0]![0]]), [['1', 8], ['2', -2]]);
+  const at = [{ name: 'Diö', p: [5, 0] as XZ }];
+  assert.deepEqual(numberedPlatforms(all, edges, at).map((p) => [p.ref, p.pl.outer[0]![0], p.station]), [['1', 8, 'Diö'], ['2', -2, 'Diö']]);
+  assert.deepEqual(numberedPlatforms(all, edges, [{ name: 'Osby', p: [9000, 0] }]), [], 'near no station: OSM refs only');
+  assert.deepEqual(numberedPlatforms(all, edges).map((p) => p.ref), ['1', '2'], 'no station known at all: they are one');
+});
+
+test('on one graph with several stations each numbers its own platforms', () => {
+  const far = 9000, t2 = [track(-3.5), track(13.5), track(far - 3.5), track(far + 13.5)];
+  const all = [
+    { outer: sq(0, 0), tags: { railway: 'platform', ref: '1' } }, { outer: sq(10, 0), tags: { railway: 'platform', ref: '2' } },
+    { outer: sq(far, 0), tags: { railway: 'platform' } }, { outer: sq(far + 10, 0), tags: { railway: 'platform' } },
+  ];
+  const at = [{ name: 'Älmhult', p: [0, 0] as XZ }, { name: 'Killeberg', p: [far, 0] as XZ }];
+  assert.deepEqual(numberedPlatforms(all, t2, at).map((p) => [p.station, p.ref]), [['Killeberg', '1'], ['Killeberg', '2'], ['Älmhult', '1'], ['Älmhult', '2']]);
 });
 
 test('the towns\' committed tracks: Diö stops on two numbered platforms, and each portal leads the way it lies', async () => {

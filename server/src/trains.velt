@@ -14,8 +14,8 @@
 // (trainpos.velt).
 import { delay } from "velt/time";
 import { setting } from "./env";
-import { TrainCall, TrainBoard, TrainKind } from "./protocol";
-import { sampleTrains } from "../../packages/protocol/src/trainSample";
+import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine } from "./protocol";
+import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
 import { Run, About, TvPos, NEAR, onFix, placeOf, pointOf, nearBoard, unknown, withGps } from "./trainpos";
 
 const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
@@ -65,6 +65,7 @@ let announced: TrainCall[] = [];                              // the trains as a
 let runs: Map<string, Run> = new Map<string, Run>();
 let about: Map<string, About> = new Map<string, About>();
 let lastAsked: number = 0;
+let lineKept: Map<string, LineKept> = new Map<string, LineKept>();   // the line's settled times, per run (settleLine)
 
 /** The board as sent to a client, stamped with the server clock. Counts as a player asking. */
 export function currentBoard(): TrainBoard {
@@ -79,20 +80,24 @@ export function currentBoard(): TrainBoard {
 }
 
 export function sampleBoard(now: number, note: string): TrainBoard {
-  return { source: "sample", station: STATION, now, updated: now, note, trains: sampleTrains(now) };
+  const trains = sampleTrains(now);
+  return { source: "sample", station: STATION, now, updated: now, note, trains, others: sampleOthers(trains) };
 }
 
 function xmlEscape(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("\"", "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-export function announcementQuery(key: string): string {
+export function announcementQuery(key: string, sigs: string[] = []): string {
+  // Älmhult's alone as always; with the line's other stations, all of them in the one request
+  const where = sigs.length == 0 ? `<EQ name="LocationSignature" value="${SIGNATURE}"/>` : `<IN name="LocationSignature" value="${xmlEscape([SIGNATURE, ...sigs].join(","))}"/>`;
+  const which = sigs.length == 0 ? "" : "\n    <INCLUDE>LocationSignature</INCLUDE>";
   return `<REQUEST>
   <LOGIN authenticationkey="${xmlEscape(key)}"/>
   <QUERY objecttype="TrainAnnouncement" schemaversion="1.9" orderby="AdvertisedTimeAtLocation">
     <FILTER>
       <AND>
-        <EQ name="LocationSignature" value="${SIGNATURE}"/>
+        ${where}
         <OR>
           <GT name="AdvertisedTimeAtLocation" value="$dateadd(-00:40:00)"/>
           <GT name="EstimatedTimeAtLocation" value="$dateadd(-00:10:00)"/>
@@ -115,7 +120,7 @@ export function announcementQuery(key: string): string {
     <INCLUDE>InformationOwner</INCLUDE>
     <INCLUDE>TypeOfTraffic</INCLUDE>
     <INCLUDE>Deviation</INCLUDE>
-    <INCLUDE>ScheduledDepartureDateTime</INCLUDE>
+    <INCLUDE>ScheduledDepartureDateTime</INCLUDE>${which}
   </QUERY>
 </REQUEST>`;
 }
@@ -271,8 +276,10 @@ export function kindOf(product: string, operator: string, advertised: bool): Tra
   return "regional";
 }
 
-/** Merges arrival + departure announcements into one TrainCall per train run. */
-export function buildCalls(anns: TvAnn[], now: number): TrainCall[] {
+/** Merges arrival + departure announcements into one TrainCall per train run: at Älmhult (`sig` its
+ *  signature), or at another station of the line (`sig` its own). */
+export function buildCalls(anns: TvAnn[], now: number, sig: string = SIGNATURE): TrainCall[] {
+  const lat = sig == SIGNATURE ? LAT : stationLat(sig);
   const byId = new Map<string, TrainCall>();
   const order: string[] = [];
   for (const a of anns) {
@@ -294,10 +301,10 @@ export function buildCalls(anns: TvAnn[], now: number): TrainCall[] {
       let dir = "";
       const toLat = stationLat(toSig);
       const fromLat = stationLat(fromSig);
-      if (toLat != 0 && toSig != SIGNATURE) {
-        dir = toLat > LAT ? "N" : "S";
+      if (toLat != 0 && toSig != sig) {
+        dir = toLat > lat ? "N" : "S";
       } else if (fromLat != 0) {
-        dir = fromLat > LAT ? "S" : "N";
+        dir = fromLat > lat ? "S" : "N";
       } else {
         // Swedish convention on the mainline: even train numbers run towards Stockholm
         const n = parseInt(a.AdvertisedTrainIdent);
@@ -416,8 +423,31 @@ async function refreshGps(key: string) {
       about.set(ident, aboutFrom(q.TrainAnnouncement ?? [], ident));
     }
   }
-  board.trains = withGps(announced, runs, about, Date.now());
-  board.near = nearBoard(runs, announced, about, Date.now());
+  const now = Date.now();
+  board.trains = boardTrains(announced, runs, about, lineKept, now);
+  board.near = nearBoard(runs, announced, about, now);
+}
+
+/** The board's trains: the announced ones with their GPS (withGps) and the line's settled times
+ *  (settleLine). Both refreshes make them here, so they can't differ. */
+export function boardTrains(calls: TrainCall[], rs: Map<string, Run>, ab: Map<string, About>, kept: Map<string, LineKept>, now: number): TrainCall[] {
+  const trains = withGps(calls, rs, ab, now);
+  settleLine(trains, kept, now);
+  return trains;
+}
+
+/** The signatures of the line's other stations (LINE_STATIONS) in Trafikverket's list of stations. */
+export function lineSignatures(): { name: string; sig: string }[] {
+  const out: { name: string; sig: string }[] = [];
+  for (const l of LINE_STATIONS) {
+    for (const [sig, st] of stations) {
+      if (st.name == l.name) {
+        out.push({ name: l.name, sig: sig.clone() });
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 async function loadStations(key: string) {
@@ -443,9 +473,17 @@ async function refresh(key: string) {
     if (stations.size == 0) {
       await loadStations(key);
     }
-    const r = await post(announcementQuery(key));
-    announced = buildCalls(r.TrainAnnouncement ?? [], now);
-    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains: withGps(announced, runs, about, now), near: nearBoard(runs, announced, about, now) };
+    // the line's other stations by their names in Trafikverket's list: one request for them all
+    const line = lineSignatures();
+    const r = await post(announcementQuery(key, line.map((l) => l.sig)));
+    const all = r.TrainAnnouncement ?? [];
+    announced = buildCalls(line.length == 0 ? all : all.filter((a) => (a.LocationSignature ?? SIGNATURE) == SIGNATURE), now);
+    const others: StationBoard[] = [];
+    for (const l of line) {
+      others.push({ station: l.name, trains: buildCalls(all.filter((a) => a.LocationSignature == l.sig), now, l.sig) });
+    }
+    const trains = boardTrains(announced, runs, about, lineKept, now);
+    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others };
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);
     // keep a recent live board for a while; then fall back to the sample

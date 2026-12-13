@@ -25,7 +25,8 @@ export type RailEdge = {
   kind: string; track?: string; electrified: boolean; maxspeed?: number; line?: string;
   len: number; pts: [number, number, number][];
 };
-export type RailStop = { platform: string; tracks: string[]; a: XZ; b: XZ };
+/** `station`: its name, on the line's graph (line.ts) where several stations share one graph */
+export type RailStop = { platform: string; tracks: string[]; a: XZ; b: XZ; station?: string };
 export type RailPortal = { node: string; side: 'N' | 'S'; edge: string };
 export type RailNet = {
   nodes: RailNode[]; edges: RailEdge[]; stops: RailStop[]; portals: RailPortal[];
@@ -47,8 +48,9 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 
 type Piece = { way: string; tags: Record<string, string>; ids: string[]; pos: XZ[]; y: number[] };
 
-/** `centreZ`: the z of the town's middle (Älmhult's station: 0); portals north of it lead north. */
-export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0): RailNet {
+/** `centreZ`: the z of the town's middle (Älmhult's station: 0); portals north of it lead north.
+ *  `named`: the stops say which station they are at (the line's graph, where there are several). */
+export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, named = false): RailNet {
   const E: Rect = { minX: area.minX - EXTENT_PAD, maxX: area.maxX + EXTENT_PAD, minZ: area.minZ - EXTENT_PAD, maxZ: area.maxZ + EXTENT_PAD };
   const inside = (p: XZ) => p[0] >= E.minX && p[0] <= E.maxX && p[1] >= E.minZ && p[1] <= E.maxZ;
   const ways = osm.ways.filter((w) => w.tags.railway === 'rail').sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -152,18 +154,21 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0): R
   edges.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   // 4. platforms: stops and track numbers for un-numbered tracks along them
-  const platforms = numberedPlatforms(osm.areas.filter((a) => a.tags.railway === 'platform'), edges);
+  const stations = osm.points.filter((p) => (p.tags.railway === 'station' || p.tags.railway === 'halt') && p.tags.name).map((p) => ({ name: p.tags.name!, p: p.p }));
+  const platforms = numberedPlatforms(osm.areas.filter((a) => a.tags.railway === 'platform'), edges, stations);
   const stops: RailStop[] = [];
-  for (const { pl, ref } of platforms) {
+  for (const { pl, ref, station } of platforms) {
     const ring = pl.outer;
     const along = edges.filter((e) => edgeAlongRing(e, ring));
-    const taken = new Set(edges.map((e) => e.track).filter(Boolean));
+    // track numbers are a station's own: those taken near it (all of them in one town's extent)
+    const st = stations.find((s) => s.name === station);
+    const taken = new Set(edges.filter((e) => !st || e.pts.some((q) => Math.hypot(q[0] - st.p[0], q[2] - st.p[1]) < STATION_REACH)).map((e) => e.track).filter(Boolean));
     const unnumbered = along.filter((e) => !e.track);
     if (unnumbered.length && !taken.has(ref)) for (const e of unnumbered) e.track = ref;
     const tracks = [...new Set(along.map((e) => e.track).filter((t): t is string => !!t))].sort();
     if (!tracks.length) continue;
     const [a, b] = platformEnds(ring);
-    stops.push({ platform: ref, tracks, a: [r2(a[0]), r2(a[1])], b: [r2(b[0]), r2(b[1])] });
+    stops.push({ platform: ref, tracks, a: [r2(a[0]), r2(a[1])], b: [r2(b[0]), r2(b[1])], ...(named && station ? { station } : {}) });
   }
 
   // 5. portals: border nodes on main tracks
@@ -232,15 +237,38 @@ function trackNumber(t: Record<string, string>): string | undefined {
   return v && /^\d{1,3}[a-z]?$/.test(v) ? v : undefined;
 }
 
-/** The platforms that make stops, with their numbers: OSM's `ref`; or, in a station where no
- *  platform has one (Diö), those along a track numbered 1, 2 … from the east, as Älmhult's are. */
-export function numberedPlatforms<A extends { outer: XZ[]; tags: Record<string, string> }>(all: A[], edges: RailEdge[]): { pl: A; ref: string }[] {
-  const reffed = all.filter((a) => a.tags.ref);
-  if (reffed.length) return reffed.sort((a, b) => (a.tags.ref < b.tags.ref ? -1 : 1)).map((pl) => ({ pl, ref: pl.tags.ref! }));
-  const mid = (r: XZ[]) => r.reduce((s, p) => s + p[0], 0) / r.length;
-  return all.filter((a) => edges.some((e) => edgeAlongRing(e, a.outer)))
-    .sort((a, b) => mid(b.outer) - mid(a.outer) || (a.outer[0]![1] - b.outer[0]![1]))
-    .map((pl, i) => ({ pl, ref: String(i + 1) }));
+/** A platform belongs to the station within this many metres of it; a station's track numbers are
+ *  those of the tracks within STATION_REACH of it. */
+const PLATFORM_REACH = 600, STATION_REACH = 3000;
+
+/** The platforms that make stops, with their numbers and station: OSM's `ref`; or, at a station
+ *  where no platform has one (Diö, Killeberg), those along a track numbered 1, 2 … from the east,
+ *  as Älmhult's are. Platforms near no station keep to OSM's refs, unless the data knows no station
+ *  at all (a town's own: then they are one). */
+export function numberedPlatforms<A extends { outer: XZ[]; tags: Record<string, string> }>(all: A[], edges: RailEdge[], stations: { name: string; p: XZ }[] = []): { pl: A; ref: string; station?: string }[] {
+  const mid = (r: XZ[]): XZ => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
+  const stationOf = (a: A) => {
+    const [x, z] = mid(a.outer);
+    let best: string | undefined, d = PLATFORM_REACH;
+    for (const s of stations) { const e = Math.hypot(s.p[0] - x, s.p[1] - z); if (e < d) { d = e; best = s.name; } }
+    return best;
+  };
+  const groups = new Map<string, A[]>();
+  for (const a of all) { const k = stationOf(a) ?? ''; const g = groups.get(k); if (g) g.push(a); else groups.set(k, [a]); }
+  const out: { pl: A; ref: string; station?: string }[] = [];
+  for (const k of [...groups.keys()].sort()) {
+    const g = groups.get(k)!, station = k || undefined;
+    const reffed = g.filter((a) => a.tags.ref);
+    // near no station: OSM's refs only, unless the data knows no station at all (one town's: one station)
+    if (reffed.length || (!station && stations.length)) {
+      out.push(...reffed.sort((a, b) => (a.tags.ref < b.tags.ref ? -1 : 1)).map((pl) => ({ pl, ref: pl.tags.ref!, station })));
+      continue;
+    }
+    out.push(...g.filter((a) => edges.some((e) => edgeAlongRing(e, a.outer)))
+      .sort((a, b) => mid(b.outer)[0] - mid(a.outer)[0] || (a.outer[0]![1] - b.outer[0]![1]))
+      .map((pl, i) => ({ pl, ref: String(i + 1), station })));
+  }
+  return out;
 }
 
 /** True when the track runs along the platform edge for at least 30 m. */

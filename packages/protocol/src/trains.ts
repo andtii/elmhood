@@ -33,7 +33,75 @@ export type TrainCall = {
   canceled?: boolean;
   cars?: number;         // vehicles / units if known
   info?: string;         // deviation text, e.g. "Inställt", "Spårändrat"
+  lineArr?: number;      // its time at Älmhult (lineArrAt) as the line before Älmhult is planned: settled by the server (settleLine)
+  lineDep?: number;      // the same for the line after Älmhult (lineDepAt)
+  lineSpeed?: number;    // a passing train's speed (m/s) as the line is planned: settled with lineArr
 };
+
+const firstOf = (xs: (number | undefined)[]): number => {
+  for (const x of xs) {
+    if (x != null && x > 0) return x;
+  }
+  return 0;
+};
+
+/** The moment the line before Älmhult is planned from: a passing train's time there, else its
+ *  arrival (0: it starts at Älmhult). The client's plan (trains/plan.ts) goes by the same. */
+export function lineArrAt(c: TrainCall): number {
+  if (c.pass ?? false) return firstOf([c.arrGps, c.arrAct, c.depAct, c.arrEst, c.depEst, c.arr, c.dep]);
+  return arrives(c);
+}
+/** The moment the line after Älmhult is planned from: its departure (0: it ends at Älmhult). */
+export function lineDepAt(c: TrainCall): number {
+  if (c.pass ?? false) return lineArrAt(c);
+  return firstOf([c.depAct, c.depEst, c.dep]);
+}
+
+/** The line's own times are settled this long before the train is at Älmhult: before it can be
+ *  in a town of the line (Liatorp, 17 km out, is some 8 minutes away for a train that stops in Diö). */
+export const LINE_SETTLE = 12 * 60000;
+
+/** A departure with no actual time yet settles this long after its estimate (a train needs longer to Diö). */
+export const LINE_DEP_WAIT = 3 * 60000;
+
+/** What the server has settled for a run: 0 not yet. */
+export type LineKept = { arr: number; dep: number; speed: number; seen: number };
+
+/**
+ * Gives each call the times its run on the line is planned from (lineArr, lineDep, and a passing
+ * train's lineSpeed): what they are until LINE_SETTLE before it is at Älmhult (lineArr, lineSpeed) or
+ * until it has left (lineDep: its actual departure, or LINE_DEP_WAIT after the estimate), and from
+ * then on what they were then, whatever Älmhult's times do after; so a train in a town of the line never
+ * jumps, and every client (one that joins later too) has the same. `kept` holds them between calls.
+ */
+export function settleLine(calls: TrainCall[], kept: Map<string, LineKept>, now: number): void {
+  for (const c of calls) {
+    const a = lineArrAt(c), d = lineDepAt(c);
+    let k = kept.get(c.id);
+    if (k == null) {
+      k = { arr: 0, dep: 0, speed: 0, seen: now };
+      kept.set(c.id, k);
+    }
+    k.seen = now;
+    const pass = c.pass ?? false;
+    if (k.arr == 0 && a > 0 && now >= a - LINE_SETTLE) {
+      k.arr = a;
+      k.speed = c.speed ?? 0;
+      if (pass) k.dep = a;
+    }
+    // a departure settles once it has happened: its actual time, or a while after the estimate
+    if (k.dep == 0 && d > 0 && (c.depAct != null || now >= d + LINE_DEP_WAIT)) k.dep = d;
+    const la = k.arr > 0 ? k.arr : a, ld = k.dep > 0 ? k.dep : d, sp = k.arr > 0 ? k.speed : c.speed ?? 0;
+    if (la > 0) c.lineArr = la;
+    if (ld > 0) c.lineDep = ld;
+    if (pass && sp > 0) c.lineSpeed = sp;
+  }
+  const old: string[] = [];
+  for (const [id, k] of kept) {
+    if (now - k.seen > 3600000) old.push(id);
+  }
+  for (const id of old) kept.delete(id);
+}
 
 /** When a train really gets here: by its GPS, unless it was then reported at another time. 0: it starts here. */
 export function arrives(c: TrainCall): number {
@@ -55,6 +123,18 @@ export type TrainNear = {
   dir: number;           // 1 northbound, -1 southbound, 0 not known
 };
 
+/** The other stations on the line through the region where trains call, and how far each is from
+ *  Älmhult's along the line (m, north positive; the line's graph, town/line.gen.json). Liatorp has
+ *  none: no train stops there. */
+export const LINE_STATIONS: { name: string; s: number }[] = [
+  { name: 'Diö', s: 10300 },
+  { name: 'Killeberg', s: -8800 },
+  { name: 'Osby', s: -21200 },
+];
+
+/** The trains calling at one of the other stations: `trains` as Älmhult's are, at that station. */
+export type StationBoard = { station: string; trains: TrainCall[] };
+
 export type TrainBoard = {
   source: string;        // 'live' (Trafikverket) or 'sample' (made-up pattern, no API key)
   station: string;       // "Älmhult"
@@ -63,4 +143,5 @@ export type TrainBoard = {
   note: string;          // human-readable status ("Trafikverket open API", "sample: set TRAFIKVERKET_API_KEY", errors)
   trains: TrainCall[];
   near?: TrainNear[];    // where the trains within 20 km are (read only while somebody plays)
+  others?: StationBoard[]; // the other stations on the line (LINE_STATIONS); a page from before them reads none
 };
