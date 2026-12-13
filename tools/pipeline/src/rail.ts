@@ -50,7 +50,7 @@ type Piece = { way: string; tags: Record<string, string>; ids: string[]; pos: XZ
 
 /** `centreZ`: the z of the town's middle (Älmhult's station: 0); portals north of it lead north.
  *  `named`: the stops say which station they are at (the line's graph, where there are several). */
-export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, named = false): RailNet {
+export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, named = false, towns: Rect[] = []): RailNet {
   const E: Rect = { minX: area.minX - EXTENT_PAD, maxX: area.maxX + EXTENT_PAD, minZ: area.minZ - EXTENT_PAD, maxZ: area.maxZ + EXTENT_PAD };
   const inside = (p: XZ) => p[0] >= E.minX && p[0] <= E.maxX && p[1] >= E.minZ && p[1] <= E.maxZ;
   const ways = osm.ways.filter((w) => w.tags.railway === 'rail').sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -80,20 +80,23 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
   }
 
   // 2. heights per piece: enveloped + smoothed ground, then pulled to the reference main track
-  const own = pieces.map((pc) => ownProfile(pc.pos, dem));
-  const mainLen = (pc: Piece) => (pc.tags.usage === 'main' && !pc.tags.service ? polyLen(pc.pos) : 0);
-  const refIdx = pieces.reduce((best, pc, i) => (mainLen(pc) > mainLen(pieces[best]) ? i : best), 0);
-  const ref = pieces[refIdx], refY = own[refIdx];
-  const refIndex = new SegIndex(ref.pos.map((p, i) => [p[0], refY[i], p[1]] as [number, number, number]));
-  pieces.forEach((pc, k) => {
-    pc.y = pc.pos.map((p, i) => {
-      if (k === refIdx) return refY[i];
-      const n = refIndex.nearest(p[0], p[1], 70);
-      if (!n) return own[k][i];
-      const w = smoothstep((n.d - 25) / 40);
-      return n.y * (1 - w) + own[k][i] * w;
+  const own = pieces.map((pc) => ownProfile(pc.pos, dem, named ? TOWN_WINDOW : undefined));
+  const mainLen = (pc: Piece) => (isMain(pc) ? polyLen(pc.pos) : 0);
+  if (named) mainChainHeights(pieces, dem, towns);
+  else {
+    const refIdx = pieces.reduce((best, pc, i) => (mainLen(pc) > mainLen(pieces[best]) ? i : best), 0);
+    const ref = pieces[refIdx], refY = own[refIdx];
+    const refIndex = new SegIndex(ref.pos.map((p, i) => [p[0], refY[i], p[1]] as [number, number, number]));
+    pieces.forEach((pc, k) => {
+      pc.y = pc.pos.map((p, i) => {
+        if (k === refIdx) return refY[i];
+        const n = refIndex.nearest(p[0], p[1], 70);
+        if (!n) return own[k][i];
+        const w = smoothstep((n.d - 25) / 40);
+        return n.y * (1 - w) + own[k][i] * w;
+      });
     });
-  });
+  }
   // make shared nodes agree: average, then ramp each piece onto the node height
   const nodeY = new Map<string, number[]>();
   for (const pc of pieces) pc.ids.forEach((id, i) => { if (!nodeY.has(id)) nodeY.set(id, []); nodeY.get(id)!.push(pc.y[i]); });
@@ -319,6 +322,137 @@ function borderPoint(a: XZ, b: XZ, E: Rect): XZ {
   return [r2(p[0] + ddx * t), r2(p[1] + ddz * t)];
 }
 
+const isMain = (pc: Piece) => pc.tags.usage === 'main' && !pc.tags.service;
+
+/**
+ * The line's heights (`named`: town/line.gen.json): its main tracks joined end to end into chains
+ * (OpenStreetMap cuts a main line into many ways, some only 20 m long, at every bridge, switch and
+ * change of speed), each chain profiled as one, so the smoothing runs along the whole line and not
+ * within each way, where a short way took the ground's every bump (6 % near Osby). Then the other
+ * tracks (sidings, yards, branches) the same way, joined among themselves. The longest chain first;
+ * a chain or a track beside one already done takes its heights, as tracks take the reference
+ * track's in a town, so tracks that meet at a switch already agree there. Writes `pc.y` of every piece.
+ */
+function mainChainHeights(pieces: Piece[], dem: Dem, towns: Rect[]) {
+  const done = new SegIndex([]);
+  // between the towns the line is smoothed over LINE_WINDOW, as a main line is laid (about 1 %); in
+  // a town whose tracks are built on their own (town/rail.gen.json, town/areas/<key>/) over a town's
+  // TOWN_WINDOW, so the two graphs agree there, eased from one to the other over EASE metres
+  const away = (x: number, z: number) => Math.min(...towns.map((t) => Math.hypot(Math.max(0, t.minX - x, x - t.maxX), Math.max(0, t.minZ - z, z - t.maxZ))));
+  const profile = (pos: XZ[]) => {
+    const near = ownProfile(pos, dem, TOWN_WINDOW), far = ownProfile(pos, dem, LINE_WINDOW);
+    return pos.map((p, i) => { const w = towns.length ? smoothstep(away(p[0], p[1]) / EASE) : 1; return near[i] * (1 - w) + far[i] * w; });
+  };
+  for (const main of [true, false]) chainHeights(pieces, (pc) => isMain(pc) === main, profile, done);
+}
+const TOWN_WINDOW = 150, LINE_WINDOW = 400, EASE = 500;
+
+function chainHeights(pieces: Piece[], take: (pc: Piece) => boolean, profile: (pos: XZ[]) => number[], done: SegIndex) {
+  const ends = new Map<string, number[]>();
+  pieces.forEach((pc, k) => {
+    if (!take(pc)) return;
+    for (const id of [pc.ids[0], pc.ids[pc.ids.length - 1]]) { if (!ends.has(id)) ends.set(id, []); ends.get(id)!.push(k); }
+  });
+  const dirAt = (pc: Piece, atStart: boolean): XZ => {
+    // the way's direction leaving its end, over its first 30 m
+    const P = atStart ? pc.pos : [...pc.pos].reverse();
+    let j = 1;
+    while (j < P.length - 1 && Math.hypot(P[j][0] - P[0][0], P[j][1] - P[0][1]) < 30) j++;
+    const dx = P[j][0] - P[0][0], dz = P[j][1] - P[0][1], L = Math.hypot(dx, dz) || 1;
+    return [dx / L, dz / L];
+  };
+  const used = new Set<number>();
+  type Part = { k: number; fwd: boolean };
+  const chains: Part[][] = [];
+  const order = pieces.map((_, k) => k).filter((k) => take(pieces[k])).sort((a, b) => polyLen(pieces[b].pos) - polyLen(pieces[a].pos) || (pieces[a].way < pieces[b].way ? -1 : 1));
+  for (const k0 of order) {
+    if (used.has(k0)) continue;
+    used.add(k0);
+    const chain: Part[] = [{ k: k0, fwd: true }];
+    // grow at the far end of the last part, then at the near end of the first
+    for (const atEnd of [true, false]) {
+      for (;;) {
+        const edge = atEnd ? chain[chain.length - 1] : chain[0];
+        const pc = pieces[edge.k];
+        const tail = atEnd === edge.fwd;                      // the chain goes on from this piece's last node
+        const id = tail ? pc.ids[pc.ids.length - 1] : pc.ids[0];
+        const out = dirAt(pc, !tail);                          // pointing into the piece from that node
+        let best: Part | null = null, bestCos = Math.cos(Math.PI / 6);
+        for (const k of ends.get(id) ?? []) {
+          if (used.has(k)) continue;
+          const q = pieces[k], startsHere = q.ids[0] === id;
+          const d = dirAt(q, startsHere);
+          const c = -(d[0] * out[0] + d[1] * out[1]);          // straight on: the two point apart
+          if (c > bestCos) { bestCos = c; best = { k, fwd: atEnd ? startsHere : !startsHere }; }
+        }
+        if (!best) break;
+        used.add(best.k);
+        if (atEnd) chain.push(best); else chain.unshift(best);
+      }
+    }
+    chains.push(chain);
+  }
+  for (const chain of chains) {
+    // the chain's polyline, each part in the chain's direction, shared nodes once
+    const pos: XZ[] = [], at: { k: number; i: number }[] = [];
+    for (const { k, fwd } of chain) {
+      const pc = pieces[k], idx = pc.pos.map((_, i) => i);
+      if (!fwd) idx.reverse();
+      for (const i of idx) {
+        if (at.length && pc.ids[i] === pieces[at[at.length - 1].k].ids[at[at.length - 1].i]) { at.push({ k, i }); continue; }
+        pos.push(pc.pos[i]); at.push({ k, i });
+      }
+    }
+    const y = relaxed(pos, profile(pos), done);
+    let v = 0;
+    const line: [number, number, number][] = [];
+    for (let a = 0; a < at.length; a++) {
+      const { k, i } = at[a];
+      const shared = a > 0 && pieces[k].ids[i] === pieces[at[a - 1].k].ids[at[a - 1].i];
+      if (!shared && a > 0) v++;
+      const p = pos[v];
+      const h = y[v];
+      pieces[k].y[i] = h;
+      if (!shared) line.push([p[0], h, p[1]]);
+    }
+    done.addLine(line);
+  }
+}
+
+/**
+ * A chain's heights pulled to the tracks already done (beside one, a track takes its height; 25 to
+ * 65 m off it eases back to its own), then relaxed along the chain: every 5 m, three passes of a
+ * mean over 60 m each way, the points beside a done track held. So a siding that leaves the main
+ * line 2 m above its own ground goes down to it over a few hundred metres, not over the 40 m of
+ * the pull (5 % on Älmhult's industrial branch). Heights at the chain's vertices.
+ */
+function relaxed(pos: XZ[], own: number[], done: SegIndex): number[] {
+  const cum = cumLen(pos), total = cum[cum.length - 1] ?? 0;
+  const n = Math.max(2, Math.ceil(total / 5) + 1), ds = total / (n - 1 || 1);
+  const ys: number[] = [], held: boolean[] = [];
+  for (let k = 0, i = 0; k < n; k++) {
+    const s = k * ds;
+    while (i < pos.length - 2 && cum[i + 1] < s) i++;
+    const f = (s - cum[i]) / (cum[i + 1] - cum[i] || 1);
+    const x = pos[i][0] + (pos[i + 1][0] - pos[i][0]) * f, z = pos[i][1] + (pos[i + 1][1] - pos[i][1]) * f;
+    const y = own[i] + (own[i + 1] - own[i]) * f;
+    const nb = done.nearest(x, z, 70);
+    const w = nb ? smoothstep((nb.d - 25) / 40) : 1;
+    ys.push(nb ? nb.y * (1 - w) + y * w : y);
+    held.push(!!nb && nb.d <= 25);
+  }
+  if (held.some(Boolean)) {
+    const r = Math.max(1, Math.round(60 / ds));
+    let cur = ys;
+    for (let pass = 0; pass < 3; pass++) cur = boxMean(cur, r).map((v, k) => (held[k] ? ys[k] : v));
+    ys.splice(0, ys.length, ...cur);
+  }
+  return cum.map((c) => {
+    const f = (c / (total || 1)) * (n - 1), k = Math.min(n - 2, Math.floor(f)), t = f - k;
+    return ys[k] * (1 - t) + ys[k + 1] * t;
+  });
+}
+
 const smoothstep = (u: number) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
 
 function cumLen(P: XZ[]) {
@@ -328,8 +462,10 @@ function cumLen(P: XZ[]) {
 }
 const polyLen = (P: XZ[]) => cumLen(P)[P.length - 1] ?? 0;
 
-/** Rail-top profile along a polyline, at its vertices. */
-function ownProfile(P: XZ[], dem: Dem): number[] {
+/** Rail-top profile along a polyline, at its vertices: smoothed over `window` metres however short
+ *  the polyline (the line's graph: a 30 m siding is laid flat, not on every bump under it); without
+ *  one over 150 m or a third of its length, as a town's tracks always were. */
+function ownProfile(P: XZ[], dem: Dem, window?: number): number[] {
   const cum = cumLen(P), total = cum[cum.length - 1];
   const step = 5, n = Math.max(2, Math.ceil(total / step) + 1);
   const at = (s: number): XZ => {
@@ -342,7 +478,7 @@ function ownProfile(P: XZ[], dem: Dem): number[] {
   for (let k = 0; k < n; k++) { const p = at((k / (n - 1)) * total); g.push(dem.height(p[0], p[1])); }
   const ds = total / (n - 1 || 1);
   let s = rolling(g, Math.round(20 / ds), Math.min);
-  const w = Math.max(1, Math.round(Math.min(150, total / 3) / ds));
+  const w = Math.max(1, Math.round((window ?? Math.min(150, total / 3)) / ds));
   for (let pass = 0; pass < 3; pass++) s = boxMean(s, w);
   return cum.map((c) => {
     const f = (c / (total || 1)) * (n - 1), i = Math.min(n - 2, Math.floor(f)), t = f - i;

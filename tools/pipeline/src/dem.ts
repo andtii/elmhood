@@ -9,7 +9,7 @@ import { RAW } from './paths.ts';
 import type { Grid } from './proj.ts';
 import { frame, fromSweref } from './proj.ts';
 
-type Raster = {
+export type Raster = {
   crs: 'EPSG:3006' | 'EPSG:4326';
   originX: number; originY: number; resX: number; resY: number; // resY negative (north-up)
   width: number; height: number; data: Float32Array;
@@ -40,6 +40,7 @@ async function loadRasters(dir: string, crs: Raster['crs'], window?: [number, nu
   return out;
 }
 
+/** Bilinear height in `r` at (X, Y), or null outside it or on nodata. */
 function sample(r: Raster, X: number, Y: number): number | null {
   const fx = (X - r.originX) / r.resX - 0.5, fy = (Y - r.originY) / r.resY - 0.5;
   const ix = Math.floor(fx), iy = Math.floor(fy);
@@ -48,6 +49,43 @@ function sample(r: Raster, X: number, Y: number): number | null {
   const at = (x: number, y: number) => r.data[y * r.width + x];
   const v = (at(ix, iy) * (1 - tx) + at(ix + 1, iy) * tx) * (1 - ty) + (at(ix, iy + 1) * (1 - tx) + at(ix + 1, iy + 1) * tx) * ty;
   return v < -100 || v > 3000 ? null : v; // nodata
+}
+
+/** The value of the pixel of `r` that holds (X, Y), or null. */
+function pixel(r: Raster, X: number, Y: number): number | null {
+  const ix = Math.floor((X - r.originX) / r.resX), iy = Math.floor((Y - r.originY) / r.resY);
+  if (ix < 0 || iy < 0 || ix >= r.width || iy >= r.height) return null;
+  const v = r.data[iy * r.width + ix];
+  return v < -100 || v > 3000 ? null : v;
+}
+
+/** Bilinear across a seam: (X, Y) lies in `r` but its neighbours on one side lie in the raster
+ *  next to it. Each of the four pixel centres is taken from whichever raster holds it (`r`'s own
+ *  edge pixel when none does). */
+function seamSample(rs: readonly Raster[], r: Raster, X: number, Y: number): number | null {
+  const fx = (X - r.originX) / r.resX - 0.5, fy = (Y - r.originY) / r.resY - 0.5;
+  if (fx < -0.5 || fy < -0.5 || fx > r.width - 0.5 || fy > r.height - 0.5) return null;
+  const ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+  const at = (i: number, j: number): number | null => {
+    if (i >= 0 && j >= 0 && i < r.width && j < r.height) return pixel(r, r.originX + (i + 0.5) * r.resX, r.originY + (j + 0.5) * r.resY);
+    const cx = r.originX + (i + 0.5) * r.resX, cy = r.originY + (j + 0.5) * r.resY;
+    for (const o of rs) if (o !== r) { const v = pixel(o, cx, cy); if (v != null) return v; }
+    return pixel(r, r.originX + (Math.min(r.width - 1, Math.max(0, i)) + 0.5) * r.resX, r.originY + (Math.min(r.height - 1, Math.max(0, j)) + 0.5) * r.resY);
+  };
+  const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1);
+  if (a == null || b == null || c == null || d == null) return null;
+  return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+}
+
+/** The height at (X, Y) from the first raster that has a full bilinear sample there (so heights
+ *  inside a tile are as they always were), else across the seam of two rasters that meet. Two
+ *  tiles that meet (Copernicus' 1° tiles at 14°E, which runs through Osby) each stop half a pixel
+ *  short of their seam for a sample of their own, so without this a strip along the seam had no
+ *  height at all and the terrain fell to 0 m there. */
+export function sampleRasters(rs: readonly Raster[], X: number, Y: number): number | null {
+  for (const r of rs) { const v = sample(r, X, Y); if (v != null) return v; }
+  for (const r of rs) { const v = seamSample(rs, r, X, Y); if (v != null) return v; }
+  return null;
 }
 
 function boxBlur(r: Raster, radius: number) {
@@ -66,6 +104,9 @@ function boxBlur(r: Raster, radius: number) {
 
 export async function loadDem(grid: Grid): Promise<Dem> {
   const f = frame(grid);
+  // the window is taken from two opposite corners, and lon/lat lies skewed on the grid: a long area
+  // (the line, the far layer) pads its own (build-line.ts, build-far.ts). Changing it would move
+  // every raster's origin by a rounding and so the last digit of heights already built.
   const s = grid.tileSize, pad = 500;
   const [minE, minN] = f.worldToSwe(grid.area.txMin * s - pad, -grid.area.tyMin * s + pad);
   const [maxE, maxN] = f.worldToSwe((grid.area.txMax + 1) * s + pad, -(grid.area.tyMax + 1) * s - pad);
@@ -79,10 +120,10 @@ export async function loadDem(grid: Grid): Promise<Dem> {
     source,
     height(x, z) {
       const [E, N] = f.worldToSwe(x, z);
-      for (const r of lm) { const v = sample(r, E, N); if (v != null) return v; }
+      const v = sampleRasters(lm, E, N);
+      if (v != null) return v;
       const [lon, lat] = fromSweref(E, N);
-      for (const r of cop) { const v = sample(r, lon, lat); if (v != null) return v; }
-      return 0;
+      return sampleRasters(cop, lon, lat) ?? 0;
     },
   };
 }
