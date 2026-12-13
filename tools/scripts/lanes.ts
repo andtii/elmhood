@@ -1,10 +1,10 @@
 // Pure helpers for lanes, claims and worktrees (see AGENTS.md). No I/O here so it's testable.
-import { TILE_ID_RE, NAME_RE } from './scope.ts';
+import { NAME_RE, tileBranch } from './scope.ts';
 
 export type Lane = {
   kind: 'tile' | 'core' | 'vehicle';
   name: string;
-  /** Branch name, e.g. tile/+0_+0. */
+  /** Branch name, e.g. tile/+0_+0 (or tile/-1_-2-darts: the same tile, the same claim). */
   branch: string;
   /** Claim file relative to the repo root, or null (vehicles have none). */
   claim: string | null;
@@ -23,8 +23,10 @@ export function parseLane(arg: string): Lane | string {
   const kind = m ? (m[1] as Lane['kind']) : 'tile';
   const name = m ? m[2] : arg;
   if (kind === 'tile') {
-    if (!TILE_ID_RE.test(name)) return `bad tile id "${name}" (expected e.g. +0_+0 or -2_+3)`;
-    return { kind, name, branch: `tile/${name}`, claim: `claims/${name}.md`, dir: `tile-${name}`, scope: `town/tiles/${name}/ (non-.gen files)` };
+    const t = tileBranch(name);
+    if (!t) return `bad tile id "${name}" (expected e.g. +0_+0 or -2_+3, maybe with a word after it: -1_-2-darts)`;
+    // a word after the id names the branch and the worktree; the tile, its scope and its claim stay the tile's
+    return { kind, name: t.id, branch: `tile/${name}`, claim: `claims/${t.id}.md`, dir: `tile-${name}`, scope: `town/tiles/${t.id}/ (non-.gen files)` };
   }
   if (!NAME_RE.test(name)) return `bad ${kind} name "${name}" (lowercase letters, digits, - . _)`;
   if (kind === 'core')

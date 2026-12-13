@@ -100,10 +100,13 @@ export function partOf(body: string | null): number | undefined {
 /** A field of a claim file: `- wish: 217`, `- what: Minigolf`. */
 export const claimField = (text: string, key: string) => new RegExp(`^- ${key}:[ \\t]*(.+)$`, 'm').exec(text)?.[1]?.trim();
 
-/** A claim's lane as its branch: claims/+0_+0.md -> tile/+0_+0, claims/core-hall.md -> core/hall. */
-export function claimBranch(file: string): string {
+/** A claim's lane as its branch: claims/+0_+0.md -> tile/+0_+0, claims/core-hall.md -> core/hall;
+ *  a tile's claim whose `- branch:` has a word after the id (tile/-1_-2-darts) -> that branch. */
+export function claimBranch(file: string, text = ''): string {
     const name = file.replace(/^claims\//, '').replace(/\.md$/, '');
-    return name.startsWith('core-') ? `core/${name.slice(5)}` : `tile/${name}`;
+    const lane = name.startsWith('core-') ? `core/${name.slice(5)}` : `tile/${name}`;
+    const b = claimField(text, 'branch');
+    return b && lane.startsWith('tile/') && b.startsWith(`${lane}-`) ? b : lane;
 }
 
 /** The state of everything, from GitHub's answers. `news`: the wishes the news tells of. */
@@ -118,7 +121,7 @@ export function wishBoard(now: number, issues: GhIssue[], pulls: GhPull[], claim
         const n = Number(claimField(c.text, 'wish')) || undefined, what = claimField(c.text, 'what'), t = title(n, what);
         // a claim that names neither isn't for the board
         if (!t) continue;
-        const branch = claimBranch(c.file), pull = pulls.find((p) => p.head.ref === branch && !p.draft);
+        const branch = claimBranch(c.file, c.text), pull = pulls.find((p) => p.head.ref === branch && !p.draft);
         const since = Date.parse(claimField(c.text, 'claimed') ?? '') || now;
         const active = Math.max(since, c.pushed ?? 0, pull ? Date.parse(pull.updated_at) : 0);
         building.push({ ...(n ? { n } : {}), title: t, state: pull ? 'testing' : 'building', lane: branch.slice(branch.indexOf('/') + 1), since, active });

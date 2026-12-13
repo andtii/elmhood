@@ -109,6 +109,8 @@ it is merged. Nobody else fixes it for you.
 - Is the only one who merges, deploys and restarts the server, and the only one besides the human who
   may release someone else's claim (after asking them).
 
+**A second branch for a tile.** A tile branch may have a word after its id, `tile/-1_-2-darts` (lowercase letters and digits, words joined by single dashes, at most 24 characters): the same tile, the same scope and the same claim file (`claims/-1_-2.md`, whose `- branch:` names it). Use it when the tile's `tile/<id>` branch is already taken by merged work, never to work on one tile twice at once: `pnpm wt new -1_-2-darts --agent <you>`.
+
 **Running things side by side.** Each worktree has its own ports: the main checkout uses client
 5180 / server 8080, a worktree in slot *n* uses 5180+*n* / 8080+*n* (see `.worktree.json`).
 `pnpm dev` and `pnpm run server` pick them up, and the dev client reaches its own server through the

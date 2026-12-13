@@ -53,7 +53,7 @@ async function claims(): Promise<ClaimText[]> {
     const text = decode(await gh<{ content: string }>('GET', `/contents/${f.path.split('/').map(encodeURIComponent).join('/')}?ref=claims`));
     // only those that name a wish or what they make are for the board: no need to ask about the others
     if (!/^- (wish|what):/m.test(text)) continue;
-    const b = await maybe(gh<{ commit: { commit: { committer: { date: string } } } }>('GET', `/branches/${claimBranch(f.path).split('/').map(encodeURIComponent).join('/')}`));
+    const b = await maybe(gh<{ commit: { commit: { committer: { date: string } } } }>('GET', `/branches/${claimBranch(f.path, text).split('/').map(encodeURIComponent).join('/')}`));
     out.push({ file: f.path, text, pushed: b ? Date.parse(b.commit.commit.committer.date) : null });
   }
   return out;
