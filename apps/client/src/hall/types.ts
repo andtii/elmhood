@@ -2,6 +2,7 @@
 // A tile exports `halls(tile)` from town/tiles/<id>/halls.ts, returning plain data in world
 // coordinates; this folder draws the boards, notes and sliding doors and runs them.
 import type { GenTile } from '@elmhood/town-kit';
+import type { Cut } from '../world/ground/surf.ts';
 
 export type V3 = [number, number, number];
 
@@ -62,6 +63,12 @@ export type Hall = {
     model?: HallModel;
     /** openings cut in the tile's generated fences, rails and hedges, so the way in is open */
     gaps?: { x: number; z: number; r: number }[];
+    /** where the terrain is left out, drawn and solid: a stairwell down to a cellar (inside the building only) */
+    cuts?: Cut[];
+    /** a spot on the street before its way in, facing it: where a reload puts whoever was inside, and
+     *  whoever ends up under its floor, when no sliding door of `doors` is its way in (a pub's swinging
+     *  one, a cellar). A cellar's `ceilingY` reaches the floor above, so its stairs are inside too. */
+    out?: { x: number; z: number; yaw: number };
 };
 
 export type HallsModule = { halls: (tile: GenTile) => Hall[] };

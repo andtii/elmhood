@@ -17,6 +17,72 @@ export function inHall(h: Hall, x: number, y: number, z: number): boolean {
     return y > h.floorY - 1 && y < h.ceilingY && insidePolygon(h.floor, x, z);
 }
 
+/** Below a hall's floor, where nobody should be (the ground under it). */
+export const under = (h: Hall, x: number, y: number, z: number) => y <= h.floorY - 0.3 && y >= h.floorY - 3 && insidePolygon(h.floor, x, z);
+
+/** Where one stands outside a hall, facing its way in; null when it has none of its own. */
+export const wayOut = (h: Hall) => h.out ?? (h.doors[0] ? outsideDoor(h, h.doors[0]) : null);
+
+/** The hall under whose floor somebody stands on the ground (a jump, a reload or a fall put them there),
+ *  if any: not one whose cellar or stairs they are in, nor one they are only a step down in. `ground`:
+ *  the terrain there, null when it isn't known. */
+export function trappedUnder(halls: readonly Hall[], x: number, y: number, z: number, ground: number | null): Hall | null {
+    for (const h of halls) {
+        if (!under(h, x, y, z)) continue;
+        if (halls.some((g) => g !== h && inHall(g, x, y, z) && !under(g, x, y, z))) continue;
+        if (inHall(h, x, y, z) && ground != null && Math.abs(y - ground) > 0.4) continue;
+        return h;
+    }
+    return null;
+}
+
+/** A jump that aims into a room lands on its floor when that lies at most this far above the ground (m). */
+export const STEP_UP = 1.2;
+
+/** The floor somebody who jumps to (x, z) stands on: a room's, a little above the ground there; null when
+ *  there is none, or it is farther up (then one goes in by the door). */
+export function floorOver(halls: readonly Hall[], x: number, z: number, ground: number): number | null {
+    for (const h of halls) if (h.floorY > ground && h.floorY - ground <= STEP_UP && insidePolygon(h.floor, x, z)) return h.floorY;
+    return null;
+}
+
+/** The box round a hall's floor, turned as its first wall: its middle, that wall's direction, half its sides. */
+export type FloorBox = { x: number; z: number; dx: number; dz: number; hu: number; hv: number };
+const boxes = new WeakMap<Hall, FloorBox>();
+export function floorBox(h: Hall): FloorBox {
+    const known = boxes.get(h);
+    if (known) return known;
+    const [a, b] = h.floor as [[number, number], [number, number]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const [x, z] of h.floor) {
+        const u = x * dx + z * dz, v = z * dx - x * dz;
+        u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
+    const box = { x: u * dx - v * dz, z: u * dz + v * dx, dx, dz, hu: (u1 - u0) / 2, hv: (v1 - v0) / 2 };
+    boxes.set(h, box);
+    return box;
+}
+
+/** Where it neither rains nor snows: the hall one is in, or the nearest within 120 m, from the lowest
+ *  floor of those over and under it to the highest ceiling. */
+export function dryRoom(halls: readonly Hall[], x: number, y: number, z: number): (FloorBox & { y0: number; y1: number }) | null {
+    let best: Hall | null = null, bestD = 120;
+    for (const h of halls) {
+        const b = floorBox(h), d = inHall(h, x, y, z) ? -1 : Math.hypot(b.x - x, b.z - z);
+        if (d < bestD) { best = h; bestD = d; }
+    }
+    if (!best) return null;
+    let y0 = best.floorY, y1 = best.ceilingY;
+    for (const h of halls) {
+        if (h === best || Math.abs(h.floorY - best.floorY) > 6) continue;
+        const b = floorBox(h);
+        if (insidePolygon(best.floor, b.x, b.z)) { y0 = Math.min(y0, h.floorY); y1 = Math.max(y1, h.ceilingY); }
+    }
+    return { ...floorBox(best), y0: y0 - 0.5, y1: y1 + 0.3 };
+}
+
 /** The board's normal, towards whoever stands in front of it. */
 export const boardNormal = (b: Pane): V3 => [-b.right[2], 0, b.right[0]];
 

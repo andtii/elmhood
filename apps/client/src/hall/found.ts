@@ -1,5 +1,6 @@
 // The halls tiles declare (town/tiles/<id>/halls.ts, found by path like every tile file).
 import type { GenTile } from '@elmhood/town-kit';
+import { tileData } from '../world/tileIndex.ts';
 import type { Hall, HallsModule } from './types.ts';
 
 const modules = import.meta.glob<HallsModule['halls']>('../../../../town/tiles/*/halls.ts', { import: 'halls', eager: true });
@@ -12,4 +13,9 @@ export function hallsOf(t: GenTile): Hall[] {
     let h = cache.get(t);
     if (!h) { h = hallsByTile.get(t.id)?.(t) ?? []; cache.set(t, h); }
     return h;
+}
+
+/** The halls of every tile whose data is here. */
+export function loadedHalls(): Hall[] {
+    return [...hallsByTile.keys()].flatMap((id) => { const t = tileData.get(id); return t ? hallsOf(t as GenTile) : []; });
 }

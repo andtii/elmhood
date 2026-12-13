@@ -9,9 +9,10 @@ import {
     BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { hud, me, teleport } from '../state.ts';
+import { hud, jumpWait, me, savedInstead, teleport, travel } from '../state.ts';
+import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor } from './geom.ts';
+import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas } from './atlas.ts';
 import { wishes, wishesRev } from './wishes.ts';
@@ -131,7 +132,7 @@ export const Halls = component((ctx) => {
     const boards: BoardView[] = [], doors: DoorView[] = [];
     const seenTiles = new Set<string>();
     const eye = new Vector3(), dir = new Vector3();
-    let forced = false, before: 'first' | 'third' = 'third', look = 0;
+    let forced = false, before: 'first' | 'third' = 'third', look = 0, saved: Hall['out'] | null = null;
 
     const near = () => knownHalls.some((h) => Math.hypot(h.floor[0]![0] - me.position.x, h.floor[0]![1] - me.position.z) < NEAR_POLL);
     const stopWatch = watchNotes(near);
@@ -155,12 +156,18 @@ export const Halls = component((ctx) => {
         const inside = knownHalls.find((h) => inHall(h, px, py, pz));
         if (inside && !forced) { forced = true; before = hud.view; hud.view = 'first'; }
         if (!inside && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
-        // under a hall's floor (a reload or a fall puts you on the ground beneath it): out by the door
-        for (const h of knownHalls) {
-            if (inside || !h.doors.length || py > h.floorY - 0.3 || py < h.floorY - 3 || !insidePolygon(h.floor, px, pz)) continue;
-            const o = outsideDoor(h, h.doors[0]!);
-            teleport(o.x, o.z, o.yaw);
+        // under a hall's floor (a reload, a fall or a jump puts you on the ground beneath it): out by the
+        // door, or up onto the floor when the hall names no way in, or when you jumped to this very spot and
+        // fell through, because the house wasn't solid yet
+        if (!travel.target) {
+            const ground = heightAt(px, pz), h = trappedUnder(knownHalls, px, py, pz, ground), o = h && wayOut(h), at = travel.landed;
+            const meant = h && ground != null && at && Math.hypot(at.x - px, at.z - pz) < 1 && floorOver([h], px, pz, ground) != null;
+            if (o && !meant) teleport(o.x, o.z, o.yaw);
+            else if (h && jumpWait() === 0) teleport(px, pz, me.yaw, undefined, undefined, h.floorY);
         }
+        // (a reload doesn't know how high up one was: not into a cellar's ceiling)
+        const out = inside?.out ?? null;
+        if (out !== saved) { if (out || savedInstead.at === saved) savedInstead.at = out; saved = out; }
         const hallName = inside?.name ?? '';
         if (hallUi.hall !== hallName) hallUi.hall = hallName;
 

@@ -20,10 +20,10 @@ const stepOf = (took: { ms: number }) => (label: string, fn: () => void) => () =
 
 /** A tile's objects (its colliders yet to be made); `shown`: when all of it can be drawn. */
 async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{ objs: TileObjects; shown: Promise<void> }> {
-    const streets = streetData.get(t.id);
-    const work = await workOn(tileJob(t, detailLoaders.get(t.id)?.keys() ?? [], streets));
+    const streets = streetData.get(t.id), halls = hallsOf(t);
+    const work = await workOn(tileJob(t, detailLoaders.get(t.id)?.keys() ?? [], streets, halls.flatMap((h) => h.cuts ?? [])));
     // a hall's way in (hall/) opens a gap in the generated fences and rails in front of its door
-    const { objs, steps } = assembleTile(t, work, hallsOf(t).flatMap((h) => h.gaps ?? []), streets);
+    const { objs, steps } = assembleTile(t, work, halls.flatMap((h) => h.gaps ?? []), streets);
     try {
         await inSlots(steps.map((s) => step('bygga rutor', s)));
     } catch (e) {

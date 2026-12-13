@@ -18,6 +18,7 @@ import { BakedLook, fogReach, lightAt, litShare, smooth, type LightIn } from './
 import { setBeams } from './headlights.ts';
 import { ground, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
+import { dryRoom } from '../hall/geom.ts';
 import { updateLamps } from './lamps.ts';
 import { figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
@@ -38,16 +39,10 @@ function direction(p: SkyPos, out: Vector3, lowest = -90): Vector3 {
 
 /** No snow or rain on the floor of the hall nearest the player. */
 function shelterHere() {
-    let best = 120;
-    shelterY.set(0, 0);
-    for (const h of knownHalls) {
-        const d = Math.hypot(h.floor[0]![0] - me.position.x, h.floor[0]![1] - me.position.z);
-        if (d >= best) continue;
-        best = d;
-        shelter.set(Infinity, Infinity, -Infinity, -Infinity);
-        for (const [x, z] of h.floor) { shelter.x = Math.min(shelter.x, x); shelter.y = Math.min(shelter.y, z); shelter.z = Math.max(shelter.z, x); shelter.w = Math.max(shelter.w, z); }
-        shelterY.set(h.floorY - 0.5, h.ceilingY + 0.3);
-    }
+    const r = dryRoom(knownHalls, me.position.x, me.position.y, me.position.z);
+    if (!r) { shelterY.set(0, 0, 0, 0); return; }
+    shelter.set(r.x, r.z, r.dx, r.dz);
+    shelterY.set(r.y0, r.y1, r.hu, r.hv);
 }
 
 export const Sky = component((ctx) => {
