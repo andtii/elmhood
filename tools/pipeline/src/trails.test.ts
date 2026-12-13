@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { colourOf, fromNv, fromOsm, mergeTrails, NO_MARK, nvName, overlap, parseNv, reserveOf, simplify, tidyOsmName, type Trail, type TrailsFile } from './trails.ts';
+import { clipTrails, colourOf, fromNv, fromOsm, mergeTrails, NO_MARK, nvName, overlap, parseNv, reserveOf, simplify, tidyOsmName, type Trail, type TrailsFile } from './trails.ts';
 import type { XZ } from './osm.ts';
 
 // 1° of latitude ≈ 111 km: a plain projection is enough here
@@ -99,8 +99,26 @@ test('a register trail along an OpenStreetMap one is the same trail, kept once',
   assert.deepEqual(mergeTrails(osm, [same, other]).map((t) => t.id), ['nv-2', 'osm-r1']);
 });
 
+test('trails are cut at the map\'s edge: a line leaving it ends there, one wholly outside goes, the length stays', () => {
+  const box = { minX: 0, minZ: 0, maxX: 100, maxZ: 100 };
+  const inside = trail('osm-r1', 'osm', [10, 10, 90, 90]);
+  const out = trail('osm-r2', 'osm', [200, 10, 300, 10]);
+  // in, out across the east edge, back in across it, and out again
+  const across = { ...trail('osm-r3', 'osm', [50, 50, 150, 50, 150, 80, 50, 80, 50, 90]), len: 999 };
+  const corner = trail('nv-4', 'nv', [-50, 60, 60, -50]);
+  const touch = trail('nv-5', 'nv', [-50, 50, 50, -50]);   // meets the box at one corner only
+  const got = clipTrails([inside, out, across, corner, touch], box);
+  assert.deepEqual(got.map((t) => t.id), ['osm-r1', 'osm-r3', 'nv-4']);
+  assert.deepEqual(got[0]!.lines, inside.lines);
+  assert.deepEqual(got[1]!.lines, [[50, 50, 100, 50], [100, 80, 50, 80, 50, 90]]);
+  assert.equal(got[1]!.len, 999);
+  assert.deepEqual(got[2]!.lines, [[0, 10, 10, 0]]);
+  for (const t of got) for (const l of t.lines) for (const v of l) assert.ok(v >= 0 && v <= 100);
+});
+
 test('the committed trails: well formed, sorted, in the kommun', { skip: !existsSync(join(import.meta.dirname, '../../../town/trails.gen.json')) }, () => {
   const f: TrailsFile = JSON.parse(readFileSync(join(import.meta.dirname, '../../../town/trails.gen.json'), 'utf8'));
+  const region = JSON.parse(readFileSync(join(import.meta.dirname, '../../../town/region.json'), 'utf8'));
   assert.ok(f.trails.length >= 10);
   assert.ok(f.sources.some((s) => s.includes('OpenStreetMap')) && f.sources.some((s) => s.includes('Naturvårdsverket')));
   const ids = f.trails.map((t) => t.id);
@@ -112,6 +130,8 @@ test('the committed trails: well formed, sorted, in the kommun', { skip: !exists
       assert.ok(l.length >= 4 && l.length % 2 === 0, t.id);
       // the kommun lies within some 35 km of the station
       for (const v of l) assert.ok(Number.isInteger(v) && Math.abs(v) < 40000, t.id);
+      // and inside the region, which the map shows
+      for (let i = 0; i + 1 < l.length; i += 2) assert.ok(l[i]! >= region.minX && l[i]! <= region.maxX && l[i + 1]! >= region.minZ && l[i + 1]! <= region.maxZ, t.id);
     }
   }
   assert.ok(f.trails.some((t) => /mossarundan/i.test(t.name)));

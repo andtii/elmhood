@@ -207,3 +207,42 @@ export function mergeTrails(osm: Trail[], nv: Trail[]): Trail[] {
   const kept = nv.filter((t) => overlap(t, osm) < 0.6);
   return [...osm, ...kept].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+/** The trails cut to the box the map shows (the region, town/region.json): a line leaving it ends at
+ *  its edge (whole metres), a trail with nothing inside is left out. `len` stays the whole trail's. */
+export function clipTrails(trails: Trail[], box: { minX: number; minZ: number; maxX: number; maxZ: number }): Trail[] {
+  const inside = (x: number, z: number) => x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
+  // Liang–Barsky: the part of a–b inside the box as [t0, t1], or null
+  const clip = (ax: number, az: number, bx: number, bz: number): [number, number] | null => {
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dz = bz - az;
+    for (const [p, q] of [[-dx, ax - box.minX], [dx, box.maxX - ax], [-dz, az - box.minZ], [dz, box.maxZ - az]] as const) {
+      if (p === 0) { if (q < 0) return null; continue; }
+      const r = q / p;
+      if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+    }
+    return [t0, t1];
+  };
+  const out: Trail[] = [];
+  for (const t of trails) {
+    const lines: number[][] = [];
+    for (const l of t.lines) {
+      if (l.every((v, i) => i % 2 || inside(v, l[i + 1]!))) { lines.push(l); continue; }
+      let run: number[] = [];
+      const end = () => { if (run.some((v, i) => v !== run[i % 2])) lines.push(run); run = []; };
+      for (let i = 2; i + 1 < l.length; i += 2) {
+        const ax = l[i - 2]!, az = l[i - 1]!, bx = l[i]!, bz = l[i + 1]!;
+        const c = clip(ax, az, bx, bz);
+        if (!c) { end(); continue; }
+        const p0 = [Math.round(ax + c[0] * (bx - ax)), Math.round(az + c[0] * (bz - az))];
+        const p1 = [Math.round(ax + c[1] * (bx - ax)), Math.round(az + c[1] * (bz - az))];
+        if (!run.length || run[run.length - 2] !== p0[0] || run[run.length - 1] !== p0[1]) { end(); run.push(p0[0]!, p0[1]!); }
+        run.push(p1[0]!, p1[1]!);
+        if (c[1] < 1) end();
+      }
+      end();
+    }
+    if (lines.length) out.push({ ...t, lines });
+  }
+  return out;
+}

@@ -1,32 +1,18 @@
 // The kommun's hiking trails and running tracks on the town map (town/trails.gen.json, made by
 // tools/pipeline/src/build-trails.ts from OpenStreetMap and Naturvårdsverket). Fetched the first
-// time the map shows them. Picking and the box are pure, tested (trails.test.ts).
-import { toScreen, type Bounds, type MapView } from './view.ts';
+// time the map shows them. Picking and the card's words are pure, tested (trails.test.ts).
+import { toScreen, type MapView } from './view.ts';
 
 export type Trail = { id: string; name: string; kind: 'led' | 'spår'; colour: string; len: number; src: 'osm' | 'nv'; lines: number[][] };
 type TrailsFile = { note: string; sources: string[]; trails: Trail[] };
 
 let loading: Promise<TrailsFile> | null = null;
-/** The trails, loaded once (about 100 kB), the first time the map shows them. */
+/** The trails, loaded once (about 32 kB, 12 kB compressed), the first time the map shows them. */
 export function loadTrails(): Promise<TrailsFile> {
     loading ??= import('../../../../town/trails.gen.json').then((m) => (m.default ?? m) as unknown as TrailsFile)
         .catch((e) => { loading = null; throw e; });
     return loading;
 }
-
-/** The box round every trail, with a margin. */
-export function trailsBox(trails: Trail[], margin = 300): Bounds | null {
-    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-    for (const t of trails) for (const l of t.lines) for (let i = 0; i + 1 < l.length; i += 2) {
-        minX = Math.min(minX, l[i]!); maxX = Math.max(maxX, l[i]!);
-        minZ = Math.min(minZ, l[i + 1]!); maxZ = Math.max(maxZ, l[i + 1]!);
-    }
-    return minX <= maxX ? { minX: minX - margin, minZ: minZ - margin, maxX: maxX + margin, maxZ: maxZ + margin } : null;
-}
-
-export const union = (a: Bounds, b: Bounds | null): Bounds => (b ? {
-    minX: Math.min(a.minX, b.minX), minZ: Math.min(a.minZ, b.minZ), maxX: Math.max(a.maxX, b.maxX), maxZ: Math.max(a.maxZ, b.maxZ),
-} : a);
 
 /** The point of segment a–b nearest p, and how far it is. */
 function nearestOn(px: number, pz: number, ax: number, az: number, bx: number, bz: number): [number, number, number] {
@@ -43,16 +29,6 @@ export function pickTrail(trails: Trail[], v: MapView, sx: number, sy: number, r
     for (const t of trails) for (const l of t.lines) for (let i = 2; i + 1 < l.length; i += 2) {
         const [x, z, d] = nearestOn(wx, wz, l[i - 2]!, l[i - 1]!, l[i]!, l[i + 1]!);
         if (d <= bestD) { bestD = d; best = { trail: t, x, z }; }
-    }
-    return best;
-}
-
-/** The point of `t` nearest (x, z) for which `ok` holds (a tile is built there), or null. */
-export function nearestWhere(t: Trail, x: number, z: number, ok: (x: number, z: number) => boolean): { x: number; z: number } | null {
-    let best: { x: number; z: number } | null = null, bestD = Infinity;
-    for (const l of t.lines) for (let i = 0; i + 1 < l.length; i += 2) {
-        const px = l[i]!, pz = l[i + 1]!, d = Math.hypot(px - x, pz - z);
-        if (d < bestD && ok(px, pz)) { bestD = d; best = { x: px, z: pz }; }
     }
     return best;
 }
@@ -97,3 +73,8 @@ export function drawTrails(g: CanvasRenderingContext2D, v: MapView, trails: Trai
 }
 
 export const fmtLen = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${m} m`);
+
+/** What the card of a tapped spot on a trail says: the trail and its length, and when there is no
+ *  ground to land on there, that it isn't built yet (the card then has no button). */
+export const trailLine = (t: { name: string; len: number }, ground: boolean) =>
+    `🥾 ${t.name} · ${fmtLen(t.len)}${ground ? '' : ' · inte byggt än'}`;
