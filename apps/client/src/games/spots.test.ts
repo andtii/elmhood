@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ARCADE_DOORS, GAME_SPOTS, arcadeTileIds } from './spots.ts';
+import { ARCADE_DOORS, GAME_SPOTS, TABLE_DOORS, arcadeTileIds, gameSpots } from './spots.ts';
+import type { Board } from '@elmhood/protocol';
+import { inHall, wayOut } from '../hall/geom.ts';
 import { BOARDS } from './boards.ts';
 
 // vitest runs in apps/client: the town is two folders up
@@ -8,7 +10,7 @@ const tileGen = (id: string) => JSON.parse(readFileSync(`${process.cwd()}/../../
 
 describe('the places where games are played', () => {
     it('every board but bangolf has its entrance, and every place has a name and a sign', () => {
-        for (const b of BOARDS) if (b.kind !== 'minigolf') expect(GAME_SPOTS.some((s) => s.board === b.id), b.id).toBe(true);
+        for (const b of BOARDS) if (b.kind !== 'minigolf') expect(GAME_SPOTS.some((s) => s.board === b.id) || TABLE_DOORS.some((d) => d.boards.includes(b.id)), b.id).toBe(true);
         for (const s of GAME_SPOTS) {
             expect(s.name.length).toBeGreaterThan(2);
             expect(s.icon.length).toBeGreaterThan(0);
@@ -25,6 +27,36 @@ describe('the places where games are played', () => {
             expect(real, a.id).toBeTruthy();
             const d = Math.hypot(real.door.x - a.x, real.door.z - a.z);
             expect(d, `${a.id}: the door is at ${real.door.x.toFixed(1)}, ${real.door.z.toFixed(1)}, yaw ${real.door.yaw.toFixed(3)}`).toBeLessThan(1);
+        }
+    });
+
+    // a pub's tables are inside: the map's "Ta mig dit" must go to its street door, not beside the table
+    const table = (id: string, x: number, z: number, kind: Board['kind'] = 'pool'): Board =>
+        ({ id, kind, name: id, x, z, table: { x, y: 140, z, yaw: 0, length: 2.5, width: 1.4 } });
+    it('a pub is one place, at its street door, with the spot before it', () => {
+        const got = gameSpots([table('two-guys-pool', 290, -300), table('two-guys-shuffleboard', 292, -302, 'shuffleboard'), table('blackbird-pool', 257.35, -310.76)]);
+        const pubs = got.filter((s) => s.id.startsWith('pub-'));
+        expect(pubs.map((s) => s.id).toSorted()).toEqual(['pub-blackbird', 'pub-two-guys']);
+        expect(got.some((s) => s.board === 'blackbird-pool' || s.board === 'two-guys-pool')).toBe(false);
+        const bb = pubs.find((s) => s.id === 'pub-blackbird')!;
+        expect([bb.x, bb.z, bb.out]).toEqual([264.17, -313.27, { x: 266.31, z: -312.44, yaw: 1.202 }]);
+        // the spot is before the door, facing it
+        expect(-Math.sin(bb.out!.yaw) * (bb.x - bb.out!.x) - Math.cos(bb.out!.yaw) * (bb.z - bb.out!.z)).toBeGreaterThan(1.5);
+    });
+    it('every board with a table has its pub\'s door, and the door is where its tile\'s hall says', async () => {
+        for (const b of BOARDS) if (b.table) expect(TABLE_DOORS.some((d) => d.boards.includes(b.id)), `${b.id} has a table: give its pub's door in TABLE_DOORS`).toBe(true);
+        for (const d of TABLE_DOORS) {
+            const boards = BOARDS.filter((b) => d.boards.includes(b.id));
+            if (!boards.length) continue;   // its tile isn't in the town yet
+            const { halls } = await import(`../../../../town/tiles/${d.tile}/halls.ts`);
+            const all = halls(tileGen(d.tile));
+            for (const b of boards) {
+                const h = all.find((q: Parameters<typeof inHall>[0]) => inHall(q, b.table!.x, b.table!.y + 0.5, b.table!.z));
+                expect(h, `${b.id}: no hall of ${d.tile} has its table`).toBeTruthy();
+                const o = wayOut(h)!;
+                expect(Math.hypot(o.x - d.out.x, o.z - d.out.z), `${d.id}: its hall's way out is ${o.x.toFixed(2)}, ${o.z.toFixed(2)}, yaw ${o.yaw.toFixed(3)}`).toBeLessThan(1);
+                expect(Math.abs(o.yaw - d.out.yaw)).toBeLessThan(0.1);
+            }
         }
     });
 });

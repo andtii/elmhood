@@ -42,7 +42,7 @@ const GAME_WORD: Record<GameKind | 'arcade' | 'elljus', string> = {
 export function gamePois(spots: readonly GameSpot[]): Poi[] {
     return spots.map((s) => ({
         id: `game:${s.id}`, group: 'spel', icon: s.icon, name: s.name, what: GAME_WORD[s.kind as keyof typeof GAME_WORD] ?? 'Spel',
-        x: s.x, z: s.z, land: { x: s.x, z: s.z, yaw: s.yaw, ...(s.board ? { beside: true } : {}) }, prio: 3, bg: s.bg, ink: s.ink,
+        x: s.x, z: s.z, land: s.out ?? { x: s.x, z: s.z, yaw: s.yaw, ...(s.board ? { beside: true } : {}) }, prio: 3, bg: s.bg, ink: s.ink,
     }));
 }
 

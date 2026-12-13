@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { TownPlace } from '@elmhood/protocol';
 import { EXTRA, gamePois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
-import { GAME_SPOTS } from '../games/spots.ts';
+import { GAME_SPOTS, TABLE_DOORS, gameSpots } from '../games/spots.ts';
 import { BOARDS } from '../games/boards.ts';
 
 // vitest runs in apps/client: the town is two folders up
@@ -15,10 +15,16 @@ describe('every game on the map', () => {
         expect(games.length).toBe(GAME_SPOTS.length);
         for (const g of games) expect(g.what, g.id).not.toBe('Spel');
         // every board but bangolf's (its course's door stands for it) has its own mark
-        for (const b of BOARDS) if (b.kind !== 'minigolf') expect(games.some((g) => g.id === `game:${b.id}`), b.id).toBe(true);
+        for (const b of BOARDS) if (b.kind !== 'minigolf') expect(games.some((g) => g.id === `game:${b.id}`) || TABLE_DOORS.some((d) => d.boards.includes(b.id)), b.id).toBe(true);
         expect(games.some((g) => g.what === 'Bangolf')).toBe(true);
         expect(games.some((g) => g.what === 'Arkad')).toBe(true);
         expect(new Set(games.map((g) => g.id)).size).toBe(games.length);
+    });
+    it('a pub\'s tables: one lands on the street before its door, facing it, not beside a table', () => {
+        const pub = gamePois(gameSpots([{ id: 'blackbird-pool', kind: 'pool', name: 'Biljard', x: 257.35, z: -310.76, table: { x: 257.35, y: 140, z: -310.76, yaw: 0, length: 2.5, width: 1.4 } }]))
+            .find((p) => p.id === 'game:pub-blackbird')!;
+        expect(pub.land).toEqual({ x: 266.31, z: -312.44, yaw: 1.202 });
+        expect(pub.what).toBe('Biljard');
     });
     it('a board is a sign: one lands beside it, facing it; a door one lands before, facing in', () => {
         for (const g of games) expect(!!g.land.beside, g.id).toBe(BOARDS.some((b) => `game:${b.id}` === g.id));

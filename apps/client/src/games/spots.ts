@@ -21,6 +21,8 @@ export type GameSpot = {
     x: number; z: number; yaw: number;
     /** the board, when it is one: its lobby opens at it */
     board?: string;
+    /** where one stands to go in, facing it, when that isn't (x, z, yaw): a pub's street */
+    out?: { x: number; z: number; yaw: number };
 };
 
 /** Each game's colours, as its own lobby has them (lobby.tsx), for the signs and the map. */
@@ -37,6 +39,14 @@ const colours = (k: string) => COLOURS[k] ?? ['#2E3A5C', '#F2C14E'];
 export const ARCADE_DOORS: { id: string; tile: string; name: string; x: number; z: number; yaw: number }[] = [
     { id: 'lokstallarna', tile: '-1_-2', name: 'Arkaden i Lokstallarna', x: -131.5, z: 409.3, yaw: 1.359 },
 ];
+/** The pubs whose games stand at a table inside (a board with `table`): one place for the pub, at
+ *  its street door, facing it, and a spot before it on the street (`out`, as its hall's `out` in the
+ *  tile's halls.ts: `spots.test.ts` checks it, and that every board with a table is here). Written
+ *  here because the map must know it before the tile has loaded. */
+export const TABLE_DOORS: { id: string; tile: string; name: string; boards: string[]; x: number; z: number; out: { x: number; z: number; yaw: number } }[] = [
+    { id: 'blackbird', tile: '+0_+1', name: 'Blackbird', boards: ['blackbird-pool'], x: 264.17, z: -313.27, out: { x: 266.31, z: -312.44, yaw: 1.202 } },
+    { id: 'two-guys', tile: '+1_+1', name: 'Two Guys', boards: ['two-guys-pool', 'two-guys-shuffleboard'], x: 287.1, z: -296.36, out: { x: 284.23, z: -296.69, yaw: -1.932 } },
+];
 const arcadeTiles = import.meta.glob<ArcadeModule['arcade']>('../../../../town/tiles/*/arcade.ts', { import: 'arcade' });
 /** Whether a tile has an arcade.ts: the arcade doors above must name exactly those. */
 export const arcadeTileIds = () => Object.keys(arcadeTiles).map((p) => p.match(/tiles\/([^/]+)\/arcade\.ts$/)?.[1] ?? '');
@@ -49,7 +59,15 @@ function fromBoard(b: Board): GameSpot {
 
 /** Every game's place. Bangolf's board stands for nothing of its own: its course's door does. */
 export function gameSpots(boards: Board[] = BOARDS): GameSpot[] {
-    const out: GameSpot[] = boards.filter((b) => b.kind !== 'minigolf').map(fromBoard);
+    // a game at a table in a pub: the pub's street door stands for its tables (one place a pub)
+    const atDoor = (b: Board) => (b.table ? TABLE_DOORS.find((d) => d.boards.includes(b.id)) : undefined);
+    const out: GameSpot[] = boards.filter((b) => b.kind !== 'minigolf' && !atDoor(b)).map(fromBoard);
+    for (const d of TABLE_DOORS) {
+        const first = boards.find((b) => atDoor(b) === d);
+        if (!first) continue;   // its tile isn't in the town yet
+        const [bg, ink] = colours(first.kind);
+        out.push({ id: `pub-${d.id}`, kind: first.kind, name: d.name, icon: boardIcon(first), bg, ink, x: d.x, z: d.z, yaw: d.out.yaw, out: d.out });
+    }
     const [mbg, mink] = colours('minigolf');
     for (const c of COURSE_SPOTS) out.push({ id: c.id, kind: 'minigolf', name: c.name, icon: '⛳', bg: mbg, ink: mink, x: c.x, z: c.z, yaw: c.yaw });
     const [abg, aink] = colours('arcade');
