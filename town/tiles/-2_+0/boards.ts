@@ -45,7 +45,14 @@ export class BoardSheet {
         for (const k of h > 0.5 ? [0.2, 0.8] : [0.5]) frameBox(m, f, u - 0.06, u + 0.06, 0, v, y + h * k - 0.03, y + h * k + 0.03, BACK);
     }
 
+    /** All of it at once: the sheet painted, the mesh made. */
     build(): Mesh | null {
+        const parts = this.parts();
+        for (;;) { const r = parts.next(); if (r.done) return r.value; }
+    }
+
+    /** The same a part at a time (world/steps.ts): a board painted a part, the mesh in the last. */
+    *parts(): Generator<void, Mesh | null, undefined> {
         if (typeof document === 'undefined' || !this.faces.length) return null;
         const kinds = [...new Set(this.faces.map((f) => f.b))];
         let k = SHARP, at = pack(kinds, k);
@@ -54,12 +61,13 @@ export class BoardSheet {
         c.width = c.height = SHEET;
         const g = c.getContext('2d');
         if (!g || !at) return null;
-        kinds.forEach((b, i) => {
+        for (const [i, b] of kinds.entries()) {
             g.save();
             g.translate(...at[i]);
             b.paint(g, b.w * k, b.h * k);
             g.restore();
-        });
+            yield;
+        }
         const tex = new CanvasTexture(c);
         tex.colorSpace = SRGBColorSpace; tex.anisotropy = 8; tex.minFilter = LinearMipmapLinearFilter;
         const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
