@@ -30,6 +30,7 @@ export * from './mansard-face.ts';
 export * from './mansard.ts';
 export * from './outbuilding.ts';
 export * from './pavilion-roof.ts';
+export * from './pub-furniture.ts';
 export * from './recess.ts';
 export * from './ring-walls.ts';
 export * from './scallop-gable.ts';
