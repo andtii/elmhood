@@ -6,6 +6,9 @@
 // line's stations (line.gen.json); a short list here only for what neither has, and the tower's door. Shops and offices
 // stay the map's dots with names (Map.tsx).
 //
+// Only what we have made is on the map (`isMade`): a place whose building has a building.tsx of its
+// own. A place comes on the map with its building.tsx; nothing to list by hand.
+//
 // A tap on one selects it; "Ta mig dit" jumps to just before its door or entrance, facing it
 // (`land`; map/landing.ts finds a clear spot there). Nothing is opened or started from the map:
 // one enters at the place, as one does walking there.
@@ -81,12 +84,17 @@ export function sightOf(p: Pick<TownPlace, 'kind' | 'type' | 'name'>): Sight | n
     return null;
 }
 
-/** The sights among a town's places. One stands before a place's door, facing it. */
-export function placePois(places: readonly TownPlace[]): Poi[] {
+/** Whether we have made a place: its building has a building.tsx of its own (`hand(tile, building)`:
+ *  world/tileIndex.ts's detailLoaders, without loading anything). The town map marks and names only
+ *  those; a place drawn by OSM's data alone (a generated block) is in the search but not on the map. */
+export const isMade = (p: Pick<TownPlace, 'tile' | 'b'>, hand: (tile: string, building: string) => boolean): boolean => !!p.b && hand(p.tile, p.b);
+
+/** The sights among a town's places that we have made (`isMade`). One stands before a place's door, facing it. */
+export function placePois(places: readonly TownPlace[], hand: (tile: string, building: string) => boolean): Poi[] {
     const out: Poi[] = [];
     for (const p of places) {
         const s = sightOf(p);
-        if (!s) continue;
+        if (!s || !isMade(p, hand)) continue;
         const d = p.door;
         const land = d ? { x: d.x + d.nx * 2.2, z: d.z + d.nz * 2.2, yaw: Math.atan2(d.nx, d.nz) } : { x: p.x, z: p.z, yaw: 0 };
         out.push({ id: `place:${p.id}`, group: 'plats', icon: s.icon, name: p.name, what: s.what, x: d ? d.x : p.x, z: d ? d.z : p.z, land, prio: s.prio, bg: SIGHT_BG, ink: SIGHT_INK });
@@ -128,6 +136,7 @@ export const EXTRA: Poi[] = [
 export const STATIONS: Poi[] = [
     { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4891.8, z: -9132.8, land: { x: 4891.8, z: -9132.8, yaw: -0.792 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
     { id: 'station:Killeberg', group: 'plats', icon: '🚉', name: 'Killeberg station', what: 'Tågstation', x: -2451.0, z: 8408.9, land: { x: -2451.0, z: 8408.9, yaw: -0.602 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
+    { id: 'station:Osby', group: 'plats', icon: '🚉', name: 'Osby station', what: 'Tågstation', x: -8954.4, z: 18772.2, land: { x: -8954.4, z: 18772.2, yaw: -0.48 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
 ];
 
 /** The school rinks (skating/, section 50), while they are ice: a mark at the gate in the middle of

@@ -1,0 +1,11 @@
+{
+  "title": "Kartan visar det vi har byggt",
+  "text": "På kartan står nu bara platser vi har byggt i Elmhood: spelen, stationerna och husen vi gjort för hand. Fler kommer när husen byggs. Sökningen hittar fortfarande alla adresser och butiker.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 60,
+    "z": -40,
+    "yaw": 0
+  },
+  "kind": "place"
+}

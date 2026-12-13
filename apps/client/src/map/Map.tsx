@@ -33,7 +33,8 @@ import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { EXTRA, gamePois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
+import { EXTRA, gamePois, isMade, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
+import { detailLoaders } from '../world/tileIndex.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
 import { RINKS, skating } from '../skating/state.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
@@ -54,6 +55,8 @@ const trailsOn = { on: false };
 /** What the map shows of the marks and the shops' names (the filter row): kept for the next time it opens. */
 const shows = { spel: true, plats: true, shops: true };
 type Show = keyof typeof shows;
+/** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
+const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
 const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
@@ -148,17 +151,20 @@ function loadLabels(key: string): Promise<Label[]> {
         };
         const out: Label[] = [];
         // the sights have marks of their own (pois.ts): no label for them, nor for a landmark a mark stands at
-        const marks = [...STATIC_POIS, ...placePois(towns)];
+        const marks = [...STATIC_POIS, ...placePois(towns, hand)];
         const marked = (n: string, x: number, z: number) => marks.some((q) => q.name === n || Math.hypot(q.x - x, q.z - z) < 80);
-        // shops, cafés …: from close up, with a dot that says whether they are open
+        // shops, cafés …: from close up, with a dot that says whether they are open; only those we have made
         const mapped = new Set(d.places.map((p) => p.n));
         for (const p of towns) {
-            if (mapped.has(p.name) || sightOf(p)) continue;          // a landmark below, or a mark
+            if (mapped.has(p.name) || sightOf(p) || !isMade(p, hand)) continue;          // a landmark below, a mark, or not made
             const main = p.kind === 'grocery' || p.kind === 'library';
             out.push({ text: p.name, x: p.x, z: p.z, angle: 0, tier: main ? 3 : 4, font: '600 11px Nunito, system-ui, sans-serif', colour: '#6b4a2a', minScale: main ? 0.9 : p.kind === 'office' || p.kind === 'service' ? 3 : 1.8, place: p });
         }
         for (const p of d.places) {
             if (p.kind === 'municipality') continue;
+            // a town's name stays; a landmark's only when we have made the place it names
+            const place = towns.find((q) => q.name === p.n);
+            if (!SETTLEMENT.has(p.kind) && !(place && isMade(place, hand))) continue;
             if (LANDMARK.has(p.kind) && p.kind !== 'supermarket' && marked(p.n, p.x, p.z)) continue;
             const big = SETTLEMENT.has(p.kind) || p.kind === 'train_station' || p.n === 'IKEA Älmhult';
             const mid = LANDMARK.has(p.kind);
@@ -166,7 +172,7 @@ function loadLabels(key: string): Promise<Label[]> {
                 text: p.n, x: p.x, z: p.z, angle: 0, tier: big ? 0 : mid ? 1 : 3,
                 font: big ? '700 13px Nunito, system-ui, sans-serif' : '600 11px Nunito, system-ui, sans-serif',
                 colour: big ? '#2c2c34' : '#6b4a2a', minScale: big ? 0 : mid ? 0.5 : 1.3,
-                place: towns.find((q) => q.name === p.n),
+                place,
             });
         }
         for (const s of d.streets) {
@@ -258,7 +264,7 @@ export const TownMap = component((ctx) => {
             loadManifest(key).then((m) => { made.man = m; ui.failed = ''; }, (e) => { made.failed = performance.now(); ui.failed = (e as Error).message; })
                 .finally(() => { made.asking = false; });
             if (!made.labels.length) loadLabels(key).then((x) => { made.labels = x; }).catch(() => { labelsOf.delete(key); });
-            if (!made.pois.length) (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => { made.pois = placePois(ps); }).catch(() => {});
+            if (!made.pois.length) (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => { made.pois = placePois(ps, hand); }).catch(() => {});
         }
         return l;
     };
