@@ -15,6 +15,10 @@ export type RoomKind = keyof typeof SHUT;
 /** Drawn within `reach` of the door, and let be until a little farther off, so it doesn't flicker on the line. */
 export const roomShows = (distance: number, reach: number, shown: boolean) => distance < (shown ? reach + 6 : reach);
 
+/** A finished part of a room: `picture` for `art`, and `when` for a part not drawn to everybody near
+ *  (a cellar: only to somebody who is inside, or about to be). */
+export type RoomPart = { picture?: CanvasTexture; when?: (at: { x: number; y: number; z: number }) => boolean };
+
 export type RoomOptions = {
     name: string;
     /** the middle of its way in (world x, z) */
@@ -26,7 +30,7 @@ export type RoomOptions = {
     /** dark panes for its windows and doorways while it isn't drawn */
     lid: BufferGeometry;
     /** the steps that make it; each hands over what it has finished (`art`: pictures from one texture) */
-    steps: (add: (kind: RoomKind, geometry: BufferGeometry, picture?: CanvasTexture) => void) => (() => void)[];
+    steps: (add: (kind: RoomKind, geometry: BufferGeometry, part?: RoomPart) => void) => (() => void)[];
 };
 
 /** Call in a component's setup: the group to draw, and what to call when the building goes. */
@@ -43,10 +47,12 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
     group.add(lid, inside);
     const pictures: CanvasTexture[] = [];
     let state: 'none' | 'making' | 'made' = 'none', gone = false, wait = Math.random() * 0.3;
-    const add = (kind: RoomKind, geometry: BufferGeometry, picture?: CanvasTexture) => {
+    const some: { mesh: Mesh; when: NonNullable<RoomPart['when']> }[] = [];
+    const add = (kind: RoomKind, geometry: BufferGeometry, { picture, when }: RoomPart = {}) => {
         if (picture) { pictures.push(picture); mats[kind].map = picture; }
         const mesh = new Mesh(geometry, mats[kind]);
         mesh.name = `${o.name} ${kind}`;
+        if (when) some.push({ mesh, when });
         inside.add(mesh);
     };
     void loadPlaces();
@@ -61,6 +67,7 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
         inside.visible = show && state === 'made';
         lid.visible = !inside.visible;
         if (!inside.visible) return;
+        for (const s of some) s.mesh.visible = s.when(me.position);
         const p = places.list.find((q) => q.id === o.place), open = !p || openNow(p);
         for (const k of ['lit', 'glow', 'art'] as const) mats[k].color.setScalar(open ? 1 : SHUT[k]);
     });

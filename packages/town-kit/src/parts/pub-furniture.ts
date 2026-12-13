@@ -164,7 +164,7 @@ export class PubFurniture {
         const r = fract((i + 1) * 0.618 + k * 0.37 + (o.seed ?? 0)), x = -w / 2 + ((i + 0.5) * w) / n;
         if (r < 0.1) continue;
         const h = 0.2 + 0.07 * fract(r * 7.3), c = BOTTLES[Math.floor(r * 97) % BOTTLES.length]!;
-        this.round(glow, g, x, 0.11, [[0.034, y], [0.036, y + h * 0.62], [0.013, y + h * 0.78], [0.013, y + h], [0, y + h + 0.001]], c, 6);
+        this.round(glow, g, x, 0.11, [[0.036, y], [0.036, y + h * 0.6], [0.014, y + h * 0.78], [0.012, y + h]], c, 5);
       }
     }
   }
