@@ -6,12 +6,10 @@
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
-import region from '../../../../../town/region.json';
 import { tileId, parseTileId } from '@elmhood/protocol';
 import { useTimedFrame } from '../../meter/timing.ts';
 import { me } from '../../state.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../../config.ts';
-import { tileLoaders } from '../tileIndex.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
 import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
@@ -19,26 +17,38 @@ import { buildTrees } from '../nature/trees.ts';
 import { placeTrees } from '../nature/placement.ts';
 import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, type LightCell } from './lightWork.ts';
 import { makeLight } from './lightWorker.ts';
+import { wantsLight } from './lightPlan.ts';
+import { Rails, type Section } from '../rail/rails.ts';
 import type { GenTile } from '@elmhood/town-kit';
 
 /** The cells drawn now, by tile id, and a number that changes whenever they do (for the far layer). */
 export const light = { shown: new Set<string>(), version: 0, coming: 0, failed: 0, waitingForLine: false };
 
 const LEVEL: Level = { size: LIGHT, load: LOAD_RADIUS, unload: UNLOAD_RADIUS, cap: TILE_CAP, perPlan: 2, ahead: 4 };
-const R = region as { minX: number; maxX: number; minZ: number; maxZ: number };
-
-/** Is tile (tx, ty) one for light ground: in the region, with no full tile of its own? (Pure but for the tile index.) */
-export function wantsLight(tx: number, ty: number, farHas: (bx: number, by: number) => boolean): boolean {
-    const c = cellCorner(tx, ty);
-    if (c.x < R.minX || c.x + LIGHT > R.maxX || c.z < R.minZ || c.z + LIGHT > R.maxZ) return false;
-    if (tileLoaders.has(tileId(tx, ty))) return false;
-    return farHas(Math.floor((c.x + 1) / 5000), Math.floor(-(c.z + 1) / 5000));
-}
-
 type Made = { group: Group; dispose(): void };
 
-/** A cell's ground mesh, in world coordinates, and its trees. */
-function draw(cell: LightCell): Made {
+/** The line's rails in cell (tx, ty): every stretch whose middle lies in it (so none is laid twice),
+ *  from the line's own points (about 12 m apart), drawn by the tiles' rails (rail/rails.ts). */
+function railsIn(edges: { pts: [number, number, number][] }[], tx: number, ty: number, into: { dispose(): void }[]) {
+    const c = cellCorner(tx, ty), rails = new Rails();
+    let any = false;
+    const at = (p: [number, number, number], q: [number, number, number]): Section => {
+        const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1;
+        return { x: p[0], y: p[1], z: p[2], tx: dx / l, tz: dz / l, s: 0 };
+    };
+    for (const e of edges) for (let k = 0; k + 1 < e.pts.length; k++) {
+        const a = e.pts[k]!, b = e.pts[k + 1]!, mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2;
+        if (mx < c.x || mx >= c.x + LIGHT || mz < c.z || mz >= c.z + LIGHT) continue;
+        const A = at(a, b), B = { ...at(b, b === e.pts[e.pts.length - 1] ? b : e.pts[k + 2] ?? b), tx: A.tx, tz: A.tz };
+        if (e.pts[k + 2]) { const n = at(b, e.pts[k + 2]!); B.tx = (A.tx + n.tx) / 2; B.tz = (A.tz + n.tz) / 2; const l = Math.hypot(B.tx, B.tz) || 1; B.tx /= l; B.tz /= l; }
+        rails.track(A, B);
+        any = true;
+    }
+    return any ? rails.build(into) : [];
+}
+
+/** A cell's ground mesh, in world coordinates, its rails and its trees. */
+function draw(cell: LightCell, edges: { pts: [number, number, number][] }[]): Made {
     const c = cellCorner(cell.tx, cell.ty), n = LIGHT_N;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -75,7 +85,9 @@ function draw(cell: LightCell): Made {
     const like = { bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
     const woods = trees.length ? buildTrees(like, placeTrees(like)) : null;
     if (woods) group.add(woods.object);
-    return { group, dispose() { woods?.dispose(); geo.dispose(); mat.dispose(); tex.dispose(); } };
+    const parts: { dispose(): void }[] = [];
+    for (const r of railsIn(edges, cell.tx, cell.ty, parts)) group.add(r);
+    return { group, dispose() { woods?.dispose(); for (const p of parts) p.dispose(); geo.dispose(); mat.dispose(); tex.dispose(); } };
 }
 
 export const LightGround = component((ctx) => {
@@ -120,7 +132,7 @@ export const LightGround = component((ctx) => {
             makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty) })
                 .then((cell) => {
                     if (gone || cancelled.has(id)) return;
-                    const m = draw(cell);
+                    const m = draw(cell, line.edges);
                     made.set(id, m); root.add(m.group);
                     light.shown.add(id); light.version++;
                 })
