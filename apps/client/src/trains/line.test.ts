@@ -83,3 +83,16 @@ describe('who fetches the line, whose board', () => {
         expect(boardAt(others, 0, 0)).toBe('');
     });
 });
+
+describe('never a jump', () => {
+    it('a new time on Diö\'s board does not move a train on the line', () => {
+        const kn = trains.find((c) => c.kind === 'krosatag' && c.dir === 'N')!;
+        const p = makePlans([kn])[0]!;
+        const calls = callsOf(kn.id), moved = new Map(calls);
+        const d = { ...moved.get('Diö')! };
+        d.arrEst = (d.arr ?? 0) + 4 * 60000; d.depEst = (d.dep ?? 0) + 4 * 60000;
+        moved.set('Diö', d);
+        const a = onLine(p, lineData, calls), b = onLine(p, lineData, moved);
+        for (let t = a.t0; t <= a.t1; t += 5000) expect(where(b, t)).toEqual(where(a, t));
+    });
+});

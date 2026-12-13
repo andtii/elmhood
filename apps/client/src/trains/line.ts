@@ -1,17 +1,17 @@
 // Trains on the line through the region (town/line.gen.json, tools/pipeline/src/line.ts): a train's
 // run beyond Älmhult's own tracks, before it comes into them and after it leaves them, with its stops
-// at the line's other stations (Diö, Killeberg, Osby) as their boards say. Älmhult's part of a plan
+// at the line's other stations (Diö, Killeberg, Osby) where their boards say it stops (when follows
+// from its time at Älmhult, so it never jumps when a board's times change). Älmhult's part of a plan
 // (plan.ts) is never touched: these phases end where it starts and start where it ends, so a client
 // with the line and one without see the same train wherever both draw it. Pure.
 import type { TrainCall } from '@elmhood/protocol';
-import { arrives } from '@elmhood/protocol';
 import { at, line, project, type Line, type P3, type RailData, type RailEdge } from '../world/rail/railData.ts';
 import { PROFILE, type Phase, type Plan, type Profile } from './plan.ts';
 
 /** How far along the line beyond Älmhult's tracks a train is followed (m). */
 const REACH = 26000;
-/** A stop lasts at least this long (ms). */
-const DWELL = 30000;
+/** A stop on the line lasts this long (ms). */
+const DWELL = 60000;
 
 // ---- the way out along the line's graph from a point, on the same track ----
 
@@ -208,8 +208,9 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
             if (c.canceled || c.pass) continue;
             const s = stopOnWay(way, data.stops, station, c.track || (p.call.dir === 'N' ? '2' : '1'), p.length);
             if (s == null) continue;
-            const arr = arrives(c) || c.arr, dep = c.depAct ?? c.depEst ?? c.dep;
-            list.push({ s: rev ? way.len - s : s, arr, dep });
+            // only whether it stops: when, follows from its time at Älmhult (which never jumps once the
+            // train is on its way: plan.ts), so a train on the line never jumps when a board changes
+            list.push({ s: rev ? way.len - s : s });
         }
         return list.sort((a, b) => a.s - b.s);
     };
