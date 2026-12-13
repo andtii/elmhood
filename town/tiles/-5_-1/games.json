@@ -1,0 +1,6 @@
+{
+  "boards": [
+    { "id": "kloxhult-badminton", "kind": "badminton", "name": "Badminton i Klöxhultsskolans hall", "x": -1180.0, "z": 119.5,
+      "court": { "x": -1153.5, "z": 109.0, "yaw": -0.158, "len": 13.4, "wid": 6.1, "indoor": true } }
+  ]
+}
