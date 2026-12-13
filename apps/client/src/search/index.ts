@@ -1,7 +1,11 @@
 // Address / street / place search over town/addresses.gen.json and town/places.gen.json (loaded
-// lazily). Places are found by name and by what they are ("frisör").
+// lazily). Places are found by name and by what they are ("frisör"). The region's towns are found by
+// name from anywhere (town/region.json); a town's own addresses (town/areas/<key>/addresses.gen.json)
+// only near it (world/stream/towns.ts), so a player in Älmhult never downloads them.
 import { placeWord, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces } from '../places/store.ts';
+import region from '../../../../town/region.json';
+import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 
 type Address = { a: string; x: number; z: number; sx: number; sz: number; yaw: number; b?: string };
 type Street = { s: string; x: number; z: number; yaw: number; len: number };
@@ -24,18 +28,47 @@ export function placeHit(p: TownPlace): Hit {
     return { label: p.name, kind: 'place', detail: word, ...at, key: norm(p.name), also: norm(word), place: p };
 }
 
-export function loadIndex(): Promise<Hit[]> {
-    index ??= Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, towns]) => {
-        const d = (m.default ?? m) as unknown as Index;
-        const hits: Hit[] = [];
-        for (const a of d.addresses) hits.push({ label: a.a, kind: 'address', detail: 'address', x: a.sx, z: a.sz, yaw: a.yaw, key: norm(a.a) });
-        for (const s of d.streets) hits.push({ label: s.s, kind: 'street', detail: 'street', x: s.x, z: s.z, yaw: s.yaw, key: norm(s.s) });
-        const named = new Set(towns.map((p) => norm(p.name)));
-        for (const p of towns) hits.push(placeHit(p));
-        for (const p of d.places) if (!named.has(norm(p.n))) hits.push({ label: p.n, kind: 'place', detail: p.kind.replace(/_/g, ' '), x: p.x, z: p.z + 12, yaw: 0, key: norm(p.n) });
-        return hits;
+/** The hits of an addresses.gen.json: its addresses, streets and named places (`town`: the town's
+ *  name, said after what each is, for a town of the region). */
+export function addressHits(d: Index, town = '', skip: Set<string> = new Set()): Hit[] {
+    const hits: Hit[] = [], of = town ? ` · ${town}` : '';
+    for (const a of d.addresses) hits.push({ label: a.a, kind: 'address', detail: 'address' + of, x: a.sx, z: a.sz, yaw: a.yaw, key: norm(a.a) });
+    for (const s of d.streets) hits.push({ label: s.s, kind: 'street', detail: 'street' + of, x: s.x, z: s.z, yaw: s.yaw, key: norm(s.s) });
+    for (const p of d.places) if (!skip.has(norm(p.n))) hits.push({ label: p.n, kind: 'place', detail: p.kind.replace(/_/g, ' ') + of, x: p.x, z: p.z + 12, yaw: 0, key: norm(p.n) });
+    return hits;
+}
+
+const towns = region.towns as (TownBox & { x: number; z: number })[];
+/** the towns' addresses, each its own chunk, fetched only near the town */
+const townAddresses = import.meta.glob<{ default: Index }>('../../../../town/areas/*/addresses.gen.json');
+const addressesOf = (key: string) => townAddresses[`../../../../town/areas/${key}/addresses.gen.json`];
+
+/** The region's towns themselves, found by name from anywhere: you land at the town's middle (its
+ *  station). Only those built (with data in town/areas/<key>/: `has`), so nobody lands where there is no ground. */
+export const townHits = (list = towns, has: (key: string) => boolean = (k) => addressesOf(k) !== undefined, home = 'Älmhult'): Hit[] =>
+    list.filter((t) => t.name !== home && has(areaKey(t.name)))
+        .map((t) => ({ label: t.name, kind: 'place' as const, detail: 'ort', x: t.x, z: t.z, yaw: 0, key: norm(t.name) }));
+
+const near = new Map<string, Promise<Hit[]>>();
+let nearKey = '';
+
+/** Everything the search finds for a player at (x, z): Älmhult's addresses and places, the towns of the
+ *  region by name, and the addresses of the town the player is at. */
+export function loadIndex(x = 0, z = 0): Promise<Hit[]> {
+    index ??= Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
+        // in the order they always were: addresses, streets, places, then the towns
+        const d = (m.default ?? m) as unknown as Index, named = new Set(places.map((p) => norm(p.name)));
+        const own = addressHits({ ...d, places: [] }), extra = addressHits({ addresses: [], streets: [], places: d.places }, '', named);
+        return [...own, ...places.map(placeHit), ...extra, ...townHits()];
     });
-    return index;
+    nearKey = nearTown(towns, (k) => addressesOf(k) !== undefined, x, z, nearKey);
+    const key = nearKey;
+    if (!key) return index;
+    if (!near.has(key)) {
+        const name = towns.find((t) => areaKey(t.name) === key)?.name ?? key;
+        near.set(key, addressesOf(key)!().then((m) => addressHits(m.default, name)));
+    }
+    return Promise.all([index, near.get(key)!]).then(([a, b]) => [...a, ...b]);
 }
 
 const RANK = { address: 0, street: 1, place: 2 };

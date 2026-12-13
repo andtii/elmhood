@@ -5,7 +5,7 @@ import { loadIndex, search, type Hit } from './index.ts';
 import { hoursText } from '@elmhood/protocol';
 import { gameKey } from '../hud/panels.ts';
 import { placeTime } from '../places/store.ts';
-import { teleport } from '../state.ts';
+import { me, teleport } from '../state.ts';
 import { chat, openChat } from '../chat/store.ts';
 
 /** For the toolbar: open the box, and whether it is open. */
@@ -19,7 +19,7 @@ export const Search = component((ctx) => {
     const open = () => {
         st.open = true; st.q = ''; st.results = []; st.sel = 0;
         document.exitPointerLock?.();
-        loadIndex().then((h) => { all = h; });
+        loadIndex(me.position.x, me.position.z).then((h) => { all = h; });
         setTimeout(() => input?.focus(), 0);
     };
     const close = () => { st.open = false; };

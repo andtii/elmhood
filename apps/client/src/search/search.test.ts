@@ -27,3 +27,26 @@ describe('search', () => {
         expect(search(all, 'station')[0].label).toBe('Älmhults station');
     });
 });
+
+describe('the region\'s towns', () => {
+    it('are found by name from anywhere, Älmhult not among them', async () => {
+        const { townHits } = await import('./index.ts');
+        const t = townHits();
+        expect(t.map((h) => h.label)).toContain('Diö');
+        expect(t.map((h) => h.label)).not.toContain('Älmhult');
+        expect(search(t, 'dio')[0]).toMatchObject({ label: 'Diö', x: 4760, z: -9160 });
+    });
+    it('only the towns that are built: no jump to where there is no ground', async () => {
+        const { townHits } = await import('./index.ts');
+        const names = townHits().map((h) => h.label).sort();
+        expect(names).toEqual(['Diö', 'Liatorp']);
+        expect(search(townHits(), 'osby')).toEqual([]);
+        expect(townHits(undefined, (k) => k === 'osby').map((h) => h.label)).toEqual(['Osby']);
+    });
+    it('a town\'s addresses say which town', async () => {
+        const { addressHits } = await import('./index.ts');
+        const h = addressHits({ addresses: [{ a: 'Storgatan 1', x: 1, z: 2, sx: 3, sz: 4, yaw: 0 }], streets: [{ s: 'Storgatan', x: 0, z: 0, yaw: 0, len: 9 }], places: [] }, 'Diö');
+        expect(h.map((x) => x.detail)).toEqual(['address · Diö', 'street · Diö']);
+        expect(search(h, 'storgatan 1')[0]).toMatchObject({ label: 'Storgatan 1', x: 3, z: 4 });
+    });
+});
