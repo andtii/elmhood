@@ -22,7 +22,7 @@ import { hallUi, isMine } from '../hall/notes.ts';
 import { clampView, facing, panBy, pick, toScreen, toWorld, visible, zoomAt, type Bounds, type MapView } from './view.ts';
 import './map.css';
 import region from '../../../../town/region.json';
-import { nearTown, type TownBox } from '../world/stream/towns.ts';
+import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -154,7 +154,7 @@ const others = (): Dot[] => {
 };
 
 export const TownMap = component((ctx) => {
-    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '' });
+    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult' });
     let canvas: HTMLCanvasElement | null = null;
     let man: Manifest | null = null, manKey = '';
     let labels: Label[] = [];
@@ -172,6 +172,7 @@ export const TownMap = component((ctx) => {
         view = { ...view, cx: me.position.x, cz: me.position.z, scale: Math.max(view.scale, OPEN_SCALE) };
         sendMessage({ type: 'map', open: true });
         const key = mapAt(me.position.x, me.position.z);
+        ui.title = key ? towns.find((t) => areaKey(t.name) === key)?.name ?? key : 'Älmhult';
         if (key !== manKey) { // another town's map: its own pictures and labels
             man = null; labels = [];
             for (const img of chunks.values()) img.src = '';
@@ -461,7 +462,7 @@ export const TownMap = component((ctx) => {
             <div class="map">
                 <canvas class="map-canvas" ref={attach} />
                 <div class="map-top">
-                    <b class="map-title">Älmhult</b>
+                    <b class="map-title">{ui.title}</b>
                     {!inRound && <button class="map-btn map-people-btn" onClick={() => { ui.people = !ui.people; }}>👥 {people.length}</button>}
                     <button class="map-btn map-close" title="Close (M or Esc)" onClick={() => close()}>✕</button>
                 </div>

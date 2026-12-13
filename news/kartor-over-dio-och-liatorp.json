@@ -1,0 +1,11 @@
+{
+  "title": "Kartan visar Diö och Liatorp",
+  "text": "Öppna kartan i Diö eller Liatorp så visar den orten du är i, med gator, hus och vem som är där.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 4900,
+    "z": -9300,
+    "yaw": 0
+  },
+  "kind": "place"
+}
