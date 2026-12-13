@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { along, beyond, jumpable, mayRetry, onTheLine, RETRY, titleAt, townNear, townsShown, TOWN_FROM } from './region.ts';
+import { tapAt, along, beyond, jumpable, mayRetry, onTheLine, RETRY, titleAt, townNear, townsShown, TOWN_FROM } from './region.ts';
 import { toScreen, type MapView } from './view.ts';
 import region from '../../../../town/region.json';
 
@@ -56,5 +56,17 @@ describe('the region on the town map', () => {
         expect(asked).toBe(1);
         expect(mayRetry(failed, failed + RETRY - 1)).toBe(false);
         expect(mayRetry(failed, failed + RETRY)).toBe(true);
+    });
+    it('a tap in a built town is that very spot; outside one a town\'s name counts as its middle', () => {
+        const ground = [ALM, DIO], dio = { name: 'Diö', x: 4760, z: -9160, built: true };
+        // 150 m from Älmhult's station, near its name: the spot itself
+        expect(tapAt(150, 40, ground, { name: 'Älmhult', x: 0, z: 0, built: true })).toEqual({ kind: 'spot', x: 150, z: 40 });
+        expect(tapAt(4700, -9300, ground, dio)).toEqual({ kind: 'spot', x: 4700, z: -9300 });
+        // just outside Diö's box, on its name: Diö's middle
+        expect(tapAt(4760, -8700, ground, dio)).toEqual({ kind: 'spot', x: 4760, z: -9160 });
+        // Killeberg's name: not built
+        expect(tapAt(-2440, 8300, ground, { name: 'Killeberg', x: -2440, z: 8330, built: false })).toEqual({ kind: 'away', x: -2440, z: 8330, name: 'Killeberg' });
+        // between the towns
+        expect(tapAt(2500, -5000, ground, null)).toEqual({ kind: 'away', x: 2500, z: -5000 });
     });
 });

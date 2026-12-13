@@ -76,3 +76,16 @@ export const RETRY = 10_000;
 
 /** May what failed at `failedAt` (performance.now(); 0: never failed) be fetched again at `now`? */
 export const mayRetry = (failedAt: number, now: number) => failedAt <= 0 || now - failedAt >= RETRY;
+
+/**
+ * What a tap on the map at world (x, z) selects (people and game boards come first, in Map.tsx): the
+ * tapped spot when it is in a built town (`ground`); else, near a town's name (`name`), that town's
+ * middle when it is built, or that it isn't; else that there is no ground there.
+ */
+export function tapAt(x: number, z: number, ground: Bounds[], name: { name: string; x: number; z: number; built: boolean } | null):
+    { kind: 'spot'; x: number; z: number } | { kind: 'away'; x: number; z: number; name?: string } {
+    if (jumpable(x, z, ground)) return { kind: 'spot', x, z };
+    if (name?.built) return { kind: 'spot', x: name.x, z: name.z };
+    if (name) return { kind: 'away', x: name.x, z: name.z, name: name.name };
+    return { kind: 'away', x, z };
+}

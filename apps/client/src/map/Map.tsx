@@ -26,7 +26,7 @@ import './map.css';
 import region from '../../../../town/region.json';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 import grid from '../../../../town/grid.json';
-import { beyond, jumpable, mayRetry, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
+import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
 import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
@@ -325,12 +325,11 @@ export const TownMap = component((ctx) => {
         const id = pick(mapProbe.dots, sx, sy, reach);
         const d = mapProbe.dots.find((q) => q.id === id);
         if (d) { ui.sel = { kind: 'player', id: d.id, name: d.name }; return; }
-        // zoomed out, a town's name (which may lie a little outside its box) is a tap on its middle
-        const t = view.scale < NAMES_UNTIL ? townNear(regionTowns, (x, z) => toScreen(view, x, z), sx, sy, reach + 16) : null;
-        if (t && !builtNames.has(t.name)) { ui.sel = { kind: 'away', x: t.x, z: t.z, name: t.name }; return; }
-        const [x, z] = t ? [t.x, t.z] : toWorld(view, sx, sy);
-        // a jump only where there is ground: in a built town
-        ui.sel = jumpable(x, z, BUILT.map((b) => b.b)) ? { kind: 'spot', x, z } : { kind: 'away', x, z };
+        // the tapped spot when it is in a built town; else, zoomed out, a town's name (which may lie a
+        // little outside its box) counts as its middle
+        const [x, z] = toWorld(view, sx, sy);
+        const t = view.scale < NAMES_UNTIL ? townNear(regionTowns, (px, pz) => toScreen(view, px, pz), sx, sy, reach + 16) : null;
+        ui.sel = tapAt(x, z, BUILT.map((b) => b.b), t && { name: t.name, x: t.x, z: t.z, built: builtNames.has(t.name) });
     };
     const attach = (el: HTMLCanvasElement | null) => {
         if (el === canvas) return;
