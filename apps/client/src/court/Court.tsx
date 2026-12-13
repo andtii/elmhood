@@ -17,6 +17,7 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { buildCourt, courtPoint, type BuiltCourt } from './build.ts';
 import { court, courtEvents, courtFrame } from './session.ts';
+import { sidePeople } from './sides.ts';
 import { keeperX, type TeamRules } from './team.ts';
 import { rulesFor, sportOf, type Sport } from './sports.ts';
 import type { Frame } from './frame.ts';
@@ -140,7 +141,9 @@ export const Court = component((ctx) => {
     /** The figures for a match: people in their own looks, the computer's in seeded ones. */
     function cast(frame: Frame, rules: TeamRules, game: number, sp: Sport) {
         const g = play.games.find((q) => q.id === game);
-        const humans = g?.players ?? [play.myId];
+        // by side, not by place in players: after the host left, the one who stays is first there
+        // but plays the side they had
+        const humans = sidePeople(g?.players ?? [play.myId], play.myId, court.seat);
         const key = `${game}:${humans.join(',')}:${frame.p.length}`;
         if (key === castFor) return;
         dropCast();

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { seatFor, sidePeople, takesKey } from './sides.ts';
+
+describe('the keys of a match', () => {
+    it('takes its own keys while it is played', () => {
+        for (const k of ['KeyE', 'KeyK', 'KeyJ', 'Space', 'KeyW', 'ShiftLeft']) expect(takesKey(k, null, true)).toBe(true);
+    });
+    it('leaves the town its other keys, and all of them when no match is played', () => {
+        expect(takesKey('KeyM', null, true)).toBe(false);
+        expect(takesKey('Escape', null, true)).toBe(false);
+        expect(takesKey('KeyE', null, false)).toBe(false);
+    });
+    it('leaves text fields alone', () => {
+        expect(takesKey('KeyE', { tagName: 'INPUT' }, true)).toBe(false);
+        expect(takesKey('KeyE', { tagName: 'TEXTAREA' }, true)).toBe(false);
+        expect(takesKey('KeyE', { tagName: 'DIV', isContentEditable: true }, true)).toBe(false);
+        expect(takesKey('KeyE', { tagName: 'CANVAS' }, true)).toBe(true);
+    });
+});
+
+describe('who plays which side', () => {
+    it('host on side 0, the other on side 1', () => {
+        expect(sidePeople([5, 9], 5, 0)).toEqual([5, 9]);
+        expect(sidePeople([5, 9], 9, 1)).toEqual([5, 9]);
+    });
+    it('after the host left, the one who stays keeps side 1 and the computer has side 0', () => {
+        // players is [9] now: 9 is first there but plays side 1
+        expect(sidePeople([9], 9, 1)).toEqual([undefined, 9]);
+    });
+    it('alone from the start', () => {
+        expect(sidePeople([5], 5, 0)).toEqual([5, undefined]);
+    });
+});
+
+describe('the seat after a reload', () => {
+    it('is the kept one for the same game, though we are first in players now', () => {
+        expect(seatFor(3, [9], 9, { game: 3, seat: 1 })).toBe(1);
+    });
+    it('is our place in players without a kept one, or one of another game', () => {
+        expect(seatFor(3, [5, 9], 9, null)).toBe(1);
+        expect(seatFor(3, [9], 9, { game: 2, seat: 1 })).toBe(0);
+        expect(seatFor(3, [9], 9, { game: 3 })).toBe(0);
+    });
+});
