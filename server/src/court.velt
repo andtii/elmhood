@@ -1,0 +1,123 @@
+// A match on a court (packages/protocol/src/court.ts, AGENTS.md section 45): innebandy now. The
+// server never runs it: the host's page (the game's first player) does, the other player's page
+// sends it what it holds, and the host's page sends what the court shows. The server keeps who
+// plays, passes pads and frames on to the other player of the same game, limits how often, and
+// ends the match when the host says so, when no frame has come for COURT_IDLE_MS, or after
+// COURT_LONGEST_MS. Plain synchronous state, kept inside World behind its Mutex.
+import { CourtAction } from "./protocol";
+import { COURT_DATA_MAX, COURT_RATE, COURT_IDLE_MS, COURT_LONGEST_MS } from "../../packages/protocol/src/court";
+
+/** A pad or a frame for the players `to`, from `from`. */
+export type CourtSend = { to: i64[]; from: i64; action: CourtAction; data: string };
+
+type Bucket = { id: i64; left: number; at: number };
+
+export class CourtMatch {
+  private started: number = 0;
+  private lastFrame: number = 0;
+  private over: bool = false;
+  private buckets: Bucket[] = [];
+  /** the two sides' scores, as the host last said at the end */
+  a: i64 = 0;
+  b: i64 = 0;
+
+  constructor(now: number) {
+    this.started = now;
+    this.lastFrame = now;
+  }
+
+  isOver(): bool {
+    return this.over;
+  }
+
+  /** Whether `id` may send one more now (a burst of COURT_RATE, then COURT_RATE a second). */
+  private allow(id: i64, now: number): bool {
+    for (const b of this.buckets) {
+      if (b.id == id) {
+        b.left = Math.min(COURT_RATE, b.left + (now - b.at) * COURT_RATE / 1000);
+        b.at = now;
+        if (b.left < 1) {
+          return false;
+        }
+        b.left = b.left - 1;
+        return true;
+      }
+    }
+    this.buckets.push({ id, left: COURT_RATE - 1, at: now });
+    return true;
+  }
+
+  /** A message from `id` of `players` (the host first): what goes to whom, or why it is refused. */
+  message(id: i64, players: i64[], action: string, data: string, a: number, b: number, now: number, out: CourtSend[]): string | null {
+    if (this.over) {
+      return "matchen är slut";
+    }
+    if (players.length == 0) {
+      return "matchen är slut";
+    }
+    if (data.length > COURT_DATA_MAX) {
+      return "för mycket på en gång";
+    }
+    if (!this.allow(id, now)) {
+      return null;
+    }
+    const host = players[0];
+    if (action == "pad") {
+      if (id == host) {
+        return null;
+      }
+      out.push({ to: [host], from: id, action: "pad", data: data.clone() });
+      return null;
+    }
+    if (action == "frame") {
+      if (id != host) {
+        return null;
+      }
+      this.lastFrame = now;
+      const to: i64[] = [];
+      for (const p of players) {
+        if (p != id) {
+          to.push(p);
+        }
+      }
+      if (to.length > 0) {
+        out.push({ to, from: id, action: "frame", data: data.clone() });
+      }
+      return null;
+    }
+    if (action == "end") {
+      if (id != host) {
+        return "bara den som kör matchen kan avsluta den";
+      }
+      if (!(a == a && b == b && a >= 0 && b >= 0 && a < 1000 && b < 1000)) {
+        return "resultatet går inte att läsa";
+      }
+      this.a = Math.floor(a) as i64;
+      this.b = Math.floor(b) as i64;
+      this.over = true;
+      const to: i64[] = [];
+      for (const p of players) {
+        if (p != id) {
+          to.push(p);
+        }
+      }
+      if (to.length > 0) {
+        out.push({ to, from: id, action: "end", data: `${this.a},${this.b}` });
+      }
+      return null;
+    }
+    return "okänd handling";
+  }
+
+  /** The host changed (the old one left): its frames start the clock anew. */
+  newHost(now: number) {
+    this.lastFrame = now;
+  }
+
+  /** Ends a match whose host went quiet, or one that has gone on too long. */
+  tick(now: number) {
+    if (!this.over && (now - this.lastFrame > COURT_IDLE_MS || now - this.started > COURT_LONGEST_MS)) {
+      this.over = true;
+    }
+  }
+}

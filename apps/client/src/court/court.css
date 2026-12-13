@@ -1,0 +1,31 @@
+/* A court match's HUD (CourtHud.tsx): the town's HUD steps aside but the menu, as in a golf round. */
+.court-play .hud-tl, .court-play .hud-tr > :not(.dock-menu), .court-play .hud-hints, .court-play .chat-prompt, .court-play .voice.chip:not(.talking) { display: none; }
+.court-play .touch .tbtn, .court-play .touch .tprompt, .court-play .touch .stick-hint, .court-play .touch .tb-mic-word { display: none; }
+
+.ct-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 8px; border-radius: 14px; background: linear-gradient(180deg, #1d2333f7, #151a28f2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: 0 4px 14px #0006; }
+.ct-team { padding: 3px 10px; border-radius: 8px; color: #fff; font-weight: 700; text-shadow: 0 1px 2px #0008; }
+.ct-team-1 { color: #1c2230; text-shadow: none; }
+.ct-score { min-width: 22px; text-align: center; font-size: 22px; }
+.ct-clock { padding: 2px 10px; border-radius: 8px; background: #000a; font: 700 18px ui-monospace, Menlo, monospace; color: #ffe27a; }
+.ct-clock.ot { color: #ff7a5a; }
+.ct-quit { border: 0; border-radius: 8px; padding: 3px 9px; background: #F6EFE41a; color: inherit; font: 600 12px Nunito, system-ui, sans-serif; cursor: pointer; }
+@media (max-width: 560px) { .ct-bar { gap: 6px; font-size: 12px; } .ct-team { padding: 2px 6px; } .ct-score { font-size: 18px; } .ct-clock { font-size: 15px; } }
+
+.ct-banner { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font: 800 64px Fredoka, Nunito, system-ui, sans-serif; letter-spacing: 0.04em; -webkit-text-stroke: 3px #1c2230; paint-order: stroke fill; text-shadow: 0 6px 18px #0008; pointer-events: none; animation: ct-pop 0.35s ease-out; white-space: nowrap; }
+@keyframes ct-pop { from { transform: translateX(-50%) scale(1.8); opacity: 0; } }
+
+.ct-help { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; gap: 14px; padding: 6px 12px; border-radius: 12px; background: #1d2333d9; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; }
+.ct-help kbd { padding: 1px 6px; margin-right: 4px; border-radius: 5px; background: #F6EFE422; font: 600 12px ui-monospace, Menlo, monospace; }
+
+.ct-pad { position: absolute; right: calc(var(--edge-r, 0px) + 14px); bottom: calc(var(--edge-b, 0px) + 18px); width: 190px; height: 170px; pointer-events: none; }
+.ct-tb { position: absolute; border: 0; border-radius: 50%; color: #fff; font: 700 15px Fredoka, Nunito, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; box-shadow: 0 4px 12px #0006; }
+.ct-a { right: 0; bottom: 0; width: 92px; height: 92px; background: #d8342c; }
+.ct-a.on { background: #ff6a3c; transform: scale(1.06); }
+.ct-b { right: 100px; bottom: 6px; width: 74px; height: 74px; background: #2a62c9; }
+.ct-s { right: 22px; bottom: 104px; width: 62px; height: 62px; background: #3a4258; font-size: 13px; }
+
+.ct-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); box-sizing: border-box; padding: 18px 20px; border-radius: 18px; background: #1d2333f5; color: #F6EFE4; font: 15px Nunito, system-ui, sans-serif; text-align: center; pointer-events: auto; box-shadow: 0 10px 30px #0008; }
+.ct-end-head { font: 800 30px Fredoka, Nunito, system-ui, sans-serif; margin-bottom: 10px; }
+.ct-end-score { display: flex; align-items: center; justify-content: center; gap: 12px; font: 800 34px Fredoka, Nunito, system-ui, sans-serif; }
+.ct-end-score .ct-team { font-size: 14px; }
+.ct-btn { margin-top: 8px; border: 0; border-radius: 12px; padding: 10px 22px; background: #F2C14E; color: #1c2230; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }

@@ -12,6 +12,7 @@ import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
 import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
 import type { MiniMsg, MiniCardMsg } from './minigolf.ts';
+import type { CourtMsg, CourtOutMsg } from './court.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
 export const PROTOCOL_VERSION = 2;
@@ -83,6 +84,7 @@ export type ClientMessage =
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
   | MiniMsg                                         // bangolf: a putt, where it stopped (minigolf.ts)
+  | CourtMsg                                        // a court game (innebandy): a pad to the host, a frame from it, the end (court.ts)
   | ArcadeMsg                                       // the arcade's machines for more than one: seats and the relay (arcade.ts)
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
   | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
@@ -112,6 +114,7 @@ export type ServerMessage =
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
   | MiniCardMsg                                     // bangolf: your round's card, when it changes (minigolf.ts)
+  | CourtOutMsg                                     // a court game: a pad or a frame from the other player (court.ts)
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)
