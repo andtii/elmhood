@@ -270,3 +270,11 @@ describe('the wind', () => {
         expect(windVector(5, 0, { x: 0, z: 0 }).z).toBeCloseTo(5);   // from the north: to the south
     });
 });
+
+describe('laid snow', () => {
+    it('makes the ground white and rain fall as snow where it is laid', async () => {
+        const { wintry, fairWeather } = await import('./weather.ts');
+        const wet = { ...fairWeather(1), airTemperature: 4, rain: 0.6, wetness: 0.8 };
+        expect(wintry(wet)).toMatchObject({ snowCover: 1, rain: 0, snowfall: 0.6, wetness: 0, airTemperature: -1 });
+    });
+});
