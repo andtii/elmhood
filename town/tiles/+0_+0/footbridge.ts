@@ -490,9 +490,22 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         lamps.push({ ...xyz(lerp2(ring[0], ring[2], 0.5), glazedFrom + 2), r: 5, k: 0.4 });
     }
 
+    built.paths = paths;
     return {
         deckY: DECK, paths, lamps, signs,
         frame: frame.geometry(), matte: matte.geometry(), glass: glass.geometry(), glow: glow.geometry(),
         collider: solid.trimesh(),
     };
+}
+
+/** The walking routes over the bridge, as the last build made them (plain data, the same for any build). */
+const built: { paths: Record<string, P3[]> | null } = { paths: null };
+
+/** The walking routes over the bridge, for the commuters (commuters.ts): the tile's own build's when it
+ *  has been made, so the bridge isn't built a second time for them; else built here once, its meshes let go. */
+export function footbridgePaths(h: (x: number, z: number) => number): Record<string, P3[]> {
+    if (built.paths) return built.paths;
+    const fb = buildFootbridge(h);
+    for (const g of [fb.frame, fb.matte, fb.glass, fb.glow]) g.dispose();
+    return fb.paths;
 }
