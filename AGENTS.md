@@ -266,7 +266,7 @@ them (section 39).
 | What | Where |
 |---|---|
 | Track graph + smoothed rail profile + terrain grading along the bed | `tools/pipeline/src/rail.ts` → `town/rail.gen.json` (written on every build) |
-| Track rendering (ballast, rails, sleepers, catenary), per tile | `apps/client/src/world/rail/` (`buildRailTile`, called from `tileMeshes.ts`) |
+| Track rendering (ballast, rails, sleepers, catenary), per tile | `apps/client/src/world/rail/` (`buildRailTile`, called from `tileMeshes.ts`); the rails, in full near and plain from 90 m, of any stretch of line: `Rails` in `rails.ts` (`track(a, b)`, then `build`; tested) |
 | Platforms (slabs, edges) | `apps/client/src/world/ground/platforms.ts` (roads lane) |
 | Timetable server side (Trafikverket API or sample), `GET /trains` | `server/src/trains.velt`; types in `packages/protocol/src/trains.ts`, sample pattern in `trainSample.ts` |
 | The trains' GPS: when each really gets here, and the ones that pass without stopping (pure, tested) | `server/src/trainpos.velt` |

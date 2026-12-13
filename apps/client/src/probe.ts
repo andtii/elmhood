@@ -18,7 +18,7 @@
 //   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
 //                            state().travelling until then; the server takes one jump a second)
-//   __elmhood.look(pin)      hold the camera at { x, z, yaw, pitch, fov } (player/pin.ts), without our
+//   __elmhood.look(pin)      hold the camera at { x, y?, z, yaw, pitch, fov } (player/pin.ts), without our
 //                            figure, until look(null): for a picture from where a photo was taken
 //   __elmhood.map()          the town map: open, hidden (kurragömma), the roster [id, name, x, z], and
 //                            the players drawn in the last frame [id, x, y] (CSS px in the page)
