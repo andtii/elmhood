@@ -36,7 +36,7 @@
 //                            [id, x, z]; folkDrawn(): where they are drawn now; folkAt(ms): show the
 //                            townsfolk as of that moment (null: none at all)
 //   __elmhood.sky(q)         show another time, date or weather: sky('time=23&weather=snow'), '' for now's
-//   __elmhood.music()        the music player: songs in the library, the song chosen, playing, where in it (s),
+//   __elmhood.music()        the music player: songs in the library, the song chosen, playing, where in it (s), and the element with the song cache (el.cache: kept, ready, fetching),
 //                            the queue (list, shuffle, repeat, what is queued) and the <audio> element's state
 //   __elmhood.tune(id)       tune the radio to a station ('' = off), as a tap on it in the panel
 //   __elmhood.ambience()     the town's sounds: whether audio runs, the master gain now and the one it

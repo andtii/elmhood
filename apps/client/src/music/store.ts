@@ -9,6 +9,7 @@ import { loadJson, saveJson } from '../storage.ts';
 import { loadManifest, radio, RADIO_OFF } from '../radio/store.ts';
 import { playlists, search, tracksOf, type Playlist, type Track } from './library.ts';
 import { emptyQueue, prune, type Queue, type Repeat } from './queue.ts';
+import { songCache } from './songCache.ts';
 
 const KEY = 'elmhood:music';
 /** `?music=off` hides the player (and `?radio=off`: the songs are the radio's). */
@@ -60,6 +61,7 @@ export function loadLibrary(): Promise<RadioManifest | null> {
         if (!m) { music.failed = true; loading = null; return null; }
         music.failed = false;
         music.tracks = tracksOf(m);
+        void songCache.prune(new Set(music.tracks.map((t) => t.file)));
         const has = (id: string) => music.tracks.some((t) => t.id === id);
         if (music.queue.current) music.queue = prune(music.queue, has);
         else if (resume.song && has(resume.song)) {
@@ -104,12 +106,17 @@ export function show(view: View, listId?: string) {
 // ---------- lyrics ----------
 
 const words = new Map<string, string | null | Promise<void>>();
-/** A song's words: a string, null for none (an instrumental), undefined while they are fetched. */
-export function lyricsOf(id: string): string | null | undefined {
-    const w = words.get(id);
+/**
+ * A song's words: a string, null for none (an instrumental: the manifest says so, nothing is
+ * fetched), undefined while they are fetched. Their file's name carries their hash, so the browser
+ * keeps them for good.
+ */
+export function lyricsOf(t: Track): string | null | undefined {
+    if (!t.words) return null;
+    const w = words.get(t.id);
     if (w === undefined) {
-        words.set(id, fetch(lyricsSrc(id)).then((r) => (r.ok ? r.text() : null)).catch(() => null).then((t) => {
-            words.set(id, t && t.trim() && !t.trimStart().startsWith('<') ? t : null);
+        words.set(t.id, fetch(lyricsSrc(t.id, t.words)).then((r) => (r.ok ? r.text() : null)).catch(() => null).then((x) => {
+            words.set(t.id, x && x.trim() && !x.trimStart().startsWith('<') ? x : null);
             music.words++;
         }));
         return undefined;

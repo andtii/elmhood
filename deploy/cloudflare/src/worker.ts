@@ -131,11 +131,24 @@ const FOLK_ROUTE = '/folk/*';
 /** a clip's path under /folk/ as `pnpm folk` names it (tools/scripts/folkContent.ts) */
 const FOLK_CLIP = /^(voice\/[a-z]+|sfx)\/[a-z.]+(-\d+|\.[0-9a-f]{6})\.mp3$/;
 
-/** /radio/songs/<file>: the name carries the file's hash, so a song never changes under its name. */
-function song(request: Request, env: Env): Promise<Response> {
-    const name = new URL(request.url).pathname.slice(SONGS_ROUTE.length - 1);
-    if (!SONG_FILE.test(name)) return Promise.resolve(new Response('Finns inte.', { status: 404 }));
-    return fromR2(request, env, `songs/${name}`, 'public, max-age=31536000, immutable');
+/**
+ * /radio/songs/<file>: the name carries the file's hash, so a song never changes under its name and
+ * is cached for good: by browsers (and the music player's own cache), and here in front of R2 by
+ * Cloudflare's cache in this data centre, which answers ranges and If-None-Match by itself. On a miss
+ * the answer comes from R2 and the whole file is put in the cache after it (a range can't be).
+ */
+async function song(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url), name = url.pathname.slice(SONGS_ROUTE.length - 1), forever = 'public, max-age=31536000, immutable';
+    if (!SONG_FILE.test(name)) return new Response('Finns inte.', { status: 404 });
+    const key = `${url.origin}${url.pathname}`;
+    const hit = request.method === 'GET' ? await caches.default.match(new Request(key, { headers: request.headers })).catch(() => undefined) : undefined;
+    if (hit) return hit;
+    const res = await fromR2(request, env, `songs/${name}`, forever);
+    if (request.method === 'GET' && (res.status === 200 || res.status === 206)) {
+        const whole = res.status === 200 ? Promise.resolve(res.clone()) : fromR2(new Request(key), env, `songs/${name}`, forever);
+        ctx.waitUntil(whole.then((r) => (r.status === 200 ? caches.default.put(key, r) : undefined)).catch(() => { /* served from R2 next time too */ }));
+    }
+    return res;
 }
 
 /** /folk/<voice or sfx>/<key>.mp3 from R2; anything else under /folk/ (the manifest) is the build's.
@@ -530,7 +543,7 @@ async function fingerprint(s: string): Promise<string> {
 let words: WordFilter | null = null;
 
 export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
         const url = new URL(request.url);
         if (url.hostname === 'www.elmhood.com') {
             url.hostname = 'elmhood.com';
@@ -538,7 +551,7 @@ export default {
         }
         if (url.pathname.startsWith(API_ROUTE.slice(0, -1))) return api(request, env);
         if (url.pathname === PRIVACY_ROUTE) return privacy(env);
-        if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env);
+        if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env, ctx);
         if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
         return env.ASSETS.fetch(request);

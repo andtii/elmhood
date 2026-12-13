@@ -48,7 +48,8 @@ celebrations**: no Christmas, New Year, midsummer, Easter or other holiday songs
    `pnpm radio cover <picture> --song mockeln-01` makes a 600 × 600 JPEG in `covers/` and names it
    in the song's `.md`. An album: `album: <name>` in the frontmatter. Then `pnpm radio manifest` and
    commit the cover too. The words the player shows are the **Lyrics** block (without the `[tags]`):
-   if Suno sang something else, correct them there.
+   if Suno sang something else, correct them there, and run `pnpm radio manifest` again (the hash
+   of the words is in it: their file's name, so browsers keep them for good).
 5. Write the Suno model and plan in the song's Notes (the rights record: songs made on a paid plan
    are yours to use publicly).
 

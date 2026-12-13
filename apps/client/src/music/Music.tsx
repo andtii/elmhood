@@ -190,7 +190,7 @@ function NowPage() {
     const t = current();
     if (!t) return <div class="mu-page"><p class="muted">Välj en låt att spela.</p></div>;
     void music.words;
-    const words = lyricsOf(t.id), liked = isLiked(t.id);
+    const words = lyricsOf(t), liked = isLiked(t.id);
     const from = listById(music.queue.list);
     return (
         <div class="mu-page mu-now" style={{ '--mc': t.color }}>

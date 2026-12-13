@@ -3,14 +3,23 @@
 // hidden, like any music player, and the phone's lock screen and a keyboard's media keys drive it
 // (the Media Session). The player and the radio never play at once: pressing play turns the radio
 // off, and tuning in to a station pauses the player.
+//
+// While a song plays, the songs after it are fetched and kept on the device (songCache.ts), so the
+// next one starts at once and a song played before plays without the network.
 import { coverSrc, songSrc } from '@elmhood/protocol';
 import { radio, tune } from '../radio/store.ts';
 import { coverStyle, shade, type Track } from './library.ts';
 import { current, loadLibrary, music, note, save, trackById } from './store.ts';
-import { next, prev, setShuffle, nextRepeat, playList, type Queue } from './queue.ts';
+import { next, prev, setShuffle, nextRepeat, playList, upcoming, type Queue } from './queue.ts';
+import { lean, wanted } from './cachePlan.ts';
+import { songCache } from './songCache.ts';
 
 /** Save how far in a song we are this often while it plays (ms). */
 const SAVE_EVERY = 5000;
+/** A song streamed from the network plays this long before anything is fetched beside it (ms): it is buffering. */
+const SETTLE = 3000;
+/** A song streamed from the network is kept too once it has played this long (s): it will be played again. */
+const KEEP_AFTER = 30;
 
 export class MusicPlayer {
     private el: HTMLAudioElement | null = null;
@@ -20,16 +29,44 @@ export class MusicPlayer {
     private failures = 0;
     private saved = 0;
     private timer = 0;
+    /** the element has played (from a tap): it may be given a new song later, without one */
+    private unlocked = false;
+    /** when the song playing now began to play (ms), 0 while it doesn't */
+    private since = 0;
+    /** what was last asked of the song cache */
+    private planned = '';
+    private ticks = 0;
     /** some browsers (iOS) won't let a page set the volume: then the panel has no slider */
     volumeWorks = true;
 
     start() {
         // tuning in to a station pauses the player
-        this.timer = window.setInterval(() => { if (radio.station && music.playing) this.pause(); }, 250);
+        this.timer = window.setInterval(() => {
+            if (radio.station && music.playing) this.pause();
+            if (++this.ticks % 4 === 0) this.plan();
+        }, 250);
+    }
+
+    /** Tell the song cache what to fetch ahead and what to hold ready (once a second, while playing). */
+    private plan() {
+        const q = music.queue, t = current();
+        if (!t || !music.playing || !this.since) return;
+        const fromNet = !this.el?.src.startsWith('blob:');
+        if (fromNet && Date.now() - this.since < SETTLE) return;
+        const fileOf = (id: string) => trackById(id)?.file ?? null;
+        const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+        const files = wanted(q, fileOf, (f) => songCache.has(f), { lean: lean(conn), current: fromNet && music.pos >= KEEP_AFTER });
+        const { queued, list } = upcoming(q, 2);
+        const keep = new Set([t.file, ...[...queued, ...list].map(fileOf).filter((f): f is string => !!f)]);
+        const key = `${files.join(',')}|${[...keep].join(',')}`;
+        if (key === this.planned) return;
+        this.planned = key;
+        songCache.want(files, keep);
     }
 
     dispose() {
         clearInterval(this.timer);
+        songCache.want([], new Set());
         this.el?.pause();
         this.el?.removeAttribute('src');
         this.el = null;
@@ -49,7 +86,11 @@ export class MusicPlayer {
         });
         el.addEventListener('durationchange', () => { if (Number.isFinite(el.duration)) music.dur = el.duration; });
         el.addEventListener('waiting', () => { music.loading = true; });
-        el.addEventListener('playing', () => { music.loading = false; music.playing = true; this.failures = 0; this.session(); });
+        el.addEventListener('playing', () => {
+            music.loading = false; music.playing = true; this.failures = 0; this.unlocked = true;
+            this.since ||= Date.now();
+            this.session();
+        });
         el.addEventListener('pause', () => { if (!el.ended) { music.playing = false; save(); this.session(); } });
         el.addEventListener('ended', () => this.advance(true));
         el.addEventListener('error', () => {
@@ -65,16 +106,39 @@ export class MusicPlayer {
         return el;
     }
 
-    /** Make the element hold the queue's current song (from `at` seconds), and play it if `play`. */
+    /**
+     * Make the element hold the queue's current song (from `at` seconds), and play it if `play`.
+     * A song held ready by the cache plays from it at once; one kept on the device is read first
+     * (a moment), but not before the element has played from a tap (iOS wants the tap's play); any
+     * other is streamed.
+     */
     private load(t: Track, play: boolean, at = 0) {
         const el = this.audio();
         if (this.loaded !== t.id) {
             const was = this.loaded;
             this.loaded = t.id;
-            el.src = songSrc(t.file);
+            this.since = 0;
             music.dur = t.dur;
             if (was) music.banner++;
+            const now = songCache.ready(t.file);
+            if (now || !this.unlocked || !songCache.has(t.file)) el.src = now ?? songSrc(t.file);
+            else {
+                if (play) { music.playing = true; music.loading = true; }
+                void songCache.url(t.file).then((u) => {
+                    if (this.loaded !== t.id) return;
+                    el.src = u ?? songSrc(t.file);
+                    this.cue(play, at);
+                });
+                this.session();
+                return;
+            }
         }
+        this.cue(play, at);
+    }
+
+    /** Seek the element to `at` (-1: where it is) and play it if `play`. */
+    private cue(play: boolean, at: number) {
+        const el = this.audio();
         if (at >= 0) {
             music.pos = at;
             try { el.currentTime = at; } catch { /* before its metadata: set again below */ }
@@ -219,7 +283,7 @@ export class MusicPlayer {
     /** For the probe: what the element is doing. */
     state() {
         const el = this.el;
-        return { song: this.loaded, src: el?.getAttribute('src') ?? null, paused: el?.paused ?? true, time: el?.currentTime ?? 0, ready: el?.readyState ?? 0 };
+        return { song: this.loaded, src: el?.getAttribute('src') ?? null, paused: el?.paused ?? true, time: el?.currentTime ?? 0, ready: el?.readyState ?? 0, cache: songCache.state() };
     }
 }
 

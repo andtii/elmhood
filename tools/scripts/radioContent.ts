@@ -89,6 +89,9 @@ export function songFrom(md: string, file: string): Song | null {
  * `[Chorus: …]` and `(stage directions)` lines left out, one blank line between sections. Null for
  * an instrumental (nothing left to sing).
  */
+/** The hash in a song's words' file name (`/radio/lyrics/<id>-<hash>.txt`): new words, a new name. */
+export const wordsHash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 10);
+
 export function lyricsOf(md: string): string | null {
     const block = fencedUnder(parseFrontmatter(md).body, 'Lyrics');
     if (!block) return null;

@@ -24,12 +24,18 @@ export type RadioSong = {
     also?: string[];
     /** the music player's: the album it is on, and its cover, a 600 px JPEG under /radio/covers/ */
     album?: string; cover?: string;
+    /** the hash of its words, when it has any (an instrumental has none) */
+    words?: string;
 };
 
-/** Where a song's audio, its cover and its words (a plain text file, made from its .md at build time) are served. */
+/**
+ * Where a song's audio, its cover and its words (a plain text file, made from its .md at build time)
+ * are served. Every name carries a hash of what it holds, so each is cached for good: new audio, a
+ * new picture or new words is a new name.
+ */
 export const songSrc = (file: string) => `/radio/songs/${encodeURIComponent(file)}`;
 export const coverSrc = (file: string) => `/radio/covers/${encodeURIComponent(file)}`;
-export const lyricsSrc = (id: string) => `/radio/lyrics/${encodeURIComponent(id)}.txt`;
+export const lyricsSrc = (id: string, words: string) => `/radio/lyrics/${encodeURIComponent(id)}-${words}.txt`;
 
 export type RadioStation = {
     id: string; name: string; freq: string; color: string;

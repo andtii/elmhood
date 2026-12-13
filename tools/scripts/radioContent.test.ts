@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, variantKey, fill, clipHash, lyricsOf } from './radioContent.ts';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, variantKey, fill, clipHash, lyricsOf, wordsHash } from './radioContent.ts';
 import { allTalkPhrases } from '../../packages/protocol/src/radioTalk.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -140,4 +140,17 @@ test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manif
     const covers = m.stations.flatMap((st: { songs: { cover?: string }[] }) => st.songs.map((s) => s.cover).filter(Boolean)).sort();
     const dir = join(RADIO, 'covers');
     assert.deepEqual(covers, existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort() : [], 'covers in the manifest vs town/radio/covers/');
+    // the hash of each song's words names their file (cached for good): it must be of the words as they are now
+    const mds = new Map<string, string>();
+    for (const st of ids) {
+        const d = join(RADIO, 'stations', st, 'songs');
+        for (const f of existsSync(d) ? readdirSync(d).filter((x) => x.endsWith('.md')) : []) {
+            const md = readFileSync(join(d, f), 'utf8'), s = songFrom(md, f);
+            if (s) mds.set(s.id, md);
+        }
+    }
+    for (const st of m.stations) for (const s of st.songs as { id: string; words?: string }[]) {
+        const w = mds.has(s.id) ? lyricsOf(mds.get(s.id)!) : null;
+        assert.equal(s.words, w ? wordsHash(w) : undefined, `${s.id}: its words changed since the manifest`);
+    }
 });

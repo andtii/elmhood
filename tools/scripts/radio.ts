@@ -26,7 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { elevenlabs } from './eleven.ts';
 import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
 import { REPORT_PAUSE } from '../../packages/protocol/src/radio.ts';
-import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, type Song } from './radioContent.ts';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, lyricsOf, wordsHash, type Song } from './radioContent.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const RADIO = join(ROOT, 'town', 'radio');
@@ -261,11 +261,12 @@ function manifest() {
         const made = songs(id).filter((s) => s.status !== 'todo' && s.status !== 'idea');
         const playable = made.filter((s) => s.duration! > 0 && s.audio);
         for (const s of made) if (!playable.includes(s)) console.log(`  ${s.id}: status ${s.status} but no duration/audio in its .md: run pnpm radio add again`);
+        const words = (s: Song) => { const w = lyricsOf(readFileSync(s.file, 'utf8')); return w ? { words: wordsHash(w) } : {}; };
         return {
             id, name: st.name, freq: st.freq, color: st.color, dj: st.dj.name, ads: st.ads !== false, clock: st.clock,
             clips, report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags,
                 ...(s.also.length ? { also: s.also } : {}), ...(s.album ? { album: s.album } : {}),
-                ...(s.cover && existsSync(join(RADIO, 'covers', s.cover)) ? { cover: s.cover } : {}) })),
+                ...(s.cover && existsSync(join(RADIO, 'covers', s.cover)) ? { cover: s.cover } : {}), ...words(s) })),
         };
     });
     const adLen = lengths('ads');
