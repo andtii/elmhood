@@ -9,7 +9,7 @@
 //   Pågatåg       every 2 h from Hässleholm, terminates on track 3 and turns back south
 //   freight       every 90 min, alternating direction, passing at line speed
 // Written as plain TypeScript that the Velt server compiles too (server/src/trains.velt).
-import type { TrainCall, TrainKind } from './trains.ts';
+import { LINE_STATIONS, type StationBoard, type TrainCall, type TrainKind } from './trains.ts';
 
 const MIN = 60000;
 const HOUR = 3600000;
@@ -53,6 +53,15 @@ export function sampleTrains(now: number): TrainCall[] {
       s.arr = t + 51 * MIN; s.dep = t + 53 * MIN;
       out.push(s);
     }
+    if (lh >= 6 && lh <= 21 && lh % 2 == 1) {
+      // Krösatåg Hässleholm - Växjö: stops at every station of the line (Diö, Killeberg, Osby too)
+      const kn = call(`${8900 + lh * 2}`, day, 'krosatag', 'Krösatåg', 'SJ Krösa', 'Hässleholm C', 'Växjö', 'N', '2');
+      kn.arr = t + 5 * MIN; kn.dep = t + 6 * MIN;
+      out.push(kn);
+      const ks = call(`${8901 + lh * 2}`, day, 'krosatag', 'Krösatåg', 'SJ Krösa', 'Växjö', 'Hässleholm C', 'S', '1');
+      ks.arr = t + 38 * MIN; ks.dep = t + 39 * MIN;
+      out.push(ks);
+    }
     if (lh % 4 == 1 && lh >= 6) {
       const x = call(`${600 + lh}`, day, 'sj', 'SJ Snabbtåg', 'SJ', 'Stockholm C', 'Köpenhamn H', 'S', '');
       x.arr = t + 7 * MIN; x.dep = t + 7 * MIN; x.pass = true;
@@ -69,5 +78,42 @@ export function sampleTrains(now: number): TrainCall[] {
     out.push(f);
   }
   out.sort((a, b) => (a.dep ?? a.arr ?? 0) - (b.dep ?? b.arr ?? 0));
+  return out;
+}
+
+/** Which made-up trains stop at the other stations of the line: the local ones everywhere, the
+ *  Öresundståg at Osby, the rest pass. */
+function stopsAt(kind: TrainKind, station: string): boolean {
+  if (kind == 'krosatag' || kind == 'pagatag' || kind == 'regional') return true;
+  return kind == 'oresund' && station == 'Osby';
+}
+
+/** The sample's trains at the other stations of the line (LINE_STATIONS), from their times at
+ *  Älmhult: a train is at a station as long before or after Älmhult as the way there takes at
+ *  30 m/s, and stands a minute; only where it runs (one that starts or ends at Älmhult runs on one
+ *  side of it). */
+export function sampleOthers(trains: TrainCall[]): StationBoard[] {
+  const V = 30;
+  const out: StationBoard[] = [];
+  for (const st of LINE_STATIONS) {
+    const list: TrainCall[] = [];
+    for (const c of trains) {
+      if (c.pass || c.canceled || !stopsAt(c.kind, st.name)) continue;
+      const north = c.dir == 'N';
+      // before Älmhult it comes from the south going north (from the north going south)
+      const before = north ? st.s < 0 : st.s > 0;
+      const at = before ? c.arr : c.dep;
+      if (at == null) continue;
+      const way = Math.round((Math.abs(st.s) / V) * 1000);
+      const t = before ? at - way - MIN : at + way;
+      const late = before ? (c.arrEst ?? c.arr ?? 0) - (c.arr ?? 0) : (c.depEst ?? c.dep ?? 0) - (c.dep ?? 0);
+      const s: TrainCall = { id: c.id, ident: c.ident, kind: c.kind, product: c.product, operator: c.operator, from: c.from, to: c.to, dir: c.dir, track: north ? '2' : '1', arr: t, dep: t + MIN };
+      if (late > 0) { s.arrEst = t + late; s.depEst = t + MIN + late; }
+      if (c.cars != null) s.cars = c.cars;
+      list.push(s);
+    }
+    list.sort((a, b) => (a.dep ?? 0) - (b.dep ?? 0));
+    out.push({ station: st.name, trains: list });
+  }
   return out;
 }

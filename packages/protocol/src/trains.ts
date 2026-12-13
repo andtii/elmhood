@@ -55,6 +55,18 @@ export type TrainNear = {
   dir: number;           // 1 northbound, -1 southbound, 0 not known
 };
 
+/** The other stations on the line through the region where trains call, and how far each is from
+ *  Älmhult's along the line (m, north positive; the line's graph, town/line.gen.json). Liatorp has
+ *  none: no train stops there. */
+export const LINE_STATIONS: { name: string; s: number }[] = [
+  { name: 'Diö', s: 10300 },
+  { name: 'Killeberg', s: -8800 },
+  { name: 'Osby', s: -21200 },
+];
+
+/** The trains calling at one of the other stations: `trains` as Älmhult's are, at that station. */
+export type StationBoard = { station: string; trains: TrainCall[] };
+
 export type TrainBoard = {
   source: string;        // 'live' (Trafikverket) or 'sample' (made-up pattern, no API key)
   station: string;       // "Älmhult"
@@ -63,4 +75,5 @@ export type TrainBoard = {
   note: string;          // human-readable status ("Trafikverket open API", "sample: set TRAFIKVERKET_API_KEY", errors)
   trains: TrainCall[];
   near?: TrainNear[];    // where the trains within 20 km are (read only while somebody plays)
+  others?: StationBoard[]; // the other stations on the line (LINE_STATIONS); a page from before them reads none
 };

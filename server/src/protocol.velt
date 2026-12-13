@@ -14,7 +14,8 @@ export type { Board, BoardsFile, GameKind, GamesSave, SavedRound, SavedGolfer } 
 export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfMsg, GolfWind, ThrowStyle } from "../../packages/protocol/src/discgolf";
 export type { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "../../packages/protocol/src/minigolf";
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
-export type { TrainCall, TrainBoard, TrainKind, TrainNear } from "../../packages/protocol/src/trains";
+export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard } from "../../packages/protocol/src/trains";
+export { LINE_STATIONS } from "../../packages/protocol/src/trains";
 export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
 export type { BusVehicle, BusUpdate, BusLive } from "../../packages/protocol/src/buses";
 export type { TownEvent, EventBoard } from "../../packages/protocol/src/events";

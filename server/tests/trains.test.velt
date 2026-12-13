@@ -61,3 +61,41 @@ export function test_sample_board() {
     ids.add(t.id);
   }
 }
+
+export function test_one_request_for_the_line() {
+  // Älmhult's alone, as always
+  const q0 = announcementQuery("k");
+  assertEq(q0.includes(`<EQ name="LocationSignature" value="Äh"/>`), true);
+  assertEq(q0.includes("<INCLUDE>LocationSignature</INCLUDE>"), false);
+  // with the line's other stations: the same one request, for all of them
+  const q = announcementQuery("k", ["Dö", "Kib", "Ob"]);
+  assertEq(q.includes(`<IN name="LocationSignature" value="Äh,Dö,Kib,Ob"/>`), true);
+  assertEq(q.includes("<INCLUDE>LocationSignature</INCLUDE>"), true);
+  assertEq(q.split("<QUERY").length as i64, 2);
+}
+
+export function test_sample_board_has_the_line() {
+  const now = Date.parse("2026-12-08T13:05:00Z");
+  const b = sampleBoard(now, "test");
+  const others = b.others ?? [];
+  assertEq(others.length as i64, 3);
+  assertEq(others[0].station, "Diö");
+  assertEq(others[0].trains.length > 3, true);
+  // a local train that stops at Älmhult at 14:13 going north stops at Diö after it, not before
+  for (const st of others) {
+    for (const c of st.trains) {
+      const home = b.trains.find((t) => t.id == c.id);
+      assert(home != null);
+      if (home == null) {
+        continue;
+      }
+      const north = c.dir == "N";
+      const after = (st.station == "Diö") == north;
+      if (after) {
+        assert((c.arr ?? 0) > (home.dep ?? 0));
+      } else {
+        assert((c.dep ?? 0) < (home.arr ?? 0));
+      }
+    }
+  }
+}
