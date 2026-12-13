@@ -4,7 +4,8 @@ import { Friends, FriendInvite } from './friends/Friends.tsx';
 import { startFriends } from './friends/store.ts';
 import { Canvas, useFrame } from '@sigx/three';
 import { Physics } from '@sigx/three-rapier';
-import { hud, me, teleport } from './state.ts';
+import { hud, me, teleport, travel } from './state.ts';
+import { busy } from './games/state.ts';
 import { save } from './storage.ts';
 import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
@@ -149,7 +150,10 @@ function walkIn(name: string, j: Joined) {
         if (hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) !== false) { teleport(h.x, h.z, h.yaw); return; }
         // between the towns: where light ground can be is known once the far blocks' index is here (a moment
         // after the start); then on clear ground (not on the rails or in a lake), as a jump from the map
+        const from = { x: me.position.x, z: me.position.z };
         for (let i = 0; i < 20 && !light.far; i++) await new Promise((r) => setTimeout(r, 250));
+        // not late: never after the player has jumped, walked off or gone into a game meanwhile
+        if (travel.target || busy() || Math.hypot(me.position.x - from.x, me.position.z - from.z) > 1) return;
         if (!landsAt(h.x, h.z)) { sayNoGround(); return; }
         teleport(h.x, h.z, h.yaw, 'spot');
     });
