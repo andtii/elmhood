@@ -54,8 +54,30 @@ describe('light ground', () => {
         const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
         const { tx, ty } = tileOf(P[0], P[2]);
         const cell = lightCell(b, px, tx, ty, railsNear(line.edges, tx, ty)), c = cellCorner(tx, ty);
-        const i = Math.floor((P[0] - c.x) / 10), j = Math.floor((P[2] - c.z) / 10), o = (j * 25 + i) * 4;
-        expect([cell.colour[o], cell.colour[o + 1], cell.colour[o + 2]]).toEqual([0x7d, 0x75, 0x6a]);
+        const i = Math.round((P[0] - c.x) / 10), j = Math.round((P[2] - c.z) / 10), o = (j * LIGHT_N + i) * 4;
+        const rgb = [cell.colour[o]!, cell.colour[o + 1]!, cell.colour[o + 2]!];
+        // railway brown (#7d756a), softened at most a little by the land beside it
+        expect(Math.abs(rgb[0]! - 0x7d) + Math.abs(rgb[1]! - 0x75) + Math.abs(rgb[2]! - 0x6a)).toBeLessThan(30);
+        expect(rgb[2]!).toBeLessThan(rgb[1]!);
+    });
+
+    it('streams beside the line are no blue bands; neighbouring cells meet in the same colours', async () => {
+        // the stream along the line west of Diö (far block's water pixels one or two wide)
+        const S = [4384, -8456] as const, sb = blockAt(S[0], S[1]);
+        const { px } = await pngIndices(sb.png, (z) => new Uint8Array(inflateSync(z)));
+        const { tx, ty } = tileOf(S[0], S[1]);
+        let streamPx = 0;
+        for (let z = -8756; z < -8356; z += 10) for (let x = 4234; x < 4534; x += 10) if (classAt(sb, px, x, z) === CLASS.water) streamPx++;
+        expect(streamPx).toBeGreaterThan(10);
+        const a = lightCell(sb, px, tx, ty, railsNear(line.edges, tx, ty)), e = lightCell(sb, px, tx + 1, ty, railsNear(line.edges, tx + 1, ty));
+        for (const cell of [a, e]) for (let o = 0; o < cell.colour.length; o += 4) {
+            const r = cell.colour[o]!, g = cell.colour[o + 1]!, bl = cell.colour[o + 2]!;
+            expect(bl > g && bl > r, `blue at texel ${o / 4}`).toBe(false);
+        }
+        for (let j = 0; j < LIGHT_N; j++) {
+            const oa = (j * LIGHT_N + LIGHT_N - 1) * 4, oe = j * LIGHT_N * 4;
+            expect([...a.colour.subarray(oa, oa + 4)]).toEqual([...e.colour.subarray(oe, oe + 4)]);
+        }
     });
 
     it('the bed: 0.25 m under the rail within 2.2 m, easing back to the land by 40 m', () => {

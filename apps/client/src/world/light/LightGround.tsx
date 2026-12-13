@@ -35,7 +35,8 @@ function draw(cell: LightCell, line: RailData): Made {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const k = j * n + i;
         pos[k * 3] = c.x + i * LIGHT_STEP; pos[k * 3 + 1] = cell.heights[k]!; pos[k * 3 + 2] = c.z + j * LIGHT_STEP;
-        uv[k * 2] = i / (n - 1); uv[k * 2 + 1] = j / (n - 1);
+        // a texel's middle on each vertex (lightCell's colours are the vertices')
+        uv[k * 2] = (i + 0.5) / n; uv[k * 2 + 1] = (j + 0.5) / n;
     }
     // the same split as the tiles' terrain (sampleGrid): diagonal from (i, j) to (i+1, j+1)
     const index = new Uint16Array((n - 1) * (n - 1) * 6);
@@ -51,8 +52,7 @@ function draw(cell: LightCell, line: RailData): Made {
     geo.setIndex(new BufferAttribute(index, 1));
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
-    const k = Math.round(LIGHT / 10);
-    const tex = new DataTexture(cell.colour, k, k, RGBAFormat);
+    const tex = new DataTexture(cell.colour, n, n, RGBAFormat);
     tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
     const mat = terrainMaterial(tex);
     const mesh = new Mesh(geo, mat);

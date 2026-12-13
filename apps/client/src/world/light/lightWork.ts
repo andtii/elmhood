@@ -26,7 +26,7 @@ export type LightCell = {
     tx: number; ty: number;
     /** LIGHT_N × LIGHT_N heights, row j from the north edge (z = minZ + j·step), column i from the west */
     heights: Float32Array;
-    /** 25 × 25 RGBA, one texel per 10 m, north row first */
+    /** LIGHT_N × LIGHT_N RGBA, one texel at each vertex (as `heights`), north row first */
     colour: Uint8Array;
     /** trees as [x, z, scale] (forest, the pipeline's 'f') */
     trees: Float32Array;
@@ -111,6 +111,29 @@ const BED_LAND = 7;
  *  so the ground's triangles never come up through the ballast. */
 const BED_REACH = LIGHT_STEP * Math.SQRT2 + 0.1, BED_UNDER = 0.45, BED_FALL = 0.01;
 
+/** How far round a vertex its colour is taken from (m): a border between two classes blends over twice this. */
+const SOFT = 10;
+
+/** A stream (3 m in OSM) is one or two of the far block's 10 m pixels wide: painted that wide as open water it
+ *  reads as blue bands on dry land. Water with fewer than this many water pixels in the 5 × 5 round it is a
+ *  stream, drawn as the damp green along it; lakes and ponds stay water. */
+const LAKE_PX = 12;
+const STREAM_RGB = hex('#4f6a3f');
+const NO_RAILS: RailSegs = new Float32Array(0);
+
+/** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m
+ *  picture blurs it green between two tracks); a stream as its damp banks; else its class's. */
+function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number): number[] {
+    if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
+    const k = classAt(b, classes, x, z);
+    if (k === CLASS.water) {
+        let n = 0;
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
+        if (n < LAKE_PX) return STREAM_RGB;
+    }
+    return RGB[k] ?? RGB[0]!;
+}
+
 /** Forest trees: a point every 7 m, jittered, where the land is forest, clear of water, roads and the rail (9 m). */
 const TREE_GRID = 7, TREE_CLEAR = 9;
 const OPEN_FOR_TREES = new Set<number>([CLASS.forest]);
@@ -133,13 +156,19 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
         heights[j * LIGHT_N + i] = h;
     }
-    const k = LIGHT / PX, colour = new Uint8Array(k * k * 4);
-    for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
-        const x = c.x + (i + 0.5) * PX, z = c.z + (j + 0.5) * PX;
-        // along the line the land is railway, as the tiles paint their track beds (the 10 m picture blurs it green between two tracks)
-        const rgb = (nearestRail(rails, x, z, BED_LAND) ? RGB[CLASS.railway] : RGB[classAt(b, classes, x, z)]) ?? RGB[0]!;
-        const o = (j * k + i) * 4;
-        colour[o] = rgb[0]!; colour[o + 1] = rgb[1]!; colour[o + 2] = rgb[2]!; colour[o + 3] = 255;
+    // the colour at every vertex (a texel each, so neighbouring cells meet in the same colours), soft:
+    // the land round it within SOFT metres, weighted to the middle, so a border between two classes is a blend
+    const colour = new Uint8Array(LIGHT_N * LIGHT_N * 4);
+    for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
+        const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
+        let r = 0, g = 0, bl = 0, w = 0;
+        const line = nearestRail(rails, x, z, BED_LAND + SOFT * Math.SQRT2) ? rails : NO_RAILS;
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) {
+            const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2);
+            r += rgb[0]! * wk; g += rgb[1]! * wk; bl += rgb[2]! * wk; w += wk;
+        }
+        const o = (j * LIGHT_N + i) * 4;
+        colour[o] = Math.round(r / w); colour[o + 1] = Math.round(g / w); colour[o + 2] = Math.round(bl / w); colour[o + 3] = 255;
     }
     const trees: number[] = [];
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
