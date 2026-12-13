@@ -19,6 +19,7 @@ import { figureMaterial } from '../kuller/material.ts';
 import { doorSignal } from './doorSignal.ts';
 import type { MeshToonMaterial } from 'three';
 import grid from '../../../../town/grid.json';
+import { railTownOf } from '../world/rail/towns.ts';
 
 const AREA = {
     minX: grid.area.txMin * TILE_SIZE, maxX: (grid.area.txMax + 1) * TILE_SIZE,
@@ -110,7 +111,8 @@ export const Trains = component((ctx) => {
                 if (!f) return;
                 const { s1, s2 } = f;
                 const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
-                if (cx < AREA.minX || cx > AREA.maxX || cz < AREA.minZ || cz > AREA.maxZ) return;
+                // drawn where there are tiles with tracks: Älmhult's, and the line's towns' (not the country between)
+                if ((cx < AREA.minX || cx > AREA.maxX || cz < AREA.minZ || cz > AREA.maxZ) && !railTownOf(Math.floor(cx / TILE_SIZE), Math.floor(-cz / TILE_SIZE))) return;
                 pools.get(car.type)!.push(m4);
                 // door leaves, both sides; open ones slide over the body
                 const di = models.get(car.type)!.info;
