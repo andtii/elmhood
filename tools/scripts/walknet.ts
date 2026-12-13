@@ -17,7 +17,7 @@ import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import { buildRideNet } from './ridenet.ts';
 import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
-import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
+import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 
 export type XZ = [number, number];
 type RoadsNode = { id: string; x: number; z: number; control?: string };
@@ -494,22 +494,24 @@ function largest(edges: E[], n: number): E[] {
     return edges.filter((e) => find(e.a) === best);
 }
 
-/** The whole town's generated data, read from a checkout. */
-export function readTown(root: string): { roads: Roads; tiles: NetTile[]; places: TownPlace[] } {
-    const roads = JSON.parse(readFileSync(join(root, 'town/roads.gen.json'), 'utf8')) as Roads;
+/** The whole town's generated data, read from a checkout: Älmhult's, or with `key` a town of the
+ *  region's (town/areas/<key>/ and its tiles; it has no places yet). */
+export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile[]; places: TownPlace[] } {
+    const roads = JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')) as Roads;
     const tiles: NetTile[] = [];
-    for (const id of almhultTileIds(root)) {
+    for (const id of key ? townTileIds(root, key) : almhultTileIds(root)) {
         const f = join(root, 'town/tiles', id, 'tile.gen.json');
         if (!existsSync(f)) continue;
         const streets = join(root, 'town/tiles', id, 'streets.gen.json');
         tiles.push({ ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? (({ signs, things }) => ({ signs, things }))(JSON.parse(readFileSync(streets, 'utf8'))) : {}) } as NetTile);
     }
-    const { places } = JSON.parse(readFileSync(join(root, 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] };
+    const places = key ? [] : (JSON.parse(readFileSync(join(root, 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] }).places;
     return { roads, tiles, places };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-    const t0 = Date.now(), { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
+    const key = process.argv[2] ?? '';  // node tools/scripts/walknet.ts [dio]
+    const t0 = Date.now(), { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'), key);
     const net = buildWalkNet(roads, tiles, places), kinds: Record<string, number> = {}, ride = buildRideNet(roads, tiles);
     for (const p of net.places) kinds[p.k] = (kinds[p.k] ?? 0) + 1;
     console.log(`cycling: ${ride.lift.length} vertices, ${ride.e.length / 3} edges, ${JSON.stringify(ride).length} bytes`);

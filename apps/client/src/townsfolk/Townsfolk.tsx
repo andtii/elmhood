@@ -22,7 +22,7 @@ import { underOnPath } from '../bikes/wheelGround.ts';
 import { figureOf, makeCompany, type Company } from './company.ts';
 import { childLook, lookOf } from './looks.ts';
 import { Pawns } from './pawns.ts';
-import { gatherForEvents, loadTown, state, townMoment } from './state.ts';
+import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
 import type { Walker } from './town.ts';
@@ -75,7 +75,7 @@ export const Townsfolk = component((ctx) => {
     const spot: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
     const m = new Matrix4(), scale = new Vector3(), turned = new Euler(0, 0, 0, 'YXZ'), stands = { y: 0, pitch: 0 };
     const solid = feed('townsfolk');
-    let since = 1, frame = 0, waited = 0;
+    let since = 1, frame = 0, waited = 0, looked = 0;
 
     /** The cars near the player, looked up ten times a second at most. */
     function carsNow(now: number) {
@@ -170,11 +170,12 @@ export const Townsfolk = component((ctx) => {
     useTimedFrame('bybor', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
         solid.n = 0; solid.t = performance.now(); folkNear.n = 0;
+        if (++looked % 60 === 0) followPlayer(me.position.x, me.position.z);
         const town = state.off ? null : state.town;
         if (!town) { // after the first rush of loading
             if (list.length) { for (const e of list) dropFigure(e); list.length = 0; seen.clear(); pawns.flush(); }
             waited += dt;
-            if (waited > 4) loadTown();
+            if (waited > 4) loadTown(me.position.x, me.position.z);
             return;
         }
         const now = serverNow(), t = townMoment(now), px = me.position.x, pz = me.position.z;

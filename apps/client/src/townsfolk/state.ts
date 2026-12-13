@@ -4,7 +4,10 @@ import { eventsData } from '../events/store.ts';
 import { forecast, overrides, shownTime } from '../sky/environment.ts';
 import { fairWeather, weatherFrom, type Weather } from '../sky/weather.ts';
 import { folkTime } from './clock.ts';
-import { prepNet } from './net.ts';
+import { prepNet, type NetJson } from './net.ts';
+import townNets from 'virtual:walknets';
+import region from '../../../../town/region.json';
+import { nearTown, type TownBox } from '../world/stream/towns.ts';
 import { drawing, venueAt } from './gather.ts';
 import { Town, wayAt } from './town.ts';
 import { pathAt, type Spot } from './walk.ts';
@@ -19,15 +22,45 @@ export const state = {
     drawn: null as (() => [string, number, number][]) | null,
 };
 
+type Nets = { default: Record<'walk' | 'ride', NetJson> & { people: number } };
+/** Älmhult's people ('') and those of the region's towns near the player, by key */
+const towns = new Map<string, Town | null>();
+/** whose people are drawn: '' Älmhult, else a town's key (world/stream/towns.ts) */
+let here = '';
+const boxes = region.towns as TownBox[];
+
+function make(key: string, load: () => Promise<Nets>) {
+    towns.set(key, null);
+    void load().then((m) => {
+        if (!towns.has(key)) return; // let go while it came
+        const t = new Town(prepNet(m.default.walk), prepNet(m.default.ride), m.default.people);
+        t.weather = weatherAt;
+        towns.set(key, t);
+        if (here === key) state.town = t;
+    });
+}
+
+const almhult = () => import('virtual:walknet');
 let asked = false;
-/** Loads the network, once. */
-export function loadTown() {
+/** Loads the network of the town the player at (x, z) is in (Älmhult's, or a town's of the region), once. */
+export function loadTown(x: number, z: number) {
     if (asked || state.off) return;
     asked = true;
-    void import('virtual:walknet').then((m) => {
-        state.town = new Town(prepNet(m.default.walk), prepNet(m.default.ride));
-        state.town.weather = weatherAt;
-    });
+    here = nearTown(boxes, (k) => k in townNets, x, z, '');
+    make(here, here === '' ? almhult : townNets[here]!);
+}
+
+/** The player is at (x, z): near a town of the region its people are fetched and drawn instead
+ *  of Älmhult's, and let go again away from it. Now and then. */
+export function followPlayer(x: number, z: number) {
+    if (!asked) return;
+    const key = nearTown(boxes, (k) => k in townNets, x, z, here);
+    if (key === here) return;
+    here = key;
+    // Älmhult's stays once it is here (it is the one most come back to); a town's is let go
+    for (const k of [...towns.keys()]) if (k !== '' && k !== key) towns.delete(k);
+    if (!towns.has(key)) make(key, key === '' ? almhult : townNets[key]!);
+    state.town = towns.get(key) ?? null;
 }
 
 /** The moment the townsfolk are at, at real server time `now`. */

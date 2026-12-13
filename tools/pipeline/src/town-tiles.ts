@@ -2,7 +2,7 @@
 // towns' boxes (town/region.json). For the town-wide files and build-time data that are Älmhult's
 // alone (places, buses, the walking network, the map), so a town of the region never changes them.
 // Reads only the files under `root` (no paths.ts), so the client's tests may import it too.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 type TileBox = { txMin: number; txMax: number; tyMin: number; tyMax: number };
@@ -33,3 +33,18 @@ export function almhultTileIds(root: string): string[] {
   const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: Town[] };
   return tilesOf(readdirSync(join(root, 'town/tiles')), region.towns, grid.name, grid.tileSize);
 }
+
+/** The tiles of the region's town `key` (its folder in town/areas/) under the checkout `root`. */
+export function townTileIds(root: string, key: string): string[] {
+  const grid = JSON.parse(readFileSync(join(root, 'town/grid.json'), 'utf8')) as { name: string; tileSize: number };
+  const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: Town[] };
+  const t = region.towns.find((x) => areaKey(x.name) === key);
+  if (!t) throw new Error(`no town ${key} in town/region.json`);
+  return tilesOf(readdirSync(join(root, 'town/tiles')), region.towns, grid.name, grid.tileSize, townTiles(t, grid.tileSize));
+}
+
+/** The towns of the region with data of their own under `root` (town/areas/<key>/), sorted. */
+export const townKeys = (root: string): string[] => {
+  const dir = join(root, 'town/areas');
+  return existsSync(dir) ? readdirSync(dir).filter((k) => existsSync(join(dir, k, 'roads.gen.json'))).sort() : [];
+};

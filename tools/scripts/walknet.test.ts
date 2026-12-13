@@ -54,3 +54,20 @@ test('it is the same every time, and not too big to load on a phone', () => {
     assert.equal(JSON.stringify(json), again);
     assert.ok(again.length < 1_200_000, `${again.length} bytes`);
 });
+
+test('a town of the region has a network of its own, from its own tiles and roads, and as many people to a home', async () => {
+    const root = resolve(import.meta.dirname, '..', '..');
+    const { townPopulation, POPULATION } = await import('../../apps/client/src/townsfolk/plan.ts');
+    const homes = (n: ReturnType<typeof buildWalkNet>) => n.places.reduce((a, p) => a + (p.k === 'home' ? p.w : 0), 0);
+    const alm = homes(buildWalkNet(roads, tiles, places));
+    const d = readTown(root, 'dio');
+    assert.equal(d.places.length, 0);
+    assert.ok(d.tiles.length > 50 && d.tiles.every((t) => !tiles.some((a) => a.id === t.id)), 'Diö\'s tiles only');
+    const net = buildWalkNet(d.roads, d.tiles, d.places);
+    const people = townPopulation(homes(net), alm);
+    assert.ok(net.places.filter((p) => p.k === 'home').length > 200);
+    // Diö has some 900 inhabitants, Älmhult 9 800 played by 6 000
+    assert.ok(people > 300 && people < 900, `${people} in Diö`);
+    assert.equal(townPopulation(alm, alm), POPULATION);
+    assert.equal(townPopulation(0, alm), 20);
+});

@@ -6,8 +6,11 @@ import { hashStr, rng } from '../world/nature/rand.ts';
 import { at, weekend } from './clock.ts';
 import type { Net, Place } from './net.ts';
 
-/** How many people live in the town. */
+/** How many people live in Älmhult (a town of the region: as many to its homes, vite.config.ts). */
 export const POPULATION = 6000;
+/** How many live in a town of the region with `homes` (the summed weight of its homes, net.ts) when
+ *  Älmhult's homes weigh `almhult`: as many to a home as in Älmhult, at least a few. */
+export const townPopulation = (homes: number, almhult: number) => (almhult > 0 ? Math.max(20, Math.round((POPULATION * homes) / almhult)) : 20);
 /** Nobody walks further than this, as the crow flies (m): they drive. */
 export const REACH = 1200;
 /** Those with a bicycle take it further than this, up to so far (m). */
@@ -216,12 +219,12 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
 }
 
 /** The guests of something that is on at vertex `v` from `start` to `end`: from home, to stand about there, and home again. `key`: what it is. */
-export function guests(net: Net, person: (id: number) => Person | null, key: string, v: number, start: number, end: number): Walk[] {
+export function guests(net: Net, person: (id: number) => Person | null, key: string, v: number, start: number, end: number, people = POPULATION): Walk[] {
     const homes = net.places.filter((p) => p.k === 'home' && away(net, p.v, v) < 900), out: Walk[] = [];
     if (!homes.length) return out;
     const r = rng(hashStr(`event:${key}`)), n = 7 + Math.floor(r() * 6);
     for (let i = 0; i < n; i++) {
-        const p = person(Math.floor(r() * POPULATION)), home = homes[Math.floor(r() * homes.length)];
+        const p = person(Math.floor(r() * people)), home = homes[Math.floor(r() * homes.length)];
         const come = start - (r() * 15 - 3) * 60_000, leave = end + r() * 5 * 60_000;
         if (!p || p.role === 'child') continue;
         const span = away(net, home.v, v);
