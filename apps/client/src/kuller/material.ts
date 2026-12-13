@@ -2,7 +2,7 @@
 // It is lit by the scene's own sun (direction, colour and shadows), so figures stand in the same
 // light as the town: the sunlit side is the palette colour, the side away from the sun and
 // everything in shadow is the same colour a step darker. Colours live in the vertices.
-import { DataTexture, MeshToonMaterial, NearestFilter, RedFormat, UnsignedByteType } from 'three';
+import { DataTexture, MeshDepthMaterial, MeshToonMaterial, NearestFilter, RedFormat, UnsignedByteType } from 'three';
 import { figureLight } from '../sky/materials.ts';
 
 /** Brightness of the shade tone (side away from the sun, and cast shadows), 0..1 of the colour. */
@@ -18,6 +18,18 @@ function gradient() {
     return t;
 }
 
+/** A figure's vertices hang on one bone each (figure.ts), so one matrix is read for them: three.js
+ *  reads four, sixteen looks in a texture for every vertex. */
+export const oneBone = (vertexShader: string) => vertexShader
+    .replace('#include <skinbase_vertex>', '#ifdef USE_SKINNING\nmat4 boneMatX = getBoneMatrix( skinIndex.x );\n#endif')
+    .replace('#include <skinnormal_vertex>', '#ifdef USE_SKINNING\nobjectNormal = ( bindMatrixInverse * ( boneMatX * ( bindMatrix * vec4( objectNormal, 0.0 ) ) ) ).xyz;\n#endif')
+    .replace('#include <skinning_vertex>', '#ifdef USE_SKINNING\ntransformed = ( bindMatrixInverse * ( boneMatX * ( bindMatrix * vec4( transformed, 1.0 ) ) ) ).xyz;\n#endif');
+
+/** Every figure's shadow. Never dispose it. */
+export const figureDepthMaterial = new MeshDepthMaterial();
+figureDepthMaterial.onBeforeCompile = (s) => { s.vertexShader = oneBone(s.vertexShader); };
+figureDepthMaterial.customProgramCacheKey = () => 'kuller-depth';
+
 function makeMaterial() {
     // Palette colours should read as themselves, so the figures skip the scene's filmic tone
     // mapping (which is tuned for the photo-real town); fog still applies.
@@ -25,6 +37,7 @@ function makeMaterial() {
     m.onBeforeCompile = (s) => {
         s.uniforms.kullerShade = { value: SHADE };
         s.uniforms.uFigureLight = figureLight;
+        s.vertexShader = oneBone(s.vertexShader);
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', '#include <common>\nuniform float kullerShade;\nuniform vec3 uFigureLight;')
             // a flat fill instead of the (dim) ambient light: the shade tone
@@ -32,7 +45,7 @@ function makeMaterial() {
                 // in the town (it has fog; the wardrobe has none) it is as light as the hour is
                 + '#ifdef USE_FOG\nreflectedLight.indirectDiffuse *= uFigureLight;\nreflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;\n#endif');
     };
-    m.customProgramCacheKey = () => 'kuller-toon-3';
+    m.customProgramCacheKey = () => 'kuller-toon-4';
     return m;
 }
 
