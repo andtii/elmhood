@@ -24,6 +24,9 @@ import { yawOf } from './crew.ts';
 import { offerSeats, withdrawSeats } from '../seats/state.ts';
 import { sitting } from '../seats/sitting.ts';
 import { otherOn } from '../seats/others.ts';
+import { hallUi } from '../hall/notes.ts';
+import { tellRoom } from '../hall/shown.ts';
+import { arcadeShows, DROP, LOAD, sightOf } from './shown.ts';
 import type { NamedSeat } from '../seats/types.ts';
 
 const modules = import.meta.glob<ArcadeModule['arcade']>('../../../../town/tiles/*/arcade.ts', { import: 'arcade', eager: true });
@@ -31,11 +34,9 @@ const modules = import.meta.glob<ArcadeModule['arcade']>('../../../../town/tiles
 export const arcadesByTile = new Map<string, ArcadeModule['arcade']>();
 for (const [p, f] of Object.entries(modules)) arcadesByTile.set(p.match(/tiles\/([^/]+)\/arcade\.ts$/)?.[1] ?? '', f);
 
-/** The machines come within this far outside an arcade's circle (m), and go beyond the second. */
-const LOAD = 25, DROP = 110;
 
 type Scenes = typeof import('./scene.ts');
-type Built = { id: string; hall: Hall; scene: Scene | null; loading: boolean };
+type Built = { id: string; hall: Hall; scene: Scene | null; loading: boolean; shown: boolean; floor: number; quiet: () => void };
 
 /** The arcade's stools and sofas are seats for players too (seats/): a guest on one makes it taken,
  *  and no guest comes to one a player sits on. */
@@ -67,6 +68,7 @@ export const Arcade = component((ctx) => {
             b.loading = false;
             if (gone || b.scene) return;
             b.scene = m.buildScene(b.hall);
+            b.scene.root.visible = b.shown;
             root.add(b.scene.root);
             offerHallSeats(b.id, b.hall, b.scene.people);
             // the glow of the screens on the floor in front of the machines, at night
@@ -94,24 +96,32 @@ export const Arcade = component((ctx) => {
             if (seen.has(id) || !tileData.has(id)) continue;
             seen.add(id);
             const h = fn(tileData.get(id) as GenTile);
-            if (h) halls.push({ id, hall: h, scene: null, loading: false });
+            if (!h) continue;
+            const b: Built = { id, hall: h, scene: null, loading: false, shown: false, floor: Math.min(...h.machines.map((m) => m.y)), quiet: () => {} };
+            // a table game standing in it (hall/shown.ts) is drawn and offered only with it
+            b.quiet = tellRoom(h.name, () => b.shown);
+            halls.push(b);
         }
         if (!halls.length) return;
         const px = me.position.x, py = me.position.y, pz = me.position.z;
-        // the nearest arcade; machines loaded near, let go far off
+        // the nearest arcade; drawn only where one can look into it (shown.ts), its machines made a
+        // step before and let go far off
         let nearest = Infinity, here: Built | null = null;
         for (const b of halls) {
             const d = Math.hypot(px - b.hall.near.x, pz - b.hall.near.z) - b.hall.near.r;
             if (d < nearest) { nearest = d; here = b; }
-            if (d < LOAD && !b.scene && !b.loading) load(b);
-            else if (d > DROP && b.scene && !arcadeUi.open) drop(b);
+            const at = sightOf(b.hall.door, b.floor, px, py, pz, hallUi.hall === b.hall.name || arcadeUi.open);
+            const shown = arcadeShows(at, b.shown);
+            if (shown !== b.shown) { b.shown = shown; if (b.scene) b.scene.root.visible = shown; }
+            if (!b.scene && !b.loading && arcadeShows(at, false, LOAD)) load(b);
+            else if (b.scene && !at.inside && at.distance > DROP) drop(b);
         }
         const inside = nearest < -b0(here);
         if (arcadeUi.inside !== inside) arcadeUi.inside = inside;
         // the screens: a game near the player many times a second, one farther off seldom; nothing
-        // farther than 60 m or while a game is open full screen
+        // while it isn't drawn or a game is open full screen
         const scene = here?.scene;
-        if (scene && nearest < 60 && !arcadeUi.open) {
+        if (scene && here!.shown && !arcadeUi.open) {
             const near = new Map<string, number>();
             for (const s of scene.shownAt) { const d = Math.hypot(px - s.x, pz - s.z); if (d < (near.get(s.game) ?? Infinity)) near.set(s.game, d); }
             const slow = TOUCH ? 2 : 1;
@@ -141,7 +151,7 @@ export const Arcade = component((ctx) => {
 
     ctx.onUnmounted(() => {
         gone = true;
-        for (const b of halls) drop(b);
+        for (const b of halls) { drop(b); b.quiet(); }
         arcadeUi.open = false; arcadeUi.near = '';
     });
 
