@@ -4,19 +4,33 @@ import { Matrix4, Vector3 } from 'three';
 import { at, type Line } from '../world/rail/railData.ts';
 import { timetable } from './timetable.ts';
 import { makePlans, type Plan } from './plan.ts';
+import { onLine } from './line.ts';
+import { lineGraph } from './lineGraph.ts';
+import type { TrainCall } from '@elmhood/protocol';
 import type { Car } from './consist.ts';
 
 export type At = { x: number; y: number; z: number; tx: number; tz: number; i: number };
 export const newAt = (): At => ({ x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 });
 
 let plans: Plan[] = [];
-let version = -1;
+let version = -1, lineVersion = -1;
 
-/** The plans for the current timetable (rebuilt when it changes). */
+/** The plans for the current timetable (rebuilt when it changes), on the line beyond Älmhult's tracks
+ *  too once this client has the line (lineGraph.ts). */
 export function currentPlans(): Plan[] {
-    if (version !== timetable.version) {
-        version = timetable.version;
+    if (version !== timetable.version || lineVersion !== lineGraph.version) {
+        version = timetable.version; lineVersion = lineGraph.version;
         plans = makePlans(timetable.trains);
+        const data = lineGraph.data;
+        if (data) {
+            const calls = new Map<string, Map<string, TrainCall>>();
+            for (const b of timetable.others) for (const c of b.trains) {
+                let m = calls.get(c.id);
+                if (!m) calls.set(c.id, (m = new Map()));
+                m.set(b.station, c);
+            }
+            plans = plans.map((p) => onLine(p, data, calls.get(p.call.id) ?? new Map()));
+        }
         console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${plans.length} with a route`);
     }
     return plans;

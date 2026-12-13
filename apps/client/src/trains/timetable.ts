@@ -7,7 +7,7 @@
 // seconds after the page loads (track "-" = passing at that time), e.g.
 //   ?train=oresund,1,S,20   ?train=freight,-,N,15   ?train=sj,2,N,-30,300;pagatag,3,N,40
 import { signal } from 'sigx';
-import { TRAINS_PATH, sampleTrains, type TrainBoard, type TrainCall, type TrainKind, type TrainNear } from '@elmhood/protocol';
+import { TRAINS_PATH, sampleTrains, sampleOthers, type StationBoard, type TrainBoard, type TrainCall, type TrainKind, type TrainNear } from '@elmhood/protocol';
 import { serverNow, syncClock } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
 
@@ -21,6 +21,8 @@ export const timetable = signal({
     updated: 0,
     version: 0,
     trains: [] as TrainCall[],
+    /** the line's other stations (Diö, Killeberg, Osby): their calls, as `trains` is Älmhult's */
+    others: [] as StationBoard[],
 });
 
 const url = gameUrl(TRAINS_PATH);
@@ -40,7 +42,8 @@ function parseDev(q: string | null): TrainCall[] {
     });
 }
 
-function apply(source: string, note: string, trains: TrainCall[], online: boolean, updated: number) {
+function apply(source: string, note: string, trains: TrainCall[], online: boolean, updated: number, others: StationBoard[] = []) {
+    timetable.others = others;
     timetable.source = source;
     timetable.note = note;
     timetable.online = online;
@@ -58,10 +61,10 @@ export async function askTrains() {
         syncClock(b.now, t0, Date.now());
         trainsSeen.list = b.near ?? [];
         // only replace when something changed (keeps plans and the board stable)
-        const sig = JSON.stringify(b.trains);
+        const sig = JSON.stringify(b.trains) + JSON.stringify(b.others ?? []);
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
             lastSig = sig;
-            apply(b.source, b.note, b.trains, true, b.updated);
+            apply(b.source, b.note, b.trains, true, b.updated, b.others ?? []);
         }
     } catch {
         // (the clock goes on as it was: net/clock.ts)
@@ -69,7 +72,8 @@ export async function askTrains() {
         trainsSeen.list = [];
         if (timetable.online || !timetable.version || now - timetable.updated > 10 * 60000) {
             lastSig = '';
-            apply('sample', 'game server not reachable: sample timetable generated locally', sampleTrains(now), false, now);
+            const local = sampleTrains(now);
+            apply('sample', 'game server not reachable: sample timetable generated locally', local, false, now, sampleOthers(local));
         }
     }
 }

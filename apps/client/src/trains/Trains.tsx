@@ -9,6 +9,7 @@ import { Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial,
 import { TILE_SIZE } from '@elmhood/protocol';
 import { at } from '../world/rail/railData.ts';
 import { me } from '../state.ts';
+import { followLine } from './lineGraph.ts';
 import { serverNow, startTimetable } from './timetable.ts';
 import { poseAt, type Pose } from './plan.ts';
 import { basis, carFrame, currentPlans } from './carPose.ts';
@@ -81,7 +82,10 @@ export const Trains = component((ctx) => {
     const m4 = new Matrix4(), mb = new Matrix4(), rot = new Matrix4();
     const p = new Vector3(), lp = new Vector3();
 
+    let looked = 0;
     useTimedFrame('tåg', () => {
+        // beyond Älmhult's tracks the line comes, and trains on it (lineGraph.ts)
+        if (++looked % 60 === 0) followLine(me.position.x, me.position.z);
         const plans = currentPlans();
         // the physics sim time of this frame (train colliders are there), else the server clock
         const t = renderTime() ?? serverNow();

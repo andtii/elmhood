@@ -69,3 +69,17 @@ describe('trains on the line', () => {
         expect(before.length).toBe(1); // Diö, north of Älmhult, before it
     });
 });
+
+describe('who fetches the line, whose board', () => {
+    it('anywhere in Älmhult (and its tracks\' 300 m past its box) the line is not fetched', async () => {
+        const { beyondAlmhult } = await import('./lineGraph.ts');
+        for (const [x, z] of [[0, 0], [74, -60], [-1625, 1375], [2000, -3250], [-2000, 2500], [2200, -3400]] as const) expect(beyondAlmhult(x, z)).toBe(false);
+        expect(beyondAlmhult(4760, -9160)).toBe(true);
+        expect(beyondAlmhult(0, 3000)).toBe(true);
+    });
+    it('in Diö the board is Diö\'s, in Älmhult Älmhult\'s', async () => {
+        const { boardAt } = await import('./lineGraph.ts');
+        expect(boardAt(others, 4760, -9160)).toBe('Diö');
+        expect(boardAt(others, 0, 0)).toBe('');
+    });
+});

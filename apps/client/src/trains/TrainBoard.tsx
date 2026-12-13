@@ -1,7 +1,10 @@
-// "Next trains from Älmhult": a compact departure board (key T), labelled live or sample.
+// "Next trains from Älmhult": a compact departure board (key T), labelled live or sample. In a town
+// of the line with its own station (Diö) it is that station's board (boardAt).
 import { component } from 'sigx';
 import type { TrainCall } from '@elmhood/protocol';
 import { timetable, serverNow } from './timetable.ts';
+import { boardAt } from './lineGraph.ts';
+import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
 import { isOpen, togglePanel, closePanel, gameKey } from '../hud/panels.ts';
 import './trains.css';
@@ -28,7 +31,8 @@ export const TrainBoard = component((ctx) => {
         void ui.tick; void timetable.version;
         if (!isOpen('trains')) return null;
         const now = serverNow();
-        const list = timetable.trains
+        const here = boardAt(timetable.others, me.position.x, me.position.z);
+        const list = (here ? timetable.others.find((b) => b.station === here)?.trains ?? [] : timetable.trains)
             .filter((c) => !c.id.startsWith('dev'))
             .map((c) => ({ c, ...row(c) }))
             .filter((r) => (r.est ?? r.t) > now - 2 * 60000)
@@ -38,7 +42,7 @@ export const TrainBoard = component((ctx) => {
         return (
             <div class="trains panel" onClick={() => { if (TOUCH) closePanel('trains'); }}>
                 <div class="trains-head">
-                    <b>Tåg från Älmhult</b>
+                    <b>Tåg från {here || 'Älmhult'}</b>
                     <span class={live ? 'tag live' : 'tag sample'} title={timetable.note}>{live ? 'LIVE · Trafikverket' : 'SAMPLE · ej verklig'}</span>
                 </div>
                 <table>
