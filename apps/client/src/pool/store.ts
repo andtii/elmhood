@@ -1,4 +1,4 @@
-// Pool's state on the page (section 45), shared by the layer (Pool.tsx), the HUD (PoolHud.tsx) and
+// Pool's state on the page (section 49), shared by the layer (Pool.tsx), the HUD (PoolHud.tsx) and
 // the player (Player.tsx): the card of the table I play at or stand by, the aim while I shoot,
 // and the prompt. The server keeps the table (server/src/pool.velt): a shot goes out, a card comes back.
 import { signal } from 'sigx';

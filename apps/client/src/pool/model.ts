@@ -1,4 +1,4 @@
-// What a pool table looks like (section 45): a pub's 7 ft bar table, a boxy cabinet with wooden
+// What a pool table looks like (section 49): a pub's 7 ft bar table, a boxy cabinet with wooden
 // rails, cloth-covered cushions, six pockets and sights, three green enamel lamps in a row over it;
 // the sixteen balls in one mesh (one draw call) with their colours, stripes and numbers on one
 // small texture; the cue; the aim line. All in the table's own frame: x across, y up from the

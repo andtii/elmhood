@@ -203,3 +203,35 @@ export function test_ten_tables_fit_a_tick() {
   console.log(`pool: ten tables, the dearest tick ${worst} ms`);
   assert(worst < 25);
 }
+
+export function test_the_one_sitting_down_gets_the_table_when_the_first_leaves() {
+  // ann practises, bo sits down while her shot rolls, then ann leaves before it rests
+  const ids: i64[] = [1];
+  const r = new PoolRound(8, "blackbird", ids, ["ann"], 1000);
+  assertEq(r.msg(1, shot(0.01, 1, 1, 0, -0.5), 2000), null);
+  r.join(2, "bo", 2000);
+  assertEq(r.seated().length, 2);
+  r.remove(1);
+  const c = r.card();
+  assert(!c.over);
+  assertEq(c.seats.length, 1);
+  assertEq(c.seats[0].id, 2);
+  assertEq(c.turn, 2);
+  assertEq(c.balls.length, 16);
+  assert(c.kitchen);
+  assertEq(r.msg(2, shot(0.01, 1, 1, 0, -0.5), 3000), null);
+}
+
+export function test_the_one_sitting_down_can_drop_out_too() {
+  // bo sits down while the shot rolls and drops out before it rests: he joins the frame as away
+  const ids: i64[] = [1];
+  const r = new PoolRound(9, "blackbird", ids, ["ann"], 1000);
+  assertEq(r.msg(1, shot(0.01, 1, 1, 0, -0.5), 2000), null);
+  r.join(2, "bo", 2000);
+  r.setAway(2, true);
+  settle(r, 2000);
+  const c = r.card();
+  assertEq(c.seats.length, 2);
+  assertEq(c.seats[1].id, 2);
+  assert(c.seats[1].away);
+}

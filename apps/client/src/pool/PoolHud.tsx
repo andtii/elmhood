@@ -1,9 +1,9 @@
-// Pool's HUD (section 45): the prompt by the table on my turn (zone E), the score line over the
+// Pool's HUD (section 49): the prompt by the table on my turn (zone E), the score line over the
 // table I play at or watch (zone B), the choice of practice or the computer before the break, and
 // while I hold the cue the aim's own screen: drag to aim, pull the power bar down and let go to
 // shoot, the spin pad for side and draw, the top view (where the cue ball is put when it is in hand).
 import { component } from 'sigx';
-import { POOL_BOT, POOL_WATCH, poolGroup, type PoolCard, type PoolSeat } from '@elmhood/protocol';
+import { POOL_BOT, POOL_WATCH, type PoolCard, type PoolSeat } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { play } from '../games/state.ts';
@@ -12,10 +12,10 @@ import { tableOf, groupWord, padSpin, pullPower } from './frame.ts';
 import { POOL_BOARDS, poolAct } from './Pool.tsx';
 import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
 import { load, save } from '../storage.ts';
+import './pool.css';
 
 /** How many times this device has pulled the cue: the way to take a pull back is told the first few. */
 let pulls = Number(load('elmhood:pool-pulls') ?? '0') || 0;
-import './pool.css';
 
 const stop = (e: Event) => e.stopPropagation();
 
@@ -181,4 +181,3 @@ export const PoolHud = component(() => () => {
     );
 });
 
-void poolGroup;

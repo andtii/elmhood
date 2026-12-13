@@ -1,4 +1,4 @@
-// Pool (section 45): the tables the tiles' boards stand at (games.json, kind 'pool', with a
+// Pool (section 49): the tables the tiles' boards stand at (games.json, kind 'pool', with a
 // `table`), drawn when the player is near; the balls as the server's card says, and each shot
 // played out here by the same simulation the server ran (poolSim.ts), from the same balls, on the
 // shared clock, so everybody round the table sees the same shot and the balls come to rest where
@@ -288,13 +288,16 @@ export const Pool = component((ctx) => {
         if (e.code === 'KeyQ') pool.side = Math.max(-1, pool.side - 0.25);
         if (e.code === 'KeyE') pool.side = Math.min(1, pool.side + 0.25);
     };
+    // only Space's own keyup is the game's (the meter took its keydown): every other keyup goes on to
+    // the town, so a key held when the cue was taken (W, Shift) is let go there too
     const up = (e: KeyboardEvent) => {
-        if (!pool.session && !spaceHeld) return;
-        e.stopPropagation();
-        if (e.code === 'Space' && spaceHeld) { spaceHeld = false; e.preventDefault(); poolAct.shoot(); }
+        if (e.code === 'Space' && spaceHeld) { spaceHeld = false; e.stopPropagation(); e.preventDefault(); poolAct.shoot(); }
     };
+    // a Space let go in another window never comes back: the meter stops, nothing is shot
+    const blur = () => { spaceHeld = false; pool.pulling = false; pool.power = 0; };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
+    window.addEventListener('blur', blur);
 
     useTimedFrame('pool', (_, dt) => {
         const px = me.position.x, pz = me.position.z, now = performance.now();
@@ -398,6 +401,7 @@ export const Pool = component((ctx) => {
     ctx.onUnmounted(() => {
         window.removeEventListener('keydown', down, true);
         window.removeEventListener('keyup', up, true);
+        window.removeEventListener('blur', blur);
         for (const [id, x] of built) drop(id, x);
         mat.dispose();
         live.built = null;

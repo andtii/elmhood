@@ -1,4 +1,4 @@
-// Pool as a game at a board (AGENTS.md sections 36 and 45): eight-ball by the ordinary rules kept
+// Pool as a game at a board (AGENTS.md sections 36 and 49): eight-ball by the ordinary rules kept
 // simple, the messages and the card. The game server keeps the table: a player sends only the
 // shot (where they aim, how hard, where the tip meets the ball, and where they put the cue ball
 // when it is in hand); the server runs it (poolSim.ts), judges it (poolJudge) and sends the card;

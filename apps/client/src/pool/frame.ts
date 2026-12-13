@@ -1,4 +1,4 @@
-// Pool's tables in the world and the aim (section 45). Pure, tested.
+// Pool's tables in the world and the aim (section 49). Pure, tested.
 //
 // A table's frame (packages/protocol/src/poolSim.ts): x across the bed, y along it, the head at -y.
 // In the world the long axis runs along (sin yaw, cos yaw) from the head, so a point (x, y) on the

@@ -1,4 +1,4 @@
-// A frame of pool at a table (packages/protocol/src/pool.ts, AGENTS.md section 45). The server
+// A frame of pool at a table (packages/protocol/src/pool.ts, AGENTS.md section 49). The server
 // keeps the table: a player sends only the shot; the server runs it with the same simulation
 // every page runs (packages/protocol/src/poolSim.ts), in pieces of a step budget per tick, judges
 // it (poolJudge) and puts the result on the card. Nobody reports where balls stopped, so there is
@@ -336,6 +336,10 @@ export class PoolRound {
     if (l != null) {
       this.late = null;
       this.join(l.id, l.name, now);
+      const sat = this.find(l.id);
+      if (sat != null) {
+        sat.away = l.away;
+      }
     }
   }
 
@@ -354,6 +358,12 @@ export class PoolRound {
   /** `id` dropped out (`on`) or came back: on their turn the clock is short while they are away. */
   setAway(id: i64, on: bool) {
     const now = this.now;
+    const l = this.late;
+    if (l != null && l.id == id) {
+      // the one about to sit down: they come to the table away, as they are
+      l.away = on;
+      return;
+    }
     const s = this.find(id);
     if (s == null || s.away == on) {
       return;
@@ -405,6 +415,19 @@ export class PoolRound {
       return;
     }
     const name = this.chairs[seat as usize].name.clone();
+    const waiting = this.late;
+    if (waiting != null) {
+      // the one practising leaves while a second was sitting down: the table is the second's now,
+      // racked afresh (the shot that was rolling is dropped)
+      this.late = null;
+      this.chairs = [{ id: waiting.id, name: waiting.name.clone(), group: 0, away: waiting.away }];
+      this.taken = null;
+      this.run = null;
+      this.level = 0;
+      this.frame = this.frame + 1;
+      this.rack(this.now);
+      return;
+    }
     const left: Seat[] = [];
     for (const s of this.chairs) {
       if (s.id != id) {

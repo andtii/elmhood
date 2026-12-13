@@ -1,4 +1,4 @@
-// Pool (eight-ball, AGENTS.md section 45): the balls on the table, from one shot until all lie
+// Pool (eight-ball, AGENTS.md section 49): the balls on the table, from one shot until all lie
 // still. The game server runs it (server/src/pool.velt) and decides the rules from what happened;
 // every client runs the same shot from the same balls to draw it, and comes to the same resting
 // places bit for bit. So: fixed steps, only + - * / and sqrt (no Math.sin or friends, whose last
