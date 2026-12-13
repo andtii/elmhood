@@ -15,10 +15,12 @@ import { heightAt } from './terrain.ts';
 import { fitTrees } from './nature/trees.ts';
 import { redraw, redrawn } from './redraw.ts';
 import { runSlots, slotTime } from './slots.ts';
+import { makeTextures } from './ground/textures.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../config.ts';
 
 export const TileStreamer = component((ctx) => {
     const state = ctx.signal({ ids: [] as string[] });
+    makeTextures();
     const pending = new Set<string>();
     const rapier = useRapier();
     let acc = 1, gone = false;

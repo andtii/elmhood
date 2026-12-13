@@ -1,0 +1,54 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/** stands in for the browser's */
+class FakeWorker {
+    static last: FakeWorker;
+    onmessage: ((e: unknown) => void) | null = null;
+    onerror: ((e: unknown) => void) | null = null;
+    stopped = false;
+    constructor() { FakeWorker.last = this; }
+    terminate() { this.stopped = true; }
+}
+const fresh = async (worker: unknown) => {
+    vi.resetModules();
+    vi.stubGlobal('Worker', worker);
+    return import('./textures.ts');
+};
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('the ground textures', () => {
+    it('are an even grey until the worker has made them, then what it made, in the same texture', async () => {
+        const t = await fresh(FakeWorker);
+        t.makeTextures();
+        const detail = t.detailTexture(), let_go = vi.fn();
+        detail.addEventListener('dispose', let_go);
+        expect(detail.image).toMatchObject({ width: 1, height: 1 });
+        const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4) };
+        const v = detail.version;
+        FakeWorker.last.onmessage!({ data: made });
+        expect(t.detailTexture()).toBe(detail);
+        expect(detail.image).toEqual({ data: made.detail, width: 1024, height: 1024 });
+        expect(let_go).toHaveBeenCalledTimes(1);   // the grey one's place on the graphics card is too small
+        expect(detail.version).toBeGreaterThan(v);
+        expect(t.macroTexture().image.width).toBe(256);   // first asked for afterwards
+        expect(FakeWorker.last.stopped).toBe(true);
+    });
+    it('are made on the spot without a worker, or when it does not start', { timeout: 60_000 }, async () => {
+        const t = await fresh(undefined);
+        t.makeTextures();
+        const here = t.detailTexture().image;
+        expect(here.width).toBe(1024);
+        const u = await fresh(FakeWorker);
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        u.makeTextures();
+        u.detailTexture();
+        FakeWorker.last.onerror!({ message: 'no' });
+        const there = u.detailTexture().image;
+        expect(there.width).toBe(1024);
+        expect(Buffer.compare(here.data as Uint8Array, there.data as Uint8Array)).toBe(0);
+        // the grey in the meantime is about their mean
+        const sum = [0, 0, 0, 0], d = there.data as Uint8Array;
+        for (let i = 0; i < d.length; i++) sum[i & 3]! += d[i]!;
+        for (const s of sum) expect(Math.abs(s / (d.length / 4) - 128)).toBeLessThan(12);
+    });
+});

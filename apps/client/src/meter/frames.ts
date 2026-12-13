@@ -50,10 +50,10 @@ export class Frames {
 /** What made a frame of `ms` long: the system that took the most of it, when that is a fair part;
  *  else, when the main thread was kept busy outside the frame's own timed work for most of it
  *  (`blocked` ms: a promise's continuation, a timer, an event, garbage collection), JavaScript
- *  outside the frame; else the graphics card or the browser, which the page can't see into. */
-export function cause(ms: number, spent: ReadonlyMap<string, number>, newPrograms: number, blocked = 0): string {
+ *  outside the frame (`what`: the one thing that took a system longest, if it said); else the graphics card or the browser, which the page can't see into. */
+export function cause(ms: number, spent: ReadonlyMap<string, number>, newPrograms: number, blocked = 0, what?: ReadonlyMap<string, string>): string {
     let top = '', most = 0;
     for (const [k, v] of spent) if (v > most) { top = k; most = v; }
     if (most < ms * 0.35) return blocked >= ms * 0.5 ? 'annat (js utanför ramen)' : 'annat (gpu m.m.)';
-    return top === 'rita' && newPrograms > 0 ? `${newPrograms} nya shaders` : top;
+    return top === 'rita' && newPrograms > 0 ? `${newPrograms} nya shaders` : what?.has(top) ? `${top} (${what.get(top)})` : top;
 }

@@ -26,6 +26,10 @@ describe('Frames', () => {
 describe('cause', () => {
     const spent = new Map([['rutor', 90], ['rita', 20], ['fysik', 3]]);
     it('names the system that took the time', () => expect(cause(130, spent, 0)).toBe('rutor'));
+    it('says which thing it was, when the system told', () => {
+        expect(cause(130, spent, 0, 0, new Map([['rutor', '+0_+1 w1']]))).toBe('rutor (+0_+1 w1)');
+        expect(cause(130, spent, 0, 0, new Map([['rita', 'x']]))).toBe('rutor');
+    });
     it('says when no system did', () => expect(cause(900, spent, 0)).toBe('annat (gpu m.m.)'));
     it('tells JavaScript outside the frame from the graphics card', () => {
         expect(cause(400, spent, 0, 380)).toBe('annat (js utanför ramen)');

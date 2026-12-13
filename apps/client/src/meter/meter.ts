@@ -44,7 +44,7 @@ export function start(three: Three) {
     const r = gl = three.gl as WebGLRenderer, scene = three.scene as Scene;
     const g = r.getContext() as WebGL2RenderingContext;
     const ext = g.getExtension('EXT_disjoint_timer_query_webgl2') as Ext | null;
-    const spent = new Map<string, number>(), sums = new Map<string, number>();
+    const spent = new Map<string, number>(), what = new Map<string, string>(), sums = new Map<string, number>();
     let last = -1, begin = 0, sumJs = 0, summed = 0, sumFrom = 0, programs = 0;
     let query: WebGLQuery | null = null;
     // The main thread kept busy outside the frame: work that no system times (an await's
@@ -64,7 +64,7 @@ export function start(three: Three) {
     // before everything else in a frame: what has happened since this moment in the last one
     const frame = () => {
         const t = performance.now();
-        take(spent);
+        take(spent, what);
         // a block that ended just before this frame: its late beat hasn't come yet
         const outside = Math.max(blocked, late(t));
         blocked = 0;
@@ -75,7 +75,7 @@ export function start(three: Three) {
         frames.push(ms);
         if (ms > HITCH) {
             now.hitches++;
-            now.last.push({ at: Date.now(), ms, what: cause(ms, spent, now.programs - programs, outside) });
+            now.last.push({ at: Date.now(), ms, what: cause(ms, spent, now.programs - programs, outside, what) });
             if (now.last.length > 12) now.last.shift();
         }
         programs = now.programs;
