@@ -2,8 +2,9 @@
 // screen only (Trouble.tsx is mounted when TOUCH), this keeps the first errors (thrown, rejected,
 // console.error, a lost WebGL context) and notices two failures: no tile made a while after going
 // out into town, and the page started again while the world was loading (iOS does that when a tab
-// runs out of memory). Trouble.tsx shows them with a button to copy, so they can be sent on.
+// runs out of memory; remembered through storage.ts). Trouble.tsx shows them with a button to copy, so they can be sent on.
 import { signal } from 'sigx';
+import { load, loadJson, save, saveJson } from '../storage.ts';
 
 const MAX = 12;
 const LOADING = 'elmhood:loading-world';
@@ -28,34 +29,39 @@ export function keep(list: string[], text: string): string[] {
     return list.includes(text) || list.length >= MAX ? list : [...list, text];
 }
 
-function add(text: string) {
-    trouble.errors = keep(trouble.errors, text);
-    if (sessionStorage.getItem(LOADING)) mark();
+/** Keeps an error. Never throws: it runs inside console.error and the error handlers. */
+export function add(text: string) {
+    try {
+        trouble.errors = keep(trouble.errors, text);
+        if (load(LOADING)) mark();
+    } catch { /* nothing here may break the caller */ }
 }
 
-function mark() {
-    try { sessionStorage.setItem(LOADING, JSON.stringify({ at: new Date().toISOString(), errors: trouble.errors })); } catch { /* full or private */ }
-}
+const mark = () => saveJson(LOADING, { at: new Date().toISOString(), errors: trouble.errors });
 
-/** Going out into town: remember it, in case the page dies before the world is there. */
+/** Going out into town: remember it (storage.ts), in case the page dies before the world is there. */
 export function loadingWorld() { mark(); }
 /** The world is there. */
-export function worldLoaded() { try { sessionStorage.removeItem(LOADING); } catch { /* */ } }
+export function worldLoaded() { save(LOADING, null); }
 
 let on = false;
 /** Starts listening (once). */
 export function listen() {
     if (on) return;
     on = true;
-    try {
-        const was = sessionStorage.getItem(LOADING);
-        if (was) { trouble.restarted = JSON.parse(was); sessionStorage.removeItem(LOADING); }
-    } catch { /* */ }
+    const was = loadJson(LOADING) as typeof trouble.restarted;
+    if (was && typeof was.at === 'string' && Array.isArray(was.errors)) trouble.restarted = was;
+    save(LOADING, null);
     addEventListener('error', (e) => add(errorText(e.error ?? e.message)));
     addEventListener('unhandledrejection', (e) => add(`(promise) ${errorText(e.reason)}`));
     document.addEventListener('webglcontextlost', () => { trouble.lost = true; add('WebGL: context lost'); }, true);
     const error = console.error.bind(console);
     console.error = (...a: unknown[]) => { add(a.map(errorText).join(' ')); error(...a); };
+}
+
+/** The player reloaded the page themselves (pulled down, or "Försök igen"). */
+export function reloaded(): boolean {
+    try { return (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'; } catch { return false; }
 }
 
 /** What to send on: the errors and the device. */

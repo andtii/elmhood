@@ -2,7 +2,7 @@
 // what went wrong (trouble.ts) and buttons to copy it or try again. Says nothing while all is well.
 import { component } from 'sigx';
 import { hud } from '../state.ts';
-import { listen, loadingWorld, report, trouble, worldLoaded } from './trouble.ts';
+import { listen, loadingWorld, reloaded, report, trouble, worldLoaded } from './trouble.ts';
 import './trouble.css';
 
 /** How long going out into town may take before we say so (s). */
@@ -34,8 +34,8 @@ export const Trouble = component((ctx) => {
         return (
             <div class="trouble" role="alertdialog" aria-label="Något gick snett">
                 <b>{trouble.lost ? 'Grafiken tog slut' : s.slow ? 'Världen vill inte ladda' : 'Sidan startade om'}</b>
-                <p>{trouble.lost || trouble.restarted
-                    ? 'Telefonen fick troligen slut på minne. Försök igen, eller stäng andra flikar först.'
+                <p>{trouble.lost ? 'Telefonen fick troligen slut på minne. Försök igen, eller stäng andra flikar först.'
+                    : trouble.restarted && !s.slow ? `${reloaded() ? 'Laddade du inte om själv, så fick' : 'Kanske fick'} telefonen slut på minne medan världen laddades. Försök igen, eller stäng andra flikar först.`
                     : 'Något stoppar världen på den här telefonen. Kopiera felet och skicka det till oss, så lagar vi det.'}</p>
                 {trouble.errors.length > 0 && <pre>{trouble.errors.slice(0, 4).join('\n')}</pre>}
                 <div class="trouble-btns">
