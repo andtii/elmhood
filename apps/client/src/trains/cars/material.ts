@@ -6,14 +6,14 @@ import { buildingUniforms } from '@elmhood/town-kit';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
 import { ROW, atlas } from './atlas.ts';
-import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, STRIPES, TAIL, WHEELS, X2000 } from './build.ts';
+import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, SJBLACK, STRIPES, TAIL, WHEELS, X2000 } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. */
 export const WHITE = 1, RED = 2, LIT = 4;
 
 const VERT = /* glsl */ `
 attribute vec4 aKind;    // what it is, how it moves, whose paint (a leaf: which way it slides + 1, and 4 x whose paint), how far a leaf slides (cm)
-attribute vec4 aData;    // a pane: place in it and half its size (a cab's: less than 0 wide); a mark: its place in the atlas; a wheel: middle, its bogie's pivot
+attribute vec4 aData;    // a pane: place in it and half its size (a cab's: less than 0 wide); a mark: its place in the atlas; a wheel: middle, its bogie's pivot, how fast it turns
 attribute vec4 iMove;    // wheels' turn, doors open on the right and on the left, lamps
 attribute vec4 iTrain;   // bogies' turn (front, rear), its row in the atlas, a number of its own
 flat varying vec4 vWhat; // kind, paint, lamps, row
@@ -23,7 +23,7 @@ vec3 bogieTurn( vec3 p, bool point ) {
     float at = point ? aData.z : 0.0;
     if ( aKind.y > ${WHEELS}.0 - 0.5 ) {
         vec2 m = point ? aData.xy : vec2( 0.0 );
-        float s = sin( iMove.x ), c = cos( iMove.x );
+        float s = sin( iMove.x * aData.w ), c = cos( iMove.x * aData.w );
         vec2 q = p.xy - m;
         p.xy = m + vec2( q.x * c + q.y * s, q.y * c - q.x * s );
     }
@@ -148,6 +148,52 @@ vec3 x2000( vec3 p, vec3 base ) {
     return c;
 }
 
+// SJ's black trains: ribs along the sides, and white round a coach's doors; on the loco two
+// windscreens and a window in the cab's side, all in light frames, round windows and a door.
+// vData.z: the loco's front, or 0 a seat coach, -1 a sleeper, -2 a couchette (a door at one end only), -3 with a lift.
+vec3 sjBlack( vec3 p, vec3 base ) {
+    float z = abs( p.z ), y = p.y, ax = abs( p.x ), u = p.x * ( p.z > 0.0 ? 1.0 : -1.0 ), look = vData.z;
+    float px = max( fwidth( y ) + fwidth( p.x ) + fwidth( z ), 1e-4 );
+    vec3 c = base, frame = vec3( 0.52, 0.53, 0.53 ), glass = vec3( 0.012, 0.013, 0.016 );
+    bool loco = look > 0.5;
+    float ribbed, pitch = loco ? 0.055 : 0.062;
+    if ( loco ) {
+        ribbed = max( ax - 5.04, max( 1.68 - y, y - 3.6 ) );
+        ribbed = max( ribbed, max( 0.07 - abs( y - 2.63 ), 0.52 - abs( u - 2.725 ) ) );
+    } else {
+        ribbed = max( ax - 11.34, max( 1.31 - y, y - 3.42 ) );
+        ribbed = max( ribbed, look < -0.5 && look > -1.5 ? min( y - 2.03, 3.03 - y ) : 0.025 - abs( y - 2.05 ) );
+        if ( look < -2.5 ) ribbed = max( ribbed, 0.5 - abs( p.x - 9.1 ) );
+    }
+    if ( ribbed < 0.02 ) {
+        float step = fwidth( y ) / pitch, r = abs( fract( ( y - 1.31 ) / pitch ) - 0.5 );
+        vec3 near = mix( base * 0.5, base * 1.7 + 0.018, smoothstep( 0.24, 0.24 + max( step, 0.12 ), r ) );
+        c = mix( c, mix( near, base * 1.15 + 0.008, smoothstep( 0.18, 0.5, step ) ), lit( ribbed ) );
+    }
+    if ( loco ) {
+        // (every distance is one without jumps: at a jump a pixel would get a share of the colour)
+        c = mix( c, vec3( 0.34 ), lit( max( abs( y - 2.63 ) - 0.012, max( ax - 5.04, 0.52 - abs( u - 2.725 ) ) ) ) );
+        // the machines' door, the round windows, the driver's door in the cab behind
+        c = mix( c, base * 0.3, lit( abs( boxed( vec2( u - 2.725, y - 2.7 ), vec2( 0.46, 0.86 ), 0.08 ) ) - 0.014 ) );
+        c = mix( c, base * 0.3, lit( max( abs( boxed( vec2( u + 5.58, y - 2.55 ), vec2( 0.3, 0.86 ), 0.05 ) ) - 0.012, 1.3 - z ) ) );
+        float o = length( vec2( min( abs( ax - 1.35 ), abs( ax - 3.85 ) ), y - 3.15 ) );
+        c = mix( c, vec3( 0.02 ), lit( o - 0.3 ) );
+        // the cab's window in this side (shorter beside the driver's door), the windscreens
+        float q = min( boxed( vec2( u - 6.08, y - 3.1 ), vec2( 0.56, 0.36 ), 0.1 ), boxed( vec2( u + 6.34, y - 3.1 ), vec2( 0.3, 0.36 ), 0.1 ) );
+        q = min( max( q, 1.3 - z ), max( boxed( vec2( z - 0.67, y - 3.08 ), vec2( 0.56, 0.365 ), 0.1 ), 6.3 - ax ) );
+        c = mix( c, frame, lit( q - 0.04 ) );
+        c = mix( c, glass, lit( q ) );
+        glassy = max( glassy, max( lit( o - 0.245 ), lit( q + 0.015 ) ) );
+    } else {
+        float white = abs( boxed( vec2( ax - 12.0, y - 1.88 ), vec2( 0.5, 1.22 ), 0.03 ) ) - 0.05;
+        if ( look > -0.5 || look < -2.5 || p.x > 0.0 ) c = mix( c, vec3( 0.72, 0.73, 0.72 ), lit( white ) );
+        if ( look < -2.5 ) c = mix( c, base * 0.35, lit( abs( boxed( vec2( p.x - 9.1, y - 2.15 ), vec2( 0.45, 0.82 ), 0.06 ) ) - 0.012 ) );
+        // the roof's ribs
+        if ( y > 3.6 && ax < 12.6 ) c *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.04, 0.12, fwidth( z ) ) ) * smoothstep( 0.3, 0.45, abs( fract( z / 0.17 ) - 0.5 ) );
+    }
+    return c;
+}
+
 // Krösatåg: a grey band round the windows that ends aslant behind the cab, ribbed sides below it, a
 // red lower edge, a yellow roof that comes down round the two windscreens.
 vec3 krosatag( vec3 p, vec3 base ) {
@@ -187,9 +233,10 @@ const COLOUR = /* glsl */ `
     if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${SJBLACK}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = sjBlack( vSpot, diffuseColor.rgb );
     if ( kind == ${PANE}.0 ) {
         float e = boxed( vData.xy, abs( vData.zw ), min( 0.1, abs( vData.z ) * 0.45 ) );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.013, 0.016 ), lit( e ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${SJBLACK}.0 ? vec3( 0.5, 0.51, 0.51 ) : vec3( 0.012, 0.013, 0.016 ), lit( e ) );   // (its rubber, or a metal frame)
         glassy = lit( e + 0.035 );
     } else if ( kind == ${MARK}.0 ) {
         vec4 t = texture2D( tAtlas, vData.xy );
@@ -198,6 +245,7 @@ const COLOUR = /* glsl */ `
         vec2 at = vec2( floor( vWhat.w / ${ROW.rows}.0 ) * 0.5 + vData.x, ${ROW.top.toFixed(6)} - ( mod( vWhat.w, ${ROW.rows}.0 ) + 1.0 - vData.y ) * ${ROW.high.toFixed(6)} );
         float ink = texture2D( tAtlas, at ).a;
         if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${KROSATAG}.0 ? vec3( 0.02 ) : vec3( 0.85 ), ink );
+        else if ( vWhat.y == ${SJBLACK}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85 ), ink );   // (printed)
         else { diffuseColor.rgb = vec3( 0.01 ); shine += ( vWhat.y == ${KROSATAG}.0 ? vec3( 0.55, 0.95, 0.12 ) : vec3( 1.0, 0.5, 0.06 ) ) * ink; }
     } else if ( kind == ${HEAD}.0 ) { if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ); }
     else if ( kind == ${TAIL}.0 ) { if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ); }
@@ -254,7 +302,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-4';
+    m.customProgramCacheKey = () => 'train-6';
     return m;
 }
 let material: MeshToonMaterial | null = null;

@@ -1,0 +1,11 @@
+{
+  "title": "Svarta tåg genom Älmhult",
+  "text": "InterCity och nattågen har fått ett riktigt Rc-lok och svarta, räfflade vagnar, med sovvagnar och liggvagnar på natten.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 7,
+    "z": -30,
+    "yaw": 2.8
+  },
+  "kind": "vehicle"
+}

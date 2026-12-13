@@ -11,7 +11,7 @@ type V4 = [number, number, number, number];
 /** What a surface is (material.ts). */
 export const PAINT = 0, PANE = 1, HEAD = 2, TAIL = 3, INSIDE = 4, MARK = 5, SIGN = 6, NUMBER = 7, RIBS = 8, STRIPES = 9;
 /** Whose paint it is: the plain colour, or one the shader works out from the place on the car. */
-export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3;
+export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3, SJBLACK = 4;
 /** How a part moves: with the car, a door's leaf, the front or the rear bogie, their wheels. */
 export const FIXED = 0, LEAF = 1, BOGIE = 2, WHEELS = 4;
 
@@ -19,9 +19,9 @@ export type Surface = { c: Color; kind: number; livery: number };
 export const surface = (c: string, kind = PAINT, livery = PLAIN): Surface => ({ c: new Color(c), kind, livery });
 export const as = (s: Surface, kind: number): Surface => ({ ...s, kind });
 
-/** how, which way a leaf slides (-1 | 1) and how far (m); a bogie's pivot (x) and a wheel's middle */
-type Part = { how: number; dir: number; far: number; pivot: number; x: number; y: number };
-const STILL: Part = { how: FIXED, dir: 0, far: 0, pivot: 0, x: 0, y: 0 };
+/** how, which way a leaf slides (-1 | 1) and how far (m); a bogie's pivot (x), a wheel's middle and how fast it turns */
+type Part = { how: number; dir: number; far: number; pivot: number; x: number; y: number; turn: number };
+const STILL: Part = { how: FIXED, dir: 0, far: 0, pivot: 0, x: 0, y: 0, turn: 0 };
 type Corner = { p: V3; d: V4 };
 type Tri = { v: [Corner, Corner, Corner]; s: Surface; part: Part };
 
@@ -74,8 +74,8 @@ export class CarBuilder {
     leaf(dir: 1 | -1, far: number, draw: () => void) { this.moving({ ...STILL, how: LEAF, dir, far }, draw); }
     /** What `draw` draws turns with the bogie whose pivot is at x = `pivot`. */
     bogie(pivot: number, rear: boolean, draw: () => void) { this.moving({ ...STILL, how: BOGIE + (rear ? 1 : 0), pivot }, draw); }
-    /** A wheelset on that bogie: turns about (x, y) too. */
-    wheels(pivot: number, rear: boolean, x: number, y: number, draw: () => void) { this.moving({ ...STILL, how: WHEELS + (rear ? 1 : 0), pivot, x, y }, draw); }
+    /** A wheelset on that bogie: turns about (x, y) too, `turn` times as fast as an ordinary one (a number of thirds: Trains.tsx). */
+    wheels(pivot: number, rear: boolean, x: number, y: number, draw: () => void, turn = 1) { this.moving({ ...STILL, how: WHEELS + (rear ? 1 : 0), pivot, x, y, turn }, draw); }
     /** What `draw` draws meets what is beside it at a crease, however small the angle between them (`n`: any number of its own). */
     crease(n: number, draw: () => void) { this.moving({ ...STILL, x: n }, draw); }
     private moving(p: Part, draw: () => void) { const was = this.part; this.part = p; draw(); this.part = was; }
@@ -135,7 +135,7 @@ export class CarBuilder {
                         if ((n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) / (nl * fl) >= SMOOTH) { x += n[0]; y += n[1]; z += n[2]; }
                     }
                     const l = Math.hypot(x, y, z) || 1;
-                    const q = m.how >= BOGIE ? [m.x, m.y, m.pivot, 0] : d;
+                    const q = m.how >= BOGIE ? [m.x, m.y, m.pivot, m.turn] : d;
                     const row = [p[0], p[1], p[2], ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, m.how, m.how === LEAF ? m.dir + 1 + 4 * t.s.livery : t.s.livery, Math.round(m.far * 100), ...q];
                     const k = row.map((v) => Math.round(v * 5000)).join();
                     let v = seen.get(k);

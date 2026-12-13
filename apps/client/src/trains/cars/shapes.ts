@@ -159,30 +159,30 @@ export function doorway(b: CarBuilder, d: Door, section: [number, number][], loo
     b.into = was;
 }
 
-/** A bogie at x: frame, springs and two wheelsets that turn. */
-export function bogie(b: CarBuilder, x: number, rear: boolean) {
-    const was = b.into;
+/** A bogie at x: frame, springs and two wheelsets that turn. A loco's has larger wheels: half as large again. */
+export function bogie(b: CarBuilder, x: number, rear: boolean, { r, frame: [lo, hi] }: { r: number; frame: [number, number] } = { r: WHEEL_R, frame: [0.46, 0.74] }) {
+    const was = b.into, k = r / WHEEL_R;
     b.bogie(x, rear, () => {
         b.into = 'near';
         for (const z of [-1, 1]) {
-            b.box(x - 1.75, x + 1.75, 0.46, 0.74, z * 1.02 - 0.08, z * 1.02 + 0.08, FRAME);
-            b.cylinder('z', x, 0.86, z * 1.0, 0.2, 0.13, 8, SPRING);
-            for (const s of [-1, 1]) b.box(x + s * AXLE_HALF - 0.16, x + s * AXLE_HALF + 0.16, 0.27, 0.6, z * 1.06 - 0.1, z * 1.06 + 0.12, DARK, 't');
+            b.box(x - 1.75, x + 1.75, lo, hi, z * 1.02 - 0.08, z * 1.02 + 0.08, FRAME);
+            b.cylinder('z', x, hi + 0.12, z * 1.0, 0.2, 0.13, 8, SPRING);
+            for (const s of [-1, 1]) b.box(x + s * AXLE_HALF - 0.16, x + s * AXLE_HALF + 0.16, r - 0.16, r + 0.17, z * 1.06 - 0.1, z * 1.06 + 0.12, DARK, 't');
         }
-        b.box(x - 0.35, x + 0.35, 0.5, 0.9, -1, 1, FRAME, 'RL');
+        b.box(x - 0.35, x + 0.35, lo + 0.04, hi + 0.16, -1, 1, FRAME, 'RL');
         b.into = 'far';
-        b.box(x - 1.8, x + 1.8, 0.2, 0.8, -0.98, 0.98, FRAME, 't');
+        b.box(x - 1.8 * Math.sqrt(k), x + 1.8 * Math.sqrt(k), 0.2, hi + 0.06, -0.98, 0.98, FRAME, 't');
     });
-    for (const s of [-1, 1]) b.wheels(x, rear, x + s * AXLE_HALF, WHEEL_R, () => {
+    for (const s of [-1, 1]) b.wheels(x, rear, x + s * AXLE_HALF, r, () => {
         b.into = 'near';
         for (const z of [-1, 1]) {
             const cx = x + s * AXLE_HALF;
-            b.cylinder('z', cx, WHEEL_R, z * 0.785, WHEEL_R, 0.065, 16, TREAD, WHEEL);
-            b.cylinder('z', cx, WHEEL_R, z * 0.86, WHEEL_R * 0.62, 0.02, 10, STEEL, STEEL);
-            b.box(cx - 0.04, cx + 0.04, WHEEL_R - 0.24, WHEEL_R + 0.24, z * 0.885 - 0.006, z * 0.885 + 0.006, WHEEL, 'tb');   // so one sees it turn
+            b.cylinder('z', cx, r, z * 0.785, r, 0.065, 16, TREAD, WHEEL);
+            b.cylinder('z', cx, r, z * 0.86, r * 0.62, 0.02, 10, STEEL, STEEL);
+            b.box(cx - 0.04, cx + 0.04, r - 0.24 * k, r + 0.24 * k, z * 0.885 - 0.006, z * 0.885 + 0.006, WHEEL, 'tb');   // so one sees it turn
         }
-        b.cylinder('z', x + s * AXLE_HALF, WHEEL_R, 0, 0.09, 0.72, 6, STEEL);
-    });
+        b.cylinder('z', x + s * AXLE_HALF, r, 0, 0.09, 0.72, 6, STEEL);
+    }, 1 / k);
     b.into = was;
 }
 

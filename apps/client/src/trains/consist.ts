@@ -22,12 +22,32 @@ export function hash(s: string) { let h = 2166136261; for (const ch of s) h = Ma
 /** The X11 units that run as Krösatåg (cars/refs.md). */
 export const KROSATAG_UNITS = [3106, 3107, 3108, 3109, 3110, 3111, 3113, 3134, 3135, 3136, 3137, 3138, 3168, 3169, 3170, 3175, 3184, 3185, 3187, 3188];
 
+/** Rc6 seen with SJ's trains (cars/refs.md). */
+export const RC6_UNITS = [1340, 1380, 1384, 1392, 1393, 1413];
+
+/** SJ's trains with a loco: their coaches from the lowest number up, which is from the south end.
+ *  Trafikverket has "Vagnsordning Lok-2-3-4-5-6-7-8-9" for an InterCity to Malmö and
+ *  "Lok-9-8-7-6-5-4-3-2" for one to Stockholm (the loco changes ends), 7 to 17 for the night trains. */
+export const RAKES: Record<'intercity' | 'night', CarType[]> = {
+    intercity: ['sjSeats', 'sjSeats', 'sjSeats', 'sjLift', 'sjSeats', 'sjSeats', 'sjSeats', 'sjSeats'],
+    night: ['sjSeats', 'sjCouchette', 'sjCouchette', 'sjCouchette', 'sjSleeper', 'sjSleeper', 'sjSleeper', 'sjSleeper', 'sjSleeper', 'sjSleeper'],
+};
+/** Which of them a train of kind 'sj' is, by its product's name; null: an X2000. */
+export function rakeOf(product: string): keyof typeof RAKES | null {
+    const p = product.toLowerCase();
+    if (p.includes('natt') || p.includes('night')) return 'night';
+    // (Snälltåget has no model of its own yet)
+    if (p.includes('intercity') || p.includes('regional') || p.includes('snälltåg')) return 'intercity';
+    return null;
+}
+
 /** The number of unit `i` of a train: made up, but the same for everyone and within its class's series. */
 export function unitNumber(kind: string, ident: string, i: number): string {
     const h = hash(`${ident}/${i}`);
     if (kind === 'pagatag') return String(1 + (h % 99)).padStart(3, '0');
     if (kind === 'oresund') return String(h % 3 === 0 ? 4501 + (h >>> 4) % 84 : 4321 + (h >>> 4) % 78);
     if (kind === 'krosatag' || kind === 'regional') return String(KROSATAG_UNITS[h % KROSATAG_UNITS.length]);
+    if (kind === 'rc6') return String(RC6_UNITS[h % RC6_UNITS.length]);
     // (a power car's; the driving trailers' are 500 higher)
     if (kind === 'sj') return String(2001 + h % 43);
     return '';
@@ -45,6 +65,13 @@ export function consist(c: TrainCall): Car[] {
         case 'pagatag': unit(['pagaEnd', false], ['pagaMid', false], ['pagaLow', false], ['pagaEnd', true]); break;
         case 'krosatag': case 'regional': unit(['x11Panto', false], ['x11', true]); break;
         case 'sj': {
+            const rake = rakeOf(c.product);
+            if (rake) {
+                const coaches = RAKES[rake].map((type) => ({ type, flip: false, number: '' }));
+                if (c.dir === 'N') { coaches.reverse(); for (const s of coaches) s.flip = true; }
+                list.push({ type: 'rc6', flip: false, number: unitNumber('rc6', c.ident, 0) }, ...coaches);
+                break;
+            }
             // X2000: the power car is at the north end
             const number = (i: number) => unitNumber('sj', c.ident, i);
             const set: { type: CarType; flip: boolean; number: string }[] = [{ type: 'x2Power', flip: false, number: number(0) }];

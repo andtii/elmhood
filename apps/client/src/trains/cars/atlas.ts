@@ -8,7 +8,7 @@ const SIZE = 1024;
 const ROW_Y = 640, ROW_H = 48, ROWS = 8, SIGN_W = 384, NUMBER_W = 128;
 export const SLOTS = ROWS * 2;
 
-export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms' | 'krosatagen' | 'sj' | 'seats' | 'bistro';
+export type Mark = 'pagatagen' | 'skanetrafiken' | 'skanetrafikenFront' | 'skane' | 'oresundstag' | 'first' | 'firstLine' | 'quietLine' | 'pictograms' | 'krosatagen' | 'sj' | 'seats' | 'bistro' | 'wings' | 'class2' | 'sovvagn' | 'liggvagn' | 'coachId' | 'rcId' | 'asea';
 /** Where each is in the texture: x, y, width, height (pixels from the top left). */
 export const MARKS: Record<Mark, [number, number, number, number]> = {
     oresundstag: [0, 0, 640, 88],
@@ -24,6 +24,13 @@ export const MARKS: Record<Mark, [number, number, number, number]> = {
     sj: [540, 328, 160, 96],
     seats: [708, 328, 110, 102],
     bistro: [824, 328, 196, 64],
+    wings: [0, 516, 132, 112],
+    class2: [140, 516, 54, 120],
+    sovvagn: [204, 516, 260, 40],
+    liggvagn: [204, 562, 260, 40],
+    coachId: [472, 516, 480, 26],
+    rcId: [472, 548, 190, 26],
+    asea: [672, 548, 112, 26],
 };
 /** [u0, v0, u1, v1] of a mark, its bottom left first. */
 export const uvOf = (m: Mark): [number, number, number, number] => {
@@ -94,6 +101,7 @@ function drawMarks(g: CanvasRenderingContext2D) {
     pictograms(g);
     krosatagen(g);
     sj(g);
+    sjBlack(g);
     fit(g, 'bistro', 'Bistro', `700 #px ${SANS}`, '#f1f3f2', 0.95);
 }
 
@@ -114,6 +122,31 @@ function sj(g: CanvasRenderingContext2D) {
     g.strokeStyle = '#f4f6f5'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round';
     g.beginPath(); g.moveTo(x + 36, y + 28); g.lineTo(x + 42, y + 58); g.lineTo(x + 66, y + 58); g.lineTo(x + 68, y + 76); g.stroke();
     g.restore();
+}
+
+/** What is written on SJ's black trains: the wings alone, the sign beside a door, what a coach is, the long numbers. */
+function sjBlack(g: CanvasRenderingContext2D) {
+    const ink = '#e9ebeb';
+    let [x, y, w, h] = MARKS.wings;
+    g.save();
+    g.translate(x + w / 2, y); g.strokeStyle = ink; g.lineJoin = 'round'; g.lineWidth = 12;
+    // (two feathers a side, the outer one round under the inner)
+    for (const [out, top, deep, round] of [[64, 8, 96, 38], [52, 28, 54, 16]] as const) {
+        g.beginPath(); g.moveTo(-out, top); g.lineTo(-out + 12, top); g.bezierCurveTo(-round - 4, top, -round, top + deep, 0, top + deep); g.bezierCurveTo(round, top + deep, round + 4, top, out - 12, top); g.lineTo(out, top); g.stroke();
+    }
+    g.restore();
+    [x, y, w, h] = MARKS.class2;
+    g.save();
+    g.strokeStyle = ink; g.lineWidth = 2.5; g.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    g.beginPath(); for (const v of [70, 94]) { g.moveTo(x + 2, y + v); g.lineTo(x + w - 2, y + v); } g.moveTo(x + w / 2, y + 94); g.lineTo(x + w / 2, y + h - 2); g.stroke();
+    g.fillStyle = ink; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+    g.font = `700 56px ${SANS}`; g.fillText('2', x + 22, y + 56); g.font = `700 18px ${SANS}`; g.fillText('kl', x + 43, y + 56); g.font = `600 17px ${SANS}`; g.fillText('1-80', x + w / 2, y + 89);
+    g.restore();
+    fit(g, 'sovvagn', 'S O V V A G N', `700 #px ${SANS}`, ink, 0.95);
+    fit(g, 'liggvagn', 'L I G G V A G N', `700 #px ${SANS}`, ink, 0.95);
+    fit(g, 'coachId', 'S-SJ  50 74 22-73      B7      160      52 t      SJ AB', `600 #px ${SANS}`, ink, 0.9);
+    fit(g, 'rcId', 'S-SJ  91 74 106', `600 #px ${SANS}`, ink, 0.9);
+    fit(g, 'asea', 'A S E A', `700 #px ${SANS}`, '#c9b48a', 0.9);
 }
 
 /** Each letter as strokes on a grid 4 wide and 6 high, y down; a lone point is a dot. */
