@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { bakeOpenAndShut, LocalFrame, MeshBuilder, openBlock, PubFurniture, shutGlow, type GenBuilding, type RoomLamp, type Seat } from '@elmhood/town-kit';
 import { BOARDS, boardOf, hangPictures, layBoards } from './pictures.ts';
+import { upSpots } from '../seats/pick.ts';
 import { roomShows } from './room.ts';
 import { roomHides, tellRoom } from './shown.ts';
 
@@ -168,5 +169,14 @@ describe('seats', () => {
         expect(look).toEqual([[0, 1], [0, -1], [1, 0], [1, 0], [1, 0]]);
         const [x, , z] = t.P(0, -1, 0);
         expect(seats[0]!.x).toBeCloseTo(x); expect(seats[0]!.z).toBeCloseTo(z);
+    });
+    it('leaves room to get up beside a booth, whatever its length', () => {
+        for (const w of [1.2, 1.5, 1.7, 1.9, 2.2]) {
+            const seats: Seat[] = [];
+            new PubFurniture({ seats }, f, 2).booth(0, 0, w, 0, RED);
+            // a player (0.3 m round) stands clear of the bench at one of the places beside each outer seat
+            for (const s of [seats[0]!, seats.at(-1)!]) expect(upSpots(s).some(([x, z]) => Math.abs(x) > w / 2 + 0.3 && Math.abs(z) < 0.3), `a bench of ${w} m`).toBe(true);
+            for (const s of seats) expect(Math.abs(s.x)).toBeLessThanOrEqual(w / 2 - 0.25);
+        }
     });
 });
