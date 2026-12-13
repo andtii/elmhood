@@ -14,6 +14,7 @@ import type { Joined } from './net/join.ts';
 import { EnvironmentTick } from './sky/Environment.tsx';
 import { Precipitation } from './sky/Precipitation.tsx';
 import { Sky } from './sky/Sky.tsx';
+import { MidLayer } from './world/mid/MidLayer.tsx';
 import { Landmarks } from './world/Landmarks.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
@@ -228,6 +229,7 @@ export const App = component((ctx) => {
                         <Player />
                     </Physics>
                     <Landmarks />
+                    <MidLayer />
                     <Precipitation />
                     <RemotePlayers />
                     <Bikes />
