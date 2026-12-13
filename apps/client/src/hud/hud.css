@@ -98,4 +98,4 @@
 .hud.calm .hud-tl.where-new { opacity: 1; }
 /* on a phone the line is no wider than the chip above it: the rest is cut with … */
 .hud.touch-ui .hud-tl { width: max-content; }
-.hud.touch-ui .hud-where { width: 0; min-width: 100%; max-width: none; box-sizing: border-box; }
+.hud.touch-ui .hud-where { contain: inline-size; align-self: stretch; max-width: none; box-sizing: border-box; }
