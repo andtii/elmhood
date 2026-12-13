@@ -20,7 +20,7 @@ import { beamBetween, createBuildingMaterial, frameBox, gableRoof, LocalFrame, M
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
 import {
-    BENCHES, BLUE_U, BOARDS_H, DOOR, EAVE, FOOT, GATE_W, GLASS_H, GOAL, GOAL_U, HU, HV, RIDGE, RINK, rinkOutline, SPOT_U, SPOT_V, STANDS, WALL,
+    BENCHES, BLUE_U, BOARDS_H, DOOR, DOOR_DROP, EAVE, FOOT, GATE_W, GLASS_H, GOAL, GOAL_U, HU, HV, RIDGE, RINK, rinkOutline, SPOT_U, SPOT_V, STANDS, WALL,
 } from './hall.ts';
 
 const C = {
@@ -37,8 +37,8 @@ const C = {
     step: new Color('#a8aaad'), seatA: new Color('#F2C14E'), seatB: new Color('#2E3A5C'), rail: new Color('#5d636b'),
 };
 
-/** The inside is drawn within this far of the hall's middle (m). */
-const INSIDE_NEAR = 160;
+/** The inside is drawn within this far of the hall's walls (m): it is only seen through the door. */
+const INSIDE_NEAR = 40;
 
 const A = RINK.len / 2, B = RINK.wid / 2;
 
@@ -305,9 +305,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen, f = LocalFrame.of(g);
     const out = new MeshBuilder(), inn = new MeshBuilder(), pane = new MeshBuilder();
     outside(out, f);
-    const [dx, , dz] = f.P(DOOR.u, -HV - 1.5, 0);
-    const drop = Math.min(1.2, Math.max(0.05, g.base - ctx.props.heightAt(dx, dz)));
-    ramp(out, f, drop, C.ramp);
+    ramp(out, f, DOOR_DROP, C.ramp);
     inside(inn, f);
     for (const run of boardRuns()) glass(pane, f, run);
 
@@ -337,12 +335,14 @@ export default component<BuildingDetailProps>((ctx) => {
     sign(interior, ['Välkommen till Diö ishall'], 14, 1.2, 1400, '#C9503A', '#F6EFE4', f.P(0, HV - WALL - 0.05, 4.4), yawTo(0, -1));
 
     // only near: the inside is a lot of small things nobody sees from afar
-    const c = f.P(0, 0, 0);
+    const c = f.P(0, 0, 0), [ux, , uz] = f.N(1, 0, 0), [vx, , vz] = f.N(0, 1, 0);
     let wait = 0;
     useFrame((_, dt) => {
         if ((wait -= dt) > 0) return;
         wait = 0.5;
-        interior.visible = Math.hypot(me.position.x - c[0], me.position.z - c[2]) < INSIDE_NEAR;
+        const dx = me.position.x - c[0], dz = me.position.z - c[2];
+        const ou = Math.max(0, Math.abs(dx * ux + dz * uz) - HU), ov = Math.max(0, Math.abs(dx * vx + dz * vz) - HV);
+        interior.visible = Math.hypot(ou, ov) < INSIDE_NEAR;
     });
     ctx.onUnmounted(() => {
         body.geometry.dispose(); (body.material as { dispose(): void }).dispose();
@@ -368,7 +368,7 @@ export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uin
     frameBox(m, f, HU - t, HU, -HV, HV, FOOT, RIDGE, k0);
     // the floor, and the ramp out of the door (to about the ground there)
     frameBox(m, f, -HU, HU, -HV, HV, -0.4, 0, k0);
-    ramp(m, f, 0.45, k0);
+    ramp(m, f, DOOR_DROP, k0);
     // the boards, glass high, open at the gates
     for (const run of boardRuns()) {
         for (let i = 0; i + 1 < run.length; i++) {

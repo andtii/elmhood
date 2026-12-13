@@ -17,6 +17,8 @@ Per-Inge Ohlssons isgata 4, Diö. The village's ice rink, home of Diö GoIF's ho
 ## Guessed
 - Everything about the look: the colours, the roof's pitch (eaves 7 m, ridge 10.2 m), the windows, where the door is, the rink's size (a full 60 × 30 m rink does not fit with stands in a 67.5 × 38 m hall), the stands' side and size.
 - The real hall's entrance, its colours and whether it has a window band should be checked against photos.
+  Street View could not be opened from where it was built, so the outside still waits for a photo job (AGENTS.md section 34).
+- The ramp's fall at the door, `DOOR_DROP` = 0.27 m: the terrain 1.5 m out (145.59) against the floor (145.86), measured once from `tile.gen.json`. If the terrain changes, measure it again.
 
 ## Gaps
 - No changing rooms, kiosk, ice machine garage or refrigeration plant.

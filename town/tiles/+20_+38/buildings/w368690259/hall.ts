@@ -22,6 +22,9 @@ export const GOAL = { w: 1.83, h: 1.22, d: 1.0 };
 /** The way in: a glazed double door in the high long side (v = -HV), and the gate to the ice by
  *  the home bench. */
 export const DOOR = { u: -24, w: 2.4, h: 2.5 };
+/** How far the ground before the door lies below the floor (m): terrain measured 1.5 m out, 145.59 against base 145.86.
+ *  Both the drawn ramp and its collider use it, since `collider(gen)` has no `heightAt`. */
+export const DOOR_DROP = 0.27;
 /** The players' benches on the side of the door (v < 0), and the gates in the boards there. */
 export const BENCHES = [{ u0: -9, u1: -2 }, { u0: 2, u1: 9 }];
 export const GATE_W = 1.2;
