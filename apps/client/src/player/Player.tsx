@@ -66,6 +66,7 @@ import { windFor } from '../glide/sound.ts';
 import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 import { pool, poolPress } from '../pool/store.ts';
 import { poolCamera } from '../pool/Pool.tsx';
+import { tableSight } from '../games/sight.ts';
 import { shuf, shufPress } from '../shuffle/store.ts';
 import { shuffleCamera } from '../shuffle/Shuffle.tsx';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
@@ -479,6 +480,7 @@ export const Player = component((ctx) => {
             busCam(cam, camTarget);
         }
         followDisc(cam, dt);
+        tableSight.now = null;
         if (poolCamera(cam, dt)) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;
         if (pilot.liftCam(cam)) avatar.group.visible = false;

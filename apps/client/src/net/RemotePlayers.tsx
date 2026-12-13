@@ -11,6 +11,8 @@ import { decodeLook } from '../kuller/lookCode.ts';
 import { DEFAULT_LOOK, randomLook } from '../kuller/look.ts';
 import { isWaitingHost, play } from '../games/state.ts';
 import { makeGlow, type Glow } from '../games/glow.ts';
+import { inTheWay, tableSight } from '../games/sight.ts';
+import { veil } from '../games/veil.ts';
 import { Sprite } from 'three';
 import { speaking } from '../voice/mesh.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
@@ -38,7 +40,7 @@ function avatarFor(name: string, code: string): Avatar {
     return makeKullerAvatar(look, name, seedOf(name));
 }
 
-type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; gear?: GearRig };
+type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -57,7 +59,7 @@ export const RemotePlayers = component((ctx) => {
             let e = avatars.get(id);
             if (e && (e.look !== r.look || e.name !== r.name)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; e.name = r.name; root.add(e.a.group); e.bike?.seat(e.a); }
             if (!e) {
-                e = { a: avatarFor(r.name, r.look), look: r.look, name: r.name, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true };
+                e = { a: avatarFor(r.name, r.look), look: r.look, name: r.name, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, veiled: '' };
                 avatars.set(id, e); root.add(e.a.group);
             }
             avatarGroups.set(id, e.a.group); // after a look change too
@@ -103,6 +105,9 @@ export const RemotePlayers = component((ctx) => {
             e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
             showTalking(e.a.group, showBubble(speaking.has(id), stateTalks(r), hide)); // after the line above, which shows every Sprite
             showSpeech(e.a.group, hide ? '' : speechOf(id, now));
+            const veiled = tableSight.now ? inTheWay(tableSight.now, pose.x, pose.y, pose.z, e.veiled) : '';
+            veil(e.a.group, veiled, e.veiled);
+            e.veiled = veiled;
         }
         for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); avatarGroups.delete(id); }
     });

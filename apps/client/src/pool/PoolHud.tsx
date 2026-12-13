@@ -9,6 +9,8 @@ import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
+import { sameRoom } from '../games/sight.ts';
+import { loadedHalls } from '../hall/found.ts';
 import { serverNow } from '../net/clock.ts';
 import { tableOf, groupWord, padSpin, pullPower } from './frame.ts';
 import { POOL_BOARDS, poolAct } from './Pool.tsx';
@@ -30,7 +32,7 @@ function shownCard(): PoolCard | null {
     const b = POOL_BOARDS.find((x) => x.id === c.board);
     if (!b) return null;
     const t = tableOf(b);
-    return Math.hypot(me.position.x - t.x, me.position.z - t.z) < POOL_WATCH ? c : null;
+    return Math.hypot(me.position.x - t.x, me.position.z - t.z) < POOL_WATCH && sameRoom(loadedHalls(), t, me.position) ? c : null;
 }
 
 /** A seat's group as seven little balls, those still on the table bright. */

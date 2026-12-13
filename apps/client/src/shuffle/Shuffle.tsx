@@ -16,6 +16,7 @@ import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
+import { bedPoints, tableSight } from '../games/sight.ts';
 import { tableOf, toTable, toWorld } from '../pool/frame.ts';
 import { AimLine, tableGroup } from '../pool/model.ts';
 import { lampLit } from '../pool/Pool.tsx';
@@ -122,6 +123,7 @@ export function shuffleCamera(cam: PerspectiveCamera, dt: number): boolean {
     }
     cam.position.lerp(camAt, camW);
     cam.lookAt(camLook);
+    tableSight.now = { eye: cam.position.toArray(), bed: bedPoints(t, 2 * SHUF_HW, b.len, SHUF_BED_Y) };
     return true;
 }
 
