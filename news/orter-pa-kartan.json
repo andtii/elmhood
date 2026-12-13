@@ -1,0 +1,11 @@
+{
+  "title": "Åk till Diö och Liatorp från kartan",
+  "text": "Kartan har fått en knapp för orterna: välj Diö, Liatorp eller Älmhult och tryck Gå till, så hamnar du mitt i orten.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 0,
+    "z": 0,
+    "yaw": 0
+  },
+  "kind": "place"
+}
