@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, variantKey, fill, clipHash, lyricsOf, wordsHash } from './radioContent.ts';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, variantKey, fill, clipHash, lyricsOf, wordsHash, fileHash } from './radioContent.ts';
 import { allTalkPhrases } from '../../packages/protocol/src/radioTalk.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -123,6 +123,13 @@ test('town/radio: stations, songs, ads and talk files are well-formed', () => {
     }
 });
 
+test('fileHash: the same bytes, the same name; other bytes, another', () => {
+    const a = fileHash(new TextEncoder().encode('ett')), b = fileHash(new TextEncoder().encode('två'));
+    assert.match(a, /^[0-9a-f]{10}$/);
+    assert.equal(a, fileHash(new TextEncoder().encode('ett')));
+    assert.notEqual(a, b);
+});
+
 test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manifest` after rendering)', () => {
     const m = JSON.parse(readFileSync(join(RADIO, 'manifest.json'), 'utf8'));
     const mp3s = (group: string) => readdirSync(join(RADIO, 'voice', group)).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort();
@@ -130,6 +137,9 @@ test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manif
     assert.deepEqual(m.stations.map((s: { id: string }) => s.id), ids);
     for (const st of m.stations) {
         assert.deepEqual(Object.keys(st.clips).sort(), mp3s(st.id), `${st.id}: clips in the manifest vs town/radio/voice/${st.id}/`);
+        // every clip's address carries its content hash: a clip rendered again without a new manifest
+        // would be served under its old name, which browsers keep for good
+        for (const k of Object.keys(st.clips)) assert.equal(st.hashes?.[k], fileHash(readFileSync(join(RADIO, 'voice', st.id, `${k}.mp3`))), `${st.id}/${k}: hash in the manifest`);
         for (const [k, d] of Object.entries(st.clips)) assert.ok((d as number) > 0.2 && (d as number) < 60, `${st.id}/${k}: ${d} s`);
         assert.ok(st.report > 5 && st.report < 40, `${st.id}: report slot ${st.report} s`);
         const json = JSON.parse(readFileSync(join(RADIO, 'stations', st.id, 'station.json'), 'utf8'));
@@ -153,4 +163,5 @@ test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manif
         const w = mds.has(s.id) ? lyricsOf(mds.get(s.id)!) : null;
         assert.equal(s.words, w ? wordsHash(w) : undefined, `${s.id}: its words changed since the manifest`);
     }
+    for (const a of m.ads) assert.equal(a.hash, fileHash(readFileSync(join(RADIO, 'voice', 'ads', `ad.${a.id}.mp3`))), `ad.${a.id}: hash in the manifest`);
 });

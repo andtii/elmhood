@@ -45,6 +45,9 @@ export type RadioStation = {
     clock: string[];
     /** every rendered voice clip, key → seconds: /radio/voice/<id>/<key>.mp3 */
     clips: Record<string, number>;
+    /** each clip's content hash (`pnpm radio manifest`): served as /radio/clips/<id>/<key>.<hash>.mp3,
+     *  cached for good, so a release fetches only the clips that changed. Left out: the plain name */
+    hashes?: Record<string, string>;
     /** seconds for a report slot: the longest report this DJ can say */
     report: number;
     songs: RadioSong[];
@@ -56,6 +59,8 @@ export type RadioAd = {
     advertiser?: string; link?: string; from?: string; to?: string; stations?: string[]; maxPerHour?: number; weight?: number;
     /** when it may play: morning 05–10, day 10–17, evening 17–23, night 23–05 (Swedish time); all day when left out */
     dayparts?: string[];
+    /** the clip's content hash, as a station's `hashes` */
+    hash?: string;
 };
 
 export type RadioManifest = {
@@ -273,7 +278,10 @@ export function hourPlan(m: RadioManifest, st: RadioStation, hour: number): Radi
 
 // ---------- files to play ----------
 
-const clipSrc = (st: string, key: string) => `/radio/voice/${st}/${encodeURIComponent(key)}.mp3`;
+/** Where a voice clip is served: under its content hash when the manifest has one (cached for good:
+ *  a clip that didn't change keeps its address across releases), else under its plain name. */
+export const clipSrc = (st: string, key: string, hash?: string) =>
+    hash ? `/radio/clips/${st}/${encodeURIComponent(key)}.${hash}.mp3` : `/radio/voice/${st}/${encodeURIComponent(key)}.mp3`;
 
 /** The sentences of the report that starts at `at`, one after another: greeting, time, weather. */
 export function reportPlays(st: RadioStation, at: number, w: Weather | null): RadioPlay[] {
@@ -283,7 +291,7 @@ export function reportPlays(st: RadioStation, at: number, w: Weather | null): Ra
         const key = pickVariant(st.clips, p.key, at);
         if (!key) continue;
         const dur = st.clips[key];
-        out.push({ src: clipSrc(st.id, key), at: t, dur, kind: 'report' });
+        out.push({ src: clipSrc(st.id, key, st.hashes?.[key]), at: t, dur, kind: 'report' });
         t += (dur + REPORT_PAUSE) * 1000;
     }
     // a report never runs into the next item: drop sentences past its slot (the weather goes first)
@@ -296,8 +304,8 @@ export function plays(st: RadioStation, items: RadioItem[], weatherAt: (at: numb
     for (const it of items) {
         if (it.kind === 'report') out.push(...reportPlays(st, it.at, weatherAt(it.at)));
         else if (it.kind === 'song') out.push({ src: songSrc(it.song.file), at: it.at, dur: it.dur, kind: 'song', song: it.song });
-        else if (it.kind === 'ad') out.push({ src: clipSrc('ads', `ad.${it.ad.id}`), at: it.at, dur: it.dur, kind: 'ad', ad: it.ad });
-        else out.push({ src: clipSrc(st.id, it.key), at: it.at, dur: it.dur, kind: it.kind });
+        else if (it.kind === 'ad') out.push({ src: clipSrc('ads', `ad.${it.ad.id}`, it.ad.hash), at: it.at, dur: it.dur, kind: 'ad', ad: it.ad });
+        else out.push({ src: clipSrc(st.id, it.key, st.hashes?.[it.key]), at: it.at, dur: it.dur, kind: it.kind });
     }
     return out;
 }
