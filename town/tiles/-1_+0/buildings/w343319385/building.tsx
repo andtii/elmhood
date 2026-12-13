@@ -278,6 +278,7 @@ export default component<BuildingDetailProps>((ctx) => {
         signs.add([w.at(a, 5.1, 0.1), w.at(a + 2.65, 5.1, 0.1)], 1.1, ikeaLogo);
         signs.add([w.at(a - 0.1, 4.22, 0.06), w.at(a + 2.75, 4.22, 0.06)], 0.72, museum);
     };
+    Object.assign(signs, { apart: true });   // a mesh each: the logo and the letters are lit by themselves at night
     sign(west, 3.1);
     sign(south, 3.3);
     // the logo's box behind the face, and the letters' lights
