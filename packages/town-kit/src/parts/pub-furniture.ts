@@ -171,9 +171,9 @@ export class PubFurniture {
 
   /** A lamp hung from the ceiling (`ceil` above the floor), its mouth at h: a metal bell, a glass globe
    *  or a wide basket. It gives its light (RoomLamp) `reach` metres round it. */
-  pendant(u: number, v: number, ceil: number, h: number, o: { kind?: 'bell' | 'globe' | 'basket'; shade: Color; inside?: Color; light?: readonly [number, number, number]; reach?: number; size?: number }) {
+  pendant(u: number, v: number, ceil: number, h: number, o: { kind?: 'bell' | 'globe' | 'basket'; shade: Color; inside?: Color; light?: readonly [number, number, number]; reach?: number; size?: number; stays?: boolean }) {
     const { m, glow } = this.p, g = this.f.sub(u, v, 0), kind = o.kind ?? 'bell', k = o.size ?? 1, inside = o.inside ?? new Color('#ffdf9a');
-    this.p.lamps?.push({ at: g.P(0, 0, this.floor + h - 0.05), reach: o.reach ?? 4.5, light: o.light ?? WARM });
+    this.p.lamps?.push({ at: g.P(0, 0, this.floor + h - 0.05), reach: o.reach ?? 4.5, light: o.light ?? WARM, stays: o.stays });
     if (!m || !glow) return;
     const top = h + (kind === 'basket' ? 0.34 : 0.28) * k;
     this.box(m, g, -0.006, 0.006, -0.006, 0.006, top, ceil, STEEL, { top: false });

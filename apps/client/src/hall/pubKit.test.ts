@@ -1,8 +1,8 @@
 // A pub's furniture and its house's walls (town-kit's pub-furniture.ts and open-block.ts).
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, openBlock, PubFurniture, type GenBuilding, type RoomLamp } from '@elmhood/town-kit';
-import { hangPictures } from './pictures.ts';
+import { bakeOpenAndShut, LocalFrame, MeshBuilder, openBlock, PubFurniture, shutGlow, type GenBuilding, type RoomLamp } from '@elmhood/town-kit';
+import { BOARDS, boardOf, hangPictures, layBoards } from './pictures.ts';
 import { roomShows } from './room.ts';
 
 const f = new LocalFrame(0, 0, 0, 100), RED = new Color('#aa2222');
@@ -88,5 +88,36 @@ describe('pictures on a wall', () => {
             expect(a[1]).toBeCloseTo(101); expect(d[1]).toBeCloseTo(102);
             expect([uv.getX(0), uv.getY(0), uv.getX(2), uv.getY(2)].map((v) => +v.toFixed(3))).toEqual([0.1, 0.6, 0.6, 0.9]);
         }
+    });
+});
+
+describe('a floor of boards', () => {
+    it('is laid in metres, whichever way the house is turned', () => {
+        const t = new LocalFrame(30, -20, 0.7, 100), m = new MeshBuilder();
+        m.quad(t.P(0, 0, 0), t.P(4, 0, 0), t.P(4, 3, 0), t.P(0, 3, 0), RED);
+        const uv = layBoards(m.geometry(), t).getAttribute('uv'), us = Array.from({ length: uv.count }, (_, i) => uv.getX(i)), vs = Array.from({ length: uv.count }, (_, i) => uv.getY(i));
+        expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(4 / BOARDS.along);
+        expect(Math.max(...vs) - Math.min(...vs)).toBeCloseTo(3 / BOARDS.across);
+    });
+    it('has no two joints beside each other, also where the picture repeats', () => {
+        for (let i = 0; i < BOARDS.n; i++) {
+            const d = Math.abs(boardOf(i).joint - boardOf((i + 1) % BOARDS.n).joint);
+            expect(Math.min(d, 1 - d)).toBeGreaterThan(0.2);
+        }
+    });
+});
+
+describe('a room when its place is shut', () => {
+    const lamp = (x: number, stays: boolean): RoomLamp => ({ at: [x, 2, 0], reach: 4, light: [1, 1, 1], stays });
+    const spot = (x: number, y = 0) => { const m = new MeshBuilder(); m.quad([x, y, 0], [x, y, 0.1], [x + 0.1, y, 0.1], [x + 0.1, y, 0], new Color(0.5, 0.5, 0.5), [0, 1, 0]); return m.geometry(); };
+    it('is lit only by the lamps that stay on', () => {
+        const at = (x: number) => { const g = bakeOpenAndShut(spot(x), [lamp(0, true), lamp(20, false)], [0.2, 0.2, 0.2]); return [g.getAttribute('color').getX(0), g.userData.shut.getX(0)] as const; };
+        const [near, nearShut] = at(0), [far, farShut] = at(20);
+        expect(near).toBeCloseTo(far); expect(farShut).toBeLessThan(far * 0.4);
+        expect(nearShut).toBeGreaterThan(farShut * 2); expect(nearShut).toBeLessThan(near);
+    });
+    it('has its shelves and other lamps out', () => {
+        const [on, off] = [0, 20].map((x) => { const g = shutGlow(spot(x, 2), [lamp(0, true), lamp(20, false)]); return g.userData.shut.getX(0) / g.getAttribute('color').getX(0); });
+        expect(on).toBeCloseTo(1); expect(off).toBeLessThan(0.2);
     });
 });
