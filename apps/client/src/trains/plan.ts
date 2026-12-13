@@ -17,8 +17,8 @@ import { at, line, project, type Line } from '../world/rail/railData.ts';
 import { route, stopOn, stationOn } from './route.ts';
 import { consist, type Car } from './consist.ts';
 
-type Profile = { V: number; acc: number; dec: number; vPass: number };
-const PROFILE: Record<string, Profile> = {
+export type Profile = { V: number; acc: number; dec: number; vPass: number };
+export const PROFILE: Record<string, Profile> = {
     oresund: { V: 44, acc: 0.8, dec: 0.7, vPass: 44 },
     pagatag: { V: 39, acc: 0.9, dec: 0.7, vPass: 39 },
     krosatag: { V: 39, acc: 0.9, dec: 0.7, vPass: 39 },
@@ -36,7 +36,7 @@ function speed(tau: number, V: number, a: number) {
     return Math.min(V, a * tau);
 }
 
-type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number; stand?: boolean };
+export type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number; stand?: boolean };
 
 export type Plan = {
     call: TrainCall; cars: Car[]; length: number;

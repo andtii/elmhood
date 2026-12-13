@@ -1,0 +1,238 @@
+// Trains on the line through the region (town/line.gen.json, tools/pipeline/src/line.ts): a train's
+// run beyond Älmhult's own tracks, before it comes into them and after it leaves them, with its stops
+// at the line's other stations (Diö, Killeberg, Osby) as their boards say. Älmhult's part of a plan
+// (plan.ts) is never touched: these phases end where it starts and start where it ends, so a client
+// with the line and one without see the same train wherever both draw it. Pure.
+import type { TrainCall } from '@elmhood/protocol';
+import { arrives } from '@elmhood/protocol';
+import { at, line, project, type Line, type P3, type RailData, type RailEdge } from '../world/rail/railData.ts';
+import { PROFILE, type Phase, type Plan, type Profile } from './plan.ts';
+
+/** How far along the line beyond Älmhult's tracks a train is followed (m). */
+const REACH = 26000;
+/** A stop lasts at least this long (ms). */
+const DWELL = 30000;
+
+// ---- the way out along the line's graph from a point, on the same track ----
+
+type Adj = Map<string, { e: RailEdge; fwd: boolean }[]>;
+const adjs = new WeakMap<RailData, Adj>();
+function adjOf(data: RailData): Adj {
+    let a = adjs.get(data);
+    if (a) return a;
+    a = new Map();
+    for (const e of data.edges) {
+        for (const [n, fwd] of [[e.from, true], [e.to, false]] as const) {
+            const l = a.get(n);
+            if (l) l.push({ e, fwd }); else a.set(n, [{ e, fwd }]);
+        }
+    }
+    adjs.set(data, a);
+    return a;
+}
+const rankOf = (e: RailEdge) => (e.kind === 'main' ? 0 : e.kind === 'crossover' ? 3 : 1);
+
+/**
+ * The track from (x, z) onwards in the direction (dx, dz), as far as `reach` metres: from the nearest
+ * main track there, at each node on along the edge that turns least (main tracks first). Null when
+ * no track of `data` is within 12 m.
+ */
+export function wayOut(data: RailData, x: number, z: number, dx: number, dz: number, reach = REACH): Line | null {
+    let best: { e: RailEdge; i: number; d: number; u: number } | null = null;
+    for (const e of data.edges) {
+        if (e.kind !== 'main') continue;
+        for (let i = 0; i + 1 < e.pts.length; i++) {
+            const a = e.pts[i], b = e.pts[i + 1];
+            const ex = b[0] - a[0], ez = b[2] - a[2], L2 = ex * ex + ez * ez || 1;
+            const u = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[2]) * ez) / L2));
+            const d = Math.hypot(x - a[0] - u * ex, z - a[2] - u * ez);
+            if (d < 12 && (!best || d < best.d)) best = { e, i, d, u };
+        }
+    }
+    if (!best) return null;
+    const { e, i, u } = best;
+    const a = e.pts[i], b = e.pts[i + 1];
+    const fwd = (b[0] - a[0]) * dx + (b[2] - a[2]) * dz >= 0;
+    const start: P3 = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+    const pts: P3[] = [start, ...(fwd ? e.pts.slice(i + 1) : e.pts.slice(0, i + 1).reverse())];
+    const adj = adjOf(data);
+    let cur = e, node = fwd ? e.to : e.from, len = 0;
+    for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][2] - pts[k - 1][2]);
+    const seen = new Set([e.id]);
+    while (len < reach) {
+        const p = pts[pts.length - 1], q = pts[pts.length - 2] ?? p;
+        const hx = p[0] - q[0], hz = p[2] - q[2], hl = Math.hypot(hx, hz) || 1;
+        let next: { e: RailEdge; fwd: boolean; score: number } | null = null;
+        for (const o of adj.get(node) ?? []) {
+            if (o.e === cur || seen.has(o.e.id)) continue;
+            const op = o.fwd ? o.e.pts : o.e.pts.slice().reverse();
+            const tx = op[1][0] - op[0][0], tz = op[1][2] - op[0][2], tl = Math.hypot(tx, tz) || 1;
+            const cos = (hx * tx + hz * tz) / (hl * tl);
+            if (cos < 0.5) continue; // no turning back at a switch
+            const score = rankOf(o.e) - cos;
+            if (!next || score < next.score) next = { ...o, score };
+        }
+        if (!next) break;
+        const op = next.fwd ? next.e.pts : next.e.pts.slice().reverse();
+        for (let k = 1; k < op.length; k++) { len += Math.hypot(op[k][0] - op[k - 1][0], op[k][2] - op[k - 1][2]); pts.push(op[k]); }
+        seen.add(next.e.id);
+        cur = next.e; node = next.fwd ? next.e.to : next.e.from;
+    }
+    return line(pts);
+}
+
+// ---- kinematics ----
+
+/** Distance and speed after tau s, starting at v0 and accelerating at a up to V (V >= v0). */
+function run(tau: number, v0: number, V: number, a: number): [number, number] {
+    const T = Math.max(0, (V - v0) / a);
+    if (tau <= T) return [v0 * tau + 0.5 * a * tau * tau, v0 + a * tau];
+    return [v0 * T + 0.5 * a * T * T + V * (tau - T), V];
+}
+/** Seconds to cover d metres starting at v0, accelerating at a to V. */
+function runTime(d: number, v0: number, V: number, a: number): number {
+    const T = Math.max(0, (V - v0) / a), D = v0 * T + 0.5 * a * T * T;
+    if (d <= D) return (-v0 + Math.sqrt(v0 * v0 + 2 * a * d)) / a;
+    return T + (d - D) / V;
+}
+
+/** One stop on the way: where (m along the way) and the board's times. */
+type Stop = { s: number; arr?: number; dep?: number };
+
+/** A steady run from (s, t) over d metres at speed V (when there is no room to speed up and slow down). */
+function steady(way: Line, s: number, t: number, d: number, V: number): Phase {
+    const dt = (d / V) * 1000;
+    return { line: way, from: t, to: t + dt, head: (x) => s + (V * (x - t)) / 1000, v: () => V };
+}
+
+/**
+ * Phases along `way` (in travel order) that run forwards from `s0` at time `t0` and speed `v0`,
+ * stopping at `stops` (sorted by s, after s0), to the end of the way.
+ */
+function forward(way: Line, s0: number, t0: number, v0: number, stops: Stop[], pr: Profile): Phase[] {
+    const out: Phase[] = [];
+    let s = s0, t = t0, v = Math.min(v0, pr.V);
+    for (const st of stops) {
+        const d = st.s - s;
+        if (d <= 0) continue;
+        const up = (pr.V * pr.V - v * v) / (2 * pr.acc), down = (pr.V * pr.V) / (2 * pr.dec);
+        let arr: number;
+        if (d < up + down) {
+            const p = steady(way, s, t, d, Math.max(5, (v + pr.V) / 4));
+            out.push(p); arr = p.to;
+        } else {
+            // speed up to V and cruise, then brake to a stand at st.s
+            const sA = s, tA = t, vA = v, cruiseT = runTime(d - down, v, pr.V, pr.acc) * 1000, tB = t + cruiseT, sB = st.s;
+            out.push({ line: way, from: tA, to: tB, head: (x) => sA + run((x - tA) / 1000, vA, pr.V, pr.acc)[0], v: (x) => run((x - tA) / 1000, vA, pr.V, pr.acc)[1] });
+            arr = tB + (pr.V / pr.dec) * 1000;
+            const end = arr;
+            out.push({ line: way, from: tB, to: end, head: (x) => { const r = (end - x) / 1000; return sB - 0.5 * pr.dec * r * r; }, v: (x) => pr.dec * ((end - x) / 1000) });
+        }
+        const dep = Math.max(arr + DWELL, st.dep ?? 0), sS = st.s;
+        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true });
+        s = st.s; t = dep; v = 0;
+    }
+    const d = way.len + 200 - s;
+    if (d > 0) {
+        const sA = s, tA = t, vA = v, dt = runTime(d, v, pr.V, pr.acc) * 1000;
+        out.push({ line: way, from: tA, to: tA + dt, head: (x) => sA + run((x - tA) / 1000, vA, pr.V, pr.acc)[0], v: (x) => run((x - tA) / 1000, vA, pr.V, pr.acc)[1] });
+    }
+    return out;
+}
+
+/**
+ * Phases along `way` (in travel order) that end at `s1` at time `t1` running at `v1`, coming from
+ * the start of the way, stopping at `stops` (sorted by s, before s1): worked out backwards from t1.
+ */
+function backward(way: Line, s1: number, t1: number, v1: number, stops: Stop[], pr: Profile): Phase[] {
+    const out: Phase[] = [];
+    const V = Math.max(5, v1);
+    let s = s1, t = t1;
+    for (const st of [...stops].reverse()) {
+        const d = s - st.s;
+        if (d <= 0) continue;
+        const up = (V * V) / (2 * pr.acc);
+        let dep: number;
+        if (d < up) {
+            const p = steady(way, st.s, 0, d, V / 2);
+            dep = t - (p.to - p.from);
+            out.push(steady(way, st.s, dep, d, V / 2));
+        } else {
+            // from a stand at st.s: speed up to V, then cruise to s
+            const sB = s, tB = t, cruiseT = ((d - up) / V) * 1000, tTop = tB - cruiseT, sTop = sB - (d - up);
+            out.push({ line: way, from: tTop, to: tB, head: (x) => sB - (V * (tB - x)) / 1000, v: () => V });
+            dep = tTop - (V / pr.acc) * 1000;
+            const sA = st.s, d0 = dep;
+            out.push({ line: way, from: d0, to: tTop, head: (x) => { const r = (x - d0) / 1000; return Math.min(sTop, sA + 0.5 * pr.acc * r * r); }, v: (x) => Math.min(V, pr.acc * ((x - d0) / 1000)) });
+        }
+        const arr = Math.min(dep - DWELL, st.arr ?? dep - DWELL), sS = st.s;
+        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true });
+        // and before that it came in braking to the stop, from V
+        const down = (V * V) / (2 * pr.dec), brakeT = (V / pr.dec) * 1000, b0 = arr - brakeT;
+        out.push({ line: way, from: b0, to: arr, head: (x) => { const r = (arr - x) / 1000; return sS - 0.5 * pr.dec * r * r; }, v: (x) => pr.dec * ((arr - x) / 1000) });
+        s = sS - down; t = b0;
+    }
+    if (s > -200) out.push(steady(way, -200, t - ((s + 200) / V) * 1000, s + 200, V));
+    return out.reverse();
+}
+
+// ---- the plan ----
+
+/** A station's stop on the line's graph: its platforms' ends. */
+export type LineStop = { station: string; platform: string; tracks: string[]; a: [number, number]; b: [number, number] };
+
+/** Where along `way` the train stops at `station` on `track` (its head at the platform's far end), or null. */
+function stopOnWay(way: Line, stops: LineStop[], station: string, track: string, len: number): number | null {
+    const st = stops.filter((s) => s.station === station);
+    const pick = st.find((s) => s.tracks.includes(track)) ?? st[0];
+    if (!pick) return null;
+    const pa = project(way, pick.a[0], pick.a[1]), pb = project(way, pick.b[0], pick.b[1]);
+    if (pa.d > 30 || pb.d > 30) return null;
+    const far = Math.max(pa.s, pb.s), near = Math.min(pa.s, pb.s);
+    return far - near >= len ? far - 5 : (far + near) / 2 + len / 2;
+}
+
+/**
+ * `p` with the train's run beyond Älmhult's tracks: before its first phase, from as far as REACH
+ * along the line, and after its last, as far again, with its stops at the line's other stations
+ * (`calls`: its call at each, by station). The plan's own phases are the same objects.
+ */
+export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: Map<string, TrainCall>): Plan {
+    const pr = PROFILE[p.call.kind] ?? PROFILE.regional;
+    const first = p.phases[0], last = p.phases[p.phases.length - 1];
+    const out: Phase[] = [];
+    const o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
+    const stopsOn = (way: Line, rev: boolean) => {
+        const list: Stop[] = [];
+        for (const [station, c] of calls) {
+            if (c.canceled || c.pass) continue;
+            const s = stopOnWay(way, data.stops, station, c.track || (p.call.dir === 'N' ? '2' : '1'), p.length);
+            if (s == null) continue;
+            const arr = arrives(c) || c.arr, dep = c.depAct ?? c.depEst ?? c.dep;
+            list.push({ s: rev ? way.len - s : s, arr, dep });
+        }
+        return list.sort((a, b) => a.s - b.s);
+    };
+    // before: the way from where the first phase's line starts, backwards, reversed into travel order
+    const h0 = first.head(p.t0);
+    at(first.line, Math.max(0, h0), o);
+    const back = wayOut(data, o.x, o.z, -o.tx, -o.tz);
+    let t0 = p.t0;
+    if (back && back.len > 50) {
+        const way = line(back.pts.slice().reverse());
+        const ph = backward(way, way.len + Math.min(0, h0), p.t0, Math.max(first.v(p.t0), 1), stopsOn(way, false).filter((s) => s.s < way.len - 50), pr);
+        // the plan's own first phase holds its first moment (poseAt takes the first phase that has t)
+        if (ph.length) { ph[ph.length - 1]!.to = Math.min(ph[ph.length - 1]!.to, p.t0 - 0.001); out.push(...ph); t0 = ph[0]!.from; }
+    }
+    out.push(...p.phases);
+    // after: the way from where the last phase's line ends, onwards
+    const h1 = last.head(p.t1);
+    at(last.line, Math.min(last.line.len, h1), o);
+    const ahead = wayOut(data, o.x, o.z, o.tx, o.tz);
+    let t1 = p.t1;
+    if (ahead && ahead.len > 50 && !last.stand) {
+        const ph = forward(ahead, Math.max(0, h1 - last.line.len), p.t1, last.v(p.t1), stopsOn(ahead, false).filter((s) => s.s > 50), pr);
+        if (ph.length) { out.push(...ph); t1 = ph[ph.length - 1].to; }
+    }
+    return { ...p, phases: out, t0, t1 };
+}
