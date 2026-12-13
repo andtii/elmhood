@@ -38,6 +38,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     forest: [1125, -1625, 0],      // nothing but trees (+4_+6)
     discgolf: [530, 690, 0],       // the 9-hole disc golf course's first tee, in the wood (+2_-3)
     tower: [704, 114, 48.54],       // Vattentornet's door (+2_-1): the town all round, from the hill
+    lokstallarna: [-140.3, 407.4, 1.36],  // inside Lokstallarna's middle door (-1_-2): the arcade, its screens and people, at the bar
 };
 const PAGES: Record<string, object> = {
     phone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },

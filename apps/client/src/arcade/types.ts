@@ -32,11 +32,33 @@ export type WallScreen = {
     show: string;   // a game's id, or 'scores'
 };
 
+export type XZ = [number, number];
+
+/** Somewhere a guest can be: on a seat (`y` its height over the floor), or standing at a table
+ *  with a drink. Facing (fx, fz), the floor `floor` (world y). */
+export type GuestSpot = { x: number; z: number; floor: number; fx: number; fz: number; kind: 'stool' | 'sofa' | 'table' | 'machine'; y: number };
+
+/** The people who work in an arcade, and where its guests sit and stand (crew.ts). */
+export type Crew = {
+    /** a round bar: its middle, the floor, the radius its bartenders walk round at, how many */
+    bar?: { x: number; z: number; floor: number; r: number; staff: number };
+    /** the DJ's place behind the decks, facing (fx, fz), from `from` to `to` o'clock (town hours;
+     *  `to` < `from` runs past midnight) */
+    dj?: { x: number; z: number; floor: number; fx: number; fz: number; from: number; to: number };
+    /** the floor staff's rounds: a way along the hall (`arc`), and from its point `at` the ways in
+     *  (`pts`) to where they stop and look at a machine, facing (fx, fz) */
+    floor?: { y: number; arc: XZ[]; spurs: { at: number; pts: XZ[]; fx: number; fz: number }[]; staff: number };
+    /** where guests sit and stand (the machines' own places come from the machines) */
+    spots: GuestSpot[];
+};
+
 export type Arcade = {
     id: string;
     name: string;
     machines: Machine[];
     screens: WallScreen[];
+    /** who works there and where guests go; none: nobody */
+    crew?: Crew;
     /** where the arcade is, for the town map and the search: before its door, facing it */
     door: { x: number; z: number; yaw: number };
     /** inside it the machines' screens run (a polygon of world [x, z]) */
