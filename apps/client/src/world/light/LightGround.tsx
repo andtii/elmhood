@@ -72,7 +72,11 @@ function draw(cell: LightCell, line: RailData): Made {
     return { group, dispose() { woods?.dispose(); railway?.dispose(); geo.dispose(); mat.dispose(); tex.dispose(); } };
 }
 
+/** `?light=off` leaves the light ground out (the far blocks show there as before): `pnpm perf --off light`. */
+const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('light') === 'off';
+
 export const LightGround = component((ctx) => {
+    if (OFF) return () => null;
     const three = useThree();
     const root = new Group();
     root.name = 'light ground';
