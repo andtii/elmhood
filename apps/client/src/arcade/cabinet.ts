@@ -1,5 +1,5 @@
 // The machines' shapes: cabinets, tables, seats and lanes, built into one body mesh, one glowing
-// mesh (marquees, trim, buttons) and a list of screen rectangles the layer maps its atlas onto.
+// mesh (marquees, trim, buttons) and a list of screen rectangles the layer draws its games on (screens.ts).
 // Each machine is built in its own frame: u to the right as the player sees it, v toward the
 // player, y up from its floor.
 import { Color } from 'three';

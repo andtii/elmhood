@@ -6,9 +6,13 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group } from 'three';
+import { useThree } from '@sigx/three';
 import type { GenTile } from '@elmhood/town-kit';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
+import { serverNow } from '../net/clock.ts';
+import { environment } from '../sky/environment.ts';
+import { TOUCH } from '../device.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { machineInReach } from './reach.ts';
@@ -30,6 +34,7 @@ type Built = { id: string; hall: Hall; scene: Scene | null; loading: boolean };
 
 export const Arcade = component((ctx) => {
     const st = ctx.signal({ v: 0 });
+    const three = useThree();
     const root = new Group();
     root.name = 'arcade';
     const seen = new Set<string>();
@@ -60,9 +65,9 @@ export const Arcade = component((ctx) => {
         st.v++;
     }
 
-    if (import.meta.env.DEV) (window as unknown as { __arcade: unknown }).__arcade = { ui: arcadeUi, built: halls, atlas: () => halls.find((b) => b.scene)?.scene!.atlas.canvas.toDataURL() };
+    if (import.meta.env.DEV) (window as unknown as { __arcade: unknown }).__arcade = { ui: arcadeUi, built: halls, atlas: () => halls.find((b) => b.scene)?.scene!.screens.sheet().toDataURL(), people: () => halls.find((b) => b.scene)?.scene!.people.count ?? 0 };
 
-    let lookIn = 0, drawIn = 0;
+    let lookIn = 0;
     useTimedFrame('arcade', (_, dt) => {
         for (const [id, fn] of arcadesByTile) {
             if (seen.has(id) || !tileData.has(id)) continue;
@@ -82,13 +87,15 @@ export const Arcade = component((ctx) => {
         }
         const inside = nearest < -b0(here);
         if (arcadeUi.inside !== inside) arcadeUi.inside = inside;
-        // the screens: a few times a second inside, now and then within sight, never farther
-        drawIn -= dt;
+        // the screens: a game near the player many times a second, one farther off seldom; nothing
+        // farther than 60 m or while a game is open full screen
         const scene = here?.scene;
-        if (scene && nearest < 60 && drawIn <= 0 && !arcadeUi.open) {
-            const every = inside ? 1 / 8 : 0.5;
-            scene.atlas.update(Math.max(every, -drawIn + every));
-            drawIn = every;
+        if (scene && nearest < 60 && !arcadeUi.open) {
+            const near = new Map<string, number>();
+            for (const s of scene.shownAt) { const d = Math.hypot(px - s.x, pz - s.z); if (d < (near.get(s.game) ?? Infinity)) near.set(s.game, d); }
+            const slow = TOUCH ? 2 : 1;
+            scene.screens.update(dt, (id) => { const d = near.get(id) ?? 99; return slow * (!inside ? 0.5 : d < 9 ? 1 / 24 : d < 22 ? 1 / 10 : 1 / 4); });
+            scene.people.update(Math.min(dt, 0.1), serverNow() / 1000, environment.hour, environment.weekday, three.camera ?? null, px, py, pz);
         }
         lookIn -= dt;
         if (lookIn <= 0) {
