@@ -1229,5 +1229,23 @@ The kommun's hiking trails and running tracks, on the town map behind its 🥾 b
 
 - The file is fetched the first time the map shows the trails (about 32 kB, 12 kB compressed), never before. The trails are cut at the region's edge (`clipTrails`), so the map, which is the region's, shows all of what is kept; a trail wholly outside it is left out. Its length is still the whole trail's.
 - A register trail that runs within 30 m of an OpenStreetMap one for 60 % of its points is the same trail and is left out. A name OpenStreetMap has in English is put in Swedish (`tidyOsmName`); the register's generic "Vandringsled (Längd: …)" becomes its reserve and its marking ("Taxås, orange led").
-- Many of the kommun's trails (Naturkartan has them all) are in neither source: Östra Möckelnleden, Råshult's paths, Majtorpsrundan, the lit tracks (Klöxhultsrundan, Haganäs, Liatorp, Häradsbäck) and others. Naturkartan's data has no open licence, so it isn't used: map a missing trail in OpenStreetMap (a `route=hiking` relation, or `route=fitness_trail` for a lit track), then `pnpm fetch-trails --force` and `pnpm build-trails`.
+- Many of the kommun's trails (Naturkartan has them all) are in neither source: Östra Möckelnleden, Råshult's paths, Majtorpsrundan, the lit tracks (Haganäs, Liatorp, Häradsbäck; Klöxhultsrundan is routed by section 48) and others. Naturkartan's data has no open licence, so it isn't used: map a missing trail in OpenStreetMap (a `route=hiking` relation, or `route=fitness_trail` for a lit track), then `pnpm fetch-trails --force` and `pnpm build-trails`.
 - Refresh a few times a year at most; both servers are public and shared.
+
+## 48. The lit track (core area `elljus`)
+
+Klöxhultsrundan, the 2.4 km lit track from OK Älme's clubhouse: jogging in summer, cross-country skiing at +2 °C and colder with snow on the ground.
+
+| What | Where |
+|---|---|
+| Its line: hand-picked via points, the shortest way between them over OpenStreetMap's paths round the clubhouse (fetched by `pnpm fetch-trails`), pure, tested | `tools/pipeline/src/lit.ts` (`LIT_TRACKS`) |
+| `town/elljus.gen.json` (one track per line), and the same track among the trails on the map | `pnpm build-trails` (`build-trails.ts`) |
+| Following the track or not, the weather with its hysteresis (ski at 2 °C with snow cover 0.3, back at 2.5 °C or below 0.2), speeds, the glide (pure, tested) | `apps/client/src/elljus/track.ts`; checked five times a second in `state.ts`, used by `player/Player.tsx` |
+| The figures' `jog` and `ski` (stride, kick and glide, the poles' push, panting that lasts after) | `apps/client/src/kuller/animate.ts`; the headband, skis and poles `elljus/gear.ts`, hung on by `kuller/avatar.ts` |
+| Lamp posts every 40 m with their light (`addLamps`) and a collider, the start sign, in winter a groomed strip with two classic tracks; made in 100 m pieces near the player, each once its ground is loaded, drawn merged (two draw calls, one shadow) | `apps/client/src/elljus/Elljus.tsx` |
+| The breath and the skis' swish and the poles, on the soundscape's bus | `apps/client/src/elljus/sound.ts` |
+
+- Following the track (within 3.2 m of its line for 1.2 s, moving within about 37° of the way it runs; `follow` in `track.ts`) walking is jogging (3.6 m/s, Shift runs as usual), and in winter it is skiing: W pushes up to 4.6 m/s (7.5 with Shift), let go and the skis glide on. Crossing it changes nothing; farther than 4 m from its line the gear comes off. Not flying, riding, seated or in a game; held still (the map, a lobby, a game's screen) or after a jump the glide stops at once. `anim` is `jog` or `ski`, so others see it without a new message.
+- No artificial snow: without snow on the ground (`environment.snowCover`) it stays a jogging track and no white strip is drawn, however cold.
+- Nobody has mapped the track itself in OpenStreetMap, so it is routed over the paths that are there (within 50 m of the real track). Mapping it (`route=fitness_trail`) and taking it from there is better. A part of it west of x −2000 lies outside the built tiles: it is drawn once those tiles are.
+- Dev, in any build: `?track=jog` or `?track=ski` holds the season whatever the weather. `?probe=1` adds `__elmhood.elljus()`.

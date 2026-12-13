@@ -4,17 +4,34 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW, TOWN } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
-import { clipTrails, fromNv, fromOsm, mergeTrails, parseNv, type TrailsFile } from './trails.ts';
+import { clipTrails, fromNv, fromOsm, mergeTrails, parseNv, simplify, type Trail, type TrailsFile } from './trails.ts';
 import { loadRegion } from './area.ts';
+import { buildLit, pathGraph, type LitFile } from './lit.ts';
 
 const KOMMUN = 'Älmhult';
 const f = frame(loadGrid());
 const dir = join(RAW, 'trails');
-const osm = fromOsm(JSON.parse(readFileSync(join(dir, 'osm.json'), 'utf8')), f.lonLatToWorld);
+const raw = JSON.parse(readFileSync(join(dir, 'osm.json'), 'utf8'));
+const osm = fromOsm(raw, f.lonLatToWorld);
+// the lit tracks: their own file for the game (elljus/), and on the map with the others
+const lit = buildLit(pathGraph(raw, f.lonLatToWorld));
+for (const t of lit) {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < t.pts.length; i += 2) pts.push([t.pts[i], t.pts[i + 1]]);
+  const line = simplify(pts, 2).flatMap(([x, z]) => [Math.round(x), Math.round(z)]);
+  osm.push({ id: `lit-${t.id}`, name: `${t.name} (elljusspår)`, kind: 'spår', colour: '#e0a800', len: t.len, src: 'osm', lines: [line] } satisfies Trail);
+}
 const nv = fromNv(parseNv(readFileSync(join(dir, 'nv.gml'), 'utf8'), f.sweToWorld), KOMMUN);
 // cut to the region: the map shows that and no more
 const merged = mergeTrails(osm, nv);
 const trails = clipTrails(merged, loadRegion());
+const litOut: LitFile = {
+  note: 'The lit tracks (elljusspår): jogging in summer, skiing at +2 °C and colder with snow on the ground (apps/client/src/elljus/). Made by tools/pipeline/src/build-trails.ts from lit.ts; never edit by hand.',
+  sources: ['© OpenStreetMap contributors (ODbL)'],
+  tracks: lit,
+};
+writeFileSync(join(TOWN, 'elljus.gen.json'), `{"note":${JSON.stringify(litOut.note)},"sources":${JSON.stringify(litOut.sources)},"tracks":[\n${lit.map((t) => JSON.stringify(t)).join(',\n')}\n]}\n`);
+for (const t of lit) console.log(`lit track: ${t.name} ${t.len} m, ${t.pts.length / 2} points -> town/elljus.gen.json`);
 
 const out: TrailsFile = {
   note: 'Älmhults kommun\'s hiking trails and running tracks for the town map (tools/pipeline/src/build-trails.ts). Never edit by hand: pnpm fetch-trails, pnpm build-trails.',

@@ -1,7 +1,7 @@
 // Downloads the kommun's trails into data/raw/trails/ (gitignored): two requests, nothing more.
 //   node src/fetch-trails.ts            fetch what isn't there yet
 //   node src/fetch-trails.ts --force    fetch again (a few times a year is plenty)
-// Sources: OpenStreetMap's route relations in Älmhults kommun (Overpass), and Naturvårdsverket's
+// Sources: OpenStreetMap's route relations in Älmhults kommun and the paths round the lit tracks (Overpass), and Naturvårdsverket's
 // trail register (WFS, CC0) in a box round the kommun. See trails.ts.
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +23,9 @@ area["name"="Älmhults kommun"]["admin_level"="7"]->.k;
   relation(area.k)[type=route][route~"^(hiking|foot|walking|running|fitness_trail|nordic_walking)$"];
   relation(area.k)[type=route][route=piste]["piste:type"=nordic];
   way(area.k)[highway~"^(path|track|footway)$"][name~"(spår|spåret|rundan|slingan)$"];
+  // the paths round each lit track's start (lit.ts routes the track over them)
+  node(3976131112)->.c;
+  way(around.c:1500)[highway~"^(path|track|footway|cycleway|bridleway|service)$"];
 );
 out body geom;`;
 const WFS = 'https://geodata.naturvardsverket.se/leder_friluftsliv/wfs?service=WFS&version=2.0.0&request=GetFeature'
