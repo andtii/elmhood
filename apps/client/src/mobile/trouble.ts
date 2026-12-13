@@ -84,11 +84,12 @@ export const WAIT = 35;
 export const worldUp = (tilesLoaded: number, lightUnder: boolean) => tilesLoaded > 0 || lightUnder;
 
 /** Is the "won't load" note due? `since` s since joining, `jump` s a jump has waited for its ground (0: none),
- *  `up` the world has come up now where the player is (worldUp: for a jump, where it goes), `once` it had
- *  come up before. A jump to the light ground between the towns (a `?pos` link) shows the place but has no
- *  ground to stand on until the light ground gets its colliders: it isn't a world that won't load. */
-export function slowNow(since: number, jump: number, up: boolean, once: boolean): boolean {
-    if (jump > WAIT) return !up;
+ *  `up` the world has come up where the player is (worldUp), `once` it had come up before, `jumpLit` the light
+ *  ground is drawn where the jump goes. A jump that waits too long is told of whatever else has loaded, but for
+ *  one to the light ground between the towns (a `?pos` link): it shows the place, though there is no ground to
+ *  stand on until the light ground gets its colliders. */
+export function slowNow(since: number, jump: number, up: boolean, once: boolean, jumpLit = false): boolean {
+    if (jump > WAIT) return !jumpLit;
     if (up || once) return false;
     return since > WAIT;
 }

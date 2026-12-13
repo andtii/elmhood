@@ -17,7 +17,7 @@ import { buildTrees } from '../nature/trees.ts';
 import { placeTrees } from '../nature/placement.ts';
 import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, type LightCell } from './lightWork.ts';
 import { makeLight } from './lightWorker.ts';
-import { lightCap, retryIn, wantsLight } from './lightPlan.ts';
+import { lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { buildRailTile } from '../rail/trackMesh.ts';
 import type { RailData } from '../rail/railData.ts';
@@ -37,6 +37,7 @@ async function draw(cell: LightCell, line: RailData, live: () => boolean): Promi
     const parts: { dispose(): void }[] = [];
     const made: Made = { group, dispose() { for (const p of parts) p.dispose(); } };
     let like: GenTile | null = null;
+    const go = stepGate(live);
     await inSlots([
         () => {
             const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
@@ -75,18 +76,18 @@ async function draw(cell: LightCell, line: RailData, live: () => boolean): Promi
         },
         () => {
             // the forest's trees
-            if (!live() || !like || !like.trees.length) return;
+            if (!go() || !like || !like.trees.length) return;
             const woods = buildTrees(like, placeTrees(like));
             if (woods) { group.add(woods.object); parts.push(woods); }
         },
         () => {
             // the line as the tiles draw their tracks (rail/trackMesh.ts): ballast, sleepers, rails, masts and wires
-            if (!live() || !like) return;
+            if (!go() || !like) return;
             const railway = buildRailTile(like, line);
             if (railway) { group.add(railway.object); parts.push(railway); }
         },
     ]);
-    if (!live()) { made.dispose(); return null; }
+    if (!go()) { made.dispose(); return null; }
     return made;
 }
 

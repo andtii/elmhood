@@ -54,6 +54,8 @@ describe('the note that the world won\'t load', () => {
         expect(slowNow(500, WAIT + 1, false, true)).toBe(true);
         expect(slowNow(500, 5, false, true)).toBe(false);
         // a ?pos link between the towns: the light ground is drawn where it goes
-        expect(slowNow(500, WAIT + 1, worldUp(0, true), false)).toBe(false);
+        expect(slowNow(500, WAIT + 1, worldUp(0, true), false, true)).toBe(false);
+        // tiles loaded elsewhere, the jump's own ground missing: told of
+        expect(slowNow(500, WAIT + 1, worldUp(9, false), true, false)).toBe(true);
     });
 });

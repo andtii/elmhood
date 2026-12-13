@@ -19,7 +19,8 @@ export const Trouble = component((ctx) => {
         if (travel.target) jumpSince ||= performance.now(); else jumpSince = 0;
         const now = performance.now(), up = worldUp(hud.tilesLoaded, lightAt(me.position.x, me.position.z));
         if (up) { worldLoaded(); loadedOnce = true; }
-        s.slow = slowNow((now - s.joinedAt) / 1000, jumpSince ? (now - jumpSince) / 1000 : 0, up, loadedOnce);
+        const t = travel.target;
+        s.slow = slowNow((now - s.joinedAt) / 1000, jumpSince ? (now - jumpSince) / 1000 : 0, up, loadedOnce, !!t && lightAt(t.x, t.z));
     }, 1000);
     ctx.onUnmounted(() => clearInterval(tick));
 

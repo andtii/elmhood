@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landsAt, LIGHT_MIN, lightCap, retryIn, wantsLight } from './lightPlan.ts';
+import { landsAt, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 
 const all = () => true;
 const tile = (x: number, z: number) => ({ tx: Math.floor(x / 250), ty: Math.floor(-z / 250) });
@@ -29,5 +29,13 @@ describe('where light ground goes', () => {
         expect(lightCap(16, 11)).toBe(5);
         expect(lightCap(16, 15)).toBe(LIGHT_MIN);
         for (let t = 0; t <= 16 - LIGHT_MIN; t++) expect(t + lightCap(16, t)).toBe(16);
+    });
+    it('a cell not wanted at one of its steps is let go, even if wanted again before the last', () => {
+        const wanted = [true, false, true, true];
+        let k = 0;
+        const go = stepGate(() => wanted[k++]!);
+        expect([go(), go(), go(), go()]).toEqual([true, false, false, false]);
+        const always = stepGate(() => true);
+        expect([always(), always(), always()]).toEqual([true, true, true]);
     });
 });

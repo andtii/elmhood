@@ -35,6 +35,7 @@ export function makeLight(job: LightJob): Promise<LightCell> {
         const n = ++asked;
         waiting.set(n, { job, done, failed });
         const w = open();
-        if (w) w.postMessage({ n, job }, [job.rails.buffer]); else here(n);
+        // the rails are copied, not handed over: if the worker fails, the cell is made here from the same job
+        if (w) w.postMessage({ n, job }); else here(n);
     });
 }
