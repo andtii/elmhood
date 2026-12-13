@@ -1,0 +1,62 @@
+// Mountain-bike trails (MTB) down Paradisbacken (pure, tested in trails.test.ts). Each one winds
+// from the top down the hill at an even grade, turning in a hairpin at the edges of its side of
+// the hill: the blue one gentle enough to ride up, the red one steeper and twistier. They are
+// made from the hill itself (packages/protocol/src/landforms.ts), so they follow it if it moves.
+// The trees on them are cleared (world/tileIndex.ts), and they are drawn by Mtb.tsx.
+import { LANDFORMS, lift, type Landform } from '@elmhood/protocol';
+import type { Clearing, XZ } from '../world/nature/clearings.ts';
+
+export type MtbTrail = {
+    id: string;
+    name: string;
+    /** its marks' colour */
+    colour: string;
+    /** half the width of the ridden dirt (m) */
+    half: number;
+    /** from the top down to the foot: world x, z every few metres */
+    pts: XZ[];
+    /** its length (m) */
+    len: number;
+};
+
+/** How a trail runs down a hill: which side (angle from the top, world atan2(z, x)), how far round
+ *  it may wander each way before a hairpin, how steep (rise per metre along it), which way first. */
+export type Plan = { id: string; name: string; colour: string; half: number; side: number; spread: number; grade: number; turn: 1 | -1 };
+
+export const PLANS: Plan[] = [
+    { id: 'bla', name: 'Blå leden', colour: '#2f6fd6', half: 0.8, side: -0.55, spread: 0.5, grade: 0.08, turn: 1 },
+    { id: 'rod', name: 'Röda leden', colour: '#d8342c', half: 0.6, side: 0.45, spread: 0.32, grade: 0.15, turn: -1 },
+];
+
+/** Starts this far from the top (m) and runs on this far past the foot (m). */
+const FROM = 6, PAST = 10;
+
+/** A trail down hill `f` by plan `p`, a point every `every` metres. */
+export function makeTrail(f: Landform, p: Plan, every = 3): MtbTrail {
+    const at = (d: number, a: number): XZ => [f.x + d * Math.cos(a), f.z + d * Math.sin(a)];
+    const pts: XZ[] = [at(FROM, p.side)];
+    let d = FROM, a = p.side, dir: number = p.turn, len = 0, since = 0;
+    const dd = 0.25;
+    while (d < f.r + PAST) {
+        // how far round it must go for this step down to be no steeper than the grade
+        const dh = lift(f, f.x + d, f.z) - lift(f, f.x + d + dd, f.z);
+        const ds = dh / p.grade, round = ds > dd ? Math.sqrt(ds * ds - dd * dd) : 0;
+        let na = a + (dir * round) / d;
+        // a hairpin at the edge of its side of the hill
+        const hairpin = Math.abs(na - p.side) > p.spread;
+        if (hairpin) { dir = -dir; na = a + (dir * round) / d; }
+        const step = Math.hypot(dd, round);
+        // (a point at every hairpin, so the line between two never cuts the corner downhill)
+        if (hairpin && since > 0) { pts.push(at(d, a)); since = 0; }
+        d += dd; a = na; len += step; since += step;
+        if (since >= every) { pts.push(at(d, a)); since = 0; }
+    }
+    pts.push(at(d, a));
+    return { id: p.id, name: p.name, colour: p.colour, half: p.half, pts, len };
+}
+
+/** The trails of every hill that is a sledding hill in winter: in summer it is for bikes. */
+export const MTB_TRAILS: MtbTrail[] = LANDFORMS.filter((f) => f.sled).flatMap((f) => PLANS.map((p) => makeTrail(f, p)));
+
+/** Where no tree may stand: the trails and a metre and a half either side. */
+export const MTB_CLEARINGS: Clearing[] = MTB_TRAILS.map((t) => ({ pts: t.pts, r: t.half + 1.5 }));
