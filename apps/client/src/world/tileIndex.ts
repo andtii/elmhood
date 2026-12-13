@@ -64,3 +64,5 @@ export function distToTile(id: string, x: number, z: number) {
 
 /** Loaded tile data, kept outside signals (big arrays must not be deep-proxied). */
 export const tileData = new Map<string, GenTile>();
+/** Counts every tile shown or dropped (the mid and far layers hide what tiles draw). */
+export const tileVersion = { n: 0 };

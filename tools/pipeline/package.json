@@ -8,6 +8,8 @@
     "build-tile": "node src/build.ts",
     "build-places": "node src/build-places.ts",
     "build-streets": "node src/build-streets.ts",
+    "fetch-region": "node src/fetch-region.ts",
+    "build-far": "node src/build-far.ts",
     "test": "node --test src/*.test.ts"
   },
   "dependencies": {

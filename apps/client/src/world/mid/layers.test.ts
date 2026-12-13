@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockId, parseBlockId } from './BlockLayer.tsx';
+import { HIDE_WORDS, blockId, parseBlockId } from './BlockLayer.tsx';
 import { FAR, FAR_SUBS, farHidden } from './MidLayer.tsx';
 
 describe('block layers', () => {
@@ -10,12 +10,19 @@ describe('block layers', () => {
         expect(() => parseBlockId('x')).toThrow();
     });
 
-    it('leave out the 1 km cells of a far block that the mid layer or a tile draws', () => {
-        expect(FAR / FAR_SUBS).toBe(1000);
-        // far block 0_0 covers mid blocks 0..4 east and 0..4 north; row 0 is the north row (my 4)
-        expect(farHidden(0, 0, (mx, my) => mx === 0 && my === 4)).toBe(1);
-        expect(farHidden(0, 0, (mx, my) => mx === 4 && my === 0)).toBe(1 << 24);
-        expect(farHidden(-1, -1, (mx, my) => mx === -1 && my === -1)).toBe(1 << 4);   // its north-east cell
-        expect(farHidden(0, 0, () => true)).toBe(2 ** 25 - 1);
+    it('leave out the tiles of a far block that a mid block or a full tile draws', () => {
+        expect(FAR / FAR_SUBS).toBe(250);
+        const mask = (bx: number, by: number, near: (tx: number, ty: number) => boolean) => {
+            const out = new Int32Array(HIDE_WORDS);
+            farHidden(bx, by, near, out);
+            const bits: number[] = [];
+            for (let k = 0; k < 32 * HIDE_WORDS; k++) if ((out[k >> 5]! >> (k & 31)) & 1) bits.push(k);
+            return bits;
+        };
+        // far block 0_0 covers tiles 0..19 east and 0..19 north; row 0 is the north row (ty 19)
+        expect(mask(0, 0, (tx, ty) => tx === 0 && ty === 19)).toEqual([0]);
+        expect(mask(0, 0, (tx, ty) => tx === 19 && ty === 0)).toEqual([399]);
+        expect(mask(-1, -1, (tx, ty) => tx === -1 && ty === -1)).toEqual([19]);   // its north-east tile
+        expect(mask(0, 0, () => true)).toHaveLength(400);
     });
 });

@@ -6,7 +6,7 @@ import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { tiles, useTimedFrame } from '../meter/timing.ts';
 import { TILE_SIZE, parseTileId, tileId, tileOfWorld } from '@elmhood/protocol';
-import { tileLoaders, tileData } from './tileIndex.ts';
+import { tileLoaders, tileData, tileVersion } from './tileIndex.ts';
 import { planLevel, type Cell, type Level } from './stream/plan.ts';
 import { Tile } from './Tile.tsx';
 import { hud, me, travel } from '../state.ts';
@@ -40,7 +40,7 @@ export const TileStreamer = component((ctx) => {
             held, (c) => tileId(c.cx, c.cy), (id) => tileLoaders.has(id));
         if (plan.drop.length) {
             const out = new Set(plan.drop);
-            for (const id of plan.drop) if (pending.has(id)) cancelled.add(id); else tileData.delete(id);
+            for (const id of plan.drop) if (pending.has(id)) cancelled.add(id); else if (tileData.delete(id)) tileVersion.n++;
             state.ids = state.ids.filter((id) => !out.has(id));
         }
         for (const id of plan.load) {
@@ -54,7 +54,7 @@ export const TileStreamer = component((ctx) => {
                 const world = rapier.world!;
                 await makeTile(data, rapier.rapier!, world);
                 if (gone || far()) { const m = takeMade(id); if (!gone) unmake(m, world); return; }
-                tileData.set(id, data);
+                tileData.set(id, data); tileVersion.n++;
                 state.ids.push(id);
             })().catch((e) => console.error(`tile ${id}:`, e)).finally(() => { pending.delete(id); cancelled.delete(id); tiles.coming = pending.size; });
         }

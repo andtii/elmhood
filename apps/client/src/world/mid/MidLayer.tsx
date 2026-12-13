@@ -4,9 +4,9 @@
 import { tileId } from '@elmhood/protocol';
 import { tiles } from '../../meter/timing.ts';
 import { PHONE, TOUCH } from '../../device.ts';
-import { tileData } from '../tileIndex.ts';
+import { tileData, tileVersion } from '../tileIndex.ts';
 import type { Level } from '../stream/plan.ts';
-import { MID } from './format.ts';
+import { MID, subOf } from './format.ts';
 import { blockId, blockLayer } from './BlockLayer.tsx';
 
 /** Out to where the fog closes on a clear day. */
@@ -15,35 +15,49 @@ export const MID_LEVEL: Level = PHONE
     : TOUCH ? { size: MID, load: 800, unload: 1200, cap: 12, perPlan: 1, ahead: 4 }
         : { size: MID, load: 900, unload: 1400, cap: 16, perPlan: 1, ahead: 4 };
 
-/** A far block's side (m), and its sub-cells (1 km, a mid block each) along it. */
-export const FAR = 5000, FAR_SUBS = 5;
+/** A far block's side (m), and its sub-cells (250 m, a tile each) along it. */
+export const FAR = 5000, FAR_SUBS = 20;
 /** From the mid layer out to the end of the view (the camera sees VIEW). */
 export const FAR_LEVEL: Level = PHONE
     ? { size: FAR, load: 2500, unload: 4500, cap: 6, perPlan: 1, ahead: 4 }
     : TOUCH ? { size: FAR, load: 3000, unload: 5000, cap: 9, perPlan: 1, ahead: 4 }
         : { size: FAR, load: 4500, unload: 6500, cap: 12, perPlan: 1, ahead: 4 };
 
+/** Sets bit k of a mask held in words of 32. */
+const setBit = (out: Int32Array, k: number) => { out[k >> 5]! |= 1 << (k & 31); };
+
 /** Which of a mid block's 16 sub-tiles a full tile draws now. */
-function tilesShown(bx: number, by: number) {
-    let mask = 0;
-    for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) if (tileData.has(tileId(bx * 4 + col, by * 4 + 3 - row))) mask |= 1 << (row * 4 + col);
-    return mask;
+function tilesShown(bx: number, by: number, out: Int32Array) {
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) if (tileData.has(tileId(bx * 4 + col, by * 4 + 3 - row))) setBit(out, row * 4 + col);
 }
 
-const mid = blockLayer({ name: 'mid', letter: 'm', level: MID_LEVEL, label: 'mellanavstånd', hidden: tilesShown, waiting: () => tiles.coming > 0 });
+const mid = blockLayer({ name: 'mid', letter: 'm', level: MID_LEVEL, label: 'mellanavstånd', mesh: { stride: TOUCH ? 2 : 1 }, hidden: tilesShown, waiting: () => tiles.coming > 0, nearer: () => tileVersion.n });
 
-/** Which of far block (bx, by)'s 25 sub-cells (1 km each, row 0 north) are drawn nearer: `near(mx, my)`
- *  says whether mid block (mx, my), or a full tile in it, is shown. Pure. */
-export function farHidden(bx: number, by: number, near: (mx: number, my: number) => boolean) {
-    let mask = 0;
+/** Which of far block (bx, by)'s 400 sub-cells (a 250 m tile each, row 0 north) are drawn nearer:
+ *  `near(tx, ty)` says whether tile (tx, ty) is, by itself or in a mid block. Pure. */
+export function farHidden(bx: number, by: number, near: (tx: number, ty: number) => boolean, out: Int32Array) {
     for (let row = 0; row < FAR_SUBS; row++) for (let col = 0; col < FAR_SUBS; col++) {
-        if (near(bx * FAR_SUBS + col, by * FAR_SUBS + FAR_SUBS - 1 - row)) mask |= 1 << (row * FAR_SUBS + col);
+        if (near(bx * FAR_SUBS + col, by * FAR_SUBS + FAR_SUBS - 1 - row)) setBit(out, row * FAR_SUBS + col);
     }
-    return mask;
 }
-const nearerShown = (bx: number, by: number) => farHidden(bx, by, (mx, my) => mid.state.shown.has(blockId('m', mx, my)) || tilesShown(mx, my) !== 0);
 
-const far = blockLayer({ name: 'far', letter: 'f', level: FAR_LEVEL, label: 'fjärran', hidden: nearerShown, waiting: () => tiles.coming > 0 || mid.state.coming.size > 0 });
+/** Whether tile (tx, ty) is drawn nearer than the far layer: in full, or in a mid block that has it. */
+function nearer(tx: number, ty: number) {
+    if (tileData.has(tileId(tx, ty))) return true;
+    const mx = Math.floor(tx / 4), my = Math.floor(ty / 4), cells = mid.state.shown.get(blockId('m', mx, my));
+    return cells != null && ((cells >>> subOf(mx, my, tx, ty)) & 1) === 1;
+}
+
+const far = blockLayer({
+    name: 'far', letter: 'f', level: FAR_LEVEL, label: 'fjärran',
+    // 100 m apart; no skirts, a little lower: what is nearer always lies over it at the seams
+    // (on phones and iPads 200 m apart, and only the bigger buildings: a house is a pixel or two at 1.5 km)
+    mesh: { stride: TOUCH ? 4 : 2, sink: 1.5, skirts: false, minArea: TOUCH ? 160 : 0 },
+    hidden: (bx, by, out) => farHidden(bx, by, nearer, out),
+    waiting: () => tiles.coming > 0 || mid.state.coming.size > 0,
+    // both only grow: the sum changes whenever either does
+    nearer: () => tileVersion.n + mid.state.version,
+});
 
 export const MidLayer = mid.Layer;
 export const FarLayer = far.Layer;

@@ -102,10 +102,24 @@ describe('mid blocks', () => {
         for (const t of ts.filter((t) => Math.abs(t.n[1]!) <= 1e-4)) expect(t.n[0]! * (t.c[0]! - 12.5) + t.n[2]! * (t.c[2]! - 12.5)).toBeGreaterThan(0);
     });
 
+    it('leave out buildings smaller than asked', () => {
+        const b = block({ buildings: [house(), house({ len: 20, wid: 12 })] });
+        expect(midSolids(b, { stride: 1, minArea: 160 }).index.length).toBeLessThan(midSolids(b, { stride: 1 }).index.length);
+        expect(midSolids(b, { stride: 1, minArea: 1000 }).index.length).toBe(0);
+    });
+
     it('put a building in the sub-tile its middle is in', () => {
         const m = midSolids(block({ buildings: [house({ cx: 900, cz: -100 })] }), { stride: 1 });
         expect(new Set(m.cell)).toEqual(new Set([15]));
         expect(midSolids(block({ cells: 1, buildings: [house({ cx: 900, cz: -100 })] }), { stride: 1 }).index.length).toBe(0);
+    });
+
+    it('mesh a far block of 400 tiles: 100 m apart, no skirts, lower', () => {
+        const far = block({ n: 101, size: 5000, subs: 20, cells: 0xffffffff, heights: new Float32Array(101 * 101).fill(150), forest: new Uint8Array(100 * 100) });
+        const g = midGround(far, { stride: 2, sink: 1.5, skirts: false });
+        expect(new Set(g.cell).size).toBe(400);
+        expect(g.index.length / 3).toBe(400 * 18);
+        expect(g.pos[1]).toBeCloseTo(148.5, 4);
     });
 
     it('mesh a far block of 5 km in 5 x 5 sub-cells of 1 km', () => {

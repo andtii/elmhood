@@ -7,12 +7,19 @@ import type { MidBlock } from './format.ts';
 
 export type MidMesh = {
     pos: Float32Array; cell: Float32Array; index: Uint32Array;
+    /** smooth vertex normals (in the worker, not on the page) */
+    normal: Float32Array;
     /** ground: uv; solids: colour */
     uv?: Float32Array; col?: Float32Array;
 };
 
-/** `stride`: take every stride-th height (1: 25 m, 2: 50 m on phones). */
-export type MidOptions = { stride: number };
+/** `stride`: take every stride-th height (mid: 1 is 25 m, 2 is 50 m on phones). `sink`: how far the
+ *  ground and canopy go under the true ground; `skirts`: walls down at each sub-cell's edges;
+ *  `minArea`: buildings smaller than this (m²) are left out. */
+export type MidOptions = { stride: number; sink?: number; skirts?: boolean; minArea?: number };
+
+/** Whether the block has land in sub-cell `sub` (a block of more than 32 sub-cells has it in all). */
+export const hasCell = (b: MidBlock, sub: number) => b.subs * b.subs > 32 || ((b.cells >>> sub) & 1) === 1;
 
 /** How far the ground and canopy sink, so a full tile's ground always lies over them at the seams (m). */
 export const SINK = 0.25;
@@ -27,6 +34,23 @@ const subAt = (b: MidBlock, x: number, z: number) => {
     return Math.min(k, Math.max(0, Math.floor(z / c))) * b.subs + Math.min(k, Math.max(0, Math.floor(x / c)));
 };
 
+/** Each vertex's normal: the sum of its triangles' (area-weighted), normalised. */
+export function normalsOf(pos: Float32Array, index: Uint32Array): Float32Array {
+    const n = new Float32Array(pos.length);
+    for (let t = 0; t < index.length; t += 3) {
+        const a = index[t]! * 3, b = index[t + 1]! * 3, c = index[t + 2]! * 3;
+        const ux = pos[b]! - pos[a]!, uy = pos[b + 1]! - pos[a + 1]!, uz = pos[b + 2]! - pos[a + 2]!;
+        const vx = pos[c]! - pos[a]!, vy = pos[c + 1]! - pos[a + 1]!, vz = pos[c + 2]! - pos[a + 2]!;
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const k of [a, b, c]) { n[k] += nx; n[k + 1] += ny; n[k + 2] += nz; }
+    }
+    for (let k = 0; k < n.length; k += 3) {
+        const l = Math.hypot(n[k]!, n[k + 1]!, n[k + 2]!) || 1;
+        n[k] /= l; n[k + 1] /= l; n[k + 2] /= l;
+    }
+    return n;
+}
+
 class Out {
     pos: number[] = []; cell: number[] = []; index: number[] = []; uv: number[] = []; col: number[] = [];
     v(x: number, y: number, z: number, c: number) { this.pos.push(x, y, z); this.cell.push(c); return this.pos.length / 3 - 1; }
@@ -34,8 +58,9 @@ class Out {
     quad(a: number, b: number, c: number, d: number) { this.index.push(a, b, c, a, c, d); }
     rgb(r: number, g: number, b: number, k = 3) { for (let i = 0; i < k; i++) this.col.push(r, g, b); }
     done(uv: boolean): MidMesh {
+        const pos = new Float32Array(this.pos), index = new Uint32Array(this.index);
         return {
-            pos: new Float32Array(this.pos), cell: new Float32Array(this.cell), index: new Uint32Array(this.index),
+            pos, cell: new Float32Array(this.cell), index, normal: normalsOf(pos, index),
             ...(uv ? { uv: new Float32Array(this.uv) } : { col: new Float32Array(this.col) }),
         };
     }
@@ -44,9 +69,10 @@ class Out {
 /** The ground: per sub-tile its own grid (so a sub-tile can be left out whole) with skirts round it. */
 export function midGround(b: MidBlock, o: MidOptions): MidMesh {
     const out = new Out(), n = b.n, step = b.size / (n - 1), per = Math.round((n - 1) / b.subs), s = o.stride;
-    const h = (i: number, j: number) => b.heights[j * n + i]! - SINK;
+    const sink = o.sink ?? SINK;
+    const h = (i: number, j: number) => b.heights[j * n + i]! - sink;
     for (let sub = 0; sub < b.subs * b.subs; sub++) {
-        if (!(b.cells & (1 << sub))) continue;
+        if (!hasCell(b, sub)) continue;
         const i0 = (sub % b.subs) * per, j0 = Math.floor(sub / b.subs) * per, m = Math.ceil(per / s) + 1;
         const at = (k: number) => Math.min(k * s, per);
         const first = out.pos.length / 3;
@@ -60,6 +86,7 @@ export function midGround(b: MidBlock, o: MidOptions): MidMesh {
             // the same diagonal as the terrain mesh: (i, j) to (i+1, j+1)
             out.quad(p, p + m, p + m + 1, p + 1);
         }
+        if (o.skirts === false) continue;
         // skirts: each edge's vertices again, lower, the wall facing out
         const edge = (ks: number[], flip: boolean) => {
             const top = ks.map((k) => first + k), low = top.map((t) => {
@@ -81,7 +108,7 @@ const noise = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 7
 /** The forest's canopy and the buildings, in one vertex-coloured mesh. */
 export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
     const out = new Out(), n = b.n, step = b.size / (n - 1), s = o.stride, cn = n - 1;
-    const has = (sub: number) => !!(b.cells & (1 << sub));
+    const has = (sub: number) => hasCell(b, sub), sink = o.sink ?? SINK;
     // canopy over cells (stride × stride grid cells) that are forest enough
     const fc = Math.floor(cn / s);
     const wood = (ci: number, cj: number) => {
@@ -90,7 +117,7 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
         for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) f += b.forest[(cj * s + y) * cn + ci * s + x]!;
         return f / (s * s) >= FORESTED;
     };
-    const hAt = (i: number, j: number) => b.heights[Math.min(j, n - 1) * n + Math.min(i, n - 1)]! - SINK;
+    const hAt = (i: number, j: number) => b.heights[Math.min(j, n - 1) * n + Math.min(i, n - 1)]! - sink;
     for (let cj = 0; cj < fc; cj++) for (let ci = 0; ci < fc; ci++) {
         if (!wood(ci, cj)) continue;
         const x0 = ci * s * step, z0 = cj * s * step, x1 = x0 + s * step, z1 = z0 + s * step, sub = subAt(b, x0 + 1, z0 + 1);
@@ -119,6 +146,7 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
     // buildings: a box on the oriented rectangle, a flat, gabled or hipped roof
     const ox = b.bx * b.size, oz = -(b.by + 1) * b.size;
     for (const k of b.buildings) {
+        if (o.minArea && k.len * k.wid < o.minArea) continue;
         const cx = k.cx - ox, cz = k.cz - oz, sub = subAt(b, cx, cz);
         if (!has(sub)) continue;
         const ca = Math.cos(k.angle), sa = Math.sin(k.angle), hl = k.len / 2, hw = k.wid / 2;

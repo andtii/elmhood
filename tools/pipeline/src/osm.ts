@@ -21,8 +21,8 @@ export type OsmData = {
 type Raw = { type: string; id: number; tags?: Tags; lat?: number; lon?: number; nodes?: number[];
   members?: { type: string; ref: number; role: string }[] };
 
-export function loadOsm(toWorld: (lon: number, lat: number) => XZ): OsmData {
-  const raw: { elements: Raw[] } = JSON.parse(readFileSync(join(RAW, 'osm.json'), 'utf8'));
+export function loadOsm(toWorld: (lon: number, lat: number) => XZ, file = join(RAW, 'osm.json')): OsmData {
+  const raw: { elements: Raw[] } = JSON.parse(readFileSync(file, 'utf8'));
   const nodePos = new Map<number, XZ>();
   const rawWays = new Map<number, Raw>();
   const points: OsmPoint[] = [];

@@ -11,10 +11,10 @@ import {
 import { buildingUniforms } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
-import { SHADOW_MAP } from '../config.ts';
+import { SHADOW_MAP, VIEW } from '../config.ts';
 import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
-import { BakedLook, lightAt, litShare, smooth, type LightIn } from './light.ts';
+import { BakedLook, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
 import { ground, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
@@ -109,7 +109,10 @@ export const Sky = component((ctx) => {
         const s = (e.now / 1000) % 200_000;
         u.uDrift.value.set((s * 0.00045) % 1, (-s * 0.0003) % 1);
 
-        fog.color.copy(l.fog); fog.near = l.fogNear; fog.far = l.fogFar;
+        fog.color.copy(l.fog);
+        // as far as the view on a clear day, as near as ever in fog, rain and snow (fogReach)
+        const k = fogReach(q, VIEW);
+        fog.near = l.fogNear * k; fog.far = l.fogFar * k;
         three.scene.environmentIntensity = l.envIntensity;
         plantLight.value.copy(l.plants); figureLight.value.copy(l.figures);
         buildingUniforms.uNight.value = l.night;
