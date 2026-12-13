@@ -1,0 +1,5 @@
+{
+  "boards": [
+    { "id": "haganas-bangolf", "kind": "minigolf", "name": "Bangolfen i Haganäs", "x": 1120.7, "z": -176.0 }
+  ]
+}
