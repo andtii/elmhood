@@ -9,9 +9,14 @@ export const EDGE_LOOK = 1.2;
  *  ground onto none; anywhere when there is none underfoot (falling, flying, a jump landing). */
 export const mayStep = (here: number | null, ahead: number | null) => here == null || ahead != null;
 
-/** `v` (x, z) unless the ground EDGE_LOOK ahead of (x, z) along it is missing: then nothing. */
-export function atEdge(heightAt: (x: number, z: number) => number | null, x: number, z: number, vx: number, vz: number): boolean {
+/** Is the ground EDGE_LOOK ahead of (x, z) along (vx, vz) missing, or `closed` (a lake), while there is ground
+ *  underfoot? Then the step isn't taken. */
+export function atEdge(heightAt: (x: number, z: number) => number | null, x: number, z: number, vx: number, vz: number,
+    closed: (x: number, z: number) => boolean = () => false): boolean {
     const l = Math.hypot(vx, vz);
     if (l < 1e-6) return false;
-    return !mayStep(heightAt(x, z), heightAt(x + (vx / l) * EDGE_LOOK, z + (vz / l) * EDGE_LOOK));
+    const ax = x + (vx / l) * EDGE_LOOK, az = z + (vz / l) * EDGE_LOOK, here = heightAt(x, z);
+    // already in it (a jump landed there): walking out is never stopped
+    if (closed(x, z)) return false;
+    return !mayStep(here, closed(ax, az) ? null : heightAt(ax, az));
 }

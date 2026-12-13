@@ -18,4 +18,10 @@ describe('the edge of the ground there is', () => {
         expect(atEdge(h, 99.5, 0, -1, 0)).toBe(false);
         expect(atEdge(h, 99.5, 0, 0, 0)).toBe(false);
     });
+    it('a lake is closed like the edge, but whoever is in one may walk out', () => {
+        const lake = (x: number, z: number) => x > 50 && x < 60 && z > -10 && z < 10;
+        expect(atEdge(h, 49.5, 0, 1, 0, lake)).toBe(true);
+        expect(atEdge(h, 49.5, 0, 0, 1, lake)).toBe(false);
+        expect(atEdge(h, 55, 0, 1, 0, lake)).toBe(false);
+    });
 });

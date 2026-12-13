@@ -36,7 +36,13 @@ export type LightCell = {
     /** a unit normal at each vertex (as `heights`), from the ground round it, across the cell's edge too, so
      *  neighbouring cells are lit alike where they meet; made here so the main thread needn't */
     normals: Float32Array;
+    /** LAKE_N × LAKE_N, one per far-block pixel (10 m), north row first: 1 where it is a lake (open water, not
+     *  a stream), closed to the player until the lakes have their shores */
+    lake: Uint8Array;
 };
+
+/** Lake pixels per side of a cell. */
+export const LAKE_N = 25;
 
 /** A cell's corner: tile (tx, ty) covers x in [250·tx, 250·(tx+1)), z in (−250·(ty+1), −250·ty]. */
 export const cellCorner = (tx: number, ty: number) => ({ x: tx * LIGHT, z: -(ty + 1) * LIGHT });
@@ -129,6 +135,14 @@ const NO_RAILS: RailSegs = new Float32Array(0);
 
 /** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m
  *  picture blurs it green between two tracks); a stream as its damp banks; else its class's. */
+/** Is (x, z) in a lake (water with water round it; a stream isn't)? */
+function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): boolean {
+    if (classAt(b, classes, x, z) !== CLASS.water) return false;
+    let n = 0;
+    for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
+    return n >= LAKE_PX;
+}
+
 function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number): number[] {
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
     const k = classAt(b, classes, x, z);
@@ -150,7 +164,59 @@ const OPEN_FOR_TREES = new Set<number>([CLASS.forest]);
  * The light cell (tx, ty) from far block `b` (its land picture's indices `classes`), graded to the
  * rails near it. The same on every client: the far block, the line and the rules decide everything.
  */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs): LightCell {
+/** The heights of a full tile along the edge it shares with a cell (LIGHT_N each, the tile's own vertices),
+ *  by the cell's side: north (z = minZ), south, west (x = minX), east. */
+export type Edges = { n?: Float32Array; s?: Float32Array; w?: Float32Array; e?: Float32Array };
+
+/** Rows over which a cell eases from a tile's edge into its own ground (m: STITCH × LIGHT_STEP). */
+export const STITCH = 4;
+
+/** `heights` (LIGHT_N²) made to meet the full tiles at its sides: the edge row is the tile's own, and the
+ *  difference fades out over STITCH rows (smoothly), so there is no step where the two meet. Pure. */
+export function stitchEdges(heights: Float32Array, edges: Edges) {
+    const n = LIGHT_N;
+    // the vertex (i, j) of the k-th row in from a side, and its index along that side
+    const sides: [Float32Array | undefined, (k: number, t: number) => number][] = [
+        [edges.n, (k, t) => k * n + t], [edges.s, (k, t) => (n - 1 - k) * n + t],
+        [edges.w, (k, t) => t * n + k], [edges.e, (k, t) => t * n + (n - 1 - k)],
+    ];
+    for (const [edge, at] of sides) {
+        if (!edge) continue;
+        const d = new Float32Array(n);
+        for (let t = 0; t < n; t++) d[t] = edge[t]! - heights[at(0, t)]!;
+        for (let k = 0; k <= STITCH; k++) {
+            const u = k / STITCH, w = k === 0 ? 1 : 1 - u * u * (3 - 2 * u);
+            for (let t = 0; t < n; t++) heights[at(k, t)] = k === 0 ? edge[t]! : heights[at(k, t)]! + d[t]! * w;
+        }
+    }
+}
+
+/** A full tile's ground grid, as its tile.gen.json has it (terrain[0]). */
+type Grid = { n: number; heights: ArrayLike<number> };
+
+/** The edges cell (tx, ty) shares with full tiles whose ground `grid(id)` gives (undefined: none, or not loaded).
+ *  Tile (tx, ty + 1) lies north (its last row), (tx, ty − 1) south (its first), (tx − 1, ty) west (its last
+ *  column), (tx + 1, ty) east (its first). Pure. */
+export function tileEdges(tx: number, ty: number, grid: (tx: number, ty: number) => Grid | undefined): Edges {
+    const out: Edges = {}, n = LIGHT_N;
+    const take = (g: Grid | undefined, at: (t: number) => number) => {
+        if (!g || g.n !== n) return undefined;
+        const e = new Float32Array(n);
+        for (let t = 0; t < n; t++) e[t] = g.heights[at(t)]!;
+        return e;
+    };
+    out.n = take(grid(tx, ty + 1), (t) => (n - 1) * n + t);
+    out.s = take(grid(tx, ty - 1), (t) => t);
+    out.w = take(grid(tx - 1, ty), (t) => t * n + (n - 1));
+    out.e = take(grid(tx + 1, ty), (t) => t * n);
+    for (const k of ['n', 's', 'w', 'e'] as const) if (!out[k]) delete out[k];
+    return out;
+}
+
+/** Which sides of a cell are stitched to tiles: 'nswe' order, e.g. 'n-w-'. */
+export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w ? 'w' : '-'}${e.e ? 'e' : '-'}`;
+
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}): LightCell {
     const c = cellCorner(tx, ty);
     const heights = new Float32Array(LIGHT_N * LIGHT_N);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
@@ -162,6 +228,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
         heights[j * LIGHT_N + i] = h;
     }
+    stitchEdges(heights, edges);
     // the colour at every vertex (a texel each, so neighbouring cells meet in the same colours), soft:
     // the land round it within SOFT metres, weighted to the middle, so a border between two classes is a blend
     const colour = new Uint8Array(COLOUR_N * COLOUR_N * 4);
@@ -197,7 +264,9 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals };
+    const lake = new Uint8Array(LAKE_N * LAKE_N);
+    for (let j = 0; j < LAKE_N; j++) for (let i = 0; i < LAKE_N; i++) lake[j * LAKE_N + i] = isLake(b, classes, c.x + (i + 0.5) * PX, c.z + (j + 0.5) * PX) ? 1 : 0;
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake };
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */

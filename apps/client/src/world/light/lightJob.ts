@@ -2,9 +2,9 @@
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { lightCell, pngIndices, type LightCell } from './lightWork.ts';
+import { lightCell, pngIndices, type Edges, type LightCell } from './lightWork.ts';
 
-export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array };
+export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges };
 
 /** Far blocks decoded, by url: a few, the ones a ride or a walk is in. */
 const blocks = new Map<string, Promise<{ b: MidBlock; classes: Uint8Array }>>();
@@ -29,9 +29,9 @@ function blockOf(url: string) {
     return p;
 }
 
-export async function workLight({ url, tx, ty, rails }: LightJob): Promise<LightCell> {
+export async function workLight({ url, tx, ty, rails, edges }: LightJob): Promise<LightCell> {
     const { b, classes } = await blockOf(url);
-    return lightCell(b, classes, tx, ty, rails);
+    return lightCell(b, classes, tx, ty, rails, edges);
 }
 
-export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer];
+export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer];
