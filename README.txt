@@ -1,0 +1,1 @@
+Pictures of the light ground between the towns (phone page, June noon): train.jpg the wood from the train near 2229,-4476; field.jpg the field at 2495,-5485; seam.jpg the line coming towards Diö at 4384,-8456. A pictures-only branch, deleted after it has been looked at.
