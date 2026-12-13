@@ -1,7 +1,9 @@
 // What the station's loudspeakers say and when, from the shared timetable and clock, so everyone on
 // the platform hears the same (pure, tested). The words are clips (clips/phrases.txt), one after
 // the other: "Öresundståg mot Malmö," "ankommer till spår ett." "Avgång, klockan" "tolv" "fyrtiofyra."
-import type { TrainCall } from '@elmhood/protocol';
+import type { StationBoard, TrainCall } from '@elmhood/protocol';
+import { areaKey } from '../world/stream/towns.ts';
+import { segDist } from '../hud/context.ts';
 
 /** What there is to say about a train: it comes (or runs through), it is late, it is cancelled. */
 export type News = 'comes' | 'late' | 'canceled';
@@ -84,4 +86,27 @@ export function toAnnounce(trains: TrainCall[], now: number, said: Set<string>):
     if (!best) return null;
     said.add(best.key);
     return { train: best.train, news: best.news };
+}
+
+/** A station whose loudspeakers can be heard: its platforms and the trains calling there. */
+export type Station = { name: string; stops: readonly { a: [number, number]; b: [number, number] }[]; trains: TrainCall[] };
+
+/** The station whose platform is nearest (x, z) within `ear` m, and the middle of that platform. */
+export function stationNear(x: number, z: number, stations: readonly Station[], ear: number): { station: Station; d: number; x: number; z: number } | null {
+    let best: { station: Station; d: number; x: number; z: number } | null = null;
+    for (const station of stations) for (const s of station.stops) {
+        const d = segDist(x, z, s.a, s.b);
+        if (d <= ear && (!best || d < best.d)) best = { station, d, x: (s.a[0] + s.b[0]) / 2, z: (s.a[1] + s.b[1]) / 2 };
+    }
+    return best;
+}
+
+/** The stations whose loudspeakers there are where the player is: Älmhult's (its platforms `home`,
+ *  its calls `trains`), and the station of the town `key` they are in (its platforms `stops`) when
+ *  that has a board of its own in `others`. */
+export function stationsAt(key: string, stops: Station['stops'], home: Station['stops'], trains: TrainCall[], others: StationBoard[]): Station[] {
+    const list: Station[] = [{ name: 'Älmhult', stops: home, trains }];
+    const board = key ? others.find((b) => areaKey(b.station) === key) : undefined;
+    if (board && stops.length) list.push({ name: board.station, stops, trains: board.trains });
+    return list;
 }
