@@ -93,6 +93,6 @@ test('no changes, no violations', () => {
 });
 
 test('every lane may tell its news', () => {
-  for (const b of ['tile/+0_+0', 'core/hall', 'vehicle/tram']) assert.deepEqual(checkScope(b, ['news/diskgolf.json', 'news/diskgolf.jpg']).violations, [], b);
+  for (const b of ['tile/+0_+0', 'core/hall', 'vehicle/tram']) assert.deepEqual(checkScope(b, ['news/diskgolf.json', 'news/diskgolf.jpg', 'news/diskgolf.small.jpg']).violations, [], b);
   assert.deepEqual(checkScope('tile/+0_+0', ['news/run.sh', 'news/a/b.json']).violations, ['news/a/b.json', 'news/run.sh']);
 });

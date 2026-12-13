@@ -5,12 +5,12 @@
 //                   (core/places*: town/places.gen.json on its own too, a refresh)
 //   vehicle/<name>  assets/vehicles/<name>/**
 //   main            no lane: caller warns, nothing is a violation
-//   every lane      news/<slug>.json and .jpg: what players hear of it (AGENTS.md section 41)
+//   every lane      news/<slug>.json, .jpg and .small.jpg: what players hear of it (AGENTS.md section 41)
 
 export const TILE_ID_RE = /^[+-]\d+_[+-]\d+$/;
 export const NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
 
-const NEWS_RE = /^news\/[a-z0-9-]+\.(json|jpg)$/;
+const NEWS_RE = /^news\/[a-z0-9-]+\.(json|jpg|small\.jpg)$/;
 
 export type ScopeResult = { lane: string; violations: string[] };
 
