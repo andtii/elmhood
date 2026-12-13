@@ -30,6 +30,9 @@ export const SPORTS: Record<string, Sport> = {
 
 export const sportOf = (kind: GameKind): Sport => SPORTS[kind] ?? SPORTS.innebandy!;
 
+/** Whether a kind is one of these team games (badminton has a court too, but its own game: badminton/). */
+export const isTeamSport = (kind: string) => kind in SPORTS;
+
 /** The rules of a board's game, sized to its court. */
 export function rulesFor(b: Board): TeamRules {
     const c = b.court!;

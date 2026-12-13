@@ -54,6 +54,8 @@ import { Minigolf } from './minigolf/Minigolf.tsx';
 import { MinigolfHud } from './minigolf/MinigolfHud.tsx';
 import { Court } from './court/Court.tsx';
 import { CourtHud } from './court/CourtHud.tsx';
+import { Hall } from './badminton/Hall.tsx';
+import { BadHud } from './badminton/BadHud.tsx';
 import { Arcade } from './arcade/Arcade.tsx';
 import { ArcadeHud } from './arcade/ArcadeHud.tsx';
 import { Chat } from './chat/Chat.tsx';
@@ -79,6 +81,7 @@ import './discgolf/lobby.tsx';
 import './games/hideLobby.tsx';
 import './minigolf/lobby.tsx';
 import './court/lobby.tsx';
+import './badminton/lobby.tsx';
 import { ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
@@ -183,6 +186,7 @@ const Hud = component(() => () => (
         <GlideHud />
         <MinigolfHud />
         <CourtHud />
+        <BadHud />
         <ArcadeHud />
         <Radio />
         <RadioPanel />
@@ -239,6 +243,7 @@ export const App = component((ctx) => {
                         <GlideSite />
                         <Minigolf />
                         <Court />
+                        <Hall />
                         <Arcade />
                         <Player />
                     </Physics>

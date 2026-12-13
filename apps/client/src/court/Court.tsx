@@ -19,7 +19,7 @@ import { buildCourt, courtPoint, type BuiltCourt } from './build.ts';
 import { court, courtEvents, courtFrame } from './session.ts';
 import { sidePeople } from './sides.ts';
 import { keeperX, type TeamRules } from './team.ts';
-import { rulesFor, sportOf, type Sport } from './sports.ts';
+import { isTeamSport, rulesFor, sportOf, type Sport } from './sports.ts';
 import type { Frame } from './frame.ts';
 import { courtSound } from './sound.ts';
 
@@ -66,7 +66,7 @@ function ballGeometry(r: number, colour: string, patches: boolean): BufferGeomet
 }
 
 /** A player's look in kit: their own face and hair, the side's shirt and shorts. */
-function inKit(l: CharacterLook, t: number, keeper = false): CharacterLook {
+export function inKit(l: CharacterLook, t: number, keeper = false): CharacterLook {
     const k = KITS[t]!;
     return { ...l, top: keeper ? 'hoodie' : 'tshirt', jacket: keeper ? k.keeper : k.shirt, bottom: keeper ? 'trousers' : 'shorts', trousers: k.shorts, hat: 'none', accessories: [] };
 }
@@ -193,7 +193,7 @@ export const Court = component((ctx) => {
         const playing = court.on ? fieldBoard?.id : undefined;   // the court of the match I play stays
         for (const b of BOARDS) {
             const c = b.court;
-            if (!c) continue;
+            if (!c || !isTeamSport(b.kind)) continue;
             const d = Math.hypot(c.x - me.position.x, c.z - me.position.z);
             const has = built.get(b.id);
             if (has) {

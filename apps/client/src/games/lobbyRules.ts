@@ -33,7 +33,7 @@ export function courseLine(b: Board): string {
 export function boardSpec(b: Board): LobbySpec {
     const max = boardMax(b.kind), course = courseLine(b);
     return {
-        icon: b.kind === 'discgolf' ? '🥏' : b.kind === 'minigolf' ? '⛳' : b.kind === 'innebandy' ? '🏑' : b.kind === 'fotboll' ? '⚽' : '🎲', title: b.name, sub: `${course ? `${course} · ` : ''}upp till ${max} spelare`,
+        icon: b.kind === 'discgolf' ? '🥏' : b.kind === 'minigolf' ? '⛳' : b.kind === 'innebandy' ? '🏑' : b.kind === 'fotboll' ? '⚽' : b.kind === 'badminton' ? '🏸' : '🎲', title: b.name, sub: `${course ? `${course} · ` : ''}upp till ${max} spelare`,
         max, min: 1, open: 'Spela', openKey: true, hostEnds: false, alone: 'Vänta in fler, eller spela själv', about: '',
     };
 }

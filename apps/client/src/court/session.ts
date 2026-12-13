@@ -9,7 +9,7 @@ import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
 import { NO_PAD, newMatch, step, type Match, type Pad, type TeamEvent, type TeamRules } from './team.ts';
-import { rulesFor } from './sports.ts';
+import { isTeamSport, rulesFor } from './sports.ts';
 import { blend, decodeFrame, decodePad, encodeFrame, encodePad, type Frame } from './frame.ts';
 import { seatFor, takesKey } from './sides.ts';
 
@@ -107,7 +107,7 @@ export function readPad(): Pad {
 }
 
 function myCourtGame(): GameInfo | null {
-    return play.games.find((g) => isCourt(g.kind) && g.players.includes(play.myId) && (g.phase === 'playing' || g.phase === 'counting')) ?? null;
+    return play.games.find((g) => isCourt(g.kind) && isTeamSport(g.kind) && g.players.includes(play.myId) && (g.phase === 'playing' || g.phase === 'counting')) ?? null;
 }
 
 function banner(text: string, team: number, s: number) {

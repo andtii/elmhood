@@ -914,7 +914,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 
 ## 36. Games at a board (core area `games`)
 
-Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, the map), disc golf (the bag, throwing, the flight, the basket, turns, strokes, the score card; its first course, the 9-hole one, comes with its tile's `games.json`), bangolf (kind `minigolf`, section 40) and the team games on a court, innebandy and fotboll (section 45).
+Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, the map), disc golf (the bag, throwing, the flight, the basket, turns, strokes, the score card; its first course, the 9-hole one, comes with its tile's `games.json`), bangolf (kind `minigolf`, section 40), the team games on a court, innebandy and fotboll (section 45), and badminton (section 46).
 
 | What | Where |
 |---|---|
@@ -1199,6 +1199,22 @@ One person plays the computer, or two play each other and the computer fills bot
 - Keys: WASD or arrows run, Shift sprints, Space shoots (hold for harder) or, without the ball, switches player; E passes or, without the ball, tackles. A pad and the touch buttons do the same.
 - A court is built only within 90 m of the player and let go beyond 140 m (the one being played stays); the town map draws every court's outline under its board's marker.
 - A new sport is a `TeamRules` preset and a `Sport` entry; a new court is a tile's `games.json` entry. The computer-against-computer test in `team.test.ts` keeps the goals and the sides balanced: run it after changing the rules.
+
+## 46. Badminton (core area `badminton`)
+
+Singles indoors: one person against the computer, or two against each other, first to 11 with two clear (at most 15). The one who won the rally serves, from the right court when their score is even. Its board has a `court` like the team games' (section 45) and rides on the same relay (`server/src/court.velt`): the host's page runs the game at 60 Hz and sends frames, the other sends its pad, the next player takes over when the host leaves, a reload within 3 minutes picks it up again.
+
+| What | Where |
+|---|---|
+| The game: the shuttle (drag makes 6.7 m/s its fastest fall), the serve and its box, swings and shots (clear, smash, drop, net shot), net and out, points; the computer's play (pure, seeded, tested) | `apps/client/src/badminton/sim.ts` |
+| Frames and pads on the wire | `apps/client/src/badminton/frame.ts` |
+| Host and guest, keys, pad, touch | `apps/client/src/badminton/session.ts` |
+| The hall, the players with rackets, the shuttle, the camera | `apps/client/src/badminton/Hall.tsx` |
+| HUD (the court games' look), lobby, sounds | `BadHud.tsx`, `lobby.tsx`, `sound.ts` |
+
+- **The hall is drawn only while a game is played there**, inside the building's own block (22 × 16 × 6.2 m, its floor over the highest ground under it), and let go when the game ends: nobody walking past pays for it. Its walls close round the court, so the camera inside sees the hall, not the town. The player's town figure stands by the board outside meanwhile. The board's `court` places the hall: its middle and `yaw` (court +x along the hall); `len`/`wid` are the court's own, 13.4 × 6.1.
+- Keys: WASD or arrows run, Space hits hard (a clear, or a smash when the shuttle is high), E hits soft (a drop, or a net shot near the net); hold a direction when you hit to aim. On the serve Space serves high and deep, E short. A serve comes by itself after 8 s. A pad and the touch buttons (Hårt, Mjukt) do the same.
+- The computer's play is tuned by the test in `sim.test.ts` and a run of games against itself: about 7 shots a point, a game in some 2.5 minutes, both sides as good.
 
 ## 47. Trails on the map (core area `trails`)
 

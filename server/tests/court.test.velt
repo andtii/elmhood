@@ -37,6 +37,8 @@ function playing(): BoardGames {
 
 export function test_a_court_board_needs_its_court() {
   assertEq(boardProblem({ id: "a", kind: "innebandy", name: "A", x: 0, z: 0 }), "court: missing");
+  assertEq(boardProblem({ id: "b", kind: "badminton", name: "B", x: 0, z: 0 }), "court: missing");
+  assertEq(boardProblem({ id: "b", kind: "badminton", name: "B", x: 0, z: 0, court: { x: 0, z: 6, yaw: 0, len: 13.4, wid: 6.1, indoor: true } }), "");
   assertEq(boardProblem({ id: "a", kind: "innebandy", name: "A", x: 0, z: 0, court: { x: 0, z: 0, yaw: 0, len: 4, wid: 9 } }) != "", true);
   assertEq(boardProblem({ id: "a", kind: "innebandy", name: "A", x: 0, z: 0, court: { x: 0, z: 0, yaw: 0.5, len: 18, wid: 9, indoor: true } }), "");
 }
