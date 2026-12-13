@@ -64,6 +64,13 @@ export function lastStop(list: RideStop[], here: string): boolean {
     return list.length > 0 && list[list.length - 1]!.station === here;
 }
 
+/** The doors begin to close this long before the train leaves (ms; `doorsOpen`), and how long before that one is told. */
+export const CLOSING = 8000, TOLD = 20000;
+/** For somebody in a train standing at a station from where it goes on to none with ground: stay a while, be told, get off now. */
+export function staying(goesOn: boolean, until: number): 'stay' | 'told' | 'off' {
+    return goesOn || until > CLOSING + TOLD ? 'stay' : until > CLOSING + 400 ? 'told' : 'off';
+}
+
 /** How open the doors are, 0..1, `since` ms after the train stopped and `until` ms before it leaves. */
 export function doorsOpen(since: number, until: number): number {
     const ease = (x: number) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };

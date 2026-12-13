@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
+import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic } from "./traffic";
@@ -162,7 +162,7 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         const now = performance.now();
         const err = world.with((w) => w.update(id, msg.state, now, false));
         if (err != null) {
-          await reply(ws, { type: "error", message: err });
+          await reply(ws, err == SEAT_TAKEN ? { type: "error", message: err, code: "seat" } : { type: "error", message: err });
         }
         return true;
       }

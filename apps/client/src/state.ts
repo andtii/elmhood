@@ -2,7 +2,7 @@
 // changing values live here; per-frame data (exact positions) lives in plain objects.
 import { signal } from 'sigx';
 import { Vector3 } from 'three';
-import { JUMP_EVERY } from '@elmhood/protocol';
+import { JUMP_EVERY, type Aboard } from '@elmhood/protocol';
 import { load, save } from './storage.ts';
 
 export const hud = signal({
@@ -57,6 +57,9 @@ export const me = {
 
 /** Saved instead of where the player is (a rider between the towns: the platform they last stood at, trains/riding.ts). */
 export const savedInstead = { at: null as null | { x: number; z: number; yaw: number } };
+
+/** In a train's inside: our place in it, sent beside the one in the world (trains/riding.ts). `refused`: the server says somebody else has the seat. */
+export const aboard = { at: undefined as Aboard | undefined, refused: false };
 
 /** Our place isn't sent while `on` (a rider whose train takes up time faster than a train: trains/riding.ts);
  *  the first one sent after it is a jump (`jump`), as the server would refuse it as moving too fast. */

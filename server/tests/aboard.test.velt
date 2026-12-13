@@ -1,0 +1,113 @@
+// Riders in a train: where in it somebody is goes to the others as they say it, and a seat is one
+// player's: free again when they stand up, change train, leave, or are gone half a minute.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who, SEAT_TAKEN } from "../src/world";
+import { EntityState } from "../src/protocol";
+import { Aboard } from "../../packages/protocol/src/aboard";
+
+function at(train: string, car: number, seat: number): EntityState {
+  const a: Aboard = { t: train, c: car, x: 1.5, y: 1.2, z: 0.7, yaw: 0 };
+  if (seat >= 0) {
+    a.s = seat;
+  }
+  return { kind: "player", x: -28, y: 143, z: 170, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle", aboard: a };
+}
+function outside(): EntityState {
+  return { kind: "player", x: -24, y: 142, z: 170, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" };
+}
+function who(name: string): Who {
+  return { pid: `p_${name}`, name: name.clone(), guest: true, look: "" };
+}
+/** What `to` is told of where in a train `id` is. */
+function seen(w: World, to: number, id: number): Aboard | null {
+  for (const o of w.snapshots()) {
+    let mine = false;
+    for (const e of o.entities) {
+      if (e.id == to) {
+        mine = true;
+      }
+    }
+    if (!mine) {
+      continue;
+    }
+    for (const e of o.entities) {
+      if (e.id == id) {
+        return e.aboard ?? null;
+      }
+    }
+  }
+  return null;
+}
+
+export async function test_a_seat_is_one_players() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, who("ann"), ws).error, "");
+  assertEq(w.join(2, who("bo"), ws).error, "");
+  const t = performance.now();
+  assert(w.update(1, at("T1", 0, 7), t, false) == null);
+  assertEq(w.update(2, at("T1", 0, 7), t, false) ?? "", SEAT_TAKEN);
+  // the others see the first sit, the second stand in the same train
+  const ann = seen(w, 2, 1);
+  const bo = seen(w, 1, 2);
+  assert(ann != null && bo != null);
+  if (ann != null && bo != null) {
+    assertEq(ann.t, "T1");
+    assertEq(ann.s ?? -1, 7);
+    assertEq(bo.t, "T1");
+    assertEq(bo.s ?? -1, -1);
+  }
+  // the same number in another car or another train is another seat
+  assert(w.update(2, at("T1", 1, 7), t, false) == null);
+  assert(w.update(2, at("T2", 0, 7), t, false) == null);
+  // she stands up: it is free
+  assert(w.update(1, at("T1", 0, -1), t, false) == null);
+  assert(w.update(2, at("T1", 0, 7), t, false) == null);
+  // he gets off: it is free
+  assert(w.update(2, outside(), t, false) == null);
+  assert(seen(w, 1, 2) == null);
+  assert(w.update(1, at("T1", 0, 7), t, false) == null);
+  // she is put out: it is free
+  w.leave(1);
+  assert(w.update(2, at("T1", 0, 7), t, false) == null);
+  ws.close();
+  await server.close();
+}
+
+export async function test_a_lost_connection_keeps_the_seat_a_while() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, who("ann"), ws).error, "");
+  assertEq(w.join(2, who("bo"), ws).error, "");
+  const t = performance.now();
+  assert(w.update(1, at("T1", 0, 7), t, false) == null);
+  w.leave(1, true);
+  w.snapshots();
+  assertEq(w.update(2, at("T1", 0, 7), t, false) ?? "", SEAT_TAKEN);
+  // back on a new connection, the same player: still hers
+  assertEq(w.join(3, who("ann"), ws).error, "");
+  assert(w.update(3, at("T1", 0, 7), t, false) == null);
+  ws.close();
+  await server.close();
+}
+
+export async function test_impossible_places_and_jumps_are_in_no_train() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, who("ann"), ws).error, "");
+  assertEq(w.join(2, who("bo"), ws).error, "");
+  const t = performance.now();
+  assert(w.update(1, at("T1", 0.5, 7), t, false) == null);
+  assert(seen(w, 2, 1) == null);
+  assert(w.update(1, at("", 0, 7), t, false) == null);
+  assert(seen(w, 2, 1) == null);
+  assert(w.update(1, at("T1", 0, 7), t, false) == null);
+  assert(w.update(1, at("T1", 0, 7), t + 60000, true) == null);
+  assert(seen(w, 2, 1) == null);
+  ws.close();
+  await server.close();
+}

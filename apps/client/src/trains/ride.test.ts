@@ -5,7 +5,7 @@ import { sampleTrains, sampleOthers, lineArrAt, lineDepAt, type TrainCall } from
 import type { RailData } from '../world/rail/railData.ts';
 import { makePlans, poseAt, type Pose } from './plan.ts';
 import { onLine, type LineStop } from './line.ts';
-import { boardingRefused, within, canBoard, doorsOpen, FADE_V, lastStop, platformSide, rideLost, rideStops, rideView, stationSpot, voiceTogether } from './ride.ts';
+import { CLOSING, TOLD, boardingRefused, within, canBoard, doorsOpen, FADE_V, lastStop, platformSide, rideLost, rideStops, rideView, stationSpot, staying, voiceTogether } from './ride.ts';
 
 const now = Date.parse('2026-12-08T13:05:00Z');
 const trains = sampleTrains(now), others = sampleOthers(trains);
@@ -104,4 +104,16 @@ describe('a southbound ride whose plan loses its run before Älmhult (3+ minutes
         }
         expect(checked).toBeGreaterThan(0);
     });
+});
+
+describe('looking into a train that goes no farther for us', () => {
+    it('may be done until its doors close, and one is told well before', () => {
+        expect(staying(false, 300000)).toBe('stay');
+        expect(staying(false, CLOSING + TOLD - 1)).toBe('told');
+        expect(staying(false, CLOSING + 1000)).toBe('told');
+        // put off while the doors are still open
+        expect(staying(false, CLOSING + 300)).toBe('off');
+        expect(doorsOpen(60000, CLOSING + 300)).toBe(1);
+    });
+    it('is never asked of who rides on', () => { for (const until of [300000, CLOSING, 0]) expect(staying(true, until)).toBe('stay'); });
 });

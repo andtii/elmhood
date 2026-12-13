@@ -5,6 +5,7 @@
 // (server/src/protocol.velt), so keep it to types and constants Velt understands. Ids are whole
 // numbers; the server refuses others.
 
+import type { Aboard } from './aboard.ts';
 import type { CallAction, CallState, RingMsg } from './calls.ts';
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
 import type { AreaRoads, CarsMsg } from './cars.ts';
@@ -31,6 +32,8 @@ export type EntityState = {
   /** Voice chat: the player is speaking right now (their own mic level meter hears them). Sent
    *  only while true; listeners show the speech bubble from it even when no audio reaches them. */
   talk?: boolean;
+  /** In a train: which, and where in it (aboard.ts). Their x, y, z are their place in the world all the same. */
+  aboard?: Aboard;
 };
 
 /** Where an entity is, 15 times a second. Who it is comes once, in a Peer. */
@@ -121,4 +124,4 @@ export type ServerMessage =
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)
-  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' | 'call' };  // staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere
+  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' | 'call' | 'seat' };  // seat: somebody else has the seat we said we sit in; staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere

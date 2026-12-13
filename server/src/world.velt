@@ -25,6 +25,10 @@ import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
 import { AreaTraffic } from "./traffic";
+import { type Aboard, SeatTable, okAboard } from "../../packages/protocol/src/aboard";
+
+/** What `update` says when somebody else sits in the seat of a train (they stand there instead). */
+export const SEAT_TAKEN: string = "någon annan sitter där";
 
 /** How big a loose prop is to cars (m): they keep clear of it by this much more. */
 const PROP_RADIUS: number = 0.4;
@@ -171,6 +175,8 @@ export class World {
   /** when each player last made or entered a game (open, play, create, join): one every GAME_ACT_MS */
   private gameActs: Map<i64, number> = new Map<i64, number>();
   private chats: Chats = new Chats();
+  /** who sits where in the trains (aboard.ts) */
+  private seats: SeatTable = new SeatTable();
   private friendBook: FriendBook = new FriendBook();
   private calls: Calls = new Calls();
   private bikes: Bikes = new Bikes();
@@ -587,6 +593,11 @@ export class World {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
     }
     this.bikes.forget(id);
+    if (hold) {
+      this.seats.lost(sitter(m.pid, id), now);
+    } else {
+      this.seats.free(sitter(m.pid, id));
+    }
     this.members.delete(id);
     for (const o of this.members.values()) {
       o.known.delete(id);
@@ -698,11 +709,23 @@ export class World {
         return "moved too fast";
       }
     }
+    // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
+    const a = s.aboard ?? null;
+    let taken = false;
+    if (a != null && (!okAboard(a) || teleport || this.hideseek.playing(id) || this.boardGames.playing(id))) {
+      s.aboard = undefined;
+      this.seats.free(sitter(m.pid, id));
+    } else if (!this.seats.says(sitter(m.pid, id), a)) {
+      taken = true;
+      if (a != null) {
+        s.aboard = { t: a.t.clone(), c: a.c, x: a.x, y: a.y, z: a.z, yaw: a.yaw };
+      }
+    }
     m.state = s;
     m.hasState = true;
     m.at = now;
     m.tile = tileOfWorld(s.x, s.z);
-    return null;
+    return taken ? SEAT_TAKEN.clone() : null;
   }
 
   /** Everyone's name, by id. */
@@ -1361,6 +1384,7 @@ export class World {
 
   /** One snapshot per positioned client, each with the entities in its interest area. */
   snapshots(): Outgoing[] {
+    this.seats.tick(Date.now());
     const out: Outgoing[] = [];
     for (const [id, m] of this.members) {
       if (!m.hasState) {
@@ -1378,6 +1402,7 @@ export class World {
           seen.push({
             id: oid as number, kind: s.kind.clone(),
             x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
+            aboard: placeIn(s),
           });
         } else if (chat < 0 || this.chats.chatOf(oid) != chat) {
           // (a chat can reach farther: its players hear who writes)
@@ -1393,6 +1418,20 @@ export class World {
     }
     return out;
   }
+}
+
+/** Who has a seat: the player, or without accounts their connection. */
+function sitter(pid: string, id: i64): string {
+  return pid == "" ? `#${id}` : pid.clone();
+}
+
+/** Where in a train somebody is, for the others. */
+function placeIn(s: EntityState): Aboard | undefined {
+  const a = s.aboard;
+  if (a == null) {
+    return undefined;
+  }
+  return { t: a.t.clone(), c: a.c, x: a.x, y: a.y, z: a.z, yaw: a.yaw, s: a.s };
 }
 
 /** One road graph's cars moved on to `now`, and what each client must hear of them. */
