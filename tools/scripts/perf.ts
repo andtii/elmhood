@@ -47,6 +47,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     rink: [-1296, 145, 0],         // on the ice by Klöxhultsskolan (-6_-1): the rink, its boards and lamps (--query rink=ice)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
+    killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };
 const PAGES: Record<string, object> = {
     phone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },

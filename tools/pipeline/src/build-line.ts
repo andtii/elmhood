@@ -26,7 +26,9 @@ const dem = withGroundFixes(await loadDem({ ...grid, area: { txMin: Math.floor(r
 // the towns whose tracks are built on their own (town/rail.gen.json, town/areas/<key>/rail.gen.json):
 // there the line keeps to a town's smoothing, so the two agree (rail.ts, mainChainHeights)
 const region = loadRegion(), pad = EXTENT_PAD;
-const built = region.towns.filter((t) => t.name === 'Älmhult' || existsSync(join(TOWN, 'areas', areaKey(t.name), 'rail.gen.json')))
+// (a town whose file says `heights: line` took them from the line: build.ts)
+const ownHeights = (key: string) => { const f = join(TOWN, 'areas', key, 'rail.gen.json'); return existsSync(f) && JSON.parse(readFileSync(f, 'utf8')).heights !== 'line'; };
+const built = region.towns.filter((t) => t.name === 'Älmhult' || ownHeights(areaKey(t.name)))
   .map((t) => ({ minX: t.minX - pad, maxX: t.maxX + pad, minZ: t.minZ - pad, maxZ: t.maxZ + pad }));
 const net = buildRailNet(osm, dem, r, 0, true, built);
 const out = join(TOWN, 'line.gen.json');
