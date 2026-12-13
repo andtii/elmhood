@@ -1,0 +1,155 @@
+// A layer of blocks seen from afar (format.ts): the mid layer (1 km blocks made at build time from
+// the tiles, tools/scripts/midblocks.ts) and the far layer (5 km blocks of the region round the
+// town, made by the pipeline from OpenStreetMap, tools/pipeline/src/build-far.ts). Two draw calls
+// a block (the ground with its picture; the canopy and the buildings), no colliders, no shadows.
+// Where something nearer is shown (a full tile under a mid block; a mid block or a tile under a far
+// one) that part of the block is left out in the shader, so the two never meet. Blocks come and go
+// by the same plan as the tiles (stream/plan.ts), and only while nothing nearer is on its way and
+// the player has ground underfoot, so the first load is as quick as before.
+import { component } from 'sigx';
+import { useThree } from '@sigx/three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, Texture, Vector3, LinearFilter, SRGBColorSpace, type Material } from 'three';
+import { useTimedFrame } from '../../meter/timing.ts';
+import { me } from '../../state.ts';
+import { TOUCH } from '../../device.ts';
+import { heightAt } from '../terrain.ts';
+import { planLevel, type Cell, type Level } from '../stream/plan.ts';
+import { inSlots } from '../slots.ts';
+import { letGo } from '../letGo.ts';
+import { onRedraw } from '../redraw.ts';
+import type { MidMesh } from './mesh.ts';
+import { makeMid } from './midWorker.ts';
+
+export type BlockLayerSpec = {
+    /** its name: the folder its blocks are served from, `?<name>=off`, and its meshes' names */
+    name: string;
+    /** a block's id starts with this letter */
+    letter: string;
+    level: Level;
+    /** what the performance overlay calls it */
+    label: string;
+    /** which of block (bx, by)'s sub-cells something nearer draws now (a bit each) */
+    hidden(bx: number, by: number): number;
+    /** whether something nearer is still on its way (then no block is started) */
+    waiting(): boolean;
+};
+
+/** What a layer shows and has on its way, for the layers beyond it. */
+export type BlockState = { shown: Set<string>; coming: Set<string> };
+
+type Made = { group: Group; hide: { value: number }; dispose(): void; bx: number; by: number };
+
+export const blockId = (letter: string, bx: number, by: number) => `${letter}${bx}_${by}`;
+export function parseBlockId(id: string) {
+    const m = /^[a-z](-?\d+)_(-?\d+)$/.exec(id);
+    if (!m) throw new Error(`not a block id: ${id}`);
+    return { bx: Number(m[1]), by: Number(m[2]) };
+}
+
+/** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex). */
+function hiding(mat: Material, hide: { value: number }) {
+    mat.onBeforeCompile = (s) => {
+        s.uniforms.uHide = hide;
+        s.vertexShader = s.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute float cell;\nuniform int uHide;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nif (((uHide >> int(cell + 0.5)) & 1) == 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }');
+    };
+    mat.customProgramCacheKey = () => 'block-hide';
+}
+
+function geometryOf(m: MidMesh): BufferGeometry {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(m.pos, 3));
+    g.setAttribute('cell', new BufferAttribute(m.cell, 1));
+    if (m.uv) g.setAttribute('uv', new BufferAttribute(m.uv, 2));
+    if (m.col) g.setAttribute('color', new BufferAttribute(m.col, 3));
+    g.setIndex(new BufferAttribute(m.index, 1));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return g;
+}
+
+/** A layer component for `spec`, and the state it shares with the layers beyond it. */
+export function blockLayer(spec: BlockLayerSpec) {
+    const state: BlockState = { shown: new Set(), coming: new Set() };
+    const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get(spec.name) === 'off';
+    const base = `${import.meta.env.BASE_URL}${spec.name}/`;
+
+    const Layer = component((ctx) => {
+        const three = useThree(), root = new Group();
+        root.name = spec.name;
+        const made = new Map<string, Made>(), coming = state.coming, cancelled = new Set<string>();
+        let blocks: Set<string> | null = null, version = '', gone = false, acc = 1;
+        const look = new Vector3();
+
+        if (!off) fetch(`${base}index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { blocks: [] }))
+            .then((i: { blocks: string[]; hash?: string }) => { blocks = new Set(i.blocks); version = i.hash ?? ''; })
+            .catch(() => { blocks = new Set(); });
+
+        const drop = (id: string) => {
+            const m = made.get(id);
+            if (!m) { if (coming.has(id)) cancelled.add(id); return; }
+            root.remove(m.group); m.dispose(); made.delete(id); state.shown.delete(id);
+        };
+
+        const come = async (id: string) => {
+            coming.add(id);
+            try {
+                const w = await makeMid({ url: new URL(`${base}${id}.bin?v=${version}`, location.href).href, stride: TOUCH ? 2 : 1 });
+                if (gone || cancelled.has(id)) { w.picture?.close(); return; }
+                await inSlots([() => {
+                    const hide = { value: spec.hidden(w.bx, w.by) };
+                    const tex = w.picture ? new Texture(w.picture) : null;
+                    if (tex) { tex.flipY = false; tex.colorSpace = SRGBColorSpace; tex.minFilter = LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; }
+                    const gm = new MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x7f9355 });
+                    const sm = new MeshLambertMaterial({ vertexColors: true });
+                    hiding(gm, hide); hiding(sm, hide);
+                    const gg = geometryOf(w.ground), sg = geometryOf(w.solids);
+                    const group = new Group();
+                    group.name = `${spec.name} ${id}`;
+                    group.position.set(w.bx * w.size, 0, -(w.by + 1) * w.size);
+                    const ground = new Mesh(gg, gm), solids = new Mesh(sg, sm);
+                    ground.name = `${spec.name}: ground`; solids.name = `${spec.name}: solids`;
+                    group.add(ground, solids);
+                    group.updateMatrixWorld(true);
+                    root.add(group);
+                    letGo(group);   // once on the graphics card, the page needn't keep the vertices
+                    made.set(id, { group, hide, bx: w.bx, by: w.by, dispose() { gg.dispose(); sg.dispose(); gm.dispose(); sm.dispose(); tex?.dispose(); w.picture?.close(); } });
+                    state.shown.add(id);
+                }]);
+            } catch (e) {
+                console.warn(`${spec.name} ${id}:`, e);
+            } finally {
+                coming.delete(id); cancelled.delete(id);
+            }
+        };
+
+        const update = () => {
+            if (!blocks || heightAt(me.position.x, me.position.z) == null) return;
+            if (three.camera) three.camera.getWorldDirection(look); else look.set(0, 0, -1);
+            const fl = Math.hypot(look.x, look.z) || 1;
+            const held = new Map<string, Cell>();
+            for (const id of [...made.keys(), ...coming]) if (!cancelled.has(id)) { const { bx, by } = parseBlockId(id); held.set(id, { cx: bx, cy: by }); }
+            const have = blocks;
+            const plan = planLevel(spec.level, { x: me.position.x, z: me.position.z, vx: me.velocity.x, vz: me.velocity.z, fx: look.x / fl, fz: look.z / fl },
+                held, (c) => blockId(spec.letter, c.cx, c.cy), (id) => have.has(id));
+            for (const id of plan.drop) drop(id);
+            // after what is nearer: none started while some of it is still on its way
+            if (spec.waiting()) return;
+            for (const id of plan.load) { if (cancelled.delete(id)) continue; void come(id); }
+        };
+
+        useTimedFrame(spec.label, (_, dt) => {
+            if (off) return;
+            acc += dt;
+            if (acc > 0.25) { acc = 0; update(); }
+            for (const m of made.values()) m.hide.value = spec.hidden(m.bx, m.by);
+        });
+
+        // the graphics card has lost everything (redraw.ts): make them again as the plan asks
+        const stopRedraw = onRedraw(async () => { for (const id of [...made.keys()]) drop(id); });
+        ctx.onUnmounted(() => { gone = true; stopRedraw(); for (const id of [...made.keys()]) drop(id); });
+        return () => <primitive object={root} />;
+    });
+    return { Layer, state };
+}

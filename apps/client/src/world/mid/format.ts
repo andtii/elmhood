@@ -1,10 +1,13 @@
-// The mid layer's blocks (world/mid/): what a 1 km square of town looks like from 0.4..1.5 km away,
-// as bytes. Written at build time from the tiles (tools/scripts/midblocks.ts), read in the tile
+// The mid and far layers' blocks (world/mid/): what a square of land looks like from afar, as
+// bytes. Mid blocks (1 km, 4 x 4 tiles) are written at build time from the tiles
+// (tools/scripts/midblocks.ts); far blocks (5 km of the region round the town, 5 x 5 sub-cells of
+// 1 km) by the pipeline from OpenStreetMap (tools/pipeline/src/build-far.ts). Read in the mid
 // worker. Pure: no DOM, no three.
 //
 // Layout, little-endian:
-//   'EMB1'  u32 magic
-//   i16 bx, i16 by, u16 n, u16 cells (bit k = sub-tile k has a tile: k = row·4 + col, row 0 north)
+//   'EMB2'  u32 magic
+//   i16 bx, i16 by, u16 n, u16 size (m), u8 subs, u8 0, u16 0
+//   u32 cells                                   bit k = sub-cell k has land: k = row·subs + col, row 0 north
 //   f32 hMin, f32 hStep                         heights = hMin + u16 · hStep
 //   u16[n·n] heights                            row j from the north edge, column i from the west
 //   u8[(n−1)²] forest                           share of each grid cell under forest, 0..255
@@ -15,12 +18,14 @@
 
 export const MID = 1000;          // a block's side (m): 4 x 4 tiles
 export const MID_N = 41;          // height samples per side (25 m apart: 10 per tile)
-export const MAGIC = 0x31424d45;  // 'EMB1'
+export const MAGIC = 0x32424d45;  // 'EMB2'
 
 export type MidBuilding = { cx: number; cz: number; angle: number; len: number; wid: number; base: number; height: number; roofH: number; roof: number; rgb: [number, number, number] };
 export type MidBlock = {
     bx: number; by: number; n: number;
-    /** which of the 16 tiles (row-major from the north-west) the block has */
+    /** the block's side (m), and how many sub-cells along it (mid: 4 tiles; far: 5 of 1 km) */
+    size: number; subs: number;
+    /** which sub-cells (row-major from the north-west) the block has */
     cells: number;
     heights: Float32Array;
     forest: Uint8Array;
@@ -47,11 +52,12 @@ export function encodeMid(b: MidBlock): Uint8Array {
     for (const h of b.heights) { lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (!Number.isFinite(lo)) { lo = 0; hi = 0; }
     const step = Math.max((hi - lo) / 65535, 0.001);
-    const size = 4 + 6 + 2 + 8 + n * n * 2 + (n - 1) * (n - 1) + 4 + nb * 32 + nb * 4 + 4 + b.png.length;
-    const out = new Uint8Array(size), v = new DataView(out.buffer);
+    const bytes = 4 + 16 + 8 + n * n * 2 + (n - 1) * (n - 1) + 4 + nb * 32 + nb * 4 + 4 + b.png.length;
+    const out = new Uint8Array(bytes), v = new DataView(out.buffer);
     let o = 0;
     v.setUint32(o, MAGIC, true); o += 4;
-    v.setInt16(o, b.bx, true); v.setInt16(o + 2, b.by, true); v.setUint16(o + 4, n, true); v.setUint16(o + 6, b.cells, true); o += 8;
+    v.setInt16(o, b.bx, true); v.setInt16(o + 2, b.by, true); v.setUint16(o + 4, n, true); v.setUint16(o + 6, b.size, true);
+    v.setUint8(o + 8, b.subs); v.setUint32(o + 12, b.cells >>> 0, true); o += 16;
     v.setFloat32(o, lo, true); v.setFloat32(o + 4, step, true); o += 8;
     for (let i = 0; i < n * n; i++, o += 2) v.setUint16(o, Math.round((b.heights[i]! - lo) / step), true);
     out.set(b.forest, o); o += (n - 1) * (n - 1);
@@ -68,7 +74,8 @@ export function decodeMid(bytes: Uint8Array): MidBlock {
     let o = 0;
     if (v.getUint32(o, true) !== MAGIC) throw new Error('not a mid block');
     o += 4;
-    const bx = v.getInt16(o, true), by = v.getInt16(o + 2, true), n = v.getUint16(o + 4, true), cells = v.getUint16(o + 6, true); o += 8;
+    const bx = v.getInt16(o, true), by = v.getInt16(o + 2, true), n = v.getUint16(o + 4, true), size = v.getUint16(o + 6, true);
+    const subs = v.getUint8(o + 8), cells = v.getUint32(o + 12, true); o += 16;
     const lo = v.getFloat32(o, true), step = v.getFloat32(o + 4, true); o += 8;
     const heights = new Float32Array(n * n);
     for (let i = 0; i < n * n; i++, o += 2) heights[i] = lo + v.getUint16(o, true) * step;
@@ -82,5 +89,5 @@ export function decodeMid(bytes: Uint8Array): MidBlock {
     }
     o = l0 + nb * 4;
     const len = v.getUint32(o, true); o += 4;
-    return { bx, by, n, cells, heights, forest, buildings, png: bytes.slice(o, o + len) };
+    return { bx, by, n, size, subs, cells, heights, forest, buildings, png: bytes.slice(o, o + len) };
 }

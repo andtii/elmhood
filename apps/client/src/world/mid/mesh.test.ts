@@ -6,7 +6,7 @@ const n = MID_N;
 function block(over: Partial<MidBlock> = {}): MidBlock {
     const heights = new Float32Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = 140 + i * 0.1 + j * 0.05;
-    return { bx: 0, by: 0, n, cells: 0xffff, heights, forest: new Uint8Array((n - 1) * (n - 1)), buildings: [], png: new Uint8Array([1, 2, 3]), ...over };
+    return { bx: 0, by: 0, n, size: MID, subs: 4, cells: 0xffff, heights, forest: new Uint8Array((n - 1) * (n - 1)), buildings: [], png: new Uint8Array([1, 2, 3]), ...over };
 }
 const house = (over: Partial<MidBuilding> = {}): MidBuilding => ({ cx: 125, cz: -875, angle: 0.3, len: 12, wid: 8, base: 150, height: 5, roofH: 3, roof: 1, rgb: [142, 43, 34], ...over });
 
@@ -36,6 +36,8 @@ describe('mid blocks', () => {
 
     it('come back from bytes as they went in (heights to a few mm)', () => {
         const b = block({ bx: -3, by: 7, cells: 0b1010, buildings: [house()] });
+        const far = decodeMid(encodeMid({ ...b, size: 5000, subs: 5, cells: 1 << 24 }));
+        expect([far.size, far.subs, far.cells]).toEqual([5000, 5, 1 << 24]);
         b.forest[5] = 200;
         const back = decodeMid(encodeMid(b));
         expect(back.bx).toBe(-3); expect(back.by).toBe(7); expect(back.cells).toBe(0b1010);
@@ -106,7 +108,14 @@ describe('mid blocks', () => {
         expect(midSolids(block({ cells: 1, buildings: [house({ cx: 900, cz: -100 })] }), { stride: 1 }).index.length).toBe(0);
     });
 
-    it('cover a block of 1 km', () => {
-        expect(MID).toBe(1000);
+    it('mesh a far block of 5 km in 5 x 5 sub-cells of 1 km', () => {
+        const far = block({ n: 101, size: 5000, subs: 5, cells: (1 << 25) - 1, heights: new Float32Array(101 * 101).fill(150), forest: new Uint8Array(100 * 100) });
+        const g = midGround(far, { stride: 2 });
+        expect(new Set(g.cell).size).toBe(25);
+        // 25 sub-cells of 10 x 10 quads (100 m on a phone) and their skirts
+        expect(g.index.length / 3).toBe(25 * (200 + 80));
+        expect(Math.max(...[...g.pos].filter((_, k) => k % 3 === 0))).toBe(5000);
+        const s = midSolids({ ...far, buildings: [house({ cx: 4500, cz: -4500 })] }, { stride: 2 });
+        expect(new Set(s.cell)).toEqual(new Set([4]));
     });
 });

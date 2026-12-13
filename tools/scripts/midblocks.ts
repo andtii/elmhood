@@ -127,7 +127,7 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
     }
     const buildings: MidBuilding[] = [];
     for (const t of tiles) for (const b of t.buildings) { const m = midBuilding(b); if (m) buildings.push(m); }
-    return encodeMid({ bx, by, n, cells, heights, forest, buildings, png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, MID_PALETTE)) });
+    return encodeMid({ bx, by, n, size: MID, subs: 4, cells, heights, forest, buildings, png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, MID_PALETTE)) });
 }
 
 /** The blocks there are, from the tiles there are. */
