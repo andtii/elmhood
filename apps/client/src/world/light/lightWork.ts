@@ -168,6 +168,32 @@ const OPEN_FOR_TREES = new Set<number>([CLASS.forest]);
  *  by the cell's side: north (z = minZ), south, west (x = minX), east. */
 export type Edges = { n?: Float32Array; s?: Float32Array; w?: Float32Array; e?: Float32Array };
 
+/** The ground colours of the tiles beside a cell along their shared edges (COLOUR_N RGB each), by side. */
+export type EdgeColours = { n?: Uint8Array; s?: Uint8Array; w?: Uint8Array; e?: Uint8Array };
+
+/** Colour rows over which a cell's colours blend into a tile's at their shared edge (20 m). */
+export const BLEND = 2;
+
+/** `colour` (COLOUR_N², RGBA) blended into the tiles' at its sides: the edge texel is the tile's, the next
+ *  ones go over to the cell's own by BLEND rows in. Pure. */
+export function blendColours(colour: Uint8Array, edges: EdgeColours) {
+    const n = COLOUR_N;
+    const sides: [Uint8Array | undefined, (k: number, t: number) => number][] = [
+        [edges.n, (k, t) => k * n + t], [edges.s, (k, t) => (n - 1 - k) * n + t],
+        [edges.w, (k, t) => t * n + k], [edges.e, (k, t) => t * n + (n - 1 - k)],
+    ];
+    for (const [edge, at] of sides) {
+        if (!edge) continue;
+        for (let k = 0; k < BLEND; k++) {
+            const w = 1 - k / BLEND;
+            for (let t = 0; t < n; t++) {
+                const o = at(k, t) * 4;
+                for (let ch = 0; ch < 3; ch++) colour[o + ch] = Math.round(colour[o + ch]! * (1 - w) + edge[t * 3 + ch]! * w);
+            }
+        }
+    }
+}
+
 /** Rows over which a cell eases from a tile's edge into its own ground (m: STITCH × LIGHT_STEP). */
 export const STITCH = 4;
 
@@ -216,7 +242,7 @@ export function tileEdges(tx: number, ty: number, grid: (tx: number, ty: number)
 /** Which sides of a cell are stitched to tiles: 'nswe' order, e.g. 'n-w-'. */
 export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w ? 'w' : '-'}${e.e ? 'e' : '-'}`;
 
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}): LightCell {
     const c = cellCorner(tx, ty);
     const heights = new Float32Array(LIGHT_N * LIGHT_N);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
@@ -243,6 +269,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * COLOUR_N + i) * 4;
         colour[o] = Math.round(r / w); colour[o + 1] = Math.round(g / w); colour[o + 2] = Math.round(bl / w); colour[o + 3] = 255;
     }
+    blendColours(colour, colours);
     const trees: number[] = [];
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
