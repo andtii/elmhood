@@ -48,7 +48,7 @@ export function guestsFor(hour: number, weekday: number): number {
 
 /** Where a guest plays a machine: in front of it, facing it (in a racing seat, sitting). */
 export function machineSpot(m: Machine): GuestSpot {
-    const d = { upright: 0.74, quad: 0.88, pinball: 1.1, racer: 0.52, lane: 1.98, table: 1.48 }[m.kind];
+    const d = { upright: 0.74, quad: 0.88, pinball: 1.1, racer: 0.52, lane: 1.98, table: 1.48, dart: 2.4 }[m.kind];
     return { x: m.x + m.fx * d, z: m.z + m.fz * d, floor: m.y, fx: -m.fx, fz: -m.fz, kind: 'machine', y: m.kind === 'racer' ? 0.48 : 0 };
 }
 

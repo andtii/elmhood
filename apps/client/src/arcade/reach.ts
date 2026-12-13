@@ -3,7 +3,7 @@
 import type { Machine, MachineKind } from './types.ts';
 
 /** How far the front of each kind of machine is from its middle, and where the player stands. */
-export const FRONT: Record<MachineKind, number> = { upright: 0.42, quad: 0.5, table: 1.05, pinball: 0.72, racer: 0.95, lane: 1.6 };
+export const FRONT: Record<MachineKind, number> = { upright: 0.42, quad: 0.5, table: 1.05, pinball: 0.72, racer: 0.95, lane: 1.6, dart: 1.85 };
 const STAND = 0.55, REACH = 0.9;
 
 /** The spot in front of a machine a player plays it from. */
