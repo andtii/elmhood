@@ -23,6 +23,19 @@ export const under = (h: Hall, x: number, y: number, z: number) => y <= h.floorY
 /** Where one stands outside a hall, facing its way in; null when it has none of its own. */
 export const wayOut = (h: Hall) => h.out ?? (h.doors[0] ? outsideDoor(h, h.doors[0]) : null);
 
+/** The hall under whose floor somebody stands on the ground (a jump, a reload or a fall put them there),
+ *  if any: not one whose cellar or stairs they are in, nor one they are only a step down in. `ground`:
+ *  the terrain there, null when it isn't known. */
+export function trappedUnder(halls: readonly Hall[], x: number, y: number, z: number, ground: number | null): Hall | null {
+    for (const h of halls) {
+        if (!under(h, x, y, z)) continue;
+        if (halls.some((g) => g !== h && inHall(g, x, y, z) && !under(g, x, y, z))) continue;
+        if (inHall(h, x, y, z) && ground != null && Math.abs(y - ground) > 0.4) continue;
+        return h;
+    }
+    return null;
+}
+
 /** The box round a hall's floor, turned as its first wall: its middle, that wall's direction, half its sides. */
 export type FloorBox = { x: number; z: number; dx: number; dz: number; hu: number; hv: number };
 const boxes = new WeakMap<Hall, FloorBox>();

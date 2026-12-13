@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, spotNear, under, wayOut } from './geom.ts';
+import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, spotNear, trappedUnder, under, wayOut } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
@@ -45,6 +45,19 @@ describe('halls', () => {
         expect(under(pub, 5, 2, 5)).toBe(true);
         expect(under(pub, 5, 4.9, 5)).toBe(false);
         expect(under(pub, 15, 2, 5)).toBe(false);
+    });
+    it('finds whoever stands on the ground under a floor, however little lower it is, and nobody else', () => {
+        // floorY 5: the ground 1.5 m, 0.6 m and 0.1 m under it
+        const alone = [pub];
+        expect(trappedUnder(alone, 5, 3.5, 5, 3.5)).toBe(pub);
+        expect(trappedUnder(alone, 5, 4.4, 5, 4.4)).toBe(pub);
+        expect(trappedUnder(alone, 5, 4.4, 5, null)).toBe(pub);
+        expect(trappedUnder(alone, 5, 4.9, 5, 4.9)).toBeNull();
+        expect(trappedUnder(alone, 5, 5, 5, 3.5)).toBeNull();           // on the floor
+        expect(trappedUnder(alone, 5, 4.5, 5, 3.5)).toBeNull();         // a step down in the room
+        expect(trappedUnder(alone, 15, 3.5, 5, 3.5)).toBeNull();        // beside the house
+        // on the way down to the cellar, and in it, one is where one should be
+        for (const y of [4.5, 3.5, 2.5, cellar.floorY]) expect(trappedUnder([pub, cellar], 5, y, 5, 4.6)).toBeNull();
     });
     it('puts whoever is under a floor outside the way in: its sliding door, or where the tile says', () => {
         const d = { centre: [10, 5, 5] as [number, number, number], along: [0, 0, 1] as [number, number, number], width: 2, height: 2.5 };

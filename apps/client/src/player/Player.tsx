@@ -200,8 +200,8 @@ export const Player = component((ctx) => {
                 if (s) { t.x = s.x; t.z = s.z; if ('yaw' in s) t.yaw = s.yaw as number; }
                 t.land = undefined;
             }
-            const h = standAt(t.x, t.z);
-            if (h == null) return;
+            const ground = standAt(t.x, t.z), h = t.y ?? ground;
+            if (ground == null || h == null) return;
             b.place(t.x, h + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
             travel.target = null; travel.arrived = true;
