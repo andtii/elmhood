@@ -8,6 +8,8 @@ const tiles = new Map<string, GenTile>();
 
 export function registerTerrain(t: GenTile) { grids.set(t.id, t.terrain[0]); tiles.set(t.id, t); }
 export function unregisterTerrain(id: string) { grids.delete(id); tiles.delete(id); }
+/** The loaded tile (x, z) is in, or undefined. */
+export function genTileAt(x: number, z: number): GenTile | undefined { const t = tileOfWorld(x, z); return tiles.get(tileId(t.tx, t.ty)); }
 
 /** The surface of a railway platform at (x, z) in a loaded tile (ground/platforms.ts), else null. */
 export function platformTopAt(x: number, z: number): number | null {

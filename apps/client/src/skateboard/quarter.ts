@@ -1,0 +1,80 @@
+// Riding a quarterpipe: up its curve as far as the speed carries, out over the coping into the air
+// and back in, or dropping in from its deck. The curve is exact (park.ts), so this moves the rider
+// along it itself rather than leaving it to the character controller, which can't ride a wall.
+// Pure, tested.
+import { onCurve, quarterArc, quarterDepth, quarterTop, quarterLocal, quarterWorld, ahead, right, type Quarter } from './park.ts';
+
+export type OnQuarter = {
+    q: Quarter;
+    /** along the curve from its foot (m), and the speed along it (+: up) */
+    s: number; vs: number;
+    /** across it from its middle (m, +: right), and the speed so */
+    v: number; vl: number;
+    /** out over the coping: how high above it (m), and the speed up */
+    air: boolean; ay: number; avy: number;
+};
+
+/** Friction along the curve (m/s²); how hard A/D carve across it (m/s²). */
+const DRAG = 0.35, CARVE = 3.5;
+
+/**
+ * Onto a quarter at feet (x, y, z) moving (vx, vz), the slab at `floor`: up from its foot, or in
+ * from its deck over the coping (a drop-in). Null: not so.
+ */
+export function enterQuarter(q: Quarter, x: number, y: number, z: number, vx: number, vz: number, floor: number): OnQuarter | null {
+    const { u, v } = quarterLocal(q, x, z);
+    if (Math.abs(v) > q.w / 2 - 0.1) return null;
+    const f = ahead(q.yaw), r = right(q.yaw);
+    const inward = -(vx * f.x + vz * f.z), across = vx * r.x + vz * r.z, d = quarterDepth(q);
+    if (u > -0.3 && u < 0.35 && Math.abs(y - floor) < 0.3 && inward > 1) {
+        return { q, s: Math.max(0, u), vs: inward, v, vl: across, air: false, ay: 0, avy: 0 };
+    }
+    if (u > d - 0.05 && u < d + 0.45 && Math.abs(y - floor - q.h) < 0.3 && inward < -0.8) {
+        return { q, s: quarterArc(q), vs: inward, v, vl: across, air: false, ay: 0, avy: 0 };
+    }
+    return null;
+}
+
+/** One step: `steer` -1..1 carves across. 'out': rolled off its foot; 'off': over its side. */
+export function stepQuarter(o: OnQuarter, steer: number, dt: number, g: number): 'on' | 'out' | 'off' {
+    const q = o.q, arc = quarterArc(q);
+    o.vl += steer * CARVE * dt;
+    o.vl *= 1 - 0.4 * dt;
+    o.v += o.vl * dt;
+    if (Math.abs(o.v) > q.w / 2 + 0.15) return 'off';
+    if (o.air) {
+        o.avy -= g * dt;
+        o.ay += o.avy * dt;
+        if (o.ay <= 0 && o.avy < 0) { o.air = false; o.ay = 0; o.s = arc; o.vs = o.avy; }
+        return 'on';
+    }
+    const { angle } = onCurve(q, o.s);
+    o.vs -= (g * Math.sin(angle) + DRAG * Math.sign(o.vs)) * dt;
+    o.s += o.vs * dt;
+    if (o.s >= arc && o.vs > 0) {
+        // over the coping: straight up, and back down onto it
+        o.air = true; o.ay = 0; o.avy = o.vs; o.s = arc;
+        return 'on';
+    }
+    if (o.s <= 0 && o.vs < 0) { o.s = 0; return 'out'; }
+    return 'on';
+}
+
+/** Where the feet are (above the slab at `floor`), how far the board is tipped up (rad), which way
+ *  the rider faces (yaw: up the curve while going up, out of it while coming down). */
+export function quarterPose(o: OnQuarter, floor: number): { x: number; y: number; z: number; tip: number; yaw: number } {
+    const q = o.q;
+    // above the coping the rider stands up as they slow: upright at the top of the air, where they turn
+    const c = o.air ? { u: quarterDepth(q), y: q.h, angle: quarterTop(q) * Math.min(1, Math.abs(o.avy) / 3) } : onCurve(q, o.s);
+    const w = quarterWorld(q, c.u, o.v);
+    const up = o.air ? o.avy : o.vs;
+    // the face's way into the curve is -ahead; out of it is ahead
+    const yaw = up >= 0 ? q.yaw + Math.PI : q.yaw;
+    return { x: w.x, y: floor + c.y + (o.air ? o.ay : 0), z: w.z, tip: c.angle, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+}
+
+/** Rolling out at its foot: the world velocity (out of the curve, and across). */
+export function rollOut(o: OnQuarter): { vx: number; vz: number } {
+    const f = ahead(o.q.yaw), r = right(o.q.yaw), out = Math.abs(o.vs);
+    return { vx: f.x * out + r.x * o.vl, vz: f.z * out + r.z * o.vl };
+}
