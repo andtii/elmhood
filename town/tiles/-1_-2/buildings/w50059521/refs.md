@@ -23,13 +23,20 @@ the building's shape is real, the inside is invented).
   inspection pits, the round bar in the middle stall flanked by high tables, Vändskivan, retro
   rows, racing seats, Rullboll lanes, darts and shuffleboard, and a steam engine in the last stall.
 - The turntable (21 m across) and rails from it into the stalls.
+- The smaller things (`decor.ts`): arcade carpet in the game stalls, a pixel picture in neon on the
+  inside of each shut door, three tap towers, glasses and a till on the bar, its menu signs, drinks
+  and candles on the tables, a bar of stage lights and the DJ's decks, a mirror ball, two claw
+  machines, a photo booth, a change machine, a snack machine, plants by the doors, exit signs.
+- The crew's places (`layout.ts`, `../../arcade.ts`): the ring the bartenders walk inside the bar,
+  the DJ behind the decks, the floor staff's way along the hall 2.6 m in from the doors and in to
+  the machines, and every seat and standing place for guests.
 
 ## Guessed
 
 - The number of stalls (15) and the doors' sizes (4.4 × 5 m).
 - The heights (7 m at the doors, 5.6 m at the back; OSM has no height, the pipeline's default is 7 m).
 - Window sizes and the roof's lanterns.
-- Everything inside.
+- Everything inside, the people included (made up: the building has no such use).
 
 ## Known gaps
 
