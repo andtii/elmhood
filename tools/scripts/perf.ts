@@ -41,6 +41,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     discgolf: [530, 690, 0],       // the 9-hole disc golf course's first tee, in the wood (+2_-3)
     tower: [704, 114, 48.54],       // Vattentornet's door (+2_-1): the town all round, from the hill
     lokstallarna: [-140.3, 407.4, 1.36],  // inside Lokstallarna's middle door (-1_-2): the arcade, its screens and people, at the bar
+    elljus: [-1731, 1093.7, 0],  // on Klöxhultsrundan at its start by OK Älme's club house (-7_-5): the lit track, along it
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
 };

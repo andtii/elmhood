@@ -8,8 +8,9 @@ export type Track = { id: string; name: string; len: number; pts: number[] };
 
 /** Within this (m) of a track's middle you are on it. */
 export const ON = 3.2;
-/** At this temperature (°C) and colder a track is a ski track; it thaws back above THAW. */
-export const SKI_AT = 2, THAW = 2.5;
+/** At this temperature (°C) and colder, with this much snow on the ground (environment.snowCover,
+ *  0..1), a track is a ski track; it goes back above THAW or below SNOW_GONE. No artificial snow. */
+export const SKI_AT = 2, THAW = 2.5, SNOW_ON = 0.3, SNOW_GONE = 0.2;
 /** The speeds (m/s): jogging, and skiing with Shift. Walking is 3, running 7 (player/Player.tsx). */
 export const JOG = 3.6, SKI = 4.6, SKI_FAST = 7.5;
 
@@ -37,19 +38,35 @@ export function nearest(x: number, z: number, tracks = TRACKS): Near | null {
     return best;
 }
 
-/** Whether the tracks are ski tracks: from SKI_AT down, until it is warmer than THAW (so a
- *  temperature hovering at +2 doesn't flick them to and fro). */
-export function skiWeather(temp: number, was: boolean): boolean {
-    return was ? temp <= THAW : temp <= SKI_AT;
+/** Whether the tracks are ski tracks: from SKI_AT down with snow on the ground, until it is warmer
+ *  than THAW or the snow is mostly gone (so weather hovering at the edge doesn't flick them to and fro). */
+export function skiWeather(temp: number, snow: number, was: boolean): boolean {
+    return was ? temp <= THAW && snow >= SNOW_GONE : temp <= SKI_AT && snow >= SNOW_ON;
 }
 
 export type Mode = '' | 'jog' | 'ski';
 
-/** What a player at (x, z) does there: on a track they jog, or ski in winter; elsewhere nothing. */
-export function modeAt(x: number, z: number, winter: boolean, tracks = TRACKS): Mode {
-    const n = nearest(x, z, tracks);
-    return n && n.d <= ON ? (winter ? 'ski' : 'jog') : '';
+/** Following a track: this long (s) on it, moving at least MOVING m/s within about 37° of the way it
+ *  runs (either way round: |cos| ≥ ALONG), before the headband or the skis go on; off again farther
+ *  than LEAVE from its middle. Crossing it never starts it. */
+export const FOLLOW_AFTER = 1.2, MOVING = 0.8, ALONG = 0.8, LEAVE = ON + 0.8;
+
+export type Follow = { t: number; on: boolean };
+export const NOT_FOLLOWING: Follow = { t: 0, on: false };
+
+/** One look at whether the player follows the track nearest them (`n`, or null with none near),
+ *  moving at (vx, vz) m/s, `dt` s after the last look. Standing still on it once on keeps it on. */
+export function follow(f: Follow, n: Pick<Near, 'd' | 'ux' | 'uz'> | null, vx: number, vz: number, dt: number): Follow {
+    if (!n || n.d > (f.on ? LEAVE : ON)) return NOT_FOLLOWING;
+    if (f.on) return f;
+    const v = Math.hypot(vx, vz);
+    const along = v >= MOVING && Math.abs(vx * n.ux + vz * n.uz) / v >= ALONG;
+    const t = along ? f.t + dt : 0;
+    return { t, on: t >= FOLLOW_AFTER };
 }
+
+/** What a player does who follows a track (or not): jog, or ski in winter; else nothing. */
+export const modeOf = (f: Follow, winter: boolean): Mode => (f.on ? (winter ? 'ski' : 'jog') : '');
 
 /** How fast (m/s) a player wants to go: jogging instead of walking on a track, skiing faster than
  *  walking; running stays running. */
@@ -60,8 +77,10 @@ export function speedFor(mode: Mode, run: boolean, walk: number, runSpeed: numbe
 }
 
 /** Skis glide: the push you give (`ahead`, -1..1) builds up and dies away slowly, so letting go of
- *  W glides on for a few seconds. Returns the new glide (what the motor gets in place of `ahead`). */
-export function glide(cur: number, ahead: number, dt: number): number {
+ *  W glides on for a few seconds. Returns the new glide (what the motor gets in place of `ahead`).
+ *  A player held still (`frozen`: the map, a lobby, a game's screen open) stops at once. */
+export function glide(cur: number, ahead: number, dt: number, frozen = false): number {
+    if (frozen) return 0;
     const rate = Math.abs(ahead) > Math.abs(cur) || Math.sign(ahead) !== Math.sign(cur) && ahead !== 0 ? 1.6 : 0.45;
     return cur + (ahead - cur) * Math.min(1, dt * rate);
 }

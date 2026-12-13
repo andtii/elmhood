@@ -112,7 +112,7 @@ export const Player = component((ctx) => {
     const stick = { ahead: 0, aim: 0, pull: false };
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
-    const intent = { ahead: 0, run: false, jump: false, up: false, down: false };
+    const intent = { ahead: 0, run: false, jump: false, up: false, down: false, frozen: false };
     let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3();
@@ -189,6 +189,7 @@ export const Player = component((ctx) => {
         if (onRail) { me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
+            skiGlide = 0;   // a jump lands standing, whatever glide there was
             // a jump carries nothing along: what is held drops where it is
             if (hands.held) hands.release(hands.held);
             if (t.land) { // from the town map: a clear spot, or beside the player (map/landing.ts)
@@ -208,6 +209,7 @@ export const Player = component((ctx) => {
         }
         if (miniMove.to) { // bangolf's stairs (minigolf/): the fade is dark, so just go
             const t = miniMove.to;
+            skiGlide = 0;
             if (hands.held) hands.release(hands.held);
             b.place(t.x, t.y + 0.3, t.z);
             me.yaw = camYaw = aim = t.yaw; turnLeft = 0; pitch = -0.1;
@@ -224,7 +226,8 @@ export const Player = component((ctx) => {
         // on a lit track (elljus/) walking is jogging, and on skis a push glides on
         const track = flying || ride || pilot.busy || seated ? '' : elljus.mode;
         const speed = flying ? FLY * (intent.run ? 3 : 1) : speedFor(track, intent.run, WALK, RUN);
-        skiGlide = track === 'ski' ? glide(skiGlide, Math.max(-1, Math.min(1, intent.ahead)), dt) : 0;
+        // frozen (the map, a lobby, a game's screen …) stops the glide too: nobody drifts off behind it
+        skiGlide = track === 'ski' ? glide(skiGlide, Math.max(-1, Math.min(1, intent.ahead)), dt, intent.frozen) : 0;
         const a = track === 'ski' ? skiGlide : Math.max(-1, Math.min(1, intent.ahead));
         if (seated) {
             // (busStep moved the body to the seat)
@@ -352,6 +355,7 @@ export const Player = component((ctx) => {
             if (turnLeft > 1) ahead *= 0.2; // mostly turn on the spot first
         }
         intent.ahead = ahead;
+        intent.frozen = frozen;
         intent.run = input.isDown('run') || touch.run;
         intent.up = input.isDown('jump') || touch.jump;
         intent.down = input.isDown('down') || touch.down;

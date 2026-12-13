@@ -237,6 +237,7 @@ export const App = component((ctx) => {
                         <ParkedColliders />
                         <Props />
                         <Billboard />
+                        <Elljus />
                         <GlideSite />
                         <Minigolf />
                         <Court />
@@ -249,7 +250,6 @@ export const App = component((ctx) => {
                     <Precipitation />
                     <RemotePlayers />
                     <Bikes />
-                    <Elljus />
                     <Commuters />
                     <Townsfolk />
                     <Trains />

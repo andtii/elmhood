@@ -39,6 +39,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let dW = 0, pW = 0, mW = 0;                   // emotes: dance, fart (puff), beer (mug)
     let cW = 0, gW = 0;                           // under a parachute, on wings (glide/)
     let jW = 0, kW = 0, puff = 0;                 // jogging, skiing (elljus/); out of breath 0..1
+    const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
     let expr: Expression = 'glad';
@@ -144,34 +145,34 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             // run: hands pumped higher and closer
             v3.x -= sg * 0.03 * k * run * mov;
             // skiing: the hands reach forward to plant the poles and push back past the hip
-            if (kW > 0.001) v3.lerp(new Vector3(sg * (dims.R + 0.05 * k), r.y + 0.07 * k, -0.05 * k + 0.3 * k * mov * sg * s), kW);
+            if (kW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.05 * k), r.y + 0.07 * k, -0.05 * k + 0.3 * k * mov * sg * s), kW);
             // wave: the right hand high beside the face, waving to and fro
             if (i === 0 && wW > 0.001) {
                 const wx = sg * (dims.R + 0.13 * k) + 0.05 * k * Math.sin(t * 13), wy = dims.top - 0.12 * k + 0.015 * k * Math.cos(t * 13);
-                v3.lerp(new Vector3(wx, wy, -0.04 * k), wW);
+                v3.lerp(goal.set(wx, wy, -0.04 * k), wW);
             }
             // blow: both hands cupped in front of the mouth, puffing
-            if (bW > 0.001) v3.lerp(new Vector3(sg * 0.045 * k, mouthY - 0.03 * k + 0.008 * k * Math.sin(t * 6), front - 0.07 * k - 0.01 * k * Math.sin(t * 3)), bW);
+            if (bW > 0.001) v3.lerp(goal.set(sg * 0.045 * k, mouthY - 0.03 * k + 0.008 * k * Math.sin(t * 6), front - 0.07 * k - 0.01 * k * Math.sin(t * 3)), bW);
             // dance: hands up high, pumping in turn
             if (dW > 0.001) {
                 const up = Math.max(0, Math.sin(beat / 2 + i * Math.PI));
-                v3.lerp(new Vector3(sg * (dims.R + 0.14 * k), dims.top - 0.1 * k + 0.16 * k * up, -0.06 * k + 0.05 * k * Math.sin(beat)), dW);
+                v3.lerp(goal.set(sg * (dims.R + 0.14 * k), dims.top - 0.1 * k + 0.16 * k * up, -0.06 * k + 0.05 * k * Math.sin(beat)), dW);
             }
             // fart: hands pressed to the sides while squeezing, then the right hand fans behind
-            if (squeeze > 0.001) v3.lerp(new Vector3(sg * (dims.R + 0.02 * k), r.y - 0.02 * k, 0.04 * k), squeeze);
-            if (i === 0 && fan > 0.001) v3.lerp(new Vector3(0.1 * k * Math.sin(t * 16), dims.base + 0.12 * k, dims.R + 0.14 * k), fan);
+            if (squeeze > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.02 * k), r.y - 0.02 * k, 0.04 * k), squeeze);
+            if (i === 0 && fan > 0.001) v3.lerp(goal.set(0.1 * k * Math.sin(t * 16), dims.base + 0.12 * k, dims.R + 0.14 * k), fan);
             // beer: the right hand holds the mug before the chest and lifts it to the mouth
             if (i === 0 && mW > 0.001) {
-                const chest = new Vector3(dims.R * 0.55, r.y + 0.12 * k, front - 0.1 * k);
-                const mouth = new Vector3(0.03 * k, mouthY - 0.02 * k, front - 0.16 * k);
+                const chest = goal.set(dims.R * 0.55, r.y + 0.12 * k, front - 0.1 * k);
+                const mouth = goal2.set(0.03 * k, mouthY - 0.02 * k, front - 0.16 * k);
                 v3.lerp(chest.lerp(mouth, sip), mW);
             }
             // sitting: hands rest on the lap
-            if (sW > 0.001) v3.lerp(new Vector3(sg * (dims.R - 0.02 * k), dims.leg + 0.08 * k, -0.2 * k), sW);
+            if (sW > 0.001) v3.lerp(goal.set(sg * (dims.R - 0.02 * k), dims.leg + 0.08 * k, -0.2 * k), sW);
             // flying: hands out to the sides
-            if (fW > 0.001) v3.lerp(new Vector3(sg * (dims.R + 0.25 * k), dims.top * 0.62, 0.05 * k), fW);
+            if (fW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.25 * k), dims.top * 0.62, 0.05 * k), fW);
             // under a parachute: both hands up on the steering lines
-            if (cW > 0.001) v3.lerp(new Vector3(sg * (dims.R + 0.06 * k), dims.top + 0.05 * k, 0.02 * k), cW);
+            if (cW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.06 * k), dims.top + 0.05 * k, 0.02 * k), cW);
             h.position.copy(v3);
         }
 

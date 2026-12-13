@@ -1,10 +1,13 @@
 // The lit tracks in the world (track.ts): a wooden lamp post every 40 m that lights the track at
 // night, a sign at the start, and from +2 °C down a groomed ski track with its two classic tracks
-// laid along the path. Drawn in pieces of about 100 m, each once the ground under it has loaded,
-// near the player only; all the pieces' lamps are in the lamp map (sky/lamps.ts) from the start.
+// laid along the path. Made in pieces of about 100 m, each once the ground under it has loaded,
+// near the player only, and drawn merged: one mesh of posts and one of snow, so two draw calls
+// (and one shadow) however many pieces are near; the posts are solid (one trimesh). The lamps are
+// in the lamp map (sky/lamps.ts). Mounted inside <Physics> (it adds a collider).
 import { component } from 'sigx';
-import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three';
+import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -25,7 +28,19 @@ const HALF = 1.35, TRACK_AT = 0.5, GROOVE = 0.11, GROOVE_W = 0.035;
 const WOOD = new Color('#6b4a2f'), ARM = new Color('#4a3a2c'), HEAD = new Color('#2b2b30'), LIGHT = new Color('#fff4d6');
 const SNOW = new Color('#f1f5fa'), GROOVE_C = new Color('#c4d2e3'), EDGE = new Color('#dfe7f0');
 
-type Piece = { track: Track; from: number; to: number; x: number; z: number; post?: Mesh; snow?: Mesh };
+/** What a MeshBuilder holds: a piece keeps its own, and the near ones are drawn as one. */
+type Built = Pick<MeshBuilder, 'pos' | 'col' | 'fa' | 'fb'>;
+type Piece = { track: Track; from: number; to: number; x: number; z: number; post?: Built; snow?: Built };
+
+const keep = (m: MeshBuilder): Built => ({ pos: m.pos, col: m.col, fa: m.fa, fb: m.fb });
+/** One builder of every piece's (in the pieces' order, so the same pieces give the same mesh). */
+function joined(parts: Built[]): MeshBuilder {
+    const m = new MeshBuilder();
+    for (const b of parts) {
+        for (const [to, from] of [[m.pos, b.pos], [m.col, b.col], [m.fa, b.fa], [m.fb, b.fb]] as const) for (let i = 0; i < from.length; i++) to.push(from[i]!);
+    }
+    return m;
+}
 
 /** The pieces of every track, each with its middle (to tell how near it is). */
 function pieces(): Piece[] {
@@ -59,9 +74,8 @@ function box(m: MeshBuilder, x: number, z: number, y0: number, y1: number, hx: n
 }
 
 /** A piece's lamp posts, or null while the ground under it isn't there. */
-function buildPosts(p: Piece): BufferGeometry | null {
+function buildPosts(p: Piece): Built | null {
     const m = new MeshBuilder();
-    let any = false;
     for (const s of every(p.track, LAMP_STEP)) {
         if (s.along < p.from || s.along >= p.to) continue;
         const x = s.x - s.uz * LAMP_SIDE, z = s.z + s.ux * LAMP_SIDE, g = heightAt(x, z);
@@ -73,15 +87,14 @@ function buildPosts(p: Piece): BufferGeometry | null {
         const hx = x + s.uz * 0.72, hz = z - s.ux * 0.72;
         box(m, hx, hz, g + POST - 0.24, g + POST - 0.08, 0.13, 0.17, s.ux, s.uz, HEAD);
         box(m, hx, hz, g + POST - 0.27, g + POST - 0.24, 0.1, 0.13, s.ux, s.uz, LIGHT);
-        any = true;
     }
-    return any ? m.geometry() : new MeshBuilder().geometry();
+    return keep(m);
 }
 
 /** A piece's groomed strip with its classic tracks, or null while the ground isn't there. */
-function buildSnow(p: Piece): BufferGeometry | null {
+function buildSnow(p: Piece): Built | null {
     const pts = every(p.track, 2.5, p.from).filter((s) => s.along <= p.to + 2.5);
-    if (pts.length < 2) return new MeshBuilder().geometry();
+    if (pts.length < 2) return keep(new MeshBuilder());
     const m = new MeshBuilder();
     // across the strip: (from, to, colour), metres from the middle
     const bands: [number, number, Color][] = [
@@ -104,7 +117,7 @@ function buildSnow(p: Piece): BufferGeometry | null {
         return [s.x - s.uz * v, Math.max(y, r[1]) + SNOW_UP, s.z + s.ux * v];
     };
     for (let i = 0; i + 1 < pts.length; i++) for (const [a, b, c] of bands) m.quad(at(i, a), at(i + 1, a), at(i + 1, b), at(i, b), c, [0, 1, 0]);
-    return m.geometry();
+    return keep(m);
 }
 
 /** The sign at the start: the track's name and length on a board on two posts. */
@@ -140,6 +153,35 @@ export const Elljus = component((ctx) => {
     const snowMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 });
     snowMat.defines = { NO_WEATHER: '' };
     const all = pieces();
+    const rapier = useRapier();
+    // the near pieces, drawn as one mesh each of posts and snow; the posts' collider
+    const posts = new Mesh(new MeshBuilder().geometry(), postMat), snow = new Mesh(new MeshBuilder().geometry(), snowMat);
+    posts.castShadow = true; snow.receiveShadow = true; snow.visible = false;
+    root.add(posts, snow);
+    let collider = -1, postsKey = '', snowKey = '';
+    const dropCollider = () => {
+        const world = rapier.world;
+        if (collider >= 0 && world) { const c = world.getCollider(collider); if (c) world.removeCollider(c, false); }
+        collider = -1;
+    };
+    /** Draws the near pieces anew when which of them are made has changed. */
+    const merge = () => {
+        const withPosts = all.filter((p) => p.post), withSnow = all.filter((p) => p.snow);
+        const pk = withPosts.map((p) => `${p.track.id}:${p.from}`).join(','), sk = withSnow.map((p) => `${p.track.id}:${p.from}`).join(',');
+        if (pk !== postsKey) {
+            postsKey = pk;
+            const m = joined(withPosts.map((p) => p.post!));
+            const col = m.pos.length ? m.trimesh() : null;
+            posts.geometry.dispose(); posts.geometry = m.geometry();
+            dropCollider();
+            const R = rapier.rapier, world = rapier.world;
+            if (col && R && world) collider = world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle;
+        }
+        if (sk !== snowKey) {
+            snowKey = sk;
+            snow.geometry.dispose(); snow.geometry = joined(withSnow.map((p) => p.snow!)).geometry();
+        }
+    };
     let signs: (Group | null)[] = TRACKS.map(() => null);
     let lookIn = 0, lampsIn = 0;
     const lampsOf = new Set<string>();
@@ -152,16 +194,13 @@ export const Elljus = component((ctx) => {
         const px = me.position.x, pz = me.position.z;
         for (const p of all) {
             const d = Math.hypot(p.x - px, p.z - pz);
-            if (d > DROP) {
-                if (p.post) { root.remove(p.post); p.post.geometry.dispose(); p.post = undefined; }
-                if (p.snow) { root.remove(p.snow); p.snow.geometry.dispose(); p.snow = undefined; }
-                continue;
-            }
+            if (d > DROP) { p.post = p.snow = undefined; continue; }
             if (d > NEAR) continue;
-            if (!p.post) { const g = buildPosts(p); if (g) { p.post = new Mesh(g, postMat); p.post.castShadow = true; root.add(p.post); } }
-            if (elljus.winter && !p.snow) { const g = buildSnow(p); if (g) { p.snow = new Mesh(g, snowMat); p.snow.receiveShadow = true; root.add(p.snow); } }
-            if (p.snow) p.snow.visible = elljus.winter;
+            p.post ??= buildPosts(p) ?? undefined;
+            if (elljus.winter) p.snow ??= buildSnow(p) ?? undefined;
         }
+        merge();
+        snow.visible = elljus.winter && snow.geometry.index != null && snow.geometry.index.count > 0;
         // the lamps and the sign of a track once its ground is there (the lamp map is drawn near the player only)
         lampsIn -= 0.5;
         if (lampsIn <= 0) {
@@ -181,7 +220,8 @@ export const Elljus = component((ctx) => {
 
     ctx.onUnmounted(() => {
         for (const t of TRACKS) removeLamps(`elljus-${t.id}`);
-        for (const p of all) { p.post?.geometry.dispose(); p.snow?.geometry.dispose(); }
+        dropCollider();
+        posts.geometry.dispose(); snow.geometry.dispose();
         for (const s of signs) s?.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshStandardMaterial).map?.dispose(); (o.material as MeshStandardMaterial).dispose(); } });
         signs = [];
         postMat.dispose(); snowMat.dispose();
