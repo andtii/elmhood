@@ -1,10 +1,16 @@
 // Where am I: the line under your name in the corner (Corner.tsx). A game's place if you stand at
 // one, else the street you are on (the nearest address's), with a place you stand by, else the
-// nearest street a little way off. Pure but for loading the town's addresses and places once.
+// nearest street a little way off; between the towns nothing. Each town's own addresses and places
+// (Älmhult's, and town/areas/<key>/ for the towns of the region), fetched only for the town the
+// player is at. Pure but for that loading.
+import region from '../../../../town/region.json';
 import { GAME_SPOTS, type GameSpot } from '../games/spots.ts';
+import { loadPlaces, loadTownPlaces } from '../places/store.ts';
+import { nearTown, type TownBox } from '../world/stream/towns.ts';
 
 export type Pt = { x: number; z: number };
 export type Named = Pt & { name: string };
+export type Town = { streets: Named[]; places: Named[] };
 
 /** At a game's place within this (m). */
 export const AT_GAME = 30;
@@ -22,7 +28,7 @@ function nearest<T extends Pt>(list: T[], x: number, z: number, within: number):
     return best;
 }
 
-/** What the corner says at (x, z). `streets`: every address point with its street's name. */
+/** What the corner says at (x, z): '' far from every street of the town (between the towns). */
 export function whereAt(x: number, z: number, streets: Named[], places: Named[], games: GameSpot[] = GAME_SPOTS): string {
     const g = nearest(games, x, z, AT_GAME);
     if (g) return `Vid ${g.name}`;
@@ -31,19 +37,43 @@ export function whereAt(x: number, z: number, streets: Named[], places: Named[],
     if (s) return s.name;
     if (p) return `Vid ${p.name}`;
     const far = nearest(streets, x, z, FAR);
-    return far ? `Nära ${far.name}` : 'Utanför stan';
+    return far ? `Nära ${far.name}` : '';
 }
 
-/** The town's addresses (their street names) and named places, loaded once, after joining. */
-export const town = { streets: [] as Named[], places: [] as Named[], loaded: false };
-let loading: Promise<void> | null = null;
-export function loadWhere(): Promise<void> {
-    loading ??= Promise.all([import('../../../../town/addresses.gen.json'), import('../../../../town/places.gen.json')]).then(([a, p]) => {
-        const ad = (a.default ?? a) as unknown as { addresses: { street?: string; x: number; z: number }[] };
-        town.streets = ad.addresses.filter((q) => q.street).map((q) => ({ x: q.x, z: q.z, name: q.street! }));
-        const pl = (p.default ?? p) as unknown as { places: { name?: string; x: number; z: number }[] };
-        town.places = pl.places.filter((q) => q.name).map((q) => ({ x: q.x, z: q.z, name: q.name! }));
-        town.loaded = true;
-    }, () => { loading = null; });
-    return loading;
+type AddressFile = { addresses: { street?: string; x: number; z: number }[]; streets?: { s: string; x: number; z: number; yaw: number; len: number }[] };
+
+/** Along a street every this (m), a point with its name (a town's few addresses leave most streets without one). */
+export const ALONG = 25;
+
+/** A town's addresses file (addresses.gen.json) as points named by their street (its addresses, and
+ *  points along each street's line: middle, direction (sin yaw, cos yaw), length), and its named places. */
+export function townOf(file: AddressFile, places: { name?: string; x: number; z: number }[]): Town {
+    const streets: Named[] = file.addresses.filter((q) => q.street).map((q) => ({ x: q.x, z: q.z, name: q.street! }));
+    for (const st of file.streets ?? []) {
+        const dx = Math.sin(st.yaw), dz = Math.cos(st.yaw), n = Math.floor(st.len / 2 / ALONG);
+        for (let i = -n; i <= n; i++) streets.push({ x: st.x + dx * i * ALONG, z: st.z + dz * i * ALONG, name: st.s });
+    }
+    return { streets, places: places.filter((q) => q.name).map((q) => ({ x: q.x, z: q.z, name: q.name! })) };
+}
+
+const TOWNS = region.towns as TownBox[];
+const areaAddresses = import.meta.glob<{ default: AddressFile }>('../../../../town/areas/*/addresses.gen.json');
+const addressesOf = (key: string) => areaAddresses[`../../../../town/areas/${key}/addresses.gen.json`];
+
+/** The town whose streets the player at (x, z) is among ('' Älmhult), as the search and the map choose it. */
+let current = '';
+export const townAt = (x: number, z: number) => (current = nearTown(TOWNS, (k) => addressesOf(k) !== undefined, x, z, current));
+
+const loaded = new Map<string, Town>(), asked = new Map<string, Promise<void>>();
+/** The town's streets and places, or null while they are being fetched (asked for the first time now). */
+export function townData(key: string): Town | null {
+    const had = loaded.get(key);
+    if (had) return had;
+    if (!asked.has(key)) {
+        const a = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
+        asked.set(key, Promise.all([a, key ? loadTownPlaces(key) : loadPlaces()]).then(([m, p]) => {
+            loaded.set(key, townOf((m.default ?? m) as unknown as AddressFile, p));
+        }, () => { asked.delete(key); }));
+    }
+    return null;
 }
