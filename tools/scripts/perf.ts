@@ -132,7 +132,7 @@ const n2 = (v: number) => v.toFixed(2);
 async function gpuCosts(page: Page, labels: string[]): Promise<Prices> {
     const r = await page.evaluate(([l, n]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number), [labels, Number(opt('--rounds') ?? 5)] as const);
     console.log(`  GPU: ${r.frame.toFixed(2)} ms a frame (by the clock ${r.wall.toFixed(2)}, the page's own part ${r.js.toFixed(2)}), + ${r.shadows.toFixed(2)} with the shadow map drawn`);
-    for (const p of r.parts) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less without ${p.name}`);
+    for (const p of r.parts) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less without ${p.name} (${p.low.toFixed(2)} to ${p.high.toFixed(2)})`);
     return r;
 }
 

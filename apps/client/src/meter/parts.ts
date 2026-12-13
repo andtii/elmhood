@@ -10,7 +10,10 @@ import { ground } from '../sky/worldShading.ts';
 export type Stage = { gl: WebGLRenderer; scene: Scene; camera: Camera };
 /** A part of the picture: leaves it out, and gives back what puts it in again. */
 export type Part = { name: string; off(s: Stage): () => void };
-export type Price = { name: string; /** ms a frame less without it */ saved: number };
+export type Price = {
+    name: string; /** ms a frame less without it: the middle of the rounds */ saved: number;
+    /** between these lie the middle half of the rounds */ low: number; high: number;
+};
 export type Prices = {
     /** ms a frame, its shadow map not drawn: the card's own time, or the clock's where the browser doesn't tell */
     frame: number; /** by the clock */ wall: number; /** ms the page itself took of that */ js: number; /** ms more when the shadow map is drawn too */ shadows: number; parts: Price[];
@@ -101,34 +104,46 @@ export function median(v: readonly number[]): number {
     return !s.length ? NaN : s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2;
 }
 
+/** What the middle half of them lies between. */
+export function middleHalf(v: readonly number[]): [number, number] {
+    const s = [...v].sort((a, b) => a - b), k = Math.floor(s.length / 4);
+    return s.length ? [s[k]!, s[s.length - 1 - k]!] : [NaN, NaN];
+}
+
 /** The next frame's turn: the game goes on in between. */
 const breath = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); });
 
+/** ms */
+const BLOCK = 130;
+
 /** How many pictures of `ms` each make a block long enough to time, and short enough to wait for. */
-export const blockOf = (ms: number) => Math.max(3, Math.min(40, Math.round(130 / Math.max(0.5, ms))));
+export const blockOf = (ms: number, block = BLOCK) => Math.max(3, Math.min(40, Math.round(block / Math.max(0.5, ms))));
 
 /** Prices every part, each `rounds` times beside the whole picture (with, without, with: the card's
- *  speed drifts). `step` hears which part it is at, and how far it has come (0..1); it ends the
+ *  speed drifts; every other round backwards, for the same reason), in blocks of about `block` ms.
+ *  `step` hears which part it is at, and how far it has come (0..1); it ends the
  *  whole thing by throwing. */
-export async function price(s: Stage, parts: readonly Part[], { rounds = 3, step = (_: string, __: number) => {} } = {}): Promise<Prices> {
+export async function price(s: Stage, parts: readonly Part[], { rounds = 3, block = BLOCK, step = (_: string, __: number) => {} } = {}): Promise<Prices> {
     const was = ahead.on;
     ahead.on = false;   // (a part's own material is drawn with at once)
-    try { return await priced(s, parts, rounds, step); } finally { ahead.on = was; }
+    try { return await priced(s, parts, rounds, block, step); } finally { ahead.on = was; }
 }
 
-async function priced(s: Stage, parts: readonly Part[], rounds: number, step: (what: string, share: number) => void): Promise<Prices> {
+async function priced(s: Stage, parts: readonly Part[], rounds: number, block: number, step: (what: string, share: number) => void): Promise<Prices> {
     const whole: number[] = [], wall: number[] = [], js: number[] = [], shadow: number[] = [], saved = parts.map(() => [] as number[]);
     // the card runs slowly until it has had something to do for a while
     let n = 4;
-    for (const t0 = performance.now(); performance.now() - t0 < 1500;) { n = blockOf((await cost(s, n, true)).wall); await breath(); }
+    for (const t0 = performance.now(); performance.now() - t0 < 1500;) { n = blockOf((await cost(s, n, true)).wall, block); await breath(); }
     for (let r = 0; r < rounds; r++) {
         await breath();
         step('skuggkartan', r / rounds);
         const a = await cost(s, n, false), b = await cost(s, n, true), c = await cost(s, n, false);
         shadow.push(ms(b) - (ms(a) + ms(c)) / 2);
-        for (const [i, p] of parts.entries()) {
+        const turn = [...parts.entries()];
+        if (r % 2) turn.reverse();
+        for (const [k, [i, p]] of turn.entries()) {
             await breath();
-            step(p.name, (r + (i + 1) / (parts.length + 1)) / rounds);
+            step(p.name, (r + (k + 1) / (parts.length + 1)) / rounds);
             const before = await cost(s, n, false), back = p.off(s);
             let off: Cost;
             // (once first: what it takes to change is not what it costs)
@@ -139,7 +154,7 @@ async function priced(s: Stage, parts: readonly Part[], rounds: number, step: (w
             for (const c of [before, after]) { whole.push(ms(c)); wall.push(c.wall); js.push(c.js); }
         }
     }
-    return { frame: median(whole), wall: median(wall), js: median(js), shadows: median(shadow), parts: parts.map((p, i) => ({ name: p.name, saved: median(saved[i]!) })) };
+    return { frame: median(whole), wall: median(wall), js: median(js), shadows: median(shadow), parts: parts.map((p, i) => { const [low, high] = middleHalf(saved[i]!); return { name: p.name, saved: median(saved[i]!), low, high }; }) };
 }
 
 /** One picture that isn't timed. */

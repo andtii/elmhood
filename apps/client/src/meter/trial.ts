@@ -20,11 +20,13 @@ const n1 = (v: number) => v.toFixed(1).replace('.', ',');
 
 /** The report's lines. */
 export function trialText(runs: readonly Run[], p: Prices): string {
+    const parts = [...p.parts].sort((a, b) => b.saved - a.saved), sure = parts.filter((x) => x.low >= 0.05), not = parts.filter((x) => !sure.includes(x));
     return [
         'test, bilder i spelet (ms per bild, andel över 20 ms):',
         ...runs.map((r) => `  ${r.name}: ${n1(r.avg)} ms, ${Math.round(r.late * 100)} %`),
-        `test, ritat i ett sträck: ${n1(p.frame)} ms per bild (på klockan ${n1(p.wall)}, varav sidan ${n1(p.js)}), skuggkartan +${n1(p.shadows)} ms`,
-        ...[...p.parts].sort((a, b) => b.saved - a.saved).map((x) => `  utan ${x.name}: ${n1(-x.saved)} ms`),
+        `test, ritat i ett sträck: ${n1(p.frame)} ms per bild (på klockan ${n1(p.wall)}, varav sidan ${n1(p.js)}), skuggkartan ${p.shadows < 0 ? '' : '+'}${n1(p.shadows)} ms`,
+        ...sure.map((x) => `  utan ${x.name}: ${n1(-x.saved)} ms (${n1(-x.high)} till ${n1(-x.low)})`),
+        ...(not.length ? [`  märks inte säkert: ${not.map((x) => `${x.name} (${n1(-x.high)} till ${n1(-x.low)})`).join(', ')}`] : []),
     ].join('\n');
 }
 
@@ -58,6 +60,6 @@ export async function runTrial(s: Stage, held: Held, step: (what: string, share:
             back();
         }
     } finally { back(); }
-    const prices = await price(s, PARTS, { rounds: 2, step: (what, share) => step(`utan ${what}`, HALF + share * HALF) });
+    const prices = await price(s, PARTS, { rounds: 5, block: 60, step: (what, share) => step(`utan ${what}`, HALF + share * HALF) });
     return trialText(runs, prices);
 }
