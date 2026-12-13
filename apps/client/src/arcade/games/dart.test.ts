@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { CX, CY, Dart, RB, RING, scoreAt, spotOf, swayOf, SECTORS } from './dart.ts';
+import { NO_PAD, type Pad } from './types.ts';
+
+const A: Pad = { ...NO_PAD, a: true };
+
+/** Steps the game with the same pad for every seated seat for n steps (hits on the first step). */
+function run(g: Dart, n: number, pads: (Pad | null)[] = [NO_PAD, null, null, null]) {
+    for (let i = 0; i < n; i++) g.stepSeats(pads, pads.map((p) => (p && i === 0 ? p : p ? NO_PAD : null)));
+}
+
+/** Holds A for `hold` steps and lets go: one dart, for the seat `seat`. */
+function throwOne(g: Dart, seat = 0, hold = 20, seats = 1) {
+    const pads = (p: Pad) => [0, 1, 2, 3].map((i) => (i < seats ? (i === seat ? p : NO_PAD) : null));
+    for (let i = 0; i < hold; i++) g.stepSeats(pads(A), pads(i === 0 ? A : NO_PAD));
+    g.stepSeats(pads(NO_PAD), pads(NO_PAD));
+}
+
+describe('the board', () => {
+    it('scores the bull, the 25, every number and its double and triple', () => {
+        expect(scoreAt(CX, CY).points).toBe(50);
+        expect(scoreAt(CX, CY - RB * (RING.bull + RING.outer) / 2).points).toBe(25);
+        SECTORS.forEach((n) => {
+            const [sx, sy] = spotOf(n, 0.35), [tx, ty] = spotOf(n, (RING.tripleIn + RING.tripleOut) / 2), [dx, dy] = spotOf(n, 0.95);
+            expect(scoreAt(sx, sy)).toMatchObject({ points: n, mult: 1 });
+            expect(scoreAt(tx, ty)).toMatchObject({ points: 3 * n, label: `T${n}` });
+            expect(scoreAt(dx, dy)).toMatchObject({ points: 2 * n, label: `D${n}` });
+        });
+        expect(scoreAt(CX, CY - RB * 1.05).label).toBe('MISS');
+    });
+    it('the hand is steadiest a moment after A is held, and shakes held too long', () => {
+        expect(swayOf(0)).toBe(1);
+        expect(swayOf(0.8)).toBeLessThan(0.6);
+        expect(swayOf(3)).toBeGreaterThan(1);
+    });
+});
+
+describe('a game alone', () => {
+    it('starts from the menu with A, and a held A from the menu throws no dart', () => {
+        const g = new Dart(1);
+        run(g, 30);
+        g.stepSeats([A, null, null, null], [A, null, null, null]);
+        expect(g.phase).toBe('aim');
+        expect(g.players).toHaveLength(1);
+        for (let i = 0; i < 40; i++) g.stepSeats([A, null, null, null], [NO_PAD, null, null, null]);
+        expect(g.phase).toBe('aim');
+        expect(g.players[0]!.darts).toBe(0);
+    });
+    it('three darts make a turn; Poängjakt counts every point', () => {
+        const g = new Dart(2);
+        run(g, 30); g.stepSeats([A, null, null, null], [A, null, null, null]); g.stepSeats([NO_PAD, null, null, null], [NO_PAD, null, null, null]);
+        run(g, 20);
+        let sum = 0;
+        for (let d = 0; d < 3; d++) {
+            throwOne(g);
+            run(g, 25);       // it flies and lands
+            sum += g.last!.points;
+            run(g, 35);
+        }
+        expect(g.players[0]!.darts).toBe(3);
+        expect(g.players[0]!.score).toBe(sum);
+        expect(g.score).toBe(sum);
+        expect(g.phase).toBe('turn');
+    });
+    it('the demo player plays a whole Poängjakt through', () => {
+        const g = new Dart(3);
+        let prev = NO_PAD;
+        for (let i = 0; i < 60 * 60 * 5 && !g.over; i++) {
+            const p = g.bot();
+            g.step(p, { ...NO_PAD, a: p.a && !prev.a, left: p.left && !prev.left, right: p.right && !prev.right, up: p.up && !prev.up, down: p.down && !prev.down });
+            prev = p;
+        }
+        expect(g.over).toBe(true);
+        expect(g.round).toBe(8);
+        expect(g.players[0]!.darts).toBe(24);
+        expect(g.score).toBeGreaterThan(200);
+    });
+});
+
+describe('modes', () => {
+    it('301: going below 0 is too much, the turn ends and what was left stays', () => {
+        const g = new Dart(4);
+        g.mode = '301'; g.begin();
+        const p = g.players[0]!;
+        p.score = 10; p.start = 10;
+        // a dart in the 20 (single): too much
+        (g as unknown as { land(p: unknown): void }).land.call(Object.assign(g, { sx: spotOf(20, 0.35)[0], sy: spotOf(20, 0.35)[1] }), p);
+        expect(p.score).toBe(10);
+        expect(g.word).toBe('FÖR MYCKET!');
+    });
+    it('Jorden runt: the number aimed at moves on, a triple by three', () => {
+        const g = new Dart(5);
+        g.mode = 'runt'; g.begin();
+        const p = g.players[0]!;
+        const land = (n: number, r: number) => { const [x, y] = spotOf(n, r); g.sx = x; g.sy = y; (g as unknown as { land(p: unknown): void }).land(p); };
+        land(1, 0.35); expect(p.score).toBe(2);
+        land(5, 0.35); expect(p.score).toBe(2);
+        land(2, 0.6); expect(p.score).toBe(5);
+    });
+    it('the machine throws with the player when asked for, and plays its own turn', () => {
+        const g = new Dart(6);
+        g.cpu = true; g.begin();
+        expect(g.players.map((q) => q.seat)).toEqual([0, -1]);
+        g.cur = 1;
+        (g as unknown as { startDart(t: boolean): void }).startDart(true);
+        run(g, 60 * 6, [NO_PAD, null, null, null]);
+        expect(g.players[1]!.darts).toBeGreaterThan(0);
+    });
+});
+
+describe('more than one at the board', () => {
+    it('everyone seated when it starts plays, in turn; a guest sees what the host packs', () => {
+        const host = new Dart(7);
+        const seats = [NO_PAD, NO_PAD, null, NO_PAD];
+        run(host, 30, seats);
+        host.stepSeats([A, NO_PAD, null, NO_PAD], [A, NO_PAD, null, NO_PAD]);
+        expect(host.players.map((q) => q.seat)).toEqual([0, 1, 3]);
+        // the first player throws three darts; then it is the second's turn
+        run(host, 20, seats);
+        for (let d = 0; d < 3; d++) { throwOne(host, 0, 20, 4); run(host, 60, seats); }
+        run(host, 90, seats);
+        expect(host.cur).toBe(1);
+        // only the player whose turn it is moves the sight
+        const ax = host.ax;
+        run(host, 30, [{ ...NO_PAD, left: true }, NO_PAD, null, NO_PAD]);
+        expect(host.ax).toBe(ax);
+        run(host, 30, [NO_PAD, { ...NO_PAD, left: true }, null, NO_PAD]);
+        expect(host.ax).toBeLessThan(ax);
+        const guest = new Dart(99);
+        guest.view = 1;
+        guest.unpack(host.pack());
+        expect(guest.players.map((q) => q.score)).toEqual(host.players.map((q) => q.score));
+        expect(guest.cur).toBe(1);
+        expect(guest.ax).toBeCloseTo(host.ax, 0);
+    });
+    it('a player who gets up has the machine throw for them', () => {
+        const g = new Dart(8);
+        run(g, 30, [NO_PAD, NO_PAD, null, null]);
+        g.stepSeats([A, NO_PAD, null, null], [A, NO_PAD, null, null]);
+        g.cur = 1;
+        (g as unknown as { startDart(t: boolean): void }).startDart(true);
+        run(g, 60 * 6, [NO_PAD, null, null, null]);
+        expect(g.players[1]!.away).toBe(true);
+        expect(g.players[1]!.darts).toBeGreaterThan(0);
+    });
+});

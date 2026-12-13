@@ -5,8 +5,9 @@
 import type { GenTile } from '@elmhood/town-kit';
 
 /** How a machine is built: an upright cabinet, a wide four-player cabinet, an air hockey table, a
- *  pinball table, a sit-down racing seat, a skee-ball lane. */
-export type MachineKind = 'upright' | 'quad' | 'table' | 'pinball' | 'racer' | 'lane';
+ *  pinball table, a sit-down racing seat, a skee-ball lane, an electronic dartboard on a wall (its
+ *  foot against the wall, played from the throwing line 2.4 m out). */
+export type MachineKind = 'upright' | 'quad' | 'table' | 'pinball' | 'racer' | 'lane' | 'dart';
 
 export type Machine = {
     /** stable within the arcade, [a-z0-9-] */

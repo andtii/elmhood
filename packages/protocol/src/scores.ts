@@ -21,7 +21,7 @@ export const SCORE = {
 };
 
 /** The games a score may be for: the arcade's (apps/client/src/arcade/games/index.ts, which a test checks). */
-export const ARCADE_GAMES: readonly string[] = ['ralsrusch', 'tegelkross', 'vandskivan', 'algen', 'sparvaxel', 'luftpuck', 'rullboll', 'anga', 'mockeln', 'platta'];
+export const ARCADE_GAMES: readonly string[] = ['ralsrusch', 'tegelkross', 'vandskivan', 'algen', 'sparvaxel', 'luftpuck', 'rullboll', 'anga', 'mockeln', 'platta', 'dart'];
 
 /**
  * How fast each game can score, at most: `first` points at once, then `perS` for every second of
@@ -42,6 +42,7 @@ export const SCORE_PACE: Record<string, { first: number; perS: number; cap?: num
     anga: { first: 30_000, perS: 5_000 },
     mockeln: { first: 6_000, perS: 1_000 },
     platta: { first: 80_000, perS: 15_000 },
+    dart: { first: 300, perS: 120 },                  // Poängjakt: 60 a dart at most, a dart takes over a second
 };
 /** No game is longer than this (ms). */
 export const PLAY_MAX_MS = 3 * 3_600_000;

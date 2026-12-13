@@ -139,6 +139,25 @@ export function buildMachine(m: MeshBuilder, glow: MeshBuilder, mc: Machine): Sc
             boxIn(glow, p, mc, -w + 0.02, w - 0.02, l - 0.005, l + 0.002, 0.6, 0.66, C('#ffc845'));
             break;
         }
+        case 'dart': {
+            // an electronic dartboard: its board and scores are the screen (the game draws both), in a
+            // tall housing on the wall; a catch ring under it, the throwing line glowing on the floor
+            const w = 0.4, back = -0.28, face = -0.04;
+            boxIn(m, p, mc, -0.3, 0.3, back, -0.02, 0, 0.98, SHELL);                 // the lower body
+            boxIn(m, p, mc, -0.34, 0.34, back, 0.2, 0.98, 1.06, BLACK);              // the catch tray
+            boxIn(glow, p, mc, -0.33, 0.33, 0.2, 0.205, 0.995, 1.045, trim);
+            boxIn(m, p, mc, -w, w, back, face, 1.06, 2.2, SHELL);                    // round the board
+            for (const s of [-1, 1]) boxIn(m, p, mc, s > 0 ? w - 0.05 : -w, s > 0 ? w : -w + 0.05, face, 0.16, 1.06, 2.2, SHELL);   // the cheeks that catch a stray dart
+            boxIn(m, p, mc, -w - 0.01, w + 0.01, back, 0.18, 2.2, 2.42, BLACK);      // the marquee
+            boxIn(glow, p, mc, -w + 0.03, w - 0.03, 0.18, 0.185, 2.24, 2.38, trim);
+            for (const s of [-1, 1]) boxIn(glow, p, mc, s * (w + 0.005) - 0.004, s * (w + 0.005) + 0.004, 0.155, 0.165, 1.06, 2.2, trim);
+            boxIn(m, p, mc, -0.345, 0.345, face, face + 0.01, 1.215, 2.165, BLACK);  // the bezel
+            // 3 : 4 like the game's screen, the board's middle (y 146 of 320) at 1.73 m
+            screen(p(-0.33, face + 0.015, 1.25), p(0.33, face + 0.015, 1.25), p(0.33, face + 0.015, 2.13), p(-0.33, face + 0.015, 2.13));
+            boxIn(glow, p, mc, -0.05, 0.05, -0.019, -0.015, 0.6, 0.66, C('#ffc845'));   // the coin slot's light
+            boxIn(glow, p, mc, -0.45, 0.45, 2.36, 2.42, 0, 0.008, trim);               // the throwing line, 2.37 m from the board
+            break;
+        }
     }
     return screens;
 }
@@ -149,6 +168,7 @@ export function solidOf(m: MeshBuilder, mc: Machine) {
     const s: Record<Machine['kind'], [number, number, number, number, number]> = {
         upright: [0.36, -0.42, 0.42, 0, 2.1], quad: [0.8, -0.5, 0.5, 0, 2.2], table: [0.55, -1.08, 1.05, 0, 0.84],
         pinball: [0.37, -0.72, 0.72, 0, 1.1], racer: [0.42, -0.95, 0.95, 0, 1.2], lane: [0.42, -1.6, 1.6, 0, 1.3],
+        dart: [0.4, -0.28, 0.22, 0, 2.4],
     };
     const [w, v0, v1, y0, y1] = s[mc.kind];
     boxIn(m, p, mc, -w, w, v0, v1, y0, y1, c);
