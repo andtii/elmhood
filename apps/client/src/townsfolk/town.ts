@@ -58,7 +58,11 @@ export class Town {
     /** walks that have no route, or have ended: not asked again */
     private over = new Set<string>();
 
-    constructor(net: Net, ride: Net) {
+    /** how many live in this town (plan.ts: Älmhult's POPULATION, a town of the region fewer) */
+    readonly population: number;
+
+    constructor(net: Net, ride: Net, population = POPULATION) {
+        this.population = population;
         this.net = net;
         this.ride = ride;
         this.rider = new Router(ride);
@@ -109,7 +113,7 @@ export class Town {
     /** What is on in town: people gather at vertex `v` from `start` to `end`. */
     gather(on: { key: string; v: number; door: number; start: number; end: number }[]) {
         for (const key of this.guests.keys()) if (!on.some((e) => e.key === key)) this.guests.delete(key);
-        for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end));
+        for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end, this.population));
     }
 
     /** A little of the work: plans the day, or looks up the next person's route. False when there is
@@ -165,13 +169,13 @@ export class Town {
     }
 
     private planSome(plan: NonNullable<Town['plan']>) {
-        for (const end = Math.min(POPULATION, plan.next + PLAN); plan.next < end; plan.next++) {
+        for (const end = Math.min(this.population, plan.next + PLAN); plan.next < end; plan.next++) {
             const p = this.people[plan.next] ?? this.person(plan.next);
-            if (!p) { plan.next = POPULATION; break; }
+            if (!p) { plan.next = this.population; break; }
             this.people[plan.next] = p;
             for (const w of plan.of(p)) plan.walks.push(w);
         }
-        if (plan.next < POPULATION) return;
+        if (plan.next < this.population) return;
         this.walks = plan.walks.sort(byStart);
         this.day = plan.day;
         this.plan = null;
