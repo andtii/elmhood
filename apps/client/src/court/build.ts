@@ -7,6 +7,7 @@ import type { Court } from '@elmhood/protocol';
 import { goalX, type TeamRules } from './team.ts';
 import type { Sport } from './sports.ts';
 import { rinkLines } from './rink.ts';
+import { boardPieces } from './gates.ts';
 
 /** The floor's edge beyond the boards (m). */
 export const APRON = 0.6;
@@ -108,8 +109,7 @@ export function buildCourt(c: Court, r: TeamRules, sport: Sport, floor: number, 
     // the boards: a white wall with a coloured top edge, both faces, round the outline
     const T = 0.04;
     const ring = outline(r, 0), ringO = outline(r, T);
-    for (let i = 0; i < ring.length; i++) {
-        const a = ring[i]!, b = ring[(i + 1) % ring.length]!, oa = ringO[i]!, ob = ringO[(i + 1) % ringO.length]!;
+    const panel = (a: [number, number], b: [number, number], oa: [number, number], ob: [number, number]) => {
         const toMid = courtPoint(c, -(a[0] + b[0]) / 2, -(a[1] + b[1]) / 2);
         const inward: V3 = [toMid.x - c.x, 0, toMid.z - c.z];
         const outward: V3 = [-inward[0], 0, -inward[2]];
@@ -117,6 +117,24 @@ export function buildCourt(c: Court, r: TeamRules, sport: Sport, floor: number, 
         m.quad(w(a[0], BOARD_H - 0.06, a[1]), w(b[0], BOARD_H - 0.06, b[1]), w(b[0], BOARD_H, b[1]), w(a[0], BOARD_H, a[1]), edge, inward);
         m.quad(w(oa[0], 0, oa[1]), w(ob[0], 0, ob[1]), w(ob[0], BOARD_H, ob[1]), w(oa[0], BOARD_H, oa[1]), board, outward);
         m.quad(w(a[0], BOARD_H, a[1]), w(b[0], BOARD_H, b[1]), w(ob[0], BOARD_H, ob[1]), w(oa[0], BOARD_H, oa[1]), edge, UP);
+    };
+    const hy = r.wid / 2;
+    for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]!, b = ring[(i + 1) % ring.length]!, oa = ringO[i]!, ob = ringO[(i + 1) % ringO.length]!;
+        // a long straight side: its gates (court.gates) left open, a post's end at each side of one
+        const side = Math.abs(a[1] - b[1]) < 1e-6 && Math.abs(Math.abs(a[1]) - hy) < 1e-6 ? Math.sign(a[1]) : 0;
+        if (!side || !c.gates?.length) { panel(a, b, oa, ob); continue; }
+        const y = a[1], yo = oa[1];
+        const pieces = boardPieces(c, side, a[0], b[0]);
+        const along = (sx: number): V3 => { const p = courtPoint(c, sx, 0); return [p.x - c.x, 0, p.z - c.z]; };
+        for (const [x0, x1] of pieces) {
+            panel([x0, y], [x1, y], [x0, yo], [x1, yo]);
+            for (const x of [x0, x1]) {
+                if (x === Math.min(a[0], b[0]) || x === Math.max(a[0], b[0])) continue;
+                const sx = x === x0 ? -1 : 1;
+                m.quad(w(x, 0, y), w(x, 0, yo), w(x, BOARD_H, yo), w(x, BOARD_H, y), board, along(sx));
+            }
+        }
     }
 
     // the goals: red posts and bar, the cage's frame behind, and a net of lines
