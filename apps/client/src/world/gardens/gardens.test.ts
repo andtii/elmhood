@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { refineBuildings, type GenTile } from '@elmhood/town-kit';
-import { planGardens } from './plan.ts';
+import { isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
+import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { thingModel } from './models.ts';
 import { inRing, siteOf } from '../site.ts';
 import { distToLine } from '../nature/clearings.ts';
@@ -49,6 +49,35 @@ describe('gardens', () => {
         for (const g of gardens.flat()) for (const s of g.strips) for (const f of g.fences) {
             for (let k = 0; k <= 1; k += 0.1) expect(distToLine([f.pts[0][0] + (f.pts[1][0] - f.pts[0][0]) * k, f.pts[0][1] + (f.pts[1][1] - f.pts[0][1]) * k], [s.a, s.b]), g.id).toBeGreaterThan(s.w / 2 - 0.35);
         }
+    });
+    it('a garden keeps off the forecourt of a shop, an office or a block of flats', () => {
+        // the nearest two rings come to each other (vertex to edge, both ways)
+        const segDist = (p: XZ, a: XZ, b: XZ) => {
+            const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l));
+            return Math.hypot(p[0] - a[0] - dx * k, p[1] - a[1] - dz * k);
+        };
+        const ringDist = (r: XZ[], q: XZ[]) => {
+            let d = Infinity;
+            for (const [u, v] of [[r, q], [q, r]] as const) for (const p of u) for (let i = 0; i < v.length; i++) d = Math.min(d, segDist(p, v[i]!, v[(i + 1) % v.length]!));
+            return d;
+        };
+        const bad: string[] = [];
+        tiles.forEach((t, i) => {
+            const big = t.buildings.filter((o) => !isHouse(o) && WITH_FORECOURT.has(o.kind ?? ''));
+            for (const g of gardens[i]) {
+                const house = t.buildings.find((b) => b.id === g.id)!;
+                for (const o of big) {
+                    if (Math.hypot(o.obb.cx - house.obb.cx, o.obb.cz - house.obb.cz) > 70) continue;
+                    // the gap between them across the line that parts them (plan.ts between): the most the plot can keep
+                    const l = between(house, o), side = (p: XZ) => (p[0] - l.x) * l.nx + (p[1] - l.z) * l.nz;
+                    const gap = Math.min(...house.footprint.map(side)) + Math.min(...o.footprint.map((p) => -side(p)));
+                    const want = Math.min(FORECOURT, gap - 1) - 0.05;
+                    const got = ringDist(g.plot, o.footprint);
+                    if (got < want && !inRing(g.plot, o.obb.cx, o.obb.cz)) bad.push(`${t.id} ${g.id} ${got.toFixed(1)} m off ${o.id} (${o.kind})`);
+                }
+            }
+        });
+        expect(bad.slice(0, 10)).toEqual([]);
     });
     it("one house's things are not in its neighbour's plot", () => {
         const bad: string[] = [];

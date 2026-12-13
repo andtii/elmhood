@@ -41,7 +41,7 @@ export const ringArea = (r: readonly XZ[]) => {
 };
 
 /** The line half way between two buildings, its normal towards `a` (the same line from either). */
-function between(a: GenBuilding, b: GenBuilding): Line {
+export function between(a: GenBuilding, b: GenBuilding): Line {
     const dx = a.obb.cx - b.obb.cx, dz = a.obb.cz - b.obb.cz, d = Math.hypot(dx, dz) || 1;
     let best = -0.5, line: Line = { x: (a.obb.cx + b.obb.cx) / 2, z: (a.obb.cz + b.obb.cz) / 2, nx: dx / d, nz: dz / d, tag: b.id };
     for (const o of a.id < b.id ? [a, b] : [b, a]) for (const turn of [0, Math.PI / 2]) {
@@ -55,6 +55,22 @@ function between(a: GenBuilding, b: GenBuilding): Line {
         }
     }
     return line;
+}
+
+/** How far a garden keeps off a building that isn't a house (a shop, an office, a block of flats): its
+ *  forecourt, where people come and go, is nobody's garden. */
+export const FORECOURT = 10;
+/** The buildings that have one: what OpenStreetMap calls them. */
+export const WITH_FORECOURT = new Set(['retail', 'commercial', 'supermarket', 'kiosk', 'office', 'apartments', 'hotel']);
+
+/** The cut `l` between the house `b` and its neighbour `o`, moved towards the house when `o` isn't a
+ *  house, so the plot stops FORECOURT m off o's wall, or 1 m off the house's own when they stand closer. */
+function keepOff(b: GenBuilding, o: GenBuilding, l: Line): Line {
+    if (isHouse(o) || !WITH_FORECOURT.has(o.kind ?? '')) return l;
+    const side = (p: XZ) => (p[0] - l.x) * l.nx + (p[1] - l.z) * l.nz;   // > 0 towards the house
+    const theirs = Math.min(...o.footprint.map((p) => -side(p))), mine = Math.min(...b.footprint.map(side));
+    const shift = Math.max(0, Math.min(FORECOURT - theirs, mine - 1));
+    return shift > 0 ? { ...l, x: l.x + l.nx * shift, z: l.z + l.nz * shift } : l;
 }
 
 const nearest = (p: XZ, a: XZ, b: XZ): XZ => {
@@ -95,7 +111,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const clip = (l: Line) => { ({ ring, tags } = cut(ring, tags, l)); };
         for (const o of others) {
             if (o === b || Math.hypot(o.obb.cx - c[0], o.obb.cz - c[1]) > 70) continue;
-            clip(between(b, o));
+            clip(keepOff(b, o, between(b, o)));
         }
         for (const { it: road } of near.roads) {
             for (let i = 0; i + 1 < road.pts.length; i++) {
