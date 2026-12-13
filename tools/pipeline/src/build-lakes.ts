@@ -1,0 +1,117 @@
+// The lakes' levels, from the committed far blocks (town/far/*.bin; no raw data needed): each block's lakes
+// labelled as the client labels them (apps/client/src/world/water/blockLakes.ts), joined across the blocks'
+// edges, and each lake's level the median of the terrain model over it, to the centimetre. Writes
+// town/lakes.gen.json: for each block, its lakes by name and their level. Deterministic.
+//
+//   pnpm build-lakes          (prints each lake's size and the spread of the model over it, and where a
+//                              track or a street would lie under a lake's water)
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
+import { decodeMid, type MidBlock } from '../../../apps/client/src/world/mid/format.ts';
+import { blockHeight, isLake, pngIndices } from '../../../apps/client/src/world/light/lightWork.ts';
+import { blockLakes } from '../../../apps/client/src/world/water/blockLakes.ts';
+
+export const LAKE_PX = 10, LAKE_BLOCK = 5000, LAKE_PER = LAKE_BLOCK / LAKE_PX;
+/** How deep inside a lake (pixels) its level is taken. */
+const INNER = 2;
+
+type Block = { bx: number; by: number; b: MidBlock; lake: Int32Array };
+
+/** The lakes of the blocks: for each, its name and level; the joined lakes with their spread. Pure but for its
+ *  input. `blocks`: the decoded far blocks with their classes. */
+export function lakeLevels(blocks: { bx: number; by: number; b: MidBlock; classes: Uint8Array }[]) {
+    const n = LAKE_PER, labelled = new Map<string, Block>();
+    for (const { bx, by, b, classes } of blocks) {
+        const x0 = bx * LAKE_BLOCK, z0 = -(by + 1) * LAKE_BLOCK, mask = new Uint8Array(n * n);
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) mask[j * n + i] = isLake(b, classes, x0 + (i + 0.5) * LAKE_PX, z0 + (j + 0.5) * LAKE_PX) ? 1 : 0;
+        labelled.set(`${bx}_${by}`, { bx, by, b, lake: blockLakes(mask, n, LAKE_PX).lake });
+    }
+    // union-find over (block, name)
+    const parent = new Map<string, string>();
+    const find = (k: string): string => { let r = k; while (parent.get(r) !== r) r = parent.get(r)!; let q = k; while (parent.get(q) !== r) { const p = parent.get(q)!; parent.set(q, r); q = p; } return r; };
+    const add = (k: string) => { if (!parent.has(k)) parent.set(k, k); };
+    const union = (a: string, b: string) => { add(a); add(b); const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra < rb ? rb : ra, ra < rb ? ra : rb); };
+    for (const blk of labelled.values()) for (let k = 0; k < n * n; k++) if (blk.lake[k]! >= 0) add(`${blk.bx}_${blk.by}:${blk.lake[k]}`);
+    for (const blk of labelled.values()) {
+        const east = labelled.get(`${blk.bx + 1}_${blk.by}`), south = labelled.get(`${blk.bx}_${blk.by - 1}`);
+        for (let t = 0; t < n; t++) {
+            if (east) { const a = blk.lake[t * n + n - 1]!, b = east.lake[t * n]!; if (a >= 0 && b >= 0) union(`${blk.bx}_${blk.by}:${a}`, `${east.bx}_${east.by}:${b}`); }
+            // the south block's north row (row 0) meets this one's south row (row n − 1)
+            if (south) { const a = blk.lake[(n - 1) * n + t]!, b = south.lake[t]!; if (a >= 0 && b >= 0) union(`${blk.bx}_${blk.by}:${a}`, `${south.bx}_${south.by}:${b}`); }
+        }
+    }
+    // each joined lake's heights
+    const heights = new Map<string, number[]>(), edgeHeights = new Map<string, number[]>(), where = new Map<string, [number, number]>();
+    for (const blk of labelled.values()) {
+        const x0 = blk.bx * LAKE_BLOCK, z0 = -(blk.by + 1) * LAKE_BLOCK;
+        for (let k = 0; k < n * n; k++) {
+            const name = blk.lake[k]!;
+            if (name < 0) continue;
+            const root = find(`${blk.bx}_${blk.by}:${name}`), i = k % n, j = (k - i) / n, x = x0 + (i + 0.5) * LAKE_PX, z = z0 + (j + 0.5) * LAKE_PX;
+            let h = heights.get(root), all = edgeHeights.get(root);
+            if (!h) { heights.set(root, h = []); edgeHeights.set(root, all = []); where.set(root, [x, z]); }
+            // the model's heights are 50 m samples, so by a shore they lean towards the land's: the level is
+            // the interior's, its pixels with the same lake all round them INNER pixels deep
+            let inner = true;
+            for (let v = -INNER; v <= INNER && inner; v++) for (let u = -INNER; u <= INNER; u++) {
+                const ii = i + u, jj = j + v;
+                if (ii < 0 || jj < 0 || ii >= n || jj >= n || blk.lake[jj * n + ii] !== name) { inner = false; break; }
+            }
+            (inner ? h : all!).push(blockHeight(blk.b, x, z));
+        }
+    }
+    const level = new Map<string, number>(), lakes: { root: string; x: number; z: number; pixels: number; level: number; spread: number }[] = [];
+    for (const [root, inner] of heights) {
+        const h = inner.length >= 4 ? inner : [...inner, ...edgeHeights.get(root)!];
+        h.sort((a, b) => a - b);
+        const l = Math.round(h[h.length >> 1]! * 100) / 100, spread = h[Math.floor(h.length * 0.95)]! - h[Math.floor(h.length * 0.05)]!;
+        level.set(root, l);
+        lakes.push({ root, x: where.get(root)![0], z: where.get(root)![1], pixels: inner.length + edgeHeights.get(root)!.length, level: l, spread: Math.round(spread * 100) / 100 });
+    }
+    const byBlock: Record<string, Record<string, number>> = {};
+    for (const k of [...parent.keys()].sort()) {
+        const [b, name] = k.split(':');
+        (byBlock[b!] ??= {})[name!] = level.get(find(k))!;
+    }
+    lakes.sort((a, b) => b.pixels - a.pixels);
+    return { byBlock, lakes, labelled, levelOf: (b: string, name: number) => level.get(find(`${b}:${name}`)) };
+}
+
+if (import.meta.main) {
+    const root = join(import.meta.dirname, '../../..'), dir = join(root, 'town/far');
+    const blocks = readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort().map((f) => {
+        const [bx, by] = f.slice(1, -4).split('_').map(Number) as [number, number];
+        const b = decodeMid(new Uint8Array(readFileSync(join(dir, f))));
+        return { bx, by, b, classes: null as unknown as Uint8Array };
+    });
+    for (const blk of blocks) blk.classes = (await pngIndices(blk.b.png, async (z) => new Uint8Array(inflateSync(z)))).px;
+    const out = lakeLevels(blocks);
+    console.log(`${out.lakes.length} lakes`);
+    for (const l of out.lakes) console.log(`  ${l.pixels * 100} m² at ${l.x}, ${l.z}: level ${l.level} m, spread ${l.spread} m${l.spread > 0.5 ? '  <- more than one level?' : ''}`);
+    // where a track would lie under a lake's water (line and towns' rails) or near its level
+    const rails: [number, number, number][] = [];
+    for (const f of [join(root, 'town/line.gen.json'), join(root, 'town/rail.gen.json'), ...readdirSync(join(root, 'town/areas')).map((a) => join(root, 'town/areas', a, 'rail.gen.json'))]) {
+        if (!existsSync(f)) continue;
+        for (const e of (JSON.parse(readFileSync(f, 'utf8')) as { edges: { pts: [number, number, number][] }[] }).edges) rails.push(...e.pts);
+    }
+    let under = 0;
+    for (const [x, y, z] of rails) {
+        const bx = Math.floor(x / LAKE_BLOCK), by = Math.floor(-z / LAKE_BLOCK), blk = out.labelled.get(`${bx}_${by}`);
+        if (!blk) continue;
+        const x0 = bx * LAKE_BLOCK, z0 = -(by + 1) * LAKE_BLOCK, i = Math.floor((x - x0) / LAKE_PX), j = Math.floor((z - z0) / LAKE_PX);
+        // the lake within 30 m of it
+        let lv = NaN;
+        for (let v = -3; v <= 3 && Number.isNaN(lv); v++) for (let u = -3; u <= 3; u++) {
+            const ii = i + u, jj = j + v;
+            if (ii < 0 || jj < 0 || ii >= LAKE_PER || jj >= LAKE_PER) continue;
+            const nm = blk.lake[jj * LAKE_PER + ii]!;
+            if (nm >= 0) { lv = out.levelOf(`${bx}_${by}`, nm) ?? NaN; break; }
+        }
+        if (!Number.isNaN(lv) && y < lv + 0.5) { under++; if (under <= 40) console.log(`  track at ${x.toFixed(0)}, ${z.toFixed(0)}: rail top ${y.toFixed(2)} m, the lake by it ${lv} m`); }
+    }
+    console.log(`${under} track points within 30 m of a lake and under 0.5 m over its level`);
+    const file = join(root, 'town/lakes.gen.json');
+    writeFileSync(file, JSON.stringify({ note: 'Each far block\'s lakes (apps/client/src/world/water/blockLakes.ts names them) and their level in metres: tools/pipeline/src/build-lakes.ts. Never by hand.', blocks: out.byBlock }) + '\n');
+    console.log(`wrote ${file}`);
+}
