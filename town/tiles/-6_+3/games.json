@@ -1,0 +1,6 @@
+{
+  "boards": [
+    { "id": "paradis-innebandy", "kind": "innebandy", "name": "Innebandy vid Paradisskolan", "x": -1337.4, "z": -919.6,
+      "court": { "x": -1341.4, "z": -913.9, "yaw": 2.53, "len": 18, "wid": 9, "indoor": false } }
+  ]
+}
