@@ -1,17 +1,19 @@
 // Writes town/tiles/<id>/streets.gen.json: what is painted on each tile's streets (streets.ts) and
 // the signs along them (signs.ts), what else stands in them (street-things.ts), and where cars can be parked.
 //   node src/build-streets.ts      (pnpm build-streets)
+//   node src/build-streets.ts --area Diö   a town of the region (area.ts): its own raw data and only its tiles
 // Reads data/raw/osm.json, the road graph's rules (roads.ts), town/buses.json and the committed tiles, so it needs
 // neither the terrain nor a rebuild of the tiles. A tile with nothing on it gets no file. Deterministic.
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tileBounds, parseTileId, tileId, tileOfWorld, StreetGround } from '@elmhood/protocol';
 import { loadGrid, frame } from './proj.ts';
+import { areaArg, areaTileIds, loadRegion, resolveArea } from './area.ts';
 import { loadOsm, pointInRing, type XZ } from './osm.ts';
 import { buildRoadGraph } from './roads.ts';
 import { clipPolygon, clipPolyline } from './clip.ts';
 import { writeLines } from './lines.ts';
-import { RAW, TILES, TOWN } from './paths.ts';
+import { TILES, TOWN } from './paths.ts';
 import { signs } from './signs.ts';
 import { spawnsFor } from '../../../apps/client/src/physics/props/spawn.ts';
 import { buildGraph } from '../../../packages/traffic/src/graph.ts';
@@ -20,11 +22,13 @@ import { KEEP_FREE, KEEP_FREE_WAYS, PAVED_WEST_OF, LOT_FIXES, LOT_USE } from './
 import { ISLAND, SHELTER, barriers, islands, racks, shelters, type Thing } from './street-things.ts';
 import { bays, busStops, corners, cycling, garageFronts, holds, kerbside, lineDist, lowered, type Box, type Use } from './streets.ts';
 
-const f = frame(loadGrid());
-const osm = loadOsm(f.lonLatToWorld);
-const stamp = (JSON.parse(readFileSync(join(RAW, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
+const region = loadRegion();
+const area = resolveArea(areaArg(process.argv.slice(2)).name, loadGrid(), region);
+const f = frame(area.grid);
+const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
+const stamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
-const ids = readdirSync(TILES).filter((d) => /^[+-]\d+_[+-]\d+$/.test(d)).sort();
+const ids = areaTileIds(area, region, readdirSync(TILES));
 const footprints: XZ[][] = [], standing: XZ[] = [], rails: [XZ, XZ][] = [], stands: XZ[] = [], roofs: XZ[] = [], props: XZ[] = [], solid: XZ[][] = [];
 const houses: { id: string; kind: string; footprint: XZ[]; area: number; obb: { cx: number; cz: number; angle: number; len: number; wid: number } }[] = [];
 // the stop and give-way signs of tile.gen.json are drawn from here instead
@@ -125,7 +129,8 @@ const sign = signs({ roads, ways: osm.ways, points: osm.points, holds: hold, gro
   lots: osm.areas.filter((a) => bayCount.has(a.id) && !(a.id in LOT_FIXES)).map((area) => ({ area, bays: bayCount.get(area.id)! })) });
 
 // ---- what else stands in the streets
-const timetable = JSON.parse(readFileSync(join(TOWN, 'buses.json'), 'utf8'));
+// buses.json and places.gen.json are Älmhult's: a town of the region has neither yet
+const timetable = area.key ? { stops: [], shapes: [], trips: [] } : JSON.parse(readFileSync(join(TOWN, 'buses.json'), 'utf8'));
 const byHand = new Set(ids.filter((id) => existsSync(join(TILES, id, 'tile.tsx'))));
 const inBays = park.flatMap((r) => r.at.map(([x, z, a]): XZ[] => corners({ c: [x, z], ux: Math.sin(a), uz: Math.cos(a), hu: 2.6, hv: 1.3 }, 0)));
 const room = {
@@ -138,7 +143,7 @@ for (const w of osm.ways) if (w.tags.amenity === 'shelter') roofs.push(w.pts[0])
 const wait = shelters((timetable.stops as { x: number; z: number; deps: number; pole: number[] }[]).map((s) => ({ p: (s.pole.length === 3 ? [s.pole[0], s.pole[1]] : [s.x, s.z]) as XZ, deps: s.deps })), roofs, room);
 room.soft.push(...wait.map((t) => corners({ c: t.p, ux: Math.cos(t.a), uz: -Math.sin(t.a), hu: SHELTER.w / 2 + 0.5, hv: SHELTER.d / 2 + 0.5 }, 0)));
 const CYCLED_TO = new Set(['grocery', 'library', 'school', 'sport', 'culture', 'pharmacy']);
-const doors = (JSON.parse(readFileSync(join(TOWN, 'places.gen.json'), 'utf8')).places as { kind: string; door?: { x: number; z: number; nx: number; nz: number } }[])
+const doors = ((area.key ? [] : JSON.parse(readFileSync(join(TOWN, 'places.gen.json'), 'utf8')).places) as { kind: string; door?: { x: number; z: number; nx: number; nz: number } }[])
   .flatMap((p) => (p.door && CYCLED_TO.has(p.kind) ? [p.door] : []));
 const refuge = islands(osm.points, roads, traffic);
 const stood: Thing[] = [...wait, ...refuge, ...barriers(osm.points, osm.ways, roads).filter((t) => !byHand.has(of(t.p)) && traffic(t.p) > 1.6

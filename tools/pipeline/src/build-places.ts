@@ -4,14 +4,15 @@
 // Reads data/raw/places.json (Overpass) and the committed tiles and roads, so it needs neither
 // the terrain nor a rebuild of the tiles; a place in a hand-detailed building gets one of the doors
 // that building has (hand-doors.ts). Deterministic.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadGrid, frame } from './proj.ts';
 import { centroid, type Tags, type XZ } from './osm.ts';
-import { PLACES_FILE, RAW, ROADS_FILE, TILES } from './paths.ts';
+import { PLACES_FILE, RAW, ROADS_FILE, ROOT, TILES } from './paths.ts';
 import { buildPlaces, type PlaceBuilding, type PlaceSource } from './places.ts';
 import { writeLines } from './lines.ts';
 import { handDoors } from './hand-doors.ts';
+import { almhultTileIds } from './town-tiles.ts';
 
 type Geom = { lat: number; lon: number }[];
 type Raw = { type: string; id: number; tags?: Tags; lat?: number; lon?: number; geometry?: Geom;
@@ -22,7 +23,7 @@ const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const raw = read(join(RAW, 'places.json')) as { elements: Raw[]; osm3s?: { timestamp_osm_base?: string } };
 
 const buildings: PlaceBuilding[] = [];
-for (const id of readdirSync(TILES).sort()) {
+for (const id of almhultTileIds(ROOT)) {
   for (const b of read(join(TILES, id, 'tile.gen.json')).buildings) buildings.push({ ...b, tile: id });
 }
 

@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ADDRESSES_FILE, RAW, ROADS_FILE, TOWN } from './paths.ts';
 import type { Grid } from './proj.ts';
-import type { Region, RegionTown } from './region.ts';
+import type { Region } from './region.ts';
+import { areaKey, tilesOf, townTiles } from './town-tiles.ts';
 
 export type Area = {
   /** '' for Älmhult */
@@ -18,13 +19,7 @@ export type Area = {
   roadsFile: string; addressesFile: string; railFile: string;
 };
 
-/** A town's key: its name in plain lower-case letters (Diö -> dio). */
-export const areaKey = (name: string) => name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
-
-/** The tiles of a town's box (its edges on the tile grid). */
-export function townTiles(t: RegionTown, size: number): Grid['area'] {
-  return { txMin: Math.floor(t.minX / size), txMax: Math.ceil(t.maxX / size) - 1, tyMin: Math.floor(-t.maxZ / size), tyMax: Math.ceil(-t.minZ / size) - 1 };
-}
+export { areaKey, townTiles };
 
 /** The area called `name` (undefined: Älmhult, exactly as before). */
 export function resolveArea(name: string | undefined, grid: Grid, region: Region, roots = { raw: RAW, town: TOWN }): Area {
@@ -49,3 +44,8 @@ export function areaArg(argv: string[]): { name: string | undefined; rest: strin
 }
 
 export const loadRegion = (): Region => JSON.parse(readFileSync(join(TOWN, 'region.json'), 'utf8'));
+
+/** The tile folders (`dirs`, as in town/tiles/) a run over `area` works on: a town's, the ones in its
+ *  box; Älmhult's, every one that lies in no other town's box (so its runs never see the towns'). Sorted. */
+export const areaTileIds = (area: Area, region: Region, dirs: string[]): string[] =>
+  tilesOf(dirs, region.towns, area.key ? '' : area.grid.name, area.grid.tileSize, area.key ? area.grid.area : undefined);

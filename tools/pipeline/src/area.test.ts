@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { areaArg, areaKey, resolveArea, townTiles, loadRegion } from './area.ts';
-import { ADDRESSES_FILE, RAW, ROADS_FILE, TOWN } from './paths.ts';
+import { areaArg, areaKey, areaTileIds, resolveArea, townTiles, loadRegion } from './area.ts';
+import { readdirSync } from 'node:fs';
+import { almhultTileIds } from './town-tiles.ts';
+import { ADDRESSES_FILE, RAW, ROADS_FILE, ROOT, TILES, TOWN } from './paths.ts';
 import { loadGrid } from './proj.ts';
 
 const grid = loadGrid(), region = loadRegion();
@@ -42,4 +44,17 @@ test('--area is taken off the command line', () => {
   assert.deepEqual(areaArg(['--area', 'Diö', '+15_+33']), { name: 'Diö', rest: ['+15_+33'] });
   assert.deepEqual(areaArg(['+0_+0']), { name: undefined, rest: ['+0_+0'] });
   assert.equal(areaKey('Lönsboda'), 'lonsboda');
+});
+
+test('a run over Älmhult never sees a town\'s tiles, and a town\'s only its own', () => {
+  const dirs = ['+0_+0', '-1_+2', '+16_+35', '+24_+44', '+31_+49', 'README.md'];
+  assert.deepEqual(areaTileIds(resolveArea(undefined, grid, region), region, dirs), ['+0_+0', '-1_+2']);
+  assert.deepEqual(areaTileIds(resolveArea('Diö', grid, region), region, dirs), ['+16_+35', '+24_+44']);
+  assert.deepEqual(areaTileIds(resolveArea('Liatorp', grid, region), region, dirs), ['+31_+49']);
+  // every committed tile is Älmhult's or one town's, never both
+  const all = readdirSync(TILES), mine = areaTileIds(resolveArea(undefined, grid, region), region, all);
+  const towns = region.towns.filter((t) => areaKey(t.name) !== areaKey(grid.name)).flatMap((t) => areaTileIds(resolveArea(t.name, grid, region), region, all));
+  assert.deepEqual(almhultTileIds(ROOT), mine);
+  assert.ok(mine.includes('+0_+0') && !mine.some((d) => towns.includes(d)));
+  assert.equal(mine.length + towns.length, all.filter((d) => /^[+-]\d+_[+-]\d+$/.test(d)).length);
 });
