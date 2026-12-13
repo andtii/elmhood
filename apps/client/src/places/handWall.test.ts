@@ -10,10 +10,12 @@ describe('looking for a hand-made shop wall', () => {
         expect(lookAgain({ mounted: 1, built: 0 }, 2, 0)).toBe(true);    // another building came
         expect(lookAgain({ mounted: 2, built: 3 }, 2, 4)).toBe(true);    // one built in parts is done
     });
-    it('gives up (the footprint will do) only when every own building is mounted and none is still being built', () => {
-        expect(allThere(5, 6, 0)).toBe(false);
-        expect(allThere(6, 6, 1)).toBe(false);
-        expect(allThere(6, 6, 0)).toBe(true);
-        expect(allThere(7, 6, 0)).toBe(true);                             // and the tile's own layer
+    it('gives up (the footprint will do) only when every own building and the tile\'s layer are mounted, and none is still being built', () => {
+        expect(allThere(5, 6, false, 0)).toBe(false);
+        expect(allThere(6, 6, false, 1)).toBe(false);
+        expect(allThere(6, 6, false, 0)).toBe(true);
+        // five buildings and the tile's layer are not six buildings: one is still to come
+        expect(allThere(6, 6, true, 0)).toBe(false);
+        expect(allThere(7, 6, true, 0)).toBe(true);
     });
 });

@@ -19,7 +19,7 @@ import { isOpen } from '@elmhood/protocol';
 import { handDoors, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
-import { detailLoaders, tileData } from '../world/tileIndex.ts';
+import { detailLoaders, tileData, tileLayerLoaders } from '../world/tileIndex.ts';
 import { environment } from '../sky/environment.ts';
 import { onPlaces, placeTime, PLACES_OFF } from './store.ts';
 import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
@@ -146,7 +146,7 @@ export const Shops = component((ctx) => {
             if (normal.x * nx + normal.z * nz > 0.8 && h.distance < d) d = h.distance;
         }
         if (d < Infinity) { s.x = x + nx * (back - d); s.z = z + nz * (back - d); s.sure = true; }
-        else if (allThere(mounted, own!.size, handBuilt.pending)) s.sure = true;   // all there: the footprint will do
+        else if (allThere(mounted, own!.size, tileLayerLoaders.has(p.tile), handBuilt.pending)) s.sure = true;   // all there: the footprint will do
         return s;
     }
 
