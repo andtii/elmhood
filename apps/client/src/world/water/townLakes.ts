@@ -12,6 +12,8 @@ import { lakeDepth, shoreGround, BANK, WIDE } from './lake.ts';
 export const INSIDE = 0.05, OUTSIDE = 0.02, KEEP = 10, HAND = 2;
 /** Ground inside a water polygon more than this over its lake's level (m): listed (the surface model's trees on a bank). */
 export const HIGH = 1.5;
+/** Half the width of a track's bed (it is graded about 3 m out): its ground is kept through the water. */
+export const EMBANK = 4;
 /** Rows in from a tile's edge over which its banks fade in. */
 const EDGE_ROWS = 3;
 
@@ -19,7 +21,7 @@ type XZ = [number, number];
 export type LakeTile = {
     terrain: { step: number; n: number; origin: [number, number]; heights: ArrayLike<number> }[];
     areas: { kind: string; ring: XZ[]; holes?: XZ[][] }[];
-    roads: { pts: XZ[]; width: number; tunnel?: boolean }[];
+    roads: { pts: XZ[]; width: number; tunnel?: boolean; bridge?: boolean }[];
     rails: { pts: XZ[] }[];
     buildings: { footprint: XZ[] }[];
     trees: [number, number, ...unknown[]][];
@@ -64,9 +66,15 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
     const near = (x: number, z: number) => lines.some((l) => dist(l.pts, x, z) < l.r)
         || t.buildings.some((b) => inside(b.footprint, x, z) || dist([...b.footprint, b.footprint[0]!], x, z) < KEEP);
     const byHand = (x: number, z: number) => hand.some((f) => inside(f, x, z) || dist([...f, f[0]!], x, z) < HAND);
+    // an embankment through the water (a track, a road that isn't a bridge) keeps its ground: it stands out of the lake
+    const banks: { pts: XZ[]; r: number }[] = [
+        ...t.rails.map((r) => ({ pts: r.pts, r: EMBANK })),
+        ...t.roads.filter((r) => !r.tunnel && !r.bridge).map((r) => ({ pts: r.pts, r: r.width / 2 + 1 })),
+    ];
+    const onBank = (x: number, z: number) => banks.some((l) => dist(l.pts, x, z) < l.r);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = g.origin[0] + i * g.step, z = g.origin[1] + j * g.step, k = j * n + i, h0 = out[k]!;
-        if (byHand(x, z)) continue;
+        if (byHand(x, z) || onBank(x, z)) continue;
         const sh = field(x, z);
         // on the tile's edge the polygons are clipped and each tile has only its own: there the shared lake field
         // decides, so the two tiles side by side decide the same
