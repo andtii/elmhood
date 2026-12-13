@@ -27,14 +27,14 @@ type Lamp = (u: number, v: number, reach?: number, stays?: boolean) => void;
 
 function streetTables(k: PubFurniture, ceil: number) {
     // the long table on the south side, shell chairs round it, baskets of rattan over it
-    const u = -23.1;
+    const u = -23.45;   // (room behind the chairs by the wall: one gets up that way)
     k.table(u, 19.4, 3.2, 0.85, C.oak, { turn: Math.PI / 2 });
     for (const v of [18.3, 19.0, 19.8, 20.5]) { k.chair(u - 0.7, v, TO.south, C.shell, { shell: true }); k.chair(u + 0.7, v, TO.north, C.shell, { shell: true }); }
     for (const v of [18.5, 20.3]) k.pendant(u, v, ceil, 1.75, { kind: 'basket', shade: C.rattan });
     // the benches along the north wall, with their tables
     for (const v of [17.1, 19.2, 21.3]) {
         k.booth(ROOM.u0 + 0.34, v, 1.9, TO.south, C.wine, { back: 1.2 });
-        k.table(ROOM.u0 + 1.02, v, 0.65, 1.0, C.oak);
+        k.table(ROOM.u0 + 1.02, v, 0.65, 0.65, C.oak);   // (small: one gets up past it)
         k.pendant(ROOM.u0 + 1.0, v, ceil, 1.75, { kind: 'globe', shade: C.cream, reach: 4 });
     }
     // two small tables in the windows

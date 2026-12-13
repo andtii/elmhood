@@ -119,8 +119,10 @@ export function woodFloor(m: MeshBuilder, f: LocalFrame, c: Color) {
     for (const [u0, u1, v1] of [[R.u0, S.u0, TILED], [S.u1, R.u1, TILED], [S.u0, S.u1, S.open]] as const) sheet(m, f.P(u0, R.v0, FLOOR), f.N(u1 - u0, 0, 0), f.N(0, v1 - R.v0, 0), c, f.N(0, 0, 1), 1);
 }
 
-/** The rooms' bare surfaces, seen from inside: floors, walls, ceilings, the steps. */
-export function shell(m: MeshBuilder, f: LocalFrame, c: Record<'tiles' | 'wall' | 'ceil' | 'cFloor' | 'cWall' | 'cCeil' | 'step' | 'rise', Color>) {
+/** The rooms' bare surfaces, seen from inside: floors, walls, ceilings, the steps. A builder each for
+ *  the street floor (`up`), the stairwell (`well`: both seen from the street) and the cellar (`down`). */
+export function shell(up: MeshBuilder, well: MeshBuilder, down: MeshBuilder, f: LocalFrame, c: Record<'tiles' | 'wall' | 'ceil' | 'cFloor' | 'cWall' | 'cCeil' | 'step' | 'rise', Color>) {
+    let m = up;
     const d = (u: number, v: number, y: number): V3 => f.N(u, v, y);
     const flat = (u0: number, u1: number, v0: number, v1: number, y: number, col: Color, up: 1 | -1) => sheet(m, f.P(u0, v0, y), d(u1 - u0, 0, 0), d(0, v1 - v0, 0), col, f.N(0, 0, up), 1.2);
     const upright = (u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, col: Color, nu: number, nv: number) => sheet(m, f.P(u0, v0, y0), d(u1 - u0, v1 - v0, 0), d(0, 0, y1 - y0), col, f.N(nu, nv, 0), 1.2);
@@ -142,6 +144,7 @@ export function shell(m: MeshBuilder, f: LocalFrame, c: Record<'tiles' | 'wall' 
     upright(N.b0, N.v - 0.12, N.b1, N.v - 0.12, FLOOR + DOOR_H, CEIL, c.wall, 0, -1);
     for (const [u0, u1] of [[N.b0, DOWN_DOOR - DOOR_W / 2], [DOWN_DOOR + DOOR_W / 2, ROOM_DOOR - DOOR_W / 2], [ROOM_DOOR + DOOR_W / 2, N.b1]] as const) upright(u0, N.v - 0.12, u1, N.v - 0.12, FLOOR, FLOOR + DOOR_H, c.wall, 0, -1);
     // the stairwell: its sides down to the cellar's ceiling, then the walls beside the stairs
+    m = well;
     for (const [u, n] of [[S.u0, 1], [S.u1, -1]] as const) upright(u, S.open, u, S.v1, CELLAR_FLOOR, FLOOR, c.cWall, n, 0);
     upright(S.u0, S.open, S.u1, S.open, CELLAR_CEIL, FLOOR, c.cWall, 0, 1);
     for (let i = 0; i < S.steps; i++) {
@@ -150,6 +153,7 @@ export function shell(m: MeshBuilder, f: LocalFrame, c: Record<'tiles' | 'wall' 
         flat(S.u0, S.u1, v1 - S.going, v1, y, c.step, 1);
     }
     // the cellar
+    m = down;
     flat(C.u0, C.u1, C.v0, C.v1, CELLAR_FLOOR, c.cFloor, 1);
     flat(C.u0, S.u0, C.v0, C.v1, CELLAR_CEIL, c.cCeil, -1); flat(S.u1, C.u1, C.v0, C.v1, CELLAR_CEIL, c.cCeil, -1);
     flat(S.u0, S.u1, C.v0, S.open, CELLAR_CEIL, c.cCeil, -1); flat(S.u0, S.u1, S.v1 + 0.1, C.v1, CELLAR_CEIL, c.cCeil, -1);

@@ -17,20 +17,21 @@ const C = {
 
 export function roomSteps(f: LocalFrame): RoomOptions['steps'] {
     return (add) => {
-        const up = new MeshBuilder(), down = new MeshBuilder(), glow = new MeshBuilder(), deep = new MeshBuilder(), lamps: RoomLamp[] = [], below: RoomLamp[] = [];
+        const up = new MeshBuilder(), well = new MeshBuilder(), down = new MeshBuilder(), glow = new MeshBuilder(), deep = new MeshBuilder(), lamps: RoomLamp[] = [], below: RoomLamp[] = [];
         let upper: BufferGeometry, lower: BufferGeometry;
         const ambient = [0.34, 0.31, 0.29] as const;
-        // the stairs and the cellar: for whoever is indoors or at the doors, not for those who walk past
+        // the cellar: for whoever is indoors or at the doors, not for those who walk past
         const [wx, , wz] = f.P((DOWN_DOOR + ROOM_DOOR) / 2, NOOK.v, 0), under = f.base + FLOOR - 0.2, into = f.N(0, -1, 0);
         const indoors = (p: { x: number; y: number; z: number }) => p.y < under || ((p.x - wx) * into[0] + (p.z - wz) * into[2] > -2.2 && Math.hypot(p.x - wx, p.z - wz) < 13);
         return [
-            // (the stairs and the cellar are one mesh, the street floor the other: each lit by its own lamps)
-            () => shell(down, f, C),
+            // (a mesh each: the street floor in its own lamps, the cellar and the stairs in both floors')
+            () => shell(up, well, down, f, C),
             () => { rails(up, f); panels(up, down, f); },
             ...furnishing({ m: up, glow, lamps }, { m: down, glow: deep, lamps: below }, f),
             () => { upper = up.geometry(); },
             () => { lower = down.geometry(); },
             () => add('lit', bakeOpenAndShut(upper, lamps, ambient)),
+            () => add('lit', bakeOpenAndShut(well.geometry(), [...lamps, ...below], ambient)),
             () => { const m = new MeshBuilder(); woodFloor(m, f, C.boards); add('floor', layBoards(bakeOpenAndShut(m.geometry(), lamps, ambient), f, 'v'), { picture: paintBoards() }); },
             () => { bakeOpenAndShut(lower, [...below, ...lamps], ambient); },
             () => add('lit', lower, { when: indoors }),
