@@ -5,7 +5,7 @@ import { Color } from 'three';
 import { FacadeStyle, addGable, canopy, chimney, frameBox, glaze, works, worksCollider, type CladWall, type GenBuilding, type Side } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 
-const BRICK = new Color('#8c3f2e'), PLINTH = new Color('#6e6a64'), ROOF = new Color('#6a3a2c'), TRIM = new Color('#2f3133');
+const BRICK = new Color('#a05b47'), PLINTH = new Color('#6e6a64'), ROOF = new Color('#6a3a2c'), TRIM = new Color('#2f3133');
 const FRAME = new Color('#eeeeea'), DOOR = new Color('#3b4a5a'), SHEET = new Color('#c8cccb'), RIB = new Color('#a9aeae');
 const POST = new Color('#2d5a8c'), STONE = new Color('#7b776f'), STONE2 = new Color('#8e8a82'), FLUE = new Color('#2a2b2d'), GLASS = new Color('#3a4650');
 /** a point in Östra Järnvägsgatan, east of the house: its front */
