@@ -54,6 +54,8 @@ type Member = {
   socket: WebSocket;
   hasState: bool;
   state: EntityState;
+  /** where in a train they are, if in one (aboard.ts); the seat only if it is theirs */
+  aboard: Aboard | null;
   at: number; // ms timestamp of the last accepted state
   lastTeleport: number;
   lastLook: number; // ms (performance.now) of the last accepted look change
@@ -395,6 +397,7 @@ export class World {
       socket,
       hasState: false,
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
+      aboard: null,
       at: 0,
       lastTeleport: -10000,
       lastLook: -1e15,
@@ -710,17 +713,12 @@ export class World {
       }
     }
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
-    const a = s.aboard ?? null;
-    let taken = false;
-    if (a != null && (!okAboard(a) || teleport || this.hideseek.playing(id) || this.boardGames.playing(id))) {
-      s.aboard = undefined;
-      this.seats.free(sitter(m.pid, id));
-    } else if (!this.seats.says(sitter(m.pid, id), a)) {
-      taken = true;
-      if (a != null) {
-        s.aboard = { t: a.t.clone(), c: a.c, x: a.x, y: a.y, z: a.z, yaw: a.yaw };
-      }
+    const a = teleport || this.hideseek.playing(id) || this.boardGames.playing(id) ? null : placeIn(s);
+    const taken = !this.seats.says(sitter(m.pid, id), a);
+    if (taken && a != null) {
+      a.s = undefined;
     }
+    m.aboard = a;
     m.state = s;
     m.hasState = true;
     m.at = now;
@@ -1402,7 +1400,7 @@ export class World {
           seen.push({
             id: oid as number, kind: s.kind.clone(),
             x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
-            aboard: placeIn(s),
+            aboard: copied(o.aboard),
           });
         } else if (chat < 0 || this.chats.chatOf(oid) != chat) {
           // (a chat can reach farther: its players hear who writes)
@@ -1425,13 +1423,14 @@ function sitter(pid: string, id: i64): string {
   return pid == "" ? `#${id}` : pid.clone();
 }
 
-/** Where in a train somebody is, for the others. */
-function placeIn(s: EntityState): Aboard | undefined {
+/** Where in a train a state says somebody is; null for in none, or an impossible place. */
+function placeIn(s: EntityState): Aboard | null {
   const a = s.aboard;
-  if (a == null) {
-    return undefined;
-  }
-  return { t: a.t.clone(), c: a.c, x: a.x, y: a.y, z: a.z, yaw: a.yaw, s: a.s };
+  return a == null || !okAboard(a) ? null : copied(a) ?? null;
+}
+
+function copied(a: Aboard | null): Aboard | undefined {
+  return a == null ? undefined : { t: a.t.clone(), c: a.c, x: a.x, y: a.y, z: a.z, yaw: a.yaw, s: a.s };
 }
 
 /** One road graph's cars moved on to `now`, and what each client must hear of them. */

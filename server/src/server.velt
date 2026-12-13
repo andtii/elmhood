@@ -160,7 +160,8 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       }
       case "state": {
         const now = performance.now();
-        const err = world.with((w) => w.update(id, msg.state, now, false));
+        const state = msg.state.clone(); // (the world keeps it)
+        const err = world.with((w) => w.update(id, state, now, false));
         if (err != null) {
           await reply(ws, err == SEAT_TAKEN ? { type: "error", message: err, code: "seat" } : { type: "error", message: err });
         }
@@ -168,7 +169,8 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       }
       case "teleport": {
         const now = performance.now();
-        const err = world.with((w) => w.update(id, msg.state, now, true));
+        const state = msg.state.clone(); // (the world keeps it)
+        const err = world.with((w) => w.update(id, state, now, true));
         if (err != null) {
           await reply(ws, { type: "error", message: err });
         }
