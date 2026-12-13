@@ -709,6 +709,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | Who is near the player now; drawing them | `apps/client/src/townsfolk/town.ts`, `Townsfolk.tsx`, `pawns.ts`, `looks.ts` |
 
 - Like the commuters, townsfolk are not network entities: 6 000 residents, their homes, errands and looks come from seeds, and their places from the server clock. Keep it that way: no `Math.random` in anything that decides where somebody is.
+- **The region's towns** (section 44) have people of their own: a walking network per town (`virtual:walknet/<key>`, from its own roads and tiles: `readTown(root, key)`), with as many people to its homes as Älmhult has to its (`townPopulation`; Diö some 500). A town's network is fetched only near it, by the same rule as its cars (`nearTown`, `world/stream/towns.ts`), and the people drawn are that town's (`followPlayer` in `townsfolk/state.ts`): a player in Älmhult never downloads another town's.
 - Their hour is the town's (`?time=`, `?date=`: section 24). Under `?time=` they live through the 20 minutes from that hour, over and over. `?townsfolk=off` hides them.
 - Homes, work places and benches come from the tiles; shops, cafés, schools and sports grounds from `town/places.gen.json` (section 25), with their doors and opening hours: people go there only while it is open.
 - Cars don't see townsfolk: townsfolk wait at the kerb, cyclists brake where they meet a bigger street and keep in for a car from behind (each client by its own cars, which are the same for all) and catch up after.
