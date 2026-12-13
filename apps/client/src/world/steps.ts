@@ -18,8 +18,9 @@ import type { Object3D } from 'three';
 import { timed } from '../meter/timing.ts';
 import { stepThrough, type Parts } from './slots.ts';
 
-/** Counts the stepped builds that are done: Tile.tsx lets go of their vertices then (letGo.ts). */
-export const handBuilt = { n: 0 };
+/** The stepped builds: `n` how many are done (Tile.tsx lets go of their vertices then, letGo.ts;
+ *  Shops.tsx looks for a shop's wall again), `pending` how many are under way. */
+export const handBuilt = { n: 0, pending: 0 };
 
 /** Builds `parts` into `root` (hidden until done) over the frames to come. Resolves true when built,
  *  false when the component went first. `what` names it in the performance overlay. */
@@ -32,5 +33,7 @@ export function inParts(ctx: { onUnmounted(f: () => void): void }, root: Object3
     let first: IteratorResult<unknown, unknown>;
     try { first = timed('handgjort', () => parts.next(), what); } catch (e) { parts.return?.(undefined); return Promise.reject(e); }
     if (first.done) return Promise.resolve(show());
-    return stepThrough(parts, () => gone, (f) => timed('handgjort', f, what)).then((ok) => (ok && !gone ? show() : false));
+    handBuilt.pending++;
+    const over = () => { handBuilt.pending--; };
+    return stepThrough(parts, () => gone, (f) => timed('handgjort', f, what)).then((ok) => { over(); return ok && !gone ? show() : false; }, (e) => { over(); throw e; });
 }
