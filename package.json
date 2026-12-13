@@ -16,6 +16,8 @@
     "build-far": "pnpm --filter pipeline build-far",
     "fetch-line": "pnpm --filter pipeline run fetch-line",
     "build-line": "pnpm --filter pipeline run build-line",
+    "fetch-trails": "pnpm --filter pipeline run fetch-trails",
+    "build-trails": "pnpm --filter pipeline run build-trails",
     "buses": "node tools/scripts/buses.ts",
     "radio": "node tools/scripts/radio.ts",
     "server": "node tools/scripts/server.ts",

@@ -1200,3 +1200,18 @@ One person plays the computer, or two play each other and the computer fills bot
 - A court is built only within 90 m of the player and let go beyond 140 m (the one being played stays); the town map draws every court's outline under its board's marker.
 - A new sport is a `TeamRules` preset and a `Sport` entry; a new court is a tile's `games.json` entry. The computer-against-computer test in `team.test.ts` keeps the goals and the sides balanced: run it after changing the rules.
 
+## 47. Trails on the map (core area `trails`)
+
+The kommun's hiking trails and running tracks, on the town map behind its 🥾 button.
+
+| What | Where |
+|---|---|
+| Fetching them: OpenStreetMap's route relations in Älmhults kommun (Overpass) and Naturvårdsverket's trail register (WFS, CC0), two requests, into `data/raw/trails/` (not committed) | `pnpm fetch-trails [--force]` (`tools/pipeline/src/fetch-trails.ts`) |
+| Reading both, names a person would say, colours from the marking, one trail where both have it (pure, tested) | `tools/pipeline/src/trails.ts` |
+| `town/trails.gen.json`: one trail per line (id, name, kind `led` or `spår`, colour, length, source, lines in whole world metres), deterministic | `pnpm build-trails` (`build-trails.ts`) |
+| On the map: drawn over the picture, a tap names one (length, how far) and "Gå till leden" jumps to the point of it nearest the tap where a tile is built; picking and the box are pure, tested | `apps/client/src/map/trails.ts`; the button and the hooks in `Map.tsx` |
+
+- The file is fetched the first time the map shows the trails (about 40 kB), never before. With them shown the map reaches as far as they do; beyond a town's picture it is plain ground.
+- A register trail that runs within 30 m of an OpenStreetMap one for 60 % of its points is the same trail and is left out. A name OpenStreetMap has in English is put in Swedish (`tidyOsmName`); the register's generic "Vandringsled (Längd: …)" becomes its reserve and its marking ("Taxås, orange led").
+- Many of the kommun's trails (Naturkartan has them all) are in neither source: Östra Möckelnleden, Råshult's paths, Majtorpsrundan, the lit tracks (Klöxhultsrundan, Haganäs, Liatorp, Häradsbäck) and others. Naturkartan's data has no open licence, so it isn't used: map a missing trail in OpenStreetMap (a `route=hiking` relation, or `route=fitness_trail` for a lit track), then `pnpm fetch-trails --force` and `pnpm build-trails`.
+- Refresh a few times a year at most; both servers are public and shared.

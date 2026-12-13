@@ -34,3 +34,4 @@
     .map-sel { padding: 3px 3px 3px 10px; font-size: 12px; }
     .map-go { padding: 4px 10px; font-size: 13px; }
 }
+.map-trails-btn.on { background: #2f6b3c; }

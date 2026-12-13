@@ -1,0 +1,26 @@
+// town/trails.gen.json: the kommun's trails for the town map, from data/raw/trails/ (fetch-trails.ts).
+// Deterministic: the same raw files give the same bytes.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RAW, TOWN } from './paths.ts';
+import { loadGrid, frame } from './proj.ts';
+import { fromNv, fromOsm, mergeTrails, parseNv, type TrailsFile } from './trails.ts';
+
+const KOMMUN = 'Älmhult';
+const f = frame(loadGrid());
+const dir = join(RAW, 'trails');
+const osm = fromOsm(JSON.parse(readFileSync(join(dir, 'osm.json'), 'utf8')), f.lonLatToWorld);
+const nv = fromNv(parseNv(readFileSync(join(dir, 'nv.gml'), 'utf8'), f.sweToWorld), KOMMUN);
+const trails = mergeTrails(osm, nv);
+
+const out: TrailsFile = {
+  note: 'Älmhults kommun\'s hiking trails and running tracks for the town map (tools/pipeline/src/build-trails.ts). Never edit by hand: pnpm fetch-trails, pnpm build-trails.',
+  sources: ['© OpenStreetMap contributors (ODbL)', 'Naturvårdsverket, Leder och friluftsanordningar (CC0)'],
+  trails,
+};
+// one trail per line: small diffs when a trail changes
+const json = `{"note":${JSON.stringify(out.note)},"sources":${JSON.stringify(out.sources)},"trails":[\n${trails.map((t) => JSON.stringify(t)).join(',\n')}\n]}\n`;
+const file = join(TOWN, 'trails.gen.json');
+writeFileSync(file, json);
+console.log(`trails: ${osm.length} from OpenStreetMap, ${nv.length} from Naturvårdsverket (${nv.length - (trails.length - osm.length)} the same as one in OSM) -> ${trails.length} in ${file} (${(json.length / 1024).toFixed(0)} kB)`);
+for (const t of trails) console.log(`  ${t.id.padEnd(16)} ${t.kind.padEnd(4)} ${String(t.len).padStart(6)} m  ${t.name}`);
