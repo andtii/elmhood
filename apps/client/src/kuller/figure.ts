@@ -8,12 +8,13 @@
 // figure's right hand on +x. Adult ~1.75 m, child ~70 % with a shorter body.
 import {
     Bone, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, LatheGeometry,
-    Skeleton, SkinnedMesh, Sphere, SphereGeometry, TorusGeometry, Uint16BufferAttribute,
+    SkinnedMesh, Sphere, SphereGeometry, TorusGeometry, Uint16BufferAttribute,
     Vector2, Vector3, BoxGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KULLER, type CharacterLook } from './look.ts';
-import { figureMaterial } from './material.ts';
+import { figureDepthMaterial, figureMaterial } from './material.ts';
+import { FigureSkeleton } from './bones.ts';
 
 /** Bone indices. */
 export const FB = {
@@ -261,9 +262,14 @@ export function buildFigure(look: CharacterLook, child = false) {
     const mesh = new SkinnedMesh(geo, figureMaterial);
     mesh.add(bones[0]);
     mesh.updateMatrixWorld(true);
-    mesh.bind(new Skeleton(bones));
+    const skeleton = new FigureSkeleton(bones);
+    mesh.bind(skeleton);
+    // (its vertices know their bones by the number in the texture everybody's lie in)
+    const index = geo.attributes.skinIndex.array as Uint16Array;
+    for (let i = 0; i < index.length; i++) index[i] += skeleton.first;
     mesh.boundingSphere = new Sphere(new Vector3(0, top / 2, 0), top * 0.75);
     mesh.castShadow = true;
+    mesh.customDepthMaterial = figureDepthMaterial;
     mesh.receiveShadow = true;
     bones[FB.lids].scale.setScalar(0);
     bones[FB.oh].scale.setScalar(0);
