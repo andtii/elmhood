@@ -5,6 +5,7 @@
 // (stream/plan.ts), each cell made in the light worker; the far layer hides under them (MidLayer.tsx).
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
+import { useRapier } from '@sigx/three-rapier';
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { tileId, parseTileId } from '@elmhood/protocol';
 import { useTimedFrame } from '../../meter/timing.ts';
@@ -14,11 +15,13 @@ import { planLevel, type Cell, type Level } from '../stream/plan.ts';
 import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { buildTrees } from '../nature/trees.ts';
-import { placeTrees } from '../nature/placement.ts';
+import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { cellCorner, COLOUR_N, COLOUR_STEP, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, type LightCell } from './lightWork.ts';
 import { makeLight } from './lightWorker.ts';
 import { lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
+import { registerTerrain, unregisterTerrain } from '../terrain.ts';
+import { trunkTrimesh } from '../../physics/trunks.ts';
 import { buildRailTile } from '../rail/trackMesh.ts';
 import type { RailData } from '../rail/railData.ts';
 import type { GenTile } from '@elmhood/town-kit';
@@ -31,11 +34,21 @@ type Made = { group: Group; dispose(): void };
 /** A cell's ground mesh, in world coordinates, its railway and its trees: three steps, each in a frame's
  *  slot (slots.ts), so a cell coming in never stalls a frame; `live()` says whether it is still wanted
  *  between them, else what is made is let go. Resolves to null when it isn't. */
-async function draw(cell: LightCell, line: RailData, live: () => boolean): Promise<Made | null> {
+type Solid = { create(v: Float32Array, i: Uint32Array): number; remove(h: number): void };
+
+async function draw(cell: LightCell, line: RailData, live: () => boolean, solid: Solid | null): Promise<Made | null> {
     const c = cellCorner(cell.tx, cell.ty), n = LIGHT_N;
     const group = new Group();
     const parts: { dispose(): void }[] = [];
-    const made: Made = { group, dispose() { for (const p of parts) p.dispose(); } };
+    // what is solid of it: its ground, the trees' trunks, the track's bed (physics/trunks.ts, trackMesh.ts)
+    const handles: number[] = [];
+    const id = tileId(cell.tx, cell.ty);
+    let registered = false;
+    const made: Made = { group, dispose() {
+        for (const p of parts) p.dispose();
+        if (solid) for (const h of handles) solid.remove(h);
+        if (registered) unregisterTerrain(id);
+    } };
     let like: GenTile | null = null;
     const go = stepGate(live);
     await inSlots([
@@ -69,22 +82,31 @@ async function draw(cell: LightCell, line: RailData, live: () => boolean): Promi
             mesh.name = `light ${cell.tx}_${cell.ty}`;
             group.add(mesh);
             parts.push(geo, mat, tex);
+            if (solid) handles.push(solid.create(pos, Uint32Array.from(index)));
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
             for (let t = 0; t < cell.trees.length; t += 3) trees.push([cell.trees[t]!, cell.trees[t + 1]!, cell.trees[t + 2]!, 'f']);
-            like = { tx: cell.tx, ty: cell.ty, bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
+            like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
         },
         () => {
             // the forest's trees
             if (!go() || !like || !like.trees.length) return;
-            const woods = buildTrees(like, placeTrees(like));
+            const placed = placeTrees(like);
+            const woods = buildTrees(like, placed);
             if (woods) { group.add(woods.object); parts.push(woods); }
+            if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); handles.push(solid.create(t.vertices, t.indices)); }
         },
         () => {
             // the line as the tiles draw their tracks (rail/trackMesh.ts): ballast, sleepers, rails, masts and wires
             if (!go() || !like) return;
             const railway = buildRailTile(like, line);
             if (railway) { group.add(railway.object); parts.push(railway); }
+            if (solid && railway?.collider) handles.push(solid.create(railway.collider.vertices, Uint32Array.from(railway.collider.indices)));
+        },
+        () => {
+            // the ground for everything that asks it (terrain.ts heightAt): the player, landing, people
+            if (!go() || !like) return;
+            registerTerrain(like); registered = true;
         },
     ]);
     if (!go()) { made.dispose(); return null; }
@@ -97,6 +119,12 @@ const OFF = typeof location !== 'undefined' && new URLSearchParams(location.sear
 export const LightGround = component((ctx) => {
     if (OFF) return () => null;
     const three = useThree();
+    const rapier = useRapier();
+    // a cell's colliders (as the tiles': one trimesh each for the ground, the trunks and the bed)
+    const solid: Solid | null = rapier.world && rapier.rapier ? {
+        create: (v, i) => rapier.world!.createCollider(rapier.rapier!.ColliderDesc.trimesh(v, i)).handle,
+        remove: (h) => { const c = rapier.world!.getCollider(h); if (c) rapier.world!.removeCollider(c, false); },
+    } : null;
     const root = new Group();
     root.name = 'light ground';
     const made = new Map<string, Made>(), coming = new Set<string>(), cancelled = new Set<string>();
@@ -138,7 +166,7 @@ export const LightGround = component((ctx) => {
             const bx = Math.floor((c.x + 1) / 5000), by = Math.floor(-(c.z + 1) / 5000);
             coming.add(id);
             makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty) })
-                .then((cell) => draw(cell, line, () => !gone && !cancelled.has(id)))
+                .then((cell) => draw(cell, line, () => !gone && !cancelled.has(id), solid))
                 .then((m) => {
                     if (!m) return;
                     failed.delete(id);

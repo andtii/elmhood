@@ -272,12 +272,12 @@ export const App = component((ctx) => {
                         <Shuffle />
                         <Arcade />
                         <Player />
+                        <LightGround />
                     </Physics>
                     <Landmarks />
                     <HallSeats />
                     <MidLayer />
                     <FarLayer />
-                    <LightGround />
                     <Precipitation />
                     <RemotePlayers />
                     <Bikes />
