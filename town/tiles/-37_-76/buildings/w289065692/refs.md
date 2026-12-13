@@ -41,6 +41,11 @@
 - Sizes of windows and doors, from the photo by eye.
 - The sign of the kiosk on the canopy is left out.
 
+## Changes
+
+- The brick's colour lighter and browner (it came out a deep even red in the game's grey light,
+  nearer paint than the photo's brick): checked against the same photo in cloudy light.
+
 ## Gaps
 
 - The footprint and the generated height (2 levels, 7 m, flat roof) were wrong about the roof and
