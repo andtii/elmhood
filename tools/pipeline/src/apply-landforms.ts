@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeLines } from './lines.ts';
-import { LANDFORMS, lift, landformsIn, type Landform } from './landforms.ts';
+import { LANDFORMS, lift, landformsIn, type Landform } from '@elmhood/protocol';
 
 type Grid = { step: number; n: number; origin: [number, number]; heights: number[] };
 

@@ -1,13 +1,14 @@
 // Procedural motion for a Kuller figure (no skeletal clips): a light bouncy walk with swinging
 // hands, a forward lean when running, idle breathing and blinking, waving, blowing into the
 // hands when cold, sitting, flying, the emotes (dancing, farting, drinking a beer), jogging and
-// skiing on a lit track (elljus/), skating on a rink (skating/), and facial expressions (mouth, brows, eyelids, bounce).
+// skiing on a lit track (elljus/), skating on a rink (skating/), sitting on a pulka (sledding/), and
+// facial expressions (mouth, brows, eyelids, bounce).
 import { Vector3, type Bone, type Object3D } from 'three';
 import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
 /** Animation states: the movement ones come from the speed; the rest are gestures. */
-export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate';
+export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled';
 
 /** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
 export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
@@ -42,6 +43,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let cW = 0, gW = 0;                           // under a parachute, on wings (glide/)
     let jW = 0, kW = 0, puff = 0;                 // jogging, skiing (elljus/); out of breath 0..1
     let tW = 0;                                   // skating (skating/)
+    let lW = 0;                                   // on a pulka (sledding/): sitting low, legs out
     const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
@@ -71,7 +73,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
 
         wW = approach(wW, anim === 'wave' ? 1 : 0, 7, dt);
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
-        sW = approach(sW, anim === 'sit' ? 1 : 0, 6, dt);
+        sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
+        lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
         fW = approach(fW, flying ? 1 : 0, 5, dt);
         dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
         pW = approach(pW, anim === 'fart' ? 1 : 0, 8, dt);
@@ -207,7 +210,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         }
 
         // sitting lowers the whole figure so the capsule rests on the seat (the caller places it)
-        bones[FB.root].position.y = -sW * (dims.leg - 0.06 * k) * 0.35
+        // (on a pulka down on the snow, the legs straight out in it)
+        bones[FB.root].position.y = -(sW - lW) * (dims.leg - 0.06 * k) * 0.35 - lW * (dims.leg - 0.17 * k)
             // on skis the figure stands on them, on top of the groomed snow (elljus/Elljus.tsx)
             + kW * SKI_STAND + tW * SKATE_STAND;
     }
@@ -219,6 +223,6 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         get beer() { return { out: mW, sip }; },
         /** How much the figure wears its jogging and ski gear (0..1 each), how out of breath it is, and
          *  where it is in its stride (0..1): for the gear on it (elljus/gear.ts) and the panting. */
-        get track() { return { jog: jW, ski: kW, skate: tW, puff, stride: u }; },
+        get track() { return { jog: jW, ski: kW, skate: tW, sled: lW, puff, stride: u }; },
     };
 }

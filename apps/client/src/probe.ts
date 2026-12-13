@@ -64,6 +64,7 @@
 //   __elmhood.skating()      the rinks (skating/): ice or not, whether the player skates, the anim, the rinks
 //   __elmhood.skate()        boards (skateboard/): the parks and which are made, what the prompt offers, riding or
 //                            carrying which board, the anim, the rack places [id, kind, x, z]
+//   __elmhood.sled()         sledding (sledding/): snow on the hills, the pulka (speed, way), the anim
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
 //                            its lines [from, text], and what hangs over player `id`'s head: said(id)
 //   __elmhood.golf()         disc golf (discgolf/): the round's card, the disc in hand, ready to throw, the meter,
@@ -133,6 +134,7 @@ import { seatsOnOffer, seatUi } from './seats/state.ts';
 import { sitting } from './seats/sitting.ts';
 import { elljus } from './elljus/state.ts';
 import { RINKS, skating } from './skating/state.ts';
+import { sledding } from './sledding/state.ts';
 import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
@@ -255,6 +257,7 @@ export function installProbe() {
             // the others on boards as we see them: [id, anim, their board, x, y, z]; boards lying loose: [id, x, y, z]
             others: [...remotes].flatMap(([id, r]) => { const e = r.samples[r.samples.length - 1]?.e; const bd = bikeRiders.get(id); return e && isBoardId(bd) ? [[id, e.anim, bd, r3(e.x), r3(e.y), r3(e.z)]] : []; }),
             loose: [...bikeAway.values()].filter((b) => isBoardId(b.id) && !b.rider && !b.slot).map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z)]) }),
+        sled: () => ({ snow: sledding.snow, on: !!sledding.sled, speed: sledding.sled ? Math.hypot(sledding.sled.vx, sledding.sled.vz) : 0, yaw: sledding.sled?.yaw ?? null, anim: me.anim }),
         golf: () => {
             const d = golfLocal.disc;
             return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, mode: golfMode(), way: { ...golf.way }, result: round.result ? { title: round.result.title, rows: round.result.kind === 'hole' ? round.result.rows.length : 0 } : null, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };

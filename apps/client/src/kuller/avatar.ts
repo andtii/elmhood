@@ -3,7 +3,7 @@
 // does: blowing into the hands looks cold, a long run looks tired, taking off looks surprised.
 // Emotes add props: a mug of beer in the right hand, a little cloud (and a sound) after a fart.
 // On a lit track (elljus/) the figure puts on a headband, or skis and poles; on a rink's ice
-// (skating/) skates, a helmet and a scarf.
+// (skating/) skates, a helmet and a scarf; sledding (sledding/) it sits on a pulka.
 import { Group, Sprite } from 'three';
 import { me } from '../state.ts';
 import { makeMug, makePuff } from '../emotes/props.ts';
@@ -15,6 +15,7 @@ import { makeFigureAnimator, type Expression } from './animate.ts';
 import type { CharacterLook } from './look.ts';
 import { TrackGear } from '../elljus/gear.ts';
 import { SkateGear } from '../skating/gear.ts';
+import { SledGear } from '../sledding/gear.ts';
 
 export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false): Avatar {
     const g = new Group();
@@ -34,6 +35,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let ran = 0, rest = 0, surprised = 0, last = 'idle';
     let gear: TrackGear | null = null;          // made the first time the figure is on a lit track
     let skates: SkateGear | null = null;        // made the first time the figure skates
+    let pulka: SledGear | null = null;          // made the first time the figure sleds
     const update = (dt: number, speed: number, a: string, dir?: number) => {
         if (a === 'fly' && last !== 'fly') surprised = 1.2;
         if (a === 'fart' && last !== 'fart') fartT = 0;
@@ -59,6 +61,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         const tp = anim.track;
         if (gear || tp.jog > 0.01 || tp.ski > 0.01) (gear ??= new TrackGear(fig.bones, fig.dims)).update(tp);
         if (skates || tp.skate > 0.01) (skates ??= new SkateGear(fig.bones, fig.dims, seed)).update(tp, dt, speed);
+        if (pulka || tp.sled > 0.01) (pulka ??= new SledGear(fig.bones, fig.dims)).update(tp.sled);
         // the mug: out while drinking, tipped towards the face at the top of a sip; "ahh" after
         const beer = anim.beer;
         mug.visible = beer.out > 0.25;
@@ -73,6 +76,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
             puff?.dispose();
             gear?.dispose();
             skates?.dispose();
+            pulka?.dispose();
             mug.geometry.dispose();
             fig.mesh.geometry.dispose();
             fig.mesh.skeleton.dispose();
