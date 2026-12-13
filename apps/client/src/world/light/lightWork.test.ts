@@ -50,6 +50,14 @@ describe('light ground', () => {
         expect(checked).toBeGreaterThan(30);
     });
 
+    it('along the line the land is railway, between two tracks too', async () => {
+        const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        const { tx, ty } = tileOf(P[0], P[2]);
+        const cell = lightCell(b, px, tx, ty, railsNear(line.edges, tx, ty)), c = cellCorner(tx, ty);
+        const i = Math.floor((P[0] - c.x) / 10), j = Math.floor((P[2] - c.z) / 10), o = (j * 25 + i) * 4;
+        expect([cell.colour[o], cell.colour[o + 1], cell.colour[o + 2]]).toEqual([0x7d, 0x75, 0x6a]);
+    });
+
     it('the bed: 0.25 m under the rail within 2.2 m, easing back to the land by 40 m', () => {
         const rails = new Float32Array([0, 100, 0, 0, 100, -100]);
         expect(graded(rails, 1, -50, 90)).toBeCloseTo(99.75, 5);

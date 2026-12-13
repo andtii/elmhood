@@ -103,6 +103,9 @@ export function hash01(x: number, z: number, salt: number): number {
     return (h >>> 0) / 4294967296;
 }
 
+/** Within this of a rail (m) the land is railway land. */
+const BED_LAND = 7;
+
 /** Within this of a rail (m: a grid cell's diagonal) a vertex is at most the bed, falling BED_FALL a metre beyond 2.2 m. */
 const BED_REACH = LIGHT_STEP * Math.SQRT2 + 0.1, BED_FALL = 0.01;
 
@@ -130,7 +133,9 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     }
     const k = LIGHT / PX, colour = new Uint8Array(k * k * 4);
     for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
-        const rgb = RGB[classAt(b, classes, c.x + (i + 0.5) * PX, c.z + (j + 0.5) * PX)] ?? RGB[0]!;
+        const x = c.x + (i + 0.5) * PX, z = c.z + (j + 0.5) * PX;
+        // along the line the land is railway, as the tiles paint their track beds (the 10 m picture blurs it green between two tracks)
+        const rgb = (nearestRail(rails, x, z, BED_LAND) ? RGB[CLASS.railway] : RGB[classAt(b, classes, x, z)]) ?? RGB[0]!;
         const o = (j * k + i) * 4;
         colour[o] = rgb[0]!; colour[o + 1] = rgb[1]!; colour[o + 2] = rgb[2]!; colour[o + 3] = 255;
     }
