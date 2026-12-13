@@ -5,7 +5,7 @@
 // use the same prompt.
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { FOOT } from '../physics/playerBody.ts';
-import { seatNear, sitFeet, upSpot } from './pick.ts';
+import { seatNear, sitFeet, upSpot, upSpots } from './pick.ts';
 import { busyByOthers, seatPress, seatsOnOffer, seatUi } from './state.ts';
 import { SIT_TOP, type NamedSeat } from './types.ts';
 
@@ -46,7 +46,7 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
         return true;
     }
     const all = seatsOnOffer();
-    const near = w.can && w.offer && all.length ? seatNear(all, b.curr.x, b.curr.y, b.curr.z, (k) => busyByOthers(k) || w.taken(k)) : null;
+    const near = w.can && w.offer && all.length ? seatNear(all, b.curr.x, b.curr.y, b.curr.z, (k) => busyByOthers(k) || w.taken(k) || !standable(b, all.find((o) => o.key === k)!)) : null;
     sitting.near = near?.key ?? '';
     const act = near ? 'sit' : '';
     if (seatUi.act !== act) seatUi.act = act;
@@ -61,6 +61,18 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
     }
     seatPress.pressed = false;
     return false;
+}
+
+/** Whether there is anywhere to stand up from a seat: a seat with none (a bench inside something
+ *  somebody put there by hand) isn't offered. The world there doesn't move: kept a while per seat. */
+const standing = new Map<string, { ok: boolean; at: number }>();
+function standable(b: PlayerBody, s: NamedSeat): boolean {
+    const now = performance.now(), k = standing.get(s.key);
+    if (k && now - k.at < 10000) return k.ok;
+    const ok = upSpots(s).some(([x, z]) => b.clearAt(x, s.y, z));
+    standing.set(s.key, { ok, at: now });
+    if (standing.size > 400) for (const [key, v] of standing) if (now - v.at > 10000) standing.delete(key);
+    return ok;
 }
 
 /** Up from the seat onto a clear spot beside it on its floor, or where one sat down from. */
