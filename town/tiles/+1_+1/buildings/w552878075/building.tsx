@@ -192,7 +192,8 @@ export default component<BuildingDetailProps>((ctx) => {
 
     const built = s.finish('Norra Esplanaden 14');
     const way = f.P(-25.9, 24, 0);
-    const room = useRoom({ name: 'Two Guys', door: [way[0], way[2]], place: 'n13141363447', lid: lid(f), steps: roomSteps(f) });
+    const out = f.N(0, 1, 0);
+    const room = useRoom({ name: 'Two Guys', halls: ['Two Guys', 'Two Guys, källaren'], door: [way[0], way[2]], out: [out[0], out[2]], place: 'n13141363447', lid: lid(f), steps: roomSteps(f) });
     built.group.add(room.group);
     ctx.onUnmounted(() => { room.dispose(); built.dispose(); });
     return () => <primitive object={built.group} />;
