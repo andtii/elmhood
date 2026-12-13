@@ -2,15 +2,18 @@
 // trail's colour every 25 m, and a sign at the foot of each. In the snow the dirt is under it and
 // the hill is for sledding (sledding/); the posts and signs stand all year. Made once the ground
 // under a trail has loaded, near the player only: one mesh of dirt, one of posts (solid), and a
-// sign each.
+// sign each; and a row of bicycle hoops with bicycles to ride (bikes/) at the red trail's foot, the one nearest Paradisskolan.
 import { component } from 'sigx';
 import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { bikeHoops, bikePlaces, MeshBuilder, type BikePlace, type V3 } from '@elmhood/town-kit';
+import { bikeId } from '@elmhood/protocol';
 import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
 import { me } from '../state.ts';
 import { sledding } from '../sledding/state.ts';
+import { environment } from '../sky/environment.ts';
+import { addSlots, slots, type Slot } from '../bikes/store.ts';
 import { MTB_TRAILS, type MtbTrail } from './trails.ts';
 
 /** Drawn within this (m) of a trail's foot, let go beyond DROP. */
@@ -114,6 +117,21 @@ function footSign(t: MtbTrail, posts: MeshStandardMaterial): Group | null {
     return group;
 }
 
+/** The bicycle hoops beside the red trail's foot (into `m`, their block into `solid`): the places
+ *  of their bicycles, or null without ground. */
+function buildHoops(m: MeshBuilder, solid: MeshBuilder): Slot[] | null {
+    const t = MTB_TRAILS.find((m) => m.id === 'rod')!, s = walk(t, 1e9, Math.max(0, t.len - 4))[0];
+    if (!s) return null;
+    const x = s.x - s.uz * 4.5, z = s.z + s.ux * 4.5;
+    if (heightAt(x, z) == null) return null;
+    const got: BikePlace[] = [], take = bikePlaces.take;
+    // the hoops hand their places to the bicycles' store (bikes/store.ts): here, to us first
+    bikePlaces.take = (p) => { got.push(p); };
+    try { bikeHoops({ m, solid, y: (px, pz) => heightAt(px, pz) ?? 0, month: Number(environment.date.slice(5, 7)) }, x, z, Math.atan2(s.ux, s.uz), 5, 1); }
+    finally { bikePlaces.take = take; }
+    return got.map((p) => ({ ...p, id: bikeId(p.x, p.z) }));
+}
+
 export const Mtb = component((ctx) => {
     const root = new Group();
     root.name = 'mtb';
@@ -123,14 +141,15 @@ export const Mtb = component((ctx) => {
     dirt.receiveShadow = true; posts.castShadow = true;
     root.add(dirt, posts);
     const rapier = useRapier();
-    let collider = -1, built = false, lookIn = 0;
+    let colliders: number[] = [], built = false, lookIn = 0, hoops: Slot[] = [];
     let signs: Group[] = [];
     const foot = MTB_TRAILS.map((t) => t.pts.at(-1)!);
 
     const drop = () => {
         const world = rapier.world;
-        if (collider >= 0 && world) { const c = world.getCollider(collider); if (c) world.removeCollider(c, false); }
-        collider = -1;
+        for (const h of colliders) { const c = world?.getCollider(h); if (c) world!.removeCollider(c, false); }
+        colliders = [];
+        hoops = [];
         dirt.geometry.dispose(); dirt.geometry = new MeshBuilder().geometry();
         posts.geometry.dispose(); posts.geometry = new MeshBuilder().geometry();
         for (const s of signs) { s.removeFromParent(); disposeSign(s); }
@@ -146,15 +165,23 @@ export const Mtb = component((ctx) => {
         const d = Math.min(...foot.map(([x, z]) => Math.hypot(x - px, z - pz)));
         if (d > DROP) { if (built) drop(); return; }
         dirt.visible = !sledding.snow;    // under the snow
+        // the bicycles' places go with their tile (bikes/store.ts): back with it when it loads again
+        if (built && hoops.some((h) => !slots.has(h.id))) addSlots(hoops);
         if (built || d > NEAR) return;
         const R = rapier.rapier, world = rapier.world;
         if (!R || !world) return;
-        const dm = new MeshBuilder(), pm = new MeshBuilder();
+        const dm = new MeshBuilder(), pm = new MeshBuilder(), sm = new MeshBuilder();
         if (!MTB_TRAILS.every((t) => buildDirt(dm, t) && buildPosts(pm, t))) return;
+        const places = buildHoops(pm, sm);
+        if (!places) return;
         const made = MTB_TRAILS.map((t) => footSign(t, postMat));
         if (made.some((s) => !s)) { for (const s of made) if (s) disposeSign(s); return; }
-        const col = pm.trimesh();
-        if (col) collider = world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle;
+        for (const b of [pm, sm]) {
+            const col = b.trimesh();
+            if (col) colliders.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle);
+        }
+        hoops = places;
+        addSlots(hoops);
         dirt.geometry.dispose(); dirt.geometry = dm.geometry();
         posts.geometry.dispose(); posts.geometry = pm.geometry();
         signs = made as Group[];
