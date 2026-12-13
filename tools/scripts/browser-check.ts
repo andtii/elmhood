@@ -977,6 +977,9 @@ async function checkHistory(a: P) {
             });
             const p = (await probe(a, (e) => e.player()))!;
             went = `jumped to ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`;
+            // the server takes one jump a second: the next step's, sooner, would leave the player here to
+            // the server ("teleporting too often") while its page stands by the disc golf board
+            await sleep(1500);
         } else {
             await a.page.locator('.hi-x').dispatchEvent('click');
         }
