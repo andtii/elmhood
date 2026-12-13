@@ -37,12 +37,14 @@ describe('town map view', () => {
         expect(b.maxX - b.minX).toBeGreaterThanOrEqual(4000);
     });
 
-    it('pans with the drag and keeps the middle over the town', () => {
+    it('pans with the drag and keeps the screen on the map', () => {
         const p = panBy(v, 100, -50, town);
         expect(p.cx).toBe(74 - 200);
         expect(p.cz).toBe(-60 + 100);
-        expect(panBy(v, -1e7, 0, town).cx).toBe(2000);
-        expect(clampView({ ...v, cz: -1e6 }, town).cz).toBe(-3250);
+        const r = panBy(v, -1e7, 0, town);
+        expect(r.cx + r.w / 2 / r.scale).toBe(2000);                   // the east edge of the screen at the map's
+        const n = clampView({ ...v, cz: -1e6 }, town);
+        expect(n.cz - n.h / 2 / n.scale).toBe(-3250);                   // the north edge at the map's
     });
 
     it('draws facing as the game moves: yaw 0 up, yaw π/2 left (west)', () => {
