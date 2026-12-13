@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { POOL_BOT, POOL_WATCH, type PoolCard, type PoolSeat } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
-import { isPutAway, play } from '../games/state.ts';
+import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { serverNow } from '../net/clock.ts';
@@ -25,7 +25,8 @@ const stop = (e: Event) => e.stopPropagation();
 function shownCard(): PoolCard | null {
     const c = poolCard.card;
     if (!c || isPutAway(c.game) || !play.games.some((g) => g.id === c.game)) return null;
-    if (c.seats.some((s) => s.id === play.myId)) return c;
+    // (a card can be old: left out for walking away, I was too far off for the last one)
+    if (c.seats.some((s) => s.id === play.myId)) return c.over || iPlayIn(c.game) ? c : null;
     const b = POOL_BOARDS.find((x) => x.id === c.board);
     if (!b) return null;
     const t = tableOf(b);

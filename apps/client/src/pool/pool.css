@@ -1,6 +1,6 @@
 /* Pool (pool/PoolHud.tsx): the score line in zone B with the way out and the computer's strength, the prompt in
    zone E, and the screen while the cue is in hand (outside the zones: nothing else shows then). */
-.pl-score { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 14px; border-radius: 14px; background: linear-gradient(180deg, #1e3a2cf7, #15291ff2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 2px #c9a25a88, 0 4px 14px #0005; }
+.pl-score { position: absolute; z-index: 2; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 14px; border-radius: 14px; background: linear-gradient(180deg, #1e3a2cf7, #15291ff2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 2px #c9a25a88, 0 4px 14px #0005; }
 .pl-seat { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
 .pl-seat small { opacity: 0.8; font-weight: 500; }
 .pl-turn { background: #F2C14E33; box-shadow: inset 0 0 0 1.5px #F2C14E; }
