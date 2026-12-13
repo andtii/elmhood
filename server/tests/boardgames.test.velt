@@ -3,7 +3,7 @@
 import { BoardGames } from "../src/boardgames";
 import { Pos } from "../src/hideseek";
 import { Board } from "../src/protocol";
-import { BOARD_LEAVE, BOARD_OVER_MS, BOARD_LOBBY_MS, BOARD_COUNT_MS } from "../../packages/protocol/src/games";
+import { BOARD_LEAVE, BOARD_GONE_MS, BOARD_OVER_MS, BOARD_LOBBY_MS, BOARD_COUNT_MS } from "../../packages/protocol/src/games";
 
 function at(x: number, z: number): Pos {
   return { x, z };
@@ -114,4 +114,64 @@ export function test_walking_away_and_an_unstarted_lobby() {
   assertEq(g.list(1000)[0].players.length, 1);
   g.tick(BOARD_LOBBY_MS, pos, names(2));
   assertEq(g.list(BOARD_LOBBY_MS).length, 0);
+}
+
+/** A pool table and a shuffleboard, each with its board at the same place. */
+function pub(): BoardGames {
+  const g = new BoardGames();
+  const boards: Board[] = [];
+  boards.push({ id: "pub", kind: "pool", name: "Biljard", x: 100, z: -50 });
+  boards.push({ id: "shuf", kind: "shuffleboard", name: "Shuffleboard", x: 100, z: -50 });
+  g.setBoards(boards);
+  return g;
+}
+
+export function test_walking_away_from_a_table_ends_its_game() {
+  for (const board of ["pub", "shuf"]) {
+    const g = pub();
+    const here = new Map<i64, Pos>();
+    here.set(1, at(100, -50));
+    const far = new Map<i64, Pos>();
+    far.set(1, at(100 + BOARD_LEAVE + 1, -50));
+    assertEq(g.play(1, "p1", board, at(100, -50), 0, names(2)), null);
+    const t = BOARD_COUNT_MS;
+    g.tick(t, here, names(2));
+    assert(g.playing(1));
+    assertEq(g.play(2, "p2", board, at(100, -50), t, names(2)), "bordet är upptaget: gå med eller vänta");
+    // a stroll and back keeps the table, and starts the clock again
+    g.tick(t + 1000, far, names(2));
+    g.tick(t + BOARD_GONE_MS, far, names(2));
+    assert(g.playing(1));
+    g.tick(t + BOARD_GONE_MS + 100, here, names(2));
+    g.tick(t + BOARD_GONE_MS + 200, far, names(2));
+    g.tick(t + BOARD_GONE_MS * 2, far, names(2));
+    assert(g.playing(1));
+    g.tick(t + BOARD_GONE_MS * 2 + 200, far, names(2));
+    assertEq(g.gameOf(1), -1);
+    // free for the next one
+    assertEq(g.play(2, "p2", board, at(100, -50), t + BOARD_GONE_MS * 2 + 300, names(2)), null);
+  }
+}
+
+export function test_leaving_a_table_tells_the_other_and_frees_it() {
+  const g = pub();
+  assertEq(g.open(1, "p1", "pub", at(100, -50), 0), null);
+  assertEq(g.open(2, "p2", "pub", at(100, -50), 0), null);
+  assertEq(g.start(1, 0, names(2)), null);
+  const here = new Map<i64, Pos>();
+  g.tick(BOARD_COUNT_MS, here, names(2));
+  g.leave(1, BOARD_COUNT_MS + 1, names(2));
+  assertEq(g.gameOf(1), -1);
+  const l = g.list(BOARD_COUNT_MS + 1)[0];
+  assertEq(l.phase, "over");
+  assertEq(l.players.length, 1);
+  assertEq(l.players[0], 2);
+  // the other plays again at once, and the first may sit down with them
+  assertEq(g.play(2, "p2", "pub", at(100, -50), BOARD_COUNT_MS + 2, names(2)), null);
+  const gid = g.gameOf(2);
+  assert(gid >= 0);
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(100, -50));
+  pos.set(2, at(100, -50));
+  assertEq(g.join(1, "p1", gid, at(100, -50), BOARD_COUNT_MS + 3, pos), null);
 }

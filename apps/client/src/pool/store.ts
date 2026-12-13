@@ -3,7 +3,7 @@
 // and the prompt. The server keeps the table (server/src/pool.velt): a shot goes out, a card comes back.
 import { signal } from 'sigx';
 import { POOL_BOT, type Board, type ClientMessage, type PoolCard, type PoolSeat } from '@elmhood/protocol';
-import { play } from '../games/state.ts';
+import { iPlayIn, play } from '../games/state.ts';
 
 /** The last card the server sent: my table's, or the one I stand by. */
 export const poolCard = signal({ card: null as PoolCard | null, at: 0 });
@@ -15,7 +15,7 @@ export function onPoolCard(c: PoolCard) { poolCard.card = c; poolCard.at = perfo
 /** The card of the table I play at (null: I play at none). */
 export function myPoolCard(): PoolCard | null {
     const c = poolCard.card;
-    return c && c.seats.some((s) => s.id === play.myId) && !c.over ? c : null;
+    return c && c.seats.some((s) => s.id === play.myId) && !c.over && iPlayIn(c.game) ? c : null;
 }
 /** Me on a card, and the other seat (a player or the computer). Cast by id, never by place. */
 export const mySeat = (c: PoolCard): PoolSeat | null => c.seats.find((s) => s.id === play.myId) ?? null;

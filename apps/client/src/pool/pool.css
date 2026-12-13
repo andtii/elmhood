@@ -1,12 +1,15 @@
-/* Pool (pool/PoolHud.tsx): the score line in zone B, the computer's strength under it, the prompt in
+/* Pool (pool/PoolHud.tsx): the score line in zone B with the way out and the computer's strength, the prompt in
    zone E, and the screen while the cue is in hand (outside the zones: nothing else shows then). */
-.pl-score { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 14px; border-radius: 14px; background: linear-gradient(180deg, #1e3a2cf7, #15291ff2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 2px #c9a25a88, 0 4px 14px #0005; }
+.pl-score { position: absolute; z-index: 2; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 14px; border-radius: 14px; background: linear-gradient(180deg, #1e3a2cf7, #15291ff2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 2px #c9a25a88, 0 4px 14px #0005; }
 .pl-seat { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
 .pl-seat small { opacity: 0.8; font-weight: 500; }
 .pl-turn { background: #F2C14E33; box-shadow: inset 0 0 0 1.5px #F2C14E; }
 .pl-away { opacity: 0.55; }
 .pl-line { width: 100%; text-align: center; font-weight: 500; font-size: 13px; }
 .pl-line em { color: #ffb4a0; font-style: normal; }
+.pl-end { display: flex; justify-content: center; gap: 8px; }
+.pl-end button { border: 0; border-radius: 9px; padding: 6px 14px; background: #F6EFE42b; color: inherit; font: 600 13px Nunito, system-ui, sans-serif; cursor: pointer; }
+.pl-end .pl-again { background: #F2C14E; color: #15291f; }
 .pl-open { font-size: 12px; opacity: 0.7; font-weight: 500; }
 .pl-left { display: inline-flex; gap: 2px; }
 .pl-b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0006; }
@@ -14,7 +17,7 @@
 .pl-b.pl-gone { opacity: 0.18; }
 .pl-b1 { background: #f2c418; } .pl-b2 { background: #1a4fb4; } .pl-b3 { background: #d4231f; } .pl-b4 { background: #5a2a86; }
 .pl-b5 { background: #f07a1a; } .pl-b6 { background: #1d7a3a; } .pl-b7 { background: #7a1f22; }
-.pl-level { position: absolute; left: 50%; top: calc(var(--banner-top) + 100px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 10px; border-radius: 14px; background: #15291ff0; color: #F6EFE4; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; }
+.pl-level { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: 100%; padding: 2px 0; font: 600 13px Nunito, system-ui, sans-serif; }
 .pl-level button { border: 0; border-radius: 9px; padding: 6px 11px; background: #F6EFE41f; color: inherit; font: inherit; cursor: pointer; }
 .pl-level button.on { background: #F2C14E; color: #15291f; }
 .pl-note { position: absolute; left: 50%; top: calc(var(--banner-top) + 110px); transform: translateX(-50%); padding: 6px 16px; border-radius: 14px; background: #15291fd9; color: #F2C14E; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: none; }
@@ -22,8 +25,8 @@
 .pl-aim { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
 .pl-tools { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 8px; }
 .pl-tools button { border: 0; border-radius: 12px; padding: 9px 14px; background: #15291fe6; color: #F6EFE4; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
-.pl-tools .pl-x { padding: 9px 13px; font-size: 16px; }
-.pl-hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: 190px; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+.pl-tools .pl-quit { background: #8f2f26f0; }
+.pl-hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: 330px; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 .pl-hint b { color: #F2C14E; }
 .pl-bar { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(50% + 20px); transform: translateY(-50%); width: 58px; height: min(52vh, 320px, calc(100vh - 150px)); border-radius: 18px; background: #15291fd0; box-shadow: inset 0 0 0 2px #c9a25a99, 0 4px 14px #0005; overflow: hidden; cursor: ns-resize; touch-action: none; }
 .pl-fill { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(180deg, #36d6b8, #F2C14E 60%, #ff5a5a); }
@@ -32,7 +35,16 @@
 .pl-spin i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #d23a3a; box-shadow: 0 0 0 2px #fff; }
 .pl-spin small { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 4px; text-align: center; color: #fff; font: 600 12px Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px #000a; }
 /* while the cue is in hand nothing of the town's HUD shows: the aim has the screen */
-body.pl-aiming .hud > :not(.pl-aim):not(.pl-watch), body.pl-aiming .touch { display: none !important; }
+body.pl-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask), body.pl-aiming .touch { display: none !important; }
 .pl-watch { position: absolute; inset: 0; pointer-events: none; }
 .pl-watch .pl-tools { pointer-events: auto; }
-.pl-watch .pl-score { top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 90px); }
+.pl-watch .pl-score { top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 480px); }
+/* a phone upright: the buttons take the top row, the hint and the score come under it */
+@media (max-width: 760px) {
+    .pl-hint { top: calc(62px + env(safe-area-inset-top)); right: 10px; }
+    .pl-watch .pl-score { top: calc(62px + env(safe-area-inset-top)); max-width: calc(100vw - 20px); }
+}
+/* a phone on its side: at the very top between the corner and the toolbar, clear of the prompt */
+@media (orientation: landscape) and (max-height: 480px) {
+    .touch-ui .pl-score { top: calc(8px + env(safe-area-inset-top)); max-width: calc(100vw - 350px); padding: 5px 10px; gap: 4px 10px; }
+}

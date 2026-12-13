@@ -2,7 +2,7 @@
 // throw being aimed, the prompt. As pool's (pool/store.ts).
 import { signal } from 'sigx';
 import type { Board, ClientMessage, ShufCard } from '@elmhood/protocol';
-import { play } from '../games/state.ts';
+import { iPlayIn, play } from '../games/state.ts';
 
 export const shufCard = signal({ card: null as ShufCard | null });
 export const shufWire = { send: (_m: ClientMessage) => {}, lastSent: 0 };
@@ -12,7 +12,7 @@ export function onShufCard(c: ShufCard) { shufCard.card = c; }
 /** The card of the table I play at (null: none). */
 export function myShufCard(): ShufCard | null {
     const c = shufCard.card;
-    return c && c.seats.some((s) => s.id === play.myId) && !c.over ? c : null;
+    return c && c.seats.some((s) => s.id === play.myId) && !c.over && iPlayIn(c.game) ? c : null;
 }
 
 export const shuf = signal({

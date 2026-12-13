@@ -3,7 +3,7 @@
 // and their `court-play` body class, which hides the town's HUD but the menu.
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
-import { sendGame } from '../net/net.ts';
+import { pressLeave } from '../games/Leave.tsx';
 import { KITS } from '../court/Court.tsx';
 import { bad, badTouch, closeBadResult } from './session.ts';
 import { POINTS } from './sim.ts';
@@ -51,7 +51,7 @@ export const BadHud = component(() => {
                     <span class="ct-clock">först till {POINTS}</span>
                     <b class="ct-score">{c.score[1]}</b>
                     <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{who(1, c.seat, c.two)}</span>
-                    <button class="ct-quit" onClick={() => sendGame('leave')}>Lämna</button>
+                    <button class="ct-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
                 {(c.banner || mine) && <div class="ct-banner" style={{ color: '#F6EFE4' }}>{c.banner || 'Du servar!'}</div>}
                 {!TOUCH && (
