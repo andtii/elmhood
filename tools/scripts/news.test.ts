@@ -24,16 +24,18 @@ test('what is wrong with a news folder is said file by file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'elmhood-news-'));
   try {
     const n = { title: 'A', text: 'B', date: '2026-12-01' };
-    writeFileSync(join(dir, 'ok.json'), JSON.stringify(n)); writeFileSync(join(dir, 'ok.jpg'), jpeg(1280, 720));
-    assert.deepEqual(readNews(dir), { news: [{ ...n, id: 'ok', picture: true }], problems: [] });
-    writeFileSync(join(dir, 'small.json'), JSON.stringify(n)); writeFileSync(join(dir, 'small.jpg'), jpeg(640, 360));
+    writeFileSync(join(dir, 'ok.json'), JSON.stringify(n)); writeFileSync(join(dir, 'ok.jpg'), jpeg(1280, 720)); writeFileSync(join(dir, 'ok.small.jpg'), jpeg(320, 180));
+    assert.deepEqual(readNews(dir), { news: [{ ...n, id: 'ok', picture: true, small: true }], problems: [] });
+    writeFileSync(join(dir, 'small.json'), JSON.stringify(n)); writeFileSync(join(dir, 'small.jpg'), jpeg(640, 360)); writeFileSync(join(dir, 'small.small.jpg'), jpeg(320, 180));
+    writeFileSync(join(dir, 'thumbless.json'), JSON.stringify(n)); writeFileSync(join(dir, 'thumbless.jpg'), jpeg(1280, 720));
+    writeFileSync(join(dir, 'wide.json'), JSON.stringify(n)); writeFileSync(join(dir, 'wide.jpg'), jpeg(1280, 720)); writeFileSync(join(dir, 'wide.small.jpg'), jpeg(640, 360));
     writeFileSync(join(dir, 'bare.json'), JSON.stringify(n));
     writeFileSync(join(dir, 'broken.json'), '{');
     writeFileSync(join(dir, 'lone.jpg'), jpeg(1280, 720));
     writeFileSync(join(dir, 'film.mp4'), '');
     const r = readNews(dir);
-    assert.deepEqual(r.problems.map((p) => p.split(':')[0]).sort(), ['news/bare.json', 'news/broken.json', 'news/film.mp4', 'news/lone.jpg', 'news/small.json']);
-    assert.deepEqual(r.news.map((x) => [x.id, x.picture]), [['bare', false], ['ok', true], ['small', true]]);
+    assert.deepEqual(r.problems.map((p) => p.split(':')[0]).sort(), ['news/bare.json', 'news/broken.json', 'news/film.mp4', 'news/lone.jpg', 'news/small.json', 'news/wide.json']);
+    assert.deepEqual(r.news.map((x) => [x.id, x.picture]), [['bare', false], ['ok', true], ['small', true], ['thumbless', true], ['wide', true]]);
   } finally { rmSync(dir, { recursive: true }); }
 });
 
@@ -42,7 +44,7 @@ const issue = (over: Partial<MarkedIssue> = {}): MarkedIssue => ({ state: 'OPEN'
 
 test('a release tells the wishes it made real, once', () => {
   const now = Date.parse('2026-12-12');
-  assert.deepEqual(wishesToMark([news({}), news({ wish: undefined }), news({ date: '2026-01-01' })], now).length, 1);
+  assert.deepEqual(wishesToMark([news({}), news({ wish: undefined }), news({ date: '2026-01-01' }), news({ history: true, kind: 'game' })], now).length, 1);
   const planned = doneSteps(news({}), issue({ labels: [{ name: 'planerad' }] }));
   assert.deepEqual(planned.map((s) => s.slice(0, 3)), [['issue', 'comment', '217'], ['issue', 'edit', '217'], ['issue', 'close', '217']]);
   // a note nobody planned may hold other wishes too: it stays open

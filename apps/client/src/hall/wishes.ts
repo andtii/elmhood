@@ -2,13 +2,16 @@
 // the planned ones (/api/dots, accounts only) and the news (in the build). Asked for only near a
 // hall that has such boards.
 import { signal } from 'sigx';
-import { DOTS_PATH, NEWS_PATH, NO_WISHES, readBoard, WISHES_PATH, type DotsReply, type News, type WishBoard } from '@elmhood/protocol';
+import { DOTS_PATH, freshNews, NEWS_PATH, NO_WISHES, readBoard, WISHES_PATH, type DotsReply, type News, type WishBoard } from '@elmhood/protocol';
 import { poll } from '../net/poll.ts';
 
 export const wishes = signal({
     board: NO_WISHES as WishBoard,
     dots: { counts: {}, mine: [], can: false } as DotsReply,
+    /** the news told when it went live, newest first: Nytt, the town on the table, the notes' tickets */
     news: [] as News[],
+    /** and the history told afterwards too: Historiken */
+    all: [] as News[],
     /** why the last dot didn't go on, for a moment */
     note: '',
 });
@@ -44,13 +47,14 @@ function takeDots(d: unknown) {
 }
 
 let newsAsked = false;
-async function loadNews() {
+/** The news, once (it is in the build, so it changes only with a new page). */
+export async function loadNews() {
     if (newsAsked) return;
     newsAsked = true;
     try {
         const r = await fetch(`${NEWS_PATH}/news.json`);
         const l = r.ok ? await r.json() as News[] : [];
-        if (Array.isArray(l) && l.length) { wishes.news = l; wishesRev.v++; }
+        if (Array.isArray(l) && l.length) { wishes.news = freshNews(l); wishes.all = l; wishesRev.v++; }
     } catch { newsAsked = false; }
 }
 

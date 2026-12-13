@@ -26,7 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { elevenlabs } from './eleven.ts';
 import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
 import { REPORT_PAUSE } from '../../packages/protocol/src/radio.ts';
-import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, lyricsOf, wordsHash, type Song } from './radioContent.ts';
+import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, lyricsOf, wordsHash, fileHash, type Song } from './radioContent.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const RADIO = join(ROOT, 'town', 'radio');
@@ -250,6 +250,9 @@ function manifest() {
         if (changed) writeIndex(group, idx);
         return out;
     };
+    /** each clip's content hash: the address the build serves it under (cached for good) */
+    const hashes = (group: string, clips: Record<string, number>) =>
+        Object.fromEntries(Object.keys(clips).map((k) => [k, fileHash(readFileSync(join(dirOf(group), `${k}.mp3`)))]));
     const max = (clips: Record<string, number>, prefix: string) =>
         Math.max(0, ...Object.entries(clips).filter(([k]) => k.startsWith(prefix)).map(([, d]) => d));
     const stations = stationIds().map((id) => {
@@ -264,12 +267,12 @@ function manifest() {
         const words = (s: Song) => { const w = lyricsOf(readFileSync(s.file, 'utf8')); return w ? { words: wordsHash(w) } : {}; };
         return {
             id, name: st.name, freq: st.freq, color: st.color, dj: st.dj.name, ads: st.ads !== false, clock: st.clock,
-            clips, report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags,
+            clips, hashes: hashes(id, clips), report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags,
                 ...(s.also.length ? { also: s.also } : {}), ...(s.album ? { album: s.album } : {}),
                 ...(s.cover && existsSync(join(RADIO, 'covers', s.cover)) ? { cover: s.cover } : {}), ...words(s) })),
         };
     });
-    const adLen = lengths('ads');
+    const adLen = lengths('ads'), adHash = hashes('ads', adLen);
     const num = (v: unknown) => (typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
     const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined);
     const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
@@ -277,7 +280,7 @@ function manifest() {
         id: a.id, kind: a.kind, dur: adLen[`ad.${a.id}`],
         advertiser: str(a.meta.advertiser), link: str(a.meta.link)?.startsWith('https://') ? str(a.meta.link) : undefined,
         from: str(a.meta.from), to: str(a.meta.to), stations: list(a.meta.stations), dayparts: list(a.meta.dayparts),
-        maxPerHour: num(a.meta.maxPerHour), weight: num(a.meta.weight),
+        maxPerHour: num(a.meta.maxPerHour), weight: num(a.meta.weight), hash: adHash[`ad.${a.id}`],
     }));
     const out = { v: 1, stations, ads: adList, adSeconds: config.ads.maxSecondsPerHour, adGap: config.ads.sameAdGapMinutes * 60 };
     writeFileSync(join(RADIO, 'manifest.json'), JSON.stringify(out) + '\n');

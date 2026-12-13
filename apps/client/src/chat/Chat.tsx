@@ -12,6 +12,7 @@ import { golfPromptShown } from '../discgolf/GolfHud.tsx';
 import { miniPromptShown } from '../minigolf/store.ts';
 import { arcadePromptShown } from '../arcade/store.ts';
 import { eventsUi } from '../events/store.ts';
+import { historyUi } from '../hall/historyUi.ts';
 import { hallUi } from '../hall/notes.ts';
 import { mapState } from '../map/store.ts';
 import { emotes } from '../emotes/state.ts';
@@ -40,7 +41,7 @@ function others(): Spot[] {
 }
 
 /** Another prompt, or something that covers the place, is up. */
-export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || !!hallUi.board || !!hallUi.moving || hallUi.writing
+export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
     || mapState.open || emotes.open || searchUi.isOpen() || hub.open || lobbyScreen.open || afterShown() || lateShown();
 
 /** What a tap on the offer does, in words. */
@@ -130,7 +131,7 @@ export const Chat = component((ctx) => {
     const timer = window.setInterval(look, 250);
     const onKey = (e: KeyboardEvent) => {
         // C is also down while flying
-        if (!gameKey(e) || e.code !== 'KeyC' || e.metaKey || e.ctrlKey || e.altKey || hud.flying || mapState.open || eventsUi.open) return;
+        if (!gameKey(e) || e.code !== 'KeyC' || e.metaKey || e.ctrlKey || e.altKey || hud.flying || mapState.open || eventsUi.open || historyUi.open) return;
         if (chat.mine) { e.preventDefault(); openChat(); }
         else if (chat.offer) { e.preventDefault(); takeOffer(); }
     };

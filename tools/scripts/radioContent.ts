@@ -146,5 +146,9 @@ export function stationClips(opts: { phrases: string; links: string; talk: Stati
 export const clipHash = (voice: string, model: string, text: string) =>
     createHash('sha256').update(`${voice}\n${model}\n${text}`).digest('hex').slice(0, 16);
 
+/** A clip's content hash, for its address (/radio/clips/<group>/<key>.<hash>.mp3): the same bytes
+ *  always give the same name, so a release changes the address only of clips whose audio changed. */
+export const fileHash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+
 /** Characters a text costs at ElevenLabs (audio tags count too). */
 export const chars = (text: string) => [...text].length;

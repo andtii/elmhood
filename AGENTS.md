@@ -598,10 +598,11 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | Songs on elmhood.com: the R2 bucket `elmhood-radio` (binding `RADIO`), answered by the Worker at `/radio/songs/*` | `deploy/cloudflare/src/worker.ts` (`SONGS_ROUTE`), made once by `deploy/cloudflare/set-up-radio.sh`, filled by `pnpm radio upload` |
 
 - Like trains, the radio is not a network thing: every client computes what each station plays from the manifest and the server clock (`serverNow()`), so everyone tuned to a station hears the same thing at the same moment. A station's hour depends only on the hour and the manifest.
+- **Caching.** Every voice clip is served under its content hash (`/radio/clips/<station>/<key>.<hash>.mp3`, the manifest's `hashes`; `immutable` through the build's `_headers`), songs under their hashed file names, so a release fetches again only what changed; the manifest itself is revalidated every time. The player keeps the clips on air and next (`ahead` in `apps/client/src/radio/cache.ts`, pure, tested) in the browser's Cache Storage (`files.ts`, `elmhood-radio-clips`), at most 400, dropping what the manifest no longer plays, and holds only those few decoded in memory. Songs come from the music player's song cache (section 43, `songCache`) when kept, and the radio asks it for the next song once that starts within 4 minutes (`radioSongs`); else they stream. A song off the schedule is nudged back by its speed (±4 %), jumped only beyond 1.5 s. The plain `/radio/voice/` names stay in the build for pages still running the one before.
 - The radio is off until the player picks a station (Y, or the menu's Radio). Y goes to the next station, then off. The choice and the volume are kept in localStorage (`elmhood:radio`). `?radio=off` hides it.
 - A new song: `pnpm radio add <file> --song <id>` (mp3 at the radio's loudness, its length into the song's `.md`), `pnpm radio upload` (to R2: `wrangler login` needed), `pnpm radio manifest`, commit. The audio itself is never committed.
 - The DJ's intro and outro for every planned song (status not `idea`) are voiced ahead, from its title and artist, so a made song needs no new clips.
-- After changing anything in `town/radio/` that is voiced (a song's title or artist too): `pnpm radio say --station <id>` (needs `ELEVENLABS_API_KEY`; costs characters, asks above 1 500), then `pnpm radio manifest`, and commit the clips, their `index.json` and the manifest. `pnpm test` fails when the manifest and the clips disagree.
+- After changing anything in `town/radio/` that is voiced (a song's title or artist too): `pnpm radio say --station <id>` (needs `ELEVENLABS_API_KEY`; costs characters, asks above 1 500), then `pnpm radio manifest` (it writes each clip's hash: `pnpm test` fails when one is stale), and commit the clips, their `index.json` and the manifest. `pnpm test` fails when the manifest and the clips disagree.
 - No holidays or celebrations of any kind (Christmas, New Year, midsummer, …) in songs, talk or ads: the owner's choice.
 - Dev: `?probe=1` adds `__elmhood.radio()` and `__elmhood.tune(id)`. The browser check's `radio` step uses them (section 17).
 
@@ -1047,6 +1048,15 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 2. Before the pull request: `pnpm news new <slug> --title "Diskgolf på nio hål" --text "Kasta ensam eller i grupp." --wish 217 --at x,z,yaw`. Title at most 48 characters, text at most 200: what one can do now, in plain Swedish. `--at` is where "Ta mig dit" takes the player.
 3. Its picture, with `pnpm dev` and `pnpm run server` running: `pnpm news picture <slug> --from x,z,bearing[,up[,fov]]` (`--time`, `--date`, `--weather`; `--walk 3` walks in first and looks with the player's eyes). **Look at it.** A JPEG of your own, 1280 × 720, does too: of the game only, never a photo job's.
 4. Players won't notice the change? No file, but a line in the pull request's text: `Nyhet: ingen, <why>`. CI's `news` job wants one or the other. It reads the text as it is now: edit it and run the job again.
+5. Optional: `--kind game|place|vehicle|sound|voice|life|sky|play` says what it is about, for Historiken's filters.
+
+**Historiken**, in kommunhuset beside Idéverkstan, keeps every piece of news there has been: a timeline
+wall of cards (by day while the history spans a month, then by month) and a kiosk to browse it by kind
+and words, with "Ta mig dit". What went live before the news check is told afterwards: `pnpm news new
+<slug> --history --on <merge day> --kind <kind> --at x,z,yaw` (and a picture). Such a file has
+`"history": true`: only Historiken shows it, never Nytt, and `pnpm release` never tells its wish.
+Every picture gets a small one beside it (`<slug>.small.jpg`, 320 × 180, made by `pnpm news picture`,
+or `pnpm news small` for a JPEG of your own): the wall and the lists show those (else the large one).
 
 | What | Where |
 |---|---|
@@ -1058,6 +1068,7 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 | `/news/news.json` and the pictures, in the client's build: news is seen exactly when what it tells of is live | `newsFiles()` in `apps/client/vite.config.ts` |
 | What a release tells the issues (pure, tested) | `tools/scripts/wishesDone.ts` |
 | What the boards show and where on them; how far a note's wish has come (pure, tested) | `apps/client/src/hall/boards.ts` |
+| Historiken: sorting and grouping by day or month, kinds, words, the wall's cards, the kiosk's reach (pure, tested); drawing the wall and the kiosk, made only near the room; the full-screen view | `apps/client/src/hall/history.ts`, `historyDraw.ts`, `History.tsx`, `HistoryView.tsx`, `historyUi.ts`; the room's `history` and `kiosk` screens in its tile's `halls.ts` |
 | Drawing them on canvases; the boards in the scene; N and O in front of them; asking for `/wishes`, the dots and the news | `apps/client/src/hall/draw.ts`, `Screens.tsx`, `ScreenHud.tsx`, `wishes.ts` |
 | Dots on planned wishes, `/api/dots` (pure but for its store, tested); its D1 table, tested on SQLite | `packages/protocol/src/dots.ts`; `deploy/cloudflare/src/dots.ts`, `tools/scripts/dots.test.ts` |
 | The middle of town on a table, 1:500: its ground and houses, made with the town map; drawing it, the flags and the lights | `townModel` in `tools/scripts/mapimage.ts`; `apps/client/src/hall/townModel.ts` |

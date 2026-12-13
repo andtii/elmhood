@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
@@ -16,6 +17,7 @@ import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/sr
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
 import { privacyPage } from '../../packages/protocol/src/privacy.ts';
 import { renderTown } from '../../tools/scripts/mapimage.ts';
+import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
@@ -27,6 +29,7 @@ import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
 import { readBoard, WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
 import { DOTS_PATH, handleDots, memoryDotStore } from '../../packages/protocol/src/dots.ts';
+import type { RadioManifest } from '../../packages/protocol/src/radio.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -62,7 +65,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -253,6 +256,72 @@ function mapImage(): Plugin {
 }
 
 /**
+ * The mid layer's blocks (src/world/mid/, made by tools/scripts/midblocks.ts from town/tiles): written
+ * into the build under mid/, and made one at a time on request by `pnpm dev` (again after a
+ * .gen.json changes). Nothing is committed.
+ */
+function midBlocks(): Plugin {
+    const made = new Map<string, Uint8Array | null>();
+    return {
+        name: 'elmhood:mid-blocks',
+        configureServer(server) {
+            server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) made.clear(); });
+            server.middlewares.use('/mid/', (req, res, next) => {
+                const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
+                let body: Uint8Array | null = null;
+                if (name === 'index.json') {
+                    body = new TextEncoder().encode(JSON.stringify({ blocks: midIds(townTileIds(root).map((d) => d.replace(/\+/g, ''))), hash: 'dev' }));
+                } else {
+                    const m = /^m(-?\d+)_(-?\d+)\.bin$/.exec(name);
+                    if (!m) return next();
+                    if (!made.has(name)) made.set(name, buildMid(Number(m[1]), Number(m[2]), readMidTiles(root, Number(m[1]), Number(m[2]))));
+                    body = made.get(name) ?? null;
+                }
+                if (!body) return next();
+                res.setHeader('content-type', name.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+                res.setHeader('cache-control', 'no-cache');
+                res.end(body);
+            });
+        },
+        generateBundle() {
+            for (const [name, source] of renderMid(root)) this.emitFile({ type: 'asset', fileName: `mid/${name}`, source });
+        },
+    };
+}
+
+/**
+ * The far layer's blocks (src/world/mid/): the region round the town in 5 km blocks, made by the
+ * pipeline from OpenStreetMap and committed in town/far/ (tools/pipeline/src/build-far.ts). Copied
+ * into the build under far/ with an index of them; served from town/far by `pnpm dev`.
+ */
+function farBlocks(): Plugin {
+    const dir = root + 'town/far';
+    const names = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort() : []);
+    const index = () => {
+        const h = createHash('sha256'), files = names();
+        for (const f of files) h.update(f).update(readFileSync(`${dir}/${f}`));
+        return JSON.stringify({ blocks: files.map((f) => f.replace(/\.bin$/, '')), hash: h.digest('hex').slice(0, 12) });
+    };
+    return {
+        name: 'elmhood:far-blocks',
+        configureServer(server) {
+            server.middlewares.use('/far/', (req, res, next) => {
+                const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
+                if (name === 'index.json') { res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-cache'); res.end(index()); return; }
+                if (!names().includes(name)) return next();
+                res.setHeader('content-type', 'application/octet-stream');
+                res.setHeader('cache-control', 'no-cache');
+                res.end(readFileSync(`${dir}/${name}`));
+            });
+        },
+        generateBundle() {
+            for (const f of names()) this.emitFile({ type: 'asset', fileName: `far/${f}`, source: readFileSync(`${dir}/${f}`) });
+            this.emitFile({ type: 'asset', fileName: 'far/index.json', source: index() });
+        },
+    };
+}
+
+/**
  * `virtual:walknet`: the townsfolk's walking and cycling networks (src/townsfolk/, built by
  * tools/scripts/walknet.ts and ridenet.ts from town/), imported lazily, so it is a chunk of its own. Built on
  * the first request in dev, again after a .gen.json changes. Nothing is committed.
@@ -343,6 +412,8 @@ function radioFiles(): Plugin {
             const f = stand ? null : rel === '/manifest.json' ? inside(town, 'manifest.json')
                 : rel.startsWith('/voice/') ? inside(join(town, 'voice'), rel.slice(7))
                 : rel.startsWith('/covers/') ? inside(join(town, 'covers'), rel.slice(8))
+                // a clip under its content hash (the manifest's `hashes`): the same file
+                : rel.startsWith('/clips/') ? inside(join(town, 'voice'), rel.slice(7).replace(/\.[0-9a-f]{10}\.mp3$/, '.mp3'))
                 : rel.startsWith('/songs/') ? inside(songs, rel.slice(7)) : null;
             if (!stand && (!f || f.endsWith('index.json'))) return next();
             const size = stand ? stand.length : statSync(f!).size;
@@ -379,6 +450,24 @@ function radioFiles(): Plugin {
             if (existsSync(join(town, 'covers'))) cpSync(join(town, 'covers'), join(outDir, 'radio', 'covers'), { recursive: true });
             mkdirSync(join(outDir, 'radio', 'lyrics'), { recursive: true });
             for (const [name, text] of lyrics()) writeFileSync(join(outDir, 'radio', 'lyrics', `${name}.txt`), text);
+            // and each under its content hash (radio/clips/<group>/<key>.<hash>.mp3), which the client
+            // plays: cached for good, so a release fetches again only the clips whose audio changed.
+            // (The plain names stay for a page still running the build before.)
+            const man = JSON.parse(readFileSync(join(town, 'manifest.json'), 'utf8')) as RadioManifest;
+            const hashed: [string, string, string | undefined][] = [
+                ...man.stations.flatMap((st) => Object.keys(st.clips).map((k) => [st.id, k, st.hashes?.[k]] as [string, string, string | undefined])),
+                ...man.ads.map((a) => ['ads', `ad.${a.id}`, a.hash] as [string, string, string | undefined]),
+            ];
+            for (const [group, key, hash] of hashed) {
+                if (!hash) continue;
+                mkdirSync(join(outDir, 'radio', 'clips', group), { recursive: true });
+                copyFileSync(join(town, 'voice', group, `${key}.mp3`), join(outDir, 'radio', 'clips', group, `${key}.${hash}.mp3`));
+            }
+            // Cloudflare's static assets read their headers from _headers (the manifest keeps the default:
+            // revalidated every time, so a release reaches everyone at once)
+            const headers = join(outDir, '_headers');
+            const rule = '/radio/clips/*\n  Cache-Control: public, max-age=31536000, immutable\n';
+            writeFileSync(headers, (existsSync(headers) ? readFileSync(headers, 'utf8') + '\n' : '') + rule);
         },
     };
 }
@@ -462,7 +551,8 @@ function devWishes(): Plugin {
 }
 
 /** /news/: what is new (news/ in the repository, packages/protocol/src/news.ts), as one list and its
- *  pictures. In the build, so a piece of news is seen exactly when what it tells of is live. */
+ *  pictures, large and small. In the build, so a piece of news is seen exactly when what it tells of
+ *  is live. History told afterwards (`history`) is in the list too: only Historiken shows it. */
 function newsFiles(): Plugin {
     let outDir = '';
     return {
@@ -472,7 +562,7 @@ function newsFiles(): Plugin {
             server.middlewares.use(`${NEWS_PATH}/`, (req, res, next) => {
                 const name = (req.url ?? '').replace(/\?.*$/, '').slice(1);
                 if (name === 'news.json') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(readNews().news)); return; }
-                const f = /^[a-z0-9-]+\.jpg$/.test(name) ? join(NEWS_DIR, name) : '';
+                const f = /^[a-z0-9-]+(\.small)?\.jpg$/.test(name) ? join(NEWS_DIR, name) : '';
                 if (!f || !existsSync(f)) return next();
                 res.setHeader('content-type', 'image/jpeg');
                 createReadStream(f).pipe(res);
@@ -482,7 +572,7 @@ function newsFiles(): Plugin {
             const out = join(outDir, 'news'), { news } = readNews();
             mkdirSync(out, { recursive: true });
             writeFileSync(join(out, 'news.json'), JSON.stringify(news));
-            for (const n of news) if (n.picture) cpSync(join(NEWS_DIR, `${n.id}.jpg`), join(out, `${n.id}.jpg`));
+            for (const n of news) if (n.picture) for (const f of [`${n.id}.jpg`, `${n.id}.small.jpg`]) if (existsSync(join(NEWS_DIR, f))) cpSync(join(NEWS_DIR, f), join(out, f));
         },
     };
 }

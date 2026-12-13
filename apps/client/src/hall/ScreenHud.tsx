@@ -3,11 +3,12 @@
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { jumpWait, teleport } from '../state.ts';
+import { goToNews, historyUi } from './historyUi.ts';
 import { hallUi } from './notes.ts';
 import { screenUi, toggleDot, wishes } from './wishes.ts';
 
 const goThere = () => {
-    const at = wishes.news.find((n) => n.id === screenUi.news)?.at;
+    const at = wishes.all.find((n) => n.id === screenUi.news)?.at;
     if (at && !jumpWait()) teleport(at.x, at.z, at.yaw ?? 0, 'spot');
 };
 
@@ -17,6 +18,7 @@ export const ScreenHud = component((ctx) => {
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
         if (e.code === 'KeyN' && screenUi.wish) { e.preventDefault(); void toggleDot(screenUi.wish); }
         else if (e.code === 'KeyO' && screenUi.news) { e.preventDefault(); goThere(); }
+        else if (e.code === 'KeyO' && historyUi.card && !historyUi.open) { e.preventDefault(); goToNews(historyUi.card); }
     };
     window.addEventListener('keydown', onKey);
     ctx.onUnmounted(() => window.removeEventListener('keydown', onKey));
@@ -34,6 +36,10 @@ export const ScreenHud = component((ctx) => {
                             : <div class="hall-hint"><kbd>N</kbd> {label.toLowerCase()}</div>}
                 </>
             );
+        }
+        if (historyUi.card && !historyUi.open && !historyUi.near) {
+            const go = () => goToNews(historyUi.card);
+            return TOUCH ? <button class="hall-write-btn screen" onClick={go}>Ta mig dit</button> : <div class="hall-hint"><kbd>O</kbd> ta mig dit</div>;
         }
         if (screenUi.news) {
             return TOUCH ? <button class="hall-write-btn screen" onClick={goThere}>Ta mig dit</button> : <div class="hall-hint"><kbd>O</kbd> ta mig dit</div>;

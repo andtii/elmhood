@@ -23,7 +23,7 @@ const NoteText = (text: string) => mentionRuns(text).map((r) => r.mention ? <b c
 /** The note's number and how far its wish has come (boards.ts); nothing until we know of any. */
 const TicketOf = (id: string) => {
     if (!wishes.board.at) return null;
-    const t = ticketOf(id, wishes.board, wishes.news, serverNow());
+    const t = ticketOf(id, wishes.board, wishes.all, serverNow());
     if (!t) return <small class="ticket">Lappen får ett nummer om några minuter</small>;
     return (
         <div class="ticket">

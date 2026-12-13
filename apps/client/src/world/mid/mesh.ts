@@ -1,0 +1,159 @@
+// A mid block's meshes (format.ts) as plain arrays: the ground (textured by the block's picture) and
+// the solids (forest canopy and buildings, vertex coloured). Everything in the block's own frame,
+// from its north-west corner, so 20 km from the station nothing shakes. Each vertex knows its
+// sub-tile (`cell`), so the shader can leave out what a full tile already draws. Pure: it runs in
+// the mid worker.
+import type { MidBlock } from './format.ts';
+
+export type MidMesh = {
+    pos: Float32Array; cell: Float32Array; index: Uint32Array;
+    /** ground: uv; solids: colour */
+    uv?: Float32Array; col?: Float32Array;
+};
+
+/** `stride`: take every stride-th height (1: 25 m, 2: 50 m on phones). */
+export type MidOptions = { stride: number };
+
+/** How far the ground and canopy sink, so a full tile's ground always lies over them at the seams (m). */
+export const SINK = 0.25;
+/** How far skirts hang down at a sub-tile's edges (m): no cracks against the full tiles. */
+export const SKIRT = 6;
+/** A canopy's height over the ground (m), and how much of a cell must be forest to have one. */
+export const CANOPY = 15, FORESTED = 110;
+
+/** The sub-cell a point in the block's frame lies in. */
+const subAt = (b: MidBlock, x: number, z: number) => {
+    const c = b.size / b.subs, k = b.subs - 1;
+    return Math.min(k, Math.max(0, Math.floor(z / c))) * b.subs + Math.min(k, Math.max(0, Math.floor(x / c)));
+};
+
+class Out {
+    pos: number[] = []; cell: number[] = []; index: number[] = []; uv: number[] = []; col: number[] = [];
+    v(x: number, y: number, z: number, c: number) { this.pos.push(x, y, z); this.cell.push(c); return this.pos.length / 3 - 1; }
+    tri(a: number, b: number, c: number) { this.index.push(a, b, c); }
+    quad(a: number, b: number, c: number, d: number) { this.index.push(a, b, c, a, c, d); }
+    rgb(r: number, g: number, b: number, k = 3) { for (let i = 0; i < k; i++) this.col.push(r, g, b); }
+    done(uv: boolean): MidMesh {
+        return {
+            pos: new Float32Array(this.pos), cell: new Float32Array(this.cell), index: new Uint32Array(this.index),
+            ...(uv ? { uv: new Float32Array(this.uv) } : { col: new Float32Array(this.col) }),
+        };
+    }
+}
+
+/** The ground: per sub-tile its own grid (so a sub-tile can be left out whole) with skirts round it. */
+export function midGround(b: MidBlock, o: MidOptions): MidMesh {
+    const out = new Out(), n = b.n, step = b.size / (n - 1), per = Math.round((n - 1) / b.subs), s = o.stride;
+    const h = (i: number, j: number) => b.heights[j * n + i]! - SINK;
+    for (let sub = 0; sub < b.subs * b.subs; sub++) {
+        if (!(b.cells & (1 << sub))) continue;
+        const i0 = (sub % b.subs) * per, j0 = Math.floor(sub / b.subs) * per, m = Math.ceil(per / s) + 1;
+        const at = (k: number) => Math.min(k * s, per);
+        const first = out.pos.length / 3;
+        for (let b2 = 0; b2 < m; b2++) for (let a = 0; a < m; a++) {
+            const i = i0 + at(a), j = j0 + at(b2);
+            out.v(i * step, h(i, j), j * step, sub);
+            out.uv.push(i / (n - 1), 1 - j / (n - 1));
+        }
+        for (let b2 = 0; b2 + 1 < m; b2++) for (let a = 0; a + 1 < m; a++) {
+            const p = first + b2 * m + a;
+            // the same diagonal as the terrain mesh: (i, j) to (i+1, j+1)
+            out.quad(p, p + m, p + m + 1, p + 1);
+        }
+        // skirts: each edge's vertices again, lower, the wall facing out
+        const edge = (ks: number[], flip: boolean) => {
+            const top = ks.map((k) => first + k), low = top.map((t) => {
+                const x = out.pos[t * 3]!, y = out.pos[t * 3 + 1]!, z = out.pos[t * 3 + 2]!;
+                out.uv.push(out.uv[t * 2]!, out.uv[t * 2 + 1]!);
+                return out.v(x, y - SKIRT, z, sub);
+            });
+            for (let k = 0; k + 1 < top.length; k++) if (flip) out.quad(top[k]!, top[k + 1]!, low[k + 1]!, low[k]!); else out.quad(top[k]!, low[k]!, low[k + 1]!, top[k + 1]!);
+        };
+        const row = (r: number) => Array.from({ length: m }, (_, a) => r * m + a), col = (c: number) => Array.from({ length: m }, (_, r) => r * m + c);
+        edge(row(0), true); edge(row(m - 1), false); edge(col(0), false); edge(col(m - 1), true);
+    }
+    return out.done(true);
+}
+
+/** A steady 0..1 for a place. */
+const noise = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
+
+/** The forest's canopy and the buildings, in one vertex-coloured mesh. */
+export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
+    const out = new Out(), n = b.n, step = b.size / (n - 1), s = o.stride, cn = n - 1;
+    const has = (sub: number) => !!(b.cells & (1 << sub));
+    // canopy over cells (stride × stride grid cells) that are forest enough
+    const fc = Math.floor(cn / s);
+    const wood = (ci: number, cj: number) => {
+        if (ci < 0 || cj < 0 || ci >= fc || cj >= fc) return false;
+        let f = 0;
+        for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) f += b.forest[(cj * s + y) * cn + ci * s + x]!;
+        return f / (s * s) >= FORESTED;
+    };
+    const hAt = (i: number, j: number) => b.heights[Math.min(j, n - 1) * n + Math.min(i, n - 1)]! - SINK;
+    for (let cj = 0; cj < fc; cj++) for (let ci = 0; ci < fc; ci++) {
+        if (!wood(ci, cj)) continue;
+        const x0 = ci * s * step, z0 = cj * s * step, x1 = x0 + s * step, z1 = z0 + s * step, sub = subAt(b, x0 + 1, z0 + 1);
+        if (!has(sub)) continue;
+        const i0 = ci * s, j0 = cj * s, i1 = i0 + s, j1 = j0 + s;
+        const k = 0.85 + 0.3 * noise(ci + b.bx * 97, cj + b.by * 89), g: [number, number, number] = [0.13 * k, 0.21 * k, 0.11 * k];
+        const up = (i: number, j: number) => hAt(i, j) + CANOPY * (0.9 + 0.2 * noise(i + b.bx * 40, j + b.by * 40));
+        const a = out.v(x0, up(i0, j0), z0, sub), bb = out.v(x1, up(i1, j0), z0, sub), c = out.v(x1, up(i1, j1), z1, sub), d = out.v(x0, up(i0, j1), z1, sub);
+        out.rgb(...g, 4);
+        out.quad(a, d, c, bb);
+        // sides where the forest ends: down to the ground, a little darker
+        const side = (p: [number, number, number], q: [number, number, number], open: boolean) => {
+            if (!open) return;
+            const t0 = out.v(p[0], up(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, sub);
+            const t1 = out.v(q[0], up(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, sub);
+            const l1 = out.v(q[0], hAt(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, sub);
+            const l0 = out.v(p[0], hAt(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, sub);
+            out.rgb(g[0] * 0.8, g[1] * 0.8, g[2] * 0.8, 4);
+            out.quad(t0, t1, l1, l0);
+        };
+        side([x0, 0, 0], [x1, 1, 0], !wood(ci, cj - 1));   // north
+        side([x1, 1, 1], [x0, 0, 1], !wood(ci, cj + 1));   // south
+        side([x0, 0, 1], [x0, 0, 0], !wood(ci - 1, cj));   // west
+        side([x1, 1, 0], [x1, 1, 1], !wood(ci + 1, cj));   // east
+    }
+    // buildings: a box on the oriented rectangle, a flat, gabled or hipped roof
+    const ox = b.bx * b.size, oz = -(b.by + 1) * b.size;
+    for (const k of b.buildings) {
+        const cx = k.cx - ox, cz = k.cz - oz, sub = subAt(b, cx, cz);
+        if (!has(sub)) continue;
+        const ca = Math.cos(k.angle), sa = Math.sin(k.angle), hl = k.len / 2, hw = k.wid / 2;
+        // corners round the rectangle: along the length (ca, sa), across (−sa, ca)
+        const corner = (u: number, w: number): [number, number] => [cx + ca * u - sa * w, cz + sa * u + ca * w];
+        const cs = [corner(-hl, -hw), corner(hl, -hw), corner(hl, hw), corner(-hl, hw)];
+        const y0 = k.base - 0.5, y1 = k.base + k.height, [r, g, bl] = k.rgb.map((c) => (c / 255) ** 2.2) as [number, number, number];
+        const shade = [0.95, 0.8, 0.95, 0.8];
+        for (let e = 0; e < 4; e++) {
+            const p = cs[e]!, q = cs[(e + 1) % 4]!;
+            const a = out.v(p[0], y0, p[1], sub), bb = out.v(q[0], y0, q[1], sub), c = out.v(q[0], y1, q[1], sub), d = out.v(p[0], y1, p[1], sub);
+            out.rgb(r * shade[e]!, g * shade[e]!, bl * shade[e]!, 4);
+            out.quad(a, d, c, bb);
+        }
+        const t = noise(k.cx, k.cz), roof: [number, number, number] = t < 0.45 ? [0.04, 0.04, 0.045] : t < 0.8 ? [0.2, 0.05, 0.035] : [0.09, 0.1, 0.11];
+        const top = cs.map(([x, z]) => out.v(x, y1, z, sub));
+        if (k.roof === 0 || k.roofH <= 0) {
+            out.rgb(...(k.roof === 0 ? [0.12, 0.12, 0.12] as [number, number, number] : roof), 4);
+            out.quad(top[0]!, top[3]!, top[2]!, top[1]!);
+            continue;
+        }
+        out.rgb(...roof, 4);
+        const yr = y1 + k.roofH, inset = k.roof === 2 ? Math.min(hw, hl * 0.5) : 0;
+        const [ra, rb] = [corner(-hl + inset, 0), corner(hl - inset, 0)];
+        const ridgeA = out.v(ra[0], yr, ra[1], sub), ridgeB = out.v(rb[0], yr, rb[1], sub);
+        out.rgb(...roof, 2);
+        // the two long slopes
+        out.quad(top[0]!, ridgeA, ridgeB, top[1]!);
+        out.quad(top[2]!, ridgeB, ridgeA, top[3]!);
+        // the ends: gables in the wall's colour, or hipped faces in the roof's
+        if (k.roof === 2) { out.tri(top[1]!, ridgeB, top[2]!); out.tri(top[3]!, ridgeA, top[0]!); continue; }
+        const g1 = [out.v(cs[1]![0], y1, cs[1]![1], sub), out.v(rb[0], yr, rb[1], sub), out.v(cs[2]![0], y1, cs[2]![1], sub)];
+        const g2 = [out.v(cs[3]![0], y1, cs[3]![1], sub), out.v(ra[0], yr, ra[1], sub), out.v(cs[0]![0], y1, cs[0]![1], sub)];
+        out.rgb(r * 0.8, g * 0.8, bl * 0.8, 6);
+        out.tri(g1[0]!, g1[1]!, g1[2]!); out.tri(g2[0]!, g2[1]!, g2[2]!);
+    }
+    return out.done(false);
+}

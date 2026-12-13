@@ -1,9 +1,12 @@
 // `pnpm news`: what players hear of a change, on the big screen in Idéverkstan (AGENTS.md section 41).
 //
-//   pnpm news new <slug> --title "…" --text "…" [--wish 217] [--at x,z,yaw]   write news/<slug>.json
+//   pnpm news new <slug> --title "…" --text "…" [--wish 217] [--at x,z,yaw] [--kind game]   write news/<slug>.json
+//   pnpm news new <slug> … --history --on 2026-12-09 --kind vehicle --at x,z,yaw
+//                                      a piece of the game's history, told afterwards: only Historiken shows it
 //   pnpm news picture <slug> [--from x,z,bearing[,up[,fov]]] [--time 14] [--date 2026-06-11] [--weather clear] [--walk 3]
 //                                      news/<slug>.jpg: the game from that spot (default: its `at`),
 //                                      played from this checkout's `pnpm dev` and `pnpm run server`
+//   pnpm news small [<slug>]           news/<slug>.small.jpg beside each picture that has none (or that one), for Historiken
 //   pnpm news check                    are all of them as they should be?
 //   pnpm news check --pr <number>      ... and does this pull request tell its news? (CI)
 //   pnpm news list
@@ -11,13 +14,14 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { NEWS_PICTURE, newsMissing, newsProblems, noNews, type NewsFile } from '../../packages/protocol/src/news.ts';
-import { NEWS_DIR, readNews } from './newsFiles.ts';
+import { NEWS_PICTURE, NEWS_THUMB, newsMissing, newsProblems, noNews, type NewsFile, type NewsKind } from '../../packages/protocol/src/news.ts';
+import { NEWS_DIR, readNews, smallOf } from './newsFiles.ts';
 
 const { values: o, positionals: [cmd, slug] } = parseArgs({
   allowPositionals: true,
   options: {
     title: { type: 'string' }, text: { type: 'string' }, wish: { type: 'string' }, at: { type: 'string' },
+    kind: { type: 'string' }, history: { type: 'boolean' }, on: { type: 'string' },
     from: { type: 'string' }, time: { type: 'string', default: '14' }, date: { type: 'string', default: '2026-06-11' }, weather: { type: 'string', default: 'clear' },
     walk: { type: 'string', default: '0' }, query: { type: 'string', default: '' }, site: { type: 'string' },
     pr: { type: 'string' }, base: { type: 'string', default: 'origin/main' },
@@ -37,9 +41,11 @@ if (cmd === 'new') {
   const at = o.at ? numbers(o.at, '--at', 2) : null;
   const n: NewsFile = {
     title: o.title ?? '', text: o.text ?? '',
-    date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }),
+    date: o.on ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }),
     ...(o.wish ? { wish: Number(o.wish.replace(/^#/, '')) } : {}),
     ...(at ? { at: { x: round(at[0]!, 10), z: round(at[1]!, 10), ...(at.length > 2 ? { yaw: round(at[2]!, 100) } : {}) } } : {}),
+    ...(o.kind ? { kind: o.kind as NewsKind } : {}),
+    ...(o.history ? { history: true as const } : {}),
   };
   const bad = newsProblems(slug, n);
   if (bad.length) fail(bad.join('; '));
@@ -63,9 +69,15 @@ if (cmd === 'new') {
     sky: `date=${o.date}&time=${o.time}&weather=${o.weather}`, walk: Number(o.walk), query: o.query!,
   });
   writeFileSync(join(NEWS_DIR, `${slug}.jpg`), bytes);
-  console.log(`wrote news/${slug}.jpg (${Math.round(bytes.length / 1000)} kB). Look at it before you commit it.`);
+  await writeSmall([slug], true);
+  console.log(`wrote news/${slug}.jpg (${Math.round(bytes.length / 1000)} kB) and its small one. Look at it before you commit it.`);
+} else if (cmd === 'small') {
+  const ids = slug ? [slug] : readNews().news.filter((n) => n.picture && !existsSync(smallOf(join(NEWS_DIR, `${n.id}.jpg`)))).map((n) => n.id);
+  if (slug && !existsSync(join(NEWS_DIR, `${slug}.jpg`))) fail(`there is no news/${slug}.jpg`);
+  await writeSmall(ids, !!slug);
+  console.log(ids.length ? `wrote ${ids.map((i) => `news/${i}.small.jpg`).join(', ')}` : 'every picture has its small one');
 } else if (cmd === 'list') {
-  for (const n of readNews().news) console.log(`${n.date}  ${n.id.padEnd(24)} ${n.title}${n.wish ? `  (#${n.wish})` : ''}`);
+  for (const n of readNews().news) console.log(`${n.date}  ${n.id.padEnd(24)} ${n.history ? '(history) ' : ''}${n.title}${n.wish ? `  (#${n.wish})` : ''}`);
 } else if (cmd === 'check') {
   const { news, problems } = readNews();
   if (o.pr) {
@@ -78,4 +90,13 @@ if (cmd === 'new') {
   }
   if (problems.length) fail(`\n  ${problems.join('\n  ')}`);
   console.log(`news: ${news.length} pieces, all as they should be`);
-} else fail('pnpm news new | picture | check | list');
+} else fail('pnpm news new | picture | small | check | list');
+
+/** The small pictures of these, made from their large ones. */
+async function writeSmall(ids: string[], again: boolean) {
+  const todo = ids.filter((i) => again || !existsSync(join(NEWS_DIR, `${i}.small.jpg`)));
+  if (!todo.length) return;
+  const { smallPictures } = await import('./newsPicture.ts');
+  const out = await smallPictures(todo.map((i) => ({ big: readFileSync(join(NEWS_DIR, `${i}.jpg`)), w: NEWS_THUMB.w, h: NEWS_THUMB.h, maxBytes: NEWS_THUMB.maxBytes })));
+  todo.forEach((i, k) => writeFileSync(join(NEWS_DIR, `${i}.small.jpg`), out[k]!));
+}
