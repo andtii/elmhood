@@ -20,9 +20,14 @@ import { beam, box, rod } from './kit.ts';
 import { BLACK, C, neonCol, tuber } from './palette.ts';
 import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
+import { arcadeShows, DROP, LOAD, sightOf } from '../../../../../apps/client/src/arcade/shown.ts';
+import { roomShown } from '../../../../../apps/client/src/hall/shown.ts';
+import { hallUi } from '../../../../../apps/client/src/hall/notes.ts';
 
-/** The furniture comes within this far of the turntable (m), and goes again beyond the second. */
-const INSIDE_NEAR = 110, INSIDE_FAR = 170;
+/** The furniture is made, drawn and let go as the arcade's machines are (apps/client/src/arcade/shown.ts):
+ *  made within LOAD before its front or once inside, drawn only where one can look in (`roomShown`),
+ *  let go beyond DROP from its door. */
+const HALL = 'Lokstallarna';
 
 
 const BRICK = 14, BOARDS = 9, GLASS = 10;
@@ -424,21 +429,26 @@ export default component<BuildingDetailProps>((ctx) => {
         if (name === 'neon-glow' || name === 'neon-signs' || name === 'skylights') mesh.renderOrder = 2;
         root.add(mesh);
     }
-    // the furniture: loaded and built when the player comes near, let go when they are far off
+    // the furniture: made when the player comes before its front (or in), drawn only where one can
+    // look in, let go far off; its door as the arcade's (arcade.ts: the middle stall's, facing in)
+    const front = stallFrame(r, 7), [dx, dz] = front.at(-6, 0);
+    const door = { x: dx, z: dz, yaw: front.yawOf(front.out[0], front.out[1]) };
     let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, every = 0;
     useTimedFrame('lokstallarna', (_, dt) => {
+        if (inside) for (const mesh of inside.meshes) mesh.visible = roomShown(HALL);
         if ((every -= dt) > 0) return;
         every = 0.5;
-        const d = Math.hypot(me.position.x - CENTRE[0], me.position.z - CENTRE[1]);
-        if (!inside && !loading && d < INSIDE_NEAR) {
+        const at = sightOf(door, y0, me.position.x, me.position.y, me.position.z, hallUi.hall === HALL);
+        if (!inside && !loading && arcadeShows(at, false, LOAD)) {
             loading = true;
             import('./interior.ts').then((mod) => {
                 loading = false;
                 if (gone || inside) return;
                 inside = mod.buildInterior(r, { body: mat, neon: neonMat, halo: haloMat });
+                for (const mesh of inside.meshes) mesh.visible = roomShown(HALL);
                 root.add(...inside.meshes);
             }, () => { loading = false; });
-        } else if (inside && d > INSIDE_FAR) {
+        } else if (inside && !at.inside && at.distance > DROP) {
             root.remove(...inside.meshes);
             inside.dispose();
             inside = null;
