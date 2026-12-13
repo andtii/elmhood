@@ -21,6 +21,17 @@ test('a station where no platform has a ref numbers those along a track 1, 2 …
   assert.deepEqual(numberedPlatforms(all, edges).map((p) => p.ref), ['1', '2'], 'no station known at all: they are one');
 });
 
+test('platforms that lie apart along a slanting line are numbered across it, not by how far east they reach (Diö)', () => {
+  // the line runs north-east; the western platform lies 30 m farther on, so its middle is the more easterly
+  const u: XZ = [Math.SQRT1_2, -Math.SQRT1_2], r: XZ = [Math.SQRT1_2, Math.SQRT1_2];
+  const p = (a: number, b: number): XZ => [a * u[0] + b * r[0], a * u[1] + b * r[1]];
+  const slab = (a: number, b: number): XZ[] => [p(a - 60, b - 2), p(a + 60, b - 2), p(a + 60, b + 2), p(a - 60, b + 2)];
+  const line = (b: number) => ({ ...track(0), id: `s${b}`, pts: [p(-150, b), p(150, b)].map(([x, z]) => [x, 140, z]) }) as unknown as RailEdge;
+  const east = { outer: slab(0, 10), tags: { railway: 'platform' } }, west = { outer: slab(30, -2), tags: { railway: 'platform' } };
+  const got = numberedPlatforms([west, east], [line(1), line(7)], [{ name: 'Diö', p: [0, 0] }]);
+  assert.deepEqual(got.map((g) => [g.ref, g.pl === east ? 'east' : 'west']), [['1', 'east'], ['2', 'west']]);
+});
+
 test('on one graph with several stations each numbers its own platforms', () => {
   const far = 9000, t2 = [track(-3.5), track(13.5), track(far - 3.5), track(far + 13.5)];
   const all = [
