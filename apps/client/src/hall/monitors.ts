@@ -65,10 +65,10 @@ const CARRY = 60_000;
 const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
 
 /**
- * The trains on the line now. From their GPS; where there is none (no key, or a train that isn't
+ * The trains on the line now, within `reach` m of the station (the town map: the whole line). From their GPS; where there is none (no key, or a train that isn't
  * heard of), from when they are due: `fast` m/s on the line and slower in.
  */
-export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number, fast = 42): OnLine[] {
+export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number, fast = 42, reach = REACH): OnLine[] {
     const out: OnLine[] = [], known = new Set<string>();
     const say = (c: TrainCall | undefined, s: number, dir: number): string => {
         const here = Math.abs(s) < 400;
@@ -84,7 +84,7 @@ export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number,
         // one that stops here doesn't run on through the station on what it did before
         const s = c && !c.pass && n.s * n.dir < 0 && carried * n.dir > 0 ? 0 : carried;
         known.add(n.ident);
-        if (Math.abs(s) <= REACH) out.push({ ident: n.ident, product: n.product || 'Tåg', s, dir: n.dir, say: say(c, s, n.dir) });
+        if (Math.abs(s) <= reach) out.push({ ident: n.ident, product: n.product || 'Tåg', s, dir: n.dir, say: say(c, s, n.dir) });
     }
     for (const c of calls) {
         if (known.has(c.ident) || c.canceled) continue;
@@ -97,7 +97,7 @@ export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number,
         else continue;
         // one that starts here isn't anywhere before it has come in; one that ends here isn't after
         if ((!c.arr && now < gone - 600_000) || (!c.dep && now > come + 120_000)) continue;
-        if (Math.abs(s) <= REACH) out.push({ ident: c.ident, product: c.product, s, dir, say: say(c, s, dir) });
+        if (Math.abs(s) <= reach) out.push({ ident: c.ident, product: c.product, s, dir, say: say(c, s, dir) });
     }
     return out.sort((a, b) => b.s - a.s || (a.ident < b.ident ? -1 : 1));
 }

@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { almhultTileIds, areaKey, townKeys, townTileIds, townTiles } from '../pipeline/src/town-tiles.ts';
+import { renderRegion } from './regionmap.ts';
 
 type XZ = [number, number];
 /** The parts of a tile.gen.json the map draws. */
@@ -341,10 +342,12 @@ export function renderArea(root: string, key: string): Map<string, Buffer> {
     return renderMap(tiles, townBounds(townTiles(t, grid.tileSize), grid.tileSize));
 }
 
-/** Every map file of the build: Älmhult's at its root, each town's under areas/<key>/. */
+/** Every map file of the build: Älmhult's at its root, each town's under areas/<key>/, the region's
+ *  under region/ (regionmap.ts). */
 export function renderAll(root: string): Map<string, Buffer> {
     const out = renderTown(root);
     for (const key of townKeys(root)) for (const [name, b] of renderArea(root, key)) out.set(`areas/${key}/${name}`, b);
+    for (const [name, b] of renderRegion(root)) out.set(`region/${name}`, b);
     return out;
 }
 
