@@ -18,6 +18,7 @@ import { roundabout } from './roundabout.ts';
 import { STREET_TREES, corners, esplanaden, hallandsvagen } from './street.ts';
 import { BOARD, buildTerminal } from './terminal.ts';
 import { esplanadenYard, knutsgatan, smallGardens, southLawns, torggatan } from './yards.ts';
+import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 export default component<TileLayerProps>((ctx) => {
     const heightAt = ctx.props.heightAt;
@@ -31,27 +32,43 @@ export default component<TileLayerProps>((ctx) => {
     root.add(solid, glass);
 
     // the streets' furniture: one mesh, its signs, the street trees, and one collider
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: paved(heightAt, ctx.props.tile), month: Number(environment.date.slice(5, 7)) };
-    const signs = new SignSheet(), boards = new BoardSheet();
-    esplanaden(b);
-    hallandsvagen(b, signs);
-    hallandsbron(b, boards);
-    const screens = bridgeScreens(ctx.props.tile.bounds.minX, ctx.props.tile.bounds.maxX);
-    const ring = roundabout(b, heightAt, ctx.props.tile);
-    corners(b);
-    for (const yard of [torggatan, esplanadenYard, knutsgatan, southLawns, smallGardens]) yard(b);
-    const trees = buildTrees(ctx.props.tile, STREET_TREES.map(([x, z]) => {
-        const s = 0.45 * (0.9 + 0.2 * placeChance(x, z)), y = b.y(x, z);
-        frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
-        return { sp: 'linden', x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * 1.4, hsl: [0.21 + 0.04 * placeChance(x, z, 2), 0.4, 0.66] };
-    }));
-    const streetGeo = b.m.geometry(), streetMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
-    const streetMesh = new Mesh(streetGeo, streetMat);
-    streetMesh.castShadow = streetMesh.receiveShadow = true;
-    const sheet = signs.build(), faces = boards.build(), collider = b.solid.trimesh();
-    root.add(streetMesh, ring.object, screens.object, ...(faces ? [faces] : []), ...(sheet ? [sheet] : []), ...(trees ? [trees.object] : []));
+    // the streets round the terminal, built a part a frame (world/steps.ts): they are a lot for one
+    const street = new Group();
+    street.name = 'streets';
+    root.add(street);
+    const ui = ctx.signal({ collider: null as null | { vertices: Float32Array; indices: Uint32Array } });
+    const made: { dispose(): void }[] = [];
+    void inParts(ctx, street, (function* () {
+        const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: paved(heightAt, ctx.props.tile), month: Number(environment.date.slice(5, 7)) };
+        const signs = new SignSheet(), boards = new BoardSheet();
+        made.push(signs, boards);
+        esplanaden(b); yield;
+        hallandsvagen(b, signs); yield;
+        hallandsbron(b, boards); yield;
+        const screens = bridgeScreens(ctx.props.tile.bounds.minX, ctx.props.tile.bounds.maxX);
+        made.push(screens);
+        const ring = roundabout(b, heightAt, ctx.props.tile);
+        made.push(ring);
+        yield;
+        corners(b);
+        for (const yard of [torggatan, esplanadenYard, knutsgatan, southLawns, smallGardens]) { yard(b); yield; }
+        const trees = buildTrees(ctx.props.tile, STREET_TREES.map(([x, z]) => {
+            const s = 0.45 * (0.9 + 0.2 * placeChance(x, z)), y = b.y(x, z);
+            frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
+            return { sp: 'linden', x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * 1.4, hsl: [0.21 + 0.04 * placeChance(x, z, 2), 0.4, 0.66] };
+        }));
+        if (trees) made.push(trees);
+        yield;
+        const streetGeo = b.m.geometry(), streetMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
+        made.push(streetGeo, streetMat);
+        const streetMesh = new Mesh(streetGeo, streetMat);
+        streetMesh.castShadow = streetMesh.receiveShadow = true;
+        yield;
+        const sheet = signs.build(), faces = boards.build();
+        street.add(streetMesh, ring.object, screens.object, ...(faces ? [faces] : []), ...(sheet ? [sheet] : []), ...(trees ? [trees.object] : []));
+        ui.collider = b.solid.trimesh();
+    })(), `${ctx.props.tile.id} tile`).catch((e) => console.warn('+0_-1: not built', e));
 
-    // "BUSS" painted at the entry of each bay, read by the driver pulling in
     const tc = document.createElement('canvas');
     tc.width = 256; tc.height = 80;
     const tg = tc.getContext('2d');
@@ -131,13 +148,13 @@ export default component<TileLayerProps>((ctx) => {
     ctx.onUnmounted(() => {
         clearInterval(timer); clearInterval(poll);
         t.solid.dispose(); t.glass.dispose(); solidMat.dispose(); glassMat.dispose();
-        streetGeo.dispose(); streetMat.dispose(); signs.dispose(); boards.dispose(); screens.dispose(); trees?.dispose(); ring.dispose();
+        for (const d of made) d.dispose();
         screenGeo.dispose(); screenMat.dispose(); tex.dispose(); textGeo.dispose(); textMat.dispose(); textTex.dispose();
     });
     return () => (
         <group>
             <primitive object={root} />
-            <Collider shape="trimesh" args={[collider.vertices, collider.indices]} />
+            {ui.collider && <Collider shape="trimesh" args={[ui.collider.vertices, ui.collider.indices]} />}
         </group>
     );
 });

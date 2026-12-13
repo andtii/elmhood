@@ -52,9 +52,12 @@ export class House {
 }
 
 /** A building.tsx's default export: `draw` fills the house's MeshBuilder and signs. */
-export const detail = (name: string, draw: (h: House) => void) => siteDetail(name, (s) => {
+/** A building of this tile; a draw that is a generator (`function* (h) { …; yield; … }`) is built a
+ *  part a frame (world/steps.ts). */
+export const detail = (name: string, draw: (h: House) => void | Generator) => siteDetail(name, function* (s) {
     const h = new House(s);
-    draw(h);
+    const parts = draw(h);
+    if (parts) yield* parts;
     h.finish();
 });
 
