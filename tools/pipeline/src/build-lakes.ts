@@ -84,6 +84,34 @@ export function lakeLevels(blocks: { bx: number; by: number; b: MidBlock; classe
     return { byBlock, lakes, labelled, levelOf: (b: string, name: number) => level.get(find(`${b}:${name}`)) };
 }
 
+/** Even-odd: is (x, z) inside `ring`? */
+function inside(ring: [number, number][], x: number, z: number): boolean {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i]!, b = ring[j]!;
+        if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+}
+
+/** The level of the lake a town's water area overlaps most (sampled every 10 m inside it), or null: none with a level. */
+export function areaLevel(a: { ring: [number, number][]; holes?: [number, number][][] }, out: ReturnType<typeof lakeLevels>): number | null {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+    const votes = new Map<number, number>();
+    for (let z = Math.floor(minZ / LAKE_PX) * LAKE_PX + LAKE_PX / 2; z < maxZ; z += LAKE_PX) for (let x = Math.floor(minX / LAKE_PX) * LAKE_PX + LAKE_PX / 2; x < maxX; x += LAKE_PX) {
+        if (!inside(a.ring, x, z) || (a.holes ?? []).some((h) => inside(h, x, z))) continue;
+        const bx = Math.floor(x / LAKE_BLOCK), by = Math.floor(-z / LAKE_BLOCK), blk = out.labelled.get(`${bx}_${by}`);
+        if (!blk) continue;
+        const i = Math.floor((x - bx * LAKE_BLOCK) / LAKE_PX), j = Math.floor((z + (by + 1) * LAKE_BLOCK) / LAKE_PX), name = blk.lake[j * LAKE_PER + i]!;
+        const l = name >= 0 ? out.levelOf(`${bx}_${by}`, name) : undefined;
+        if (l !== undefined) votes.set(l, (votes.get(l) ?? 0) + 1);
+    }
+    let best: number | null = null, n = 0;
+    for (const [l, c] of [...votes].sort((p, q) => p[0] - q[0])) if (c > n) { best = l; n = c; }
+    return best;
+}
+
 if (import.meta.main) {
     const root = join(import.meta.dirname, '../../..'), dir = join(root, 'town/far');
     const blocks = readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort().map((f) => {
@@ -118,7 +146,19 @@ if (import.meta.main) {
         if (!Number.isNaN(lv) && y < lv + 0.5) { under++; if (under <= 40) console.log(`  track at ${x.toFixed(0)}, ${z.toFixed(0)}: rail top ${y.toFixed(2)} m, the lake by it ${lv} m`); }
     }
     console.log(`${under} track points within 30 m of a lake and under 0.5 m over its level`);
+    // the towns' water areas (tile.gen.json): each takes the level of the lake it overlaps most, if it has one
+    const tiles: Record<string, (number | null)[]> = {};
+    for (const id of readdirSync(join(root, 'town/tiles')).sort()) {
+        const f = join(root, 'town/tiles', id, 'tile.gen.json');
+        if (!existsSync(f)) continue;
+        const t = JSON.parse(readFileSync(f, 'utf8')) as { areas: { kind: string; ring: [number, number][]; holes?: [number, number][][] }[] };
+        const water = t.areas.filter((a) => a.kind === 'water');
+        if (!water.length) continue;
+        const levels = water.map((a) => areaLevel(a, out));
+        if (levels.some((l) => l !== null)) tiles[id] = levels;
+    }
+    console.log(`${Object.keys(tiles).length} tiles with water that has a level`);
     const file = join(root, 'town/lakes.gen.json');
-    writeFileSync(file, JSON.stringify({ note: 'Each far block\'s lakes (apps/client/src/world/water/blockLakes.ts names them) and their level in metres: tools/pipeline/src/build-lakes.ts. Never by hand.', blocks: out.byBlock }) + '\n');
+    writeFileSync(file, JSON.stringify({ note: 'Each far block\'s lakes (apps/client/src/world/water/blockLakes.ts names them) and their level in metres, and each town tile\'s water areas\' level (null: none): tools/pipeline/src/build-lakes.ts. Never by hand.', blocks: out.byBlock, tiles }) + '\n');
     console.log(`wrote ${file}`);
 }
