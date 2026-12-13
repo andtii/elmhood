@@ -9,6 +9,8 @@ export function halls(tile: GenTile) {
     const g = tile.buildings?.find((b) => b.id === 'w50059521');
     if (!g) return [];
     const r = ring(g);
+    // before the middle one of its open doors (as arcade.ts has it): where a jump into the house ends up
+    const way = stallFrame(r, 7), [x, z] = way.at(-6, 0), out = { x, z, yaw: way.yawOf(way.out[0], way.out[1]) };
     return Array.from({ length: STALLS }, (_, k) => {
         const f = stallFrame(r, k), t0 = WALL_T / f.depth, t1 = 1 - WALL_T / f.depth;
         return {
@@ -19,6 +21,7 @@ export function halls(tile: GenTile) {
             ceilingY: r.y0 + CEILING,
             boards: [],
             doors: [],
+            out,
         };
     });
 }
