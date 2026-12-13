@@ -13,14 +13,18 @@ describe('the region on the town map', () => {
         expect(beyond(view(0, 0, 0.1), ALM)).toBe(true);        // 4 km wide: past the edges
         expect(beyond(view(2100, 0, 0.6), ALM)).toBe(true);
     });
-    it('a town\'s own map is drawn (and fetched) only zoomed in on it; the player\'s own always', () => {
+    it('a town\'s own map: fetched once zoomed in on it, drawn on the screen once fetched; the same for every town', () => {
         const towns = [{ key: '', b: ALM }, { key: 'dio', b: DIO }];
-        expect(townsShown(view(0, 0, 0.6), towns, '')).toEqual(['']);
-        expect(townsShown(view(0, 0, TOWN_FROM / 2), towns, '')).toEqual(['']);          // the whole region: Diö's not fetched
-        expect(townsShown(view(4760, -9160, 0.3), towns, '')).toEqual(['dio']);   // zoomed in on Diö: Älmhult is off the screen
-        expect(townsShown(view(4760, -9160, 0.3), towns, 'dio')).toEqual(['dio']);
-        expect(townsShown(view(2400, -4600, 0.12), towns, '')).toEqual(['']);          // Diö at the screen's edge: not yet
-        expect(townsShown({ cx: 0, cz: -5000, scale: 0.075, w: 810, h: 1080 }, towns, '')).toEqual(['']);  // the iPad's region view
+        expect(townsShown(view(0, 0, 0.6), towns)).toEqual({ fetch: [''], draw: [''] });
+        expect(townsShown(view(0, 0, TOWN_FROM / 2), towns, () => true)).toEqual({ fetch: [], draw: [] });   // the whole region: no town's own map
+        expect(townsShown(view(4760, -9160, 0.3), towns)).toEqual({ fetch: ['dio'], draw: ['dio'] });       // Älmhult off the screen
+        // Diö at the screen's edge: not fetched, but drawn once it was
+        const edge = view(2600, -5500, 0.12);
+        expect(townsShown(edge, towns).fetch).not.toContain('dio');
+        expect(townsShown(edge, towns).draw).not.toContain('dio');
+        expect(townsShown(edge, towns, (k) => k === 'dio').draw).toContain('dio');
+        // the iPad's view of the region from Älmhult: nothing of Diö
+        expect(townsShown({ cx: 0, cz: -5000, scale: 0.075, w: 810, h: 1080 }, towns).fetch).not.toContain('dio');
     });
     it('a jump only where there is ground: in a built town, never between them', () => {
         expect(jumpable(100, 100, [ALM, DIO])).toBe(true);
