@@ -125,7 +125,7 @@ export const Player = component((ctx) => {
     const stick = { ahead: 0, aim: 0, pull: false };
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
-    const seatWorld: SeatWorld = { can: false, offer: false, walk: 0, taken: (s) => otherOn(s), contested: (s) => otherOn(s, true) };
+    const seatWorld: SeatWorld = { can: false, offer: false, walk: 0, taken: otherOn };
     const intent = { ahead: 0, run: false, jump: false, up: false, down: false, frozen: false };
     let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;

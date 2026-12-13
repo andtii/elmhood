@@ -1,7 +1,7 @@
 // Sitting down on a seat in a room (seats/): "Sätt dig" near a free one, the player held on it each
 // physics tick, "Res dig" (or walking, a jump, a game, flying) gets them up onto a clear spot beside
-// it. Who has which seat the server settles (its seat table): the state says ours, and a seat it
-// gives somebody else first is taken back from us. A bus's seats are its own (buses/riding.ts); they
+// it. Who has which seat the server settles (its seat table, seats.ts in the protocol): our state names
+// ours (`seat`), and when somebody was on it first the server says so and we get up. A bus's seats are its own (buses/riding.ts); they
 // use the same prompt.
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { FOOT } from '../physics/playerBody.ts';
@@ -23,9 +23,7 @@ export type SeatWorld = {
     /** the forward push: walking gets one up */
     walk: number;
     /** another player sits on it */
-    taken: (s: NamedSeat) => boolean;
-    /** another player who keeps it sits on ours (two sat down at once) */
-    contested: (s: NamedSeat) => boolean;
+    taken: (key: string) => boolean;
 };
 
 /**
@@ -37,7 +35,6 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
     if (s) {
         // still offered (its room is near), still ours, nothing in the way, not walking off?
         const here = seatsOnOffer().some((o) => o.key === s.key);
-        if (w.contested(s)) sitting.refused = true;
         const up = !w.can || !here || sitting.refused || Math.abs(w.walk) > 0.5 || (seatPress.pressed && seatUi.act === 'up');
         seatPress.pressed = false;
         if (up) { getUp(b); return false; }
@@ -47,7 +44,7 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
         return true;
     }
     const all = seatsOnOffer();
-    const near = w.can && w.offer && all.length ? seatNear(all, b.curr.x, b.curr.y, b.curr.z, (k) => busyByOthers(k) || w.taken(all.find((o) => o.key === k)!)) : null;
+    const near = w.can && w.offer && all.length ? seatNear(all, b.curr.x, b.curr.y, b.curr.z, (k) => busyByOthers(k) || w.taken(k)) : null;
     sitting.near = near?.key ?? '';
     const act = near ? 'sit' : '';
     if (seatUi.act !== act) seatUi.act = act;

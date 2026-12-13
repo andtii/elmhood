@@ -35,6 +35,8 @@ export type EntityState = {
   talk?: boolean;
   /** In a train: which, and where in it (aboard.ts). Their x, y, z are their place in the world all the same. */
   aboard?: Aboard;
+  /** Sitting on a seat in a room: its name ('room/<hall>/<n>', roomSeat.ts); whose it is the server settles. */
+  seat?: string;
 };
 
 /** Where an entity is, 15 times a second. Who it is comes once, in a Peer. */

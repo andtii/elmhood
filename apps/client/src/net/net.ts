@@ -1,6 +1,7 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
+import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
@@ -214,7 +215,7 @@ function sendState() {
     travel.arrived = false;
     send({ type, state: {
         kind: 'player', x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(me.yaw),
-        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim, talk: talkFlag(voiceHud),
+        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim, talk: talkFlag(voiceHud), seat: mySeatKey() || undefined,
     } });
 }
 
@@ -244,6 +245,7 @@ function onMessage(m: ServerMessage) {
         case 'error':
             console.warn('server:', m.message);
             if (m.code === 'chat') onChatError(m.message);
+            if (m.code === 'seat') seatRefused();   // somebody was on our seat first (seats/)
             if (m.code === 'call') onCallError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (m.code === 'staff') hud.notice = m.message;

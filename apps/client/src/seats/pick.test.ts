@@ -53,17 +53,6 @@ describe('getting up', () => {
     });
 });
 
-import { sitsOn } from './others.ts';
-describe('who sits on a seat', () => {
-    const s: NamedSeat = { key: 'a', x: 0, z: 0, y: 0, h: 0.76, yaw: 0 };
-    it('somebody in the sit pose on it, at its height', () => {
-        expect(sitsOn(s, 0.1, 0.34, 0, 'sit')).toBe(true);
-        expect(sitsOn(s, 0.1, 0.34, 0, 'idle')).toBe(false);       // standing beside it
-        expect(sitsOn(s, 0.6, 0.34, 0, 'sit')).toBe(false);        // on the next stool
-        expect(sitsOn(s, 0, 3.3, 0, 'sit')).toBe(false);           // upstairs
-    });
-});
-
 import { hallSeats } from './HallSeats.tsx';
 describe('a hall\'s seats', () => {
     const hall = (id: string, x: number, n: number) => ({ id, name: id, floor: [[x - 2, -2], [x + 2, -2], [x + 2, 2], [x - 2, 2]] as [number, number][], floorY: 0, ceilingY: 3, boards: [], doors: [],

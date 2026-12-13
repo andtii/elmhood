@@ -28,6 +28,7 @@ import { RIDE_ANIM } from "../../packages/protocol/src/trains";
 import { AreaTraffic } from "./traffic";
 import { type Aboard, okAboard, trainSeat } from "../../packages/protocol/src/aboard";
 import { SeatTable } from "../../packages/protocol/src/seats";
+import { roomSeat } from "../../packages/protocol/src/roomSeat";
 
 /** What `update` says when somebody else sits in the seat of a train (they stand there instead). */
 export const SEAT_TAKEN: string = "någon annan sitter där";
@@ -719,11 +720,17 @@ export class World {
     }
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
     // (nobody who is in a game, a lobby too, is in a train)
-    const a = teleport || this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0 ? null : placeIn(s);
-    const taken = !this.seats.says(sitter(m.pid, id), trainSeat(a));
+    const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
+    const a = teleport || inGame ? null : placeIn(s);
+    // one seat at a time: a train's, or else a room's (roomSeat.ts); a jump or a game sits on none
+    const train = trainSeat(a);
+    const room = train != "" || teleport || inGame ? "" : roomSeat(s.seat);
+    const taken = !this.seats.says(sitter(m.pid, id), train != "" ? train : room);
     if (taken && a != null) {
       a.s = undefined;
     }
+    // the others hear of a room seat only while it is theirs
+    s.seat = room != "" && !taken ? room : undefined;
     m.aboard = a;
     m.state = s;
     m.hasState = true;
@@ -1456,6 +1463,7 @@ export class World {
             id: oid as number, kind: s.kind.clone(),
             x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
             aboard: copied(o.aboard),
+            seat: s.seat != null ? s.seat.clone() : undefined,
           });
         } else if (chat < 0 || this.chats.chatOf(oid) != chat) {
           // (a chat can reach farther: its players hear who writes)

@@ -47,7 +47,7 @@ function offerHallSeats(id: string, hall: Hall, people: { seated(): Set<number>;
     offerSeats(`arcade-${id}`, seats, (key) => key.startsWith(`room/${hall.id}/`) && people.seated().has(index(key)));
     people.playerOn = (spot) => {
         const s = seats.find((q) => q.key === `room/${hall.id}/${spot}`);
-        return !!s && (sitting.seat?.key === s.key || otherOn(s));
+        return !!s && (sitting.seat?.key === s.key || otherOn(s.key));
     };
 }
 
