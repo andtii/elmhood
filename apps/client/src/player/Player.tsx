@@ -14,10 +14,10 @@ import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three
 import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
-import { hud, me, savePosition, travel } from '../state.ts';
+import { hud, me, savePosition, teleport, travel } from '../state.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
 import { atEdge } from '../world/light/edge.ts';
-import { deepAt } from '../world/light/state.ts';
+import { deepAt, shoreNear } from '../world/light/state.ts';
 const deep = (x: number, z: number) => deepAt(x, z, heightAt);
 import { loadedHalls } from '../hall/found.ts';
 import { floorOver } from '../hall/geom.ts';
@@ -189,6 +189,11 @@ export const Player = component((ctx) => {
     const spawn = () => {
         const h = standAt(me.position.x, me.position.z);
         if (h == null) return false;
+        // a saved place in deep water (a lake between the towns): out onto the shore, as a jump lands (map/landing.ts)
+        if (!travel.target && deep(me.position.x, me.position.z)) {
+            const to = shoreNear(me.position.x, me.position.z, heightAt);
+            if (to) { teleport(to[0], to[1], me.yaw, 'spot'); return false; }
+        }
         body = new PlayerBody(R, world);
         body.onTouch = (col, v) => { touchProp(col.handle, v, clock.t / 1000); };
         body.place(me.position.x, h + 1.5, me.position.z);

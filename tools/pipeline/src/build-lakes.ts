@@ -17,6 +17,8 @@ export const LAKE_PX = 10, LAKE_BLOCK = 5000, LAKE_PER = LAKE_BLOCK / LAKE_PX;
  *  level shows only where no land sample is within reach of the interpolation. A lake with fewer than INNER_MIN
  *  such pixels has no clear level and is left as it is (no water drawn, its ground untouched). */
 const INNER = 10, INNER_MIN = 4;
+/** A lake whose interior's model spreads more than this (m, 5 to 95 per cent) isn't one level: left out. */
+export const SPREAD = 0.5;
 
 type Block = { bx: number; by: number; b: MidBlock; lake: Int32Array };
 
@@ -69,7 +71,8 @@ export function lakeLevels(blocks: { bx: number; by: number; b: MidBlock; classe
         const h = inner;
         h.sort((a, b) => a - b);
         const l = Math.round(h[h.length >> 1]! * 100) / 100, spread = h[Math.floor(h.length * 0.95)]! - h[Math.floor(h.length * 0.05)]!;
-        level.set(root, l);
+        // more than SPREAD over its interior: not one level (two lakes, a river): left as it is
+        if (spread <= SPREAD) level.set(root, l);
         lakes.push({ root, x: where.get(root)![0], z: where.get(root)![1], pixels: inner.length + edgeHeights.get(root)!.length, inner: inner.length, level: l, spread: Math.round(spread * 100) / 100 });
     }
     const byBlock: Record<string, Record<string, number>> = {};
@@ -90,8 +93,9 @@ if (import.meta.main) {
     });
     for (const blk of blocks) blk.classes = (await pngIndices(blk.b.png, async (z) => new Uint8Array(inflateSync(z)))).px;
     const out = lakeLevels(blocks);
-    console.log(`${out.lakes.length} lakes`);
-    for (const l of out.lakes) console.log(`  ${l.pixels * 100} m² (${l.inner * 100} m² inside) at ${l.x}, ${l.z}: level ${l.level} m, spread ${l.spread} m${l.spread > 0.5 ? '  <- more than one level?' : ''}`);
+    const kept = out.lakes.filter((l) => l.spread <= SPREAD);
+    console.log(`${kept.length} lakes with one level (of ${out.lakes.length} with a part 100 m from every shore)`);
+    for (const l of out.lakes) console.log(`  ${l.pixels * 100} m² (${l.inner * 100} m² inside) at ${l.x}, ${l.z}: level ${l.level} m, spread ${l.spread} m${l.spread > SPREAD ? '  <- left out: not one level' : ''}`);
     // where a track would lie under a lake's water (line and towns' rails) or near its level
     const rails: [number, number, number][] = [];
     for (const f of [join(root, 'town/line.gen.json'), join(root, 'town/rail.gen.json'), ...readdirSync(join(root, 'town/areas')).map((a) => join(root, 'town/areas', a, 'rail.gen.json'))]) {

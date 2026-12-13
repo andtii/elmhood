@@ -35,3 +35,18 @@ export function deepAt(x: number, z: number, ground: (x: number, z: number) => n
 
 /** What a landing must keep clear of in the cells shown (lightPlan.landingOf), by cell id. */
 export const lightLanding = new Map<string, LandingTile>();
+
+/** The nearest place to (x, z) where the water is no deeper than one wades, on the light ground shown, searched in
+ *  rings 10 m apart out to `reach`; null when there is none (the cells aren't there). */
+export function shoreNear(x: number, z: number, ground: (x: number, z: number) => number | null, reach = 1500): [number, number] | null {
+    for (let r = 10; r <= reach; r += 10) {
+        const steps = Math.max(8, Math.round((2 * Math.PI * r) / 10));
+        let best: [number, number] | null = null;
+        for (let k = 0; k < steps && !best; k++) {
+            const a = (k / steps) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+            if (ground(px, pz) != null && !deepAt(px, pz, ground)) best = [px, pz];
+        }
+        if (best) return best;
+    }
+    return null;
+}
