@@ -12,7 +12,7 @@ export type ScreenQuad = { game: string; corners: [V3, V3, V3, V3] };
 type P = (u: number, v: number, y: number) => V3;
 
 const C = (s: string) => new Color(s);
-const BLACK = C('#101016'), SHELL = C('#1d1a26'), STEEL = C('#8a8f9a'), WOOD = C('#5a3420'), FELT = C('#1a2a3a'), SEAT = C('#2a2a34');
+const BLACK = C('#101016'), SHELL = C('#1d1a26'), STEEL = C('#8a8f9a'), WOOD = C('#5a3420'), SEAT = C('#2a2a34');
 
 export function frameOf(mc: Machine): P {
     const { x, y, z, fx, fz } = mc;

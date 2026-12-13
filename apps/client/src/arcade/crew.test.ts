@@ -72,7 +72,7 @@ describe('crew', () => {
 
     it('guests come and go one place at a time', () => {
         const spots = allSpots(crew, machines);
-        let changes = 0, steps = 0;
+        let changes = 0;
         let last = new Set(guestsAt(spots, 0, 20, 5).map((p) => `${p.key}:${p.look}`));
         for (let t = 10; t < 7200; t += 10) {
             const now = new Set(guestsAt(spots, t, 20, 5).map((p) => `${p.key}:${p.look}`));
@@ -80,7 +80,7 @@ describe('crew', () => {
             const spot = (k: string) => k.split(':')[0];
             const d = new Set([...now].filter((k) => !last.has(k)).concat([...last].filter((k) => !now.has(k))).map(spot)).size;
             expect(d).toBeLessThanOrEqual(3);
-            changes += d; steps++;
+            changes += d;
             last = now;
         }
         expect(changes).toBeGreaterThan(0);

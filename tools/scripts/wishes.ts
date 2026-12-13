@@ -50,7 +50,9 @@ async function claims(): Promise<ClaimText[]> {
   const out: ClaimText[] = [];
   for (const f of files) {
     if (!f.name.endsWith('.md') || f.name === 'README.md') continue;
-    const text = decode(await gh<{ content: string }>('GET', `/contents/${f.path.split('/').map(encodeURIComponent).join('/')}?ref=claims`));
+    const file = await maybe(gh<{ content: string }>('GET', `/contents/${f.path.split('/').map(encodeURIComponent).join('/')}?ref=claims`));
+    if (!file) continue; // the claim was released since the list was read
+    const text = decode(file);
     // only those that name a wish or what they make are for the board: no need to ask about the others
     if (!/^- (wish|what):/m.test(text)) continue;
     const b = await maybe(gh<{ commit: { commit: { committer: { date: string } } } }>('GET', `/branches/${claimBranch(f.path, text).split('/').map(encodeURIComponent).join('/')}`));

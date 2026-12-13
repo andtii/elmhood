@@ -1,5 +1,14 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "categories": { "correctness": "error", "suspicious": "warn" },
+    "rules": {
+        "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+        // copies made on purpose: the loop's body changes what it goes through
+        "unicorn/no-useless-spread": "off",
+        // `then` is a plain name here (what comes next), never awaited
+        "unicorn/no-thenable": "off",
+        // an array of a known length in code where each allocation counts
+        "unicorn/no-new-array": "off"
+    },
     "ignorePatterns": ["dist", "node_modules"]
 }

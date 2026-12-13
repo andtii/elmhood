@@ -43,7 +43,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
-    const { roads, drive, nDrive, parking, compat, cap, fc, pavedAreas, byEdge, owner } = carriageway(t, streets?.aprons);
+    const { roads, drive, nDrive, compat, cap, fc, pavedAreas, byEdge, owner } = carriageway(t, streets?.aprons);
     let loose = owner;
     const fp = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET * 0.6);
     // owners of the pavements that aren't slabs: what of

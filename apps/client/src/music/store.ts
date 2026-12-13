@@ -8,7 +8,7 @@ import { lyricsSrc, type RadioManifest } from '@elmhood/protocol';
 import { loadJson, saveJson } from '../storage.ts';
 import { loadManifest, radio, RADIO_OFF } from '../radio/store.ts';
 import { playlists, search, tracksOf, type Playlist, type Track } from './library.ts';
-import { emptyQueue, prune, type Queue, type Repeat } from './queue.ts';
+import { emptyQueue, prune, type Repeat } from './queue.ts';
 import { songCache } from './songCache.ts';
 
 const KEY = 'elmhood:music';

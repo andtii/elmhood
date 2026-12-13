@@ -77,7 +77,10 @@ export class BusSounds {
             } else tr.blink = 0;
             if (inside) {
                 // somebody pressed stop: the ding (the display says STANNAR)
-                if (v.stopping && !tr.stopping && engine.alive) this.hear('ding'), this.notes([{ f: 1568, t: 0, d: 0.9, g: 0.35 }, { f: 2349, t: 0, d: 0.6, g: 0.15 }], 0.25, 0, true);
+                if (v.stopping && !tr.stopping && engine.alive) {
+                    this.hear('ding');
+                    this.notes([{ f: 1568, t: 0, d: 0.9, g: 0.35 }, { f: 2349, t: 0, d: 0.6, g: 0.15 }], 0.25, 0, true);
+                }
                 // the next stop, said a few seconds after leaving
                 if (tr.say >= 0) {
                     tr.say -= dt;

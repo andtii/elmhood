@@ -8,7 +8,7 @@ function fakeContext(state = 'suspended') {
         state, resumes: 0, primed: 0, inGesture: false,
         resume() { this.resumes++; if (this.inGesture) this.state = 'running'; return Promise.resolve(); },
         createBuffer() { return {}; },
-        createBufferSource() { const self = this; return { buffer: null, connect() {}, start() { self.primed++; } }; },
+        createBufferSource() { return { buffer: null, connect() {}, start: () => { this.primed++; } }; },
         destination: {},
     };
     return ac;

@@ -200,8 +200,9 @@ export const FolkSounds = component((ctx) => {
                 else if (chance(0.0015)) say(w, 'barnvagn', now);
             }
             if (n.along === 'child' && n.d < 15) {
-                if (chance(0.0025)) say(w, 'barn', now);
-                else if (chance(0.0025)) hear(chance(0.5) ? 'barn.skratt' : 'barn.rop', n.x, n.z, n.d, 25, 0.55);
+                const luck = r();
+                if (luck < 0.0025) say(w, 'barn', now);
+                else if (luck < 0.005) hear(chance(0.5) ? 'barn.skratt' : 'barn.rop', n.x, n.z, n.d, 25, 0.55);
             }
             // in and out of doors: a shop's bell, keys at home
             const atDoor = n.s < 1.2 ? 'out' : n.len - n.s < 1.2 ? 'in' : null;

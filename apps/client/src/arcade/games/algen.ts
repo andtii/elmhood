@@ -1,7 +1,7 @@
 // Älgen: a moose wanders the forest eating lingonberries; each berry makes the trail behind it
 // longer. Turn with the stick; walk into a tree or your own trail and it's over.
 import { clear, gameOver, hud, NEON, rng } from './kit.ts';
-import { DT, GW, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
+import { DT, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
 
 const C = 16, NX = 15, NY = 18, OY = 22;   // cells of 16 px, under the bar
 

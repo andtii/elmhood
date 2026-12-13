@@ -83,7 +83,7 @@ function buildPosts(p: Piece): Built | null {
         // a wooden pole, an arm out over the track, the lamp head under its end
         box(m, x, z, g - 0.3, g + POST, 0.08, 0.08, s.ux, s.uz, WOOD);
         const ax = x + s.uz * 0.35, az = z - s.ux * 0.35;
-        box(m, ax + s.uz * 0.0, az, g + POST - 0.12, g + POST - 0.04, 0.03, 0.42, s.ux, s.uz, ARM);
+        box(m, ax, az, g + POST - 0.12, g + POST - 0.04, 0.03, 0.42, s.ux, s.uz, ARM);
         const hx = x + s.uz * 0.72, hz = z - s.ux * 0.72;
         box(m, hx, hz, g + POST - 0.24, g + POST - 0.08, 0.13, 0.17, s.ux, s.uz, HEAD);
         box(m, hx, hz, g + POST - 0.27, g + POST - 0.24, 0.1, 0.13, s.ux, s.uz, LIGHT);

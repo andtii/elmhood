@@ -7,7 +7,6 @@ import { component } from 'sigx';
 import { BackSide, BoxGeometry, BufferGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3, type Material } from 'three';
 import { decodeLook, lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
-import { hud } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { play } from '../games/state.ts';
 import { peers } from '../net/net.ts';
