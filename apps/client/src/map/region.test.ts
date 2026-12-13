@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { along, beyond, jumpable, onTheLine, titleAt, townNear, townsShown, TOWN_FROM } from './region.ts';
+import { along, beyond, jumpable, mayRetry, onTheLine, RETRY, titleAt, townNear, townsShown, TOWN_FROM } from './region.ts';
 import { toScreen, type MapView } from './view.ts';
 import region from '../../../../town/region.json';
 
@@ -43,5 +43,14 @@ describe('the region on the town map', () => {
         expect(along(line.n, 999)).toEqual([100, -100]);
         expect(onTheLine(line, -120)).toEqual([0, 120]);
         expect(onTheLine(line, 0)).toEqual([0, 0]);
+    });
+    it('what failed to load is asked for again only after a while, not every frame', () => {
+        expect(mayRetry(0, 5)).toBe(true);                        // never failed
+        const failed = 1000;
+        let asked = 0;
+        for (let now = failed; now < failed + 30_000; now += 16) if (mayRetry(failed, now)) { asked++; break; }
+        expect(asked).toBe(1);
+        expect(mayRetry(failed, failed + RETRY - 1)).toBe(false);
+        expect(mayRetry(failed, failed + RETRY)).toBe(true);
     });
 });

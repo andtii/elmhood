@@ -34,6 +34,18 @@ test('the region\'s map is one small picture, and its line reaches Liatorp and O
     const m = JSON.parse(files.get('manifest.json')!.toString()) as RegionManifest;
     const pic = files.get(m.picture.file)!;
     assert.ok(pic.length < 200_000, `the picture is ${pic.length} bytes`);
+    const rails = decodePalettePng(new Uint8Array(files.get(m.rails)!));
+    assert.equal(rails.w, m.picture.w);
+    const at = (x: number, z: number) => rails.px[Math.floor((z - m.minZ) / m.picture.mpp) * rails.w + Math.floor((x - m.minX) / m.picture.mpp)];
+    // the railway through Älmhult (where its own map lies over the region's), along the main line within 3 km
+    const near = (x: number, z: number) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => at(x + dx * m.picture.mpp, z + dy * m.picture.mpp)));
+    let points = 0, on = 0;
+    for (const l of [m.line.n, m.line.s]) for (let i = 0; i < l.length; i += 2) {
+        if (Math.hypot(l[i]!, l[i + 1]!) > 3000) continue;
+        points++; if (near(l[i]!, l[i + 1]!)) on++;
+    }
+    assert.ok(points > 40 && on === points, `rails at ${on} of ${points} points through Älmhult`);
+    assert.ok(files.get(m.rails)!.length < 20_000);
     assert.ok(m.picture.w * m.picture.mpp >= m.maxX - m.minX - m.picture.mpp);
     const end = (l: number[]) => [l[l.length - 2]!, l[l.length - 1]!];
     const [nx, nz] = end(m.line.n), [sx, sz] = end(m.line.s);

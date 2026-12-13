@@ -200,7 +200,8 @@ function chunk(type: string, data: Uint8Array): Buffer {
     b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length);
     return b;
 }
-function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: Uint8Array): Buffer {
+/** A PNG of filtered-none `rows`; a palette one may have a transparency per palette entry (`trns`). */
+export function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: Uint8Array, trns?: Uint8Array): Buffer {
     const ihdr = Buffer.alloc(13);
     ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
     ihdr[8] = 8; ihdr[9] = colourType; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
@@ -208,6 +209,7 @@ function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: U
         Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
         chunk('IHDR', ihdr),
         ...(plte ? [chunk('PLTE', plte)] : []),
+        ...(trns ? [chunk('tRNS', trns)] : []),
         chunk('IDAT', deflateSync(rows, { level: 9 })),
         chunk('IEND', new Uint8Array(0)),
     ]);

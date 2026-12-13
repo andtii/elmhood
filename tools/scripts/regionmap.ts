@@ -6,6 +6,7 @@
 //
 //   map/region/manifest.json     bounds, the picture, the line
 //   map/region/region.<hash>.png
+//   map/region/rails.<hash>.png  the railways alone, clear elsewhere
 //
 // Deterministic: the same far blocks give the same bytes. Written into the build with the town's
 // map (mapimage.ts renderAll); nothing is committed.
@@ -13,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { Raster, overviewPng, type Bounds } from './mapimage.ts';
+import { PALETTE, Raster, overviewPng, png, type Bounds } from './mapimage.ts';
 import { decodeMid } from '../../apps/client/src/world/mid/format.ts';
 
 /** Metres per pixel of the far blocks' pictures, and of the region's map. */
@@ -25,6 +26,9 @@ const WATER = 12, MAIN_ROAD = 16, RAIL = 17;
 /** What the client reads (map/region/manifest.json). */
 export type RegionManifest = Bounds & {
     picture: { file: string; mpp: number; w: number; h: number };
+    /** the railways alone, on a clear picture of the same size: drawn over the towns' own maps when
+     *  zoomed out (their rails are too thin to see there, and the line would break off at their edges) */
+    rails: string;
     /** the main line from Älmhult's station: north and south, [x, z, x, z, …] every ~100 m */
     line: { n: number[]; s: number[] };
 };
@@ -114,7 +118,18 @@ export function mainLine(edges: Edge[], x0: number, z0: number, dx: number, dz: 
     return out;
 }
 
-/** The region's map files (manifest.json and the picture), from the far blocks under `root`. */
+/** The railways of `r` shrunk by `k`: a pixel is rail where at least a fifth of its block is. Clear elsewhere. */
+export function railsPng(r: Raster, k: number): Buffer {
+    const w = Math.floor(r.w / k), h = Math.floor(r.h / k), out = new Uint8Array(h * (w + 1));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let n = 0;
+        for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) if (r.px[(y * k + dy) * r.w + x * k + dx] === RAIL) n++;
+        if (n * 5 >= k * k) out[y * (w + 1) + 1 + x] = 1;
+    }
+    return png(w, h, 3, out, new Uint8Array([0, 0, 0, ...PALETTE[RAIL]!]), new Uint8Array([0, 255]));
+}
+
+/** The region's map files (manifest.json and the pictures), from the far blocks under `root`. */
 export function renderRegion(root: string): Map<string, Buffer> {
     const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as Bounds;
     const b: Bounds = { minX: region.minX, minZ: region.minZ, maxX: region.maxX, maxZ: region.maxZ };
@@ -137,11 +152,12 @@ export function renderRegion(root: string): Map<string, Buffer> {
     widen(r, RAIL, 2);
     const k = REGION_MPP / FAR_MPP, picture = overviewPng(r, k);
     const file = `region.${createHash('sha256').update(picture).digest('hex').slice(0, 10)}.png`;
+    const railPic = railsPng(r, k), rails = `rails.${createHash('sha256').update(railPic).digest('hex').slice(0, 10)}.png`;
     const lineFile = join(root, 'town/line.gen.json');
     const edges = existsSync(lineFile) ? (JSON.parse(readFileSync(lineFile, 'utf8')) as { edges: Edge[] }).edges : [];
     const manifest: RegionManifest = {
-        ...b, picture: { file, mpp: REGION_MPP, w: Math.floor(r.w / k), h: Math.floor(r.h / k) },
+        ...b, picture: { file, mpp: REGION_MPP, w: Math.floor(r.w / k), h: Math.floor(r.h / k) }, rails,
         line: { n: mainLine(edges, 0, 0, 0, -1), s: mainLine(edges, 0, 0, 0, 1) },
     };
-    return new Map([[file, picture], ['manifest.json', Buffer.from(JSON.stringify(manifest))]]);
+    return new Map([[file, picture], [rails, railPic], ['manifest.json', Buffer.from(JSON.stringify(manifest))]]);
 }

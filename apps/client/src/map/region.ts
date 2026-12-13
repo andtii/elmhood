@@ -63,3 +63,9 @@ export function onTheLine(line: { n: readonly number[]; s: readonly number[] }, 
 export function titleAt<T extends RegionTown>(towns: T[], x: number, z: number, region = 'Trakten runt Älmhult'): string {
     return towns.find((t) => inside(t, x, z))?.name ?? region;
 }
+
+/** After a failed fetch (a town's map, the region's pictures) it is asked for again this long after (ms). */
+export const RETRY = 10_000;
+
+/** May what failed at `failedAt` (performance.now(); 0: never failed) be fetched again at `now`? */
+export const mayRetry = (failedAt: number, now: number) => failedAt <= 0 || now - failedAt >= RETRY;

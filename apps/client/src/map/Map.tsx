@@ -27,7 +27,7 @@ import region from '../../../../town/region.json';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 import { townsToGo } from './towns.ts';
 import grid from '../../../../town/grid.json';
-import { beyond, jumpable, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
+import { beyond, jumpable, mayRetry, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
 import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
@@ -81,21 +81,35 @@ const loadManifest = (key: string) => {
 
 // The region (region.ts): its picture is fetched only once the map shows something beyond the
 // player's own town's map, so a player in Älmhult who never zooms out never downloads it.
-let regionImg: HTMLImageElement | null = null, regionMan: RegionManifest | null = null;
-let regionAsked = -1e9;
-/** Fetches the region's manifest (once; again 10 s after a failure), then its picture. */
+let regionMan: RegionManifest | null = null, regionFailed = 0, regionAsking = false;
+/** Fetches the region's manifest (once; again RETRY after a failure). */
 const loadRegion = (onFail: (why: string) => void) => {
-    if (regionMan || performance.now() - regionAsked < 10_000) return;
-    regionAsked = performance.now();
+    if (regionMan || regionAsking || !mayRetry(regionFailed, performance.now())) return;
+    regionAsking = true;
     fetch(`${BASE}region/manifest.json`).then((r) => {
         if (!r.ok) throw new Error(`region map: HTTP ${r.status}`);
         return r.json() as Promise<RegionManifest>;
-    }).then((m) => {
-        regionMan = m;
-        regionImg = new Image();
-        regionImg.src = `${BASE}region/${m.picture.file}`;
-    }).catch((e) => onFail((e as Error).message));
+    }).then((m) => { regionMan = m; }, (e) => { regionFailed = performance.now(); onFail((e as Error).message); })
+        .finally(() => { regionAsking = false; });
 };
+/** A picture that is asked for again RETRY after it failed to load. */
+class Picture {
+    img: HTMLImageElement | null = null;
+    failed = 0;
+    constructor(private src: string, private onFail: (why: string) => void, private onLoad: () => void) {}
+    /** The picture when it has loaded, else null (and asking for it, when it may). */
+    get(): HTMLImageElement | null {
+        if (this.img?.complete && this.img.naturalWidth) return this.img;
+        if (this.img || !mayRetry(this.failed, performance.now())) return null;
+        const img = new Image();
+        img.onload = () => this.onLoad();
+        img.onerror = () => { this.failed = performance.now(); this.img = null; this.onFail(`${this.src}: did not load`); };
+        img.src = this.src;
+        this.img = img;
+        return null;
+    }
+}
+let regionPics: { picture: Picture; rails: Picture } | null = null;
 const REGION = { minX: region.minX, minZ: region.minZ, maxX: region.maxX, maxZ: region.maxZ };
 /** Älmhult's map covers its grid. */
 const HOME_BOUNDS = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
@@ -195,15 +209,18 @@ export const TownMap = component((ctx) => {
     const ui = ctx.signal({ sel: null as Sel | null, people: false, towns: false, failed: '', title: 'Älmhult' });
     let canvas: HTMLCanvasElement | null = null;
     // each built town's map, fetched the first time it is shown (its manifest, overview and labels)
-    type Layer = { man: Manifest | null; labels: Label[] };
+    // (a manifest that failed is asked for again RETRY later, not every frame)
+    type Layer = { man: Manifest | null; labels: Label[]; asking: boolean; failed: number };
     const layers = new Map<string, Layer>();
     const layerOf = (key: string): Layer => {
         let l = layers.get(key);
-        if (!l) {
-            const made: Layer = { man: null, labels: [] };
-            layers.set(key, (l = made));
-            loadManifest(key).then((m) => { made.man = m; }).catch((e) => { layers.delete(key); ui.failed = (e as Error).message; });
-            loadLabels(key).then((x) => { made.labels = x; }).catch(() => {});
+        if (!l) layers.set(key, (l = { man: null, labels: [], asking: false, failed: 0 }));
+        if (!l.man && !l.asking && mayRetry(l.failed, performance.now())) {
+            const made = l;
+            made.asking = true;
+            loadManifest(key).then((m) => { made.man = m; ui.failed = ''; }, (e) => { made.failed = performance.now(); ui.failed = (e as Error).message; })
+                .finally(() => { made.asking = false; });
+            if (!made.labels.length) loadLabels(key).then((x) => { made.labels = x; }).catch(() => { labelsOf.delete(key); });
         }
         return l;
     };
@@ -357,10 +374,13 @@ export const TownMap = component((ctx) => {
         g.imageSmoothingEnabled = true;
         // the region under it all, once the screen shows anything beyond the player's town
         if (!regionMan && beyond(view, homeBounds())) loadRegion((why) => { ui.failed = why; });
-        if (regionMan && regionImg) {
-            if (regionImg.complete && regionImg.naturalWidth) {
+        if (regionMan) {
+            const fail = (why: string) => { ui.failed = why; }, ok = () => { ui.failed = ''; };
+            regionPics ??= { picture: new Picture(`${BASE}region/${regionMan.picture.file}`, fail, ok), rails: new Picture(`${BASE}region/${regionMan.rails}`, fail, ok) };
+            const img = regionPics.picture.get();
+            if (img) {
                 const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
-                g.drawImage(regionImg, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
+                g.drawImage(img, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
         }
         const shown = townsShown(view, BUILT, home);
@@ -383,6 +403,14 @@ export const TownMap = component((ctx) => {
                     // a hair larger, so no seams show between chunks
                     g.drawImage(img, sx, sy, img.naturalWidth * k + 0.5, img.naturalHeight * k + 0.5);
                 }
+            }
+        }
+        // zoomed out, the towns' rails are too thin to see: the region's railways over their maps, so the line runs through
+        if (regionMan && regionPics && view.scale < LABELS_FROM) {
+            const rails = regionPics.rails.get();
+            if (rails) {
+                const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
+                g.drawImage(rails, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
         }
         drawLabels(g, w, h, shown);
