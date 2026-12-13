@@ -74,7 +74,7 @@ import { backText, myGame, play } from './games/state.ts';
 import type { GameAction } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
 import { currentPlans } from './trains/carPose.ts';
-import { ridePress, rideProbe } from './trains/riding.ts';
+import { doorsNear, ridePress, rideProbe } from './trains/riding.ts';
 import { poseAt, type Pose } from './trains/plan.ts';
 import { at as atLine } from './world/rail/railData.ts';
 import { traffic } from './traffic/store.ts';
@@ -178,6 +178,7 @@ export function installProbe() {
         },
         /** Riding a train (trains/riding.ts): the ride, the prompt, where it stops; `press` presses X. */
         trainRide: (press?: boolean) => { if (press) ridePress.main = true; return rideProbe(); },
+        trainDoors: () => doorsNear(me.position.x, me.position.z),
         props: () => debug.props?.() ?? [],
         physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
         go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },

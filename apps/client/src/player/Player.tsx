@@ -66,7 +66,7 @@ const BLOW_TIME = 2.6;     // s
 const WALK = 3, RUN = 7, FLY = 35;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
 /** Riding a train (trains/riding.ts): the camera behind and above the car, outside it. */
-const TRAIN_DIST = 16, TRAIN_UP = 3.6;
+const TRAIN_DIST = 24, TRAIN_UP = 7;
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind

@@ -215,6 +215,25 @@ function boardTick(b: PlayerBody): '' | 'on' {
     return '';
 }
 
+/** For the probe: the doors of the trains standing with their doors open within `r` m, each on its platform's side. */
+export function doorsNear(x: number, z: number, r = 300): { id: string; x: number; z: number }[] {
+    const out: { id: string; x: number; z: number }[] = [];
+    for (const p of currentPlans()) {
+        if (!poseAt(p, clock.t, pose) || !pose.stand || pose.since == null || pose.until == null || doorsOpen(pose.since, pose.until) < OPEN) continue;
+        at(pose.line, pose.head, H);
+        if (Math.hypot(H.x - x, H.z - z) > r + p.length) continue;
+        for (let ci = 0; ci < p.cars.length; ci++) {
+            const info = carModels().get(p.cars[ci]!.type)!.info, w = (info.w ?? 1.6) + 1.2;
+            for (const d of info.doors ?? []) {
+                const l = carPoint(p, ci, d, 0, -w), left = l && { x: l.x, z: l.z };
+                const q = carPoint(p, ci, d, 0, w), right = q && { x: q.x, z: q.z };
+                if (left && right) out.push({ id: p.call.id, ...(platformSide(left, right, platforms()) ? right : left) });
+            }
+        }
+    }
+    return out;
+}
+
 /** For the probe: the ride and what the prompt offers. */
 export function rideProbe() {
     const p = trainRide.id ? currentPlans().find((q) => q.call.id === trainRide.id) : null;

@@ -11,10 +11,14 @@ const WAIT = 35;
 export const Trouble = component((ctx) => {
     listen();
     const s = ctx.signal({ slow: false, shut: false, copied: false, joinedAt: 0 });
+    // once the world has come up it isn't 'not loading' again: between the towns (a train ride,
+    // trains/riding.ts) there are no tiles underfoot, and that is how it should be
+    let loadedOnce = false;
     const tick = setInterval(() => {
         if (!hud.joined) { s.joinedAt = 0; return; }
         if (!s.joinedAt) { s.joinedAt = performance.now(); loadingWorld(); }
-        if (hud.tilesLoaded > 0) { worldLoaded(); s.slow = false; return; }
+        if (hud.tilesLoaded > 0) { worldLoaded(); loadedOnce = true; s.slow = false; return; }
+        if (loadedOnce) return;
         if (performance.now() - s.joinedAt > WAIT * 1000) s.slow = true;
     }, 1000);
     ctx.onUnmounted(() => clearInterval(tick));
