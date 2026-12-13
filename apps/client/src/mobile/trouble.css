@@ -1,0 +1,12 @@
+/* The note when the world won't come up on a phone (Trouble.tsx); Kuller colours and fonts. */
+.trouble { position: fixed; z-index: 60; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; padding: 16px; border-radius: 20px;
+  background: #F6EFE4; color: #2E3A5C; box-shadow: 0 8px 28px #0006; font: 15px/1.4 Nunito, sans-serif; }
+.trouble b { display: block; font: 600 20px Fredoka, Nunito, sans-serif; color: #C9503A; }
+.trouble p { margin: 6px 0 10px; }
+.trouble pre { max-height: 120px; overflow: auto; margin: 0 0 12px; padding: 8px 10px; border-radius: 10px; background: #2E3A5C14;
+  font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
+.trouble-btns { display: flex; gap: 8px; }
+.trouble-btns button { flex: 1; min-height: 46px; border: 0; border-radius: 14px; background: #F2C14E; color: #2E3A5C; font: 600 16px Fredoka, Nunito, sans-serif; }
+.trouble-btns button.go { background: #C9503A; color: #F6EFE4; }
+.trouble-btns button.x { flex: 0 0 46px; background: #2E3A5C1f; }
