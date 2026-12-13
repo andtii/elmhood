@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
@@ -27,6 +27,7 @@ import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
 import { readBoard, WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
 import { DOTS_PATH, handleDots, memoryDotStore } from '../../packages/protocol/src/dots.ts';
+import type { RadioManifest } from '../../packages/protocol/src/radio.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -343,6 +344,8 @@ function radioFiles(): Plugin {
             const f = stand ? null : rel === '/manifest.json' ? inside(town, 'manifest.json')
                 : rel.startsWith('/voice/') ? inside(join(town, 'voice'), rel.slice(7))
                 : rel.startsWith('/covers/') ? inside(join(town, 'covers'), rel.slice(8))
+                // a clip under its content hash (the manifest's `hashes`): the same file
+                : rel.startsWith('/clips/') ? inside(join(town, 'voice'), rel.slice(7).replace(/\.[0-9a-f]{10}\.mp3$/, '.mp3'))
                 : rel.startsWith('/songs/') ? inside(songs, rel.slice(7)) : null;
             if (!stand && (!f || f.endsWith('index.json'))) return next();
             const size = stand ? stand.length : statSync(f!).size;
@@ -379,6 +382,24 @@ function radioFiles(): Plugin {
             if (existsSync(join(town, 'covers'))) cpSync(join(town, 'covers'), join(outDir, 'radio', 'covers'), { recursive: true });
             mkdirSync(join(outDir, 'radio', 'lyrics'), { recursive: true });
             for (const [name, text] of lyrics()) writeFileSync(join(outDir, 'radio', 'lyrics', `${name}.txt`), text);
+            // and each under its content hash (radio/clips/<group>/<key>.<hash>.mp3), which the client
+            // plays: cached for good, so a release fetches again only the clips whose audio changed.
+            // (The plain names stay for a page still running the build before.)
+            const man = JSON.parse(readFileSync(join(town, 'manifest.json'), 'utf8')) as RadioManifest;
+            const hashed: [string, string, string | undefined][] = [
+                ...man.stations.flatMap((st) => Object.keys(st.clips).map((k) => [st.id, k, st.hashes?.[k]] as [string, string, string | undefined])),
+                ...man.ads.map((a) => ['ads', `ad.${a.id}`, a.hash] as [string, string, string | undefined]),
+            ];
+            for (const [group, key, hash] of hashed) {
+                if (!hash) continue;
+                mkdirSync(join(outDir, 'radio', 'clips', group), { recursive: true });
+                copyFileSync(join(town, 'voice', group, `${key}.mp3`), join(outDir, 'radio', 'clips', group, `${key}.${hash}.mp3`));
+            }
+            // Cloudflare's static assets read their headers from _headers (the manifest keeps the default:
+            // revalidated every time, so a release reaches everyone at once)
+            const headers = join(outDir, '_headers');
+            const rule = '/radio/clips/*\n  Cache-Control: public, max-age=31536000, immutable\n';
+            writeFileSync(headers, (existsSync(headers) ? readFileSync(headers, 'utf8') + '\n' : '') + rule);
         },
     };
 }
