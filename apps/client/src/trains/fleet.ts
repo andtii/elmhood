@@ -4,12 +4,16 @@
 import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute, type Matrix4 } from 'three';
 import { TOUCH } from '../device.ts';
 import { trainMaterial } from './cars/material.ts';
+import { INSIDES, type Room } from './inside/rooms.ts';
+import { roomModel } from './inside/roomWorker.ts';
 import { CAR_TYPES, carModel, type CarType } from './models.ts';
 
 /** Drawn in full within this distance of the camera (m). */
 export const NEAR = TOUCH ? 55 : 90;
 /** How many of a type there can be: a long freight train, or a couple of them. */
 const CAP = { near: 24, far: 72 };
+/** How many cars of a kind one looks into at a time. */
+const ROOMS = 8;
 
 /** What moves and shines on a car this frame. */
 export type Motion = {
@@ -17,7 +21,7 @@ export type Motion = {
     spin: number; front: number; rear: number;
     /** doors open, 0..1, on the car's right (+z) and left */
     right: number; left: number;
-    /** WHITE, RED, LIT (cars/material.ts) */
+    /** WHITE, RED, LIT, HOLLOW (cars/material.ts) */
     lamps: number;
     /** its row in the atlas (cars/atlas.ts), and a number of its own, 0..1 */
     row: number; seed: number;
@@ -33,8 +37,7 @@ class Pool {
     private attrs: BufferAttribute[];
     private n = 0;
 
-    constructor(type: CarType, near: boolean, private cap: number) {
-        const model = carModel(type).geo;
+    constructor(model: BufferGeometry, near: boolean, private cap: number, shadow = true) {
         for (const [k, a] of Object.entries(model.attributes)) this.geo.setAttribute(k, a);
         this.geo.setIndex(model.index);
         this.geo.setAttribute('iMove', (this.move = dynamic(cap)));
@@ -48,7 +51,7 @@ class Pool {
         m.count = 0;
         m.visible = false;
         m.frustumCulled = false;
-        m.castShadow = near || !TOUCH;
+        m.castShadow = shadow && (near || !TOUCH);
         m.receiveShadow = true;
         if (near) {
             // the far model's shadow is the same at a shadow map's texel
@@ -83,17 +86,33 @@ export class TrainFleet {
     private near: (Pool | null)[] = CAR_TYPES.map(() => null);
     private far: (Pool | null)[] = CAR_TYPES.map(() => null);
 
+    private rooms = new Map<Room, Pool>();
+
     constructor() { this.root.name = 'trains'; }
 
     push(type: CarType, near: boolean, m: Matrix4, o: Motion) {
         const list = near ? this.near : this.far, i = CAR_TYPES.indexOf(type);
         let p = list[i];
-        if (!p) { p = list[i] = new Pool(type, near, near ? CAP.near : CAP.far); this.root.add(p.mesh); }
+        if (!p) { p = list[i] = new Pool(carModel(type).geo, near, near ? CAP.near : CAP.far); this.root.add(p.mesh); }
         p.push(m, o);
+    }
+    /** What is inside such a car, if there is a model of it. The first time one asks it is begun (in a worker): ask a little before anybody looks in. */
+    room(type: CarType): Pool | null {
+        const r = INSIDES[type];
+        if (!r) return null;
+        const had = this.rooms.get(r.room);
+        if (had) return had;
+        const geo = roomModel(r.room);
+        if (!geo) return null;
+        const p = new Pool(geo, true, ROOMS, false);
+        p.mesh.name = 'insides';
+        this.rooms.set(r.room, p); this.root.add(p.mesh);
+        return p;
     }
     flush() {
         for (const p of this.near) p?.flush();
         for (const p of this.far) p?.flush();
+        for (const p of this.rooms.values()) p.flush();
     }
-    dispose() { for (const p of [...this.near, ...this.far]) p?.dispose(); }
+    dispose() { for (const p of [...this.near, ...this.far, ...this.rooms.values()]) p?.dispose(); }
 }

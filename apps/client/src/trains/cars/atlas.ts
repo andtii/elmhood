@@ -107,7 +107,7 @@ function drawMarks(g: CanvasRenderingContext2D) {
         g.font = `700 27px ${SANS}`; g.fillStyle = '#eef0fa'; g.textAlign = 'center'; g.fillText('SKÅNE', x + w / 2, y + 118, w - 6); g.textAlign = 'left';
     }
     fit(g, 'first', '1’', `700 #px ${SANS}`, GREY, 1);
-    fit(g, 'firstLine', '1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE', `600 #px ${SANS}`, GREY);
+    fit(g, 'firstLine', '1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE', `600 #px ${SANS}`, GREY);
     fit(g, 'quietLine', 'SILENT ZONE   TYST KUPÉ   STILLEZONE   SILENT ZONE   TYST KUPÉ   STILLEZONE', `600 #px ${SANS}`, GREY);
     pictograms(g);
     krosatagen(g);

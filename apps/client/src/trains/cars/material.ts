@@ -6,10 +6,11 @@ import { buildingUniforms } from '@elmhood/town-kit';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
-import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000 } from './build.ts';
+import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
+import { BOGIE, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000 } from './build.ts';
 
-/** Lamps that are on (the sum): white ahead, red behind, the light inside. */
-export const WHITE = 1, RED = 2, LIT = 4;
+/** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
+export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
 
 const glsl = (c: string) => { const { r, g, b } = new Color(c); return `vec3( ${[r, g, b].map((v) => v.toFixed(5)).join(', ')} )`; };
 
@@ -266,13 +267,63 @@ vec3 krosatag( vec3 p, vec3 base ) {
     }
     return c;
 }
+
+// The light in the train: its lamps in the ceiling, and by day what comes in through the windows.
+vec3 roomLight( vec3 n ) {
+    float up = n.y > 0.0 ? mix( 0.78, 1.0, n.y ) : mix( 0.78, 0.6, -n.y );
+    up *= 0.84 + 0.16 * smoothstep( 0.9, 2.0, vSpot.y );   // (dimmer down by the floor)
+    return ( vec3( 0.76, 0.71, 0.62 ) + 0.3 * uFigureLight ) * ( up + 0.05 * n.x );
+}
+// What is drawn on a surface in there; vData.xy: metres along it, or its place in the atlas.
+vec3 room( vec3 base, vec3 n ) {
+    float t = vWhat.y;
+    vec2 q = vData.xy;
+    vec3 c = base;
+    if ( t == ${ARROWS}.0 ) {
+        // rows of arrows up the cloth, every other a little darker; two seams
+        float px = max( fwidth( q.x ) + fwidth( q.y ), 1e-4 ), far = 1.0 - smoothstep( 0.008, 0.03, px );
+        float row = floor( q.x / 0.048 ), u = abs( fract( q.x / 0.048 ) - 0.5 ), v = fract( q.y / 0.12 + u * 0.5 + row * 0.5 );
+        c *= 1.0 + far * ( 0.2 * step( 0.5, v ) * step( u, 0.42 ) - 0.12 * step( 0.46, u ) );
+        c *= 1.0 - 0.4 * far * lit( min( abs( q.y - 0.26 ), abs( q.y - 0.4 ) ) - 0.003 );
+    } else if ( t == ${SEAMS}.0 ) {
+        float s = abs( fract( q.y / 0.105 ) - 0.5 );
+        c *= 1.0 - ( 1.0 - smoothstep( 0.01, 0.04, fwidth( q.y ) ) ) * step( abs( q.x ), 0.13 ) * step( abs( n.y ), 0.5 ) * 0.5 * ( 1.0 - smoothstep( 0.03, 0.16, s ) );
+    } else if ( t == ${FROST}.0 ) {
+        // (bands of etched glass, a darker line between them)
+        float b = abs( fract( vSpot.y / 0.12 ) - 0.5 );
+        c *= ( 0.96 + 0.08 * b ) * ( 1.0 - 0.28 * lit( ( 0.465 - b ) * 0.12 ) );
+    } else if ( t == ${SLANTS}.0 ) {
+        float u = fract( ( q.x + 0.55 * q.y ) / 0.82 );
+        c = mix( c, vec3( 0.42, 0.045, 0.03 ), lit( max( abs( u - 0.5 ) - 0.27, abs( q.y - 0.21 ) / 0.82 - 0.17 ) ) );
+    } else if ( t == ${WOOD}.0 ) {
+        float g = abs( n.y ) > 0.5 ? vSpot.x * 60.0 + 0.8 * sin( vSpot.z * 5.0 ) : vSpot.y * 55.0 + 0.8 * sin( ( vSpot.z + vSpot.x ) * 4.0 );
+        c *= 1.0 + 0.035 * ( 1.0 - smoothstep( 0.4, 1.4, fwidth( g ) ) ) * ( sin( g ) + 0.5 * sin( g * 2.7 ) );
+    } else if ( t == ${ATLAS}.0 ) {
+        float a = texture2D( tAtlas, q ).a;
+        if ( a < 0.4 ) discard;
+    } else if ( t == ${NEXT}.0 ) {
+        vec2 at = vec2( floor( vWhat.w / ${ROW.rows}.0 ) * 0.5 + q.x, ${ROW.top.toFixed(6)} - ( mod( vWhat.w, ${ROW.rows}.0 ) + 1.0 - q.y ) * ${ROW.high.toFixed(6)} );
+        c = mix( vec3( 0.012 ), c * 1.3, texture2D( tAtlas, at ).a );
+    } else if ( t == ${FOLDS}.0 ) c *= 0.6 + 0.4 * smoothstep( 0.1, 0.5, abs( fract( vSpot.x * 16.0 ) - 0.5 ) );
+    else if ( t == ${DOTS}.0 ) {
+        vec2 g = vec2( vSpot.x, length( vSpot.yz - vec2( 3.12, sign( vSpot.z ) * 1.4 ) ) ) / 0.045;
+        float far = 1.0 - smoothstep( 0.15, 0.45, fwidth( g.x ) + fwidth( g.y ) );
+        c *= 1.0 - 0.06 - 0.4 * far * ( 1.0 - smoothstep( 0.16, 0.26, length( fract( g ) - 0.5 ) ) );
+    } else if ( t == ${RINGS}.0 ) {
+        vec2 g = q / 0.075; g.x += 0.5 * mod( floor( g.y ), 2.0 );
+        float far = 1.0 - smoothstep( 0.2, 0.5, fwidth( g.x ) + fwidth( g.y ) );
+        c *= 1.0 - 0.28 * far * ( 1.0 - smoothstep( 0.05, 0.1, abs( length( fract( g ) - 0.5 ) - 0.22 ) ) );
+    }
+    return c;
+}
 `;
 
 const COLOUR = /* glsl */ `
 #include <color_fragment>
 {
     float kind = vWhat.x;
-    bool lamps = vWhat.z > 3.5;
+    bool lamps = mod( vWhat.z, 8.0 ) > 3.5;
+    if ( vWhat.z > 7.5 && ( kind == ${INSIDE}.0 || ( kind == ${PANE}.0 && vData.z > 0.0 && boxed( vData.xy, vData.zw, min( 0.1, vData.z * 0.45 ) ) < -0.035 ) ) ) discard;
     if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
@@ -297,6 +348,7 @@ const COLOUR = /* glsl */ `
     } else if ( kind == ${HEAD}.0 ) { if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ); }
     else if ( kind == ${TAIL}.0 ) { if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ); }
     else if ( kind == ${INSIDE}.0 ) { if ( lamps ) shine += diffuseColor.rgb * vec3( 0.75, 0.66, 0.5 ); else diffuseColor.rgb *= 0.55; }
+    else if ( kind == ${ROOM}.0 ) { vec3 n = inverseTransformDirection( normalize( vNormal ), viewMatrix ), c = room( diffuseColor.rgb, n ); shine += c * ( vWhat.y == ${LAMP}.0 ? vec3( 1.0 ) : roomLight( n ) ); diffuseColor.rgb = vec3( 0.0 ); }
     else if ( kind == ${RIBS}.0 ) diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.15, 0.5, abs( fract( vSpot.x * 11.0 ) - 0.5 ) );
     else if ( kind == ${STRIPES}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), clamp( 0.5 - ( abs( fract( ( vSpot.y + abs( vSpot.z ) ) * 9.0 ) - 0.5 ) - 0.25 ) / max( fwidth( vSpot.y ) * 9.0 + fwidth( vSpot.z ) * 9.0, 1e-4 ), 0.0, 1.0 ) );
 }
@@ -305,7 +357,7 @@ const COLOUR = /* glsl */ `
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
 if ( glassy > 0.0 ) {
-    vec3 sky = uSkyHorizon * uGlassLight, seen = vWhat.x == ${PANE}.0 && vData.z > 0.0 ? saloon( vSpot, normalize( vRay ), vWhat.z > 3.5 ? 1.0 - 0.6 * min( uGlassLight, 1.0 ) : 0.0, sky ) : vec3( 0.02 ) + sky * 0.05;
+    vec3 sky = uSkyHorizon * uGlassLight, seen = vWhat.x == ${PANE}.0 && vData.z > 0.0 ? saloon( vSpot, normalize( vRay ), mod( vWhat.z, 8.0 ) > 3.5 ? 1.0 - 0.6 * min( uGlassLight, 1.0 ) : 0.0, sky ) : vec3( 0.02 ) + sky * 0.05;
     vec3 gv = normalize( vViewPosition );
     vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
     float gf = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, gv ) ), 5.0 );
@@ -334,6 +386,8 @@ else if ( aKind.y > ${LEAF}.0 - 0.5 ) {
 }
 vWhat = vec4( aKind.x, aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? floor( aKind.z / 4.0 ) : aKind.z, iMove.w, iTrain.z );
 vData = aData;
+// (an open door's leaf hangs before the car's side: nothing to look into, so its pane is dark glass)
+if ( aKind.x == ${PANE}.0 && aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 && ( position.z > 0.0 ? iMove.y : iMove.z ) > 0.05 ) vData.z = -abs( vData.z );
 vSpot = aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? position : transformed;   // (what is painted on a leaf goes with it)
 #ifdef USE_INSTANCING
 vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
@@ -349,7 +403,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-7';
+    m.customProgramCacheKey = () => 'train-12';
     return m;
 }
 let material: MeshToonMaterial | null = null;
