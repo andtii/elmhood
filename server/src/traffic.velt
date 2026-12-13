@@ -1,8 +1,9 @@
 // Car traffic (docs/design/traffic.md): the simulation, lane graph and wire codec are compiled
 // straight from the TypeScript packages the client uses (packages/traffic, packages/protocol
 // cars.ts), so the server and every client build the same lane graph and evaluate segments the
-// same way. This file only finds and loads the town's road graph.
-import { readFile, exists } from "velt/fs";
+// same way. This file only finds and loads the road graphs: Älmhult's (town/roads.gen.json) and each
+// town of the region's (town/areas/<key>/roads.gen.json), every one with cars of its own.
+import { readDir, readFile, exists } from "velt/fs";
 import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
 import { Traffic } from "../../packages/traffic/src/sim";
 
@@ -38,4 +39,24 @@ export async function loadTraffic(dir: string): Promise<Traffic | null> {
     console.log(`traffic: could not read ${path}: ${e.message}`);
     return null;
   }
+}
+
+/** A town of the region's traffic: its key (town/areas/<key>/) and its cars. */
+export type AreaTraffic = { key: string; traffic: Traffic };
+
+/** The traffic of every town of the region with a road graph in `dir`/areas/ (none without `dir`). */
+export async function loadAreaTraffic(dir: string): Promise<AreaTraffic[]> {
+  const out: AreaTraffic[] = [];
+  if (dir == "" || !(await exists(`${dir}/areas`))) {
+    return out;
+  }
+  const keys = await readDir(`${dir}/areas`);
+  keys.sort();
+  for (const key of keys) {
+    const tr = await loadTraffic(`${dir}/areas/${key}`);
+    if (tr != null) {
+      out.push({ key, traffic: tr });
+    }
+  }
+  return out;
 }

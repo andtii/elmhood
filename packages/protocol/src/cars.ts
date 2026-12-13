@@ -21,16 +21,23 @@ export type CarSeg = {
   s: number; v: number; a: number; vt: number; kind: number;
 };
 
-/** Server -> client: changed or new segments, and cars to forget (left the area or gone). */
-export type CarsMsg = { type: 'cars'; t: number; c: number[]; gone: number[] };
+/** Server -> client: changed or new segments, and cars to forget (left the area or gone). `area`:
+ *  the town whose road graph the lanes are in (town/areas/<key>/roads.gen.json), left out for
+ *  Älmhult's own (town/roads.gen.json). Each town's cars have ids of their own. */
+export type CarsMsg = { type: 'cars'; t: number; c: number[]; gone: number[]; area?: string };
 
 export const SEG_FIELDS = 9;
 
-export function encodeCars(t: number, list: CarSeg[], gone: number[]): CarsMsg {
+export function encodeCars(t: number, list: CarSeg[], gone: number[], area: string = ''): CarsMsg {
   const c: number[] = [];
   for (const s of list) c.push(s.id, s.t - t, s.lane, s.step, s.s, s.v, s.a, s.vt, s.kind);
-  return { type: 'cars', t, c, gone };
+  const m: CarsMsg = { type: 'cars', t, c, gone };
+  if (area != '') m.area = area;
+  return m;
 }
+
+/** A town's road graph as `welcome` names it: its key and its lane graph's hash. */
+export type AreaRoads = { key: string; roads: number };
 
 /** The segments in a message, or [] when it is malformed. */
 export function decodeCars(m: CarsMsg): CarSeg[] {

@@ -12,3 +12,11 @@ test('car segments survive the wire', () => {
   assert.ok(JSON.stringify(m).length < 120, 'about 45 bytes per car');
   assert.deepEqual(decodeCars({ type: 'cars', t: 0, c: [1, 2, 3], gone: [] }), []);
 });
+
+test('a town\'s cars say which town, Älmhult\'s say nothing more than before', () => {
+  const a: CarSeg = { id: 1, t: 10, lane: 2, step: 0, s: 0, v: 0, a: 0, vt: 0, kind: 0 };
+  assert.equal('area' in encodeCars(10, [a], []), false);
+  const m = encodeCars(10, [a], [], 'dio');
+  assert.equal(m.area, 'dio');
+  assert.deepEqual(decodeCars(JSON.parse(JSON.stringify(m))), [a]);
+});

@@ -7,7 +7,7 @@ import { Ticker } from "velt/time";
 import { World, Who, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
-import { findTown, loadTraffic } from "./traffic";
+import { findTown, loadTraffic, loadAreaTraffic } from "./traffic";
 import { loadBoards } from "./boardgames";
 import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
@@ -154,7 +154,8 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         console.log(`+ ${j.name} (#${id}${who.pid == "" ? "" : ` ${who.pid}`})`);
         const roads = world.with((w) => w.roadsHash());
-        await reply(ws, { type: "welcome", id: id as number, tickHz: TICK_HZ, roads, pid: who.pid, name: j.name });
+        const areas = world.with((w) => w.areaRoads());
+        await reply(ws, { type: "welcome", id: id as number, tickHz: TICK_HZ, roads, areas, pid: who.pid, name: j.name });
         return true;
       }
       case "state": {
@@ -396,7 +397,7 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const pace = out.length > 0 ? roadPace(now) : 1;
     const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace));
     for (const c of cars) {
-      sends.push(reply(c.socket, { type: "cars", t: c.msg.t, c: c.msg.c, gone: c.msg.gone }));
+      sends.push(reply(c.socket, c.msg));
     }
     const rosters: RosterOutgoing[] = world.with((w) => w.rosters(t));
     for (const r of rosters) {
@@ -452,6 +453,10 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     tr.fixedBusy = busy;
   }
   w0.traffic = tr;
+  w0.areaTraffic = await loadAreaTraffic(townDir);
+  for (const a of w0.areaTraffic) {
+    a.traffic.fixedBusy = busy;
+  }
   const boards = await loadBoards(townDir);
   w0.boardGames.setBoards(boards);
   console.log(`games: ${boards.length} board${boards.length == 1 ? "" : "s"}`);

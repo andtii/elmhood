@@ -13,7 +13,7 @@ import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
 import { Glare, beamGeometry, beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
-import { traffic, startTraffic } from './store.ts';
+import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf } from './models.ts';
 import { NEAR } from '../vehicles/fleet.ts';
 import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
@@ -78,9 +78,11 @@ export const Cars = component((ctx) => {
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
     const ground = newGround();
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), one = new Vector3(1, 1, 1);
-    let frames = 0;
+    let frames = 0, looked = 0;
 
     useTimedFrame('trafik', (_s, dt) => {
+        // which town's cars: looked at about once a second (area.ts)
+        if (++looked % 60 === 0) followPlayer(me.position.x, me.position.z);
         const view = traffic.view;
         if (!view) return;
         const rt = renderTime();

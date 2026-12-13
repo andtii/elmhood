@@ -52,8 +52,10 @@ export type CarListener = (m: CarsMsg | null) => void;
 let carListener: CarListener | null = null;
 const carQueue: (CarsMsg | null)[] = [];
 let roadsHash = 0;
-/** The server's lane graph hash from `welcome` (0: the server has no traffic). */
-export const serverRoads = () => roadsHash;
+let areaHashes = new Map<string, number>();
+/** The server's lane graph hash from `welcome` (0: the server has no traffic), for Älmhult ('') or a
+ *  town of the region (its key; 0: the server has no cars there). */
+export const serverRoads = (area = '') => (area === '' ? roadsHash : areaHashes.get(area) ?? 0);
 export function onCarMessages(fn: CarListener | null) {
     carListener = fn;
     if (fn) for (const m of carQueue.splice(0)) fn(m);
@@ -204,7 +206,7 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; toCars(null);
+        case 'welcome': resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             friendsOnWelcome();
