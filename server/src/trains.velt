@@ -14,7 +14,7 @@
 // (trainpos.velt).
 import { delay } from "velt/time";
 import { setting } from "./env";
-import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS } from "./protocol";
+import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
 import { Run, About, TvPos, NEAR, onFix, placeOf, pointOf, nearBoard, unknown, withGps } from "./trainpos";
 
@@ -65,6 +65,7 @@ let announced: TrainCall[] = [];                              // the trains as a
 let runs: Map<string, Run> = new Map<string, Run>();
 let about: Map<string, About> = new Map<string, About>();
 let lastAsked: number = 0;
+let lineKept: Map<string, LineKept> = new Map<string, LineKept>();   // the line's settled times, per run (settleLine)
 
 /** The board as sent to a client, stamped with the server clock. Counts as a player asking. */
 export function currentBoard(): TrainBoard {
@@ -275,8 +276,8 @@ export function kindOf(product: string, operator: string, advertised: bool): Tra
   return "regional";
 }
 
-/** Merges arrival + departure announcements into one TrainCall per train run. */
-/** The calls at Älmhult (`sig` its signature), or at another station of the line (`sig` its own). */
+/** Merges arrival + departure announcements into one TrainCall per train run: at Älmhult (`sig` its
+ *  signature), or at another station of the line (`sig` its own). */
 export function buildCalls(anns: TvAnn[], now: number, sig: string = SIGNATURE): TrainCall[] {
   const lat = sig == SIGNATURE ? LAT : stationLat(sig);
   const byId = new Map<string, TrainCall>();
@@ -472,7 +473,9 @@ async function refresh(key: string) {
     for (const l of line) {
       others.push({ station: l.name, trains: buildCalls(all.filter((a) => a.LocationSignature == l.sig), now, l.sig) });
     }
-    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains: withGps(announced, runs, about, now), near: nearBoard(runs, announced, about, now), others };
+    const trains = withGps(announced, runs, about, now);
+    settleLine(trains, lineKept, now);
+    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others };
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);
     // keep a recent live board for a while; then fall back to the sample

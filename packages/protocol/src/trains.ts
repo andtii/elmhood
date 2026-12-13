@@ -33,7 +33,63 @@ export type TrainCall = {
   canceled?: boolean;
   cars?: number;         // vehicles / units if known
   info?: string;         // deviation text, e.g. "Inställt", "Spårändrat"
+  lineArr?: number;      // its time at Älmhult (lineArrAt) as the line before Älmhult is planned: settled by the server (settleLine)
+  lineDep?: number;      // the same for the line after Älmhult (lineDepAt)
 };
+
+const firstOf = (xs: (number | undefined)[]): number => {
+  for (const x of xs) {
+    if (x != null && x > 0) return x;
+  }
+  return 0;
+};
+
+/** The moment the line before Älmhult is planned from: a passing train's time there, else its
+ *  arrival (0: it starts at Älmhult). The client's plan (trains/plan.ts) goes by the same. */
+export function lineArrAt(c: TrainCall): number {
+  if (c.pass ?? false) return firstOf([c.arrGps, c.arrAct, c.depAct, c.arrEst, c.depEst, c.arr, c.dep]);
+  return arrives(c);
+}
+/** The moment the line after Älmhult is planned from: its departure (0: it ends at Älmhult). */
+export function lineDepAt(c: TrainCall): number {
+  if (c.pass ?? false) return lineArrAt(c);
+  return firstOf([c.depAct, c.depEst, c.dep]);
+}
+
+/** The line's own times are settled this long before the train is at Älmhult: before it can be
+ *  in a town of the line (Liatorp, 17 km out, is some 8 minutes away for a train that stops in Diö). */
+export const LINE_SETTLE = 12 * 60000;
+
+/** What the server has settled for a run: 0 not yet. */
+export type LineKept = { arr: number; dep: number; seen: number };
+
+/**
+ * Gives each call the times its run on the line is planned from (lineArr, lineDep): what they are
+ * until LINE_SETTLE before it is at Älmhult (lineArr) or until it has left (lineDep), and from then
+ * on what they were then, whatever Älmhult's times do after; so a train in a town of the line never
+ * jumps, and every client (one that joins later too) has the same. `kept` holds them between calls.
+ */
+export function settleLine(calls: TrainCall[], kept: Map<string, LineKept>, now: number): void {
+  for (const c of calls) {
+    const a = lineArrAt(c), d = lineDepAt(c);
+    let k = kept.get(c.id);
+    if (k == null) {
+      k = { arr: 0, dep: 0, seen: now };
+      kept.set(c.id, k);
+    }
+    k.seen = now;
+    if (k.arr == 0 && a > 0 && now >= a - LINE_SETTLE) k.arr = a;
+    if (k.dep == 0 && d > 0 && now >= d) k.dep = d;
+    const la = k.arr > 0 ? k.arr : a, ld = k.dep > 0 ? k.dep : d;
+    if (la > 0) c.lineArr = la;
+    if (ld > 0) c.lineDep = ld;
+  }
+  const old: string[] = [];
+  for (const [id, k] of kept) {
+    if (now - k.seen > 3600000) old.push(id);
+  }
+  for (const id of old) kept.delete(id);
+}
 
 /** When a train really gets here: by its GPS, unless it was then reported at another time. 0: it starts here. */
 export function arrives(c: TrainCall): number {

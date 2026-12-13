@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { sampleTrains, sampleOthers, type TrainCall } from '@elmhood/protocol';
+import { sampleTrains, sampleOthers, lineArrAt, lineDepAt, type TrainCall } from '@elmhood/protocol';
 import { at, type RailData } from '../world/rail/railData.ts';
 import { makePlans, poseAt, type Plan, type Pose } from './plan.ts';
 import { onLine, wayOut, type LineStop } from './line.ts';
@@ -95,4 +95,41 @@ describe('never a jump', () => {
         const a = onLine(p, lineData, calls), b = onLine(p, lineData, moved);
         for (let t = a.t0; t <= a.t1; t += 5000) expect(where(b, t)).toEqual(where(a, t));
     });
+});
+
+describe('the line goes by the settled time', () => {
+    const grid = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/grid.json'), 'utf8'));
+    const region = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/region.json'), 'utf8'));
+    const boxes = (region.towns as { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[]).filter((t) => t.name === 'Diö' || t.name === 'Liatorp');
+    const area = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
+    const inBox = (b: typeof area, x: number, z: number) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+    const drawn = (x: number, z: number) => inBox(area, x, z) || boxes.some((b) => inBox(b, x, z));
+    const inTowns = (x: number, z: number) => boxes.some((b) => inBox(b, x, z));
+    const settled = (c: TrainCall): TrainCall => ({ ...c, lineArr: lineArrAt(c), lineDep: lineDepAt(c) });
+
+    for (const [what, pick, change] of [
+        ['a Krösatåg southbound, Älmhult\'s arrival estimated a minute later', (c: TrainCall) => c.kind === 'krosatag' && c.dir === 'S', (c: TrainCall) => ({ ...c, arrEst: (c.arr ?? 0) + 60000, depEst: (c.dep ?? 0) + 60000 })],
+        ['an Öresundståg southbound, its GPS 30 s later', (c: TrainCall) => c.kind === 'oresund' && c.dir === 'S', (c: TrainCall) => ({ ...c, arrGps: (c.arr ?? 0) + 30000 })],
+        ['an SJ train passing southbound, its GPS 3 s later', (c: TrainCall) => c.kind === 'sj' && c.dir === 'S' && !!c.pass, (c: TrainCall) => ({ ...c, arrGps: (c.arr ?? 0) + 3000 })],
+    ] as const) {
+        it(`${what}: where it can be seen in Diö and Liatorp it doesn't move, standing at the platform too`, () => {
+            const c0 = trains.find(pick);
+            if (!c0) return; // (not in this hour's sample)
+            const a = settled(c0), b = { ...change(c0), lineArr: a.lineArr, lineDep: a.lineDep };
+            const pa = onLine(makePlans([a])[0]!, lineData, callsOf(c0.id), drawn), pb = onLine(makePlans([b])[0]!, lineData, callsOf(c0.id), drawn);
+            let seen = 0;
+            for (let t = pa.t0; t < Math.min(pa.t1, makePlans([a])[0]!.t0); t += 2000) {
+                const wa = where(pa, t);
+                if (!wa || !inTowns(wa.x, wa.z)) continue;
+                seen++;
+                const wb = where(pb, t)!;
+                expect(Math.hypot(wb.x - wa.x, wb.z - wa.z), `${Math.round((t - pa.t0) / 1000)} s`).toBeLessThan(0.01);
+            }
+            expect(seen).toBeGreaterThan(10);
+            // and the change is taken up before it comes into Älmhult's tracks: there it is where Älmhult has it
+            const pbAlone = makePlans([b])[0]!;
+            const qa = poseAt(pb, pbAlone.t0, newPose())!, qb = poseAt(pbAlone, pbAlone.t0, newPose())!;
+            expect(qa.head).toBe(qb.head);
+        });
+    }
 });

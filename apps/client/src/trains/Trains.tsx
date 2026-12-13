@@ -6,7 +6,6 @@
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
-import { TILE_SIZE } from '@elmhood/protocol';
 import { at } from '../world/rail/railData.ts';
 import { me } from '../state.ts';
 import { followLine } from './lineGraph.ts';
@@ -18,13 +17,8 @@ import { carModels, bogieGeometry, wheelsetGeometry, lampGeometry, doorLeafGeome
 import { figureMaterial } from '../kuller/material.ts';
 import { doorSignal } from './doorSignal.ts';
 import type { MeshToonMaterial } from 'three';
-import grid from '../../../../town/grid.json';
-import { railTownOf } from '../world/rail/towns.ts';
+import { drawnAt } from './lineGraph.ts';
 
-const AREA = {
-    minX: grid.area.txMin * TILE_SIZE, maxX: (grid.area.txMax + 1) * TILE_SIZE,
-    minZ: -(grid.area.tyMax + 1) * TILE_SIZE, maxZ: -grid.area.tyMin * TILE_SIZE,
-};
 const VIEW = 2000;      // draw trains within this distance of the player
 
 /** Instanced mesh that grows when needed. */
@@ -112,7 +106,7 @@ export const Trains = component((ctx) => {
                 const { s1, s2 } = f;
                 const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
                 // drawn where there are tiles with tracks: Älmhult's, and the line's towns' (not the country between)
-                if ((cx < AREA.minX || cx > AREA.maxX || cz < AREA.minZ || cz > AREA.maxZ) && !railTownOf(Math.floor(cx / TILE_SIZE), Math.floor(-cz / TILE_SIZE))) return;
+                if (!drawnAt(cx, cz)) return;
                 pools.get(car.type)!.push(m4);
                 // door leaves, both sides; open ones slide over the body
                 const di = models.get(car.type)!.info;

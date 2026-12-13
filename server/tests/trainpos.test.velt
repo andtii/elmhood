@@ -50,8 +50,9 @@ export function test_passing_train() {
   assertEq(c.kind, "sj");
   assertEq(c.speed ?? 0, 50);
   assertEq(c.arrGps ?? 0, T + 10000 + 290000);             // 14.5 km at 50 m/s
-  // it is gone from the board five minutes after it passed
-  assertEq(withGps(none, runs, about, T + 301000 + 300000).length as i64, 0);
+  // it stays while it runs on along the line (to Liatorp, some 17 km on), and is gone 15 minutes after it passed
+  assertEq(withGps(none, runs, about, T + 301000 + 300000).length as i64, 1);
+  assertEq(withGps(none, runs, about, T + 301000 + 900000).length as i64, 0);
 }
 
 export function test_where_they_are() {

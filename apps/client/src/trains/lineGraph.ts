@@ -6,6 +6,8 @@ import { areaKey, boxDistance, nearTown, type TownBox } from '../world/stream/to
 import type { StationBoard } from '@elmhood/protocol';
 import type { RailData } from '../world/rail/railData.ts';
 import type { LineStop } from './line.ts';
+import grid from '../../../../town/grid.json';
+import { railTownOf } from '../world/rail/towns.ts';
 
 /** Fetch the line when the player is this far out of Älmhult's box (m): its rail graph ends 400 m out. */
 export const LINE_FROM = 300;
@@ -34,4 +36,11 @@ export function boardAt(others: StationBoard[], x: number, z: number): string {
     const keys = new Map(others.map((b) => [areaKey(b.station), b.station]));
     boardKey = nearTown(region.towns as TownBox[], (k) => keys.has(k), x, z, boardKey);
     return keys.get(boardKey) ?? '';
+}
+
+const area = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
+/** Is a train drawn at (x, z)? Where there are tiles with tracks: Älmhult's, and the line's towns'. */
+export function drawnAt(x: number, z: number): boolean {
+    if (x >= area.minX && x <= area.maxX && z >= area.minZ && z <= area.maxZ) return true;
+    return railTownOf(Math.floor(x / 250), Math.floor(-z / 250)) !== '';
 }

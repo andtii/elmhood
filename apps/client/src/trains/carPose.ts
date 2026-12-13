@@ -5,7 +5,7 @@ import { at, type Line } from '../world/rail/railData.ts';
 import { timetable } from './timetable.ts';
 import { makePlans, type Plan } from './plan.ts';
 import { onLine } from './line.ts';
-import { lineGraph } from './lineGraph.ts';
+import { drawnAt, lineGraph } from './lineGraph.ts';
 import type { TrainCall } from '@elmhood/protocol';
 import type { Car } from './consist.ts';
 
@@ -29,7 +29,7 @@ export function currentPlans(): Plan[] {
                 if (!m) calls.set(c.id, (m = new Map()));
                 m.set(b.station, c);
             }
-            plans = plans.map((p) => onLine(p, data, calls.get(p.call.id) ?? new Map()));
+            plans = plans.map((p) => onLine(p, data, calls.get(p.call.id) ?? new Map(), drawnAt));
         }
         console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${plans.length} with a route`);
     }

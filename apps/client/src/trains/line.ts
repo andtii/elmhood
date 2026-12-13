@@ -4,7 +4,7 @@
 // from its time at Älmhult, so it never jumps when a board's times change). Älmhult's part of a plan
 // (plan.ts) is never touched: these phases end where it starts and start where it ends, so a client
 // with the line and one without see the same train wherever both draw it. Pure.
-import type { TrainCall } from '@elmhood/protocol';
+import { lineArrAt, lineDepAt, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line, type P3, type RailData, type RailEdge } from '../world/rail/railData.ts';
 import { PROFILE, type Phase, type Plan, type Profile } from './plan.ts';
 
@@ -192,25 +192,55 @@ function stopOnWay(way: Line, stops: LineStop[], station: string, track: string,
     return far - near >= len ? far - 5 : (far + near) / 2 + len / 2;
 }
 
+/** When the head of a train following `phs` is at `s` (its phases in order, heads going forwards). */
+function whenAt(phs: Phase[], s: number): number | null {
+    for (const ph of phs) {
+        const a = ph.head(ph.from), b = ph.head(ph.to);
+        if (s < Math.min(a, b) - 1e-6 || s > Math.max(a, b) + 1e-6) continue;
+        let lo = ph.from, hi = ph.to;
+        for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if ((ph.head(m) - s) * (b - a) < 0) lo = m; else hi = m; }
+        return (lo + hi) / 2;
+    }
+    return null;
+}
+
+/** How far from its start along `way` nothing is drawn (`drawn`: tiles there), and from its end. */
+function undrawn(way: Line, drawn: (x: number, z: number) => boolean): { head: number; tail: number } {
+    let i = 0, j = way.pts.length - 1;
+    while (i < way.pts.length && !drawn(way.pts[i]![0], way.pts[i]![2])) i++;
+    while (j >= 0 && !drawn(way.pts[j]![0], way.pts[j]![2])) j--;
+    return { head: i < way.pts.length ? way.cum[i]! : way.len, tail: j >= 0 ? way.len - way.cum[j]! : way.len };
+}
+
+/** A take-up run from (t0, s0) to (t1, s1), where nothing is drawn: straight, at whatever speed it takes. */
+function takeUp(way: Line, t0: number, s0: number, t1: number, s1: number): Phase {
+    const T = Math.max(1, t1 - t0), V = ((s1 - s0) * 1000) / T;
+    return { line: way, from: t0, to: t0 + T, head: (x) => s0 + ((s1 - s0) * (x - t0)) / T, v: () => Math.max(0, V) };
+}
+
 /**
  * `p` with the train's run beyond Älmhult's tracks: before its first phase, from as far as REACH
  * along the line, and after its last, as far again, with its stops at the line's other stations
  * (`calls`: its call at each, by station). The plan's own phases are the same objects.
+ *
+ * The run on the line goes by the times the server settled for it (lineArr, lineDep: settleLine),
+ * not by Älmhult's times as they are now, so a train in a town of the line never jumps when they
+ * change; the difference is taken up where nothing is drawn (`drawn`: there are tiles), between
+ * Älmhult's tracks and the first town.
  */
-export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: Map<string, TrainCall>): Plan {
+export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: Map<string, TrainCall>, drawn: (x: number, z: number) => boolean = () => true): Plan {
     const pr = PROFILE[p.call.kind] ?? PROFILE.regional;
     const first = p.phases[0], last = p.phases[p.phases.length - 1];
     const out: Phase[] = [];
     const o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
-    const stopsOn = (way: Line, rev: boolean) => {
+    const c = p.call;
+    const stopsOn = (way: Line) => {
         const list: Stop[] = [];
-        for (const [station, c] of calls) {
-            if (c.canceled || c.pass) continue;
-            const s = stopOnWay(way, data.stops, station, c.track || (p.call.dir === 'N' ? '2' : '1'), p.length);
-            if (s == null) continue;
-            // only whether it stops: when, follows from its time at Älmhult (which never jumps once the
-            // train is on its way: plan.ts), so a train on the line never jumps when a board changes
-            list.push({ s: rev ? way.len - s : s });
+        for (const [station, sc] of calls) {
+            if (sc.canceled || sc.pass) continue;
+            const s = stopOnWay(way, data.stops, station, sc.track || (c.dir === 'N' ? '2' : '1'), p.length);
+            // only whether it stops: when, follows from the settled time at Älmhult
+            if (s != null) list.push({ s });
         }
         return list.sort((a, b) => a.s - b.s);
     };
@@ -220,8 +250,16 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
     const back = wayOut(data, o.x, o.z, -o.tx, -o.tz);
     let t0 = p.t0;
     if (back && back.len > 50) {
-        const way = line(back.pts.slice().reverse());
-        const ph = backward(way, way.len + Math.min(0, h0), p.t0, Math.max(first.v(p.t0), 1), stopsOn(way, false).filter((s) => s.s < way.len - 50), pr);
+        const way = line(back.pts.slice().reverse()), end = way.len + Math.min(0, h0);
+        // as planned from the settled time: where it would come into Älmhult's tracks then
+        const shift = c.lineArr ? c.lineArr - lineArrAt(c) : 0, Ev = p.t0 + shift;
+        let ph = backward(way, end, Ev, Math.max(first.v(p.t0), 1), stopsOn(way).filter((s) => s.s < way.len - 50), pr);
+        const g0 = way.len - undrawn(way, drawn).tail;   // from here on to Älmhult nothing is drawn
+        const Tg = shift ? whenAt(ph, Math.min(g0, end)) : null;
+        if (Tg != null && g0 < end) {
+            ph = ph.filter((x) => x.from < Tg).map((x) => (x.to > Tg ? { ...x, to: Tg } : x));
+            ph.push(takeUp(way, Tg, g0, p.t0, end));
+        }
         // the plan's own first phase holds its first moment (poseAt takes the first phase that has t)
         if (ph.length) { ph[ph.length - 1]!.to = Math.min(ph[ph.length - 1]!.to, p.t0 - 0.001); out.push(...ph); t0 = ph[0]!.from; }
     }
@@ -232,8 +270,16 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
     const ahead = wayOut(data, o.x, o.z, o.tx, o.tz);
     let t1 = p.t1;
     if (ahead && ahead.len > 50 && !last.stand) {
-        const ph = forward(ahead, Math.max(0, h1 - last.line.len), p.t1, last.v(p.t1), stopsOn(ahead, false).filter((s) => s.s > 50), pr);
-        if (ph.length) { out.push(...ph); t1 = ph[ph.length - 1].to; }
+        const s0 = Math.max(0, h1 - last.line.len);
+        const shift = c.lineDep ? c.lineDep - lineDepAt(c) : 0, Ev = p.t1 + shift;
+        let ph = forward(ahead, s0, Ev, last.v(p.t1), stopsOn(ahead).filter((s) => s.s > 50), pr);
+        const g1 = undrawn(ahead, drawn).head;          // up to here from Älmhult nothing is drawn
+        const Tg = shift ? whenAt(ph, Math.max(g1, s0)) : null;
+        if (Tg != null && g1 > s0) {
+            ph = ph.filter((x) => x.to > Tg).map((x) => (x.from < Tg ? { ...x, from: Tg } : x));
+            ph.unshift(takeUp(ahead, p.t1, s0, Tg, g1));
+        }
+        if (ph.length) { out.push(...ph); t1 = ph[ph.length - 1]!.to; }
     }
     return { ...p, phases: out, t0, t1 };
 }
