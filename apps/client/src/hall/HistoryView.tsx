@@ -26,7 +26,7 @@ const prompt = () => historyUi.near && !historyUi.open && !(TOUCH && hud.carry) 
     </button>
 );
 
-const small = (n: News) => (n.picture ? `${NEWS_PATH}/${n.id}.small.jpg` : '');
+const small = (n: News) => (n.picture ? `${NEWS_PATH}/${n.id}${n.small ? '.small' : ''}.jpg` : '');
 
 export const HistoryView = component((ctx) => {
     const ui = ctx.signal({ kind: '' as NewsKind | '', q: '', section: '', narrow: window.innerWidth < 760 });

@@ -1054,8 +1054,8 @@ wall of cards (by day while the history spans a month, then by month) and a kios
 and words, with "Ta mig dit". What went live before the news check is told afterwards: `pnpm news new
 <slug> --history --on <merge day> --kind <kind> --at x,z,yaw` (and a picture). Such a file has
 `"history": true`: only Historiken shows it, never Nytt, and `pnpm release` never tells its wish.
-Every picture has a small one beside it (`<slug>.small.jpg`, 320 × 180, made by `pnpm news picture`,
-or `pnpm news small` for a JPEG of your own): the wall and the lists show those.
+Every picture gets a small one beside it (`<slug>.small.jpg`, 320 × 180, made by `pnpm news picture`,
+or `pnpm news small` for a JPEG of your own): the wall and the lists show those (else the large one).
 
 | What | Where |
 |---|---|

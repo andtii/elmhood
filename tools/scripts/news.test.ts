@@ -25,7 +25,7 @@ test('what is wrong with a news folder is said file by file', () => {
   try {
     const n = { title: 'A', text: 'B', date: '2026-12-01' };
     writeFileSync(join(dir, 'ok.json'), JSON.stringify(n)); writeFileSync(join(dir, 'ok.jpg'), jpeg(1280, 720)); writeFileSync(join(dir, 'ok.small.jpg'), jpeg(320, 180));
-    assert.deepEqual(readNews(dir), { news: [{ ...n, id: 'ok', picture: true }], problems: [] });
+    assert.deepEqual(readNews(dir), { news: [{ ...n, id: 'ok', picture: true, small: true }], problems: [] });
     writeFileSync(join(dir, 'small.json'), JSON.stringify(n)); writeFileSync(join(dir, 'small.jpg'), jpeg(640, 360)); writeFileSync(join(dir, 'small.small.jpg'), jpeg(320, 180));
     writeFileSync(join(dir, 'thumbless.json'), JSON.stringify(n)); writeFileSync(join(dir, 'thumbless.jpg'), jpeg(1280, 720));
     writeFileSync(join(dir, 'wide.json'), JSON.stringify(n)); writeFileSync(join(dir, 'wide.jpg'), jpeg(1280, 720)); writeFileSync(join(dir, 'wide.small.jpg'), jpeg(640, 360));
@@ -34,7 +34,7 @@ test('what is wrong with a news folder is said file by file', () => {
     writeFileSync(join(dir, 'lone.jpg'), jpeg(1280, 720));
     writeFileSync(join(dir, 'film.mp4'), '');
     const r = readNews(dir);
-    assert.deepEqual(r.problems.map((p) => p.split(':')[0]).sort(), ['news/bare.json', 'news/broken.json', 'news/film.mp4', 'news/lone.jpg', 'news/small.json', 'news/thumbless.json', 'news/wide.json']);
+    assert.deepEqual(r.problems.map((p) => p.split(':')[0]).sort(), ['news/bare.json', 'news/broken.json', 'news/film.mp4', 'news/lone.jpg', 'news/small.json', 'news/wide.json']);
     assert.deepEqual(r.news.map((x) => [x.id, x.picture]), [['bare', false], ['ok', true], ['small', true], ['thumbless', true], ['wide', true]]);
   } finally { rmSync(dir, { recursive: true }); }
 });

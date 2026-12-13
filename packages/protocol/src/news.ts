@@ -30,13 +30,14 @@ export const NEWS_KINDS = ['game', 'place', 'vehicle', 'sound', 'voice', 'life',
 export type NewsKind = typeof NEWS_KINDS[number];
 
 /** One piece as the game gets it. */
-export type News = NewsFile & { id: string; picture: boolean };
+/** One piece as the game gets it; `small`: there is a small picture beside the large one. */
+export type News = NewsFile & { id: string; picture: boolean; small?: boolean };
 
 export const NEWS_PATH = '/news';
 export const NEWS_TITLE_MAX = 48, NEWS_TEXT_MAX = 200;
 /** Pictures are JPEGs, 16:9, no larger than this. */
 export const NEWS_PICTURE = { w: 1280, h: 720, maxBytes: 250_000 };
-/** And a small one beside each, `<slug>.small.jpg`, for Historiken's wall and lists. */
+/** And a small one beside it, `<slug>.small.jpg`, for Historiken's wall and lists (without one they show the large one). */
 export const NEWS_THUMB = { w: 320, h: 180, maxBytes: 24_000 };
 /** A slug: the file's name without its ending. */
 export const NEWS_ID = /^[a-z0-9][a-z0-9-]{1,59}$/;

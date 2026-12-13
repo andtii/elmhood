@@ -28,9 +28,9 @@ export function pictureProblems(file: string): string[] {
   if (!d) return ['the picture is not a JPEG'];
   if (d.w !== NEWS_PICTURE.w || d.h !== NEWS_PICTURE.h) bad.push(`the picture is ${d.w} x ${d.h}, not ${NEWS_PICTURE.w} x ${NEWS_PICTURE.h}`);
   if (size > NEWS_PICTURE.maxBytes) bad.push(`the picture is ${Math.round(size / 1000)} kB, at most ${NEWS_PICTURE.maxBytes / 1000}`);
+  // the small one is made by `pnpm news picture` (or `pnpm news small`); without it Historiken shows the large one
   const small = smallOf(file);
-  if (!existsSync(small)) bad.push('no small picture beside it: `pnpm news small`');
-  else {
+  if (existsSync(small)) {
     const t = jpegSize(readFileSync(small)), tb = statSync(small).size;
     if (!t || t.w !== NEWS_THUMB.w || t.h !== NEWS_THUMB.h) bad.push(`the small picture must be a JPEG of ${NEWS_THUMB.w} x ${NEWS_THUMB.h}: \`pnpm news small\``);
     else if (tb > NEWS_THUMB.maxBytes) bad.push(`the small picture is ${Math.round(tb / 1000)} kB, at most ${NEWS_THUMB.maxBytes / 1000}`);
@@ -53,7 +53,8 @@ export function readNews(dir = NEWS_DIR): { news: News[]; problems: string[] } {
     try { o = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch (e) { problems.push(`news/${f}: ${(e as Error).message}`); continue; }
     const bad = [...newsProblems(id, o), ...pictureProblems(join(dir, `${id}.jpg`))];
     problems.push(...bad.map((b) => `news/${f}: ${b}`));
-    if (!newsProblems(id, o).length) news.push({ ...(o as NewsFile), id, picture: existsSync(join(dir, `${id}.jpg`)) });
+    const picture = existsSync(join(dir, `${id}.jpg`));
+    if (!newsProblems(id, o).length) news.push({ ...(o as NewsFile), id, picture, ...(picture && existsSync(join(dir, `${id}.small.jpg`)) ? { small: true } : {}) });
   }
   return { news: sortNews(news), problems };
 }

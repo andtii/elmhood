@@ -89,14 +89,14 @@ export const History = component((ctx) => {
 
     void fontsReady().then(() => { lettered = 1; });
 
-    /** a small picture, once it has come (`.small.jpg`, a few kB) */
+    /** a small picture, once it has come (`.small.jpg`, a few kB; the large one if it has none) */
     const picture = (id: string) => {
         let p = pictures.get(id);
         if (!p) {
             const q = { img: new Image(), ok: false };
             q.img.decoding = 'async';
             q.img.onload = () => { q.ok = true; loaded++; };
-            q.img.src = `${NEWS_PATH}/${id}.small.jpg`;
+            q.img.src = `${NEWS_PATH}/${id}${wishes.all.find((n) => n.id === id)?.small ? '.small' : ''}.jpg`;
             pictures.set(id, q);
             p = q;
         }
