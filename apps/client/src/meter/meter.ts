@@ -1,12 +1,14 @@
 // The performance overlay's numbers: what a frame takes and what it is spent on, measured in the
 // running game. Started and stopped by Meter.tsx; while stopped nothing of it runs.
-import type { Scene, WebGLRenderer } from 'three';
+import type { Camera, Scene, WebGLRenderer } from 'three';
 import { hud, me } from '../state.ts';
 import { stats as physics } from '../physics/loop.ts';
 import { cause, Frames, HITCH } from './frames.ts';
 import { take, tiles, timing, add } from './timing.ts';
+import { runTrial } from './trial.ts';
+import type { Stage } from './parts.ts';
 
-type Three = { gl: unknown; scene: unknown; size: { dpr: number; width: number; height: number }; subscribe(cb: () => void, priority?: number): () => void };
+type Three = { gl: unknown; scene: unknown; camera: unknown; size: { dpr: number; width: number; height: number }; subscribe(cb: () => void, priority?: number): () => void };
 export type Hitch = { at: number; ms: number; what: string };
 
 /** ms between the beats that tell whether the main thread is free between frames */
@@ -27,6 +29,13 @@ export const now = {
 
 let stopIt: (() => void) | null = null;
 let gl: WebGLRenderer | null = null;
+let stage: (() => Stage) | null = null;
+/** What the test (trial.ts) has changed for a while: nothing drawn, no shadow map drawn; `busy`: frames aren't counted. */
+const held = { blank: false, flat: false, busy: false };
+/** Frames before this (performance.now()) aren't counted: the test's last ones. */
+let countFrom = 0;
+/** The test: how far it has come while it runs, then what it found. */
+export const trial = { at: '', result: '' };
 
 type Ext = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
 
@@ -62,7 +71,7 @@ export function start(three: Three) {
         const ms = t - last, first = last < 0;
         last = begin = t;
         r.info.reset();
-        if (first || document.hidden || ms > 5000) return;
+        if (first || document.hidden || ms > 5000 || held.busy || t < countFrom) return;
         frames.push(ms);
         if (ms > HITCH) {
             now.hitches++;
@@ -82,6 +91,9 @@ export function start(three: Three) {
     const render = r.render;
     const mine: typeof render = (sc, cam) => {
         if (sc !== scene) { render.call(r, sc, cam); return; }
+        if (held.blank) return;
+        if (held.flat) r.shadowMap.autoUpdate = false;
+        if (held.busy) { render.call(r, sc, cam); return; }
         if (query && g.getQueryParameter(query, g.QUERY_RESULT_AVAILABLE)) {
             if (!g.getParameter(ext!.GPU_DISJOINT_EXT)) {
                 const ms = g.getQueryParameter(query, g.QUERY_RESULT) / 1e6;
@@ -102,6 +114,7 @@ export function start(three: Three) {
         now.programs = i.programs?.length ?? 0; now.geometries = i.memory.geometries; now.textures = i.memory.textures;
     };
     r.render = mine;
+    stage = () => ({ gl: r, scene, camera: three.camera as Camera });
     r.info.autoReset = false;
     frames.clear();
     now.hitches = 0; now.last.length = 0; now.gpu = NaN; now.since = Date.now(); now.systems.clear();
@@ -119,8 +132,26 @@ export function start(three: Three) {
         if (query) g.deleteQuery(query);
         if (r.render === mine) r.render = render;
         r.info.autoReset = true;
-        gl = null;
+        gl = null; stage = null;
     };
+}
+
+/** Tries the picture without one part after the other, about half a minute; the report tells what it found. */
+export async function test() {
+    const here = stage;
+    if (!here || held.busy) return;
+    held.busy = true;
+    trial.result = '';
+    try {
+        trial.result = await runTrial(here(), held, (what, share) => {
+            if (stage !== here) throw new Error('stängd');
+            trial.at = `${what} · ${Math.round(share * 100)} %`;
+        });
+    } catch (e) { trial.result = `test avbrutet: ${(e as Error).message}`; } finally {
+        held.busy = held.blank = held.flat = false;
+        countFrom = performance.now() + 1000;
+        trial.at = '';
+    }
 }
 
 export function stop() { stopIt?.(); stopIt = null; }
@@ -147,5 +178,6 @@ export function report(): string {
         `skärm ${innerWidth}x${innerHeight} (x${devicePixelRatio}), bild ${c?.width ?? 0}x${c?.height ?? 0}; kärnor ${navigator.hardwareConcurrency ?? '?'}`,
         `grafikkort: ${(info && g?.getParameter(info.UNMASKED_RENDERER_WEBGL)) || g?.getParameter(g.RENDERER) || '?'}`,
         `webbläsare: ${navigator.userAgent}`,
+        ...(trial.result ? [trial.result] : []),
     ].join('\n');
 }
