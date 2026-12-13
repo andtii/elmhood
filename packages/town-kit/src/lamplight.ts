@@ -11,6 +11,8 @@ export type RoomLamp = {
   reach: number;
   /** its light on a surface right before it, per channel (1: the surface's own colour) */
   light: readonly [number, number, number];
+  /** on when the place is shut too */
+  stays?: boolean;
 };
 
 /** The light at a point facing n: what is everywhere, and what each lamp gives it. */
@@ -47,4 +49,28 @@ export function sheet(m: MeshBuilder, o: V3, a: V3, b: V3, colour: Color, normal
   const na = Math.max(1, Math.ceil(la / cell - 1e-6)), nb = Math.max(1, Math.ceil(lb / cell - 1e-6));
   const at = (i: number, j: number): V3 => [0, 1, 2].map((k) => o[k]! + (a[k]! * i) / na + (b[k]! * j) / nb) as V3;
   for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) m.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), colour, normal);
+}
+
+/** A room's light twice over: its colours with every lamp, which the geometry keeps, and those with only
+ *  the lamps that stay on when the place is shut (and `dim` of what is everywhere), in
+ *  `userData.shut` for whoever draws it to swap in. */
+export function bakeOpenAndShut(geo: BufferGeometry, lamps: readonly RoomLamp[], ambient: readonly [number, number, number], dim = 0.5): BufferGeometry {
+  const col = geo.getAttribute('color'), own = col.clone();
+  geo.setAttribute('color', own);
+  bakeLamps(geo, lamps.filter((l) => l.stays), [ambient[0] * dim, ambient[1] * dim, ambient[2] * dim]);
+  geo.setAttribute('color', col);
+  geo.userData.shut = own;
+  return bakeLamps(geo, lamps, ambient);
+}
+
+/** The same for what shines by itself (lamps' mouths, shelves lit from behind): out when the place is
+ *  shut, but for what hangs within `near` metres of a lamp that stays on. */
+export function shutGlow(geo: BufferGeometry, lamps: readonly RoomLamp[], out = 0.14, near = 0.6): BufferGeometry {
+  const pos = geo.getAttribute('position'), shut = geo.getAttribute('color').clone(), on = lamps.filter((l) => l.stays);
+  for (let i = 0; i < pos.count; i++) {
+    if (on.some((l) => Math.hypot(l.at[0] - pos.getX(i), l.at[1] - pos.getY(i), l.at[2] - pos.getZ(i)) < near)) continue;
+    shut.setXYZ(i, shut.getX(i) * out, shut.getY(i) * out, shut.getZ(i) * out);
+  }
+  geo.userData.shut = shut;
+  return geo;
 }

@@ -1,7 +1,7 @@
 // What a tile tells the hall layer about a room people can walk into (see AGENTS.md "Halls").
 // A tile exports `halls(tile)` from town/tiles/<id>/halls.ts, returning plain data in world
 // coordinates; this folder draws the boards, notes and sliding doors and runs them.
-import type { GenTile } from '@elmhood/town-kit';
+import type { GenTile, Seat } from '@elmhood/town-kit';
 import type { Cut } from '../world/ground/surf.ts';
 
 export type V3 = [number, number, number];
@@ -63,6 +63,8 @@ export type Hall = {
     model?: HallModel;
     /** openings cut in the tile's generated fences, rails and hedges, so the way in is open */
     gaps?: { x: number; z: number; r: number }[];
+    /** where one can sit (town-kit's `PubFurniture` lists them) */
+    seats?: Seat[];
     /** where the terrain is left out, drawn and solid: a stairwell down to a cellar (inside the building only) */
     cuts?: Cut[];
     /** a spot on the street before its way in, facing it: where a reload puts whoever was inside, and
