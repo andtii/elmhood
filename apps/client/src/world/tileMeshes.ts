@@ -14,6 +14,7 @@ import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
 import type { Slot } from '../bikes/store.ts';
 import { buildRailTile } from './rail/trackMesh.ts';
+import { townRailOf } from './rail/towns.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
 
@@ -82,7 +83,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTrees(t, trees)),
         part(() => buildBarriers(t, gaps)),
         part(() => buildProps(t, streets?.signs, streets?.things, work.stands)),
-        part(() => buildRailTile(t)),
+        part(() => buildRailTile(t, townRailOf(t.tx, t.ty) ?? undefined)),
         part(() => buildGardens(t, gardens)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },

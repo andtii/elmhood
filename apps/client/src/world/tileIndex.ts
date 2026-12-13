@@ -7,6 +7,7 @@ import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
+import { loadTownRail } from './rail/towns.ts';
 
 const tiles = import.meta.glob<GenTile>('../../../../town/tiles/*/tile.gen.json', { import: 'default' });
 const streetFiles = import.meta.glob<StreetData>('../../../../town/tiles/*/streets.gen.json', { import: 'default' });
@@ -31,7 +32,9 @@ for (const [p, load] of Object.entries(tiles)) {
     const id = idOf(p, /tiles\/([^/]+)\/tile\.gen\.json$/);
     const streets = streetFiles[p.replace(/tile\.gen\.json$/, 'streets.gen.json')];
     tileLoaders.set(id, async () => {
-        const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => [])]);
+        const { tx, ty } = parseTileId(id);
+        // a town of the region's tile draws its town's tracks (rail/towns.ts): fetched with its first tile
+        const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
         const tile = clearTrees(t, clearingsByTile.get(id) ?? []), hand = detailLoaders.get(id);
         return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
