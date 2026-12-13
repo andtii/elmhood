@@ -53,9 +53,11 @@ export async function withLakes(t: GenTile, tx: number, ty: number, hand: Set<st
         void coming.then((w) => { if (w) lateLakes.fn?.(id); });
         return t;
     }
-    const c = cellCorner(tx, ty), field = lakesOf(null, null, c.x, c.z, win).at;
+    const began = performance.now(), c = cellCorner(tx, ty), field = lakesOf(null, null, c.x, c.z, win).at;
     const handFeet = t.buildings.filter((b) => hand?.has(b.id)).map((b) => b.footprint);
     const r = lakeGround(t as unknown as LakeTile, levels, field, handFeet);
+    // (on the main thread: what it costs shows in a profile, and pnpm perf reads it)
+    performance.measure(`lakes ${id}`, { start: began });
     if (!r) return t;
     waters.set(id, lakeAreas(t, levels));
     return { ...t, terrain: [{ ...t.terrain[0]!, heights: [...r.heights] }, ...t.terrain.slice(1)] };

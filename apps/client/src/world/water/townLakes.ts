@@ -29,14 +29,6 @@ export type LakeTile = {
 /** The lake field at (x, z): the distance to its shore (< 0 in the water) and the level there, or null. */
 export type Field = (x: number, z: number) => { d: number; level: number } | null;
 
-function inside(ring: XZ[], x: number, z: number): boolean {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i]!, b = ring[j]!;
-        if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
-    }
-    return c;
-}
 function dist(pts: XZ[], x: number, z: number): number {
     if (pts.length === 1) return Math.hypot(x - pts[0]![0], z - pts[0]![1]);
     let best = Infinity;
@@ -48,6 +40,46 @@ function dist(pts: XZ[], x: number, z: number): number {
     return best;
 }
 
+type Grid = { n: number; step: number; x0: number; z0: number };
+/** Marks the grid's vertices within `r` of the line `pts` (one point: a circle), by the same sums as `dist`. */
+function markLine(g: Grid, mask: Uint8Array, pts: XZ[], r: number) {
+    const span = (lo: number, hi: number, o: number) => [Math.max(0, Math.ceil((lo - r - o) / g.step)), Math.min(g.n - 1, Math.floor((hi + r - o) / g.step))] as const;
+    const segs = pts.length === 1 ? [[pts[0]!, pts[0]!]] : pts.slice(1).map((b, k) => [pts[k]!, b]);
+    for (const [a, b] of segs) {
+        const [i0, i1] = span(Math.min(a![0], b![0]), Math.max(a![0], b![0]), g.x0), [j0, j1] = span(Math.min(a![1], b![1]), Math.max(a![1], b![1]), g.z0);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+            const k = j * g.n + i;
+            if (mask[k]) continue;
+            const x = g.x0 + i * g.step, z = g.z0 + j * g.step;
+            if ((pts.length === 1 ? Math.hypot(x - a![0], z - a![1]) : dist([a!, b!], x, z)) < r) mask[k] = 1;
+        }
+    }
+}
+/** Marks the grid's vertices inside `ring`, row by row, by the same sums as `inside`. */
+function fillRing(g: Grid, mask: Uint8Array, ring: XZ[]) {
+    let lo = Infinity, hi = -Infinity;
+    for (const p of ring) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    const j0 = Math.max(0, Math.ceil((lo - g.z0) / g.step)), j1 = Math.min(g.n - 1, Math.floor((hi - g.z0) / g.step));
+    const xs: number[] = [];
+    for (let j = j0; j <= j1; j++) {
+        const z = g.z0 + j * g.step;
+        xs.length = 0;
+        for (let p = 0, q = ring.length - 1; p < ring.length; q = p++) {
+            const a = ring[p]!, b = ring[q]!;
+            if ((a[1] > z) !== (b[1] > z)) xs.push(((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]);
+        }
+        if (!xs.length) continue;
+        xs.sort((u, v) => u - v);
+        // a vertex is inside when an odd number of crossings lie beyond it (x < crossing)
+        let c = 0;
+        for (let i = 0; i < g.n; i++) {
+            const x = g.x0 + i * g.step;
+            while (c < xs.length && !(x < xs[c]!)) c++;
+            if ((xs.length - c) % 2 === 1) mask[j * g.n + i] = 1;
+        }
+    }
+}
+
 /**
  * The tile's ground with its lakes, or null when it has none with a level (then it is left exactly as it is).
  * `levels`: its water areas' levels in their order (null: none); `field`: the lake field; `hand`: footprints of
@@ -57,30 +89,36 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
     if (!levels || !levels.some((l) => l !== null)) return null;
     const g = t.terrain[0]!, n = g.n, out = Float32Array.from(g.heights as ArrayLike<number>), hollows: XZ[] = [], high: XZ[] = [];
     const water = t.areas.filter((a) => a.kind === 'water').map((a, k) => ({ a, level: levels[k] ?? null })).filter((w) => w.level !== null) as { a: LakeTile['areas'][0]; level: number }[];
+    // what is where, marked on the grid once (a vertex against every thing of the tile took 20 ms and more)
+    const grid = { n, step: g.step, x0: g.origin[0], z0: g.origin[1] };
     // what the bank keeps clear of
-    const lines: { pts: XZ[]; r: number }[] = [
-        ...t.roads.filter((r) => !r.tunnel).map((r) => ({ pts: r.pts, r: r.width / 2 + KEEP })),
-        ...t.rails.map((r) => ({ pts: r.pts, r: 2.5 + KEEP })),
-        ...t.trees.map((tr) => ({ pts: [[tr[0], tr[1]]] as XZ[], r: KEEP })),
-    ];
-    const near = (x: number, z: number) => lines.some((l) => dist(l.pts, x, z) < l.r)
-        || t.buildings.some((b) => inside(b.footprint, x, z) || dist([...b.footprint, b.footprint[0]!], x, z) < KEEP);
-    const byHand = (x: number, z: number) => hand.some((f) => inside(f, x, z) || dist([...f, f[0]!], x, z) < HAND);
+    const near = new Uint8Array(n * n);
+    for (const r of t.roads) if (!r.tunnel) markLine(grid, near, r.pts, r.width / 2 + KEEP);
+    for (const r of t.rails) markLine(grid, near, r.pts, 2.5 + KEEP);
+    for (const tr of t.trees) markLine(grid, near, [[tr[0], tr[1]]], KEEP);
+    for (const b of t.buildings) { fillRing(grid, near, b.footprint); markLine(grid, near, [...b.footprint, b.footprint[0]!], KEEP); }
+    const byHand = new Uint8Array(n * n);
+    for (const f of hand) { fillRing(grid, byHand, f); markLine(grid, byHand, [...f, f[0]!], HAND); }
     // an embankment through the water (a track, a road that isn't a bridge) keeps its ground: it stands out of the lake
-    const banks: { pts: XZ[]; r: number }[] = [
-        ...t.rails.map((r) => ({ pts: r.pts, r: EMBANK })),
-        ...t.roads.filter((r) => !r.tunnel && !r.bridge).map((r) => ({ pts: r.pts, r: r.width / 2 + 1 })),
-    ];
-    const onBank = (x: number, z: number) => banks.some((l) => dist(l.pts, x, z) < l.r);
+    for (const r of t.rails) markLine(grid, byHand, r.pts, EMBANK);
+    for (const r of t.roads) if (!r.tunnel && !r.bridge) markLine(grid, byHand, r.pts, r.width / 2 + 1);
+    // which water each vertex is in (the first whose polygon holds it, out of its holes), -1 none
+    const inWater = new Int16Array(n * n).fill(-1);
+    water.forEach((w, k) => {
+        const m = new Uint8Array(n * n), h = new Uint8Array(n * n);
+        fillRing(grid, m, w.a.ring);
+        for (const hole of w.a.holes ?? []) fillRing(grid, h, hole);
+        for (let v = 0; v < n * n; v++) if (m[v] && !h[v] && inWater[v] === -1) inWater[v] = k;
+    });
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = g.origin[0] + i * g.step, z = g.origin[1] + j * g.step, k = j * n + i, h0 = out[k]!;
-        if (byHand(x, z) || onBank(x, z)) continue;
+        if (byHand[k]) continue;
         const sh = field(x, z);
         // on the tile's edge the polygons are clipped and each tile has only its own: there the shared lake field
         // decides, so the two tiles side by side decide the same
         const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
         const w = edge ? (sh && sh.d < 0 ? { level: sh.level } : undefined)
-            : water.find((w) => inside(w.a.ring, x, z) && !(w.a.holes ?? []).some((h) => inside(h, x, z)));
+            : inWater[k]! >= 0 ? water[inWater[k]!] : undefined;
         // inside a lake's polygon the water wins, also where the surface model stands high (trees on the bank,
         // its 30 m smoothing): listed
         if (w) {
@@ -96,7 +134,7 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
         if (sh.d >= reach) continue;
         const level = sh.level, least = level + OUTSIDE;
         if (h0 < least) { hollows.push([x, z]); continue; }
-        if (near(x, z)) continue;
+        if (near[k]) continue;
         // the bank fades out towards the tile's edge, which the tile beside it (with its own roads, trees and
         // houses) shares: there both leave the ground as it is
         const fade = Math.min(1, Math.min(i, j, n - 1 - i, n - 1 - j) / EDGE_ROWS);
