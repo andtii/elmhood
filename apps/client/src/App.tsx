@@ -87,6 +87,7 @@ import './discgolf/lobby.tsx';
 import './games/hideLobby.tsx';
 import './minigolf/lobby.tsx';
 import './court/lobby.tsx';
+import './court/hockeyLobby.tsx';
 import './badminton/lobby.tsx';
 import './pool/lobby.tsx';
 import './shuffle/lobby.tsx';

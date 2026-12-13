@@ -60,7 +60,7 @@ export const CourtHud = component(() => {
                 {c.banner && <div class="ct-banner" style={{ color: c.bannerTeam >= 0 ? KITS[c.bannerTeam]!.shirt : '#F6EFE4' }}>{c.banner}</div>}
                 {!TOUCH && (
                     <div class="ct-help" onPointerDown={stop}>
-                        <span><kbd>WASD</kbd> spring</span>
+                        <span><kbd>WASD</kbd> {c.kind === 'hockey' ? 'åk (släpp: glid)' : 'spring'}</span>
                         <span><kbd>Shift</kbd> spurta</span>
                         <span><kbd>Mellanslag</kbd> {c.hasBall ? 'skjut (håll för hårdare)' : 'byt spelare'}</span>
                         <span><kbd>E</kbd> {c.hasBall ? 'passa' : 'tackla'}</span>

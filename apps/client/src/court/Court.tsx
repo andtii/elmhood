@@ -5,7 +5,7 @@
 // at it from the side, high and at an angle, following the ball (`courtView`, used by Player.tsx).
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { BoxGeometry, BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SphereGeometry, Vector3, type PerspectiveCamera } from 'three';
+import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SphereGeometry, Vector3, type PerspectiveCamera } from 'three';
 import { decodeLook, lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { hud, me } from '../state.ts';
@@ -65,6 +65,15 @@ function ballGeometry(r: number, colour: string, patches: boolean): BufferGeomet
     return g;
 }
 
+/** A hockey puck: a flat black disc, a little larger than life to be seen from the camera. */
+function puckGeometry(r: number, colour: string): BufferGeometry {
+    const g = new CylinderGeometry(r, r, r * 0.66, 20).toNonIndexed();
+    const c = new Color(colour), col: number[] = [];
+    for (let i = 0; i < g.getAttribute('position').count; i++) col.push(c.r, c.g, c.b);
+    g.setAttribute('color', new Float32BufferAttribute(col, 3));
+    return g;
+}
+
 /** A player's look in kit: their own face and hair, the side's shirt and shorts. */
 export function inKit(l: CharacterLook, t: number, keeper = false): CharacterLook {
     const k = KITS[t]!;
@@ -87,7 +96,7 @@ export const Court = component((ctx) => {
     root.add(field);
     const ballMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
     const ball = new Mesh<BufferGeometry, MeshStandardMaterial>(new SphereGeometry(0.06, 14, 10), ballMat);
-    let ballR = 0.06;
+    let ballR = 0.06, ballLift = 0.06;
     const shadowMat = new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false });
     const shadowGeo = new CircleGeometry(1, 16).rotateX(-Math.PI / 2);
     const ballShadow = new Mesh(shadowGeo, shadowMat);
@@ -113,8 +122,9 @@ export const Court = component((ctx) => {
     /** The ball for a sport, drawn a little larger than it plays, to be seen from the camera. */
     function ballFor(sp: Sport, r: TeamRules) {
         ball.geometry.dispose();
-        ballR = r.ball * (sp.ball.patches ? 1.15 : 1.5);
-        ball.geometry = ballGeometry(ballR, sp.ball.colour, sp.ball.patches);
+        ballR = r.ball * (sp.ball.puck ? 2.8 : sp.ball.patches ? 1.15 : 1.5);
+        ball.geometry = sp.ball.puck ? puckGeometry(ballR, sp.ball.colour) : ballGeometry(ballR, sp.ball.colour, sp.ball.patches);
+        ballLift = sp.ball.puck ? ballR * 0.33 : ballR;
         ballShadow.scale.setScalar(ballR * 1.2);
     }
 
@@ -172,13 +182,15 @@ export const Court = component((ctx) => {
         }
     }
 
-    function place(f: Figure, x: number, y: number, face: number, dt: number) {
+    /** Puts a figure at its spot. On skates (`skate`) it strides long and slow and glides: a walk at under half the pace. */
+    function place(f: Figure, x: number, y: number, face: number, dt: number, skate = false) {
         const d = Math.hypot(x - f.px, y - f.py);
         const v = dt > 0 ? Math.min(12, d / dt) : 0;
         f.speed += (v - f.speed) * Math.min(1, dt * 10);
         f.px = x; f.py = y;
         f.group.position.set(x, 0, y);
         f.group.rotation.y = -face - Math.PI / 2;
+        if (skate) { f.update(dt, f.speed * 0.4, f.speed > 0.3 ? 'walk' : 'idle', 0); return; }
         const anim = f.speed > 3.2 ? 'run' : f.speed > 0.3 ? 'walk' : 'idle';
         f.update(dt, f.speed, anim, 0);
     }
@@ -214,7 +226,7 @@ export const Court = component((ctx) => {
                 hs.push(h);
             }
             if (!hs.length) continue;
-            const bc = buildCourt(c, r, sp, Math.max(...hs) + 0.04, Math.min(...hs));
+            const bc = buildCourt(c, r, sp, c.y ?? Math.max(...hs) + 0.04, Math.min(...hs));
             const mesh = new Mesh(bc.geometry, mat);
             mesh.receiveShadow = true;
             root.add(mesh, bc.nets);
@@ -236,7 +248,7 @@ export const Court = component((ctx) => {
             fieldBoard = board;
             ballFor(sp, rules);
             const bc = built.get(board.id);
-            floor = bc?.floor ?? (heightAt(c.x, c.z) ?? 0) + 0.04;
+            floor = bc?.floor ?? c.y ?? (heightAt(c.x, c.z) ?? 0) + 0.04;
             field.position.set(c.x, floor, c.z);
             field.rotation.y = c.yaw;
         }
@@ -247,7 +259,7 @@ export const Court = component((ctx) => {
         frame.p.forEach((p, i) => {
             const f = figs[i];
             if (!f) return;
-            place(f, p.x, p.y, p.face, dt);
+            place(f, p.x, p.y, p.face, dt, !!rules.glide);
             if (f.stick) {
                 // the stick swings back while a shot is wound up, and drops when stumbling
                 f.stick.rotation.x = p.charge >= 0 ? -0.4 - p.charge * 1.1 : p.stun ? 0.5 : 0;
@@ -255,7 +267,7 @@ export const Court = component((ctx) => {
         });
         keepers.forEach((k, t) => place(k, keeperX(rules, t), frame.keepers[t]!, t === 0 ? 0 : Math.PI, dt));
 
-        ball.position.set(frame.ball.x, ballR + frame.ball.h, frame.ball.y);
+        ball.position.set(frame.ball.x, ballLift + frame.ball.h, frame.ball.y);
         ballShadow.position.set(frame.ball.x, 0.012, frame.ball.y);
         ballShadow.visible = frame.ball.h < 2;
 
@@ -279,12 +291,17 @@ export const Court = component((ctx) => {
         const k = camInit ? Math.min(1, dt * 3) : 1;
         camX += (targetX - camX) * k; camY += (targetY - camY) * k;
         camInit = true;
-        const back = big ? camY + 13 : rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = big ? 12 : Math.max(7, rules.len * 0.45);
+        // a full ice rink: a little farther back and higher, to see the play behind the nets
+        const rink = rules.len > 45 ? 3 : 0;
+        let back = big ? camY + 13 + rink : rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = big ? 12 + rink : Math.max(7, rules.len * 0.45);
+        // in a hall: under its roof and inside its wall, and wider to see as much from there
+        const room = c.camera;
+        if (room) { back = Math.min(back, room.back); up = Math.min(up, room.up); }
         const p = courtPoint(c, camX, back), a = courtPoint(c, camX, camY);
         camPos.set(p.x, floor + up, p.z);
         camAt.set(a.x, floor, a.z);
         courtView.pos.copy(camPos); courtView.at.copy(camAt); courtView.on = true;
-        courtView.fov = big ? 55 : 50;
+        courtView.fov = (big ? 55 : 50) + (room ? 12 : 0);
     });
 
     return () => (

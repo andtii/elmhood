@@ -12,7 +12,7 @@ import { POOL_PLAYERS } from './pool.ts';
 import { SHUF_PLAYERS } from './shuffle.ts';
 
 /** Which game. */
-export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'badminton' | 'pool' | 'shuffleboard';
+export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'hockey' | 'badminton' | 'pool' | 'shuffleboard';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. Kurragömma's is
  *  only its sign: the place in town whose prompt opens its lobby (its games start where the host
@@ -85,7 +85,7 @@ export function boardProblem(b: Board): string {
   if (b.id.length == 0 || b.id.length > 40) {
     return 'id: 1..40 characters';
   }
-  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'badminton' && b.kind != 'pool' && b.kind != 'shuffleboard') {
+  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'hockey' && b.kind != 'badminton' && b.kind != 'pool' && b.kind != 'shuffleboard') {
     return `kind: ${b.kind} is not a game`;
   }
   if (b.name.length == 0 || b.name.length > 40) {
@@ -113,7 +113,7 @@ export function boardProblem(b: Board): string {
 
 /** Whether games of `kind` are played on a court by the players' pages (court.ts): the team games and badminton. */
 export function isCourt(kind: GameKind): boolean {
-  return kind == 'innebandy' || kind == 'fotboll' || kind == 'badminton';
+  return kind == 'innebandy' || kind == 'fotboll' || kind == 'hockey' || kind == 'badminton';
 }
 
 /** Whether only one game at a time is played at a board's place (a table): others wait in the lobby. */

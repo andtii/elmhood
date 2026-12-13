@@ -1,4 +1,4 @@
-// Games on a court (AGENTS.md section 45): innebandy now, badminton next. A court is a board with
+// Games on a court (AGENTS.md section 45): innebandy, football, ice hockey and badminton. A court is a board with
 // a `court` (games.json): where its playing area lies, which way, how big and whether it is
 // indoors, so one game can be put on any hall floor or outdoor pitch in town.
 //
@@ -13,7 +13,14 @@
 /** Where a court's playing area lies: its middle (x, z, world metres), which way its length runs
  *  (`yaw`: the court's +x is the world's (cos yaw, -sin yaw) on x, z, as three.js turns a thing by
  *  `rotation.y`), its length and width inside the boards (m), and whether it is in a hall. */
-export type Court = { x: number; z: number; yaw: number; len: number; wid: number; indoor?: boolean };
+export type Court = { x: number; z: number; yaw: number; len: number; wid: number; indoor?: boolean; camera?: CourtCamera; y?: number };
+
+// `y`: the court's floor (world metres above sea level) when it lies on a hall's floor; left out,
+// it lies a little above the highest ground under it.
+
+/** Where the match's camera may stand in a hall: at most `up` metres above the floor (under the
+ *  roof's beams) and at most `back` metres out from the court's middle across it (inside the wall). */
+export type CourtCamera = { up: number; back: number };
 
 /** Most players on one court game (people; the computer plays the rest). */
 export const COURT_PLAYERS = 2;
@@ -25,8 +32,8 @@ export const COURT_RATE = 40;
 export const COURT_IDLE_MS = 30000;
 /** A match ends after this long (ms) whatever its pages say: 5 minutes, sudden death and pauses fit. */
 export const COURT_LONGEST_MS = 900000;
-/** A court's size (m) is between these. */
-export const COURT_LEN_MIN = 8, COURT_LEN_MAX = 44, COURT_WID_MIN = 4, COURT_WID_MAX = 24;
+/** A court's size (m) is between these: a full ice rink (60 × 30) fits. */
+export const COURT_LEN_MIN = 8, COURT_LEN_MAX = 61, COURT_WID_MIN = 4, COURT_WID_MAX = 30;
 
 /** pad: what the other player holds (to the host); frame: what the court shows (from the host, to
  *  the others); end: the host's word that the match is over, `a` and `b` the two sides' scores. */
@@ -44,6 +51,13 @@ export function courtProblem(c: Court): string {
   }
   if (!(c.len >= COURT_LEN_MIN && c.len <= COURT_LEN_MAX && c.wid >= COURT_WID_MIN && c.wid <= COURT_WID_MAX && c.len >= c.wid)) {
     return `court: len ${COURT_LEN_MIN}..${COURT_LEN_MAX}, wid ${COURT_WID_MIN}..${COURT_WID_MAX}, len >= wid`;
+  }
+  if (c.y != null && !(c.y == c.y && c.y > -100 && c.y < 2000)) {
+    return 'court: y: a height';
+  }
+  const cam = c.camera;
+  if (cam != null && !(cam.up >= 2 && cam.up <= 40 && cam.back >= c.wid / 2 && cam.back <= 80)) {
+    return 'court: camera up 2..40, back from wid/2 to 80';
   }
   return '';
 }
