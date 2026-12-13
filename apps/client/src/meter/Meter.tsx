@@ -7,7 +7,7 @@ import { copy } from '../copy.ts';
 import { hud, me } from '../state.ts';
 import { view, setPerfSmall } from '../hud/view.ts';
 import { Icon } from '../hud/icons.tsx';
-import { frames, heapMB, n1, now, report, start, stop, systems } from './meter.ts';
+import { frames, heapMB, n1, now, report, start, stop, systems, test, trial } from './meter.ts';
 import { tiles } from './timing.ts';
 import './meter.css';
 
@@ -43,12 +43,13 @@ function draw(c: HTMLCanvasElement) {
 }
 
 const Panel = component((ctx) => {
-    const s = ctx.signal({ lines: [] as string[], fps: '', copied: '' });
+    const s = ctx.signal({ lines: [] as string[], fps: '', copied: '', testing: false });
     let canvas: HTMLCanvasElement | null = null;
     const look = () => {
         const q = frames.summary(1000), a = frames.summary(), last = now.last.at(-1), heap = heapMB();
         s.fps = `${Math.round(q.fps)} fps`;
-        s.lines = view.perfSmall ? [`${n1(q.avg)} ms`] : [
+        s.testing = !!trial.at;
+        s.lines = trial.at ? (view.perfSmall ? ['mäter'] : ['Mäter del för del. Stå still.', '', trial.at]) : view.perfSmall ? [`${n1(q.avg)} ms`] : [
             `${n1(a.avg)} ms · värst 1 % ${n1(a.worst)} ms`,
             `js ${n1(now.js)} ms · gpu ${Number.isNaN(now.gpu) ? 'okänt' : `${n1(now.gpu)} ms`}`,
             `hack ${a.hitches} på 10 s, ${now.hitches} i allt`,
@@ -68,12 +69,16 @@ const Panel = component((ctx) => {
         s.copied = await copy(report()) ? 'Kopierat' : 'Gick inte';
         window.setTimeout(() => { s.copied = ''; }, 2000);
     };
+    const measure = async () => { const done = test(); look(); await done; look(); s.copied = 'Klart: kopiera'; window.setTimeout(() => { s.copied = ''; }, 8000); };
     const ref = (c: HTMLCanvasElement | null) => { canvas = c; };
     return () => (
         <section class={view.perfSmall ? 'hud-perf small' : 'hud-perf'} aria-label="Prestanda">
             <header>
                 <b>{s.fps}</b>
-                {view.perfSmall ? <span>{s.lines[0]}</span> : <button onClick={take}>{s.copied || 'Kopiera rapport'}</button>}
+                {view.perfSmall ? <span>{s.lines[0]}</span> : <>
+                    <button disabled={s.testing} aria-label="Mät vad bilden kostar, del för del (en halv minut)" onClick={measure}>Mät</button>
+                    <button disabled={s.testing} onClick={take}>{s.copied || 'Kopiera rapport'}</button>
+                </>}
                 <button aria-label={view.perfSmall ? 'Visa mer' : 'Visa mindre'} onClick={() => { setPerfSmall(!view.perfSmall); look(); }}><Icon name={view.perfSmall ? 'down' : 'up'} size={14} /></button>
             </header>
             {!view.perfSmall && <canvas ref={ref} width={200} height={28} />}

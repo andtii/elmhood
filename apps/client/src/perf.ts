@@ -2,6 +2,8 @@
 // (probe.ts, only with ?probe=1). Counts every draw call three makes (the shadow map's too) while
 // on; off, it costs nothing.
 import type { BufferAttribute, BufferGeometry, Camera, Material, Object3D, Scene, WebGLRenderer } from 'three';
+import { labelOf } from './meter/labels.ts';
+import { labelled, PARTS, price, type Prices } from './meter/parts.ts';
 
 type Row = { draws: number; tris: number; shadowDraws: number; shadowTris: number };
 export type PerfReport = {
@@ -18,20 +20,6 @@ export type PerfReport = {
     memory: Record<string, number>;
 };
 
-/** Who draws this: hand-made content as such, anything else by the nearest name above it. */
-function labelOf(o: Object3D): string {
-    let name = '', top = '', tile = false, generated = false;
-    for (let q: Object3D | null = o; q; q = q.parent) {
-        if (!name && q.name) name = q.name;
-        if (q.name.startsWith('tile ')) generated = true;
-        if (q.name.startsWith('tile-')) tile = true;
-        if (q.name) top = q.name;
-    }
-    if (tile && !generated) return 'hand-made';
-    if (tile && name.startsWith('tile')) return `tile: ${o.type}`;
-    return (tile ? `tile: ${name}` : top && top !== name ? `${top}: ${name}` : name || `(${o.parent?.parent ? 'nested ' : ''}${o.type})`).replace(/[+-]?\d+_[+-]?\d+|\d+/g, '#');
-}
-
 /** The bytes of a geometry's vertices on the graphics card. */
 function bytes(g: BufferGeometry): number {
     let n = 0;
@@ -46,49 +34,16 @@ function kept(g: BufferGeometry): number {
     return n;
 }
 
-export function makePerf(gl: WebGLRenderer, scene: Scene) {
+export function makePerf(gl: WebGLRenderer, scene: Scene, camera: () => Camera) {
     const direct = gl.renderBufferDirect;
     const labels = new WeakMap<Object3D, string>();
     let rows: Record<string, Row> = {}, frame0 = 0;
     const label = (o: Object3D) => { let l = labels.get(o); if (l === undefined) labels.set(o, l = labelOf(o)); return l; };
-    const hidden: Object3D[] = [];
     return {
-        /** GPU time of a frame (ms, the median of `n`), by a timer query round each; NaN where the browser has none. */
-        async gpu(n = 40): Promise<number> {
-            const g = gl.getContext() as WebGL2RenderingContext;
-            const ext = g.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number } | null;
-            if (!ext) return NaN;
-            const out: number[] = [], render = gl.render;
-            let busy = false;
-            gl.render = (sc, cam) => {
-                if (sc !== scene || busy) { render.call(gl, sc, cam); return; }
-                const q = g.createQuery()!;
-                busy = true;
-                g.beginQuery(ext.TIME_ELAPSED_EXT, q);
-                render.call(gl, sc, cam);
-                g.endQuery(ext.TIME_ELAPSED_EXT);
-                const look = () => {
-                    if (!g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE)) { setTimeout(look, 4); return; }
-                    out.push(g.getQueryParameter(q, g.QUERY_RESULT) / 1e6);
-                    g.deleteQuery(q);
-                    busy = false;
-                };
-                setTimeout(look, 4);
-            };
-            for (let t = 0; out.length < n && t < 400; t++) await new Promise((r) => setTimeout(r, 25));
-            gl.render = render;
-            return out.sort((a, b) => a - b)[out.length >> 1] ?? NaN;
+        /** What a frame costs the graphics card, and how much less without each part (meter/parts.ts). */
+        prices(labels: string[], rounds: number): Promise<Prices> {
+            return price({ gl, scene, camera: camera() }, [...PARTS, ...labels.map(labelled)], { rounds });
         },
-        /** Leaves out of the picture what has this label ('' : everything back). */
-        hide(want: string) {
-            for (const o of hidden.splice(0)) o.layers.enable(0);
-            if (want) scene.traverse((o) => { if ((o as { isMesh?: boolean; isPoints?: boolean }).isMesh && label(o) === want && o.layers.isEnabled(0)) { o.layers.disable(0); hidden.push(o); } });
-        },
-        /** Draws shadows or not. */
-        shadows(on: boolean) {
-            scene.traverse((o) => { if ((o as { isDirectionalLight?: boolean }).isDirectionalLight) o.castShadow = on; });
-        },
-        pixels(ratio: number) { gl.setPixelRatio(ratio); const was = gl.getPixelRatio(); return was; },
         /** The hand-made meshes, largest first: [their names from the tile down, triangles]. */
         handMade(): [string, number][] {
             const out: [string, number][] = [];
@@ -122,7 +77,6 @@ export function makePerf(gl: WebGLRenderer, scene: Scene) {
             scene.traverse((o) => { const g = (o as { geometry?: BufferGeometry }).geometry, w = g?.userData.wide as number[] | undefined; if (g && w && label(o) === 'hand-made') { w.forEach((v, i) => { sum[i] += v / 3; }); sum[6] += g.index!.count / 3; } });
             return sum;
         },
-        ratio: () => gl.getPixelRatio(),
         start() {
             rows = {}; frame0 = gl.info.render.frame;
             (gl as { renderBufferDirect: unknown }).renderBufferDirect = function (camera: Camera, sc: Scene | null, geo: BufferGeometry, mat: Material, o: Object3D, group: unknown) {

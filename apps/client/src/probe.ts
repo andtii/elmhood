@@ -114,7 +114,7 @@ import { glideUi } from './glide/ui.ts';
 import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
-import type { Scene, WebGLRenderer } from 'three';
+import type { Camera, Scene, WebGLRenderer } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -134,7 +134,7 @@ export const ProbeDraw = component((ctx) => {
     const others: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
     drawing.apply = () => { gl.render = drawing.on ? render : others; };
     drawing.apply();
-    perf = makePerf(gl as unknown as WebGLRenderer, three.scene as unknown as Scene);
+    perf = makePerf(gl as unknown as WebGLRenderer, three.scene as unknown as Scene, () => three.camera as unknown as Camera);
     ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; perf = null; });
     return () => null;
 });

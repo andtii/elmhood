@@ -3,10 +3,10 @@
 // of the client), garbage collection, memory, and the stalls when tiles load.
 //
 //   pnpm perf [--page phone,desktop] [--spots square,stortorget,...] [--no-build] [--off townsfolk,gardens]
-//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>]] [--hand-made] [--textures] [--profile]
+//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
 //
 // The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
-// (--gpu draws them, with the machine's own graphics card, and times it), and times are the main
+// (--gpu draws them, with the machine's own graphics card, and prices the picture's parts), and times are the main
 // thread's own CPU time, not the clock's, so a busy machine changes them little. CPU times compare
 // between runs on one machine, not with a phone (about four to six times slower).
 // --profile: what the main thread is busy with while a spot's tiles load. --off and --query price a part of the client by leaving it out. --root measures another checkout
@@ -18,6 +18,7 @@ import { join, resolve } from 'node:path';
 import type { CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import type { PerfReport } from '../../apps/client/src/perf.ts';
+import type { Prices } from '../../apps/client/src/meter/parts.ts';
 import { frames as framesOf, inside, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
 
 const argv = process.argv.slice(2);
@@ -31,6 +32,7 @@ const GPU = argv.includes('--gpu');
 /** x, z, and which way the first picture looks. */
 const SPOTS: Record<string, [number, number, number]> = {
     square: [74, -60, 0],          // the station square (tile +0_+0), where new players start
+    station: [66, -54, 25.73],     // the square as an iPad's report had it (2026-12-13)
     stortorget: [128, -48, 0],     // the event billboard
     street: [380, -120, 0],        // Norra Esplanaden's houses and yards (+1_+0)
     gardens: [602, -452, 0],       // a street of houses nobody has detailed (+2_+1)
@@ -45,6 +47,8 @@ const SPOTS: Record<string, [number, number, number]> = {
 const PAGES: Record<string, object> = {
     phone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
     ipad: { viewport: { width: 820, height: 1180 }, screen: { width: 820, height: 1180 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+    // the owner's own, on its side, with Safari's bar
+    tablet: { viewport: { width: 1366, height: 876 }, screen: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
     desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
 };
 const pages = (opt('--page') ?? 'phone,desktop').split(',');
@@ -123,24 +127,25 @@ const n0 = (v: number) => Math.round(v).toLocaleString('en');
 const n1 = (v: number) => v.toFixed(1);
 const n2 = (v: number) => v.toFixed(2);
 
-/** With the machine's graphics card: what a frame costs it, and how much less without each part. */
-async function gpuCosts(page: Page, drawn: PerfReport[]) {
-    const time = (n = 16) => page.evaluate((k) => (window as unknown as { __elmhood: { perf(): { gpu(n: number): Promise<number> } } }).__elmhood.perf().gpu(k), n);
-    const perf = (fn: string, a: unknown) => page.evaluate(([f, x]) => ((window as unknown as { __elmhood: { perf(): Record<string, (v: unknown) => unknown> } }).__elmhood.perf()[f as string]!(x)), [fn, a] as const);
-    const all = await time(40);
-    const ratio = await perf('ratio', null) as number;
-    await perf('pixels', ratio / 2); const quarter = await time(); await perf('pixels', ratio);
-    await perf('shadows', false); await sleep(1500); const flat = await time(); await perf('shadows', true); await sleep(1500);
-    console.log(`  GPU ${all.toFixed(2)} ms a frame; a quarter of the pixels ${quarter.toFixed(2)}; without shadows ${flat.toFixed(2)}`);
-    const rows = drawn.at(-1)!.rows, saved: [string, number][] = [];
-    for (const k of Object.entries(rows).sort((a, b) => b[1].tris + b[1].shadowTris - a[1].tris - a[1].shadowTris).slice(0, 9).map(([k]) => k)) {
-        await perf('hide', k);
-        saved.push([k, -await time()]);
-        await perf('hide', '');
-        saved.at(-1)![1] += await time(); // beside a frame of its own: the machine's speed drifts
-    }
-    console.log(`  GPU ms saved without: ${saved.sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}`);
+/** With the machine's graphics card: what a frame costs it, and how much less without each part
+ *  (apps/client/src/meter/parts.ts). `labels`: what to price one by one too. */
+async function gpuCosts(page: Page, labels: string[]): Promise<Prices> {
+    const r = await page.evaluate(([l, n]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number), [labels, Number(opt('--rounds') ?? 5)] as const);
+    console.log(`  GPU: ${r.frame.toFixed(2)} ms a frame (by the clock ${r.wall.toFixed(2)}, the page's own part ${r.js.toFixed(2)}), + ${r.shadows.toFixed(2)} with the shadow map drawn`);
+    for (const p of r.parts) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less without ${p.name}`);
+    return r;
 }
+
+/** `--shader`: the fragment shaders' text changed on its way to the graphics card, to price a piece of them. */
+const EDITS: Record<string, [string, string][]> = {
+    weather: [['uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01', 'false']],
+    lamps: [['uLampMap.w > 0.001', 'false']],
+    facade: [['float fStyle = floor(vFB.x + 0.5);', 'float fStyle = 0.0;']],
+    shadows: [['( directLight.visible && receiveShadow ) ? getShadow(', 'false ? getShadow(']],
+    sky: [['iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += vec3( 0.6 );'], ['vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'vec3 iblRadiance = vec3( 0.2 );']],
+    cuts: [['if (length(ap - ab * t) < uCutW[i]) discard;', ''], ['if (i >= uCutN) break;', 'break;']],
+    tones: [['gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );', '']],
+};
 
 async function measure(kind: string, out: Record<string, unknown>) {
     const { chromium } = await import('playwright-core');
@@ -150,11 +155,19 @@ async function measure(kind: string, out: Record<string, unknown>) {
     });
     try {
         const ctx = await browser.newContext(PAGES[kind]);
-        await ctx.addInitScript(([gpu]) => {
+        await ctx.addInitScript(([gpu, edits, flat]) => {
             localStorage.setItem('elmhood:name', 'perf'); localStorage.setItem('elmhood:look', '{}'); localStorage.removeItem('elmhood:pos');
             const P = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>;
             if (!gpu) for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) P[f] = () => {};
-        }, [GPU] as const);
+            if (edits.length) {
+                const was = P.shaderSource as (this: unknown, s: unknown, t: string) => void;
+                P.shaderSource = function (sh: unknown, text: string) { for (const [a, b] of edits) text = text.split(a!).join(b!); was.call(this, sh, text); };
+            }
+            if (flat) {
+                const was = HTMLCanvasElement.prototype.getContext as (this: unknown, k: string, o?: object) => unknown;
+                (HTMLCanvasElement.prototype as { getContext: unknown }).getContext = function (k: string, o?: object) { return was.call(this, k, k === 'webgl2' ? { ...o, antialias: false } : o); };
+            }
+        }, [GPU, (opt('--shader') ?? '').split(',').flatMap((k) => EDITS[k] ?? []), argv.includes('--no-antialias')] as const);
         const page = await ctx.newPage();
         page.on('pageerror', (e) => console.log(`  uncaught: ${e.message}`));
         // what the page downloads (bodies as sent), until the first spot is measured
@@ -204,7 +217,11 @@ async function measure(kind: string, out: Record<string, unknown>) {
             if (argv.includes('--textures')) for (const [k, mb, n] of (await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { textures(): [string, number, number][] } } }).__elmhood.perf().textures())).slice(0, 25)) console.log(`    ${n1(mb).padStart(8)} MB ${String(n).padStart(4)} ${k}`);
             if (argv.includes('--hand-made')) for (const [k, v] of (await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { handMade(): [string, number][] } } }).__elmhood.perf().handMade())).slice(0, 40)) console.log(`    ${n0(v).padStart(8)} ${k}`);
             if (argv.includes('--hand-made')) console.log(await page.evaluate(() => (window as any).__elmhood.perf().wide()));
-            if (GPU) await gpuCosts(page, drawn);
+            if (GPU) {
+                const l = drawn.at(-1)!.rows, prices = await gpuCosts(page, argv.includes('--labels') ? Object.entries(l).sort((a, b) => b[1].tris - a[1].tris).slice(0, 14).map(([k]) => k) : []);
+                out[`${kind} ${name} gpu`] = prices;
+                if (argv.includes('--gpu-only')) continue;
+            }
             // the main thread
             const busy = await traced(cdp, () => sleep(4000));
             await pcdp.send('Profiler.enable');
