@@ -14,7 +14,7 @@ import { SignSheet } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
-import { buildFootbridge } from './footbridge.ts';
+import { footbridge } from './footbridge.ts';
 import { buildProps } from './props.ts';
 import { kurragommaSign, mergeTrimesh } from './kurragomma.ts';
 
@@ -35,7 +35,8 @@ export default component<TileLayerProps>((ctx) => {
     // built a part a frame (world/steps.ts). One stands on the footbridge: it and its collider come in
     // the first part, where the tile is mounted, as before; the signs and the furniture after
     void inParts(ctx, root, (function* () {
-        const fb = buildFootbridge(ctx.props.heightAt);
+        // the commuters may have built it already (footbridge.ts): then that one
+        const fb = footbridge(ctx.props.heightAt);
         // kurragömma's sign on Stortorget (kurragomma.ts; its board in games.json)
         const hide = kurragommaSign(ctx.props.heightAt);
         // one collider for the tile: the footbridge and the sign

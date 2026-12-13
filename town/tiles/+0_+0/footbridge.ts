@@ -499,13 +499,20 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
 }
 
 /** The walking routes over the bridge, as the last build made them (plain data, the same for any build). */
-const built: { paths: Record<string, P3[]> | null } = { paths: null };
+const built: { paths: Record<string, P3[]> | null; spare: ReturnType<typeof buildFootbridge> | null } = { paths: null, spare: null };
 
 /** The walking routes over the bridge, for the commuters (commuters.ts): the tile's own build's when it
- *  has been made, so the bridge isn't built a second time for them; else built here once, its meshes let go. */
+ *  has been made; else it is built here, and that build is kept for the tile (`footbridge`), so the
+ *  bridge is built once whichever asks first. */
 export function footbridgePaths(h: (x: number, z: number) => number): Record<string, P3[]> {
     if (built.paths) return built.paths;
-    const fb = buildFootbridge(h);
-    for (const g of [fb.frame, fb.matte, fb.glass, fb.glow]) g.dispose();
-    return fb.paths;
+    built.spare = buildFootbridge(h);
+    return built.spare.paths;
+}
+
+/** The footbridge for the tile (tile.tsx): the one the commuters had built, when they asked first. */
+export function footbridge(h: (x: number, z: number) => number): ReturnType<typeof buildFootbridge> {
+    const fb = built.spare ?? buildFootbridge(h);
+    built.spare = null;
+    return fb;
 }
