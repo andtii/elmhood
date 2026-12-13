@@ -28,6 +28,8 @@ export function unitNumber(kind: string, ident: string, i: number): string {
     if (kind === 'pagatag') return String(1 + (h % 99)).padStart(3, '0');
     if (kind === 'oresund') return String(h % 3 === 0 ? 4501 + (h >>> 4) % 84 : 4321 + (h >>> 4) % 78);
     if (kind === 'krosatag' || kind === 'regional') return String(KROSATAG_UNITS[h % KROSATAG_UNITS.length]);
+    // (a power car's; the driving trailers' are 500 higher)
+    if (kind === 'sj') return String(2001 + h % 43);
     return '';
 }
 
@@ -44,9 +46,10 @@ export function consist(c: TrainCall): Car[] {
         case 'krosatag': case 'regional': unit(['x11Panto', false], ['x11', true]); break;
         case 'sj': {
             // X2000: the power car is at the north end
-            const set: { type: CarType; flip: boolean; number: string }[] = [{ type: 'x2kPower', flip: false, number: '' }];
-            for (let i = 0; i < 5; i++) set.push({ type: 'x2kCoach', flip: false, number: '' });
-            set.push({ type: 'x2kDvt', flip: true, number: '' });
+            const number = (i: number) => unitNumber('sj', c.ident, i);
+            const set: { type: CarType; flip: boolean; number: string }[] = [{ type: 'x2Power', flip: false, number: number(0) }];
+            for (const type of ['x2Coach', 'x2Coach', 'x2Bistro', 'x2Coach', 'x2Coach'] as const) set.push({ type, flip: false, number: '' });
+            set.push({ type: 'x2Trailer', flip: true, number: String(500 + Number(number(1))) });
             if (c.dir === 'S') { set.reverse(); for (const s of set) s.flip = !s.flip; }
             list.push(...set);
             break;

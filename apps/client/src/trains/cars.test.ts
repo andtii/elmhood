@@ -19,9 +19,10 @@ describe('what a train is made of', () => {
         expect(long('oresund')).toBeCloseTo(78.9, 1);            // X31K
         expect(long('oresund', { cars: 6 })).toBeCloseTo(157.8, 1);
         expect(long('krosatag')).toBeCloseTo(49.868, 3);         // X11
+        expect(long('sj')).toBeCloseTo(17.447 + 5 * 24.95 + 21.98, 3);   // X2: a power car, five coaches, a driving trailer
     });
     it('has its cars one behind the other, a cab at each end', () => {
-        for (const kind of ['pagatag', 'oresund', 'krosatag'] as const) {
+        for (const kind of ['pagatag', 'oresund', 'krosatag', 'sj'] as const) {
             const cars = consist(call(kind));
             let at = 0;
             for (const c of cars) { expect(c.offset).toBeCloseTo(at, 6); at += c.len; }
@@ -80,7 +81,7 @@ describe('the models', () => {
             expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
         }
     });
-    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto'] as const)('%s is cheap, far off much more so', (t) => {
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer'] as const)('%s is cheap, far off much more so', (t) => {
         const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
         expect(near[1] / 3).toBeLessThan(4500);
         expect(far[1] / 3).toBeLessThan(1300);
@@ -127,7 +128,7 @@ describe('the doors', () => {
         expect(sideOf(0, 40, 1, 0, p)).toBe('both');
     });
     it('are all at the platform, whichever train stops in Älmhult', () => {
-        for (const kind of ['pagatag', 'oresund', 'krosatag'] as const) for (const cars of [3, 6]) for (const [dir, track] of [['S', '1'], ['N', '2']] as const) {
+        for (const kind of ['pagatag', 'oresund', 'krosatag', 'sj'] as const) for (const cars of [3, 6]) for (const [dir, track] of [['S', '1'], ['N', '2']] as const) {
             const list = consist(call(kind, { cars, dir, track })), length = list.reduce((l, c) => l + c.len, 0);
             const l = route(dir, track, 'through')!, head = stopOn(l, track, length)!, stop = rail.stops.find((s) => s.tracks.includes(track))!;
             const dx = stop.b[0] - stop.a[0], dz = stop.b[1] - stop.a[1], L2 = dx * dx + dz * dz;
@@ -150,6 +151,25 @@ describe('the Krösatåg', () => {
         expect(high[0]).toBeGreaterThan(5.4);
         expect(high[1]).toBeLessThan(4.3);
         expect(cars[0]!.number).toBe(cars[1]!.number);
+    });
+});
+
+describe('the X2000', () => {
+    it('has its power car at the north end, whichever way it goes', () => {
+        const ends = (dir: 'N' | 'S') => { const cars = consist(call('sj', { dir })); return [cars[0]!.type, cars.at(-1)!.type]; };
+        expect(ends('N')).toEqual(['x2Power', 'x2Trailer']);
+        expect(ends('S')).toEqual(['x2Trailer', 'x2Power']);
+    });
+    it('has a number at each end, of its kind of car', () => {
+        for (let i = 0; i < 200; i++) {
+            const n = consist(call('sj', { dir: 'N', ident: String(i) })).map((c) => c.number);
+            expect(n[0]).toMatch(/^20([0-3]\d|4[0-3])$/);
+            expect(n.at(-1)).toMatch(/^25([0-3]\d|4[0-3])$/);
+            expect(n.slice(1, -1).join('')).toBe('');
+        }
+    });
+    it('opens its doors towards the middle of the car', () => {
+        for (const t of ['x2Coach', 'x2Bistro', 'x2Trailer'] as const) for (const d of carModel(t).doors) expect(Math.sign(d.slides!)).toBe(-Math.sign(d.x));
     });
 });
 

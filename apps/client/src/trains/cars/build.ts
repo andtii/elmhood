@@ -11,7 +11,7 @@ type V4 = [number, number, number, number];
 /** What a surface is (material.ts). */
 export const PAINT = 0, PANE = 1, HEAD = 2, TAIL = 3, INSIDE = 4, MARK = 5, SIGN = 6, NUMBER = 7, RIBS = 8, STRIPES = 9;
 /** Whose paint it is: the plain colour, or one the shader works out from the place on the car. */
-export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2;
+export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3;
 /** How a part moves: with the car, a door's leaf, the front or the rear bogie, their wheels. */
 export const FIXED = 0, LEAF = 1, BOGIE = 2, WHEELS = 4;
 
@@ -76,6 +76,8 @@ export class CarBuilder {
     bogie(pivot: number, rear: boolean, draw: () => void) { this.moving({ ...STILL, how: BOGIE + (rear ? 1 : 0), pivot }, draw); }
     /** A wheelset on that bogie: turns about (x, y) too. */
     wheels(pivot: number, rear: boolean, x: number, y: number, draw: () => void) { this.moving({ ...STILL, how: WHEELS + (rear ? 1 : 0), pivot, x, y }, draw); }
+    /** What `draw` draws meets what is beside it at a crease, however small the angle between them (`n`: any number of its own). */
+    crease(n: number, draw: () => void) { this.moving({ ...STILL, x: n }, draw); }
     private moving(p: Part, draw: () => void) { const was = this.part; this.part = p; draw(); this.part = was; }
 
     /** An axis-aligned box; `skip` leaves out faces by name: t(op) b(ottom) f(ront, +x) r(ear) R(ight, +z) L(eft). */

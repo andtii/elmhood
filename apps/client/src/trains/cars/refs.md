@@ -45,6 +45,17 @@ Guessed: the height (3.82 m), the distance between the bogies (17.5 m) and their
 lamps' place; the pantograph's and the hoods' places on the roof to about half a metre; which unit a
 train is. Left out: the name of a person from Småland each unit has over the cab's side window.
 
+## X2000: X2 (ASEA/ABB, 1990; done up since 2021), `x2000.ts`
+
+- A power car (17.447 m), five coaches (24.95 m), the third with the bistro, and a driving trailer (21.98 m): 164.2 m; 3.08 m wide, 3.814 m high. The power car stands at the north end.
+- The grey it has had since it was done up, with green on the doors: Commons 154670738 (power car 2002 and the whole side), 154670740 (a door with its seat sign, and the sign in its window).
+- The driving trailer's front, side window and windows: Commons 148482262 (2519). The coaches' ribs, windows and joints: 148482263, 155489669, 155489670.
+- The doors are by the cars' ends and slide towards the middle, outside the side.
+
+Guessed: the power car's bogie distance (8.95 m); the place of each window to about 0.2 m; what
+stands on the roofs; the numbers (power cars 2001-2043, driving trailers 2501-2543: any of them).
+Left out: the large SJ in the power car's ribs, the yaw dampers beside the bogies.
+
 ## All of them
 
 - **One set or two is a guess.** Nobody publishes it for an ordinary Öresundståg. `formation.ts` has two sets in the weekday rush (06–09, 15–18) and on Friday and Sunday afternoons, else one. Seen the real one? Put its number, weekdays and sets in `KNOWN` there.

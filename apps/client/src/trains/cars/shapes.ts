@@ -11,7 +11,7 @@ const TREAD = surface('#a4a39d'), WHEEL = surface('#3d3a37'), FRAME = surface('#
 const FLOOR = surface('#5d6166', INSIDE), WALL = surface('#c3c7c9', INSIDE), LIGHT = surface('#fff6e2', INSIDE), EDGE = surface('#e8c33a', INSIDE);
 
 /** A doorway: its middle, width, sill and head. */
-export type Door = { x: number; w: number; sill: number; head: number };
+export type Door = { x: number; w: number; sill: number; head: number; /** which way a single leaf slides */ slides?: 1 | -1 };
 /** A window in the side. */
 export type Win = { x: number; w: number; lo: number; hi: number };
 
@@ -138,7 +138,7 @@ export function doorway(b: CarBuilder, d: Door, section: [number, number][], loo
         // the leaves
         const n = leaves, w = d.w / n;
         for (let k = 0; k < n; k++) {
-            const a = x0 + k * w, c = a + w, dir = n === 1 ? -1 : k === 0 ? -1 : 1, m = (a + c) / 2;
+            const a = x0 + k * w, c = a + w, dir = n === 1 ? d.slides ?? -1 : k === 0 ? -1 : 1, m = (a + c) / 2;
             b.leaf(dir as 1 | -1, w * 0.96, () => {
                 const ys = [d.sill, look.lo, look.hi, d.head], xs = [a, m - look.w / 2, m + look.w / 2, c];
                 for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
