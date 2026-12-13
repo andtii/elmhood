@@ -1,5 +1,6 @@
 // The town map's picture (mapimage.ts): rasterising, PNG files a browser can read, and the same
 // bytes from the same tiles.
+import { resolve } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
@@ -100,4 +101,16 @@ test('the town on the table: its houses without the sheds, in decimetres from it
   assert.deepEqual(m.houses, [[80, 100, 200, 200, 200, 200, 300, 100, 300]], 'a shed and a house over the edge are left out');
   assert.equal(m.w, 100);
   assert.ok(files.get(m.picture)!.length > 50);
+});
+
+test('a town of the region has a map of its own over its box, and Älmhult\'s files are as they were', async () => {
+    const { renderAll, renderTown } = await import('./mapimage.ts');
+    const root = resolve(import.meta.dirname, '..', '..');
+    const all = renderAll(root), alm = renderTown(root);
+    for (const [k, v] of alm) assert.ok(all.get(k)?.equals(v), k);
+    const own = [...all.keys()].filter((k) => !k.startsWith('areas/'));
+    assert.deepEqual(own.sort(), [...alm.keys()].sort());
+    const m = JSON.parse(all.get('areas/dio/manifest.json')!.toString());
+    assert.deepEqual([m.minX, m.maxX, m.minZ, m.maxZ], [4000, 6250, -11250, -8750]);
+    for (const f of [m.overview.file, ...m.chunk.files]) assert.ok(all.has(`areas/dio/${f}`), f);
 });

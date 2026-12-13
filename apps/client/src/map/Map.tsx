@@ -21,6 +21,8 @@ import { mapState, mapToggle, roster, clearRoster } from './store.ts';
 import { hallUi, isMine } from '../hall/notes.ts';
 import { clampView, facing, panBy, pick, toScreen, toWorld, visible, zoomAt, type Bounds, type MapView } from './view.ts';
 import './map.css';
+import region from '../../../../town/region.json';
+import { nearTown, type TownBox } from '../world/stream/towns.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -38,17 +40,39 @@ const KEEP_CHUNKS = 30;
 /** The zoom a map opens at, and the closest a tap on a person in the list zooms out to. */
 const OPEN_SCALE = TOUCH ? 0.6 : 0.8;
 
-let manifestP: Promise<Manifest> | null = null;
-const loadManifest = () => (manifestP ??= fetch(`${BASE}manifest.json`).then((r) => {
-    if (!r.ok) throw new Error(`map manifest: HTTP ${r.status}`);
-    return r.json() as Promise<Manifest>;
-}).catch((e) => { manifestP = null; throw e; }));
+// A town of the region has a map of its own (map/areas/<key>/, made like Älmhult's): the map shows
+// the one of the town the player is at (world/stream/towns.ts), so a player in Älmhult never fetches
+// another town's map. Its labels come from the town's addresses.gen.json.
+const townAddresses = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/addresses.gen.json');
+const addressesOf = (key: string) => townAddresses[`../../../../town/areas/${key}/addresses.gen.json`];
+const towns = region.towns as TownBox[];
+/** whose map: '' Älmhult's, else a town's key */
+let mapKey = '';
+const baseOf = (key: string) => (key ? `${BASE}areas/${key}/` : BASE);
+/** The map the player at (x, z) sees. */
+const mapAt = (x: number, z: number) => (mapKey = nearTown(towns, (k) => addressesOf(k) !== undefined, x, z, mapKey));
 
-let labelsP: Promise<Label[]> | null = null;
+const manifests = new Map<string, Promise<Manifest>>();
+const loadManifest = (key: string) => {
+    let p = manifests.get(key);
+    if (!p) {
+        p = fetch(`${baseOf(key)}manifest.json`).then((r) => {
+            if (!r.ok) throw new Error(`map manifest: HTTP ${r.status}`);
+            return r.json() as Promise<Manifest>;
+        }).catch((e) => { manifests.delete(key); throw e; });
+        manifests.set(key, p);
+    }
+    return p;
+};
+
+const labelsOf = new Map<string, Promise<Label[]>>();
 const SETTLEMENT = new Set(['town', 'locality', 'neighbourhood', 'hamlet', 'suburb', 'village', 'quarter']);
 const LANDMARK = new Set(['train_station', 'church', 'chapel', 'supermarket', 'school', 'college', 'civic']);
-function loadLabels(): Promise<Label[]> {
-    labelsP ??= Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, towns]) => {
+function loadLabels(key: string): Promise<Label[]> {
+    const had = labelsOf.get(key);
+    if (had) return had;
+    const source = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
+    const labelsP = Promise.all([source, key ? Promise.resolve([] as TownPlace[]) : loadPlaces()]).then(([m, towns]) => {
         const d = (m.default ?? m) as unknown as {
             streets: { s: string; x: number; z: number; yaw: number; len: number }[];
             places: { n: string; kind: string; x: number; z: number }[];
@@ -81,21 +105,24 @@ function loadLabels(): Promise<Label[]> {
         // the important first: they win where labels would overlap
         return out.toSorted((p, q) => p.tier - q.tier || q.minScale - p.minScale);
     });
+    labelsOf.set(key, labelsP);
     return labelsP;
 }
 
-let overviewImg: HTMLImageElement | null = null;
-/** The overview picture (one small file), loading from the first ask. */
-function overviewOf(m: Manifest): HTMLImageElement {
-    if (!overviewImg) { overviewImg = new Image(); overviewImg.src = BASE + m.overview.file; }
-    return overviewImg;
+const overviews = new Map<string, HTMLImageElement>();
+/** The overview picture of `key`'s map (one small file), loading from the first ask. */
+function overviewOf(m: Manifest, key: string): HTMLImageElement {
+    let img = overviews.get(key);
+    if (!img) { img = new Image(); img.src = baseOf(key) + m.overview.file; overviews.set(key, img); }
+    return img;
 }
 
 /** Fetch the manifest, the overview and the labels quietly a while after joining, so the first
  *  open of the map draws the town at once (about 200 kB). */
 function prefetch() {
-    loadManifest().then(overviewOf).catch(() => {});
-    loadLabels().catch(() => {});
+    const key = mapAt(me.position.x, me.position.z);
+    loadManifest(key).then((m) => overviewOf(m, key)).catch(() => {});
+    loadLabels(key).catch(() => {});
 }
 
 const JACKET = new Map<string, string>();
@@ -129,7 +156,7 @@ const others = (): Dot[] => {
 export const TownMap = component((ctx) => {
     const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '' });
     let canvas: HTMLCanvasElement | null = null;
-    let man: Manifest | null = null;
+    let man: Manifest | null = null, manKey = '';
     let labels: Label[] = [];
     const chunks = new Map<number, HTMLImageElement>();
     let view: MapView = { cx: me.position.x, cz: me.position.z, scale: OPEN_SCALE, w: 1, h: 1 };
@@ -144,10 +171,17 @@ export const TownMap = component((ctx) => {
         ui.sel = null; ui.people = false;
         view = { ...view, cx: me.position.x, cz: me.position.z, scale: Math.max(view.scale, OPEN_SCALE) };
         sendMessage({ type: 'map', open: true });
-        loadManifest().then((m) => {
-            man = m;
+        const key = mapAt(me.position.x, me.position.z);
+        if (key !== manKey) { // another town's map: its own pictures and labels
+            man = null; labels = [];
+            for (const img of chunks.values()) img.src = '';
+            chunks.clear();
+        }
+        loadManifest(key).then((m) => {
+            if (mapKey !== key) return;
+            man = m; manKey = key;
         }).catch((e) => { ui.failed = (e as Error).message; });
-        loadLabels().then((l) => { labels = l; });
+        loadLabels(key).then((l) => { if (mapKey === key) labels = l; });
         raf = requestAnimationFrame(frame);
     };
     const close = () => {
@@ -252,7 +286,7 @@ export const TownMap = component((ctx) => {
         let img = chunks.get(i);
         if (img) { chunks.delete(i); chunks.set(i, img); return img.complete && img.naturalWidth ? img : null; }
         img = new Image();
-        img.src = BASE + man!.chunk.files[i];
+        img.src = baseOf(manKey) + man!.chunk.files[i];
         chunks.set(i, img);
         while (chunks.size > KEEP_CHUNKS) {
             const [k, old] = chunks.entries().next().value!;
@@ -276,7 +310,7 @@ export const TownMap = component((ctx) => {
         g.imageSmoothingEnabled = true;
         if (man) {
             const [ox, oy] = toScreen(view, man.minX, man.minZ);
-            const overview = overviewOf(man);
+            const overview = overviewOf(man, manKey);
             if (overview.complete && overview.naturalWidth)
                 g.drawImage(overview, ox, oy, man.overview.w * man.overview.mpp * view.scale, man.overview.h * man.overview.mpp * view.scale);
             if (view.scale >= CHUNKS_FROM) {
