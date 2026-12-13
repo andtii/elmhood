@@ -144,7 +144,7 @@ export const LightGround = component((ctx) => {
     const made = new Map<string, Made>(), coming = new Set<string>(), cancelled = new Set<string>();
     let far: Set<string> | null = null, version = '', gone = false, acc = 1;
     fetch(`${import.meta.env.BASE_URL}far/index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { blocks: [] }))
-        .then((i: { blocks: string[]; hash?: string }) => { far = light.far = new Set(i.blocks); version = i.hash ?? ''; }).catch(() => { far = new Set(); });
+        .then((i: { blocks: string[]; hash?: string }) => { far = light.far = new Set(i.blocks); version = i.hash ?? ''; light.farVersion = version || '0'; }).catch(() => { far = new Set(); });
     const look = new Vector3();
 
     // cells that failed: how many times, and not to be asked for again before `until` (performance.now())

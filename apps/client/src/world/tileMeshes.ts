@@ -15,6 +15,7 @@ import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
 import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
+import { buildTownWater } from './water/townMesh.ts';
 import { townRailOf } from './rail/towns.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
@@ -99,6 +100,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         },
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
+        // its lakes' water (water/townMesh.ts)
+        part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, gaps)),
         part(() => buildProps(t, streets?.signs, streets?.things, work.stands)),
         ...inSteps(() => railTile(t, townRailOf(t.tx, t.ty) ?? undefined), 12),

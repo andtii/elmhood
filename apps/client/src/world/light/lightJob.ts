@@ -44,9 +44,9 @@ function waterOf(url: string, bx: number, by: number): Promise<Float32Array | nu
     return p;
 }
 
-export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
-    const { b, classes } = await blockOf(url);
-    // the levels of the lakes in and round the cell, one per lake
+/** The lake field's levels over tile or cell (tx, ty) and LAKE_MARGIN pixels round it (NaN: no lake), one level per
+ *  lake: for a light cell, and for a town tile's lakes (water/townLakes.ts). `url`: any far block's file. */
+export async function lakeWindow(url: string, tx: number, ty: number): Promise<Float32Array> {
     const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W);
     // the blocks the window reaches (one, or two to four at a block's edge)
     const got = new Map<string, Float32Array | null>();
@@ -55,7 +55,13 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
         if (!got.has(`${bx}_${by}`)) got.set(`${bx}_${by}`, await waterOf(url, bx, by));
     }
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => got.get(`${bx}_${by}`) ?? null);
-    return lightCell(b, classes, tx, ty, rails, edges, colours, win);
+    return win;
+}
+
+export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
+    const { b, classes } = await blockOf(url);
+    // the levels of the lakes in and round the cell, one per lake
+    return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty));
 }
 
 export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer];

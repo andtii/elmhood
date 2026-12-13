@@ -8,6 +8,7 @@ import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { loadTownRail } from './rail/towns.ts';
+import { withLakes } from './water/townWater.ts';
 import { townOfTile } from './stream/towns.ts';
 import { TileLists } from './tileLists.ts';
 import home from 'virtual:tiles';
@@ -51,7 +52,9 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         // (places/store.ts): both fetched with its first tile
         const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
-        const tile = clearTrees(t, clearingsByTile.get(id) ?? []), hand = detailLoaders.get(id);
+        // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
+        const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined);
+        const tile = clearTrees(wet, clearingsByTile.get(id) ?? []);
         return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
     })();
 }

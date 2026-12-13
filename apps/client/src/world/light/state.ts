@@ -8,7 +8,9 @@ import type { LandingTile } from '../../map/landing.ts';
 /** The cells drawn now, by tile id, and a number that changes whenever they do (for the far layer). */
 export const light = { shown: new Set<string>(), version: 0, coming: 0, failed: 0, waitingForLine: false,
     /** the far blocks there are (far/index.json), once known: where light ground can be */
-    far: null as Set<string> | null };
+    far: null as Set<string> | null,
+    /** the far blocks' version (their index's hash), for their files' names */
+    farVersion: '' };
 
 /** Is light ground drawn at world (x, z)? */
 export const lightAt = (x: number, z: number) => light.shown.has(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT)));
@@ -17,10 +19,13 @@ export const lightAt = (x: number, z: number) => light.shown.has(tileId(Math.flo
 const lakes = new Map<string, Float32Array>();
 export const setLake = (id: string, water: Float32Array | null) => { if (water && water.some((v) => !Number.isNaN(v))) lakes.set(id, water); else lakes.delete(id); };
 
-/** The water's level at (x, z) on the light ground shown, or null where there is none. */
+/** The towns' water (water/townWater.ts sets it): the level at (x, z) in a town tile's lakes, or null. */
+export const townWater = { at: (_x: number, _z: number): number | null => null };
+
+/** The water's level at (x, z): on the light ground shown, or in a town tile's lakes; null where there is none. */
 export function waterAt(x: number, z: number): number | null {
     const tx = Math.floor(x / LIGHT), ty = Math.floor(-z / LIGHT), m = lakes.get(tileId(tx, ty));
-    if (!m) return null;
+    if (!m) return townWater.at(x, z);
     const i = Math.min(LAKE_N - 1, Math.floor((x - tx * LIGHT) / (LIGHT / LAKE_N))), j = Math.min(LAKE_N - 1, Math.floor((z + (ty + 1) * LIGHT) / (LIGHT / LAKE_N)));
     const l = m[j * LAKE_N + i]!;
     return Number.isNaN(l) ? null : l;
