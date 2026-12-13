@@ -9,6 +9,8 @@
 export const SHALLOW = 1.5, SHELF = 15, DEEP = 2.5, DEEP_AT = 40;
 /** Land within this of a lake (m) eases down to the water's level. */
 export const BANK = 10;
+/** The widest bank anywhere (m): how far from a shore the lake field answers. */
+export const WIDE = 20;
 /** The land at the shore is this much over the water (m). */
 export const FREEBOARD = 0.15;
 /** Deeper than this (m) nobody wades. */

@@ -7,10 +7,10 @@
 // outside, within BANK of the lake field's water, the bank eased down but never under the level + OUTSIDE (ground
 // already lower by nature stays: a hollow, listed); never lowered within KEEP of a road, rail, building or tree
 // (the bank only: under water it may go down freely), nor within HAND of a hand-made collider.
-import { lakeDepth, shoreGround, BANK } from './lake.ts';
+import { lakeDepth, shoreGround, BANK, WIDE } from './lake.ts';
 
 export const INSIDE = 0.05, OUTSIDE = 0.02, KEEP = 10, HAND = 2;
-/** Ground inside a water polygon more than this over its lake's level (m): OSM's water where the terrain says land (listed). */
+/** Ground inside a water polygon more than this over its lake's level (m): listed (the surface model's trees on a bank). */
 export const HIGH = 1.5;
 /** Rows in from a tile's edge over which its banks fade in. */
 const EDGE_ROWS = 3;
@@ -73,22 +73,26 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
         const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
         const w = edge ? (sh && sh.d < 0 ? { level: sh.level } : undefined)
             : water.find((w) => inside(w.a.ring, x, z) && !(w.a.holes ?? []).some((h) => inside(h, x, z)));
-        // OSM's water where the terrain says dry land well above the lake: treated as land (listed)
-        if (w && h0 > w.level + HIGH) high.push([x, z]);
-        else if (w) {
+        // inside a lake's polygon the water wins, also where the surface model stands high (trees on the bank,
+        // its 30 m smoothing): listed
+        if (w) {
+            if (h0 > w.level + HIGH) high.push([x, z]);
             // under the water: the bottom by the distance in from the shore (at the polygon's own edge, just under)
             const bottom = w.level - lakeDepth(Math.max(0, -(sh?.d ?? 0)));
             out[k] = Math.min(h0, bottom, w.level - INSIDE);
             continue;
         }
-        if (!sh || sh.d >= BANK) continue;
+        // the bank: as wide as the height it takes down at 1:3, BANK to WIDE m
+        if (!sh) continue;
+        const reach = Math.min(WIDE, Math.max(BANK, (h0 - sh.level) * 3));
+        if (sh.d >= reach) continue;
         const level = sh.level, least = level + OUTSIDE;
         if (h0 < least) { hollows.push([x, z]); continue; }
         if (near(x, z)) continue;
         // the bank fades out towards the tile's edge, which the tile beside it (with its own roads, trees and
         // houses) shares: there both leave the ground as it is
         const fade = Math.min(1, Math.min(i, j, n - 1 - i, n - 1 - j) / EDGE_ROWS);
-        const eased = Math.max(least, shoreGround(Math.max(0, sh.d), h0, level));
+        const eased = Math.max(least, shoreGround(Math.max(0, sh.d) * (BANK / reach), h0, level));
         out[k] = h0 + (eased - h0) * fade;
     }
     return { heights: out, hollows, high };

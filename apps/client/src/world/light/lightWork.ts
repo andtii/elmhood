@@ -5,7 +5,7 @@
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import type { MidBlock } from '../mid/format.ts';
-import { BANK, shoreDistance, shoreGround } from '../water/lake.ts';
+import { WIDE, shoreDistance, shoreGround } from '../water/lake.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
@@ -196,7 +196,7 @@ export function lakesOf(b: MidBlock | null, classes: Uint8Array | null, x0: numb
         const fx = (x - x0) / PX + M - 0.5, fz = (z - z0) / PX + M - 0.5;
         const i = Math.min(W - 2, Math.max(0, Math.floor(fx))), j = Math.min(W - 2, Math.max(0, Math.floor(fz))), u = fx - i, v = fz - j;
         const d = (dist[j * W + i]! * (1 - u) + dist[j * W + i + 1]! * u) * (1 - v) + (dist[(j + 1) * W + i]! * (1 - u) + dist[(j + 1) * W + i + 1]! * u) * v;
-        if (d >= BANK) return null;
+        if (d >= WIDE) return null;
         const l = levelNear(Math.round(fx), Math.round(fz));
         return Number.isNaN(l) ? null : { d, level: l };
     };

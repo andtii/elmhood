@@ -6,7 +6,7 @@ import { parseTileId, tileId } from '@elmhood/protocol';
 import { cellCorner, LAKE_MARGIN, LAKE_N, lakesOf } from '../light/lightWork.ts';
 import { levelAt, PIX } from './levels.ts';
 import { cache, waterOf } from './farFiles.ts';
-import { HIGH, INSIDE, lakeGround, type LakeTile } from './townLakes.ts';
+import { INSIDE, lakeGround, type LakeTile } from './townLakes.ts';
 
 const root = resolve(process.cwd(), '../..');
 const lakes = JSON.parse(readFileSync(resolve(root, 'town/lakes.gen.json'), 'utf8')) as { tiles: Record<string, (number | null)[]> };
@@ -43,7 +43,6 @@ describe('the towns\' lakes', () => {
                     let c = false;
                     for (let p = 0, q = a.ring.length - 1; p < a.ring.length; q = p++) { const A = a.ring[p]!, B = a.ring[q]!; if ((A[1] > z) !== (B[1] > z) && x < ((B[0] - A[0]) * (z - A[1])) / (B[1] - A[1]) + A[0]) c = !c; }
                     if (!c || (a.holes ?? []).length) continue;
-                    if (g.heights[j * g.n + i]! > l + HIGH) continue;     // OSM's water on dry land: left as land (listed)
                     inside++;
                     expect(r.heights[j * g.n + i]!).toBeLessThanOrEqual(l - INSIDE + 1e-4);
                 }
