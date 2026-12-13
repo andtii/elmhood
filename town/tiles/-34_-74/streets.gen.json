@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-34_-74",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-8397.06,18450.82],"names":[{"n":"Enerotsgatan","a":2.897},{"n":"Kärleksstigen","a":1.147}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:w1563292675","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-8374.5,18397.15,-2.035]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

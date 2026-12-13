@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-32_-74",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-7811.88,18259.25],"names":[{"n":"Förrådsgatan","a":3.11},{"n":"Kälsvedsvägen","a":1.642}]},
+    {"p":[-7754.44,18484.82],"names":[{"n":"Kälsvedsvägen","a":1.899},{"n":"Marklundavägen","a":0.34}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

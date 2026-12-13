@@ -1,0 +1,19 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-37_-72",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-9067.59,17939.39],"a":1.942,"s":["shared"]},
+    {"p":[-9090.21,17958.12],"a":-0.942,"s":["shared"]},
+    {"p":[-9101.49,17962.36],"a":2.15,"s":["shared"]},
+    {"p":[-9140,17854.67],"names":[{"n":"Sågmöllegatan","a":-2.644},{"n":"Forsgatan","a":2.058}]},
+    {"p":[-9195.05,17783.05],"names":[{"n":"Kullåkersgatan","a":-3.125},{"n":"Forsgatan","a":1.902}]},
+    {"p":[-9056.55,17935.49],"names":[{"n":"Kullagatan","a":2.396},{"n":"Björkelidsgatan","a":0.093}]},
+    {"p":[-9052.54,17750.11],"names":[{"n":"Stigbergsgatan","a":-0.118},{"n":"Kullagatan","a":-1.692}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

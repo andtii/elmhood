@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-31_-74",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-7681.77,18470.55],"a":-2.565,"s":["speed40"]},
+    {"p":[-7743.11,18490.9],"a":1.893,"s":["shared"]},
+    {"p":[-7673.95,18464.87],"names":[{"n":"Marklundavägen","a":0.398},{"n":"Musikvägen","a":-0.994}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

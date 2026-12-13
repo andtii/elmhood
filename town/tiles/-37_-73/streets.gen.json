@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-37_-73",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-9040.52,18034.59],"a":2.373,"s":["shared"]},
+    {"p":[-9127.2,18101.54],"names":[{"n":"Utsiktsgatan","a":-0.312},{"n":"Vidablicksgatan","a":-1.774}]},
+    {"p":[-9151.47,18163.2],"names":[{"n":"Vidablicksgatan","a":-1.774},{"n":"Lärkgatan","a":2.977}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

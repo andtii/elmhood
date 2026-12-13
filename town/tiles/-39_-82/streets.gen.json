@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-39_-82",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-9704.42,20489.7],"a":2.996,"s":["shared"]},
+    {"p":[-9694.88,20433.2],"names":[{"n":"Sjöåkersvägen","a":-1.786},{"n":"Humlevägen","a":2.877}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

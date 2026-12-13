@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-39_-83",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-9702.94,20610.08],"a":0.067,"s":["shared"]},
+    {"p":[-9732.92,20721.83],"a":-1.445,"s":["shared"]},
+    {"p":[-9743.12,20630.99],"names":[{"n":"Brunnströms väg","a":0.232},{"n":"Strandängen","a":-1.331}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

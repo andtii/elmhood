@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-34_-76",
+  "osm": "2026-12-13T18:49:35Z",
+  "paint": [],
+  "signs": [
+    {"p":[-8486,18888.48],"a":2.714,"s":["shared"]},
+    {"p":[-8411.74,18944.04],"names":[{"n":"Torsgatan","a":0.359},{"n":"Nygårdsgatan","a":-0.798}]},
+    {"p":[-8285.24,18932.46],"names":[{"n":"Torsgatan","a":-0.157},{"n":"Odengatan","a":-2.123}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}
