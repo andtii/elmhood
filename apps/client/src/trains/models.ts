@@ -2,6 +2,7 @@
 // time one is needed. Each kind of train has a file of its own in cars/; its photos and what is
 // guessed: cars/refs.md.
 import type { CarModel } from './cars/car.ts';
+import { krosatag } from './cars/krosatag.ts';
 import { old } from './cars/old.ts';
 import { oresund } from './cars/oresund.ts';
 import { pagatag } from './cars/pagatag.ts';
@@ -17,9 +18,9 @@ export const CARS = {
     x31First: car(26.65, 8.625, -9.425, oresund.first),
     x31Mid: car(25.6, 9.1, -9.1, oresund.mid),
     x31Second: car(26.65, 8.625, -9.425, oresund.second),
+    x11: car(24.934, 8.75, -8.75, krosatag.plain),
+    x11Panto: car(24.934, 8.75, -8.75, krosatag.panto),
     // (no model of their own yet)
-    krosaEnd: car(25.6, 8.9, -8.9, old.krosaEnd),
-    krosaEndP: car(25.6, 8.9, -8.9, old.krosaEndP),
     x2kPower: car(17.9, 5.25, -5.25, old.x2kPower),
     x2kCoach: car(25, 9.5, -9.5, old.x2kCoach),
     x2kDvt: car(25, 9.5, -9.5, old.x2kDvt),

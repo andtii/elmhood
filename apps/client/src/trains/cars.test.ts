@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import type { TrainCall, TrainKind } from '@elmhood/protocol';
 import { line, rail, type P3 } from '../world/rail/railData.ts';
 import { bogieTurn, carFrame, newAt } from './carPose.ts';
-import { consist, unitNumber } from './consist.ts';
+import { KROSATAG_UNITS, consist, unitNumber } from './consist.ts';
 import { sideOf } from './doorSide.ts';
 import { setsOf } from './formation.ts';
 import { CARS, CAR_TYPES, carModel } from './models.ts';
@@ -18,9 +18,10 @@ describe('what a train is made of', () => {
         expect(long('pagatag')).toBeCloseTo(74.3, 1);            // X61
         expect(long('oresund')).toBeCloseTo(78.9, 1);            // X31K
         expect(long('oresund', { cars: 6 })).toBeCloseTo(157.8, 1);
+        expect(long('krosatag')).toBeCloseTo(49.868, 3);         // X11
     });
     it('has its cars one behind the other, a cab at each end', () => {
-        for (const kind of ['pagatag', 'oresund'] as const) {
+        for (const kind of ['pagatag', 'oresund', 'krosatag'] as const) {
             const cars = consist(call(kind));
             let at = 0;
             for (const c of cars) { expect(c.offset).toBeCloseTo(at, 6); at += c.len; }
@@ -32,6 +33,7 @@ describe('what a train is made of', () => {
         for (let i = 0; i < 300; i++) {
             expect(unitNumber('pagatag', String(i), 0)).toMatch(/^0(0[1-9]|[1-9]\d)$/);
             expect(unitNumber('oresund', String(i), 0)).toMatch(/^4[35]\d\d$/);
+            expect(KROSATAG_UNITS).toContain(Number(unitNumber('krosatag', String(i), 0)));
         }
         const double = consist(call('oresund', { cars: 6 }));
         expect(new Set(double.map((c) => c.number)).size).toBe(2);
@@ -78,7 +80,7 @@ describe('the models', () => {
             expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
         }
     });
-    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second'] as const)('%s is cheap, far off much more so', (t) => {
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto'] as const)('%s is cheap, far off much more so', (t) => {
         const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
         expect(near[1] / 3).toBeLessThan(4500);
         expect(far[1] / 3).toBeLessThan(1300);
@@ -88,7 +90,7 @@ describe('the models', () => {
 describe('where a car is', () => {
     const along: P3[] = [[0, 0, 0], [400, 0, 0]], straight = line(along), A = newAt(), B = newAt(), m = new Matrix4();
     it('touches the next one, whichever way round each is', () => {
-        for (const kind of ['pagatag', 'oresund', 'sj'] as const) {
+        for (const kind of ['pagatag', 'oresund', 'krosatag', 'sj'] as const) {
             let tail = 300;
             for (const car of consist(call(kind))) {
                 expect(carFrame(straight, 300, car, m, A, B)).not.toBeNull();
@@ -125,7 +127,7 @@ describe('the doors', () => {
         expect(sideOf(0, 40, 1, 0, p)).toBe('both');
     });
     it('are all at the platform, whichever train stops in Älmhult', () => {
-        for (const kind of ['pagatag', 'oresund'] as const) for (const cars of [3, 6]) for (const [dir, track] of [['S', '1'], ['N', '2']] as const) {
+        for (const kind of ['pagatag', 'oresund', 'krosatag'] as const) for (const cars of [3, 6]) for (const [dir, track] of [['S', '1'], ['N', '2']] as const) {
             const list = consist(call(kind, { cars, dir, track })), length = list.reduce((l, c) => l + c.len, 0);
             const l = route(dir, track, 'through')!, head = stopOn(l, track, length)!, stop = rail.stops.find((s) => s.tracks.includes(track))!;
             const dx = stop.b[0] - stop.a[0], dz = stop.b[1] - stop.a[1], L2 = dx * dx + dz * dz;
@@ -139,6 +141,15 @@ describe('the doors', () => {
                 }
             }
         }
+    });
+});
+
+describe('the Krösatåg', () => {
+    it('has one pantograph, on its first car, and both cars carry the same number', () => {
+        const cars = consist(call('krosatag')), high = cars.map((c) => { const g = carModel(c.type).geo; g.computeBoundingBox(); return g.boundingBox!.max.y; });
+        expect(high[0]).toBeGreaterThan(5.4);
+        expect(high[1]).toBeLessThan(4.3);
+        expect(cars[0]!.number).toBe(cars[1]!.number);
     });
 });
 

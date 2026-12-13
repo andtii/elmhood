@@ -30,6 +30,21 @@ Most of the trains here: Köpenhamn or Malmö to Växjö and Kalmar, one unit or
 Guessed: the width of the single windows; one pantograph is up and only that one is drawn; which unit
 a train is (43xx and 45xx are Swedish units seen in the photos).
 
+## Krösatåg: X11 (ASEA, 1980s), `krosatag.ts`
+
+Växjö to Hässleholm, one unit at a time. Krösatågen's 28 new trains (CAF Civity) come into service
+during 2027: then this model has a successor.
+
+- Two cars, 49.868 m over the buffers, 3.08 m wide, wheels 0.92 m; one of the cars has the motors and the pantograph; two double doors a side and car (there were three: the smooth panel between two posts is where the middle one was). https://www.jarnvag.net/vagnguide/x11, https://sv.wikipedia.org/wiki/X11_(motorvagn)
+- The twenty units that run as Krösatåg (`KROSATAG_UNITS`): the same pages.
+- The whole side, the front, the roof: Commons 129324057 (3138, Växjö 2022). The places of windows, doors, posts and bogies were worked out from it, by the car's length.
+- Straight on, with the pantograph's car first: Commons 119110327 (3107, Nässjö 2022). In Älmhult: Commons 87246079 (3175, 2020). The front close by: Commons 129324047 (3233, an X14, done up the same).
+- The inner door of the car without a pantograph is orange, the others yellow.
+
+Guessed: the height (3.82 m), the distance between the bogies (17.5 m) and their wheelbase; the red
+lamps' place; the pantograph's and the hoods' places on the roof to about half a metre; which unit a
+train is. Left out: the name of a person from Småland each unit has over the cab's side window.
+
 ## All of them
 
 - **One set or two is a guess.** Nobody publishes it for an ordinary Öresundståg. `formation.ts` has two sets in the weekday rush (06–09, 15–18) and on Friday and Sunday afternoons, else one. Seen the real one? Put its number, weekdays and sets in `KNOWN` there.

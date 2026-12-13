@@ -1,0 +1,11 @@
+{
+  "title": "Krösatåget är gult, vitt och rött",
+  "text": "Tågen till Växjö och Hässleholm är nu riktiga Krösatåg, med nummer, räfflade sidor och grön skylt ovanför förarhytten.",
+  "date": "2026-12-13",
+  "at": {
+    "x": 7,
+    "z": -30,
+    "yaw": 2.8
+  },
+  "kind": "vehicle"
+}
