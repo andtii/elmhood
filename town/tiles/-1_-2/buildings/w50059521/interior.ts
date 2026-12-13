@@ -1,5 +1,6 @@
 // Lokstallarna's furniture: the stage, the lounge, booths, high tables and stools, the round bar
-// Vändskivan with its bottles and hood of light, shuffleboard, the old steam engine (layout.ts).
+// Vändskivan with its bottles and hood of light, shuffleboard, the old steam engine (layout.ts),
+// and the smaller things round them (decor.ts).
 // Loaded only when the player comes near the roundhouse (building.tsx): from the rest of the town
 // nobody sees it, so nobody pays for it. Its collider is the building's, always there.
 import { Color, Mesh, type Material } from 'three';
@@ -8,11 +9,18 @@ import type { Ring, XZ } from './ring.ts';
 import { BAR, layout, type Piece } from './layout.ts';
 import { annulus, box, drum, framed, rod } from './kit.ts';
 import { C, neonCol, tuber, type Tube } from './palette.ts';
+import { drawDecor, drawThing, onTable, type Decor } from './decor.ts';
 
 /** The furniture's meshes, in the shell's materials: body (lit), neon tubes, their glow. */
 export function buildInterior(r: Ring, mats: { body: Material; neon: Material; halo: Material }): { meshes: Mesh[]; dispose(): void } {
     const m = new MeshBuilder(), neon = new MeshBuilder(), halo = new MeshBuilder(), tube = tuber(neon, halo);
-    for (const p of layout(r).pieces) drawPiece(m, neon, tube, p, r.y0);
+    const decor: Decor = { m, neon, halo, tube };
+    for (const p of layout(r).pieces) {
+        if (drawThing(decor, p, r.y0)) continue;
+        drawPiece(m, neon, tube, p, r.y0);
+        if (p.kind === 'hitable' || p.kind === 'lowtable') onTable(decor, p, r.y0);
+    }
+    drawDecor(decor, r);
     const parts: [MeshBuilder, Material, string][] = [[m, mats.body, 'lokstallarna-inside'], [neon, mats.neon, 'neon-inside'], [halo, mats.halo, 'neon-glow-inside']];
     const meshes = parts.map(([b, mat, name]) => {
         const mesh = new Mesh(b.geometry(), mat);

@@ -146,6 +146,11 @@ export default component<BuildingDetailProps>((ctx) => {
         { text: 'SPEL & BAR', colour: '#2de2e6' },
         { text: 'ÖPPET', colour: '#ffc845' },
         ...zoneRows.map((t) => ({ text: t, colour: ZONES.find((z) => z.name === t)!.colour })),
+        { text: 'ÖL · CIDER', colour: '#ffc845' },
+        { text: 'DRINKAR', colour: '#2de2e6' },
+        { text: 'LÄSK · SNACKS', colour: '#3dff9b' },
+        { text: 'KAFFE', colour: '#ff6b3d' },
+        { text: 'NÖDUTGÅNG', colour: '#3dff9b' },
     ];
     const rowOf = (t: string) => lines.findIndex((l) => l.text === t);
     /** A sign on a plane: centre c, unit `right` along it, facing n, w × h. Both sides when `two`. */
@@ -302,6 +307,16 @@ export default component<BuildingDetailProps>((ctx) => {
         const yS = y0 + H_IN + (H_OUT - H_IN) * (sd / f.depth) - 1.25;
         sign([sp[0], yS, sp[1]], [-f.across[0], -f.across[1]], zone.name.length > 8 ? 4.2 : 3.2, 0.55, rowOf(zone.name), true);
         for (const s of [-1, 1]) { const p = f.at(sd, s * 1.3); m.quad([p[0] - 0.01, yS + 0.3, p[1]], [p[0] + 0.01, yS + 0.3, p[1]], [p[0] + 0.01, yS + 1.6, p[1]], [p[0] - 0.01, yS + 1.6, p[1]], C.steel); }
+        // the way out at the ends, over the door inside
+        if (k === 0 || k === STALLS - 1) { const p = f.at(WALL_T + 0.06, 0); sign([p[0], y0 + DOOR_H + 0.35, p[1]], [f.out[1], -f.out[0]], 1.9, 0.32, rowOf('NÖDUTGÅNG')); }
+    }
+    // ── the bar's menu, four signs hung on its ring of light, facing out
+    {
+        const f = stallFrame(r, BAR.k), [bx, bz] = f.at(BAR.d, BAR.w), toward = Math.atan2(-f.out[1], -f.out[0]);
+        ['ÖL · CIDER', 'DRINKAR', 'LÄSK · SNACKS', 'KAFFE'].forEach((t, i) => {
+            const a = toward + (i * Math.PI) / 2, n: XZ = [Math.cos(a), Math.sin(a)], c: V3 = [bx + n[0] * (BAR.r + 0.06), y0 + 3.78, bz + n[1] * (BAR.r + 0.06)];
+            sign(c, [n[1], -n[0]], t.length > 8 ? 2.6 : 1.9, 0.42, rowOf(t));
+        });
     }
 
     // ── the end walls (north and south), trapezoids under the falling roof
