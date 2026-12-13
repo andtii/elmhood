@@ -41,6 +41,28 @@ export const BUILDING = { x: -1.9, z: -2.95, width: 4.4, height: 0.99, y: 1.9 } 
 /** The table with the town on it: its middle, and its size as the client draws it (hall/townModel.ts). */
 export const MODEL = { x: 0.9, z: 1.0, w: 2.22, d: 3.22, h: 0.86 } as const;
 
+/**
+ * Historiken, the room south of the lobby: behind the front's bays 8 to 10 and the south gable, as
+ * deep and high as the lobby, through glass doors in the lobby's south wall. In the lobby's frame:
+ * x from X0 to X1 (the partition between is PART thick), z ±ROOM.hd. Its frame (historiken.ts)
+ * has its middle at HX, x ±HW.
+ */
+export const PART = 0.2, X0 = ROOM.hw + PART, X1 = VS - 0.35;
+export const HX = (X0 + X1) / 2, HW = (X1 - X0) / 2;
+/** The doorway in the partition, near the rear wall (z its middle). */
+export const HDOOR = { z: -3.25, w: 1.3, h: 2.3 } as const;
+/** The south gable's ground-floor windows: their middles (z) and size, as building.tsx draws them from outside. */
+export const GABLE = { z: [1.6, -2.7], w: 1.2, h: 1.5, y: 0.75 } as const;
+/**
+ * The timeline wall (the client draws it, AGENTS.md section 41): along the partition from the front
+ * to the doorway, then along the rear wall to the gable; its foot above the floor and its height.
+ */
+export const TIMELINE = { y: 0.5, h: 2.1, part: [4.45, -2.4], rear: [X0 + 0.2, X1 - 0.2] } as const;
+/** The kiosk: where its foot stands (lobby frame), and its screen. It faces the doorway. */
+export const KIOSK = { x: HX - 0.6, z: 0.9, w: 0.92, h: 0.59, y: 1.02 } as const;
+/** The bench in the middle, to sit and look at the wall (x, z, length, depth). */
+export const BENCH = [HX + 1.9, -1.9, 2.4, 0.5] as const;
+
 /** Outside: the landing in front of the doors, the steps down from it and the ramp to the north (a along the front, o out from it). */
 export const LANDING = { a0: bayAt(4) - 3.35, a1: bayAt(6) + 2.35, o: 1.6 } as const;
 export const STEPS = { n: 5, tread: 0.36 } as const;
@@ -54,6 +76,9 @@ export const COLUMNS = { at: [[-6.3, -2.6], [7.1, -2.6]], w: 0.36 } as const;
 export const CHAIRS = [[4.9, 3.75, 112], [4.5, 2.65, 83], [-6.6, 3.95, 216]] as const;
 export const TABLE = [5.75, 3.3] as const;
 export const PALMS = [[7.75, 4.2, 1.5], [-7.75, -4.2, 1.5], [2.25, -4.3, 1.3]] as const;
+/** Historiken's palms (lobby frame): either side of the gable's sign, which hangs round z SIGN_Z. */
+export const HPALMS = [[X1 - 0.35, -1.8, 1.4], [X1 - 0.35, 0.7, 1.2]] as const;
+export const SIGN_Z = -0.55;
 
 /** The building's frame without three.js (halls.ts is read as the client starts). */
 export function frame(g: GenBuilding) {
