@@ -86,8 +86,8 @@ export default detail('orkeneds-kyrka', (s) => {
         const a = w.len / 2;
         if (west) {
             w.door(a, 0, 1.6, 2.5, { colour: DOOR, casing: RENDER, casingW: 0.3, double: true, crown: false });
-            wallFan(w, a, 2.5, 1.1, 0, Math.PI, 0.02, RENDER, 12);
-            wallFan(w, a, 2.5, 0.8, 0, Math.PI, 0.05, DOOR, 12);
+            wallFan(w, a, 2.49, 1.1, 0, Math.PI, 0.02, RENDER, 12);
+            wallFan(w, a, 2.49, 0.8, 0, Math.PI, 0.05, DOOR, 12);
             w.block(a - 0.85, a + 0.85, 4.4, 5.3, 0, 0.06, STONE);
         }
         for (const y of [7, 11.2]) for (const d of [-2.3, 2.3]) w.block(a + d - 0.06, a + d + 0.06, y, y + 0.7, 0, 0.02, GLASS);
