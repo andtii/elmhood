@@ -299,7 +299,8 @@ export default component<BuildingDetailProps>((ctx) => {
     mesh.name = 'Norra Esplanaden 13 (Lindex, Olofssons, Swedbank)';
     const group = new Group();
     const way = f.P(DOOR.u, PUB_V, 0);
-    const room = useRoom({ name: 'Blackbird', door: [way[0], way[2]], place: 'n12822689801', lid: lid(f), steps: roomSteps(f) });
+    const out = f.N(0, -1, 0);
+    const room = useRoom({ name: 'Blackbird', door: [way[0], way[2]], out: [out[0], out[2]], place: 'n12822689801', lid: lid(f), steps: roomSteps(f) });
     group.add(mesh, ...signs.meshes, room.group);
     ctx.onUnmounted(() => { room.dispose(); geo.dispose(); mat.dispose(); signs.dispose(); });
     return () => <primitive object={group} />;
