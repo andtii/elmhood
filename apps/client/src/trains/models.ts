@@ -17,15 +17,16 @@ export const CARS = {
     x31First: car(26.65, 8.625, -9.425, oresund.first),
     x31Mid: car(25.6, 9.1, -9.1, oresund.mid),
     x31Second: car(26.65, 8.625, -9.425, oresund.second),
-    krosaEnd: car(25, 8.9, -8.9, old.krosaEnd),
-    krosaEndP: car(25, 8.9, -8.9, old.krosaEndP),
-    x2kPower: car(17.3, 5.25, -5.25, old.x2kPower),
-    x2kCoach: car(24.4, 9.5, -9.5, old.x2kCoach),
-    x2kDvt: car(24.4, 9.5, -9.5, old.x2kDvt),
-    locoGC: car(18.9, 4.85, -4.85, old.locoGC),
-    locoTraxx: car(18.9, 4.85, -4.85, old.locoTraxx),
-    wagonContainer: car(19.7, 7.85, -7.85, old.wagonContainer),
-    wagonContainer2: car(19.7, 7.85, -7.85, old.wagonContainer2),
+    // (no model of their own yet)
+    krosaEnd: car(25.6, 8.9, -8.9, old.krosaEnd),
+    krosaEndP: car(25.6, 8.9, -8.9, old.krosaEndP),
+    x2kPower: car(17.9, 5.25, -5.25, old.x2kPower),
+    x2kCoach: car(25, 9.5, -9.5, old.x2kCoach),
+    x2kDvt: car(25, 9.5, -9.5, old.x2kDvt),
+    locoGC: car(19.5, 4.85, -4.85, old.locoGC),
+    locoTraxx: car(19.5, 4.85, -4.85, old.locoTraxx),
+    wagonContainer: car(20.3, 7.85, -7.85, old.wagonContainer),
+    wagonContainer2: car(20.3, 7.85, -7.85, old.wagonContainer2),
 };
 
 export type CarType = keyof typeof CARS;

@@ -1,22 +1,12 @@
-// Procedural train models in the cosy Kuller style, one BufferGeometry (vertex colours, no
-// textures) per car type, drawn as InstancedMeshes with the figures' two-tone toon material.
-// Car frame: x forward (the cab of an end car looks along +x), y up from the top of the rail,
-// z across. Soft round roofs and noses, no logos.
-//   Öresundståg (3 cars: #E4E8EE, Skymning window band, sea-blue stripe, pantograph in the
-//   middle), Krösatåg (2 cars: Björkvit, green window band, Falu red stripe), Pågatåg (like the
-//   Krösatåg in its own purple), X2000 (Skymning and Smörgul), red freight locos and container
-//   wagons in the palette colours. Door leaves are separate (doorLeafGeometry) so they can open.
-import { CarBuilder, surface, type V3 } from './build.ts';
+// The trains that don't have a model of their own yet: simple ones in the palette's colours, not any
+// real train's (Krösatåg and other regional trains, X2000, red freight locos and container wagons).
+// Car frame: x forward (the cab of an end car looks along +x), y up from the top of the rail, z across.
+import { CarBuilder, HEAD, TAIL, surface, type V3 } from './build.ts';
 import { bogie } from './shapes.ts';
 import type { CarModel } from './car.ts';
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { Color } from 'three';
 
-export type CarType =
-    | 'x31End' | 'x31Mid' | 'pagaEnd' | 'pagaEndP' | 'pagaMid' | 'krosaEnd' | 'krosaEndP' | 'krosaMid'
-    | 'x2kPower' | 'x2kCoach' | 'x2kDvt' | 'locoGC' | 'locoTraxx'
-    | 'wagonContainer' | 'wagonContainer2' | 'wagonVan' | 'wagonTank' | 'wagonTimber';
-
-export type CarInfo = {
+type CarInfo = {
     len: number;            // over buffers / couplers
     bogie: number;          // distance from car centre to each bogie pivot
     cabFront: boolean;      // has a driving cab looking along +x
@@ -88,14 +78,6 @@ class Geo {
             const o = c[i], p = c[(i + 1) % 4];
             this.quad([a[0] + o[0], a[1] + o[1], a[2] + o[2]], [b[0] + o[0], b[1] + o[1], b[2] + o[2]], [b[0] + p[0], b[1] + p[1], b[2] + p[2]], [a[0] + p[0], a[1] + p[1], a[2] + p[2]], col);
         }
-    }
-    geometry() {
-        const g = new BufferGeometry();
-        g.setAttribute('position', new Float32BufferAttribute(this.P, 3));
-        g.setAttribute('normal', new Float32BufferAttribute(this.N, 3));
-        g.setAttribute('color', new Float32BufferAttribute(this.C, 3));
-        g.computeBoundingSphere();
-        return g;
     }
 }
 
@@ -243,16 +225,15 @@ type DoorKind = keyof typeof LIVERY;
 function doorsOf(doors: number[], leaf: DoorKind, w: number) { return { doors, leaf, w }; }
 
 /** One door leaf (half a door) for a livery, centred on its origin, facing +z. */
-export function doorLeafGeometry(kind: DoorKind) {
+function doorLeaf(kind: DoorKind) {
     const live = LIVERY[kind], g = new Geo();
     const h0 = DOOR_BOTTOM, h1 = DOOR_TOP, x = LEAF_W / 2, t = 0.03;
     g.box(-x, h0, -t, x, 1.95, t, live.door);
     g.box(-x, 1.95, -t, x, 2.65, t, C.glass);
     g.box(-x, 2.65, -t, x, h1, t, live.door);
     for (const side of [-1, 1]) g.box(side > 0 ? x - 0.06 : -x, 1.95, -t - 0.005, side > 0 ? x : -x + 0.06, 2.65, t + 0.005, live.door);
-    return g.geometry();
+    return g;
 }
-export const LEAF = { w: LEAF_W, y: 0 };
 
 function emuPaint(l: Layout, live: { body: RGB; band: RGB; stripe: RGB; door: RGB; lower: RGB; roof: RGB; front: RGB }, s: { floor: number; win: [number, number]; front?: Nose; len: number }): Paint {
     return (x, y, z, face) => {
@@ -441,45 +422,30 @@ function wagon(type: 'container' | 'container2' | 'van' | 'tank' | 'timber') {
     return { g, info: { len, bogie: L - 2.0, cabFront: false, lamps: [] } as CarInfo };
 }
 
-// ---- bogies and wheelsets (shared) ----
-export const WHEEL_R = 0.43;
-export const AXLE_HALF = 1.3;  // half wheelbase of a bogie
+/** They stand this far apart (m). */
+const GAP = 0.6;
 
-export function bogieGeometry() {
-    const g = new Geo();
-    const d = hex('#2b2c2d'), s = hex('#4a4b4c');
-    for (const z of [-1.0, 1.0]) g.box(-1.6, 0.45, z - 0.07, 1.6, 0.78, z + 0.07, d);       // side frames
-    g.box(-0.25, 0.5, -1.0, 0.25, 0.85, 1.0, d);                                               // transom
-    for (const z of [-1.0, 1.0]) for (const x of [-AXLE_HALF, AXLE_HALF]) g.cyl('z', x, WHEEL_R, z * 1.01, 0.16, 0.09, 8, s); // axle boxes
-    for (const z of [-0.95, 0.95]) g.cyl('z', 0, 0.95, z, 0.14, 0.12, 8, s);                   // secondary springs
-    return g.geometry();
-}
-
-export function wheelsetGeometry() {
-    const g = new Geo();
-    const steel = hex('#4b4642'), tread = hex('#8d8a85'), disc = hex('#6c6964');
-    for (const z of [-0.7535, 0.7535]) {
-        g.cyl('z', 0, 0, z, WHEEL_R, 0.065, 14, steel, steel);
-        g.cyl('z', 0, 0, z + Math.sign(z) * 0.07, WHEEL_R - 0.12, 0.012, 10, disc, disc);
-        // a mark so the rotation is visible
-        g.box(WHEEL_R * 0.35, -0.04, z + Math.sign(z) * 0.08 - 0.01, WHEEL_R * 0.7, 0.04, z + Math.sign(z) * 0.08 + 0.01, tread);
-    }
-    g.cyl('z', 0, 0, 0, 0.085, 0.75, 8, steel);
-    return g.geometry();
-}
-
-/** Lamp: a small bright box (headlight or tail light). */
-export function lampGeometry() {
-    const g = new Geo();
-    g.box(-0.03, -0.09, -0.09, 0.03, 0.09, 0.09, C.lamp);
-    return g.geometry();
-}
-
+/** An old model as the fleet wants it: with its bogies, wheels, doors' leaves and lamps on it. */
 const conv = (m: { g: Geo; info: CarInfo }): CarModel => {
-    const b = new CarBuilder(), { P, N, C } = m.g, v = (i: number): V3 => [P[i]!, P[i + 1]!, P[i + 2]!];
-    for (let i = 0; i < P.length; i += 9) b.tri(v(i), v(i + 3), v(i + 6), { ...surface('#000'), c: new Color(C[i], C[i + 1], C[i + 2]) }, [N[i]!, N[i + 1]!, N[i + 2]!]);
-    bogie(b, m.info.bogie, false); bogie(b, -m.info.bogie, true);
-    return { geo: b.geometry(), len: m.info.len, front: m.info.bogie, rear: -m.info.bogie, cab: m.info.cabFront, doors: [], width: 1.6, box: { x0: -m.info.len / 2, x1: m.info.len / 2, y0: 0.2, y1: 4 } };
+    const b = new CarBuilder(), { len, lamps, cabFront, doors = [], leaf, w = 1.6 } = m.info, pivot = m.info.bogie;
+    const put = ({ P, N, C }: Geo, x: number, z: number) => {
+        const v = (i: number): V3 => [P[i]! + x, P[i + 1]!, P[i + 2]! + z];
+        for (let i = 0; i < P.length; i += 9) b.tri(v(i), v(i + 3), v(i + 6), { ...surface('#000'), c: new Color(C[i], C[i + 1], C[i + 2]) }, [N[i]!, N[i + 1]!, N[i + 2]!]);
+    };
+    put(m.g, 0, 0);
+    if (leaf) for (const d of doors) for (const side of [-1, 1]) for (const k of [-1, 1] as const) b.leaf(k, LEAF_W * 0.95, () => put(doorLeaf(leaf), d + k * LEAF_W / 2, side * (w + 0.035)));
+    b.into = 'near';
+    const lamp = (x: number, y: number, z: number, s = surface('#d8d4c4', HEAD)) => b.box(x - 0.03, x + 0.03, y - 0.09, y + 0.09, z - 0.09, z + 0.09, s);
+    const red = surface('#551512', TAIL);
+    for (const l of lamps) lamp(l.x + 0.05, l.y, l.z);
+    if (cabFront) for (const l of lamps.slice(0, 2)) lamp(l.x + 0.05, l.y + 0.22, l.z, red);
+    for (const e of cabFront ? [-1] : [-1, 1]) lamp(e * (len / 2 + 0.02), 1.4, 1, red);
+    bogie(b, pivot, false); bogie(b, -pivot, true);
+    return {
+        geo: b.geometry(), len: len + GAP, front: pivot, rear: -pivot, cab: cabFront, width: w,
+        doors: doors.map((x) => ({ x, w: 2 * LEAF_W, sill: DOOR_BOTTOM, head: DOOR_TOP })),
+        box: { x0: -len / 2, x1: len / 2, y0: 0.2, y1: 4 },
+    };
 };
 export const old = {
     krosaEnd: () => conv(emuCar('krosa', true, false)), krosaEndP: () => conv(emuCar('krosa', true, true)),
