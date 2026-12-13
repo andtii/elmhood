@@ -158,7 +158,7 @@ export const Elljus = component((ctx) => {
     const posts = new Mesh(new MeshBuilder().geometry(), postMat), snow = new Mesh(new MeshBuilder().geometry(), snowMat);
     posts.castShadow = true; snow.receiveShadow = true; snow.visible = false;
     root.add(posts, snow);
-    let collider = -1, postsKey = '', snowKey = '';
+    let collider = -1, postsKey = '', solidKey = '', snowKey = '';
     const dropCollider = () => {
         const world = rapier.world;
         if (collider >= 0 && world) { const c = world.getCollider(collider); if (c) world.removeCollider(c, false); }
@@ -168,14 +168,18 @@ export const Elljus = component((ctx) => {
     const merge = () => {
         const withPosts = all.filter((p) => p.post), withSnow = all.filter((p) => p.snow);
         const pk = withPosts.map((p) => `${p.track.id}:${p.from}`).join(','), sk = withSnow.map((p) => `${p.track.id}:${p.from}`).join(',');
-        if (pk !== postsKey) {
-            postsKey = pk;
+        // the collider is its own step: made again only once Rapier's world is there, so posts made
+        // before it was aren't left without one
+        const R = rapier.rapier, world = rapier.world, solid = pk !== solidKey && !!R && !!world;
+        if (pk === postsKey && !solid) { /* nothing changed */ } else {
             const m = joined(withPosts.map((p) => p.post!));
-            const col = m.pos.length ? m.trimesh() : null;
-            posts.geometry.dispose(); posts.geometry = m.geometry();
-            dropCollider();
-            const R = rapier.rapier, world = rapier.world;
-            if (col && R && world) collider = world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle;
+            if (solid) {
+                dropCollider();
+                const col = m.pos.length ? m.trimesh() : null;
+                if (col) collider = world!.createCollider(R!.ColliderDesc.trimesh(col.vertices, col.indices)).handle;
+                solidKey = pk;
+            }
+            if (pk !== postsKey) { posts.geometry.dispose(); posts.geometry = m.geometry(); postsKey = pk; }
         }
         if (sk !== snowKey) {
             snowKey = sk;
