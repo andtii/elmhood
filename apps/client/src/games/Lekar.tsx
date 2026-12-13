@@ -10,6 +10,8 @@ import { component } from 'sigx';
 import { boardMax, GOLF_REACH, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { me, teleport, travel } from '../state.ts';
+import { loadedHalls } from '../hall/found.ts';
+import { roomHides } from '../hall/shown.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { play, myGame, secondsLeft, endsAt, counting, isHide, back, backText } from './state.ts';
 import { BOARDS, boardIcon, boardNear, waitingAt } from './boards.ts';
@@ -53,7 +55,7 @@ export function joinable(): GameInfo | null {
 /** The board I stand by, when I am in no game: its game to open, or the one waiting there to join. */
 export function boardHere(): { board: Board; waiting: GameInfo | null } | null {
     if (myGame()) return null;
-    const board = boardNear(me.position.x, me.position.z);
+    const board = boardNear(me.position.x, me.position.z, undefined, BOARDS.filter((b) => !b.table || !roomHides(loadedHalls(), b.table.x, b.table.y, b.table.z)));
     return board ? { board, waiting: waitingAt(board, play.games) } : null;
 }
 

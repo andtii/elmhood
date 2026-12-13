@@ -1,11 +1,14 @@
 // The inside of a small hall (a pub), for its building.tsx: made when somebody first comes near its
-// door, a step at a time (world/slots.ts), and drawn only near. Until then, and from farther off, dark
-// panes stand in its windows and doorways (`lid`). Its light goes by the place's opening hours: full
-// while it is open, only a few lamps when it is shut, when one can still walk in (AGENTS.md section 18).
+// door, a step at a time (world/slots.ts), and drawn only where one can look into it: to those inside,
+// from before its front, and a shut one only right by the door. Else dark panes stand in its windows
+// and doorways (`lid`). Its light goes by the place's opening hours: full while it is open, only a few
+// lamps when it is shut, when one can still walk in (AGENTS.md section 18).
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { loadPlaces, openNow, places } from '../places/store.ts';
 import { me } from '../state.ts';
+import { hallUi } from './notes.ts';
+import { tellRoom } from './shown.ts';
 import { inSlots } from '../world/slots.ts';
 
 /** How light the room is when its place is shut, for a part without colours of its own for that
@@ -14,8 +17,22 @@ import { inSlots } from '../world/slots.ts';
 export const SHUT = { lit: 0.62, floor: 0.62, glow: 0.35, art: 0.45 } as const;
 export type RoomKind = keyof typeof SHUT;
 
-/** Drawn within `reach` of the door, and let be until a little farther off, so it doesn't flicker on the line. */
-export const roomShows = (distance: number, reach: number, shown: boolean) => distance < (shown ? reach + 6 : reach);
+/** How near its door (m) a shut room is drawn: from farther off its windows are dark, and it costs the street nothing. */
+export const SHUT_REACH = 7;
+
+/** Where the player is, seen from a room: how far from its door, how far out in front of its front (m,
+ *  negative behind it), whether inside it, and whether its place is open. */
+export type RoomSight = { distance: number; front: number; inside: boolean; open: boolean };
+
+/** Whether the room is drawn: to everybody in it; from outside only before its front (a step's
+ *  margin in the doorway), within `reach` of an open one's door and SHUT_REACH of a shut one's.
+ *  One that is `shown` is let be until a little farther off, so it doesn't flicker on the line. */
+export function roomShows(at: RoomSight, reach: number, shown: boolean): boolean {
+    if (at.inside) return true;
+    if (at.front < -1.5) return false;
+    const r = at.open ? reach : Math.min(reach, SHUT_REACH);
+    return at.distance < (shown ? r * 1.15 : r);
+}
 
 /** A finished part of a room: `picture` for `art`, and `when` for a part not drawn to everybody near
  *  (a cellar: only to somebody who is inside, or about to be). */
@@ -23,9 +40,13 @@ export type RoomPart = { picture?: CanvasTexture; when?: (at: { x: number; y: nu
 
 export type RoomOptions = {
     name: string;
+    /** the halls it is the inside of, by name (the tile's halls.ts): `name`'s alone when left out */
+    halls?: readonly string[];
     /** the middle of its way in (world x, z) */
     door: readonly [number, number];
-    /** drawn within this far of the door (m) */
+    /** the horizontal unit vector out of its front (world x, z) */
+    out: readonly [number, number];
+    /** drawn within this far of the door while its place is open (m) */
     reach?: number;
     /** the place (town/places.gen.json) whose opening hours its light follows */
     place: string;
@@ -37,7 +58,7 @@ export type RoomOptions = {
 
 /** Call in a component's setup: the group to draw, and what to call when the building goes. */
 export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
-    const group = new Group(), inside = new Group(), reach = o.reach ?? 40;
+    const group = new Group(), inside = new Group(), reach = o.reach ?? 40, halls = o.halls ?? [o.name];
     group.name = o.name;
     const lidMat = new MeshBasicMaterial({ color: '#15171a' }), lid = new Mesh(o.lid, lidMat);
     const mats: Record<RoomKind, MeshBasicMaterial> = {
@@ -65,11 +86,17 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
         inside.add(mesh);
     };
     void loadPlaces();
+    // the first hall is seen from the street too; another (a cellar) only by those in it
+    const quiet = halls.map((h) => tellRoom(h, () => inside.visible && (h === halls[0] || hallUi.hall === h)));
     useTimedFrame('hallar', (_, dt) => {
         if ((wait -= dt) > 0) return;
         wait = 0.3;
-        const show = roomShows(Math.hypot(me.position.x - o.door[0], me.position.z - o.door[1]), reach, inside.visible);
-        if (show && state === 'none') {
+        const p = places.list.find((q) => q.id === o.place), open = !p || openNow(p);
+        const dx = me.position.x - o.door[0], dz = me.position.z - o.door[1];
+        const at = { distance: Math.hypot(dx, dz), front: dx * o.out[0] + dz * o.out[1], inside: halls.includes(hallUi.hall), open };
+        const show = roomShows(at, reach, inside.visible);
+        // a shut one is made a little before it shows
+        if (state === 'none' && (show || roomShows({ ...at, distance: at.distance / 2 }, SHUT_REACH, false))) {
             state = 'making';
             inSlots(o.steps(add).map((s) => () => { if (!gone) s(); })).then(() => { state = 'made'; });
         }
@@ -77,7 +104,6 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
         lid.visible = !inside.visible;
         if (!inside.visible) return;
         for (const s of some) s.mesh.visible = s.when(me.position);
-        const p = places.list.find((q) => q.id === o.place), open = !p || openNow(p);
         if (open === isOpen) return;
         isOpen = open;
         for (const k of once) mats[k].color.setScalar(open ? 1 : SHUT[k]);
@@ -87,6 +113,7 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
         group,
         dispose() {
             gone = true;
+            for (const q of quiet) q();
             o.lid.dispose(); lidMat.dispose();
             for (const c of inside.children) (c as Mesh).geometry.dispose();
             for (const m of Object.values(mats)) m.dispose();

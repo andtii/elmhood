@@ -10,6 +10,8 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vecto
 import { POOL_BOT, POOL_HEAD_Y, POOL_HL, POOL_HW, POOL_R, POOL_STEP_MS, poolBalls, poolCanPlace, poolGroup, poolHeadSpot, poolRack, poolSpots, poolStart, poolStep, type Board, type BoardTable, type PoolCard, type PoolRun, type PoolSpot } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
+import { loadedHalls } from '../hall/found.ts';
+import { roomHides } from '../hall/shown.ts';
 import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { BOARDS } from '../games/boards.ts';
@@ -312,6 +314,7 @@ export const Pool = component((ctx) => {
         let prompt: '' | 'aim' = '';
         const sNow = serverNow();
         for (const x of built.values()) {
+            x.group.visible = !roomHides(loadedHalls(), x.t.x, x.t.y, x.t.z);
             const c = cardFor(x.board);
             const shot = c?.shot ?? null;
             // a new shot: play it from its balls on the shared clock

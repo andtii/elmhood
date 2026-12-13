@@ -10,6 +10,8 @@ import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, 
 import { SHUF_BOT, SHUF_HW, SHUF_R, SHUF_START, SHUF_STEP_MS, shufLen, shufPucks, shufStart, shufStep, type Board, type BoardTable, type ShufCard, type ShufRun } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
+import { loadedHalls } from '../hall/found.ts';
+import { roomHides } from '../hall/shown.ts';
 import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { BOARDS } from '../games/boards.ts';
@@ -203,6 +205,7 @@ export const Shuffle = component((ctx) => {
         live.built = mine ? built.get(mine.board) ?? null : null;
         let prompt: '' | 'aim' = '';
         for (const x of built.values()) {
+            x.group.visible = !roomHides(loadedHalls(), x.t.x, x.t.y, x.t.z);
             live.any = x;
             const c = cardFor(x.board), shot = c?.shot ?? null;
             const key = c && shot ? `${c.game}:${shot.at}` : '';
