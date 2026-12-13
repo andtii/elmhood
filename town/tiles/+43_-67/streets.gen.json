@@ -1,0 +1,17 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+43_-67",
+  "osm": "2026-12-13T19:21:05Z",
+  "paint": [],
+  "signs": [
+    {"p":[10921.36,16599.57],"names":[{"n":"Smedjegatan","a":1.95},{"n":"Falkgatan","a":0.398}]},
+    {"p":[10974.29,16699.72],"names":[{"n":"Smedjegatan","a":1.507},{"n":"Stortorget","a":-0.07}]},
+    {"p":[10893.21,16529],"names":[{"n":"Odengatan","a":0.382},{"n":"Smedjegatan","a":-1.191}]},
+    {"p":[10891.33,16708.62],"names":[{"n":"Bryggaregatan","a":-0.026},{"n":"Fågelgatan","a":-1.661}]},
+    {"p":[10844.2,16619.83],"names":[{"n":"Bryggaregatan","a":-1.956},{"n":"Falkgatan","a":2.718}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

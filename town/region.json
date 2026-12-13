@@ -7,6 +7,6 @@
     { "name": "Liatorp", "x": 7920, "z": -12490, "minX": 7250, "maxX": 8750, "minZ": -13250, "maxZ": -11750 },
     { "name": "Killeberg", "x": -2440, "z": 8330, "minX": -3500, "maxX": -1500, "minZ": 7250, "maxZ": 9500 },
     { "name": "Osby", "x": -8730, "z": 19060, "minX": -11000, "maxX": -6250, "minZ": 16500, "maxZ": 21500 },
-    { "name": "Lönsboda", "x": 11320, "z": 16860, "minX": 10000, "maxX": 12750, "minZ": 15500, "maxZ": 18250 }
+    { "name": "Lönsboda", "x": 11320, "z": 16860, "minX": 10000, "maxX": 11750, "minZ": 15250, "maxZ": 18750 }
   ]
 }

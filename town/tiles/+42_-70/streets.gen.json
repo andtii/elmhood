@@ -1,0 +1,20 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+42_-70",
+  "osm": "2026-12-13T19:21:05Z",
+  "paint": [
+    {"k":"yield","id":"n251051139-w39682581:0","p":[10734.8,17465.09],"a":-2.389,"w":2.75}
+  ],
+  "signs": [
+    {"p":[10737.3,17464.07],"a":0.753,"s":["yield"]},
+    {"p":[10621.48,17373.44],"names":[{"n":"Pilgatan","a":1.323},{"n":"Furulundsgatan","a":-0.077}]},
+    {"p":[10590.09,17446.66],"names":[{"n":"Ollonstigen","a":2.87},{"n":"Pilgatan","a":1.299}]},
+    {"p":[10643.59,17278.04],"names":[{"n":"Pilgatan","a":-2.014},{"n":"Skatliden","a":2.685}]},
+    {"p":[10725.35,17318.82],"names":[{"n":"Furulundsgatan","a":-1.858},{"n":"Ekelundsgatan","a":2.678}]},
+    {"p":[10738.4,17463.04],"names":[{"n":"Glimåkravägen","a":0.881},{"n":"Tvärgatan","a":-0.818}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

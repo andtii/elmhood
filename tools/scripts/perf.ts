@@ -53,6 +53,8 @@ const SPOTS: Record<string, [number, number, number]> = {
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
     osby: [-8955, 18775, 0],         // Osby's station (-36_-76), between its two platforms, a town of the region
     osbygatan: [-9127, 18823, 0.4],  // Västra Storgatan in Osby (-37_-76), at its shops: ICA, Brio Lekoseum
+    lonsboda: [11200, 17140, 0],     // Lönsboda by Coop and the cafés (+44_-69), a town of the region
+    lonsbodagatan: [11202, 16646, 0.3],  // Östra Järnvägsgatan in Lönsboda (+44_-67)
     killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };
 const PAGES: Record<string, object> = {

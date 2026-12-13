@@ -1,0 +1,16 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+46_-69",
+  "osm": "2026-12-13T19:21:05Z",
+  "paint": [],
+  "signs": [
+    {"p":[11611.82,17145.07],"names":[{"n":"Östra Smalgatan","a":-3.133},{"n":"Snapphanegatan","a":1.728}]},
+    {"p":[11640.12,17160.24],"names":[{"n":"Östra Smalgatan","a":-0.195},{"n":"Östra Gränsgatan","a":-1.827}]},
+    {"p":[11527.81,17049.42],"names":[{"n":"Snapphanegatan","a":2.675},{"n":"Kometgatan","a":1.048}]},
+    {"p":[11664.92,17055.34],"names":[{"n":"Östra Gränsgatan","a":-1.911},{"n":"Vintergatan","a":2.607}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

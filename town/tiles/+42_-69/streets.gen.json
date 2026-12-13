@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+42_-69",
+  "osm": "2026-12-13T19:21:05Z",
+  "paint": [],
+  "signs": [
+    {"p":[10691.24,17049.52],"names":[{"n":"Västre Gränsgatan","a":-1.847},{"n":"Byggmästaregatan","a":2.645}]},
+    {"p":[10665.48,17239.43],"names":[{"n":"Västre Gränsgatan","a":2.324},{"n":"Pilgatan","a":0.969}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}
