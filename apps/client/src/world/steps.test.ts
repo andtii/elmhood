@@ -36,7 +36,7 @@ describe('hand-made content in parts', () => {
     it('without a yield it is all done at once, as before', async () => {
         const { ctx } = component(), root = new Group();
         let ran = false;
-        expect(await inParts(ctx, root, (function* () { ran = true; })())).toBe(true);
+        expect(await inParts(ctx, root, (function* () { ran = true; yield* []; })())).toBe(true);
         expect(ran && root.visible).toBe(true);
     });
 });
