@@ -6,12 +6,23 @@
 //   - the south one, round the corner of Köpmangatan: yellow render with French windows over grey
 //     stone along the esplanade; terracotta panels over a dark glazed ground floor with awnings
 //     along Köpmangatan, glazed balconies at the corner, and a grey attic storey.
-// See refs.md. The generated massing stays as the physics collider.
+// Two Guys can be walked into (pub.ts: its rooms' measures and the collider; pub-inside.ts: the rooms;
+// pub-front.ts: its front; ../../halls.ts). See refs.md.
 import { component } from 'sigx';
-import { Color } from 'three';
-import { dormer, gableRoof, type GableRoofOptions } from '@elmhood/town-kit';
+import { useFrame } from '@sigx/three';
+import { Color, Mesh, MeshBasicMaterial } from 'three';
+import { dormer, gableRoof, type GableRoofOptions, type GenBuilding } from '@elmhood/town-kit';
+import { me } from '../../../../../apps/client/src/state.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { CladWall, Site, awning, balcony, clipU, downpipe, flatRoof, frenchRail, glaze, mansard, shopDoor, shopWindows, spread } from '../../kit.ts';
+import { pubCollider } from './pub.ts';
+import { pubFront } from './pub-front.ts';
+import { pubInside } from './pub-inside.ts';
+
+export const collider = (g: GenBuilding) => pubCollider(g);
+
+/** The pub's rooms are drawn within this far of its door (m). */
+const NEAR = 40;
 
 const C = {
     brick: new Color('#b89a68'), brickDark: new Color('#8d7450'), tiles: new Color('#8b4636'), white: new Color('#e9e7e1'),
@@ -43,23 +54,19 @@ export default component<BuildingDetailProps>((ctx) => {
     }
     const at = (x: number, z: number) => s.along(front, x, z);
     const krikor = at(291.93, -312.51), aoptik = at(288.48, -303.39), guys = at(285.69, -296.03), blue1 = krikor + 4.6;
-    // the shops along the pavement: blue tiles round Krikor's, Two Guys in black
+    // the shops along the pavement: blue tiles round Krikor's; Two Guys' own front is in pub-front.ts
     front.plain(0, blue1, low, SHOP, C.blue);
     front.plain(blue1, guys - 4.4, low, SHOP, C.shop);
-    front.plain(guys - 4.4, guys + 4.4, low, SHOP, C.black);
     front.plain(guys + 4.4, front.len, low, SHOP, C.shop);
     const doorsN = [krikor, aoptik, guys, 37.5, 50.2];
-    for (const d of doorsN) shopDoor(s, front, d, 2.55, d === guys ? C.black : C.frame);
-    for (const [a0, a1] of [[0.8, blue1 - 0.3], [blue1 + 0.3, guys - 4.7], [guys - 4.2, guys + 4.2], [guys + 4.7, front.len - 0.8]]) shopWindows(s, front, a0, a1, 2.6, C.frame, 2.5, 0.5, doorsN);
+    for (const d of doorsN) if (d !== guys) shopDoor(s, front, d, 2.55, C.frame);
+    for (const [a0, a1] of [[0.8, blue1 - 0.3], [blue1 + 0.3, guys - 4.7], [guys + 4.7, front.len - 0.8]]) shopWindows(s, front, a0, a1, 2.6, C.frame, 2.5, 0.5, doorsN);
     // the fascia over them, a sign per shop
     front.block(0, front.len, SHOP - 0.55, SHOP, 0, 0.14, C.shop);
     front.block(0, blue1, SHOP - 0.55, SHOP, 0.14, 0.16, C.blue);
-    front.block(guys - 4.4, guys + 4.4, SHOP - 0.55, SHOP, 0.14, 0.16, C.black);
+    pubFront(s, front);
     s.signs.on(front, krikor, SHOP - 0.5, 3.6, 0.46, 0.18, { text: "Krikor's Pizza & Kebab", fg: '#3a1408', bg: '#f2b632' });
     s.signs.on(front, aoptik, SHOP - 0.5, 2.2, 0.44, 0.17, { text: 'aoptik', fg: '#1d1f22', weight: '600' });
-    s.signs.on(front, guys, SHOP - 0.5, 4.2, 0.46, 0.18, { text: 'TWO GUYS  gastro pub', fg: '#e8d9b0', font: 'Georgia, serif' });
-    awning(m, front, guys - 2.9, 2.4, 2.75, C.black, 0.9, 0.4, 0.18);
-    awning(m, front, guys + 2.9, 2.4, 2.75, C.black, 0.9, 0.4, 0.18);
     // two floors of flats: windows, and two stacks of balconies
     const stacks = [10.5, 33, 48];
     for (const y of [SHOP + 0.3, SHOP + 3.15]) {
@@ -188,7 +195,17 @@ export default component<BuildingDetailProps>((ctx) => {
     }
 
     const built = s.finish('Norra Esplanaden 14');
-    ctx.onUnmounted(built.dispose);
+    // the pub's rooms: made when somebody first comes near, drawn only near
+    const mat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), door = f.P(-26, 24, 0);
+    let rooms: Mesh | null = null, wait = Math.random() * 0.4;
+    useFrame((_, dt) => {
+        if ((wait -= dt) > 0) return;
+        wait = 0.4;
+        const near = Math.hypot(me.position.x - door[0], me.position.z - door[2]) < NEAR;
+        if (near && !rooms) { rooms = new Mesh(pubInside(f), mat); rooms.name = 'Two Guys'; built.group.add(rooms); }
+        if (rooms) rooms.visible = near;
+    });
+    ctx.onUnmounted(() => { built.dispose(); rooms?.geometry.dispose(); mat.dispose(); });
     return () => <primitive object={built.group} />;
 });
 
