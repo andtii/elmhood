@@ -35,3 +35,12 @@ test('the towns\' committed tracks: Diö stops on two numbered platforms, and ea
   const dio = JSON.parse(readFileSync(join(TOWN, 'areas', 'dio', 'rail.gen.json'), 'utf8'));
   assert.deepEqual(dio.stops.map((s: { platform: string; tracks: string[] }) => [s.platform, s.tracks]), [['1', ['1']], ['2', ['2']]]);
 });
+
+test('Älmhult\'s committed tracks agree with the rules as they now are (built with centre 0 and its platforms\' refs)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { TOWN } = await import('./paths.ts');
+  const r = JSON.parse(readFileSync(join(TOWN, 'rail.gen.json'), 'utf8'));
+  for (const p of r.portals) assert.equal(p.side, r.nodes.find((x: { id: string }) => x.id === p.node).z < 0 ? 'N' : 'S', p.node);
+  assert.deepEqual(r.stops.map((s: { platform: string; tracks: string[] }) => [s.platform, s.tracks]), [['1', ['1', '20']], ['2', ['2', '3']]]);
+});
