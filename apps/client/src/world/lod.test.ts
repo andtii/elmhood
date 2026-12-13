@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Color } from 'three';
+import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Texture } from 'three';
 import { MeshBuilder, WIDTHS, type V3 } from '@elmhood/town-kit';
-import { drawnAt } from './lod.ts';
+import { drawnAt, fitDetail, narrow } from './lod.ts';
 
 const c = new Color('#808080');
 const quad = (m: MeshBuilder, w: number, h: number, x = 0) => {
@@ -66,5 +66,32 @@ describe('a MeshBuilder geometry', () => {
         const m = new MeshBuilder(), f = [0, 0, 8, -1, 1, 3, 6, 0.123456] as const;
         m.tri([0, 0, 0], [1, 0, 0], [1, 1, 0], c, undefined, f, f, f);
         expect(m.geometry().attributes.facadeB.getW(0)).toBe(Math.fround(0.123456));
+    });
+});
+
+describe('small things far off', () => {
+    const sign = new MeshBasicMaterial({ map: new Texture() }), plain = new MeshBasicMaterial();
+    /** Whether a mesh `at` metres in front of a tablet's camera is drawn. */
+    const drawn = (m: Mesh, at: number) => {
+        const root = new Group().add(m), cam = new PerspectiveCamera(60, 1.6);
+        m.position.z = -at; root.updateMatrixWorld(true); m.geometry.computeBoundingSphere();
+        fitDetail(root, cam, 1063);
+        return m.layers.isEnabled(0);
+    };
+    it('are as low as their height, standing or lying, whichever way they are turned', () => {
+        expect(narrow(new PlaneGeometry(6, 0.8))).toBeCloseTo(0.8);
+        expect(narrow(new PlaneGeometry(6, 0.8).rotateY(0.7))).toBeCloseTo(0.8);
+        expect(narrow(new PlaneGeometry(0.5, 3))).toBeCloseTo(0.5);
+        expect(narrow(new PlaneGeometry(6, 2).rotateX(-Math.PI / 2))).toBeCloseTo(2);
+        expect(narrow(new BoxGeometry(1, 1, 1, 4, 4, 4))).toBe(Infinity);
+    });
+    it('a sign goes when it is lower than two pixels and comes back, a tall one is seen from far', () => {
+        const shop = new Mesh(new PlaneGeometry(6, 0.8), sign), tall = new Mesh(new PlaneGeometry(8, 3), sign);
+        expect([100, 300, 400, 900, 300].map((d) => drawn(shop, d))).toEqual([true, true, false, false, true]);
+        expect([300, 1200].map((d) => drawn(tall, d))).toEqual([true, true]);
+    });
+    it('a thing without a picture on it stays until it is hardly a pixel', () => {
+        const pane = new Mesh(new PlaneGeometry(1.5, 0.8), plain);
+        expect([200, 700, 800].map((d) => drawn(pane, d))).toEqual([true, true, false]);
     });
 });

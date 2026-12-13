@@ -2,7 +2,8 @@
 // most of them sills, rails and casings a few centimetres wide, far below a pixel from across the
 // square. A MeshBuilder's geometry has its triangles in order of width (town-kit's
 // mesh-builder.ts), so leaving out those too narrow to see is a matter of how many to draw.
-import { Vector3, type BufferGeometry, type Mesh, type Object3D, type PerspectiveCamera } from 'three';
+// What else a tile draws (a shop's sign, a pane) is left out whole when it is too low to see.
+import { Vector3, type BufferGeometry, type InstancedMesh, type Mesh, type MeshBasicMaterial, type Object3D, type PerspectiveCamera, type ShaderMaterial, type SkinnedMesh } from 'three';
 import { WIDTHS } from '@elmhood/town-kit';
 
 /** What is narrower than this many pixels is left out... */
@@ -13,11 +14,29 @@ const WIDEST = WIDTHS[0];
 const SHADOW_WIDTH = 0.1;
 /** Signs' letters are not to be read beyond this (m). */
 const SIGNS = 170;
+/** A single sign or poster lower than this many pixels, and any other small thing lower than that... */
+const SIGN_PIXELS = 2, THING_PIXELS = 1;
+/** ...when it is a mesh of at most this many triangles: each is a draw call of its own, whatever its size. */
+const SMALL = 40;
 
 /** How many of a geometry's indices draw everything at least `width` m wide. */
 export function drawnAt(wide: readonly number[], total: number, width: number): number {
     for (let i = 0; i < WIDTHS.length; i++) if (WIDTHS[i] <= width) return wide[i];
     return total;
+}
+
+/** How tall or wide a thing looks at most, whichever is less (m): a sign its height, a mat its breadth.
+ *  Infinity for what isn't one small thing. */
+export function narrow(g: BufferGeometry): number {
+    if (g.userData.narrow !== undefined) return g.userData.narrow as number;
+    let n = Infinity;
+    if ((g.index ?? g.attributes.position).count <= SMALL * 3) {
+        if (!g.boundingBox) g.computeBoundingBox();
+        const { min, max } = g.boundingBox!, x = max.x - min.x, y = max.y - min.y, z = max.z - min.z;
+        // (lying flat, or standing, whichever way it is turned)
+        n = y < 0.1 ? Math.min(x, z) : Math.min(y, Math.hypot(x, z));
+    }
+    return (g.userData.narrow = n);
 }
 
 /** ?lod=off: everything, for comparing. */
@@ -48,6 +67,11 @@ export function fitDetail(root: Object3D, camera: PerspectiveCamera, height: num
             }
         } else if (mesh.name === 'signs') {
             if (d > SIGNS) mesh.layers.disable(0); else mesh.layers.enable(0);
+        } else if (!(mesh as Partial<InstancedMesh>).isInstancedMesh && !(mesh as Partial<SkinnedMesh>).isSkinnedMesh && !Array.isArray(mesh.material) && !(mesh.material as Partial<ShaderMaterial>).isShaderMaterial) {
+            const n = narrow(geo);
+            if (n === Infinity) return;
+            const low = ((mesh.material as MeshBasicMaterial).map ? SIGN_PIXELS : THING_PIXELS) * d * pixel;
+            if (n * mesh.matrixWorld.getMaxScaleOnAxis() < low) mesh.layers.disable(0); else mesh.layers.enable(0);
         }
     });
 }
