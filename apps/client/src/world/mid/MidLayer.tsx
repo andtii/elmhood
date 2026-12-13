@@ -32,15 +32,16 @@ function tilesShown(bx: number, by: number) {
 
 const mid = blockLayer({ name: 'mid', letter: 'm', level: MID_LEVEL, label: 'mellanavstånd', hidden: tilesShown, waiting: () => tiles.coming > 0 });
 
-/** Which of a far block's 25 sub-cells (1 km each) a mid block, or a full tile, draws now. */
-function nearerShown(bx: number, by: number) {
+/** Which of far block (bx, by)'s 25 sub-cells (1 km each, row 0 north) are drawn nearer: `near(mx, my)`
+ *  says whether mid block (mx, my), or a full tile in it, is shown. Pure. */
+export function farHidden(bx: number, by: number, near: (mx: number, my: number) => boolean) {
     let mask = 0;
     for (let row = 0; row < FAR_SUBS; row++) for (let col = 0; col < FAR_SUBS; col++) {
-        const mx = bx * FAR_SUBS + col, my = by * FAR_SUBS + FAR_SUBS - 1 - row;
-        if (mid.state.shown.has(blockId('m', mx, my)) || tilesShown(mx, my)) mask |= 1 << (row * FAR_SUBS + col);
+        if (near(bx * FAR_SUBS + col, by * FAR_SUBS + FAR_SUBS - 1 - row)) mask |= 1 << (row * FAR_SUBS + col);
     }
     return mask;
 }
+const nearerShown = (bx: number, by: number) => farHidden(bx, by, (mx, my) => mid.state.shown.has(blockId('m', mx, my)) || tilesShown(mx, my) !== 0);
 
 const far = blockLayer({ name: 'far', letter: 'f', level: FAR_LEVEL, label: 'fjärran', hidden: nearerShown, waiting: () => tiles.coming > 0 || mid.state.coming.size > 0 });
 
