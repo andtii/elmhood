@@ -18,6 +18,30 @@ export function inSlots(steps: (() => void)[]): Promise<void> {
     });
 }
 
+/** Something built in parts (a hand-made building or tile, world/steps.ts): a generator that yields
+ *  between them. */
+export type Parts = Iterator<unknown, unknown, undefined>;
+
+/** Builds `parts` over the frames to come: a part (up to its next `yield`) a step, the next right
+ *  after it in the same frame while there is time, so one building's parts don't wait behind every
+ *  other tile's. Stops, and finishes the generator (`return()`, so its `finally` runs), once `gone()`
+ *  says so. Resolves true when all is built, false when it was stopped; rejects when a part throws.
+ *  `run` wraps each part (to time it). */
+export function stepThrough(parts: Parts, gone: () => boolean, run: (part: () => void) => void = (f) => f()): Promise<boolean> {
+    return new Promise((done, reject) => {
+        const job: Job = {
+            step: () => {
+                if (gone()) { parts.return?.(undefined); done(false); return; }
+                let end = false;
+                run(() => { end = !!parts.next().done; });
+                if (end) done(true); else queue.unshift(job);
+            },
+            failed: (e) => { try { parts.return?.(undefined); } finally { reject(e); } },
+        };
+        queue.push(job);
+    });
+}
+
 /** Runs steps for about `ms` milliseconds: one at least. */
 export function runSlots(ms: number, now: () => number = () => performance.now()) {
     const t0 = now();

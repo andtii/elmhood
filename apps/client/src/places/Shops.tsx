@@ -6,6 +6,8 @@
 // Three draw calls: the frames (lit by the scene), the pictures (plates, names, windows: one atlas,
 // unlit, brightness per vertex) and the pools of light. They are rewritten only when the shops near
 // the player, their open/closed or the light change.
+import { allThere, lookAgain, type Seen } from './handWall.ts';
+import { handBuilt } from '../world/steps.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -44,7 +46,7 @@ const frameOf = (p: Front) => FRAME[(hash(p.id) >>> 8) % FRAME.length];
 /** Where a front is: the wall at its door, the ground there, its drawn shop front (generated
  *  buildings). `sure`: the wall is found (a hand-made one loads later than its tile); `seen`: how
  *  many of the tile's hand-made buildings had loaded when we last looked for it. */
-type Spot = { x: number; y: number; z: number; shop: ShopSize | null; sure: boolean; seen: number };
+type Spot = { x: number; y: number; z: number; shop: ShopSize | null; sure: boolean; seen: Seen };
 
 /** For checks (probe.ts): the fronts drawn. */
 export const shopProbe: { near: { id: string; name: string; open: boolean }[]; door: (id: string) => number } = { near: [], door: () => 0 };
@@ -122,20 +124,21 @@ export const Shops = component((ctx) => {
         if (!s) {
             const b = tile.buildings.find((q) => q.id === p.b);
             const shop = !handMade && b ? shopSize(p, b.footprint, b.base + b.height - y, fronts) : null;
-            s = { x, y, z, shop, sure: !handMade, seen: 0 };
+            s = { x, y, z, shop, sure: !handMade, seen: { mounted: 0, built: -1 } };
             spots.set(p.id, s);
         }
         if (s.sure) return s;
-        // A hand-made building: its wall may stand in or out of the footprint, so look for it.
-        // The tile group's first child is the generated tile; the hand-made buildings come after it.
-        const g = three.scene?.getObjectByName(`tile-${p.tile}`);
-        if (!g || g.children.length <= 1 || g.children.length === s.seen) return s;
-        s.seen = g.children.length;
+        // A hand-made building: its wall may stand in or out of the footprint, so look for it, and
+        // again whenever more of the tile's hand-made content is mounted or built (handWall.ts)
+        const g = three.scene?.getObjectByName(`tile-${p.tile}`)?.getObjectByName('hand-made');
+        const mounted = g?.children.length ?? 0;
+        if (!g || !lookAgain(s.seen, mounted, handBuilt.n)) return s;
+        s.seen = { mounted, built: handBuilt.n };
         const back = 2.2, px = x + nz * ASIDE, pz = z - nx * ASIDE;     // where the plate hangs
         ray.far = 4;
         ray.set(from.set(px + nx * back, y + PLATE_Y, pz + nz * back), dir.set(-nx, 0, -nz));
         hits.length = 0;
-        for (let i = 1; i < g.children.length; i++) ray.intersectObject(g.children[i], true, hits);
+        ray.intersectObjects(g.children, true, hits);
         let d = Infinity;
         for (const h of hits) {
             if (!h.face) continue;
@@ -143,7 +146,7 @@ export const Shops = component((ctx) => {
             if (normal.x * nx + normal.z * nz > 0.8 && h.distance < d) d = h.distance;
         }
         if (d < Infinity) { s.x = x + nx * (back - d); s.z = z + nz * (back - d); s.sure = true; }
-        else if (g.children.length > own!.size) s.sure = true;          // all loaded: the footprint will do
+        else if (allThere(mounted, own!.size, handBuilt.pending)) s.sure = true;   // all there: the footprint will do
         return s;
     }
 
