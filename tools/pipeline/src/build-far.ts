@@ -17,6 +17,7 @@ import { regionPieces, type Piece, type Region } from './region.ts';
 import { Raster, draw, palettePng, type MapTile } from '../../scripts/mapimage.ts';
 import { MID_PALETTE, midBuilding } from '../../scripts/midblocks.ts';
 import { encodeMid, type MidBuilding } from '../../../apps/client/src/world/mid/format.ts';
+import { withLandforms } from './landforms.ts';
 
 /** A far block: 5 km, 20 x 20 sub-cells of a tile each (all land), heights every 50 m, 10 m a pixel. */
 export const FAR = 5000, FAR_SUBS = 20, FAR_N = 101, FAR_MPP = 10;
@@ -86,7 +87,7 @@ if (import.meta.main) {
   const minX = Math.min(...ps.map((p) => p.minX)), maxX = Math.max(...ps.map((p) => p.maxX)), minZ = Math.min(...ps.map((p) => p.minZ)), maxZ = Math.max(...ps.map((p) => p.maxZ));
   // and 2 km more: dem.ts takes its window from two corners, and lon/lat lies skewed on the grid
   const big: Grid = { ...grid, area: { txMin: Math.floor(minX / t) - 8, txMax: Math.ceil(maxX / t) + 8, tyMin: Math.floor(-maxZ / t) - 8, tyMax: Math.ceil(-minZ / t) + 8 } };
-  const dem = await loadDem(big);
+  const dem = withLandforms(await loadDem(big));
   const only = process.argv.slice(2);
   // the tiles there are (town/tiles/<id>/tile.gen.json)
   const tiles = new Set(readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))));

@@ -22,6 +22,7 @@ import { clipPolygon, clipPolyline, type Rect } from './clip.ts';
 const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
 import { writeLines } from './lines.ts';
+import { withLandforms, landformsIn } from './landforms.ts';
 import { TILES, TOWN } from './paths.ts';
 import { LINE_TOWNS } from './line.ts';
 import { buildAddressIndex } from './addresses.ts';
@@ -46,7 +47,7 @@ if (all) {
 } else tiles.push(...args.map(parseTileId));
 
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
-const dem = withGroundFixes(await loadDem(grid));
+const dem = withGroundFixes(withLandforms(await loadDem(grid)));
 const osmStamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
 // Railway track graph + smoothed rail profile (rail.ts); also grades the terrain along the bed.
@@ -395,7 +396,10 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   }
 
   return writeLines(
-    { generated: 'tools/pipeline - do not edit', id, tx: t.tx, ty: t.ty, bounds: b, osm: osmStamp, dem: dem.source },
+    {
+      generated: 'tools/pipeline - do not edit', id, tx: t.tx, ty: t.ty, bounds: b, osm: osmStamp, dem: dem.source,
+      ...(landformsIn(b).length ? { landforms: landformsIn(b).map((f) => f.name) } : {}),
+    },
     {
       terrain: [{ step: TERRAIN_STEP, n, origin: [b.minX, b.minZ], heights }],
       areas, roads: roadPieces, rails, buildings, trees, props, barriers,

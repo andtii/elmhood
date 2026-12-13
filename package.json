@@ -10,6 +10,7 @@
     "test": "pnpm -r --if-present test && node --test tools/scripts/*.test.ts",
     "fetch": "pnpm --filter pipeline run fetch",
     "build-tile": "pnpm --filter pipeline build-tile",
+    "apply-landforms": "pnpm --filter pipeline apply-landforms",
     "build-places": "pnpm --filter pipeline build-places",
     "build-streets": "pnpm --filter pipeline build-streets",
     "fetch-region": "pnpm --filter pipeline run fetch-region",

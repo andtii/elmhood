@@ -6,6 +6,7 @@
   "scripts": {
     "fetch": "node src/fetch.ts",
     "build-tile": "node src/build.ts",
+    "apply-landforms": "node src/apply-landforms.ts",
     "build-places": "node src/build-places.ts",
     "build-streets": "node src/build-streets.ts",
     "fetch-region": "node src/fetch-region.ts",
