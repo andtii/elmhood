@@ -17,6 +17,13 @@ file "$here/bin/elmhood-server"
 # The road graph the server drives its cars on (the image's /app/town, found by --town auto).
 mkdir -p "$here/bin/town"
 cp "$root/town/roads.gen.json" "$here/bin/town/roads.gen.json"
+# The region's towns' road graphs (town/areas/<key>/roads.gen.json): each town's cars of its own.
+rm -rf "$here/bin/town/areas"
+areas=$(cd "$root" && ls town/areas/*/roads.gen.json 2>/dev/null || true)
+for f in $areas; do
+  mkdir -p "$here/bin/$(dirname "$f")"
+  cp "$root/$f" "$here/bin/$f"
+done
 # The bus timetable's trip and stop ids: the server keeps the live bus data for those trips.
 cp "$root/town/buses.json" "$here/bin/town/buses.json"
 # The boards where games start (docs/design/games.md): each tile's games.json, as the server reads them.
@@ -32,11 +39,11 @@ done
 # packages it imports), the road graph and the Dockerfile, so client-only deploys don't
 # disconnect anyone. Outside git: the hashes of the binary and the road graph (may restart on
 # every deploy).
-inputs="server packages/protocol packages/traffic town/roads.gen.json town/buses.json deploy/cloudflare/Dockerfile $games"
+inputs="server packages/protocol packages/traffic town/roads.gen.json town/buses.json deploy/cloudflare/Dockerfile $games $areas"
 if build=$(cd "$root" && git rev-parse $(printf 'HEAD:%s ' $inputs) 2>/dev/null) && [ -z "$(cd "$root" && git status --porcelain -- $inputs)" ]; then
   build="$(echo "$build" | shasum | cut -c1-40)"
 else
-  build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" "$here/bin/town/buses.json" $(for f in $games; do echo "$here/bin/$f"; done) | shasum -a 256 | cut -c1-40)"
+  build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" "$here/bin/town/buses.json" $(for f in $games $areas; do echo "$here/bin/$f"; done) | shasum -a 256 | cut -c1-40)"
 fi
 echo "$build" > "$here/bin/server-build"
 echo "== server build id: $build"

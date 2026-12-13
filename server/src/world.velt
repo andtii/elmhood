@@ -19,8 +19,9 @@ import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protoc
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
 import { GAME_ACT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
-import { Traffic, Spot, Thing } from "../../packages/traffic/src/sim";
-import { encodeCars, CarsMsg } from "../../packages/protocol/src/cars";
+import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
+import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
+import { AreaTraffic } from "./traffic";
 
 /** How big a loose prop is to cars (m): they keep clear of it by this much more. */
 const PROP_RADIUS: number = 0.4;
@@ -170,6 +171,8 @@ export class World {
   bodies: Bodies = new Bodies();
   /** car traffic (packages/traffic), null without a road graph */
   traffic: Traffic | null = null;
+  /** the cars of the region's towns, each on its own road graph (traffic.velt) */
+  areaTraffic: AreaTraffic[] = [];
   /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
   private away: Map<string, Away> = new Map<string, Away>();
   /** whether rounds a server before this one saved have been taken (once only) */
@@ -283,12 +286,21 @@ export class World {
     return tr == null ? 0 : tr.g.hash;
   }
 
+  /** The region's towns' lane graphs for `welcome`. */
+  areaRoads(): AreaRoads[] {
+    const out: AreaRoads[] = [];
+    for (const a of this.areaTraffic) {
+      out.push({ key: a.key.clone(), roads: a.traffic.g.hash });
+    }
+    return out;
+  }
+
   /** Moves the traffic on to `now` (epoch ms), cars driving at `pace` of their usual speed, and
-   *  lists what each client must hear about it. */
+   *  lists what each client must hear about it: Älmhult's cars, then each town's (a town's cars
+   *  start only near a player there: sim.ts, within 2 tiles). */
   trafficTick(now: number, pace: number = 1): CarsOutgoing[] {
     const out: CarsOutgoing[] = [];
-    const tr = this.traffic;
-    if (tr == null) {
+    if (this.traffic == null && this.areaTraffic.length == 0) {
       return out;
     }
     const spots: Spot[] = [];
@@ -303,15 +315,23 @@ export class World {
     for (const b of rest) {
       props.push({ x: b.x, z: b.z, r: PROP_RADIUS });
     }
-    tr.pace = pace;
-    tr.step(now, spots, props);
-    for (const b of tr.batches(spots)) {
-      const m = this.members.get(b.client as i64);
-      if (m != null) {
-        out.push({ socket: m.socket, msg: encodeCars(Math.floor(now), b.list, b.gone) });
-      }
+    const tr = this.traffic;
+    if (tr != null) {
+      this.sendCars(stepTraffic(tr, now, pace, spots, props), "", now, out);
+    }
+    for (const a of this.areaTraffic) {
+      this.sendCars(stepTraffic(a.traffic, now, pace, spots, props), a.key, now, out);
     }
     return out;
+  }
+
+  private sendCars(batches: CarBatch[], area: string, now: number, out: CarsOutgoing[]) {
+    for (const b of batches) {
+      const m = this.members.get(b.client as i64);
+      if (m != null) {
+        out.push({ socket: m.socket, msg: encodeCars(Math.floor(now), b.list, b.gone, area) });
+      }
+    }
   }
 
   socketOf(id: i64): WebSocket | null {
@@ -562,6 +582,9 @@ export class World {
     const tr = this.traffic;
     if (tr != null) {
       tr.forget(id as number);
+    }
+    for (const a of this.areaTraffic) {
+      a.traffic.forget(id as number);
     }
     return name;
   }
@@ -1268,4 +1291,11 @@ export class World {
     }
     return out;
   }
+}
+
+/** One road graph's cars moved on to `now`, and what each client must hear of them. */
+function stepTraffic(tr: Traffic, now: number, pace: number, spots: Spot[], props: Thing[]): CarBatch[] {
+  tr.pace = pace;
+  tr.step(now, spots, props);
+  return tr.batches(spots);
 }

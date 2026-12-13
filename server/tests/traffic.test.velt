@@ -3,7 +3,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
-import { loadTraffic, findTown } from "../src/traffic";
+import { loadTraffic, loadAreaTraffic, findTown } from "../src/traffic";
 import { mix } from "../../packages/traffic/src/motion";
 import { gridSummary } from "../../packages/traffic/src/testTown";
 import { Spot } from "../../packages/traffic/src/sim";
@@ -85,5 +85,79 @@ export async function test_a_player_gets_cars() {
   assert(roads != 0);
   assert(cars > 0);
   await ws.close();
+  await server.close();
+}
+
+export async function test_towns_load_their_own_traffic() {
+  const areas = await loadAreaTraffic("../town");
+  assert(areas.length >= 2);
+  assertEq(areas[0].key, "dio");
+  assertEq(areas[1].key, "liatorp");
+  const none = await loadAreaTraffic("");
+  assertEq(none.length, 0);
+}
+
+export async function test_a_player_in_dio_gets_dios_cars_and_one_in_town_none_of_them() {
+  const server = await startServer(0, "127.0.0.1", "../town", 1);
+  const ws = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  await hello(ws, "ann");
+  let dio = 0;
+  let other = 0;
+  let listed = 0;
+  let i = 0;
+  // Diö's station: only Diö's cars come, with its key
+  while (i < 600 && dio == 0) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "welcome") {
+      listed = (msg.areas ?? []).length as i64;
+      await at(ws, 4760, -9160);
+    }
+    if (msg.type === "cars") {
+      if ((msg.area ?? "") == "dio") {
+        dio += (msg.c.length / 9) as i64;
+      } else if (msg.c.length > 0) {
+        other += 1;
+      }
+    }
+    if (msg.type === "snapshot") {
+      await at(ws, 4760, -9160);
+    }
+    i++;
+  }
+  assert(listed >= 2);
+  assert(dio > 0);
+  assertEq(other, 0);
+  await ws.close();
+  // a player at the station square in Älmhult hears nothing of Diö's
+  const ws2 = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  await hello(ws2, "bo");
+  let town = 0;
+  let towns = 0;
+  i = 0;
+  while (i < 400 && town == 0) {
+    const m = await ws2.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "welcome" || msg.type === "snapshot") {
+      await at(ws2, 0, 0);
+    }
+    if (msg.type === "cars") {
+      if ((msg.area ?? "") == "") {
+        town += (msg.c.length / 9) as i64;
+      } else if (msg.c.length > 0) {
+        towns += 1;
+      }
+    }
+    i++;
+  }
+  assert(town > 0);
+  assertEq(towns, 0);
+  await ws2.close();
   await server.close();
 }

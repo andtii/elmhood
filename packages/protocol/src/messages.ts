@@ -7,7 +7,7 @@
 
 import type { CallAction, CallState, RingMsg } from './calls.ts';
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
-import type { CarsMsg } from './cars.ts';
+import type { AreaRoads, CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
 import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
@@ -99,7 +99,7 @@ export type RosterPlayer = { id: number; pid: string; name: string; look: string
 export type RosterMsg = { type: 'roster'; players: RosterPlayer[]; hidden: boolean };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: number; tickHz: number; roads?: number; pid: string; name: string }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic; name: ours, maybe with a number
+  | { type: 'welcome'; id: number; tickHz: number; roads?: number; areas?: AreaRoads[]; pid: string; name: string }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic; areas: the region's towns' graphs (cars.ts); name: ours, maybe with a number
   | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[] }   // everything within your interest area, the games, and who is new to you
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | CarsMsg                                         // car traffic near you (cars.ts)

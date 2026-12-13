@@ -157,6 +157,9 @@ async function measure(kind: string, out: Record<string, unknown>) {
         }, [GPU] as const);
         const page = await ctx.newPage();
         page.on('pageerror', (e) => console.log(`  uncaught: ${e.message}`));
+        // what the page downloads (bodies as sent), until the first spot is measured
+        const got: Promise<[string, number]>[] = [];
+        page.on('requestfinished', (r) => { got.push(r.sizes().then((z) => [r.url(), z.responseBodySize] as [string, number], () => [r.url(), 0] as [string, number])); });
         // a browser of its own clock: the same light, weather and people in every run
         const q = new URLSearchParams({ probe: '1', deer: 'calm', time: '12', date: '2026-06-10', weather: 'clear', ...Object.fromEntries(new URLSearchParams(opt('--query') ?? '')) });
         for (const f of opt('--off')?.split(',') ?? []) q.set(f, 'off');
@@ -170,6 +173,9 @@ async function measure(kind: string, out: Record<string, unknown>) {
         await settle(page, x0, z0);
         console.log(`\n${kind}: in after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
         await sleep(9000);     // the townsfolk's network, the map and the labels come after a while
+        const files = await Promise.all(got.splice(0));
+        const roads = files.filter(([u]) => /roads\.gen/.test(u));
+        console.log(`  downloaded ${(files.reduce((a, [, n]) => a + n, 0) / 1e6).toFixed(2)} MB in ${files.length} files by then (road graphs: ${roads.length}, ${(roads.reduce((a, [, n]) => a + n, 0) / 1e6).toFixed(2)} MB)`);
 
         const src = await (await fetch(CLIENT)).text();
         const main = src.match(/assets\/index-[^"']+\.js/)![0];
