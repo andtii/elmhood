@@ -85,6 +85,7 @@ export function blockLayer(spec: BlockLayerSpec) {
 
     const Layer = component((ctx) => {
         const three = useThree(), root = new Group();
+        let stood = false;
         root.name = spec.name;
         const made = new Map<string, Made>(), coming = state.coming, cancelled = new Set<string>();
         let blocks: Set<string> | null = null, version = '', gone = false, acc = 1, seen = NaN;
@@ -134,7 +135,10 @@ export function blockLayer(spec: BlockLayerSpec) {
         };
 
         const update = () => {
-            if (!blocks || heightAt(me.position.x, me.position.z) == null) return;
+            // the player's ground first; after that, also where there is none (between the towns, on a train)
+            if (!blocks) return;
+            if (!stood && heightAt(me.position.x, me.position.z) == null) return;
+            stood = true;
             if (three.camera) three.camera.getWorldDirection(look); else look.set(0, 0, -1);
             const fl = Math.hypot(look.x, look.z) || 1;
             const held = new Map<string, Cell>();

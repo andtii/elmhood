@@ -307,7 +307,8 @@ export const Player = component((ctx) => {
 
     useTimedFrame('du', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);
-        if (!body) return;
+        // with no body yet (no ground to stand on) a pinned camera still looks where it was asked to
+        if (!body) { pinCamera(three.camera as PerspectiveCamera); return; }
         const b = body;
         hud.locked = lock.isLocked.value;
         if (lock.isLocked.value) {

@@ -7,6 +7,7 @@ import { PHONE, TOUCH } from '../../device.ts';
 import { tileData, tileVersion } from '../tileIndex.ts';
 import type { Level } from '../stream/plan.ts';
 import { MID, subOf } from './format.ts';
+import { light } from '../light/LightGround.tsx';
 import { blockId, blockLayer } from './BlockLayer.tsx';
 
 /** Out to where the fog closes on a clear day. */
@@ -41,9 +42,9 @@ export function farHidden(bx: number, by: number, near: (tx: number, ty: number)
     }
 }
 
-/** Whether tile (tx, ty) is drawn nearer than the far layer: in full, or in a mid block that has it. */
+/** Whether tile (tx, ty) is drawn nearer than the far layer: in full, in a mid block that has it, or as light ground. */
 function nearer(tx: number, ty: number) {
-    if (tileData.has(tileId(tx, ty))) return true;
+    if (tileData.has(tileId(tx, ty)) || light.shown.has(tileId(tx, ty))) return true;
     const mx = Math.floor(tx / 4), my = Math.floor(ty / 4), cells = mid.state.shown.get(blockId('m', mx, my));
     return cells != null && ((cells >>> subOf(mx, my, tx, ty)) & 1) === 1;
 }
@@ -55,8 +56,8 @@ const far = blockLayer({
     mesh: { stride: TOUCH ? 4 : 2, sink: 1.5, skirts: false, minArea: TOUCH ? 160 : 0 },
     hidden: (bx, by, out) => farHidden(bx, by, nearer, out),
     waiting: () => tiles.coming > 0 || mid.state.coming.size > 0,
-    // both only grow: the sum changes whenever either does
-    nearer: () => tileVersion.n + mid.state.version,
+    // all only grow: the sum changes whenever any does
+    nearer: () => tileVersion.n + mid.state.version + light.version,
 });
 
 export const MidLayer = mid.Layer;

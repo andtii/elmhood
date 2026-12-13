@@ -15,6 +15,7 @@ import { EnvironmentTick } from './sky/Environment.tsx';
 import { Precipitation } from './sky/Precipitation.tsx';
 import { Sky } from './sky/Sky.tsx';
 import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
+import { LightGround } from './world/light/LightGround.tsx';
 import { Landmarks } from './world/Landmarks.tsx';
 import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
@@ -269,6 +270,7 @@ export const App = component((ctx) => {
                     <HallSeats />
                     <MidLayer />
                     <FarLayer />
+                    <LightGround />
                     <Precipitation />
                     <RemotePlayers />
                     <Bikes />
