@@ -19,6 +19,9 @@ import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
 import { LightGround } from './world/light/LightGround.tsx';
 import { NoGround, sayNoGround } from './world/light/NoGround.tsx';
 import { landsAt } from './world/light/lightPlan.ts';
+import { light } from './world/light/state.ts';
+import { tileId } from '@elmhood/protocol';
+import { hasTile } from './world/tileIndex.ts';
 import { Landmarks } from './world/Landmarks.tsx';
 import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
@@ -140,7 +143,14 @@ function walkIn(name: string, j: Joined) {
     connect(name, j);
     // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
     // a link between the towns has no ground to land on yet: said, not made (check pages, ?probe=1, may: their pictures)
-    fromUrl().then((h) => { if (!h) return; if (!landsAt(h.x, h.z) && new URLSearchParams(location.search).get('probe') !== '1') { sayNoGround(); return; } teleport(h.x, h.z, h.yaw); });
+    fromUrl().then(async (h) => {
+        if (!h) return;
+        // where light ground can be is known once the far blocks' index is here (a moment after the start)
+        for (let i = 0; i < 20 && !light.far; i++) await new Promise((r) => setTimeout(r, 250));
+        if (!landsAt(h.x, h.z)) { sayNoGround(); return; }
+        // between the towns: on clear ground (not on the rails or in a lake), as a jump from the map
+        teleport(h.x, h.z, h.yaw, hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) === false ? 'spot' : undefined);
+    });
 }
 
 /** The same player joined in another window or tab: that one plays now. */

@@ -2,9 +2,12 @@
 // three.js here, so those can read it without loading the drawing.
 import { tileId } from '@elmhood/protocol';
 import { LAKE_N, LIGHT } from './lightWork.ts';
+import type { LandingTile } from '../../map/landing.ts';
 
 /** The cells drawn now, by tile id, and a number that changes whenever they do (for the far layer). */
-export const light = { shown: new Set<string>(), version: 0, coming: 0, failed: 0, waitingForLine: false };
+export const light = { shown: new Set<string>(), version: 0, coming: 0, failed: 0, waitingForLine: false,
+    /** the far blocks there are (far/index.json), once known: where light ground can be */
+    far: null as Set<string> | null };
 
 /** Is light ground drawn at world (x, z)? */
 export const lightAt = (x: number, z: number) => light.shown.has(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT)));
@@ -20,3 +23,6 @@ export function lakeAt(x: number, z: number): boolean {
     const i = Math.min(LAKE_N - 1, Math.floor((x - tx * LIGHT) / (LIGHT / LAKE_N))), j = Math.min(LAKE_N - 1, Math.floor((z + (ty + 1) * LIGHT) / (LIGHT / LAKE_N)));
     return m[j * LAKE_N + i] === 1;
 }
+
+/** What a landing must keep clear of in the cells shown (lightPlan.landingOf), by cell id. */
+export const lightLanding = new Map<string, LandingTile>();

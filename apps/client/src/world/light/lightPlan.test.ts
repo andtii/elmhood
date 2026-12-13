@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { landsAt, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { landingOf, landsAt, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { light } from './state.ts';
+import { Obstacles } from '../../map/landing.ts';
+import { LAKE_N } from './lightWork.ts';
 
 const all = () => true;
 const tile = (x: number, z: number) => ({ tx: Math.floor(x / 250), ty: Math.floor(-z / 250) });
@@ -37,5 +40,25 @@ describe('where light ground goes', () => {
         expect([go(), go(), go(), go()]).toEqual([true, false, false, false]);
         const always = stepGate(() => true);
         expect([always(), always(), always()]).toEqual([true, true, true]);
+    });
+    it('between the towns a jump lands once the far blocks are known, never beyond the region', () => {
+        light.far = null;
+        expect(landsAt(2229, -4476)).toBe(false);
+        light.far = new Set(['f0_0', 'f0_1', 'f0_2', 'f1_1', 'f1_2']);
+        expect(landsAt(2229, -4476)).toBe(true);
+        expect(landsAt(74, -60)).toBe(true);
+        expect(landsAt(-40000, 0)).toBe(false);
+        light.far = null;
+    });
+    it('a landing in a light cell keeps clear of its lakes and the rails', () => {
+        const lake = new Uint8Array(LAKE_N * LAKE_N);
+        for (let i = 0; i < 10; i++) lake[5 * LAKE_N + i] = 1;    // a strip of lake, 100 m long, in row 5
+        // cell (0, 0): x 0..250, z -250..0; a rail along x = 200
+        const t = landingOf(0, 0, lake, new Float32Array([200, 0, -250, 200, 0, 0]));
+        expect(t.areas.length).toBe(1);
+        const o = new Obstacles([t], 50, -195, 80);
+        expect(o.clear(50, -195)).toBe(false);         // in the lake (z -200..-190)
+        expect(o.clear(50, -150)).toBe(true);
+        expect(new Obstacles([t], 200, -100, 80).clear(200.5, -100)).toBe(false);       // on the rails
     });
 });

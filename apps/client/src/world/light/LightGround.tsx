@@ -19,7 +19,7 @@ import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { cellCorner, COLOUR_N, COLOUR_STEP, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
 import { makeLight } from './lightWorker.ts';
-import { lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { landingOf, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { registerTerrain, unregisterTerrain } from '../terrain.ts';
 import { trunkTrimesh } from '../../physics/trunks.ts';
@@ -27,7 +27,7 @@ import { buildRailTile } from '../rail/trackMesh.ts';
 import type { RailData } from '../rail/railData.ts';
 import type { GenTile } from '@elmhood/town-kit';
 
-import { light, setLake } from './state.ts';
+import { light, lightLanding, setLake } from './state.ts';
 
 /** How long a cell waits for the data of a tile beside it before it is made without (s). */
 const TILE_WAIT = 6;
@@ -129,7 +129,7 @@ export const LightGround = component((ctx) => {
     const made = new Map<string, Made>(), coming = new Set<string>(), cancelled = new Set<string>();
     let far: Set<string> | null = null, version = '', gone = false, acc = 1;
     fetch(`${import.meta.env.BASE_URL}far/index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { blocks: [] }))
-        .then((i: { blocks: string[]; hash?: string }) => { far = new Set(i.blocks); version = i.hash ?? ''; }).catch(() => { far = new Set(); });
+        .then((i: { blocks: string[]; hash?: string }) => { far = light.far = new Set(i.blocks); version = i.hash ?? ''; }).catch(() => { far = new Set(); });
     const look = new Vector3();
 
     // cells that failed: how many times, and not to be asked for again before `until` (performance.now())
@@ -139,7 +139,7 @@ export const LightGround = component((ctx) => {
         const m = made.get(id);
         if (!m) return;
         root.remove(m.group); m.dispose(); made.delete(id);
-        unregisterTerrain(id); setLake(id, null);
+        unregisterTerrain(id); setLake(id, null); lightLanding.delete(id);
         light.shown.delete(id); light.version++;
     };
     // a cell waiting for the data of a tile beside it (to meet its edge): since when (performance.now())
@@ -164,6 +164,7 @@ export const LightGround = component((ctx) => {
                 made.set(id, m); root.add(m.group);
                 if (m.ground) registerTerrain(m.ground);
                 setLake(id, m.lake);
+                lightLanding.set(id, landingOf(tx, ty, m.lake, railsNear(line.edges, tx, ty, 0)));
                 light.shown.add(id); light.version++;
             })
             .catch((e) => {
@@ -220,7 +221,7 @@ export const LightGround = component((ctx) => {
 
     ctx.onUnmounted(() => {
         gone = true;
-        for (const [id, m] of made) { root.remove(m.group); m.dispose(); unregisterTerrain(id); setLake(id, null); }
+        for (const [id, m] of made) { root.remove(m.group); m.dispose(); unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); }
         made.clear(); light.shown.clear(); light.version++;
     });
     return () => <primitive object={root} />;

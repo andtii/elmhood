@@ -25,6 +25,7 @@ import './map.css';
 import region from '../../../../town/region.json';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 import grid from '../../../../town/grid.json';
+import { groundWillBe } from '../world/light/lightPlan.ts';
 import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
 import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
@@ -378,9 +379,9 @@ export const TownMap = component((ctx) => {
         const [x, z] = toWorld(view, sx, sy);
         // on a trail (with the 🥾 layer shown) it is the tapped spot, its card naming the trail
         const tp = ui.trails ? pickTrail(trails, view, sx, sy, reach * 0.7) : null;
-        if (tp) { ui.sel = { ...tapAt(x, z, BUILT.map((b) => b.b), null), trail: { id: tp.trail.id, name: tp.trail.name, len: tp.trail.len } }; return; }
+        if (tp) { ui.sel = { ...tapAt(x, z, BUILT.map((b) => b.b), null, groundWillBe), trail: { id: tp.trail.id, name: tp.trail.name, len: tp.trail.len } }; return; }
         const t = view.scale < NAMES_UNTIL ? townNear(regionTowns, (px, pz) => toScreen(view, px, pz), sx, sy, reach + 16) : null;
-        ui.sel = tapAt(x, z, BUILT.map((b) => b.b), t && { name: t.name, x: t.x, z: t.z, built: builtNames.has(t.name) });
+        ui.sel = tapAt(x, z, BUILT.map((b) => b.b), t && { name: t.name, x: t.x, z: t.z, built: builtNames.has(t.name) }, groundWillBe);
     };
     const attach = (el: HTMLCanvasElement | null) => {
         if (el === canvas) return;
