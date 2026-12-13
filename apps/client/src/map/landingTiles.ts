@@ -1,7 +1,7 @@
 // The loaded tiles a landing must look at (landing.ts): every tile within reach of the spot.
 import { TILE_SIZE, tileId } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
-import { tileData, tileLoaders } from '../world/tileIndex.ts';
+import { hasTile, tileData } from '../world/tileIndex.ts';
 import { Obstacles, SEARCH, WALL } from './landing.ts';
 
 /** The obstacles around (x, z), or null while a tile within reach is still loading. */
@@ -14,7 +14,7 @@ export function obstaclesAt(x: number, z: number): Obstacles | null {
         const id = tileId(tx, ty);
         const t = tileData.get(id);
         if (t) tiles.push(t);
-        else if (tileLoaders.has(id)) return null; // part of the town, not loaded yet: wait
+        else if (hasTile(id) !== false) return null; // part of the town, not loaded yet, or its town's list isn't here yet: wait
     }
     return new Obstacles(tiles, x, z, reach);
 }

@@ -8,9 +8,11 @@ import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { loadTownRail } from './rail/towns.ts';
-
-const tiles = import.meta.glob<GenTile>('../../../../town/tiles/*/tile.gen.json', { import: 'default' });
-const streetFiles = import.meta.glob<StreetData>('../../../../town/tiles/*/streets.gen.json', { import: 'default' });
+import { townOfTile } from './stream/towns.ts';
+import { TileLists } from './tileLists.ts';
+import home from 'virtual:tiles';
+import towns from 'virtual:tiles-towns';
+import region from '../../../../town/region.json';
 const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildings/*/building.tsx');
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
 const landmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/tiles/*/landmark.ts');
@@ -25,13 +27,25 @@ for (const [p, cs] of Object.entries(clearingFiles)) clearingsByTile.set(idOf(p,
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
 export const streetData = new Map<string, StreetData>();
 
+/** Which tiles there are: Älmhult's from the start, a town of the region's once its list has come
+ *  (tileLists.ts). */
+const lists = new TileLists<GenTile, StreetData>(home, towns, (id) => {
+    const { tx, ty } = parseTileId(id);
+    return townOfTile(region.towns, tx, ty);
+});
+
+/** Whether tile `id` is there: true, false, or undefined while the list of its town's tiles is on
+ *  its way (asking fetches it). Whoever needs the tile waits for an answer. */
+export const hasTile = (id: string): boolean | undefined => lists.has(id);
+
 /** A tile's data, with its clearings already applied (nature/clearings.ts), and its houses of
- *  different heights, its sheds and its terraces (town-kit's house-look.ts). */
-export const tileLoaders = new Map<string, () => Promise<GenTile>>();
-for (const [p, load] of Object.entries(tiles)) {
-    const id = idOf(p, /tiles\/([^/]+)\/tile\.gen\.json$/);
-    const streets = streetFiles[p.replace(/tile\.gen\.json$/, 'streets.gen.json')];
-    tileLoaders.set(id, async () => {
+ *  different heights, its sheds and its terraces (town-kit's house-look.ts); undefined for a tile
+ *  that isn't listed (yet: hasTile). */
+export function loadTile(id: string): Promise<GenTile> | undefined {
+    const files = lists.files.get(id);
+    if (!files) return undefined;
+    const [load, streets] = files;
+    return (async () => {
         const { tx, ty } = parseTileId(id);
         // a town of the region's tile draws its town's tracks (rail/towns.ts) and has its town's places
         // (places/store.ts): both fetched with its first tile
@@ -39,7 +53,7 @@ for (const [p, load] of Object.entries(tiles)) {
         if (s) streetData.set(id, s);
         const tile = clearTrees(t, clearingsByTile.get(id) ?? []), hand = detailLoaders.get(id);
         return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
-    });
+    })();
 }
 
 /** tile id -> building id -> lazy detail component */
