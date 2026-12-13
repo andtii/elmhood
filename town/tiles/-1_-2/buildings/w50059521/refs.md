@@ -22,6 +22,8 @@ the building's shape is real, the inside is invented).
 - Inside (`layout.ts`): stage, lounge, arena (Spårväxel, air hockey), pinball with glazed old
   inspection pits, the round bar in the middle stall flanked by high tables, Vändskivan, retro
   rows, racing seats, Rullboll lanes, darts and shuffleboard, and a steam engine in the last stall.
+- Stall 13's three electronic dartboards (the arcade's `dart` machines, 1.7 m apart on the back wall,
+  played from the glowing line 2.37 m out) stand where painted boards were.
 - The turntable (21 m across) and rails from it into the stalls.
 - The smaller things (`decor.ts`): arcade carpet in the game stalls, a pixel picture in neon on the
   inside of each shut door, three tap towers, glasses and a till on the bar, its menu signs, drinks

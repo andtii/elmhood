@@ -34,7 +34,7 @@ export type Spot = { x: number; z: number; fx: number; fz: number; kind: 'stool'
 /** The floor staff's way along the hall, and the ways in from it to where they look in on things. */
 export type Rounds = { arc: XZ[]; spurs: { at: number; pts: XZ[]; fx: number; fz: number }[] };
 
-export type PlacedMachine = { id: string; kind: 'upright' | 'quad' | 'table' | 'pinball' | 'racer' | 'lane'; game: string; x: number; z: number; fx: number; fz: number; trim: string };
+export type PlacedMachine = { id: string; kind: 'upright' | 'quad' | 'table' | 'pinball' | 'racer' | 'lane' | 'dart'; game: string; x: number; z: number; fx: number; fz: number; trim: string };
 
 const neg = (v: XZ): XZ => [-v[0], -v[1]];
 /** The floor staff's way runs through stalls 0..13 (the engine fills the last one). */
@@ -159,9 +159,11 @@ export function layout(r: Ring) {
         const f = F(12);
         for (const w of [-2.4, 0, 2.4]) machine(f, 'lane', 'rullboll', back(f) - 3.6, w, neg(f.out));
     }
-    // 13 · Dart: boards on the back wall (drawn with the wall), a shuffleboard table, high tables
+    // 13 · Dart: three electronic dartboards on the back wall (played from the line 2.37 m out), a
+    // shuffleboard table, high tables
     {
         const f = F(13);
+        for (const w of [-1.7, 0, 1.7]) machine(f, 'dart', 'dart', back(f) - 0.28, w, neg(f.out));
         put(f, 'shuffle', 10, 0, f.across, [0.7, 6, 0.8]);
         for (const [d, w] of [[5, -2.2], [5, 2.2], [14, -3.4], [14, 3.4]] as const) highTable(f, d, w, false);
     }
