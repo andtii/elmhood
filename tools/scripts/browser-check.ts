@@ -77,6 +77,7 @@ import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
+import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
@@ -1209,7 +1210,7 @@ async function clashOf(name: string, at: XZ): Promise<WebSocket> {
     if (!j.token) throw new Error(`/api/join for "${name}": HTTP ${r.status} ${j.error ?? ''}`);
     const ws = new WebSocket(`ws://127.0.0.1:${SERVER_PORT}/ws`);
     await new Promise<void>((ok, fail) => { ws.onopen = () => ok(); ws.onerror = () => fail(new Error('no socket to the server')); });
-    ws.send(JSON.stringify({ type: 'hello', version: 2, token: j.token, name: 'not this' }));
+    ws.send(JSON.stringify({ type: 'hello', version: PROTOCOL_VERSION, token: j.token, name: 'not this' }));
     const state = () => ws.send(JSON.stringify({ type: 'state', state: { kind: 'player', x: at[0] + 1.5, y: 140, z: at[1], yaw: 0, vx: 0, vy: 0, vz: 0, anim: 'idle' } }));
     state();
     const timer = setInterval(() => { if (ws.readyState === WebSocket.OPEN) state(); else clearInterval(timer); }, 200);

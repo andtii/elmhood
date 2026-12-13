@@ -4,11 +4,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { BodyOut, ClientMessage, Body } from '@elmhood/protocol';
+import { propId } from '@elmhood/protocol';
 import { PropSync, sampleAt, sendInterval, BODY_INTERP, type Pose } from './sync.ts';
 import { createProp, addProp, removeProp, props, afterStep, type Prop } from './registry.ts';
 
 const DT = 1 / 60;
-const ID = (64 << 17) | (64 << 10) | 1;
+const ID = propId(0, 0, 1);
 beforeAll(async () => { await RAPIER.init(); });
 
 const out = (b: Body, owner: number): BodyOut => ({ ...b, owner });

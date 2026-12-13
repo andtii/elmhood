@@ -9,7 +9,7 @@
 //
 // Cars exist only on active tiles (within ACTIVE tiles of a player) and appear where nobody can
 // see them appear.
-import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, densityOf, smallLoops } from './graph.ts';
+import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, densityOf, smallLoops, TILE_SPAN } from './graph.ts';
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 
@@ -132,6 +132,13 @@ function yieldsTo(P: Path[], me: Path, k: Path): boolean {
   return false;
 }
 
+/** A tile's seed for the rounding of its cars: its key as it was with 7 bits a coordinate, so the
+ *  town's traffic stays exactly as it was when keys took 8 (graph.ts tileKey); beyond ±64 tiles it
+ *  is a number like any other. */
+function seedOf(key: number): number {
+  return (keyTx(key) + 64) * 128 + (keyTy(key) + 64);
+}
+
 function tileDist(a: number, b: number): number {
   return Math.max(Math.abs(keyTx(a) - keyTx(b)), Math.abs(keyTy(a) - keyTy(b)));
 }
@@ -230,7 +237,7 @@ export class Traffic {
     for (const p of players) {
       const k = tileKey(p.x, p.z);
       for (let dx = -ACTIVE; dx <= ACTIVE; dx++) {
-        for (let dy = -ACTIVE; dy <= ACTIVE; dy++) active.add(k + dx * 128 + dy);
+        for (let dy = -ACTIVE; dy <= ACTIVE; dy++) active.add(k + dx * TILE_SPAN + dy);
       }
     }
     // where every car is now; drop cars at the end of their trip or off the active tiles
@@ -695,7 +702,7 @@ export class Traffic {
     let total = 0;
     for (const key of active) {
       const want = (this.g.tileLoad.get(key) ?? 0) * this.busy;
-      const target = Math.floor(want) + (want - Math.floor(want) > (mix(key, 7) % 1000) / 1000 ? 1 : 0);
+      const target = Math.floor(want) + (want - Math.floor(want) > (mix(seedOf(key), 7) % 1000) / 1000 ? 1 : 0);
       targets.set(key, target);
       total += target;
     }

@@ -1,16 +1,18 @@
 // Loose physics bodies on the server: claims, validation, release, hand-over, interest, rate
 // limits (the Bodies class alone), then two clients on a real server.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { delay } from "velt/time";
 import { Bodies, Near, Resting, idTile } from "../src/bodies";
+import { propId } from "../../packages/protocol/src/bodies";
 import type { TileCoord } from "../../packages/protocol/src/grid";
 import { Body } from "../src/protocol";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
 
 // body ids: tile (0, 0) index 1 and 2
-const BALL: i64 = (64 << 17) | (64 << 10) | 1;
-const BIN: i64 = (64 << 17) | (64 << 10) | 2;
+const BALL: i64 = propId(0, 0, 1) as i64;
+const BIN: i64 = propId(0, 0, 2) as i64;
 const HOME: TileCoord = { tx: 0, ty: 0 };
 const EAST: TileCoord ={ tx: 3, ty: 0 };
 
@@ -26,7 +28,7 @@ export function test_body_ids_name_their_tile() {
   const t = idTile(BALL);
   assertEq(t.tx, 0);
   assertEq(t.ty, 0);
-  const far = idTile(((64 - 8) << 17) | ((64 + 12) << 10) | 7);
+  const far = idTile(propId(-8, 12, 7) as i64);
   assertEq(far.tx, -8);
   assertEq(far.ty, 12);
 }
@@ -48,7 +50,7 @@ export function test_claims() {
   // too far away, a bad id, a tile outside the town
   assertEq(b.claim(3, BIN, 500, EAST).error, "too far away");
   assertEq(b.claim(3, -1, 500, HOME).error, "bad body id");
-  assertEq(b.claim(3, ((64 + 20) << 17) | (64 << 10), 500, HOME).error, "no such body");
+  assertEq(b.claim(3, propId(20, 0, 0) as i64, 500, HOME).error, "no such body");
 }
 
 export function test_a_silent_owner_loses_the_body() {
@@ -131,7 +133,7 @@ export function test_owners_hold_a_limited_number() {
   let i: i64 = 0;
   let granted = 0;
   while (i < 30) {
-    if (b.claim(1, ((64 << 17) | (64 << 10)) + i, 0, HOME).granted) {
+    if (b.claim(1, (propId(0, 0, 0) as i64) + i, 0, HOME).granted) {
       granted++;
     }
     i++;
@@ -187,7 +189,7 @@ export function test_batches_follow_interest_and_changes() {
 // ---- two clients on a real server ----
 
 async function hello(ws: WebSocket, name: string) {
-  await ws.send(JSON.stringify({ type: "hello", name, version: 2 }));
+  await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
 }
 
 async function stand(ws: WebSocket, x: number) {

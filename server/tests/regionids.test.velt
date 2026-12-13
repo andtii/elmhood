@@ -1,0 +1,40 @@
+// The ids that carry a tile, as the server reads them, for every tile they can hold (-128..127 each
+// way: the whole region, Osby and Lönsboda included): a prop's body id (bodies.velt idTile), a
+// bicycle's place (packages/protocol bikes.ts) and traffic's tile key (packages/traffic graph.ts)
+// each come back as the tile they were made from; the client's tests check the same.
+import { idTile } from "../src/bodies";
+import { propId } from "../../packages/protocol/src/bodies";
+import { bikeHomeX, bikeHomeZ, bikeId } from "../../packages/protocol/src/bikes";
+import { keyTx, keyTy, tileKey } from "../../packages/traffic/src/graph";
+
+export function test_every_tile_comes_back_from_its_ids() {
+  let n = 0;
+  let tx = -128;
+  while (tx < 128) {
+    let ty = -128;
+    while (ty < 128) {
+      const t = idTile(propId(tx, ty, 255) as i64);
+      assertEq(t.tx, tx);
+      assertEq(t.ty, ty);
+      const x = (tx + 0.5) * 250;
+      const z = -(ty + 0.5) * 250;
+      const b = bikeId(x, z);
+      assert(Math.abs(bikeHomeX(b) - x) <= 0.1 && Math.abs(bikeHomeZ(b) - z) <= 0.1);
+      const k = tileKey(x, z);
+      assertEq(keyTx(k), tx);
+      assertEq(keyTy(k), ty);
+      n = n + 1;
+      ty = ty + 1;
+    }
+    tx = tx + 1;
+  }
+  assertEq(n, 65536);
+}
+
+export function test_osby_and_lonsboda() {
+  // Osby's station (-8730, 19060) and Lönsboda's (11320, 16860): beyond the 64 tiles of old
+  const o = idTile(propId(-35, -77, 0) as i64);
+  assertEq(o.tx, -35);
+  assertEq(o.ty, -77);
+  assertEq(keyTy(tileKey(11320, 16860)), -68);
+}

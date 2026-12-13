@@ -7,7 +7,7 @@
 // Written as plain TypeScript that the Velt server compiles too (like trainSample.ts).
 //
 //   field          unit       range                          binary later
-//   id             -          0 .. 2^24-1 (tile 7+7, index 10)  u24
+//   id             -          0 .. 2^24-1 (tile 8+8, index 8)   u24
 //   owner          client id  0 = nobody                     u16
 //   seq            -          0 .. 2^32-1, wraps             u16 delta
 //   x, y, z        m (world)  BOUNDS                         mm in bounds (23/19/23 bit)
@@ -16,8 +16,32 @@
 //   wx wy wz       rad/s      |w| <= MAX_SPIN                0.01 rad/s, 14 bit
 //   sleep          0 | 1                                     1 bit
 
-/** World box every body stays in: the town grid (tiles -8..7 east, -10..12 north) plus a margin. */
-export const BOUNDS = { minX: -2100, maxX: 2100, minY: 0, maxY: 400, minZ: -3350, maxZ: 2600 };
+/** World box every body stays in: the region (town/region.json: Liatorp to Osby kommun, x -28..24 km,
+ *  z -15..30 km) plus a margin; its towns have loose props too. */
+export const BOUNDS = { minX: -28500, maxX: 24500, minY: 0, maxY: 400, minZ: -15500, maxZ: 30500 };
+
+/** A tile coordinate is biased into 8 bits, -128..127 (±32 km: the whole region), and a body's
+ *  index in its tile into 8 more, so an id fits 24 bits. Ids, keys and places that name a tile
+ *  (props here, bicycles in bikes.ts, traffic's tileKey) all use this one range. */
+export const TILE_BIAS = 128;
+export const TILE_SPAN = 256;
+/** Most bodies one tile can name (a tile spawns at most 40: physics/props/spawn.ts). */
+export const PER_TILE_IDS = 256;
+
+/** Body id of the `k`th prop a tile spawns. Throws outside the range, so a build that would
+ *  give a prop an id it can't have stops there, not in the game. */
+export function propId(tx: number, ty: number, k: number): number {
+  if (tx < -TILE_BIAS || tx >= TILE_BIAS || ty < -TILE_BIAS || ty >= TILE_BIAS || k < 0 || k >= PER_TILE_IDS || Math.floor(k) != k) {
+    throw new Error(`prop id out of range: tile ${tx},${ty}, index ${k}`);
+  }
+  return ((tx + TILE_BIAS) * TILE_SPAN + (ty + TILE_BIAS)) * PER_TILE_IDS + k;
+}
+/** The tile a body id was spawned in, east... */
+export function propTileX(id: number): number { return Math.floor(id / (TILE_SPAN * PER_TILE_IDS)) - TILE_BIAS; }
+/** ...north, */
+export function propTileY(id: number): number { return Math.floor(id / PER_TILE_IDS) % TILE_SPAN - TILE_BIAS; }
+/** ...and its index there. */
+export function propIndex(id: number): number { return id % PER_TILE_IDS; }
 /** Fastest a loose body may move (m/s): a hard kick is ~15. */
 export const MAX_SPEED = 40;
 /** Fastest a body may spin (rad/s). */

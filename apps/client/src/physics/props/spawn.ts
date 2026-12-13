@@ -7,24 +7,19 @@
 //   cones       on some car parks
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import type { PropKind } from './kinds.ts';
-import { StreetGround } from '@elmhood/protocol';
+import { StreetGround, propId, propIndex, propTileX, propTileY } from '@elmhood/protocol';
 
 export type Spawn = { id: number; kind: PropKind; x: number; z: number; yaw: number };
 
 /** Most props a tile spawns. */
 export const MAX_PER_TILE = 40;
-const OFFSET = 64;   // tile coordinates are biased into 7 bits: -64..63
-const PER_TILE = 1024;
-
-/** Body id: tile (7 + 7 bits) and index (10 bits), 24 bits in all (fits the wire format). */
-export function propId(tx: number, ty: number, k: number): number {
-    if (tx < -OFFSET || tx >= OFFSET || ty < -OFFSET || ty >= OFFSET || k < 0 || k >= PER_TILE) throw new RangeError(`prop id out of range: ${tx},${ty},${k}`);
-    return ((tx + OFFSET) << 17) | ((ty + OFFSET) << 10) | k;
-}
+/** Body id: tile (8 + 8 bits) and index (8 bits), 24 bits in all (packages/protocol bodies.ts,
+ *  shared with the server). */
+export { propId };
 
 /** The tile and index of a body id. */
 export function parsePropId(id: number): { tx: number; ty: number; k: number } {
-    return { tx: ((id >> 17) & 127) - OFFSET, ty: ((id >> 10) & 127) - OFFSET, k: id & (PER_TILE - 1) };
+    return { tx: propTileX(id), ty: propTileY(id), k: propIndex(id) };
 }
 
 /** Deterministic 0..1 from a string (FNV-1a). */

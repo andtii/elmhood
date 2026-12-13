@@ -67,6 +67,8 @@ const RANK: Map<string, number> = new Map<string, number>([
 type E = { from: number; to: number; e: RoadsEdge; rank: number };
 
 export const TILE = 250;
+/** A tile coordinate is biased into 8 bits, -128..127: the same range as every tile id (protocol bodies.ts). */
+export const TILE_BIAS = 128, TILE_SPAN = 256;
 
 /** Route weight of a trip ending at a garage it passes (straight on weighs 6 × (1 + road class)). */
 export const GARAGE_END = 2;
@@ -76,13 +78,13 @@ export function densityOf(rank: number): number {
   return rank >= 5 ? 8 : rank == 4 ? 6 : rank == 3 ? 4 : rank == 2 ? 2.5 : rank == 1 ? 1.5 : 0.5;
 }
 
-/** One number per tile (tiles -64..63 each way). */
+/** One number per tile (tiles -128..127 each way: the whole region, as every tile id: protocol bodies.ts). */
 export function tileKey(x: number, z: number): number {
   const tx = Math.floor(x / TILE), ty = Math.floor(-z / TILE);
-  return (tx + 64) * 128 + (ty + 64);
+  return (tx + TILE_BIAS) * TILE_SPAN + (ty + TILE_BIAS);
 }
-export function keyTx(k: number): number { return Math.floor(k / 128) - 64; }
-export function keyTy(k: number): number { return (k % 128) - 64; }
+export function keyTx(k: number): number { return Math.floor(k / TILE_SPAN) - TILE_BIAS; }
+export function keyTy(k: number): number { return (k % TILE_SPAN) - TILE_BIAS; }
 
 /** sqrt(dx² + dz²): plain arithmetic and sqrt are correctly rounded everywhere (Math.hypot is not). */
 export function len2(dx: number, dz: number): number { return Math.sqrt(dx * dx + dz * dz); }

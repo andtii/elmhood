@@ -1,6 +1,7 @@
 // Who players are, on a real server with a join key: names and pids come only from signed join
 // tokens, one connection per player, names unique among the players online, and every client hears
 // who an entity is once (a Peer in the snapshot), not 15 times a second.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
@@ -33,9 +34,9 @@ async function next(ws: WebSocket): Promise<ServerMessage | null> {
  *  "error <code> <message>" or "closed". */
 async function hello(ws: WebSocket, token: string): Promise<string> {
   if (token == "") {
-    await ws.send(JSON.stringify({ type: "hello", version: 2, name: "Admin" }));
+    await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, name: "Admin" }));
   } else {
-    await ws.send(JSON.stringify({ type: "hello", version: 2, token, name: "Admin" }));
+    await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token, name: "Admin" }));
   }
   const m = await next(ws);
   if (m == null) {

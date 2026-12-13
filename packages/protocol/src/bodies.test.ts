@@ -44,7 +44,7 @@ test('bodyProblem rejects bad ids, numbers, places, speeds and rotations', () =>
   assert.equal(bodyProblem(body({ seq: 1.5 })), 'bad seq');
   assert.equal(bodyProblem(body({ x: NaN })), 'bad numbers');
   assert.equal(bodyProblem(body({ x: 1e12 })), 'bad numbers');
-  assert.equal(bodyProblem(body({ z: -5000 })), 'outside the world');
+  assert.equal(bodyProblem(body({ z: -20000 })), 'outside the world');
   assert.equal(bodyProblem(body({ vx: MAX_SPEED + 1 })), 'too fast');
   assert.equal(bodyProblem(body({ wy: 60 })), 'spinning too fast');
   assert.equal(bodyProblem(body({ qw: 0.5 })), 'not a rotation');

@@ -1,5 +1,6 @@
 // Friends on a real server with a join key: a pass the Worker signed says whom a player may invite;
 // notices reach a player anywhere in town; guests, forged passes, strangers and floods are refused.
+import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { hmacSha256 } from "velt/crypto";
 import { base64UrlEncode, utf8Encode } from "velt/encoding";
@@ -53,7 +54,7 @@ async function heard(ws: WebSocket): Promise<string> {
 
 async function join(url: string, pid: string, kind: string, name: string, x: number): Promise<WebSocket> {
   const ws = await connectWebSocket(url);
-  await ws.send(JSON.stringify({ type: "hello", version: 2, token: mintKind(KEY, pid, kind, name, "", now() + 300) }));
+  await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token: mintKind(KEY, pid, kind, name, "", now() + 300) }));
   assertEq(await heard(ws), "welcome");
   await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
   return ws;

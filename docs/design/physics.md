@@ -88,7 +88,7 @@ props are shoved by contact rather than hit with the train's velocity.
 `physics/props/`: footballs (on pitches, some lawns, by schools), 240 l wheelie bins (beside
 houses, on the side toward the nearest road), 60 cm crates (beside shops and industry) and
 traffic cones (some car parks). `spawn.ts` is a pure function of `tile.gen.json`, so every
-client spawns the same props with the same 24-bit ids (tile 7+7 bits, index 10 bits), at most 40
+client spawns the same props with the same 24-bit ids (tile 8+8 bits, -128..127 each way so the whole region, index 8 bits), at most 40
 per tile, never inside a building or water. Shapes are primitives (ball, cuboid, cone) with real
 masses (0.43 to 14 kg); a ray finds the surface (pavement, kerb) under each spawn point. Bodies
 start asleep and are put back to sleep once their first ground contacts exist (those wake them),
