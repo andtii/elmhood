@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Box3, PerspectiveCamera, Vector3, type BufferAttribute, type BufferGeometry, type LOD, type Mesh } from 'three';
+import { Box3, PerspectiveCamera, Vector3, type BufferAttribute, type BufferGeometry, type LOD, type Material, type Mesh } from 'three';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { GenTile } from '@elmhood/town-kit';
 import { letGo } from '../letGo.ts';
+import { buildRailTile } from './trackMesh.ts';
 import { RAIL_H, Rails, type Section } from './rails.ts';
 
 /** `n` sections 3 m apart from (x, 100, z), running along (tx, tz), rising 1 cm each. */
@@ -103,5 +107,13 @@ describe('rails', () => {
         expect(lods.map(shown)[1]).toEqual([false, true]);
         for (let k = 0; k < 9; k++) frame(lods, 150, 1, -1, 0);
         expect(made()).toEqual([false, true, true, true, true, false]);
+    });
+
+    it('the sleepers are drawn as much nearer as the ballast they lie in, or it covers them far off', () => {
+        const t = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/tiles/+0_+0/tile.gen.json'), 'utf8')) as GenTile;
+        const offsets = new Map<string, unknown>();
+        buildRailTile(t)!.object.traverse((o) => { const m = (o as Mesh).material as Material | undefined; if (m) offsets.set(o.name || o.parent!.name, [m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits]); });
+        expect(offsets.get('sleepers')).toEqual([true, -1, -2]);
+        expect(offsets.get('sleepers')).toEqual(offsets.get('ballast'));
     });
 });
