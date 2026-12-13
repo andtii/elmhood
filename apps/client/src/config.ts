@@ -16,6 +16,9 @@ import { PHONE, TOUCH } from './device.ts';
 export const LOAD_RADIUS = PHONE ? 300 : TOUCH ? 360 : 450;
 /** Tiles farther than this are unloaded (hysteresis vs. LOAD_RADIUS). */
 export const UNLOAD_RADIUS = PHONE ? 450 : TOUCH ? 520 : 650;
+/** At most this many full tiles loaded and coming at once (world/stream/plan.ts): memory stays
+ *  bounded however fast one travels. */
+export const TILE_CAP = PHONE ? 16 : TOUCH ? 20 : 32;
 /** Ground texture resolution per 250 m tile. */
 export const GROUND_TEXTURE = TOUCH ? 512 : 1024;
 /** Sun shadow map resolution. */
