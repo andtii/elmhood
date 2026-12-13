@@ -1,13 +1,13 @@
 // Procedural motion for a Kuller figure (no skeletal clips): a light bouncy walk with swinging
 // hands, a forward lean when running, idle breathing and blinking, waving, blowing into the
 // hands when cold, sitting, flying, the emotes (dancing, farting, drinking a beer), jogging and
-// skiing on a lit track (elljus/), and facial expressions (mouth, brows, eyelids, bounce).
+// skiing on a lit track (elljus/), skating on a rink (skating/), and facial expressions (mouth, brows, eyelids, bounce).
 import { Vector3, type Bone, type Object3D } from 'three';
 import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
 /** Animation states: the movement ones come from the speed; the rest are gestures. */
-export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'chute' | 'wings' | 'jog' | 'ski';
+export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate';
 
 /** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
 export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
@@ -15,6 +15,8 @@ export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
 const TAU = Math.PI * 2;
 /** How high (m) skis lift the figure: their thickness and the groomed snow under them. */
 export const SKI_STAND = 0.09;
+/** How high (m) skates' blades lift the figure. */
+export const SKATE_STAND = 0.07;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (e0: number, e1: number, x: number) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -39,6 +41,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let dW = 0, pW = 0, mW = 0;                   // emotes: dance, fart (puff), beer (mug)
     let cW = 0, gW = 0;                           // under a parachute, on wings (glide/)
     let jW = 0, kW = 0, puff = 0;                 // jogging, skiing (elljus/); out of breath 0..1
+    let tW = 0;                                   // skating (skating/)
     const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
@@ -77,6 +80,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         gW = approach(gW, anim === 'wings' ? 1 : 0, 5, dt);
         jW = approach(jW, anim === 'jog' ? 1 : 0, 5, dt);
         kW = approach(kW, anim === 'ski' ? 1 : 0, 5, dt);
+        tW = approach(tW, anim === 'skate' ? 1 : 0, 5, dt);
         if (anim !== lastAnim) { if (anim === 'fart') pT = 0; if (anim === 'beer') mT = 0; lastAnim = anim; }
         pT += dt; mT += dt;
         // a sip: raise, tip, lower, rest (smoothed at both ends)
@@ -98,23 +102,24 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         const v = Math.abs(speed) / k;
         const mov = smooth(0.08, 0.7, v) * (1 - sW);
         // jogging looks like running at any pace; skis take long gliding strides
-        const run = Math.max(smooth(3.4, 5.5, v), 0.7 * jW * smooth(0.5, 1.5, v));
-        const stride = lerp(0.8 + 0.12 * v, 2.6 + 0.15 * v, kW);  // body units per two steps
+        // (skates glide: no running lean however fast)
+        const run = Math.max(smooth(3.4, 5.5, v) * (1 - tW), 0.7 * jW * smooth(0.5, 1.5, v));
+        const stride = lerp(lerp(0.8 + 0.12 * v, 2.6 + 0.15 * v, kW), 3.4 + 0.2 * v, tW);  // body units per two steps
         // out of breath: builds up while jogging or skiing and dies away slowly after
-        puff = approach(puff, (jW + kW) > 0.5 ? Math.max(0.55, smooth(1, 4, v)) : 0, (jW + kW) > 0.5 ? 0.4 : 0.15, dt);
+        puff = approach(puff, (jW + kW) > 0.5 ? Math.max(0.55, smooth(1, 4, v)) : 0.5 * tW * smooth(4, 8, v), (jW + kW) > 0.5 ? 0.4 : 0.15, dt);
         const pant = puff * (0.5 + 0.5 * Math.sin(t * TAU * (1.4 + 0.5 * puff)));
         if (v > 1e-3 && !flying) u = (u + (Math.sign(speed) * v * dt) / stride + 1) % 1;
         const s = Math.sin(TAU * u), c = Math.cos(TAU * u);
 
         // --- body: breathing when still, a bounce per step when moving, lean when running
         const breath = Math.sin(t * 1.9 + seed * 5);
-        const bounce = (0.028 + 0.03 * run) * k * Math.abs(s) * mov * ex.bounce * (1 - 0.8 * kW);
+        const bounce = (0.028 + 0.03 * run) * k * Math.abs(s) * mov * ex.bounce * (1 - 0.8 * Math.max(kW, tW));
         const shiver = ex.shiver * 0.006 * k * Math.sin(t * 38) * (1 - mov);
         const body = bones[FB.body];
         const hop = dW * 0.045 * k * Math.abs(Math.sin(beat));
         body.position.set(restBody.x + shiver + dW * 0.03 * k * Math.sin(beat / 2), restBody.y + bounce + hop + 0.004 * k * breath * (1 - mov) - squeeze * 0.03 * k, restBody.z);
         // (on wings the whole figure lies flat: glide/gear.ts turns it, so the body stays straight)
-        const lean = -(0.05 + 0.24 * run * (1 - kW)) * mov - 0.3 * kW * (0.4 + 0.6 * mov) - 0.5 * (fW - gW) - 0.32 * squeeze - 0.12 * fan + 0.14 * sip + 0.08 * cW;
+        const lean = -(0.05 + 0.24 * run * (1 - kW)) * mov - 0.3 * kW * (0.4 + 0.6 * mov) - 0.34 * tW * (0.3 + 0.7 * mov) - 0.5 * (fW - gW) - 0.32 * squeeze - 0.12 * fan + 0.14 * sip + 0.08 * cW;
         body.rotation.set(
             lean - 0.04 * wW + 0.06 * bW,
             0.05 * Math.sin(t * 0.31 + seed * 4) * (1 - mov) + 0.08 * c * mov * (1 - run) + dW * 0.3 * Math.sin(beat / 2),
@@ -127,14 +132,16 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         for (let i = 0; i < 2; i++) {
             const sg = i === 0 ? 1 : -1, leg = bones[i === 0 ? FB.legR : FB.legL];
             // on skis the feet slide to and fro without lifting, the legs only a little bent
-            const swing = lerp((0.5 + 0.35 * run) * mov * sg * s, 0.18 * mov * sg * s - 0.08, kW);
-            const lift = (1 - kW) * Math.max(0, sg * c) * (0.025 + 0.04 * run) * k * mov + dW * 0.05 * k * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
+            // on skates each leg pushes out to its side in turn, the knees bent
+            const swing = lerp(lerp((0.5 + 0.35 * run) * mov * sg * s, 0.18 * mov * sg * s - 0.08, kW), 0.12 * mov * sg * s - 0.12, tW);
+            const push = tW * mov * Math.max(0, sg * s);
+            const lift = (1 - Math.max(kW, tW)) * Math.max(0, sg * c) * (0.025 + 0.04 * run) * k * mov + dW * 0.05 * k * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
             leg.position.set(restLeg[i].x, restLeg[i].y + lift + bounce * 0.5, restLeg[i].z - kW * 0.3 * k * mov * sg * s);
             // sitting: legs point forwards; flying: trail behind and kick slowly
             leg.rotation.x = lerp(lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW), 0.35 + 0.12 * Math.sin(t * 1.4 + i * 2), cW)
                 + gW * 0.35
                 + dW * 0.3 * Math.sin(beat / 2 + i * Math.PI);
-            leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
+            leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI)) + sg * 0.32 * push;
         }
 
         // --- hands: float beside the body, swing opposite the legs, gestures on top
@@ -146,6 +153,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             v3.x -= sg * 0.03 * k * run * mov;
             // skiing: the hands reach forward to plant the poles and push back past the hip
             if (kW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.05 * k), r.y + 0.07 * k, -0.05 * k + 0.3 * k * mov * sg * s), kW);
+            // skating: the arms swing wide across the stride, and rest behind the back when gliding slowly
+            if (tW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.04 * k + 0.1 * k * mov * Math.max(0, -sg * s)), r.y + 0.03 * k, lerp(0.16 * k, -0.22 * k * sg * s, mov)), tW);
             // wave: the right hand high beside the face, waving to and fro
             if (i === 0 && wW > 0.001) {
                 const wx = sg * (dims.R + 0.13 * k) + 0.05 * k * Math.sin(t * 13), wy = dims.top - 0.12 * k + 0.015 * k * Math.cos(t * 13);
@@ -200,7 +209,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         // sitting lowers the whole figure so the capsule rests on the seat (the caller places it)
         bones[FB.root].position.y = -sW * (dims.leg - 0.06 * k) * 0.35
             // on skis the figure stands on them, on top of the groomed snow (elljus/Elljus.tsx)
-            + kW * SKI_STAND;
+            + kW * SKI_STAND + tW * SKATE_STAND;
     }
 
     return {
@@ -210,6 +219,6 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         get beer() { return { out: mW, sip }; },
         /** How much the figure wears its jogging and ski gear (0..1 each), how out of breath it is, and
          *  where it is in its stride (0..1): for the gear on it (elljus/gear.ts) and the panting. */
-        get track() { return { jog: jW, ski: kW, puff, stride: u }; },
+        get track() { return { jog: jW, ski: kW, skate: tW, puff, stride: u }; },
     };
 }

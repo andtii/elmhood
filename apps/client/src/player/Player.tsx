@@ -68,6 +68,8 @@ import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
 import { courtCam } from '../court/Court.tsx';
 import { elljus, trackTick } from '../elljus/state.ts';
+import { skateTick, skating } from '../skating/state.ts';
+import { SKATE, SKATE_FAST, skateGlide } from '../skating/rink.ts';
 import { glide, speedFor } from '../elljus/track.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
@@ -230,11 +232,13 @@ export const Player = component((ctx) => {
         me.yaw += turnBus.add; camYaw += turnBus.add;
         fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
         // on a lit track (elljus/) walking is jogging, and on skis a push glides on
-        const track = flying || ride || pilot.busy || seated ? '' : elljus.mode;
-        const speed = flying ? FLY * (intent.run ? 3 : 1) : speedFor(track, intent.run, WALK, RUN);
+        // on a rink's ice (skating/) skates glide longer still
+        const track = flying || ride || pilot.busy || seated ? '' : skating.on ? 'skate' : elljus.mode;
+        const speed = flying ? FLY * (intent.run ? 3 : 1) : track === 'skate' ? (intent.run ? SKATE_FAST : SKATE) : speedFor(track, intent.run, WALK, RUN);
         // frozen (the map, a lobby, a game's screen …) stops the glide too: nobody drifts off behind it
-        skiGlide = track === 'ski' ? glide(skiGlide, Math.max(-1, Math.min(1, intent.ahead)), dt, intent.frozen) : 0;
-        const a = track === 'ski' ? skiGlide : Math.max(-1, Math.min(1, intent.ahead));
+        const push = Math.max(-1, Math.min(1, intent.ahead));
+        skiGlide = track === 'ski' ? glide(skiGlide, push, dt, intent.frozen) : track === 'skate' ? skateGlide(skiGlide, push, dt, intent.frozen) : 0;
+        const a = track === 'ski' || track === 'skate' ? skiGlide : push;
         if (seated) {
             // (busStep moved the body to the seat)
         } else if (!flying && pilot.busy) {
@@ -388,11 +392,16 @@ export const Player = component((ctx) => {
         if (me.anim !== 'idle' || ride) { gestureLeft = 0; blowLeft = 0; stillFor = 0; } else stillFor += dt;
         gestureLeft = Math.max(0, gestureLeft - dt);
         if (blowLeft > 0) blowLeft = Math.max(0, blowLeft - dt);
-        else if (stillFor > COLD_AFTER && gestureLeft === 0 && !elljus.mode) { blowLeft = BLOW_TIME; stillFor = 0; }
+        else if (stillFor > COLD_AFTER && gestureLeft === 0 && !elljus.mode && !skating.on) { blowLeft = BLOW_TIME; stillFor = 0; }
         if (gestureLeft > 0) { me.anim = gesture; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
         // on a lit track: jogging with a headband, or on skis (others see it by the anim)
-        trackTick(nx, nz, !flying && !ride && !pilot.busy && busRide.seat < 0 && !busy(), dt);
-        if (elljus.mode && (me.anim === 'idle' || me.anim === 'walk' || me.anim === 'run')) me.anim = elljus.mode;
+        const free = !flying && !ride && !pilot.busy && busRide.seat < 0 && !busy();
+        trackTick(nx, nz, free, dt);
+        // on a rink's ice: skates, a helmet and a scarf (others see it by the anim)
+        skateTick(nx, nz, free, dt);
+        const moving = me.anim === 'idle' || me.anim === 'walk' || me.anim === 'run';
+        if (skating.on && moving) me.anim = 'skate';
+        else if (elljus.mode && moving) me.anim = elljus.mode;
 
         if (creator.version !== lookVersion) { // the creator closed: new figure (net/profile.ts tells the others)
             lookVersion = creator.version;

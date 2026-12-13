@@ -1276,3 +1276,20 @@ Klöxhultsrundan, the 2.4 km lit track from OK Älme's clubhouse: jogging in sum
 - **Watching**: whoever stands within 12 m of a table (`POOL_WATCH`) gets its card and sees the shots; a table nobody stands by sends nothing.
 - **On the page**: on my turn by the table X (or a tap) takes the cue. From then until the other player's turn the table has the camera and the screen (the town's HUD goes, the keys are the game's, Esc or ✕ walks away): behind the cue a sideways drag aims (slowly: finely), the power bar pulled down and let go shoots (back to the top, or off it sideways, takes it back), the pad sets side and draw or follow; the top view (V) puts the cue ball when it is in hand (above the finger) and aims where you tap. Desktop: A/D or the arrows aim (Shift finely), Space held runs the meter, W/S spin, Q/E side. The computer's shots are watched from over the head rail.
 - Dev: a table to try is a `games.json` board in any tile, never committed from a core branch; `?poolroom=1` puts a box room of the rooms' size round every table to try the cameras indoors. `?probe=1` adds `__elmhood.pool()`.
+
+## 50. Ice rinks (core area `skating`)
+
+A school rink (spolad isbana) in a cold winter: whoever steps on the ice gets skates, a helmet and a scarf whose ends flutter behind, and glides. The rest of the year it is an asphalt court inside its boards.
+
+| What | Where |
+|---|---|
+| A tile's rinks: middle, the way the long side runs (`yaw`, radians from +x towards +z), length, width, corner radius; found by path like `games.json` | `town/tiles/<id>/rinks.json` (keep the wood off it with the tile's `clearings.ts`) |
+| Inside or not, the outline with its two gates, the level pad's height, the ice's weather with its hysteresis (ice from −1 °C in December–February, back above +3 °C), stepping on and off, the glide (pure, tested) | `apps/client/src/skating/rink.ts` |
+| Whether the rinks are ice and whether the player skates, five times a second | `apps/client/src/skating/state.ts`, used by `player/Player.tsx` |
+| The pad, banked down to the ground (twice as wide as it is high), the boards with a gate in the middle of each long side, four lamp posts (`addLamps`), the ice or the court: made near the player once its ground is there; pad, bank and boards are one trimesh collider; the pad is a floor for landing (`addFloor` in `world/terrain.ts`) | `apps/client/src/skating/Rinks.tsx` |
+| The figures' `skate` (long gliding strides, each leg pushing out to its side, arms swinging wide) | `apps/client/src/kuller/animate.ts`; the skates, helmet and scarf `skating/gear.ts`, hung on by `kuller/avatar.ts`; colours from the figure's seed |
+| The blades' scrape for each push, a long one when stopping hard | `apps/client/src/skating/sound.ts` |
+
+- On the ice (0.3 m inside its edge; off again 0.6 m outside) W pushes up to 5.2 m/s (8.5 with Shift), and let go the skates glide on for seconds. Not flying, riding, seated or in a game; held still or after a jump the glide stops at once. `anim` is `skate`, so others see it without a new message.
+- The DEM is rough, so a rink stands on a level pad over the highest ground under it, its bank walkable; set its long side along the slope's contour to keep the bank low.
+- Dev, in any build: `?rink=ice` or `?rink=court` holds the season whatever the weather; `?rinks=off` leaves them out (`pnpm perf --off rinks`, spot `rink`). `?probe=1` adds `__elmhood.skating()`.
