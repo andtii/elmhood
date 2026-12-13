@@ -52,7 +52,8 @@ praise the new venture: good concept").
   leads only there.
 - Both rooms' size and height (street floor 8.4 × 11.6 m and 2.95 m; cellar 22 × 11.5 m and 2.5 m, 2.35 m
   under the beams), and that the cellar reaches in under the neighbours.
-- Where everything stands, and how many there are. The shuffleboard's length (14 feet) and the pool table's (7).
+- Where everything stands, and how many there are. The tables by the red benches are small so that one
+  can get up past them. The shuffleboard's length (14 feet) and the pool table's (7).
 - That the front lies here and not nearer the yellow house.
 
 **Not there**: the dark dining room with curtains and velvet chairs, the round mirrors and wire lamps, the
