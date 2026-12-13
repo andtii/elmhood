@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+23_+41",
+  "osm": "2026-12-13T08:19:51Z",
+  "paint": [],
+  "signs": [
+    {"p":[5795.09,-10487.15],"names":[{"n":"Gränsvägen","a":2.52},{"n":"Sockertoppsvägen","a":0.889}]},
+    {"p":[5858.62,-10444.1],"names":[{"n":"Gränsvägen","a":2.548},{"n":"Skogslyckevägen","a":0.939}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

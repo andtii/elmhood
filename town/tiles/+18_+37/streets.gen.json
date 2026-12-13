@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+18_+37",
+  "osm": "2026-12-13T08:19:51Z",
+  "paint": [],
+  "signs": [
+    {"p":[4503.2,-9290.64],"a":-0.635,"s":["shared"]},
+    {"p":[4658.39,-9251.61],"a":-0.357,"s":["shared"]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}
