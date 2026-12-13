@@ -9,6 +9,7 @@ import { signal } from 'sigx';
 import { BUSES_PATH, type BusLive, type BusTimetable } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
+import { timed } from '../meter/timing.ts';
 import { startTimetable } from '../trains/timetable.ts';
 import { liveDelays, prepare, serviceBase, stockholmDate, type Live, type Prepared } from './plan.ts';
 
@@ -75,7 +76,7 @@ export function startBuses() {
     started = true;
     startTimetable();
     void import('../../../../town/buses.json').then((m) => {
-        prepared = prepare(m.default as unknown as BusTimetable);
+        prepared = timed('bussar', () => prepare(m.default as unknown as BusTimetable));
         buses.ready = true;
         // for scripted checks (like window.__traffic)
         (window as unknown as { __buses: unknown }).__buses = { plan: () => prepared, delays: () => delays, now: busNow, live: () => live, state: buses };

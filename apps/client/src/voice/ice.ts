@@ -41,6 +41,16 @@ export class IceServers {
         if (!this.ready()) await Promise.race([this.loading, new Promise((r) => setTimeout(r, WAIT))]);
     }
 
+    /** A connection for a call, with them; with STUN if the browser can't use what we were given.
+     *  (Not tried out beforehand: the first connection a page makes holds it up for a while.) */
+    connection(only: RTCConfiguration = {}): RTCPeerConnection {
+        try { return new RTCPeerConnection({ ...only, iceServers: this.servers }); } catch (e) {
+            if (this.servers === STUN_SERVERS) throw e;
+            this.servers = STUN_SERVERS; this.relayUntil = 0; this.state = 'failed'; this.nextAt = this.now() + RETRY;
+            return new RTCPeerConnection({ ...only, iceServers: this.servers });
+        }
+    }
+
     private async load() {
         try {
             const r = await this.get(TURN_PATH, { credentials: 'same-origin', signal: AbortSignal.timeout(GIVE_UP) });
@@ -51,7 +61,6 @@ export class IceServers {
             const t = this.now();
             this.nextAt = t + Math.max(ttl / 2, RETRY);
             if (b.relay !== true && this.relayUntil > t) return; // what we have is better, while it lasts
-            new RTCPeerConnection({ iceServers: b.iceServers }).close(); // throws on servers it can't use
             this.servers = b.iceServers;
             this.relayUntil = b.relay === true ? t + ttl : 0;
             this.state = b.relay === true ? 'relay' : 'no relay';

@@ -41,7 +41,7 @@ export class Peer {
         private track: MediaStreamTrack | null,
         private onState: (p: Peer, s: 'up' | 'failed') => void,
     ) {
-        this.pc = new RTCPeerConnection({ iceServers: ice.servers, iceTransportPolicy: RELAY_ONLY ? 'relay' : 'all' });
+        this.pc = ice.connection({ iceTransportPolicy: RELAY_ONLY ? 'relay' : 'all' });
         this.pc.onicecandidate = (e) => {
             const c = e.candidate;
             if (c) this.send({ k: 'ice', c: { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } });

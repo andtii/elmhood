@@ -5,6 +5,7 @@
 // Vehicle frame: -z forward (like the players at yaw 0), x to the right, y up from the road.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
+import { Rows } from './rows.ts';
 
 /** What a surface is (material.ts). */
 export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7, PLATE = 8, SIGN = 9, INSIDE = 10;
@@ -125,34 +126,51 @@ export class VehicleBuilder {
     geometry(): BufferGeometry {
         const { near, both, far } = this.lists;
         const pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], part: number[] = [], index: number[] = [];
-        const seen = new Map<string, number>();
+        // the vertices there are, by everything they hold (rounded)
+        const held = new Rows(16, 8192), row = new Float64Array(16), corner = new Float64Array(6);
         for (const list of [near, both, far]) {
-            const at = new Map<string, V3[]>();
-            const faces = list.map((t) => normalOf(t.p));
-            const key = (p: V3, t: Tri) => `${p.map((v) => Math.round(v * 2000)).join()},${t.part.how},${t.part.x},${t.part.z}`;
-            list.forEach((t, i) => { for (const p of t.p) { const k = key(p, t); let l = at.get(k); if (!l) at.set(k, (l = [])); l.push(faces[i]!); } });
+            // the faces that meet in each corner: smoothed over, but for those at an angle
+            const corners = new Rows(6, list.length * 3), n = list.length;
+            const face = new Float64Array(n * 3), length = new Float64Array(n), of = new Int32Array(n * 3);
+            const first: number[] = [], last: number[] = [], next = new Int32Array(n * 3).fill(-1);
             list.forEach((t, i) => {
-                const f = faces[i]!, fl = Math.hypot(...f) || 1;
-                t.p.forEach((p, corner) => {
-                    const [px, py] = t.uv?.[corner] ?? [t.part.x, t.part.y];
+                const f = normalOf(t.p);
+                face.set(f, i * 3);
+                length[i] = Math.hypot(f[0], f[1], f[2]) || 1;
+                corner[3] = t.part.how; corner[4] = t.part.x; corner[5] = t.part.z;
+                for (let c = 0; c < 3; c++) {
+                    const p = t.p[c]!, at = i * 3 + c;
+                    for (let k = 0; k < 3; k++) corner[k] = Math.round(p[k]! * 2000);
+                    const id = of[at] = corners.of(corner);
+                    if (first[id] === undefined) first[id] = at; else next[last[id]!] = at;
+                    last[id] = at;
+                }
+            });
+            list.forEach((t, i) => {
+                const fx = face[i * 3]!, fy = face[i * 3 + 1]!, fz = face[i * 3 + 2]!, fl = length[i]!, { c, kind } = t.s;
+                const rough = Math.round(t.s.rough * 255), metal = Math.round(t.s.metal * 255);
+                for (let q = 0; q < 3; q++) {
+                    const p = t.p[q]!, uv = t.uv?.[q], px = uv ? uv[0] : t.part.x, py = uv ? uv[1] : t.part.y;
                     let x = 0, y = 0, z = 0;
-                    for (const n of at.get(key(p, t))!) {
-                        const nl = Math.hypot(...n) || 1;
-                        if ((n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) / (nl * fl) >= SMOOTH) { x += n[0]; y += n[1]; z += n[2]; }
+                    for (let at = first[of[i * 3 + q]!]!; at >= 0; at = next[at]!) {
+                        const j = (at - at % 3) / 3, nx = face[j * 3]!, ny = face[j * 3 + 1]!, nz = face[j * 3 + 2]!;
+                        if ((nx * fx + ny * fy + nz * fz) / (length[j]! * fl) >= SMOOTH) { x += nx; y += ny; z += nz; }
                     }
                     const l = Math.hypot(x, y, z) || 1;
-                    const row = [...p, ...[x / l, y / l, z / l].map((v) => Math.round(v * 127)), t.s.c.r, t.s.c.g, t.s.c.b, t.s.kind, Math.round(t.s.rough * 255), Math.round(t.s.metal * 255), px, py, t.part.z, t.part.how];
-                    const k = row.map((v) => Math.round(v * 5000)).join();
-                    let v = seen.get(k);
-                    if (v === undefined) {
-                        seen.set(k, (v = pos.length / 3));
-                        pos.push(...p); nrm.push(row[3]!, row[4]!, row[5]!, 0);
-                        col.push(...[t.s.c.r, t.s.c.g, t.s.c.b].map((q) => Math.round(q * 65535)), 65535);
-                        surf.push(t.s.kind, Math.round(t.s.rough * 255), Math.round(t.s.metal * 255), 0);
+                    x = Math.round(x / l * 127); y = Math.round(y / l * 127); z = Math.round(z / l * 127);
+                    row[0] = p[0]; row[1] = p[1]; row[2] = p[2]; row[3] = x; row[4] = y; row[5] = z;
+                    row[6] = c.r; row[7] = c.g; row[8] = c.b; row[9] = kind; row[10] = rough; row[11] = metal;
+                    row[12] = px; row[13] = py; row[14] = t.part.z; row[15] = t.part.how;
+                    for (let k = 0; k < 16; k++) row[k] = Math.round(row[k]! * 5000);
+                    const had = held.count, v = held.of(row);
+                    if (v === had) {
+                        pos.push(p[0], p[1], p[2]); nrm.push(x, y, z, 0);
+                        col.push(Math.round(c.r * 65535), Math.round(c.g * 65535), Math.round(c.b * 65535), 65535);
+                        surf.push(kind, rough, metal, 0);
                         part.push(px, py, t.part.z, t.part.how);
                     }
                     index.push(v);
-                });
+                }
             });
         }
         const g = new BufferGeometry();

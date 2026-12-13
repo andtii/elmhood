@@ -93,9 +93,13 @@ describe('the ICE servers', () => {
     });
 
     test('servers this browser can\'t use are not used', async () => {
-        vi.stubGlobal('RTCPeerConnection', class { constructor() { throw new SyntaxError('bad url'); } });
+        const made: RTCConfiguration[] = [];
+        vi.stubGlobal('RTCPeerConnection', class { constructor(c: RTCConfiguration) { made.push(c); if (c.iceServers!.length > STUN_SERVERS.length) throw new SyntaxError('bad url'); } });
         const w = setUp(WITH);
         await w.ice.whenReady();
+        expect(made).toEqual([]);   // none before a call: making one takes a while
+        w.ice.connection({ iceTransportPolicy: 'all' });
+        expect(made.at(-1)).toEqual({ iceTransportPolicy: 'all', iceServers: STUN_SERVERS });
         expect(w.ice.servers).toEqual(STUN_SERVERS);
         expect(w.ice.state).toBe('failed');
     });

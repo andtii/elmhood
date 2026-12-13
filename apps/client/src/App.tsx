@@ -16,6 +16,7 @@ import { Precipitation } from './sky/Precipitation.tsx';
 import { Sky } from './sky/Sky.tsx';
 import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
 import { Landmarks } from './world/Landmarks.tsx';
+import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
@@ -213,6 +214,7 @@ export const App = component((ctx) => {
             <>
                 <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
                     <EnvironmentTick />
+                    <ShadersAhead />
                     {TOUCH && <Portrait />}
                     <Sky />
                     {/* paused: physics/loop.ts steps the world in a fixed order (docs/design/physics.md) */}
