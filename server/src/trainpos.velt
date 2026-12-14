@@ -339,6 +339,11 @@ export function withGps(calls: TrainCall[], runs: Map<string, Run>, about: Map<s
       }
     }
     if (r != null && c.arr != null && !(c.canceled ?? false)) {
+      // (seen once only: one that hasn't come, on the side it comes from, is on its way; its next fix tells)
+      const way = c.dir == "N" ? 1 : -1;
+      if (r.dir == 0 && c.arrAct == null && c.depAct == null && r.s * way < 0) {
+        r.dir = way;
+      }
       estimate(r, !(c.pass ?? false), now);
       if (r.eta > 0) {
         c.arrGps = r.eta;
