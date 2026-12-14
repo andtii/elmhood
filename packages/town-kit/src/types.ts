@@ -14,6 +14,8 @@ export type GenBuilding = {
   area: number;
   /** houses in a row share one look: the row's id (house-look.ts) */
   row?: string;
+  /** from the tile's looks.ts (tile-looks.ts): the house's type, its walls, its trim */
+  houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; trimColour?: string;
 };
 
 export type GenTile = {
