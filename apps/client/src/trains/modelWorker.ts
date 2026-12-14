@@ -5,6 +5,7 @@ import type { CarModel } from './cars/car.ts';
 import type { ModelWork, Part } from './makeModel.ts';
 import type { Room } from './inside/rooms.ts';
 import type { CarType } from './models.ts';
+import { watched } from '../version/watch.ts';
 
 type Model = { geo: BufferGeometry; car: CarModel | null };
 let worker: Worker | null = null, broken = typeof Worker === 'undefined';
@@ -26,7 +27,7 @@ function take(part: Part, w: ModelWork) {
     done.set(part, modelOf(w));
     over(part);
 }
-const here = (part: Part) => void import('./makeModel.ts').then((m) => take(part, m.makeModel(part))).catch((e: unknown) => { console.warn(`no model of a train: ${String(e)}`); over(part); });
+const here = (part: Part) => void watched(() => import('./makeModel.ts'))().then((m) => take(part, m.makeModel(part))).catch((e: unknown) => { console.warn(`no model of a train: ${String(e)}`); over(part); });
 
 function open(): Worker | null {
     if (worker || broken) return worker;

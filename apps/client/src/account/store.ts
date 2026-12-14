@@ -8,6 +8,7 @@ import { stopPlaying } from '../net/back.ts';
 import { rejoin, sendMessage } from '../net/net.ts';
 import { setLookUnsaved } from '../kuller/look.ts';
 import { makePasskey } from './passkey.ts';
+import { watched } from '../version/watch.ts';
 
 export const account = signal({
     info: null as AccountInfo | null,
@@ -81,7 +82,7 @@ export async function giveCode(flow: string, code: string): Promise<string> {
 const changedMind = (e: unknown) => ['NotAllowedError', 'AbortError'].includes((e as Error).name);
 
 export async function passkeySignIn(): Promise<string> {
-    const { startAuthentication } = await import('@simplewebauthn/browser');
+    const { startAuthentication } = await watched(() => import('@simplewebauthn/browser'))();
     const ask = await call<{ flow: string; options: Parameters<typeof startAuthentication>[0]['optionsJSON'] }>('/passkey/ask', {});
     if (!ask.data) return ask.error;
     let response;
