@@ -5,10 +5,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodeMid } from '../../../apps/client/src/world/mid/format.ts';
-import { BEYOND, boxOutsideBy, cutLine, cutRail, cutRoads, farPieces, loadBorder, within } from './border.ts';
+import { BEYOND, boxOutsideBy, cutLine, cutRail, cutRoads, farPieces, loadBorder, wanted, within } from './border.ts';
 import { loadRegion } from './area.ts';
 import { TOWN } from './paths.ts';
-import { regionPieces } from './region.ts';
 
 // a kommun of 10 x 10 km round the origin
 const K = { rings: [[-5000, -5000, 5000, -5000, 5000, 5000, -5000, 5000]] };
@@ -48,6 +47,13 @@ test('the railway ends BEYOND.line past the border: the main track in a portal t
   assert.deepEqual(net.nodes.map((n) => n.id), ['a', 'b', 'bm2']);
   const again = cutRail(net.nodes, net.edges, net.portals, K);
   assert.deepEqual([again.nodes, again.edges, again.portals, again.cut], [net.nodes, net.edges, net.portals, []]);
+});
+
+test('a run is for the blocks named, for those with no file yet, or for all', () => {
+  const file = (id: string) => (id === '0_0' ? import.meta.filename : `/nowhere/${id}`), of = (...args: string[]) => ['0_0', '1_0', '-1_2'].filter(wanted(['node', 'x.ts', ...args], file));
+  assert.deepEqual(of(), ['0_0', '1_0', '-1_2']);
+  assert.deepEqual(of('--new'), ['1_0', '-1_2']);
+  assert.deepEqual(of('osm', '-1_2'), ['-1_2']);
 });
 
 test('how near a square comes to the kommun', () => {
@@ -94,8 +100,10 @@ test('the scenery outside ends where it should: ground that is seen, houses, roa
     if (m[1] === 'r') assert.deepEqual(out(read('far', f).roads.filter((r: { b?: string }) => !r.b).flatMap((r: { p: number[] }) => at(f, r.p, 2, 10)), BEYOND.roads + 1), []);
     if (m[1] === 'h') { const l = read('far', f).houses as { o: number[] }[]; houses += l.length; assert.deepEqual(out(l.map((h) => ({ n: f, x: h.o[0]! / 10, z: h.o[1]! / 10 })), BEYOND.houses), []); }
   }
-  // the region's own squares are all there: the town map's picture has no holes
-  for (const p of regionPieces(loadRegion())) assert.ok(existsSync(join(FAR, `f${p.id}.bin`)), p.id);
+  // every square one sees from inside is there, and the region's box holds all of the kommun
+  for (const id of kept) assert.ok(existsSync(join(FAR, `f${id}.bin`)), id);
+  const box = loadRegion();
+  assert.ok(box.minX <= k.minX && box.maxX >= k.maxX && box.minZ <= k.minZ && box.maxZ >= k.maxZ);
   assert.ok(houses > 1000);
   assert.deepEqual(out(read('line.gen.json').edges.flatMap((e: { id: string; pts: number[][] }) => e.pts.map((p) => ({ n: e.id, x: p[0]!, z: p[2]! }))), BEYOND.line + 1), []);
   assert.deepEqual(out(read('links.gen.json').graphs.flatMap((g: { edges: { id: string; pts: number[][] }[] }) => g.edges.flatMap((e) => e.pts.map((p) => ({ n: e.id, x: p[0]!, z: p[1]! })))), BEYOND.roads + 1), []);

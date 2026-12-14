@@ -158,7 +158,7 @@ export const EXTRA: Poi[] = [
 /** The other built towns' stations, as `stationPois` finds them in line.gen.json (300 kB, too much to
  *  fetch for one mark: `pois.test.ts` checks these against it). */
 export const STATIONS: Poi[] = [
-    { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4891.8, z: -9132.8, land: { x: 4891.8, z: -9132.8, yaw: -0.792 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
+    { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4880.4, z: -9100.3, land: { x: 4880.4, z: -9100.3, yaw: -0.864 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
 ];
 
 /** The school rinks (skating/, section 50), while they are ice: a mark at the gate in the middle of

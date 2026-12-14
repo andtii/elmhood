@@ -72,8 +72,8 @@ export function runs(c: TrainCall): boolean {
 }
 
 /** The line's own times are settled this long before the train is at Älmhult: before it can be
- *  in a town of the line (Liatorp, 17 km out, is some 8 minutes away for a train that stops in Diö). */
-export const LINE_SETTLE = 12 * 60000;
+ *  seen on the line (the kommun's border, 28 km out, is some 13 minutes away for a train that stops in Diö). */
+export const LINE_SETTLE = 14 * 60000;
 
 /** A departure with no actual time yet settles this long after its estimate (a train needs longer to Diö). */
 export const LINE_DEP_WAIT = 3 * 60000;

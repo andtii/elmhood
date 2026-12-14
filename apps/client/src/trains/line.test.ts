@@ -21,14 +21,14 @@ const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math
 const onTrack = (q: Pose) => q.head >= 0 && q.head <= q.line.len;
 
 describe('trains on the line', () => {
-    it('the way out from Älmhult\'s north end runs to Diö and Liatorp, on the main track', () => {
+    it('the way out from Älmhult\'s north end runs to Diö and Liatorp and on past Eneryda out of the kommun, on the main track', () => {
         const alm = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/rail.gen.json'), 'utf8')) as RailData;
         const n = alm.portals.filter((x) => x.side === 'N').map((x) => alm.nodes.find((m) => m.id === x.node)!)[0]!;
         const w = wayOut(lineData, n.x, n.z, 0.3, -1);
         expect(w).not.toBeNull();
-        expect(w!.len).toBeGreaterThan(12000);
+        expect(w!.len).toBeGreaterThan(24000);
         const end = w!.pts[w!.pts.length - 1];
-        expect(end[2]).toBeLessThan(-12000);
+        expect(end[2]).toBeLessThan(-22000);
     });
     it('inside Älmhult\'s window a train is exactly where it is without the line', () => {
         const plans = makePlans(trains);

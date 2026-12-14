@@ -10,7 +10,7 @@ import { headAt } from './stand.ts';
 import { PROFILE, type Phase, type Plan, type Profile } from './plan.ts';
 
 /** How far along the line beyond Älmhult's tracks a train is followed (m). */
-const REACH = 26000;
+const REACH = 34000;
 /** A train is drawn while its middle is within this and its own length of the player (m, Trains.tsx): less than the line goes
  *  on past the kommun's border, so it is out of sight before its rails end (border.test.ts). */
 export const FOLLOWED = 2000;

@@ -3,7 +3,7 @@
 // (data/raw/region, pnpm run fetch-region, or only its roads: pnpm run fetch-region roads): its bigger roads everywhere, every road near a town.
 // Written to town/far/r<bx>_<by>.json, one per far block that has any (committed: the raw data
 // isn't). Deterministic: the same data give the same bytes.
-//   node src/build-far-roads.ts
+//   node src/build-far-roads.ts [<px>_<py> ... | --new]   all blocks, only these, or only those with no file yet
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -11,7 +11,7 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm } from './osm.ts';
 import { buildRoadGraph } from './roads.ts';
 import type { Region } from './region.ts';
-import { cutRoads, farPieces, loadBorder } from './border.ts';
+import { cutRoads, farPieces, loadBorder, wanted } from './border.ts';
 import { farRoads, type FarRoad, type RoadLine } from './far-roads.ts';
 import { decksFile, judgeBridges } from './far-bridges.ts';
 
@@ -33,6 +33,7 @@ if (import.meta.main) {
     console.log(`bridges: ${JSON.stringify(count)}`);
     process.exit(0);
   }
+  const want = wanted(process.argv, (id) => join(root, 'town/far', `r${id}.json`));
   const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
   const tiles = new Set(readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))));
   const id = (tx: number, ty: number) => `${tx < 0 ? '-' : '+'}${Math.abs(tx)}_${ty < 0 ? '-' : '+'}${Math.abs(ty)}`;
@@ -52,6 +53,7 @@ if (import.meta.main) {
   const f = frame(loadGrid()), regionLines: RoadLine[] = [];
   let pieces = 0;
   for (const p of farPieces(region, loadBorder())) {
+    if (!want(p.id)) continue;
     // the piece's whole data, or only its roads (pnpm run fetch-region roads)
     const whole = join(RAW, 'region', `osm_${p.id}.json`), only = join(RAW, 'region', `roads_${p.id}.json`);
     const raw = existsSync(whole) ? whole : only;
@@ -61,7 +63,9 @@ if (import.meta.main) {
       if (MAJOR.has(e.kind) || e.pts.some(([x, z]) => nearTown(x, z))) regionLines.push(e);
     }
   }
-  const border = loadBorder(), blocks = new Map([...farRoads(towns, regionLines, inTile)].map(([k, list]) => [k, cutRoads(list, border)] as const).filter(([, list]) => list.length));
+  const border = loadBorder(), blocks = new Map([...farRoads(towns, regionLines, inTile)].map(([k, list]) => [k, cutRoads(list, border)] as const).filter(([k, list]) => list.length && want(k)));
+  // the other blocks as they are
+  for (const n of readdirSync(join(root, 'town/far'))) { const k = /^r(-?\d+_-?\d+)\.json$/.exec(n)?.[1]; if (k && !want(k)) blocks.set(k, (JSON.parse(readFileSync(join(root, 'town/far', n), 'utf8')) as { roads: FarRoad[] }).roads); }
   // what each bridge is on the light ground, judged once here (far-bridges.ts)
   console.log(`bridges: ${JSON.stringify(await judgeBridges(blocks, root))}`);
   // the far blocks there are: a road beyond the region has nowhere to be drawn
