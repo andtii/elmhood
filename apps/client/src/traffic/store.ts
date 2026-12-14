@@ -9,12 +9,11 @@ import { onCarMessages, serverRoads } from '../net/net.ts';
 import { serverNow } from '../trains/timetable.ts';
 import region from '../../../../town/region.json';
 import type { TownBox } from '../world/stream/towns.ts';
-import { TrafficAreas, type AreaCars, type RoadsLoader } from './areas.ts';
+import { keptUnlessFailed, TrafficAreas, type AreaCars, type RoadsLoader } from './areas.ts';
 import { JoinedView } from './joined.ts';
 // the roads between the towns' graphs (town/links.gen.json, its own chunk, fetched with the first graph): each graph's
 // half is added where it is loaded (links.ts)
-let linksFile: Promise<LinkFile> | null = null;
-const loadLinks = () => (linksFile ??= import('../../../../town/links.gen.json').then((m) => {
+const loadLinks = keptUnlessFailed(() => import('../../../../town/links.gen.json').then((m) => {
     const f = m.default as unknown as LinkFile;
     areas.setLinks(f.links);
     return f;
@@ -47,7 +46,9 @@ const townRoads = import.meta.glob<{ default: RoadsJson }>('../../../../town/are
 const linked = (key: string, load: RoadsLoader | undefined): RoadsLoader | undefined =>
     load && (() => Promise.all([load(), loadLinks()]).then(([m, f]) => ({ default: withLinks(m.default, key, f) })));
 const joined = new JoinedView();
-const areas = new TrafficAreas(towns, (key) => linked(key, townRoads[`../../../../town/areas/${key}/roads.gen.json`]), serverRoads, serverNow, show,
+/** Älmhult's graph (its own chunk, ~1.4 MB of JSON) */
+const almhultRoads = () => import('../../../../town/roads.gen.json') as Promise<{ default: RoadsJson }>;
+const areas = new TrafficAreas(towns, (key) => linked(key, key ? townRoads[`../../../../town/areas/${key}/roads.gen.json`] : almhultRoads), serverRoads, serverNow, show,
     [], () => { joined.version++; });
 
 let started = false;
@@ -57,7 +58,7 @@ export function startTraffic() {
     if (started || TRAFFIC_OFF) return;
     started = true;
     onCarMessages(onCars);
-    void areas.load('', linked('', () => import('../../../../town/roads.gen.json') as Promise<{ default: RoadsJson }>)!);
+    void areas.load('', linked('', almhultRoads)!);
 }
 
 /** The cars of `a` are the ones drawn. */
