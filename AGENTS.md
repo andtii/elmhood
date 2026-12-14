@@ -197,6 +197,10 @@ export default component<TileLayerProps>((ctx) => {
 });
 ```
 
+`heightAt` is the terrain; a generated pavement, kerb, island or plaza lies up to 0.18 m over it.
+Stand a bench, a table or a bin on the street's side with `ctx.props.topAt(x, z)`, the top of what
+is there (the terrain where nothing is): a `Yard`'s `y` is usually `topAt`.
+
 **`clearings.ts`.** Where the pipeline's filler trees must not stand: a fairway through a wood, a
 clearing round a hand-placed thing. Export plain data (`import type { Clearing } from
 '../../../apps/client/src/world/nature/clearings.ts'`):
