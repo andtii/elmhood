@@ -82,15 +82,43 @@ describe('the land made later while riding', () => {
         expect(made).toEqual(['x:ground', 'y:ground']);
     });
 
-    it("a tile's hand-made content waits for nothing: its ground is made when it is built", () => {
-        const { q, made, job } = queue();
+    it("a tile's hand-made content waits for its ground: made first even at speed, one a step, never in a burst", async () => {
+        let next: (() => boolean) | null = null;
+        const q = new SolidLater((n) => { next = n; });
+        const made: string[] = [];
         q.ride(true, 0, 0, 1 / 60);
         for (let i = 1; i < 60; i++) q.ride(true, i * 0.5, 0, 1 / 60);
-        job('tile 1:ground', box(0, 0), true);
-        job('tile 1:trees', box(0, 0));
-        job('tile 2:ground', box(0, 0), true);
-        q.ensureKey('tile 1');
-        expect(made).toEqual(['tile 1:ground']);
+        q.make('tile 1', box(0, 0), () => made.push('1 terrain'), true);
+        q.make('tile 1', box(0, 0), () => made.push('1 trees'));
+        q.make('tile 1', box(0, 0), () => made.push('1 streets'), true);
+        q.make('tile 2', box(0, 0), () => made.push('2 terrain'), true);
+        let built = false;
+        const ready = q.ground('tile 1').then(() => { built = true; });
+        // asking makes nothing at once: the queue's steps do, one each
+        expect(made).toEqual([]);
+        expect(next!()).toBe(true);
+        expect(made).toEqual(['1 terrain']);
+        await Promise.resolve();
+        expect(built).toBe(false);
+        expect(next!()).toBe(true);
+        expect(made).toEqual(['1 terrain', '1 streets']);
+        await ready;
+        expect(built).toBe(true);
+        // at speed, nothing else: its trees and the next tile wait
+        expect(next!()).toBe(false);
+        expect(q.pending()).toBe(2);
+        // a tile with nothing waiting goes on at once
+        await q.ground('tile 3');
+    });
+
+    it('waiting for a tile let go meanwhile ends', async () => {
+        const q = new SolidLater(() => {});
+        q.ride(true, 0, 0, 1 / 60);
+        q.make('tile 1', box(0, 0), () => {}, true);
+        const ready = q.ground('tile 1');
+        q.cancel('tile 1');
+        await ready;
+        expect(q.pending()).toBe(0);
     });
 
     it('a tile or cell let go is never made after', () => {

@@ -7,8 +7,9 @@
 //     vehicle, nearest first, one a step over the frames (slots.ts);
 //   - once off: all of them, nearest first, the same way;
 //   - at once, the ground under a point where somebody is put down (`ensure`: getting off, thrown
-//     off, a jump, a reload, a flight's landing; PlayerBody.place asks), and before a tile's
-//     hand-made content is built on its ground (`ensureKey`: topAt asks the physics).
+//     off, a jump, a reload, a flight's landing; PlayerBody.place asks);
+//   - first, at any speed, a tile's ground that its hand-made content is to be built on (`ground`:
+//     topAt asks the physics), one a step like the rest, so a town of them never comes in a burst.
 //
 // Other players, cars, animals and the vehicles themselves keep their own colliders as before:
 // only the land waits. Not riding, `make` runs at once, as it always did.
@@ -16,7 +17,7 @@ import { stepThrough } from '../world/slots.ts';
 
 /** A world box in x and z. */
 export type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
-type Job = { key: string; box: Box; ground: boolean; run: () => void };
+type Job = { key: string; box: Box; ground: boolean; run: () => void; first?: boolean };
 
 /** Slower than this (m/s) the vehicle may be about to stop: what is within REACH is made. */
 export const SLOW = 6;
@@ -32,6 +33,8 @@ export class SolidLater {
     /** the local player: riding, where, and how fast the vehicle goes (m/s, smoothed) */
     readonly rider = { on: false, x: 0, z: 0, speed: 0 };
     private pumping = false;
+    /** who waits for a key's ground (`ground`) */
+    private waiting = new Map<string, (() => void)[]>();
     /** made later, in all (for the probe) */
     made = 0;
     /** `run` (the step that runs the queue over the frames); tests run it by hand */
@@ -46,6 +49,7 @@ export class SolidLater {
     /** Forgets what `key` still waits for (its tile or cell has gone). */
     cancel(key: string): void {
         if (this.jobs.length) this.jobs = this.jobs.filter((j) => j.key !== key);
+        this.settle(key);
     }
 
     /** How many colliders of `key` (all of them: '') wait. */
@@ -64,7 +68,9 @@ export class SolidLater {
     /** The next one to make now: none while riding fast; the nearest within REACH while slow; the nearest of all once off. */
     next(): Job | null {
         const r = this.rider;
-        if (!this.jobs.length || (r.on && r.speed >= SLOW)) return null;
+        if (!this.jobs.length) return null;
+        for (const j of this.jobs) if (j.first) return j;
+        if (r.on && r.speed >= SLOW) return null;
         let best: Job | null = null, bd = r.on ? REACH : Infinity;
         for (const j of this.jobs) {
             const d = distance(j.box, r.x, r.z);
@@ -80,6 +86,7 @@ export class SolidLater {
         this.jobs.splice(this.jobs.indexOf(j), 1);
         this.made++;
         j.run();
+        if (j.first) this.settle(j.key);
         return true;
     }
 
@@ -89,10 +96,23 @@ export class SolidLater {
         this.runWhere((j) => j.ground && distance(j.box, x, z) <= UNDER);
     }
 
-    /** All the ground of `key`, now (a tile's hand-made content is built on it). */
-    ensureKey(key: string): void {
-        if (!this.jobs.length) return;
-        this.runWhere((j) => j.ground && j.key === key);
+    /** Resolves once all the ground of `key` is made: first in the queue, one a step (a tile's hand-made content is built on it). */
+    ground(key: string): Promise<void> {
+        let any = false;
+        for (const j of this.jobs) if (j.key === key && j.ground) { j.first = true; any = true; }
+        if (!any) return Promise.resolve();
+        return new Promise((done) => {
+            this.waiting.set(key, [...(this.waiting.get(key) ?? []), done]);
+            this.kick();
+        });
+    }
+
+    /** Lets those waiting for `key`'s ground go on, once none of it waits (or it is gone). */
+    private settle(key: string) {
+        const w = this.waiting.get(key);
+        if (!w || this.jobs.some((j) => j.key === key && j.first)) return;
+        this.waiting.delete(key);
+        for (const done of w) done();
     }
 
     private runWhere(pick: (j: Job) => boolean) {
@@ -100,6 +120,7 @@ export class SolidLater {
         if (!now.length) return;
         this.jobs = this.jobs.filter((j) => !now.includes(j));
         for (const j of now) { this.made++; j.run(); }
+        for (const j of now) if (j.first) this.settle(j.key);
     }
 
     /** Each tick, from the player (player/Player.tsx): riding or not, where. Off the vehicle, the ground under the player is made at once. */
@@ -110,10 +131,14 @@ export class SolidLater {
         r.on = on; r.x = x; r.z = z;
         if (!this.jobs.length) return;
         if (!on) this.ensure(x, z);
-        if (!this.pumping && this.next()) {
-            this.pumping = true;
-            this.pump(() => { const more = this.step(); if (!more) this.pumping = false; return more; });
-        }
+        this.kick();
+    }
+
+    /** Starts making what is due over the frames, unless that runs already. */
+    private kick() {
+        if (this.pumping || !this.next()) return;
+        this.pumping = true;
+        this.pump(() => { const more = this.step(); if (!more) this.pumping = false; return more; });
     }
 }
 

@@ -88,10 +88,9 @@ export const Tile = component<Props>((ctx) => {
         });
     }
     const layer = tileLayerLoaders.get(t.id);
-    layer?.().then((m) => inSlots([() => {
+    // it is built on its ground as the physics has it (topAt): riding, that may still wait (physics/later.ts)
+    layer?.().then(async (m) => { await solidLater.ground(solidKey); return m; }).then((m) => inSlots([() => {
         if (gone) return;
-        // it is built on its ground as the physics has it (topAt): riding, that may still wait (physics/later.ts)
-        solidLater.ensureKey(solidKey);
         const made: Made = { C: m.default, props: { tile: t, heightAt, topAt } };
         timed('handgjort', () => { loaded.list.push({ key: '__tile', what: '__tile', of: () => made }); }, `${t.id} tile`);
         fresh = 3;
