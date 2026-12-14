@@ -48,6 +48,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     pubs: [279, -308, 1.2],        // on Norra Esplanaden between Blackbird (+0_+1, ahead) and Two Guys (+1_+1, behind): an owner's iPad had 25 fps here
     blackbird: [257.96, -312.35, 2.773],  // Blackbird's pool table, from behind its head end (+0_+1)
     rink: [-1296, 145, 0],         // on the ice by Klöxhultsskolan (-6_-1): the rink, its boards and lamps (--query rink=ice)
+    skatepark: [488, -772, 0],     // on the skatepark's slab (+1_+3), its ramps ahead (skateboard/; --query skate=off without it)
     twoguys: [290, -293, 0],       // inside Two Guys, on the street floor (+1_+1)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region

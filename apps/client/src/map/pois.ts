@@ -15,6 +15,7 @@
 import type { GameKind, TownPlace } from '@elmhood/protocol';
 import type { GameSpot } from '../games/spots.ts';
 import { world, type Rink } from '../skating/rink.ts';
+import type { Park } from '../skateboard/park.ts';
 
 export type PoiGroup = 'spel' | 'plats';
 export type Poi = {
@@ -147,6 +148,13 @@ export function rinkPois(rinks: readonly Rink[]): Poi[] {
         return { id: `rink:${r.id}`, group: 'spel', icon: '⛸️', name: r.name, what: 'Isbana', x, z,
             land: { x: lx, z: lz, yaw: Math.atan2(-(r.x - lx), -(r.z - lz)) }, prio: 3, bg: '#1d3f5e', ink: '#e8f6ff' };
     });
+}
+
+/** The skateparks (skateboard/, section 53): a mark at the rack where the boards are lent; one lands
+ *  beside it, facing it, as at a board. */
+export function parkPois(parks: readonly Park[]): Poi[] {
+    return parks.map((p) => ({ id: `skate:${p.id}`, group: 'spel', icon: '🛹', name: p.name, what: 'Skatepark', x: p.rack.x, z: p.rack.z,
+        land: { x: p.rack.x, z: p.rack.z, yaw: p.rack.yaw, beside: true }, prio: 3, bg: '#3b3b44', ink: '#ffd23f' }));
 }
 
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */

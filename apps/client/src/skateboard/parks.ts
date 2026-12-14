@@ -23,6 +23,8 @@ export const boardKindOf = (id: number): BoardKind => PLACES.get(id)?.kind ?? 's
  *  floors, its rails and ledges. */
 export type Built = { park: Park; slab: (x: number, z: number) => number | null; quarters: { q: Quarter; floor: number }[]; rails: Grindable[] };
 export const built = new Map<string, Built>();
+/** How long making the last park took (ms), for `__elmhood.skate()`. */
+export const making = { ms: 0 };
 
 /** The park whose slab (x, z) is on, and its height there. */
 export function parkAt(x: number, z: number): { b: Built; y: number } | null {

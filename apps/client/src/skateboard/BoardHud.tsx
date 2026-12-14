@@ -21,7 +21,8 @@ export const BoardPrompt = component((ctx) => {
     const timer = window.setInterval(() => { const f = !promptTaken(); if (f !== ui.free) ui.free = f; }, 250);
     ctx.onUnmounted(() => clearInterval(timer));
     return () => {
-        const p = boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : TEXT;
+        // (while the picker is open it is the choice: no prompt under it)
+        const p = boardUi.prompt === 'pick' && isOpen('board') ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : TEXT;
         const trick = TOUCH && boardUi.riding && BOARDS[boardUi.kind].flips;
         if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !trick)) return null;
         return (
@@ -80,7 +81,7 @@ export const TrickBanner = component((ctx) => {
             <div class={`board-banner${bail ? ' bail' : ''}`} data-hud-free>
                 {trick && <b>{trick}</b>}
                 {trick && !bail && boardUi.combo && <span>{boardUi.combo}</span>}
-                {!trick && ended > 0 && <b>Kombo {ended}{ended >= boardUi.best ? ' · nytt rekord!' : ''}</b>}
+                {!trick && ended > 0 && <b>Kombo {ended}{boardUi.record ? ' · nytt rekord!' : ''}</b>}
                 {boardUi.grinding && <div class="board-balance"><i style={{ left: `${50 + boardUi.balance * 46}%` }} /></div>}
             </div>
         );

@@ -18,7 +18,7 @@ import { stance } from '../bikes/pose.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
 import { ahead, edgeRails, inside, parkRails, quarterDepth, quarterHeight, quarterWorld, right, type Park } from './park.ts';
 import { BOARD_KINDS, type BoardKind } from './kinds.ts';
-import { PARKS, PLACES, boardKindOf, built, isBoardId } from './parks.ts';
+import { PARKS, PLACES, boardKindOf, built, isBoardId, making } from './parks.ts';
 import { boardGeometry, boardPaint, HALF } from './model.ts';
 
 /** How steeply a board leans on the rack (rad up from flat). */
@@ -259,6 +259,7 @@ export const Skateparks = component((ctx) => {
             const [x0, z0] = p.slab[0], d = Math.hypot(x0 - px, z0 - pz), have = made.get(p.id);
             if (have) { if (d > DROP) drop(have); continue; }
             if (d > NEAR || !R || !world) continue;
+            const t0 = performance.now();
             const b = build(p);
             if (!b) continue;
             const tm = b.m.trimesh();
@@ -277,6 +278,7 @@ export const Skateparks = component((ctx) => {
                 rails: [...parkRails(p, 0).map((g) => ({ ...g, ay: g.ay + b.plane(g.ax, g.az), by: g.by + b.plane(g.bx, g.bz) })), ...edgeRails(p, 0).map((g) => ({ ...g, ay: g.ay + edgeFloor(p, b.plane, g.ax, g.az), by: g.by + edgeFloor(p, b.plane, g.bx, g.bz) }))],
             });
             made.set(p.id, { park: p, group, collider });
+            making.ms = performance.now() - t0;
         }
     });
 

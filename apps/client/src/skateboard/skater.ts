@@ -12,6 +12,8 @@ import type { Avatar } from '../player/avatar.ts';
 import { away, bikes, leave, take } from '../bikes/store.ts';
 import { headway, clear } from '../bikes/headway.ts';
 import { genTileAt, heightAt } from '../world/terrain.ts';
+import { sim } from '../physics/loop.ts';
+import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
 import { surfaceAt } from '../ambience/town.ts';
 import { environment } from '../sky/environment.ts';
 import { remotes, poseAt } from '../net/net.ts';
@@ -55,7 +57,7 @@ export class Skater {
     anim = 'sb';
     tip = 0;
     model: RiddenBoard | null = null;
-    readonly combo: Combo = newCombo(Number(loadJson(BEST_KEY)) || 0);
+    readonly combo: Combo = newCombo(boardUi.best = Number(loadJson(BEST_KEY)) || 0);
 
     private air: Air = newAir(0);
     private grind: Grind | null = null;
@@ -117,10 +119,12 @@ export class Skater {
         if (this.on) this.stepOff(b);
         const { x, y, z } = b.curr;
         const place = loose ? null : this.freePlace(x, z);
-        if (place) leave(place.id, place.x, y, place.z, place.yaw);
+        if (place) leave(place.id, place.x, groundBelow(place.x, y, place.z), place.z, place.yaw);
         else {
+            // beside us, and on whatever is below: let go in the air, on a rail or up a quarterpipe it falls
             const rx = Math.cos(yaw), rz = -Math.sin(yaw), side = clear(x, y, z, rx, rz, 0.8) ? 0.5 : -0.5;
-            leave(0, x + rx * side, y, z + rz * side, yaw);
+            const lx = x + rx * side, lz = z + rz * side;
+            leave(0, lx, groundBelow(lx, y, lz), lz, yaw);
         }
         this.forget(b);
     }
@@ -470,7 +474,9 @@ export class Skater {
         const now = performance.now();
         if (total) {
             boardUi.total = total; boardUi.totalAt = now; boardUi.combo = '';
-            if (total >= this.combo.best) { boardUi.best = this.combo.best; saveJson(BEST_KEY, this.combo.best); }
+            // a record only when it beats the old one (equalling it isn't)
+            boardUi.record = total > boardUi.best;
+            if (boardUi.record) { boardUi.best = total; saveJson(BEST_KEY, total); }
             return;
         }
         boardUi.trick = name; boardUi.trickAt = now;
@@ -496,3 +502,17 @@ export class Skater {
 
 /** Every kind's numbers in one place, for the picker. */
 export const PICKER = BOARD_KINDS.map((k) => ({ kind: k, ...BOARDS[k] }));
+
+/** Rapier's QueryFilterFlags: only what never moves, and no sensors. */
+const FIXED = 2 | 4 | 8;
+const down = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: -1, z: 0 } };
+/** The first solid surface below a point a little over the feet (a rail's top too: the board is put beside it), else the terrain. */
+export function groundBelow(x: number, y: number, z: number): number {
+    const t = heightAt(x, z);
+    if (sim.world) {
+        down.origin.x = x; down.origin.y = y + 0.3; down.origin.z = z;
+        const hit = sim.world.castRay(down as never, 40, true, FIXED, GROUND_QUERY_GROUPS);
+        if (hit) return y + 0.3 - hit.timeOfImpact;
+    }
+    return t ?? y;
+}

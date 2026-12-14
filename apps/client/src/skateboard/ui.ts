@@ -17,7 +17,7 @@ export const boardUi = signal({
     carrying: false,
     kind: 'skate' as BoardKind,
     /** the latest trick's name and when (performance.now), the combo so far, its worth when it ended */
-    trick: '', trickAt: 0, combo: '', total: 0, totalAt: 0, best: 0,
+    trick: '', trickAt: 0, combo: '', total: 0, totalAt: 0, best: 0, record: false,
     /** on a rail: the balance -1..1 */
     grinding: false, balance: 0,
     /** fell off: when */

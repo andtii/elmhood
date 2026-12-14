@@ -5,6 +5,11 @@
 .board-alt { background: #1d2742e6; box-shadow: none; }
 
 .board-panel { gap: 8px; }
+/* on a touch screen above the buttons (held upright) or left of them (sideways), as the chat's panel */
+.touch-ui .board-panel { top: var(--panel-top); bottom: auto; left: auto; right: var(--edge-r); width: min(360px, calc(100vw - 20px)); max-height: calc(100% - var(--panel-top) - 196px - env(safe-area-inset-bottom)); border-radius: 18px; padding: 12px; }
+@media (max-height: 500px) {
+  .touch-ui .board-panel { right: calc(172px + env(safe-area-inset-right)); width: 300px; max-height: calc(100% - var(--panel-top) - 12px); }
+}
 .board-card { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px; background: #F6EFE414; color: inherit; font: 14px/1.3 Nunito, system-ui, sans-serif; text-align: left; cursor: pointer; border-left: 6px solid var(--board-c); }
 .board-card:hover:not(:disabled) { background: #F6EFE426; }
 .board-card:disabled { opacity: 0.5; cursor: default; }

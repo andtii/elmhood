@@ -418,11 +418,15 @@ export const Player = component((ctx) => {
         else if (input.justPressed('bike') && busUi.main) { busPress.main = true; lookIn = 0; } // at a bus's door, in a bus (buses/)
         else if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed || boardPress.pressed) {
             // at Vattentornet X is the lift's and the rack's (glide/)
-            if (arcadeUi.near && !ride && !flying && !pilot.busy) arcadePress.pressed = true; // a machine in the arcade (arcade/)
-            else if (mini.prompt && !ride && !flying && !pilot.busy) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
-            else if (pool.prompt && !ride && !flying && !pilot.busy) poolPress.pressed = true; // the cue at a pool table (pool/)
-            else if (shuf.prompt && !ride && !flying && !pilot.busy) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)
-            else if (pilot.ride || glideUi.prompt) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
+            // nothing of these on wheels: a board under the feet steps off first (X again), one carried is put down
+            const afoot = !ride && !sk.on && !flying && !pilot.busy;
+            const machine = afoot && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
+            if (machine && sk.carrying) sk.putDown(b, me.yaw, true);
+            if (arcadeUi.near && afoot) arcadePress.pressed = true; // a machine in the arcade (arcade/)
+            else if (mini.prompt && afoot) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
+            else if (pool.prompt && afoot) poolPress.pressed = true; // the cue at a pool table (pool/)
+            else if (shuf.prompt && afoot) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)
+            else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
             else if (!boardKey(b)) bikeKey(b);
             lookIn = 0;
         }
@@ -432,7 +436,7 @@ export const Player = component((ctx) => {
         lookIn -= dt;
         if (lookIn <= 0) { // five times a second: a bicycle here, a place for one?
             lookIn = 0.2;
-            const g = pilot.promptAt(b, !ride && !flying && !inRound && !travel.target);
+            const g = pilot.promptAt(b, !ride && !sk.on && !flying && !inRound && !travel.target);
             if (glideUi.prompt !== g) glideUi.prompt = g;
             pilot.show(b);
             const p = bikePrompt(b);
