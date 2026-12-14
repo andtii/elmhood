@@ -17,7 +17,8 @@ import { terrainMaterial } from '../ground/materials.ts';
 import { RoadBatch } from './roadBatch.ts';
 import { buildTrees } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
-import { cellCorner, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
+import { siteBuilds } from './siteBuild.ts';
+import { cellCorner, cellHeight, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
 import { waterQuads } from '../water/lake.ts';
@@ -59,6 +60,9 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     } };
     let like: GenTile | null = null;
     const go = stepGate(live);
+    // the sites it draws (sites.ts, siteBuild.ts): their buildings' modules, fetched only now
+    const sites = await siteBuilds(cell.tx, cell.ty);
+    const at = (x: number, z: number) => cellHeight(cell, x, z);
     await inSlots([
         () => {
             const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
@@ -124,6 +128,18 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             const railway = buildRailTile(like, line);
             if (railway) { group.add(railway.object); parts.push(railway); }
             if (solid && railway?.collider) handles.push(solid.create(railway.collider.vertices, Uint32Array.from(railway.collider.indices)));
+        },
+        () => {
+            // its sites' buildings, standing on their pads, and what is solid of them
+            if (!go() || !sites.length) return;
+            for (const { name, site, mod } of sites) {
+                try {
+                    const b = mod.build({ site, y: at(site.where[0], site.where[1]), heightAt: at });
+                    b.object.name = `site ${name}`;
+                    group.add(b.object); parts.push(b);
+                    if (solid && b.collider) handles.push(solid.create(b.collider.vertices, b.collider.indices));
+                } catch (e) { console.error(`site ${name}:`, e); }
+            }
         },
     ]);
     if (!go()) { made.dispose(); return null; }

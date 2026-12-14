@@ -5,6 +5,7 @@
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import type { MidBlock } from '../mid/format.ts';
+import { cleared, padded, padLevel, type Site } from './sites.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
@@ -318,8 +319,11 @@ export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w 
 
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = []): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = []): LightCell {
     const c = cellCorner(tx, ty);
+    // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
+    const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
+    const site = (x: number, z: number, h: number) => (sites.length ? padded(sites, levels, x, z, h) : h);
     const lakes = lakesOf(b, classes, c.x, c.z, lakeWindow);
     // the banks up to the bridges over the line (banks.ts): the ground raised to them, but never within RAIL_ROOM of a rail
     const { banks, overpasses } = banksNear(farRoads, c.x, c.z, LIGHT, LIGHT_STEP * 2);
@@ -331,7 +335,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const sh = lakes.at(x, z);
         if (sh) h = shoreGround(sh.d, h, sh.level);
         setShore(shore, j * LIGHT_N + i, sh);
-        h = banked(banks, rails, x, z, h);
+        h = site(x, z, banked(banks, rails, x, z, h));
         // a vertex a grid diagonal from the rail is in a triangle that may cross it: at most the bed there,
         // so that no part of the drawn ground comes up over the rail (in a cutting the bed is that wide)
         const r = nearestRail(rails, x, z, BED_REACH);
@@ -372,13 +376,14 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (nearestRail(rails, px, pz, TREE_CLEAR)) continue;
         if (onRoad(near.lines, px, pz)) continue;
         if (bankAt(banks, px, pz) > blockHeight(b, px, pz) - 0.5) continue;
+        if (sites.length && cleared(sites, px, pz)) continue;
         trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
     const at = (i: number, j: number) => {
         if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP, r = nearestRail(rails, x, z, BED_REACH);
-        const h = banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z)));
+        const h = site(x, z, banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))));
         return r ? Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2)) : h;
     };
     const normals = new Float32Array(LIGHT_N * LIGHT_N * 3);

@@ -7,6 +7,7 @@ import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
 import type { FarRoad } from './roads.ts';
 import { lakesOf } from './lightWork.ts';
+import { SITES, sitesNear } from './sites.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
 
@@ -105,7 +106,7 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     // (roads that fail to come leave the ground without them, not without its ground; the next cell asks again)
     const [{ b, classes }, roads] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[])]);
     // the levels of the lakes in and round the cell, one per lake
-    return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty), roads);
+    return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty), roads, sitesNear(SITES.values(), tx, ty));
 }
 
 export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer,

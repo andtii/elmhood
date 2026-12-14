@@ -73,6 +73,7 @@ test('claim files are their branches', () => {
   assert.equal(claimBranch('claims/-1_-2.md', '- branch: tile/-1_-2\n'), 'tile/-1_-2');
   assert.equal(claimBranch('claims/-1_-2.md', '- branch: tile/+0_+0-x\n'), 'tile/-1_-2');
   assert.equal(claimBranch('claims/core-hall.md', '- branch: core/hall-x\n'), 'core/hall');
+  assert.equal(claimBranch('claims/site-stenbrohult.md'), 'site/stenbrohult');
 });
 
 test('reading the file: what isn\'t as it should be is left out', () => {
