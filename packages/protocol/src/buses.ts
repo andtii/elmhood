@@ -80,6 +80,11 @@ export type BusVehicle = {
     bearing: number;     // degrees clockwise from north, -1 unknown
     speed: number;       // m/s, -1 unknown
     t: number;           // when the position was measured, epoch ms
+    // the trip's fix before this one (pt 0: none): a client eases from the delay it gave to the new one, from `t` on,
+    // so a bus catches up or falls back instead of jumping, the same on every page with this reply (buses/plan.ts)
+    plat?: number;
+    plon?: number;
+    pt?: number;
 };
 
 /**
@@ -93,6 +98,10 @@ export type BusUpdate = {
     time: number;        // predicted arrival (else departure) at `stop`, epoch ms; 0 unknown
     delay: number;       // seconds late (negative: early); used when time is 0
     canceled: boolean;
+    // the trip's prediction before this one, and when the server took in the new one (pat 0: none), to ease between
+    ptime?: number;
+    pdelay?: number;
+    pat?: number;
 };
 
 export type BusLive = {

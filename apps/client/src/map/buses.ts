@@ -88,7 +88,7 @@ export class MapBuses {
         const live = op === world.op ? world.live : this.feeds.get(op)?.live ?? null;
         const had = this.delays.get(key);
         if (had && had.plan === plan && had.live === live) return had.d;
-        const d = liveDelays(plan, live);
+        const d = liveDelays(plan, live, had && had.plan === plan ? had.d : null);
         this.delays.set(key, { plan, live, d });
         return d;
     }

@@ -76,6 +76,8 @@ let homeDelays: Live = delays;
 export const homeBusDelays = () => homeDelays;
 
 let askedOp: string | undefined;
+/** the plans `delays` and `homeDelays` were worked out for */
+let delaysOf: Prepared | null = null, homeOf: Prepared | null = null;
 
 /** The delays of the timetables shown, from the last live feed (again when the town changes; a town
  *  of another operator asks for its live data at once). */
@@ -83,8 +85,9 @@ function recompute() {
     const op = busPlan()?.tt.op;
     if (started && busPlan() && op !== askedOp) { askedOp = op; void askBuses(); return; }
     const p = busPlan(), home = homePlan();
-    if (p) delays = liveDelays(p, live);
-    if (home) homeDelays = home === p ? delays : liveDelays(home, live);
+    // each eases from what it showed (plan.ts Live.ease), while it is the same plan
+    if (p) { delays = liveDelays(p, live, delaysOf === p ? delays : null); delaysOf = p; }
+    if (home) { homeDelays = home === p ? delays : liveDelays(home, live, homeOf === home ? homeDelays : null); homeOf = home; }
     buses.version++;
 }
 /** The name of the town whose buses are shown. */

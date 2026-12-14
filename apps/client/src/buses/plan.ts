@@ -375,14 +375,40 @@ function schedTimeAt(sc: Sched, s: number): [number, number] {
 
 // ---------- live data ----------
 
-export type Live = { delay: Map<string, number>; canceled: Set<string> };
+/** A delay going over from `from` to `to` from epoch ms `at` on, at EASE_RATE. */
+export type Ease = { from: number; at: number; before?: { from: number; to: number; at: number } };
+
+/** Delays (s) per run, cancelled runs, and where a delay changes over (`ease`): from what the page showed (or, on a
+ *  page that has just come, what the fix or prediction before it said) to the new one, from when every page can have
+ *  the reply on (EASE_WAIT after the server took it in); until then as the reply before had it (`before`). So the bus
+ *  catches up or falls back instead of jumping. */
+export type Live = { delay: Map<string, number>; canceled: Set<string>; ease?: Map<string, Ease> };
+
+/** How fast a run's delay goes over to a new one (s a second): the bus drives up to this share faster or slower. */
+export const EASE_RATE = 0.25;
+/** A reply the server took in at t is on every page by t + this (the pages' poll, store.ts). */
+export const EASE_WAIT = 20000;
+
+const eased = (from: number, to: number, at: number, t: number) => {
+    const k = Math.max(0, (t - at) / 1000) * EASE_RATE, dd = to - from;
+    return Math.abs(dd) <= k ? to : from + Math.sign(dd) * k;
+};
+
+/** A run's delay at epoch ms t: the live one, eased in (Live.ease). */
+export function delayAt(live: Live, key: string, t: number): number {
+    const d = live.delay.get(key) ?? 0, e = live.ease?.get(key);
+    if (!e) return d;
+    if (e.before && t < e.at) return eased(e.before.from, e.before.to, e.before.at, t);
+    return eased(e.from, d, e.at, t);
+}
 
 const runKey = (ti: number, date: string) => `${ti}|${date}`;
 const clampDelay = (d: number) => Math.max(DELAY_MIN, Math.min(DELAY_MAX, d));
 
-/** Delays (s) and cancellations per run (`trip index|date`) from the live reply. */
-export function liveDelays(p: Prepared, live: BusLive | null): Live {
-    const out: Live = { delay: new Map(), canceled: new Set() };
+/** Delays (s) and cancellations per run (`trip index|date`) from the live reply; `prev`: this page's from the reply
+ *  before, of the same plan, to ease from (null on a page that has just come: then from the fix or prediction before). */
+export function liveDelays(p: Prepared, live: BusLive | null, prev: Live | null = null): Live {
+    const out: Live = { delay: new Map(), canceled: new Set(), ease: new Map() };
     if (!live) return out;
     const today = live.now ? stockholmDate(live.now) : '';
     // predictions first; GPS fixes in town override them
@@ -393,15 +419,16 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
         if (!date) continue;
         const key = runKey(ti, date);
         if (u.canceled) { out.canceled.add(key); continue; }
-        let d = u.delay;
-        if (u.stop && u.time > 0) {
-            const si = p.stopById.get(u.stop);
-            const c = p.tt.trips[ti].c;
-            for (let k = 0; k < c.length; k += 4) {
-                if (c[k] === si) { d = (u.time - serviceBase(date)) / 1000 - c[k + 1]; break; }
+        const at = (time: number, delay: number) => {
+            if (u.stop && time > 0) {
+                const si = p.stopById.get(u.stop), c = p.tt.trips[ti].c;
+                for (let k = 0; k < c.length; k += 4) if (c[k] === si) return (time - serviceBase(date)) / 1000 - c[k + 1];
             }
-        }
-        out.delay.set(key, clampDelay(d));
+            return delay;
+        };
+        out.delay.set(key, clampDelay(at(u.time, u.delay)));
+        if (u.pat) out.ease!.set(key, { from: clampDelay(at(u.ptime ?? 0, u.pdelay ?? 0)), at: 0 });
+        else out.ease!.delete(key);
     }
     for (const v of live.vehicles) {
         const ti = p.tripById.get(v.trip) ?? p.tripByStart.get(`${v.route}|${v.start}`);
@@ -410,21 +437,47 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
         if (!date || !p.dateIdx.has(date)) continue;
         const sc = schedOf(p, ti);
         const line = p.lines[p.tt.trips[ti].sh];
-        const [x, z] = lonLatToWorld(p.tt.origin, v.lon, v.lat);
-        // a line may pass a place more than once (round the terminal, out and home again): of the
-        // passes about as near, the one it would be least off its time at
-        const near = passes(line, x, z, MAX_FIX_OFF).filter((q) => q.s >= sc.s[0] - 5 && q.s <= sc.s[sc.s.length - 1] + 5);
-        if (!near.length) continue;
-        const most = Math.min(...near.map((q) => q.off)) + 10, fixTau = (v.t - serviceBase(date)) / 1000;
-        let d = Infinity;
-        for (const q of near) {
-            if (q.off > most) continue;
-            const [t0, t1] = schedTimeAt(sc, q.s);
-            const e = fixTau < t0 ? fixTau - t0 : fixTau > t1 ? fixTau - t1 : 0;
-            if (Math.abs(e) < Math.abs(d)) d = e;
-        }
-        out.delay.set(runKey(ti, date), clampDelay(d));
+        // the delay a fix gives: a line may pass a place more than once (round the terminal, out and home again): of
+        // the passes about as near, the one it would be least off its time at
+        const fixDelay = (lat: number, lon: number, t: number): number | null => {
+            const [x, z] = lonLatToWorld(p.tt.origin, lon, lat);
+            const near = passes(line, x, z, MAX_FIX_OFF).filter((q) => q.s >= sc.s[0] - 5 && q.s <= sc.s[sc.s.length - 1] + 5);
+            if (!near.length) return null;
+            const most = Math.min(...near.map((q) => q.off)) + 10, fixTau = (t - serviceBase(date)) / 1000;
+            let d = Infinity;
+            for (const q of near) {
+                if (q.off > most) continue;
+                const [t0, t1] = schedTimeAt(sc, q.s);
+                const e = fixTau < t0 ? fixTau - t0 : fixTau > t1 ? fixTau - t1 : 0;
+                if (Math.abs(e) < Math.abs(d)) d = e;
+            }
+            return d;
+        };
+        const d = fixDelay(v.lat, v.lon, v.t);
+        if (d == null) continue;
+        const key = runKey(ti, date), was = out.delay.get(key);
+        out.delay.set(key, clampDelay(d));
+        // eased in from the fix before it, else from the prediction it overrides
+        const before = v.pt ? fixDelay(v.plat!, v.plon!, v.pt) : null;
+        if (before != null) out.ease!.set(key, { from: clampDelay(before), at: 0 });
+        else if (was != null && was !== clampDelay(d)) out.ease!.set(key, { from: was, at: 0 });
+        else out.ease!.delete(key);
     }
+    // it goes over from when every page can have the reply on
+    const start = (live.updated || live.now) + EASE_WAIT;
+    if (!prev) {
+        for (const e of out.ease!.values()) e.at = start;
+        return out;
+    }
+    // a page with a reply before: from what it showed then, and until then as that reply had it
+    const ease = new Map<string, Ease>();
+    for (const key of new Set([...out.delay.keys(), ...prev.delay.keys(), ...(prev.ease?.keys() ?? [])])) {
+        if (out.canceled.has(key)) continue;
+        const from = delayAt(prev, key, start), to = out.delay.get(key) ?? 0, pe = prev.ease?.get(key), pd = prev.delay.get(key) ?? 0;
+        const before = pe ? (pe.before && start <= pe.at ? pe.before : { from: pe.from, to: pd, at: pe.at }) : { from: pd, to: pd, at: 0 };
+        if (Math.abs(from - to) > 1e-6 || Math.abs(before.from - before.to) > 1e-6 || before.to !== to) ease.set(key, { from, at: start, before });
+    }
+    out.ease = ease;
     return out;
 }
 
@@ -458,7 +511,7 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
             if (tau < sc.from + DELAY_MIN || tau > sc.to + DELAY_MAX) continue;
             const key = runKey(ti, date);
             if (live.canceled.has(key)) continue;
-            const delay = (live.delay.get(key) ?? 0) + twinLag(p, ti, di, date, live);
+            const delay = delayAt(live, key, t) + twinLag(p, ti, di, date, live);
             if (tau - delay < sc.from || tau - delay > sc.to) continue;
             out.push({ key, trip: ti, date, base, delay });
         }
