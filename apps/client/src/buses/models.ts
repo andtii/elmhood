@@ -1,5 +1,6 @@
 // The buses: a town bus (12 m, low floor, two double doors on the right) and a regional bus (13 m,
-// higher windows), in green but of no make or company in particular. The destination signs are
+// higher windows), in Kronoberg's green, and the regional bus in Skånetrafiken's yellow too
+// (livery.ts), but of no make or company in particular. The destination signs are
 // textured planes, one set per bus (Buses.tsx).
 // Bus frame: -z forward (front at z = -len/2), x to the right, y up from the road.
 import { BufferGeometry, Float32BufferAttribute } from 'three';
@@ -57,6 +58,11 @@ export const REGIONAL: Spec = {
     paint: surface('#2c7a4c', 0.35), dark: surface('#1d4f38', 0.35), roof: surface('#eef0ec', 0.45), skirt: surface('#2a3531', 0.5),
     doors: [[-6.0, -5.0], [0.1, 1.2]], axles: [-3.55, 2.8], wheelR: 0.5,
     pods: [[-1.6, 1.6]],
+};
+/** The regional bus in Skånetrafiken's yellow (no names or marks). */
+export const SKANE: Spec = {
+    ...REGIONAL,
+    paint: surface('#f6c800', 0.35), dark: surface('#c99a00', 0.35), skirt: surface('#2f3133', 0.5),
 };
 
 function build(s: Spec): BusModel {
@@ -253,9 +259,9 @@ function signGeometry(s: Spec, sign: { w: number; h: number }): BufferGeometry {
     return g;
 }
 
-let models: { town: BusModel; regional: BusModel } | null = null;
+let models: { town: BusModel; regional: BusModel; skane: BusModel } | null = null;
 
 export function busModels() {
-    if (!models) models = { town: build(TOWN), regional: build(REGIONAL) };
+    if (!models) models = { town: build(TOWN), regional: build(REGIONAL), skane: build(SKANE) };
     return models;
 }
