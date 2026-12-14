@@ -434,8 +434,11 @@ export class GameServer extends DurableObject<Env> {
     private async health(request: Request): Promise<Response> {
         const r = await this.forward(request);
         const body: Record<string, unknown> = await r.json<Record<string, unknown>>().catch(() => ({}));
-        colo ??= fetch('https://www.cloudflare.com/cdn-cgi/trace').then((t) => t.text()).then((t) => /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? '?').catch(() => '?');
-        body.town = { jurisdiction: this.ctx.id.jurisdiction ?? 'none', colo: await colo };
+        // at most 2 s (releases wait on /health); a failure is asked again next time
+        colo ??= fetch('https://www.cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(2000) }).then((t) => t.text()).then((t) => /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? null).catch(() => null);
+        const here = await colo;
+        if (here === null) colo = null;
+        body.town = { jurisdiction: this.ctx.id.jurisdiction ?? 'none', colo: here ?? '?' };
         return new Response(JSON.stringify(body), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
 
@@ -650,7 +653,7 @@ async function fingerprint(s: string): Promise<string> {
 }
 
 /** This isolate's data centre, from Cloudflare's trace (for /health). */
-let colo: Promise<string> | null = null;
+let colo: Promise<string | null> | null = null;
 
 /** The group chat's word filter (the private list), made once per isolate. */
 let words: WordFilter | null = null;
