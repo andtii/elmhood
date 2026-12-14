@@ -66,7 +66,7 @@ describe.each(TABLE)('%s', (_name, t, dir) => {
     it('has a door by those who wait for it', () => {
         const ph = town.phases.find((x) => x.stand)!, m = new Matrix4(), doors: Vector3[] = [];
         for (const car of town.cars) { carFrame(ph.line, ph.head(ph.from), car, m, newAt(), newAt()); for (const d of carModel(car.type).doors) doors.push(new Vector3(d.x, 0, 0).applyMatrix4(m)); }
-        const wait = commuterRoutes(() => 0).find((r) => r.platform === (dir === 'S' ? '1' : '2'))!.wait;
+        const wait = stationRoutes().find((r) => r.platform === (dir === 'S' ? '1' : '2'))!.wait;
         const x = (wait[0]![0] + wait[1]![0]) / 2, z = (wait[0]![1] + wait[1]![1]) / 2;
         if (!doors.length) return;     // (the coaches behind a loco have no doors that open)
         expect(Math.min(...doors.map((d) => Math.hypot(d.x - x, d.z - z)))).toBeLessThan(25);
@@ -98,3 +98,12 @@ describe('a train that passes', () => {
         expect(p!.phases[0]!.head(T)).toBeCloseTo(stationOn(p!.phases[0]!.line), 6);
     });
 });
+
+/** The station's commuter routes, asked until it has them (it may answer null while it builds its footbridge). */
+function stationRoutes() {
+    for (let i = 0; i < 100; i++) {
+        const r = commuterRoutes(() => 0);
+        if (r) return r;
+    }
+    throw new Error('the station never had its commuter routes');
+}
