@@ -54,7 +54,8 @@ describe('the stops of the lines there are', () => {
     };
     // a line is laid over the timetable of a town it calls in
     const towns = ['buses.json', ...readdirSync(join(root, 'areas')).map((a) => `areas/${a}/buses.json`)].filter((f) => existsSync(join(root, f))).map((f) => read(f) as BusTimetable);
-    for (const f of readdirSync(join(root, 'bus-lines'))) it(`${f}: every stop has its place, beside the road and on no other`, () => {
+    // (a line that drives out of the kommun has no stops out there)
+    for (const f of readdirSync(join(root, 'bus-lines')).filter((l) => (read(`bus-lines/${l}`) as BusTimetable).between?.length)) it(`${f}: every stop has its place, beside the road and on no other`, () => {
         const line = read(`bus-lines/${f}`) as BusTimetable, p = towns.map((t) => prepare(withLine(t, line))).find((q) => q.between.size)!, stops = stopsOut(p);
         expect(stops.length).toBe(p.between.size);
         expect(stops.length).toBeGreaterThan(0);

@@ -1,8 +1,8 @@
 // Trains on the line through the region (town/line.gen.json, tools/pipeline/src/line.ts): a train's
 // run beyond Älmhult's own tracks, before it comes into them and after it leaves them, with its stops
-// at the line's other stations (Diö, Killeberg, Osby) where their boards say it stops (when follows
+// at the line's other stations (Diö) where their boards say it stops (when follows
 // from its time at Älmhult, so it never jumps when a board's times change). Älmhult's part of a plan
-// (plan.ts) is never touched: these phases end where it starts and start where it ends, so a client
+// (plan.ts) is never moved: these phases end where it starts and start where it ends, so a client
 // with the line and one without see the same train wherever both draw it. Pure.
 import { lineArrAt, lineDepAt, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line, type P3, type RailData, type RailEdge } from '../world/rail/railData.ts';
@@ -223,10 +223,37 @@ function takeUp(way: Line, t0: number, s0: number, t1: number, s1: number): Phas
     return { line: way, from: t0, to: t0 + T, head: (x) => s0 + ((s1 - s0) * (x - t0)) / T, v: () => Math.max(0, V) };
 }
 
+/** How much of the line is joined to each end of Älmhult's own tracks (m): longer than any train. A train's plan there
+ *  starts and ends with its head or its tail beyond them, so its cars need rails there: on the short track alone a car
+ *  past its end stood still until the plan went over to the line, then jumped on by a train's length. */
+const JOINED = 900;
+
+/** The first or the last JOINED metres of `w`, for the end of a track they go on from. */
+function piece(w: Line, from: 'start' | 'end'): P3[] {
+    if (from === 'start') { let i = 1; while (i < w.pts.length - 1 && w.cum[i]! < JOINED) i++; return w.pts.slice(0, i + 1); }
+    let i = w.pts.length - 2;
+    while (i > 0 && w.len - w.cum[i]! < JOINED) i--;
+    return w.pts.slice(i);
+}
+
+/** The plan's phases with the line's rails joined to the first phase's track before it (`before`, in travel order) and to
+ *  the last one's after it (`after`): every head is where it was on the ground. */
+function joined(phases: Phase[], before: Line | null, after: Line | null): Phase[] {
+    const first = phases[0]!.line, last = phases[phases.length - 1]!.line, made = new Map<Line, { l: Line; by: number }>();
+    for (const l of new Set([first, last])) {
+        const head = l === first && before ? piece(before, 'end') : null, tail = l === last && after ? piece(after, 'start') : null;
+        if (!head && !tail) continue;
+        // (the line starts or ends on the track's own end: one point, not two)
+        const whole = line([...(head ? head.slice(0, -1) : []), ...l.pts, ...(tail ? tail.slice(1) : [])]);
+        made.set(l, { l: whole, by: head ? whole.cum[head.length - 1]! : 0 });
+    }
+    return phases.map((ph) => { const m = made.get(ph.line); return m ? { ...ph, line: m.l, head: (t: number) => ph.head(t) + m.by } : ph; });
+}
+
 /**
  * `p` with the train's run beyond Älmhult's tracks: before its first phase, from as far as REACH
  * along the line, and after its last, as far again, with its stops at the line's other stations
- * (`calls`: its call at each, by station). The plan's own phases are the same objects.
+ * (`calls`: its call at each, by station). The plan's own phases go as they did, on tracks that go on (joined).
  *
  * The run on the line goes by the times the server settled for it (lineArr, lineDep: settleLine),
  * not by Älmhult's times as they are now, so a train in a town of the line never jumps when they
@@ -280,6 +307,7 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
         ph = ph.filter((x) => x.from < p.t0).map((x) => (x.to >= p.t0 ? { ...x, to: p.t0 - 0.001 } : x));
         if (ph.length) { out.push(...ph); t0 = ph[0]!.from; }
     }
+    const own = out.length;
     out.push(...p.phases);
     // after: the way from where the last phase's line ends, onwards
     const h1 = last.head(p.t1);
@@ -305,5 +333,7 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
         }
         if (ph.length) { out.push(...ph); t1 = ph[ph.length - 1]!.to; }
     }
+    const on = joined(p.phases, first.stand ? null : back && line(back.pts.slice().reverse()), last.stand ? null : ahead);
+    out.splice(own, on.length, ...on);
     return { ...p, phases: out, t0, t1 };
 }

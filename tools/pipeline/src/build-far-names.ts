@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
 import type { Region } from './region.ts';
+import { loadBorder, within } from './border.ts';
 import { labelPoint, placeNames, roadNames, type NamedRoad } from './far-names.ts';
 
 const root = join(import.meta.dirname, '../../..');
@@ -51,6 +52,8 @@ for (const w of (JSON.parse(readFileSync(roadsRaw, 'utf8')) as { elements: Way[]
     roads.push({ k: w.tags.highway!, n: w.tags.name, p });
 }
 const towns = region.towns.map((t) => ({ minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ }));
-const out = { note: 'Names on the map between the towns: tools/pipeline/src/build-far-names.ts. Never by hand.', places: placeNames(places, towns, region), roads: roadNames(roads, towns) };
+// the kommun's own names: what is named outside it isn't in the game
+const border = loadBorder(), inside = (n: { x: number; z: number }) => within(border, n.x, n.z);
+const out = { note: 'Names on the map between the towns: tools/pipeline/src/build-far-names.ts. Never by hand.', places: placeNames(places, towns, region).filter(inside), roads: roadNames(roads, towns).filter(inside) };
 writeFileSync(join(root, 'town/far/names.json'), JSON.stringify(out) + '\n');
 console.log(`names: ${out.places.length} places and lakes, ${out.roads.length} road names (${roads.filter((r) => r.n).length} named roads) -> town/far/names.json`);

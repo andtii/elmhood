@@ -10,7 +10,8 @@ import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm } from './osm.ts';
 import { buildRoadGraph } from './roads.ts';
-import { regionPieces, type Region } from './region.ts';
+import type { Region } from './region.ts';
+import { cutRoads, farPieces, loadBorder } from './border.ts';
 import { farRoads, type FarRoad, type RoadLine } from './far-roads.ts';
 import { decksFile, judgeBridges } from './far-bridges.ts';
 
@@ -50,7 +51,7 @@ if (import.meta.main) {
   // the region's, piece by piece (a way in two pieces is one road: far-roads.ts keeps the first)
   const f = frame(loadGrid()), regionLines: RoadLine[] = [];
   let pieces = 0;
-  for (const p of regionPieces(region)) {
+  for (const p of farPieces(region, loadBorder())) {
     // the piece's whole data, or only its roads (pnpm run fetch-region roads)
     const whole = join(RAW, 'region', `osm_${p.id}.json`), only = join(RAW, 'region', `roads_${p.id}.json`);
     const raw = existsSync(whole) ? whole : only;
@@ -60,7 +61,7 @@ if (import.meta.main) {
       if (MAJOR.has(e.kind) || e.pts.some(([x, z]) => nearTown(x, z))) regionLines.push(e);
     }
   }
-  const blocks = farRoads(towns, regionLines, inTile);
+  const border = loadBorder(), blocks = new Map([...farRoads(towns, regionLines, inTile)].map(([k, list]) => [k, cutRoads(list, border)] as const).filter(([, list]) => list.length));
   // what each bridge is on the light ground, judged once here (far-bridges.ts)
   console.log(`bridges: ${JSON.stringify(await judgeBridges(blocks, root))}`);
   // the far blocks there are: a road beyond the region has nowhere to be drawn

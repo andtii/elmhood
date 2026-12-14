@@ -138,7 +138,7 @@ export async function fetchBusFeed(op: string): Promise<BusLive | null> {
 
 async function askBuses() {
     try {
-        // the live data of the operator whose buses are shown (krono's: Älmhult, Diö, Liatorp; skane's: Osby, Lönsboda)
+        // the live data of the operator whose buses are shown (none said: Länstrafiken Kronoberg's)
         const op = busPlan()?.tt.op;
         askedOp = op;
         const r = await fetch(op ? `${url}?op=${op}` : url, { cache: 'no-store' });

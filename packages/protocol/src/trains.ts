@@ -145,11 +145,10 @@ export const RIDE_ANIM = 'train';
 
 /** The other stations on the line through the region where trains call, and how far each is from
  *  Älmhult's along the line (m, north positive; the line's graph, town/line.gen.json). Liatorp has
- *  none: no train stops there. */
+ *  none: no train stops there. Southwards there is none: the next one, Killeberg, lies outside Älmhults kommun, where
+ *  the game's world ends (town/kommun.gen.json). */
 export const LINE_STATIONS: { name: string; s: number }[] = [
   { name: 'Diö', s: 10300 },
-  { name: 'Killeberg', s: -8800 },
-  { name: 'Osby', s: -21200 },
 ];
 
 /** The trains calling at one of the other stations: `trains` as Älmhult's are, at that station. */

@@ -78,11 +78,9 @@ export function step(s: Surface, r: () => number, wet = 0): Grain[] {
 
 export type Church = { name: string; x: number; z: number; reach: number; note: number };
 /** The churches whose clocks strike the hour, each with a bell of its own: Älmhults kyrka (OSM
- *  w343321680), Osby kyrka (w289041416) and Örkeneds kyrka in Lönsboda (w41841061). */
+ *  w343321680). */
 export const CHURCHES: Church[] = [
     { name: 'Älmhults kyrka', x: -492, z: -219, reach: 950, note: 311 },
-    { name: 'Osby kyrka', x: -8617, z: 18839, reach: 950, note: 294 },
-    { name: 'Örkeneds kyrka', x: 11325, z: 17158, reach: 950, note: 330 },
 ];
 /** The church whose bell is heard at (x, z), nearest first; null when none carries there. */
 export function churchAt(x: number, z: number, list: Church[] = CHURCHES): { church: Church; d: number } | null {

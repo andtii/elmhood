@@ -43,8 +43,8 @@ export function loadLine() {
 export const BOARD_HERE = 400;
 
 /** Whose departures the board (key T) shows at (x, z) (pure): the station of the town the player is
- *  in (Älmhult, or a town of the line with its own: Diö, Killeberg, Osby), `here`; elsewhere (Liatorp,
- *  Lönsboda, the country between) the nearest station's, `m` metres from its town's middle.
+ *  in (Älmhult, or a town of the line with its own: Diö), `here`; elsewhere (Liatorp, the country
+ *  between) the nearest station's, `m` metres from its town's middle.
  *  `station` '' is Älmhult's. */
 export function boardAt(others: StationBoard[], x: number, z: number): { station: string; here: boolean; m: number } {
     let best = { station: '', here: false, m: Infinity };

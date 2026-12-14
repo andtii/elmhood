@@ -11,7 +11,7 @@ const tile = (id: string) => JSON.parse(readFileSync(`${TILES}${id}/tile.gen.jso
 const ids = readdirSync(TILES).filter((d) => /^[+-]\d+_[+-]\d+$/.test(d));
 
 describe('prop ids', () => {
-    it('round-trip tile and index in 24 bits, Osby and Lönsboda too', () => {
+    it('round-trip tile and index in 24 bits, as far as the region reaches', () => {
         for (const [tx, ty, k] of [[0, 0, 0], [-8, 12, 39], [7, -10, 255], [-64, 63, 5], [-35, -76, 3], [45, -70, 0], [-128, 127, 255]]) {
             const id = propId(tx, ty, k);
             expect(id).toBeGreaterThanOrEqual(0);
@@ -107,6 +107,6 @@ describe('what loose props keep clear of', () => {
         expect(kept).toBeGreaterThan(200);
     });
     it('asked without (as the pipeline does), the props are as before', () => {
-        for (const id of ['+0_+0', '+31_+50', '-35_-76']) expect(spawnsFor(tile(id), [])).toEqual(spawnsFor(tile(id)));
+        for (const id of ['+0_+0', '+31_+50', '+19_+36']) expect(spawnsFor(tile(id), [])).toEqual(spawnsFor(tile(id)));
     });
 });

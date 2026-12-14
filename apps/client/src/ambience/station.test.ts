@@ -118,7 +118,7 @@ describe('the towns\' stations', () => {
     const mid = (s: { a: [number, number]; b: [number, number] }) => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2] as const;
 
     it('on a town\'s platform its loudspeakers say its own trains, not Älmhult\'s', () => {
-        for (const [key, name] of [['osby', 'Osby'], ['killeberg', 'Killeberg'], ['dio', 'Diö']] as const) {
+        for (const [key, name] of [['dio', 'Diö']] as const) {
             const stops = railOf(`areas/${key}/rail.gen.json`).stops;
             const [x, z] = mid(stops[0]!);
             const near = stationNear(x + 4, z, stationsAt(key, stops, home, trains, others), 150)!;
@@ -142,7 +142,7 @@ describe('the towns\' stations', () => {
         expect(stationNear(x, z, here, 150)!.station.trains).toBe(trains);
         expect(stationsAt('liatorp', railOf('areas/liatorp/rail.gen.json').stops, home, trains, others).map((s) => s.name)).toEqual(['Älmhult']);
         // far from every platform: nothing
-        expect(stationNear(x + 2000, z, stationsAt('osby', railOf('areas/osby/rail.gen.json').stops, home, trains, others), 150)).toBeNull();
+        expect(stationNear(x + 2000, z, stationsAt('dio', railOf('areas/dio/rail.gen.json').stops, home, trains, others), 150)).toBeNull();
     });
     it('a train to Älmhult is "ett tåg" until its clip is made', () => {
         expect(announcement(call({ kind: 'pagatag', to: 'Älmhult' }), 'comes', has)![0]).toBe(has('pagatag-almhult') ? 'pagatag-almhult' : 'ett-tag');

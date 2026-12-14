@@ -13,8 +13,8 @@ const root = resolve(process.cwd(), '../..');
 const line = roundLine(JSON.parse(readFileSync(resolve(root, 'town/line.gen.json'), 'utf8')) as RailData, drawnAt);
 
 describe('the overhead line under the decks', () => {
-    it('five decks, each with a mast either side, none within DECK_ROOM of it', () => {
-        expect(DECKS.length).toBe(5);
+    it('three decks, each with a mast either side, none within DECK_ROOM of it', () => {
+        expect(DECKS.length).toBe(3);
         const { masts } = getCatenary(line);
         for (const d of DECKS) {
             const [x, z] = d.pts[0]!;

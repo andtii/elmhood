@@ -167,15 +167,15 @@ function drawNow(g: G) {
     }
     g.restore();
 
-    // the line through town: Diö 10 km north, Killeberg 9 km south
+    // the line through town: Diö 10 km north; southwards it leaves the kommun
     const X = 772, top = 148, bottom = 640, mid = (top + bottom) / 2, ly = (s: number) => mid - (s / REACH) * ((bottom - top) / 2);
     g.fillStyle = SOFT; g.font = `600 26px ${BODY}`; g.fillText('mot Stockholm', X, 126); g.fillText('mot Malmö', X, 684);
     g.fillStyle = '#5A678F'; g.fillRect(X + 11, top, 6, bottom - top);
-    for (const [s, r] of [[10_300, 8], [0, 12], [-8_800, 8]] as const) { g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(X + 14, ly(s), r, 0, 7); g.fill(); g.fillStyle = BACK; g.beginPath(); g.arc(X + 14, ly(s), r - 4, 0, 7); g.fill(); }
+    for (const [s, r] of [[10_300, 8], [0, 12]] as const) { g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(X + 14, ly(s), r, 0, 7); g.fill(); g.fillStyle = BACK; g.beginPath(); g.arc(X + 14, ly(s), r - 4, 0, 7); g.fill(); }
     const l = trains.slice(0, 5), H = 66, ys = spread(l.map((t) => ly(t.s)), H, top + 24, bottom - 24);
     // a place's name shows where no train's does
     g.fillStyle = '#FFFFFF';
-    for (const [name, s, f] of [['Diö', 10_300, 26], ['Älmhult', 0, 30], ['Killeberg', -8_800, 26]] as const) {
+    for (const [name, s, f] of [['Diö', 10_300, 26], ['Älmhult', 0, 30]] as const) {
         if (ys.some((y) => Math.abs(y - ly(s)) < 52)) continue;
         g.font = `600 ${f}px ${BODY}`; g.fillText(name, X + 42, ly(s) + 10);
     }

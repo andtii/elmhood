@@ -97,7 +97,7 @@ const around = (cx: number, cy: number) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1]
 
 describe("a town's centre", () => {
     /** The middle tiles of the region's towns (town/region.json). */
-    const MIDDLES: [string, number, number][] = [['Diö', 19, 36], ['Liatorp', 31, 49], ['Killeberg', -10, -34], ['Osby', -35, -77], ['Lönsboda', 45, -68]];
+    const MIDDLES: [string, number, number][] = [['Diö', 19, 36], ['Liatorp', 31, 49]];
     it("is Älmhult's 3 × 3 tiles round the station, as it was", () => {
         for (let tx = -12; tx <= 12; tx++) for (let ty = -12; ty <= 12; ty++) expect(inCentre(tx, ty), `${tx}, ${ty}`).toBe(Math.abs(tx) <= 1 && Math.abs(ty) <= 1);
     });
@@ -112,7 +112,6 @@ describe("a town's centre", () => {
             const tiles = around(cx, cy).map(load);
             expect(tiles.length, name).toBe(9);
             expect(tiles.reduce((n, t) => n + makeHerds(t).length, 0), `${name}: deer`).toBeGreaterThan(0);
-            if (name === 'Killeberg') continue;   // (no park, lawn or meadow in its middle: nothing for boar or rabbits)
             expect(tiles.reduce((n, t) => n + makeSounders(t).length, 0), `${name}: boar`).toBeGreaterThan(0);
             expect(tiles.reduce((n, t) => n + makeRabbits(t).length, 0), `${name}: rabbits`).toBeGreaterThan(0);
         }
