@@ -25,6 +25,8 @@ type Job = { key: string; box: Box; ground: boolean; run: () => void; first?: bo
 export const SLOW = 6;
 /** How far from the rider (m, to the edge of a job's box) the land is made while slow. */
 export const REACH = 150;
+/** The speed is the way gone over this long (ms of real time). */
+const SPEED_WINDOW = 250;
 /** How far from the vehicle (m) the land is made at any speed while the camera is outside it (rideview/orbit.ts: at most 70 m out). */
 export const VIEW = 80;
 /** Ground within this of a point put down on (m) is made at once. */
@@ -41,8 +43,10 @@ export class SolidLater {
     private waiting = new Map<string, (() => void)[]>();
     /** made later, in all (for the probe) */
     made = 0;
-    /** `run` (the step that runs the queue over the frames); tests run it by hand */
-    constructor(private readonly pump: (next: () => boolean) => void = slotPump) {}
+    /** where the rider was at the start of the speed's window (real time, ms) */
+    private from = { t: 0, x: 0, z: 0 };
+    /** `pump`: runs the queue over the frames (tests run it by hand); `now`: real time (ms) */
+    constructor(private readonly pump: (next: () => boolean) => void = slotPump, private readonly now: () => number = () => performance.now()) {}
 
     /** Makes it now, or (riding) when it is due: `run` makes the collider(s) of `key` in `box`; `ground`: it is ground one stands on. */
     make(key: string, box: Box, run: () => void, ground = false): void {
@@ -129,12 +133,14 @@ export class SolidLater {
         for (const j of now) if (j.first) this.settle(j.key);
     }
 
-    /** Each tick, from the player (player/Player.tsx): riding or not, where, and whether the camera is outside the vehicle. Off the vehicle, the ground under the player is made at once. */
-    ride(on: boolean, x: number, z: number, dt: number, view = false): void {
-        const r = this.rider;
+    /** Each tick, from the player (player/Player.tsx): riding or not, where (the vehicle's speed is measured from it), and whether the camera is outside the vehicle. Off the vehicle, the ground under the player is made at once. */
+    ride(on: boolean, x: number, z: number, view = false): void {
+        const r = this.rider, t = this.now(), f = this.from;
         r.view = view;
-        if (on && r.on && dt > 0) r.speed += (Math.hypot(x - r.x, z - r.z) / dt - r.speed) * Math.min(1, dt * 4);
-        else r.speed = 0;
+        // by real time, over a quarter of a second: the vehicle goes by the clock, and a slow device's
+        // frames (fewer ticks than the time they took) must not make it look faster
+        if (!on || !r.on) { r.speed = 0; f.t = t; f.x = x; f.z = z; }
+        else if (t - f.t >= SPEED_WINDOW) { r.speed = Math.hypot(x - f.x, z - f.z) / ((t - f.t) / 1000); f.t = t; f.x = x; f.z = z; }
         r.on = on; r.x = x; r.z = z;
         if (!this.jobs.length) return;
         if (!on) this.ensure(x, z);
