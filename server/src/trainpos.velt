@@ -3,7 +3,7 @@
 // timetable can't say:
 //   - which trains run through without stopping (Stockholm - Malmö and the night trains): their
 //     announcements only come once they have passed;
-//   - when a late train comes, to the second.
+//   - when a late train comes, to the second, and that one nobody has said is late isn't here yet.
 // Pure: trains.velt fetches, and only while somebody plays.
 import { TrainCall, TrainKind, TrainNear } from "./protocol";
 
@@ -39,6 +39,12 @@ const CREEP = 40.0;
  * Killeberg and Diö, 8.8 and 10.3 km away: until they have left, their speed says nothing about us.
  */
 const NEIGHBOURS = 8400.0;
+/**
+ * Farther off than that it can't be here sooner than at this speed (m/s) or its own, if that is higher,
+ * and its arrival is held there (`holdOf`). No train that stops here does more between Osby and Diö but
+ * SJ's, and they tell theirs.
+ */
+const AT_BEST = 45.0;
 const FASTEST = 60.0;         // m/s: none here goes faster (200 km/h), so it is the fixes that are wrong
 
 // ---- Trafikverket TrainPosition 1.1 (only what we ask for) ----
@@ -57,6 +63,7 @@ export type Run = {
   eta: number;                // when it gets here (epoch ms), 0 not known
   pace: number;               // m/s, the speed that eta was worked out with
   settled: bool;              // eta and pace aren't changed any more
+  hold: number;               // it can't be here before this (epoch ms), as seen from farther off than NEIGHBOURS; 0 not known
 };
 
 /** What the timetable says elsewhere about a train that isn't announced at Älmhult. */
@@ -114,7 +121,7 @@ export function onFix(runs: Map<string, Run>, ident: string, at: number, s: numb
   const r = runs.get(ident);
   if (r == null) {
     if (s != OFF) {
-      const fresh: Run = { ident, at, s, v: kmh > 0 ? kmh / 3.6 : -1, tells: kmh > 0, dir: 0, eta: 0, pace: 0, settled: false };
+      const fresh: Run = { ident, at, s, v: kmh > 0 ? kmh / 3.6 : -1, tells: kmh > 0, dir: 0, eta: 0, pace: 0, settled: false, hold: 0 };
       runs.set(ident, fresh);
     }
     return;
@@ -173,6 +180,27 @@ export function estimate(r: Run, stops: bool, now: number) {
   }
 }
 
+/**
+ * The soonest a train that stops here can come, as its fixes from farther off than NEIGHBOURS had it; 0 when
+ * there was none on its way here. It is late when that is after its announced time, whether anybody has
+ * said so or not, and without this it would stand at the platform by the timetable and then be gone again,
+ * when its GPS tells more from nearer by.
+ *
+ * It counts from the moment of the fix, so nobody is held for ever: a train standing still moves it on with
+ * each new fix, but when the GPS falls silent it stays where it was, at most 9 minutes after the last fix
+ * (from 20 km away). From out there it is always more than 4 minutes off, so it never changes when a page
+ * is already drawing the train by it, unless the GPS was silent for minutes.
+ */
+export function holdOf(r: Run): number {
+  if (r.s * r.dir < 0 && Math.abs(r.s) > NEIGHBOURS) {
+    const soonest = r.at + Math.round(timeLeft(Math.abs(r.s), r.v > AT_BEST ? r.v : AT_BEST, true)) * 1000;
+    if (Math.abs(soonest - r.hold) > 3000) {
+      r.hold = soonest;
+    }
+  }
+  return r.hold;
+}
+
 /** The trains on their way here that no announcement names and that we know nothing about yet. */
 export function unknown(runs: Map<string, Run>, calls: TrainCall[], about: Map<string, About>): string[] {
   const named = new Set<string>();
@@ -220,6 +248,12 @@ export function withGps(calls: TrainCall[], runs: Map<string, Run>, about: Map<s
       estimate(r, !(c.pass ?? false), now);
       if (r.eta > 0) {
         c.arrGps = r.eta;
+      } else if (c.arrAct == null && !(c.pass ?? false) && r.dir == (c.dir == "N" ? 1 : -1)) {
+        // (a reported arrival wins)
+        const hold = holdOf(r);
+        if (hold > (c.arrEst ?? c.arr ?? 0)) {
+          c.arrGps = hold;
+        }
       }
     }
   }
