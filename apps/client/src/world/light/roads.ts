@@ -13,7 +13,10 @@ export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | '
      *  'dip' (over a lake or a hollow): its road's height at its two ends (cm), the deck sloping between */
     y?: number; s?: { w: number; p: number[] }[]; d?: number[] };
 /** A cell's roads as the ground's material draws them (ground/builder.ts SurfaceBuilder's attributes). */
-export type RoadMesh = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array;
+export type RoadParts = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array };
+export type RoadMesh = RoadParts & {
+    /** its bridges' decks, piers and railings: drawn apart, as they throw a shadow (on the rails under them), or null */
+    deck: RoadParts | null;
     /** what is solid of its bridges' decks (their tops and railings), or null */
     solid: { v: Float32Array; i: Uint32Array } | null };
 
@@ -193,9 +196,11 @@ export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }
     }
     // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)
     for (const q of cones) lay(q.map(([x, z]) => ({ x, z, s: 0, t: 0 })), CONE_LIFT, STONE, S_GRANITE, 99);
-    const solid = deckMesh(decks, rails, ground, { pos, nrm, col, tuv, srf, idx });
-    if (!idx.length) return null;
-    return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), col: Float32Array.from(col), tuv: Float32Array.from(tuv), srf: Float32Array.from(srf), idx: Uint32Array.from(idx),
+    const d: Out = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] };
+    const solid = deckMesh(decks, rails, ground, d);
+    if (!idx.length && !d.idx.length) return null;
+    const asParts = (o: Out): RoadParts => ({ pos: Float32Array.from(o.pos), nrm: Float32Array.from(o.nrm), col: Float32Array.from(o.col), tuv: Float32Array.from(o.tuv), srf: Float32Array.from(o.srf), idx: Uint32Array.from(o.idx) });
+    return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null,
         solid: solid.i.length ? { v: Float32Array.from(solid.v), i: Uint32Array.from(solid.i) } : null };
 }
 
