@@ -27,6 +27,9 @@ export type LakeTile = {
     trees: [number, number, ...unknown[]][];
 };
 /** The lake field at (x, z): the distance to its shore (< 0 in the water) and the level there, or null. */
+/** Which sides of a tile meet another town tile (north is the grid's first row, z = minZ). */
+export type Sides = { n: boolean; s: boolean; w: boolean; e: boolean };
+export const ALL: Sides = { n: true, s: true, w: true, e: true };
 export type Field = (x: number, z: number) => { d: number; level: number } | null;
 
 function dist(pts: XZ[], x: number, z: number): number {
@@ -85,7 +88,7 @@ function fillRing(g: Grid, mask: Uint8Array, ring: XZ[]) {
  * `levels`: its water areas' levels in their order (null: none); `field`: the lake field; `hand`: footprints of
  * hand-made colliders. Also lists the hollows: vertices outside the water, by it, lower than its level by nature.
  */
-export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, field: Field, hand: XZ[][] = []): { heights: Float32Array; shore: Float32Array; hollows: XZ[]; high: XZ[] } | null {
+export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, field: Field, hand: XZ[][] = [], shared: Sides = ALL): { heights: Float32Array; shore: Float32Array; hollows: XZ[]; high: XZ[] } | null {
     if (!levels || !levels.some((l) => l !== null)) return null;
     const g = t.terrain[0]!, n = g.n, out = Float32Array.from(g.heights as ArrayLike<number>), hollows: XZ[] = [], high: XZ[] = [], shore = new Float32Array(n * n * 2);
     const water = t.areas.filter((a) => a.kind === 'water').map((a, k) => ({ a, level: levels[k] ?? null })).filter((w) => w.level !== null) as { a: LakeTile['areas'][0]; level: number }[];
@@ -120,7 +123,8 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
         if (byHand[k]) continue;
         // on the tile's edge the polygons are clipped and each tile has only its own: there the shared lake field
         // decides, so the two tiles side by side decide the same
-        const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
+        // (only a side that meets another town tile: one that meets the light ground has it stitched to it as it is)
+        const edge = (shared.w && i === 0) || (shared.n && j === 0) || (shared.e && i === n - 1) || (shared.s && j === n - 1);
         const w = edge ? (sh && sh.d < 0 ? { level: sh.level } : undefined)
             : inWater[k]! >= 0 ? water[inWater[k]!] : undefined;
         // inside a lake's polygon the water wins, also where the surface model stands high (trees on the bank,
@@ -145,7 +149,7 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
         if (near[k]) continue;
         // the bank fades out towards the tile's edge, which the tile beside it (with its own roads, trees and
         // houses) shares: there both leave the ground as it is
-        const fade = Math.min(1, Math.min(i, j, n - 1 - i, n - 1 - j) / EDGE_ROWS);
+        const fade = Math.min(1, Math.min(shared.w ? i : n, shared.n ? j : n, shared.e ? n - 1 - i : n, shared.s ? n - 1 - j : n) / EDGE_ROWS);
         const eased = Math.max(least, shoreGround(Math.max(0, sh.d) * (BANK / reach), h0, level));
         out[k] = h0 + (eased - h0) * fade;
     }

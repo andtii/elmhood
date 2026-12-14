@@ -27,7 +27,9 @@ describe('the towns\' lakes', () => {
             const t = tileOf(id);
             if (!t) continue;
             const { tx, ty } = parseTileId(id);
-            const r = lakeGround(t, lakes.tiles[id], await fieldOf(tx, ty));
+            // (as the client does: the sides that meet another town tile, tileIndex.ts sidesOf)
+            const there = (x: number, y: number) => existsSync(resolve(root, 'town/tiles', tileId(x, y), 'tile.gen.json'));
+            const r = lakeGround(t, lakes.tiles[id], await fieldOf(tx, ty), [], { n: there(tx, ty + 1), s: there(tx, ty - 1), w: there(tx - 1, ty), e: there(tx + 1, ty) });
             if (!r) continue;
             tiles++; hollows += r.hollows.length; high += r.high.length;
             made.set(id, r.heights);
