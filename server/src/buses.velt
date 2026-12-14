@@ -481,11 +481,26 @@ function serviceHours(now: number): bool {
   return h >= 3 && h != 23;
 }
 
-/** Merges fresh vehicles into the kept list (a bus missing from one poll stays for KEEP_MS). */
+/** Merges fresh vehicles into the kept list (a bus missing from one poll stays for KEEP_MS). Each fresh fix carries the
+ *  trip's fix before it (plat, plon, pt), so clients ease from the one delay to the other (buses/plan.ts). */
 export function mergeVehicles(old: BusVehicle[], fresh: BusVehicle[], now: number): BusVehicle[] {
   const out: BusVehicle[] = [];
   const seen = new Set<string>();
+  const before = new Map<string, BusVehicle>();
+  for (const o of old) {
+    before.set(`${o.vehicle}|${o.trip}`, o);
+  }
   for (const v of fresh) {
+    const o = before.get(`${v.vehicle}|${v.trip}`);
+    if (o != null && o.t < v.t) {
+      v.plat = o.lat;
+      v.plon = o.lon;
+      v.pt = o.t;
+    } else if (o != null && o.t == v.t) {
+      v.plat = o.plat;
+      v.plon = o.plon;
+      v.pt = o.pt;
+    }
     out.push(v);
     seen.add(`${v.vehicle}|${v.trip}`);
   }
@@ -495,6 +510,42 @@ export function mergeVehicles(old: BusVehicle[], fresh: BusVehicle[], now: numbe
     }
   }
   return out;
+}
+
+/** Fresh predictions, each carrying the trip's one before it when that differs (ptime, pdelay) and when the change was
+ *  taken in (pat), so clients ease from the one delay to the other (buses/plan.ts); a trip missing from them keeps its
+ *  last one while its predicted time is less than KEEP_MS gone. */
+export function mergeUpdates(old: BusUpdate[], fresh: BusUpdate[], now: number): BusUpdate[] {
+  const before = new Map<string, BusUpdate>();
+  for (const o of old) {
+    before.set(o.trip, o);
+  }
+  for (const u of fresh) {
+    const o = before.get(u.trip);
+    if (o == null || o.canceled || u.canceled) {
+      continue;
+    }
+    if (o.time != u.time || o.delay != u.delay || o.stop != u.stop) {
+      u.ptime = o.time;
+      u.pdelay = o.delay;
+      u.pat = now;
+    } else {
+      u.ptime = o.ptime;
+      u.pdelay = o.pdelay;
+      u.pat = o.pat;
+    }
+  }
+  // a trip missing from one reply keeps its prediction a while (its bus doesn't fall back to the timetable at once)
+  const fresh_ = new Set<string>();
+  for (const u of fresh) {
+    fresh_.add(u.trip);
+  }
+  for (const o of old) {
+    if (!fresh_.has(o.trip) && !o.canceled && o.time > now - KEEP_MS) {
+      fresh.push(o);
+    }
+  }
+  return fresh;
 }
 
 /** What the server says of an operator's buses. */
@@ -530,7 +581,7 @@ async function pollFeed(key: string, f: Feed, now: number) {
     if (f.round % 2 == 0) {
       const tu = await call(key, f, "TripUpdates", now);
       if (tu != null) {
-        ups = decodeUpdates(tu!, f.trips, f.stops);
+        ups = mergeUpdates(f.live.updates, decodeUpdates(tu!, f.trips, f.stops), now);
       }
     }
     f.round += 1;

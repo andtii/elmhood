@@ -375,14 +375,28 @@ function schedTimeAt(sc: Sched, s: number): [number, number] {
 
 // ---------- live data ----------
 
-export type Live = { delay: Map<string, number>; canceled: Set<string> };
+/** Delays (s) per run, cancelled runs, and where a delay changed: `ease` has the delay before and when the new one
+ *  came (epoch ms of its fix, or when the server took in the prediction), so the bus catches up or falls back to it
+ *  (delayAt) instead of jumping, the same on every page with the same reply. */
+export type Live = { delay: Map<string, number>; canceled: Set<string>; ease?: Map<string, { from: number; at: number }> };
+
+/** How fast a run's delay goes over to a new one (s a second): the bus drives up to this share faster or slower. */
+export const EASE_RATE = 0.25;
+
+/** A run's delay at epoch ms t: the live one, eased in from the one before it at EASE_RATE. */
+export function delayAt(live: Live, key: string, t: number): number {
+    const d = live.delay.get(key) ?? 0, e = live.ease?.get(key);
+    if (!e) return d;
+    const k = Math.max(0, (t - e.at) / 1000) * EASE_RATE, dd = d - e.from;
+    return Math.abs(dd) <= k ? d : e.from + Math.sign(dd) * k;
+}
 
 const runKey = (ti: number, date: string) => `${ti}|${date}`;
 const clampDelay = (d: number) => Math.max(DELAY_MIN, Math.min(DELAY_MAX, d));
 
 /** Delays (s) and cancellations per run (`trip index|date`) from the live reply. */
 export function liveDelays(p: Prepared, live: BusLive | null): Live {
-    const out: Live = { delay: new Map(), canceled: new Set() };
+    const out: Live = { delay: new Map(), canceled: new Set(), ease: new Map() };
     if (!live) return out;
     const today = live.now ? stockholmDate(live.now) : '';
     // predictions first; GPS fixes in town override them
@@ -393,15 +407,16 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
         if (!date) continue;
         const key = runKey(ti, date);
         if (u.canceled) { out.canceled.add(key); continue; }
-        let d = u.delay;
-        if (u.stop && u.time > 0) {
-            const si = p.stopById.get(u.stop);
-            const c = p.tt.trips[ti].c;
-            for (let k = 0; k < c.length; k += 4) {
-                if (c[k] === si) { d = (u.time - serviceBase(date)) / 1000 - c[k + 1]; break; }
+        const at = (time: number, delay: number) => {
+            if (u.stop && time > 0) {
+                const si = p.stopById.get(u.stop), c = p.tt.trips[ti].c;
+                for (let k = 0; k < c.length; k += 4) if (c[k] === si) return (time - serviceBase(date)) / 1000 - c[k + 1];
             }
-        }
-        out.delay.set(key, clampDelay(d));
+            return delay;
+        };
+        out.delay.set(key, clampDelay(at(u.time, u.delay)));
+        if (u.pat) out.ease!.set(key, { from: clampDelay(at(u.ptime ?? 0, u.pdelay ?? 0)), at: u.pat });
+        else out.ease!.delete(key);
     }
     for (const v of live.vehicles) {
         const ti = p.tripById.get(v.trip) ?? p.tripByStart.get(`${v.route}|${v.start}`);
@@ -410,20 +425,31 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
         if (!date || !p.dateIdx.has(date)) continue;
         const sc = schedOf(p, ti);
         const line = p.lines[p.tt.trips[ti].sh];
-        const [x, z] = lonLatToWorld(p.tt.origin, v.lon, v.lat);
-        // a line may pass a place more than once (round the terminal, out and home again): of the
-        // passes about as near, the one it would be least off its time at
-        const near = passes(line, x, z, MAX_FIX_OFF).filter((q) => q.s >= sc.s[0] - 5 && q.s <= sc.s[sc.s.length - 1] + 5);
-        if (!near.length) continue;
-        const most = Math.min(...near.map((q) => q.off)) + 10, fixTau = (v.t - serviceBase(date)) / 1000;
-        let d = Infinity;
-        for (const q of near) {
-            if (q.off > most) continue;
-            const [t0, t1] = schedTimeAt(sc, q.s);
-            const e = fixTau < t0 ? fixTau - t0 : fixTau > t1 ? fixTau - t1 : 0;
-            if (Math.abs(e) < Math.abs(d)) d = e;
-        }
-        out.delay.set(runKey(ti, date), clampDelay(d));
+        // the delay a fix gives: a line may pass a place more than once (round the terminal, out and home again): of
+        // the passes about as near, the one it would be least off its time at
+        const fixDelay = (lat: number, lon: number, t: number): number | null => {
+            const [x, z] = lonLatToWorld(p.tt.origin, lon, lat);
+            const near = passes(line, x, z, MAX_FIX_OFF).filter((q) => q.s >= sc.s[0] - 5 && q.s <= sc.s[sc.s.length - 1] + 5);
+            if (!near.length) return null;
+            const most = Math.min(...near.map((q) => q.off)) + 10, fixTau = (t - serviceBase(date)) / 1000;
+            let d = Infinity;
+            for (const q of near) {
+                if (q.off > most) continue;
+                const [t0, t1] = schedTimeAt(sc, q.s);
+                const e = fixTau < t0 ? fixTau - t0 : fixTau > t1 ? fixTau - t1 : 0;
+                if (Math.abs(e) < Math.abs(d)) d = e;
+            }
+            return d;
+        };
+        const d = fixDelay(v.lat, v.lon, v.t);
+        if (d == null) continue;
+        const key = runKey(ti, date), was = out.delay.get(key);
+        out.delay.set(key, clampDelay(d));
+        // eased in from the fix before it, else from the prediction it overrides
+        const prev = v.pt ? fixDelay(v.plat!, v.plon!, v.pt) : null;
+        if (prev != null) out.ease!.set(key, { from: clampDelay(prev), at: v.t });
+        else if (was != null && was !== clampDelay(d)) out.ease!.set(key, { from: was, at: v.t });
+        else out.ease!.delete(key);
     }
     return out;
 }
@@ -458,7 +484,7 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
             if (tau < sc.from + DELAY_MIN || tau > sc.to + DELAY_MAX) continue;
             const key = runKey(ti, date);
             if (live.canceled.has(key)) continue;
-            const delay = (live.delay.get(key) ?? 0) + twinLag(p, ti, di, date, live);
+            const delay = delayAt(live, key, t) + twinLag(p, ti, di, date, live);
             if (tau - delay < sc.from || tau - delay > sc.to) continue;
             out.push({ key, trip: ti, date, base, delay });
         }

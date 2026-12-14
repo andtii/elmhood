@@ -4,7 +4,7 @@ import type { BusLive, BusTimetable } from '@elmhood/protocol';
 import timetable from '../../../../town/buses.json';
 import {
     prepare, poseOf, schedOf, headAt, serviceBase, stockholmDate, trapezoid, liveDelays, runsAt, departures, pointAt, hms,
-    MIN_DWELL, LAYOVER, type BusPose,
+    delayAt, EASE_RATE, MIN_DWELL, LAYOVER, type BusPose,
 } from './plan.ts';
 
 const tt = timetable as unknown as BusTimetable;
@@ -123,6 +123,32 @@ describe('live delays', () => {
             [{ trip: trip.id, route, start: hms(trip.start), date: DATE, vehicle: 'x', lat: 56.88, lon: 14.81, bearing: -1, speed: 9, t }],
             [{ trip: trip.id, stop: stopId, time: base + (trip.c[4 * k + 1] + 240) * 1000, delay: 0, canceled: false }]));
         expect(l.delay.get(`${ti}|${DATE}`)).toBeCloseTo(240, 0);
+    });
+
+    it("a new delay is eased in from the fix before it: the bus catches up over time, the same for every page with the reply", () => {
+        const sc = schedOf(p, ti), key = `${ti}|${DATE}`;
+        const t0 = base + (sc.dep[k] + 60) * 1000, t1 = base + (sc.dep[k] + 300) * 1000;
+        // still at the stop a minute late, then five: the fix before it says 60 s, this one 300 s
+        const l = liveDelays(p, live([{ trip: trip.id, route, start: hms(trip.start), date: DATE, vehicle: 'x', lat: 56.550837, lon: 14.137954, bearing: -1, speed: 0, t: t1, plat: 56.550837, plon: 14.137954, pt: t0 }]));
+        expect(l.delay.get(key)).toBeCloseTo(300, 0);
+        expect(l.ease?.get(key)?.from).toBeCloseTo(60, 0);
+        // at the new fix it is where the old delay had it, and goes over at EASE_RATE, never past the new one
+        expect(delayAt(l, key, t1)).toBeCloseTo(60, 0);
+        expect(delayAt(l, key, t1 + 100000)).toBeCloseTo(60 + 100 * EASE_RATE, 0);
+        expect(delayAt(l, key, t1 + 2000000)).toBeCloseTo(300, 0);
+        // the runs on the road go by it
+        expect(runsAt(p, t1 + 100000, l).find((r) => r.trip === ti)?.delay).toBeCloseTo(60 + 100 * EASE_RATE, 0);
+        // without a fix before it, the delay is as it says at once
+        const n = liveDelays(p, live([{ trip: trip.id, route, start: hms(trip.start), date: DATE, vehicle: 'x', lat: 56.550837, lon: 14.137954, bearing: -1, speed: 0, t: t1 }]));
+        expect(delayAt(n, key, t1)).toBeCloseTo(300, 0);
+    });
+
+    it('a new prediction is eased in from the one before it, from when the server took it in', () => {
+        const key = `${ti}|${DATE}`, stopId = tt.stops[B].id, at = base + trip.c[4 * k + 1] * 1000;
+        const l = liveDelays(p, live([], [{ trip: trip.id, stop: stopId, time: at + 240000, delay: 0, canceled: false, ptime: at + 120000, pdelay: 0, pat: at }]));
+        expect(delayAt(l, key, at)).toBeCloseTo(120, 0);
+        expect(delayAt(l, key, at + 200000)).toBeCloseTo(120 + 200 * EASE_RATE, 0);
+        expect(delayAt(l, key, at + 600000)).toBeCloseTo(240, 0);
     });
 
     it('canceled runs are not on the road and show as canceled on boards', () => {
