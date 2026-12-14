@@ -2,7 +2,8 @@
 // that pass without stopping.
 import { Run, About, Absent, OFF, nothingAbsent, reported, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
 import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, reportsFrom, TvAnn } from "../src/trains";
-import { TrainCall, LineKept, GoKept, TurnKept, Made, busyAt } from "../src/protocol";
+import { TrainCall, LineKept, CameKept, GoKept, TurnKept, Made, busyAt } from "../src/protocol";
+import { arrives } from "../../packages/protocol/src/trains";
 
 const T = Date.parse("2026-12-10T12:00:00Z");
 const FAST: About = { kind: "sj", product: "SJ Snabbtåg", operator: "SJ", from: "Malmö C", to: "Stockholm C", stops: false };
@@ -529,4 +530,43 @@ export function test_the_stations_reports_are_of_the_same_run() {
   assertEq(ab.reports.get(here[0].id) ?? 0, Date.parse("2026-12-14T10:49:00Z") + 1392000);
   reportsFrom(ab, JSON.parse<TvAnn[]>(`[${at("Avgang", "O", "12:04", "12:07")}]`), here, ["O", "Kr", "Dis"]);
   assertEq(ab.reports.get(here[0].id) ?? 0, 1);             // near: at any moment
+}
+
+export function test_a_train_held_at_a_signal_comes_once() {
+  // 11914 on 14 December 2026: it stood 1.4 km out for two minutes when the game already had it at the platform
+  const c = call("11914");
+  c.kind = "pagatag";
+  c.track = "3";
+  c.arr = Date.parse("2026-12-14T15:05:00+01:00");
+  c.dep = c.arr;
+  c.arrEst = Date.parse("2026-12-14T15:08:00+01:00");
+  const at = [1797256800, 1797256860, 1797256896, 1797256906, 1797256989, 1797257089, 1797257136, 1797257165];
+  const s = [-18600, -15900, -14200, -13700, -10300, -5900, -3839, -2900];
+  const kmh = [158, 158, 158, 158, 158, 158, 158, 150];
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  const turned = new Map<string, TurnKept>();
+  const came = new Map<string, CameKept>();
+  let stood: number = 0;
+  let i = 0;
+  for (let t = at[0]; t < at[0] + 900; t += 10) {
+    while (i < at.length && at[i] <= t) {
+      onFix(runs, c.ident, at[i] * 1000, s[i], kmh[i]);
+      i += 1;
+    }
+    if (t * 1000 > Date.parse("2026-12-14T15:10:36+01:00")) {
+      c.arrAct = Date.parse("2026-12-14T15:11:00+01:00");
+    }
+    const b = boardTrains([c.clone()], runs, about, kept, t * 1000, cars, gone, turned, nothingAbsent(), came)[0];
+    if (stood == 0 && (b.came ?? 0) > 0 && t * 1000 >= (b.came ?? 0)) {
+      stood = b.came ?? 0;
+    }
+    if (stood > 0) {
+      assertEq(arrives(b), stood);
+    }
+  }
+  assertEq(stood > Date.parse("2026-12-14T15:07:30+01:00") && stood < Date.parse("2026-12-14T15:09:00+01:00"), true);
 }

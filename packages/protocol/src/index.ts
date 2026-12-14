@@ -3,6 +3,7 @@ export * from './messages.ts';
 export * from './limits.ts';
 export * from './trains.ts';
 export * from './trainGo.ts';
+export * from './trainCame.ts';
 export * from './trainTurn.ts';
 export * from './freight.ts';
 export * from './composition.ts';

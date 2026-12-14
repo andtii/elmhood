@@ -21,6 +21,8 @@ export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKep
 export { LINE_STATIONS, settleLine } from "../../packages/protocol/src/trains";
 export type { GoKept } from "../../packages/protocol/src/trainGo";
 export { settleGo } from "../../packages/protocol/src/trainGo";
+export type { CameKept } from "../../packages/protocol/src/trainCame";
+export { settleCame } from "../../packages/protocol/src/trainCame";
 export type { TurnKept } from "../../packages/protocol/src/trainTurn";
 export { settleTurns } from "../../packages/protocol/src/trainTurn";
 export type { Made, Told } from "../../packages/protocol/src/composition";

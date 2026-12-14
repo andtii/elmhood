@@ -60,7 +60,7 @@ export function busyAt(calls: TrainCall[]): Busy[] {
   const turns = turnsBack(calls);
   for (const c of calls) {
     if (!runs(c)) continue;
-    const arr = timeOf([c.arrGps, c.arrAct, c.arrEst, c.arr]), dep = leaves(c);
+    const arr = timeOf([c.came, c.arrGps, c.arrAct, c.arrEst, c.arr]), dep = leaves(c);
     let from = arr > 0 ? arr : dep - STOOD, to = dep > 0 ? dep : arr + STOOD;
     if (arr > 0 && dep === 0) {
       const back = turns.get(c.id);
