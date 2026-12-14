@@ -30,6 +30,8 @@ const SOUTH = "Hm";
 const LAT = 56.5509;          // Älmhult; destinations north of it -> northbound
 const REFRESH_MS: number = 60000;
 const GPS_MS: number = 10000;
+/** The first board waits this long for the GPS at most. */
+const FIRST_GPS: number = 3000;
 /** The GPS is read only this long after somebody last asked for the trains (clients do every 30 s). */
 const IDLE_MS: number = 90000;
 
@@ -478,8 +480,8 @@ export function aboutFrom(anns: TvAnn[], ident: string): About {
   return a;
 }
 
-/** Reads the trains' GPS and puts what it tells on the board. */
-async function refreshGps(key: string) {
+/** Reads the trains' GPS. */
+async function readGps(key: string) {
   const r = await post(positionQuery(key));
   for (const p of r.TrainPosition ?? []) {
     const ident = p.Train?.AdvertisedTrainNumber ?? p.Train?.OperationalTrainNumber ?? "";
@@ -490,6 +492,26 @@ async function refreshGps(key: string) {
       absent.alive = Math.max(absent.alive, at);
     }
   }
+}
+
+/**
+ * Reads the GPS before the first board: a server that has just started would else have the late trains by
+ * the timetable for half a minute, as if they were here. At most FIRST_GPS: the trains come without it too.
+ */
+async function firstGps(key: string) {
+  const read = async () => {
+    try {
+      await readGps(key);
+    } catch (e) {
+      console.log(`trains: GPS failed: ${e.message}`);
+    }
+  };
+  await Promise.race([read(), delay(FIRST_GPS)]);
+}
+
+/** Reads the trains' GPS and puts what it tells on the board. */
+async function refreshGps(key: string) {
+  await readGps(key);
   const ask = unknown(runs, announced, about);
   if (ask.length > 0) {
     const q = await post(aboutQuery(key, ask));
@@ -582,6 +604,9 @@ async function refresh(key: string) {
     // the line's other stations by their names in Trafikverket's list: one request for them all
     const line = lineSignatures();
     const r = await post(announcementQuery(key, [...line.map((l) => l.sig), NORTH, SOUTH]));
+    if (board.source == "loading") {
+      await firstGps(key);
+    }
     const all = r.TrainAnnouncement ?? [];
     announced = buildCalls(all.filter((a) => (a.LocationSignature ?? SIGNATURE) == SIGNATURE), now);
     const boardOf = (sig: string): TrainCall[] => buildCalls(all.filter((a) => a.LocationSignature == sig), now, sig);

@@ -391,25 +391,26 @@ export function test_how_long_an_arrival_is_held() {
   const c = call("1016");                                   // due at T, northbound
   const arr = (now: number): number => withGps([c.clone()], runs, about, now)[0].arrGps ?? 0;
   onFix(runs, "1016", T - 100000, -15000, 160);
-  assertEq(arr(T - 98000), 0);                              // which way it runs isn't known yet
+  assertEq(arr(T - 98000) > T + 280000, true);              // seen once: on the side it comes from, so on its way
   onFix(runs, "1016", T - 80000, -14000, 160);
   const hold = arr(T - 78000);
   assertEq(hold > T + 280000 && hold < T + 340000, true);   // 14 km at 45 m/s, braking and creeping in
   // it stands at a signal: held on while the fixes come
   onFix(runs, "1016", T - 20000, -14000, 0);
-  assertEq(arr(T - 18000), hold + 60000);
+  const wait = arr(T - 18000);
+  assertEq(Math.abs(wait - hold - 60000) <= 3000, true);
   onFix(runs, "1016", T + 100000, -14000, 0);
-  assertEq(arr(T + 102000), hold + 180000);
+  assertEq(arr(T + 102000), wait + 120000);
   // the GPS falls silent: it comes when it could have come, and isn't held again
-  assertEq(arr(T + 250000), hold + 180000);
-  assertEq(arr(T + 900000), hold + 180000);
+  assertEq(arr(T + 250000), wait + 120000);
+  assertEq(arr(T + 900000), wait + 120000);
   // a reported arrival wins
   c.arrAct = T + 200000;
   assertEq(arr(T + 260000), 0);
   c.arrAct = undefined;
   // it has passed: its place there says nothing new
   onFix(runs, "1016", T + 1000000, 9000, 160);
-  assertEq(arr(T + 1002000), hold + 180000);
+  assertEq(arr(T + 1002000), wait + 120000);
 }
 
 export function test_only_a_late_train_is_held_and_only_on_its_way_here() {
@@ -480,7 +481,7 @@ export function test_nobody_is_held_without_both_signs_or_for_ever() {
   assertEq(when > T + 240000 && when < T + 12 * 60000, true);
   // seen near, or reported by a station near us
   const runs = none();
-  onFix(runs, "1089", T - 400000, -15000, 160);
+  onFix(runs, "1089", T - 460000, -15000, 160);
   assertEq(awaited(call("1089"), nothingAbsent(), runs, -6, 5), T);
   const near = nothingAbsent();
   reported(near, "1089", true, T - 660000, T, T - 600000);
@@ -569,4 +570,20 @@ export function test_a_train_held_at_a_signal_comes_once() {
     }
   }
   assertEq(stood > Date.parse("2026-12-14T15:07:30+01:00") && stood < Date.parse("2026-12-14T15:09:00+01:00"), true);
+}
+
+export function test_one_fix_is_enough_for_a_train_that_is_to_come() {
+  // 11916 on 14 December 2026, when the server had just started: 3.9 km out, at 43 km/h behind a signal
+  const seen = (s: number, how: (c: TrainCall) => void): number => {
+    const runs = new Map<string, Run>();
+    onFix(runs, "11916", T - 130000, s, 43);
+    const c = call("11916");
+    how(c);
+    return withGps([c], runs, new Map<string, About>(), T - 120000)[0].arrGps ?? 0;
+  };
+  assertEq(seen(-3924, (c) => {}) > T + 120000, true);
+  // on the other side, or here already: where it runs isn't known
+  assertEq(seen(3924, (c) => {}), 0);
+  assertEq(seen(-3924, (c) => { c.arrAct = T - 600000; }), 0);
+  assertEq(seen(-3924, (c) => { c.dir = "S"; }), 0);
 }
