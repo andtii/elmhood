@@ -8,7 +8,11 @@
     {"p":[8492.63,-12573.87],"names":[{"n":"Allbogatan","a":-2.338},{"n":"Fornövägen","a":2.332}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm82667_-125376","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8262.55,-12533.39,2.369]]},
+    {"id":"garage:lm82914_-125133","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8287.18,-12509.18,2.356]]},
+    {"id":"garage:lm84996_-126068","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8495.64,-12602.98,2.345]]}
+  ],
   "aprons": [],
   "dips": []
 }

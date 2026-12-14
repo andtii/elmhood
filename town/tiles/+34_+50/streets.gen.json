@@ -17,7 +17,9 @@
     {"p":[8547.69,-12618.75],"names":[{"n":"Allbogatan","a":-2.879},{"n":"Virdavägen","a":1.864}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm85687_-126507","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8570.49,-12645.52,-2.8]]}
+  ],
   "aprons": [],
   "dips": []
 }
