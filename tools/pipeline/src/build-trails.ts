@@ -4,13 +4,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW, TOWN } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
-import { clipTrails, fromNv, fromOsm, mergeTrails, parseNv, simplify, type Trail, type TrailsFile } from './trails.ts';
+import { clipTrails, fromNv, fromOsm, mergeTrails, parseNv, simplify, trailsJson, type Trail, type TrailsFile } from './trails.ts';
 import { loadRegion } from './area.ts';
+import { loadBorder, within } from './border.ts';
 import { buildLit, pathGraph, type LitFile } from './lit.ts';
 
 const KOMMUN = 'Älmhult';
 const f = frame(loadGrid());
 const dir = join(RAW, 'trails');
+const border = loadBorder(), inKommunSomewhere = (lines: number[][]) => lines.some((l) => l.some((_, i) => i % 2 === 0 && within(border, l[i]!, l[i + 1]!)));
 const raw = JSON.parse(readFileSync(join(dir, 'osm.json'), 'utf8'));
 const osm = fromOsm(raw, f.lonLatToWorld);
 // the lit tracks: their own file for the game (elljus/), and on the map with the others
@@ -22,9 +24,9 @@ for (const t of lit) {
   osm.push({ id: `lit-${t.id}`, name: `${t.name} (elljusspår)`, kind: 'spår', colour: '#e0a800', len: t.len, src: 'osm', lines: [line] } satisfies Trail);
 }
 const nv = fromNv(parseNv(readFileSync(join(dir, 'nv.gml'), 'utf8'), f.sweToWorld), KOMMUN);
-// cut to the region: the map shows that and no more
+// cut to the region (the map shows that and no more), and only those that are in the kommun somewhere
 const merged = mergeTrails(osm, nv);
-const trails = clipTrails(merged, loadRegion());
+const trails = clipTrails(merged, loadRegion()).filter((t) => inKommunSomewhere(t.lines));
 const litOut: LitFile = {
   note: 'The lit tracks (elljusspår): skiing from November to March, jogging the rest of the year (apps/client/src/elljus/). Made by tools/pipeline/src/build-trails.ts from lit.ts; never edit by hand.',
   sources: ['© OpenStreetMap contributors (ODbL)'],
@@ -38,8 +40,7 @@ const out: TrailsFile = {
   sources: ['© OpenStreetMap contributors (ODbL)', 'Naturvårdsverket, Leder och friluftsanordningar (CC0)'],
   trails,
 };
-// one trail per line: small diffs when a trail changes
-const json = `{"note":${JSON.stringify(out.note)},"sources":${JSON.stringify(out.sources)},"trails":[\n${trails.map((t) => JSON.stringify(t)).join(',\n')}\n]}\n`;
+const json = trailsJson(out);
 const file = join(TOWN, 'trails.gen.json');
 writeFileSync(file, json);
 console.log(`trails: ${osm.length} from OpenStreetMap, ${nv.length} from Naturvårdsverket (${nv.length - (merged.length - osm.length)} the same as one in OSM), ${merged.length - trails.length} outside the region -> ${trails.length} in ${file} (${(json.length / 1024).toFixed(0)} kB)`);

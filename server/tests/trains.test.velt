@@ -90,7 +90,7 @@ export function test_sample_board_has_the_line() {
   const now = Date.parse("2026-12-08T13:05:00Z");
   const b = sampleBoard(now, "test");
   const others = b.others ?? [];
-  assertEq(others.length as i64, 3);
+  assertEq(others.length as i64, 1);
   assertEq(others[0].station, "Diö");
   assertEq(others[0].trains.length > 3, true);
   // a local train that stops at Älmhult at 14:13 going north stops at Diö after it, not before

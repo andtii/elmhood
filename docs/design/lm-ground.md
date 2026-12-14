@@ -94,9 +94,6 @@ node src/build-links.ts
   | Älmhult | −2.8 m | −10.0 to +2.4 m |
   | Diö | −1.7 m | −10.7 to +2.9 m |
   | Liatorp | −2.5 m | −8.0 to −0.1 m |
-  | Killeberg | −4.0 m | −11.3 to −0.1 m |
-  | Osby | −3.2 m | −13.0 to +3.3 m |
-  | Lönsboda | −3.6 m | −13.0 to −0.1 m |
 
 - **At Älmhult's station the rails hardly move**: the bed on the main tracks is 141.9 to 142.3 m, so the top of the rail 142.1
   to 142.5, and the game has 142.2 to 142.5. Good news for everything that was read against it (next).
@@ -160,11 +157,6 @@ All **break** with their town. Each must be its tile's ground at that place.
 | Landmark | Height | Tile |
 |---|---|---|
 | Älmhult's water tower | 151.2 | `+2_-1` |
-| Örkeneds kyrka's tower, Lönsboda | 141.3 | `+45_-69` |
-| Osby kyrka's tower | 76.7 | `-35_-76` |
-| A mast, Osby | 79.65 | `-31_-74` |
-| A mast, Osby | 85.67 | `-32_-67` |
-| A tower, Osby | 96.28 | `-37_-74` |
 | Stenbrohult's church | 142.97 | `town/sites/stenbrohult` |
 
 ### Buildings and rooms
@@ -227,8 +219,8 @@ the ground moved.
 
 1. Download, switch, list. Done.
 2. **The far ground, the line and the light ground between the towns** (`far`, `line`), and the credit. Done.
-   Then the houses that are missing in Osby, Lönsboda and Liatorp, which don't wait for the ground.
-3. **Diö, Liatorp, Killeberg, Lönsboda, Osby**, one at a time, with their landmarks and Diö's ice.
+   Then the houses that are missing in Liatorp, which don't wait for the ground.
+3. **Diö, Liatorp**, one at a time, with their landmarks and Diö's ice.
 4. **Älmhult's heights against one number**: no change in the game, only so that they can move together.
 5. **Älmhult**, tile by tile compared. A tile's height, building bases and everything in the tables
    above before and after; tiles that moved much are looked at in the game. Last, because most of what is

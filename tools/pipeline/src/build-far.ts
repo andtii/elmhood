@@ -15,7 +15,8 @@ import { loadDem, type Dem } from './dem.ts';
 import { loadOsm, centroid, type OsmData, type XZ } from './osm.ts';
 import { landAreas } from './land.ts';
 import { genBuilding } from './buildings.ts';
-import { regionPieces, type Piece, type Region } from './region.ts';
+import type { Piece, Region } from './region.ts';
+import { BEYOND, farPieces, loadBorder, within } from './border.ts';
 import { Raster, draw, palettePng, type MapTile } from '../../scripts/mapimage.ts';
 import { MID_PALETTE, midBuilding } from '../../scripts/midblocks.ts';
 import { decodeMid, encodeMid, type MidBuilding } from '../../../apps/client/src/world/mid/format.ts';
@@ -49,7 +50,7 @@ export function farMapTile(osm: OsmData): MapTile {
 }
 
 /** One block's bytes. `height` is the terrain at a world point. */
-export function buildFar(p: Piece, osm: OsmData, height: (x: number, z: number) => number, dem: Dem | null, inTown: (x: number, z: number) => boolean = () => false): Uint8Array {
+export function buildFar(p: Piece, osm: OsmData, height: (x: number, z: number) => number, dem: Dem | null, inTown: (x: number, z: number) => boolean = () => false, shown: (x: number, z: number) => boolean = () => true): Uint8Array {
   const n = FAR_N, step = FAR / (n - 1);
   const heights = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = height(p.minX + i * step, p.minZ + j * step);
@@ -66,7 +67,7 @@ export function buildFar(p: Piece, osm: OsmData, height: (x: number, z: number) 
   if (dem) for (const a of osm.areas) {
     if (!a.tags.building || a.tags.building === 'no') continue;
     const [cx, cz] = centroid(a.outer);
-    if (cx < p.minX || cx >= p.maxX || cz < p.minZ || cz >= p.maxZ) continue;
+    if (cx < p.minX || cx >= p.maxX || cz < p.minZ || cz >= p.maxZ || !shown(cx, cz)) continue;
     const g = genBuilding(a, dem);
     if (!g || g.obb.len * g.obb.wid < (inTown(cx, cz) ? FAR_MIN_AREA_TOWN : FAR_MIN_AREA)) continue;
     const m = midBuilding(g);
@@ -101,7 +102,7 @@ if (import.meta.main) {
   const grid = loadGrid(), f = frame(grid);
   // the terrain model over the whole region (dem.ts reads it for the grid's area)
   // (the pieces reach past the region's edges to whole 5 km squares)
-  const t = grid.tileSize, ps = regionPieces(region);
+  const t = grid.tileSize, border = loadBorder(), ps = farPieces(region, border);
   const minX = Math.min(...ps.map((p) => p.minX)), maxX = Math.max(...ps.map((p) => p.maxX)), minZ = Math.min(...ps.map((p) => p.minZ)), maxZ = Math.max(...ps.map((p) => p.maxZ));
   // and 2 km more: dem.ts takes its window from two corners, and lon/lat lies skewed on the grid
   const big: Grid = { ...grid, area: { txMin: Math.floor(minX / t) - 8, txMax: Math.ceil(maxX / t) + 8, tyMin: Math.floor(-maxZ / t) - 8, tyMax: Math.ceil(-minZ / t) + 8 } };
@@ -114,7 +115,7 @@ if (import.meta.main) {
   const out = join(root, 'town/far');
   mkdirSync(out, { recursive: true });
   let made = 0, bytes = 0;
-  for (const p of regionPieces(region)) {
+  for (const p of ps) {
     if (only.length && !only.includes(p.id)) continue;
     if (ground) {
       const file = join(out, `f${p.id}.bin`), b = regroundFar(new Uint8Array(readFileSync(file)), (x, z) => dem.height(x, z));
@@ -127,7 +128,7 @@ if (import.meta.main) {
     if (!existsSync(raw)) { console.log(`far ${p.id}: not fetched yet`); continue; }
     const t0 = Date.now();
     const osm = loadOsm(f.lonLatToWorld, raw);
-    const b = buildFar(p, osm, (x, z) => dem.height(x, z), dem, inTown);
+    const b = buildFar(p, osm, (x, z) => dem.height(x, z), dem, inTown, (x, z) => within(border, x, z, BEYOND.houses));
     writeFileSync(join(out, `f${p.id}.bin`), b);
     made++; bytes += b.length;
     console.log(`far ${p.id}: ${(b.length / 1024).toFixed(0)} kB, ${Date.now() - t0} ms`);

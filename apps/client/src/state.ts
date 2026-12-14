@@ -4,6 +4,7 @@ import { signal } from 'sigx';
 import { Vector3 } from 'three';
 import { JUMP_EVERY, type Aboard } from '@elmhood/protocol';
 import { load, save } from './storage.ts';
+import { pastBorder } from './world/border.ts';
 
 export const hud = signal({
     name: load('elmhood:name') ?? '',
@@ -43,7 +44,10 @@ function savedPosition(): { x: number; z: number; yaw: number } | null {
     return v && v.length === 3 && v.every(Number.isFinite) ? { x: v[0], z: v[1], yaw: v[2] } : null;
 }
 
-const start = savedPosition() ?? HOME;
+const saved = savedPosition();
+/** The place they were in lies outside the kommun, which the game no longer has: they start at home, and are told (Player.tsx). */
+export const savedOutside = !!saved && pastBorder(saved.x, saved.z);
+const start = saved && !savedOutside ? saved : HOME;
 
 /** The local player's live state, written every frame by Player, read by net + streamer. */
 export const me = {

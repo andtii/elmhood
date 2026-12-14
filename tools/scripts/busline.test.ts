@@ -1,43 +1,36 @@
-// A line laid from one operator's feed with the other operator's copies of its buses folded in (busline.ts foldTrips).
+// A line that goes on out of the kommun is cut some way past its border (busline.ts outArea, busgtfs.ts `keep`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
-import { foldTrips, type BusLine } from './busline.ts';
+import { buildTimetable } from './busgtfs.ts';
+import { LINE_OUT, outArea } from './busline.ts';
+import { lonLatToWorld } from '../../packages/protocol/src/sweref.ts';
 
-const LINE: BusLine = { name: 't', op: 'a', towns: ['A', 'B'], routes: ['562'], fold: true };
-// stops: 0 and 1 in town A, 2 and 3 in town B (both operators know B's by the same ids)
-const stop = (id: string) => ({ id, name: id, code: '', x: 0, z: 0, pole: [] });
-const trip = (id: string, svc: number, calls: [number, number][], r = 0) =>
-    ({ id, r, svc, head: '', sh: 0, start: calls[0]![1], c: calls.flatMap(([s, t]) => [s, t, t, 0]), hs: [] });
-function tt(stops: string[], trips: ReturnType<typeof trip>[], dates = ['20261215', '20261219']): BusTimetable {
+const origin = { e: 446939, n: 6267733 };
+// a kommun 4 x 4 km round the origin, and a road south out of it: the bus calls at the origin, and at two stops past the border
+const border = { minX: -2000, maxX: 2000, minZ: -2000, maxZ: 2000, rings: [[-2000, -2000, 2000, -2000, 2000, 2000, -2000, 2000]] };
+const ll = (z: number) => {
+    // (the other way round, by a few steps)
+    let lon = 14.14, lat = 56.55;
+    for (let i = 0; i < 6; i++) { const [x, w] = lonLatToWorld(origin, lon, lat); lon -= x / 61500; lat += (w - z) / 111300; }
+    return { lon, lat };
+};
+const feed = () => {
+    const pts = Array.from({ length: 61 }, (_, i) => `sh,${ll(i * 100).lat},${ll(i * 100).lon},${i},${i * 100}`);
+    const stop = (id: string, z: number) => `${id},${id},${ll(z).lat},${ll(z).lon},`;
     return {
-        feed: 'x', dates, services: [[0], [1]], routes: [{ id: 'r', short: '562', long: '', colour: '' }, { id: 'o', short: '9', long: '', colour: '' }],
-        stops: stops.map(stop), shapes: [], trips,
-    } as unknown as BusTimetable;
-}
+        stops: ['stop_id,stop_name,stop_lat,stop_lon,platform_code', stop('in', 0), stop('out', 2300), stop('far', 6000)].join('\n'),
+        routes: 'route_id,route_short_name,route_long_name,route_type\nr,562,,700',
+        trips: 'route_id,service_id,trip_id,trip_headsign,shape_id\nr,s,t,Far,sh',
+        stopTimes: 'trip_id,arrival_time,departure_time,stop_id,stop_sequence,shape_dist_traveled,pickup_type,drop_off_type\nt,10:00:00,10:00:00,in,1,0,0,0\nt,10:05:00,10:05:00,out,2,2300,0,0\nt,10:10:00,10:10:00,far,3,6000,0,0',
+        shapes: ['shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled', ...pts].join('\n'),
+        calendar: 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\ns,1,1,1,1,1,1,1,20261214,20261231',
+    };
+};
 
-test("each trip gets the other operator's copy of the same bus: same route, a day both run, within FOLD_S at the stops both have", () => {
-    const line = tt(['a0', 'a1', 'b2', 'b3'], [
-        trip('K1', 0, [[0, 3600], [1, 3700], [2, 4800], [3, 4900]]),
-        trip('K2', 0, [[0, 7200], [1, 7300], [2, 8400], [3, 8500]]),
-        trip('K3', 1, [[0, 7200], [1, 7300], [2, 8400], [3, 8500]]),          // Saturday's
-        trip('K4', 0, [[0, 9000], [1, 9100], [2, 10200], [3, 10300]]),         // no twin
-    ]);
-    const other = tt(['b2', 'b3'], [
-        trip('S2', 0, [[0, 8410], [1, 8520]]),
-        trip('S1', 0, [[0, 4829], [1, 4900]]),
-        trip('S3', 1, [[0, 8400], [1, 8500]]),
-        trip('S4', 0, [[0, 10200 + 400], [1, 10300 + 400]]),                   // 400 s off: another bus
-        trip('X', 0, [[0, 10200], [1, 10300]], 1),                             // another line
-    ]);
-    const f = foldTrips(LINE, line, [other]);
-    assert.deepEqual([...f.entries()], [['K1', ['S1']], ['K2', ['S2']], ['K3', ['S3']]]);
-});
-
-test('a copy is folded into one trip only, and one stop in common is not enough', () => {
-    const line = tt(['a0', 'b2', 'b3'], [trip('K1', 0, [[0, 3600], [1, 4800], [2, 4900]]), trip('K2', 0, [[0, 3610], [1, 4810], [2, 4910]])]);
-    const other = tt(['b2', 'b3'], [trip('S1', 0, [[0, 4805], [1, 4905]])]);
-    assert.deepEqual([...foldTrips(LINE, line, [other]).keys()], ['K1']);
-    const one = tt(['b2'], [trip('S1', 0, [[0, 4800]])]);
-    assert.equal(foldTrips(LINE, line, [one]).size, 0);
+test('the way out ends LINE_OUT past the border; the stops out there are not called at', () => {
+    const tt = buildTimetable(feed(), { origin, ...outArea(border), today: '20261214' }), t = tt.trips[0]!, pts = tt.shapes[0]!.pts;
+    const end = pts[pts.length - 1]!;
+    assert.ok(end <= 2000 + LINE_OUT && end > 2000 + LINE_OUT - 100, `ends at ${end}`);
+    assert.deepEqual(tt.stops.map((s) => s.id), ['in']);
+    assert.equal(t.c.at(-4), -1);
 });

@@ -173,7 +173,7 @@ type V = { p: XZ; lift: number; y: number | null };
 type E = { a: number; b: number; k: number; extra: number; x: boolean; door?: boolean };
 
 /** `anyHouse`: a plain building drawn as a house (town-kit's `isHouse`, as the gardens go) is a home
- *  wherever it stands. The region's towns: OSM maps little built-up land round them (Killeberg none), so
+ *  wherever it stands. The region's towns: OSM maps little built-up land round them, so
  *  the rule for Älmhult, a "yes" building inside built-up land, leaves most of their houses empty. */
 export type WalkOptions = { anyHouse?: boolean };
 

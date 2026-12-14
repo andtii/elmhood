@@ -15,6 +15,9 @@ export const light = { shown: new Set<string>(), version: 0, coming: 0, failed: 
 /** Is light ground drawn at world (x, z)? */
 export const lightAt = (x: number, z: number) => light.shown.has(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT)));
 
+/** Is there a far block under world (x, z)? Its ground is drawn out to the end of the view, light ground or not. */
+export const farAt = (x: number, z: number) => !!light.far?.has(`f${Math.floor(x / 5000)}_${Math.floor(-z / 5000)}`);
+
 /** The water of the cells shown (LightCell.water: its level by 10 m pixel, NaN none), by cell id. */
 const lakes = new Map<string, Float32Array>();
 export const setLake = (id: string, water: Float32Array | null) => { if (water && water.some((v) => !Number.isNaN(v))) lakes.set(id, water); else lakes.delete(id); };

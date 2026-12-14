@@ -117,7 +117,7 @@ function interp(xs: number[], ys: number[], x: number): number {
 /** A shape cut to the box: simplified world points, and feed distance <-> world distance. */
 type Clip = { pts: number[]; feed: number[]; world: number[]; f0: number; f1: number };
 
-function clipShape(raw: { lat: number; lon: number; d: number }[], origin: GridOrigin, box: Box): Clip | null {
+function clipShape(raw: { lat: number; lon: number; d: number }[], origin: GridOrigin, kept: (x: number, z: number) => boolean): Clip | null {
     const xs: number[] = [], zs: number[] = [], fd: number[] = [];
     let acc = 0;
     for (let i = 0; i < raw.length; i++) {
@@ -128,7 +128,7 @@ function clipShape(raw: { lat: number; lon: number; d: number }[], origin: GridO
         fd.push(Number.isFinite(raw[i].d) && raw[i].d >= (fd[i - 1] ?? 0) && (i === 0 || raw[i].d > 0) ? raw[i].d : acc);
     }
     let i0 = -1, i1 = -1;
-    for (let i = 0; i < xs.length; i++) if (inBox(box, xs[i], zs[i])) { if (i0 < 0) i0 = i; i1 = i; }
+    for (let i = 0; i < xs.length; i++) if (kept(xs[i]!, zs[i]!)) { if (i0 < 0) i0 = i; i1 = i; }
     if (i0 < 0) return null;
     const sx = xs.slice(i0, i1 + 1), sz = zs.slice(i0, i1 + 1), sf = fd.slice(i0, i1 + 1);
     const keep = simplify(sx, sz, SIMPLIFY);
@@ -202,6 +202,8 @@ export type GtfsFiles = {
 export type BuildOptions = {
     origin: GridOrigin;
     area: Box;                 // world box of the tile area (MARGIN is added)
+    keep?: (x: number, z: number) => boolean;   // what of the box is kept (not given: all of it)
+    stopAt?: (x: number, z: number) => boolean; // where it may stop (not given: wherever it is kept)
     today: string;             // "YYYYMMDD": dates before it are dropped
     built?: string;
     poles?: { x: number; z: number; a: number }[];   // the map's bus stop signs (tile props)
@@ -211,6 +213,7 @@ const isBus = (t: string) => { const n = Number(t); return n === 3 || (n >= 700 
 
 export function buildTimetable(g: GtfsFiles, o: BuildOptions): BusTimetable {
     const box: Box = { minX: o.area.minX - MARGIN, maxX: o.area.maxX + MARGIN, minZ: o.area.minZ - MARGIN, maxZ: o.area.maxZ + MARGIN };
+    const kept = (x: number, z: number) => inBox(box, x, z) && (!o.keep || o.keep(x, z));
 
     // stops inside the box
     const stopRows = parseCsv(g.stops);
@@ -219,7 +222,7 @@ export function buildTimetable(g: GtfsFiles, o: BuildOptions): BusTimetable {
     for (const s of stopRows) {
         if (s.location_type && s.location_type !== '0') continue;
         const [x, z] = lonLatToWorld(o.origin, Number(s.stop_lon), Number(s.stop_lat));
-        if (inBox(box, x, z)) near.set(s.stop_id, { row: s, x, z });
+        if (kept(x, z) && (!o.stopAt || o.stopAt(x, z))) near.set(s.stop_id, { row: s, x, z });
     }
 
     const routes = new Map(parseCsv(g.routes).filter((r) => isBus(r.route_type)).map((r) => [r.route_id, r]));
@@ -258,7 +261,7 @@ export function buildTimetable(g: GtfsFiles, o: BuildOptions): BusTimetable {
             const raw = rawShapes.get(shapeId);
             if (!raw) { clips.set(shapeId, null); return null; }
             raw.sort((a, b) => a.seq - b.seq);
-            const clip = clipShape(raw, o.origin, box);
+            const clip = clipShape(raw, o.origin, kept);
             if (!clip) { clips.set(shapeId, null); return null; }
             // the whole shape in world coordinates with feed distances, for projecting stops
             const full: { x: number; z: number; d: number }[] = [];

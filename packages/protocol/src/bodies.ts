@@ -16,7 +16,7 @@
 //   wx wy wz       rad/s      |w| <= MAX_SPIN                0.01 rad/s, 14 bit
 //   sleep          0 | 1                                     1 bit
 
-/** World box every body stays in: the region (town/region.json: Liatorp to Osby kommun, x -28..24 km,
+/** World box every body stays in: the region (town/region.json, and what it once was southwards: x -28..24 km,
  *  z -15..30 km) plus a margin; its towns have loose props too. */
 export const BOUNDS = { minX: -28500, maxX: 24500, minY: 0, maxY: 400, minZ: -15500, maxZ: 30500 };
 

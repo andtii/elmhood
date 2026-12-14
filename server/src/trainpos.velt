@@ -29,7 +29,7 @@ const SETTLE: number = 190000;
  */
 const TOO_LATE: number = 75000;
 const KEEP: number = 1800000;
-/** A train known by its GPS alone is kept this long after Älmhult: as long as it runs on the line (to Liatorp, Osby). */
+/** A train known by its GPS alone is kept this long after Älmhult: as long as it runs on the line (past Liatorp, or the kommun's border in the south). */
 const ON_LINE: number = 900000;
 const BRAKE = 0.7;            // m/s², as the client's trains brake (trains/plan.ts)
 /** The drivers ease off kilometres before the station and creep in: seconds that takes longer than BRAKE. */

@@ -34,7 +34,9 @@ import { endsHere, getOffNote, onwardNote } from './onward.ts';
 import { boardingRefused, canBoard, offYaw, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, putOffNote, rideLost, rideView, staying, stationSpot, type RideStop } from './ride.ts';
 
 /** The prompt (X, the gamepad's RB, a tap; a seat's, Z, is seats/'), whether one is inside a train, a line under the banner, and how dark the picture is. */
-export const rideUi = signal({ main: '' as '' | 'on' | 'off', inside: false, note: '', black: 0 });
+/** What X does at or in a train: get on, look into one that takes nobody on to a station of ours, get off. */
+export type RideAct = '' | 'on' | 'look' | 'off';
+export const rideUi = signal({ main: '' as RideAct, inside: false, note: '', black: 0 });
 /** The prompt's button was pressed (until the player's tick takes them). */
 export const ridePress = { main: false };
 
@@ -138,7 +140,7 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
     note = Math.max(0, note - dt);
     if (!note && rideUi.note) rideUi.note = '';
     const t = clock.t;
-    let main: '' | 'on' | 'off' = '';
+    let main: RideAct = '';
     if (trainRide.id) {
         const p = currentPlans().find((q) => q.call.id === trainRide.id);
         if (jumping) { end(); return finish(main, false); }      // a jump elsewhere (the map, the search) takes us off
@@ -190,7 +192,7 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
     return finish(main, false);
 }
 
-function finish(main: '' | 'on' | 'off', riding: boolean, more: SeatAct = ''): boolean {
+function finish(main: RideAct, riding: boolean, more: SeatAct = ''): boolean {
     if (rideUi.main !== main) rideUi.main = main;
     // (off the train the rooms' seats and the buses' say what Z does)
     if (riding) { if (seatUi.act !== more) seatUi.act = more; seatPress.pressed = false; }
@@ -316,7 +318,7 @@ function seat(b: PlayerBody, p: Plan, dt: number) {
 }
 
 /** Not riding: at an open door of a train standing at a station, from where it goes on to one with ground? */
-function boardTick(b: PlayerBody): '' | 'on' {
+function boardTick(b: PlayerBody): '' | 'on' | 'look' {
     const f = b.curr;
     for (const p of currentPlans()) {
         if (!poseAt(p, clock.t, pose) || !pose.stand || pose.since == null || pose.until == null) continue;
@@ -354,7 +356,7 @@ function boardTick(b: PlayerBody): '' | 'on' {
                     if (to) say(`Du åker mot ${to.station}`);
                     return '';
                 }
-                return 'on';
+                return goesOn ? 'on' : 'look';
             }
         }
     }

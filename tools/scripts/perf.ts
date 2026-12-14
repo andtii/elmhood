@@ -55,21 +55,13 @@ const SPOTS: Record<string, [number, number, number]> = {
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
     liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)
-    osby: [-8955, 18775, 0],         // Osby's station (-36_-76), between its two platforms, a town of the region
-    osbygatan: [-9127, 18823, 0.4],  // Västra Storgatan in Osby (-37_-76), at its shops: ICA, Brio Lekoseum
-    lonsboda: [11200, 17140, 0],     // Lönsboda by Coop and the cafés (+44_-69), a town of the region
-    lonsbodagatan: [11202, 16646, 0.3],  // Östra Järnvägsgatan in Lönsboda (+44_-67)
     wood: [2195, -4965, 0],        // a wood between Älmhult and Diö, on the light ground (world/light/)
     field: [2495, -5485, 2.2],     // a field between Älmhult and Diö, on the light ground
-    killedge: [-1440, 8331, 1.57],  // Killeberg's road east out of town, on the light ground (world/light/roads.ts)
-    osbyedge: [-11020, 17080, -2.29], // Osby's road north-east out of town, on the light ground
+    border: [-780, 4560, 2.6],     // by the line at the kommun's border, looking out over it: the scenery outside (world/border.ts)
     overpass: [2911, -5481, 0.32],  // the road Älmhult-Diö on its ramp up to the bridge over the line (world/light/banks.ts)
     handover: [2860, -6368, 1.57],  // the hand-over on the road Älmhult-Diö, where cars go on from one town's graph to the other's (traffic links)
-    handover2: [-589, 4741, 1.57],  // the hand-over on the road Älmhult-Killeberg (traffic links)
-    deck: [-1225, 5580, -2.49],  // beside the bridge over the line on the road to Killeberg: its deck throws a shadow (light/roadBatch.ts)
     handover3: [6700, -11225, 2.2],  // the hand-over on Växjövägen between Diö and Liatorp (traffic links)
     shore: [826, -2903, 1.57],     // Möckeln's shore at Älmhult's northern edge, looking out over the lake (world/water/)
-    killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };
 const PAGES: Record<string, object> = {
     phone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },

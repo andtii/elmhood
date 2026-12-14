@@ -4,7 +4,7 @@
 // them. Pure but for what is passed in.
 import { deflateSync, inflateSync } from 'node:zlib';
 import type { Box, Region } from './region.ts';
-import { regionPieces } from './region.ts';
+import { farPieces, loadBorder } from './border.ts';
 
 /** Which parts of the map take their ground from Lantmäteriet; every other keeps Copernicus, whatever
  *  lies in data/raw. The far layer is 'far', the railway between the towns 'line', a town its key in
@@ -44,7 +44,7 @@ export function cellsNeeded(region: Region, line: readonly (readonly [number, nu
   }));
   return {
     [FINE]: unique([...region.towns.flatMap((t) => cellsOfBox(t, origin, 500)), ...along]),
-    [COARSE]: unique(regionPieces(region).flatMap((p) => cellsOfBox(p, origin, 50))),
+    [COARSE]: unique(farPieces(region, loadBorder()).flatMap((p) => cellsOfBox(p, origin, 50))),
   };
 }
 

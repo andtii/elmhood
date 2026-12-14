@@ -111,7 +111,7 @@ function seamSample(rs: readonly Raster[], r: Raster, X: number, Y: number): num
 
 /** The height at (X, Y) from the first raster that has a full bilinear sample there (so heights
  *  inside a tile are as they always were), else across the seam of two rasters that meet. Two
- *  tiles that meet (Copernicus' 1° tiles at 14°E, which runs through Osby) each stop half a pixel
+ *  tiles that meet (Copernicus' 1° tiles at 14°E) each stop half a pixel
  *  short of their seam for a sample of their own, so without this a strip along the seam had no
  *  height at all and the terrain fell to 0 m there. */
 export function sampleRasters(rs: readonly Raster[], X: number, Y: number): number | null {

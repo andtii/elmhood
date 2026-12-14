@@ -14,13 +14,20 @@ import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three
 import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
-import { hud, me, savePosition, teleport, travel } from '../state.ts';
+import { hud, me, savePosition, savedOutside, teleport, travel } from '../state.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
 import { atEdge, slideAlong } from '../world/light/edge.ts';
 import { deepAt, shoreNear, waterAt } from '../world/light/state.ts';
+import { outside, pastBorder } from '../world/border.ts';
+import { sayNoGround } from '../world/light/NoGround.tsx';
 const deep = (x: number, z: number) => deepAt(x, z, heightAt);
 /** How deep the water stands at (x, z) (0: none). */
 const depthAt = (x: number, z: number) => { const l = waterAt(x, z), g = heightAt(x, z); return l == null || g == null ? 0 : l - g; };
+/** Where nobody goes on foot or on a bicycle: deep water, and past the kommun's border (how far in: the water's depth, the metres outside). */
+const closed = (x: number, z: number) => pastBorder(x, z) || deep(x, z);
+const closedBy = (x: number, z: number) => (pastBorder(x, z) ? 1000 + outside(x, z) : depthAt(x, z));
+/** Stopped at (x, z) on the way (vx, vz): at the border it is said. */
+const sayBorder = (x: number, z: number, vx: number, vz: number) => { const l = Math.hypot(vx, vz) || 1; if (pastBorder(x + (vx / l) * 2, z + (vz / l) * 2)) sayNoGround('border'); };
 import { loadedHalls } from '../hall/found.ts';
 import { floorOver, roomAt, wayOut } from '../hall/geom.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
@@ -259,6 +266,8 @@ export const Player = component((ctx) => {
         body = new PlayerBody(R, world);
         body.onTouch = (col, v) => { touchProp(col.handle, v, clock.t / 1000); };
         body.place(me.position.x, h + 1.5, me.position.z);
+        // told now that there is a town to see, not while it loads
+        if (savedOutside) sayNoGround('saved');
         return true;
     };
 
@@ -352,7 +361,9 @@ export const Player = component((ctx) => {
         } else if (flying) {
             const p = b.collider.translation();
             const dy = ((intent.up ? 1 : 0) - (intent.down ? 1 : 0)) * speed * dt;
-            const x = p.x + fwd.x * a * speed * dt, z = p.z + fwd.z * a * speed * dt;
+            let x = p.x + fwd.x * a * speed * dt, z = p.z + fwd.z * a * speed * dt;
+            // nor past the border, from the air either
+            if (pastBorder(x, z) && outside(x, z) > outside(p.x, p.z)) { x = p.x; z = p.z; sayNoGround('border'); }
             // never below the ground: the capsule bottom stays on or above the terrain
             const h = heightAt(x, z);
             b.reset();
@@ -372,6 +383,8 @@ export const Player = component((ctx) => {
             const jump = wrap(sk.yaw - prevYaw);
             if (Math.abs(jump) > 1) aim = wrap(aim + jump);
             me.yaw = sk.yaw;
+            // a board doesn't go past the border: off it there
+            if (pastBorder(b.curr.x, b.curr.z)) { sk.putDown(b, me.yaw, true); sayNoGround('border'); }
             if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);
             b.impact = 0;
             const p = b.collider.translation();
@@ -399,7 +412,12 @@ export const Player = component((ctx) => {
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
             prevYaw = r.yaw;
             // a bicycle stops at the edge of the ground there is too
-            const edge = (() => { const p = b.collider.translation(); return atEdge(heightAt, p.x, p.z, -Math.sin(r.yaw), -Math.cos(r.yaw), deep, depthAt) && intent.ahead > 0; })();
+            const edge = (() => {
+                const p = b.collider.translation(), vx = -Math.sin(r.yaw), vz = -Math.cos(r.yaw);
+                const at = intent.ahead > 0 && atEdge(heightAt, p.x, p.z, vx, vz, closed, closedBy);
+                if (at) sayBorder(p.x, p.z, vx, vz);
+                return at;
+            })();
             cycleTick(r, b, { ahead: edge ? 0 : intent.ahead, aim, fast: intent.run, brake: intent.up || edge }, ridden?.fit.pitch ?? 0, dt);
             aim += b.turned; prevYaw += b.turned;
             me.yaw = r.yaw;
@@ -411,7 +429,13 @@ export const Player = component((ctx) => {
             want.x = fwd.x * a * speed; want.z = fwd.z * a * speed; want.jump = intent.jump;
             // never off the ground there is (a cell on its way, the region's end), nor into deep water: along its edge, else
             // wait there (world/light/edge.ts)
-            { const p = b.collider.translation(); if (atEdge(heightAt, p.x, p.z, want.x, want.z, deep, depthAt)) [want.x, want.z] = slideAlong(heightAt, p.x, p.z, want.x, want.z, deep, depthAt); }
+            {
+                const p = b.collider.translation();
+                if (atEdge(heightAt, p.x, p.z, want.x, want.z, closed, closedBy)) {
+                    sayBorder(p.x, p.z, want.x, want.z);
+                    [want.x, want.z] = slideAlong(heightAt, p.x, p.z, want.x, want.z, closed, closedBy);
+                }
+            }
             b.movers = movers.pool;
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
             b.step(dt, want);

@@ -10,11 +10,13 @@ import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm } from './osm.ts';
 import { genBuilding } from './buildings.ts';
-import { regionPieces, inBox, type Region } from './region.ts';
+import { inBox, type Region } from './region.ts';
+import { BEYOND, farPieces, loadBorder, within } from './border.ts';
 import { countryRoof, farHouses, Near, type FarHouse } from './far-houses.ts';
 
 const root = join(import.meta.dirname, '../../..');
 const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
+const border = loadBorder();
 const tiles = new Set(readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))));
 const id = (tx: number, ty: number) => `${tx < 0 ? '-' : '+'}${Math.abs(tx)}_${ty < 0 ? '-' : '+'}${Math.abs(ty)}`;
 
@@ -32,7 +34,7 @@ for (const e of (JSON.parse(readFileSync(join(root, 'town/line.gen.json'), 'utf8
 const f = frame(loadGrid()), flat = { source: 'none', height: () => 0 };
 let pieces = 0;
 function* buildings() {
-    for (const p of regionPieces(region)) {
+    for (const p of farPieces(region, border)) {
         const whole = join(RAW, 'region', `osm_${p.id}.json`), only = join(RAW, 'region', `buildings_${p.id}.json`);
         const raw = existsSync(whole) ? whole : only;
         if (!existsSync(raw)) { console.log(`houses ${p.id}: not fetched yet`); continue; }
@@ -40,7 +42,7 @@ function* buildings() {
         for (const a of loadOsm(f.lonLatToWorld, raw).areas) {
             if (!a.tags.building) continue;
             const b = genBuilding(a, flat);
-            if (b) yield countryRoof(b, a.tags['roof:shape'] !== undefined);
+            if (b && within(border, b.obb.cx, b.obb.cz, BEYOND.houses)) yield countryRoof(b, a.tags['roof:shape'] !== undefined);
         }
     }
 }

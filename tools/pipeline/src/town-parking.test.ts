@@ -19,7 +19,7 @@ const probes = (x: number, z: number, ux: number, uz: number, hu: number, hv: nu
 };
 const bayProbes = (r: Bays, [x, z, yaw]: [number, number, number]) => probes(x, z, Math.sin(yaw), Math.cos(yaw), r.l / 2 - 0.1, r.w / 2 - 0.1);
 
-for (const key of ['osby', 'lonsboda', 'killeberg', 'dio', 'liatorp']) {
+for (const key of ['dio', 'liatorp']) {
   test(`${key}: no bay across a door, a footway, a rack, a garage or a drive`, () => {
     const places = JSON.parse(readFileSync(join(TOWN, 'areas', key, 'places.gen.json'), 'utf8')).places as { name: string; door?: { x: number; z: number; nx: number; nz: number } }[];
     const doors = places.flatMap((p) => (p.door ? [{ n: p.name, pts: [[p.door.x, p.door.z], [p.door.x + p.door.nx * 2.5, p.door.z + p.door.nz * 2.5]] as XZ[] }] : []));

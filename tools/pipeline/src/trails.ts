@@ -247,3 +247,6 @@ export function clipTrails(trails: Trail[], box: { minX: number; minZ: number; m
   }
   return out;
 }
+
+/** The file, one trail per line: small diffs when a trail changes. */
+export const trailsJson = (f: TrailsFile): string => `{"note":${JSON.stringify(f.note)},"sources":${JSON.stringify(f.sources)},"trails":[\n${f.trails.map((t) => JSON.stringify(t)).join(',\n')}\n]}\n`;

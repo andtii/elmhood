@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildLinks } from './build-links.ts';
+import { buildLinks, OUT } from './build-links.ts';
+import { BEYOND, loadBorder } from './border.ts';
+import { outsideBy } from '../../../packages/protocol/src/kommun.ts';
 import { buildGraph, type RoadsJson } from '../../../packages/traffic/src/graph.ts';
 import { withLinks, type LinkFile } from '../../../packages/traffic/src/links.ts';
 
@@ -14,16 +16,31 @@ test('town/links.gen.json is what build-links.ts makes of the committed files', 
   assert.equal(readFileSync(join(root, 'town/links.gen.json'), 'utf8'), buildLinks(root), 'stale: node src/build-links.ts');
 });
 
-test('Älmhult-Diö, Älmhult-Killeberg, Killeberg-Osby, Osby-Lönsboda, Älmhult-Loshult on the old road, Loshult-Lönsboda (from the Killeberg link) and Diö-Liatorp (two roads) are linked, every edge at most 200 m', () => {
+test('Älmhult-Diö and Diö-Liatorp (two roads) are linked, every edge at most 200 m', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as { links: { a: string; b: string; length: number }[]; graphs: { key: string; edges: { pts: number[][] }[] }[] };
-  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b}`), ['almhult-dio', 'almhult-killeberg', 'killeberg-osby', 'osby-lonsboda', 'almhult-killeberg', 'killeberg-lonsboda', 'dio-liatorp', 'dio-liatorp']);
+  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b}`), ['almhult-dio', 'dio-liatorp', 'dio-liatorp']);
   for (const l of f.links) assert.ok(l.length > 1500 && l.length < 12000, `${l.a}-${l.b}: ${l.length} m`);
-  // Killeberg has two halves, one towards each neighbour
-  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'dio', 'killeberg', 'liatorp', 'lonsboda', 'osby']);
+  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'dio', 'liatorp']);
   for (const g of f.graphs) for (const e of g.edges) {
     let l = 0;
     for (let i = 1; i < e.pts.length; i++) l += Math.hypot(e.pts[i]![0]! - e.pts[i - 1]![0]!, e.pts[i]![1]! - e.pts[i - 1]![1]!);
     assert.ok(l <= 200.5, `an edge of ${l} m`);
+  }
+});
+
+test('two roads go on out of the kommun from Älmhult, and end past its border where nobody sees cars come and go', () => {
+  const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile, k = loadBorder(root);
+  const g = withLinks(JSON.parse(readFileSync(join(root, 'town/roads.gen.json'), 'utf8')) as RoadsJson, '', f);
+  for (const O of OUT) {
+    const end = g.nodes.find((n) => n.id === `out:almhult-${O.end}`)!, at = g.edges.filter((e) => e.from === end.id || e.to === end.id);
+    assert.equal(at.length, 1, 'a dead end');
+    assert.ok(!('control' in end), 'no hand-over');
+    const d = outsideBy(k, end.x, end.z);
+    assert.ok(d > BEYOND.roads - 5 && d < BEYOND.roads + 1, `${O.end} ends ${d} m out`);
+    // one drives there from the town and back
+    const way = new Map<string, number>([[end.id, 0]]), todo = [end.id];
+    while (todo.length) { const n = todo.pop()!; for (const e of g.edges) { const o = e.from === n ? e.to : e.to === n ? e.from : null; if (o && !way.has(o)) { way.set(o, 1); todo.push(o); } } }
+    assert.ok(way.size > 500, `${O.end}: ${way.size} nodes reached`);
   }
 });
 

@@ -5,24 +5,22 @@
 // Run it after `pnpm build-far-roads`, or when a town's graph changes.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BEYOND, loadBorder, within } from './border.ts';
 import { chain, handOver, lengths, PIECE, pointAt, sideEdges, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
 
 /** The links: the two graphs ('' Älmhult's, else town/areas/<key>/) and the dead end of the road in each. */
 export const LINKS = [
     // Älmhult - Diö on G 600 (tertiary): 3.8 km between the graphs, over Södra stambanan on its bridge
     { a: '', aEnd: 'n27349319', b: 'dio', bEnd: 'n27348997', kind: 'tertiary' },
-    // Älmhult - Killeberg on the primary road south: 3.4 km, over the line on its bridge (-1198, 5622)
-    { a: '', aEnd: 'n11075374917', b: 'killeberg', bEnd: 'n1102652642', kind: 'primary' },
-    // Killeberg - Osby on the primary road: 5.5 km
-    { a: 'killeberg', aEnd: 'n476982601', b: 'osby', bEnd: 'n476982657', kind: 'primary' },
-    // Osby - Lönsboda on the primary road east (line 539's way): 6.3 km between the graphs
-    { a: 'osby', aEnd: 'n5031647063', b: 'lonsboda', bEnd: 'n251051200', kind: 'primary' },
-    // Älmhult - Loshult on the old road south (Terminalgatan; line 562's way into Loshult): to Killeberg's graph's end
-    // in Loshult, where the link above ends too
-    { a: '', aEnd: 'n755927999', b: 'killeberg', bEnd: 'n1102652642', kind: 'unclassified' },
-    // Loshult - Lönsboda by Hökön (line 562's way): from where it leaves the Älmhult - Killeberg link at Loshult (a node
-    // of that link, in Killeberg's graph) east on the secondary road
-    { a: 'killeberg', aEnd: 'link:almhult-killeberg:killeberg:n2', b: 'lonsboda', bEnd: 'n5031646609', kind: 'secondary' },
+];
+
+/** The roads out of the kommun: from a graph's dead end over the far blocks' roads to where they end past the border
+ *  (BEYOND.roads, border.ts). Cars drive out there and come in from there, as at any dead end, out of sight. */
+export const OUT = [
+    // the primary road south, towards Killeberg
+    { key: '', end: 'n11075374917', kind: 'primary' },
+    // the old road south, towards Loshult (Terminalgatan; line 562's way)
+    { key: '', end: 'n755927999', kind: 'unclassified' },
 ];
 
 /** Two graphs that both hold the roads between their towns (each was cut out round its town with some margin): each
@@ -69,7 +67,7 @@ export function buildLinks(root: string): string {
         const cum = lengths(c.line);
         let i = 0;
         while (i + 1 < c.line.length && cum[i + 1]! <= h.s) i++;
-        // a second road between the same two towns gets a name of its own (as SHARED's: link:almhult-killeberg-2)
+        // a second road between the same two towns gets a name of its own (as SHARED's: link:dio-liatorp-2)
         const same = links.filter((l) => l.a === L.a && l.b === L.b).length;
         const at = h.at, node = `link:${L.a || 'almhult'}-${L.b}${same ? `-${same + 1}` : ''}`;
         const toA = [...c.line.slice(0, i + 1), at], toB = [at, ...c.line.slice(i + 1)].reverse();
@@ -82,6 +80,20 @@ export function buildLinks(root: string): string {
         }
         links.push({ a: L.a, b: L.b, node, x: Math.round(at[0] * 100) / 100, z: Math.round(at[1] * 100) / 100, length: Math.round(cum[cum.length - 1]!) });
         void pointAt;
+    }
+    const border = loadBorder(root), out: string[] = [];
+    for (const O of OUT) {
+        const from = graph(O.key).nodes.find((n) => n.id === O.end)!;
+        // the ends of the far roads past the border: the one this road leads to first
+        const ends = far.filter((r) => r.k === O.kind).flatMap((r) => [[r.p[0]! / 10, r.p[1]! / 10], [r.p[r.p.length - 2]! / 10, r.p[r.p.length - 1]! / 10]] as XZ[]).filter(([x, z]) => !within(border, x, z, BEYOND.roads - 2));
+        const ways = ends.map((to) => chain(far, [from.x, from.z], to, O.kind)).filter((c) => c !== null).map((c) => ({ ...c, length: lengths(c.line)[c.line.length - 1]! })).sort((a, b) => a.length - b.length), w = ways[0];
+        if (!w) throw new Error(`links: no road out of the kommun from ${O.end}`);
+        const decks = (w.pieces as FarRoad[]).filter((r) => r.b).flatMap((r) => r.p.flatMap((v, i) => (i % 2 ? [] : [[v / 10, r.p[i + 1]! / 10] as XZ])));
+        const node = `out:${O.key || 'almhult'}-${O.end}`, at = w.line[w.line.length - 1]!, g = graphs.get(O.key) ?? graphs.set(O.key, { nodes: [], edges: [], cut: [] }).get(O.key)!;
+        const side = sideEdges(w.line, O.end, node, node, decks, { w: Math.max(...w.pieces.map((r) => r.w)), l: 2 });
+        g.nodes.push(...side.nodes, { id: node, x: Math.round(at[0] * 100) / 100, z: Math.round(at[1] * 100) / 100 });
+        g.edges.push(...side.edges);
+        out.push(`${O.key || 'almhult'} out ${Math.round(w.length)} m to (${Math.round(at[0])}, ${Math.round(at[1])})`);
     }
     for (const S of SHARED) {
         const A = graph(S.a), B = graph(S.b);
@@ -102,11 +114,11 @@ export function buildLinks(root: string): string {
     }
     const text = JSON.stringify({
         generated: 'tools/pipeline/src/build-links.ts - do not edit',
-        note: 'Roads between two towns\' graphs: each graph\'s half, ending at the hand-over node (control link), added to its roads.gen.json where it is loaded (packages/traffic/src/links.ts).',
+        note: 'Roads between two towns\' graphs, and out of the kommun (a dead end past its border): each graph\'s half, ending at the hand-over node (control link), added to its roads.gen.json where it is loaded (packages/traffic/src/links.ts).',
         links,
         graphs: [...graphs].sort((a, b) => a[0].localeCompare(b[0])).map(([key, g]) => ({ key, nodes: g.nodes, edges: g.edges, cut: g.cut })),
     }) + '\n';
-    console.log(`links: ${links.map((l) => `${l.a || 'almhult'}-${l.b} ${l.length} m, hand-over at (${l.x}, ${l.z})`).join('; ')}, ${(text.length / 1024).toFixed(1)} kB`);
+    console.log(`links: ${[...links.map((l) => `${l.a || 'almhult'}-${l.b} ${l.length} m, hand-over at (${l.x}, ${l.z})`), ...out].join('; ')}, ${(text.length / 1024).toFixed(1)} kB`);
     return text;
 }
 

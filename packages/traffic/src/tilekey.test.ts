@@ -1,5 +1,5 @@
 // Traffic's tile keys (graph.ts) for every tile of the region: each comes back as its own tile, no
-// two alike, in the same range as every other tile id (protocol bodies.ts). Osby and Lönsboda lie
+// two alike, in the same range as every other tile id (protocol bodies.ts). The region reaches
 // beyond ±64 tiles, where keys once folded onto other tiles.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ test('every tile of the region has a key of its own that comes back as that tile
       seen.add(k);
       n++;
     }
-  assert.ok(n > 30000);
+  assert.ok(n > 20000);
 });
 
 test('the same tile range as every tile id', () => {

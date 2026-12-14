@@ -1,5 +1,5 @@
-// Downloads the region round the town (town/region.json: Liatorp in the north, all of Osby kommun
-// in the south) into data/raw/region (gitignored), for the far layer and the region's towns.
+// Downloads the region round the town (town/region.json, and the blocks outside it seen from
+// inside the kommun: border.ts) into data/raw/region (gitignored), for the far layer and the region's towns.
 // Overpass is asked in pieces of PIECE m, one at a time with a pause between, and a piece already
 // there is skipped, so a run that stops goes on where it was. Re-run with --fresh to fetch again.
 //   node src/fetch-region.ts [osm] [dem] [roads] [buildings] [names] [--fresh]
@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
-import { regionPieces, type Region } from './region.ts';
+import type { Region } from './region.ts';
+import { farPieces, loadBorder } from './border.ts';
 
 const UA = 'elmhood-pipeline/0.1 (https://elmhood.com)';
 const OVERPASS = [
@@ -51,7 +52,7 @@ way["building"];
 out body qt;`;
 
 async function fetchOsm(kind: 'osm' | 'roads' | 'buildings' = 'osm') {
-  const pieces = regionPieces(region);
+  const pieces = farPieces(region, loadBorder());
   mkdirSync(dir, { recursive: true });
   let done = 0;
   for (const p of pieces) {
