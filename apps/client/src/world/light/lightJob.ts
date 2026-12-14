@@ -7,7 +7,8 @@ import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
 import type { FarRoad } from './roads.ts';
 import { lakesOf } from './lightWork.ts';
-import { SITES, sitesNear } from './sites.ts';
+import { sitesNear } from './sites.ts';
+import { SITES } from './siteData.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
 

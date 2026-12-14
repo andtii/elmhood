@@ -1,7 +1,8 @@
 // A site's building (town/sites/<name>/building.ts, sites.ts): fetched when the cell its `where` lies in is
 // made, never before (nothing of it is in the first download), and drawn and made solid with that cell.
 import type { Object3D } from 'three';
-import { SITES, siteCell, type Site } from './sites.ts';
+import { siteCell, type Site } from './sites.ts';
+import { SITES } from './siteData.ts';
 
 /** What a site's building.ts is handed: its site, the ground's height at its `where` (its pad's level when it
  *  stands on one) and the cell's ground. */

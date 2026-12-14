@@ -3,7 +3,8 @@
 // its buildings stand on (the light cell's ground levelled to them, easing back into the land round them)
 // and the places kept clear of the cell's trees. Its building is town/sites/<name>/building.ts (siteBuild.ts),
 // drawn and made solid by the cell its `where` lies in; its landmark.ts, if any, is seen from afar
-// (Landmarks.tsx). Pure: the light worker reads it as well.
+// (Landmarks.tsx). Pure, and nothing Vite's own: the light worker and the pipeline's tests read it as
+// well. The sites themselves are found in siteData.ts.
 /** A light cell's side (m): lightWork.ts's LIGHT, written here so the two don't import each other. */
 const LIGHT = 250;
 
@@ -21,10 +22,6 @@ export type Site = {
 
 /** How far a pad's ground eases back into the land by default (m), and how far round it no tree stands. */
 export const EASE = 6, CLEAR_PAD = 3;
-
-const files = import.meta.glob<Site>('../../../../../town/sites/*/site.ts', { eager: true, import: 'site' });
-/** Every site, by name (its folder's). */
-export const SITES: Map<string, Site> = new Map(Object.entries(files).map(([p, s]) => [/sites\/([^/]+)\/site\.ts$/.exec(p)![1]!, s]));
 
 export function insideRing(ring: Ring, x: number, z: number): boolean {
     let c = false;

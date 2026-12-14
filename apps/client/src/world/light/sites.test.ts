@@ -6,7 +6,8 @@ import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
 import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, lightCell, nearestRail, pngIndices, railsNear, RAIL_ROOM, type LightCell } from './lightWork.ts';
 import { bankAt, banksNear } from './banks.ts';
-import { CLEAR_PAD, EASE, insideRing, outside, padded, sitesNear, SITES, siteCell, type Site } from './sites.ts';
+import { CLEAR_PAD, EASE, insideRing, outside, padded, sitesNear, siteCell, type Site } from './sites.ts';
+import { SITES } from './siteData.ts';
 import type { FarRoad } from './roads.ts';
 
 const root = resolve(process.cwd(), '../..');
