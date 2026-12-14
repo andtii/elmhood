@@ -452,7 +452,10 @@ export default component<BuildingDetailProps>((ctx) => {
     /** How much farther out than the arcade (m) the furniture starts: it takes a few frames now. */
     const EARLY = 15;
     const door = { x: dx, z: dz, yaw: front.yawOf(front.out[0], front.out[1]) };
-    let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, every = 0;
+    let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, failed = false, every = 0;
+    /** after a failed fetch of the furniture's code, the waits (s) before the next tries */
+    const FETCH_WAITS = [2, 8, 30];
+    let fetches = 0, retryAt = 0;
     useTimedFrame('lokstallarna', (_, dt) => {
         if (inside) for (const mesh of inside.meshes) mesh.visible = roomShown(HALL);
         if ((every -= dt) > 0) return;
@@ -460,19 +463,33 @@ export default component<BuildingDetailProps>((ctx) => {
         const at = sightOf(door, y0, me.position.x, me.position.y, me.position.z, hallUi.hall === HALL);
         // (a part a step: world/slots.ts. Started a little farther out than the arcade itself, so that
         // whoever walks straight in finds the hall furnished)
-        if (!inside && !loading && arcadeShows(at, false, LOAD + EARLY)) {
+        // (a build that threw isn't tried again: the hall stays bare. Fetching its code is, after 2, 8
+        // and 30 s: a phone that lost its signal for a moment)
+        if (!inside && !loading && !failed && performance.now() >= retryAt && arcadeShows(at, false, LOAD + EARLY)) {
             loading = true;
             void import('./interior.ts').then(async (mod) => {
                 let built: Interior | null = null;
-                const ok = await stepThrough((function* () { built = yield* mod.interiorParts(r, { body: mat, neon: neonMat, halo: haloMat }); })(), () => gone, (f) => timed('handgjort', f, 'w50059521 furniture'));
+                try {
+                    const ok = await stepThrough((function* () { built = yield* mod.interiorParts(r, { body: mat, neon: neonMat, halo: haloMat }); })(), () => gone, (f) => timed('handgjort', f, 'w50059521 furniture'));
+                    const b = built as Interior | null;
+                    if (!ok || gone || inside) { b?.dispose(); return; }
+                    if (!b) return;
+                    inside = b;
+                    for (const mesh of b.meshes) mesh.visible = roomShown(HALL);
+                    root.add(...b.meshes);
+                } catch (e) {
+                    failed = true;
+                    console.warn('w50059521: furniture not built', e);
+                } finally {
+                    loading = false;
+                }
+            }, (e: unknown) => {
                 loading = false;
-                const b = built as Interior | null;
-                if (!ok || gone || inside) { b?.dispose(); return; }
-                if (!b) return;
-                inside = b;
-                for (const mesh of b.meshes) mesh.visible = roomShown(HALL);
-                root.add(...b.meshes);
-            }).catch((e: unknown) => { loading = false; console.warn('w50059521: furniture not built', e); });
+                const wait = FETCH_WAITS[fetches++];
+                if (wait === undefined) failed = true;
+                else retryAt = performance.now() + wait * 1000;
+                console.warn('w50059521: furniture not fetched', e);
+            });
         } else if (inside && !at.inside && at.distance > DROP) {
             root.remove(...inside.meshes);
             inside.dispose();
