@@ -1,7 +1,7 @@
 // The town's everyday routine: wheelie bins put out by the road for collection, pavement boards
 // out while a café or shop is open. Ordinary weeks only. Pure, tested; drawn by Routine.tsx.
-import { BUILT_UP_LAND, STREET, isOpen, streetEdges, type TownTime } from '@elmhood/protocol';
-import type { GenBuilding, GenTile } from '@elmhood/town-kit';
+import { BUILT_UP_LAND, STREET, isOpen, streetEdges, type TownPlace, type TownTime } from '@elmhood/protocol';
+import { isHouse as houseShaped, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import type { Front, XZ } from './fronts.ts';
 
 const DAY = 86_400_000;
@@ -13,6 +13,11 @@ export function hash(s: string): number {
     return h >>> 0;
 }
 
+/** A fish van: a fish seller that stands in no building (a van in a car park while it is open), in any town. */
+export const isFishVan = (p: TownPlace) => p.type === 'seafood' && !p.b;
+/** A library with a door, where the book return stands. */
+export const isLibrary = (p: TownPlace) => p.type === 'library' && !!p.door;
+
 // ---------- wheelie bins ----------
 
 /** A house's two bins (each with four compartments, as in Älmhult): by the house, and by the road
@@ -20,8 +25,9 @@ export function hash(s: string): number {
 export type Bins = { id: string; home: XZ; road: XZ; yaw: number; day: number; week: number; early: number };
 
 const ONE_HOUSE = new Set(['house', 'detached', 'bungalow', 'semidetached_house', 'terrace']);
-/** Is it somebody's house? Most in the data are only "yes": then one with an address, house-sized. */
-const isHouse = (b: GenBuilding) => ONE_HOUSE.has(b.kind) || (b.kind === 'yes' && !!b.address && b.area > 60 && b.area < 260);
+/** Is it somebody's house? Tagged as one, or what town-kit draws as a house (its look, size and
+ *  place, with or without an address: the towns of the region have few). */
+export const isHouse = (b: GenBuilding) => ONE_HOUSE.has(b.kind) || houseShaped(b);
 
 const ROADS = new Set(['residential', 'tertiary', 'secondary', 'unclassified', 'living_street']);
 /** A house farther than this from the road has its bins collected elsewhere (m). */

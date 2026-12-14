@@ -9,7 +9,7 @@ import { prepNet, type NetJson } from './net.ts';
 import townNets from 'virtual:walknets';
 import region from '../../../../town/region.json';
 import { nearTown, type TownBox } from '../world/stream/towns.ts';
-import { drawing, venueAt } from './gather.ts';
+import { drawing, gathersAt, venueAt } from './gather.ts';
 import { Town, wayAt } from './town.ts';
 import { pathAt, type Spot } from './walk.ts';
 
@@ -87,7 +87,8 @@ export function gatherForEvents(t: number) {
     const town = state.town;
     if (!town) return;
     const on: Parameters<Town['gather']>[0] = [];
-    if (eventsData.source === 'live') for (const e of eventsData.events) {
+    // a town of the region has places with the same names (an ishall), but not Älmhult's events
+    if (gathersAt(here, eventsData.source)) for (const e of eventsData.events) {
         if (!drawing(e, t)) continue;
         const at = venueAt(town.net, e.place);
         if (at) on.push({ key: `${e.id}:${e.start}`, ...at, start: e.start, end: e.end });

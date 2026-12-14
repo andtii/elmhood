@@ -1,7 +1,7 @@
 {
   "generated": "tools/pipeline - do not edit",
   "id": "-38_-74",
-  "osm": "2026-12-13T18:49:35Z",
+  "osm": "2026-12-13T23:44:49Z",
   "paint": [],
   "signs": [
     {"p":[-9310.75,18481.43],"a":-2.024,"s":["shared"]},
@@ -24,7 +24,9 @@
     {"p":[-9339.15,18311.36],"names":[{"n":"Göingegatan","a":2.985},{"n":"Leksaksgatan","a":1.357}]},
     {"p":[-9255.61,18278.05],"names":[{"n":"Kvarngatan","a":1.276},{"n":"Högalidsgatan","a":-1.233}]}
   ],
-  "things": [],
+  "things": [
+    {"k":"rack","p":[-9462.3,18423.07],"a":2.673}
+  ],
   "bays": [],
   "aprons": [],
   "dips": []

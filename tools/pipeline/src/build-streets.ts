@@ -129,7 +129,7 @@ const sign = signs({ roads, ways: osm.ways, points: osm.points, holds: hold, gro
   lots: osm.areas.filter((a) => bayCount.has(a.id) && !(a.id in LOT_FIXES)).map((area) => ({ area, bays: bayCount.get(area.id)! })) });
 
 // ---- what else stands in the streets
-// buses.json and places.gen.json are Älmhult's: a town of the region has neither yet
+// buses.json is Älmhult's: a town of the region has none yet; each has its own places.gen.json
 const timetable = area.key ? { stops: [], shapes: [], trips: [] } : JSON.parse(readFileSync(join(TOWN, 'buses.json'), 'utf8'));
 const byHand = new Set(ids.filter((id) => existsSync(join(TILES, id, 'tile.tsx'))));
 const inBays = park.flatMap((r) => r.at.map(([x, z, a]): XZ[] => corners({ c: [x, z], ux: Math.sin(a), uz: Math.cos(a), hu: 2.6, hv: 1.3 }, 0)));
@@ -143,7 +143,7 @@ for (const w of osm.ways) if (w.tags.amenity === 'shelter') roofs.push(w.pts[0])
 const wait = shelters((timetable.stops as { x: number; z: number; deps: number; pole: number[] }[]).map((s) => ({ p: (s.pole.length === 3 ? [s.pole[0], s.pole[1]] : [s.x, s.z]) as XZ, deps: s.deps })), roofs, room);
 room.soft.push(...wait.map((t) => corners({ c: t.p, ux: Math.cos(t.a), uz: -Math.sin(t.a), hu: SHELTER.w / 2 + 0.5, hv: SHELTER.d / 2 + 0.5 }, 0)));
 const CYCLED_TO = new Set(['grocery', 'library', 'school', 'sport', 'culture', 'pharmacy']);
-const doors = ((area.key ? [] : JSON.parse(readFileSync(join(TOWN, 'places.gen.json'), 'utf8')).places) as { kind: string; door?: { x: number; z: number; nx: number; nz: number } }[])
+const doors = (JSON.parse(readFileSync(join(TOWN, area.key ? `areas/${area.key}/places.gen.json` : 'places.gen.json'), 'utf8')).places as { kind: string; door?: { x: number; z: number; nx: number; nz: number } }[])
   .flatMap((p) => (p.door && CYCLED_TO.has(p.kind) ? [p.door] : []));
 const refuge = islands(osm.points, roads, traffic);
 const stood: Thing[] = [...wait, ...refuge, ...barriers(osm.points, osm.ways, roads).filter((t) => !byHand.has(of(t.p)) && traffic(t.p) > 1.6

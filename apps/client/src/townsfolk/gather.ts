@@ -68,3 +68,7 @@ export function venueAt(net: Net, venue: string): { v: number; door: number } | 
     // on the pavement outside its door
     return found && { v: net.to[net.first[found.v]], door: found.v };
 }
+
+/** Whether the people of town `key` gather at the calendar's events: Älmhult's calendar is Älmhult's,
+ *  so only Älmhult's people (''), and only for real events (`source` live), never the sample's. */
+export const gathersAt = (key: string, source: string) => key === '' && source === 'live';

@@ -1,14 +1,16 @@
 {
   "generated": "tools/pipeline - do not edit",
   "id": "-39_-77",
-  "osm": "2026-12-13T18:49:35Z",
+  "osm": "2026-12-13T23:44:49Z",
   "paint": [],
   "signs": [
     {"p":[-9554.68,19188.49],"names":[{"n":"Klövervägen","a":2.747},{"n":"Fågelsångsvägen","a":0.99}]},
     {"p":[-9686.27,19143.38],"names":[{"n":"Klövervägen","a":-0.442},{"n":"Ängsgatan","a":-1.849}]},
     {"p":[-9615.32,19163.28],"names":[{"n":"Idrottsgatan","a":1.225},{"n":"Klövervägen","a":-0.394}]}
   ],
-  "things": [],
+  "things": [
+    {"k":"rack","p":[-9722.16,19021.55],"a":1.085}
+  ],
   "bays": [],
   "aprons": [],
   "dips": []
