@@ -15,10 +15,11 @@
 }
 .hud.perf-small { --perf-h: 32px; }
 /* where you are (zone A, under you) reaches to the middle on a phone held upright: the banner goes below it */
+/* (not where a game hides zone A: disc golf's round and the court set their own; and no more than .hud, so a game's own slot wins) */
 @media (max-width: 700px) {
-  .hud:has(.hud-where) { --banner-top: calc(var(--edge-t) + var(--chip) + 6px + var(--where-h) + 8px); }
+  :where(body:not(.dg-round):not(.court-play)) .hud:where(:has(.hud-where)) { --banner-top: calc(var(--edge-t) + var(--chip) + 6px + var(--where-h) + 8px); }
   /* and below the debug readout (F3) when that shows too */
-  .hud:has(.hud-where):has(.hud-debug) { --banner-top: calc(var(--edge-t) + var(--chip) + 6px + var(--where-h) + 6px + 21px + 8px); }
+  :where(body:not(.dg-round):not(.court-play)) .hud:where(:has(.hud-where):has(.hud-debug)) { --banner-top: calc(var(--edge-t) + var(--chip) + 6px + var(--where-h) + 6px + 21px + 8px); }
 }
 .hud { --where-h: 26px; }
 /* on a phone held upright it takes the width the banner has: the banner goes below it, and it makes way for a panel */
