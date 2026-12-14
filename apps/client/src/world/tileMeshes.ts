@@ -1,4 +1,5 @@
 // Turns generated tile data into three.js objects + physics trimeshes.
+import { topProps } from './ground/tops.ts';
 import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
 import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
@@ -51,6 +52,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     const disposables: { dispose(): void }[] = [];
     const { gardens, mass } = work;
     work.mass = null;
+    // what stands on a pavement stands on it, for whatever places it (furniture, seats, the townsfolk's benches)
+    topProps(t, work.tops);
     const mesh = (p: Packed | null, material: Material | Material[], name: string, shadow: boolean) => {
         if (!p) return;
         const g = unpack(p), m = new Mesh(g, material);
@@ -106,7 +109,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // its lakes' water (water/townMesh.ts)
         part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, gaps)),
-        part(() => buildProps(t, streets?.signs, streets?.things, work.stands)),
+        part(() => buildProps(t, streets?.signs, streets?.things, work.stands, work.tops)),
         ...inSteps(() => railTile(t, townRailOf(t.tx, t.ty) ?? undefined), 12),
         part(() => drawGardens(t, work.garden)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)

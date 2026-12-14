@@ -11,6 +11,7 @@ import { siteOf } from './site.ts';
 import { clearBays, standingIn } from './standing.ts';
 import { sampleGrid } from './terrain.ts';
 import { groundStands, standsOf, type Stand } from '../bikes/stands.ts';
+import { propTops, type Tops } from './ground/tops.ts';
 import { buffersOf, inPieces, pack, type Packed, type Trimesh } from './packed.ts';
 
 export type TileJob = {
@@ -34,6 +35,8 @@ export type TileWork = {
     clear: number;
     /** the bicycle stands, on the ground */
     stands: Stand[];
+    /** the street surface the props, the street's things and its signs stand on, where it is over the terrain (ground/tops.ts) */
+    tops: Tops;
     buildings: Packed | null;
     colliders: Trimesh[];
     /** what the hand-made buildings' generated blocks collide as */
@@ -89,9 +92,11 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     if (buildings) colliders.push(solid.trimesh());
     const packed = (geo: BufferGeometry | null) => geo && pack(geo);
     const stands = standsOf(t, streets);
-    groundStands(stands, g, [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position.array, index: s.index!.array }));
+    const surfaces = [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position.array, index: s.index!.array });
+    groundStands(stands, g, surfaces);
+    const tops = propTops(t, streets, surfaces);
     return {
-        gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, buildings,
+        gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         mass: block.triangles ? block.trimesh() : null,

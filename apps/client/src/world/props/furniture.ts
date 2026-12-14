@@ -1,5 +1,6 @@
 // Street furniture from the tile's props: Swedish street lamps, benches, bins, bike racks,
 // traffic lights, and the road signs (signs.ts). One InstancedMesh per model; models face +z (the prop's `a` yaw).
+import type { Tops } from '../ground/tops.ts';
 import { Color, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
@@ -104,7 +105,7 @@ const COLLIDE: Record<string, [number, number, number]> = {
     signals: [0.08, 0.08, 3.3],
 };
 
-export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [], stands: Stand[] = []): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
+export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [], stands: Stand[] = [], tops?: Tops): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
     if (!t.props.length && !signs.length && !things.length) return null;
     const g = t.terrain[0];
     const M = getModels();
@@ -126,7 +127,8 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         box(s.x, s.y, s.z, s.a, ...COLLIDE.bicycle_parking);
     }
     for (const p of t.props) {
-        const [x, z] = p.p, a = p.a ?? 0, y = p.y ?? sampleGrid(g, x, z);
+        // on a bridge's edge, on the pavement (ground/tops.ts), or on the terrain
+        const [x, z] = p.p, a = p.a ?? 0, y = p.y ?? p.top ?? sampleGrid(g, x, z);
         if (p.kind === 'lamp') {
             const h = p.h ?? 7;
             add(p.y === undefined ? 'lampPole' : 'lampPoleShort', { x, y, z, a, sy: h });
@@ -141,16 +143,16 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
             if (c) box(x, y, z, a, c[0], c[1], c[2]);
         }
     }
-    for (const { k, p: [x, z], a } of things) {
+    for (const [i, { k, p: [x, z], a }] of things.entries()) {
         if (k === 'rack') continue;
-        // an island lies on the carriageway, the rest on the ground
-        const y = sampleGrid(g, x, z) + (k === 'island' ? 0.06 : 0);
+        // on the street surface where that is over the terrain (an island on the carriageway, a shelter on the pavement)
+        const on = tops?.things[i], y = on === undefined || Number.isNaN(on) ? sampleGrid(g, x, z) : on;
         add(k, { x, y, z, a, sy: 1 });
         if (k === 'shelter') add('shelterPanes', { x, y, z, a, sy: 1 });
         const cs = Math.cos(a), sn = Math.sin(a);
         for (const [bx, bz, hx, hz, h] of THING_SOLID[k]) box(x + bx * cs + bz * sn, y, z - bx * sn + bz * cs, a, hx, hz, h);
     }
-    const signage = buildSigns(t, signs);
+    const signage = buildSigns(t, signs, tops?.signs);
     for (const p of signage?.posts ?? []) box(p.x, p.y, p.z, 0, 0.06, 0.06, p.h);
     if (!per.size && !signage) return null;
     const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;

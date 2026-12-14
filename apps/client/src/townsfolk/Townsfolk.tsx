@@ -31,6 +31,9 @@ import { RIDE_ANIM } from '../trains/ride.ts';
 import { otherOn } from '../seats/others.ts';
 import { mySeatKey } from '../seats/sitting.ts';
 import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
+import type { Place } from './net.ts';
+import { tileData } from '../world/tileIndex.ts';
+import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { folkNear, nearPush } from '../folksound/near.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
@@ -67,6 +70,21 @@ const HEARD = 45;
 const WAVING = 1700;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Where a bench stands: on the pavement it is on (its prop's `top`, world/ground/tops.ts) or the ground; by bench, once its tile is here. */
+const benchFeet = new Map<string, number>();
+function benchFoot(bench: Place, x: number, z: number): number | null {
+    const had = benchFeet.get(bench.id);
+    if (had !== undefined) return had;
+    const c = tileOfWorld(bench.s![0], bench.s![1]), t = tileData.get(tileId(c.tx, c.ty));
+    if (!t) return heightAt(x, z);
+    const p = t.props.find((q) => q.id === bench.id), y = p?.y ?? p?.top;
+    // (before its tile is made it has no top yet: then not kept)
+    if (y === undefined) return heightAt(x, z);
+    if (benchFeet.size > 500) benchFeet.clear();
+    benchFeet.set(bench.id, y);
+    return y;
+}
 
 export const Townsfolk = component((ctx) => {
     const root = new Group();
@@ -241,7 +259,7 @@ export const Townsfolk = component((ctx) => {
                 // a player who sits on their place has it: they get up and stand a little further out, and sit down again after
                 e.give = toward(e.give, place.key !== mySeatKey() && !otherOn(place.key) ? 1 : 0, dt);
                 const into = t - k.w.start - k.lag - (k.pause!.s / (k.w.speed * k.w.hurry)) * 1000;
-                const f = seated(into, k.pause!.ms), g = e.give * e.give * (3 - 2 * e.give), foot = heightAt(place.x, place.z);
+                const f = seated(into, k.pause!.ms), g = e.give * e.give * (3 - 2 * e.give), foot = benchFoot(k.w.sit!, place.x, place.z);
                 if (f > 0 && foot !== null) {
                     const a = k.w.sit!.s[2], out = f * (1 - g) * MAKE_ROOM, down = f * g;
                     e.sat = down;

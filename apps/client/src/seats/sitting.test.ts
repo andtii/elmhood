@@ -3,6 +3,7 @@ import { getUp, seatRefused, seatStep, sitting, type SeatWorld } from './sitting
 import { offerSeats, seatPress, seatUi, withdrawSeats } from './state.ts';
 import type { PlayerBody } from '../physics/playerBody.ts';
 import type { NamedSeat } from './types.ts';
+import { benchSeats } from './benches.ts';
 
 // a stool at (0, 0) facing −z; a body standing just in front of it
 const stool: NamedSeat = { key: 'room/pub/0', x: 0, z: 0, y: 0, h: 0.76, yaw: 0 };
@@ -72,6 +73,24 @@ describe('a seat with nowhere to stand up', () => {
         const inside: NamedSeat = { ...stool, key: 'room/bench-x/0' };
         offerSeats('t', [inside]);
         seatStep(body(() => false) as unknown as PlayerBody, world(), 1 / 60, yaw);
+        expect(seatUi.act).toBe('');
+    });
+});
+
+/** The pavement's top is 0.18 over the terrain (0): one can only stand on it, not in it. */
+const paved = (_x: number, _z: number, y: number) => y >= 0.18 - 0.06;
+/** Somebody standing on that pavement in front of a bench at (0, 0). */
+const pavedBody = () => { const b = body(); b.curr = { x: 0, y: 0.18, z: 0.8 }; (b as { clearAt: unknown }).clearAt = (x: number, y: number, z: number) => paved(x, z, y); return b; };
+
+describe('a bench on a pavement', () => {
+    it("is offered as a seat when it stands on the pavement (its prop's top)", () => {
+        offerSeats('t', benchSeats([{ id: 'n1', kind: 'bench', p: [0, 0], a: 0, top: 0.18 }], 0, 0, 10, () => 0));
+        seatStep(pavedBody() as unknown as PlayerBody, world(), 1 / 60, yaw);
+        expect(seatUi.act).toBe('sit');
+    });
+    it('was never offered at the terrain under it', () => {
+        offerSeats('t', benchSeats([{ id: 'n2', kind: 'bench', p: [0, 0], a: 0 }], 0, 0, 10, () => 0));
+        seatStep(pavedBody() as unknown as PlayerBody, world(), 1 / 60, yaw);
         expect(seatUi.act).toBe('');
     });
 });
