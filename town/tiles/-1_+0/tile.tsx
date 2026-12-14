@@ -6,12 +6,12 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { MeshBuilder, Signs } from '@elmhood/town-kit';
+import { MeshBuilder, Signs, bikeHoops, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, lampHalos, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
-import { bikeRack, bollard, fingerPost, hoopRail, type Build } from './furniture.ts';
+import { bollard, fingerPost, hoopRail, type Build } from './furniture.ts';
 import { ikeagatan } from './ikeagatan.ts';
 import { kopmangatan } from './kopmangatan.ts';
 import { museumSquare } from './museum.ts';
@@ -21,12 +21,12 @@ import { inParts } from '../../../apps/client/src/world/steps.ts';
 const BIKES = ['#1d1f22', '#7a1f1c', '#2f4a6b', '#8f9497', '#3b5a41', '#d8d4c8'].map((c) => new Color(c));
 
 /** The goods shed's bike racks and the crossing where Västergatan meets the footbridge's path. */
-function vastergatan(b: Build, signs: Signs) {
-    // racks under the shed's eave, along its Västergatan side
+function vastergatan(b: Build, yard: Yard, signs: Signs) {
+    // the kit's stands under the shed's eave, along its Västergatan side: their bicycles can be ridden
     const SHED = 1.7539, [ux, uz] = [Math.cos(SHED), Math.sin(SHED)];
     for (let r = 0; r < 4; r++) {
         const u = -18 + r * 9.5, x = -49.26 + u * ux - 7.9 * uz, z = -6.07 + u * uz + 7.9 * ux;
-        bikeRack(b, x, z, SHED, 9, (i) => ((i * 7 + r * 5) % 10 < 6 ? BIKES[(i * 5 + r) % BIKES.length] : null));
+        bikeHoops(yard, x, z, SHED, 6, 0.75);
     }
     hoopRail(b, -64.7, -46.6, 1.74, 2.4);
     hoopRail(b, -65.3, -43.6, 1.74, 2.4);
@@ -71,7 +71,7 @@ export default component<TileLayerProps>((ctx) => {
         yield;
         root.add(...square.meshes);
         yield;
-        vastergatan(b, streets);
+        vastergatan(b, { m: b.m, solid: b.solid, y: ctx.props.topAt, month }, streets);
         ikeagatan(b, streets, BIKES);
         yield;
         kopmangatan(b, month, BIKES);
