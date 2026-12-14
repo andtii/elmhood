@@ -75,7 +75,7 @@ export function loadIndex(more: (hits: Hit[]) => void = () => {}, lists = search
 
 /** One list the search loads: kept once it has come with something in it, forgotten when it failed. */
 export type List = { name: string; load: () => Promise<Hit[]>; forget: () => void };
-export function list(name: string, fetch: () => Promise<Hit[]>): List {
+export function searchList(name: string, fetch: () => Promise<Hit[]>): List {
     let p: Promise<Hit[]> | null = null;
     const forget = () => { p = null; };
     return { name, forget, load: () => (p ??= fetch().then((h) => { if (!h.length) forget(); return h; })) };
@@ -83,16 +83,16 @@ export function list(name: string, fetch: () => Promise<Hit[]>): List {
 
 export const searchLists: List[] = [
     // in the order they always were: addresses, streets, places, then the towns, then each town's
-    list('Älmhult', () => Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
+    searchList('Älmhult', () => Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
         const d = (m.default ?? m) as unknown as Index, named = new Set(places.map((p) => norm(p.name)));
         const own = addressHits({ ...d, places: [] }), extra = addressHits({ addresses: [], streets: [], places: d.places }, '', named);
         return [...own, ...places.map((p) => placeHit(p)), ...extra, ...townHits()];
     })),
     // a town's shops, cafés … (with their doors and hours) and its addresses, each a list of its own
-    ...towns.filter((t) => t.name !== 'Älmhult').map((t) => list(`${t.name}: places`, () =>
+    ...towns.filter((t) => t.name !== 'Älmhult').map((t) => searchList(`${t.name}: places`, () =>
         // (loadTownPlaces never fails: [] then, which isn't kept, so the next open asks again)
         loadTownPlaces(areaKey(t.name)).then((ps) => ps.map((p) => placeHit(p, t.name))))),
-    ...towns.filter((t) => addressesOf(areaKey(t.name))).map((t) => list(t.name, () =>
+    ...towns.filter((t) => addressesOf(areaKey(t.name))).map((t) => searchList(t.name, () =>
         // its named places once: as places when it has them (loadTownPlaces never fails: [] then)
         Promise.all([addressesOf(areaKey(t.name))!(), loadTownPlaces(areaKey(t.name))])
             .then(([m, ps]) => addressHits(m.default, t.name, new Set(ps.map((p) => norm(p.name))))))),

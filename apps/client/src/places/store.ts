@@ -5,7 +5,7 @@
 import { isOpen, type TownPlace, type TownTime } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { environment } from '../sky/environment.ts';
-import { areaKey, townOfTile, type TownBox } from '../world/stream/towns.ts';
+import { townOfTile, type TownBox } from '../world/stream/towns.ts';
 import { mergePlaces } from './towns.ts';
 
 export const PLACES_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('places') === 'off';

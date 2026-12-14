@@ -56,7 +56,7 @@ describe('the region\'s towns', () => {
 describe('every town\'s addresses, from anywhere', () => {
     const town = (label: string, t: string, kind: Hit['kind'] = 'address'): Hit => ({ ...hit(label, kind), town: t, also: t, detail: `${kind} · ${t}` });
     it('a list that fails stops no other, and is fetched anew the next time', async () => {
-        const { loadIndex, list } = await import('./index.ts');
+        const { loadIndex, searchList: list } = await import('./index.ts');
         let tries = 0;
         const bad = list('Osby', () => { tries++; return Promise.reject(new Error('offline')); });
         const good = list('Diö', () => Promise.resolve([town('Storgatan 1', 'dio')]));
@@ -70,7 +70,7 @@ describe('every town\'s addresses, from anywhere', () => {
         expect(tries).toBe(2);
     });
     it('what has come is searched at once: a slow list holds back none', async () => {
-        const { loadIndex, list } = await import('./index.ts');
+        const { loadIndex, searchList: list } = await import('./index.ts');
         let release = () => {};
         const slow = list('Osby', () => new Promise((r) => { release = () => r([town('Storgatan 1', 'osby')]); }));
         const fast = list('Älmhult', () => Promise.resolve(all));
