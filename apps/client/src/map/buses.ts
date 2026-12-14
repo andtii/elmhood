@@ -63,14 +63,19 @@ export class MapBuses {
         }
     }
 
-    /** The buses on the road at t in the towns shown. */
+    /** The buses on the road at t in the towns shown: each bus once, from the timetable that has most of its way (a
+     *  line's trip is in each town's, cut or laid over, and in the line's own: line.ts). */
     marks(t: number): BusMark[] {
-        const out: BusMark[] = [];
+        const best = new Map<string, BusMark>();
         for (const key of this.shown) {
             const plan = this.plans.get(key);
-            if (plan) out.push(...busMarks(plan, t, this.delaysOf(key, plan), key));
+            if (!plan) continue;
+            for (const m of busMarks(plan, t, this.delaysOf(key, plan), key)) {
+                const had = best.get(m.bus);
+                if (!had || m.calls > had.calls) best.set(m.bus, m);
+            }
         }
-        return out;
+        return [...best.values()];
     }
 
     /** The operators whose feeds the map has asked for itself (for checks). */
