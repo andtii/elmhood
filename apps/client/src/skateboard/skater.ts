@@ -250,7 +250,7 @@ export class Skater {
     // ---------- one fixed tick ----------
 
     tick(b: PlayerBody, dt: number) {
-        const i = this.input, c = b.curr, kind = this.kind;
+        const i = this.input, c = b.curr;
         this.look(c.x, c.y, c.z, dt);
         // the crouch: held, then let go, pops
         const pop = this.wasHeld && !i.jump && this.mode !== 'bail';
