@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, spotNear, trappedUnder, under, wayOut } from './geom.ts';
+import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, perched, roomAt, spotNear, trappedUnder, under, wayOut } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
@@ -97,5 +97,32 @@ describe('halls', () => {
         const q = spotNear(b, up, 0.5, 0.5);
         expect(Math.hypot((q.u - 0.5) * 6, (q.v - 0.5) * 2.1)).toBeGreaterThanOrEqual(NOTE_SIZE);
         expect(Math.hypot((q.u - 0.5) * 6, (q.v - 0.5) * 2.1)).toBeLessThan(NOTE_SIZE * 1.4);
+    });
+    it('takes a jump that ends on a table in a room off it, onto the floor', () => {
+        // a room whose floor is a step over the ground (0.3 m), as Lokstallarna's
+        const h: Hall = { id: 'h', name: 'H', floor: [[0, 0], [10, 0], [10, 10], [0, 10]], floorY: 5, ceilingY: 9, boards: [], doors: [] };
+        const at = () => ({ x: 5, z: 5, still: true });
+        expect(perched([h], 5, 5.8, 5, at(), true)).toBe(h);          // a table rose under somebody standing still
+        expect(perched([h], 5.3, 5.8, 5.2, at(), true)).toBe(h);      // and pushed them a little aside
+        expect(perched([h], 5, 5, 5, at(), true)).toBeNull();         // on the floor
+        expect(perched([h], 5, 5.2, 5, at(), true)).toBeNull();       // a mat
+        expect(perched([h], 7, 5.8, 5, at(), true)).toBeNull();       // walked over to it and climbed up
+        expect(perched([h], 5, 5.8, 5, null, true)).toBeNull();       // no jump
+        expect(perched([h], 5, 8, 5, at(), true)).toBeNull();         // a gallery
+        expect(perched([h], 15, 5.8, 5, { x: 15, z: 5, still: true }, true)).toBeNull(); // outside it
+        // a hop in place: in the air it is left alone, and the hop ended `still` (Player.tsx), so not after either
+        expect(perched([h], 5, 5.8, 5, at(), false)).toBeNull();
+        const hopped = { ...at(), still: false };
+        expect(perched([h], 5, 5.5, 5, hopped, true)).toBeNull();
+        // sat down on a stool, or climbed a step, within 1 m of the landing: done something, so left alone
+        expect(perched([h], 5.6, 5.5, 5.3, { ...at(), still: false }, true)).toBeNull();
+        expect(perched([h], 5.2, 5.45, 4.6, { ...at(), still: false }, true)).toBeNull();
+        // once a landing: the first time it acts it clears `still` (Halls.tsx), and then it doesn't again
+        const once = at();
+        expect(perched([h], 5, 5.8, 5, once, true)).toBe(h);
+        once.still = false;
+        expect(perched([h], 5, 5.8, 5, once, true)).toBeNull();
+        expect(roomAt([h], 5, 5, 5)).toBe(h);
+        expect(roomAt([h], 5, 4.7, 5)).toBeNull();
     });
 });

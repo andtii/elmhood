@@ -22,7 +22,7 @@ const deep = (x: number, z: number) => deepAt(x, z, heightAt);
 /** How deep the water stands at (x, z) (0: none). */
 const depthAt = (x: number, z: number) => { const l = waterAt(x, z), g = heightAt(x, z); return l == null || g == null ? 0 : l - g; };
 import { loadedHalls } from '../hall/found.ts';
-import { floorOver } from '../hall/geom.ts';
+import { floorOver, roomAt, wayOut } from '../hall/geom.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
@@ -298,10 +298,15 @@ export const Player = component((ctx) => {
             // room, and as high as the body is put (0.3 m up): outside, the ground's own bumps aren't in the way
             const off = offFurniture(room, t.x, t.z, (px, pz) => b.clearAt(px, h + 0.3, pz));
             if (off) { t.x = off.x; t.z = off.z; }
-            b.place(t.x, h + 0.3, t.z);
+            let y = h;
+            if (room != null && !off) { // nothing near is free: out by the room's door, on the ground
+                const w = roomAt(loadedHalls(), t.x, room, t.z), o = w && wayOut(w), g = o && standAt(o.x, o.z);
+                if (o && g != null) { t.x = o.x; t.z = o.z; t.yaw = o.yaw; y = g; }
+            }
+            b.place(t.x, y + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
-            travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z };
-            me.position.set(t.x, h, t.z);
+            travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z, still: !travel.settling }; travel.settling = false;
+            me.position.set(t.x, y, t.z);
             return;
         }
         if (miniMove.to) { // bangolf's stairs (minigolf/): the fade is dark, so just go
@@ -541,6 +546,8 @@ export const Player = component((ctx) => {
         // at my lie in disc golf Space throws (discgolf/DiscGolf.tsx), it doesn't jump
         if (!frozen && !golf.ready && !mini.ready && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
         jumpHeld = touch.jump;
+        // anything the player does after a jump ends what the halls may put right about where it landed
+        if (travel.landed?.still && (f || s || intent.jump || intent.up || sitting.seat || busRide.seat >= 0 || flying)) travel.landed.still = false;
 
         // draw between the last two ticks
         drawn.lerpVectors(b.prev, b.curr, alpha());
