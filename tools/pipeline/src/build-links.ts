@@ -15,6 +15,8 @@ export const LINKS = [
     { a: '', aEnd: 'n11075374917', b: 'killeberg', bEnd: 'n1102652642', kind: 'primary' },
     // Killeberg - Osby on the primary road: 5.5 km
     { a: 'killeberg', aEnd: 'n476982601', b: 'osby', bEnd: 'n476982657', kind: 'primary' },
+    // Osby - Lönsboda on the primary road east (line 539's way): 6.3 km between the graphs
+    { a: 'osby', aEnd: 'n5031647063', b: 'lonsboda', bEnd: 'n251051200', kind: 'primary' },
 ];
 
 /** Two graphs that both hold the roads between their towns (each was cut out round its town with some margin): each
