@@ -48,7 +48,7 @@ const nameOf = (si: number) => `line ${tt.routes[tt.trips.find((t) => t.sh === s
 const where = (q: XZ) => `${q[0].toFixed(0)},${q[1].toFixed(0)}`;
 
 for (const town of TOWNS) {
-    const lt = town.line && lineTowns(resolve(TOWN, '..'), town.line);
+    const lt = town.line && [...lineTowns(resolve(TOWN, '..'), town.line), ...lineTowns(resolve(TOWN, '..'), { ...town.line, towns: town.line.via ?? [] })];
     const tt: BusTimetable = lt ? read(`${town.dir}.json`) : read(`${town.dir}buses.json`);
     const roads: RoadsFile = lt ? lineRoads(resolve(TOWN, '..'), lt.map((t) => t.key), lt) as RoadsFile : read(`${town.dir}roads.gen.json`);
     // what the town says of its roads (tools/scripts/bus-towns/<key>.ts): yards paved wider than mapped, stops at a road's mouth

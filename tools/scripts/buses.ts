@@ -25,7 +25,7 @@ import { asphalt } from './asphalt.ts';
 import { buildTimetable, unzip, withoutOneOffs } from './busgtfs.ts';
 import { onRoads, townRoads } from './busroads.ts';
 import { almhultTileIds, areaKey, townTileIds } from '../pipeline/src/town-tiles.ts';
-import { LINES, betweenTowns, polesOutThere, withTimepoints, regionIn, lineArea, lineRoads, lineTowns, lineTownRoads, onlyTrips, sharedTrips, type BusLine } from './busline.ts';
+import { LINES, betweenTowns, polesOutThere, withTimepoints, regionIn, lineArea, lineRoads, lineTowns, lineTownRoads, onlyTrips, sharedTrips, foldTrips, sameStops, twinStops, type BusLine } from './busline.ts';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -94,16 +94,28 @@ function polesOf(key: string) {
 /** Joins a line's trips that call in all its towns into one each, the whole way (busline.ts): town/bus-lines/<name>.json. */
 async function buildLine(line: BusLine, { text, need }: Files) {
     const towns = lineTowns(ROOT, line), keys = towns.map((t) => t.key);
+    // the towns whose roads it drives only (no timetable of their own)
+    const via = lineTowns(ROOT, { ...line, towns: line.via ?? [] }), all = [...towns, ...via], allKeys = all.map((t) => t.key);
     const tts = keys.map((k) => JSON.parse(readFileSync(join(ROOT, 'town', ...(k ? ['areas', k] : []), 'buses.json'), 'utf8')) as BusTimetable);
-    const ids = sharedTrips(line, tts);
+    // folded: the first town's trips of the line (its operator's), each to be paired with its twins in the others'
+    let ids = line.fold ? new Set(tts[0]!.trips.filter((t) => line.routes.includes(tts[0]!.routes[t.r]!.short)).map((t) => t.id)) : sharedTrips(line, tts);
     const built = buildTimetable({
         feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
         stopTimes: need('stop_times.txt'), shapes: need('shapes.txt'), calendar: text('calendar.txt'), calendarDates: text('calendar_dates.txt'),
-    }, { origin: grid.origin, area: lineArea(towns), today, poles: keys.flatMap(polesOf) });
-    const feed = onlyTrips(built, ids);
+    }, { origin: grid.origin, area: lineArea(all), today, poles: keys.flatMap(polesOf) });
+    let feed = onlyTrips(built, ids);
     if (feed.trips.length !== ids.size) throw new Error(`buses: line ${line.name}: ${ids.size} trips in its towns, ${feed.trips.length} in the feed`);
-    console.log(`buses: line ${line.name}: laying ${feed.shapes.length} shapes of ${feed.trips.length} trips on ${line.towns.join(', ')} and the roads between`);
-    const tt = betweenTowns(withTimepoints(polesOutThere(onlyTrips(onRoads(feed, lineRoads(ROOT, keys, towns), asphalt(join(ROOT, 'town')), true, await lineTownRoads(keys), regionIn(towns)), ids)), need('stop_times.txt')), tts);
+    if (line.fold) feed = sameStops(feed, tts.slice(1));
+    const fold = line.fold ? foldTrips(line, feed, tts.slice(1)) : null;
+    if (fold) {
+        feed = twinStops(feed, fold, tts.slice(1));
+        console.log(`buses: line ${line.name}: ${fold.size} of ${ids.size} trips have their twins in ${line.towns.slice(1).join(', ')}`);
+        ids = new Set(fold.keys());
+        feed = onlyTrips(feed, ids);
+    }
+    console.log(`buses: line ${line.name}: laying ${feed.shapes.length} shapes of ${feed.trips.length} trips on ${[...line.towns, ...(line.via ?? [])].join(', ')} and the roads between`);
+    let tt = betweenTowns(withTimepoints(polesOutThere(onlyTrips(onRoads(feed, lineRoads(ROOT, allKeys, all), asphalt(join(ROOT, 'town')), true, await lineTownRoads(allKeys), regionIn(all)), ids)), need('stop_times.txt')), tts);
+    if (fold) tt = { ...tt, trips: tt.trips.map((t) => ({ ...t, also: fold.get(t.id) })) };
     const out = join(ROOT, 'town', 'bus-lines', `${line.name}.json`);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, JSON.stringify(line.op === 'krono' ? tt : { ...tt, op: line.op }) + '\n');

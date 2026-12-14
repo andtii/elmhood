@@ -67,10 +67,15 @@ export class MapBuses {
      *  line's trip is in each town's, cut or laid over, and in the line's own: line.ts). */
     marks(t: number): BusMark[] {
         const best = new Map<string, BusMark>();
+        // a line folded from two operators' feeds: the other operator's id of a bus is the line's (`also`)
+        const same = new Map<string, string>();
+        for (const key of this.shown) for (const tr of this.plans.get(key)?.tt.trips ?? []) for (const a of tr.also ?? []) if (a !== tr.id) same.set(a, tr.id);
         for (const key of this.shown) {
             const plan = this.plans.get(key);
             if (!plan) continue;
             for (const m of busMarks(plan, t, this.delaysOf(key, plan), key)) {
+                const bar = m.bus.indexOf('|'), id = m.bus.slice(0, bar);
+                if (same.has(id)) m.bus = `${same.get(id)}${m.bus.slice(bar)}`;
                 const had = best.get(m.bus);
                 if (!had || m.calls > had.calls) best.set(m.bus, m);
             }

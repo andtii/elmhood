@@ -12,14 +12,116 @@ import { MARGIN, parseCsv, secs, withoutOneOffs } from './busgtfs.ts';
 import { townRoads, type TownRoads } from './busroads.ts';
 import { areaKey } from '../pipeline/src/town-tiles.ts';
 
-/** The lines: the operator, the towns it joins (the first is where the way is laid from, any order), its file. */
-export const LINES = [
+/** A line between the towns: the operator whose feed it is laid from, the towns it joins (the first is where the way is
+ *  laid from, any order; each has a timetable), the towns whose road graphs it also drives (`via`: no buses of their
+ *  own), its routes, and `fold`: the other towns' timetables have the same buses from another operator's feed under
+ *  ids of their own, each folded into the line's trip it is (foldTrips), so there is one bus. */
+export type BusLine = { name: string; op: string; towns: string[]; routes: string[]; via?: string[]; fold?: boolean };
+
+/** The lines and their files (town/bus-lines/<name>.json). */
+export const LINES: BusLine[] = [
     // 123 and 157, Ljungby - Liatorp - Diö - Älmhult: 53 trips a day through all three
     { name: '123-157', op: 'krono', towns: ['Älmhult', 'Diö', 'Liatorp'], routes: ['123', '157'] },
     // 539, Osby - Lönsboda (Skånetrafiken): every trip through both, on the primary road east
     { name: '539', op: 'skane', towns: ['Osby', 'Lönsboda'], routes: ['539'] },
+    // 562, Lönsboda - Hökön - Loshult - Älmhult: in Skånetrafiken's feed and in Kronoberg's, each under ids of its own.
+    // Laid from Skånetrafiken's (it has every stop both ways; Kronoberg's westbound trips only their timepoints), its
+    // stops in Älmhult known by Älmhult's ids (sameStops), Kronoberg's copies folded in; from Loshult on Killeberg's
+    // graph's halves of the links (Killeberg itself has no buses)
+    { name: '562', op: 'skane', towns: ['Lönsboda', 'Älmhult'], routes: ['562'], via: ['Killeberg'], fold: true },
 ];
-export type BusLine = (typeof LINES)[number];
+
+/** One stop in two operators' feeds: no farther apart than this (m); the names needn't agree (Skånetrafiken's
+ *  "Älmhult IKEA CL Syd" is Kronoberg's "Centrallager syd"). */
+export const SAME_STOP_M = 35;
+
+/** `tt`'s stops (one operator's feed) that `others` (another's) know by ids of their own: by those ids, where one of
+ *  theirs is within SAME_STOP_M (the nearest), so the line meets the towns' own stops and signs. */
+export function sameStops(tt: BusTimetable, others: BusTimetable[]): BusTimetable {
+    const theirs = others.flatMap((o) => o.stops);
+    return {
+        ...tt, stops: tt.stops.map((s) => {
+            let best = null as (typeof theirs)[number] | null, d = SAME_STOP_M;
+            for (const o of theirs) { const e = Math.hypot(o.x - s.x, o.z - s.z); if (e <= d) { best = o; d = e; } }
+            return best ? { ...s, id: best.id } : s;
+        }),
+    };
+}
+
+/** After foldTrips: each of the line's stops in the other towns by the quay its twins really call at there (the stop of
+ *  a twin's call within SAME_STOP_M and FOLD_S of the line trip's call, by most votes), so a line's stop on one side
+ *  of a street is the town's on that side, not the one across it that sameStops may have found nearer. */
+export function twinStops(tt: BusTimetable, fold: Map<string, string[]>, others: BusTimetable[]): BusTimetable {
+    const votes = new Map<number, Map<string, number>>();
+    for (const t of tt.trips) {
+        const twins = fold.get(t.id);
+        if (!twins) continue;
+        twins.forEach((w, i) => {
+            const o = others[i]!, u = o.trips.find((x) => x.id === w);
+            if (!u) return;
+            for (let k = 0; k < u.c.length; k += 4) {
+                if (u.c[k]! < 0) continue;
+                const os = o.stops[u.c[k]!]!;
+                let best = -1, d = Infinity;
+                for (let j = 0; j < t.c.length; j += 4) {
+                    if (t.c[j]! < 0) continue;
+                    const ls = tt.stops[t.c[j]!]!, e = Math.hypot(ls.x - os.x, ls.z - os.z);
+                    if (e <= SAME_STOP_M && Math.abs(t.c[j + 1]! - u.c[k + 1]!) <= FOLD_S && e < d) { d = e; best = t.c[j]!; }
+                }
+                if (best < 0) continue;
+                const v = votes.get(best) ?? votes.set(best, new Map()).get(best)!;
+                v.set(os.id, (v.get(os.id) ?? 0) + 1);
+            }
+        });
+    }
+    return {
+        ...tt, stops: tt.stops.map((s, i) => {
+            const v = votes.get(i);
+            if (!v) return s;
+            const id = [...v.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+            return { ...s, id };
+        }),
+    };
+}
+
+/** Two copies of one bus call at the stops both have no more than this far apart (s). */
+export const FOLD_S = 180;
+
+/** For a line with `fold`: each of `tt`'s trips' twins, one in each of `others` (another operator's copy of the
+ *  same bus): the trip of the line's routes that runs on a day this one does and calls at every stop both have
+ *  (two at least) within FOLD_S of it. A trip without a twin in each is left out of the map. */
+export function foldTrips(line: BusLine, tt: BusTimetable, others: BusTimetable[]): Map<string, string[]> {
+    const out = new Map<string, string[]>(), taken = new Set<string>();
+    const days = (x: BusTimetable, svc: number) => new Set(x.services[svc]!.map((d) => x.dates[d]!));
+    for (const t of tt.trips) {
+        const mine = new Map<string, number[]>();
+        for (let k = 0; k < t.c.length; k += 4) if (t.c[k]! >= 0) { const id = tt.stops[t.c[k]!]!.id; (mine.get(id) ?? mine.set(id, []).get(id)!).push(t.c[k + 1]!); }
+        const on = days(tt, t.svc), twins: string[] = [];
+        for (const o of others) {
+            let best = '', bestOff = Infinity;
+            for (const u of o.trips) {
+                if (taken.has(u.id) || !line.routes.includes(o.routes[u.r]!.short)) continue;
+                let n = 0, off = 0;
+                for (let k = 0; k < u.c.length; k += 4) {
+                    if (u.c[k]! < 0) continue;
+                    const ts = mine.get(o.stops[u.c[k]!]!.id);
+                    if (!ts) continue;
+                    n++;
+                    off = Math.max(off, Math.min(...ts.map((x) => Math.abs(x - u.c[k + 1]!))));
+                }
+                if (n < 2 || off > FOLD_S || off >= bestOff) continue;
+                if (![...days(o, u.svc)].some((d) => on.has(d))) continue;
+                best = u.id; bestOff = off;
+            }
+            if (!best) break;
+            twins.push(best);
+        }
+        if (twins.length !== others.length) continue;
+        for (const w of twins) taken.add(w);
+        out.set(t.id, twins);
+    }
+    return out;
+}
 
 /** The ids of the trips of `line` that every one of its towns' timetables has. */
 export function sharedTrips(line: BusLine, towns: BusTimetable[]): Set<string> {

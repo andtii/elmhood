@@ -17,6 +17,9 @@ export const LINKS = [
     { a: 'killeberg', aEnd: 'n476982601', b: 'osby', bEnd: 'n476982657', kind: 'primary' },
     // Osby - Lönsboda on the primary road east (line 539's way): 6.3 km between the graphs
     { a: 'osby', aEnd: 'n5031647063', b: 'lonsboda', bEnd: 'n251051200', kind: 'primary' },
+    // Älmhult - Loshult on the old road south (Terminalgatan; line 562's way into Loshult): to Killeberg's graph's end
+    // in Loshult, where the link above ends too
+    { a: '', aEnd: 'n755927999', b: 'killeberg', bEnd: 'n1102652642', kind: 'unclassified' },
     // Loshult - Lönsboda by Hökön (line 562's way): from where it leaves the Älmhult - Killeberg link at Loshult (a node
     // of that link, in Killeberg's graph) east on the secondary road
     { a: 'killeberg', aEnd: 'link:almhult-killeberg:killeberg:n2', b: 'lonsboda', bEnd: 'n5031646609', kind: 'secondary' },
@@ -66,7 +69,9 @@ export function buildLinks(root: string): string {
         const cum = lengths(c.line);
         let i = 0;
         while (i + 1 < c.line.length && cum[i + 1]! <= h.s) i++;
-        const at = h.at, node = `link:${L.a || 'almhult'}-${L.b}`;
+        // a second road between the same two towns gets a name of its own (as SHARED's: link:almhult-killeberg-2)
+        const same = links.filter((l) => l.a === L.a && l.b === L.b).length;
+        const at = h.at, node = `link:${L.a || 'almhult'}-${L.b}${same ? `-${same + 1}` : ''}`;
         const toA = [...c.line.slice(0, i + 1), at], toB = [at, ...c.line.slice(i + 1)].reverse();
         const road = { w: Math.max(...(c.pieces as FarRoad[]).map((r) => r.w)), l: 2 };
         for (const [k, half, end] of [[L.a, toA, L.aEnd], [L.b, toB, L.bEnd]] as const) {
