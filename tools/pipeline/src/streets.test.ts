@@ -122,8 +122,11 @@ test('a lot with no aisle: as many rows as fit across its depth, each backing in
   assert.equal(count(31), 4);
   assert.equal(count(60), 7);
   assert.equal(count(4 * AISLE + 8 * L), 8);
-  for (let W = 5; W < 80; W += 0.25) {
-    const rows = rowPlan(W);
+  for (let W = 5; W < 80; W += 0.25) for (const inward of [false, true]) {
+    const rows = rowPlan(W, L, inward);
+    assert.equal(rows.length, count(W));
+    // against the sides, or (inward) as far from one as from the other
+    if (rows.length > 1) assert.ok(inward ? Math.abs(rows[0][0] - (W - rows[rows.length - 1][0])) < 1e-6 || rows[rows.length - 1][1] < 0 : Math.abs(rows[0][0] - L / 2) < 1e-6, `W ${W}: the rows stand wrong`);
     // inside the lot, and never on top of one another
     for (const [v] of rows) assert.ok(v - L / 2 >= -1e-6 && v + L / 2 <= W + 1e-6, `W ${W}: a row past the side`);
     for (let i = 1; i < rows.length; i++) assert.ok(rows[i][0] - rows[i - 1][0] >= L - 1e-6, `W ${W}: rows overlap`);
@@ -134,5 +137,24 @@ test('a lot with no aisle: as many rows as fit across its depth, each backing in
       assert.ok(end >= -1e-6 && end <= W + 1e-6, `W ${W}: no room for its aisle`);
       assert.ok(!rows.some(([u]) => u !== v && Math.min(front, end) < u + L / 2 - 1e-6 && Math.max(front, end) > u - L / 2 + 1e-6), `W ${W}: a row stands in the aisle of the row at ${v}`);
     }
+  }
+});
+
+test('no bay stands across a fence or a railing', async () => {
+  const { crosses } = await import('./streets.ts');
+  const box = { c: [0, 0] as XZ, ux: 1, uz: 0, hu: 2.5, hv: 1.25 };
+  assert.ok(crosses(box, [[-5, 0], [5, 0]]));               // straight through
+  assert.ok(crosses(box, [[0, -5], [0, 5]]));
+  assert.ok(!crosses(box, [[-5, 2], [5, 2]]));               // beside it
+  assert.ok(!crosses(box, [[-5, 1.1], [5, 1.1]], 0.25));     // along its edge, inside the inset
+  assert.ok(crosses(box, [[-1, -1], [1, 1]]));               // wholly inside
+  // a lot 30 m deep with railings across it: rows across it, none on a railing
+  const rails: XZ[][] = [[[0, 10], [40, 10]], [[0, 20], [40, 20]]];
+  const free = bays({ areas: [lot('p', rect(0, 0, 40, 30))], roads: [], buildings: [] }).rows.flatMap((r) => r.at);
+  const kept = bays({ areas: [lot('p', rect(0, 0, 40, 30))], roads: [], buildings: [], barriers: rails }).rows.flatMap((r) => r.at);
+  assert.ok(kept.length > 0 && kept.length < free.length);
+  for (const [x, z, a] of kept) {
+    const b = { c: [x, z] as XZ, ux: Math.sin(a), uz: Math.cos(a), hu: BAY_L / 2, hv: BAY_W / 2 };
+    for (const r of rails) assert.ok(!crosses(b, r, 0.25), `a bay at ${x}, ${z} stands on a railing`);
   }
 });

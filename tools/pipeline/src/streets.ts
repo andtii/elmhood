@@ -153,6 +153,26 @@ export const corners = (b: Box, inset: number): XZ[] => ([[1, 1], [1, -1], [-1, 
   const u = (b.hu - inset) * i, v = (b.hv - inset) * j;
   return [b.c[0] + b.ux * u - b.uz * v, b.c[1] + b.uz * u + b.ux * v];
 });
+/** Whether a line (a fence, a railing) runs through the box, `inset` metres in from its sides. */
+export function crosses(b: Box, pts: XZ[], inset = 0): boolean {
+  const hu = b.hu - inset, hv = b.hv - inset;
+  const loc = (p: XZ): XZ => { const dx = p[0] - b.c[0], dz = p[1] - b.c[1]; return [dx * b.ux + dz * b.uz, -dx * b.uz + dz * b.ux]; };
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, av] = loc(pts[i - 1]), [bx, bv] = loc(pts[i]);
+    // Liang-Barsky: clip the segment to the box
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dv = bv - av;
+    const clip = (p: number, q: number) => {
+      if (p === 0) return q >= 0;
+      const r = q / p;
+      if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+      return true;
+    };
+    if (clip(-dx, ax + hu) && clip(dx, hu - ax) && clip(-dv, av + hv) && clip(dv, hv - av) && t0 <= t1) return true;
+  }
+  return false;
+}
+
 export function overlaps(a: Box, b: Box, slack = 0.1): boolean {
   const dx = b.c[0] - a.c[0], dz = b.c[1] - a.c[1];
   for (const [p, q] of [[a, b], [b, a]]) {
@@ -207,6 +227,8 @@ export type ParkingInput = {
   soft?: XZ[][];
   /** strips no bay may touch */
   free?: { pts: XZ[]; r: number }[];
+  /** fences, railings and walls no bay may stand across */
+  barriers?: XZ[][];
 };
 
 const boxExtent = (pts: XZ[], pad: number) => [Math.min(...pts.map((p) => p[0])) - pad, Math.max(...pts.map((p) => p[0])) + pad, Math.min(...pts.map((p) => p[1])) - pad, Math.max(...pts.map((p) => p[1])) + pad];
@@ -304,16 +326,17 @@ export function garageFronts(buildings: { id: string; kind: string; obb: { cx: n
   return out;
 }
 
-/** The narrowest aisle a lot's rows are laid out with (m), and the widest an aisle gets when there is room to spare. */
+/** The narrowest aisle a lot's rows are laid out with (m), and the widest when its rows are drawn in from its sides. */
 export const LOT_AISLE = 5.5, LOT_AISLE_MOST = 7;
 
 /**
  * Rows across a lot `W` metres deep that has no aisle mapped: as many as fit with each row's cars
  * backing out into an aisle (LOT_AISLE wide at least): a row, an aisle, two rows back to back, an aisle,
- * ... Room to spare widens the aisles (to LOT_AISLE_MOST), then is left at both sides alike. Each row as
+ * ... The rows at the sides stand against them and room to spare widens the aisles, or (`inward`) the
+ * aisles widen to LOT_AISLE_MOST at most and the rest is left at both sides alike. Each row as
  * [the middle of its bays from the near side, -1: its aisle on the far side, 1: on the near side].
  */
-export function rowPlan(W: number, L = BAY_L): [number, number][] {
+export function rowPlan(W: number, L = BAY_L, inward = false): [number, number][] {
   if (W < L) return [];
   let best = { n: 1, a: 0 };
   for (let a = 1; a * LOT_AISLE + L <= W; a++) {
@@ -325,7 +348,7 @@ export function rowPlan(W: number, L = BAY_L): [number, number][] {
   // a row, then an aisle, then two rows back to back ... ; a row short at the far end
   const groups = [1, ...Array<number>(a - 1).fill(2), 1];
   for (let k = groups.length - 1, over = 2 * a - n; over > 0; k = k > 0 ? k - 1 : groups.length - 1) if (groups[k] > 0) { groups[k]--; over--; }
-  const aisle = Math.min(LOT_AISLE_MOST, (W - n * L) / a), lead = (W - n * L - a * aisle) / 2;
+  const aisle = inward ? Math.min(LOT_AISLE_MOST, (W - n * L) / a) : (W - n * L) / a, lead = (W - n * L - a * aisle) / 2;
   const out: [number, number][] = [];
   let v = lead;
   groups.forEach((g, i) => {
@@ -342,7 +365,7 @@ export function rowPlan(W: number, L = BAY_L): [number, number][] {
 
 /** The bays of every mapped car park and parking strip, and the asphalt between a strip and its street
  *  (OSM draws the strip some way off the carriageway's edge). */
-export function bays({ areas, roads, buildings, aisles, soft = [], free: strips = [] }: ParkingInput): { rows: Bays[]; aprons: { id: string; ring: XZ[] }[] } {
+export function bays({ areas, roads, buildings, aisles, soft = [], free: strips = [], barriers = [] }: ParkingInput): { rows: Bays[]; aprons: { id: string; ring: XZ[] }[] } {
   const aprons: { id: string; ring: XZ[] }[] = [];
   const out: Bays[] = [];
   const taken: Box[] = [];
@@ -357,6 +380,7 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
     const ext = [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))];
     const near = drive.filter((e) => e.pts.some((p, i) => inBox(p) || (i > 0 && inBox([(p[0] + e.pts[i - 1][0]) / 2, (p[1] + e.pts[i - 1][1]) / 2]))));
     const nearHouses = buildings.filter((b) => b.some(inBox));
+    const nearFences = barriers.filter((f) => f.some(inBox));
     const inside = (p: XZ) => pointInRing(p, ring) && !a.holes.some((h) => pointInRing(p, h));
     const free = (b: Box, inset: number) => {
       const cs = corners(b, inset);
@@ -367,6 +391,7 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
         if (probes.some((p) => lineDist(p, e.pts) < w - 0.15)) return false;
       }
       if (nearHouses.some((h) => probes.some((p) => pointInRing(p, h)))) return false;
+      if (nearFences.some((f) => crosses(b, f, 0.25))) return false;
       return !taken.some((o) => Math.hypot(o.c[0] - b.c[0], o.c[1] - b.c[1]) < 8 && overlaps(o, b));
     };
     const row = (kind: Bays['kind'], w: number, l: number): Bays => ({ id: a.id, kind, w: r2(w), l: r2(l), at: [],
@@ -445,13 +470,18 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
     if (!r.at.length) {
       // no aisle mapped: rows along the long side, across all of its depth (rowPlan)
       const { ux, uz, u0, u1, v0, v1 } = box;
-      const rows = rowPlan(v1 - v0).map(([v, side]): [number, number] => [v0 + v, side]);
+      // the rows against its sides, or drawn in from them (where something stands by a side): whichever takes more
       const n = Math.floor((u1 - u0) / BAY_W), lead = (u1 - u0 - n * BAY_W) / 2;
-      for (const [v, s] of rows) for (let k = 0; k < n; k++) {
-        const u = u0 + lead + (k + 0.5) * BAY_W;
-        const b: Box = { c: [u * ux - v * uz, u * uz + v * ux], ux: -uz, uz: ux, hu: BAY_L / 2, hv: BAY_W / 2 };
-        if (free(b, 0.4)) add(r, b, Math.atan2(-uz * s, ux * s));
-      }
+      const plan = (inward: boolean) => rowPlan(v1 - v0, BAY_L, inward).flatMap(([dv, s]) => {
+        const v = v0 + dv;
+        return Array.from({ length: n }, (_, k) => {
+          const u = u0 + lead + (k + 0.5) * BAY_W;
+          return { b: { c: [u * ux - v * uz, u * uz + v * ux], ux: -uz, uz: ux, hu: BAY_L / 2, hv: BAY_W / 2 } as Box, yaw: Math.atan2(-uz * s, ux * s) };
+        // (drawn in, a bay is held to its very corners: nearer a road or a house than the rows against the sides come)
+        }).filter((x) => free(x.b, inward ? 0 : 0.4));
+      });
+      const flush = plan(false), inner = plan(true);
+      for (const { b, yaw } of inner.length > flush.length ? inner : flush) add(r, b, yaw);
     }
     if (r.at.length) out.push(r);
   }
@@ -460,12 +490,13 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
   for (const e of drive) {
     if (!aisles?.has(e.way)) continue;
     const ex = boxExtent(e.pts, 12);
-    const houses = buildings.filter((b) => hits(b, ex)), land = soft.filter((b) => hits(b, ex)), lots = lotRings.filter((b) => hits(b, ex));
+    const houses = buildings.filter((b) => hits(b, ex)), land = soft.filter((b) => hits(b, ex)), lots = lotRings.filter((b) => hits(b, ex)), fences = barriers.filter((b) => hits(b, ex));
     const roadsNear = roads.filter((o) => hits(o.pts, ex));
     const free = (b: Box, inset: number) => {
       const cs = corners(b, inset), probes = [...cs, b.c, ...cs.map((p, i): XZ => [(p[0] + cs[(i + 1) % 4][0]) / 2, (p[1] + cs[(i + 1) % 4][1]) / 2])];
       if (kept(b) || taken.some((o) => Math.hypot(o.c[0] - b.c[0], o.c[1] - b.c[1]) < 8 && overlaps(o, b))) return false;
       for (const r of [...houses, ...land, ...lots]) if (probes.some((p) => pointInRing(p, r))) return false;
+      if (fences.some((f) => crosses(b, f, 0.25))) return false;
       return roadsNear.every((o) => probes.every((p) => lineDist(p, o.pts) > (o.drivable ? Math.max(o.width / 2, 2.2) + (o.kind === 'service' ? 0 : 2.4) : 1)));
     };
     const r: Bays = { id: `aisle:${e.id}`, kind: 'perpendicular', w: BAY_W, l: BAY_L, at: [] };
