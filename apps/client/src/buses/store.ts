@@ -35,7 +35,7 @@ const towns = region.towns as TownBox[];
 /** the towns' timetables, each its own chunk, fetched only near the town */
 const townFiles = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/buses.json');
 const places = new BusTowns<Prepared>(towns, (k) => townFiles[`../../../../town/areas/${k}/buses.json`],
-    (tt) => timed('bussar', () => prepare(tt)), () => recompute());
+    (tt) => timed('bussar', () => prepare(tt)), () => recompute(), Date.now, Object.values(LINE_TOWNS));
 
 /** The lines between the towns (town/bus-lines/<name>.json, line.ts), each its own chunk: fetched only after the first
  *  picture and only for a town it joins, laid over that town's timetable once it comes. Meanwhile, or when it

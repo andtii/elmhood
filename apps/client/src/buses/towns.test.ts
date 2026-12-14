@@ -27,6 +27,25 @@ function setup(fail = new Set<string>()) {
 }
 
 describe('whose buses', () => {
+    it('out there at a stop of a line between the towns, the nearest of its towns; elsewhere out there, Älmhult as before', async () => {
+        const asked: string[] = [];
+        const files: Record<string, TimetableLoader> = {
+            osby: () => { asked.push('osby'); return Promise.resolve({ default: { name: 'osby' } }); },
+            lonsboda: () => { asked.push('lonsboda'); return Promise.resolve({ default: { name: 'lonsboda' } }); },
+        };
+        const b = new BusTowns<string>(towns, (k) => files[k], (tt) => (tt as unknown as { name: string }).name, () => {}, () => 0, [['osby', 'lonsboda']]);
+        void b.load('', () => Promise.resolve({ default: { name: 'home' } }));
+        b.follow(4598, 18926);                       // Rönnebodaån: 5.4 km from Lönsboda, 10.8 km from Osby
+        await tick();
+        expect(b.area).toBe('lonsboda');
+        expect(b.plan()).toBe('lonsboda');
+        b.follow(-3251, 17852);                      // Svenstorp västra: nearer Osby
+        await tick();
+        expect(b.area).toBe('osby');
+        b.follow(0, 10000);                          // out there, no line's box: Älmhult's, as before
+        expect(b.area).toBe('');
+        expect(asked).toEqual(['lonsboda', 'osby']);
+    });
     it('in Älmhult no town\'s timetable is fetched', async () => {
         const { b, asked } = setup();
         for (const [x, z] of [[0, 0], [1900, -3000], [-1900, 2400]]) b.follow(x, z);
