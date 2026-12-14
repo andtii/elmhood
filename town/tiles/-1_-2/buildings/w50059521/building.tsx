@@ -111,52 +111,55 @@ function reveal(m: MeshBuilder, p: XZ, q: XZ, n: XZ, a0: number, a1: number, y0:
 }
 
 /** Neon text, all of the building's in one sheet: each line a row (sheetPaint.ts). Painted by a worker
- *  on an OffscreenCanvas where there is one, while the build waits a step at a time; else on the page,
- *  two rows a step. (A canvas on the page keeps what is drawn until the texture's upload reads it, and
- *  then rasterizes it all at once: with the blurred strokes, a long stall.) */
-function* signSheet(lines: SheetLine[]): Generator<void, { tex: Texture; rows: number }> {
-    const bitmap = yield* sheetFromWorker(lines);
-    if (bitmap) {
-        const tex = new Texture(bitmap);
-        tex.flipY = false;   // the worker flipped it: WebGL doesn't flip an ImageBitmap
-        tex.colorSpace = SRGBColorSpace;
-        tex.anisotropy = 4;
-        tex.needsUpdate = true;
-        return { tex, rows: lines.length };
+ *  on an OffscreenCanvas where there is one; on the page, two rows a step, where there is none, or when
+ *  the worker fails or hasn't answered in 5 s. (A canvas on the page keeps what is drawn until the
+ *  texture's upload reads it, and then rasterizes it all at once: with the blurred strokes, a long
+ *  stall.) Nothing waits for it: `done` gets the texture when it is there. Returns what stops it and
+ *  frees the texture (and the bitmap). */
+function paintSheet(lines: SheetLine[], done: (tex: Texture) => void): () => void {
+    let worker: Worker | null = null, timer = 0, over = false, tex: Texture | null = null, bitmap: ImageBitmap | null = null;
+    const stopWorker = () => { clearTimeout(timer); worker?.terminate(); worker = null; };
+    const finish = (t: Texture) => {
+        if (over) { t.dispose(); return; }
+        t.colorSpace = SRGBColorSpace;
+        t.anisotropy = 4;
+        tex = t;
+        done(t);
+    };
+    const onPage = () => {
+        stopWorker();
+        if (over || tex) return;
+        const cv = document.createElement('canvas');
+        cv.width = SHEET_W; cv.height = SHEET_RH * lines.length;
+        const g = cv.getContext('2d');
+        if (!g) return;
+        const rows = (function* () { for (let i = 0; i < lines.length; i += 2) { if (i > 0) yield; paintRows(g, lines, i, i + 2); } })();
+        void stepThrough(rows, () => over, (f) => timed('handgjort', f, 'w50059521 signs')).then(
+            (ok) => { if (ok) finish(new CanvasTexture(cv)); },
+            (e: unknown) => console.warn('w50059521: signs not painted', e),
+        );
+    };
+    if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') onPage();
+    else {
+        try {
+            worker = new Worker(new URL('./sheet.worker.ts', import.meta.url), { type: 'module', name: 'lokstallarna-signs' });
+            worker.onmessage = (e: MessageEvent<{ bitmap?: ImageBitmap; error?: string }>) => {
+                stopWorker();
+                const b = e.data.bitmap;
+                if (!b) { console.warn('w50059521: signs painted on the page', e.data.error); onPage(); return; }
+                if (over) { b.close(); return; }
+                bitmap = b;
+                const t = new Texture(b);
+                t.flipY = false;   // the worker flipped it: WebGL doesn't flip an ImageBitmap
+                t.needsUpdate = true;
+                finish(t);
+            };
+            worker.onerror = (e) => { console.warn('w50059521: signs painted on the page', e.message); onPage(); };
+            worker.postMessage({ lines });
+            timer = window.setTimeout(() => { if (!tex) { console.warn('w50059521: no signs from the worker in 5 s'); onPage(); } }, 5000);
+        } catch { onPage(); }
     }
-    const cv = document.createElement('canvas');
-    cv.width = SHEET_W; cv.height = SHEET_RH * lines.length;
-    const g = cv.getContext('2d')!;
-    for (let i = 0; i < lines.length; i += 2) {
-        if (i > 0) yield;
-        paintRows(g, lines, i, i + 2);
-    }
-    const tex = new CanvasTexture(cv);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
-    return { tex, rows: lines.length };
-}
-
-/** The sheet painted by a worker, a step at a time until it comes; null where there is no
- *  OffscreenCanvas or the worker failed (then the page paints it). */
-function* sheetFromWorker(lines: SheetLine[]): Generator<void, ImageBitmap | null> {
-    if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') return null;
-    let got: { bitmap?: ImageBitmap; error?: string } | null = null;
-    let worker: Worker;
-    try {
-        worker = new Worker(new URL('./sheet.worker.ts', import.meta.url), { type: 'module', name: 'lokstallarna-signs' });
-    } catch { return null; }
-    worker.onmessage = (e: MessageEvent<{ bitmap?: ImageBitmap; error?: string }>) => { got = e.data; };
-    worker.onerror = (e) => { got = { error: e.message }; };
-    worker.postMessage({ lines });
-    try {
-        while (!got) yield;
-    } finally {
-        worker.terminate();
-    }
-    const r = got as { bitmap?: ImageBitmap; error?: string };
-    if (r.error) console.warn('w50059521: sign sheet painted on the page', r.error);
-    return r.bitmap ?? null;
+    return () => { over = true; stopWorker(); tex?.dispose(); bitmap?.close(); };
 }
 
 export default component<BuildingDetailProps>((ctx) => {
@@ -208,6 +211,15 @@ export default component<BuildingDetailProps>((ctx) => {
     const haloMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.28, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
     const glassMat = new MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.3, side: DoubleSide, depthWrite: false });
     const root = new Group(), made: { dispose(): void }[] = [mat, neonMat, haloMat, glassMat];
+    // the neon signs' sheet: started now, nothing waits for it; the sign mesh shows when it comes
+    let signTex: Texture | null = null, signMesh: Mesh | null = null;
+    const showSigns = () => {
+        if (!signTex || !signMesh) return;
+        const m = signMesh.material as MeshBasicMaterial;
+        m.map = signTex; m.needsUpdate = true;
+        signMesh.visible = true;
+    };
+    ctx.onUnmounted(paintSheet(lines, (t) => { signTex = t; showSigns(); }));
     void inParts(ctx, root, (function* () {
         for (let k = 0; k < STALLS; k++) {
             const I0 = r.inner[k]!, I1 = r.inner[k + 1]!, O0 = r.outer[k]!, O1 = r.outer[k + 1]!;
@@ -449,16 +461,15 @@ export default component<BuildingDetailProps>((ctx) => {
 
         yield;
         // the signs' geometry: a plain textured quad list (uv per corner)
-        const sheet = yield* signSheet(lines);
-        const signGeo = signGeometry(signQuads, sheet.rows);
+        const signGeo = signGeometry(signQuads, lines.length);
 
         const geo = m.geometry();
-        made.push(geo, sheet.tex);
+        made.push(geo);
         const body = new Mesh(geo, mat);
         body.castShadow = body.receiveShadow = true;
         body.name = 'lokstallarna';
         const neonGeo = neon.geometry(), haloGeo = halo.geometry(), glassGeo = glass.geometry();
-        const signMat = new MeshBasicMaterial({ map: sheet.tex, transparent: true, toneMapped: false, depthWrite: false, blending: AdditiveBlending });
+        const signMat = new MeshBasicMaterial({ map: signTex, transparent: true, toneMapped: false, depthWrite: false, blending: AdditiveBlending });
         root.add(body);
         const extra: [BufferGeometry, Material, string][] = [[neonGeo, neonMat, 'neon'], [haloGeo, haloMat, 'neon-glow'], [glassGeo, glassMat, 'skylights'], [signGeo, signMat, 'neon-signs']];
         for (const [gg, mm, name] of extra) {
@@ -466,8 +477,10 @@ export default component<BuildingDetailProps>((ctx) => {
             const mesh = new Mesh(gg, mm);
             mesh.name = name;
             if (name === 'neon-glow' || name === 'neon-signs' || name === 'skylights') mesh.renderOrder = 2;
+            if (name === 'neon-signs') { mesh.visible = !!signTex; signMesh = mesh; }
             root.add(mesh);
         }
+        showSigns();
     })(), 'w50059521').catch((e: unknown) => console.warn('w50059521: not built', e));
     // the furniture: made when the player comes before its front (or in), drawn only where one can
     // look in, let go far off; its door as the arcade's (arcade.ts: the middle stall's, facing in)
