@@ -33,7 +33,8 @@ export function placeNames(raw: { n: string; k: string; x: number; z: number; si
         .filter((p) => p.s !== undefined && inside(region, p.x, p.z) && !towns.some((t) => inside(t, p.x, p.z)))
         .sort((a, b) => a.s! - b.s! || (a.n < b.n ? -1 : a.n > b.n ? 1 : a.x - b.x || a.z - b.z));
     for (const p of ranked) {
-        if (out.some((q) => q.n === p.n && Math.hypot(q.x - p.x, q.z - p.z) < SAME_PLACE)) continue;
+        // the same name nearby is the same place; a lake and a place of the same name (Möckeln) never replace each other
+        if (out.some((q) => q.n === p.n && (q.k === 'water') === (p.k === 'water') && Math.hypot(q.x - p.x, q.z - p.z) < SAME_PLACE)) continue;
         out.push({ n: p.n, k: p.k, x: r1(p.x), z: r1(p.z), s: p.s! });
     }
     return out;

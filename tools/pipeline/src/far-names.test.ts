@@ -19,6 +19,14 @@ test('places: by kind from their zoom, the same name nearby once, none in a town
     assert.deepEqual(got.map((p) => [p.n, p.s]), [['Möckeln', 0.015], ['Råshult', PLACE_FROM.hamlet], ['Tjärnen', 0.2]]);
 });
 
+test('a lake and a place of the same name are both named, however near', () => {
+    const got = placeNames([
+        { n: 'Möckeln', k: 'water', x: 500, z: -4500, size: 9000 },
+        { n: 'Möckeln', k: 'neighbourhood', x: 1057, z: -3254 },
+    ], [town], region);
+    assert.deepEqual(got.map((p) => p.k).sort(), ['neighbourhood', 'water']);
+});
+
 test('roads: a name every ROAD_EVERY along a named road, upright, bigger roads from closer out, none in a town', () => {
     const p = (pts: number[][]) => pts.flat().map((v) => v * 10);
     const got = roadNames([
