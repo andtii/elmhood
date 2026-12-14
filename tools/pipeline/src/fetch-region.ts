@@ -73,11 +73,18 @@ const NAMES = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
 );
 out tags center bb qt;`;
 
+/** The named roads (their names on the map, build-far-names.ts): the whole region at once, with their lines. */
+const ROAD_NAMES = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
+way["highway"]["name"]["highway"!~"^(footway|path|cycleway|steps|track|service|bridleway|pedestrian|platform|corridor)$"];
+out tags geom qt;`;
+
 async function fetchNames() {
   mkdirSync(dir, { recursive: true });
   const out = join(dir, 'names.json');
-  if (!fresh && existsSync(out)) { console.log('names: cached'); return; }
+  if (!fresh && existsSync(out) && existsSync(join(dir, 'roadnames.json'))) { console.log('names: cached'); return; }
   writeFileSync(out, await fetchBox(region, 0, NAMES));
+  const roads = join(dir, 'roadnames.json');
+  if (fresh || !existsSync(roads)) writeFileSync(roads, await fetchBox(region, 0, ROAD_NAMES));
   console.log('names: ok');
 }
 

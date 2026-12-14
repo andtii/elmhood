@@ -1,10 +1,11 @@
 // The names on the map between the towns (apps/client/src/map/): the places' (OSM's place nodes), the lakes'
-// and the roads' (the far roads' `n`, far-roads.ts), each with the zoom (px per metre) it shows from, so few
+// and the named roads', each with the zoom (px per metre) it shows from, so few
 // show zoomed out: villages and big lakes first, single farms and small roads only close. None inside a town's
 // box (its own map has its labels) and no town's (the map names the towns itself). Pure, deterministic.
-import type { FarRoad } from './far-roads.ts';
 
 type XZ = [number, number];
+/** A named road: its kind (OSM's highway), its name, its points x, z, x, z, … in decimetres (as the far roads'). */
+export type NamedRoad = { k: string; n?: string; p: number[] };
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 /** A place's name: where, what (OSM's place, or 'water'), from which zoom. */
@@ -40,7 +41,7 @@ export function placeNames(raw: { n: string; k: string; x: number; z: number; si
 
 /** The roads' names: along each named road, one every ROAD_EVERY m (the first half way into it), none nearer
  *  than SAME_ROAD to one of the same name, none in a town's box. */
-export function roadNames(roads: FarRoad[], towns: Box[]): FarRoadName[] {
+export function roadNames(roads: NamedRoad[], towns: Box[]): FarRoadName[] {
     const out: FarRoadName[] = [];
     const named = roads.filter((r) => r.n).sort((a, b) => (MAIN.has(b.k) ? 1 : 0) - (MAIN.has(a.k) ? 1 : 0) || (a.n! < b.n! ? -1 : a.n! > b.n! ? 1 : 0) || a.p[0]! - b.p[0]! || a.p[1]! - b.p[1]!);
     for (const r of named) {
