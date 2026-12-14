@@ -69,8 +69,8 @@ export function linkSummary(): number[] {
   const file: LinkFile = {
     links: [{ a: "", b: "b", node: "link", x: 0, z: 0, length: 2 * L }],
     graphs: [
-      { key: "", nodes: [{ id: "link", x: 0, z: 0, control: "link" }], edges: [{ id: "la", from: "A1", to: "link", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[-L / 2, 0], [0, 0]] }] },
-      { key: "b", nodes: [{ id: "link", x: 0, z: 0, control: "link" }], edges: [{ id: "lb", from: "link", to: "B1", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[0, 0], [L / 2, 0]] }] },
+      { key: "", nodes: [{ id: "link", x: 0, z: 0, control: "link" }], edges: [{ id: "la", from: "A1", to: "link", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[-L / 2, 0], [0, 0]] }], cut: [] },
+      { key: "b", nodes: [{ id: "link", x: 0, z: 0, control: "link" }], edges: [{ id: "lb", from: "link", to: "B1", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[0, 0], [L / 2, 0]] }], cut: [] },
     ],
   };
   const ra: RoadsJson = { nodes: [{ id: "A0", x: -L, z: 0 }, { id: "A1", x: -L / 2, z: 0 }], edges: [{ id: "ea", from: "A0", to: "A1", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[-L, 0], [-L / 2, 0]] }] };
