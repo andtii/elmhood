@@ -4,6 +4,7 @@
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { hud, me, resetPosition } from '../state.ts';
+import { rideView } from '../rideview/state.ts';
 import { touch } from '../touch/input.ts';
 import { openCreator } from '../kuller/creatorState.ts';
 import { toggleWheel } from '../emotes/state.ts';
@@ -106,7 +107,9 @@ export const Menu = component(() => {
                     {account.info?.role === 'admin' && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}
                     <Toggle icon="calm" label="Lugnt läge: göm knapparna när du går" on={view.calmOn} onChange={() => setCalm(!view.calmOn)} />
                     <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
-                    <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />
+                    {rideView.can
+                        ? <Toggle icon="eye" label="Se bussen eller tåget utifrån" k="V" on={rideView.on} onChange={() => { touch.viewPressed = true; }} />
+                        : <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />}
                     {!AMBIENCE_OFF && <Sounds />}
                     <Toggle icon="mic" label="Mikrofon: de som står nära hör dig" k="U" on={voiceHud.on} onChange={() => toggleMic()} />
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />

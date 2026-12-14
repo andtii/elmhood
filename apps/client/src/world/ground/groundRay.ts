@@ -8,6 +8,9 @@ import { GROUND_QUERY_GROUPS } from '../../physics/groups.ts';
 /** The colliders that are a tile's ground, by handle. */
 export const groundColliders = new Set<number>();
 
+/** The colliders a camera may pass (furniture, fences, rails, trunks: what is neither ground nor a building), by handle. */
+export const thinColliders = new Set<number>();
+
 /** Rapier's QueryFilterFlags: only what never moves, and no sensors. */
 const FIXED = 2 | 4 | 8;
 /** Looks this far above and below the height asked about (m). */

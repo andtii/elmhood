@@ -55,7 +55,7 @@
 //                by itself, is back in it on the same hole (gameSave.ts)
 //      bus       A opens the game a little before a town bus leaves its first stop (?buses=H), walks
 //                to its front door, gets on ("Stig på"), sits down ("Sätt dig"), rides it at least
-//                50 m along its route, seated and inside it, presses stop ("Stopp") and is put off
+//                50 m along its route, seated and inside it, sees it from outside and back, presses stop ("Stopp") and is put off
 //                at the next stop, onto the ground beside the bus
 //      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
 //                noon, closed that night and on Sunday
@@ -1601,6 +1601,15 @@ async function checkBus(a: P) {
             if (off > 7) throw new Error(`A is ${off.toFixed(1)} m from the middle of the bus it rides`);
             return d > 50 && o.v > 3 ? { d, off } : null;
         }, [start.x, start.z]), 500);
+        // seen from outside, and back to the seat
+        await a.page.locator('.bus-prompt .ride-view').tap({ timeout: 10000 * SLOW });
+        const view = await until('the camera to be outside, over the bus', 10000, () => probe(a, (e) => {
+            const v = e.rideView(), me = e.player();
+            return v.on && me && e.bus().ride.seat >= 0 && Math.hypot(v.eye.x - me.x, v.eye.z - me.z) > 8 && v.eye.y > me.y + 5 ? v : null;
+        }));
+        log(`ann sees the bus from ${view.orbit!.now.toFixed(0)} m away`);
+        await a.page.locator('.bus-prompt .ride-view').tap({ timeout: 10000 * SLOW });
+        await until('the camera to be back in the bus', 5000, () => probe(a, (e) => !e.rideView().on && e.bus().ride.seat >= 0));
         await until('"Stopp"', 10000, () => probe(a, (e) => e.bus().ui.main === 'stop'));
         await a.page.locator('.bus-prompt [data-bus=stop]').tap({ timeout: 10000 * SLOW });
         await until('the stop to be asked for', 5000, () => probe(a, (e) => e.bus().ride.asked));

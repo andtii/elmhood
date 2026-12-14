@@ -30,6 +30,8 @@ export type TileObjects = {
     root: Object3D; colliders: Trimesh[];
     /** how many of `colliders`, from the first, are the ground (tileWork.ts) */
     ground: number;
+    /** how many, from the first, are the ground or a building: the rest (furniture, fences, rails, trunks) a camera may pass */
+    walls: number;
     /** what the hand-made buildings collide as, unless they say otherwise (Tile.tsx) */
     mass: Trimesh | null;
     /** the places in its bicycle stands */
@@ -51,7 +53,7 @@ export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData
 export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], streets?: StreetData): { objs: TileObjects; steps: (() => void)[] } {
     const root = new Group();
     root.name = `tile ${t.id}`;
-    const colliders = work.colliders;
+    const colliders = work.colliders, walls = colliders.length;   // (the parts' are thin: they come after)
     const disposables: { dispose(): void }[] = [];
     const { gardens, mass } = work;
     work.mass = null;
@@ -118,7 +120,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
     ];
-    return { objs: { root, colliders, ground: work.groundPieces, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
+    return { objs: { root, colliders, ground: work.groundPieces, walls, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
 }
 
 /** A tile all at once, here and now. */

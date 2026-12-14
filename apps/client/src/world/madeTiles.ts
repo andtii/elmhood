@@ -10,7 +10,7 @@ import { letGo } from './letGo.ts';
 import { shadersFor } from './shadersAhead.ts';
 import { inSlots } from './slots.ts';
 import { workOn } from './tileWorker.ts';
-import { groundColliders } from './ground/groundRay.ts';
+import { groundColliders, thinColliders } from './ground/groundRay.ts';
 
 /** `handles`: its colliders; `mass`: the one of its hand-made buildings' blocks (-1: none). */
 export type MadeTile = { objs: TileObjects; handles: number[]; mass: number };
@@ -51,7 +51,7 @@ export async function makeTile(t: GenTile, R: typeof RAPIER, world: RAPIER.World
     try {
         await inSlots([
             // the first of them are its ground: what things are put down on (ground/groundRay.ts)
-            ...objs.colliders.map((c, i) => step('kollisionsytor', () => { const h = solid(c); m.handles.push(h); if (i < objs.ground) groundColliders.add(h); })),
+            ...objs.colliders.map((c, i) => step('kollisionsytor', () => { const h = solid(c); m.handles.push(h); if (i < objs.ground) groundColliders.add(h); else if (i >= objs.walls) thinColliders.add(h); })),
             step('kollisionsytor', () => { if (objs.mass) m.mass = solid(objs.mass); }),
         ]);
         await shown;
@@ -74,6 +74,6 @@ export function takeMade(id: string): MadeTile {
 
 /** Takes a tile down again. */
 export function unmake(m: MadeTile, world: RAPIER.World) {
-    for (const h of m.mass >= 0 ? [...m.handles, m.mass] : m.handles) { groundColliders.delete(h); const c = world.getCollider(h); if (c) world.removeCollider(c, false); }
+    for (const h of m.mass >= 0 ? [...m.handles, m.mass] : m.handles) { groundColliders.delete(h); thinColliders.delete(h); const c = world.getCollider(h); if (c) world.removeCollider(c, false); }
     m.objs.dispose();
 }

@@ -107,6 +107,7 @@ import { bikeProbe } from './bikes/Bikes.tsx';
 import { PARKS, PLACES, built, isBoardId, making } from './skateboard/parks.ts';
 import { away as bikeAway, riders as bikeRiders } from './bikes/store.ts';
 import { boardUi } from './skateboard/ui.ts';
+import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
 import { busSounds } from './buses/sound.ts';
 import { bikeUi } from './bikes/ui.ts';
@@ -251,6 +252,8 @@ export function installProbe() {
         pool: () => poolProbe(),
         shuffle: () => shuffleProbe(),
         bus: busProbe,
+        /** the view from outside the bus or train one sits in: offered, on, where the camera is */
+        rideView: rideViewProbe,
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
         glide: () => ({ ...glideUi }),

@@ -61,6 +61,8 @@ import { followDisc } from '../discgolf/follow.ts';
 import { Pilot } from '../glide/pilot.ts';
 import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/riding.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
+import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
+import { asked, rideView } from '../rideview/state.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
 import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
@@ -94,8 +96,6 @@ const BLOW_TIME = 2.6;     // s
 const WALK = 3, RUN = 7, FLY = 35;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
 const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room (seats/) or a train
-/** Riding a train (trains/riding.ts): the camera behind and above the car, outside it. */
-const TRAIN_DIST = 24, TRAIN_UP = 7;
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
@@ -126,6 +126,8 @@ export const Player = component((ctx) => {
     const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value) lock.lock(); };
     canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
+    const onWheel = (e: WheelEvent) => { if (rideView.on) asked.zoom *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015); };
+    canvas.addEventListener('wheel', onWheel, { passive: true });
 
     const mine = () => makeKullerAvatar(savedLook() ?? DEFAULT_LOOK, undefined, 0.42);
     let avatar = mine(), lookVersion = creator.version;
@@ -154,6 +156,12 @@ export const Player = component((ctx) => {
     let aim = 0, steering = false, prevYaw = 0, camDist = CAM_DIST, lookIn = 0;
     /** Turns the player, or on a bicycle where they look. */
     const turnBy = (a: number) => { if (ride) aim = boundAim(aim + a, ride.yaw); else if (sk.on) aim = sk.bound(aim + a); else if (pilot.flight) aim = pilot.bound(aim + a); else if (sledding.sled) aim = sledAim(aim + a); else me.yaw += a; };
+    /** The mouse or a finger looks round (rad): the view from outside a bus or a train (rideview/), else the player. */
+    const look = (side: number, up: number) => {
+        if (rideTurn(side, up)) return;
+        turnBy(side);
+        pitch = Math.max(-1.4, Math.min(1.2, pitch + up));
+    };
     /** On a pulka we look (and steer) at most this far from where it points. */
     const sledAim = (a: number) => sledding.sled ? sledding.sled.yaw + Math.max(-1.3, Math.min(1.3, wrap(a - sledding.sled.yaw))) : a;
     /** On our own feet: free to take a bicycle, a board, a thing, a seat (afoot.ts). */
@@ -429,17 +437,17 @@ export const Player = component((ctx) => {
         if (!body) { pinCamera(three.camera as PerspectiveCamera); return; }
         const b = body;
         hud.locked = lock.isLocked.value;
+        rideViewTick();
         if (lock.isLocked.value) {
-            turnBy(-lock.movement.x * 0.0022);
-            pitch = Math.max(-1.4, Math.min(1.2, pitch - lock.movement.y * 0.0022));
+            look(-lock.movement.x * 0.0022, -lock.movement.y * 0.0022);
         }
         if (touch.lookX || touch.lookY) { // a full screen-width drag turns about 180°
             const k = 3.2 / Math.max(innerWidth, 1);
-            turnBy(-touch.lookX * k);
-            pitch = Math.max(-1.4, Math.min(1.2, pitch - touch.lookY * k));
+            look(-touch.lookX * k, -touch.lookY * k);
             touch.lookX = 0; touch.lookY = 0;
         }
-        if (input.justPressed('view') || touch.viewPressed) hud.view = hud.view === 'first' ? 'third' : 'first';
+        // (sitting in a bus or a train: the view from outside it, rideview/)
+        if ((input.justPressed('view') || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
@@ -505,7 +513,7 @@ export const Player = component((ctx) => {
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
         else if (sledding.sled) aim = sledAim(aim - s * TURN * dt);
-        else if (!ride && !sk.on) me.yaw -= s * TURN * dt;
+        else if (!ride && !sk.on) { if (!rideTurn(-s * TURN * dt, 0)) me.yaw -= s * TURN * dt; }
         else if (s) { aim = (ride ? ride.yaw : sk.yaw) - s * STEER; steering = true; }
         else if (steering) { aim = ride ? ride.yaw : sk.yaw; steering = false; }
         sk.input.steer = s;
@@ -578,7 +586,7 @@ export const Player = component((ctx) => {
         const yaw = ride || sk.on ? prevYaw + wrap(me.yaw - prevYaw) * alpha() : me.yaw;
         avatar.group.rotation.y = yaw;
         if (!ride && !sk.on) pilot.pose(rig, avatar.group, yaw);   // (a bicycle turns the figure itself)
-        avatar.group.visible = hud.view === 'third' && !onTrain();   // a rider sits inside the train
+        avatar.group.visible = rideView.on ? !onTrain() || within : hud.view === 'third' && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (ride && ridden) {
             avatar.update(dt, 0, me.anim, 0);
@@ -587,7 +595,7 @@ export const Player = component((ctx) => {
             avatar.update(dt, 0, 'idle', 0);
             sk.frame(dt, nx, ny, nz, yaw);
         } else if (avatar.group.visible) {
-            avatar.update(dt, horiz, me.anim, horiz > 0.05 && !sledding.sled ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
+            avatar.update(dt, horiz, onTrain() ? 'sit' : me.anim, horiz > 0.05 && !sledding.sled ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
             if (sk.carrying) sk.frame(dt, nx, ny, nz, yaw);
         }
         showTalking(avatar.group, voiceHud.speaking);
@@ -596,12 +604,13 @@ export const Player = component((ctx) => {
         dip *= Math.exp(-7 * dt);
         const cam = three.camera as PerspectiveCamera;
         // the camera swings in behind the way the player faces (and walks)
-        const train = onTrain() && !within;
         const facing = ride || sk.on || pilot.flight || sledding.sled ? aim : me.yaw;
-        camYaw = third || ride || sk.on || pilot.flight || sledding.sled || train ? camYaw + wrap(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
-        const fc = pilot.flightCam(), up = fc ? fc.up : train ? TRAIN_UP : 1.5, over = fc ? fc.over : 0;
-        camDist += ((fc ? fc.dist : train ? TRAIN_DIST : ride || sk.on ? BIKE_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
-        if ((hud.view === 'first' || within) && !train) {   // (in a train without an inside the camera is outside it)
+        camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrap(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
+        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5, over = fc ? fc.over : 0;
+        camDist += ((fc ? fc.dist : ride || sk.on ? BIKE_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
+        if (rideCam(cam, drawn, dt)) {
+            // outside the bus or the train one sits in (rideview/)
+        } else if (hud.view === 'first' || within) {
             cam.position.set(nx, ny + EYE - dip - (sitting.seat || (within && trainRide.spot!.seat >= 0) ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
@@ -632,6 +641,7 @@ export const Player = component((ctx) => {
         sk.forget(null);
         boardUi.prompt = ''; closePanel('board');
         canvas.removeEventListener('click', onClick);
+        canvas.removeEventListener('wheel', onWheel);
         canvas.removeEventListener('pointerdown', onPointer);
         if (body && rapier.world) body.dispose();
         avatar.dispose();

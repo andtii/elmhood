@@ -14,6 +14,7 @@ import type { AmbienceEngine, Grain } from '../ambience/engine.ts';
 import { carry, panOf } from '../ambience/mix.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
+import { eye, rideView } from '../rideview/state.ts';
 import { liveBuses, type BusView } from './Buses.tsx';
 import { ride } from './riding.ts';
 import { announcement, blinkSide, blinking, busEvents, revs, type BusEvent, type BusState } from './soundRules.ts';
@@ -44,11 +45,12 @@ export class BusSounds {
     /** `dt` s since the last tick, `now` ms; the listener looks along (fx, fz). */
     tick(engine: AmbienceEngine, dt: number, now: number, fx: number, fz: number) {
         this.tick_++;
-        this.x = me.position.x; this.z = me.position.z; this.fx = fx; this.fz = fz;
+        const ear = rideView.on ? eye : me.position;   // (seen from outside, heard from there too)
+        this.x = ear.x; this.z = ear.z; this.fx = fx; this.fz = fz;
         const night = 1 - 0.35 * Math.min(1, light.night * 1.5);
         let riding: BusView | null = null;
         for (const [key, v] of liveBuses) {
-            const f = v.frame, inside = ride.key === key;
+            const f = v.frame, inside = ride.key === key && !rideView.on;
             const d = Math.hypot(f.x - this.x, f.z - this.z);
             if (d > EAR && !inside) continue;
             if (inside) riding = v;
