@@ -42,6 +42,7 @@ import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order }
 import { handBack, keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
 import { BUS_QUOTA_HEADER } from '../../../packages/protocol/src/busQuota.ts';
 import { handQuota, keepQuota } from '../../../packages/protocol/src/busQuotaKeep.ts';
+import { handTrains, keepTrains } from '../../../packages/protocol/src/trainKeep.ts';
 import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
 import { handleAdmin, photoAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../../packages/protocol/src/adminTypes.ts';
@@ -500,7 +501,11 @@ export class GameServer extends DurableObject<Env> {
         const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}\n${this.env.NAME_BLOCKLIST ?? ''}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             // the rounds being played go to the new server (gameSave.ts)
-            if (accountsOn(this.env)) await keepRounds(this.keeper());
+            if (accountsOn(this.env)) {
+                await keepRounds(this.keeper());
+                // and the trains as they run (trainKeep.ts): last, so they are as fresh as can be
+                await keepTrains(this.keeper()).catch((e: Error) => { console.error(`keeping the trains failed: ${e.message}`); return false; });
+            }
             await c.destroy();
             for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
         }
@@ -534,6 +539,8 @@ export class GameServer extends DurableObject<Env> {
                     if (fresh && accountsOn(this.env)) {
                         const n = await handBack(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the rounds back failed: ${e.message}`); return 0; });
                         if (n > 0) console.log(`games: ${n} round(s) handed to the new server`);
+                        // the trains as they ran (trainKeep.ts)
+                        await handTrains(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the trains over failed: ${e.message}`); return false; });
                         // and the day's calls to Trafiklab so far (busQuota.ts)
                         await handQuota(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the bus quota back failed: ${e.message}`); return false; });
                     }

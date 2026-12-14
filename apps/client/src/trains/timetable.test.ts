@@ -46,3 +46,20 @@ test('a missed answer leaves the trains as they were; ten minutes without one, a
     await askTrains();
     expect(timetable.source).toBe('sample');
 });
+
+test('a server that has just started, and knows no trains yet, takes none away from under those who ride them', async () => {
+    const c = { id: '7', ident: '17564', kind: 'krosatag', product: '', operator: '', from: '', to: '', dir: 'N', track: '2', dep: 20_000_000 };
+    const answer = (source: string, now: number, updated: number, trains: unknown[]) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ now, source, note: '', updated, trains })));
+    vi.useFakeTimers({ now: 20_000_000 });
+    answer('live', 20_000_000, 20_000_000, [c]);
+    await askTrains();
+    vi.setSystemTime(20_030_000);
+    answer('loading', 20_030_000, 0, []);
+    expect(await askTrains()).toBeLessThan(5000);
+    expect([timetable.source, timetable.trains.length]).toEqual(['live', 1]);
+    // but not for ever: what we know is too old to go by
+    vi.setSystemTime(20_000_000 + 11 * 60_000);
+    answer('loading', 20_000_000 + 11 * 60_000, 0, []);
+    await askTrains();
+    expect([timetable.source, timetable.trains.length]).toEqual(['loading', 0]);
+});

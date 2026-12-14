@@ -81,6 +81,8 @@ export async function askTrains(): Promise<number | void> {
         syncClock(b.now, t0, Date.now());
         trainsSeen.list = b.near ?? [];
         // only replace when something changed (keeps plans and the board stable)
+        // a server that has just started and knows no trains yet takes none away either
+        if (b.source === 'loading' && timetable.source === 'live' && b.now - timetable.updated < KEEP) return SOON;
         const sig = JSON.stringify(b.trains) + JSON.stringify(b.others ?? []) + JSON.stringify(b.freight ?? []);
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
             lastSig = sig;
