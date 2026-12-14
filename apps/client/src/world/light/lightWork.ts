@@ -480,6 +480,9 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
 export const DECK_LONGEST = 150, DECK_RISE = 1.5, DECK_SLOPE = 0.06;
 /** At least this between a deck's underside and the rails' top under it (m): trains and their wires pass under. */
 export const DECK_CLEAR = 6.5;
+/** A deck only where the ground drawn dips this far under its road (m): over a shallower dip a slab looks like a wall
+ *  on the grass, and the road lies on the ground as anywhere else. */
+export const DECK_DIP = 2;
 
 /** Does road bridge `r` (its line `pts`) get a deck on the light ground, and if not, why: its ends lie at about the
  *  ground (`natural`, the terrain model) at both ends (no ramps), it is short, and any railway under it passes 6.5 m
@@ -514,7 +517,7 @@ export function deckOf(r: FarRoad, pts: [number, number][], rails: RailSegs, nat
         const p = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
         for (let t = 0; t <= l; t += 2) {
             const x = p[0] + ((q[0] - p[0]) * t) / (l || 1), z = p[1] + ((q[1] - p[1]) * t) / (l || 1), g = ground(x, z), y = along(s + t);
-            if (g < y - 0.3) dips = true;
+            if (g < y - DECK_DIP) dips = true;
             if (g > y + 0.05) above = true;
         }
         s += l;
