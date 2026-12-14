@@ -1,17 +1,21 @@
-// The bus timetable (town/buses.json, loaded once) and the live feed from the game server (GET
-// /buses, polled every POLL_MS while the page is visible: the server spends its Trafiklab quota
-// only while somebody asks). The clock is the shared server clock (serverNow).
+// The bus timetable (town/buses.json, loaded once; near a town of the region with buses its own,
+// town/areas/<key>/buses.json instead: towns.ts) and the live feed from the game server (GET /buses,
+// polled every POLL_MS while the page is visible: the server spends its Trafiklab quota only while
+// somebody asks; one feed for every town). The clock is the shared server clock (serverNow).
 // Without a server, or without a Trafiklab key there, buses run on the timetable.
 //
 // Dev: ?buses=7.5 pretends it is always 07:30 Swedish time on the next weekday (to watch the
 // morning buses at any hour); ?buses=off hides them.
 import { signal } from 'sigx';
-import { BUSES_PATH, type BusLive, type BusTimetable } from '@elmhood/protocol';
+import { BUSES_PATH, type BusLive } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
 import { timed } from '../meter/timing.ts';
 import { startTimetable } from '../trains/timetable.ts';
 import { liveDelays, prepare, serviceBase, stockholmDate, type Live, type Prepared } from './plan.ts';
+import region from '../../../../town/region.json';
+import { areaKey, type TownBox } from '../world/stream/towns.ts';
+import { BusTowns } from './towns.ts';
 
 const POLL_MS = 20000;
 
@@ -22,12 +26,37 @@ export const buses = signal({
     version: 0,
 });
 
-let prepared: Prepared | null = null;
 let live: BusLive | null = null;
 let delays: Live = { delay: new Map(), canceled: new Set() };
 
-export const busPlan = () => prepared;
+const towns = region.towns as TownBox[];
+/** the towns' timetables, each its own chunk, fetched only near the town */
+const townFiles = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/buses.json');
+const places = new BusTowns<Prepared>(towns, (k) => townFiles[`../../../../town/areas/${k}/buses.json`],
+    (tt) => timed('bussar', () => prepare(tt)), () => recompute());
+
+/** The timetable of the buses shown: Älmhult's, or the town's the player is at. */
+export const busPlan = (): Prepared | null => places.plan();
 export const busDelays = () => delays;
+/** Älmhult's timetable, whatever town the player is at (the station's monitors). */
+export const homePlan = (): Prepared | null => places.plans.get('') ?? null;
+let homeDelays: Live = delays;
+export const homeBusDelays = () => homeDelays;
+
+/** The delays of the timetables shown, from the last live feed (again when the town changes). */
+function recompute() {
+    const p = busPlan(), home = homePlan();
+    if (p) delays = liveDelays(p, live);
+    if (home) homeDelays = home === p ? delays : liveDelays(home, live);
+    buses.version++;
+}
+/** The name of the town whose buses are shown. */
+export const busTown = (): string => towns.find((t) => t.name !== 'Älmhult' && areaKey(t.name) === places.area)?.name ?? 'Älmhult';
+
+/** The player is at (x, z) (`riding`: on a bus, whose town stays): near a town with buses of its own, its timetable is fetched and its buses shown. */
+export function followBuses(x: number, z: number, riding: boolean) {
+    if (started) places.follow(x, z, riding);
+}
 
 const url = gameUrl(BUSES_PATH);
 const q = new URLSearchParams(location.search).get('buses');
@@ -38,6 +67,7 @@ let fakeBase = 0;
 /** The time buses are drawn at: the server clock, or the ?buses=H dev clock. */
 export function busNow(): number {
     const t = serverNow();
+    const prepared = homePlan();
     if (fakeHour == null || !prepared) return t;
     if (!fakeBase) {
         // the next Tuesday-Thursday in the timetable, at that hour, running on in real time
@@ -65,8 +95,7 @@ async function askBuses() {
         buses.source = 'timetable';
         buses.note = 'game server not reachable: timetable only';
     }
-    if (prepared) delays = liveDelays(prepared, live);
-    buses.version++;
+    recompute();
 }
 
 let started = false;
@@ -75,11 +104,10 @@ export function startBuses() {
     if (started || BUSES_OFF) return;
     started = true;
     startTimetable();
-    void import('../../../../town/buses.json').then((m) => {
-        prepared = timed('bussar', () => prepare(m.default as unknown as BusTimetable));
+    void places.load('', () => import('../../../../town/buses.json')).then(() => {
         buses.ready = true;
         // for scripted checks (like window.__traffic)
-        (window as unknown as { __buses: unknown }).__buses = { plan: () => prepared, delays: () => delays, now: busNow, live: () => live, state: buses };
+        (window as unknown as { __buses: unknown }).__buses = { plan: busPlan, delays: () => delays, now: busNow, live: () => live, state: buses, town: busTown };
         poll(askBuses, POLL_MS);
     });
 }

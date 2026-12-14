@@ -19,7 +19,7 @@ import { seatPress, seatUi } from '../seats/state.ts';
 import { actions, alightSpot, boardSpot, camInside, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
 import { nextCall } from './next.ts';
-import { busOffset, busPlan } from './store.ts';
+import { busOffset, busPlan, busTown } from './store.ts';
 import { sittersOf } from './interior.ts';
 
 /** What the HUD shows: X's action, Z's, and a line under the banner. */
@@ -110,9 +110,9 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     if (s) {
         const plan = s.v.inside!.plan, open = s.f.standing && s.v.open >= OPEN, ahead = stopAhead(s);
         if (!can) { off(b, s, 'Du kliver av bussen'); return false; }
-        if (!ahead && !s.f.standing && s.f.v > 4) { off(b, s, 'Bussen lämnar Älmhult – du kliver av'); return false; }
+        if (!ahead && !s.f.standing && s.f.v > 4) { off(b, s, `Bussen lämnar ${busTown()} – du kliver av`); return false; }
         if (putOff(open, ride.asked, ahead) && s.v.open > 0.95) {
-            off(b, s, ahead ? '' : s.f.standing && busPlan() && endsHere(s) ? 'Slutstation – alla kliver av' : 'Bussen lämnar Älmhult – du kliver av här');
+            off(b, s, ahead ? '' : s.f.standing && busPlan() && endsHere(s) ? 'Slutstation – alla kliver av' : `Bussen lämnar ${busTown()} – du kliver av här`);
             return false;
         }
         toLocal(s.f, feet.x, feet.y, feet.z, p3);

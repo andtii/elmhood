@@ -1,9 +1,9 @@
 // "Bussar från …": the next departures (key B) from the bus stop nearest the player (within
-// NEAR m, all its platforms), else from Älmhult station. Labelled live (Trafiklab) or timetable.
+// NEAR m, all its platforms), else from Älmhult station (in a town of the region: its busiest stop). Labelled live (Trafiklab) or timetable.
 import { component } from 'sigx';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
-import { buses, busNow, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
+import { buses, busNow, busPlan, busDelays, homePlan, startBuses, BUSES_OFF } from './store.ts';
 import { departures } from './plan.ts';
 import { isOpen, togglePanel, closePanel, gameKey } from '../hud/panels.ts';
 import '../trains/trains.css';
@@ -26,8 +26,8 @@ export const BusBoard = component((ctx) => {
         const p = busPlan();
         if (BUSES_OFF || !p) return null;
         if (!isOpen('buses')) return null;
-        // the nearest stop by name, else the station
-        let name = 'Älmhult station', best = NEAR;
+        // the nearest stop by name, else the station (in a town of the region, its busiest stop)
+        let name = homePlan() === p ? 'Älmhult station' : p.tt.stops.reduce((a, b) => (b.deps > a.deps ? b : a), p.tt.stops[0])?.name ?? '', best = NEAR;
         for (const s of p.tt.stops) {
             const d = Math.hypot(s.x - me.position.x, s.z - me.position.z);
             if (d < best) { best = d; name = s.name; }

@@ -1,6 +1,7 @@
-// Live buses near Älmhult, published to clients as JSON on GET /buses (see
-// packages/protocol/src/buses.ts). The timetable itself is town/buses.json, which every client
-// reads; this only adds where the buses really are and how late they run.
+// Live buses near Älmhult and the region's towns with buses of their own, published to clients as
+// JSON on GET /buses (see packages/protocol/src/buses.ts). The timetables themselves are
+// town/buses.json and town/areas/<key>/buses.json, which the clients read; this only adds where the
+// buses really are and how late they run, for all of them from one poll of the feed.
 //
 // Data: Trafiklab's GTFS Regional realtime feeds for Länstrafiken Kronoberg ("krono"),
 // VehiclePositions.pb (GPS) and TripUpdates.pb (delay predictions), protocol buffers decoded here
@@ -12,7 +13,7 @@
 // Quota: a Bronze key allows 30 000 calls a month. We poll VehiclePositions every POLL_MS and
 // TripUpdates every second time, only while someone asked for /buses in the last IDLE_MS and not
 // at night (when no buses run): at most ~0.75 calls a minute.
-import { readFile, exists } from "velt/fs";
+import { readDir, readFile, exists } from "velt/fs";
 import { delay } from "velt/time";
 import { utf8DecodeLossy } from "velt/encoding";
 import { setting } from "./env";
@@ -357,28 +358,58 @@ export function decodeUpdates(buf: u8[], known: Set<string>, townStops: Set<stri
 
 // ---------- polling ----------
 
-async function loadTown(dir: string) {
-  const path = `${dir}/buses.json`;
-  if (dir == "" || !(await exists(path))) {
-    console.log(`buses: no ${path}: only buses inside the town box are passed on`);
-    return;
-  }
+/** Adds the trip and stop ids of one timetable file to `ts` and `ss`; false when it can't be read. */
+async function addTimetable(path: string, ts: Set<string>, ss: Set<string>): Promise<bool> {
   try {
     const t = JSON.parse<TownBuses>(await readFile(path));
-    const ts = new Set<string>();
     for (const x of t.trips) {
       ts.add(x.id);
     }
-    const ss = new Set<string>();
     for (const x of t.stops) {
       ss.add(x.id);
     }
-    trips = ts;
-    stops = ss;
-    console.log(`buses: ${ts.size} trips, ${ss.size} stops from ${path}`);
+    return true;
   } catch (e) {
     console.log(`buses: could not read ${path}: ${e.message}`);
+    return false;
   }
+}
+
+/** The trip and stop ids of Älmhult's timetable (town/buses.json) and of the region's towns'
+ *  (town/areas/<key>/buses.json, `towns` their keys): the buses on any of these trips are passed on,
+ *  from the one poll of the feed. Null when Älmhult's can't be read. */
+export type Timetables = { trips: Set<string>; stops: Set<string>; towns: string[] };
+export async function loadTimetables(dir: string): Promise<Timetables | null> {
+  const path = `${dir}/buses.json`;
+  if (dir == "" || !(await exists(path))) {
+    return null;
+  }
+  const t: Timetables = { trips: new Set<string>(), stops: new Set<string>(), towns: [] };
+  if (!(await addTimetable(path, t.trips, t.stops))) {
+    return null;
+  }
+  if (await exists(`${dir}/areas`)) {
+    const keys = await readDir(`${dir}/areas`);
+    keys.sort();
+    for (const key of keys) {
+      const p = `${dir}/areas/${key}/buses.json`;
+      if ((await exists(p)) && (await addTimetable(p, t.trips, t.stops))) {
+        t.towns.push(key);
+      }
+    }
+  }
+  return t;
+}
+
+async function loadTown(dir: string) {
+  const t = await loadTimetables(dir);
+  if (t == null) {
+    console.log(`buses: no ${dir}/buses.json: only buses inside the town box are passed on`);
+    return;
+  }
+  trips = t.trips;
+  stops = t.stops;
+  console.log(`buses: ${t.trips.size} trips, ${t.stops.size} stops from ${dir}/buses.json${t.towns.length > 0 ? ` and the towns ${t.towns.join(", ")}` : ""}`);
 }
 
 async function getFeed(key: string, name: string): Promise<u8[]> {

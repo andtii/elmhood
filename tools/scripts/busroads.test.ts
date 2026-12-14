@@ -2,7 +2,7 @@
 // (town/buses.json) are ones a bus can drive: in the lane, on the asphalt, no turn too tight, and
 // at each stop along the kerb. If a change to the roads breaks this, run `pnpm buses`.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
@@ -12,8 +12,18 @@ import { bend, lanesOf, match, network, type RoadsFile, type XZ } from './busroa
 
 const TOWN = join(resolve(import.meta.dirname, '..', '..'), 'town');
 const read = (f: string) => JSON.parse(readFileSync(join(TOWN, f), 'utf8'));
-const tt: BusTimetable = read('buses.json'), roads: RoadsFile = read('roads.gen.json');
 const depth = asphalt(TOWN);
+/** Älmhult's timetable and every town of the region's that has one (town/areas/<key>/buses.json). */
+const TOWNS = [{ name: 'Älmhult', dir: '', home: true },
+    ...readdirSync(join(TOWN, 'areas')).filter((k) => existsSync(join(TOWN, 'areas', k, 'buses.json'))).sort().map((k) => ({ name: k, dir: `areas/${k}/`, home: false }))];
+const tt: BusTimetable = read('buses.json');
+/** Yards where buses turn that are paved far wider than the one service road OSM maps through them,
+ *  so the asphalt as drawn holds the path to tighter turns than the bus really makes there: no turn
+ *  share is counted in them (the hard limit still holds). */
+const YARDS: Record<string, { x: number; z: number; r: number; what: string }[]> = {
+    dio: [{ x: 4850, z: -9128, r: 45, what: 'the bus loop round the car park at Diö station' }],
+    liatorp: [{ x: 7665, z: -12568, r: 40, what: 'the yard by the fire station, where line 157 turns' }],
+};
 
 /** A path as a function of the distance along it. */
 function along(flat: number[]) {
@@ -40,103 +50,111 @@ const paths = tt.shapes.map((sh) => along(sh.pts));
 const nameOf = (si: number) => `line ${tt.routes[tt.trips.find((t) => t.sh === si)!.r].short}`;
 const where = (q: XZ) => `${q[0].toFixed(0)},${q[1].toFixed(0)}`;
 
-test('no turn is tighter than a bus can make', () => {
-    let all = 0, tight = 0;
-    paths.forEach((p, si) => {
-        for (let s = 3; s < p.len - 3; s++) {
-            const r = 3 / Math.max(turnAt(p, s), 1e-9);
-            all++;
-            if (r < 8.5) tight++;
-            assert.ok(r > 6.5, `${nameOf(si)} turns on ${r.toFixed(1)} m at ${where(p.at(s))}`);
-        }
-    });
-    assert.ok(tight / all < 0.001, `${tight} of ${all} m of path are tighter than 8.5 m`);
-});
+for (const town of TOWNS) {
+    const tt: BusTimetable = read(`${town.dir}buses.json`), roads: RoadsFile = read(`${town.dir}roads.gen.json`);
 
-test('the wheels stay on the asphalt', () => {
-    paths.forEach((p, si) => {
-        for (let s = 3; s < p.len - 3; s++) {
-            const q = p.at(s), h = p.head(s);
-            for (const side of [-1.1, 1.1]) {
-                const d = depth(q[0] - h[1] * side, q[1] + h[0] * side);
-                assert.ok(d === null || d > -0.35, `${nameOf(si)} is ${(-d!).toFixed(2)} m over the kerb at ${where(q)}`);
+    const paths = tt.shapes.map((sh) => along(sh.pts));
+    const nameOf = (si: number) => `line ${tt.routes[tt.trips.find((t) => t.sh === si)!.r].short}`;
+
+    test(`${town.name}: no turn is tighter than a bus can make`, () => {
+        let all = 0, tight = 0;
+        paths.forEach((p, si) => {
+            for (let s = 3; s < p.len - 3; s++) {
+                const r = 3 / Math.max(turnAt(p, s), 1e-9), q = p.at(s);
+                assert.ok(r > 6.5, `${nameOf(si)} turns on ${r.toFixed(1)} m at ${where(q)}`);
+                if ((YARDS[town.name] ?? []).some((y) => Math.hypot(q[0] - y.x, q[1] - y.z) < y.r)) continue;
+                all++;
+                if (r < 8.5) tight++;
             }
-        }
+        });
+        assert.ok(tight / all < 0.001, `${tight} of ${all} m of path are tighter than 8.5 m`);
     });
-});
 
-test('buses drive in their lane', () => {
-    // every lane with its direction, in 30 m squares
-    const C = 30, grid = new Map<string, number[][]>();
-    const net = network(roads), key = (x: number, z: number) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
-    for (const pts of lanesOf(net)) {
-        for (let i = 1; i < pts.length; i++) {
-            const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
-            for (let x = Math.floor(Math.min(ax, bx) / C) - 1; x <= Math.floor(Math.max(ax, bx) / C) + 1; x++)
-                for (let z = Math.floor(Math.min(az, bz) / C) - 1; z <= Math.floor(Math.max(az, bz) / C) + 1; z++) {
-                    const k = `${x},${z}`;
-                    let l = grid.get(k);
-                    if (!l) grid.set(k, l = []);
-                    l.push([ax, az, bx, bz]);
+    test(`${town.name}: the wheels stay on the asphalt`, () => {
+        paths.forEach((p, si) => {
+            for (let s = 3; s < p.len - 3; s++) {
+                const q = p.at(s), h = p.head(s);
+                for (const side of [-1.1, 1.1]) {
+                    const d = depth(q[0] - h[1] * side, q[1] + h[0] * side);
+                    assert.ok(d === null || d > -0.35, `${nameOf(si)} is ${(-d!).toFixed(2)} m over the kerb at ${where(q)}`);
                 }
-        }
-    }
-    // where roads meet, split or change width
-    const deg = new Map<string, Set<string>>(), widths = new Map<string, Set<string>>();
-    for (const e of roads.edges) if (e.drivable) for (const n of [e.from, e.to]) {
-        (deg.get(n) ?? deg.set(n, new Set()).get(n)!).add(e.id);
-        (widths.get(n) ?? widths.set(n, new Set()).get(n)!).add(`${e.width}|${e.oneway}`);
-    }
-    const spots = roads.nodes.filter((n) => (deg.get(n.id)?.size ?? 0) > 2 || (widths.get(n.id)?.size ?? 0) > 1);
-    const nodes = new Map<string, XZ[]>();
-    for (const n of spots) { const k = key(n.x, n.z); (nodes.get(k) ?? nodes.set(k, []).get(k)!).push([n.x, n.z]); }
-    const free = (q: XZ) => {
-        if (Math.hypot(q[0] - 50, q[1] - 35) < 65) return true;                    // the terminal
-        for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++)
-            for (const n of nodes.get(key(q[0] + x * C, q[1] + z * C)) ?? []) if (Math.hypot(n[0] - q[0], n[1] - q[1]) < 25) return true;
-        return false;
-    };
-    const bad: string[] = [];
-    let all = 0, off = 0;
-    paths.forEach((p, si) => {
-        for (let s = 3; s < p.len - 3; s += 2) {
-            const q = p.at(s), h = p.head(s);
-            let best = 99;
-            for (const [ax, az, bx, bz] of grid.get(key(...q)) ?? []) {
-                const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
-                if (!L || (dx * h[0] + dz * h[1]) / L < 0.5) continue;              // a lane going another way
-                const u = Math.max(0, Math.min(1, ((q[0] - ax) * dx + (q[1] - az) * dz) / (L * L)));
-                best = Math.min(best, Math.hypot(q[0] - ax - u * dx, q[1] - az - u * dz));
             }
-            all++;
-            if (best > 1) off++;
-            // turning, a bus swings out; between the junctions it is in its lane
-            const most = free(q) ? 4.5 : 1.5;
-            if (best >= most) bad.push(`${nameOf(si)} is ${best.toFixed(1)} m off its lane at ${where(q)}`);
-        }
+        });
     });
-    assert.deepEqual(bad, []);
-    assert.ok(off / all < 0.03, `${((off / all) * 100).toFixed(1)} % of the way is more than a metre off the lane`);
-});
 
-test('at each stop a bus stands along the kerb, with its door at the stop', () => {
-    const done = new Set<string>(), bad: string[] = [], check = (ok: boolean, what: string) => { if (!ok) bad.push(what); };
-    for (const t of tt.trips) for (let k = 0; k < t.c.length; k += 4) {
-        const st = tt.stops[t.c[k]], s = t.c[k + 3], id = `${t.sh}|${t.c[k]}`;
-        if (!st || done.has(id)) continue;
-        done.add(id);
-        const p = paths[t.sh], q = p.at(s), h = p.head(s, 2), name = `${st.name} ${st.code} (${nameOf(t.sh)})`;
-        if (depth(...q) === null || st.name === 'Gemöskolan') continue;             // beyond the map; a car park
-        check(Math.hypot(q[0] - st.x, q[1] - st.z) < (st.name === STATION ? 36 : 24), `${name}: the door is at ${where(q)}, the stop at ${st.x},${st.z}`);
-        let kerb = 0;
-        while (kerb < 8 && (depth(q[0] - h[1] * kerb, q[1] + h[0] * kerb) ?? 0) > 0) kerb += 0.1;
-        check(kerb > 1.3 && kerb < 3.3, `${name}: the kerb is ${kerb.toFixed(1)} m to the right`);
-        const b = p.head(Math.max(2, s - 9), 2), bent = Math.acos(Math.min(1, h[0] * b[0] + h[1] * b[1])) * 180 / Math.PI;
-        check(bent < 15, `${name}: stands bent by ${bent.toFixed(0)}°`);
-        check(s > 12, `${name}: no road behind the bus`);
-    }
-    assert.deepEqual(bad, []);
-});
+    test(`${town.name}: buses drive in their lane`, () => {
+        // every lane with its direction, in 30 m squares
+        const C = 30, grid = new Map<string, number[][]>();
+        const net = network(roads, town.home), key = (x: number, z: number) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
+        for (const pts of lanesOf(net)) {
+            for (let i = 1; i < pts.length; i++) {
+                const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+                for (let x = Math.floor(Math.min(ax, bx) / C) - 1; x <= Math.floor(Math.max(ax, bx) / C) + 1; x++)
+                    for (let z = Math.floor(Math.min(az, bz) / C) - 1; z <= Math.floor(Math.max(az, bz) / C) + 1; z++) {
+                        const k = `${x},${z}`;
+                        let l = grid.get(k);
+                        if (!l) grid.set(k, l = []);
+                        l.push([ax, az, bx, bz]);
+                    }
+            }
+        }
+        // where roads meet, split or change width
+        const deg = new Map<string, Set<string>>(), widths = new Map<string, Set<string>>();
+        for (const e of roads.edges) if (e.drivable) for (const n of [e.from, e.to]) {
+            (deg.get(n) ?? deg.set(n, new Set()).get(n)!).add(e.id);
+            (widths.get(n) ?? widths.set(n, new Set()).get(n)!).add(`${e.width}|${e.oneway}`);
+        }
+        const spots = roads.nodes.filter((n) => (deg.get(n.id)?.size ?? 0) > 2 || (widths.get(n.id)?.size ?? 0) > 1);
+        const nodes = new Map<string, XZ[]>();
+        for (const n of spots) { const k = key(n.x, n.z); (nodes.get(k) ?? nodes.set(k, []).get(k)!).push([n.x, n.z]); }
+        const free = (q: XZ) => {
+            if (town.home && Math.hypot(q[0] - 50, q[1] - 35) < 65) return true;       // the terminal
+            for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++)
+                for (const n of nodes.get(key(q[0] + x * C, q[1] + z * C)) ?? []) if (Math.hypot(n[0] - q[0], n[1] - q[1]) < 25) return true;
+            return false;
+        };
+        const bad: string[] = [];
+        let all = 0, off = 0;
+        paths.forEach((p, si) => {
+            for (let s = 3; s < p.len - 3; s += 2) {
+                const q = p.at(s), h = p.head(s);
+                let best = 99;
+                for (const [ax, az, bx, bz] of grid.get(key(...q)) ?? []) {
+                    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+                    if (!L || (dx * h[0] + dz * h[1]) / L < 0.5) continue;              // a lane going another way
+                    const u = Math.max(0, Math.min(1, ((q[0] - ax) * dx + (q[1] - az) * dz) / (L * L)));
+                    best = Math.min(best, Math.hypot(q[0] - ax - u * dx, q[1] - az - u * dz));
+                }
+                all++;
+                if (best > 1) off++;
+                // turning, a bus swings out; between the junctions it is in its lane
+                const most = free(q) ? 4.5 : 1.5;
+                if (best >= most) bad.push(`${nameOf(si)} is ${best.toFixed(1)} m off its lane at ${where(q)}`);
+            }
+        });
+        assert.deepEqual(bad, []);
+        assert.ok(off / all < 0.03, `${((off / all) * 100).toFixed(1)} % of the way is more than a metre off the lane`);
+    });
+
+    test(`${town.name}: at each stop a bus stands along the kerb, with its door at the stop`, () => {
+        const done = new Set<string>(), bad: string[] = [], check = (ok: boolean, what: string) => { if (!ok) bad.push(what); };
+        for (const t of tt.trips) for (let k = 0; k < t.c.length; k += 4) {
+            const st = tt.stops[t.c[k]], s = t.c[k + 3], id = `${t.sh}|${t.c[k]}`;
+            if (!st || done.has(id)) continue;
+            done.add(id);
+            const p = paths[t.sh], q = p.at(s), h = p.head(s, 2), name = `${st.name} ${st.code} (${nameOf(t.sh)})`;
+            if (depth(...q) === null || st.name === 'Gemöskolan') continue;             // beyond the map; a car park
+            check(Math.hypot(q[0] - st.x, q[1] - st.z) < (st.name === STATION ? 36 : 24), `${name}: the door is at ${where(q)}, the stop at ${st.x},${st.z}`);
+            let kerb = 0;
+            while (kerb < 8 && (depth(q[0] - h[1] * kerb, q[1] + h[0] * kerb) ?? 0) > 0) kerb += 0.1;
+            check(kerb > 1.3 && kerb < 3.3, `${name}: the kerb is ${kerb.toFixed(1)} m to the right`);
+            const b = p.head(Math.max(2, s - 9), 2), bent = Math.acos(Math.min(1, h[0] * b[0] + h[1] * b[1])) * 180 / Math.PI;
+            check(bent < 15, `${name}: stands bent by ${bent.toFixed(0)}°`);
+            check(s > 12, `${name}: no road behind the bus`);
+        }
+        assert.deepEqual(bad, []);
+    });
+}
 
 test('at the station buses stand in the bays', () => {
     const used = new Set<string>();
@@ -179,4 +197,15 @@ test('a street corner is rounded to what a bus can turn, on the asphalt', () => 
         assert.ok(3 / Math.max(turnAt(p, s), 1e-9) > 8, `radius ${(3 / turnAt(p, s)).toFixed(1)} at ${where(p.at(s))}`);
         assert.ok(d(...p.at(s)) > 0.9, `${d(...p.at(s)).toFixed(2)} m from the kerb at ${where(p.at(s))}`);
     }
+});
+
+test('a town of the region has no terminal: its roads are all kept, none of Älmhult\'s drives added', async () => {
+    const { REPLACED, DRIVES } = await import('./bus-terminal.ts');
+    const id = [...REPLACED][0];
+    const roads = { nodes: [], edges: [edge(`${id}:0`, 'a', 'b', [[0, 0], [50, 0]])] } as unknown as RoadsFile;
+    const home = network(roads), town = network(roads, false);
+    assert.equal(home.drives.filter((d) => d.terminal).length, DRIVES.length);
+    assert.ok(!home.drives.some((d) => d.id.startsWith(id)));
+    assert.equal(town.drives.filter((d) => d.terminal).length, 0);
+    assert.equal(town.drives.filter((d) => d.id.startsWith(id)).length, 2);
 });

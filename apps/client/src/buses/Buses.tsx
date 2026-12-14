@@ -21,7 +21,8 @@ import { Interior, cabinLight } from './interior.ts';
 import { displayText, nextCall } from './next.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
-import { busOffset, busPlan, busDelays, startBuses, BUSES_OFF } from './store.ts';
+import { busOffset, busPlan, busDelays, followBuses, startBuses, BUSES_OFF } from './store.ts';
+import { busUi } from './riding.ts';
 import { headAt, schedOf, seenAt, stockholmOffset } from './plan.ts';
 import { frameAt, newFrame, type BusRun } from './frame.ts';
 import { renderTime } from '../physics/loop.ts';
@@ -169,10 +170,18 @@ export const Buses = component((ctx) => {
     root.add(fleet.root);
     const views = liveBuses;
     const fr = newFrame();
-    let frame = 0, lastT = 0;
+    let frame = 0, lastT = 0, drawnPlan: unknown = null;
 
     useTimedFrame('bussar', () => {
+        followBuses(me.position.x, me.position.z, busUi.riding);
         const p = busPlan();
+        if (p !== drawnPlan) {
+            // another town's buses (or none while its timetable is on its way): their runs are
+            // counted anew, so none of the ones before is kept
+            for (const v of views.values()) { root.remove(v.group); v.dispose(); }
+            views.clear();
+            drawnPlan = p;
+        }
         if (!p || BUSES_OFF) return;
         frame++;
         // the time the frame shows (between the last two physics ticks: the bus's colliders and
