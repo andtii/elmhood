@@ -42,12 +42,14 @@ export default component<TileLayerProps>((ctx) => {
         const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: paved(heightAt, ctx.props.tile), month: Number(environment.date.slice(5, 7)) };
         const signs = new SignSheet(), boards = new BoardSheet();
         made.push(signs, boards);
+        // not where the tile is mounted: the bus terminal is built there already
+        yield;
         esplanaden(b); yield;
         hallandsvagen(b, signs); yield;
         hallandsbron(b, boards); yield;
         const screens = bridgeScreens(ctx.props.tile.bounds.minX, ctx.props.tile.bounds.maxX);
         made.push(screens);
-        const ring = roundabout(b, heightAt, ctx.props.tile);
+        const ring = yield* roundabout(b, heightAt, ctx.props.tile);
         made.push(ring);
         yield;
         corners(b);
