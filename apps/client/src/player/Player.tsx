@@ -95,7 +95,7 @@ const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
 const WALK = 3, RUN = 7, FLY = 35;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
-const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room (seats/) or a train
+const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room (seats/), a bus or a train
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
@@ -507,7 +507,7 @@ export const Player = component((ctx) => {
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
-        const within = !!trainRide.spot;   // in a train's inside one looks through one's own eyes
+        const within = !!trainRide.spot || busRide.seat >= 0;   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
         const third = hud.view === 'third' && !within;
         // sideways turns the player (and so the camera behind it)
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
@@ -586,7 +586,7 @@ export const Player = component((ctx) => {
         const yaw = ride || sk.on ? prevYaw + wrap(me.yaw - prevYaw) * alpha() : me.yaw;
         avatar.group.rotation.y = yaw;
         if (!ride && !sk.on) pilot.pose(rig, avatar.group, yaw);   // (a bicycle turns the figure itself)
-        avatar.group.visible = rideView.on ? !onTrain() || within : hud.view === 'third' && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
+        avatar.group.visible = rideView.on ? !onTrain() || within : hud.view === 'third' && !within && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (ride && ridden) {
             avatar.update(dt, 0, me.anim, 0);
@@ -611,7 +611,7 @@ export const Player = component((ctx) => {
         if (rideCam(cam, drawn, dt)) {
             // outside the bus or the train one sits in (rideview/)
         } else if (hud.view === 'first' || within) {
-            cam.position.set(nx, ny + EYE - dip - (sitting.seat || (within && trainRide.spot!.seat >= 0) ? SEATED_EYE : 0), nz);
+            cam.position.set(nx, ny + EYE - dip - (sitting.seat || busRide.seat >= 0 || (trainRide.spot?.seat ?? -1) >= 0 ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             camTarget.set(nx, ny + up - dip, nz);
