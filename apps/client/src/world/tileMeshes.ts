@@ -10,11 +10,11 @@ import { buildBarriers } from './nature/barriers.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import type { Cut } from './ground/surf.ts';
 import type { Gap } from './nature/gaps.ts';
-import { buildGardens, withGardens } from './gardens/gardens.ts';
+import { drawGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
 import type { Slot } from '../bikes/store.ts';
-import { buildRailTile } from './rail/trackMesh.ts';
+import { railTile } from './rail/trackMesh.ts';
 import { townRailOf } from './rail/towns.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
@@ -68,6 +68,19 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         if (p.collider) colliders.push(p.collider);
         disposables.push(p);
     };
+    /** A part made over `n` steps, a piece of it each (the last one finishes it). */
+    const inSteps = (make: () => Generator<void, Part, void>, n: number) => {
+        let it: Generator<void, Part, void> | null = null, done = false;
+        return Array.from({ length: n }, (_, k) => () => {
+            if (done) return;
+            it ??= make();
+            for (;;) {
+                const r = it.next();
+                if (r.done) { done = true; part(() => r.value)(); return; }
+                if (k < n - 1) return;
+            }
+        });
+    };
     const trees = placeTrees(withGardens(t, gardens));
     const steps = [
         () => {
@@ -88,8 +101,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTrees(t, trees)),
         part(() => buildBarriers(t, gaps)),
         part(() => buildProps(t, streets?.signs, streets?.things, work.stands)),
-        part(() => buildRailTile(t, townRailOf(t.tx, t.ty) ?? undefined)),
-        part(() => buildGardens(t, gardens)),
+        ...inSteps(() => railTile(t, townRailOf(t.tx, t.ty) ?? undefined), 12),
+        part(() => drawGardens(t, work.garden)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
     ];

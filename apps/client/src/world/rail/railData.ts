@@ -25,7 +25,9 @@ export function rank(e: RailEdge): number {
 // ---- nearest track queries (hash grid of centreline segments), per graph ----
 type Seg = { e: RailEdge; ax: number; az: number; bx: number; bz: number };
 const CELL = 24;
-const grids = new WeakMap<RailData, Map<string, Seg[]>>();
+const grids = new WeakMap<RailData, Map<number, Seg[]>>();
+/** A cell's key: a number, not a string (one is looked up per sleeper, trackMesh.ts). */
+const cellKey = (x: number, z: number) => x * 65536 + z;
 function segGrid(data: RailData) {
     let grid = grids.get(data);
     if (grid) return grid;
@@ -36,7 +38,7 @@ function segGrid(data: RailData) {
         const x0 = Math.floor(Math.min(a[0], b[0]) / CELL), x1 = Math.floor(Math.max(a[0], b[0]) / CELL);
         const z0 = Math.floor(Math.min(a[2], b[2]) / CELL), z1 = Math.floor(Math.max(a[2], b[2]) / CELL);
         for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
-            const k = `${x},${z}`;
+            const k = cellKey(x, z);
             const l = grid.get(k);
             if (l) l.push(s); else grid.set(k, [s]);
         }
@@ -54,7 +56,7 @@ export function nearestTrack(x: number, z: number, max: number, skip?: (e: RailE
     let best: Near | null = null;
     const r = Math.ceil(max / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
-        for (const s of g.get(`${cx + i},${cz + j}`) ?? []) {
+        for (const s of g.get(cellKey(cx + i, cz + j)) ?? []) {
             if (skip?.(s.e)) continue;
             const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1;
             const u = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));

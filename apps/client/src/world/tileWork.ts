@@ -6,6 +6,7 @@ import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
+import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
 import { clearBays, standingIn } from './standing.ts';
 import { sampleGrid } from './terrain.ts';
@@ -24,6 +25,8 @@ export type TileJob = {
 };
 export type TileWork = {
     gardens: Garden[];
+    /** the gardens made (gardens/gardens.ts draws them) */
+    garden: GardenGeo | null;
     terrain: Packed;
     surface: Packed | null; structures: Packed | null; marks: Packed | null;
     cuts: Cut[];
@@ -64,6 +67,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     const gardens = garden ? planGardens(t, (id) => skip.has(id), site) : [];
     // a garage with a car parked before it (parking/) has that one
     if (streets) clearBays(gardens, streets);
+    const made = gardens.length ? gardenGeo(t, gardens) : null;
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
     const ground = shapeGround(t, streets, gardens.flatMap((q) => q.strips));
     const cuts = [...ground.cuts, ...halls], drawn = cutLast(pos, idx, cuts);
@@ -87,11 +91,14 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     const stands = standsOf(t, streets);
     groundStands(stands, g, [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position.array, index: s.index!.array }));
     return {
-        gardens, terrain: pack(tg), clear: drawn.clear, cuts, stands, buildings,
+        gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         mass: block.triangles ? block.trimesh() : null,
     };
 }
 
-export const buffersOfWork = (w: TileWork) => buffersOf([w.terrain, w.surface, w.structures, w.marks, w.buildings], w.mass ? [...w.colliders, w.mass] : w.colliders);
+export const buffersOfWork = (w: TileWork) => buffersOf(
+    [w.terrain, w.surface, w.structures, w.marks, w.buildings, w.garden?.things ?? null, w.garden?.hedges ?? null],
+    [...w.colliders, ...(w.mass ? [w.mass] : []), ...(w.garden?.collider ? [w.garden.collider] : [])],
+);

@@ -167,7 +167,7 @@ const cantileverGeo = (() => {
 
 // ---- per-edge cross-sections (cached, shared by all tiles) ----
 const sections = new WeakMap<RailEdge, Section[]>();
-function edgeSections(e: RailEdge): Section[] {
+export function edgeSections(e: RailEdge): Section[] {
     let out = sections.get(e);
     if (out) return out;
     const l = line(e.pts);
@@ -288,8 +288,16 @@ function getCatenary(data: RailData) {
 }
 
 // ---- the tile ----
-/** The tracks in tile `t` from Älmhult's graph, or from `data` (a town of the region's). */
-export function buildRailTile(t: GenTile, data: RailData = rail): { object: Group; collider: Trimesh | null; dispose(): void } | null {
+type RailTile = { object: Group; collider: Trimesh | null; dispose(): void } | null;
+
+/** The tracks in tile `t` from Älmhult's graph, or from `data` (a town of the region's), all at once. */
+export function buildRailTile(t: GenTile, data: RailData = rail): RailTile {
+    const it = railTile(t, data);
+    for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/** The same a part at a time: it yields between them (tileMeshes.ts runs one a step). */
+export function* railTile(t: GenTile, data: RailData = rail): Generator<void, RailTile, void> {
     const { minX, maxX, minZ, maxZ } = t.bounds;
     const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
     const g = t.terrain[0];
@@ -297,6 +305,7 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
     const rails = new Rails();
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
+    let hits = 0;
 
     for (const e of data.edges) {
         let hit = false;
@@ -311,7 +320,9 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
             rails.track(a, b);
         }
         placeSleepers(e, S, inTile, sleepers, data);
+        if (++hits % 6 === 0) yield;
     }
+    yield;
 
     const cat = getCatenary(data);
     const masts = cat.masts.filter((m) => m.tile === id);
@@ -327,8 +338,10 @@ export function buildRailTile(t: GenTile, data: RailData = rail): { object: Grou
         m.name = 'ballast'; m.receiveShadow = true;
         root.add(m); disposables.push(bg);
     }
+    yield;
     const pieces = rails.build(disposables);
     if (pieces.length) root.add(...pieces);
+    yield;
     if (sleepers.length) root.add(...sleeperMeshes(sleepers, disposables));
     if (masts.length) {
         const mi = new InstancedMesh(mastGeo, steelMat, masts.length);
@@ -398,11 +411,15 @@ function ballastSegment(b: SurfaceBuilder, g: Grid, A: Section, B: Section, drop
     }
 }
 
-function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData) {
+/** How far along a track (m) one look for others nearby holds. */
+const CLEAR = 6;
+
+/** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests). */
+export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false) {
     const total = S[S.length - 1].s;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
     const r = rank(e);
-    let i = 0;
+    let i = 0, clearTo = -1;
     for (let d = SLEEPER_GAP / 2; d < total; d += SLEEPER_GAP) {
         while (i < S.length - 2 && S[i + 1].s < d) i++;
         const a = S[i], b = S[i + 1];
@@ -411,8 +428,18 @@ function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number)
         if (!inTile(x, z)) continue;
         const y = a.y + (b.y - a.y) * f + SLEEPER_TOP;
         const tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f;
-        // where tracks overlap (turnouts) the more important track keeps its sleepers, made long
-        const other = nearestTrack(x, z, 2.9, (o) => o === e, data);
+        // where tracks overlap (turnouts) the more important track keeps its sleepers, made long.
+        // The nearest other track within 2.9 + CLEAR m: none, or none within 2.9, holds for as far
+        // along this one as it is short of 2.9 m (along the track is at least as far as straight),
+        // so the plain line asks once in ten sleepers. (Same cells as a 2.9 m look: the same answer.)
+        let other: ReturnType<typeof nearestTrack> = null;
+        if (every) other = nearestTrack(x, z, 2.9, (o) => o === e, data);
+        else if (d >= clearTo) {
+            const n = nearestTrack(x, z, 2.9 + CLEAR, (o) => o === e, data);
+            if (!n) clearTo = d + CLEAR;
+            else if (n.d > 2.9) clearTo = d + (n.d - 2.9);
+            else other = n;
+        }
         let len = 1, shift = 0;
         if (other) {
             const wins = rank(other.e) > r || (rank(other.e) === r && other.e.id > e.id);

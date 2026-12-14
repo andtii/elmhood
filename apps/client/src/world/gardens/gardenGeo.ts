@@ -1,0 +1,46 @@
+// The geometry of a tile's gardens (plan.ts): numbers in, numbers out, so it is made in the tile
+// worker with the plan (tileWork.ts); gardens.ts draws it. Pure.
+import type { GenTile } from '@elmhood/town-kit';
+import { addBarriers, type Barrier } from '../nature/barrierGeo.ts';
+import { Geo } from '../nature/geo.ts';
+import { sampleGrid } from '../terrain.ts';
+import { pack, type Packed, type Trimesh } from '../packed.ts';
+import type { Garden } from './plan.ts';
+import { SOLID, thingModel } from './models.ts';
+import { driveway, type Stall } from '../../parking/parked.ts';
+
+/** A tile's gardens made: everything but the hedges (`things`), the hedges, what is solid of them,
+ *  the cars in their drives (drawn with the parked cars); about the tile's middle (`at`). */
+export type GardenGeo = { at: [number, number]; things: Packed | null; hedges: Packed | null; collider: Trimesh | null; cars: Stall[] };
+
+export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
+    const g = new Geo(), hedge = new Geo(), v: number[] = [], idx: number[] = [], cars: Stall[] = [];
+    const grid = t.terrain[0];
+    const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;
+    const fences = gardens.flatMap((q) => q.fences.map((f): Barrier => ({ id: q.id, seed: q.id, kind: f.kind, h: f.h, pts: f.pts })));
+    addBarriers(grid, fences, hedge, g, { v, i: idx }, 1.6);
+    for (const q of [hedge, g]) for (let i = 0; i < q.pos.length; i += 3) { q.pos[i] -= cx; q.pos[i + 2] -= cz; }
+    for (const garden of gardens) for (const it of garden.things) {
+        if (it.kind === 'tree') continue;
+        const y = sampleGrid(grid, it.x, it.z);
+        if (it.kind === 'car') cars.push(driveway(it));   // (drawn with the parked cars)
+        else {
+            let m = thingModel(it.kind, it.v);
+            if (it.s !== 1) { const s = new Geo(); s.append(m); s.pos = s.pos.map((p) => p * it.s); m = s; }
+            g.append(m, [it.x - cx, y, it.z - cz], it.yaw);
+        }
+        const box = SOLID[it.kind];
+        if (!box) continue;
+        const [hw, h, hd] = box, c = Math.cos(it.yaw), s = Math.sin(it.yaw), k = v.length / 3;
+        for (const yy of [y - 0.3, y + h]) for (const [a, b] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) v.push(it.x + a * c + b * s, yy, it.z - a * s + b * c);
+        for (const [p, q, r, u] of [[4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]) idx.push(k + p, k + q, k + r, k + p, k + r, k + u);
+    }
+    if (!g.count && !hedge.count && !cars.length) return null;
+    return {
+        at: [cx, cz],
+        things: g.count ? pack(g.geometry()) : null,
+        hedges: hedge.count ? pack(hedge.geometry()) : null,
+        collider: idx.length ? { vertices: Float32Array.from(v), indices: Uint32Array.from(idx) } : null,
+        cars,
+    };
+}
