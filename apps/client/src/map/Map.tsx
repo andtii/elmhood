@@ -29,6 +29,7 @@ import { groundWillBe } from '../world/light/lightPlan.ts';
 import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
 import { Asked } from './asked.ts';
 import { levelAt, SHARP_FROM, WIDE_FROM } from './levels.ts';
+import { farLabels } from './farNames.ts';
 import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
@@ -144,6 +145,8 @@ class Picture {
     }
 }
 let regionPics: { picture: Picture; rails: Picture } | null = null;
+/** The names between the towns (farNames.ts): asked for once the region's manifest has come, again after a failure. */
+let regionNames: Asked<Label[]> | null = null;
 const REGION = { minX: region.minX, minZ: region.minZ, maxX: region.maxX, maxZ: region.maxZ };
 /** Älmhult's map covers its grid. */
 const HOME_BOUNDS = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
@@ -588,7 +591,11 @@ export const TownMap = component((ctx) => {
     function drawLabels(g: CanvasRenderingContext2D, w: number, h: number, shown: string[], boxes: [number, number, number, number][]) {
         const time = placeTime();
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-        const labels = view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels.value ?? []);
+        // the towns' own labels, then the names between them (each from its own zoom; the towns' win where they meet)
+        const names = regionMan?.names;
+        if (names && !regionNames) regionNames = new Asked(() => fetch(`${BASE}region/${names}`).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); }).then(farLabels));
+        const far = regionNames?.get(performance.now()) ?? [];
+        const labels = [...(view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels.value ?? [])), ...far];
         for (const l of labels) {
             if (view.scale < l.minScale || (l.place && !ui.show.shops)) continue;
             const [sx, sy] = toScreen(view, l.x, l.z);

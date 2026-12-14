@@ -8,6 +8,7 @@
 //   map/region/region.<hash>.png
 //   map/region/rails.<hash>.png  the railways alone, clear elsewhere
 //   map/region/country/…, middle/…  the country sharp, and the middle level, in chunks (countrymap.ts)
+//   map/region/names.<hash>.json    the names between the towns (town/far/names.json)
 //
 // Deterministic: the same far blocks give the same bytes. Written into the build with the town's
 // map (mapimage.ts renderAll); nothing is committed.
@@ -35,6 +36,8 @@ export type RegionManifest = Bounds & {
     line: { n: number[]; s: number[] };
     /** the country between the towns, sharp, and the whole region's middle level (countrymap.ts): under region/country/ and region/middle/ */
     country?: CountryManifest;
+    /** the names between the towns (town/far/names.json, build-far-names.ts), when there are any */
+    names?: string;
 };
 
 /** A palette PNG (8 bit, filter none per row, as mapimage.ts writes them) -> its class indices. */
@@ -159,10 +162,13 @@ export function renderRegion(root: string, country?: { files: Map<string, Buffer
     const railPic = railsPng(r, k), rails = `rails.${createHash('sha256').update(railPic).digest('hex').slice(0, 10)}.png`;
     const lineFile = join(root, 'town/line.gen.json');
     const edges = existsSync(lineFile) ? (JSON.parse(readFileSync(lineFile, 'utf8')) as { edges: Edge[] }).edges : [];
+    const namesFile = join(root, 'town/far/names.json'), namesBuf = existsSync(namesFile) ? readFileSync(namesFile) : null;
+    const names = namesBuf && `names.${createHash('sha256').update(namesBuf).digest('hex').slice(0, 10)}.json`;
     const manifest: RegionManifest = {
         ...b, picture: { file, mpp: REGION_MPP, w: Math.floor(r.w / k), h: Math.floor(r.h / k) }, rails,
         line: { n: mainLine(edges, 0, 0, 0, -1), s: mainLine(edges, 0, 0, 0, 1) },
         ...(country ? { country: country.manifest } : {}),
+        ...(names ? { names } : {}),
     };
-    return new Map([[file, picture], [rails, railPic], ...(country ? [...country.files] : []), ['manifest.json', Buffer.from(JSON.stringify(manifest))]]);
+    return new Map([[file, picture], [rails, railPic], ...(country ? [...country.files] : []), ...(names && namesBuf ? [[names, namesBuf] as [string, Buffer]] : []), ['manifest.json', Buffer.from(JSON.stringify(manifest))]]);
 }

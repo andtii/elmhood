@@ -48,7 +48,7 @@ if (import.meta.main) {
   const graphs = [join(root, 'town/roads.gen.json'), ...readdirSync(join(root, 'town/areas')).sort().map((a) => join(root, 'town/areas', a, 'roads.gen.json'))];
   for (const f of graphs) if (existsSync(f)) towns.push(...(JSON.parse(readFileSync(f, 'utf8')) as { edges: RoadLine[] }).edges);
   // the region's, piece by piece (a way in two pieces is one road: far-roads.ts keeps the first)
-  const f = frame(loadGrid()), regionLines: RoadLine[] = [];
+  const f = frame(loadGrid()), regionLines: RoadLine[] = [], names = new Map<string, string>();
   let pieces = 0;
   for (const p of regionPieces(region)) {
     // the piece's whole data, or only its roads (pnpm run fetch-region roads)
@@ -57,9 +57,12 @@ if (import.meta.main) {
     if (!existsSync(raw)) { console.log(`roads ${p.id}: not fetched yet`); continue; }
     pieces++;
     for (const e of buildRoadGraph(loadOsm(f.lonLatToWorld, raw)).edges) {
+      if (e.name && !names.has(e.way)) names.set(e.way, e.name);
       if (MAJOR.has(e.kind) || e.pts.some(([x, z]) => nearTown(x, z))) regionLines.push(e);
     }
   }
+  // the towns' graphs have no names: their ways' names from the region's OSM (for the map's labels)
+  for (const t of towns) if (!t.name && names.has(t.way)) t.name = names.get(t.way);
   const blocks = farRoads(towns, regionLines, inTile);
   // what each bridge is on the light ground, judged once here (far-bridges.ts)
   console.log(`bridges: ${JSON.stringify(await judgeBridges(blocks, root))}`);
