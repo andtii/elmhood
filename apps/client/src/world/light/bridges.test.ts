@@ -16,13 +16,13 @@ describe('bridges on the light ground', () => {
         const why: Record<string, number> = {};
         for (const r of bridges) why[String(r.b)] = (why[String(r.b)] ?? 0) + 1;
         expect(why['1']).toBeUndefined();
-        expect(why.rail).toBe(5);
+        expect(why.over).toBe(5);
         expect(why.ground).toBeGreaterThan(90);
     });
 
-    it('the bridge over Södra stambanan on the road Älmhult-Diö keeps its gap: the line is at ground level there (it needs ramps)', () => {
+    it('the bridge over Södra stambanan on the road Älmhult-Diö gets ramps: the line is at ground level there', () => {
         const bridge = bridges.find((r) => pointsOf(r).some(([x, z]) => Math.hypot(x - 2895, z + 5530) < 30))!;
-        expect(bridge.b).toBe('rail');
+        expect(bridge.b).toBe('over');
     });
 
     it('every cell lays its own part of a bridge on the ground, and none of one with a gap', () => {

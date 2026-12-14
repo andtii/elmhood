@@ -8,9 +8,13 @@
 /** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. A bridge's
  *  `b` is its verdict on the light ground (tools/pipeline/src/far-bridges.ts): 'ground', its road lies on the ground;
  *  anything else (or 1, not judged), it keeps its gap. */
-export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | 'ground' | 'rail' | 'dip' | 'ramp' | 'long'; p: number[] };
+export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | 'ground' | 'rail' | 'over' | 'dip' | 'ramp' | 'long'; p: number[];
+    /** 'over' (a bridge over the line with ramps, banks.ts): its road's height (cm) and the roads down from it */
+    y?: number; s?: { w: number; p: number[] }[] };
 /** A cell's roads as the ground's material draws them (ground/builder.ts SurfaceBuilder's attributes). */
-export type RoadMesh = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array };
+export type RoadMesh = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array;
+    /** what is solid of its bridges' decks (their tops and railings), or null */
+    solid: { v: Float32Array; i: Uint32Array } | null };
 
 /** Heights above the ground (m), as the tiles' (ground/roads.ts ROAD_LIFT); the paint a little above. */
 export const ROAD_LIFT = 0.06, PAINT_LIFT = 0.075;
@@ -20,9 +24,14 @@ export const LINE_W = 0.15, DASH = 3, GAP = 9;
 export const TREE_ROOM = 1.5;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
-const ASPHALT = lin('#5b5c5e'), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4');
+const ASPHALT = lin('#5b5c5e'), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196');
 // ground/surf.ts SURF
-const S_ASPHALT = 0, S_GRAVEL = 2, S_PAINT = 4;
+const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
+/** A deck over the line: its slab under the road, the edge beam beyond the road, the kerb on it, the railing's top
+ *  and its posts' spacing, a pier's thickness, the longest span between piers, a pier's room to a rail (m). */
+/** The stone on a bank's front, a little above the ground (m). */
+export const CONE_LIFT = 0.04;
+export const SLAB = 0.8, BEAM = 0.45, KERB = 0.2, RAIL_TOP = 1.1, POSTS = 2, PIER = 0.8, SPAN = 30, PIER_ROOM = 3;
 
 type XZ = [number, number];
 /** A vertex of a strip being cut: where it is, how far along the road and across it. */
@@ -133,7 +142,8 @@ function clipHalf(poly: V[], a: XZ, b: XZ, keep: XZ): V[] {
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
-export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }[]): RoadMesh | null {
+export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }[], decks: { r: FarRoad; pts: XZ[]; y: number }[] = [],
+    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = []): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const H = (i: number, j: number) => g.heights[j * g.n + i]!;
     /** Lays convex polygon `q` on the ground, `lift` above it, cut at the ground's triangles. */
@@ -180,8 +190,12 @@ export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }
         for (const q of strip(pts, r.w, s0)) lay(q, ROAD_LIFT, c, type, r.w / 2);
         if (middleLine(r)) for (const q of dashes(pts, s0)) lay(q, PAINT_LIFT, PAINT, S_PAINT, LINE_W / 2);
     }
+    // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)
+    for (const q of cones) lay(q.map(([x, z]) => ({ x, z, s: 0, t: 0 })), CONE_LIFT, STONE, S_GRANITE, 99);
+    const solid = deckMesh(decks, rails, ground, { pos, nrm, col, tuv, srf, idx });
     if (!idx.length) return null;
-    return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), col: Float32Array.from(col), tuv: Float32Array.from(tuv), srf: Float32Array.from(srf), idx: Uint32Array.from(idx) };
+    return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), col: Float32Array.from(col), tuv: Float32Array.from(tuv), srf: Float32Array.from(srf), idx: Uint32Array.from(idx),
+        solid: solid.i.length ? { v: Float32Array.from(solid.v), i: Uint32Array.from(solid.i) } : null };
 }
 
 /** Is (x, z) on one of `roads` or within TREE_ROOM of its edge? (Trees are kept off them.) */
@@ -194,6 +208,137 @@ export function onRoad(roads: { pts: XZ[]; w: number }[], x: number, z: number):
             const u = l > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0;
             if (Math.hypot(x - a[0] - u * dx, z - a[1] - u * dz) < lim) return true;
         }
+    }
+    return false;
+}
+
+type Out = { pos: number[]; nrm: number[]; col: number[]; tuv: number[]; srf: number[]; idx: number[] };
+type V3 = [number, number, number];
+
+/** Where a deck's line `pts` crosses the rails (segments x, y, z, x, y, z…): how far along, and the sine of the angle. */
+export function railCrossings(pts: XZ[], rails: ArrayLike<number>): { s: number; sin: number }[] {
+    const out: { s: number; sin: number }[] = [];
+    let s = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        for (let k = 0; k + 5 < rails.length; k += 6) {
+            const cx = rails[k]!, cz = rails[k + 2]!, dx = rails[k + 3]!, dz = rails[k + 5]!;
+            const den = (q[0] - p[0]) * (dz - cz) - (q[1] - p[1]) * (dx - cx);
+            if (Math.abs(den) < 1e-9) continue;
+            const u = ((cx - p[0]) * (dz - cz) - (cz - p[1]) * (dx - cx)) / den, v = ((cx - p[0]) * (q[1] - p[1]) - (cz - p[1]) * (q[0] - p[0])) / den;
+            if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+            const rl = Math.hypot(dx - cx, dz - cz) || 1;
+            out.push({ s: s + l * u, sin: Math.abs(den) / ((l || 1) * rl) });
+        }
+        s += l;
+    }
+    return out;
+}
+
+/** Where along a deck of length L its piers stand: each side of the rails it crosses, PIER_ROOM from the nearest
+ *  (square to the rails), then between those and its ends so that no span is longer than SPAN; none within 4 m of an
+ *  end (its bank holds it there). `clear(s)`: may a pier stand s m along it (no rail within PIER_ROOM of any part)? */
+export function piersOf(L: number, crossings: { s: number; sin: number }[], clear: (s: number) => boolean): number[] {
+    const out: number[] = [];
+    if (crossings.length) {
+        const lo = Math.min(...crossings.map((c) => c.s - (PIER_ROOM + PIER / 2) / Math.max(0.2, c.sin)));
+        const hi = Math.max(...crossings.map((c) => c.s + (PIER_ROOM + PIER / 2) / Math.max(0.2, c.sin)));
+        for (const s of [lo, hi]) if (s > 4 && s < L - 4) out.push(s);
+    }
+    // fill the spans: from each end (or a pier) to the next, evenly, no span over SPAN
+    const stops = [0, ...out.sort((a, b) => a - b), L];
+    const all: number[] = [...out];
+    for (let i = 0; i + 1 < stops.length; i++) {
+        const a = stops[i]!, b = stops[i + 1]!;
+        if (crossings.some((c) => c.s > a && c.s < b)) continue;      // the span over the rails stays open
+        const n = Math.ceil((b - a) / SPAN);
+        for (let k = 1; k < n; k++) all.push(a + ((b - a) * k) / n);
+    }
+    return all.filter((s) => s > 4 && s < L - 4 && clear(s)).sort((a, b) => a - b);
+}
+
+/** The decks of bridges over the line into `o` (the roads' one mesh); returns what is solid of them. */
+function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number }[], rails: ArrayLike<number>, ground: (x: number, z: number) => number, o: Out) {
+    const sv: number[] = [], si: number[] = [];
+    const vert = (p: V3, n: V3, c: V3, type: number, edge: number) => {
+        o.pos.push(p[0], p[1], p[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(p[0] + p[1], p[2] + p[1]); o.srf.push(type, 0.95, edge);
+        return o.pos.length / 3 - 1;
+    };
+    /** quad a b c d facing n; solid too when asked; drawn only when asked */
+    const quad = (q: V3[], n: V3, c: V3, type: number, opts: { solid?: boolean; draw?: boolean; edges?: number[] } = {}) => {
+        const [a, b, cc] = q, ux = b![0] - a![0], uy = b![1] - a![1], uz = b![2] - a![2], vx = cc![0] - a![0], vy = cc![1] - a![1], vz = cc![2] - a![2];
+        const same = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] > 0;
+        const tris = same ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]];
+        if (opts.draw !== false) {
+            const k = q.map((p, i) => vert(p, n, c, type, opts.edges?.[i] ?? 99));
+            for (const t of tris) o.idx.push(k[t[0]!]!, k[t[1]!]!, k[t[2]!]!);
+        }
+        if (opts.solid) { const base = sv.length / 3; for (const p of q) sv.push(p[0], p[1], p[2]); for (const t of tris) si.push(base + t[0]!, base + t[1]!, base + t[2]!); }
+    };
+    for (const d of decks) {
+        const pts = d.pts, len: number[] = [0];
+        for (let i = 1; i < pts.length; i++) len.push(len[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+        const L = len[len.length - 1]!, half = d.r.w / 2, top = d.y + ROAD_LIFT, under = d.y - SLAB, edge = half + BEAM;
+        const c = d.r.g ? GRAVEL : ASPHALT, type = d.r.g ? S_GRAVEL : S_ASPHALT;
+        const side = (i: number): XZ => {
+            const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+            return [-dz / l, dx / l];
+        };
+        /** the point s m along it, `u` m to its side, at height y */
+        const at = (s: number, u: number, y: number): V3 => {
+            let i = 0;
+            while (i + 2 < pts.length && len[i + 1]! < s) i++;
+            const t = (s - len[i]!) / ((len[i + 1]! - len[i]!) || 1), [nx, nz] = side(i), [ax, az] = pts[i]!, [bx, bz] = pts[i + 1]!;
+            return [ax + (bx - ax) * t + nx * u, y, az + (bz - az) * t + nz * u];
+        };
+        for (let i = 0; i + 1 < pts.length; i++) {
+            const s0 = len[i]!, s1 = len[i + 1]!, [nx, nz] = side(i), up: V3 = [0, 1, 0];
+            // the road, its two halves (the edge distance rising to the middle, as the ribbons'): solid
+            quad([at(s0, half, top), at(s1, half, top), at(s1, 0, top), at(s0, 0, top)], up, c, type, { solid: true, edges: [0, 0, half, half] });
+            quad([at(s0, 0, top), at(s1, 0, top), at(s1, -half, top), at(s0, -half, top)], up, c, type, { solid: true, edges: [half, half, 0, 0] });
+            // the slab's underside, and the edge beams: their tops with the kerb, their faces
+            quad([at(s0, edge, under), at(s1, edge, under), at(s1, -edge, under), at(s0, -edge, under)], [0, -1, 0], UNDER, S_PLAIN);
+            for (const sg of [1, -1]) {
+                const n: V3 = [nx * sg, 0, nz * sg], m: V3 = [-nx * sg, 0, -nz * sg];
+                quad([at(s0, sg * half, top + KERB), at(s1, sg * half, top + KERB), at(s1, sg * edge, top + KERB), at(s0, sg * edge, top + KERB)], up, CONCRETE, S_PLAIN, { solid: true });
+                quad([at(s0, sg * half, top), at(s1, sg * half, top), at(s1, sg * half, top + KERB), at(s0, sg * half, top + KERB)], m, CONCRETE, S_PLAIN);
+                quad([at(s0, sg * edge, under), at(s1, sg * edge, under), at(s1, sg * edge, top + KERB), at(s0, sg * edge, top + KERB)], n, CONCRETE, S_PLAIN);
+                // the railing: a thin rail on top (drawn), and a wall to its top (only solid: nobody walks off)
+                const r0 = edge - 0.15;
+                quad([at(s0, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP), at(s0, sg * r0, top + RAIL_TOP)], m, STEEL, S_GRANITE);
+                quad([at(s0, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP), at(s0, sg * r0, top + RAIL_TOP)], n, STEEL, S_GRANITE);
+                quad([at(s0, sg * r0, top + KERB), at(s1, sg * r0, top + KERB), at(s1, sg * r0, top + RAIL_TOP), at(s0, sg * r0, top + RAIL_TOP)], n, STEEL, S_GRANITE, { solid: true, draw: false });
+            }
+        }
+        // the railings' posts
+        for (let s = POSTS / 2; s < L; s += POSTS) for (const sg of [1, -1]) {
+            const r0 = edge - 0.15, a = at(s - 0.04, sg * r0, 0), b = at(s + 0.04, sg * r0, 0), [nx, nz] = side(0);
+            const lo = top + KERB, hi = top + RAIL_TOP - 0.08;
+            quad([[a[0], lo, a[2]], [b[0], lo, b[2]], [b[0], hi, b[2]], [a[0], hi, a[2]]], [nx * sg, 0, nz * sg], STEEL, S_GRANITE);
+            quad([[a[0], lo, a[2]], [b[0], lo, b[2]], [b[0], hi, b[2]], [a[0], hi, a[2]]], [-nx * sg, 0, -nz * sg], STEEL, S_GRANITE);
+        }
+        // the piers: a wall across it, from below the ground to the slab, each side of the rails and along a long span
+        const clear = (s: number) => [-edge, 0, edge].every((u) => { const p = at(s, u, 0); return !nearRail(rails, p[0], p[2], PIER_ROOM + PIER / 2); });
+        for (const s of piersOf(L, railCrossings(pts, rails), clear)) {
+            const a = at(s - PIER / 2, 0, 0), b = at(s + PIER / 2, 0, 0), dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+            const w = edge - 0.6, g0 = Math.min(ground(at(s, -w, 0)[0], at(s, -w, 0)[2]), ground(at(s, w, 0)[0], at(s, w, 0)[2]), ground(at(s, 0, 0)[0], at(s, 0, 0)[2])) - 1;
+            const P = (along: number, u: number, y: number): V3 => { const p = at(s, u, y); return [p[0] + ux * along, y, p[2] + uz * along]; };
+            const h = PIER / 2;
+            quad([P(-h, -w, g0), P(-h, w, g0), P(-h, w, under), P(-h, -w, under)], [-ux, 0, -uz], CONCRETE, S_PLAIN);
+            quad([P(h, -w, g0), P(h, w, g0), P(h, w, under), P(h, -w, under)], [ux, 0, uz], CONCRETE, S_PLAIN);
+            const [nx, nz] = side(0);
+            for (const sg of [1, -1]) quad([P(-h, sg * w, g0), P(h, sg * w, g0), P(h, sg * w, under), P(-h, sg * w, under)], [nx * sg, 0, nz * sg], CONCRETE, S_PLAIN);
+        }
+    }
+    return { v: sv, i: si };
+}
+
+/** Is a rail (segments x, y, z, x, y, z…) within `max` m of (x, z)? */
+function nearRail(rails: ArrayLike<number>, x: number, z: number, max: number): boolean {
+    for (let k = 0; k + 5 < rails.length; k += 6) {
+        const ax = rails[k]!, az = rails[k + 2]!, bx = rails[k + 3]!, bz = rails[k + 5]!, dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+        const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < max) return true;
     }
     return false;
 }

@@ -60,6 +60,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     field: [2495, -5485, 2.2],     // a field between Älmhult and Diö, on the light ground
     killedge: [-1440, 8331, 1.57],  // Killeberg's road east out of town, on the light ground (world/light/roads.ts)
     osbyedge: [-11020, 17080, -2.29], // Osby's road north-east out of town, on the light ground
+    overpass: [2911, -5481, 0.32],  // the road Älmhult-Diö on its ramp up to the bridge over the line (world/light/banks.ts)
     shore: [826, -2903, 1.57],     // Möckeln's shore at Älmhult's northern edge, looking out over the lake (world/water/)
     killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };

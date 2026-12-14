@@ -12,7 +12,7 @@ import { loadOsm } from './osm.ts';
 import { buildRoadGraph } from './roads.ts';
 import { regionPieces, type Region } from './region.ts';
 import { farRoads, type FarRoad, type RoadLine } from './far-roads.ts';
-import { judgeBridges } from './far-bridges.ts';
+import { decksFile, judgeBridges } from './far-bridges.ts';
 
 /** The region's roads drawn everywhere out there; the rest only within NEAR m of a town's tiles. */
 const MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified',
@@ -28,6 +28,7 @@ if (import.meta.main) {
     for (const n of readdirSync(join(root, 'town/far'))) if (/^r-?\d+_-?\d+\.json$/.test(n)) blocks.set(n.slice(1, -5), (JSON.parse(readFileSync(join(root, 'town/far', n), 'utf8')) as { roads: FarRoad[] }).roads);
     const count = await judgeBridges(blocks, root);
     for (const [k, list] of blocks) writeFileSync(join(root, 'town/far', `r${k}.json`), file(k, list));
+    writeFileSync(join(root, 'town/far/decks.json'), decksFile(blocks));
     console.log(`bridges: ${JSON.stringify(count)}`);
     process.exit(0);
   }
@@ -72,5 +73,6 @@ if (import.meta.main) {
     writeFileSync(join(root, 'town/far', `r${k}.json`), text);
     bytes += text.length; files++; roads += list.length;
   }
+  writeFileSync(join(root, 'town/far/decks.json'), decksFile(blocks));
   console.log(`roads: ${towns.length} edges of the towns' graphs, ${regionLines.length} of the region's (${pieces} pieces) -> ${roads} roads in ${files} blocks, ${(bytes / 1024).toFixed(0)} kB -> town/far/r*.json`);
 }

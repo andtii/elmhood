@@ -7,6 +7,7 @@
 import type { MidBlock } from '../mid/format.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
+import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
@@ -320,6 +321,8 @@ export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w 
 export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = []): LightCell {
     const c = cellCorner(tx, ty);
     const lakes = lakesOf(b, classes, c.x, c.z, lakeWindow);
+    // the banks up to the bridges over the line (banks.ts): the ground raised to them, but never within RAIL_ROOM of a rail
+    const { banks, overpasses } = banksNear(farRoads, c.x, c.z, LIGHT, LIGHT_STEP * 2);
     const heights = new Float32Array(LIGHT_N * LIGHT_N), shore = new Float32Array(LIGHT_N * LIGHT_N * 2);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
@@ -328,6 +331,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const sh = lakes.at(x, z);
         if (sh) h = shoreGround(sh.d, h, sh.level);
         setShore(shore, j * LIGHT_N + i, sh);
+        h = banked(banks, rails, x, z, h);
         // a vertex a grid diagonal from the rail is in a triangle that may cross it: at most the bed there,
         // so that no part of the drawn ground comes up over the rail (in a cutting the bed is that wide)
         const r = nearestRail(rails, x, z, BED_REACH);
@@ -367,13 +371,14 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (!OPEN_FOR_TREES.has(classAt(b, classes, px, pz))) continue;
         if (nearestRail(rails, px, pz, TREE_CLEAR)) continue;
         if (onRoad(near.lines, px, pz)) continue;
+        if (bankAt(banks, px, pz) > blockHeight(b, px, pz) - 0.5) continue;
         trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
     const at = (i: number, j: number) => {
         if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP, r = nearestRail(rails, x, z, BED_REACH);
-        const h = graded(rails, x, z, blockHeight(b, x, z));
+        const h = banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z)));
         return r ? Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2)) : h;
     };
     const normals = new Float32Array(LIGHT_N * LIGHT_N * 3);
@@ -383,7 +388,50 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
     return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
-        roads: near.parts.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts) : null };
+        roads: near.parts.length || overpasses.length || banks.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
+            // a deck is drawn by the cell its middle is in, with what holds it up standing on the ground there
+            overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),
+            rails, (x, z) => banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))),
+            // the stone laid on the bank's front under each end of a deck
+            overpasses.flatMap((o) => conesOf(o, rails, (x, z) => graded(rails, x, z, blockHeight(b, x, z))))) : null };
+}
+
+/** Ground height `h` at (x, z) with the banks over it, but not within RAIL_ROOM of a rail (a bank's front ends before:
+ *  where it would come nearer, it is steep there, and laid with stone, coneOf). */
+export const RAIL_ROOM = 3;
+function banked(banks: Bank[], rails: RailSegs, x: number, z: number, h: number): number {
+    if (!banks.length) return h;
+    const k = bankAt(banks, x, z);
+    return k > -Infinity && !nearestRail(rails, x, z, RAIL_ROOM) ? withBank(h, k) : h;
+}
+/** The stone pitching under a deck's two ends (a polygon each, on the bank's front): from the end towards the rails as
+ *  far as the front reaches, but no nearer a rail than CONE_ROOM m, as wide as the deck and a metre more each side. */
+export const CONE_ROOM = 2;
+export function conesOf(o: Overpass, rails: RailSegs, ground: (x: number, z: number) => number): [number, number][][] {
+    const out: [number, number][][] = [], p = o.pts;
+    if (p.length < 2) return out;
+    for (const [e, f] of [[p[0]!, p[1]!], [p[p.length - 1]!, p[p.length - 2]!]] as const) {
+        const l = Math.hypot(f[0] - e[0], f[1] - e[1]) || 1, ux = (f[0] - e[0]) / l, uz = (f[1] - e[1]) / l, nx = -uz, nz = ux;
+        const hw = o.r.w / 2 + 1.45, H = o.y - ground(e[0], e[1]);
+        let reach = FRONT + SIDE * Math.max(0, H);
+        const clear = (d: number) => [-hw, 0, hw].every((u) => !nearestRail(rails, e[0] + ux * d + nx * u, e[1] + uz * d + nz * u, CONE_ROOM));
+        while (reach > 1 && !clear(reach)) reach -= 0.5;
+        if (reach <= 1) continue;
+        out.push([[e[0] + nx * hw, e[1] + nz * hw], [e[0] + ux * reach + nx * hw, e[1] + uz * reach + nz * hw], [e[0] + ux * reach - nx * hw, e[1] + uz * reach - nz * hw], [e[0] - nx * hw, e[1] - nz * hw]]);
+    }
+    return out;
+}
+
+/** The middle of a line (half way along). */
+export function mid(pts: [number, number][]): [number, number] {
+    let L = 0;
+    for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+    for (let i = 1, s = 0; i < pts.length; i++) {
+        const l = Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+        if (s + l >= L / 2) { const t = (L / 2 - s) / (l || 1); return [pts[i - 1]![0] + (pts[i]![0] - pts[i - 1]![0]) * t, pts[i - 1]![1] + (pts[i]![1] - pts[i - 1]![1]) * t]; }
+        s += l;
+    }
+    return pts[0]!;
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */
@@ -526,12 +574,13 @@ export function bridgeOf(pts: [number, number][], rails: RailSegs, natural: (x: 
 
 /** The ground drawn at (x, z) on the light ground (its 5 m grid's triangles, as sampleGrid): what a bridge is measured
  *  against (bridgeOf); with the cell's `lakes`, their bottoms and banks. (Without the tiles' stitched edges.) */
-export function groundAt(b: MidBlock, rails: RailSegs, x: number, z: number, lakes?: { at(x: number, z: number): { d: number; level: number } | null }): number {
+export function groundAt(b: MidBlock, rails: RailSegs, x: number, z: number, lakes?: { at(x: number, z: number): { d: number; level: number } | null }, banks: Bank[] = []): number {
     const V = (i: number, j: number) => {
         const px = i * LIGHT_STEP, pz = j * LIGHT_STEP;
         let h = graded(rails, px, pz, blockHeight(b, px, pz));
         const sh = lakes?.at(px, pz);
         if (sh) h = shoreGround(sh.d, h, sh.level);
+        h = banked(banks, rails, px, pz, h);
         const r = nearestRail(rails, px, pz, BED_REACH);
         if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
         return h;
