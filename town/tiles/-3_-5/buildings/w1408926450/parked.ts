@@ -25,6 +25,15 @@ export const PARKED: Parked[] = [
     { model: POLICE_CAR, x: -528.2, z: 1098.4, to: [0.99, 0.143] },
 ];
 
+/** Each model's length, width and height (m), as emergencyModels() builds them: for the colliders,
+ *  which are made when the tile loads, before anything needs the models drawn (building the three
+ *  takes a stall of its own). */
+export const SIZE: Record<number, { len: number; width: number; height: number }> = {
+    [FIRE_ENGINE]: { len: 8.6, width: 2.55, height: 3.92 },
+    [TURNTABLE_LADDER]: { len: 10.2, width: 2.55, height: 3.28 },
+    [POLICE_CAR]: { len: 4.94, width: 1.88, height: 1.68 },
+};
+
 /** The heading (yaw about y) that turns a vehicle's nose (-z) towards `to`. */
 export const yawTo = ([dx, dz]: XZ) => Math.atan2(-dx, -dz);
 

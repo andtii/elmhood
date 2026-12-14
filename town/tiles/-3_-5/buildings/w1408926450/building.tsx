@@ -11,12 +11,13 @@ import {
     steelDoor, uvOf, works, footprintUV, glaze, barRail, type Band, type GenBuilding, type Site,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { handBuilt, inParts } from '../../../../../apps/client/src/world/steps.ts';
+import { stepThrough } from '../../../../../apps/client/src/world/slots.ts';
 import { addLamps, removeLamps, type Lamp } from '../../../../../apps/client/src/sky/lamps.ts';
 import { allFences, EDGE, FENCE_H, FLAGS, lerp, POLICE_GATE, POLICE_YARD, TOWER, YARD_FENCE, YARD_GATE, type XZ } from './plan.ts';
 import { bollard, fence, flagPole, gate, line, slab, yardLight, type Ground } from './yard.ts';
-import { PARKED, parkAll } from './parked.ts';
-import { emergencyModels } from '../../../../../assets/vehicles/blaljus/index.ts';
-import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
+import { PARKED, SIZE, parkAll } from './parked.ts';
+import { timed, useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
 import { NEAR } from '../../../../../apps/client/src/vehicles/fleet.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
 import { heightAt as worldHeight } from '../../../../../apps/client/src/world/terrain.ts';
@@ -168,15 +169,15 @@ export function collider(g: GenBuilding) {
     }
     for (const [x, z] of FLAGS) { const [u, v] = uvOf(f, x, z); frameBox(m, f, u - 0.1, u + 0.1, v - 0.1, v + 0.1, bot, 4, c); }
     // the vehicles standing there, as boxes
-    const models = emergencyModels();
     for (const p of PARKED) {
-        const v = models[p.model]!, vf = new LocalFrame(p.x, p.z, Math.atan2(p.to[1], p.to[0]), g.base);
+        const v = SIZE[p.model]!, vf = new LocalFrame(p.x, p.z, Math.atan2(p.to[1], p.to[0]), g.base);
         frameBox(m, vf, -v.len / 2, v.len / 2, -v.width / 2, v.width / 2, bot, v.height - 0.3, c);
     }
     return m.trimesh();
 }
 
-function build(s: Site, lamps: Lamp[], G: Ground) {
+/** The building and the ground round it, a part at a time (it yields between them: world/steps.ts). */
+function* build(s: Site, lamps: Lamp[], G: Ground): Generator<void, void, void> {
     const g = s.g;
     const signs = s.signs;
     const { f, floor } = works(s, {
@@ -269,6 +270,7 @@ function build(s: Site, lamps: Lamp[], G: Ground) {
     const abs = (x: number, z: number) => G(x, z) - f.base;   // ground above the floor
     const roofTop = EAVE + 0.55;
 
+    yield;
     // ---- on the roof: skylights over the hall, air handling, the police's radio mast
     for (const [x, z] of [[-505, 1022], [-505, 1040], [-490, 1022], [-490, 1040], [-475, 1022], [-475, 1040]] as XZ[]) {
         const [u, v] = uvOf(f, x, z);
@@ -286,6 +288,7 @@ function build(s: Site, lamps: Lamp[], G: Ground) {
 
     tower(s, f, abs, lamps);
 
+    yield;
     // ---- the ground round it
     // the apron in front of the hall doors: concrete out to the pavement, with yellow keep-clear stripes
     const fp = g.footprint;
@@ -308,12 +311,14 @@ function build(s: Site, lamps: Lamp[], G: Ground) {
             bollard(s.m, G, ...o);
         }
     }
+    yield;
     // the north apron behind the drive-through doors
     {
         const p = fp[EDGE.hallNorth] as XZ, q = fp[0] as XZ;
         const [po, qo] = out(p, q, 9);
         slab(s.m, G, [p, lerp(p, q, 0.42), lerp(po, qo, 0.42), po], 0.15, CONCRETE, 2, 0.3);
     }
+    yield;
     // the yard: concrete, fenced across its open south side, a sliding gate
     {
         const yard: XZ[] = [fp[EDGE.officeYard] as XZ, fp[EDGE.hallYard] as XZ, YARD_FENCE[0], YARD_FENCE[1]];
@@ -331,6 +336,7 @@ function build(s: Site, lamps: Lamp[], G: Ground) {
             frameBoxW(s.m, x, z, f.angle, 0.7, 0.12, G(x, z), G(x, z) + 0.7, new Color('#e6d8a8'));
         }
     }
+    yield;
     // staff parking and the flags in front of the office entrance, between Bäckgatan and the wall
     {
         const p = fp[EDGE.office] as XZ, q = fp[EDGE.office + 1] as XZ;
@@ -350,6 +356,7 @@ function build(s: Site, lamps: Lamp[], G: Ground) {
         }
         FLAGS.forEach(([x, z], i) => flagPole(s.m, G, x, z, 10, i === 1, Math.PI * 1.15));
     }
+    yield;
     // the police: visitors' bays by the door, the fenced car yard to the south of it
     {
         const p = fp[EDGE.police + 1] as XZ, q = fp[EDGE.police] as XZ;   // north to south
@@ -374,6 +381,7 @@ function build(s: Site, lamps: Lamp[], G: Ground) {
             line(s.m, G, lerp(a, b, 0.05), lerp(a, b, 0.5), 0.12, 0.155, PAINT);
         }
     }
+    yield;
     // a sign at the apron's edge: keep the way out clear
     {
         const x = -527.6, z = 1000.8, y = G(x, z);
@@ -407,39 +415,72 @@ const EAST: XZ = [-486, 1090];
 export default component<BuildingDetailProps>((ctx) => {
     const gen = ctx.props.gen, heightAt = ctx.props.heightAt;
     const mat = createBuildingMaterial(), group = new Group();
-    let made: { s: Site; geo: BufferGeometry; whole: boolean } | null = null;
-    const make = () => {
-        if (made) { group.remove(...group.children.filter((c) => c.name !== 'blaljus')); made.geo.dispose(); made.s.signs.dispose(); made.s.marks.dispose(); }
+    type Made = { s: Site; geo: BufferGeometry; whole: boolean; root: Group };
+    let made: Made | null = null, building = false, gone = false, failed = false;
+    const drop = (m: Made) => { group.remove(m.root); m.geo.dispose(); m.s.signs.dispose(); m.s.marks.dispose(); };
+    /** The building into a group of its own, a part at a time; shown, and the one before let go, when whole. */
+    const parts = (root: Group, done: (m: Made) => void) => (function* () {
         const s = makeSite(gen, heightAt), lamps: Lamp[] = [];
         const whole = worldHeight(...EAST) != null;
-        build(s, lamps, (x, z) => worldHeight(x, z) ?? heightAt(x, z));
-        addLamps(LAMPS, lamps);
+        yield* build(s, lamps, (x, z) => worldHeight(x, z) ?? heightAt(x, z));
+        yield;
         const geo = s.m.geometry(), mesh = new Mesh(geo, mat);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.name = 'blaljushuset';
         const sheet = s.signs.build();
-        group.add(mesh, ...(sheet ? [sheet] : []), ...s.marks.meshes);
-        made = { s, geo, whole };
+        root.add(mesh, ...(sheet ? [sheet] : []), ...s.marks.meshes);
+        addLamps(LAMPS, lamps);
+        done({ s, geo, whole, root });
+    })();
+    const first = new Group();
+    group.add(first);
+    building = true;
+    void inParts(ctx, first, parts(first, (m) => { made = m; }), 'w1408926450').catch((e: unknown) => console.warn('w1408926450: not built', e)).finally(() => { building = false; });
+    // made again once the ground east of it is there: hidden until whole, then in place of the old
+    const again = () => {
+        building = true;
+        const root = new Group();
+        root.visible = false;
+        group.add(root);
+        let next: Made | null = null;
+        void stepThrough(parts(root, (m) => { next = m; }), () => gone, (f) => timed('handgjort', f, 'w1408926450')).then((ok) => {
+            building = false;
+            const m = next as Made | null;
+            if (!ok || gone || !m) { if (m) drop(m); else group.remove(root); return; }
+            if (made) drop(made);
+            root.visible = true;
+            made = m;
+            handBuilt.n++;
+        }, (e: unknown) => {
+            // the old building stays, and it isn't tried again
+            building = false; failed = true;
+            const m = next as Made | null;
+            if (m) drop(m); else group.remove(root);
+            console.warn('w1408926450: not built again', e);
+        });
     };
-    make();
-    // the fire engines and police cars standing at it: put there anew each second, near models close by
+    // the fire engines and police cars standing at it: put there anew each second, near models close
+    // by; from the first tick on, not where the building is mounted (making their models is a stall of its own)
     const ground = (x: number, z: number) => worldHeight(x, z) ?? heightAt(x, z);
-    let left = 0;
-    group.add(parkAll(ground, me.position.x, me.position.z, NEAR).root);
+    let left = 0, parked = false;
     useTimedFrame('blåljus', (_s, dt) => {
         left -= dt;
         if (left > 0) return;
         left = 1;
-        if (made && !made.whole && worldHeight(...EAST) != null) make();
+        if (!parked) { parked = true; group.add(parkAll(ground, me.position.x, me.position.z, NEAR).root); return; }
+        if (made && !made.whole && !building && !failed && worldHeight(...EAST) != null) again();
         parkAll(ground, me.position.x, me.position.z, NEAR);
     });
     ctx.onUnmounted(() => {
-        const fleet = parkAll(ground, 0, 0, 0);
-        fleet.park(() => {});
-        fleet.flush();
-        group.remove(fleet.root);
+        gone = true;
+        if (parked) {
+            const fleet = parkAll(ground, 0, 0, 0);
+            fleet.park(() => {});
+            fleet.flush();
+            group.remove(fleet.root);
+        }
         removeLamps(LAMPS); mat.dispose();
-        if (made) { made.geo.dispose(); made.s.signs.dispose(); made.s.marks.dispose(); }
+        if (made) drop(made);
     });
     return () => <primitive object={group} />;
 });
