@@ -16,6 +16,7 @@ import { ikeagatan } from './ikeagatan.ts';
 import { kopmangatan } from './kopmangatan.ts';
 import { museumSquare } from './museum.ts';
 import { treesOf } from './trees.ts';
+import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 const BIKES = ['#1d1f22', '#7a1f1c', '#2f4a6b', '#8f9497', '#3b5a41', '#d8d4c8'].map((c) => new Color(c));
 
@@ -42,34 +43,56 @@ function vastergatan(b: Build, signs: Signs) {
 const LAMPS = 'tile -1_+0 museum';
 
 export default component<TileLayerProps>((ctx) => {
-    const month = Number(environment.date.slice(5, 7));
-    const b: Build = { m: new MeshBuilder(), solid: new MeshBuilder(), heightAt: ctx.props.heightAt };
-    const signs = new Signs();
-    const { hands, lamps } = museumSquare(b, signs, month, BIKES);
-    vastergatan(b, signs);
-    ikeagatan(b, signs, BIKES);
-    kopmangatan(b, month, BIKES);
-    const trees = buildTrees(ctx.props.tile, treesOf(ctx.props.tile, b));
-    // the giant clock shows the town's time
-    hands.set(environment.hour);
-    const tick = setInterval(() => hands.set(environment.hour), 10_000);
-
-    const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-    const mesh = new Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
     const root = new Group();
     root.name = 'tile -1_+0';
-    // the street lamps' light, and their glow
-    addLamps(LAMPS, lamps);
-    const halos = lampHalos(lamps);
-    root.add(mesh, hands.root, halos, ...signs.meshes);
-    if (trees) root.add(trees.object);
-    const col = b.solid.trimesh();
-    ctx.onUnmounted(() => { clearInterval(tick); removeLamps(LAMPS); halos.geometry.dispose(); hands.dispose(); trees?.dispose(); geo.dispose(); mat.dispose(); signs.dispose(); });
+    // what is solid of it comes with the last part (sofas, racks, bollards, trunks)
+    const ui = ctx.signal({ col: null as null | { vertices: Float32Array; indices: Uint32Array } });
+    const made: { dispose(): void }[] = [];
+    let tick = 0;
+    ctx.onUnmounted(() => { clearInterval(tick); removeLamps(LAMPS); for (const m of made) m.dispose(); });
+
+    // a part a step (world/steps.ts): the museum's square, its signs, Västergatan and Ikeagatan,
+    // Köpmangatan, their signs, the mesh, the trees
+    void inParts(ctx, root, (function* () {
+        const month = Number(environment.date.slice(5, 7));
+        const b: Build = { m: new MeshBuilder(), solid: new MeshBuilder(), heightAt: ctx.props.heightAt };
+        const square = new Signs(), streets = new Signs();
+        made.push(square, streets);
+        const { hands, lamps } = museumSquare(b, square, month, BIKES);
+        made.push(hands);
+        // the giant clock shows the town's time
+        hands.set(environment.hour);
+        tick = window.setInterval(() => hands.set(environment.hour), 10_000);
+        // the street lamps' light, and their glow
+        addLamps(LAMPS, lamps);
+        const halos = lampHalos(lamps);
+        made.push(halos.geometry);
+        root.add(hands.root, halos);
+        yield;
+        root.add(...square.meshes);
+        yield;
+        vastergatan(b, streets);
+        ikeagatan(b, streets, BIKES);
+        yield;
+        kopmangatan(b, month, BIKES);
+        yield;
+        root.add(...streets.meshes);
+        yield;
+        const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+        made.push(geo, mat);
+        const mesh = new Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        root.add(mesh);
+        yield;
+        const trees = buildTrees(ctx.props.tile, treesOf(ctx.props.tile, b));
+        if (trees) { root.add(trees.object); made.push(trees); }
+        ui.col = b.solid.trimesh();
+    })(), `${ctx.props.tile.id} tile`).catch((e: unknown) => console.warn('tile -1_+0:', e));
+
     return () => (
         <group>
             <primitive object={root} />
-            <Collider shape="trimesh" args={[col.vertices, col.indices]} />
+            {ui.col && <Collider shape="trimesh" args={[ui.col.vertices, ui.col.indices]} />}
         </group>
     );
 });

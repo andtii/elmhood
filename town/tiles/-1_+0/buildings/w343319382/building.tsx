@@ -4,9 +4,10 @@
 // west entrance with its white canopy; a white ribbed third storey and a dark stair block at the
 // Västergatan end; a low grey wing in the south-west. See refs.md.
 import { component } from 'sigx';
-import { Color, Mesh } from 'three';
+import { Color, Group, Mesh } from 'three';
 import { LocalFrame, MeshBuilder, createBuildingMaterial, flatRoof, frameBox, gableRoof, wallMaker, type GableRoofOptions, type GenBuilding, type Wall, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 
 const C = {
     white: new Color('#eceae3'),
@@ -83,142 +84,154 @@ export default component<BuildingDetailProps>((ctx) => {
     const entrance = (w: Wall, a: number, y: number, wd: number) =>
         w.door(a, y, wd, 2.3, { colour: C.black, casing: C.black, casingW: 0.08, double: true, glazed: 0.85, sash: C.black, crown: false });
 
-    // ---- the west front (a runs south) ------------------------------------------------------
-    {
-        const w = wall(-52, -38.7, -1, 0, 2 * W), left = every(2, 13, 2.75), right = every(23.9, 43, 2.7);
-        face(w, EAVE + 0.1, C.white, 0.1);
-        for (const [a, b] of [[0, W], [2 * W, W]] as const) body.tri(w.at(a, EAVE + 0.1), w.at(b, EAVE + 0.1), w.at(b, roofAt(RV)), C.white, w.n);
-        row(w, left, 2.8, 2.05, 1.35);
-        row(w, right, 2.8, 2.05, 1.35);
-        louvre(w, 0.6, 14.2, 4.3);
-        louvre(w, 22.7, 44.4, 4.3);
-        row(w, left, -1.65, 2.05, 1.3);
-        row(w, right, -0.4, 2.1, 1.6);
-        for (const a of right.slice(0, 3)) w.window(a, g(w, a) + 0.2, 2.1, 0.75, { ...win, casing: C.white, sash: C.white });
-        // the big window, the entrance under its canopy (at the ground: the mapped path runs along the wall)
-        w.window(18.45, 1.0, 7.4, 3.05, { ...win, sashes: 3, transom: 0.5, casingW: 0.09 });
-        row(w, [15.5, 21.3], -1.45, 1.5, 1.2);
-        entrance(w, 18.4, g(w, 18.4), 1.95);
-        w.block(12.7, 22.6, -0.1, 0.85, 0, 2.8, C.white);
-        w.block(12.7, 22.6, 0.85, 0.93, 0, 2.86, C.galv);
-        for (let a = 13.3; a < 22.6; a += 0.62) w.block(a - 0.012, a + 0.012, -0.1, 0.72, 2.8, 2.82, C.galv);
-        for (const a of [13.3, 15.1, 20.4, 22]) w.block(a - 0.07, a + 0.07, g(w, a) - 0.4, -0.1, 2.45, 2.6, C.galv);
-    }
-
-    // ---- the north side along the paved street (a runs west) ---------------------------------
-    {
-        const w = wall(51.3, -38.7, 0, -1, 103.3), as = every(1.9, 102, 2.95);
-        face(w, EAVE + 0.1);
-        // places has the office's door in the middle
-        const da = 51.6;
-        row(w, as, 2.7, 2.1, 1.5);
-        for (const a of as) {
-            if (Math.abs(a - da) < 2.6) continue;
-            w.window(a, Math.max(-1.1, Math.min(-0.35, g(w, a) + 0.75)), 2.1, 1.85, win);
+    const shown = new Group();
+    const made: { dispose(): void }[] = [];
+    ctx.onUnmounted(() => { for (const d of made) d.dispose(); });
+    // built a part a frame (world/steps.ts): it is a lot for one
+    void inParts(ctx, shown, (function* () {
+        // ---- the west front (a runs south) ------------------------------------------------------
+        {
+            const w = wall(-52, -38.7, -1, 0, 2 * W), left = every(2, 13, 2.75), right = every(23.9, 43, 2.7);
+            face(w, EAVE + 0.1, C.white, 0.1);
+            for (const [a, b] of [[0, W], [2 * W, W]] as const) body.tri(w.at(a, EAVE + 0.1), w.at(b, EAVE + 0.1), w.at(b, roofAt(RV)), C.white, w.n);
+            row(w, left, 2.8, 2.05, 1.35);
+            row(w, right, 2.8, 2.05, 1.35);
+            louvre(w, 0.6, 14.2, 4.3);
+            louvre(w, 22.7, 44.4, 4.3);
+            row(w, left, -1.65, 2.05, 1.3);
+            row(w, right, -0.4, 2.1, 1.6);
+            for (const a of right.slice(0, 3)) w.window(a, g(w, a) + 0.2, 2.1, 0.75, { ...win, casing: C.white, sash: C.white });
+            // the big window, the entrance under its canopy (at the ground: the mapped path runs along the wall)
+            w.window(18.45, 1.0, 7.4, 3.05, { ...win, sashes: 3, transom: 0.5, casingW: 0.09 });
+            row(w, [15.5, 21.3], -1.45, 1.5, 1.2);
+            entrance(w, 18.4, g(w, 18.4), 1.95);
+            w.block(12.7, 22.6, -0.1, 0.85, 0, 2.8, C.white);
+            w.block(12.7, 22.6, 0.85, 0.93, 0, 2.86, C.galv);
+            for (let a = 13.3; a < 22.6; a += 0.62) w.block(a - 0.012, a + 0.012, -0.1, 0.72, 2.8, 2.82, C.galv);
+            for (const a of [13.3, 15.1, 20.4, 22]) w.block(a - 0.07, a + 0.07, g(w, a) - 0.4, -0.1, 2.45, 2.6, C.galv);
         }
-        for (const a of as.filter((x) => x > 78)) w.window(a, g(w, a) + 0.55, 1.6, 0.7, { ...win, casing: C.white, sash: C.white });
-        const y = g(w, da);
-        entrance(w, da, y, 1.9);
-        for (const s of [-1, 1]) w.window(da + s * 1.75, y + 0.4, 1.0, 1.9, { ...win, sashes: 1 });
-        w.block(da - 2.4, da + 2.4, y + 2.55, y + 2.85, 0, 1.6, C.white);
-        for (const a of [17.5, 35, 69, 86.5]) w.block(a - 0.05, a + 0.05, g(w, a), EAVE, 0, 0.1, C.black);
-    }
 
-    // ---- the Västergatan end ----------------------------------------------------------------
-    {
-        const w = wall(51.3, -26.55, 1, 0, 12.15), as = every(1.4, 11.5, 2.35);
-        face(w, EAVE + 0.1);
-        body.quad(w.at(0, EAVE + 0.1), w.at(w.len, EAVE + 0.1), w.at(w.len, roofAt(-38.7)), w.at(0, roofAt(-26.55)), C.white, w.n);
-        row(w, as, 2.7, 1.5, 1.6, { ...win, sashes: 1 });
-        row(w, as, -0.2, 1.5, 2.1, { ...win, sashes: 1 });
-        louvre(w, 0.4, 11.8, 4.5);
-        // the dark stair block; places has the supply office's door in it
-        const n = wall(54.6, -26.55, 0, -1, 4.4), e = wall(54.6, -17.3, 1, 0, 9.25), s = wall(50.2, -17.3, 0, 1, 4.4);
-        for (const x of [n, e, s]) x.panels(0, x.len, LOW, STAIR, C.dark, 3, 0.3);
-        const a = 5.5, y = g(e, a);
-        entrance(e, a, y, 1.8);
-        e.block(a - 1.5, a + 1.5, y + 2.6, y + 2.75, 0, 1.0, C.black);
-        e.window(2, 3.2, 1.2, 1.4, win);
-        // the gable on over the stair block and the rest of the end
-        body.quad(f.P(50.2, -26.55, STAIR), f.P(50.2, -17.3, STAIR), f.P(50.2, -17.3, roofAt(RV)), f.P(50.2, -26.55, roofAt(-26.55)), C.white, f.N(1, 0, 0));
-        const t = wall(50.2, 6.6, 1, 0, 23.9);
-        face(t, EAVE + 0.1);
-        body.quad(t.at(0, EAVE + 0.1), t.at(t.len, EAVE + 0.1), t.at(t.len, roofAt(RV)), t.at(0, roofAt(6.6)), C.white, t.n);
-        row(t, every(2, 22, 2.8), 2.7, 2, 1.5);
-        row(t, every(4.8, 22, 2.8), -0.4, 2, 1.8);
-        steel(t, 1.6);
-    }
-    // the main block's south side, past the wings
-    {
-        const w = wall(29.2, 6.6, 0, 1, 21);
-        face(w, EAVE + 0.1);
-        row(w, every(2, 19.5, 2.9), 2.7, 2, 1.5);
-        row(w, every(7.8, 19.5, 2.9), -0.2, 2, 1.7);
-        steel(w, 3.6, 1.8);
-        const o = wall(-52, 6.6, 0, 1, 10.1);
-        o.plain(0, o.len, GREY, EAVE + 0.1, C.white);
-        row(o, [2.2, 5, 7.8], 2.8, 1.6, 1.3);
-    }
-
-    // ---- the white wing in the south --------------------------------------------------------
-    {
-        const w = wall(-41.9, 6.6, -1, 0, 32.1), s = wall(-41.9, 38.7, 0, 1, 72.4);
-        const e = wall(30.5, 38.7, 1, 0, 8.4), e1 = wall(29.2, 23.8, 1, 0, 17.2), e2 = wall(29.2, 30.3, 1, 0, 6.5);
-        w.plain(0, w.len, LOW, WING, C.white);
-        e2.plain(0, e2.len, LOW, WING, C.white);
-        row(w, [3, 5.8, 8.6], 2.6, 1.7, 1.2);
-        for (const x of [s, e, e1]) face(x, WING);
-        row(s, every(2.4, 71, 4.2), 2.6, 2, 1.3);
-        for (const a of every(6.6, 64, 12.6)) {
-            const y = g(s, a);
-            s.block(a - 1.6, a + 1.6, y - 0.1, y + 3, 0, 0.05, C.galv);
-            for (let k = 0.4; k < 3; k += 0.4) s.block(a - 1.6, a + 1.6, y + k, y + k + 0.03, 0, 0.065, C.stone);
-            steel(s, a + 3);
+        yield;
+        // ---- the north side along the paved street (a runs west) ---------------------------------
+        {
+            const w = wall(51.3, -38.7, 0, -1, 103.3), as = every(1.9, 102, 2.95);
+            face(w, EAVE + 0.1);
+            // places has the office's door in the middle
+            const da = 51.6;
+            row(w, as, 2.7, 2.1, 1.5);
+            for (const a of as) {
+                if (Math.abs(a - da) < 2.6) continue;
+                w.window(a, Math.max(-1.1, Math.min(-0.35, g(w, a) + 0.75)), 2.1, 1.85, win);
+            }
+            for (const a of as.filter((x) => x > 78)) w.window(a, g(w, a) + 0.55, 1.6, 0.7, { ...win, casing: C.white, sash: C.white });
+            const y = g(w, da);
+            entrance(w, da, y, 1.9);
+            for (const s of [-1, 1]) w.window(da + s * 1.75, y + 0.4, 1.0, 1.9, { ...win, sashes: 1 });
+            w.block(da - 2.4, da + 2.4, y + 2.55, y + 2.85, 0, 1.6, C.white);
+            for (const a of [17.5, 35, 69, 86.5]) w.block(a - 0.05, a + 0.05, g(w, a), EAVE, 0, 0.1, C.black);
         }
-        row(e1, every(2.2, 16, 3.2), 2.6, 1.9, 1.3);
-        steel(e1, 4);
-        frameBox(body, f, 29.2, 34.1, 23.8, 30.3, LOW, GREY + 0.6, C.white);
-        frameBox(body, f, 29.1, 34.2, 23.7, 30.4, GREY + 0.6, GREY + 0.75, C.black);
-    }
 
-    // ---- the low grey wing, and its entrance ------------------------------------------------
-    {
-        const w = wall(-54.6, 6.6, -1, 0, 23.5), n = wall(-52, 6.6, 0, -1, 2.6), s = wall(-54.6, 30.1, 0, 1, 12.7);
-        for (const x of [w, n, s]) face(x, GREY, C.grey, 0.2);
-        row(w, [2, 4.6, 14.5, 17.4, 20.3], -1.5, 1.7, 1.5);
-        const a = 9.6, y = g(w, a);
-        entrance(w, a, y, 1.8);
-        for (const k of [-1.7, 1.7]) w.window(a + k, y + 0.3, 1.0, 2, { ...win, sashes: 1 });
-        w.block(a - 3, a + 3, y + 2.6, y + 3, 0, 2, C.dark);
-        for (const k of [-2.8, 2.8]) w.block(a + k - 0.06, a + k + 0.06, y - 0.3, y + 2.6, 1.82, 1.94, C.dark);
-        row(s, [3, 6, 9], -1.2, 1.7, 1.4);
-    }
+        yield;
+        // ---- the Västergatan end ----------------------------------------------------------------
+        {
+            const w = wall(51.3, -26.55, 1, 0, 12.15), as = every(1.4, 11.5, 2.35);
+            face(w, EAVE + 0.1);
+            body.quad(w.at(0, EAVE + 0.1), w.at(w.len, EAVE + 0.1), w.at(w.len, roofAt(-38.7)), w.at(0, roofAt(-26.55)), C.white, w.n);
+            row(w, as, 2.7, 1.5, 1.6, { ...win, sashes: 1 });
+            row(w, as, -0.2, 1.5, 2.1, { ...win, sashes: 1 });
+            louvre(w, 0.4, 11.8, 4.5);
+            // the dark stair block; places has the supply office's door in it
+            const n = wall(54.6, -26.55, 0, -1, 4.4), e = wall(54.6, -17.3, 1, 0, 9.25), s = wall(50.2, -17.3, 0, 1, 4.4);
+            for (const x of [n, e, s]) x.panels(0, x.len, LOW, STAIR, C.dark, 3, 0.3);
+            const a = 5.5, y = g(e, a);
+            entrance(e, a, y, 1.8);
+            e.block(a - 1.5, a + 1.5, y + 2.6, y + 2.75, 0, 1.0, C.black);
+            e.window(2, 3.2, 1.2, 1.4, win);
+            // the gable on over the stair block and the rest of the end
+            body.quad(f.P(50.2, -26.55, STAIR), f.P(50.2, -17.3, STAIR), f.P(50.2, -17.3, roofAt(RV)), f.P(50.2, -26.55, roofAt(-26.55)), C.white, f.N(1, 0, 0));
+            const t = wall(50.2, 6.6, 1, 0, 23.9);
+            face(t, EAVE + 0.1);
+            body.quad(t.at(0, EAVE + 0.1), t.at(t.len, EAVE + 0.1), t.at(t.len, roofAt(RV)), t.at(0, roofAt(6.6)), C.white, t.n);
+            row(t, every(2, 22, 2.8), 2.7, 2, 1.5);
+            row(t, every(4.8, 22, 2.8), -0.4, 2, 1.8);
+            steel(t, 1.6);
+        }
+        // the main block's south side, past the wings
+        {
+            const w = wall(29.2, 6.6, 0, 1, 21);
+            face(w, EAVE + 0.1);
+            row(w, every(2, 19.5, 2.9), 2.7, 2, 1.5);
+            row(w, every(7.8, 19.5, 2.9), -0.2, 2, 1.7);
+            steel(w, 3.6, 1.8);
+            const o = wall(-52, 6.6, 0, 1, 10.1);
+            o.plain(0, o.len, GREY, EAVE + 0.1, C.white);
+            row(o, [2.2, 5, 7.8], 2.8, 1.6, 1.3);
+        }
 
-    // ---- roofs, the third storey and the plant rooms ----------------------------------------
-    gableRoof(body, ridgeFrame(f), ROOF);
-    flatRoof(body, f, STAIR_RING, STAIR, 0.06, 0.15, C.roof, C.black, C.black);
-    flatRoof(body, f, WING_RING, WING, 0.08, 0.15, C.roof, C.black, C.black);
-    flatRoof(body, f, GREY_RING, GREY, 0.1, 0.25, C.roof, C.black, C.black);
-    {
-        const { u0, u1, v0, v1, y } = TOP;
-        const n = wall(u1, v0, 0, -1, u1 - u0), e = wall(u1, v1, 1, 0, v1 - v0), s = wall(u0, v1, 0, 1, u1 - u0), w = wall(u0, v0, -1, 0, v1 - v0);
-        for (const x of [n, e, s, w]) x.panels(0, x.len, EAVE, y, C.metal, 0.3, 9);
-        row(n, [6, 12.5], 7.2, 1.9, 1.2);
-        row(e, [5, 9, 15], 7.2, 1.2, 1.2);
-        row(s, [5, 14], 7.2, 1.9, 1.2);
-        w.block(6, 9, 7.6, 8.5, 0, 0.1, C.galv);
-        flatRoof(body, f, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], y, 0.06, 0.12, C.roof, C.metal, C.metal);
-        frameBox(body, f, 35, 37, -24, -22, y, y + 0.9, C.galv);
-    }
-    frameBox(body, f, -34, -4, 12, 30, WING, WING + 3, C.dark);
-    for (const [u, v, hu, hv, y, h] of [[-27, 17, 2.5, 2, WING + 3, 1.3], [-12, 24, 2, 2, WING + 3, 1], [12, 18, 3, 1.5, WING, 1.6], [-18, -10, 3.4, 1.4, RIDGE - 0.4, 1.3], [8, -8, 1, 1, RIDGE - 0.5, 1]] as const)
-        frameBox(body, f, u - hu, u + hu, v - hv, v + hv, y, y + h, C.galv);
+        yield;
+        // ---- the white wing in the south --------------------------------------------------------
+        {
+            const w = wall(-41.9, 6.6, -1, 0, 32.1), s = wall(-41.9, 38.7, 0, 1, 72.4);
+            const e = wall(30.5, 38.7, 1, 0, 8.4), e1 = wall(29.2, 23.8, 1, 0, 17.2), e2 = wall(29.2, 30.3, 1, 0, 6.5);
+            w.plain(0, w.len, LOW, WING, C.white);
+            e2.plain(0, e2.len, LOW, WING, C.white);
+            row(w, [3, 5.8, 8.6], 2.6, 1.7, 1.2);
+            for (const x of [s, e, e1]) face(x, WING);
+            row(s, every(2.4, 71, 4.2), 2.6, 2, 1.3);
+            for (const a of every(6.6, 64, 12.6)) {
+                const y = g(s, a);
+                s.block(a - 1.6, a + 1.6, y - 0.1, y + 3, 0, 0.05, C.galv);
+                for (let k = 0.4; k < 3; k += 0.4) s.block(a - 1.6, a + 1.6, y + k, y + k + 0.03, 0, 0.065, C.stone);
+                steel(s, a + 3);
+            }
+            row(e1, every(2.2, 16, 3.2), 2.6, 1.9, 1.3);
+            steel(e1, 4);
+            frameBox(body, f, 29.2, 34.1, 23.8, 30.3, LOW, GREY + 0.6, C.white);
+            frameBox(body, f, 29.1, 34.2, 23.7, 30.4, GREY + 0.6, GREY + 0.75, C.black);
+        }
 
-    for (const w of walls) w.done();
-    const geo = body.geometry(), mat = createBuildingMaterial();
-    const mesh = new Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.name = 'IKEA AB';
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); });
-    return () => <primitive object={mesh} />;
+        yield;
+        // ---- the low grey wing, and its entrance ------------------------------------------------
+        {
+            const w = wall(-54.6, 6.6, -1, 0, 23.5), n = wall(-52, 6.6, 0, -1, 2.6), s = wall(-54.6, 30.1, 0, 1, 12.7);
+            for (const x of [w, n, s]) face(x, GREY, C.grey, 0.2);
+            row(w, [2, 4.6, 14.5, 17.4, 20.3], -1.5, 1.7, 1.5);
+            const a = 9.6, y = g(w, a);
+            entrance(w, a, y, 1.8);
+            for (const k of [-1.7, 1.7]) w.window(a + k, y + 0.3, 1.0, 2, { ...win, sashes: 1 });
+            w.block(a - 3, a + 3, y + 2.6, y + 3, 0, 2, C.dark);
+            for (const k of [-2.8, 2.8]) w.block(a + k - 0.06, a + k + 0.06, y - 0.3, y + 2.6, 1.82, 1.94, C.dark);
+            row(s, [3, 6, 9], -1.2, 1.7, 1.4);
+        }
+
+        yield;
+        // ---- roofs, the third storey and the plant rooms ----------------------------------------
+        gableRoof(body, ridgeFrame(f), ROOF);
+        flatRoof(body, f, STAIR_RING, STAIR, 0.06, 0.15, C.roof, C.black, C.black);
+        flatRoof(body, f, WING_RING, WING, 0.08, 0.15, C.roof, C.black, C.black);
+        flatRoof(body, f, GREY_RING, GREY, 0.1, 0.25, C.roof, C.black, C.black);
+        {
+            const { u0, u1, v0, v1, y } = TOP;
+            const n = wall(u1, v0, 0, -1, u1 - u0), e = wall(u1, v1, 1, 0, v1 - v0), s = wall(u0, v1, 0, 1, u1 - u0), w = wall(u0, v0, -1, 0, v1 - v0);
+            for (const x of [n, e, s, w]) x.panels(0, x.len, EAVE, y, C.metal, 0.3, 9);
+            row(n, [6, 12.5], 7.2, 1.9, 1.2);
+            row(e, [5, 9, 15], 7.2, 1.2, 1.2);
+            row(s, [5, 14], 7.2, 1.9, 1.2);
+            w.block(6, 9, 7.6, 8.5, 0, 0.1, C.galv);
+            flatRoof(body, f, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], y, 0.06, 0.12, C.roof, C.metal, C.metal);
+            frameBox(body, f, 35, 37, -24, -22, y, y + 0.9, C.galv);
+        }
+        frameBox(body, f, -34, -4, 12, 30, WING, WING + 3, C.dark);
+        for (const [u, v, hu, hv, y, h] of [[-27, 17, 2.5, 2, WING + 3, 1.3], [-12, 24, 2, 2, WING + 3, 1], [12, 18, 3, 1.5, WING, 1.6], [-18, -10, 3.4, 1.4, RIDGE - 0.4, 1.3], [8, -8, 1, 1, RIDGE - 0.5, 1]] as const)
+            frameBox(body, f, u - hu, u + hu, v - hv, v + hv, y, y + h, C.galv);
+
+        for (const w of walls) w.done();
+        const geo = body.geometry(), mat = createBuildingMaterial();
+        const mesh = new Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.name = 'IKEA AB';
+        made.push(geo, mat);
+        shown.add(mesh);
+    })(), 'w343319382').catch((e: unknown) => console.warn('w343319382: not built', e));
+    return () => <primitive object={shown} />;
 });
