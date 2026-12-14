@@ -432,9 +432,9 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
     return out;
 }
 
-/** Whether a trip calls at `stop` within SAME_MINUTE of `dep`. */
-function callsAt(t: BusTrip, stop: number, dep: number): boolean {
-    for (let k = 0; k < t.c.length; k += 4) if (t.c[k] === stop && Math.abs(t.c[k + 2] - dep) <= SAME_MINUTE) return true;
+/** Whether a trip leaves `stop` within SAME_MINUTE of `dep` (its last call, where it only arrives, is no departure). */
+function departsAt(t: BusTrip, stop: number, dep: number): boolean {
+    for (let k = 0; k < t.c.length - 4; k += 4) if (t.c[k] === stop && Math.abs(t.c[k + 2] - dep) <= SAME_MINUTE) return true;
     return false;
 }
 
@@ -568,11 +568,11 @@ export function departures(p: Prepared, stops: Set<number>, t: number, live: Liv
         for (const ti of tripsOn(p, di)) {
             const trip = p.tt.trips[ti], c = trip.c, ncall = c.length / 4;
             const key = runKey(ti, date);
-            // a twin is on the board once, as the one it follows: its calls that one makes too are left out
+            // a twin is on the board once, as the one it follows: its departures that one makes too are left out
             const leads = leadsOn(p, ti, di, date, live);
             for (let k = 0; k < ncall; k++) {
                 if (!stops.has(c[4 * k])) continue;
-                if (leads.some((j) => callsAt(p.tt.trips[j], c[4 * k], c[4 * k + 2]))) continue;
+                if (leads.some((j) => departsAt(p.tt.trips[j], c[4 * k], c[4 * k + 2]))) continue;
                 // a terminus in town is an arrival, not a departure
                 if (k === ncall - 1) continue;
                 const delay = live.delay.get(key) ?? 0;

@@ -61,4 +61,17 @@ describe('twin trips', () => {
         expect(lag(none)).toBe(TWIN_LAG);
         expect(lag({ delay: new Map(), canceled: new Set([`${a}|${DATE}`]) })).toBe(0);
     });
+
+    it('where the first ends and the twin drives on, the twin\'s departure is on the board', () => {
+        // a made-up pair: the lead cut short at the twin's third stop in town, where it only arrives
+        const [a, b] = pairs[0];
+        const c = tt.trips[b].c, stops = c.flatMap((v, i) => (i % 4 === 0 && v >= 0 && i < c.length - 4 ? [i] : []));
+        const k = stops[2], stop = c[k];
+        const cut: BusTimetable = { ...tt, trips: tt.trips.map((t, i) => (i === a ? { ...t, c: t.c.slice(0, t.c.findIndex((v, j) => j % 4 === 0 && v === stop) + 4) } : t)) };
+        const q = prepare(cut);
+        expect(q.leads[b]).toContain(a);
+        const t = serviceBase(DATE) + (c[k + 2] - 120) * 1000;
+        const at = (stop: number) => departures(q, new Set([stop]), t, none, 20, 600000).filter((d) => d.trip === cut.trips[a] || d.trip === cut.trips[b]).map((d) => d.trip.id);
+        expect(at(stop)).toEqual([tt.trips[b].id]);
+    });
 });
