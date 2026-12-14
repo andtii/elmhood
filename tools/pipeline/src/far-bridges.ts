@@ -8,7 +8,8 @@ import { decodeMid, type MidBlock } from '../../../apps/client/src/world/mid/for
 import { blockHeight, bridgeOf, cellCorner, groundAt, lakesOf, LIGHT, railsNear, type RailSegs } from '../../../apps/client/src/world/light/lightWork.ts';
 import { windowOf } from '../../../apps/client/src/world/water/farFiles.ts';
 import type { Bridge, FarRoad } from './far-roads.ts';
-import { rampsOf, type Ramps } from './far-ramps.ts';
+import { rampsOf, SLAB, type Ramps } from './far-ramps.ts';
+import { BEAM } from '../../../apps/client/src/world/light/roads.ts';
 import { CLASS, classAt, nearestRail, pngIndices } from '../../../apps/client/src/world/light/lightWork.ts';
 import { inflateSync } from 'node:zlib';
 
@@ -108,4 +109,17 @@ function dedupe(r: number[]): RailSegs {
         if (!seen.has(key)) { seen.add(key); out.push(...r.slice(k, k + 6)); }
     }
     return new Float32Array(out);
+}
+
+/** town/far/decks.json: every deck over the line, for the overhead line under it (apps/client/src/world/rail/decks.ts):
+ *  its line (m), its half width to the outside of its edge beams (m) and its slab's underside (m). Sorted. */
+export function decksFile(blocks: Map<string, FarRoad[]>): string {
+    const decks: { pts: [number, number][]; half: number; under: number }[] = [];
+    for (const k of [...blocks.keys()].sort()) for (const r of blocks.get(k)!) {
+        if (r.b !== 'over' || r.y === undefined) continue;
+        const pts: [number, number][] = [];
+        for (let i = 0; i + 1 < r.p.length; i += 2) pts.push([r.p[i]! / 10, r.p[i + 1]! / 10]);
+        decks.push({ pts, half: Math.round((r.w / 2 + BEAM) * 100) / 100, under: Math.round((r.y / 100 - SLAB) * 100) / 100 });
+    }
+    return JSON.stringify({ note: 'The decks over the line beyond the towns: tools/pipeline/src/build-far-roads.ts. Never by hand.', decks }) + '\n';
 }
