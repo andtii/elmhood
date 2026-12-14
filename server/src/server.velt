@@ -14,7 +14,8 @@ import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSIO
 import { trainLoop, currentBoard } from "./trains";
 import { planeLoop, currentSky } from "./planes";
 import { roadLoop, roadPace } from "./road";
-import { busLoop, currentLive } from "./buses";
+import { busLoop, currentLive, quotaNow, takeQuota } from "./buses";
+import { BusQuota } from "../../packages/protocol/src/busQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
 
 async function sendQuietly(ws: WebSocket, text: string) {
@@ -92,6 +93,23 @@ async function order(req: Request, world: shared<Mutex<World>>, keys: string[]):
       // the rounds being played, for the Worker to keep while this server restarts
       const save = world.with((w) => w.save(Date.now()));
       return new Response(JSON.stringify(save), { headers: { "content-type": "application/json; charset=utf-8" } });
+    }
+    case "quota": {
+      // the day's calls to Trafiklab a server before this one made (the Worker kept them), signed as a save
+      const size = parseInt(req.headers.get("content-length") ?? "");
+      if (!(size >= 0 && size <= 1000)) {
+        return new Response("too large\n", { status: 413 });
+      }
+      const text = await req.text();
+      if (!savedBy(text, (o.sum ?? "").clone(), keys)) {
+        return new Response("no\n", { status: 403 });
+      }
+      try {
+        takeQuota(JSON.parse<BusQuota>(text));
+        return Response.json({ ok: true });
+      } catch (e) {
+        return new Response("unreadable\n", { status: 400 });
+      }
     }
     case "restore": {
       // the body only now that the order is signed, and only when it says it fits
@@ -526,9 +544,12 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   return await serve({ port, host }, async (req) => {
     const path = new URL(req.url).pathname;
     if (path === "/buses") {
-      // live bus positions and delays (buses.velt); the timetable is town/buses.json
-      return new Response(JSON.stringify(currentLive()), {
-        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
+      // live bus positions and delays (buses.velt) of one operator's towns (?op=, krono's when none);
+      // the timetables are town/buses.json and town/areas/<key>/buses.json. The day's calls to
+      // Trafiklab go along for the Worker to keep (busQuota.ts)
+      const op = new URL(req.url).searchParams.get("op") ?? "";
+      return new Response(JSON.stringify(currentLive(op)), {
+        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store", "x-bus-quota": JSON.stringify(quotaNow()) },
       });
     }
     if (path === "/events") {

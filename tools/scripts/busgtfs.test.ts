@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { buildTimetable, parseCsv, secs, serviceDates, simplify, unzip } from './busgtfs.ts';
+import { buildTimetable, parseCsv, secs, serviceDates, simplify, unzip, withoutOneOffs } from './busgtfs.ts';
 
 const origin = { e: 446939, n: 6267733 };
 const area = { minX: -500, maxX: 500, minZ: -500, maxZ: 500 };
@@ -101,4 +101,28 @@ test('build: bus trips cut to the town box, with an entry call, times along the 
     assert.equal(pts.length, 4);                       // a straight line needs two points
     assert.deepEqual(tt.dates[0], '20261209');
     assert.equal(tt.stops[calls[1][0]].deps, 1);
+});
+
+test('one-off runs are left out, with the stops, lines and services only they used', () => {
+    const tt = {
+        feed: 'x', built: '', origin: { e: 0, n: 0 }, dates: ['20270101', '20270102', '20270103', '20270104', '20270105', '20270306'],
+        services: [[0, 1, 2, 3, 4], [5]],
+        routes: [{ id: 'r1', short: '545', town: false }, { id: 'r2', short: '6820', town: false }],
+        stops: [{ id: 'a', name: 'A', code: '', x: 0, z: 0, deps: 1, pole: [] }, { id: 'd', name: 'D', code: '', x: 9, z: 9, deps: 1, pole: [] }, { id: 'b', name: 'B', code: '', x: 5, z: 5, deps: 1, pole: [] }],
+        shapes: [{ pts: [0, 0, 10, 10] }],
+        trips: [
+            { id: 't1', r: 0, svc: 0, head: 'B', sh: 0, start: 0, c: [-1, 0, 0, 0, 0, 10, 10, 5, 2, 20, 20, 9], hs: ['', '', ''] },
+            { id: 't2', r: 1, svc: 1, head: 'D', sh: 0, start: 0, c: [-1, 0, 0, 0, 1, 10, 10, 5], hs: ['', ''] },
+        ],
+    };
+    const out = withoutOneOffs(tt, 5);
+    assert.deepEqual(out.trips.map((t) => t.id), ['t1']);
+    assert.deepEqual(out.stops.map((s) => s.id), ['a', 'b']);
+    assert.deepEqual(out.routes.map((r) => r.short), ['545']);
+    assert.equal(out.services.length, 1);
+    // the calls point at the stops as they are numbered now
+    assert.deepEqual(out.trips[0].c.filter((_, i) => i % 4 === 0), [-1, 0, 1]);
+    assert.equal(out.trips[0].r, 0);
+    assert.equal(out.trips[0].svc, 0);
+    assert.deepEqual(withoutOneOffs(tt, 1).trips.length, 2);
 });

@@ -1,0 +1,41 @@
+// The day's quota of Trafiklab calls as the server compiles it (packages/protocol/src/busQuota.ts):
+// the same arithmetic as the client's tests, in Velt's numbers.
+import { busOp, mayCall, mergeQuota, newQuota, spendCall, swedishDay, QUOTA_DAY, QUOTA_SKANE } from "../../packages/protocol/src/busQuota";
+
+export function test_swedish_day_and_clock_changes() {
+  assertEq(swedishDay(Date.parse("2026-12-14T22:59:59Z")), "20261214");
+  assertEq(swedishDay(Date.parse("2026-12-14T23:00:00Z")), "20261215");
+  assertEq(swedishDay(Date.parse("2027-03-27T23:00:00Z")), "20270328");
+  assertEq(swedishDay(Date.parse("2027-03-28T21:59:59Z")), "20270328");
+  assertEq(swedishDay(Date.parse("2027-03-28T22:00:00Z")), "20270329");
+  assertEq(swedishDay(Date.parse("2027-10-30T22:00:00Z")), "20271031");
+  assertEq(swedishDay(Date.parse("2027-10-31T22:59:59Z")), "20271031");
+  assertEq(swedishDay(Date.parse("2027-10-31T23:00:00Z")), "20271101");
+}
+
+export function test_cap_split_and_merge() {
+  const t = Date.parse("2026-12-14T08:00:00Z");
+  const q = newQuota(t);
+  let s: i64 = 0;
+  while (mayCall(q, "skane", t)) {
+    spendCall(q, "skane", t);
+    s += 1;
+  }
+  assertEq(s, QUOTA_SKANE as i64);
+  let k: i64 = 0;
+  while (mayCall(q, "krono", t)) {
+    spendCall(q, "krono", t);
+    k += 1;
+  }
+  assertEq(k, (QUOTA_DAY - QUOTA_SKANE) as i64);
+  // the next Swedish day starts anew
+  assert(mayCall(q, "krono", Date.parse("2026-12-14T23:00:00Z")));
+  const r = newQuota(t);
+  mergeQuota(r, { day: "20261214", krono: 700, skane: 30 }, t);
+  assertEq(r.krono as i64, 700);
+  mergeQuota(r, { day: "20261213", krono: 900, skane: 0 }, t);
+  assertEq(r.krono as i64, 700);
+  assertEq(busOp("ul"), "krono");
+  assertEq(busOp(""), "krono");
+  assertEq(busOp("skane"), "skane");
+}

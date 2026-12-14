@@ -11,6 +11,8 @@
 // 3. The path: the reference bent so that a bus can drive it. No tighter than MIN_R, on the
 //    asphalt (`depth`: how far inside the kerb), as near the lane as those two allow.
 import type { BusShape, BusTimetable, BusTrip } from '../../packages/protocol/src/buses.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { BAYS, DRIVES, INSTEAD, NO_TURN, ONLY_NORTH, REPLACED, STATION, TURNS } from './bus-terminal.ts';
 
 export type XZ = [number, number];
@@ -106,13 +108,35 @@ export type Drive = {
     terminal: boolean;
 };
 
-export type Net = { drives: Drive[]; out: Map<string, number[]> };
+export type Net = { drives: Drive[]; out: Map<string, number[]>; noTurn?: Set<string> };
+
+/** What a town of the region says of its buses' roads (tools/scripts/bus-towns/<key>.ts). */
+export type TownRoads = {
+    /** roads no bus takes (a car park's aisle beside the bus lane) */
+    avoid?: string[];
+    /** turns no bus makes: from one road onto another where they meet ("<from id>><to id>") */
+    noTurns?: string[];
+    /** yards a bus turns in that are paved far wider than the one road OSM maps through them, so the
+     *  asphalt as drawn holds its path to tighter turns than it makes there (busroads.test.ts counts
+     *  no turn share in them; the hard limit holds) */
+    yards?: { x: number; z: number; r: number; what: string }[];
+    /** stops ("<name> <code>") where the bus stands at a side road's mouth: no kerb on its right to measure */
+    mouths?: string[];
+};
+
+/** What a town of the region says of its buses' roads (tools/scripts/bus-towns/<key>.ts), if anything. */
+export async function townRoads(key: string): Promise<TownRoads> {
+    const f = join(import.meta.dirname, 'bus-towns', `${key}.ts`);
+    return key && existsSync(f) ? ((await import(f)) as { town: TownRoads }).town : {};
+}
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link',
     'unclassified', 'residential', 'road', 'living_street', 'service']);
 
-/** `home`: Älmhult's, with its bus terminal's drives (bus-terminal.ts); a town of the region's has none. */
-export function network(roads: RoadsFile, home = true): Net {
+/** `home`: Älmhult's, with its bus terminal's drives (bus-terminal.ts); a town of the region's has none,
+ *  but may have roads no bus takes and turns none makes (`town`). */
+export function network(roads: RoadsFile, home = true, town: TownRoads = {}): Net {
+    const avoid = new Set(town.avoid ?? []);
     const drives: Drive[] = [], out = new Map<string, number[]>();
     const add = (b: Omit<Drive, 'box'>) => {
         const xs = b.line.pts.map((p) => p[0]), zs = b.line.pts.map((p) => p[1]);
@@ -120,7 +144,7 @@ export function network(roads: RoadsFile, home = true): Net {
         const l = out.get(d.from); if (l) l.push(drives.length); else out.set(d.from, [drives.length]); drives.push(d);
     };
     for (const e of roads.edges) {
-        if (!e.drivable || !ROADS.has(e.kind) || e.pts.length < 2 || (home && REPLACED.has(e.id.split(':')[0]))) continue;
+        if (!e.drivable || !ROADS.has(e.kind) || e.pts.length < 2 || (home && REPLACED.has(e.id.split(':')[0])) || avoid.has(e.id)) continue;
         const pts = e.pts as XZ[], service = e.kind === 'service', lanes = Math.max(1, e.lanes), w = e.width || lanes * 3.25;
         // as the traffic's lanes (graph.ts); a service road's one lane runs down its middle
         let off = 0;
@@ -132,7 +156,7 @@ export function network(roads: RoadsFile, home = true): Net {
         if (!e.oneway) add({ ...base, from: e.to, to: e.from, line: poly([...pts].reverse()), rev: k });
     }
     if (home) for (const d of DRIVES) add({ from: d.from, to: d.to, id: `terminal:${d.from}>${d.to}`, line: poly(d.pts), off: 0, rev: -1, service: false, terminal: true });
-    return { drives, out };
+    return { drives, out, noTurn: new Set(town.noTurns ?? []) };
 }
 
 const headingAt = (p: Poly, s: number): XZ => {
@@ -169,7 +193,7 @@ function reach(net: Net, from: number, max: number): Map<number, { d: number; pr
         const D = net.drives[k], end = d + D.line.len;
         if (end > max) continue;
         for (const n of net.out.get(D.to) ?? []) {
-            if (n === D.rev || done.has(n) || barred(D, net.drives[n])) continue;
+            if (n === D.rev || done.has(n) || barred(D, net.drives[n]) || net.noTurn?.has(`${D.id}>${net.drives[n].id}`)) continue;
             // a corner no bus takes
             const a = headingAt(D.line, D.line.len), b = headingAt(net.drives[n].line, 0), cos = a[0] * b[0] + a[1] * b[1];
             if (cos < -0.85 && !D.terminal) continue;
@@ -466,7 +490,12 @@ export function samplesOf(tt: BusTimetable, trip: BusTrip, home = true): Sample[
     for (let i = 0; i <= n; i++) { const s = (raw.len * i) / n; if (s > s0 + 6 && s < s1 - 6) list.push({ p: at(raw, s), s }); }
     for (const c of calls) {
         const bay = bayOf(tt, trip, c.k, home);
-        list.push({ p: bay ? [BAYS[bay].x, BAYS[bay].z] : at(raw, c.s), s: c.s, bay, call: c.k });
+        // in a town of the region the call is aimed at the stop's sign (or the stop) where the feed's
+        // rough line passes 8..60 m from it: a stop in a station's car park is then driven into
+        const st = c.stop >= 0 ? tt.stops[c.stop] : undefined, sign: XZ | null = st ? (st.pole.length === 3 ? [st.pole[0], st.pole[1]] : [st.x, st.z]) : null;
+        const off = sign ? dist(sign, at(raw, c.s)) : 0;
+        const p = bay ? [BAYS[bay].x, BAYS[bay].z] as XZ : !home && sign && off > 8 && off < 60 ? sign : at(raw, c.s);
+        list.push({ p, s: c.s, bay, call: c.k });
     }
     list.sort((a, b) => a.s - b.s || (a.call ?? -1) - (b.call ?? -1));
     // within the terminal the feed's line says nothing: the bay decides
@@ -478,9 +507,9 @@ export function samplesOf(tt: BusTimetable, trip: BusTrip, home = true): Sample[
     }));
 }
 
-/** The timetable with every path laid on the roads. `home`: Älmhult's (its terminal); false for a town of the region. */
-export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home = true): BusTimetable {
-    const net = network(roads, home);
+/** The timetable with every path laid on the roads. `home`: Älmhult's (its terminal); false for a town of the region, with what it says of its roads (`town`). */
+export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home = true, town: TownRoads = {}): BusTimetable {
+    const net = network(roads, home, town);
     const shapes: BusShape[] = [], byKey = new Map<string, { sh: number; s: number[] }>(), byWay = new Map<string, number>();
     const trips = tt.trips.map((t) => {
         const stops = t.c.filter((_, i) => i % 4 === 0), dists = t.c.filter((_, i) => i % 4 === 3);

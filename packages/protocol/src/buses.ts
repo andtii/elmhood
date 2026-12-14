@@ -55,6 +55,7 @@ export type BusTrip = {
 
 export type BusTimetable = {
     feed: string;        // e.g. "SE-krono 2026-12-08"
+    op?: string;         // the operator whose live feed it follows (BUS_OPERATORS): none is krono
     built: string;       // ISO time of `pnpm buses`
     origin: { e: number; n: number }; // grid origin (SWEREF 99 TM) the world coordinates are relative to
     dates: string[];     // service dates "YYYYMMDD"
