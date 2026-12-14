@@ -3,6 +3,7 @@
 // Asked once where a tile is made (tileWork.ts), for many points at a time. Pure.
 import type { GenTile } from '@elmhood/town-kit';
 import type { StreetData } from './streetPaint.ts';
+import { signSpot } from '../props/signSpot.ts';
 import { sampleGrid } from '../terrain.ts';
 
 /** A surface lying over the terrain: streets, pavements, bridges. */
@@ -57,7 +58,8 @@ const ON = 0.01;
 /** The tops under tile `t`'s props (not those that have their own height, on a bridge), its streets' things and signs, each by its middle. */
 export function propTops(t: GenTile, streets: StreetData | undefined, surfaces: readonly (Surface | null)[]): Tops {
     const things = streets?.things ?? [], signs = streets?.signs ?? [], g = t.terrain[0];
-    const pts = [...t.props.map((p) => p.p), ...things.map((q) => q.p), ...signs.map((q) => q.p)];
+    // (a bus stop's sign where it stands, beside a bench it was mapped in: props/signSpot.ts)
+    const pts = [...t.props.map((p) => (p.kind === 'bus_stop' ? signSpot(p.p[0], p.p[1], t.props) : p.p)), ...things.map((q) => q.p), ...signs.map((q) => q.p)];
     const top = surfaceTops(pts.map((p) => p[0]), pts.map((p) => p[1]), g, surfaces);
     const out = (from: number, n: number, skip?: (i: number) => boolean) => {
         const a = new Float32Array(n).fill(NaN);
@@ -72,7 +74,13 @@ export function propTops(t: GenTile, streets: StreetData | undefined, surfaces: 
     return { props: out(0, np, (i) => t.props[i]!.y !== undefined), things: out(np, nt), signs: out(np + nt, signs.length) };
 }
 
+/** The tiles whose props have been given their tops (they keep them while the tile's data is held). */
+const made = new WeakSet<GenTile>();
+/** Has tile `t` been made, so that its props have their tops? */
+export const tileMade = (t: GenTile) => made.has(t);
+
 /** Sets the props' `top` from `tops` (where the tile is made, before anything is placed on them). */
 export function topProps(t: GenTile, tops: Tops) {
     t.props.forEach((p, i) => { const y = tops.props[i]; if (y !== undefined && !Number.isNaN(y)) p.top = y; });
+    made.add(t);
 }
