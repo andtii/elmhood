@@ -517,22 +517,38 @@ export function* footbridgeParts(h: (x: number, z: number) => number): Generator
     return { deckY: DECK, paths, lamps, signs, frame: frameGeo, matte: matteGeo, glass: glassGeo, glow: glowGeo, collider };
 }
 
-/** The walking routes over the bridge, as the last build made them (plain data, the same for any build). */
+/** The walking routes over the bridge, as the last build made them (plain data, the same for any build),
+ *  and a whole build nobody has taken yet. */
 const built: { paths: Record<string, P3[]> | null; spare: Footbridge | null } = { paths: null, spare: null };
 
-/** The walking routes over the bridge, for the commuters (commuters.ts): the tile's own build's when it
- *  has been made; else it is built here, and that build is kept for the tile (`footbridge`), so the
- *  bridge is built once whichever asks first. */
-export function footbridgePaths(h: (x: number, z: number) => number): Record<string, P3[]> {
-    if (built.paths) return built.paths;
-    built.spare = buildFootbridge(h);
-    return built.spare.paths;
+/** The one build under way: the tile (`footbridgeInParts`) and the commuters (`footbridgePathsSoon`)
+ *  both make its parts, so the bridge is built once whichever asks first, a part at a time. */
+let making: Generator<void, Footbridge> | null = null;
+
+/** Makes one more part of the build under way (started if none is); the footbridge once it is whole. */
+function step(h: (x: number, z: number) => number): Footbridge | null {
+    if (built.spare) return built.spare;
+    making ??= footbridgeParts(h);
+    let r: IteratorResult<void, Footbridge>;
+    // a part that throws (no ground there yet: commuters/routes.ts) ends the build: the next try starts anew
+    try { r = making.next(); } catch (e) { making = null; throw e; }
+    if (!r.done) return null;
+    making = null;
+    built.spare = r.value;
+    return r.value;
 }
 
-/** The footbridge for the tile (tile.tsx), in parts (`footbridgeParts`): the one the commuters had
- *  built, when they asked first. */
+/** The walking routes over the bridge, for the commuters (commuters.ts): null until the bridge has been
+ *  built, each call making one more part of it. */
+export function footbridgePathsSoon(h: (x: number, z: number) => number): Record<string, P3[]> | null {
+    return built.paths ?? step(h)?.paths ?? null;
+}
+
+/** The footbridge for the tile (tile.tsx), a part a yield: the build the commuters started, or one of
+ *  its own. */
 export function* footbridgeInParts(h: (x: number, z: number) => number): Generator<void, Footbridge> {
-    const fb = built.spare ?? (yield* footbridgeParts(h));
+    let fb: Footbridge | null;
+    while (!(fb = step(h))) yield;
     built.spare = null;
     return fb;
 }
