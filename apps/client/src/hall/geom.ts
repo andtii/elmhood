@@ -23,13 +23,21 @@ export const under = (h: Hall, x: number, y: number, z: number) => y <= h.floorY
 /** Where one stands outside a hall, facing its way in; null when it has none of its own. */
 export const wayOut = (h: Hall) => h.out ?? (h.doors[0] ? outsideDoor(h, h.doors[0]) : null);
 
+/** A cellar's ceiling ends at most this far under the floor over it (m): what is between is the floor itself. */
+const SLAB = 0.6;
+
+/** In the cellar `g` of the hall `h`, or on the stairs between the two: from its floor all the way up to
+ *  the floor over it, whatever its own ceiling says, so that no height belongs to neither. */
+export const inCellarOf = (g: Hall, h: Hall, x: number, y: number, z: number) =>
+    g.floorY < h.floorY && h.floorY - g.ceilingY <= SLAB && y > g.floorY - 0.3 && y < h.floorY && insidePolygon(g.floor, x, z);
+
 /** The hall under whose floor somebody stands on the ground (a jump, a reload or a fall put them there),
  *  if any: not one whose cellar or stairs they are in, nor one they are only a step down in. `ground`:
  *  the terrain there, null when it isn't known. */
 export function trappedUnder(halls: readonly Hall[], x: number, y: number, z: number, ground: number | null): Hall | null {
     for (const h of halls) {
         if (!under(h, x, y, z)) continue;
-        if (halls.some((g) => g !== h && inHall(g, x, y, z) && !under(g, x, y, z))) continue;
+        if (halls.some((g) => g !== h && (inCellarOf(g, h, x, y, z) || (inHall(g, x, y, z) && !under(g, x, y, z))))) continue;
         if (inHall(h, x, y, z) && ground != null && Math.abs(y - ground) > 0.4) continue;
         return h;
     }
