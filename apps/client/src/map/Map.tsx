@@ -27,6 +27,7 @@ import { areaKey, nearTown, townOfTile, type TownBox } from '../world/stream/tow
 import grid from '../../../../town/grid.json';
 import { groundWillBe } from '../world/light/lightPlan.ts';
 import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
+import { Asked } from './asked.ts';
 import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
@@ -184,7 +185,8 @@ function loadLabels(key: string): Promise<Label[]> {
         };
         const out: Label[] = [];
         // the sights have marks of their own (pois.ts): no label for them, nor for a landmark a mark stands at
-        const marks = [...STATIC_POIS, ...await townPlacePois(key, towns)];
+        // the rooms' marks fail alone (a hall tile's data didn't come): the labels stand without them
+        const marks = [...STATIC_POIS, ...await townPlacePois(key, towns).catch(() => [])];
         const marked = (n: string, x: number, z: number) => marks.some((q) => q.name === n || Math.hypot(q.x - x, q.z - z) < 80);
         // shops, cafés …: from close up, with a dot that says whether they are open; only those we have made
         const mapped = new Set(d.places.map((p) => p.n));
@@ -286,19 +288,20 @@ export const TownMap = component((ctx) => {
     let canvas: HTMLCanvasElement | null = null;
     // each built town's map, fetched the first time it is shown (its manifest, overview and labels)
     // (a manifest that failed is asked for again RETRY later, not every frame)
-    type Layer = { man: Manifest | null; labels: Label[]; pois: Poi[]; asking: boolean; failed: number };
+    type Layer = { man: Manifest | null; labels: Asked<Label[]>; pois: Asked<Poi[]>; asking: boolean; failed: number };
     const layers = new Map<string, Layer>();
     const layerOf = (key: string): Layer => {
         let l = layers.get(key);
-        if (!l) layers.set(key, (l = { man: null, labels: [], pois: [], asking: false, failed: 0 }));
+        if (!l) layers.set(key, (l = { man: null, labels: new Asked(() => loadLabels(key).catch((e: unknown) => { labelsOf.delete(key); throw e; })), pois: new Asked(() => (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => townPlacePois(key, ps))), asking: false, failed: 0 }));
         if (!l.man && !l.asking && mayRetry(l.failed, performance.now())) {
             const made = l;
             made.asking = true;
             loadManifest(key).then((m) => { made.man = m; ui.failed = ''; }, (e) => { made.failed = performance.now(); ui.failed = (e as Error).message; })
                 .finally(() => { made.asking = false; });
-            if (!made.labels.length) loadLabels(key).then((x) => { made.labels = x; }).catch(() => { labelsOf.delete(key); });
-            if (!made.pois.length) (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => townPlacePois(key, ps)).then((ps) => { made.pois = ps; }).catch(() => {});
         }
+        // the labels and the places' marks: asked again after a failure (a hall tile's data), until they come
+        l.labels.get(performance.now());
+        l.pois.get(performance.now());
         return l;
     };
     /** the map of the town the player is at: always drawn, prefetched */
@@ -530,7 +533,7 @@ export const TownMap = component((ctx) => {
         if (ui.trails) drawTrails(g, view, trails, sel && (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? sel.trail.id : null);
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
-        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...shown.flatMap((k) => layers.get(k)?.pois ?? [])].filter((p) => ui.show[p.group]);
+        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
             { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });
@@ -574,7 +577,7 @@ export const TownMap = component((ctx) => {
     function drawLabels(g: CanvasRenderingContext2D, w: number, h: number, shown: string[], boxes: [number, number, number, number][]) {
         const time = placeTime();
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-        const labels = view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels ?? []);
+        const labels = view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels.value ?? []);
         for (const l of labels) {
             if (view.scale < l.minScale || (l.place && !ui.show.shops)) continue;
             const [sx, sy] = toScreen(view, l.x, l.z);
