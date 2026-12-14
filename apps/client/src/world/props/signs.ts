@@ -7,6 +7,7 @@ import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { Geo, hsl } from '../nature/geo.ts';
 import { propMaterial } from '../nature/materials.ts';
+import { signSpot } from './signSpot.ts';
 
 export type Sign = { p: XZ; a: number; s: string[] } | { p: XZ; names: { n: string; a: number }[] };
 
@@ -152,7 +153,7 @@ const CLEAR = 2.0;
 /** The tile's signs: meshes in world coordinates, and where each pole stands (for its collider). */
 export function buildSigns(t: GenTile, signs: Sign[]): { objects: Object3D[]; posts: { x: number; y: number; z: number; h: number }[]; dispose(): void } | null {
     const all: Sign[] = [...signs];
-    for (const p of t.props) if (p.kind === 'crossing' || p.kind === 'bus_stop') all.push({ p: p.p, a: p.a ?? 0, s: [p.kind] });
+    for (const p of t.props) if (p.kind === 'crossing' || p.kind === 'bus_stop') all.push({ p: p.kind === 'bus_stop' ? signSpot(p.p[0], p.p[1], t.props) : p.p, a: p.a ?? 0, s: [p.kind] });
     if (!all.length) return null;
     const M = materials(), g = t.terrain[0];
     const poles = new Geo(), plates = new Plates(), names = new Plates();

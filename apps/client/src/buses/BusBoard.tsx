@@ -1,5 +1,6 @@
 // "Bussar från …": the next departures (key B) from the bus stop nearest the player (within
 // NEAR m, all its platforms), else from Älmhult station (in a town of the region: its busiest stop). Labelled live (Trafiklab) or timetable.
+import { creditOf } from './credit.ts';
 import { component } from 'sigx';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
@@ -61,7 +62,7 @@ export const BusBoard = component((ctx) => {
                         {!list.length && <tr><td colSpan={5} class="muted">Inga bussar de närmaste timmarna</td></tr>}
                     </tbody>
                 </table>
-                <div class="trains-foot muted">Länstrafiken Kronoberg · {p.tt.feed} · {TOUCH ? 'tryck för att stänga' : 'B stänger'}</div>
+                <div class="trains-foot muted">{creditOf(p.tt.op)} · {p.tt.feed} · {TOUCH ? 'tryck för att stänga' : 'B stänger'}</div>
             </div>
         );
     };
