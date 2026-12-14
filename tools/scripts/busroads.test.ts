@@ -110,6 +110,12 @@ for (const town of TOWNS) {
         const spots = roads.nodes.filter((n) => (deg.get(n.id)?.size ?? 0) > 2 || (widths.get(n.id)?.size ?? 0) > 1);
         const nodes = new Map<string, XZ[]>();
         for (const n of spots) { const k = key(n.x, n.z); (nodes.get(k) ?? nodes.set(k, []).get(k)!).push([n.x, n.z]); }
+        // and where a road bends sharply at one point (the roads between the towns are mapped coarsely: a corner of 80°)
+        for (const e of roads.edges) if (e.drivable) for (let i = 1; i < e.pts.length - 1; i++) {
+            const [ax, az] = e.pts[i - 1]!, [bx, bz] = e.pts[i]!, [cx, cz] = e.pts[i + 1]!;
+            const ux = bx - ax, uz = bz - az, vx = cx - bx, vz = cz - bz;
+            if ((ux * vx + uz * vz) / (Math.hypot(ux, uz) * Math.hypot(vx, vz)) < Math.cos(Math.PI / 4)) { const k = key(bx, bz); (nodes.get(k) ?? nodes.set(k, []).get(k)!).push([bx, bz]); }
+        }
         const free = (q: XZ) => {
             if (town.home && Math.hypot(q[0] - 50, q[1] - 35) < 65) return true;       // the terminal
             for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++)

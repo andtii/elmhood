@@ -17,7 +17,7 @@ const short = (tt: BusTimetable, ti: number) => tt.routes[tt.trips[ti]!.r]!.shor
 
 describe('a line between the towns', () => {
     it('joins the towns the pipeline says it does', () => {
-        expect(Object.keys(LINE_TOWNS)).toEqual(LINES.map((l) => l.name));
+        expect(Object.keys(LINE_TOWNS).sort()).toEqual(LINES.map((l) => l.name).sort());
         for (const l of LINES) expect(LINE_TOWNS[l.name]).toEqual(l.towns.map((t) => (t === 'Älmhult' ? '' : t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase())));
     });
 

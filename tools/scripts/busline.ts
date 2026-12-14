@@ -16,6 +16,8 @@ import { areaKey } from '../pipeline/src/town-tiles.ts';
 export const LINES = [
     // 123 and 157, Ljungby - Liatorp - Diö - Älmhult: 53 trips a day through all three
     { name: '123-157', op: 'krono', towns: ['Älmhult', 'Diö', 'Liatorp'], routes: ['123', '157'] },
+    // 539, Osby - Lönsboda (Skånetrafiken): every trip through both, on the primary road east
+    { name: '539', op: 'skane', towns: ['Osby', 'Lönsboda'], routes: ['539'] },
 ];
 export type BusLine = (typeof LINES)[number];
 
