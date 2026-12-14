@@ -17,7 +17,7 @@
 // here, only where the line is free of the real ones, and sent in a list of their own.
 import { delay } from "velt/time";
 import { setting } from "./env";
-import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, GoKept, settleGo, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, Made, Told, putMade, settleMade } from "./protocol";
+import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, Made, Told, putMade, settleMade } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
 import { Run, About, TvPos, NEAR, onFix, placeOf, pointOf, nearBoard, unknown, withGps } from "./trainpos";
 
@@ -76,6 +76,7 @@ let about: Map<string, About> = new Map<string, About>();
 let lastAsked: number = 0;
 let lineKept: Map<string, LineKept> = new Map<string, LineKept>();   // the line's settled times, per run (settleLine)
 let goKept: Map<string, GoKept> = new Map<string, GoKept>();         // when each train leaves, per run (settleGo)
+let turnKept: Map<string, TurnKept> = new Map<string, TurnKept>();   // when one that turns back is the other train (settleTurns)
 let made: Map<string, Made> = new Map<string, Made>();        // what each train is made of, by its number
 let freight: FreightRun[] = [];
 let freightTo: number = 0;                                    // settled up to here (0: not yet)
@@ -461,7 +462,7 @@ async function refreshGps(key: string) {
     }
   }
   const now = Date.now();
-  board.trains = boardTrains(announced, runs, about, lineKept, now, made, goKept);
+  board.trains = boardTrains(announced, runs, about, lineKept, now, made, goKept, turnKept);
   board.freight = freightNow(board.trains, now);
   board.near = nearBoard(runs, announced, about, now);
 }
@@ -481,11 +482,12 @@ export function toldOf(anns: TvAnn[]): Told[] {
   return out;
 }
 
-/** The board's trains: the announced ones with their GPS (withGps), when each leaves (settleGo), the line's settled times
+/** The board's trains: the announced ones with their GPS (withGps), when each leaves (settleGo) and turns back (settleTurns), the line's settled times
  *  (settleLine) and what they are made of (putMade). Both refreshes make them here, so they can't differ. */
-export function boardTrains(calls: TrainCall[], rs: Map<string, Run>, ab: Map<string, About>, kept: Map<string, LineKept>, now: number, cars: Map<string, Made> = new Map<string, Made>(), gone: Map<string, GoKept> = new Map<string, GoKept>()): TrainCall[] {
+export function boardTrains(calls: TrainCall[], rs: Map<string, Run>, ab: Map<string, About>, kept: Map<string, LineKept>, now: number, cars: Map<string, Made> = new Map<string, Made>(), gone: Map<string, GoKept> = new Map<string, GoKept>(), turned: Map<string, TurnKept> = new Map<string, TurnKept>()): TrainCall[] {
   const trains = withGps(calls, rs, ab, now);
   settleGo(trains, gone, now);
+  settleTurns(trains, turned, now);
   settleLine(trains, kept, now);
   putMade(trains, cars);
   return trains;
@@ -540,7 +542,7 @@ async function refresh(key: string) {
       others.push({ station: l.name, trains: buildCalls(all.filter((a) => a.LocationSignature == l.sig), now, l.sig) });
     }
     settleMade(made, toldOf(all), now);
-    const trains = boardTrains(announced, runs, about, lineKept, now, made, goKept);
+    const trains = boardTrains(announced, runs, about, lineKept, now, made, goKept, turnKept);
     board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others, freight: freightNow(trains, now) };
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);

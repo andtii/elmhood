@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { changesAt, sampleOthers, sampleTrains, settleGo, settleLine, type GoKept, type LineKept, type TrainCall } from '@elmhood/protocol';
+import { changesAt, sampleOthers, sampleTrains, settleGo, settleLine, settleTurns, type TurnKept, type GoKept, type LineKept, type TrainCall } from '@elmhood/protocol';
 import { at, type RailData } from '../world/rail/railData.ts';
 import { consist } from './consist.ts';
 import { carFrame, newAt } from './carPose.ts';
@@ -116,6 +116,21 @@ describe('a train that turns back in Älmhult', () => {
             if (id !== since) { changes++; since = id; }
         }
         expect(changes).toBe(3);             // nothing, 11902, 11909, nothing
+    });
+
+    it('an arrival reported minutes late, after the change: still the train that leaves, where it stands', () => {
+        const go = new Map<string, GoKept>(), kept = new Map<string, TurnKept>(), cs = ride();
+        let plans: Plan[] = [], last = '';
+        for (let t = day('08:44:30'); t < day('08:58:00'); t += 1000) {
+            if (t === day('08:49:40')) cs[0]!.arrAct = day('08:49:00');
+            if (t % 30_000 === 0) { const l = cs.map((c) => ({ ...c })); settleGo(l, go, t); settleTurns(l, kept, t); plans = makePlans(l); }
+            const n = here(plans, t), id = n[0]?.call.ident ?? '';
+            expect(n.length).toBeLessThanOrEqual(1);
+            if (t > day('08:46:00')) { expect(n.length).toBe(1); expect(poseAt(n[0]!, t, pose())!.v).toBe(0); }
+            if (last === '11909') expect(id).toBe('11909');
+            last = id;
+        }
+        expect(last).toBe('11909');
     });
 
     it('on the line each comes and goes once, and neither before it has been in Älmhult', () => {

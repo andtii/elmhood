@@ -66,8 +66,9 @@ export function lastStop(list: RideStop[], here: string): boolean {
 }
 
 /** What a rider is told when the ride ends at `here` (the last station on its way with ground: `staying`
- *  'off'): arrived, if they got on `from` another station; else they only looked in, and stay. */
-export function putOffNote(here: string, from: string): string {
+ *  'off'): arrived, if they got on `from` another station; else they only looked in, and stay. `ends`: so does the train. */
+export function putOffNote(here: string, from: string, ends = false): string {
+    if (ends && from === here) return `Tåget slutar i ${here} – du står kvar`;
     return from === here ? `Tåget går nu – du står kvar i ${here}` : `Du är framme i ${here}`;
 }
 
