@@ -176,3 +176,14 @@ test('a car gets to every bay of a lot with no aisle from the road by it', async
   assert.deepEqual(reachable(ring, [shut], [{ pts: road.pts, width: 6 }], [fence], []), [false]);
   assert.equal(reachable(ring, [shut], [], [], []), null);
 });
+
+test('no bay of a lot with no aisle stands on a footway across it', () => {
+  const path = { id: 'f', from: 'a', to: 'b', kind: 'footway', drivable: false, oneway: false, lanes: 1, width: 2, pts: [[20, -5], [20, 40]] as XZ[] } as unknown as RoadEdge;
+  const at = bays({ areas: [lot('p', rect(0, 0, 40, 31))], roads: [path], buildings: [] }).rows.flatMap((r) => r.at);
+  assert.ok(at.length > 20, `${at.length} bays`);
+  for (const [x, z, a] of at) {
+    const b = { c: [x, z] as XZ, ux: Math.sin(a), uz: Math.cos(a), hu: BAY_L / 2, hv: BAY_W / 2 };
+    const cs = [[1, 1], [1, -1], [-1, -1], [-1, 1], [0, 0]].map(([i, j]): XZ => [x + b.ux * b.hu * i - b.uz * b.hv * j, z + b.uz * b.hu * i + b.ux * b.hv * j]);
+    assert.ok(cs.every((q) => Math.abs(q[0] - 20) > 1) || cs.every((q) => q[0] < 19) || cs.every((q) => q[0] > 21), `a bay at ${x}, ${z} on the footway`);
+  }
+});

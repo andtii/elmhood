@@ -420,6 +420,7 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
   const taken: Box[] = [];
   const kept = (b: Box) => strips.some((k) => [b.c, ...corners(b, 0)].some((p) => lineDist(p, k.pts) < k.r));
   const drive = roads.filter((e) => e.drivable && !e.tunnel && e.kind !== 'track');
+  const walks = roads.filter((e) => !e.drivable && !e.tunnel && /footway|path|steps|cycleway|pedestrian/.test(e.kind));
   for (const a of areas) {
     const ring = a.outer, t = a.tags;
     if (ring.length < 3 || t.parking === 'underground' || t.parking === 'multi-storey' || t.building) continue;
@@ -517,6 +518,11 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
     const segs = near.filter((e) => e.kind === 'service').flatMap(straights);
     rowsAlong(segs, free, (b, yaw) => add(r, b, yaw));
     if (!r.at.length) {
+      const lotWalks = walks.filter((w) => w.pts.some((q, i) => inBox(q) || (i > 0 && inBox([(q[0] + w.pts[i - 1][0]) / 2, (q[1] + w.pts[i - 1][1]) / 2]))));
+      const onWalk = (b: Box) => {
+        const cs = corners(b, 0.1), probes = [b.c, ...cs, ...cs.map((q, i): XZ => [(q[0] + cs[(i + 1) % 4][0]) / 2, (q[1] + cs[(i + 1) % 4][1]) / 2])];
+        return lotWalks.some((w) => crosses(b, w.pts, 0.1) || probes.some((q) => lineDist(q, w.pts) < Math.max(0.75, w.width / 2)));
+      };
       // no aisle mapped: rows across all of its depth (rowPlan), along its long side or across it, or, where railings
       // run inside it, along them (they part its rows: across them no aisle would get through); the rows
       // against its sides or drawn in from them (where something stands by a side): whichever holds more
@@ -535,8 +541,9 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
           return Array.from({ length: n }, (_, k) => {
             const u = u0 + lead + (k + 0.5) * BAY_W;
             return { b: { c: [u * ux - v * uz, u * uz + v * ux], ux: -uz, uz: ux, hu: BAY_L / 2, hv: BAY_W / 2 } as Box, yaw: Math.atan2(-uz * s, ux * s) };
-          // (drawn in, a bay is held to its very corners: nearer a road or a house than the rows against the sides come)
-          }).filter((x) => free(x.b, inward ? 0 : 0.4));
+          // (drawn in, a bay is held to its very corners: nearer a road or a house than the rows against the sides come;
+          // and no bay of such a lot stands on a footway or a path across it)
+          }).filter((x) => free(x.b, inward ? 0 : 0.4) && !onWalk(x.b));
         });
       };
       // where a way in is found, the layout a car gets to the most bays of wins (the rows against the long
