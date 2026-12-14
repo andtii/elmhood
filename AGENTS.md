@@ -1133,7 +1133,7 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 **What you do:**
 
 1. From a wish: `pnpm wt new <lane> --agent <you> --wish <issue>`. Not from one, but players will notice it: `--what "Minigolf"`, a few words of Swedish. In a lane you hold already: `pnpm claim <lane> --agent <you> --wish <issue>`. A claim that says neither isn't on the board (tiles being detailed, repairs).
-2. Before the pull request: `pnpm news new <slug> --title "Diskgolf på nio hål" --text "Kasta ensam eller i grupp." --wish 217 --at x,z,yaw`. Title at most 48 characters, text at most 200: what one can do now, in plain Swedish. `--at` is where "Ta mig dit" takes the player.
+2. Before the pull request: `pnpm news new <slug> --title "Diskgolf på nio hål" --text "Kasta ensam eller i grupp." --wish 217 --at x,z,yaw`. Title at most 48 characters, text at most 200: what one can do now, in plain Swedish. `--at` is where "Ta mig dit" takes the player. Nothing outside Älmhults kommun: neither `at` nor a place named (`beyondProblems` in `tools/scripts/newsFiles.ts`, tested).
 3. Its picture, with `pnpm dev` and `pnpm run server` running: `pnpm news picture <slug> --from x,z,bearing[,up[,fov]]` (`--time`, `--date`, `--weather`; `--walk 3` walks in first and looks with the player's eyes). **Look at it.** A JPEG of your own, 1280 × 720, does too: of the game only, never a photo job's.
 4. Players won't notice the change? No file, but a line in the pull request's text: `Nyhet: ingen, <why>`. CI's `news` job wants one or the other. It reads the text as it is now: edit it and run the job again.
 5. Optional: `--kind game|place|vehicle|sound|voice|life|sky|play` says what it is about, for Historiken's filters.
