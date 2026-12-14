@@ -34,10 +34,11 @@ import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { EXTRA, gamePois, isMade, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
+import { EXTRA, gamePois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
 import { detailLoaders } from '../world/tileIndex.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
 import { RINKS, skating } from '../skating/state.ts';
+import { PARKS } from '../skateboard/parks.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
 
 type Manifest = Bounds & {
@@ -59,7 +60,7 @@ type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
-const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR)];
+const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load. */

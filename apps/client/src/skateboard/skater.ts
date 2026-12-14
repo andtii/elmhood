@@ -1,0 +1,518 @@
+// The player on a board, one fixed tick at a time: rolling on the ground with the player's own body
+// (like a bicycle, bikes/cycle.ts), popping ollies and flying off kickers, tricks in the air,
+// grinding rails and ledges (park ones, and the town's benches and low walls), riding the
+// quarterpipes along their curve, and falling off. Also taking a board from a rack, carrying it and
+// putting it back. The board is a bicycle to the server (protocol bikes.ts: its id is its rack
+// place), so nothing new goes over the wire: others see where we are, and what we do by `anim`.
+import { BIKE_REACH } from '@elmhood/protocol';
+import type { PlayerBody } from '../physics/playerBody.ts';
+import { FOOT } from '../physics/playerBody.ts';
+import { PLAYER } from '../physics/motor.ts';
+import type { Avatar } from '../player/avatar.ts';
+import { away, bikes, leave, take } from '../bikes/store.ts';
+import { headway, clear } from '../bikes/headway.ts';
+import { genTileAt, heightAt } from '../world/terrain.ts';
+import { sim } from '../physics/loop.ts';
+import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
+import { surfaceAt } from '../ambience/town.ts';
+import { environment } from '../sky/environment.ts';
+import { remotes, poseAt } from '../net/net.ts';
+import { riders } from '../bikes/store.ts';
+import { loadJson, saveJson } from '../storage.ts';
+import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
+import { ahead, type Grindable } from './park.ts';
+import { PLACES, boardKindOf, built, isBoardId, parkAt } from './parks.ts';
+import { blockedRoll, boundAim, gripOf, newRoll, popSpeed, STOP_BAIL, stepRoll, wrap, type Grip, type Roll } from './ride.ts';
+import { catchRail, onRail, stepGrind, type Grind } from './grind.ts';
+import { enterQuarter, quarterPose, rollOut, stepQuarter, type OnQuarter } from './quarter.ts';
+import { ANIM, endCombo, land, loseCombo, newAir, newCombo, quiet, score, startTrick, stepAir, type Air, type Combo } from './tricks.ts';
+import { RiddenBoard } from './model.ts';
+import { boardSound, clack } from './sound.ts';
+import { boardUi } from './ui.ts';
+
+const G = PLAYER.gravity;
+/** How near (m) a rack's middle one must be to borrow a board, and to put one back. */
+export const RACK_NEAR = 3;
+/** Within RACK_NEAR of one place one reaches the whole rack (a rack is some 4 m long): what the picker
+ *  counts, what can be taken and where one is put back. */
+export const RACK_REACH = RACK_NEAR + 2;
+const BAIL_TIME = 1.3;
+const BEST_KEY = 'elmhood:skate-best';
+
+/** What the frames ask of the ticks: held keys, and presses kept until a tick takes them. */
+export type BoardInput = { ahead: number; aim: number; steer: number; fast: boolean; jump: boolean; flip: boolean; grab: boolean };
+
+type Mode = 'ground' | 'air' | 'grind' | 'quarter' | 'bail';
+
+export class Skater {
+    /** riding a board (else carrying it, or none) */
+    on = false;
+    carrying = false;
+    id = 0;
+    kind: BoardKind = 'skate';
+    mode: Mode = 'ground';
+    roll: Roll = newRoll(0);
+    readonly input: BoardInput = { ahead: 0, aim: 0, steer: 0, fast: false, jump: false, flip: false, grab: false };
+    /** the anim others see, and how far the board is tipped up (rad) */
+    anim = 'sb';
+    tip = 0;
+    model: RiddenBoard | null = null;
+    readonly combo: Combo = newCombo(boardUi.best = Number(loadJson(BEST_KEY)) || 0);
+
+    private air: Air = newAir(0);
+    private grind: Grind | null = null;
+    private quarter: { o: OnQuarter; floor: number } | null = null;
+    private bailT = 0;
+    private held = 0;          // s the jump key has been held (the crouch)
+    private wasHeld = false;
+    private popped = false;
+    private fell = false;
+    private airFor = 0;
+    private slope = 0;         // the ground's slope along our way (rad) at the last tick
+    private prevY = 0;
+    private grip: Grip = gripOf('skate', 'asphalt');
+    private draft = false;
+    private rails: Grindable[] = [];
+    private lookIn = 0;
+
+    get yaw() { return this.roll.yaw; }
+    get speed() { return this.mode === 'quarter' && this.quarter ? Math.hypot(this.quarter.o.vs, this.quarter.o.vl) : Math.abs(this.roll.v); }
+    get has() { return this.on || this.carrying; }
+
+    // ---------- taking, carrying, putting back ----------
+
+    /** Take board `id` from where it stands (a rack place or loose), and ride it. */
+    takeBoard(b: PlayerBody, id: number, at: { x: number; y: number; z: number }, avatar: Avatar, yaw: number) {
+        take(id, at.x, at.y, at.z);
+        this.id = id; this.kind = boardKindOf(id);
+        this.model?.dispose();
+        this.model = new RiddenBoard(id, this.kind);
+        this.model.seat(avatar);
+        this.ride(b, yaw);
+    }
+
+    /** On the board we hold. */
+    ride(b: PlayerBody, yaw: number) {
+        this.on = true; this.carrying = false;
+        this.roll = newRoll(yaw, Math.max(0, -b.motor.vx * Math.sin(yaw) - b.motor.vz * Math.cos(yaw)) * 0.7);
+        this.mode = 'ground'; this.grind = null; this.quarter = null; this.bailT = 0; this.held = 0; this.wasHeld = false;
+        this.tip = 0; this.anim = 'sb';
+        b.cycling(true);
+        boardUi.riding = true; boardUi.carrying = false; boardUi.kind = this.kind;
+    }
+
+    /** Off it, onto the feet, carrying it. */
+    stepOff(b: PlayerBody) {
+        if (!this.on) return;
+        if (this.mode === 'quarter' || this.mode === 'grind') this.toGround(b, 0, 0);
+        this.on = false; this.carrying = true;
+        this.end();
+        b.cycling(false);
+        const v = Math.min(3, Math.abs(this.roll.v));
+        b.motor.vx = -Math.sin(this.roll.yaw) * v; b.motor.vz = -Math.cos(this.roll.yaw) * v;
+        boardUi.riding = false; boardUi.carrying = true;
+    }
+
+    /** Put it in the rack place nearest (any free one), or (`loose`) down here. */
+    putDown(b: PlayerBody, yaw: number, loose: boolean) {
+        if (!this.has) return;
+        if (this.on) this.stepOff(b);
+        const { x, y, z } = b.curr;
+        const place = loose ? null : this.freePlace(x, z);
+        if (place) leave(place.id, place.x, groundBelow(place.x, y, place.z), place.z, place.yaw);
+        else {
+            // beside us, and on whatever is below: let go in the air, on a rail or up a quarterpipe it falls
+            const rx = Math.cos(yaw), rz = -Math.sin(yaw), side = clear(x, y, z, rx, rz, 0.8) ? 0.5 : -0.5;
+            const lx = x + rx * side, lz = z + rz * side;
+            leave(0, lx, groundBelow(lx, y, lz), lz, yaw);
+        }
+        this.forget(b);
+    }
+
+    /** The board is gone (the server put us off, or we left it): no message. */
+    forget(b: PlayerBody | null) {
+        if (this.on) this.end();
+        this.on = false; this.carrying = false; this.id = 0;
+        this.mode = 'ground'; this.grind = null; this.quarter = null;
+        this.model?.dispose(); this.model = null;
+        b?.cycling(false);
+        boardUi.riding = false; boardUi.carrying = false; boardUi.grinding = false;
+        boardSound.on = false;
+    }
+
+    /** The free rack place nearest (x, z), within reach of a rack. */
+    freePlace(x: number, z: number) {
+        let best: { id: number; x: number; z: number; yaw: number } | null = null, d = RACK_REACH;
+        const taken = new Set<number>();
+        for (const b of away.values()) if (!b.rider && b.slot) taken.add(b.slot);
+        for (const [id, p] of PLACES) {
+            const e = Math.hypot(p.x - x, p.z - z);
+            if (e >= d || taken.has(id) || !away.has(id)) continue;
+            if (id !== this.id && p.kind !== this.kind) continue;   // each kind has its own places
+            d = e; best = p;
+        }
+        return best;
+    }
+
+    /** The boards in the rack within reach of (x, z): of each kind, the nearest of them. */
+    rackNear(x: number, z: number): Map<BoardKind, { id: number; x: number; z: number }> | null {
+        let near = false;
+        const out = new Map<BoardKind, { id: number; x: number; z: number; d: number }>();
+        const inPlace = new Map<number, number>();
+        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) inPlace.set(b.slot, b.id);
+        for (const [id, p] of PLACES) {
+            const d = Math.hypot(p.x - x, p.z - z);
+            if (d > RACK_REACH) continue;
+            if (d <= RACK_NEAR) near = true;
+            const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
+            if (!board) continue;
+            const kind = boardKindOf(board), have = out.get(kind);
+            if (!have || d < have.d) out.set(kind, { id: board, x: p.x, z: p.z, d });
+        }
+        return near ? out : null;
+    }
+
+    /** A loose board on the ground within reach, nobody's. */
+    looseNear(x: number, y: number, z: number) {
+        let best: { id: number; x: number; y: number; z: number } | null = null, d = BIKE_REACH;
+        for (const b of away.values()) {
+            if (b.rider || b.slot || !isBoardId(b.id)) continue;
+            const e = Math.hypot(b.x - x, b.z - z);
+            if (e < d && Math.abs(b.y - y) < 1.5) { d = e; best = { id: b.id, x: b.x, y: b.y, z: b.z }; }
+        }
+        return best;
+    }
+
+    /** How many of each kind stand in the rack near. */
+    counts(x: number, z: number): Record<BoardKind, number> {
+        const c: Record<BoardKind, number> = { skate: 0, long: 0, kick: 0 };
+        const inPlace = new Map<number, number>();
+        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) inPlace.set(b.slot, b.id);
+        for (const [id, p] of PLACES) {
+            if (Math.hypot(p.x - x, p.z - z) > RACK_REACH) continue;
+            const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
+            if (board) c[boardKindOf(board)]++;
+        }
+        return c;
+    }
+
+    // ---------- five times a second ----------
+
+    /** What is underfoot, who rides ahead of us, what there is to grind. */
+    look(x: number, y: number, z: number, dt: number) {
+        this.lookIn -= dt;
+        if (this.lookIn > 0) return;
+        this.lookIn = 0.2;
+        const park = parkAt(x, z);
+        if (park && Math.abs(park.y - y) < 1.5) this.grip = gripOf(this.kind, 'park');
+        else {
+            const t = genTileAt(x, z);
+            this.grip = gripOf(this.kind, t ? surfaceAt(t, x, z, environment.snowCover ?? 0) : 'asphalt');
+        }
+        boardSound.rough = this.grip.drag > 0 ? Math.min(1, this.grip.drag / 2.5) : 0;
+        // drafting: 1..4 m behind another rider going our way
+        this.draft = false;
+        const now = performance.now(), pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' }, f = ahead(this.roll.yaw);
+        for (const [cid, bid] of riders) {
+            if (!isBoardId(bid) || cid === bikes.me()) continue;
+            const r = remotes.get(cid);
+            if (!r) continue;
+            poseAt(r, now, pose);
+            if (!pose.anim.startsWith('sb')) continue;
+            const dx = pose.x - x, dz = pose.z - z, along = dx * f.x + dz * f.z, across = Math.abs(dx * f.z - dz * f.x);
+            if (along > 1 && along < 4 && across < 1 && Math.abs(wrap(pose.yaw - this.roll.yaw)) < 0.45) this.draft = true;
+        }
+        // rails: the parks', and the town's benches and low walls and guard rails near
+        this.rails = [];
+        for (const b of built.values()) for (const g of b.rails) if (Math.hypot((g.ax + g.bx) / 2 - x, (g.az + g.bz) / 2 - z) < 20) this.rails.push(g);
+        const t = genTileAt(x, z);
+        if (t) {
+            for (const p of t.props) {
+                if (p.kind !== 'bench' || Math.abs(p.p[0] - x) > 10 || Math.abs(p.p[1] - z) > 10) continue;
+                const gy = p.y ?? heightAt(p.p[0], p.p[1]);
+                if (gy == null) continue;
+                const a = p.a ?? 0, c = Math.cos(a) * 0.85, s = -Math.sin(a) * 0.85;
+                this.rails.push({ ax: p.p[0] - c, az: p.p[1] - s, ay: gy + 0.46, bx: p.p[0] + c, bz: p.p[1] + s, by: gy + 0.46, ledge: true });
+            }
+            for (const w of t.barriers ?? []) {
+                if (w.h > 0.9 || (w.kind !== 'wall' && w.kind !== 'guard_rail' && w.kind !== 'retaining_wall')) continue;
+                for (let i = 0; i + 1 < w.pts.length; i++) {
+                    const [ax, az] = w.pts[i], [bx, bz] = w.pts[i + 1];
+                    if (Math.min(Math.abs(ax - x) + Math.abs(az - z), Math.abs(bx - x) + Math.abs(bz - z)) > 30) continue;
+                    const ya = heightAt(ax, az), yb = heightAt(bx, bz);
+                    if (ya == null || yb == null) continue;
+                    this.rails.push({ ax, az, ay: ya + w.h, bx, bz, by: yb + w.h, ledge: w.kind !== 'guard_rail' });
+                }
+            }
+        }
+    }
+
+    // ---------- one fixed tick ----------
+
+    tick(b: PlayerBody, dt: number) {
+        const i = this.input, c = b.curr;
+        this.look(c.x, c.y, c.z, dt);
+        // the crouch: held, then let go, pops
+        const pop = this.wasHeld && !i.jump && this.mode !== 'bail';
+        if (i.jump) this.held += dt;
+        const heldFor = this.held;
+        if (!i.jump) this.held = 0;
+        this.wasHeld = i.jump;
+
+        switch (this.mode) {
+            case 'bail': return this.bailTick(b, dt);
+            case 'grind': return this.grindTick(b, pop, heldFor, dt);
+            case 'quarter': return this.quarterTick(b, dt);
+        }
+        // onto a quarterpipe?
+        if (b.motor.grounded || this.mode === 'air') {
+            const sn = -Math.sin(this.roll.yaw), cs = -Math.cos(this.roll.yaw);
+            const vx = this.mode === 'air' ? b.motor.vx : sn * this.roll.v, vz = this.mode === 'air' ? b.motor.vz : cs * this.roll.v;
+            for (const bt of built.values()) for (const { q, floor } of bt.quarters) {
+                const o = enterQuarter(q, c.x, c.y, c.z, vx, vz, floor);
+                if (o && (this.mode !== 'air' || b.motor.vy <= 0)) {
+                    if (this.mode === 'air') this.landed(b);
+                    this.quarter = { o, floor }; this.mode = 'quarter';
+                    return this.quarterTick(b, dt);
+                }
+            }
+        }
+        if (this.mode === 'air') return this.airTick(b, dt);
+        this.groundTick(b, pop, heldFor, dt);
+    }
+
+    private groundTick(b: PlayerBody, pop: boolean, heldFor: number, dt: number) {
+        const i = this.input, r = this.roll, c = b.curr;
+        // F on the ground: an ollie with the flip in it
+        let flip = false;
+        if (i.flip) { i.flip = false; if (b.motor.grounded && BOARDS[this.kind].flips) { pop = true; heldFor = 0.3; flip = true; } }
+        const inPark = !!parkAt(c.x, c.z);
+        stepRoll(this.kind, r, { ahead: i.ahead, aim: i.aim, fast: i.fast, slope: this.slope, grip: this.grip, draft: this.draft, block: inPark ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
+        // too fast into the grass: off one goes
+        if (this.grip.top < 0.3 && Math.abs(r.v) > STOP_BAIL) return this.bail(b);
+        const sn = -Math.sin(r.yaw), cs = -Math.cos(r.yaw);
+        const grounded = b.motor.grounded;
+        if (grounded) { b.motor.vx = sn * r.v; b.motor.vz = cs * r.v; }
+        this.popped = false;
+        if (pop && grounded) {
+            b.motor.vy = popSpeed(this.kind, heldFor, G);
+            this.popped = true;
+            clack(0.07, 1100);
+        }
+        const slopeBefore = this.slope;
+        this.prevY = c.y;
+        b.step(dt, { x: sn * r.v, z: cs * r.v, jump: false });
+        blockedRoll(r, b.motor.vx * sn + b.motor.vz * cs, dt);
+        r.yaw = wrap(r.yaw + b.turned);
+        // the ground's slope along our way: for hills, and for flying off a kicker's lip
+        const g = b.ground;
+        this.slope = g && b.motor.grounded ? Math.atan(-(g.nx * sn + g.nz * cs) / Math.max(0.2, g.ny)) : this.slope * 0.9;
+        this.tip += (this.slope - this.tip) * Math.min(1, dt * 12);
+        if (!b.motor.grounded) {
+            this.airFor += dt;
+            const launch = grounded && !this.popped && slopeBefore > 0.12 ? r.v * Math.sin(slopeBefore) : 0;
+            if (launch > 0.5) b.motor.vy = Math.max(b.motor.vy, launch);
+            if (this.popped || launch > 0.5 || this.airFor > 0.12) { this.toAir(this.prevY); if (flip) startTrick(this.kind, this.air, 'flip', i.steer); }
+        } else this.airFor = 0;
+        const done = quiet(this.combo, dt);
+        if (done) this.told(`Kombo ${done}`, done);
+        this.anim = i.jump ? 'sb-crouch' : r.pushing ? 'sb-push' : this.kind === 'long' && i.ahead < -0.1 && r.v > 4 ? 'sb-power' : 'sb';
+        boardSound.on = true; boardSound.v = Math.abs(r.v); boardSound.grinding = false;
+    }
+
+    private toAir(fromY: number) {
+        this.mode = 'air';
+        this.air = newAir(fromY);
+        this.fell = false;
+        this.airFor = 0;
+    }
+
+    private airTick(b: PlayerBody, dt: number) {
+        const i = this.input, c = b.curr;
+        if (i.flip) { startTrick(this.kind, this.air, 'flip', i.steer); i.flip = false; }
+        if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
+        stepAir(this.air, c.y, i.grab, dt);
+        // A/D steer a little in the air
+        const sp = Math.hypot(b.motor.vx, b.motor.vz);
+        if (sp > 0.5 && i.steer) {
+            const a = -i.steer * 1.4 * dt, ca = Math.cos(a), sa = Math.sin(a);
+            const vx = b.motor.vx * ca + b.motor.vz * sa, vz = -b.motor.vx * sa + b.motor.vz * ca;
+            b.motor.vx = vx; b.motor.vz = vz;
+        }
+        if (sp > 0.5) this.roll.yaw = Math.atan2(-b.motor.vx, -b.motor.vz);
+        // onto a rail?
+        const g = catchRail(this.kind, this.rails, c.x, c.y, c.z, this.prevY, b.motor.vx, b.motor.vy, b.motor.vz);
+        this.prevY = c.y;
+        if (g && !this.air.trick) {
+            this.grind = g; this.mode = 'grind';
+            clack(0.05, 1800);
+            return;
+        }
+        b.step(dt, { x: b.motor.vx, z: b.motor.vz, jump: false });
+        this.tip *= 1 - Math.min(1, dt * 6);
+        this.anim = ANIM[this.air.trick];
+        boardSound.on = true; boardSound.v = 0; boardSound.grinding = false;
+        if (b.motor.grounded) this.landed(b);
+    }
+
+    /** The wheels touch down: clean, or a fall. */
+    private landed(b: PlayerBody) {
+        const a = this.air, res = land(a), now = performance.now();
+        this.mode = 'ground';
+        const sp = Math.hypot(b.motor.vx, b.motor.vz);
+        // landed going another way than the board points: the speed along it is kept
+        this.roll.v = sp;
+        clack(0.06 + Math.min(0.05, a.height * 0.03), 700);
+        if (!res.clean || this.fell) return this.bail(b);
+        let named = '';
+        for (const t of res.tricks) named = score(this.combo, this.kind, t, 0, now);
+        if (!res.tricks.length && a.t > 0.3 && a.height > 0.15) named = score(this.combo, this.kind, a.height > 0.8 ? 'air' : 'ollie', a.height * 100, now);
+        if (named) this.told(named);
+    }
+
+    private grindTick(b: PlayerBody, pop: boolean, heldFor: number, dt: number) {
+        const g = this.grind!, i = this.input;
+        const out = stepGrind(this.kind, g, i.steer, dt, 9.81);
+        const p = onRail(g);
+        this.roll.yaw = p.yaw; this.roll.v = g.v; this.tip = 0;
+        b.reset();
+        b.moveTo(p.x, p.y + FOOT + 0.03, p.z, dt);
+        boardUi.grinding = true; boardUi.balance = g.balance;
+        this.anim = g.slide ? 'sb-slide' : 'sb-grind';
+        boardSound.on = true; boardSound.grinding = true; boardSound.slide = g.slide;
+        if (out === 'on' && !pop) return;
+        // off it: the end, a pop, a fall
+        boardUi.grinding = false;
+        const now = performance.now();
+        const sn = -Math.sin(p.yaw), cs = -Math.cos(p.yaw);
+        b.reset();
+        b.motor.vx = sn * g.v; b.motor.vz = cs * g.v;
+        if (out === 'fall') {
+            // off to the side we leaned, and down
+            const s = Math.sign(g.balance) || 1;
+            b.motor.vx += cs * -s * 1.5; b.motor.vz += -sn * -s * 1.5;
+            b.motor.vy = 0.5;
+            this.toAir(p.y); this.fell = true;
+            this.grind = null;
+            return;
+        }
+        b.motor.vy = pop ? popSpeed(this.kind, heldFor, G) * 0.85 : 1.2;
+        if (pop) { const s = i.steer; b.motor.vx += cs * s * 1.5; b.motor.vz += -sn * s * 1.5; clack(0.06, 1100); }
+        this.told(score(this.combo, this.kind, g.slide ? 'slide' : 'grind', g.time * 150, now));
+        this.toAir(p.y);
+        this.grind = null;
+    }
+
+    private quarterTick(b: PlayerBody, dt: number) {
+        const qd = this.quarter!, o = qd.o, i = this.input;
+        const wasAir = o.air;
+        const out = stepQuarter(o, i.steer, dt, G);
+        if (o.air && !wasAir) { this.air = newAir(qd.floor + o.q.h); clack(0.03, 1600); }
+        if (o.air) {
+            if (i.flip) { startTrick(this.kind, this.air, 'flip', i.steer); i.flip = false; }
+            if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
+            stepAir(this.air, qd.floor + o.q.h + o.ay, i.grab, dt);
+        }
+        if (wasAir && !o.air) {
+            // back in over the coping
+            const res = land(this.air), now = performance.now();
+            clack(0.05, 800);
+            if (!res.clean) { loseCombo(this.combo); boardUi.bailAt = now; this.told('Aj!'); }
+            else {
+                let named = score(this.combo, this.kind, 'air', this.air.height * 120, now);
+                for (const t of res.tricks) named = score(this.combo, this.kind, t, 0, now);
+                this.told(named);
+            }
+        }
+        const p = quarterPose(o, qd.floor);
+        b.reset();
+        b.moveTo(p.x, p.y + FOOT, p.z, dt);
+        this.roll.yaw = p.yaw; this.roll.v = Math.abs(o.air ? o.avy : o.vs);
+        this.tip = (o.air ? o.avy : o.vs) >= 0 ? p.tip : -p.tip;
+        this.anim = o.air ? ANIM[this.air.trick] : 'sb';
+        boardSound.on = true; boardSound.v = o.air ? 0 : Math.abs(o.vs); boardSound.grinding = false;
+        if (out === 'out') { const v = rollOut(o); this.toGround(b, v.vx, v.vz); }
+        else if (out === 'off') {
+            const v = rollOut(o);
+            this.quarter = null;
+            b.reset(); b.motor.vx = v.vx * 0.5; b.motor.vz = v.vz * 0.5; b.motor.vy = o.air ? o.avy : 0;
+            this.toAir(p.y);
+        }
+    }
+
+    /** Back on the flat, moving (vx, vz). */
+    private toGround(b: PlayerBody, vx: number, vz: number) {
+        this.quarter = null; this.grind = null;
+        this.mode = 'ground';
+        const sp = Math.hypot(vx, vz);
+        if (sp > 0.1) this.roll.yaw = Math.atan2(-vx, -vz);
+        this.roll.v = sp;
+        b.motor.vx = vx; b.motor.vz = vz; b.motor.vy = 0;
+        this.tip = 0; this.slope = 0;
+    }
+
+    private bail(b: PlayerBody) {
+        this.mode = 'bail'; this.bailT = BAIL_TIME;
+        this.roll.v = 0;
+        loseCombo(this.combo);
+        boardUi.bailAt = performance.now();
+        this.told('Aj!');
+        clack(0.09, 400);
+        b.motor.vx *= 0.3; b.motor.vz *= 0.3;
+    }
+
+    private bailTick(b: PlayerBody, dt: number) {
+        this.bailT -= dt;
+        this.anim = 'sb-bail'; this.tip = 0;
+        boardSound.on = true; boardSound.v = 0; boardSound.grinding = false;
+        b.step(dt, { x: 0, z: 0, jump: false });
+        if (this.bailT <= 0) { this.mode = 'ground'; this.anim = 'sb'; }
+    }
+
+    /** A trick's name (and the combo's worth when it has ended) for the banner. */
+    private told(name: string, total = 0) {
+        const now = performance.now();
+        if (total) {
+            boardUi.total = total; boardUi.totalAt = now; boardUi.combo = '';
+            // a record only when it beats the old one (equalling it isn't)
+            boardUi.record = total > boardUi.best;
+            if (boardUi.record) { boardUi.best = total; saveJson(BEST_KEY, total); }
+            return;
+        }
+        boardUi.trick = name; boardUi.trickAt = now;
+        boardUi.combo = this.combo.mult > 1 ? `${this.combo.names.slice(-4).join(' + ')} · ${this.combo.points} × ${this.combo.mult}` : '';
+    }
+
+    /** Off the board: the combo so far counts. */
+    private end() {
+        const done = endCombo(this.combo);
+        if (done) this.told(`Kombo ${done}`, done);
+        boardSound.on = false;
+    }
+
+    /** The aim, kept within what the board can be looking at. */
+    bound(aim: number) { return boundAim(aim, this.roll.yaw); }
+
+    /** A frame: the figure and the board drawn at feet (x, y, z). */
+    frame(dt: number, x: number, y: number, z: number, yaw: number) {
+        if (!this.model) return;
+        this.model.update(dt, x, y, z, yaw, { anim: this.on ? this.anim : 'walk', tip: this.on ? this.tip : 0, v: this.on ? this.roll.v : 0, balance: this.grind?.balance ?? 0 });
+    }
+}
+
+/** Every kind's numbers in one place, for the picker. */
+export const PICKER = BOARD_KINDS.map((k) => ({ kind: k, ...BOARDS[k] }));
+
+/** Rapier's QueryFilterFlags: only what never moves, and no sensors. */
+const FIXED = 2 | 4 | 8;
+const down = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: -1, z: 0 } };
+/** The first solid surface below a point a little over the feet (a rail's top too: the board is put beside it), else the terrain. */
+export function groundBelow(x: number, y: number, z: number): number {
+    const t = heightAt(x, z);
+    if (sim.world) {
+        down.origin.x = x; down.origin.y = y + 0.3; down.origin.z = z;
+        const hit = sim.world.castRay(down as never, 40, true, FIXED, GROUND_QUERY_GROUPS);
+        if (hit) return y + 0.3 - hit.timeOfImpact;
+    }
+    return t ?? y;
+}

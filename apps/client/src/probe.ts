@@ -61,6 +61,8 @@
 //   __elmhood.seats()        sitting (seats/): what Z offers, the seat we sit on, the anim, the seats on offer near
 //   __elmhood.elljus()       the lit track (elljus/): ski tracks or not, what the player does on one ('' / jog / ski), the anim
 //   __elmhood.skating()      the rinks (skating/): ice or not, whether the player skates, the anim, the rinks
+//   __elmhood.skate()        boards (skateboard/): the parks and which are made, what the prompt offers, riding or
+//                            carrying which board, the anim, the rack places [id, kind, x, z]
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
 //                            its lines [from, text], and what hangs over player `id`'s head: said(id)
 //   __elmhood.golf()         disc golf (discgolf/): the round's card, the disc in hand, ready to throw, the meter,
@@ -100,6 +102,9 @@ import { currentEvents, eventsData, eventsUi } from './events/store.ts';
 import { historyUi, kioskSpot } from './hall/historyUi.ts';
 import { wishes } from './hall/wishes.ts';
 import { bikeProbe } from './bikes/Bikes.tsx';
+import { PARKS, PLACES, built, isBoardId, making } from './skateboard/parks.ts';
+import { away as bikeAway, riders as bikeRiders } from './bikes/store.ts';
+import { boardUi } from './skateboard/ui.ts';
 import { busProbe } from './buses/riding.ts';
 import { busSounds } from './buses/sound.ts';
 import { bikeUi } from './bikes/ui.ts';
@@ -243,6 +248,10 @@ export function installProbe() {
         seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, others: [...remotes.values()].map((r) => r.samples[r.samples.length - 1]?.e.seat ?? '').filter(Boolean), offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
         elljus: () => ({ ...elljus, anim: me.anim }),
         skating: () => ({ ...skating, anim: me.anim, rinks: RINKS.map((r) => r.id) }),
+        skate: () => ({ parks: PARKS.map((p) => p.id), made: [...built.keys()], makingMs: making.ms, prompt: boardUi.prompt, riding: boardUi.riding, carrying: boardUi.carrying, kind: boardUi.kind, anim: me.anim, mine: bikeProbe().mine, places: [...PLACES.values()].map((p) => [p.id, p.kind, p.x, p.z]),
+            // the others on boards as we see them: [id, anim, their board, x, y, z]; boards lying loose: [id, x, y, z]
+            others: [...remotes].flatMap(([id, r]) => { const e = r.samples[r.samples.length - 1]?.e; const bd = bikeRiders.get(id); return e && isBoardId(bd) ? [[id, e.anim, bd, r3(e.x), r3(e.y), r3(e.z)]] : []; }),
+            loose: [...bikeAway.values()].filter((b) => isBoardId(b.id) && !b.rider && !b.slot).map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z)]) }),
         golf: () => {
             const d = golfLocal.disc;
             return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, mode: golfMode(), way: { ...golf.way }, result: round.result ? { title: round.result.title, rows: round.result.kind === 'hole' ? round.result.rows.length : 0 } : null, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };

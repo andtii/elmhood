@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import type { TownPlace } from '@elmhood/protocol';
 import { rinkAt, type Rink } from '../skating/rink.ts';
-import { EXTRA, gamePois, isMade, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
+import { EXTRA, gamePois, isMade, parkPois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
 import { GAME_SPOTS, TABLE_DOORS, gameSpots } from '../games/spots.ts';
 import { BOARDS } from '../games/boards.ts';
 
@@ -132,5 +132,14 @@ describe('the rinks', () => {
             // facing the middle
             expect(-Math.sin(p.land.yaw) * (r.x - p.land.x) - Math.cos(p.land.yaw) * (r.z - p.land.z)).toBeCloseTo(r.wid / 2 + 2, 3);
         }
+    });
+});
+
+describe('the skateparks', () => {
+    it('a mark at the rack, landing beside it as at a board', () => {
+        const park = { id: 'p', name: 'Skateparken', slab: [], quarters: [], funboxes: [], kickers: [], rails: [], lamps: [], rack: { x: 10, z: -20, yaw: 0.5 } };
+        const [p] = parkPois([park]);
+        expect(p).toMatchObject({ id: 'skate:p', group: 'spel', name: 'Skateparken', what: 'Skatepark', x: 10, z: -20 });
+        expect(p.land).toEqual({ x: 10, z: -20, yaw: 0.5, beside: true });
     });
 });
