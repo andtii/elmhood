@@ -23,7 +23,7 @@ import { waterQuads } from '../water/lake.ts';
 import { tickWater, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { environment } from '../../sky/environment.ts';
 import { makeLight } from './lightWorker.ts';
-import { landingOf, lightCap, remakeDue, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { edgeSigs, landingOf, lightCap, remakeDue, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { registerTerrain, unregisterTerrain } from '../terrain.ts';
 import { trunkTrimesh } from '../../physics/trunks.ts';
@@ -38,21 +38,21 @@ const TILE_WAIT = 6;
 
 const LEVEL: Level = { size: LIGHT, load: LOAD_RADIUS, unload: UNLOAD_RADIUS, cap: TILE_CAP, perPlan: 2, ahead: 4 };
 /** A cell drawn: its ground for heightAt (registered while it is shown), and which sides meet tiles (edgeKey). */
-type Made = { group: Group; ground: GenTile | null; key: string; lake: Uint8Array; water: Float32Array; dispose(): void };
+type Made = { group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; dispose(): void };
 
 /** A cell's ground mesh, in world coordinates, its railway and its trees: three steps, each in a frame's
  *  slot (slots.ts), so a cell coming in never stalls a frame; `live()` says whether it is still wanted
  *  between them, else what is made is let go. Resolves to null when it isn't. */
 type Solid = { create(v: Float32Array, i: Uint32Array): number; remove(h: number): void };
 
-async function draw(cell: LightCell & { key: string }, line: RailData, live: () => boolean, solid: Solid | null): Promise<Made | null> {
+async function draw(cell: LightCell & { key: string; sig: string[] }, line: RailData, live: () => boolean, solid: Solid | null): Promise<Made | null> {
     const c = cellCorner(cell.tx, cell.ty), n = LIGHT_N;
     const group = new Group();
     const parts: { dispose(): void }[] = [];
     // what is solid of it: its ground, the trees' trunks, the track's bed (physics/trunks.ts, trackMesh.ts)
     const handles: number[] = [];
     const id = tileId(cell.tx, cell.ty);
-    const made: Made = { group, ground: null, key: cell.key, lake: cell.lake, water: cell.water, dispose() {
+    const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, dispose() {
         for (const p of parts) p.dispose();
         if (solid) for (const h of handles) solid.remove(h);
     } };
@@ -172,7 +172,7 @@ export const LightGround = component((ctx) => {
         // the tiles' painted colours along the same edges, which the cell's colours blend into (tileColour.ts)
         const colours = tileEdgeColours(tx, ty, (x, y) => tileData.get(tileId(x, y)));
         makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours })
-            .then((cell) => draw({ ...cell, key: edgeKey(edges) }, line, () => !gone && !cancelled.has(id), solid))
+            .then((cell) => draw({ ...cell, key: edgeKey(edges), sig: edgeSigs(edges) }, line, () => !gone && !cancelled.has(id), solid))
             .then((m) => {
                 if (!m) return;
                 failed.delete(id); waitSince.delete(id);
@@ -230,7 +230,7 @@ export const LightGround = component((ctx) => {
         for (const [id, m] of made) {
             if (coming.has(id)) continue;
             const { tx, ty } = parseTileId(id), edges = edgesOf(tx, ty), k = edgeKey(edges);
-            if (remakeDue(k, m.key, failed.get(id)?.until, now)) make(id, line, edges, true);
+            if (remakeDue(k, m.key, failed.get(id)?.until, now, edgeSigs(edges), m.sig)) make(id, line, edges, true);
         }
     };
 

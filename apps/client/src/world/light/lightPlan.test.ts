@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landingOf, landsAt, remakeDue, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { edgeSigs, landingOf, landsAt, remakeDue, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
 import { light } from './state.ts';
 import { Obstacles } from '../../map/landing.ts';
 import { LAKE_N } from './lightWork.ts';
@@ -66,6 +66,10 @@ describe('where light ground goes', () => {
         expect(remakeDue('n---', 'n---', undefined, 0)).toBe(false);
         expect(remakeDue('----', 'n---', undefined, 0)).toBe(false);     // a tile gone: kept as it is
         expect(remakeDue('n--e', 'n---', 5000, 1000)).toBe(false);       // failed: not before 5 s
+        // a tile beside it made again with another edge (its lakes came late): made again too
+        const before = edgeSigs({ n: new Float32Array([1, 2, 3]) }), after = edgeSigs({ n: new Float32Array([1, 1.5, 3]) });
+        expect(remakeDue('n---', 'n---', undefined, 0, after, before)).toBe(true);
+        expect(remakeDue('n---', 'n---', undefined, 0, before, before)).toBe(false);
         expect(remakeDue('n--e', 'n---', 5000, 6000)).toBe(true);
     });
 });

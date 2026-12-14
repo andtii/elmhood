@@ -69,8 +69,20 @@ export function landingOf(tx: number, ty: number, lake: Uint8Array, rails: Float
 }
 
 /** Is a cell made before a tile beside it came due to be made again? When `now` (edgeKey of the tiles there now)
- *  has a side its made key (`made`) lacks, and not while a failure waits (`until`, performance.now() ms). Pure. */
-export function remakeDue(now: string, made: string, until: number | undefined, t: number): boolean {
+ *  has a side its made key (`made`) lacks, or a side whose edge row has changed since (`nowSig`, `madeSig`: edgeSigs;
+ *  a tile made again with its lakes), and not while a failure waits (`until`, performance.now() ms). Pure. */
+export function remakeDue(now: string, made: string, until: number | undefined, t: number, nowSig: string[] = [], madeSig: string[] = []): boolean {
     if (until !== undefined && t < until) return false;
-    return [...now].some((ch, i) => ch !== '-' && made[i] === '-');
+    return [...now].some((ch, i) => ch !== '-' && (made[i] === '-' || (nowSig[i] !== undefined && madeSig[i] !== undefined && nowSig[i] !== madeSig[i])));
+}
+
+/** A short mark of each side's edge row ('nswe' order; '' where there is no tile), which changes when the row does. */
+export function edgeSigs(e: { n?: Float32Array; s?: Float32Array; w?: Float32Array; e?: Float32Array }): string[] {
+    return (['n', 's', 'w', 'e'] as const).map((k) => {
+        const row = e[k];
+        if (!row) return '';
+        let a = 0, b = 0;
+        for (let t = 0; t < row.length; t++) { a += row[t]!; b += row[t]! * (t + 1); }
+        return `${a.toFixed(2)}:${b.toFixed(1)}`;
+    });
 }
