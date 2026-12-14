@@ -98,7 +98,7 @@ function runTime(d: number, v0: number, V: number, a: number): number {
 }
 
 /** One stop on the way: where (m along the way) and the board's times. */
-type Stop = { s: number; arr?: number; dep?: number };
+type Stop = { s: number; station: string; arr?: number; dep?: number };
 
 /** A steady run from (s, t) over d metres at speed V (when there is no room to speed up and slow down). */
 function steady(way: Line, s: number, t: number, d: number, V: number): Phase {
@@ -130,7 +130,7 @@ function forward(way: Line, s0: number, t0: number, v0: number, stops: Stop[], p
             out.push({ line: way, from: tB, to: end, head: (x) => { const r = (end - x) / 1000; return sB - 0.5 * pr.dec * r * r; }, v: (x) => pr.dec * ((end - x) / 1000) });
         }
         const dep = Math.max(arr + DWELL, st.dep ?? 0), sS = st.s;
-        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true });
+        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true, at: st.station });
         s = st.s; t = dep; v = 0;
     }
     const d = way.len + 200 - s;
@@ -167,7 +167,7 @@ function backward(way: Line, s1: number, t1: number, v1: number, stops: Stop[], 
             out.push({ line: way, from: d0, to: tTop, head: (x) => { const r = (x - d0) / 1000; return Math.min(sTop, sA + 0.5 * pr.acc * r * r); }, v: (x) => Math.min(V, pr.acc * ((x - d0) / 1000)) });
         }
         const arr = Math.min(dep - DWELL, st.arr ?? dep - DWELL), sS = st.s;
-        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true });
+        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true, at: st.station });
         // and before that it came in braking to the stop, from V
         const down = (V * V) / (2 * pr.dec), brakeT = (V / pr.dec) * 1000, b0 = arr - brakeT;
         out.push({ line: way, from: b0, to: arr, head: (x) => { const r = (arr - x) / 1000; return sS - 0.5 * pr.dec * r * r; }, v: (x) => pr.dec * ((arr - x) / 1000) });
@@ -245,7 +245,7 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
             if (sc.canceled || sc.pass) continue;
             const s = stopOnWay(way, data.stops, station, p.length);
             // only whether it stops: when, follows from the settled time at Älmhult
-            if (s != null) list.push({ s });
+            if (s != null) list.push({ s, station });
         }
         return list.sort((a, b) => a.s - b.s);
     };

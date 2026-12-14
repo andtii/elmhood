@@ -10,7 +10,8 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { me } from '../state.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { carFrame, currentPlans, newAt } from '../trains/carPose.ts';
-import { carModel, type CarType } from '../trains/models.ts';
+import type { CarType } from '../trains/models.ts';
+import { carModel } from '../trains/modelWorker.ts';
 import { onTick, clock } from './loop.ts';
 import { addCarrier, removeCarrier, newCarrier, moveCarrier, type Carrier } from './carriers.ts';
 
@@ -26,7 +27,9 @@ export const TrainColliders = component((ctx) => {
     const boxOf = (t: CarType) => {
         let b = boxes.get(t);
         if (!b) {
-            const { box, width } = carModel(t);
+            const model = carModel(t);
+            if (!model) return null;   // (not made yet, nor drawn)
+            const { box, width } = model;
             b = new Box3(new Vector3(box.x0, box.y0, -width), new Vector3(box.x1, box.y1, width));
             boxes.set(t, b);
         }
@@ -39,11 +42,12 @@ export const TrainColliders = component((ctx) => {
     const m = new Matrix4(), pos = new Vector3(), quat = new Quaternion(), scl = new Vector3();
     const size = new Vector3(), centre = new Vector3();
 
-    const create = (world: RAPIER.World, type: CarType, at: Matrix4): CarBody => {
+    const create = (world: RAPIER.World, type: CarType, at: Matrix4): CarBody | null => {
+        const box = boxOf(type);
+        if (!box) return null;
         at.decompose(pos, quat, scl);
         const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
             .setTranslation(pos.x, pos.y, pos.z).setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w }));
-        const box = boxOf(type);
         box.getSize(size); box.getCenter(centre);
         const collider = world.createCollider(R.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2)
             .setTranslation(centre.x, centre.y, centre.z).setFriction(0.8), body);
@@ -70,8 +74,8 @@ export const TrainColliders = component((ctx) => {
                 const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
                 if (Math.hypot(cx - px, cz - pz) > RANGE) return;
                 const key = `${pl.call.id}:${ci}`;
-                let c = cars.get(key);
-                if (!c) { cars.set(key, (c = create(world, car.type, m))); return; }
+                const c = cars.get(key);
+                if (!c) { const made = create(world, car.type, m); if (made) cars.set(key, made); return; }
                 c.seen = true;
                 m.decompose(pos, quat, scl);
                 moveCarrier(c.carrier, m, (t - clock.prev) / 1000, snapped);

@@ -6,7 +6,8 @@ import { bogieTurn, carFrame, newAt } from './carPose.ts';
 import { KROSATAG_UNITS, RC6_UNITS, VECTRON_UNITS, consist, rakeOf, unitNumber } from './consist.ts';
 import { sideOf } from './doorSide.ts';
 import { setsOf } from './formation.ts';
-import { CARS, CAR_TYPES, carModel } from './models.ts';
+import { carModel } from './cars/all.ts';
+import { CARS, CAR_TYPES } from './models.ts';
 import { route, stopOn } from './route.ts';
 import { Rows } from './cars/atlas.ts';
 

@@ -36,13 +36,17 @@ function speed(tau: number, V: number, a: number) {
     return Math.min(V, a * tau);
 }
 
-export type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number; stand?: boolean };
+export type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number; stand?: boolean;
+    /** the station it stands at */
+    at?: string };
 
 export type Plan = {
     call: TrainCall; cars: Car[]; length: number;
     phases: Phase[];
     /** time window in which the train exists anywhere on the routes */
     t0: number; t1: number;
+    /** every station we know it calls at, in order (carPose.ts; none: not known) */
+    calls?: string[];
 };
 
 /** `stand`: standing at the platform, `since` ms after stopping and `until` ms before leaving (doors). */
@@ -113,7 +117,7 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
         const from = ta - (approachTime(S, pr) * 1000);
         phases.push({ line: inLine, from, to: ta, head: (t) => S - dist((ta - t) / 1000, pr.V, pr.dec), v: (t) => speed((ta - t) / 1000, pr.V, pr.dec) });
         if (through && td != null) {
-            phases.push({ line: inLine, from: ta, to: td, head: () => S, v: () => 0, stand: true });
+            phases.push({ line: inLine, from: ta, to: td, head: () => S, v: () => 0, stand: true, at: 'Älmhult' });
             const end = td + leaveTime(inLine.len - S + len, pr) * 1000;
             phases.push({ line: inLine, from: td, to: end, head: (t) => S + dist((t - td) / 1000, pr.V, pr.acc), v: (t) => speed((t - td) / 1000, pr.V, pr.acc) });
             return { call: c, cars, length: len, phases, t0: phases[0].from, t1: end };
@@ -124,7 +128,7 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
     const outLine = td != null ? route(outDir, track, 'out') : null;
     if (standLine && ta != null) {
         const until = td != null && outLine ? td : ta + 8 * MIN;
-        phases.push({ line: standLine, from: ta, to: until, head: () => standHead, v: () => 0, stand: true });
+        phases.push({ line: standLine, from: ta, to: until, head: () => standHead, v: () => 0, stand: true, at: 'Älmhult' });
     }
     if (outLine && td != null) {
         let S: number;
@@ -135,7 +139,7 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
             S = Math.max(project(outLine, tail.x, tail.z).s, project(outLine, head.x, head.z).s);
         } else {
             S = stopOn(outLine, track, len) ?? stationOn(outLine) + len / 2;
-            phases.push({ line: outLine, from: td - 8 * MIN, to: td, head: () => S, v: () => 0, stand: true });
+            phases.push({ line: outLine, from: td - 8 * MIN, to: td, head: () => S, v: () => 0, stand: true, at: 'Älmhult' });
         }
         const end = td + leaveTime(outLine.len - S + len, pr) * 1000;
         phases.push({ line: outLine, from: td, to: end, head: (t) => S + dist((t - td) / 1000, pr.V, pr.acc), v: (t) => speed((t - td) / 1000, pr.V, pr.acc) });

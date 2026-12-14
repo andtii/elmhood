@@ -107,6 +107,6 @@ dark; on the last one they are lit.
 - **How many cars a train has** is Trafikverket's, where it says so: the order of SJ's and Snälltåget's cars ("Vagnsordning Lok-2-3-4-5") since December 2026. What kind each coach is stays a guess. An X2000 told with six cars has five coaches here and its driving trailer, with seven one coach more, with twelve it is two trains coupled. One told with four cars is most likely an SJ 3000 (X55), which has no model yet: it is drawn as an ordinary X2000.
 - **One set or two is a guess** for an ordinary Öresundståg, unless Trafikverket tells that it is divided on the way ("Bakre delen går till Växjö"). `formation.ts` has two sets in the weekday rush (06–09, 15–18) and on Friday and Sunday afternoons, else one. Seen the real one? Put its number, weekdays and sets in `KNOWN` there.
 
-- The display shows where the train goes, as Trafikverket has it. Real displays also change to the next stops.
+- The display outside shows where the train goes, as Trafikverket has it. Real ones also change to the next stops; here only those inside do.
 - At night the shade of the paint has less of the night's blue than the rest of the town, so a train keeps its colours.
 - What is seen through the windows from outside is drawn by the shader (`saloon` in `material.ts`).

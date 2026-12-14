@@ -48,4 +48,5 @@ legs stick out before them, as in the buses.
 All three: an open door's leaf hangs before the car's side, so its pane is dark; a closed one is looked
 through.
 
-All three: the display says where the train goes, not yet which stop is next.
+All three: the display says the next stop ("Nästa: Diö"), at a platform which station it is, and past the
+last stop we know of where the train goes. How it is worded is a guess.
