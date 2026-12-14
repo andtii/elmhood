@@ -326,6 +326,55 @@ export function garageFronts(buildings: { id: string; kind: string; obb: { cx: n
   return out;
 }
 
+/**
+ * Which bays a car can reach from the roads by a lot (where it backs out of each: 1.3 m beyond one end
+ * of it), driving inside the lot, over a verge of up to `verge` m from a road (a drive the map lacks), and round fences, houses and
+ * the other bays, as wide as a car (a grid of 0.5 m). Null when no road comes that near the lot, or a
+ * car from it gets no way into the lot at all (its way in isn't mapped: nothing to tell); `judged`: the
+ * empty lot was found to have a way in, so bays that shut it are bays nobody gets to.
+ */
+export function reachable(ring: XZ[], boxes: Box[], roads: { pts: XZ[]; width: number }[], fences: XZ[][], houses: XZ[][], judged = false, verge = 2.5): boolean[] | null {
+  const h = 0.5, xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+  const m = verge + 2, x0 = Math.min(...xs) - m, z0 = Math.min(...zs) - m, W = Math.ceil((Math.max(...xs) + m - x0) / h), H = Math.ceil((Math.max(...zs) + m - z0) / h);
+  const grid = new Uint8Array(W * H);           // 0 blocked, 1 free, 2 road
+  const inBox = (b: Box, p: XZ) => { const dx = p[0] - b.c[0], dz = p[1] - b.c[1]; return Math.abs(dx * b.ux + dz * b.uz) < b.hu + 0.1 && Math.abs(-dx * b.uz + dz * b.ux) < b.hv + 0.05; };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const p: XZ = [x0 + (i + 0.5) * h, z0 + (j + 0.5) * h];
+    const inLot = pointInRing(p, ring), onRoad = roads.some((r) => lineDist(p, r.pts) < r.width / 2 + verge);
+    if (!inLot && !onRoad) continue;
+    if (fences.some((f) => lineDist(p, f) < 0.4) || houses.some((b) => pointInRing(p, b)) || boxes.some((b) => inBox(b, p))) continue;
+    grid[j * W + i] = inLot ? 1 : 2;
+  }
+  // a car is some 2 m wide: a cell it can stand on has free cells 1 m round it
+  const pass = new Uint8Array(W * H);
+  for (let j = 2; j < H - 2; j++) for (let i = 2; i < W - 2; i++) {
+    let ok = grid[j * W + i] > 0;
+    for (let dj = -2; dj <= 2 && ok; dj++) for (let di = -2; di <= 2 && ok; di++) if (!grid[(j + dj) * W + i + di]) ok = false;
+    if (ok) pass[j * W + i] = grid[j * W + i];
+  }
+  const seen = new Uint8Array(W * H), q: number[] = [];
+  for (let k = 0; k < W * H; k++) if (pass[k] === 2) { seen[k] = 1; q.push(k); }
+  if (!q.length) return null;
+  while (q.length) {
+    const k = q.pop()!, i = k % W, j = (k - i) / W;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj, n = nj * W + ni;
+      if (ni < 0 || ni >= W || nj < 0 || nj >= H || seen[n] || !pass[n]) continue;
+      seen[n] = 1; q.push(n);
+    }
+  }
+  // the way in isn't where a road runs by (a drive the map hasn't): nothing to tell
+  let inside = 0;
+  for (let k = 0; k < W * H; k++) if (seen[k] && pass[k] === 1) inside++;
+  if (inside < 40 && !judged) return null;
+  return boxes.map((b) => [-1, 1].some((sd) => {
+    const d = (b.hu + 1.3) * sd, p: XZ = [b.c[0] + b.ux * d, b.c[1] + b.uz * d];
+    const i = Math.floor((p[0] - x0) / h), j = Math.floor((p[1] - z0) / h);
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && ni < W && nj >= 0 && nj < H && seen[nj * W + ni]) return true; }
+    return false;
+  }));
+}
+
 /** The narrowest aisle a lot's rows are laid out with (m), and the widest when its rows are drawn in from its sides. */
 export const LOT_AISLE = 5.5, LOT_AISLE_MOST = 7;
 
@@ -468,20 +517,44 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
     const segs = near.filter((e) => e.kind === 'service').flatMap(straights);
     rowsAlong(segs, free, (b, yaw) => add(r, b, yaw));
     if (!r.at.length) {
-      // no aisle mapped: rows along the long side, across all of its depth (rowPlan)
-      const { ux, uz, u0, u1, v0, v1 } = box;
-      // the rows against its sides, or drawn in from them (where something stands by a side): whichever takes more
-      const n = Math.floor((u1 - u0) / BAY_W), lead = (u1 - u0 - n * BAY_W) / 2;
-      const plan = (inward: boolean) => rowPlan(v1 - v0, BAY_L, inward).flatMap(([dv, s]) => {
-        const v = v0 + dv;
-        return Array.from({ length: n }, (_, k) => {
-          const u = u0 + lead + (k + 0.5) * BAY_W;
-          return { b: { c: [u * ux - v * uz, u * uz + v * ux], ux: -uz, uz: ux, hu: BAY_L / 2, hv: BAY_W / 2 } as Box, yaw: Math.atan2(-uz * s, ux * s) };
-        // (drawn in, a bay is held to its very corners: nearer a road or a house than the rows against the sides come)
-        }).filter((x) => free(x.b, inward ? 0 : 0.4));
-      });
-      const flush = plan(false), inner = plan(true);
-      for (const { b, yaw } of inner.length > flush.length ? inner : flush) add(r, b, yaw);
+      // no aisle mapped: rows across all of its depth (rowPlan), along its long side or across it, or, where railings
+      // run inside it, along them (they part its rows: across them no aisle would get through); the rows
+      // against its sides or drawn in from them (where something stands by a side): whichever holds more
+      // (and across it: aisles that run to a road on its long side)
+      let axes: [number, number][] = [[box.ux, box.uz], [-box.uz, box.ux]];
+      const rail = nearFences.filter((f) => f.some((p) => inside(p))).sort((a, b) => lengthOf(b) - lengthOf(a))[0];
+      if (rail) {
+        const [a, b] = [rail[0], rail[rail.length - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l > 1 && Math.abs(((b[0] - a[0]) * box.ux + (b[1] - a[1]) * box.uz) / l) < 0.9) axes = [[(b[0] - a[0]) / l, (b[1] - a[1]) / l]];
+      }
+      const plan = ([ux, uz]: [number, number], inward: boolean) => {
+        const { u0, u1, v0, v1 } = extent(ring, ux, uz);
+        const n = Math.floor((u1 - u0) / BAY_W), lead = (u1 - u0 - n * BAY_W) / 2;
+        return rowPlan(v1 - v0, BAY_L, inward).flatMap(([dv, s]) => {
+          const v = v0 + dv;
+          return Array.from({ length: n }, (_, k) => {
+            const u = u0 + lead + (k + 0.5) * BAY_W;
+            return { b: { c: [u * ux - v * uz, u * uz + v * ux], ux: -uz, uz: ux, hu: BAY_L / 2, hv: BAY_W / 2 } as Box, yaw: Math.atan2(-uz * s, ux * s) };
+          // (drawn in, a bay is held to its very corners: nearer a road or a house than the rows against the sides come)
+          }).filter((x) => free(x.b, inward ? 0 : 0.4));
+        });
+      };
+      // where a way in is found, the layout a car gets to the most bays of wins (the rows against the long
+      // sides, as before, are one of them: no lot gets fewer such bays than it had); else the most bays
+      // (every road a segment of which passes within 8 m of the lot's box: a long one's corners may lie far off)
+      const by = (pts: XZ[]) => pts.some((p, i) => i > 0 && crosses({ c: [(ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2], ux: 1, uz: 0, hu: (ext[1] - ext[0]) / 2 + 8, hv: (ext[3] - ext[2]) / 2 + 8 }, [pts[i - 1], p]));
+      const roadsBy = drive.filter((e) => by(e.pts)).map((e) => ({ pts: e.pts, width: e.width }));
+      // its way in: from a road close by, or else over a short drive the map lacks
+      const verge = [2.5, 8].find((v) => reachable(ring, [], roadsBy, nearFences, nearHouses, false, v) !== null);
+      const judged = verge !== undefined;
+      let best: { b: Box; yaw: number }[] = [], top = -1;
+      for (const ax of axes) for (const inward of [false, true]) {
+        const p = plan(ax, inward);
+        const ok = judged ? reachable(ring, p.map((x) => x.b), roadsBy, nearFences, nearHouses, true, verge) : null;
+        const score = ok ? ok.filter(Boolean).length + p.length / 1e4 : p.length;
+        if (score > top) { top = score; best = p; }
+      }
+      for (const { b, yaw } of best) add(r, b, yaw);
     }
     if (r.at.length) out.push(r);
   }
