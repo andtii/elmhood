@@ -3,8 +3,9 @@
 // is raised to them (lightWork.ts), so the roads lie on them as on any ground and heightAt is the bank. Pure.
 import type { FarRoad } from './roads.ts';
 
-/** The bank's sides fall 1 in SIDE (far-ramps.ts SIDE); the deck's front slope starts FRONT m past its end. */
-export const SIDE = 2, FRONT = 2;
+/** The bank's sides fall 1 in SIDE (far-ramps.ts SIDE); the deck's front slope starts FRONT m past its end:
+ *  more than a 5 m grid square's diagonal, so the ground drawn at the deck's end is as high as the bank. */
+export const SIDE = 2, FRONT = 7.5;
 /** A bank's foot eases into the ground over about 4·EASE_K / grade m (a smooth maximum, m). */
 export const EASE_K = 0.6;
 
@@ -55,30 +56,33 @@ export function banksNear(roads: FarRoad[], x0: number, z0: number, size: number
     return { banks, overpasses };
 }
 
-/** The highest bank at (x, z), or -Infinity: its top within its road's width and shoulder, then falling 1 in SIDE;
- *  past a deck's end, a front falling from FRONT m on (the deck rests on it); past its foot, rounded. */
+/** The highest bank at (x, z), or -Infinity. Each bank goes by the point of its road nearest to (x, z): its top there
+ *  within its road's width and shoulder, then falling 1 in SIDE, as past its foot; before a deck's end, a front
+ *  falling from FRONT m on (the deck rests on it). (Never by a piece's height beyond the piece: on a straight ramp
+ *  its high pieces would go on over the low ones, and the road end in a cliff where the bank's box ends.) */
 export function bankAt(banks: Bank[], x: number, z: number): number {
     let best = -Infinity;
     for (const b of banks) {
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
         const p = b.pts;
+        let near = Infinity, h = -Infinity;
         for (let i = 0; i + 1 < p.length; i++) {
             const a = p[i]!, c = p[i + 1]!, dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz);
             if (l < 1e-6) continue;
-            const ux = dx / l, uz = dz / l, along = (x - a[0]) * ux + (z - a[1]) * uz, lat = Math.abs(-(x - a[0]) * uz + (z - a[1]) * ux);
-            let h: number;
+            const along = ((x - a[0]) * dx + (z - a[1]) * dz) / l, t = Math.max(0, Math.min(1, along / l));
+            const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+            if (d >= near) continue;
+            near = d;
             if (along < 0 && i === 0) {
-                // before its start: a deck's front (no shoulder along), or a rounded end
-                const past = b.deck ? Math.max(0, -along - FRONT) : -along;
+                // before its start: a deck's front (no shoulder along), or an end falling away from the road
+                const lat = Math.abs((z - a[1]) * dx - (x - a[0]) * dz) / l, past = b.deck ? Math.max(0, -along - FRONT) : -along;
                 h = a[2] - Math.hypot(Math.max(0, lat - b.w), past) / SIDE;
             } else if (along > l && i === p.length - 2) {
+                const lat = Math.abs((z - a[1]) * dx - (x - a[0]) * dz) / l;
                 h = c[2] - Math.hypot(Math.max(0, lat - b.w), along - l) / SIDE;
-            } else {
-                const t = Math.max(0, Math.min(1, along / l));
-                h = a[2] + (c[2] - a[2]) * t - Math.max(0, lat - b.w) / SIDE;
-            }
-            if (h > best) best = h;
+            } else h = a[2] + (c[2] - a[2]) * t - Math.max(0, d - b.w) / SIDE;
         }
+        if (h > best) best = h;
     }
     return best;
 }
