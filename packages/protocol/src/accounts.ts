@@ -110,6 +110,8 @@ export function cleanLookCode(code: unknown): string | null {
 }
 
 const NAME_REFUSED = 'Det namnet går inte att ha. Välj ett annat.';
+/** Nobody's cookie came along, and no name to make a guest with. */
+export const NO_NAME = 'Skriv ett namn.';
 const NAME_HAS_ACCOUNT = 'Det namnet tillhör ett konto. Är det ditt? Logga in. Annars välj ett annat.';
 
 const json = (body: JoinReply | JoinError, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
@@ -158,7 +160,7 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
     let fresh = false;
     if (!p) {
-        if (!wanted) return json({ error: 'Skriv ett namn.' }, 400);
+        if (!wanted) return json({ error: NO_NAME }, 400);
         if (cfg.allowNewGuest && !(await cfg.allowNewGuest(ip))) return json({ error: 'För många nya spelare härifrån just nu. Försök igen om en minut.' }, 429);
         if (await store.isBarred(await addressKey(cfg.key, ip), sec)) return json({ error: 'Någon härifrån är avstängd från spelet, så just nu går det inte att gå in som ny gäst. Har du ett konto kan du logga in.' }, 403);
         if (await store.accountHasName(wanted.key, '')) return json({ error: NAME_HAS_ACCOUNT }, 409);

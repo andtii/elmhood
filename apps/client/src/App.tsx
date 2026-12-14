@@ -10,6 +10,8 @@ import { save } from './storage.ts';
 import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
 import { connect, takeOver } from './net/net.ts';
+import { keepPlaying, stopPlaying } from './net/back.ts';
+import { doing, trouble } from './mobile/trouble.ts';
 import { AccountPanel } from './account/Account.tsx';
 import { Gate } from './title/Gate.tsx';
 import type { Joined } from './net/join.ts';
@@ -147,6 +149,8 @@ function walkIn(name: string, j: Joined) {
     save('elmhood:name', name);
     hud.name = name;
     hud.joined = true;
+    // if the page starts over from here on, the next one goes straight back in
+    keepPlaying(() => ({ errors: trouble.errors, doing: doing() }));
     connect(name, j);
     // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
     // a link between the towns has no ground to land on yet: said, not made (check pages, ?probe=1, may: their pictures)
@@ -184,7 +188,7 @@ const Out = component(() => {
             <div class="card" role="alertdialog" aria-label="Du är inte med i spelet längre">
                 <h1>Älmhult</h1>
                 <p class="muted">{hud.out}</p>
-                <button onClick={() => location.reload()}>Till startsidan</button>
+                <button onClick={() => { stopPlaying(); location.reload(); }}>Till startsidan</button>
             </div>
         </div>
     );

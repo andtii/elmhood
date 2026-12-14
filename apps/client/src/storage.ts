@@ -25,4 +25,16 @@ export function loadJson(key: string): unknown {
     try { return JSON.parse(load(key) ?? 'null'); } catch { return null; }
 }
 
+/** This tab's own mark: the same after the page is loaded again in it, another one in every other tab. */
+export function tabMark(): string {
+    if (mark) return mark;
+    try { mark = sessionStorage.getItem('elmhood:tab') ?? ''; } catch { /* refused: the page's own */ }
+    if (!mark) {
+        mark = Math.random().toString(36).slice(2, 12);
+        try { sessionStorage.setItem('elmhood:tab', mark); } catch { /* as above */ }
+    }
+    return mark;
+}
+let mark = '';
+
 export const saveJson = (key: string, value: unknown) => save(key, JSON.stringify(value));

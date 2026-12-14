@@ -4,6 +4,7 @@ import { signal } from 'sigx';
 import { ACCOUNT_PATH, type AccountError, type AccountInfo, type JoinReply, type SignInReply } from '@elmhood/protocol';
 import { hud, savePosition } from '../state.ts';
 import { save } from '../storage.ts';
+import { stopPlaying } from '../net/back.ts';
 import { rejoin, sendMessage } from '../net/net.ts';
 import { setLookUnsaved } from '../kuller/look.ts';
 import { makePasskey } from './passkey.ts';
@@ -140,6 +141,7 @@ async function leave(path: string): Promise<string> {
     const r = await call(path, {});
     if (!r.data) return r.error;
     save('elmhood:name', null);
+    stopPlaying();
     location.reload();
     return '';
 }
