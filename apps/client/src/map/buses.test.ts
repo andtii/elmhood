@@ -6,8 +6,8 @@ import home from '../../../../town/buses.json';
 import osby from '../../../../town/areas/osby/buses.json';
 import dio from '../../../../town/areas/dio/buses.json';
 import { prepare, serviceBase } from '../buses/plan.ts';
-import { MapBuses, POLL_MS } from './buses.ts';
-import type { BusSource } from '../buses/onMap.ts';
+import { BusGlide, MapBuses, POLL_MS } from './buses.ts';
+import type { BusMark, BusSource } from '../buses/onMap.ts';
 
 const TT: Record<string, unknown> = { '': home, osby, dio };
 const BOXES = [
@@ -79,5 +79,36 @@ describe('the buses on the town map', () => {
         const seen = new Set<string>();
         for (let h = 0; h < 10; h += 0.5) for (const m of mb.marks(noon + (h - 5) * 3600000)) seen.add(m.town);
         expect(seen).toEqual(new Set(['', 'dio']));
+    });
+});
+
+describe('the buses glide between the moments the map works them out', () => {
+    const mark = (key: string, x: number): BusMark => ({ key, town: '', x, z: 0, dx: 1, dz: 0, line: '1', head: 'A', next: 'B', standing: false, delay: 0, live: false });
+    it('works them out once a step, and puts each where it is between', () => {
+        const calls: number[] = [];
+        // a bus driving 10 m/s east from x = 0 at t = 0
+        const compute = (t: number) => { calls.push(t); return [mark('a', t / 100)]; };
+        const g = new BusGlide(200);
+        expect(g.at(0, compute)[0]!.x).toBeCloseTo(0);
+        expect(g.at(50, compute)[0]!.x).toBeCloseTo(0.5);
+        expect(g.at(150, compute)[0]!.x).toBeCloseTo(1.5);
+        expect(g.at(250, compute)[0]!.x).toBeCloseTo(2.5);
+        expect(g.at(390, compute)[0]!.x).toBeCloseTo(3.9);
+        // t = 0 and 200 at the start, 400 when the first step was passed: once a step
+        expect(calls).toEqual([0, 200, 400]);
+    });
+    it('shows a bus that comes from the step it is there, and none that is gone', () => {
+        const compute = (t: number) => (t < 200 ? [mark('a', 0)] : [mark('b', 5)]);
+        const g = new BusGlide(200);
+        expect(g.at(0, compute).map((m) => m.key)).toEqual(['a']);       // (a, which is gone at 200, still drawn until then)
+        expect(g.at(210, compute).map((m) => m.key)).toEqual(['b']);
+    });
+    it('starts again after a jump in time (the map closed a while, or the dev clock)', () => {
+        const calls: number[] = [];
+        const compute = (t: number) => { calls.push(t); return [mark('a', t / 100)]; };
+        const g = new BusGlide(200);
+        g.at(0, compute);
+        expect(g.at(10000, compute)[0]!.x).toBeCloseTo(100);
+        expect(calls).toEqual([0, 200, 10000, 10200]);
     });
 });

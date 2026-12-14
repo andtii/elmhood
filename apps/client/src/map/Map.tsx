@@ -44,7 +44,7 @@ import { DOOR as TOWER_DOOR } from '../glide/site.ts';
 import { BUSES_OFF, busNow, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
 import { prepare as prepareBuses } from '../buses/plan.ts';
 import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
-import { MapBuses } from './buses.ts';
+import { BusGlide, GLIDE_MS, MapBuses } from './buses.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -166,6 +166,7 @@ const townPlacePois = (key: string, ps: Parameters<typeof placePois>[0]) => town
 // delays; a town's timetable is fetched the first time the map shows it, Skåne's live feed only while
 // it shows a Skåne town. Nothing while the map is closed.
 const mapBuses = new MapBuses(busSources(), { have: townPlan, prepare: prepareBuses, worldFeed, fetchFeed: fetchBusFeed });
+const busGlide = new BusGlide();
 /** A bus's mark: its line number on a plate, with a point the way it drives. */
 const BUS_H = 18;
 
@@ -245,7 +246,7 @@ function colourOf(look: string): string {
 }
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
-export const mapProbe = { buses: [] as { key: string; town: string; line: string; sx: number; sy: number }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
+export const mapProbe = { busMs: 0, buses: [] as { key: string; town: string; line: string; sx: number; sy: number; standing: boolean }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
 
 /** For a game's mark: who waits at its board (" · 2 av 4 väntar"), else nothing. */
 const waitText = (p: Poi): string => {
@@ -320,6 +321,7 @@ export const TownMap = component((ctx) => {
         sendMessage({ type: 'map', open: true });
         home = mapAt(me.position.x, me.position.z);
         layerOf(home);
+        busGlide.reset();
         raf = requestAnimationFrame(frame);
     };
     const close = () => {
@@ -392,6 +394,12 @@ export const TownMap = component((ctx) => {
         const p = local(e);
         view = zoomAt(view, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), p.x, p.y, bounds());
     };
+    /** The drawn bus nearest (sx, sy) within `reach` px, standing or driving. */
+    const nearBus = (sx: number, sy: number, reach: number, standing: boolean) => {
+        let best: (typeof mapProbe.buses)[number] | null = null, bd = reach;
+        for (const b of mapProbe.buses) { if (b.standing !== standing) continue; const d = Math.hypot(b.sx - sx, b.sy - sy); if (d <= bd) { bd = d; best = b; } }
+        return best;
+    };
     const tap = (sx: number, sy: number) => {
         mapState.note = '';
         const reach = TOUCH ? 22 : 14;
@@ -399,12 +407,14 @@ export const TownMap = component((ctx) => {
         // (a game's place, a sight), the nearest drawn within reach, then a player farther off
         const close = mapProbe.dots.find((q) => q.id === pick(mapProbe.dots, sx, sy, reach / 2));
         if (close) { ui.sel = { kind: 'player', id: close.id, name: close.name }; return; }
+        // a bus standing at a stop is drawn over the marks: it comes before them
+        const bus0 = nearBus(sx, sy, reach, true);
+        if (bus0) { ui.sel = { kind: 'bus', key: bus0.key, town: bus0.town }; return; }
         let best: Placed | null = null, bd = reach;
         for (const m of placed) { const d = Math.hypot(m.sx - sx, m.sy - sy); if (d <= bd) { bd = d; best = m; } }
         if (best) { ui.sel = { kind: 'poi', poi: best.poi }; return; }
-        // a bus
-        let bus: (typeof mapProbe.buses)[number] | null = null, bb = reach;
-        for (const b of mapProbe.buses) { const d = Math.hypot(b.sx - sx, b.sy - sy); if (d <= bb) { bb = d; bus = b; } }
+        // a bus driving
+        const bus = nearBus(sx, sy, reach, false);
         if (bus) { ui.sel = { kind: 'bus', key: bus.key, town: bus.town }; return; }
         const id = pick(mapProbe.dots, sx, sy, reach);
         const d = mapProbe.dots.find((q) => q.id === id);
@@ -516,8 +526,9 @@ export const TownMap = component((ctx) => {
             if (m.label) { const tw = g.measureText(m.poi.name).width / 2 + 3; boxes.push([m.sx - tw, m.sy - r - LABEL_H - 2, m.sx + tw, m.sy - r - 2]); }
         }
         drawLabels(g, w, h, shown, boxes);
-        drawBuses(g, w, h);
+        drawBuses(g, w, h, false);
         drawMarks(g, placed);
+        drawBuses(g, w, h, true);
         drawTrains(g);
         drawPlayers(g, w);
         const title = titleAt(regionTowns, view.cx, view.cz);
@@ -632,15 +643,24 @@ export const TownMap = component((ctx) => {
         mapProbe.trains = out.length;
     }
 
-    /** The buses: a plate with the line number, a point the way it drives; under the marks and the players. */
-    let busNowMarks: BusMark[] = [];
-    function drawBuses(g: CanvasRenderingContext2D, w: number, h: number) {
+    /** The buses: a plate with the line number, a point the way it drives. Driving ones under the
+     *  places' marks and the players; one standing at a stop (the terminal's bays under its mark) over
+     *  the marks, so it can be seen and tapped there. */
+    let busNowMarks: BusMark[] = [], busFrameMs = 0, busUpdateAt = 0;
+    function drawBuses(g: CanvasRenderingContext2D, w: number, h: number, standing: boolean) {
         if (BUSES_OFF) { mapProbe.buses = []; return; }
-        mapBuses.update(visible(view), performance.now());
-        busNowMarks = mapBuses.marks(busNow());
-        const sel = ui.sel, out: typeof mapProbe.buses = [];
+        const t0 = performance.now();
+        if (!standing) {
+            // what the map needs for the towns on it: looked at once a step, as the buses are worked out
+            if (t0 >= busUpdateAt) { mapBuses.update(visible(view), t0); busUpdateAt = t0 + GLIDE_MS; }
+            // worked out GLIDE_MS apart and glided between: a frame costs next to nothing
+            busNowMarks = busGlide.at(busNow(), (t) => mapBuses.marks(t));
+            mapProbe.buses = [];
+        }
+        const sel = ui.sel, out = mapProbe.buses;
         g.font = '800 11px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
         for (const b of busNowMarks) {
+            if (b.standing !== standing) continue;
             const [sx, sy] = toScreen(view, b.x, b.z);
             if (sx < -30 || sy < -30 || sx > w + 30 || sy > h + 30) continue;
             const on = sel?.kind === 'bus' && sel.key === b.key && sel.town === b.town;
@@ -656,9 +676,12 @@ export const TownMap = component((ctx) => {
             g.beginPath(); g.roundRect(sx - tw / 2, sy - r, tw, BUS_H, 5);
             g.fillStyle = b.live ? '#0e6b5c' : '#4f7a72'; g.fill(); g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#F2C14E' : '#fff'; g.stroke();
             g.fillStyle = '#fff'; g.fillText(b.line, sx, sy + 1);
-            out.push({ key: b.key, town: b.town, line: b.line, sx, sy });
+            out.push({ key: b.key, town: b.town, line: b.line, sx, sy, standing });
         }
-        mapProbe.buses = out;
+        // what both passes cost this frame (ms), smoothed, for the probe
+        busFrameMs = (standing ? busFrameMs : 0) + performance.now() - t0;
+        if (!standing) return;
+        mapProbe.busMs += (busFrameMs - mapProbe.busMs) * 0.1;
         // the tapped bus's card follows it (its text changes a few times a minute at most)
         if (sel?.kind === 'bus') {
             const b = busNowMarks.find((q) => q.key === sel.key && q.town === sel.town);

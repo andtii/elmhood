@@ -91,3 +91,44 @@ export class MapBuses {
 
 /** The operator whose live feed a timetable follows (none: Kronoberg's). */
 export const opOf = (p: Prepared | undefined): string => p?.tt.op ?? 'krono';
+
+/** How often the map works the buses out (ms): it glides between, so a frame costs next to nothing. */
+export const GLIDE_MS = 220;
+
+/**
+ * The buses at any moment, worked out only every `step` ms (`compute` is seenAt's work for every town
+ * shown) and glided between: each bus is where it was at the last step, moved on towards where it will
+ * be at the next. One that comes at the next step shows from then; one that is gone, no more.
+ */
+export class BusGlide {
+    private a = new Map<string, BusMark>();
+    private b = new Map<string, BusMark>();
+    private tA = -Infinity;
+    constructor(private step = GLIDE_MS) {}
+
+    at(t: number, compute: (t: number) => BusMark[]): BusMark[] {
+        const step = this.step;
+        if (t < this.tA || t >= this.tA + 2 * step) {
+            this.tA = t;
+            this.a = byKey(compute(t));
+            this.b = byKey(compute(t + step));
+        } else if (t >= this.tA + step) {
+            this.tA += step;
+            this.a = this.b;
+            this.b = byKey(compute(this.tA + step));
+        }
+        const f = (t - this.tA) / step, out: BusMark[] = [];
+        for (const [k, a] of this.a) {
+            const b = this.b.get(k);
+            if (!b) { out.push(a); continue; }
+            const dx = a.dx + (b.dx - a.dx) * f, dz = a.dz + (b.dz - a.dz) * f, l = Math.hypot(dx, dz) || 1;
+            out.push({ ...a, x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: dx / l, dz: dz / l, standing: f < 0.5 ? a.standing : b.standing, next: f < 0.5 ? a.next : b.next, delay: b.delay, live: b.live });
+        }
+        return out;
+    }
+
+    /** Starts again (the towns shown changed, or the map opened anew). */
+    reset() { this.tA = -Infinity; }
+}
+
+const byKey = (l: BusMark[]) => new Map(l.map((m) => [`${m.town}|${m.key}`, m]));

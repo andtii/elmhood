@@ -220,6 +220,8 @@ export function installProbe() {
                 marks: r ? mapProbe.marks.map((m) => [m.id, r3(r.left + m.sx), r3(r.top + m.sy), m.label] as const) : [],
                 /** the buses drawn: their run, town, line and where on the page */
                 buses: r ? mapProbe.buses.map((b) => [b.key, b.town, b.line, r3(r.left + b.sx), r3(r.top + b.sy)] as const) : [],
+                /** what drawing the buses costs a frame (ms, smoothed) */
+                busMs: r3(mapProbe.busMs),
             };
         },
         /** Where world (x, z) is on the open map, in CSS px from the page's corner (null while it is closed). */
