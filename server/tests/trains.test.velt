@@ -1,7 +1,7 @@
 // The train timetable without the network: merging Trafikverket announcements, the sample
 // pattern, and helpers.
 import { busyAt, keepPasses, settleFreight, yieldFreight, Busy, Made, putMade, settleMade } from "../src/protocol";
-import { buildCalls, currentBoard, kindOf, latOf, sampleBoard, announcementQuery, toldOf, TvAnn } from "../src/trains";
+import { aboutFrom, buildCalls, currentBoard, kindOf, latOf, resultOf, sampleBoard, announcementQuery, toldOf, TvAnn } from "../src/trains";
 
 // Shaped like a Trafikverket TrainAnnouncement reply (schema 1.9), trimmed.
 const FIXTURE = `[
@@ -156,4 +156,45 @@ export function test_what_a_train_is_made_of() {
   assertEq(ore?.order ?? "", "");
   assertEq(ore?.cars ?? 0, 6);
   assertEq(announcementQuery("k").includes("<INCLUDE>TrainComposition</INCLUDE>"), true);
+}
+
+// On 14 December 2026 one announcement of 226 came without its train's number: the town got made-up trains.
+export function test_one_odd_announcement_does_not_take_the_others_with_it() {
+  const good = `{"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T13:13:00.000+01:00","AdvertisedTrainIdent":"1024","LocationSignature":"Äh","ToLocation":[{"LocationName":"Vö"}]}`;
+  const odd = [
+    // without what one needs, each in turn
+    `{"ActivityType":"Avgang","Advertised":false,"AdvertisedTimeAtLocation":"2026-12-14T12:30:00.000+01:00","OperationalTrainNumber":"70316","LocationSignature":"Äh"}`,
+    `{"ActivityType":"Avgang","AdvertisedTrainIdent":"1","LocationSignature":"Äh"}`,
+    `{"AdvertisedTrainIdent":"2","AdvertisedTimeAtLocation":"2026-12-14T12:30:00.000+01:00","LocationSignature":"Äh"}`,
+    `{"ActivityType":"Ankomst","AdvertisedTrainIdent":"3","AdvertisedTimeAtLocation":"soon","LocationSignature":"Äh"}`,
+    `{}`,
+    // nothing where there should be something
+    `{"ActivityType":null,"Advertised":null,"AdvertisedTimeAtLocation":null,"AdvertisedTrainIdent":null,"OperationalTrainNumber":null,"Canceled":null,"EstimatedTimeAtLocation":null,"TimeAtLocation":null,"TrackAtLocation":null,"FromLocation":null,"ToLocation":null,"ProductInformation":null,"Operator":null,"InformationOwner":null,"TypeOfTraffic":null,"Deviation":null,"ScheduledDepartureDateTime":null,"TrainComposition":null,"LocationSignature":null}`,
+  ].join(",");
+  // one that can be told of, with a place without a name, nulls and fields nobody has heard of
+  const strange = `{"ActivityType":"Avgang","AdvertisedTimeAtLocation":"2026-12-14T13:30:00.000+01:00","AdvertisedTrainIdent":"1026","TrackAtLocation":null,"FromLocation":[{"Priority":1}],"ToLocation":[{"LocationName":null}],"Deviation":[{"Code":null}],"TrainComposition":[{}],"New":{"a":[1,null,{"b":true}]},"Newer":1.5}`;
+  const r = resultOf(`{"RESPONSE":{"RESULT":[{"TrainAnnouncement":[${odd},${good},${strange}],"INFO":{"LASTCHANGEID":"0"}}]}}`, 200);
+  const anns = r.TrainAnnouncement ?? [];
+  assertEq(anns.length as i64, 8);
+  const calls = buildCalls(anns, Date.parse("2026-12-14T12:00:00Z"));
+  assertEq(calls.map((c) => c.ident).join(","), "1024,1026");
+  assertEq(calls[0].arr ?? 0, Date.parse("2026-12-14T12:13:00Z"));
+  assertEq(calls[1].from + calls[1].to + calls[1].track, "");
+  assertEq(toldOf(anns).map((t) => t.ident).join(","), "2,1024,1026");
+  assertEq(aboutFrom(anns, "1024").stops, true);
+}
+
+export function test_an_answer_that_is_an_error() {
+  const said = (text: string): string => {
+    try {
+      resultOf(text, 200);
+      return "";
+    } catch (e) {
+      return e.message;
+    }
+  };
+  assertEq(said(`{"RESPONSE":{"RESULT":[{"ERROR":{"SOURCE":"Request","MESSAGE":"Invalid"}}]}}`), "Trafikverket 200: Invalid");
+  assertEq(said(`{"RESPONSE":{"RESULT":[]}}`), "Trafikverket 200: empty result");
+  assertEq(said(`{}`), "Trafikverket 200: empty result");
+  assertEq(said("<html>").startsWith("Trafikverket 200: "), true);
 }

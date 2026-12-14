@@ -50,7 +50,7 @@ const FASTEST = 60.0;         // m/s: none here goes faster (200 km/h), so it is
 // ---- Trafikverket TrainPosition 1.1 (only what we ask for) ----
 type TvPosTrain = { AdvertisedTrainNumber?: string; OperationalTrainNumber?: string };
 type TvPoint = { WGS84?: string };
-export type TvPos = { Train: TvPosTrain; Position: TvPoint; TimeStamp: string; Speed?: number };
+export type TvPos = { Train?: TvPosTrain; Position?: TvPoint; TimeStamp?: string; Speed?: number };
 
 /** One train followed by GPS. */
 export type Run = {
