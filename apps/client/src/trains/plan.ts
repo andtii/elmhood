@@ -4,7 +4,8 @@
 //
 //   stopping train  approaches at line speed, brakes at DEC m/s² to stop by the way onto the
 //                   platform (stand.ts) on the
-//                   announced track, waits until the (estimated) departure, accelerates away
+//                   announced track, waits until it leaves (`go`, settled by the server: trainGo.ts),
+//                   accelerates away
 //   passing train   runs through at line speed (its own, by its GPS), passing the station at the
 //                   announced time
 //   terminating     arrives and waits; a train that starts here later on the same track within
@@ -12,7 +13,7 @@
 //   originating     appears standing 8 min before departure (unless paired as above)
 //
 // A train whose GPS the server follows comes when that says (`arrives`).
-import { arrives, FREIGHT_SPEED, type FreightRun, type TrainCall } from '@elmhood/protocol';
+import { arrives, FREIGHT_SPEED, leaves, runs, type FreightRun, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line } from '../world/rail/railData.ts';
 import { route, stopOn, stationOn } from './route.ts';
 import { consist, type Car } from './consist.ts';
@@ -69,14 +70,14 @@ export function makePlans(calls: TrainCall[]): Plan[] {
     // pair terminating + originating runs on the same track (the set turns back)
     const pairs = new Map<string, TrainCall>();
     for (const c of calls) {
-        if (c.canceled || c.pass || c.dep != null || c.arr == null) continue;
+        if (!runs(c) || c.pass || c.dep != null || c.arr == null) continue;
         const ta = arrives(c);
-        const o = calls.find((d) => !d.canceled && !used.has(d.id) && d.arr == null && d.dep != null && d.track === c.track && c.track !== ''
-            && pick(d.depAct, d.depEst, d.dep)! > ta && pick(d.depAct, d.depEst, d.dep)! - ta < 90 * MIN && d.kind === c.kind);
+        const o = calls.find((d) => runs(d) && !used.has(d.id) && d.arr == null && d.dep != null && d.track === c.track && c.track !== ''
+            && leaves(d) > ta && leaves(d) - ta < 90 * MIN && d.kind === c.kind);
         if (o) { pairs.set(c.id, o); used.add(o.id); }
     }
     for (const c of calls) {
-        if (c.canceled || used.has(c.id)) continue;
+        if (!runs(c) || used.has(c.id)) continue;
         const p = plan(c, pairs.get(c.id));
         if (p) plans.push(p);
     }
@@ -102,10 +103,11 @@ function plan(c: TrainCall, back?: TrainCall): Plan | null {
         return { call: c, cars, length: len, phases, t0: from, t1: to };
     }
 
-    const ta = arrives(c) || undefined;
-    let td = pick(c.depAct, c.depEst, c.dep);
-    if (back) td = pick(back.depAct, back.depEst, back.dep);
-    if (ta != null && td != null && td < ta + 60000) td = ta + 60000; // a stop lasts about a minute at least
+    const goes = back ?? c;
+    let ta = arrives(c) || undefined, td = leaves(goes) || undefined;
+    // a stop lasts about a minute at least: the server has seen to that in `go`, which stands whatever
+    // the arrival is reported as afterwards
+    if (ta != null && td != null && td < ta + MIN) { if (goes.go) ta = td - MIN; else td = ta + MIN; }
 
     // arriving part (and leaving in the same direction when the route continues)
     const through = ta != null && td != null && !back ? route(dir, track, 'through') : null;

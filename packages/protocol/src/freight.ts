@@ -2,7 +2,7 @@
 // they carry come from the clock and a seed. The game server settles each before it can be anywhere on
 // the line, and only where the line is free of the real trains, with room both ways; from then on it
 // stands, so everyone sees the same one and none vanishes. Pure; the Velt server compiles it too.
-import type { FreightRun, TrainCall } from './trains.ts';
+import { leaves, runs, type FreightRun, type TrainCall } from './trains.ts';
 
 /** How fast they run (m/s): 90 km/h. */
 export const FREIGHT_SPEED = 25;
@@ -57,13 +57,13 @@ const timeOf = (xs: (number | undefined)[]): number => {
 export function busyAt(calls: TrainCall[]): Busy[] {
   const out: Busy[] = [];
   for (const c of calls) {
-    if (c.canceled ?? false) continue;
-    const arr = timeOf([c.arrGps, c.arrAct, c.arrEst, c.arr]), dep = timeOf([c.depAct, c.depEst, c.dep]);
+    if (!runs(c)) continue;
+    const arr = timeOf([c.arrGps, c.arrAct, c.arrEst, c.arr]), dep = leaves(c);
     let from = arr > 0 ? arr : dep - 8 * 60000, to = dep > 0 ? dep : arr + 8 * 60000;
     if (arr > 0 && dep === 0) {
       for (const o of calls) {
-        if ((o.canceled ?? false) || o.arr != null || o.track !== c.track) continue;
-        const d = timeOf([o.depAct, o.depEst, o.dep]);
+        if (!runs(o) || o.arr != null || o.track !== c.track) continue;
+        const d = leaves(o);
         if (d > arr && d - arr < 90 * 60000 && d > to) to = d;
       }
     }

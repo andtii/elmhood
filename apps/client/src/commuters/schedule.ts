@@ -9,7 +9,7 @@
 //           not tied to a train
 //
 // Rush hours (Swedish time, weekdays): 06-09 arriving, 15:30-17 leaving. Weekends are quiet.
-import { arrives, type TrainCall } from '@elmhood/protocol';
+import { arrives, leaves, runs, type TrainCall } from '@elmhood/protocol';
 import { hashStr, rng } from '../world/nature/rand.ts';
 
 export type P3 = [number, number, number];
@@ -91,7 +91,6 @@ export function townRate(h: number): { to: number; home: number } {
     return { to: h < 6 || h >= 22 ? 0 : to, home: h < 6 || h >= 22 ? 0 : home };
 }
 
-const pick = (...v: (number | undefined)[]) => v.find((x) => x != null && x > 0);
 const stochastic = (x: number, r: () => number) => Math.floor(x + r());
 
 function choose(routes: Route[], r: () => number): Route {
@@ -119,13 +118,13 @@ export function tripLength(t: Trip) {
  * platform top (ground + platform height) for the waiting spots.
  */
 export function callTrips(c: TrainCall, routes: Route[], platformOf: (track: string) => string | null, h: (x: number, z: number) => number): Trip[] {
-    if (c.canceled || c.pass || c.kind === 'freight' || !c.track) return [];
+    if (!runs(c) || c.pass || c.kind === 'freight' || !c.track) return [];
     const p = platformOf(c.track);
     const rs = routes.filter((r) => r.platform != null && r.platform === p);
     if (!rs.length) return [];
     const out: Trip[] = [];
     const base = BASE[c.kind] ?? 6;
-    const ta = arrives(c), td = pick(c.depAct, c.depEst, c.dep);
+    const ta = arrives(c), td = leaves(c);
     if (ta > 0) {
         const r = rng(hashStr(`arr:${c.id}:${c.ident}`));
         const { h: hr, weekend } = swedish(ta);
@@ -137,14 +136,16 @@ export function callTrips(c: TrainCall, routes: Route[], platformOf: (track: str
             out.push(trip);
         }
     }
-    if (td != null) {
+    if (td > 0) {
+        // they come by the timetable, and wait until it goes: when that moves, nobody jumps
+        const due = c.dep ?? td;
         const r = rng(hashStr(`dep:${c.id}:${c.ident}`));
-        const { h: hr, weekend } = swedish(td);
+        const { h: hr, weekend } = swedish(due);
         const n = stochastic(base * rush('depart', hr) * (weekend ? WEEKEND : 1), r);
         for (let i = 0; i < n; i++) {
             const route = choose(rs, r), speed = 1.25 + r() * 0.35;
             const trip: Trip = { id: `d:${c.id}:${i}`, kind: 'depart', route, seed: hashStr(`d:${c.id}:${i}`), spot: spotOn(route, r, h), dir: -1, start: 0, speed, until: td + 4000 + r() * 6000, lane: (r() - 0.5) * 0.8 };
-            const there = td - (1 + r() * 8) * MIN;          // on the platform 1-9 min before
+            const there = due - (1 + r() * 8) * MIN;          // on the platform 1-9 min before
             trip.start = there - (tripLength(trip) / speed) * 1000;
             out.push(trip);
         }
@@ -173,9 +174,9 @@ export function townTrips(m: number, routes: Route[]): Trip[] {
 export function tripsAt(t: number, calls: TrainCall[], routes: Route[], platformOf: (track: string) => string | null, h: (x: number, z: number) => number): Trip[] {
     const out: Trip[] = [];
     for (const c of calls) {
-        const ta = arrives(c), td = pick(c.depAct, c.depEst, c.dep);
+        const ta = arrives(c), td = leaves(c), due = c.dep ?? td;
         // arrivals walk for a few minutes after; departures start up to ~12 min before
-        const near = (ta > 0 && t >= ta - MIN && t <= ta + 8 * MIN) || (td != null && t >= td - 15 * MIN && t <= td + MIN);
+        const near = (ta > 0 && t >= ta - MIN && t <= ta + 8 * MIN) || (td > 0 && t >= due - 15 * MIN && t <= td + MIN);
         if (!near) continue;
         for (const trip of tripCache(c, routes, platformOf, h)) if (t >= trip.start && t < trip.until) out.push(trip);
     }
@@ -184,7 +185,7 @@ export function tripsAt(t: number, calls: TrainCall[], routes: Route[], platform
     return out;
 }
 function tripCache(c: TrainCall, routes: Route[], platformOf: (track: string) => string | null, h: (x: number, z: number) => number) {
-    const key = `${c.id}|${c.track}|${arrives(c)}|${pick(c.depAct, c.depEst, c.dep)}|${routes.length}`;
+    const key = `${c.id}|${c.track}|${arrives(c)}|${leaves(c)}|${routes.length}`;
     let v = cache.get(key);
     if (!v) {
         if (cache.size > 400) cache.clear();

@@ -28,6 +28,7 @@ export type TrainCall = {
   dep?: number;          // advertised departure
   depEst?: number;
   depAct?: number;
+  go?: number;           // when it leaves in the game: settled by the server in good time, and then never changed (trainGo.ts)
   pass?: boolean;        // passes without stopping (then arr/dep hold the passing time)
   speed?: number;        // m/s a passing train runs at, by its GPS
   canceled?: boolean;
@@ -55,7 +56,17 @@ export function lineArrAt(c: TrainCall): number {
 /** The moment the line after Älmhult is planned from: its departure (0: it ends at Älmhult). */
 export function lineDepAt(c: TrainCall): number {
   if (c.pass ?? false) return lineArrAt(c);
-  return firstOf([c.depAct, c.depEst, c.dep]);
+  return leaves(c);
+}
+
+/** When a train leaves Älmhult in the game: as the server settled it, else by its times (0: it ends there). */
+export function leaves(c: TrainCall): number {
+  return firstOf([c.go, c.depAct, c.depEst, c.dep]);
+}
+
+/** Does it run? A cancelled train doesn't, unless it was already leaving (`go`, trainGo.ts). */
+export function runs(c: TrainCall): boolean {
+  return !(c.canceled ?? false) || (c.go ?? 0) > 0;
 }
 
 /** The line's own times are settled this long before the train is at Älmhult: before it can be
@@ -90,8 +101,9 @@ export function settleLine(calls: TrainCall[], kept: Map<string, LineKept>, now:
       k.speed = c.speed ?? 0;
       if (pass) k.dep = a;
     }
-    // a departure settles once it has happened: its actual time, or a while after the estimate
-    if (k.dep == 0 && d > 0 && (c.depAct != null || now >= d + LINE_DEP_WAIT)) k.dep = d;
+    // a departure settles once it has happened: `go`, else its actual time, or a while after the estimate
+    const gone = c.go != null ? now >= d : c.depAct != null || now >= d + LINE_DEP_WAIT;
+    if (k.dep == 0 && d > 0 && gone) k.dep = d;
     const la = k.arr > 0 ? k.arr : a, ld = k.dep > 0 ? k.dep : d, sp = k.arr > 0 ? k.speed : c.speed ?? 0;
     if (la > 0) c.lineArr = la;
     if (ld > 0) c.lineDep = ld;

@@ -28,6 +28,17 @@ describe('commuters', () => {
         expect(swedish(Date.UTC(2026, 11, 12, 10)).weekend).toBe(true);
     });
 
+    it('those waiting stand where they are when the train leaves later than its time', () => {
+        const e = callTrips(call('e', at(16, 10)), routes, platformOf, flat).filter((t) => t.kind === 'depart');
+        const held = callTrips(call('e', at(16, 10), { go: at(16, 20) }), routes, platformOf, flat).filter((t) => t.kind === 'depart');
+        expect(held.length).toBe(e.length);
+        held.forEach((t, i) => {
+            expect([t.start, t.spot, t.speed, t.lane]).toEqual([e[i]!.start, e[i]!.spot, e[i]!.speed, e[i]!.lane]);
+            expect(t.until).toBeGreaterThan(at(16, 20));
+        });
+        expect(tripsAt(at(16, 19), [call('e', at(16, 10), { go: at(16, 20) })], routes, platformOf, flat).filter((t) => t.kind === 'depart').length).toBe(e.length);
+    });
+
     it('fills morning trains with arrivals and evening trains with departures', () => {
         const m = callTrips(call('m', at(7, 40)), routes, platformOf, flat);
         const e = callTrips(call('e', at(16, 10)), routes, platformOf, flat);

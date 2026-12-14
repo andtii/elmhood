@@ -8,7 +8,7 @@
 // rules are ride.ts's; this runs them each physics tick (player/Player.tsx).
 import { signal } from 'sigx';
 import { Matrix4, Vector3 } from 'three';
-import type { TrainCall } from '@elmhood/protocol';
+import { runs, type TrainCall } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { clock } from '../physics/loop.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
@@ -153,7 +153,7 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
         const p = currentPlans().find((q) => q.call.id === trainRide.id);
         if (jumping) { end(); return finish(main, false); }      // a jump elsewhere (the map, the search) takes us off
         if (!can) { lost('Du kliver av tåget'); return finish(main, false); }
-        if (!p || !p.cars.length || rideLost(true, !!p.call.canceled, t, p.t1)) { lost(); return finish(main, false); }
+        if (!p || !p.cars.length || rideLost(true, !runs(p.call), t, p.t1)) { lost(); return finish(main, false); }
         // the plan is made anew when the board changes: a shorter train keeps us in a car it has
         if (trainRide.spot) {
             const s = keep(p.cars, trainRide.spot, trainRide.type!);

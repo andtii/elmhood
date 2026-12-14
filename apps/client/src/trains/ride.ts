@@ -2,7 +2,7 @@
 // the local player each physics tick. A rider sits in the train everybody sees (the shared plan,
 // carPose.ts), gets on and off only where there is ground (a platform of a town with tiles), and is
 // put off at the last such station on the train's way.
-import { LINE_STATIONS, RIDE_ANIM, type TrainCall } from '@elmhood/protocol';
+import { LINE_STATIONS, RIDE_ANIM, runs, type TrainCall } from '@elmhood/protocol';
 
 /** A rider's `anim` (the protocol's): others don't draw them or bump into them, cars and people don't stop for them. */
 export { RIDE_ANIM };
@@ -28,7 +28,8 @@ const stops = (c: TrainCall | undefined) => !!c && !c.canceled && !c.pass;
 export function rideStops(c: TrainCall, others: ReadonlyMap<string, TrainCall>, built: (station: string) => boolean): RideStop[] {
     const north = c.dir === 'N' || (c.dir !== 'S' && parseInt(c.ident, 10) % 2 === 0);
     const out: RideStop[] = [];
-    if (stops(c) && built('Älmhult')) out.push({ station: 'Älmhult', s: 0 });
+    // (a cancelled one that was already leaving stands there still: those in it can get off)
+    if (runs(c) && !c.pass && built('Älmhult')) out.push({ station: 'Älmhult', s: 0 });
     for (const [station, sc] of others) {
         const s = STATION_S.get(station);
         if (s == null || !stops(sc) || !built(station)) continue;
