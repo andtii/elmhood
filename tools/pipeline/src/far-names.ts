@@ -64,3 +64,48 @@ export function roadNames(roads: NamedRoad[], towns: Box[]): FarRoadName[] {
     }
     return out;
 }
+
+/** Where a lake's name goes: the point of its water farthest from its shore (and its islands), searched on a grid
+ *  of about `step` m and then finer round the best. `rings` its shore as lines (x, z): closed rings (last point = first)
+ *  or a multipolygon's pieces, which together close; only their edges count. Pure. */
+export function labelPoint(rings: [number, number][][], step = 25): [number, number] | null {
+    const outer = rings.filter((r) => r.length > 1);
+    if (!outer.length) return null;
+    const inside = (x: number, z: number) => {
+        let k = false;
+        for (const r of outer) for (let i = 1, j = 0; i < r.length; j = i++) {
+            const [xi, zi] = r[i]!, [xj, zj] = r[j]!;
+            if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) k = !k;
+        }
+        return k;
+    };
+    const shore = (x: number, z: number) => {
+        let d = Infinity;
+        for (const r of outer) for (let i = 1, j = 0; i < r.length; j = i++) {
+            const [ax, az] = r[j]!, [bx, bz] = r[i]!, dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+            const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+            d = Math.min(d, Math.hypot(ax + t * dx - x, az + t * dz - z));
+        }
+        return d;
+    };
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const r of outer) for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const s = Math.max(step, Math.max(x1 - x0, z1 - z0) / 200);
+    let best: [number, number] | null = null, bd = -1;
+    for (let z = z0 + s / 2; z < z1; z += s) for (let x = x0 + s / 2; x < x1; x += s) {
+        if (!inside(x, z)) continue;
+        const d = shore(x, z);
+        if (d > bd) { bd = d; best = [x, z]; }
+    }
+    if (!best) return null;
+    for (let f = s / 4; f >= 2; f /= 4) {
+        const [bx, bz] = best;
+        for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+            const x = bx + i * f, z = bz + j * f;
+            if (!inside(x, z)) continue;
+            const d = shore(x, z);
+            if (d > bd) { bd = d; best = [x, z]; }
+        }
+    }
+    return [Math.round(best[0] * 10) / 10, Math.round(best[1] * 10) / 10];
+}

@@ -33,3 +33,17 @@ test('roads: a name every ROAD_EVERY along a named road, upright, bigger roads f
     assert.ok(Math.abs(by.a) < 1e-9, `upright: ${by.a}`);
     assert.equal(by.x, 5000 - ROAD_EVERY / 2);
 });
+
+test('a lake\'s name stands where its water is widest, not in the middle of its box', async () => {
+    const { labelPoint } = await import('./far-names.ts');
+    // an L of water: its box's middle (50, 50) is dry land; the widest water is in the L's foot
+    const L: [number, number][] = [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100], [0, 0]];
+    const p = labelPoint([L], 5)!;
+    const inL = (x: number, z: number) => (z < 40 && x < 100) || (x < 40 && z < 100);
+    assert.ok(inL(p[0], p[1]), `${p}`);
+    assert.ok(Math.abs(p[1] - 20) < 3, `${p}`);
+    // an island in the middle pushes the name off it
+    const sq: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]], isle: [number, number][] = [[40, 40], [60, 40], [60, 60], [40, 60], [40, 40]];
+    const q = labelPoint([sq, isle], 5)!;
+    assert.ok(!(q[0] > 40 && q[0] < 60 && q[1] > 40 && q[1] < 60), `${q}`);
+});

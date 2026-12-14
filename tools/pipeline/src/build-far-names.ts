@@ -8,14 +8,21 @@ import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
 import type { Region } from './region.ts';
-import { placeNames, roadNames, type NamedRoad } from './far-names.ts';
+import { labelPoint, placeNames, roadNames, type NamedRoad } from './far-names.ts';
 
 const root = join(import.meta.dirname, '../../..');
 const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
 const raw = join(RAW, 'region', 'names.json');
 if (!existsSync(raw)) { console.error('names: no data/raw/region/names.json (pnpm run fetch-region names)'); process.exit(1); }
 const f = frame(loadGrid());
-type El = { tags: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number }; bounds?: { minlat: number; minlon: number; maxlat: number; maxlon: number } };
+// the lakes' outlines: a big lake's name at its widest water, not the middle of its box (which may be land)
+const lakesRaw = join(RAW, 'region', 'lakes.json'), shores = new Map<string, [number, number][][]>();
+type Geo = { lat: number; lon: number };
+if (existsSync(lakesRaw)) for (const e of (JSON.parse(readFileSync(lakesRaw, 'utf8')) as { elements: { type: string; id: number; geometry?: Geo[]; members?: { geometry?: Geo[] }[] }[] }).elements) {
+    const lines = e.geometry ? [e.geometry] : (e.members ?? []).map((m) => m.geometry ?? []).filter((g) => g.length > 1);
+    shores.set(`${e.type}${e.id}`, lines.map((g) => g.map((p) => f.lonLatToWorld(p.lon, p.lat) as [number, number])));
+}
+type El = { type: string; id: number; tags: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number }; bounds?: { minlat: number; minlon: number; maxlat: number; maxlon: number } };
 const places: { n: string; k: string; x: number; z: number; size?: number }[] = [];
 for (const e of (JSON.parse(readFileSync(raw, 'utf8')) as { elements: El[] }).elements) {
     const name = e.tags.name;
@@ -27,7 +34,9 @@ for (const e of (JSON.parse(readFileSync(raw, 'utf8')) as { elements: El[] }).el
     if (e.tags.place) places.push({ n: name, k: e.tags.place, x, z });
     else if (e.tags.natural === 'water' && b) {
         const [x0, z0] = f.lonLatToWorld(b.minlon, b.minlat), [x1, z1] = f.lonLatToWorld(b.maxlon, b.maxlat);
-        places.push({ n: name, k: 'water', x, z, size: Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) });
+        const size = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)), shore = shores.get(`${e.type}${e.id}`);
+        const at = size >= 300 && shore ? labelPoint(shore) : null;
+        places.push({ n: name, k: 'water', x: at ? at[0] : x, z: at ? at[1] : z, size });
     }
 }
 // the named roads: their lines, in the far roads' form (far-roads.ts: points in dm)

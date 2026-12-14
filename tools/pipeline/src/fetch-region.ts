@@ -78,13 +78,23 @@ const ROAD_NAMES = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
 way["highway"]["name"]["highway"!~"^(footway|path|cycleway|steps|track|service|bridleway|pedestrian|platform|corridor)$"];
 out tags geom qt;`;
 
+/** The bigger named lakes' outlines (their names' label point, build-far-names.ts). */
+const LAKES = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
+(
+  way["natural"="water"]["name"];
+  relation["natural"="water"]["name"];
+);
+out geom qt;`;
+
 async function fetchNames() {
   mkdirSync(dir, { recursive: true });
   const out = join(dir, 'names.json');
-  if (!fresh && existsSync(out) && existsSync(join(dir, 'roadnames.json'))) { console.log('names: cached'); return; }
+  if (!fresh && existsSync(out) && existsSync(join(dir, 'roadnames.json')) && existsSync(join(dir, 'lakes.json'))) { console.log('names: cached'); return; }
   writeFileSync(out, await fetchBox(region, 0, NAMES));
   const roads = join(dir, 'roadnames.json');
   if (fresh || !existsSync(roads)) writeFileSync(roads, await fetchBox(region, 0, ROAD_NAMES));
+  const lakes = join(dir, 'lakes.json');
+  if (fresh || !existsSync(lakes)) writeFileSync(lakes, await fetchBox(region, 0, LAKES));
   console.log('names: ok');
 }
 
