@@ -11,7 +11,7 @@ describe('the friends list', () => {
         const rows = friendRows([friend('Bo'), friend('Ann'), friend('Cia')], [at(2, 'Cia', 100, -300), at(3, 'Ann')], [game({ players: [3], phase: 'playing', hole: 3, seats: 3 })], 9);
         expect(rows.map((r) => r.name)).toEqual(['Ann', 'Cia', 'Bo']);
         expect(rows[0]!.doing).toBe('spelar discgolf, hål 4');
-        expect(rows[2]!.go).toBe('Inte i stan just nu.');
+        expect(rows[2]!.go).toBe('Inte inne just nu.');
     });
     it('lets you go to a friend walking about, and join one in a lobby or a round with room', () => {
         const [walking] = friendRows([friend('Bo')], [at(2, 'Bo', 10, 10)], [], 9);
@@ -31,11 +31,15 @@ describe('the friends list', () => {
         expect(hiding!.doing).toBe('leker kurragömma');
         expect(hiding!.go).toBe('Hen spelar just nu.');
     });
-    it('offers to ask only accounts we have nothing with yet, nearest first', () => {
+    it('lists the others online we have nothing with yet, guests too, nearest first', () => {
         const roster = [at(1, 'Me'), at(2, 'Bo', 50, 0), at(3, 'Ann', 10, 0), at(4, 'Gus', 5, 0, true), at(5, 'Cia', 20, 0)];
+        const us = { id: 1, pid: 'p_Me' };
         const known = knownPids({ friends: [friend('Cia')], incoming: [], outgoing: [], blocked: [] });
-        expect(strangers(roster, 'p_Me', known, '', 0, 0).map((p) => p.name)).toEqual(['Ann', 'Bo']);
-        expect(strangers(roster, 'p_Me', known, 'bo', 0, 0).map((p) => p.name)).toEqual(['Bo']);
+        expect(strangers(roster, us, known, '', 0, 0).map((p) => p.name)).toEqual(['Gus', 'Ann', 'Bo']);
+        expect(strangers(roster, us, known, 'bo', 0, 0).map((p) => p.name)).toEqual(['Bo']);
+        // a server without accounts: nobody has a public id, and we aren't in our own list
+        const bare = roster.map((p) => ({ ...p, pid: '' }));
+        expect(strangers(bare, { id: 1, pid: '' }, new Set(), '', 0, 0).map((p) => p.name)).toEqual(['Gus', 'Ann', 'Cia', 'Bo']);
     });
     it('says how far and which way', () => {
         expect(howFar(0, 0, 0, -350)).toBe('350 m norrut');

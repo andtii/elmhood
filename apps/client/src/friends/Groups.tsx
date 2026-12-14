@@ -79,7 +79,7 @@ function ringGroup(g: GroupInfo) {
         ringFriend(m.pid);
         room--; rung++;
     }
-    groups.note = rung === 0 ? 'Ingen mer i gruppen är i stan just nu.' : `Ringer ${rung} ${rung === 1 ? 'person' : 'personer'}…`;
+    groups.note = rung === 0 ? 'Ingen mer i gruppen är inne just nu.' : `Ringer ${rung} ${rung === 1 ? 'person' : 'personer'}…`;
 }
 
 /** One group: its kept chat, members, and what one can do. */
@@ -119,7 +119,7 @@ export const GroupView = component((ctx) => {
                     </span>
                 ))}</p>
                 <div class="fr-acts">
-                    <button class="fr-act" disabled={online === 0} title={online === 0 ? 'Ingen mer i gruppen är i stan' : ''} onClick={() => ringGroup(g)}>Ring gruppen{online > 0 ? ` (${online})` : ''}</button>
+                    <button class="fr-act" disabled={online === 0} title={online === 0 ? 'Ingen mer i gruppen är inne just nu' : ''} onClick={() => ringGroup(g)}>Ring gruppen{online > 0 ? ` (${online})` : ''}</button>
                     {g.members.length < GROUP_MOST && addable.length > 0 && <button class="fr-act" onClick={() => { ui.adding = !ui.adding; }}>Lägg till</button>}
                     <button class="fr-act" onClick={() => groupAct({ act: 'remove', group: g.id, pid: hud.pid })}>Lämna</button>
                 </div>

@@ -129,7 +129,7 @@ export function startFriends() {
     inviteFriend.here = () => {
         if (!isAccount()) return { list: [], why: 'Skapa ett konto för att ha vänner att bjuda in.' };
         const rows = friendRows(friends.list?.friends ?? [], roster.players, play.games, play.myId).filter((r) => r.id >= 0);
-        return { list: rows.map((r) => ({ pid: r.pid, name: r.name, id: r.id, busy: r.doing })), why: friends.list?.friends.length ? 'Ingen av dina vänner är i stan just nu.' : 'Du har inga vänner här än: lägg till dem under Vänner i menyn.' };
+        return { list: rows.map((r) => ({ pid: r.pid, name: r.name, id: r.id, busy: r.doing })), why: friends.list?.friends.length ? 'Ingen av dina vänner är inne just nu.' : 'Du har inga vänner här än: lägg till dem under Vänner i menyn.' };
     };
     inviteFriend.send = (pid, g) => invite(pid, g);
 }

@@ -29,7 +29,7 @@ async function next(ws: WebSocket): Promise<ServerMessage | null> {
       return null;
     }
     const msg = decodeServer(m.text);
-    if (msg.type !== "snapshot" && msg.type !== "chats" && msg.type !== "bikes") {
+    if (msg.type !== "snapshot" && msg.type !== "chats" && msg.type !== "bikes" && msg.type !== "online") {
       return msg;
     }
     i++;

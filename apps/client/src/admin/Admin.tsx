@@ -139,7 +139,7 @@ export const Admin = component((ctx) => {
                     <b>{p.name}</b>
                     {p.role && <span class="ad-tag yellow">{p.owner ? 'ägare' : ROLES[p.role]}</span>}
                     {p.bannedUntil && <span class="ad-tag red">avstängd</span>}
-                    <small>{p.kind === 'guest' ? 'gäst' : 'konto'} · {p.online ? 'i stan nu' : `sågs ${when(p.lastSeen)}`}{p.pid === me.pid ? ' · du' : ''}</small>
+                    <small>{p.kind === 'guest' ? 'gäst' : 'konto'} · {p.online ? 'inne nu' : `sågs ${when(p.lastSeen)}`}{p.pid === me.pid ? ' · du' : ''}</small>
                     {p.bannedUntil && <small>{p.bannedUntil > 7e9 ? 'för gott' : `till ${when(p.bannedUntil)}`}: {p.bannedWhy}</small>}
                 </div>
                 {may && <div class="ad-row">
@@ -169,7 +169,7 @@ export const Admin = component((ctx) => {
 
     const body = (v: AdminView) => {
         switch (ui.tab) {
-            case 'online': return v.online ? players(v.online, 'Ingen är i stan just nu.') : <p class="ad-none">Spelservern svarar inte.</p>;
+            case 'online': return v.online ? players(v.online, 'Ingen är inne just nu.') : <p class="ad-none">Spelservern svarar inte.</p>;
             case 'search': return <>
                 <form class="ad-search" onSubmit={(e: Event) => { e.preventDefault(); void work(look); }}>
                     <input type="search" name="q" placeholder="Namn eller spelar-id" aria-label="Namn eller spelar-id" value={ui.query} onInput={(e: Event) => { ui.query = (e.target as HTMLInputElement).value; }} />

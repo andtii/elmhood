@@ -231,6 +231,7 @@ function onMessage(m: ServerMessage) {
             callReset();
             break;
         case 'bikes': onBikes(m.list); break;
+        case 'online': hud.players = m.players; break;
         case 'roster': onRoster(m); break;
         case 'notice': onNotice(m); break;
         case 'call': onCallState(m); break;
@@ -285,7 +286,6 @@ function onMessage(m: ServerMessage) {
             }
             // the snapshot is everything in our interest area: anything missing has left it
             for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
-            hud.players = remotes.size + 1;
             setGames(m.games ?? []);
             break;
         }

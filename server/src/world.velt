@@ -75,6 +75,7 @@ type Member = {
   signalAt: number;
   mapOpen: bool; // the town map is open: send the roster
   rosterAt: number; // ms (performance.now) of the last roster sent
+  onlineHeard: i64; // how many are online, as this client was last told (-1: never)
   bikesHeard: bool; // this client has been told of every bicycle away from home
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
   golfHeard: string; // the disc golf card this client was last sent: "<game>:<v>", "" for none
@@ -102,6 +103,9 @@ export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: s
 
 /** How often a client with the town map open hears the roster (ms). */
 export const ROSTER_EVERY: number = 1000;
+
+/** How many are online, for one client that has heard another number. */
+export type OnlineOutgoing = { socket: WebSocket; players: number };
 
 /** One roster for one client with the map open (`hidden`: it plays a running kurragömma round). */
 export type RosterOutgoing = { socket: WebSocket; players: RosterPlayer[]; hidden: bool };
@@ -433,6 +437,7 @@ export class World {
       signalAt: 0,
       mapOpen: false,
       rosterAt: 0,
+      onlineHeard: -1,
       bikesHeard: false,
       chatsHeard: "",
       golfHeard: "",
@@ -1416,6 +1421,20 @@ export class World {
         continue;
       }
       out.push({ socket: m.socket, call: r.call as number, sender: f.pid.clone(), senderName: f.name.clone(), size: r.size as number });
+    }
+    return out;
+  }
+
+  /** Who must hear how many are online: everyone there, also those in another town, in a kurragömma
+   *  round or still loading. Nothing while nobody comes or goes. */
+  onlineTick(): OnlineOutgoing[] {
+    const out: OnlineOutgoing[] = [];
+    const n = this.count();
+    for (const [_id, m] of this.members) {
+      if (m.onlineHeard != n) {
+        m.onlineHeard = n;
+        out.push({ socket: m.socket, players: n as number });
+      }
     }
     return out;
   }

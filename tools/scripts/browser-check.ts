@@ -46,6 +46,8 @@
 //      lobby     each game's own lobby: the disc golf board's Spela opens disc golf's (course map,
 //                sessions, ways in), Ny runda shows its waiting room there; Alla spel (L) opens
 //                kurragömma's; nothing past the edge on a phone either way round
+//      online    B in Diö, then in Liatorp, A on the square: both count each other, see each other in
+//                the map's people list, and "Gå till" lands beside them, both ways
 //      resume    (last) A starts a round of disc golf at the course and reloads the page (its saved place
 //                gone): the server held the seat, so A is back in the same round on a new
 //                connection, at the tee again, told so ("Du är tillbaka i rundan")
@@ -63,7 +65,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,mic,folk,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,folk,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -923,6 +925,55 @@ async function checkMap(a: P, b: P) {
     }
 }
 
+/** Two players in two of the kommun's towns, far outside each other's interest area: both have the same
+ *  number of players online, each finds the other in the map's people list, where they are, and
+ *  "Gå till" lands beside them. From the square to Diö and back, then to Liatorp. */
+async function checkOnline(a: P, b: P) {
+    const towns: [string, XZ][] = [['Diö', [5010, -9440]], ['Liatorp', [7735, -12622]]];
+    // after a jump, software graphics on a busy machine may take half a minute to the next frame,
+    // and a tap waits for a button that stands still for two
+    const frames = { timeout: 90000 };
+    /** `p` opens its map, finds `q` in the list and goes to them */
+    const goTo = async (p: P, q: P, where: string) => {
+        const id = await probe(q, (e) => e.state().id), at = (await probe(q, (e) => e.player()))!;
+        await p.page.locator('.dock-map').tap(frames);
+        // (the roster comes once a second: the first one may be from before a jump)
+        await until(`${q.name} in ${where} on ${p.name}'s town map, within 2 m of where they are`, 15000, () => probe(p, (e, t) => {
+            const [i, x, z] = t as [number, number, number], o = e.map().roster.find((v) => v[0] === i);
+            return !!o && Math.hypot(o[2] - x, o[3] - z) < 2;
+        }, [id, at.x, at.z] as [number, number, number]));
+        await p.page.locator('.map-people-btn').tap(frames);
+        await p.page.locator(`.map-person[data-id="${id}"]`).tap(frames);
+        await p.page.locator('.map-go').tap(frames);
+        const gap = await until(`${p.name} to land beside ${q.name} in ${where}`, 60000, () => probe(p, (e, t) => {
+            const st = e.state(), me = e.player(), [x, z] = t as XZ;
+            if (st.travelling || !me || e.map().open) return null;
+            const g = e.ground(me.x, me.z), d = Math.hypot(me.x - x, me.z - z);
+            return g == null || d > 50 ? null : { d, above: me.y - g };
+        }, [at.x, at.z] as XZ), 500);
+        if (gap.d < 1 || gap.d > 8 || gap.above < -0.2 || gap.above > 2) throw new Error(`${p.name} landed ${gap.d.toFixed(2)} m from ${q.name} in ${where}, ${gap.above.toFixed(2)} m above the ground`);
+        return gap.d.toFixed(1);
+    };
+    try {
+        const said: string[] = [];
+        for (const [town, at] of towns) {
+            await place(a, HOME, 0);
+            await place(b, at, 0);
+            // apart: neither is in the other's snapshots, both are in both numbers
+            const n = await until(`both pages to count each other, B in ${town}`, 15000, async () => {
+                const [x, y] = [await probe(a, (e) => [e.state().players, e.peers().length]), await probe(b, (e) => [e.state().players, e.peers().length])];
+                return x[0] === y[0] && x[0]! >= 2 && y[1] === 0 ? x[0] : null;
+            });
+            const there = await goTo(a, b, town);
+            await place(a, HOME, 0);
+            said.push(`B in ${town}: ${n} online on both pages, A landed ${there} m from B, B ${await goTo(b, a, 'Älmhult')} m from A`);
+        }
+        report('online', true, said.join('; '));
+    } catch (e) {
+        report('online', false, (e as Error).message);
+    }
+}
+
 /** The billboard's button on a desktop page: placed in front of the screen, the button shows
  *  inside the window (the desktop button is also a `.chip`, whose position: relative once pushed
  *  it above the page's top edge, where nobody could see it). */
@@ -1770,7 +1821,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    if (want('players') || want('props') || want('cars') || want('map') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
@@ -1784,6 +1835,7 @@ try {
         if (want('radio')) await checkRadio(a, b);
         if (want('folk')) await checkFolk(a, b);
         if (want('map')) await checkMap(a, b);
+        if (want('online')) await checkOnline(a, b);
     }
     if (want('ambience')) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);

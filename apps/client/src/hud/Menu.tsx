@@ -83,7 +83,7 @@ export const Menu = component(() => {
             <section class="panel hud-menu" aria-label="Meny" onPointerDown={(e: Event) => e.stopPropagation()}>
                 <header class="menu-head">
                     <b>{hud.name}</b>
-                    <span>{hud.connected ? `${hud.players} i stan just nu` : 'frånkopplad'}</span>
+                    <span>{hud.connected ? `${hud.players} inne just nu` : 'frånkopplad'}</span>
                     <button class="x" aria-label="Stäng" onClick={() => closePanel('menu')}><Icon name="close" size={18} /></button>
                 </header>
                 <div class="menu-grid">
