@@ -126,6 +126,17 @@ export function actions(s: Situation): { main: Action; seat: SeatAction } {
     return { main, seat };
 }
 
+/** Whether a solid bus stays solid this tick (riding.ts): the live bus it stays for, or null. `was`: the live bus it was
+ *  made for; `now`: the one its key has now; `far`: its frame is beyond the solid buses' reach of the player. The bus
+ *  the player rides stays wherever its plan puts it: a new live delay can move it on a few hundred metres at once, and
+ *  the seat moves the rider only after it; and a bus made anew with the same model is the same bus. */
+export function keepSolid<V extends { inside?: unknown; model: { spec: unknown } }>(was: V, now: V | undefined, riding: boolean, far: boolean): V | null {
+    if (!now || !now.inside) return null;
+    if (now !== was && !(riding && now.model.spec === was.model.spec)) return null;
+    if (far && !riding) return null;
+    return now;
+}
+
 /** Does the bus put the player off now? Doors open and stop pressed, or doors open where it goes no farther in town. */
 export function putOff(open: boolean, asked: boolean, stopAhead: boolean): boolean {
     return open && (asked || !stopAhead);

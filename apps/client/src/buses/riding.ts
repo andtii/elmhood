@@ -16,7 +16,7 @@ import { standAt } from '../world/terrain.ts';
 import { liveBuses, type BusView } from './Buses.tsx';
 import { BusBodies } from './bodies.ts';
 import { seatPress, seatUi } from '../seats/state.ts';
-import { actions, alightSpot, boardSpot, camPull, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
+import { actions, keepSolid, alightSpot, boardSpot, camPull, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
 import { endsInTown, nextCall } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
@@ -43,8 +43,9 @@ export function busBodiesTick(R: typeof RAPIER, world: RAPIER.World, dt: number,
     const p = busPlan();
     const t = clock.t + busOffset();
     for (const [key, s] of solid) {
-        const v = liveBuses.get(key);
-        if (!v || v !== s.v || !v.inside || Math.hypot(s.f.x - px, s.f.z - pz) > SOLID + 10) { s.bodies.dispose(); solid.delete(key); }
+        const v = keepSolid(s.v, liveBuses.get(key), key === ride.key, Math.hypot(s.f.x - px, s.f.z - pz) > SOLID + 10);
+        if (v) s.v = v;
+        else { s.bodies.dispose(); solid.delete(key); }
     }
     if (!p) return;
     for (const v of liveBuses.values()) {
