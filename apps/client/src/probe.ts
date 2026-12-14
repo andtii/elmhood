@@ -24,6 +24,7 @@
 //   __elmhood.map()          the town map: open, hidden (kurragömma), the roster [id, name, x, z], and
 //                            the players drawn in the last frame [id, x, y] (CSS px in the page)
 //   __elmhood.ground(x, z)   the ground height there (null: not loaded)
+//   __elmhood.water(x, z)    the water's level there, a lake's (null: none), and whether the town tile there has its lakes
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
 //                            overlap check
 //   __elmhood.meter(on, small)  shows the performance overlay (meter/), or not
@@ -81,6 +82,7 @@ import { clientId, remotes, myLookCode, sendGame } from './net/net.ts';
 import { avatarGroups } from './net/RemotePlayers.tsx';
 import { backText, myGame, play } from './games/state.ts';
 import type { GameAction } from '@elmhood/protocol';
+import { tileId } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
 import { currentPlans } from './trains/carPose.ts';
 import { doorsNear, ridePress, rideProbe } from './trains/riding.ts';
@@ -129,7 +131,8 @@ import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
 import type { Camera, Scene, WebGLRenderer } from 'three';
-import { light } from './world/light/state.ts';
+import { light, waterAt } from './world/light/state.ts';
+import { lakesOfTile } from './world/water/townWater.ts';
 import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -219,6 +222,7 @@ export function installProbe() {
         /** Light ground between the towns (world/light/): cells drawn, coming, failed, waiting for the line. */
         light: () => ({ shown: [...light.shown], coming: light.coming, failed: light.failed, waitingForLine: light.waitingForLine }),
         ground: (x: number, z: number) => heightAt(x, z),
+        water: (x: number, z: number) => ({ level: waterAt(x, z), townLakes: !!lakesOfTile(tileId(Math.floor(x / 250), Math.floor(-z / 250))) }),
         hud: () => hudBoxes(),
         meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },
         history: () => ({ kiosk: kioskSpot.at, near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),

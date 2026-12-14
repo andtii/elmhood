@@ -1,5 +1,5 @@
 // Turns generated tile data into three.js objects + physics trimeshes.
-import { Mesh, Group, type Material, type Object3D } from 'three';
+import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
 import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
@@ -15,6 +15,8 @@ import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
 import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
+import { buildTownWater, shoreAt } from './water/townMesh.ts';
+import { shoreOfTile } from './water/townWater.ts';
 import { townRailOf } from './rail/towns.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
@@ -87,9 +89,11 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
             const tex = paintGround(t);
             tex.flipY = true;
             // trenches / underpasses cut holes in the terrain, in the triangles they reach
-            const tm = [terrainMaterial(tex), ...(work.cuts.length ? [terrainMaterial(tex, work.cuts)] : [])];
+            const shore = shoreOfTile(t.id);
+            const tm = [terrainMaterial(tex, [], !!shore), ...(work.cuts.length ? [terrainMaterial(tex, work.cuts, !!shore)] : [])];
             disposables.push(...tm, tex);
             const ground = mesh(work.terrain, tm, 'terrain', false)!.geometry, all = ground.index!.count;
+            if (shore) ground.setAttribute('aShore', new BufferAttribute(shoreAt(ground.getAttribute('position').array as Float32Array, t.terrain[0]!, shore), 2));
             if (work.clear) ground.addGroup(0, work.clear, 0);
             if (work.clear < all) ground.addGroup(work.clear, all - work.clear, 1);
             mesh(work.surface, surfaceMaterial, 'ground-surfaces', false);
@@ -99,6 +103,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         },
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
+        // its lakes' water (water/townMesh.ts)
+        part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, gaps)),
         part(() => buildProps(t, streets?.signs, streets?.things, work.stands)),
         ...inSteps(() => railTile(t, townRailOf(t.tx, t.ty) ?? undefined), 12),

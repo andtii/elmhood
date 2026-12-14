@@ -57,6 +57,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     lonsbodagatan: [11202, 16646, 0.3],  // Östra Järnvägsgatan in Lönsboda (+44_-67)
     wood: [2195, -4965, 0],        // a wood between Älmhult and Diö, on the light ground (world/light/)
     field: [2495, -5485, 2.2],     // a field between Älmhult and Diö, on the light ground
+    shore: [826, -2903, 1.57],     // Möckeln's shore at Älmhult's northern edge, looking out over the lake (world/water/)
     killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };
 const PAGES: Record<string, object> = {

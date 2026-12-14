@@ -1,6 +1,6 @@
 // Discovers town content by file convention - no hand-edited registry, so agents adding
 // tiles or buildings never touch a shared file.
-import { parseTileId, tileBounds } from '@elmhood/protocol';
+import { parseTileId, tileBounds, tileId } from '@elmhood/protocol';
 import { refineBuildings, type GenTile } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
@@ -8,6 +8,7 @@ import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { loadTownRail } from './rail/towns.ts';
+import { withLakes } from './water/townWater.ts';
 import { townOfTile } from './stream/towns.ts';
 import { TileLists } from './tileLists.ts';
 import home from 'virtual:tiles';
@@ -38,6 +39,12 @@ const lists = new TileLists<GenTile, StreetData>(home, towns, (id) => {
  *  its way (asking fetches it). Whoever needs the tile waits for an answer. */
 export const hasTile = (id: string): boolean | undefined => lists.has(id);
 
+/** Which sides of tile (tx, ty) meet another town tile (one not known yet counts as one: water/townLakes.ts). */
+const sidesOf = (tx: number, ty: number) => {
+    const there = (x: number, y: number) => hasTile(tileId(x, y)) !== false;
+    return { n: there(tx, ty + 1), s: there(tx, ty - 1), w: there(tx - 1, ty), e: there(tx + 1, ty) };
+};
+
 /** A tile's data, with its clearings already applied (nature/clearings.ts), and its houses of
  *  different heights, its sheds and its terraces (town-kit's house-look.ts); undefined for a tile
  *  that isn't listed (yet: hasTile). */
@@ -51,7 +58,9 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         // (places/store.ts): both fetched with its first tile
         const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
-        const tile = clearTrees(t, clearingsByTile.get(id) ?? []), hand = detailLoaders.get(id);
+        // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
+        const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
+        const tile = clearTrees(wet, clearingsByTile.get(id) ?? []);
         return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
     })();
 }

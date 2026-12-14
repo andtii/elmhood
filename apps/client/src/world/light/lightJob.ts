@@ -2,9 +2,15 @@
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
+import { cellCorner, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
+import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
+import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
+import { lakesOf } from './lightWork.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
+
+/** A far block that isn't there (beyond the region): kept as having no lakes. */
+class Missing extends Error {}
 
 /** Far blocks decoded, by url: a few, the ones a ride or a walk is in. */
 const blocks = new Map<string, Promise<{ b: MidBlock; classes: Uint8Array }>>();
@@ -19,6 +25,8 @@ function blockOf(url: string) {
     let p = blocks.get(url);
     if (p) { blocks.delete(url); blocks.set(url, p); return p; }
     p = fetch(url).then(async (r) => {
+        // (the site answers a path it hasn't with its page)
+        if (r.status === 404 || (r.headers.get('content-type') ?? '').includes('text/html')) throw new Missing(url);
         if (!r.ok) throw new Error(`${url}: ${r.status}`);
         const b = decodeMid(new Uint8Array(await r.arrayBuffer()));
         return { b, classes: (await pngIndices(b.png, inflate)).px };
@@ -29,9 +37,55 @@ function blockOf(url: string) {
     return p;
 }
 
-export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
-    const { b, classes } = await blockOf(url);
-    return lightCell(b, classes, tx, ty, rails, edges, colours);
+/** Each far block's lakes' levels by pixel (water/levels.ts), worked out once per block: a few kept (a megabyte
+ *  each), the latest used last out. A block that isn't there (404: beyond the region) has none; a fetch that
+ *  failed otherwise isn't kept, so the cell or tile asking asks again. */
+const waters = new Map<string, Promise<Float32Array | null>>();
+const KEEP_WATER = 6;
+function waterOf(url: string, bx: number, by: number): Promise<Float32Array | null> {
+    const k = `${bx}_${by}`;
+    let p = waters.get(k);
+    if (p) { waters.delete(k); waters.set(k, p); return p; }
+    // the other blocks' files are named as the cell's, by their place
+    const named = url.replace(/f-?\d+_-?\d+\.bin/, `f${bx}_${by}.bin`);
+    p = blockOf(named).then(({ b, classes }) => blockWater(b, classes, bx, by), (e: unknown) => {
+        if (e instanceof Missing) return null;
+        if (waters.get(k) === p) waters.delete(k);
+        throw e;
+    });
+    waters.set(k, p);
+    while (waters.size > KEEP_WATER) waters.delete(waters.keys().next().value!);
+    return p;
 }
 
-export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer];
+/** The lake field's levels over tile or cell (tx, ty) and LAKE_MARGIN pixels round it (NaN: no lake), one level per
+ *  lake: for a light cell, and for a town tile's lakes (water/townLakes.ts). `url`: any far block's file. */
+export async function lakeWindow(url: string, tx: number, ty: number): Promise<Float32Array> {
+    const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W);
+    // the blocks the window reaches (one, or two to four at a block's edge)
+    const got = new Map<string, Float32Array | null>();
+    for (const [x, z] of [[c.x - M * PIX, c.z - M * PIX], [c.x + 250 + M * PIX, c.z - M * PIX], [c.x - M * PIX, c.z + 250 + M * PIX], [c.x + 250 + M * PIX, c.z + 250 + M * PIX]] as const) {
+        const bx = Math.floor(x / BLOCK), by = Math.floor(-z / BLOCK);
+        if (!got.has(`${bx}_${by}`)) got.set(`${bx}_${by}`, await waterOf(url, bx, by));
+    }
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => got.get(`${bx}_${by}`) ?? null);
+    return win;
+}
+
+/** A town tile's ground under its lakes and at their banks (water/townLakes.ts), worked out where the far blocks are:
+ *  the parts of the tile it needs, its water areas' levels, its hand-made buildings' footprints. */
+export type LakeJob = { url: string; tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][]; shared?: Sides };
+/** Its ground's heights with its lakes and its vertices' shore band, or null: none of them changes it. */
+export async function workLakes({ url, tx, ty, tile, levels, hand, shared }: LakeJob): Promise<{ heights: Float32Array; shore: Float32Array } | null> {
+    const win = await lakeWindow(url, tx, ty), c = cellCorner(tx, ty);
+    const r = lakeGround(tile, levels, lakesOf(null, null, c.x, c.z, win).at, hand, shared);
+    return r ? { heights: r.heights, shore: r.shore } : null;
+}
+
+export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
+    const { b, classes } = await blockOf(url);
+    // the levels of the lakes in and round the cell, one per lake
+    return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty));
+}
+
+export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer];

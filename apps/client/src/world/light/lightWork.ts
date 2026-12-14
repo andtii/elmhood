@@ -5,6 +5,7 @@
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import type { MidBlock } from '../mid/format.ts';
+import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
@@ -39,6 +40,11 @@ export type LightCell = {
     /** LAKE_N × LAKE_N, one per far-block pixel (10 m), north row first: 1 where it is a lake (open water, not
      *  a stream), closed to the player until the lakes have their shores */
     lake: Uint8Array;
+    /** LAKE_N × LAKE_N: the water's level over each lake pixel and the pixels round a lake (the water surface is
+     *  drawn there; the bank hides it on land), NaN elsewhere */
+    water: Float32Array;
+    /** per vertex (as `heights`): the shore band's (level × near, near), water/lake.ts setShore */
+    shore: Float32Array;
 };
 
 /** Lake pixels per side of a cell. */
@@ -135,8 +141,72 @@ const NO_RAILS: RailSegs = new Float32Array(0);
 
 /** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m
  *  picture blurs it green between two tracks); a stream as its damp banks; else its class's. */
+/** The waterline's colour: wet sand and stones. */
+const SHORE_RGB = [0x86, 0x7a, 0x5e];
+/** How much of it at `d` m from the shore (d < 0: in the water): all at the line, none 8 m up the bank or in deep water. */
+export const shoreTint = (d: number) => (d >= 0 ? Math.max(0, 1 - d / 8) : Math.max(0, 1 + d / 6)) * 0.85;
+
+/** Pixels round a cell that its shores are worked out from (the lakes beside it count too). */
+export const LAKE_MARGIN = 6;
+
+/** A cell's lakes: its mask (LAKE_N², 1: lake), the water's level by its pixels and those round them (NaN: none),
+ *  and `at(x, z)`: how far (x, z) is from the nearest shore (d < 0: in the water) and the level there, or null
+ *  beyond BANK of any lake. Worked out over the cell and LAKE_MARGIN pixels round it, so cells agree. */
+export function lakesOf(b: MidBlock | null, classes: Uint8Array | null, x0: number, z0: number, given?: Float32Array) {
+    const M = LAKE_MARGIN, W = LAKE_N + 2 * M;
+    const mask = new Uint8Array(W * W), level = new Float32Array(W * W).fill(NaN);
+    let any = false;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+        const x = x0 + (i - M + 0.5) * PX, z = z0 + (j - M + 0.5) * PX;
+        // each lake's one level (water/levels.ts) when the worker has worked it out; else this block's model
+        const l = given ? given[j * W + i]! : b && classes && isLake(b, classes, x, z) ? blockHeight(b, x, z) : NaN;
+        if (!Number.isNaN(l)) { mask[j * W + i] = 1; level[j * W + i] = l; any = true; }
+    }
+    const own = new Uint8Array(LAKE_N * LAKE_N), water = new Float32Array(LAKE_N * LAKE_N).fill(NaN);
+    if (!any) return { mask: own, water, at: (_x: number, _z: number) => null as null | { d: number; level: number } };
+    // the terrain model's level has noise of a few cm from pixel to pixel: each lake pixel takes the mean of the
+    // lake round it (3 pixels), so the water lies flat and neighbouring cells, which see the same, agree
+    const raw = level.slice();
+    for (let j = 0; j < W && !given; j++) for (let i = 0; i < W; i++) {
+        if (!mask[j * W + i]) continue;
+        let sum = 0, n = 0;
+        for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
+            const ii = i + u, jj = j + v;
+            if (ii < 0 || jj < 0 || ii >= W || jj >= W || !mask[jj * W + ii]) continue;
+            sum += raw[jj * W + ii]!; n++;
+        }
+        level[j * W + i] = Math.round((sum / n) * 100) / 100;
+    }
+    const dist = shoreDistance(mask, W, W, PX);
+    /** the level of the lake pixel nearest pixel (i, j), within 2 pixels (the lowest of the nearest: one answer) */
+    const levelNear = (i: number, j: number) => {
+        let best = NaN, bd = Infinity;
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) {
+            const ii = i + u, jj = j + v;
+            if (ii < 0 || jj < 0 || ii >= W || jj >= W || !mask[jj * W + ii]) continue;
+            const d = u * u + v * v, l = level[jj * W + ii]!;
+            if (d < bd || (d === bd && l < best)) { bd = d; best = l; }
+        }
+        return best;
+    };
+    for (let j = 0; j < LAKE_N; j++) for (let i = 0; i < LAKE_N; i++) {
+        const k = (j + M) * W + i + M;
+        own[j * LAKE_N + i] = mask[k]!;
+        water[j * LAKE_N + i] = levelNear(i + M, j + M);
+    }
+    const at = (x: number, z: number) => {
+        const fx = (x - x0) / PX + M - 0.5, fz = (z - z0) / PX + M - 0.5;
+        const i = Math.min(W - 2, Math.max(0, Math.floor(fx))), j = Math.min(W - 2, Math.max(0, Math.floor(fz))), u = fx - i, v = fz - j;
+        const d = (dist[j * W + i]! * (1 - u) + dist[j * W + i + 1]! * u) * (1 - v) + (dist[(j + 1) * W + i]! * (1 - u) + dist[(j + 1) * W + i + 1]! * u) * v;
+        if (d >= WIDE) return null;
+        const l = levelNear(Math.round(fx), Math.round(fz));
+        return Number.isNaN(l) ? null : { d, level: l };
+    };
+    return { mask: own, water, at };
+}
+
 /** Is (x, z) in a lake (water with water round it; a stream isn't)? */
-function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): boolean {
+export function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): boolean {
     if (classAt(b, classes, x, z) !== CLASS.water) return false;
     let n = 0;
     for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
@@ -242,12 +312,19 @@ export function tileEdges(tx: number, ty: number, grid: (tx: number, ty: number)
 /** Which sides of a cell are stitched to tiles: 'nswe' order, e.g. 'n-w-'. */
 export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w ? 'w' : '-'}${e.e ? 'e' : '-'}`;
 
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}): LightCell {
+/** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
+ *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). */
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array): LightCell {
     const c = cellCorner(tx, ty);
-    const heights = new Float32Array(LIGHT_N * LIGHT_N);
+    const lakes = lakesOf(b, classes, c.x, c.z, lakeWindow);
+    const heights = new Float32Array(LIGHT_N * LIGHT_N), shore = new Float32Array(LIGHT_N * LIGHT_N * 2);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
         let h = graded(rails, x, z, blockHeight(b, x, z));
+        // by a lake: the bank eased down to the water, the bottom under it (world/water/lake.ts)
+        const sh = lakes.at(x, z);
+        if (sh) h = shoreGround(sh.d, h, sh.level);
+        setShore(shore, j * LIGHT_N + i, sh);
         // a vertex a grid diagonal from the rail is in a triangle that may cross it: at most the bed there,
         // so that no part of the drawn ground comes up over the rail (in a cutting the bed is that wide)
         const r = nearestRail(rails, x, z, BED_REACH);
@@ -268,6 +345,13 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         }
         const o = (j * COLOUR_N + i) * 4;
         colour[o] = Math.round(r / w); colour[o + 1] = Math.round(g / w); colour[o + 2] = Math.round(bl / w); colour[o + 3] = 255;
+    }
+    // the waterline: a strip of wet sand and stones by a lake's shore, in the ground's colour (no triangles)
+    for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
+        const sh = lakes.at(c.x + i * COLOUR_STEP, c.z + j * COLOUR_STEP);
+        if (!sh) continue;
+        const w = shoreTint(sh.d), o = (j * COLOUR_N + i) * 4;
+        for (let ch = 0; ch < 3; ch++) colour[o + ch] = Math.round(colour[o + ch]! * (1 - w) + SHORE_RGB[ch]! * w);
     }
     blendColours(colour, colours);
     const trees: number[] = [];
@@ -291,9 +375,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    const lake = new Uint8Array(LAKE_N * LAKE_N);
-    for (let j = 0; j < LAKE_N; j++) for (let i = 0; i < LAKE_N; i++) lake[j * LAKE_N + i] = isLake(b, classes, c.x + (i + 0.5) * PX, c.z + (j + 0.5) * PX) ? 1 : 0;
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake };
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore };
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */

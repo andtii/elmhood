@@ -14,10 +14,13 @@ import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three
 import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
-import { hud, me, savePosition, travel } from '../state.ts';
+import { hud, me, savePosition, teleport, travel } from '../state.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
-import { atEdge } from '../world/light/edge.ts';
-import { lakeAt } from '../world/light/state.ts';
+import { atEdge, slideAlong } from '../world/light/edge.ts';
+import { deepAt, shoreNear, waterAt } from '../world/light/state.ts';
+const deep = (x: number, z: number) => deepAt(x, z, heightAt);
+/** How deep the water stands at (x, z) (0: none). */
+const depthAt = (x: number, z: number) => { const l = waterAt(x, z), g = heightAt(x, z); return l == null || g == null ? 0 : l - g; };
 import { loadedHalls } from '../hall/found.ts';
 import { floorOver } from '../hall/geom.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
@@ -188,6 +191,11 @@ export const Player = component((ctx) => {
     const spawn = () => {
         const h = standAt(me.position.x, me.position.z);
         if (h == null) return false;
+        // a saved place in deep water (a lake between the towns): out onto the shore, as a jump lands (map/landing.ts)
+        if (!travel.target && deep(me.position.x, me.position.z)) {
+            const to = shoreNear(me.position.x, me.position.z, heightAt);
+            if (to) { teleport(to[0], to[1], me.yaw, 'spot'); return false; }
+        }
         body = new PlayerBody(R, world);
         body.onTouch = (col, v) => { touchProp(col.handle, v, clock.t / 1000); };
         body.place(me.position.x, h + 1.5, me.position.z);
@@ -286,7 +294,7 @@ export const Player = component((ctx) => {
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
             prevYaw = r.yaw;
             // a bicycle stops at the edge of the ground there is too
-            const edge = (() => { const p = b.collider.translation(); return atEdge(heightAt, p.x, p.z, -Math.sin(r.yaw), -Math.cos(r.yaw), lakeAt) && intent.ahead > 0; })();
+            const edge = (() => { const p = b.collider.translation(); return atEdge(heightAt, p.x, p.z, -Math.sin(r.yaw), -Math.cos(r.yaw), deep, depthAt) && intent.ahead > 0; })();
             cycleTick(r, b, { ahead: edge ? 0 : intent.ahead, aim, fast: intent.run, brake: intent.up || edge }, ridden?.fit.pitch ?? 0, dt);
             aim += b.turned; prevYaw += b.turned;
             me.yaw = r.yaw;
@@ -296,8 +304,9 @@ export const Player = component((ctx) => {
             b.rescue(heightAt(p.x, p.z));
         } else {
             want.x = fwd.x * a * speed; want.z = fwd.z * a * speed; want.jump = intent.jump;
-            // never off the ground there is (a cell on its way, the region's end): wait at its edge (world/light/edge.ts)
-            { const p = b.collider.translation(); if (atEdge(heightAt, p.x, p.z, want.x, want.z, lakeAt)) { want.x = 0; want.z = 0; } }
+            // never off the ground there is (a cell on its way, the region's end), nor into deep water: along its edge, else
+            // wait there (world/light/edge.ts)
+            { const p = b.collider.translation(); if (atEdge(heightAt, p.x, p.z, want.x, want.z, deep, depthAt)) [want.x, want.z] = slideAlong(heightAt, p.x, p.z, want.x, want.z, deep, depthAt); }
             b.movers = movers.pool;
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
             b.step(dt, want);
