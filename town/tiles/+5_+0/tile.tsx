@@ -44,7 +44,9 @@ const wheelchair: SignStyle = { draw: (c, w, h) => {
 
 export default component<TileLayerProps>((ctx) => {
     const f = rowFrame(), A = f.angle, P = (u: number, v: number): [number, number] => { const [x, , z] = f.P(u, v, 0); return [x, z]; };
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.heightAt, month: Number(environment.date.slice(5, 7)) };
+    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.topAt, month: Number(environment.date.slice(5, 7)) };
+    /** the same, laid on the terrain as before: what follows the ground along a line or over an area (paving, paint, fences, rails), so a kerb doesn't step it */
+    const lay: Yard = { ...b, y: ctx.props.heightAt };
     const sheet = new MeshBuilder(), signs = new Signs(), lamps: Lamp[] = [];
 
     // ---- the car park. Between the double rows of bays there is a strip to stand in
@@ -65,9 +67,9 @@ export default component<TileLayerProps>((ctx) => {
 
     // ---- beside and behind
     picnicTable(b, ...P(143.2, -36), A);
-    for (const [i, [a, c, ya, yb]] of ([[[94, -69.4], [84.6, -77.4], 1.2, 0.5], [[84.6, -77.4], [78.6, -80.2], 0.5, 0.1], [[118.9, -67.6], [120.4, -80], 1.2, 1]] as [[number, number], [number, number], number, number][]).entries()) { void i; rampWall(b, P(...a), P(...c), ya, yb); }
+    for (const [i, [a, c, ya, yb]] of ([[[94, -69.4], [84.6, -77.4], 1.2, 0.5], [[84.6, -77.4], [78.6, -80.2], 0.5, 0.1], [[118.9, -67.6], [120.4, -80], 1.2, 1]] as [[number, number], [number, number], number, number][]).entries()) { void i; rampWall(lay, P(...a), P(...c), ya, yb); }
     // Willys' cooling units behind a fence
-    meshFence(b, sheet, [P(77, -61.2), P(77, -67.4), P(88.5, -67.4), P(88.5, -61.2)]);
+    meshFence(lay, sheet, [P(77, -61.2), P(77, -67.4), P(88.5, -67.4), P(88.5, -61.2)]);
     for (const [u, w] of [[79.6, 2.2], [84.4, 3]]) { const [x, z] = P(u, -64.4), g = new LocalFrame(x, z, A, b.y(x, z)); frameBox(b.m, g, -w / 2, w / 2, -0.6, 0.6, 0.35, 1.15, new Color('#d9dad7')); for (const e of [-w / 2 + 0.1, w / 2 - 0.1]) frameBox(b.m, g, e - 0.05, e + 0.05, -0.5, 0.5, -0.2, 0.35, new Color('#8f9699')); }
     // Jem & Fix's yard
     const RUST = new Color('#7a2a24'), NAVY = new Color('#1f4f86');
