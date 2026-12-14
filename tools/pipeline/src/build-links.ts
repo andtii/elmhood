@@ -17,6 +17,9 @@ export const LINKS = [
     { a: 'killeberg', aEnd: 'n476982601', b: 'osby', bEnd: 'n476982657', kind: 'primary' },
     // Osby - Lönsboda on the primary road east (line 539's way): 6.3 km between the graphs
     { a: 'osby', aEnd: 'n5031647063', b: 'lonsboda', bEnd: 'n251051200', kind: 'primary' },
+    // Loshult - Lönsboda by Hökön (line 562's way): from where it leaves the Älmhult - Killeberg link at Loshult (a node
+    // of that link, in Killeberg's graph) east on the secondary road
+    { a: 'killeberg', aEnd: 'link:almhult-killeberg:killeberg:n2', b: 'lonsboda', bEnd: 'n5031646609', kind: 'secondary' },
 ];
 
 /** Two graphs that both hold the roads between their towns (each was cut out round its town with some margin): each
@@ -38,7 +41,9 @@ export function buildLinks(root: string): string {
     const graphs = new Map<string, Roads & { cut: string[] }>(), links: { a: string; b: string; node: string; x: number; z: number; length: number }[] = [];
     for (const L of LINKS) {
         const A = graph(L.a), B = graph(L.b);
-        const ea = A.nodes.find((n) => n.id === L.aEnd)!, eb = B.nodes.find((n) => n.id === L.bEnd)!;
+        // an end is a node of the town's graph, or of a link made before (a road that leaves that link out there)
+        const end = (G: Roads, k: string, id: string) => G.nodes.find((n) => n.id === id) ?? graphs.get(k)?.nodes.find((n) => n.id === id);
+        const ea = end(A, L.a, L.aEnd)!, eb = end(B, L.b, L.bEnd)!;
         const c = chain(far, [ea.x, ea.z], [eb.x, eb.z], L.kind);
         if (!c) throw new Error(`links: no road from ${L.aEnd} to ${L.bEnd}`);
         // what the hand-over keeps clear of: junctions on it (other roads' ends), bridges and their ramps, the line
