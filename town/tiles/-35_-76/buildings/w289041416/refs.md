@@ -16,6 +16,10 @@
 
 ## Modelled
 
+- The tower is the tile's landmark (`../../landmark.ts`): it is drawn near and far alike, seen over
+  the roofs from where its tile isn't loaded (Ebbarpsvägen, 680 m off), and this building.tsx draws
+  the rest of the church. Its collider stays here.
+
 - Walls rendered white on a grey plinth; red tile roofs, the nave's ridge highest, the transepts'
   and the choir's lower (heights by eye from the photo: nave eaves 8 m, about 35°).
 - Nave: three tall round-arched windows a side, a smaller arched one and a round one by the tower.
