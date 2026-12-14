@@ -303,7 +303,7 @@ export const TownMap = component((ctx) => {
     };
     /** the map of the town the player is at: always drawn, prefetched */
     let home = '';
-    const chunks = new Map<string, HTMLImageElement>();
+    const chunks = new Map<string, HTMLImageElement>(), countryChunks = new Map<string, HTMLImageElement>();
     let view: MapView = { cx: me.position.x, cz: me.position.z, scale: OPEN_SCALE, w: 1, h: 1 };
     let raf = 0;
     /** the marks drawn in the last frame (a tap picks among them) */
@@ -440,16 +440,16 @@ export const TownMap = component((ctx) => {
     };
 
     // ------------------------------------------------------------ drawing
-    const chunkImage = (key: string, man: Manifest, i: number): HTMLImageElement | null => {
-        const id = `${key}|${i}`;
-        let img = chunks.get(id);
-        if (img) { chunks.delete(id); chunks.set(id, img); return img.complete && img.naturalWidth ? img : null; }
+    /** A chunk's picture once loaded (asking for it, keeping the KEEP_CHUNKS last used). */
+    const chunkImage = (id: string, src: string, kept = chunks): HTMLImageElement | null => {
+        let img = kept.get(id);
+        if (img) { kept.delete(id); kept.set(id, img); return img.complete && img.naturalWidth ? img : null; }
         img = new Image();
-        img.src = baseOf(key) + man.chunk.files[i];
-        chunks.set(id, img);
-        while (chunks.size > KEEP_CHUNKS) {
-            const [k, old] = chunks.entries().next().value!;
-            old.src = ''; chunks.delete(k);
+        img.src = src;
+        kept.set(id, img);
+        while (kept.size > KEEP_CHUNKS) {
+            const [k, old] = kept.entries().next().value!;
+            old.src = ''; kept.delete(k);
         }
         return null;
     };
@@ -477,6 +477,20 @@ export const TownMap = component((ctx) => {
                 const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
                 g.drawImage(img, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
+            // zoomed in, the country between the towns as sharp as their maps (the towns' are drawn over it)
+            const cm = regionMan.country;
+            if (cm && view.scale >= CHUNKS_FROM) {
+                const v = visible(view), s = cm.size;
+                const c0 = Math.floor((v.minX - cm.minX) / s), c1 = Math.floor((v.maxX - cm.minX) / s);
+                const r0 = Math.floor((v.minZ - cm.minZ) / s), r1 = Math.floor((v.maxZ - cm.minZ) / s);
+                for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
+                    const file = cm.files[`${col}_${row}`];
+                    const pic = file ? chunkImage(`${col}_${row}`, `${BASE}region/country/${file}`, countryChunks) : null;
+                    if (!pic) continue;
+                    const [sx, sy] = toScreen(view, cm.minX + col * s, cm.minZ + row * s), k = cm.mpp * view.scale;
+                    g.drawImage(pic, sx, sy, pic.naturalWidth * k + 0.5, pic.naturalHeight * k + 0.5);
+                }
+            }
         }
         mapProbe.at = (x, z) => toScreen(view, x, z);
         const want = townsShown(view, BUILT, (k) => !!layers.get(k)?.man);
@@ -494,7 +508,7 @@ export const TownMap = component((ctx) => {
                 const c0 = Math.max(0, Math.floor((v.minX - man.minX) / s)), c1 = Math.min(man.chunk.cols - 1, Math.floor((v.maxX - man.minX) / s));
                 const r0 = Math.max(0, Math.floor((v.minZ - man.minZ) / s)), r1 = Math.min(man.chunk.rows - 1, Math.floor((v.maxZ - man.minZ) / s));
                 for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
-                    const img = chunkImage(key, man, row * man.chunk.cols + col);
+                    const i = row * man.chunk.cols + col, img = chunkImage(`${key}|${i}`, baseOf(key) + man.chunk.files[i]);
                     if (!img) continue;
                     const [sx, sy] = toScreen(view, man.minX + col * s, man.minZ + row * s);
                     const k = man.chunk.mpp * view.scale;
