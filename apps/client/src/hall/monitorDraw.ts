@@ -1,6 +1,6 @@
 // Drawing the station's monitors: Tåg, Just nu (the live map and the line) and Bussar. As on the
 // design canvas, each in its own units. What they say comes from monitors.ts.
-import { buses, busDelays, busNow, busPlan } from '../buses/store.ts';
+import { buses, homeBusDelays as busDelays, busNow, homePlan as busPlan } from '../buses/store.ts';
 import { timetable, trainsSeen } from '../trains/timetable.ts';
 import { serverNow } from '../net/clock.ts';
 import { rail } from '../world/rail/railData.ts';

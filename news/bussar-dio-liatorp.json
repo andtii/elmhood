@@ -1,0 +1,11 @@
+{
+  "title": "Bussar i Diö och Liatorp",
+  "text": "Linjerna 123, 129 och 157 går nu genom Diö och Liatorp på riktiga tider, stannar vid hållplatserna och tar med dig. Tavlan (B) visar avgångarna där.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 4850,
+    "z": -9150,
+    "yaw": 0.9
+  },
+  "kind": "vehicle"
+}

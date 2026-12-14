@@ -111,7 +111,8 @@ export type Net = { drives: Drive[]; out: Map<string, number[]> };
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link',
     'unclassified', 'residential', 'road', 'living_street', 'service']);
 
-export function network(roads: RoadsFile): Net {
+/** `home`: Älmhult's, with its bus terminal's drives (bus-terminal.ts); a town of the region's has none. */
+export function network(roads: RoadsFile, home = true): Net {
     const drives: Drive[] = [], out = new Map<string, number[]>();
     const add = (b: Omit<Drive, 'box'>) => {
         const xs = b.line.pts.map((p) => p[0]), zs = b.line.pts.map((p) => p[1]);
@@ -119,7 +120,7 @@ export function network(roads: RoadsFile): Net {
         const l = out.get(d.from); if (l) l.push(drives.length); else out.set(d.from, [drives.length]); drives.push(d);
     };
     for (const e of roads.edges) {
-        if (!e.drivable || !ROADS.has(e.kind) || e.pts.length < 2 || REPLACED.has(e.id.split(':')[0])) continue;
+        if (!e.drivable || !ROADS.has(e.kind) || e.pts.length < 2 || (home && REPLACED.has(e.id.split(':')[0]))) continue;
         const pts = e.pts as XZ[], service = e.kind === 'service', lanes = Math.max(1, e.lanes), w = e.width || lanes * 3.25;
         // as the traffic's lanes (graph.ts); a service road's one lane runs down its middle
         let off = 0;
@@ -130,7 +131,7 @@ export function network(roads: RoadsFile): Net {
         add({ ...base, from: e.from, to: e.to, line: poly(pts), rev: e.oneway ? -1 : k + 1 });
         if (!e.oneway) add({ ...base, from: e.to, to: e.from, line: poly([...pts].reverse()), rev: k });
     }
-    for (const d of DRIVES) add({ from: d.from, to: d.to, id: `terminal:${d.from}>${d.to}`, line: poly(d.pts), off: 0, rev: -1, service: false, terminal: true });
+    if (home) for (const d of DRIVES) add({ from: d.from, to: d.to, id: `terminal:${d.from}>${d.to}`, line: poly(d.pts), off: 0, rev: -1, service: false, terminal: true });
     return { drives, out };
 }
 
@@ -441,7 +442,8 @@ function thin(pts: XZ[], tol: number): XZ[] {
 // ---------------------------------------------------------------- the timetable
 
 /** The bay a call at the terminal is made in (undefined: not at the terminal, or at A, a stop on Knutsgatan). */
-function bayOf(tt: BusTimetable, trip: BusTrip, k: number): string | undefined {
+function bayOf(tt: BusTimetable, trip: BusTrip, k: number, home = true): string | undefined {
+    if (!home) return undefined;
     const stop = tt.stops[trip.c[4 * k]];
     if (stop && TURNS[stop.name]) return TURNS[stop.name];
     if (!stop || stop.name !== STATION) return undefined;
@@ -455,7 +457,7 @@ function bayOf(tt: BusTimetable, trip: BusTrip, k: number): string | undefined {
 }
 
 /** One path: the GTFS shape's points with the trip's calls along it. */
-export function samplesOf(tt: BusTimetable, trip: BusTrip): Sample[] {
+export function samplesOf(tt: BusTimetable, trip: BusTrip, home = true): Sample[] {
     const flat = tt.shapes[trip.sh].pts, raw = poly(Array.from({ length: flat.length / 2 }, (_, i): XZ => [flat[2 * i], flat[2 * i + 1]]));
     const calls = Array.from({ length: trip.c.length / 4 }, (_, k) => ({ stop: trip.c[4 * k], s: trip.c[4 * k + 3], k }));
     const list: (Sample & { s: number })[] = [];
@@ -463,29 +465,29 @@ export function samplesOf(tt: BusTimetable, trip: BusTrip): Sample[] {
     const s0 = calls[0].s, s1 = calls[calls.length - 1].s;
     for (let i = 0; i <= n; i++) { const s = (raw.len * i) / n; if (s > s0 + 6 && s < s1 - 6) list.push({ p: at(raw, s), s }); }
     for (const c of calls) {
-        const bay = bayOf(tt, trip, c.k);
+        const bay = bayOf(tt, trip, c.k, home);
         list.push({ p: bay ? [BAYS[bay].x, BAYS[bay].z] : at(raw, c.s), s: c.s, bay, call: c.k });
     }
     list.sort((a, b) => a.s - b.s || (a.call ?? -1) - (b.call ?? -1));
     // within the terminal the feed's line says nothing: the bay decides
-    const bays = calls.filter((c) => bayOf(tt, trip, c.k));
+    const bays = calls.filter((c) => bayOf(tt, trip, c.k, home));
     return list.filter((q) => q.call !== undefined || !bays.some((b) => {
-        const bay = bayOf(tt, trip, b.k)!, c: XZ = tt.stops[b.stop].name === STATION ? [50, 32] : [BAYS[bay].x, BAYS[bay].z];
+        const bay = bayOf(tt, trip, b.k, home)!, c: XZ = tt.stops[b.stop].name === STATION ? [50, 32] : [BAYS[bay].x, BAYS[bay].z];
         if (q.s > b.s && ONLY_NORTH.has(bay)) return q.s < b.s + 900 && dist(q.p, c) < 330;
         return Math.abs(q.s - b.s) < 260 && dist(q.p, c) < 78;
     }));
 }
 
-/** The timetable with every path laid on the roads. */
-export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth): BusTimetable {
-    const net = network(roads);
+/** The timetable with every path laid on the roads. `home`: Älmhult's (its terminal); false for a town of the region. */
+export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home = true): BusTimetable {
+    const net = network(roads, home);
     const shapes: BusShape[] = [], byKey = new Map<string, { sh: number; s: number[] }>(), byWay = new Map<string, number>();
     const trips = tt.trips.map((t) => {
         const stops = t.c.filter((_, i) => i % 4 === 0), dists = t.c.filter((_, i) => i % 4 === 3);
         const key = `${t.sh}|${stops.join()}|${dists.join()}`;
         let laid = byKey.get(key);
         if (!laid) {
-            const m = match(net, samplesOf(tt, t)), L = lengthen(net, m.route, m.calls);
+            const m = match(net, samplesOf(tt, t, home)), L = lengthen(net, m.route, m.calls);
             const ids = L.route.map((k) => net.drives[k].id + (net.drives[k].rev >= 0 && net.drives[k].rev < k ? '-' : ''));
             const wayKey = `${ids.join()}|${stops.join()}|${L.from}|${L.to}`;
             const ref = reference(net, L.route, L.from, L.to, L.at);
@@ -501,7 +503,7 @@ export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth): BusTi
             const s = stops.map((st, k) => {
                 const est = ref.s[k] * scale;
                 if (st < 0) return est;
-                const stop = tt.stops[st], bay = bayOf(tt, t, k);
+                const stop = tt.stops[st], bay = bayOf(tt, t, k, home);
                 const spot: XZ = bay ? [BAYS[bay].x, BAYS[bay].z] : spotOf(stop, line, est);
                 const s = nearest(line, spot, est - 45, est + 45).s;
                 return bay ? s : straightAt(line, s);

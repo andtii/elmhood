@@ -121,11 +121,18 @@ export const BusStops = component((ctx) => {
     const poleMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
     let poleGeo: BufferGeometry | null = null;
     const built = new Map<string, { g: Group; plate: BufferGeometry }>();
-    let tick = 0;
+    let tick = 0, drawnPlan: unknown = null;
 
     useTimedFrame('bussar', () => {
         if (BUSES_OFF || (tick++ & 15)) return;         // a few times a second is plenty
         const p = busPlan();
+        if (p !== drawnPlan) {
+            // another town's stops: the plates of the one before go
+            for (const b of built.values()) { root.remove(b.g); b.plate.dispose(); }
+            built.clear();
+            tex?.dispose(); tex = null; signs = null;
+            drawnPlan = p;
+        }
         if (!p) return;
         if (!signs) {
             signs = signsOf(p);
