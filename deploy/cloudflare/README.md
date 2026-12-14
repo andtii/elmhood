@@ -96,6 +96,35 @@ docker run --rm -p 18080:8080 elmhood-server:local     # then curl localhost:180
   hour), so 1 M covers roughly 18 playing-hours a month; beyond that about $0.008 per
   player-hour. Watch the usage page after launch.
 
+## Where the town stands
+
+The town's Durable Object (`GameServer`), and with it the game server's container, is made in the
+**EU jurisdiction** (`TOWN` and `town(env)` in `src/worker.ts`: `env.GAME.jurisdiction('eu')
+.getByName('town-eu', { locationHint: 'weur' })`). Before, it was `env.GAME.getByName('town')`, which
+Cloudflare placed in North America; a Durable Object never moves, so the town is a new object.
+
+- **What decides the place.** The jurisdiction guarantees the object runs and stores only in the EU;
+  the location hint (`weur`) is best effort and counts only when the object is first made. The
+  container (`scheduling_policy: durable_object`) runs where the object's jurisdiction allows (EU:
+  Cloudflare's WEUR and EEUR); its `constraints` can't be set with that policy, so its exact region
+  can't be chosen. Neither costs anything extra.
+- **The move** (`src/move.ts`, tests in `tools/scripts/townMove.test.ts`): the first time the new object
+  is asked anything, it asks the old one by RPC to retire (no more writes or players; it keeps the
+  disc golf rounds and the trains in its storage and stops its container) and then for its storage
+  page by page, and writes it all in one transaction with the mark `move:done`. Every key comes but
+  `keyFingerprint` (it describes the old container). A key the new object has is never overwritten,
+  and with the mark there it never asks again. While the old one can't be reached it answers 503
+  "starting, try again shortly"; it never starts empty. The old object keeps all its data.
+- **Players connected at the move** lose their WebSocket when the old container stops and reconnect
+  by themselves through the Worker, which sends them to the new object.
+- **Going back** is one line: `home: null` in `TOWN`. The old object is the town again, with its data as
+  it was at the move; whatever was written in the new one after (notes, scores, rounds, the bus
+  quota's day, the boards read since) stays there and is not seen. Moving again after going back needs
+  a new `name` (the new object has its mark).
+- **Where it is now**: `/health` says `town: { jurisdiction, colo }` (the object's data centre, from
+  Cloudflare's trace) and the container's `region` and `country` (`CLOUDFLARE_REGION`,
+  `CLOUDFLARE_COUNTRY_A2`, set by Cloudflare's runtime).
+
 ## Files
 
 - `wrangler.jsonc`: Worker, assets, container (Durable Object scheduling), routes for
