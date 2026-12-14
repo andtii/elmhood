@@ -1,8 +1,11 @@
 // The townsfolk's walking network (walknet.ts), built from the real town.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
-import { BENCH_FRONT, buildWalkNet, inRing, readTown, type NetTile } from './walknet.ts';
+import { join, resolve } from 'node:path';
+import { BENCH_FRONT, buildWalkNet, inRing, readTown, tileBenches, type NetTile } from './walknet.ts';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { benchPropId, withBenches } from '../../apps/client/src/world/props/tileBenches.ts';
 import { prepNet, Router } from '../../apps/client/src/townsfolk/net.ts';
 
 const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
@@ -67,6 +70,20 @@ test('people get to the benches that face a way, from in front of them', () => {
         assert.ok(Math.abs(Math.hypot(fx, fz) - BENCH_FRONT) < 0.05, `${b.id}: ${Math.hypot(fx, fz).toFixed(2)} m off`);
         assert.ok(fx * Math.sin(p.a!) + fz * Math.cos(p.a!) > 0.7, `${b.id} reached from behind`);
     }
+});
+
+test("a tile's own benches (town/tiles/<id>/benches.ts) are read, and people get to them as to the map's", () => {
+    const root = mkdtempSync(join(tmpdir(), 'benches-')), dir = join(root, 'town/tiles/+0_+0');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'benches.ts'), "export const benches = [{ id: 'by-the-door', p: [12.5, -40.25], a: 1.5 }];\n");
+    assert.deepEqual(tileBenches(root, '+0_+0'), [{ id: 'by-the-door', p: [12.5, -40.25], a: 1.5 }]);
+    assert.equal(tileBenches(root, '+1_+0'), undefined);
+    // one beside a bench of the map's that people get to: they get to it too
+    const near = net.places.find((p) => p.k === 'bench')!, [x, z, a] = near.s!;
+    const t = tiles.find((q) => q.props.some((p) => p.id === near.id))!;
+    const more = tiles.map((q) => (q === t ? withBenches(q, [{ id: 'beside', p: [x + Math.cos(a) * 2.5, z - Math.sin(a) * 2.5], a }]) : q));
+    const got = buildWalkNet(roads, more, places).places.find((p) => p.id === benchPropId(t.id, 'beside'));
+    assert.equal(got?.k, 'bench');
 });
 
 test('it is the same every time, and not too big to load on a phone', () => {
