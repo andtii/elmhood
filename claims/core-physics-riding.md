@@ -6,3 +6,4 @@
 - scope: apps/, server/, packages/, tools/ (this area only)
 
 Notes:
+- Done: #585 merged. Left (ideas, not started): the far houses' and Tile.tsx's own hand-made colliders still come at once while riding (small); a bus with an inside drives in town at 8-14 m/s, so town land is made near it at intersections only when it slows below 6 m/s
