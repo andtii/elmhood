@@ -42,6 +42,7 @@ export type TvAnn = {
   Advertised?: bool;
   AdvertisedTimeAtLocation: string;
   AdvertisedTrainIdent: string;
+  OperationalTrainNumber?: string;
   Canceled?: bool;
   EstimatedTimeAtLocation?: string;
   TimeAtLocation?: string;
@@ -140,6 +141,7 @@ export function announcementQuery(key: string, sigs: string[] = []): string {
     <INCLUDE>Advertised</INCLUDE>
     <INCLUDE>AdvertisedTimeAtLocation</INCLUDE>
     <INCLUDE>AdvertisedTrainIdent</INCLUDE>
+    <INCLUDE>OperationalTrainNumber</INCLUDE>
     <INCLUDE>Canceled</INCLUDE>
     <INCLUDE>EstimatedTimeAtLocation</INCLUDE>
     <INCLUDE>TimeAtLocation</INCLUDE>
@@ -320,7 +322,10 @@ export function buildCalls(anns: TvAnn[], now: number, sig: string = SIGNATURE):
       continue;
     }
     const sched = a.ScheduledDepartureDateTime ?? a.AdvertisedTimeAtLocation;
-    const id = `${a.AdvertisedTrainIdent}:${sched.slice(0, 10)}`;
+    // (one number may run twice a day, as 1016 does at 08:15 and 12:15: what is settled for the first isn't
+    // the second's; the operational number tells them apart, and is one run's the same at all our stations)
+    const op = a.OperationalTrainNumber ?? "";
+    const id = `${a.AdvertisedTrainIdent}:${sched.slice(0, 10)}${op == "" ? "" : `:${op}`}`;
     let c = byId.get(id);
     if (c == null) {
       const advertised = a.Advertised ?? true;

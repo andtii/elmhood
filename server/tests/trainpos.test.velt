@@ -262,3 +262,33 @@ export function test_a_train_leaves_when_it_was_told_to() {
   assertEq(b[0].go ?? 0, go);
   assertEq(b[0].lineDep ?? 0, go);
 }
+
+// 1016 runs twice a day: the noon train neither is the morning's nor leaves when that did
+export function test_a_number_that_runs_twice_a_day_is_two_trains() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T08:15:00.000+01:00","AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11016","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"},
+    {"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T12:14:00.000+01:00","AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11048","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"},
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T12:15:00.000+01:00","AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11048","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"}
+  ]`);
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  const both = buildCalls(anns, T);
+  assertEq(both.length, 2);
+  assert(both[0].id != both[1].id);
+  const first = Date.parse("2026-12-14T07:15:30Z");
+  const noon = Date.parse("2026-12-14T11:15:30Z");
+  const a = boardTrains(buildCalls(anns, T), runs, about, kept, first + 60000, cars, gone);
+  assertEq(a[0].go ?? 0, first);
+  assertEq(a[1].go ?? 0, noon);
+  // the morning's is off the board
+  const b = boardTrains(buildCalls(anns.slice(1), T), runs, about, kept, noon - 60000, cars, gone);
+  assertEq(b.length, 1);
+  assertEq(b[0].go ?? 0, noon);
+  assertEq(b[0].lineDep ?? 0, noon);
+}

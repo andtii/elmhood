@@ -12,7 +12,7 @@ export type TrainKind = 'oresund' | 'sj' | 'pagatag' | 'krosatag' | 'regional' |
 
 /** One train calling at (or passing) Älmhult. Times are epoch milliseconds. */
 export type TrainCall = {
-  id: string;            // unique per run: ident + scheduled date
+  id: string;            // unique per run: ident + scheduled date + operational number
   ident: string;         // advertised train number, e.g. "1049"
   kind: TrainKind;
   product: string;       // shown to people: "Öresundståg", "SJ Snabbtåg", "Godståg" ...
