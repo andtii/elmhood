@@ -111,4 +111,4 @@ export const seedOf = (kind: number, id: number) => draw(kind, id, 2);
 
 let fleet: Fleet | null = null;
 /** Every car drawn, driving and parked. */
-export const carFleet = (): Fleet => fleet ??= new Fleet('cars', carModels().map((m) => m.geo), vehicleMaterial, { near: 80, far: 340 });
+export const carFleet = (): Fleet => fleet ??= new Fleet('cars', carModels().map((m) => m.geo), vehicleMaterial, { near: 80, mid: 80, far: 340 });

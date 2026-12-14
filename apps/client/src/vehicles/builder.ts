@@ -29,10 +29,13 @@ const normalOf = ([a, b, c]: [V3, V3, V3]): V3 => {
     return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
 };
 
+type Lists = { wheels: Tri[]; near: Tri[]; both: Tri[]; far: Tri[]; mid: Tri[] };
+const lists = (): Lists => ({ wheels: [], near: [], both: [], far: [], mid: [] });
+
 export class VehicleBuilder {
-    private lists: { near: Tri[]; both: Tri[]; far: Tri[] } = { near: [], both: [], far: [] };
-    /** which model what comes next belongs to */
-    into: 'near' | 'both' | 'far' = 'both';
+    private lists: Lists = lists();
+    /** which model what comes next belongs to: the near one, both, the far one, or (wheels) the near one's in full or the middle one's */
+    into: 'near' | 'both' | 'far' | 'wheels' | 'mid' = 'both';
     part: Part = STILL;
 
     /** A triangle facing `out`. */
@@ -116,19 +119,27 @@ export class VehicleBuilder {
         this.part = { x, y: w.r, z, how: steers ? STEERS_ROLLING : ROLLS };
         this.into = 'far';
         farWheel(this, x, z, w);
-        this.into = 'near';
-        nearWheel(this, x, z, w, steers);
+        this.into = 'wheels';
+        nearWheel(this, x, z, w, steers, false);
+        this.into = 'mid';
+        nearWheel(this, x, z, w, steers, true);
         this.into = was;
         this.part = STILL;
     }
 
-    /** The vertices; `userData.near` and `userData.far` are the models' [start, count] in the index. */
+    /**
+     * The vertices; `userData.near`, `userData.mid` and `userData.far` are the models' [start, count]
+     * in the index. The middle one is the near one with plainer wheels: the index holds the near
+     * body's and both's triangles a second time after its wheels, so each model is one range.
+     */
     geometry(): BufferGeometry {
-        const { near, both, far } = this.lists;
+        const { wheels, near, both, far, mid } = this.lists;
         const pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], part: number[] = [], index: number[] = [];
         // the vertices there are, by everything they hold (rounded)
         const held = new Rows(16, 8192), row = new Float64Array(16), corner = new Float64Array(6);
-        for (const list of [near, both, far]) {
+        const starts: number[] = [];
+        for (const list of [wheels, near, both, far, mid]) {
+            starts.push(index.length);
             // the faces that meet in each corner: smoothed over, but for those at an angle
             const corners = new Rows(6, list.length * 3), n = list.length;
             const face = new Float64Array(n * 3), length = new Float64Array(n), of = new Int32Array(n * 3);
@@ -179,10 +190,16 @@ export class VehicleBuilder {
         g.setAttribute('color', new BufferAttribute(Uint16Array.from(col), 4, true));
         g.setAttribute('aSurf', new BufferAttribute(Uint8Array.from(surf), 4));
         g.setAttribute('aPart', new Float32BufferAttribute(part, 4));
+        // the middle model: its wheels, then the near body and both again
+        index.push(...index.slice(starts[1], starts[3]));
         g.setIndex(index);
-        g.userData.near = [0, (near.length + both.length) * 3];
-        g.userData.far = [near.length * 3, (both.length + far.length) * 3];
-        this.lists = { near: [], both: [], far: [] };
+        const W = wheels.length * 3, N = near.length * 3, B = both.length * 3, F = far.length * 3, M = mid.length * 3;
+        g.userData.near = [0, W + N + B];
+        g.userData.far = [W + N, B + F];
+        g.userData.mid = [W + N + B + F, M + N + B];
+        /** how many of the near and the middle model's indices are their wheels, which come first */
+        g.userData.wheels = [W, M];
+        this.lists = lists();
         return g;
     }
 }
@@ -228,8 +245,13 @@ function farWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec) {
     for (let i = 0; i < 6; i++) b.tri([xo + sx * 0.01, w.r, z], rim[i]!, rim[(i + 1) % 6]!, i % 2 ? BARREL : STEEL, [sx, 0, 0]);
 }
 
-function nearWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec, steers: boolean) {
-    const sx = Math.sign(x), N = 20, face = x + sx * w.w / 2;
+/**
+ * A wheel in full, or for the middle distance (`mid`): the same tyre, rim and spokes with fewer
+ * sides, and without what is too small to see there (the brake disc and caliper, the rim's
+ * barrel, the spokes' sides, the hub's ring).
+ */
+function nearWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec, steers: boolean, mid: boolean) {
+    const sx = Math.sign(x), N = mid ? 12 : 20, face = x + sx * w.w / 2;
     /** `d` metres in from the tyre's outer face */
     const at = (d: number) => face - sx * d;
     const turning = b.part;
@@ -251,7 +273,7 @@ function nearWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec, steers
     const bevel = w.r * 0.05, tyre = w.lorry === 'in' ? w.w * 0.46 : w.w;
     band(bevel * 2, w.r, tyre - bevel, w.r, tread);
     band(0, w.r - bevel * 1.6, bevel * 2, w.r, () => TYRE);              // the shoulder
-    band(bevel * 0.4, w.rim, 0, w.r - bevel * 1.6, (i) => (i % 10 < 2 ? WALL : TYRE));
+    band(bevel * 0.4, w.rim, 0, w.r - bevel * 1.6, (i) => (mid ? i % 6 < 1 : i % 10 < 2) ? WALL : TYRE);
     if (w.lorry === 'in') {                                           // the inner of the twins
         band(tyre - bevel, w.r, tyre + 0.01, w.r - bevel * 1.5, () => TYRE, true);
         band(w.w - tyre, w.r, w.w, w.r, tread);
@@ -273,10 +295,10 @@ function nearWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec, steers
     }
     // the rim's edge and barrel, and what is behind the spokes: a brake disc that doesn't turn
     band(0.012, w.rim * 0.93, bevel * 0.4, w.rim, () => ALLOY);
-    band(0.075, w.rim * 0.88, 0.012, w.rim * 0.93, () => BARREL);
+    if (!mid) band(0.075, w.rim * 0.88, 0.012, w.rim * 0.93, () => BARREL);
     b.part = { ...turning, how: steers ? STEERS : AXLE };
-    fill(0.08, w.rim * 0.9, BEHIND, 12);
-    {
+    fill(mid ? 0.03 : 0.08, w.rim * (mid ? 0.93 : 0.9), BEHIND, mid ? 8 : 12);   // (behind the spokes, closing the rim)
+    if (!mid) {
         const p = ring(at(0.072), z, w.r, w.rim * 0.4, 14), q = ring(at(0.072), z, w.r, w.rim * 0.74, 14);
         for (let i = 0; i < 14; i++) b.quad(p[i]!, p[(i + 1) % 14]!, q[(i + 1) % 14]!, q[i]!, DISC, [sx, 0, 0]);
         // the caliper, behind the disc's middle
@@ -289,10 +311,10 @@ function nearWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec, steers
         const p = (q: number, t: number, d: number): V3 => [at(d), w.r + sn * q + cs * t, z + cs * q - sn * t];
         const q0 = w.rim * 0.14, q1 = w.rim * 0.92, t0 = wide * 0.22, t1 = wide * (w.spokes > 6 ? 0.36 : 0.26);
         b.quad(p(q0, -t0, 0.012), p(q0, t0, 0.012), p(q1, t1, 0.018), p(q1, -t1, 0.018), cap, [sx, 0, 0]);
-        for (const s of [-1, 1]) b.quad(p(q0, s * t0, 0.012), p(q1, s * t1, 0.018), p(q1, s * t1, 0.05), p(q0, s * t0, 0.05), BARREL, [0, cs * s, -sn * s]);
+        if (!mid) for (const s of [-1, 1]) b.quad(p(q0, s * t0, 0.012), p(q1, s * t1, 0.018), p(q1, s * t1, 0.05), p(q0, s * t0, 0.05), BARREL, [0, cs * s, -sn * s]);
     }
-    band(0.004, w.rim * 0.13, 0.02, w.rim * 0.2, () => cap);
-    fill(0.004, w.rim * 0.13, BARREL, 10);
+    if (!mid) band(0.004, w.rim * 0.13, 0.02, w.rim * 0.2, () => cap);
+    fill(0.004, w.rim * 0.13, BARREL, mid ? 6 : 10);
 
     /** A small disc on the wheel's face, `turn` of the way round at radius `q`. */
     function dot(turn: number, q: number, size: number, d: number, s: Surface) {
