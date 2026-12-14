@@ -51,6 +51,7 @@ export type BusTrip = {
     start: number;       // departure from the first stop of the whole trip (s), as GTFS-RT start_time
     c: number[];
     hs: string[];        // headsign at each call (GTFS stop_headsign; "" = `head`)
+    tp?: number[];       // a line between the towns' trip (bus-lines/): the calls whose times are GTFS timepoints; the others' are estimates
 };
 
 export type BusTimetable = {

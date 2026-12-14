@@ -6,7 +6,7 @@ import dio from '../../../../town/areas/dio/buses.json';
 import liatorp from '../../../../town/areas/liatorp/buses.json';
 import line from '../../../../town/bus-lines/123-157.json';
 import { LINES } from '../../../../tools/scripts/busline.ts';
-import { departures, pointAt, prepare, runsAt, schedOf, seenAt, serviceBase, type Live } from './plan.ts';
+import { departures, DWELL_OUT, MIN_DWELL, pointAt, prepare, runsAt, schedOf, seenAt, serviceBase, type Live } from './plan.ts';
 import { endsInTown, nextCall } from './next.ts';
 import { LINE_TOWNS, withLine } from './line.ts';
 
@@ -81,21 +81,35 @@ describe('Älmhult with the line laid over', () => {
         }
     });
 
-    it('a rider is put off at the last stop in town, never carried out: no stop of the town ahead once past it', () => {
+    it("a rider stays on past the town's last stop, through the stops out there and the next town, to the trip's last stop", () => {
         let checked = 0;
         p.tt.trips.forEach((t, ti) => {
             if (!L.trips.some((l) => l.id === t.id)) return;
             const c = t.c, n = c.length / 4;
-            // the town's last stop on the way, and the stops out there after it
-            let last = -1;
-            for (let k = 0; k < n; k++) if (c[4 * k]! >= 0 && !p.away.has(c[4 * k]!)) last = k;
-            if (last < 0 || last === n - 1) return;
-            expect(nextCall(p, ti, c[4 * last + 3]!, false), `trip ${t.id}`).toBe(-1);
-            expect(nextCall(p, ti, c[4 * last + 3]!, true), `trip ${t.id}`).toBe(last);
-            expect(endsInTown(p, ti)).toBe(false);
+            let last = -1, lastStop = -1;
+            for (let k = 0; k < n; k++) if (c[4 * k]! >= 0) { lastStop = k; if (!p.away.has(c[4 * k]!)) last = k; }
+            if (last < 0 || last === lastStop) return;
+            // past the town's own last stop the next one is the next stop on the way, out there or in the next town
+            expect(nextCall(p, ti, c[4 * last + 3]!, false), `trip ${t.id}`).toBe(last + 1);
+            // and past the trip's last stop there is none: everybody is put off there
+            expect(nextCall(p, ti, c[4 * lastStop + 3]!, false), `trip ${t.id}`).toBe(-1);
+            expect(endsInTown(p, ti)).toBe(lastStop === n - 1);
             checked++;
         });
         expect(checked).toBeGreaterThan(10);
+    });
+
+    it("the stops between the towns stand DWELL_OUT, the town's MIN_DWELL; a timepoint is never left early", () => {
+        p.tt.trips.forEach((t, ti) => {
+            if (!t.tp) return;
+            const sc = schedOf(p, ti);
+            for (let k = 0; k < sc.stop.length; k++) {
+                if (sc.stop[k]! < 0) continue;
+                expect(sc.dep[k]! - sc.arr[k]!).toBeGreaterThanOrEqual((p.between.has(sc.stop[k]!) ? DWELL_OUT : MIN_DWELL) - 1e-6);
+            }
+            for (const k of t.tp) expect(sc.dep[k]!, `${t.id} at ${p.tt.stops[sc.stop[k]!]!.name}`).toBeGreaterThanOrEqual(t.c[4 * k + 2]! - 1e-6);
+        });
+        expect(p.between.size).toBeGreaterThan(8);
     });
 
     it('a 123 and a town bus due at one stop queue there together, in one plan', () => {
