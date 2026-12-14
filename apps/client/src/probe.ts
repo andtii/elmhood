@@ -28,6 +28,7 @@
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
 //                            overlap check
 //   __elmhood.meter(on, small)  shows the performance overlay (meter/), or not
+//   __elmhood.rideNote(text)    a train ride's note in zone B for 4 s, for the HUD check
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
 //                            the screen has drawn, the source ('live', 'sample', 'loading', 'down', 'offline') and how
 //                            many events are upcoming
@@ -87,7 +88,7 @@ import type { GameAction } from '@elmhood/protocol';
 import { tileId } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
 import { currentPlans } from './trains/carPose.ts';
-import { doorsNear, ridePress, rideProbe } from './trains/riding.ts';
+import { doorsNear, ridePress, rideProbe, rideSay } from './trains/riding.ts';
 import { poseAt, type Pose } from './trains/plan.ts';
 import { at as atLine } from './world/rail/railData.ts';
 import { traffic } from './traffic/store.ts';
@@ -230,6 +231,8 @@ export function installProbe() {
         water: (x: number, z: number) => ({ level: waterAt(x, z), townLakes: !!lakesOfTile(tileId(Math.floor(x / 250), Math.floor(-z / 250))) }),
         hud: () => hudBoxes(),
         meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },
+        /** A ride's note (zone B) for 4 s, as one shows while riding a train: for the HUD check. */
+        rideNote: (text: string) => rideSay(text),
         history: () => ({ kiosk: kioskSpot.at, near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         places: (t?: { day: number; min: number } | null) => {

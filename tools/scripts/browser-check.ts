@@ -255,6 +255,7 @@ type Probe = {
     who(): { me: { pid: string; name: string; look: string }; others: { id: number; pid: string; name: string; look: string }[] };
     hud(): { vw: number; vh: number; boxes: Box[] };
     meter(on: boolean, small?: boolean): void;
+    rideNote(text: string): void;
     events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
     history(): { kiosk: { x: number; z: number; yaw: number } | null; near: boolean; open: boolean; card: string; sel: string; count: number; fresh: number; shown: number };
     radio(): { station: string; blocked: boolean; loaded: boolean; src: string | null; at: number | null; started: boolean; pos: number | null; t: number };
@@ -565,14 +566,16 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
             // two frames for the layout, and a moment for transitions
             await p.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
             await sleep(400);
-            // as it is, and with the performance overlay on
-            for (const meter of meters) {
-                if (meter) { await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.meter(true)); await sleep(300); }
+            // as it is, with the performance overlay on, and with a train ride's note (zone B) beside where you are (zone A)
+            for (const mode of [...meters.map((m) => (m ? 'meter' : '')), 'note'] as const) {
+                if (mode === 'meter') { await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.meter(true)); await sleep(300); }
+                if (mode === 'note') { await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.rideNote('Tåget går vidare om en stund – du kan kliva av här')); await sleep(300); }
                 const { vw, vh, boxes } = await probe(p, (e) => e.hud());
-                await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.meter(false));
+                await p.page.evaluate(() => { const e = (window as unknown as { __elmhood: Probe }).__elmhood; e.meter(false); e.rideNote(''); });
                 const bad = hudProblems(boxes, vw, vh);
-                if (meter && !boxes.some((b) => b.name.startsWith('.hud-perf'))) bad.push('the performance overlay does not show');
-                report('hud', bad.length === 0, `${p.name} at ${vw} × ${vh}${meter ? ' with the performance overlay' : ''}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
+                if (mode === 'meter' && !boxes.some((b) => b.name.startsWith('.hud-perf'))) bad.push('the performance overlay does not show');
+                if (mode === 'note' && !boxes.some((b) => b.name.startsWith('.bus-note'))) bad.push("the ride's note does not show");
+                report('hud', bad.length === 0, `${p.name} at ${vw} × ${vh}${mode === 'meter' ? ' with the performance overlay' : mode === 'note' ? " with a ride's note" : ''}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
             }
         }
     } finally {

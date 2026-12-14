@@ -31,7 +31,7 @@ import { enter, insideOf, keep, refusal, seatNear, sit, stand, walk, type Open, 
 import type { Door } from './cars/shapes.ts';
 import type { CarType } from './models.ts';
 import { WAY_IN } from './route.ts';
-import { boardingRefused, canBoard, offYaw, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, rideLost, rideStops, rideView, staying, stationSpot, type RideStop } from './ride.ts';
+import { boardingRefused, canBoard, offYaw, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, putOffNote, rideLost, rideStops, rideView, staying, stationSpot, type RideStop } from './ride.ts';
 
 /** The prompt (X, the gamepad's RB, a tap; a seat's, Z, is seats/'), whether one is inside a train, a line under the banner, and how dark the picture is. */
 export const rideUi = signal({ main: '' as '' | 'on' | 'off', inside: false, note: '', black: 0 });
@@ -97,6 +97,8 @@ const shapeOf = (type: CarType) => carModel(type) ?? UNMADE;
 
 let note = 0;
 function say(text: string) { rideUi.note = text; note = 4; }
+/** For the probe: a note of the ride, as one shows while riding (the HUD check looks at it beside the rest). */
+export const rideSay = say;
 
 /** Take the rider off: beside their door (in a train with an inside the `nearest`) on the platform's side, on their feet. */
 function alight(b: PlayerBody, p: Plan, nearest = false) {
@@ -268,7 +270,7 @@ function aboardTick(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run
                 if (spot) trainRide.home = { ...spot, yaw: me.yaw };
             }
             const goesOn = canBoard(list, here), stay = staying(goesOn, pose.until);
-            if (stay === 'off') { alight(b, p, true); say(`Tåget går vidare utan dig – du står kvar i ${here}`); return ['', false, '']; }
+            if (stay === 'off') { alight(b, p, true); say(putOffNote(here)); return ['', false, '']; }
             if (!goesOn && told !== `${here} ${stay}`) {
                 told = `${here} ${stay}`;
                 say(stay === 'told' ? 'Dörrarna stängs snart – dags att kliva av' : trainRide.last === here && pose.since > 8000 ? 'Du kan titta in, men kliva av innan tåget går' : `${here} – här kliver du av innan tåget går vidare`);
