@@ -7,7 +7,7 @@
 // outside, within BANK of the lake field's water, the bank eased down but never under the level + OUTSIDE (ground
 // already lower by nature stays: a hollow, listed); never lowered within KEEP of a road, rail, building or tree
 // (the bank only: under water it may go down freely), nor within HAND of a hand-made collider.
-import { setShore, lakeDepth, shoreGround, BANK, WIDE } from './lake.ts';
+import { setShore, lakeDepth, shoreDistance, shoreGround, BANK, WIDE } from './lake.ts';
 
 export const INSIDE = 0.05, OUTSIDE = 0.02, KEEP = 10, HAND = 2;
 /** Ground inside a water polygon more than this over its lake's level (m): listed (the surface model's trees on a bank). */
@@ -95,7 +95,6 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
     const near = new Uint8Array(n * n);
     for (const r of t.roads) if (!r.tunnel) markLine(grid, near, r.pts, r.width / 2 + KEEP);
     for (const r of t.rails) markLine(grid, near, r.pts, 2.5 + KEEP);
-    for (const tr of t.trees) markLine(grid, near, [[tr[0], tr[1]]], KEEP);
     for (const b of t.buildings) { fillRing(grid, near, b.footprint); markLine(grid, near, [...b.footprint, b.footprint[0]!], KEEP); }
     const byHand = new Uint8Array(n * n);
     for (const f of hand) { fillRing(grid, byHand, f); markLine(grid, byHand, [...f, f[0]!], HAND); }
@@ -110,6 +109,10 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
         for (const hole of w.a.holes ?? []) fillRing(grid, h, hole);
         for (let v = 0; v < n * n; v++) if (m[v] && !h[v] && inWater[v] === -1) inWater[v] = k;
     });
+    // how far in from the polygons' own shores (beyond the grid is no shore: a polygon cut at the tile's edge goes on)
+    const wet = new Uint8Array(n * n);
+    for (let v = 0; v < n * n; v++) wet[v] = inWater[v]! >= 0 ? 1 : 0;
+    const fromShore = shoreDistance(wet, n, n, g.step);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = g.origin[0] + i * g.step, z = g.origin[1] + j * g.step, k = j * n + i, h0 = out[k]!;
         const sh = field(x, z);
@@ -126,7 +129,10 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
             shore[k * 2] = w.level; shore[k * 2 + 1] = 1;
             if (h0 > w.level + HIGH) high.push([x, z]);
             // under the water: the bottom by the distance in from the shore (at the polygon's own edge, just under)
-            const bottom = w.level - lakeDepth(Math.max(0, -(sh?.d ?? 0)));
+            // (the field's 10 m shore may lie out beyond the polygon's: in from the nearer of the two, so the bottom
+            // starts at the polygon's edge, which is where the bank meets the water)
+            const into = edge ? Math.max(0, -(sh?.d ?? 0)) : Math.min(Math.max(0, -fromShore[k]!), sh && sh.d < 0 ? -sh.d : Infinity);
+            const bottom = w.level - lakeDepth(into);
             out[k] = Math.min(h0, bottom, w.level - INSIDE);
             continue;
         }

@@ -22,7 +22,7 @@ const fieldOf = async (tx: number, ty: number) => { const c = cellCorner(tx, ty)
 describe('the towns\' lakes', () => {
     it('on the real tiles: no ground above the water in it; tiles side by side meet; the disc golf tile untouched', async () => {
         const made = new Map<string, Float32Array>();
-        let tiles = 0, inside = 0, hollows = 0, high = 0;
+        let tiles = 0, inside = 0, hollows = 0, high = 0, steepest = { s: 0, id: '', x: 0, z: 0 }, cliffs = 0, atEdges = 0;
         for (const id of Object.keys(lakes.tiles)) {
             const t = tileOf(id);
             if (!t) continue;
@@ -31,6 +31,20 @@ describe('the towns\' lakes', () => {
             if (!r) continue;
             tiles++; hollows += r.hollows.length; high += r.high.length;
             made.set(id, r.heights);
+            // what was lowered is no steeper than a bank (1:3) between neighbouring vertices, but where the ground
+            // already was (a player sliding down into the lake would be stuck in it)
+            {
+                const g0 = t.terrain[0]!, n = g0.n, h0 = g0.heights as number[], h = r.heights;
+                for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const [di, dj] of [[1, 0], [0, 1]]) {
+                    const i2 = i + di, j2 = j + dj;
+                    if (i2 >= n || j2 >= n) continue;
+                    const a = j * n + i, b = j2 * n + i2;
+                    if (h[a] === h0[a] && h[b] === h0[b]) continue;
+                    const s = Math.abs(h[a]! - h[b]!) / g0.step, before = Math.abs(h0[a]! - h0[b]!) / g0.step;
+                    if (s > 1 && s > before + 1e-6) { cliffs++; if (i === 0 || j === 0 || i2 === n - 1 || j2 === n - 1) atEdges++; }
+                    if (s > Math.max(steepest.s, before + 1e-6)) steepest = { s, id, x: g0.origin[0] + i * g0.step, z: g0.origin[1] + j * g0.step };
+                }
+            }
             // no ground above the water inside a polygon with a level
             const g = t.terrain[0]!, water = t.areas.filter((a) => a.kind === 'water');
             water.forEach((a, k) => {
@@ -59,6 +73,7 @@ describe('the towns\' lakes', () => {
         expect(tiles).toBeGreaterThan(100);
         expect(lakeGround(tileOf('+2_-3')!, lakes.tiles['+2_-3'], () => null)).toBeNull();
         console.log(`${tiles} tiles with lakes, ${inside} vertices under water checked, ${edges} edges between them (largest step ${worst.toFixed(3)} m), ${hollows} hollows by the water, ${high} vertices of water more than 1.5 m over its level`);
+        console.log(`steepest made: ${steepest.s.toFixed(2)} at ${steepest.id} ${steepest.x},${steepest.z}; ${cliffs} steeper than 1:1 made, ${atEdges} of them at a tile's edge`);
         expect(worst).toBeLessThan(0.05);
     }, 300_000);
 

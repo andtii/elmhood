@@ -24,7 +24,7 @@ export const WATER_RGB = '#2f5a73';
 export function waterMaterial(): MeshStandardMaterial {
     if (made) return made;
     const m = new MeshStandardMaterial({ color: new Color(WATER_RGB), roughness: 0.12, metalness: 0.0, envMapIntensity: 1.1 });
-    m.defines = { ...(m.defines ?? {}), NO_WEATHER: '' };
+    m.defines = { ...m.defines, NO_WEATHER: '' };
     m.name = 'water';
     m.onBeforeCompile = (sh) => {
         sh.uniforms.uWaves = waves;
