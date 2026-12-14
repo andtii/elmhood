@@ -17,7 +17,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { almhultTileIds, areaKey, townKeys, townTileIds, townTiles } from '../pipeline/src/town-tiles.ts';
-import { renderRegion } from './regionmap.ts';
+import { decodePalettePng, renderRegion } from './regionmap.ts';
+import { renderCountry, type OwnMap } from './countrymap.ts';
 
 type XZ = [number, number];
 /** The parts of a tile.gen.json the map draws. */
@@ -239,12 +240,15 @@ const MIXED: { plte: Uint8Array; pair: (a: number, b: number) => number } = (() 
     return { plte, pair: (a, b) => at.get(Math.min(a, b) * n + Math.max(a, b))! };
 })();
 
-/** A palette PNG of `r` shrunk by `k`: each pixel the colour of its k × k block's commonest class,
- *  or that half mixed with the second commonest when it covers at least a quarter of the block
- *  (thin roads and rails stay visible, edges look smooth, and it stays a small palette image). */
-export function overviewPng(r: Raster, k: number): Buffer {
+/** The overview's palette (every class colour, then every pair mixed half and half). */
+export const OVERVIEW_PLTE = MIXED.plte;
+
+/** `r` shrunk by `k`, as overview palette indices (OVERVIEW_PLTE), a row after row of w: each pixel the colour of
+ *  its k × k block's commonest class, or that half mixed with the second commonest when it covers at least a
+ *  quarter of the block (thin roads and rails stay visible, edges look smooth, and it stays a small palette image). */
+export function overviewPixels(r: Raster, k: number): { w: number; h: number; px: Uint8Array } {
     const w = Math.floor(r.w / k), h = Math.floor(r.h / k), n = PALETTE.length;
-    const out = new Uint8Array(h * (w + 1));
+    const out = new Uint8Array(w * h);
     const count = new Uint16Array(n);
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -257,10 +261,22 @@ export function overviewPng(r: Raster, k: number): Buffer {
             for (let c = 1; c < n; c++) {
                 if (count[c] > count[a]) { b = a; a = c; } else if (c !== a && (b < 0 || count[c] > count[b])) b = c;
             }
-            out[y * (w + 1) + 1 + x] = b >= 0 && count[b] * 4 >= k * k ? MIXED.pair(a, b) : a;
+            out[y * w + x] = b >= 0 && count[b] * 4 >= k * k ? MIXED.pair(a, b) : a;
         }
     }
-    return png(w, h, 3, out, MIXED.plte);
+    return { w, h, px: out };
+}
+
+/** Overview palette indices (`overviewPixels`) as a PNG. */
+export function overviewPixelsPng(o: { w: number; h: number; px: Uint8Array }): Buffer {
+    const rows = new Uint8Array(o.h * (o.w + 1));
+    for (let y = 0; y < o.h; y++) rows.set(o.px.subarray(y * o.w, (y + 1) * o.w), y * (o.w + 1) + 1);
+    return png(o.w, o.h, 3, rows, MIXED.plte);
+}
+
+/** A palette PNG of `r` shrunk by `k` (`overviewPixels`). */
+export function overviewPng(r: Raster, k: number): Buffer {
+    return overviewPixelsPng(overviewPixels(r, k));
 }
 
 
@@ -346,19 +362,23 @@ export function renderArea(root: string, key: string): Map<string, Buffer> {
 
 /** Every map file of the build: Älmhult's at its root, each town's under areas/<key>/, the region's
  *  under region/ (regionmap.ts), the country between them under region/country/ (countrymap.ts). */
-export function renderAll(root: string): Map<string, Buffer> {
-    const out = renderTown(root);
-    for (const key of townKeys(root)) for (const [name, b] of renderArea(root, key)) out.set(`areas/${key}/${name}`, b);
-    for (const [name, b] of renderRegion(root, ownMaps(root))) out.set(`region/${name}`, b);
+export async function renderAll(root: string): Promise<Map<string, Buffer>> {
+    const out = renderTown(root), own: OwnMap[] = [ownOf(out)];
+    for (const key of townKeys(root)) {
+        const area = renderArea(root, key);
+        own.push(ownOf(area));
+        for (const [name, b] of area) out.set(`areas/${key}/${name}`, b);
+    }
+    const country = await renderCountry(root, own);
+    for (const [name, b] of renderRegion(root, country)) out.set(`region/${name}`, b);
     return out;
 }
 
-/** Where each town's own map lies (Älmhult's and those of townKeys): the country's chunks leave these out. */
-export function ownMaps(root: string): Bounds[] {
-    const grid = JSON.parse(readFileSync(join(root, 'town/grid.json'), 'utf8'));
-    const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[] };
-    const keys = new Set(townKeys(root));
-    return [townBounds(grid.area, grid.tileSize), ...region.towns.filter((t) => keys.has(areaKey(t.name))).map((t) => townBounds(townTiles(t, grid.tileSize), grid.tileSize))];
+/** Where a town's map lies and its overview's pixels, from its files. */
+function ownOf(files: Map<string, Buffer>): OwnMap {
+    const m = JSON.parse(files.get('manifest.json')!.toString()) as MapManifest;
+    const p = decodePalettePng(files.get(m.overview.file)!);
+    return { minX: m.minX, minZ: m.minZ, maxX: m.maxX, maxZ: m.maxZ, overview: { mpp: m.overview.mpp, w: p.w, h: p.h, px: p.px } };
 }
 
 /** Reads every tile of the town under `root` and renders the map. */

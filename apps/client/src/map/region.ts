@@ -22,11 +22,12 @@ export function beyond(v: MapView, home: Bounds): boolean {
 /**
  * The built towns whose own map is wanted now, the same for every town (the player's own too): once
  * zoomed in (TOWN_FROM) on one in the middle half of the screen it is fetched (`fetch`); one that has
- * been is drawn wherever it is on the screen at that zoom (`draw`, given what is `loaded`).
+ * been is drawn wherever it is on the screen at that zoom (`draw`, given what is `loaded`). `whole`: any
+ * town on the screen is fetched (zoomed in so far the region's own levels would be blown up there).
  */
-export function townsShown(v: MapView, towns: { key: string; b: Bounds }[], loaded: (key: string) => boolean = () => false): { fetch: string[]; draw: string[] } {
+export function townsShown(v: MapView, towns: { key: string; b: Bounds }[], loaded: (key: string) => boolean = () => false, whole = false): { fetch: string[]; draw: string[] } {
     if (v.scale < TOWN_FROM) return { fetch: [], draw: [] };
-    const s = visible(v), qx = (s.maxX - s.minX) / 4, qz = (s.maxZ - s.minZ) / 4;
+    const s = visible(v), qx = whole ? 0 : (s.maxX - s.minX) / 4, qz = whole ? 0 : (s.maxZ - s.minZ) / 4;
     const mid = { minX: s.minX + qx, maxX: s.maxX - qx, minZ: s.minZ + qz, maxZ: s.maxZ - qz };
     return {
         fetch: towns.filter((t) => overlaps(mid, t.b)).map((t) => t.key),
