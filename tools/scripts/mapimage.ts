@@ -345,12 +345,20 @@ export function renderArea(root: string, key: string): Map<string, Buffer> {
 }
 
 /** Every map file of the build: Älmhult's at its root, each town's under areas/<key>/, the region's
- *  under region/ (regionmap.ts). */
+ *  under region/ (regionmap.ts), the country between them under region/country/ (countrymap.ts). */
 export function renderAll(root: string): Map<string, Buffer> {
     const out = renderTown(root);
     for (const key of townKeys(root)) for (const [name, b] of renderArea(root, key)) out.set(`areas/${key}/${name}`, b);
-    for (const [name, b] of renderRegion(root)) out.set(`region/${name}`, b);
+    for (const [name, b] of renderRegion(root, ownMaps(root))) out.set(`region/${name}`, b);
     return out;
+}
+
+/** Where each town's own map lies (Älmhult's and those of townKeys): the country's chunks leave these out. */
+export function ownMaps(root: string): Bounds[] {
+    const grid = JSON.parse(readFileSync(join(root, 'town/grid.json'), 'utf8'));
+    const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[] };
+    const keys = new Set(townKeys(root));
+    return [townBounds(grid.area, grid.tileSize), ...region.towns.filter((t) => keys.has(areaKey(t.name))).map((t) => townBounds(townTiles(t, grid.tileSize), grid.tileSize))];
 }
 
 /** Reads every tile of the town under `root` and renders the map. */
