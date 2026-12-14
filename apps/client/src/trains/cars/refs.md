@@ -56,6 +56,23 @@ Guessed: the power car's bogie distance (8.95 m); the place of each window to ab
 stands on the roofs; the numbers (power cars 2001-2043, driving trailers 2501-2543: any of them).
 Left out: the large SJ in the power car's ribs, the yaw dampers beside the bogies.
 
+## SJ 3000: X55 (Bombardier Regina), `x55.ts`
+
+A fast train told with four cars (`consist.ts`): on 13 December 2026 those were 483, 484, 485, 487,
+490, 493, 501 and 504, at Hässleholm and Alvesta. Their doors open when one stops here.
+
+- Four cars, 107.1 m over the couplers (two cars are 53.9 m, three 80.5 m), 3.45 m wide; 19.0 m between the bogies, their wheelbase 2.7 m, wheels 0.84 m; twenty units. https://sv.wikipedia.org/wiki/X55, https://www.jarnvag.net/vagnguide/x55
+- The front straight on, for the widths and heights: Commons 187377688 (3357); close by: 38220658 (3345), 203594290 (3752), 203518366 (3351).
+- The whole side, for the places of doors, bogies, the cab's window and the wings: Commons 83389774 (3756), 15448841 (3748). In Malmö: 89503955 (3747), 120967123 (3759, beside an X2000).
+- A middle car's door, its display and the windows by the joint: Commons 178136380, 187377666.
+- The numbers: 33xx at one end and 37xx at the other, the same two last figures (3342 to 3759 are in photos).
+
+Guessed: which end goes first; which car has the bistro (no photo shows a difference from outside,
+so both middle cars are alike); the middle car's door at the same place in both; the windows to
+about 0.3 m; the roof, seen only from below (both end cars have a pantograph by the joint, one is up).
+Left out: the dark blue the window band has in some photos, small signs by the doors, the long
+numbers, SJ's mark on the glass beside the doors.
+
 ## InterCity and the night trains: Rc6 and 1980s coaches, `sj.ts`
 
 InterCity 381 and 384 (Malmö-Stockholm) and night trains 1 and 2. None of them stops in Älmhult, so
@@ -104,7 +121,7 @@ dark; on the last one they are lit.
 
 ## All of them
 
-- **How many cars a train has** is Trafikverket's, where it says so: the order of SJ's and Snälltåget's cars ("Vagnsordning Lok-2-3-4-5") since December 2026. What kind each coach is stays a guess. An X2000 told with six cars has five coaches here and its driving trailer, with seven one coach more, with twelve it is two trains coupled. One told with four cars is most likely an SJ 3000 (X55), which has no model yet: it is drawn as an ordinary X2000.
+- **How many cars a train has** is Trafikverket's, where it says so: the order of SJ's and Snälltåget's cars ("Vagnsordning Lok-2-3-4-5") since December 2026. What kind each coach is stays a guess. An X2000 told with six cars has five coaches here and its driving trailer, with seven one coach more, with twelve it is two trains coupled. One told with four cars is an SJ 3000.
 - **One set or two is a guess** for an ordinary Öresundståg, unless Trafikverket tells that it is divided on the way ("Bakre delen går till Växjö"). `formation.ts` has two sets in the weekday rush (06–09, 15–18) and on Friday and Sunday afternoons, else one. Seen the real one? Put its number, weekdays and sets in `KNOWN` there.
 
 - The display outside shows where the train goes, as Trafikverket has it. Real ones also change to the next stops; here only those inside do.

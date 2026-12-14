@@ -59,6 +59,8 @@ function cab(b: CarBuilder, e: 1 | -1, k: RcLook) {
         b.cylinder('x', x + e * 0.065, y, z, r, 0.008, 12, e > 0 ? glow : dull);
     };
     for (const z of [-1, 1]) { lamp(3.7, z * 0.27, 0.115, 0.5); lamp(1.97, z * 0.92, 0.125, 0.16); }
+    // (far off a little larger: a lamp is what one sees of a train at night)
+    if (e > 0) { b.into = 'far'; for (const z of [-1, 1]) for (const [y, w] of [[3.7, 0.27], [1.97, 0.92]] as const) { const x = HEADEND.on(1, y, z * w, 0)[0]; b.box(x - 0.1, x + 0.09, y - 0.13, y + 0.13, z * w - 0.13, z * w + 0.13, glow, 'r'); } b.into = 'near'; }
     b.cylinder('x', HEADEND.on(e, 3.7, 0, 0)[0] + e * 0.03, 3.7, 0, 0.07, 0.05, 10, iron, red);
     // rails, steps over the buffers and at the corners, wipers, the cables between them
     for (const z of [-1, 1]) {

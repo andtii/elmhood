@@ -18,12 +18,15 @@ export function modelOf(w: ModelWork): Model {
     return { geo, car: w.car ? { ...w.car, geo } : null };
 }
 
-function take(part: Part, w: ModelWork) {
+function over(part: Part) {
     waiting.delete(part);
-    done.set(part, modelOf(w));
     if (!waiting.size) { worker?.terminate(); worker = null; }
 }
-const here = (part: Part) => void import('./makeModel.ts').then((m) => take(part, m.makeModel(part))).catch((e: unknown) => console.warn(`no model of a train: ${String(e)}`));
+function take(part: Part, w: ModelWork) {
+    done.set(part, modelOf(w));
+    over(part);
+}
+const here = (part: Part) => void import('./makeModel.ts').then((m) => take(part, m.makeModel(part))).catch((e: unknown) => { console.warn(`no model of a train: ${String(e)}`); over(part); });
 
 function open(): Worker | null {
     if (worker || broken) return worker;

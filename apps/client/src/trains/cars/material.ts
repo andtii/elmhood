@@ -7,7 +7,7 @@ import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
-import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000 } from './build.ts';
+import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
 export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
@@ -147,6 +147,35 @@ vec3 x2000( vec3 p, vec3 base ) {
         float grate = boxed( vec2( z - 0.43, y - 1.74 ), vec2( 0.13, 0.085 ), 0.01 );
         c = mix( c, base * 0.3, lit( grate ) * step( 0.4, fract( y * 28.0 ) ) );
         c = mix( c, base * 0.45, lit( abs( y - 1.5 ) - 0.008 ) );   // the lid over the coupler
+    }
+    return c;
+}
+
+// SJ 3000: the windscreen in the flat middle of the front, narrower downwards, three lamps in a glass
+// over it; beside the panel under it, lamps behind dark glasses that go round the corner, cut off aslant.
+vec3 x55( vec3 p, vec3 base ) {
+    float z = abs( p.z ), y = p.y, d = vData.z > 0.5 ? vData.z - p.x : 99.0;
+    // (bare steel: what is under the windows mirrors the ground)
+    base *= mix( 0.84, 1.06, smoothstep( 1.0, 2.2, y ) );
+    vec3 c = base, black = vec3( 0.012, 0.013, 0.016 );
+    if ( d < 4.2 ) c = mix( c, base * 0.4, lit( abs( d - 3.88 ) - 0.011 ) );
+    if ( d < 2.6 && z < 1.56 ) {
+        float edge = y < 2.1 ? 0.87 + 0.1 * ( y - 1.25 ) : 0.955 + 0.15 * ( y - 2.1 );
+        c = mix( c, base * 0.5, lit( max( max( abs( z - edge ) - 0.008, 1.25 - y ), y - 3.7 ) ) );
+        c = mix( c, base * 0.5, lit( max( abs( y - 1.25 ) - 0.008, z - 1.4 ) ) );
+        c = mix( c, base * 0.5, lit( abs( boxed( vec2( p.z - 0.56, y - 1.5 ), vec2( 0.11, 0.14 ), 0.01 ) ) - 0.006 ) );
+        float pane = max( z - edge + 0.025, max( 2.1 - y, y - 3.3 ) );
+        c = mix( c, black, lit( pane ) );
+        glassy = max( glassy, lit( pane + 0.05 ) );
+        float over = boxed( vec2( z, y - 3.47 ), vec2( 0.25, 0.075 ), 0.07 ), glass = max( max( edge + 0.02 - z, y - 2.07 ), max( 1.42 - y, ( z - 1.17 - 0.36 * ( y - 1.42 ) ) * 0.94 ) );
+        c = mix( c, black, max( lit( over ), lit( glass ) ) );
+        float white = min( length( vec2( min( z, abs( z - 0.15 ) ), y - 3.47 ) ) - 0.052, min( length( vec2( z - 1.06, y - 1.52 ) ) - 0.072, length( vec2( z - 1.09, y - 1.7 ) ) - 0.068 ) );
+        float red = length( vec2( z - 1.14, y - 1.91 ) ) - 0.07;
+        c = mix( c, vec3( 0.5, 0.52, 0.54 ), lit( white ) ); c = mix( c, vec3( 0.3, 0.02, 0.02 ), lit( red ) );
+        if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ) * lit( white );
+        if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ) * lit( red );
+        // the mouth the coupler comes out of
+        c = mix( c, black, lit( max( z - 0.84, y - 1.2 ) ) );
     }
     return c;
 }
@@ -329,6 +358,7 @@ const COLOUR = /* glsl */ `
     else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${SJBLACK}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = sjBlack( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${SNALL}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = snall( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${X55}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x55( vSpot, diffuseColor.rgb );
     if ( kind == ${WORD}.0 ) {
         vec3 under = snall( vSpot, abs( vData.z ) > 0.5 ? ${glsl(SNALL_RED)} : ${glsl(SNALL_WHITE)} );
         diffuseColor.rgb = mix( under, diffuseColor.rgb, texture2D( tAtlas, vData.xy ).a );
@@ -342,7 +372,7 @@ const COLOUR = /* glsl */ `
     } else if ( kind == ${SIGN}.0 || kind == ${NUMBER}.0 ) {
         vec2 at = vec2( floor( vWhat.w / ${ROW.rows}.0 ) * 0.5 + vData.x, ${ROW.top.toFixed(6)} - ( mod( vWhat.w, ${ROW.rows}.0 ) + 1.0 - vData.y ) * ${ROW.high.toFixed(6)} );
         float ink = texture2D( tAtlas, at ).a;
-        if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${KROSATAG}.0 ? vec3( 0.02 ) : vec3( 0.85 ), ink );
+        if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${KROSATAG}.0 || vWhat.y == ${X55}.0 ? vec3( 0.02 ) : vec3( 0.85 ), ink );
         else if ( vWhat.y == ${SJBLACK}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85 ), ink );   // (printed)
         else { diffuseColor.rgb = vec3( 0.01 ); shine += ( vWhat.y == ${KROSATAG}.0 ? vec3( 0.55, 0.95, 0.12 ) : vec3( 1.0, 0.5, 0.06 ) ) * ink; }
     } else if ( kind == ${HEAD}.0 ) { if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ); }
@@ -365,6 +395,7 @@ if ( glassy > 0.0 ) {
     vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
     float gf = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, gv ) ), 5.0 );
     vec3 gs = mix( uSkyGround, mix( uSkyHorizon, uSkyZenith, saturate( gr.y * 1.4 ) ), smoothstep( -0.08, 0.06, gr.y ) );
+    if ( vWhat.x == ${PANE}.0 && vWhat.y == ${X55}.0 ) { float day = min( uGlassLight, 1.0 ); seen *= 1.0 - 0.88 * day; gs *= 1.0 - 0.72 * day; }   // (dark glass, one long band with what is between)
     diffuseColor.rgb *= 1.0 - glassy;
     totalEmissiveRadiance += glassy * ( seen + gs * ( 0.06 + 0.5 * gf ) * uGlassLight );
 }
@@ -406,7 +437,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-12';
+    m.customProgramCacheKey = () => 'train-13';
     return m;
 }
 let material: MeshToonMaterial | null = null;
