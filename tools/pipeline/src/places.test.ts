@@ -31,6 +31,10 @@ test('the building: round the point, else the nearest wall, else none', () => {
   // a school's grounds: the largest building on them
   const grounds: PlaceSource = { id: 'w9', tags: {}, p: [20, 5], ring: [[-5, -5], [60, -5], [60, 20], [-5, 20]] };
   assert.equal(buildingOf(grounds, [a, box('c', 24, 0, 30)])?.id, 'c');
+  // but not its sports hall, unless that is all there is
+  const school: PlaceSource = { ...grounds, tags: { amenity: 'school' } }, hall: PlaceBuilding = { ...box('c', 24, 0, 30), kind: 'sports_hall' };
+  assert.equal(buildingOf(school, [a, hall])?.id, 'a');
+  assert.equal(buildingOf(school, [hall])?.id, 'c');
 });
 
 test('the door: on the street side, near the point, facing out, whichever way the ring runs', () => {

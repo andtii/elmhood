@@ -8,6 +8,7 @@
     "build-tile": "node src/build.ts",
     "apply-landforms": "node src/apply-landforms.ts",
     "build-places": "node src/build-places.ts",
+    "build-lm-houses": "node src/build-lm-houses.ts",
     "build-streets": "node src/build-streets.ts",
     "fetch-region": "node src/fetch-region.ts",
     "build-far": "node src/build-far.ts",

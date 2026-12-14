@@ -86,7 +86,9 @@ export function buildingOf(s: PlaceSource, buildings: PlaceBuilding[]): PlaceBui
   const self = buildings.find((b) => b.id === s.id || b.id.replace(/\.\d+$/, '') === id);
   if (self) return self;
   if (s.ring) {
-    const inside = buildings.filter((b) => pointInRing(centroid(b.footprint), s.ring!) && b.area > 60);
+    const all = buildings.filter((b) => pointInRing(centroid(b.footprint), s.ring!) && b.area > 60);
+    // a school's door isn't its sports hall's, however large that is
+    const classes = s.tags.amenity === 'school' || s.tags.amenity === 'kindergarten' ? all.filter((b) => b.kind !== 'sports_hall') : all, inside = classes.length ? classes : all;
     if (inside.length) return inside.reduce((m, b) => (b.area > m.area ? b : m));
   }
   const near = buildings.filter((b) => Math.abs(b.footprint[0][0] - s.p[0]) + Math.abs(b.footprint[0][1] - s.p[1]) < 400);

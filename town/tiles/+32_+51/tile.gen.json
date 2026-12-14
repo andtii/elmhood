@@ -21,6 +21,8 @@
   ],
   "rails": [],
   "buildings": [
+    {"id":"lm80746_-127638","kind":"garages","footprint":[[8067.1,-12769.3],[8083.7,-12763.1],[8081.9,-12758.4],[8065.4,-12764.6]],"base":159.76,"ground":159.36,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1.61,"ridge":0.3574},"heightSource":"default","rect":0.99,"obb":{"cx":8074.52,"cz":-12763.84,"angle":0.3574,"len":17.72,"wid":5.03},"area":88.64},
+    {"id":"lm81344_-127624","kind":"shed","footprint":[[8134.4,-12765.1],[8136.9,-12763.4],[8134.3,-12759.7],[8131.9,-12761.4]],"base":159.87,"ground":159.71,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":2.168},"heightSource":"default","rect":0.98,"obb":{"cx":8134.38,"cz":-12762.38,"angle":2.168,"len":4.52,"wid":3.02},"area":13.4},
     {"id":"w405011857","kind":"yes","footprint":[[8072.6,-12777.54],[8078.24,-12792.24],[8110.01,-12780.09],[8104.36,-12765.39]],"base":159.44,"ground":159,"height":6,"levels":2,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":1,"obb":{"cx":8091.3,"cz":-12778.81,"angle":0.3654,"len":34.03,"wid":15.75},"area":535.53}
   ],
   "trees": [

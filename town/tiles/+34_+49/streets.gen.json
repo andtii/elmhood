@@ -17,7 +17,12 @@
     {"p":[8617.49,-12491.48],"names":[{"n":"Virdavägen","a":-0.388},{"n":"Baggåsvägen","a":-1.646}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm85276_-123357","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8521.74,-12331.81,2.162]]},
+    {"id":"garage:lm85562_-124222","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8550.97,-12416.96,2.348]]},
+    {"id":"garage:lm86643_-124510","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8660.52,-12445.83,2.508]]},
+    {"id":"garage:lm86735_-124574","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8678.55,-12464.07,-0.649]]}
+  ],
   "aprons": [],
   "dips": []
 }

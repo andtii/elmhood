@@ -41,6 +41,13 @@ const envTexts = () => {
   return [ROOT, main].filter(Boolean).map((d) => join(d, 'server/.env')).filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8'));
 };
 
+/** The login, or an error that says what is needed. */
+export function login(product: string) {
+  const l = lmLogin(process.env, envTexts());
+  if (!l) throw new Error(`lm: no login: LM_USER=... and LM_PASSWORD=... in server/.env (an account at geotorget.lantmateriet.se that has ordered ${product}, which is free)`);
+  return l;
+}
+
 /** Their picture of a square at `res` metres a pixel. */
 export async function pictureAt(tiff: GeoTIFF, res: Res): Promise<GeoTIFFImage> {
   const sizes: number[] = [];
@@ -114,13 +121,12 @@ export async function fetchLm(args: string[]) {
     return;
   }
   if (!todo[FINE].length && !todo[COARSE].length) return;
-  const login = lmLogin(process.env, envTexts());
-  if (!login) throw new Error('lm: no login: LM_USER=... and LM_PASSWORD=... in server/.env (an account at geotorget.lantmateriet.se that has ordered Markhöjdmodell Nedladdning, which is free)');
+  const auth = basicAuth(login('Markhöjdmodell Nedladdning'));
   mkdirSync(LM_DIR, { recursive: true });
   for (const [k, s] of squares.entries()) {
     const mine = { [FINE]: todo[FINE].filter((c) => squareOf(c) === s.id), [COARSE]: todo[COARSE].filter((c) => squareOf(c) === s.id) } as Record<Res, Cell[]>;
     if (!mine[FINE].length && !mine[COARSE].length) continue;
-    const holes = await fetchSquare(s, s.url, basicAuth(login), mine, LM_DIR);
+    const holes = await fetchSquare(s, s.url, auth, mine, LM_DIR);
     if (!log[s.id] || fresh) log[s.id] = { checksum: s.checksum, measured: s.measured };
     writeFileSync(logFile, `${JSON.stringify(log, null, 1)}\n`);
     console.log(`  ${k + 1}/${squares.length} ${s.id}: ${mine[FINE].length} cells at ${FINE} m, ${mine[COARSE].length} at ${COARSE} m${holes ? `, ${holes} with pixels without a height` : ''}`);
