@@ -1,0 +1,11 @@
+{
+  "title": "Se bussen och tåget utifrån",
+  "text": "Sitter du i en buss eller ett tåg? Tryck på V eller ögat så ser du det utifrån, snett uppifrån. Vrid runt, zooma in och ut, och tryck igen för att komma tillbaka till sätet.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 66.5,
+    "z": 13,
+    "yaw": 1.57
+  },
+  "kind": "vehicle"
+}

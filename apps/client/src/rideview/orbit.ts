@@ -1,0 +1,89 @@
+// The view of one's bus or train from outside (pure, tested in orbit.test.ts): a camera on a ball
+// round a point above the roof, turned freely all round and zoomed, and how it keeps clear of what
+// is in its way. rideCam.ts runs it.
+
+export type Kind = 'bus' | 'train';
+
+/** The point the camera turns round, above the rider's feet (m): over the roof of what they sit in. */
+export const OVER: Record<Kind, number> = { bus: 3.7, train: 4.6 };
+/** Just over the roof, above the feet (m): from there up the way is looked over (a bridge, a tunnel). */
+export const ROOF: Record<Kind, number> = { bus: 3.2, train: 3.4 };
+/** How far away the camera is at first, at least and at most (m). */
+export const DIST: Record<Kind, { start: number; min: number; max: number }> = {
+    bus: { start: 15, min: 6, max: 45 }, train: { start: 24, min: 8, max: 70 },
+};
+/** How high it looks from (rad over the horizon): never lower than the point it turns round, so the
+ *  roof isn't in the way, and never quite straight above. */
+export const LOW = 0.05, HIGH = 1.35, START_UP = 0.36;
+/** This far in front of what is in the way (m), and over the ground. */
+export const MARGIN = 0.6, OFF_GROUND = 1.5;
+/** How fast it goes out again once the way is clear (1/s), and turns with the vehicle (1/s). */
+export const OUT = 1.6, ZOOM_IN = 8, FOLLOW = 2.5;
+
+/** `side`: how far round it looks from the way the vehicle goes (rad, as a yaw); `up`; `dist` as wanted; `now` as it is. */
+export type Orbit = { side: number; up: number; dist: number; now: number; yaw: number; lift: number; hid: number; over: number };
+/** On a picture higher than wide (a phone held upright) it starts this much farther away. */
+export const UPRIGHT = 1.35;
+export type P3 = { x: number; y: number; z: number };
+
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** A new view: from behind and above a vehicle that goes along `yaw`, coming out from it. */
+export const start = (kind: Kind, yaw: number, aspect = 1): Orbit => ({ side: 0, up: START_UP, dist: DIST[kind].start * (aspect < 1 ? UPRIGHT : 1), now: DIST[kind].min, yaw, lift: 0, hid: 0, over: OVER[kind] });
+
+/** Turned by the mouse, a finger or a stick: `side` as a yaw, `up` down from above (rad). */
+export function turn(o: Orbit, side: number, up: number) {
+    o.side = wrap(o.side + side);
+    o.up = clamp(o.up + up, LOW, HIGH);
+}
+
+/** Zoomed: `k` times as far away. */
+export function zoom(o: Orbit, kind: Kind, k: number) {
+    if (k > 0 && Number.isFinite(k)) o.dist = clamp(o.dist * k, DIST[kind].min, DIST[kind].max);
+}
+
+/** Turns along with the vehicle, softly (its heading `yaw`). */
+export function follow(o: Orbit, yaw: number, dt: number) {
+    o.yaw += wrap(yaw - o.yaw) * (1 - Math.exp(-FOLLOW * dt));
+}
+
+/** Which way the camera lies from the point it turns round (a unit vector): behind where it looks. */
+export function away(o: Orbit, out: P3, up = Math.min(HIGH, o.up + o.lift)): P3 {
+    const a = o.yaw + o.side, c = Math.cos(up);
+    out.x = Math.sin(a) * c; out.y = Math.sin(up); out.z = Math.cos(a) * c;
+    return out;
+}
+
+/** Higher by this much at a time when a house is in the way (rad), and how fast it rises and sinks (1/s). */
+export const STEP = 0.16, RISE = 5, SINK = 0.7;
+/** It looks this far ahead for a house (s of the way), so it has risen by the time it is there. */
+export const SOON = 0.9;
+
+/** Over the houses rather than into them: how high it must look from to see all the way out (`clear`:
+ *  whether it does from that high), eased there. With none high enough it stays, and `reach` pulls it in. */
+export function rise(o: Orbit, clear: (up: number) => boolean, dt: number) {
+    let want = 0;
+    if (!clear(o.up)) {
+        want = -1;
+        for (let up = o.up + STEP; want < 0 && up < HIGH + STEP; up += STEP) if (clear(Math.min(up, HIGH))) want = Math.min(up + STEP, HIGH) - o.up;   // (a step more: over the eaves, not along them)
+        if (want < 0) want = 0;
+    }
+    o.lift += (want - o.lift) * (1 - Math.exp(-(want > o.lift ? RISE : SINK) * dt));
+}
+
+/** This long (s) it may follow from beyond what hides the vehicle, where it stands free under the sky:
+ *  over a bridge the vehicle runs under, it goes on over it as one filming from the air would. */
+export const HIDDEN = 4;
+
+/** How far out it is this frame: `free` is how far one sees that way (m; Infinity: nothing there),
+ *  `open`: there is only sky over the place all the way out. Else in at once, so it is never inside a
+ *  house; out again softly. */
+export function reach(o: Orbit, free: number, open: boolean, dt: number): number {
+    const hidden = free - MARGIN < o.now;
+    o.hid = hidden ? o.hid + dt : 0;
+    if (hidden && open && o.hid < HIDDEN) return o.now;
+    const ease = 1 - Math.exp(-(o.dist < o.now ? ZOOM_IN : OUT) * dt);
+    o.now = Math.max(0.3, Math.min(o.now + (o.dist - o.now) * ease, free - MARGIN));
+    return o.now;
+}

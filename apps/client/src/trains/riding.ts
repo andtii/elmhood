@@ -239,6 +239,8 @@ function inside(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run: bo
     const e = m4.elements, now = Math.atan2(-e[0]!, -e[2]!);
     if (!Number.isNaN(heading)) me.yaw += Math.atan2(Math.sin(now - heading), Math.cos(now - heading));
     heading = now;
+    at(pose.line, pose.head, H);
+    trainRide.yaw = Math.atan2(-H.tx, -H.tz);
     // which way we look, in the car
     const dx = -Math.sin(me.yaw), dz = -Math.cos(me.yaw), yaw = Math.atan2(dx * e[8]! + dz * e[10]!, dx * e[0]! + dz * e[2]!);
     const v = s.seat >= 0 ? 0 : Math.max(-1, Math.min(1, go.ahead)) * (go.run ? HURRY : PACE) * dt;

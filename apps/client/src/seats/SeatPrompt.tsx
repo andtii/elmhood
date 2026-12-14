@@ -6,17 +6,28 @@ import { promptTaken } from '../chat/Chat.tsx';
 import { TOUCH } from '../device.ts';
 import { busUi } from '../buses/riding.ts';
 import { rideUi } from '../trains/riding.ts';
+import { Icon } from '../hud/icons.tsx';
+import { touch } from '../touch/input.ts';
+import { rideView } from '../rideview/state.ts';
 import { seatPress, seatUi } from './state.ts';
 import '../buses/buses.css';
 
 const TEXT = { '': '', sit: 'Sätt dig', up: 'Res dig' };
 
-/** The button, for this prompt, the bus's and the train's. */
+/** The button, for this prompt, the bus's and the train's; seated in one of those, the one for the view
+ *  from outside beside it (V: rideview/). */
 export function SeatButton(props: { stop: (e: Event) => void }) {
     return (
-        <button class="chat-prompt" data-seat={seatUi.act} onClick={() => { seatPress.pressed = true; }} onPointerDown={props.stop}>
-            <span>{TEXT[seatUi.act]}</span>{!TOUCH && <kbd>Z</kbd>}
-        </button>
+        <>
+            <button class="chat-prompt" data-seat={seatUi.act} onClick={() => { seatPress.pressed = true; }} onPointerDown={props.stop}>
+                <span>{TEXT[seatUi.act]}</span>{!TOUCH && <kbd>Z</kbd>}
+            </button>
+            {rideView.can && (
+                <button class={rideView.on ? 'chat-prompt ride-view on' : 'chat-prompt ride-view'} aria-label={rideView.on ? 'Tillbaka till sätet' : 'Se utifrån'} aria-pressed={rideView.on} onClick={() => { touch.viewPressed = true; }} onPointerDown={props.stop}>
+                    <Icon name="eye" />{!TOUCH && <><span>{rideView.on ? 'Från sätet' : 'Utifrån'}</span><kbd>V</kbd></>}
+                </button>
+            )}
+        </>
     );
 }
 

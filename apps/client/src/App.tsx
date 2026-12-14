@@ -125,6 +125,7 @@ import { Radio, RadioPanel, NowPlaying } from './radio/Radio.tsx';
 import { Music, MusicPanel, MusicNow } from './music/Music.tsx';
 import { CalmWatch, Hints, PhotoExit } from './hud/Calm.tsx';
 import { view } from './hud/view.ts';
+import { rideView } from './rideview/state.ts';
 import { Meter, MeterProbe } from './meter/Meter.tsx';
 import './hud/hud.css';
 
@@ -209,7 +210,7 @@ const Hud = component(() => () => (
         <Corner />
         <Meter />
         <Dock />
-        {hud.locked && hud.view === 'first' && <div class="crosshair" />}
+        {hud.locked && hud.view === 'first' && !rideView.on && <div class="crosshair" />}
         <Search />
         <TrainBoard />
         <BusBoard />
