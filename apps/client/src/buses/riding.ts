@@ -77,7 +77,7 @@ function busAround(x: number, y: number, z: number): Solid | null {
     return null;
 }
 
-/** Is there a stop ahead for this bus, in town? */
+/** Is there a stop ahead for this bus (in town, or on its way on to the next town: buses/line.ts)? */
 function stopAhead(s: Solid): boolean {
     const p = busPlan();
     return !!p && nextCall(p, s.v.run.trip, s.f.s, false) >= 0;
@@ -141,8 +141,7 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     } else if (can) {
         // outside: at a door of a bus standing at a stop with its doors open?
         for (const o of solid.values()) {
-            // (only at the town's own stops: a stop out there, on the way to another town, is the line's: buses/line.ts)
-            if (!o.f.standing || o.v.open < OPEN || !stopAhead(o) || busPlan()?.away.has(o.f.stop)) continue;
+            if (!o.f.standing || o.v.open < OPEN || !stopAhead(o)) continue;
             toLocal(o.f, feet.x, feet.y, feet.z, p3);
             const d = doorNear(o.v.model.spec, p3);
             if (d < 0) continue;

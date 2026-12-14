@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 import type { RoadsJson } from '../../packages/traffic/src/graph.ts';
-import { MARGIN, withoutOneOffs } from './busgtfs.ts';
+import { MARGIN, parseCsv, secs, withoutOneOffs } from './busgtfs.ts';
 import { townRoads, type TownRoads } from './busroads.ts';
 import { areaKey } from '../pipeline/src/town-tiles.ts';
 
@@ -109,6 +109,23 @@ export function polesOutThere(tt: BusTimetable, side = 3.2): BusTimetable {
         }
     }
     return { ...tt, stops };
+}
+
+/** Marks each trip's calls whose times are timepoints in the feed (stop_times `timepoint` 1): between two of them the
+ *  feed's times are estimates, which the client spreads by what each hop takes to drive (buses/plan.ts schedOf). */
+export function withTimepoints(tt: BusTimetable, stopTimes: string): BusTimetable {
+    const ids = new Set(tt.trips.map((t) => t.id)), tp = new Map<string, Set<string>>();
+    for (const r of parseCsv(stopTimes)) {
+        if (r.timepoint !== '1' || !ids.has(r.trip_id!)) continue;
+        (tp.get(r.trip_id!) ?? tp.set(r.trip_id!, new Set()).get(r.trip_id!)!).add(`${r.stop_id}@${secs(r.arrival_time || r.departure_time!)}`);
+    }
+    return {
+        ...tt, trips: tt.trips.map((t) => {
+            const mine = tp.get(t.id) ?? new Set<string>(), at: number[] = [];
+            for (let k = 0; k < t.c.length; k += 4) if (t.c[k]! >= 0 && mine.has(`${tt.stops[t.c[k]!]!.id}@${t.c[k + 1]}`)) at.push(k / 4);
+            return { ...t, tp: at };
+        }),
+    };
 }
 
 /** The stops of `tt` that are in none of `towns`' timetables: out on the roads between them. */

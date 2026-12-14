@@ -126,7 +126,9 @@ export class BusView {
         const dt = Math.max(0, Math.min(0.1, (t - r.t) / 1000));
         this.kneel += ((stands ? KNEEL : 0) - this.kneel) * (1 - Math.exp(-2.5 * dt));
         this.doors.visible = stands;
-        this.open = Math.max(0, Math.min(1, this.open + (stands ? dt : -dt) / 1.6));
+        // the doors by the time gone, however few the frames (a short stop between the towns: DWELL_OUT)
+        const dtDoors = Math.max(0, Math.min(1, (t - r.t) / 1000));
+        this.open = Math.max(0, Math.min(1, this.open + (stands ? dtDoors : -dtDoors) / 1.6));
         g.rotation.set(slope, yaw, 0, 'YXZ');
         g.updateMatrix();
         ride(r, this.springs, t, g.position.x, g.position.z, yaw, v, g.position.y, slope, -this.kneel);

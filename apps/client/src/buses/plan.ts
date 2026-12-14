@@ -15,6 +15,7 @@
 import { lonLatToWorld, type BusLive, type BusTimetable, type BusTrip } from '@elmhood/protocol';
 
 export const MIN_DWELL = 14;        // s at every stop
+export const DWELL_OUT = 9;         // s at a stop between the towns (line.ts `between`): long enough to get on or off
 export const LAYOVER = 150;         // s standing at the first stop before a trip that starts in town
 export const TERMINUS = 40;         // s standing at the last stop when a trip ends in town
 export const ACCEL_T = 9;           // s to speed up from a stop (and to slow down for one)
@@ -197,27 +198,51 @@ function prevDate(date: string): string {
 export function schedOf(p: Prepared, ti: number): Sched {
     let sc = p.scheds[ti];
     if (sc) return sc;
-    const c = p.tt.trips[ti].c, n = c.length / 4, line = p.lines[p.tt.trips[ti].sh];
+    const trip = p.tt.trips[ti], c = trip.c, n = c.length / 4, line = p.lines[trip.sh];
     const stop = new Int32Array(n), arr = new Float64Array(n), dep = new Float64Array(n), s = new Float64Array(n);
+    const dwellAt = (k: number) => (p.between.has(stop[k]) ? DWELL_OUT : MIN_DWELL);
     for (let k = 0; k < n; k++) {
         stop[k] = c[4 * k]; arr[k] = c[4 * k + 1]; dep[k] = c[4 * k + 2]; s[k] = c[4 * k + 3];
-        if (stop[k] >= 0 && dep[k] - arr[k] < MIN_DWELL) {
+        const dwell = dwellAt(k);
+        if (stop[k] >= 0 && dep[k] - arr[k] < dwell) {
             const mid = (arr[k] + dep[k]) / 2;
-            arr[k] = Math.min(arr[k], mid - MIN_DWELL / 2);
-            dep[k] = Math.max(dep[k], mid + MIN_DWELL / 2);
+            arr[k] = Math.min(arr[k], mid - dwell / 2);
+            dep[k] = Math.max(dep[k], mid + dwell / 2);
         }
-        // GTFS times are whole minutes: give each hop at least the time to drive it at about
-        // V_MAX (speeding up and slowing down included); the bus then catches up at a later stop
-        // with slack. On a hop between the towns (to or from a stop out there) it may drive V_ROAD, and
-        // speeding up and slowing down take a fixed time, half of ACCEL_T at each end it stops at, so it
-        // isn't made slower than its timetable.
-        if (k > 0) {
-            const ends = (stop[k - 1] >= 0 ? 1 : 0) + (stop[k] >= 0 ? 1 : 0), L = slowAt(line, s[k]) - slowAt(line, s[k - 1]);
-            const need = Math.max(5, p.between.has(stop[k - 1]) || p.between.has(stop[k]) ? L / V_ROAD + (ACCEL_T / 2) * ends : L / (V_MAX * (1 - 0.2 * ends)));
-            if (arr[k] < dep[k - 1] + need) {
-                const shift = dep[k - 1] + need - arr[k];
-                arr[k] += shift; dep[k] = Math.max(dep[k], arr[k] + (stop[k] >= 0 ? MIN_DWELL : 0));
+    }
+    // GTFS times are whole minutes: give each hop at least the time to drive it at about
+    // V_MAX (speeding up and slowing down included); the bus then catches up at a later stop
+    // with slack. On a hop between the towns (to or from a stop out there) it may drive V_ROAD, and
+    // speeding up and slowing down take a fixed time, half of ACCEL_T at each end it stops at, so it
+    // isn't made slower than its timetable.
+    const need = (k: number) => {
+        const ends = (stop[k - 1] >= 0 ? 1 : 0) + (stop[k] >= 0 ? 1 : 0), L = slowAt(line, s[k]) - slowAt(line, s[k - 1]);
+        return Math.max(5, p.between.has(stop[k - 1]) || p.between.has(stop[k]) ? L / V_ROAD + (ACCEL_T / 2) * ends : L / (V_MAX * (1 - 0.2 * ends)));
+    };
+    // a line between the towns (line.ts): only its timepoints' times are the feed's own, the others estimates; between
+    // two timepoints each stop is reached by what the hops before it take to drive, the time to spare spread over them
+    if (trip.tp) {
+        const anchors = [...new Set([0, ...trip.tp, n - 1])].sort((x, y) => x - y);
+        for (let a = 0; a + 1 < anchors.length; a++) {
+            const i = anchors[a], j = anchors[a + 1];
+            if (j - i < 2) continue;
+            let drive = 0, stand = 0;
+            for (let k = i + 1; k <= j; k++) drive += need(k);
+            for (let k = i + 1; k < j; k++) if (stop[k] >= 0) stand += dwellAt(k);
+            const f = Math.max(1, (arr[j] - dep[i] - stand) / (drive || 1));
+            let t = dep[i];
+            for (let k = i + 1; k < j; k++) {
+                t += need(k) * f;
+                arr[k] = t; dep[k] = t + (stop[k] >= 0 ? dwellAt(k) : 0);
+                t = dep[k];
             }
+        }
+    }
+    for (let k = 1; k < n; k++) {
+        const d = need(k);
+        if (arr[k] < dep[k - 1] + d) {
+            const shift = dep[k - 1] + d - arr[k];
+            arr[k] += shift; dep[k] = Math.max(dep[k], arr[k] + (stop[k] >= 0 ? dwellAt(k) : 0));
         }
     }
     const from = stop[0] >= 0 ? arr[0] - LAYOVER : dep[0];
