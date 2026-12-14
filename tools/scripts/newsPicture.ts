@@ -14,13 +14,15 @@ export type PictureOptions = {
   query: string;
 };
 
+import { groundLoaded } from './probeState.ts';
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const GPU: Record<string, string> = { darwin: 'metal', win32: 'd3d11' };
 /** playwright-core's Chromium, or another one: ELMHOOD_CHROMIUM=<its executable> */
 const BROWSER = process.env.ELMHOOD_CHROMIUM ? { executablePath: process.env.ELMHOOD_CHROMIUM } : { channel: 'chromium' };
 
 type Hooks = {
-  state(): { connected: boolean; tilesLoaded: number; travelling: boolean };
+  state(): { connected: boolean; tilesLoaded: number; lightShown?: number; travelling: boolean };
   player(): { x: number; z: number } | null;
   look(at: { x: number; z: number; yaw: number; pitch: number; fov: number } | null): void;
 };
@@ -32,10 +34,12 @@ async function settle(page: Page, x: number, z: number) {
   for (let same = 0, last = -1; same < 5;) {
     if (Date.now() > end) throw new Error('the town did not load in three minutes: are `pnpm dev` and `pnpm run server` running?');
     await sleep(400);
-    const s = await page.evaluate(([px, pz]) => {
+    // the tiles round it, or between the towns the light ground's cells (probeState.ts)
+    const st = await page.evaluate(([px, pz]) => {
       const e = window.__elmhood, st = e?.state(), p = e?.player();
-      return st?.connected && !st.travelling && p && Math.hypot(p.x - px!, p.z - pz!) < 25 ? st.tilesLoaded : -1;
-    }, [x, z]).catch(() => -1);
+      return st?.connected && !st.travelling && p && Math.hypot(p.x - px!, p.z - pz!) < 25 ? st : null;
+    }, [x, z]).catch(() => null);
+    const s = st ? groundLoaded(st) : -1;
     same = s > 0 && s === last ? same + 1 : 0;
     last = s;
   }

@@ -20,6 +20,7 @@ import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import type { PerfReport } from '../../apps/client/src/perf.ts';
 import type { Prices } from '../../apps/client/src/meter/parts.ts';
 import { frames as framesOf, inside, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
+import { groundLoaded } from './probeState.ts';
 
 const argv = process.argv.slice(2);
 const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -109,7 +110,7 @@ async function serve() {
 }
 
 type Probe = {
-    state(): { connected: boolean; id: number; tilesLoaded: number; travelling: boolean };
+    state(): { connected: boolean; id: number; tilesLoaded: number; lightShown?: number; travelling: boolean };
     player(): { x: number; z: number } | null;
     physics(): { tickMs: number; ticks: number; bodies: number };
     go(x: number, z: number, yaw: number): void;
@@ -136,7 +137,8 @@ async function traced(cdp: CDPSession, during: () => Promise<void>): Promise<Tra
 async function settle(page: Page, x: number, z: number) {
     await until(`the player at ${x}, ${z}`, 120000, () => ev(page, (e, [px, pz]) => { const s = e.state(), m = e.player(); return s.connected && s.id >= 0 && !s.travelling && !!m && Math.hypot(m.x - px, m.z - pz) < 40; }, [x, z]), 300);
     let last = -1, same = 0;
-    await until('the tiles', 120000, async () => { const n = await ev(page, (e) => e.state().tilesLoaded); same = n === last ? same + 1 : 0; last = n; return same >= 4; }, 700);
+    // the tiles, or between the towns the light ground's cells (probeState.ts): some, and no more coming
+    await until('the ground', 120000, async () => { const n = groundLoaded(await ev(page, (e) => e.state())); same = n > 0 && n === last ? same + 1 : 0; last = n; return same >= 4; }, 700);
 }
 
 async function go(page: Page, x: number, z: number, yaw: number) {
@@ -261,8 +263,8 @@ async function measure(kind: string, out: Record<string, unknown>) {
             const mean = (k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => drawn.reduce((s, r) => s + sum(r, k), 0) / drawn.length;
             const worst = (k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => Math.max(...drawn.map((r) => sum(r, k)));
             const last = drawn.at(-1)!;
-            const tiles = await ev(page, (e) => e.state().tilesLoaded);
-            console.log(`\n${kind} ${name} (${tiles} tiles)`);
+            const st = await ev(page, (e) => e.state());
+            console.log(`\n${kind} ${name} (${st.tilesLoaded} tiles${st.lightShown ? `, ${st.lightShown} light cells` : ''})`);
             console.log(`  draws ${n0(mean('draws'))} + ${n0(mean('shadowDraws'))} shadow   triangles ${n0(mean('tris'))} (most ${n0(worst('tris'))}) + ${n0(mean('shadowTris'))} shadow   programs ${last.programs}  textures ${last.textures}  materials ${last.materials}  objects ${last.objects}`);
             console.log(`  CPU ${n2(f.perFrame)} ms a frame (${f.frames} frames, longest task ${n1(f.longest)} ms), GC ${n2(f.gcPerFrame)} ms a frame, longest ${n1(f.gcLongest)} ms   physics tick ${n2(phys.tickMs)} ms, ${phys.bodies} bodies   heap ${n0(heap)} MB + arrays ${n0(arrays)} MB   vertices ${n0(last.geometryMB)} MB (${n0(last.keptMB)} in the page too)  textures ${n0(last.textureMB)} MB`);
             console.log(`  loading: ${n0(l.busy)} ms of CPU, ${l.long.length} tasks over 50 ms (${l.long.slice(0, 8).map(n0).join(', ')}), GC ${n0(l.gc)} ms`);

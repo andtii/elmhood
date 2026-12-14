@@ -4,7 +4,7 @@
 // the same jump as a ?pos= link or the address search, `look`, which holds the camera, and `draw`,
 // which pauses drawing.
 //
-//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, travelling
+//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, light cells shown, travelling
 //                            (a ?pos= jump not landed yet), carry, fps
 //   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
 //   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
@@ -169,7 +169,7 @@ export function installProbe() {
     (window as unknown as { __elmhood: unknown }).__elmhood = {
         state: () => ({
             joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
-            tilesLoaded: hud.tilesLoaded, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
+            tilesLoaded: hud.tilesLoaded, lightShown: light.shown.size, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
         }),
         player: () => {
             const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;
