@@ -3,6 +3,7 @@
 // and a train drawn by them jumps back along the line. So the server says when it leaves, in good time,
 // and never changes it once the train may be moving on somebody's screen. Pure; the Velt server compiles it too.
 import { arrives, type TrainCall } from './trains.ts';
+import { turnsBack } from './trainTurn.ts';
 
 /** `go` isn't changed any more this long before it (ms): a page asks every 30 s, so it may miss one answer and still know. */
 export const GO_TOLD = 75000;
@@ -37,10 +38,9 @@ function nextOn(c: TrainCall, calls: TrainCall[], gone: number): number {
   return next;
 }
 
-/** When `c` should leave, by what is known now. */
-function wanted(c: TrainCall, calls: TrainCall[]): number {
+/** When `c`, whose set came in (or comes) at `came` (0: not known), should leave, by what is known now. */
+function wanted(c: TrainCall, came: number, calls: TrainCall[]): number {
   if ((c.depAct ?? 0) > 0) return (c.depAct ?? 0) + GO_AFTER;
-  const came = arrives(c);
   const given = timeOf([c.depEst, c.dep]);
   const told = came > 0 && given < came + STOP ? came + STOP : given;
   const next = nextOn(c, calls, told);
@@ -52,10 +52,17 @@ function wanted(c: TrainCall, calls: TrainCall[]): number {
  * Gives each train that stops here and goes on its `go`. Until GO_TOLD before it, `go` follows what is
  * known, but is never moved to a moment some page hasn't been told of in time; from then on it stands,
  * whatever is reported. Only a train that hasn't come when it should leave gets a new one.
+ * One that starts here as a set that comes in as another train (turnsBack) waits for that.
  * One that is cancelled while its `go` stands still leaves then: it is at the platform, or on its way,
  * before people's eyes. Cancelled earlier it has none. `kept` holds them between calls.
  */
 export function settleGo(calls: TrainCall[], kept: Map<string, GoKept>, now: number): void {
+  const cameAs = new Map<string, TrainCall>();
+  const turns = turnsBack(calls);
+  for (const c of calls) {
+    const back = turns.get(c.id);
+    if (back != null) cameAs.set(back.id, c);
+  }
   for (const c of calls) {
     if ((c.pass ?? false) || c.dep == null) continue;
     let k = kept.get(c.id);
@@ -66,14 +73,15 @@ export function settleGo(calls: TrainCall[], kept: Map<string, GoKept>, now: num
       else kept.delete(c.id);
       continue;
     }
+    const came = arrives(cameAs.get(c.id) ?? c);
     if (k == null) {
       // (first heard of: nobody has drawn it yet)
-      k = { go: wanted(c, calls), seen: now };
+      k = { go: wanted(c, came, calls), seen: now };
       kept.set(c.id, k);
     } else {
-      const hasntCome = now < k.go && arrives(c) + STOP > k.go;
+      const hasntCome = now < k.go && came + STOP > k.go;
       if (now < k.go - GO_TOLD || hasntCome) {
-        const w = wanted(c, calls);
+        const w = wanted(c, came, calls);
         k.go = w > now + GO_TOLD ? w : now + GO_TOLD;
       }
     }

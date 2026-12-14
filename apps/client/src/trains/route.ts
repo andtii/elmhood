@@ -155,7 +155,11 @@ export function route(dir: string, track: string, mode: 'through' | 'in' | 'out'
         states = search(starts, null, (s) => exitPenalty(s));
     } else {
         const starts = portals(from, true).map((p) => ({ s: p.s, cost: p.penalty, layer: useTrack ? 0 : 1 }));
-        if (mode === 'in' && useTrack) states = search(starts, trackEdge(useTrack), (s, layer) => (layer === 1 && s.e.track === useTrack ? 0 : null));
+        if (mode === 'in' && useTrack) {
+            // to the track's last edge: it may be several, and the first may end before the platform
+            const along = trackEdge(useTrack);
+            states = search(starts, along, (s) => (along(s.e) && !next(s).some((n) => along(n.e)) ? 0 : null));
+        }
         else states = search(starts, useTrack ? trackEdge(useTrack) : null, (s, layer) => (layer === 1 ? exitPenalty(s) : null));
     }
     const l = states ? toLine(states) : null;
