@@ -12,7 +12,9 @@ export type Bridge = 'ground' | 'rail' | 'over' | 'dip' | 'ramp' | 'long';
 export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | Bridge; p: number[];
   /** a bridge over the line with ramps ('over', far-ramps.ts): its deck's road height (cm), and each road down from
    *  it with the bank's top along it: half width with shoulder (m), x, z (dm) and y (cm) */
-  y?: number; s?: { w: number; p: number[] }[] };
+  y?: number; s?: { w: number; p: number[] }[];
+  /** a bridge over a dip ('dip'): its road's height at its two ends (cm), the ground drawn there (far-bridges.ts) */
+  d?: number[] };
 
 /** The far blocks' size (m), as build-far.ts's FAR. */
 export const BLOCK = 5000;

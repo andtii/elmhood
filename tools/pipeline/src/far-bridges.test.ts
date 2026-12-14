@@ -17,7 +17,7 @@ test('the committed bridges are judged as the rules judge them now', async () =>
     fresh.set(n, roads.map((r) => ({ ...r })));
   }
   const count = await judgeBridges(fresh, root);
-  const said = (r: FarRoad) => JSON.stringify({ b: r.b, y: r.y, s: r.s });
+  const said = (r: FarRoad) => JSON.stringify({ b: r.b, y: r.y, s: r.s, d: r.d });
   for (const [n, roads] of committed) roads.forEach((r, i) => assert.equal(said(r), said(fresh.get(n)![i]!), `${n}: road ${i} (${r.k}) is judged otherwise now: node src/build-far-roads.ts --bridges`));
   // the five over the line, the road Älmhult-Diö's among them, all with ramps
   assert.equal(count.over, 5);
