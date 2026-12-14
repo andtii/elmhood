@@ -14,7 +14,7 @@ import { me } from '../state.ts';
 import { sledding } from '../sledding/state.ts';
 import { environment } from '../sky/environment.ts';
 import { addSlots, slots, type Slot } from '../bikes/store.ts';
-import { MTB_TRAILS, type MtbTrail } from './trails.ts';
+import { HOOPS, MTB_TRAILS, type MtbTrail } from './trails.ts';
 
 /** Drawn within this (m) of a trail's foot, let go beyond DROP. */
 const NEAR = 450, DROP = 550;
@@ -120,9 +120,7 @@ function footSign(t: MtbTrail, posts: MeshStandardMaterial): Group | null {
 /** The bicycle hoops beside the red trail's foot (into `m`, their block into `solid`): the places
  *  of their bicycles, or null without ground. */
 function buildHoops(m: MeshBuilder, solid: MeshBuilder): Slot[] | null {
-    const t = MTB_TRAILS.find((m) => m.id === 'rod')!, s = walk(t, 1e9, Math.max(0, t.len - 4))[0];
-    if (!s) return null;
-    const x = s.x - s.uz * 4.5, z = s.z + s.ux * 4.5;
+    const s = HOOPS[0]!, { x, z } = s;
     if (heightAt(x, z) == null) return null;
     const got: BikePlace[] = [], take = bikePlaces.take;
     // the hoops hand their places to the bicycles' store (bikes/store.ts): here, to us first

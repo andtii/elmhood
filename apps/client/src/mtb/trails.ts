@@ -58,5 +58,24 @@ export function makeTrail(f: Landform, p: Plan, every = 3): MtbTrail {
 /** The trails of every hill that is a sledding hill in winter: in summer it is for bikes. */
 export const MTB_TRAILS: MtbTrail[] = LANDFORMS.filter((f) => f.sled).flatMap((f) => PLANS.map((p) => makeTrail(f, p)));
 
-/** Where no tree may stand: the trails and a metre and a half either side. */
-export const MTB_CLEARINGS: Clearing[] = MTB_TRAILS.map((t) => ({ pts: t.pts, r: t.half + 1.5 }));
+/** A place `back` m before a trail's end, `side` m beside it (to the right of the way down), and the way it runs there. */
+export function besideFoot(t: MtbTrail, back: number, side: number): { x: number; z: number; ux: number; uz: number } {
+    let i = t.pts.length - 1, left = back;
+    for (; i > 1; i--) {
+        const l = Math.hypot(t.pts[i]![0] - t.pts[i - 1]![0], t.pts[i]![1] - t.pts[i - 1]![1]);
+        if (left <= l) break;
+        left -= l;
+    }
+    const [ax, az] = t.pts[i - 1]!, [bx, bz] = t.pts[i]!, l = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / l, uz = (bz - az) / l;
+    return { x: bx - ux * left - uz * side, z: bz - uz * left + ux * side, ux, uz };
+}
+
+/** The middle of the row of bicycle hoops by each hill's red trail's foot (Mtb.tsx). */
+export const HOOPS = MTB_TRAILS.filter((t) => t.id === 'rod').map((t) => besideFoot(t, 4, 4.5));
+
+/** Where no tree may stand: the trails and a metre and a half either side, and round the bicycles
+ *  (a spruce's branches reach some 4 m). */
+export const MTB_CLEARINGS: Clearing[] = [
+    ...MTB_TRAILS.map((t) => ({ pts: t.pts, r: t.half + 1.5 })),
+    ...HOOPS.map((h): Clearing => ({ pts: [[h.x, h.z]], r: 7 })),
+];
