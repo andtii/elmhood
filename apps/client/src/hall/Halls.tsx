@@ -166,8 +166,9 @@ export const Halls = component((ctx) => {
             else if (h && jumpWait() === 0) teleport(px, pz, me.yaw, undefined, undefined, h.floorY);
             // on a table or a machine just after a jump (it became solid under us): down on the floor beside it,
             // or out by the door when nothing near is free (Player.tsx, the jump's landing)
-            const up = !h ? perched(knownHalls, px, py, pz, at) : null;
-            if (up && jumpWait() === 0) teleport(px, pz, me.yaw, undefined, undefined, up.floorY);
+            // once a landing, only while the player has done nothing since and stands on it (not mid-hop)
+            const up = !h ? perched(knownHalls, px, py, pz, at, Math.abs(me.velocity.y) < 0.3) : null;
+            if (up && at && jumpWait() === 0) { at.still = false; travel.settling = true; teleport(px, pz, me.yaw, undefined, undefined, up.floorY); }
         }
         // (a reload doesn't know how high up one was: not into a cellar's ceiling)
         const out = inside?.out ?? null;

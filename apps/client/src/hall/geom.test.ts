@@ -101,15 +101,27 @@ describe('halls', () => {
     it('takes a jump that ends on a table in a room off it, onto the floor', () => {
         // a room whose floor is a step over the ground (0.3 m), as Lokstallarna's
         const h: Hall = { id: 'h', name: 'H', floor: [[0, 0], [10, 0], [10, 10], [0, 10]], floorY: 5, ceilingY: 9, boards: [], doors: [] };
-        const at = { x: 5, z: 5 };
-        expect(perched([h], 5, 5.8, 5, at)).toBe(h);          // lifted onto an air hockey table
-        expect(perched([h], 5.3, 5.8, 5.2, at)).toBe(h);      // and pushed a little aside by it
-        expect(perched([h], 5, 5, 5, at)).toBeNull();         // on the floor
-        expect(perched([h], 5, 5.2, 5, at)).toBeNull();       // a mat, a step
-        expect(perched([h], 7, 5.8, 5, at)).toBeNull();       // walked over to it and climbed up
-        expect(perched([h], 5, 5.8, 5, null)).toBeNull();     // no jump
-        expect(perched([h], 5, 8, 5, at)).toBeNull();         // a gallery
-        expect(perched([h], 15, 5.8, 5, { x: 15, z: 5 })).toBeNull(); // outside it
+        const at = () => ({ x: 5, z: 5, still: true });
+        expect(perched([h], 5, 5.8, 5, at(), true)).toBe(h);          // a table rose under somebody standing still
+        expect(perched([h], 5.3, 5.8, 5.2, at(), true)).toBe(h);      // and pushed them a little aside
+        expect(perched([h], 5, 5, 5, at(), true)).toBeNull();         // on the floor
+        expect(perched([h], 5, 5.2, 5, at(), true)).toBeNull();       // a mat
+        expect(perched([h], 7, 5.8, 5, at(), true)).toBeNull();       // walked over to it and climbed up
+        expect(perched([h], 5, 5.8, 5, null, true)).toBeNull();       // no jump
+        expect(perched([h], 5, 8, 5, at(), true)).toBeNull();         // a gallery
+        expect(perched([h], 15, 5.8, 5, { x: 15, z: 5, still: true }, true)).toBeNull(); // outside it
+        // a hop in place: in the air it is left alone, and the hop ended `still` (Player.tsx), so not after either
+        expect(perched([h], 5, 5.8, 5, at(), false)).toBeNull();
+        const hopped = { ...at(), still: false };
+        expect(perched([h], 5, 5.5, 5, hopped, true)).toBeNull();
+        // sat down on a stool, or climbed a step, within 1 m of the landing: done something, so left alone
+        expect(perched([h], 5.6, 5.5, 5.3, { ...at(), still: false }, true)).toBeNull();
+        expect(perched([h], 5.2, 5.45, 4.6, { ...at(), still: false }, true)).toBeNull();
+        // once a landing: the first time it acts it clears `still` (Halls.tsx), and then it doesn't again
+        const once = at();
+        expect(perched([h], 5, 5.8, 5, once, true)).toBe(h);
+        once.still = false;
+        expect(perched([h], 5, 5.8, 5, once, true)).toBeNull();
         expect(roomAt([h], 5, 5, 5)).toBe(h);
         expect(roomAt([h], 5, 4.7, 5)).toBeNull();
     });

@@ -305,7 +305,7 @@ export const Player = component((ctx) => {
             }
             b.place(t.x, y + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
-            travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z };
+            travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z, still: !travel.settling }; travel.settling = false;
             me.position.set(t.x, y, t.z);
             return;
         }
@@ -546,6 +546,8 @@ export const Player = component((ctx) => {
         // at my lie in disc golf Space throws (discgolf/DiscGolf.tsx), it doesn't jump
         if (!frozen && !golf.ready && !mini.ready && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
         jumpHeld = touch.jump;
+        // anything the player does after a jump ends what the halls may put right about where it landed
+        if (travel.landed?.still && (f || s || intent.jump || intent.up || sitting.seat || busRide.seat >= 0 || flying)) travel.landed.still = false;
 
         // draw between the last two ticks
         drawn.lerpVectors(b.prev, b.curr, alpha());

@@ -89,8 +89,11 @@ export const travel = {
      *  to stand on there, not the ground (a hall's) */
     target: null as null | { x: number; z: number; yaw: number; land?: 'spot' | 'beside'; fromX: number; fromZ: number; free?: boolean; y?: number },
     arrived: false,
-    /** where the last jump landed */
-    landed: null as null | { x: number; z: number },
+    /** where the last jump landed; `still` while the player has done nothing since (no key or stick, no
+     *  hop, no seat) and the landing hasn't been put right yet (hall/Halls.tsx, `perched`) */
+    landed: null as null | { x: number; z: number; still: boolean },
+    /** the next landing is a correction (off a table): it is never put right again */
+    settling: false,
     /** performance.now() of the last jump that went out (the server takes one a second) */
     lastJump: -1e9,
 };

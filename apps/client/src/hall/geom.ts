@@ -60,10 +60,11 @@ export const PERCHED = 0.4;
 
 /** The room somebody stands in on top of what stands there, just after a jump put them at that very
  *  spot (`landed`): the room's furniture is made after the jump has landed (a scene is loaded as one
- *  comes near), so it can rise under them and lift them onto a table. Null when they walked off since,
- *  stand on its floor, or are more than a body over it (stairs, a gallery). */
-export function perched(halls: readonly Hall[], x: number, y: number, z: number, landed: { x: number; z: number } | null): Hall | null {
-    if (!landed || Math.hypot(landed.x - x, landed.z - z) >= 1) return null;
+ *  comes near), so it can rise under them and lift them onto a table. Only while they have done nothing
+ *  since (`still`: no key or stick, no hop, no seat) and stand on it (`standing`: not in the air); null
+ *  when they moved, stand on its floor, or are more than a body over it (stairs, a gallery). */
+export function perched(halls: readonly Hall[], x: number, y: number, z: number, landed: { x: number; z: number; still: boolean } | null, standing: boolean): Hall | null {
+    if (!landed?.still || !standing || Math.hypot(landed.x - x, landed.z - z) >= 1) return null;
     for (const h of halls) if (y > h.floorY + PERCHED && y < h.floorY + 1.8 && insidePolygon(h.floor, x, z)) return h;
     return null;
 }
