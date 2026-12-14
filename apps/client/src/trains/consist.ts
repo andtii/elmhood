@@ -81,6 +81,9 @@ export function setsOfX2(told: string[] | null): number[] {
     return [(told.length >> 1) - 1, told.length - (told.length >> 1) - 1].map((n) => Math.max(4, Math.min(7, n)));
 }
 
+/** Is the train an SJ 3000? Only they have four cars. */
+const isX55 = (told: string[] | null) => told?.length === 4;
+
 /** The number of unit `i` of a train: made up, but the same for everyone and within its class's series. */
 export function unitNumber(kind: string, ident: string, i: number): string {
     const h = hash(`${ident}/${i}`);
@@ -114,6 +117,14 @@ export function consist(c: TrainCall): Car[] {
                 const coaches = types.map((type) => ({ type, flip: c.dir === 'N', number: '' }));
                 const loco = rake === 'snalltaget' ? 'snLoco' : 'rc6';
                 list.push({ type: loco, flip: false, number: unitNumber(loco, c.ident, 0) }, ...coaches);
+                break;
+            }
+            if (isX55(told)) {
+                // the number at one end is 3341..3360, at the other 400 higher; which end is which is a guess
+                const n = 3341 + hash(`${c.ident}/x55`) % 20;
+                const set: typeof list = [{ type: 'x55Panto', flip: false, number: String(n) }, { type: 'x55Mid', flip: false, number: '' }, { type: 'x55Mid', flip: true, number: '' }, { type: 'x55End', flip: true, number: String(n + 400) }];
+                if (told![0] !== '1') { set.reverse(); for (const s of set) s.flip = !s.flip; }
+                list.push(...set);
                 break;
             }
             // X2000: the power car is at the north end

@@ -82,7 +82,7 @@ describe('the models', () => {
             expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
         }
     });
-    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette', 'snLoco', 'snNames', 'snTowns', 'snKrog', 'rd2', 'coilRed', 'coilBlue', 'boxRed', 'boxMixed', 'timber'] as const)('%s is cheap, far off much more so', (t) => {
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'x55Panto', 'x55Mid', 'x55End', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette', 'snLoco', 'snNames', 'snTowns', 'snKrog', 'rd2', 'coilRed', 'coilBlue', 'boxRed', 'boxMixed', 'timber'] as const)('%s is cheap, far off much more so', (t) => {
         const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
         expect(near[1] / 3).toBeLessThan(4500);
         expect(far[1] / 3).toBeLessThan(1300);
@@ -181,6 +181,43 @@ describe('the X2000', () => {
     });
     it('opens its doors towards the middle of the car', () => {
         for (const t of ['x2Coach', 'x2Bistro', 'x2Trailer'] as const) for (const d of carModel(t).doors) expect(Math.sign(d.slides!)).toBe(-Math.sign(d.x));
+    });
+});
+
+describe('the SJ 3000', () => {
+    const train = (order: string, ident = '490') => consist(call('sj', { dir: 'N', product: 'SJ Snabbtåg', order, ident }));
+    it('is a train told with four cars, as long as the real one', () => {
+        const cars = train('1-2-3-4');
+        expect(cars.map((c) => c.type)).toEqual(['x55Panto', 'x55Mid', 'x55Mid', 'x55End']);
+        expect(cars.reduce((l, c) => l + c.len, 0)).toBeCloseTo(107.1, 3);
+        expect(train('1-3-4-5-6-7')[0]!.type).toBe('x2Power');
+    });
+    it('has a cab at each end, and the same car first when the numbers run the other way', () => {
+        expect(train('1-2-3-4').map((c) => c.flip)).toEqual([false, false, true, true]);
+        const back = train('4-3-2-1');
+        expect(back.map((c) => c.type)).toEqual(['x55End', 'x55Mid', 'x55Mid', 'x55Panto']);
+        expect(back.map((c) => c.flip)).toEqual([false, false, true, true]);
+    });
+    it('has the numbers of one unit at its ends', () => {
+        for (let i = 0; i < 100; i++) {
+            const n = train('1-2-3-4', String(i)).map((c) => Number(c.number));
+            expect(n[0]).toBeGreaterThanOrEqual(3341);
+            expect(n[0]).toBeLessThanOrEqual(3360);
+            expect(n).toEqual([n[0], 0, 0, n[0]! + 400]);
+        }
+    });
+    it('has one pantograph up', () => {
+        const high = (['x55Panto', 'x55Mid', 'x55End'] as const).map((t) => { const g = carModel(t).geo; g.computeBoundingBox(); return g.boundingBox!.max.y > 5; });
+        expect(high).toEqual([true, false, false]);
+    });
+});
+
+describe('a train coming in the dark', () => {
+    it.each(['x31First', 'x11', 'rc6', 'rd2'] as const)('%s has its white lamps far off too (the others have theirs from the shader)', (t) => {
+        const g = carModel(t).geo, kind = g.attributes.aKind!, [from, count] = g.userData.far as [number, number];
+        let lamps = 0;
+        for (let i = from; i < from + count; i++) if (kind.getX(g.index!.getX(i)) === 2) lamps++;
+        expect(lamps / 3).toBeGreaterThanOrEqual(6);
     });
 });
 

@@ -117,6 +117,10 @@ function end(first: boolean): CarModel {
     const lamp = surface('#b9bcb6', HEAD), tail = surface('#551512', TAIL);
     b.cylinder('x', x + 0.02, 3.2, 0.02, 0.07, 0.02, 10, lamp);
     for (const z of [-0.57, 0.57]) { b.cylinder('x', x + 0.02, 1.72, z, 0.08, 0.02, 10, lamp); b.cylinder('x', x + 0.02, 1.95, z, 0.065, 0.02, 10, tail); }
+    b.into = 'far';
+    for (const [y, z] of [[3.2, 0.02], [1.72, -0.57], [1.72, 0.57]] as const) b.quad([x + 0.03, y - 0.09, z - 0.09], [x + 0.03, y - 0.09, z + 0.09], [x + 0.03, y + 0.09, z + 0.09], [x + 0.03, y + 0.09, z - 0.09], lamp, [1, 0, 0]);
+    for (const z of [-0.57, 0.57]) b.quad([x + 0.03, 1.88, z - 0.07], [x + 0.03, 1.88, z + 0.07], [x + 0.03, 2.02, z + 0.07], [x + 0.03, 2.02, z - 0.07], tail, [1, 0, 0]);
+    b.into = 'near';
     b.beam([x + 0.04, 3.28, -0.1], [x + 0.04, 2.75, -0.42], 0.014, DARK);
     // below the rubber: the coupler and the plough
     b.into = 'both';

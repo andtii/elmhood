@@ -9,6 +9,7 @@ import { pagatag } from './pagatag.ts';
 import { sj } from './sj.ts';
 import { snalltaget } from './snalltaget.ts';
 import { x2000 } from './x2000.ts';
+import { x55 } from './x55.ts';
 
 const MAKE: Record<CarType, () => CarModel> = {
     pagaEnd: pagatag.end,
@@ -23,6 +24,9 @@ const MAKE: Record<CarType, () => CarModel> = {
     x2Coach: x2000.coach,
     x2Bistro: x2000.bistro,
     x2Trailer: x2000.trailer,
+    x55Panto: x55.panto,
+    x55Mid: x55.mid,
+    x55End: x55.end,
     rc6: sj.rc6,
     sjSeats: sj.seats,
     sjLift: sj.lift,

@@ -122,13 +122,13 @@ export function bellows(b: CarBuilder, x: number, to: number, z: number, lo: num
 }
 
 /** How a leaf of a door is painted, and its window. */
-export type LeafLook = { paint: Surface; lo: number; hi: number; w: number; /** beside its window */ rim?: Surface; stripe?: (b: CarBuilder, x0: number, z: (y: number) => number, side: number, dir: number) => void };
+export type LeafLook = { paint: Surface; lo: number; hi: number; w: number; /** beside its window */ rim?: Surface; /** the walls one sees through the doorway */ wall?: Surface; stripe?: (b: CarBuilder, x0: number, z: (y: number) => number, side: number, dir: number) => void };
 
 /** A doorway on both sides: what is seen through it, and its leaves (two, or one that slides back). */
 export function doorway(b: CarBuilder, d: Door, section: [number, number][], look: LeafLook, leaves: 1 | 2 = 2) {
     const was = b.into;
     b.into = 'near';
-    const x0 = d.x - d.w / 2, x1 = d.x + d.w / 2, PROUD = 0.014;
+    const x0 = d.x - d.w / 2, x1 = d.x + d.w / 2, PROUD = 0.014, wall = look.wall ?? WALL;
     for (const side of [1, -1]) {
         const z = (y: number) => side * (widthAt(section, y) + PROUD), zi = side * 0.28, zo = side * widthAt(section, d.sill);
         // the entrance: floor with a yellow edge, its walls, the ceiling's light
@@ -137,11 +137,11 @@ export function doorway(b: CarBuilder, d: Door, section: [number, number][], loo
         b.quad([x0, d.sill, deep], [x1, d.sill, deep], [x1, d.sill, zi], [x0, d.sill, zi], FLOOR, [0, 1, 0]);
         const top = side * widthAt(section, d.head);
         b.quad([x0, d.head, top], [x1, d.head, top], [x1, d.head, zi], [x0, d.head, zi], LIGHT, [0, -1, 0]);
-        b.quad([x0, d.sill, zi], [x1, d.sill, zi], [x1, d.head, zi], [x0, d.head, zi], WALL, [0, 0, side]);
+        b.quad([x0, d.sill, zi], [x1, d.sill, zi], [x1, d.head, zi], [x0, d.head, zi], wall, [0, 0, side]);
         const jamb = bends(section, d.sill, d.head);
         for (const [x, o] of [[x0, 1], [x1, -1]] as const) for (let i = 0; i + 1 < jamb.length; i++) {
             const p = jamb[i]!, q = jamb[i + 1]!;
-            b.quad([x, p, side * widthAt(section, p)], [x, p, zi], [x, q, zi], [x, q, side * widthAt(section, q)], WALL, [o, 0, 0]);
+            b.quad([x, p, side * widthAt(section, p)], [x, p, zi], [x, q, zi], [x, q, side * widthAt(section, q)], wall, [o, 0, 0]);
         }
         // the leaves
         const n = leaves, w = d.w / n;
