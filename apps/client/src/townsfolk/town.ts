@@ -2,11 +2,11 @@
 // from the day's plans, with a route looked up for each, a little every frame. No drawing here.
 import { dayOf } from './clock.ts';
 import { Router, type Net } from './net.ts';
-import { byStart, guests, peopleMaker, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
+import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
 import { mountAt, ridePath, type Mount } from './ride.ts';
 import { layPath, pathAt, type Path, type Spot } from './walk.ts';
 import { facing, look, type Pause } from './gather.ts';
-import { hurry, staysIn } from './mood.ts';
+import { hurry, sitsOut, staysIn } from './mood.ts';
 import type { Weather } from '../sky/weather.ts';
 import { LOOKS } from './looks.ts';
 
@@ -125,7 +125,7 @@ export class Town {
             if (!this.looking) return false;
             const w = this.looking, air = this.weather?.(w.start);
             if (air) {
-                if (staysIn(w, air)) { this.looking = null; this.over.add(w.id); return true; }
+                if (staysIn(w, air) || (w.sit && !sitsOut(w, air))) { this.looking = null; this.over.add(w.id); return true; }
                 w.hurry = hurry(w, air);
             }
             this.turn = -1;
@@ -160,7 +160,9 @@ export class Town {
             const s = Math.max(1, path.cum[this.turn] - (w.back ?? 0)), o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
             pathAt(path, s, o);
             const v = w.via![0];
-            pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw: facing(o.x, o.z, this.net.x[v], this.net.z[v]) };
+            // on a bench: facing the way it faces (seats/benches.ts); else the place they came for
+            const yaw = w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
+            pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
         const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN };
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
@@ -176,7 +178,7 @@ export class Town {
             for (const w of plan.of(p)) plan.walks.push(w);
         }
         if (plan.next < this.population) return;
-        this.walks = plan.walks.sort(byStart);
+        this.walks = seatBenches(plan.walks.sort(byStart));
         this.day = plan.day;
         this.plan = null;
         this.over.clear();

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
-import { buildWalkNet, inRing, readTown, type NetTile } from './walknet.ts';
+import { BENCH_FRONT, buildWalkNet, inRing, readTown, type NetTile } from './walknet.ts';
 import { prepNet, Router } from '../../apps/client/src/townsfolk/net.ts';
 
 const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
@@ -51,6 +51,21 @@ test('the town has homes, work, shops, food and schools, and one can walk betwee
     for (let i = 0; i < 20; i++) {
         const a = home[i * 70].v, shop = of('shop')[i].v;
         assert.ok(r.route(a, shop), `home ${a} to shop ${shop}`);
+    }
+});
+
+test('people get to the benches that face a way, from in front of them', () => {
+    const props = new Map(tiles.flatMap((t) => t.props.filter((p) => p.kind === 'bench' && p.a !== undefined).map((p) => [p.id, p] as const)));
+    const benches = net.places.filter((p) => p.k === 'bench');
+    assert.ok(benches.length >= props.size * 0.75, `${benches.length} of ${props.size} benches`);
+    for (const b of benches) {
+        const p = props.get(b.id)!;
+        assert.ok(p, b.id);
+        assert.deepEqual(b.s, [p.p[0], p.p[1], p.a].map((v, i) => Math.round(v! * (i < 2 ? 100 : 1000)) / (i < 2 ? 100 : 1000)));
+        // its door: where one stands up, in front of the bench, not behind it
+        const fx = net.x[b.v] - p.p[0], fz = net.z[b.v] - p.p[1];
+        assert.ok(Math.abs(Math.hypot(fx, fz) - BENCH_FRONT) < 0.05, `${b.id}: ${Math.hypot(fx, fz).toFixed(2)} m off`);
+        assert.ok(fx * Math.sin(p.a!) + fz * Math.cos(p.a!) > 0.7, `${b.id} reached from behind`);
     }
 });
 

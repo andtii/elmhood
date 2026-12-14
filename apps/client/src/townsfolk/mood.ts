@@ -17,6 +17,15 @@ export function staysIn(w: Pick<Walk, 'p' | 'day' | 'must' | 'bike'>, a: Weather
     return bad > 0 && chance(`in:${w.p.id}:${w.day}`) < bad;
 }
 
+/**
+ * Does somebody sit out on a bench (walk `w`, to one) in this weather? Only when nothing falls and
+ * the wind is light; all who would at 12 °C or more, a fifth of them at freezing, none below -3 °C.
+ */
+export function sitsOut(w: Pick<Walk, 'id'>, a: Weather): boolean {
+    if (a.rain > 0.05 || a.snowfall > 0.05 || a.wind > 9) return false;
+    return chance(`sit:${w.id}`) < Math.max(0, Math.min(1, (a.airTemperature + 3) / 15));
+}
+
 /** How much quicker than usual people walk. */
 export function hurry(w: Pick<Walk, 'bike'>, a: Weather): number {
     return w.bike ? 1 : 1 + 0.18 * Math.max(a.rain, a.snowfall) + (a.airTemperature < -5 ? 0.05 : 0);

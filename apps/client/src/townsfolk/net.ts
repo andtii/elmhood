@@ -4,10 +4,11 @@
 // Pure and deterministic: costs are whole centimetres, so every client finds the same route.
 
 /** What a place is for. */
-export type PlaceKind = 'home' | 'work' | 'shop' | 'food' | 'school' | 'preschool' | 'sport' | 'venue';
+export type PlaceKind = 'home' | 'work' | 'shop' | 'food' | 'school' | 'preschool' | 'sport' | 'venue' | 'bench';
 /** v: its vertex in the network (the door), w: how many people it draws (or house), n: its name, id: its building's or place's,
- *  hours: when it is open (OSM's way, protocol places.ts; none: always). */
-export type Place = { id: string; k: PlaceKind; v: number; w: number; n?: string; hours?: string };
+ *  hours: when it is open (OSM's way, protocol places.ts; none: always); a bench (its prop's id) has `s`: the bench's
+ *  middle x, z and which way it faces (its prop's `a`), and its vertex is where one stands up in front of it. */
+export type Place = { id: string; k: PlaceKind; v: number; w: number; n?: string; hours?: string; s?: [number, number, number] };
 
 /** The network as built. Vertices: `v` = x, z in cm, each from the one before; `lift` = how far the walking
  *  surface is above the terrain there (cm); `y` = its height where that isn't the terrain (bridges,

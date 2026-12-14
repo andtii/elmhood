@@ -31,7 +31,7 @@ export type NetTile = {
     rails: { pts: XZ[] }[];
     buildings: { id: string; kind: string; name?: string; footprint: XZ[]; area: number; levels: number }[];
     trees: [number, number, number, string?][];
-    props: { id: string; kind: string; p: XZ }[];
+    props: { id: string; kind: string; p: XZ; a?: number }[];
     barriers?: { pts: XZ[] }[];
     /** road signs (streets.gen.json) */
     signs?: { p: XZ }[];
@@ -43,6 +43,8 @@ export type NetTile = {
 export const WALL_CLEAR = 0.75;
 /** Nor nearer a tree, lamp or bench (it goes round). */
 const POST_CLEAR = 0.85;
+/** Where one stands up from a bench: this far in front of its middle (m). */
+export const BENCH_FRONT = 0.8;
 /** How far a door may lie from the nearest line. */
 const DOOR_REACH = 40;
 /** Open country further than this from any building has no walkers. */
@@ -420,6 +422,16 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
         const at = p.door ? doorAt([p.door.x + p.door.nx * 0.45, p.door.z + p.door.nz * 0.45], p.b ?? '') : null;
         const v = (at ?? (b ? wallDoor(b) : doorAt([p.x, p.z], '')))?.join() ?? -1;
         if (v >= 0) places.push({ id: p.id, k: what[0], v, w: what[1], n: p.name, hours: p.hours });
+    }
+    // the benches that face a way (seats/benches.ts): reached from where one stands up in front of them
+    const benches = new Set<string>();
+    for (const t of tiles) {
+        for (const p of t.props) {
+            if (p.kind !== 'bench' || p.a === undefined || benches.has(p.id)) continue;
+            benches.add(p.id);
+            const at = doorAt([p.p[0] + Math.sin(p.a) * BENCH_FRONT, p.p[1] + Math.cos(p.a) * BENCH_FRONT], '');
+            if (at) places.push({ id: p.id, k: 'bench', v: at.join(), w: 1, s: [Math.round(p.p[0] * 100) / 100, Math.round(p.p[1] * 100) / 100, Math.round(p.a * 1000) / 1000] });
+        }
     }
     // lines are cut where doors join them
     const out: E[] = [...doors];

@@ -28,6 +28,9 @@ import { chance, dressed, umbrella, wearAt } from './mood.ts';
 import type { Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
+import { otherOn } from '../seats/others.ts';
+import { mySeatKey } from '../seats/sitting.ts';
+import { benchPlace, seated, SIT_LIFT } from './bench.ts';
 import { folkNear, nearPush } from '../folksound/near.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
@@ -50,7 +53,9 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     /** waves from this moment (performance.now(); 0: doesn't), at a player at x, z; turned towards somebody (radians) */
     wave: number; wx: number; wz: number; turn: number;
     /** on a bicycle: how far its front is up (radians) */
-    pitch: number };
+    pitch: number;
+    /** how far down on a bench (bench.ts seated) */
+    sat: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
 type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
 
@@ -139,7 +144,8 @@ export const Townsfolk = component((ctx) => {
         const one = (id: number | string, x: number, z: number, anim: string) => {
             const on = anim === 'wave';
             if (on && !waving.get(id)) for (const e of list) {
-                if (ms < e.wave + 4000 || (e.x - x) ** 2 + (e.z - z) ** 2 > WAVE * WAVE) continue;
+                // (not from a bench)
+                if (ms < e.wave + 4000 || e.sat > 0 || (e.x - x) ** 2 + (e.z - z) ** 2 > WAVE * WAVE) continue;
                 // not behind their back, unless close by
                 const dx = x - e.x, dz = z - e.z, fx = -Math.sin(e.k.yaw), fz = -Math.cos(e.k.yaw);
                 if (dx * fx + dz * fz < -3) continue;
@@ -220,14 +226,26 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1.35 : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
-            const want = k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
+            const want = k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held || (pausing && k.w.sit) ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
             e.x = spot.x - fz * k.side; e.z = spot.z + fx * k.side;
-            const y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
+            let y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
+            // on a bench: from where they stand up in front of it onto their place, unless a player sits there
+            e.sat = 0;
+            const place = pausing && k.w.sit && k.w.seat !== undefined ? benchPlace(k.w.sit, k.w.seat) : null;
+            if (place && place.key !== mySeatKey() && !otherOn(place.key)) {
+                const into = t - k.w.start - k.lag - (k.pause!.s / (k.w.speed * k.w.hurry)) * 1000;
+                const f = seated(into, k.pause!.ms), foot = heightAt(place.x, place.z);
+                if (f > 0 && foot !== null) {
+                    e.sat = f;
+                    e.x += (place.x - e.x) * f; e.z += (place.z - e.z) * f;
+                    y += (foot + SIT_LIFT - y) * f;
+                }
+            }
             const yaw = pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
             k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrap(yaw - k.yaw) * Math.min(1, dt * 6);
             if (k.w.bike) { // both wheels on the ground, up and down kerbs in a moment
@@ -237,7 +255,7 @@ export const Townsfolk = component((ctx) => {
             } else e.y = y;
             // a wave is turned to all the way, a player passing with a glance
             let to = 0;
-            if (d < WAVE + 10 && !k.w.bike) {
+            if (d < WAVE + 10 && !k.w.bike && e.sat < 0.5) {
                 if (busy) to = wrap(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
                 else if (d < GLANCE && me.anim !== RIDE_ANIM) {
                     const a = wrap(Math.atan2(e.x - px, e.z - pz) - k.yaw);
@@ -260,7 +278,7 @@ export const Townsfolk = component((ctx) => {
             const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR));
             const brolly = (environment.rain > 0.12 || environment.snowfall > 0.3) && umbrella(e.k.w.p.id, e.k.w, environment.rain, environment.snowfall);
             if (e.figure) {
-                const g = e.figure.a.group, hello = ms > e.wave && ms < e.wave + WAVING, anim = hello ? 'wave' : e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
+                const g = e.figure.a.group, hello = ms > e.wave && ms < e.wave + WAVING, anim = e.sat > 0.5 ? 'sit' : hello ? 'wave' : e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.set(e.pitch, e.k.yaw + e.turn, 0, 'YXZ');
                 g.scale.setScalar(size);
