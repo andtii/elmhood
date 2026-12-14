@@ -32,6 +32,16 @@ test('parseLane: core and vehicle', () => {
   assert.equal(v.dir, 'vehicle-tram');
 });
 
+test('parseLane: a vehicle branch with a word after the name keeps the word in its branch and worktree, the scope the vehicle\'s', () => {
+  for (const arg of ['vehicle:blaljus-steps', 'vehicle/blaljus-steps']) {
+    assert.deepEqual(parseLane(arg, ['blaljus', 'volvo-240']), {
+      kind: 'vehicle', name: 'blaljus', branch: 'vehicle/blaljus-steps', claim: null, dir: 'vehicle-blaljus-steps', scope: 'assets/vehicles/blaljus/',
+    }, arg);
+  }
+  assert.equal((parseLane('vehicle:volvo-240', ['blaljus', 'volvo-240']) as { scope: string }).scope, 'assets/vehicles/volvo-240/');
+  assert.equal((parseLane('vehicle:tram', ['blaljus']) as { scope: string }).scope, 'assets/vehicles/tram/');
+});
+
 test('parseLane: a tile branch with a word after the id keeps the word in its branch and worktree, not its claim', () => {
   for (const arg of ['-1_-2-darts', 'tile:-1_-2-darts', 'tile/-1_-2-darts']) {
     assert.deepEqual(parseLane(arg), {

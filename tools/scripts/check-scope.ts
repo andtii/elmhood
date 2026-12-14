@@ -3,7 +3,7 @@
 //
 //   node tools/scripts/check-scope.ts [--base <ref>] [--branch <name>]
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { checkScope, type TownTiles } from './scope.ts';
 import { areaKey, townTiles } from '../pipeline/src/town-tiles.ts';
 
@@ -57,7 +57,7 @@ function main() {
   }
 
   const files = [...committedChanges(base), ...workingChanges()];
-  const { lane, violations } = checkScope(branch, files, regionTowns());
+  const { lane, violations } = checkScope(branch, files, regionTowns(), vehicleFolders());
 
   if (lane === 'unknown') {
     console.error(`check:scope: branch "${branch}" is not a lane. Use tile/<id>, core/<area> or vehicle/<name> (see AGENTS.md).`);
@@ -70,6 +70,11 @@ function main() {
     process.exit(1);
   }
   console.log(`check:scope: ok - ${new Set(files).size} changed file(s), all inside lane ${lane}.`);
+}
+
+/** The folders under assets/vehicles (as checked out): the vehicles a vehicle/<name>-<word> branch can be about. */
+function vehicleFolders(): string[] {
+  try { return readdirSync('assets/vehicles', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return []; }
 }
 
 /** The region's towns but Älmhult, with the tiles of their boxes (town/region.json as checked out). */

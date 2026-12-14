@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkScope, tileBranch } from './scope.ts';
+import { checkScope, tileBranch, vehicleOf } from './scope.ts';
 
 test('main has no lane and no violations', () => {
   assert.deepEqual(checkScope('main', ['apps/client/src/main.ts', 'town/tiles/+0_+0/tile.gen.json']), { lane: 'main', violations: [] });
@@ -107,6 +107,25 @@ test('vehicle lane', () => {
   const r = checkScope('vehicle/volvo-240', ['assets/vehicles/volvo-240/model.glb', 'assets/vehicles/saab/model.glb', 'apps/client/x.ts']);
   assert.equal(r.lane, 'vehicle:volvo-240');
   assert.deepEqual(r.violations, ['apps/client/x.ts', 'assets/vehicles/saab/model.glb']);
+});
+
+test('vehicle/<name>-<word>: a second piece of work on a vehicle, in its folder only', () => {
+  const folders = ['blaljus', 'volvo', 'volvo-240'];
+  // the vehicle the branch is about: itself, the longest folder it starts with, or a new one
+  assert.equal(vehicleOf('blaljus', folders), 'blaljus');
+  assert.equal(vehicleOf('blaljus-steps', folders), 'blaljus');
+  assert.equal(vehicleOf('volvo-240', folders), 'volvo-240');
+  assert.equal(vehicleOf('volvo-240-wheels', folders), 'volvo-240');
+  assert.equal(vehicleOf('volvo-wheels', folders), 'volvo');
+  assert.equal(vehicleOf('saab', folders), 'saab');
+  assert.equal(vehicleOf('blaljus-', folders), 'blaljus-');
+  assert.equal(vehicleOf('blaljus--x', folders), 'blaljus--x');
+  const r = checkScope('vehicle/blaljus-steps', ['assets/vehicles/blaljus/index.ts', 'assets/vehicles/blaljus-steps/x.ts', 'assets/vehicles/volvo/a.ts', 'town/tiles/-3_-5/tile.tsx'], [], folders);
+  assert.equal(r.lane, 'vehicle:blaljus');
+  assert.deepEqual(r.violations, ['assets/vehicles/blaljus-steps/x.ts', 'assets/vehicles/volvo/a.ts', 'town/tiles/-3_-5/tile.tsx']);
+  // a vehicle of its own whose name has a dash stays itself, and a new one too
+  assert.deepEqual(checkScope('vehicle/volvo-240', ['assets/vehicles/volvo-240/m.glb', 'assets/vehicles/volvo/m.glb'], [], folders).violations, ['assets/vehicles/volvo/m.glb']);
+  assert.equal(checkScope('vehicle/tram', ['assets/vehicles/tram/m.glb'], [], folders).lane, 'vehicle:tram');
 });
 
 test('unknown branches and malformed lane names flag everything', () => {

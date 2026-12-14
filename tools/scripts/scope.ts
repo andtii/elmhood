@@ -8,6 +8,9 @@
 //                   core/<town key>, a town of the region: that town's generated files on their own,
 //                   town/areas/<key>/*.gen.json and town/tiles/<id>/*.gen.json of the tiles in its box)
 //   vehicle/<name>  assets/vehicles/<name>/**
+//   vehicle/<name>-<word> the same vehicle, a second piece of work on it whose vehicle/<name> branch is
+//                   taken (vehicle/blaljus-steps): when <name>-<word> is no folder under assets/vehicles
+//                   and <name> is (the longest that fits: a name may have a dash, volvo-240)
 //   main            no lane: caller warns, nothing is a violation
 //   every lane      news/<slug>.json, .jpg and .small.jpg: what players hear of it (AGENTS.md section 41)
 
@@ -22,6 +25,14 @@ export function tileBranch(name: string): { id: string; word?: string } | null {
   const m = TILE_BRANCH_RE.exec(name);
   if (!m || (m[2] && m[2].length > 24)) return null;
   return m[2] ? { id: m[1]!, word: m[2] } : { id: m[1]! };
+}
+
+/** The vehicle a vehicle branch's name is about: itself when it is a folder under assets/vehicles
+ *  (or none is: a new vehicle), else the longest folder it starts with, followed by a word. */
+export function vehicleOf(name: string, folders: readonly string[]): string {
+  if (folders.includes(name)) return name;
+  const fits = folders.filter((f) => name.startsWith(`${f}-`) && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name.slice(f.length + 1)));
+  return fits.sort((a, b) => b.length - a.length)[0] ?? name;
 }
 
 const NEWS_RE = /^news\/[a-z0-9-]+\.(json|jpg|small\.jpg)$/;
@@ -48,8 +59,9 @@ function norm(f: string): string {
   return f.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-/** `towns`: the region's towns other than Älmhult, for their core/<key> lanes. */
-export function checkScope(branch: string, files: string[], towns: TownTiles[] = []): ScopeResult {
+/** `towns`: the region's towns other than Älmhult, for their core/<key> lanes; `vehicles`: the
+ *  folders under assets/vehicles, for vehicle/<name>-<word>. */
+export function checkScope(branch: string, files: string[], towns: TownTiles[] = [], vehicles: readonly string[] = []): ScopeResult {
   const paths = [...new Set(files.map(norm).filter((f) => f.length > 0 && !NEWS_RE.test(f)))].sort();
   const b = branch.replace(/^refs\/heads\//, '');
 
@@ -87,6 +99,6 @@ export function checkScope(branch: string, files: string[], towns: TownTiles[] =
 
   // vehicle
   if (!NAME_RE.test(name)) return { lane: 'unknown', violations: paths };
-  const dir = `assets/vehicles/${name}/`;
-  return { lane: `vehicle:${name}`, violations: paths.filter((f) => !f.startsWith(dir)) };
+  const v = vehicleOf(name, vehicles), dir = `assets/vehicles/${v}/`;
+  return { lane: `vehicle:${v}`, violations: paths.filter((f) => !f.startsWith(dir)) };
 }

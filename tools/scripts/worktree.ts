@@ -10,7 +10,7 @@
 // <lane> is a tile id (+0_+0), core:<area>, vehicle:<name>, or the branch name (tile/+0_+0).
 // Claims go to origin's `claims` branch (claims.ts); no checkout is ever switched or pulled.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import {
@@ -82,9 +82,15 @@ function usage(): never {
   ].join('\n'));
 }
 
+/** The folders under assets/vehicles in this checkout: what vehicle:<name>-<word> can be about. */
+function vehicleFolders(): string[] {
+  const top = tryGit(['rev-parse', '--show-toplevel'])?.trim();
+  try { return top ? readdirSync(join(top, 'assets/vehicles'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name) : []; } catch { return []; }
+}
+
 function laneArg(a: Args): Lane {
   if (a.pos.length !== 1) usage();
-  const l = parseLane(a.pos[0]);
+  const l = parseLane(a.pos[0], vehicleFolders());
   if (typeof l === 'string') die(l);
   return l;
 }

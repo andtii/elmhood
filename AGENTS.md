@@ -11,7 +11,7 @@ Every branch belongs to exactly one lane. The branch name sets the lane, and `pn
 |---|---|---|---|
 | **Tile** | `tile/<id>` (for example `tile/+0_+0`) | `town/tiles/<id>/**` except `*.gen.json` | `claims/<id>.md` |
 | **Core** | `core/<area>` (`core/client`, `core/server`, `core/pipeline`, `core/town-kit`, …) | `apps/`, `server/`, `packages/`, `tools/`, root files; **not** `town/tiles/**` | `claims/core-<area>.md` |
-| **Vehicle** | `vehicle/<name>` | `assets/vehicles/<name>/**` | none |
+| **Vehicle** | `vehicle/<name>`, or `vehicle/<name>-<word>` for a second piece of work on it (`vehicle/blaljus-steps`) | `assets/vehicles/<name>/**` | none |
 
 Every lane may also add its news: `news/<slug>.json` and `news/<slug>.jpg` (section 41).
 
