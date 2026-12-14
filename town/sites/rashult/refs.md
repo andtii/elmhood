@@ -1,8 +1,8 @@
 # Linnés Råshult (OSM w397110423, "Linnés Råshult", tourism=museum)
 
 A site between the towns (AGENTS.md section 44): `site.ts` (its pads), `place.ts` (plan and heights), `building.ts`
-(the cottage and the monument, and what is solid of them). The farm's other buildings (the heritage house, the granary,
-the barn, the café) stand as the light ground's houses.
+(the cottage, the monument, the heritage house, the yard with its well and a fence, and what is solid of them). The
+farm's other buildings (the granary, the barn, the café) stand as the light ground's houses.
 
 ## References
 
@@ -18,6 +18,9 @@ the barn, the café) stand as the light ground's houses.
 - **Front (the yard, east):** a yellow double door in a white casing between two windows. The windows have white frames, red sashes and four panes.
 - **Back (the railway, west):** three windows.
 - **Roof:** a turf roof, birch bark along the eaves and a pole holding the turf on each side, and two stone chimneys on the ridge.
+- **The heritage house** (Norregården's old house, OSM w397110436): falu red with white corners and trim on a grey plinth, a storey and a half under an orange tiled roof. Two windows on each long side, one in each gable end and one up in each gable, a door to the yard and a chimney. It stands on the land itself, without a pad (a road passes 6 m from it), its plinth down to the lowest corner. The light ground's house there gives way to it (the site's `clear`).
+- **The yard:** cobbles here and there in the grass in front of the cottage, and in the middle the well: a round stone curb under a wooden lid.
+- **A rail fence** on the railway side, past the heritage house: posts every 2.4 m, three rails.
 - **The monument:** a granite obelisk on two steps and a pedestal, with a gilded star on top.
 - **Pads:** the cottage and the monument each stand on ground levelled to the land's mean there, 2 m round them, easing back over 2 m.
 
@@ -26,5 +29,8 @@ the barn, the café) stand as the light ground's houses.
 - **Heights**, from the photos with the door (about 2.3 m) as the scale: the walls 3 m, the turf ridge about 5 m, the chimneys to about 6 m. The monument is about 8.5 m with its star.
 - **Where the monument stands:** "behind the cottage by the railway" is all the sources say. It is placed 25 m from the cottage towards the line, its front to the line.
 - **The front's layout** follows the photo. The back's three windows are spaced evenly, since the photo shows them only far off.
-- **Not modelled:** the courtyard's stone paving and well, the gardens, the wooden fences, the trees, and the monument's inscription and medallion. The heritage house's real look: it has a tiled roof and white trim in the photo, but is drawn as one of the light ground's houses.
+- **The heritage house's** windows and door, and its height. The photo shows it only from the railway side.
+- **The yard:** how much is paved, and where the well stands, are guessed. Wikipedia says the courtyard is stone-paved with a well in the middle, excavated in 2004 and restored in 2006.
+- **The fence's line** follows the monument photo, which shows one in front of the heritage house. Its posts and rails are plain; a real gärdesgård has slanting rails.
+- **Not modelled:** the gardens, the trees, the granary's and the barn's own looks, and the monument's inscription and medallion.
 - **On the photo list:** the monument's place and height, the cottage's back and ends.

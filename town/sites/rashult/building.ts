@@ -3,14 +3,19 @@
 // a yellow double door in a white casing between two windows, three windows at the back; white window frames.
 // The monument of 1866: a granite obelisk on two steps and a pedestal, a gilded star on top. Sizes are estimates: refs.md.
 import { Color, Mesh } from 'three';
-import { CladWall, LocalFrame, MeshBuilder, addGable, createBuildingMaterial, frameBox, frustum } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, MeshBuilder, addGable, createBuildingMaterial, cylinder, disc, frameBox, frustum } from '@elmhood/town-kit';
 import type { SiteContext, SiteMade } from '../../../apps/client/src/world/light/siteBuild.ts';
-import { COTTAGE, HALF_L, HALF_W, MONUMENT, RISE, WALL } from './place.ts';
+import { COTTAGE, FENCE, HALF_L, HALF_W, HOUSE, MONUMENT, RISE, W, WALL, WELL, YARD } from './place.ts';
 
 const TIMBER = new Color('#7a3a26'), POST = new Color('#6b3121'), SILL = new Color('#5a2a1c'), FRAME = new Color('#eeeae0'), SASH = new Color('#6e3423');
 const GLASS = new Color('#28313a'), DOOR = new Color('#d9bf6c'), TURF = new Color('#7d8a4a'), BARK = new Color('#cfc6b2'), POLE = new Color('#8a7a60');
 const STONE = new Color('#8d8a82'), GRANITE = new Color('#8f8f88'), GRANITE_DARK = new Color('#7c7c76'), GOLD = new Color('#c9a227');
 const LOW = -0.8;
+const HOUSE_RED = new Color('#8a2c22'), WHITE = new Color('#efece4'), TILES = new Color('#b0603c'), PLINTH = new Color('#8d8a84');
+const COBBLES = [new Color('#8e877a'), new Color('#7d776b'), new Color('#9b9486')], RAIL = new Color('#8b7d66'), WELL_STONE = new Color('#86827a'), LID = new Color('#5b4634');
+
+/** A steady 0..1 for a place (every client draws the same farm). */
+const hash = (u: number, v: number, k = 0) => { const x = Math.sin(u * 127.1 + v * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); };
 
 /** A small window: white frame, the sash, four panes. */
 function window(w: CladWall, a: number, sill: number, wd = 1.1, h = 1.1) {
@@ -73,17 +78,92 @@ function monument(m: MeshBuilder, y: number) {
     frameBox(m, f, -0.03, 0.03, -0.22, 0.22, 8.32, 8.4, GOLD);
 }
 
-function collider(y: number, my: number) {
+/** The heritage house (Norregården's old house): falu red with white corners and trim on a grey plinth, a storey and
+ *  a half under an orange tiled roof, two windows on each long side and one up in each gable, a door to the yard, a
+ *  chimney. It stands on the land: its floor at its footprint's highest point, the plinth down to the lowest. */
+function house(m: MeshBuilder, heightAt: (x: number, z: number) => number): { base: number; low: number } {
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const [x, z] = W(HOUSE.u + a! * HOUSE.hl, HOUSE.v + b! * HOUSE.hw); return heightAt(x, z); });
+    const base = Math.max(...corners) + 0.3, low = Math.min(...corners) - base - 0.3;
+    const [cx, cz] = W(HOUSE.u, HOUSE.v), f = new LocalFrame(cx, cz, COTTAGE.angle, base), L = HOUSE.hl, H = HOUSE.hw;
+    const wall = (u0: number, v0: number, u1: number, v1: number, nu: number, nv: number, open: (w: CladWall) => void) => {
+        const len = Math.hypot(u1 - u0, v1 - v0), w = new CladWall(m, f, u0, v0, (u1 - u0) / len, (v1 - v0) / len, nu, nv, len);
+        open(w);
+        w.plain(0, len, low, 0.4, PLINTH);
+        w.plain(0, len, 0.4, HOUSE.wall, HOUSE_RED);
+        w.block(0, 0.16, 0.4, HOUSE.wall, 0, 0.05, WHITE);
+        w.block(len - 0.16, len, 0.4, HOUSE.wall, 0, 0.05, WHITE);
+        w.done();
+    };
+    const pane = (w: CladWall, a: number, sill: number) => {
+        w.block(a - 0.6, a + 0.6, sill - 0.1, sill + 1.3, 0, 0.05, WHITE);
+        for (const [x0, x1] of [[a - 0.5, a - 0.04], [a + 0.04, a + 0.5]]) for (const [y0, y1] of [[sill, sill + 0.58], [sill + 0.64, sill + 1.2]])
+            w.block(x0, x1, y0, y1, 0.05, 0.07, GLASS);
+    };
+    const long = (door: boolean) => (w: CladWall) => {
+        pane(w, w.len * 0.25, 1.1); pane(w, w.len * 0.75, 1.1);
+        if (door) { w.block(w.len / 2 - 0.65, w.len / 2 + 0.65, 0.4, 2.6, 0, 0.05, WHITE); w.block(w.len / 2 - 0.5, w.len / 2 + 0.5, 0.4, 2.45, 0.05, 0.08, HOUSE_RED.clone().multiplyScalar(0.7)); }
+    };
+    wall(-L, H, L, H, 0, 1, long(true));          // to the yard
+    wall(L, -H, -L, -H, 0, -1, long(false));
+    wall(L, H, L, -H, 1, 0, (w) => pane(w, w.len / 2, 1.1));
+    wall(-L, -H, -L, H, -1, 0, (w) => pane(w, w.len / 2, 1.1));
+    addGable(m, { cx, cz, angle: COTTAGE.angle, u0: -L, u1: L, W: H, h: HOUSE.rise, open: [true, true] }, base + HOUSE.wall, { roof: TILES, wall: HOUSE_RED, trim: WHITE, gutter: null, over: 0.4, gableOver: 0.3 });
+    // a window up in each gable
+    for (const s of [-1, 1]) {
+        const w = new CladWall(m, f, s * L, s * H, 0, -s, s, 0, 2 * H);
+        pane(w, H, HOUSE.wall + 0.5);
+        w.done();
+    }
+    frameBox(m, f, -1.2, -0.5, -0.35, 0.35, HOUSE.wall + HOUSE.rise - 0.8, HOUSE.wall + HOUSE.rise + 1.0, new Color('#7a3a2c'));
+    return { base, low };
+}
+
+/** The yard in front of the cottage: cobbles here and there in the grass, and the well in the middle, a round stone
+ *  curb under a wooden lid. */
+function yard(m: MeshBuilder, heightAt: (x: number, z: number) => number) {
+    const f = new LocalFrame(COTTAGE.x, COTTAGE.z, COTTAGE.angle, 0);
+    for (let u = YARD.u0; u < YARD.u1; u += 1) for (let v = YARD.v0; v < YARD.v1; v += 1) {
+        if (hash(u, v) < 0.3 || Math.hypot(u + 0.5 - WELL.u, v + 0.5 - WELL.v) < 1.6) continue;
+        const [x, z] = W(u + 0.5, v + 0.5), g = heightAt(x, z);
+        frameBox(m, f, u + 0.02, u + 0.98, v + 0.02, v + 0.98, g - 0.05, g + 0.04, COBBLES[Math.floor(hash(u, v, 1) * 3)]!);
+    }
+    const [wx, wz] = W(WELL.u, WELL.v), g = heightAt(wx, wz);
+    cylinder(m, f, WELL.u, WELL.v, 0.85, g - 0.2, g + 0.7, 0, Math.PI * 2, WELL_STONE, 14);
+    disc(m, f, WELL.u, WELL.v, 0.9, g + 0.72, 0, Math.PI * 2, LID, 14);
+    frameBox(m, f, WELL.u - 0.95, WELL.u + 0.95, WELL.v - 0.95, WELL.v + 0.95, g + 0.7, g + 0.8, LID);
+}
+
+/** A rail fence along FENCE: posts every 2.4 m, three rails between them, on the ground. */
+function fence(m: MeshBuilder, heightAt: (x: number, z: number) => number) {
+    for (let i = 0; i + 1 < FENCE.length; i++) {
+        const [u0, v0] = FENCE[i]!, [u1, v1] = FENCE[i + 1]!, len = Math.hypot(u1 - u0, v1 - v0);
+        const [x0, z0] = W(u0, v0), f = new LocalFrame(x0, z0, COTTAGE.angle + Math.atan2(v1 - v0, u1 - u0), 0);
+        for (let t = 0; t < len - 0.01; t += 2.4) {
+            const t1 = Math.min(len, t + 2.4), [xa, za] = W(u0 + ((u1 - u0) * t) / len, v0 + ((v1 - v0) * t) / len), ga = heightAt(xa, za);
+            const [xb, zb] = W(u0 + ((u1 - u0) * t1) / len, v0 + ((v1 - v0) * t1) / len), gb = heightAt(xb, zb), gm = Math.min(ga, gb);
+            frameBox(m, f, t - 0.06, t + 0.06, -0.06, 0.06, ga - 0.2, ga + 1.2, RAIL);
+            for (const h of [0.35, 0.7, 1.05]) frameBox(m, f, t, t1, -0.04, 0.04, gm + h, gm + h + 0.07, RAIL);
+        }
+    }
+}
+
+function collider(y: number, my: number, h: { base: number; low: number }, wellY: number) {
     const m = new MeshBuilder(), c = new Color(0, 0, 0);
     frameBox(m, new LocalFrame(COTTAGE.x, COTTAGE.z, COTTAGE.angle, y), -HALF_L, HALF_L, -HALF_W, HALF_W, LOW, WALL + RISE / 2, c);
     frameBox(m, new LocalFrame(MONUMENT.x, MONUMENT.z, 0, my), -1.05, 1.05, -1.05, 1.05, -0.6, 7.6, c);
+    const [cx, cz] = W(HOUSE.u, HOUSE.v);
+    frameBox(m, new LocalFrame(cx, cz, COTTAGE.angle, h.base), -HOUSE.hl, HOUSE.hl, -HOUSE.hw, HOUSE.hw, h.low, HOUSE.wall + HOUSE.rise / 2, c);
+    frameBox(m, new LocalFrame(COTTAGE.x, COTTAGE.z, COTTAGE.angle, wellY), WELL.u - 0.9, WELL.u + 0.9, WELL.v - 0.9, WELL.v + 0.9, -0.2, 0.8, c);
     return m.trimesh();
 }
 
 export function build(c: SiteContext): SiteMade {
     const my = c.heightAt(MONUMENT.x, MONUMENT.z), m = cottage(c.y);
     monument(m, my);
-    const solid = collider(c.y, my), geo = m.geometry(), mat = createBuildingMaterial(), object = new Mesh(geo, mat);
+    const h = house(m, c.heightAt);
+    yard(m, c.heightAt);
+    fence(m, c.heightAt);
+    const [wx, wz] = W(WELL.u, WELL.v), solid = collider(c.y, my, h, c.heightAt(wx, wz)), geo = m.geometry(), mat = createBuildingMaterial(), object = new Mesh(geo, mat);
     object.castShadow = object.receiveShadow = true;
     return { object, collider: solid, dispose() { geo.dispose(); mat.dispose(); } };
 }
