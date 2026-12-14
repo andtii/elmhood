@@ -17,6 +17,7 @@ import { addLamps, removeLamps, type Lamp } from '../../../../../apps/client/src
 import { allFences, EDGE, FENCE_H, FLAGS, lerp, POLICE_GATE, POLICE_YARD, TOWER, YARD_FENCE, YARD_GATE, type XZ } from './plan.ts';
 import { bollard, fence, flagPole, gate, line, slab, yardLight, type Ground } from './yard.ts';
 import { PARKED, SIZE, parkAll } from './parked.ts';
+import { emergencyModelsStep } from '../../../../../assets/vehicles/blaljus/index.ts';
 import { timed, useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
 import { NEAR } from '../../../../../apps/client/src/vehicles/fleet.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
@@ -460,14 +461,20 @@ export default component<BuildingDetailProps>((ctx) => {
         });
     };
     // the fire engines and police cars standing at it: put there anew each second, near models close
-    // by; from the first tick on, not where the building is mounted (making their models is a stall of its own)
+    // by; their three models made one a tick from the first tick on, not where the building is mounted
+    // (each is a stall of its own)
     const ground = (x: number, z: number) => worldHeight(x, z) ?? heightAt(x, z);
     let left = 0, parked = false;
     useTimedFrame('blåljus', (_s, dt) => {
+        if (!parked) {
+            if (!emergencyModelsStep()) return;
+            parked = true; left = 1;
+            group.add(parkAll(ground, me.position.x, me.position.z, NEAR).root);
+            return;
+        }
         left -= dt;
         if (left > 0) return;
         left = 1;
-        if (!parked) { parked = true; group.add(parkAll(ground, me.position.x, me.position.z, NEAR).root); return; }
         if (made && !made.whole && !building && !failed && worldHeight(...EAST) != null) again();
         parkAll(ground, me.position.x, me.position.z, NEAR);
     });
