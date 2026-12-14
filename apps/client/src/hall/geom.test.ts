@@ -57,7 +57,11 @@ describe('halls', () => {
         expect(trappedUnder(alone, 5, 4.5, 5, 3.5)).toBeNull();         // a step down in the room
         expect(trappedUnder(alone, 15, 3.5, 5, 3.5)).toBeNull();        // beside the house
         // on the way down to the cellar, and in it, one is where one should be
-        for (const y of [4.5, 3.5, 2.5, cellar.floorY]) expect(trappedUnder([pub, cellar], 5, y, 5, 4.6)).toBeNull();
+        // (every height of it, also between the cellar's ceiling and the floor: 4.6 to 4.7 here)
+        for (let y = cellar.floorY; y < 5.5; y += 0.01) for (const ground of [4.6, 4.86, 3.5, null]) expect(trappedUnder([pub, cellar], 5, y, 5, ground), `${y}`).toBeNull();
+        // a room deep below the house is no cellar of it
+        const deep = { ...pub, id: 'deep', floorY: 0, ceilingY: 2.5 };
+        expect(trappedUnder([pub, deep], 5, 4, 5, 4)).toBe(pub);
     });
     it('lands a jump into a room on its floor when that is a step up, not a storey', () => {
         // floorY 5; a cellar under it, whose floor is in the ground
