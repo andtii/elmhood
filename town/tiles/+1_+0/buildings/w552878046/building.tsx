@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { Color } from 'three';
 import { TileWall, awning, barRail, clipU, downpipe, flatRoof, frameBox, gableRoof, type SignOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { glazing, handBuilding, plainWindow, spread, windowRow } from '../../kit.ts';
+import { glazing, handBuildingInParts, plainWindow, spread, windowRow } from '../../kit.ts';
 
 const C = {
     concrete: new Color('#97938a'), parapet: new Color('#a39e93'), back: new Color('#b8b2a5'), fin: new Color('#8a867e'),
@@ -35,7 +35,8 @@ const SHOPS: Shop[] = [
 ];
 
 export default component<BuildingDetailProps>((ctx) => {
-    const group = handBuilding(ctx, 'Norra Esplanaden 6', ({ f, body, signs, ring, walls, low, facing }) => {
+    // built a part a frame (kit.ts, world/steps.ts): it is a lot for one
+    const group = handBuildingInParts(ctx, 'Norra Esplanaden 6', 'w552878046', function* ({ f, body, signs, ring, walls, low, facing }) {
         const front = facing(0, 1), L = front.len;
         const win = plainWindow(C.white), winDark = plainWindow(C.wood, 2);
 
@@ -61,6 +62,7 @@ export default component<BuildingDetailProps>((ctx) => {
         // Systembolaget's sign out from the wall
         front.block(27.2, 27.3, 3.6, 4.3, 0.3, 1.5, C.green);
 
+        yield;
         // ---- the flats: the wall behind the balconies, floors, fins and parapets ----
         const back = new TileWall(body, f, ...front.uv(0, -DEEP), front.tu, front.tv, front.nu, front.nv, L);
         const bays = 14, b = L / bays;
@@ -90,6 +92,7 @@ export default component<BuildingDetailProps>((ctx) => {
         back.done();
         front.block(0, L, EAVE - 0.35, EAVE + 0.35, -DEEP, 0.38, C.parapet);
 
+        yield;
         // ---- the other sides: grey render, the flats' windows, the shops' back doors ----
         for (const w of walls) {
             if (w === front) continue;
@@ -114,6 +117,7 @@ export default component<BuildingDetailProps>((ctx) => {
         const north = facing(-1, 0);
         for (const y of [F1, F1 + STOREY]) barRail(north, 0.3, north.len - 0.3, y, 1.0, 0.1, C.metal, 0.4, 2);
 
+        yield;
         // ---- roofs ----
         const mid = -0.4, W = 10.9, ridge = EAVE + 1.9;
         gableRoof(body, f.sub(0, mid, 0), { u0: END, u1: 36.73, W, eave: EAVE + 0.15, ridge, over: 0.3, gableOver: [0.1, 0.12], thick: 0.18, colour: C.roof, under: C.slab, fascia: C.dark });
