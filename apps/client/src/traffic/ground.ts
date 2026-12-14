@@ -9,10 +9,8 @@ export const newGround = (): Ground => ({ y: 0, pitch: 0 });
 
 /** Fills `out` for car `id` at `pose`; false when the ground under it isn't loaded. */
 export function carGround(id: number, pose: CarPose, out: Ground): boolean {
-    const g = traffic.graph, c = traffic.view?.cars.get(id);
-    if (!g || !c) return false;
-    const path = g.paths[c.cur.lane];
-    const edge = path.edge >= 0 ? g.edgeIds[path.edge] : '';
+    const edge = traffic.view?.edgeOf(id) ?? null;
+    if (edge === null) return false;
     const half = pose.len * 0.33;
     const fx = -Math.sin(pose.yaw) * half, fz = -Math.cos(pose.yaw) * half;
     const hf = roadHeight(edge, pose.x + fx, pose.z + fz);

@@ -6,6 +6,7 @@
 import { readDir, readFile, exists } from "velt/fs";
 import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
 import { Traffic } from "../../packages/traffic/src/sim";
+import { LinkFile, Join, withLinks, linkNode, idFirst, idLast } from "../../packages/traffic/src/links";
 
 /** Where town/roads.gen.json is: `town` as given, or "auto" (the checkout's town/ from server/, or ./town in the deploy). "" when none. */
 export async function findTown(town: string): Promise<string> {
@@ -20,8 +21,25 @@ export async function findTown(town: string): Promise<string> {
   return "";
 }
 
-/** The traffic over the road graph in `dir` (town/), or null when there is none ("" = no traffic). */
-export async function loadTraffic(dir: string): Promise<Traffic | null> {
+/** The roads between the towns' graphs (town/links.gen.json), or null when there is none. */
+export async function loadLinks(dir: string): Promise<LinkFile | null> {
+  const path = `${dir}/links.gen.json`;
+  if (dir == "" || !(await exists(path))) {
+    return null;
+  }
+  try {
+    const file = JSON.parse<LinkFile>(await readFile(path));
+    console.log(`traffic: ${file.links.length} link${file.links.length == 1 ? "" : "s"} between the towns' graphs`);
+    return file;
+  } catch (e) {
+    console.log(`traffic: could not read ${path}: ${e.message}`);
+    return null;
+  }
+}
+
+/** The traffic over the road graph in `dir` (town/), or null when there is none ("" = no traffic): the graph `key`
+ *  ('' Älmhult's) with its halves of the `links`, its cars' ids the `index`th range (links.ts). */
+export async function loadTraffic(dir: string, key: string = "", links: LinkFile | null = null, index: number = 0): Promise<Traffic | null> {
   if (dir == "") {
     return null;
   }
@@ -31,10 +49,12 @@ export async function loadTraffic(dir: string): Promise<Traffic | null> {
     return null;
   }
   try {
-    const roads = JSON.parse<RoadsJson>(await readFile(path));
+    const roads = withLinks(JSON.parse<RoadsJson>(await readFile(path)), key, links);
     const g = buildGraph(roads);
     console.log(`traffic: ${g.paths.length} lane paths from ${path} (graph ${g.hash})`);
-    return new Traffic(g, Date.now());
+    const tr = new Traffic(g, Date.now());
+    tr.ids(idFirst(index), idLast(index));
+    return tr;
   } catch (e) {
     console.log(`traffic: could not read ${path}: ${e.message}`);
     return null;
@@ -45,18 +65,53 @@ export async function loadTraffic(dir: string): Promise<Traffic | null> {
 export type AreaTraffic = { key: string; traffic: Traffic };
 
 /** The traffic of every town of the region with a road graph in `dir`/areas/ (none without `dir`). */
-export async function loadAreaTraffic(dir: string): Promise<AreaTraffic[]> {
+export async function loadAreaTraffic(dir: string, links: LinkFile | null = null): Promise<AreaTraffic[]> {
   const out: AreaTraffic[] = [];
   if (dir == "" || !(await exists(`${dir}/areas`))) {
     return out;
   }
   const keys = await readDir(`${dir}/areas`);
   keys.sort();
+  let index = 1;
   for (const key of keys) {
-    const tr = await loadTraffic(`${dir}/areas/${key}`);
+    const tr = await loadTraffic(`${dir}/areas/${key}`, key, links, index);
+    index++;
     if (tr != null) {
       out.push({ key, traffic: tr });
     }
   }
   return out;
+}
+
+/** The graphs joined at each link (links.ts): Älmhult's (`main`) and the towns' (`areas`), where both are loaded. */
+export function joinTraffic(main: Traffic | null, areas: AreaTraffic[], links: LinkFile | null): Join[] {
+  const out: Join[] = [];
+  if (links == null) {
+    return out;
+  }
+  for (const l of links.links) {
+    const a = trafficOf(main, areas, l.a), b = trafficOf(main, areas, l.b);
+    if (a == null || b == null) {
+      continue;
+    }
+    const na = linkNode(a.g, l.x, l.z), nb = linkNode(b.g, l.x, l.z);
+    if (na < 0 || nb < 0) {
+      continue;
+    }
+    out.push({ a, b, na, nb });
+    console.log(`traffic: cars go on between ${l.a == "" ? "almhult" : l.a} and ${l.b} at (${l.x}, ${l.z})`);
+  }
+  return out;
+}
+
+function trafficOf(main: Traffic | null, areas: AreaTraffic[], key: string): Traffic | null {
+  if (key == "") {
+    return main;
+  }
+  for (const a of areas) {
+    if (a.key == key) {
+      return a.traffic;
+    }
+  }
+  return null;
 }
