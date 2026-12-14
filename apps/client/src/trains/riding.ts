@@ -8,7 +8,7 @@
 // rules are ride.ts's; this runs them each physics tick (player/Player.tsx).
 import { signal } from 'sigx';
 import { Matrix4, Vector3 } from 'three';
-import { runs, type TrainCall } from '@elmhood/protocol';
+import { runs } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { clock } from '../physics/loop.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
@@ -19,7 +19,6 @@ import { standAt } from '../world/terrain.ts';
 import { aboard, me, savedInstead, sendHold, teleport } from '../state.ts';
 import { remotes } from '../net/net.ts';
 import { myGame } from '../games/state.ts';
-import { timetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
 import { carFrame, currentPlans, newAt } from './carPose.ts';
 import { carModel } from './modelWorker.ts';
@@ -32,7 +31,7 @@ import type { Door } from './cars/shapes.ts';
 import type { CarType } from './models.ts';
 import { WAY_IN } from './route.ts';
 import { endsHere, getOffNote, onwardNote } from './onward.ts';
-import { boardingRefused, canBoard, offYaw, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, putOffNote, rideLost, rideStops, rideView, staying, stationSpot, type RideStop } from './ride.ts';
+import { boardingRefused, canBoard, offYaw, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, putOffNote, rideLost, rideView, staying, stationSpot, type RideStop } from './ride.ts';
 
 /** The prompt (X, the gamepad's RB, a tap; a seat's, Z, is seats/'), whether one is inside a train, a line under the banner, and how dark the picture is. */
 export const rideUi = signal({ main: '' as '' | 'on' | 'off', inside: false, note: '', black: 0 });
@@ -64,22 +63,8 @@ const built = (station: string) => station === 'Älmhult' || builtTown(areaKey(s
 /** The station (town) a point is at, by the towns' boxes; '' between them. */
 const stationAt = (x: number, z: number) => towns.find((t) => boxDistance(t, x, z) === 0)?.name ?? '';
 
-let callsVersion = -1;
-let callsById = new Map<string, Map<string, TrainCall>>();
-/** A train's calls at the line's other stations, by station. */
-function callsOf(id: string): Map<string, TrainCall> {
-    if (callsVersion !== timetable.version) {
-        callsVersion = timetable.version;
-        callsById = new Map();
-        for (const b of timetable.others) for (const c of b.trains) {
-            let m = callsById.get(c.id);
-            if (!m) callsById.set(c.id, (m = new Map()));
-            m.set(b.station, c);
-        }
-    }
-    return callsById.get(id) ?? new Map();
-}
-const stopsOf = (p: Plan): RideStop[] => rideStops(p.call, callsOf(p.call.id), built);
+/** Where its riders can get on or off: where there is ground. */
+const stopsOf = (p: Plan): RideStop[] => (p.stops ?? []).filter((s) => built(s.station));
 
 /** Every platform we know of: Älmhult's, and the line's (with the line). */
 const platforms = () => [...rail.stops, ...(lineGraph.data?.stops ?? [])];
@@ -162,9 +147,11 @@ export function trainStep(b: PlayerBody, can: boolean, jumping: boolean, dt: num
         // the plan is made anew when the board changes: a shorter train keeps us in a car it has
         if (trainRide.spot) {
             const s = keep(p.cars, trainRide.spot, trainRide.type!);
-            if (!s) { lost(); return finish(main, false); }
-            if (s !== trainRide.spot) { trainRide.spot = s; trainRide.type = p.cars[s.car]!.type; heading = NaN; }
-            trainRide.car = s.car;
+            if (!s) {
+                // (no car of it can be walked in any more: they ride on unseen, as in any such train)
+                trainRide.spot = trainRide.type = null; aboard.at = undefined; rideUi.inside = false;
+            } else if (s !== trainRide.spot) { trainRide.spot = s; trainRide.type = p.cars[s.car]!.type; heading = NaN; }
+            if (s) trainRide.car = s.car;
         }
         const w = within(trainRide.car, trainRide.door, p.cars.length, (c) => shapeOf(p.cars[c]!.type).doors.length);
         trainRide.car = w.car; trainRide.door = w.door;

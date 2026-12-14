@@ -56,6 +56,10 @@ export function test_helpers() {
   const q = announcementQuery("a\"b");
   assertEq(q.includes(`authenticationkey="a&quot;b"`), true);
   assertEq(q.includes(`value="Äh"`), true);
+  // a late train stays by when it came and went, and unreported for an hour more: people sit in it
+  assertEq(q.includes(`<GT name="TimeAtLocation" value="$dateadd(-00:40:00)"/>`), true);
+  assertEq(q.includes(`<GT name="AdvertisedTimeAtLocation" value="$dateadd(-01:40:00)"/>
+            <EXISTS name="TimeAtLocation" value="false"/>`), true);
 }
 
 export function test_sample_board() {
