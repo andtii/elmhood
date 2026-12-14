@@ -5,8 +5,10 @@
 // it takes the tiles' road material: snow, wet, the lamps. A dashed middle line on a road of two lanes
 // both ways. Pure, no three: it runs in the light worker.
 
-/** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. */
-export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1; p: number[] };
+/** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. A bridge's
+ *  `b` is its verdict on the light ground (tools/pipeline/src/far-bridges.ts): 'ground', its road lies on the ground;
+ *  anything else (or 1, not judged), it keeps its gap. */
+export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | 'ground' | 'rail' | 'dip' | 'ramp' | 'long'; p: number[] };
 /** A cell's roads as the ground's material draws them (ground/builder.ts SurfaceBuilder's attributes). */
 export type RoadMesh = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array };
 

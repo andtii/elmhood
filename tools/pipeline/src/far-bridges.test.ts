@@ -1,0 +1,24 @@
+// The bridges' verdicts in the committed town/far/r*.json are what far-bridges.ts gives now (run
+// `node src/build-far-roads.ts --bridges` after the rules, the far blocks, the line or the lakes change).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { judgeBridges } from './far-bridges.ts';
+import type { FarRoad } from './far-roads.ts';
+
+const root = join(import.meta.dirname, '../../..');
+
+test('the committed bridges are judged as the rules judge them now', async () => {
+  const committed = new Map<string, FarRoad[]>(), fresh = new Map<string, FarRoad[]>();
+  for (const n of readdirSync(join(root, 'town/far'))) if (/^r-?\d+_-?\d+\.json$/.test(n)) {
+    const roads = (JSON.parse(readFileSync(join(root, 'town/far', n), 'utf8')) as { roads: FarRoad[] }).roads;
+    committed.set(n, roads);
+    fresh.set(n, roads.map((r) => ({ ...r })));
+  }
+  const count = await judgeBridges(fresh, root);
+  for (const [n, roads] of committed) roads.forEach((r, i) => assert.equal(r.b, fresh.get(n)![i]!.b, `${n}: road ${i} (${r.k}) is judged ${fresh.get(n)![i]!.b} now, the file says ${r.b}: node src/build-far-roads.ts --bridges`));
+  // the five that cross the line too low (ramps: the next step), the road Älmhult-Diö's among them
+  assert.equal(count.rail, 5);
+  assert.ok(count.ground > 90, JSON.stringify(count));
+});

@@ -1,12 +1,15 @@
-// For the tests: the committed far blocks' lakes, read from town/far (node only).
+// For the tests and the pipeline: the committed far blocks' lakes, read from town/far (node only, run from a
+// workspace package's folder: the repository is two up).
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
 import { cellCorner, LAKE_MARGIN, LAKE_N, pngIndices } from '../light/lightWork.ts';
-import { blockWater, levelAt, PIX } from './levels.ts';
+import { blockWaterOf, levelAt, PIX, type Levels } from './lakeLevels.ts';
 
 const root = resolve(process.cwd(), '../..');
+let levels: Levels | null = null;
+const LEVELS = () => (levels ??= (JSON.parse(readFileSync(resolve(root, 'town/lakes.gen.json'), 'utf8')) as { blocks: Levels }).blocks);
 export const cache = new Map<string, Float32Array | null>();
 export async function waterOf(bx: number, by: number): Promise<Float32Array | null> {
     const k = `${bx}_${by}`;
@@ -15,7 +18,7 @@ export async function waterOf(bx: number, by: number): Promise<Float32Array | nu
         if (!existsSync(f)) cache.set(k, null);
         else {
             const b = decodeMid(new Uint8Array(readFileSync(f)));
-            cache.set(k, blockWater(b, (await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)))).px, bx, by));
+            cache.set(k, blockWaterOf(LEVELS(), b, (await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)))).px, bx, by));
         }
     }
     return cache.get(k)!;

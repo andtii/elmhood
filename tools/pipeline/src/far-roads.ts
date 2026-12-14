@@ -5,9 +5,11 @@
 export type XZ = [number, number];
 /** A road as the graphs have it (tools/pipeline/src/roads.ts RoadEdge, the parts used). */
 export type RoadLine = { way: string; kind: string; width: number; lanes: number; oneway: boolean; surface?: string; bridge?: boolean; tunnel?: boolean; pts: XZ[] };
-/** A road of a far block's file: kind, carriageway width (m), lanes, one way (1), gravel (1), bridge (1), and its
- *  points x, z, x, z, … in decimetres. */
-export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1; p: number[] };
+/** A bridge's verdict on the light ground (far-bridges.ts): its road lies on the ground, or why it keeps its gap. */
+export type Bridge = 'ground' | 'rail' | 'dip' | 'ramp' | 'long';
+/** A road of a far block's file: kind, carriageway width (m), lanes, one way (1), gravel (1), bridge (1 until
+ *  far-bridges.ts has judged it, then its verdict), and its points x, z, x, z, … in decimetres. */
+export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | Bridge; p: number[] };
 
 /** The far blocks' size (m), as build-far.ts's FAR. */
 export const BLOCK = 5000;

@@ -359,7 +359,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     blendColours(colour, colours);
     // its roads (roads.ts): those that touch it, with a gap where one meets the line on a bank or in a cutting (it
     // goes under or over the line on a bridge there) or is a bridge itself; level crossings go over the bed
-    const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z), (x, z) => groundAt(b, rails, x, z, lakes));
+    const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z));
     const trees: number[] = [];
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
@@ -436,10 +436,9 @@ export const CROSS_GAP = 14;
 export const BANK = 2;
 
 /** The roads of a far block that touch the cell at (x0, z0), as lines to lay (roads.ts roadMesh) and to keep trees
- *  off. A bridge is laid only where the ground drawn under it is as high as its road (bridgeOf); where a road meets the line and the line stands BANK m over or under the ground there
+ *  off. A bridge is laid only where its file says its road lies on the ground (`b` 'ground'); where a road meets the line and the line stands BANK m over or under the ground there
  *  (`natural`), a gap of CROSS_GAP m either side. */
-export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number,
-    ground: (x: number, z: number) => number = natural) {
+export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number) {
     const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [];
     const M = 15;
     for (const r of roads) {
@@ -449,10 +448,9 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
         if (maxX < x0 - M || minX > x0 + LIGHT + M || maxZ < z0 - M || minZ > z0 + LIGHT + M) continue;
         lines.push({ pts, w: r.w });
         // a bridge: where the ground drawn is as high as its road anyway, the road lies on it, as anywhere else;
-        // otherwise it keeps its gap (a deck, or ramps over the line, are for later). Only the cell it lies in wholly
-        // judges it (its rails, lakes and block are that cell's), so no two cells see it differently; one over a
-        // cell's edge keeps its gap.
-        if (r.b && (!inOneCell(pts, x0, z0) || bridgeOf(pts, rails, natural, ground) !== 'on the ground')) continue;
+        // otherwise it keeps its gap (a deck, or ramps over the line, are for later). Judged once, by the pipeline
+        // (far-bridges.ts, with bridgeOf), so every cell lays its own part of it alike.
+        if (r.b && r.b !== 'ground') continue;
         const gaps: [number, number][] = [];
         let s = 0;
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -472,9 +470,6 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
     }
     return { parts, lines };
 }
-
-/** Does the line `pts` lie wholly in the cell at (x0, z0)? */
-export const inOneCell = (pts: [number, number][], x0: number, z0: number) => pts.every(([x, z]) => x >= x0 && x < x0 + LIGHT && z >= z0 && z < z0 + LIGHT);
 
 /** The longest bridge that could have a deck (m); its ends may differ in height by at most DECK_RISE m, or DECK_SLOPE of its length. */
 export const DECK_LONGEST = 150, DECK_RISE = 1.5, DECK_SLOPE = 0.06;
