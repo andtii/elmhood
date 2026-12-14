@@ -16,4 +16,4 @@ Mapillary street photos (CC BY-SA 4.0), looked at only:
 
 - The south, east and north sides are not in the photos: windows there are guesses, the hall is left blind.
 - The posters are plain panels.
-- Chain fence, benches, bare flagpoles and bicycles are in ../../props.ts and ../../street.ts.
+- Chain fence, benches and bare flagpoles are in ../../props.ts and ../../street.ts; the bicycles are the generated stands' (OSM), which can be ridden.
