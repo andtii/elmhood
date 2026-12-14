@@ -155,7 +155,6 @@ describe('live delays', () => {
         const key = `${ti}|${DATE}`, sc = schedOf(p, ti), t0 = base + (sc.from - 600) * 1000;
         // the bus's true delay: on time, 4 min late, 30 s late, then it drops out of the feed (back to the timetable)
         const truth = (t: number) => (t < t0 + 900e3 ? 0 : t < t0 + 1500e3 ? 240 : t < t0 + 2100e3 ? 30 : null);
-        const at = 56.550837, on = 14.137954;
         // the server takes in a reply every 120 s, its fixes 45 s old; it keeps each trip's fix before
         const replies: BusLive[] = [];
         let last: { t: number; d: number } | null = null;
