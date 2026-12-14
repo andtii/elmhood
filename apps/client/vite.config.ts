@@ -296,13 +296,15 @@ function midBlocks(): Plugin {
 /**
  * The far layer's blocks (src/world/mid/): the region round the town in 5 km blocks, made by the
  * pipeline from OpenStreetMap and committed in town/far/ (tools/pipeline/src/build-far.ts), and their
- * roads for the light ground (r<bx>_<by>.json, build-far-roads.ts). Copied into the build under far/
- * with an index of the blocks, whose hash covers the roads too; served from town/far by `pnpm dev`.
+ * roads and houses for the light ground (r<bx>_<by>.json, build-far-roads.ts; h<bx>_<by>.json,
+ * build-far-houses.ts). Copied into the build under far/ with an index of the blocks, whose hash covers
+ * the roads and houses too; served from town/far by `pnpm dev`.
  */
 function farBlocks(): Plugin {
     const dir = root + 'town/far';
     const names = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort() : []);
-    const roadNames = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^r-?\d+_-?\d+\.json$/.test(f)).sort() : []);
+    // the roads (r) and the houses (h) of each block for the light ground
+    const roadNames = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^[rh]-?\d+_-?\d+\.json$/.test(f)).sort() : []);
     const index = () => {
         const h = createHash('sha256'), files = names();
         for (const f of [...files, ...roadNames()]) h.update(f).update(readFileSync(`${dir}/${f}`));
