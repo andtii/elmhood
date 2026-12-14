@@ -11,8 +11,16 @@ export const TOWER = { u0: -19.4, u1: -11.4, v0: -4, v1: 4 };
 export const EAVE = 7.5, RISE = 5, TOWER_TOP = 17;
 
 const c = Math.cos(CHURCH.angle), s = Math.sin(CHURCH.angle);
-const W = (u: number, v: number): [number, number] => [Math.round((CHURCH.x + u * c - v * s) * 100) / 100, Math.round((CHURCH.z + u * s + v * c) * 100) / 100];
+/** A point of the frame (u, v) in the world (x, z). */
+export const W = (u: number, v: number): [number, number] => [Math.round((CHURCH.x + u * c - v * s) * 100) / 100, Math.round((CHURCH.z + u * s + v * c) * 100) / 100];
 
 /** The pad's ring (world): the church's outline with 2 m round it, its south-east corner cut off: a road passes
  *  7 m from the cross arm's corner there (that corner stands on the land, its plinth down to it). */
 export const RING: [number, number][] = [W(TOWER.u0 - 2, ARMS.v0 - 2), W(ARMS.u1 + 2, ARMS.v0 - 2), W(ARMS.u1 + 2, 6), W(16, ARMS.v1 + 2), W(TOWER.u0 - 2, ARMS.v1 + 2)];
+
+/** The churchyard inside its stone wall, in the frame (m): clear of the roads to the west (7 m) and the south-east (9 m).
+ *  Its place and size are gissad: refs.md. The gate is in the west side, at v GATE ± 1.8. */
+export const YARD: [number, number][] = [[-32, -26], [26, -26], [26, 10], [14, 24], [-32, 24]];
+export const GATE = 0;
+/** The yard's ring (world), kept clear of the cell's trees. */
+export const YARD_RING: [number, number][] = YARD.map(([u, v]) => W(u, v));
