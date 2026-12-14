@@ -63,7 +63,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,mic,folk,lobby,bus,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,identity,chat,hud,events,bike,radio,ambience,mic,folk,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -71,7 +71,7 @@
 // the main checkout and CI), so it never meets this checkout's `pnpm dev` / `pnpm run server`.
 // The page hooks it uses are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
@@ -327,7 +327,8 @@ async function open(p: P) {
     await ctx.addInitScript(([n, look]: string[]) => {
         localStorage.setItem('elmhood:name', n!);
         localStorage.setItem('elmhood:look', look!);
-        localStorage.removeItem('elmhood:pos');
+        // (the version step's reload keeps its saved place: it says so in sessionStorage)
+        if (!sessionStorage.getItem('check:keep-pos')) localStorage.removeItem('elmhood:pos');
     }, [p.name, LOOKS[p.name] ?? '{}']);
     const page = await ctx.newPage();
     p.ctx = ctx; p.page = page; p.closed = false;
@@ -1354,6 +1355,90 @@ async function checkLobby(a: P) {
     }
 }
 
+/** A spot on a path or street in tile `id` nearest its hand-made buildings (whose chunks load only near it). */
+function handMadeSpot(id: string): XZ {
+    const t = JSON.parse(readFileSync(join(ROOT, `town/tiles/${id}/tile.gen.json`), 'utf8')) as { roads: { pts: XZ[] }[]; buildings: { id: string; footprint: XZ[] }[] };
+    const made = new Set(readdirSync(join(ROOT, `town/tiles/${id}/buildings`)));
+    const pts = t.buildings.filter((b) => made.has(b.id)).flatMap((b) => b.footprint);
+    const cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cz = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+    let best: XZ = [cx, cz], d = Infinity;
+    for (const r of t.roads) for (let i = 1; i < r.pts.length; i++) {
+        const m: XZ = [(r.pts[i - 1]![0] + r.pts[i]![0]) / 2, (r.pts[i - 1]![1] + r.pts[i]![1]) / 2];
+        const dd = Math.hypot(m[0] - cx, m[1] - cz);
+        if (dd < d) { d = dd; best = m; }
+    }
+    return best;
+}
+
+/** A deploy replaces the built files while A's page is open, as on elmhood.com: the site answers
+ *  a hand-made building's chunk with index.html (status 200) and `/` with an index.html whose entry
+ *  script is another. The banner must show, fit at 390 × 844, and "Ladda om" bring A back to the
+ *  same spot; with the same entry script (only the network) no banner. */
+async function checkVersion(a: P) {
+    const chunk = (u: string) => /\/assets\/building-[^/]*\.js$/.test(new URL(u).pathname);
+    const root = (u: string) => new URL(u).pathname === '/';
+    const html = await (await fetch(`${CLIENT}/`)).text();
+    const other = html.replace(/(\/assets\/index-)[^".]+(\.js)/, '$1n3wv3r5i0n$2');
+    let asked = 0, failed = 0;
+    const errs0 = a.errors.length;
+    const banner = () => a.page.evaluate(() => !!document.querySelector('.new-version'));
+    const route = async (index: string) => {
+        await a.page.route(chunk, (r) => { failed++; return r.fulfill({ status: 200, contentType: 'text/html', body: html }); });
+        await a.page.route(root, (r) => { asked++; return r.fulfill({ status: 200, contentType: 'text/html', body: index }); });
+    };
+    const unroute = async () => { await a.page.unroute(chunk); await a.page.unroute(root); };
+    const landed = async (at: XZ) => until(`A to land near ${at[0].toFixed(0)}, ${at[1].toFixed(0)}`, 90000, () => probe(a, (e, q) => {
+        const s = e.state(), me = e.player(), [x, z] = q as XZ;
+        return !s.travelling && !!me && Math.hypot(me.x - x, me.z - z) < 30 ? { x: me.x, z: me.z } : null;
+    }, at), 500);
+    try {
+        if (other === html) throw new Error('no /assets/index-*.js entry in the built index.html');
+        if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+        await a.page.setViewportSize({ width: 390, height: 844 });
+        await route(other);
+        const far = handMadeSpot('-4_+3');
+        await probe(a, (e, q) => { const [x, z] = q as XZ; e.go(x, z, 0); }, far);
+        const at = await landed(far);
+        await until('the banner "En ny version av spelet finns"', 60000, banner, 300);
+        const { vw, vh, boxes } = await probe(a, (e) => e.hud());
+        const bad = hudProblems(boxes, vw, vh);
+        if (!boxes.some((b) => b.name.startsWith('.new-version'))) bad.push('the banner is not among the HUD pieces');
+        report('version', bad.length === 0, `a building's chunk answered with index.html (${failed} of them), / with another entry (asked ${asked} time(s)): the banner shows; at ${vw} × ${vh} ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
+        // "Ladda om": the real site again; the page as a player has it (no ?pos= in the address)
+        await unroute();
+        await a.page.evaluate(() => { sessionStorage.setItem('check:keep-pos', '1'); const u = new URL(location.href); u.searchParams.delete('pos'); history.replaceState(null, '', u); });
+        const id0 = await probe(a, (e) => e.state().id);
+        await Promise.all([a.page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW }), a.page.locator('.nv-reload').click()]);
+        if (a.touch) await until(`${a.name}'s probe`, 30000, () => probe(a, (e) => { e.draw(false); return true; }));
+        const back = await until('A to be back in town after "Ladda om"', 120000, async () => {
+            const r = await probe(a, (e) => ({ s: e.state(), me: e.player() })).catch(() => null);
+            if (r && !r.s.connected && await a.page.locator('.join button[type=submit]').isVisible().catch(() => false)) await a.page.locator('.join button[type=submit]').click().catch(() => {});
+            return r && r.s.connected && r.s.id >= 0 && r.s.id !== id0 && !r.s.travelling && r.me ? r : null;
+        }, 500);
+        const off = Math.hypot(back.me!.x - at.x, back.me!.z - at.z);
+        report('version', off < 2 && !(await banner()), `"Ladda om" reloaded the page: back at ${back.me!.x.toFixed(1)}, ${back.me!.z.toFixed(1)}, ${off.toFixed(1)} m from where it was pressed (${at.x.toFixed(1)}, ${at.z.toFixed(1)}), no banner`);
+        // the same entry script: a chunk that didn't load was the network, no banner
+        asked = 0; failed = 0;
+        await route(html);
+        const far2 = handMadeSpot('-7_-5');
+        await probe(a, (e, q) => { const [x, z] = q as XZ; e.go(x, z, 0); }, far2);
+        await landed(far2);
+        await until('the page to fail a chunk and ask the site', 60000, () => failed > 0 && asked > 0, 300);
+        await sleep(2000);
+        report('version', !(await banner()), `the same entry script: ${failed} chunk(s) failed, / asked ${asked} time(s), ${(await banner()) ? 'but the banner shows' : 'no banner'}`);
+    } catch (e) {
+        report('version', false, (e as Error).message);
+    } finally {
+        await unroute().catch(() => {});
+        // the failed chunks are this step's own doing
+        const own = /dynamically imported module|MIME type|module script|building-/;
+        const mine = a.errors.splice(errs0).filter((x) => !own.test(x));
+        a.errors.push(...mine);
+        await a.page?.evaluate(() => sessionStorage.removeItem('check:keep-pos')).catch(() => {});
+        await close(a);
+    }
+}
+
 /** A plays a round, reloads mid-round, and is back in it: the same game on a new connection,
  *  standing at the tee again (the reload forgot the saved place), with the line saying so. */
 async function checkResume(a: P) {
@@ -1714,6 +1799,8 @@ try {
     if (want('lobby')) await checkLobby(a);
     // it opens the page anew, with the buses' clock set
     if (want('bus')) await checkBus(a);
+    // it reloads the page and closes it
+    if (want('version')) await checkVersion(a);
     // last: it reloads the page, which the steps before expect to have loaded once
     if (want('resume')) await checkResume(a);
     // after it: it stops the game server and starts another
