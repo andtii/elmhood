@@ -107,6 +107,7 @@ import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
 import { Elljus } from './elljus/Elljus.tsx';
 import { Rinks } from './skating/Rinks.tsx';
+import { Mtb } from './mtb/Mtb.tsx';
 import { Lifts } from './lift/Lifts.tsx';
 import { DiscGolf } from './discgolf/DiscGolf.tsx';
 import { HallHud } from './hall/HallHud.tsx';
@@ -286,6 +287,7 @@ export const App = component((ctx) => {
                         <Elljus />
                         <Rinks />
                         <Skateparks />
+                        <Mtb />
                         <GlideSite />
                         <Minigolf />
                         <Court />

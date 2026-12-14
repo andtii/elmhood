@@ -269,6 +269,7 @@ them (section 39).
 | `pnpm build-places` | Regenerate `town/places.gen.json` (section 25) |
 | `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
+| `pnpm apply-landforms [<id>...]` | Put new landforms (section 54) on the tiles already built, without the raw data |
 | `pnpm test` | All tests (workspace packages plus `tools/scripts/*.test.ts`) |
 | `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
@@ -1220,7 +1221,7 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 |---|---|
 | The region's bounds and its towns | `town/region.json`, `tools/pipeline/src/region.ts` |
 | Fetching it: Overpass in 5 km pieces, one at a time with a pause, a piece that times out in quarters; the DEM tiles | `pnpm fetch-region` (`fetch-region.ts`), into `data/raw/region/` (not committed) |
-| Making the far blocks (deterministic, about 40 s) | `pnpm build-far [<px>_<py> ...]` → `town/far/f<px>_<py>.bin` |
+| Making the far blocks (deterministic, about 40 s); only their ground, after a new landform (section 54) | `pnpm build-far [--ground] [<px>_<py> ...]` → `town/far/f<px>_<py>.bin` |
 | The blocks' bytes and meshes (pure, tested) | `apps/client/src/world/mid/format.ts`, `mesh.ts` |
 | The layers: what hides what, levels, how each is meshed | `apps/client/src/world/mid/MidLayer.tsx`, `BlockLayer.tsx` |
 | Which full tiles there are: Älmhult's list in the first download, each town's (`virtual:tiles/<key>`) fetched when one of its tiles is first wanted; until then its tiles wait (`hasTile`: undefined) | `tileLists()` in `apps/client/vite.config.ts`; `apps/client/src/world/tileIndex.ts`, `tileLists.ts` (pure, tested) |
@@ -1418,3 +1419,21 @@ A school rink (spolad isbana) in a cold winter: whoever steps on the ice gets sk
 - On a board X near a machine, a game's table or the tower's lift steps off (X again plays); a board carried there is put down first. A board let go anywhere (in the air, on a rail, up a quarterpipe) lies on the first solid surface below (`groundBelow`).
 - Every park has a 🛹 mark on the town map at its rack (`parkPois` in `map/pois.ts`). On a touch screen the picker stands above the buttons (sideways: left of them), as the chat's panel.
 - A park is built within 300 m and let go beyond 400 m. Its slab is a plane fitted to the ground under it: the DEM is rough. `?skate=off` leaves it all out. `?probe=1` adds `__elmhood.skate()`.
+
+## 54. Paradisbacken: sledding and MTB (core areas `landforms`, `sledding`, `mtb`)
+
+A hill across Norra Ringvägen from Paradisskolan: Paradishöjden made 30 m high (taller than life, as the owner asked), a pulka run in winter and two mountain-bike trails in summer.
+
+| What | Where |
+|---|---|
+| Landforms: hills the terrain model doesn't have, a smooth bump round a top (`x`, `z`, `r`, `h`, `sled`); pure, tested | `packages/protocol/src/landforms.ts` (`LANDFORMS`, `lift`) |
+| On the terrain: `withLandforms` in the tiles' and the far build; `pnpm apply-landforms` adds a new one to the built tiles, idempotent through the tile head's `landforms` | `tools/pipeline/src/landforms.ts`, `apply-landforms.ts`, `build.ts`, `build-far.ts` |
+| The pulka: getting on and off, the slide (gravity down the slope, friction, loose snow past the foot, steering, braking); pure, tested | `apps/client/src/sledding/sled.ts`; the snow, `state.ts`; run by `player/Player.tsx` |
+| The figure's `sled` (sitting low, legs out) and the red pulka under it | `apps/client/src/kuller/animate.ts`; `sledding/gear.ts`, hung on by `kuller/avatar.ts` |
+| The trails, made from the hill (an even grade, hairpins at the edge of their side; blue 8 %, red 15 %); pure, tested | `apps/client/src/mtb/trails.ts` |
+| Their dirt (not in the snow), marker posts in their colour (solid), a sign at each foot; the trees on them cleared where a tile loads | `apps/client/src/mtb/Mtb.tsx`; `world/tileIndex.ts` (`mtbClearings`) |
+
+- **A landform changes the tiles' terrain**, so everything that reads it (the mid and far views, cars, animals, the server) sees the hill. A new one: add it to `LANDFORMS`, run `pnpm apply-landforms` (or `pnpm build-tile` with the raw data) and commit the tiles from the core branch that changed the pipeline. Then its far block, or the hill pops up at 800 m: `pnpm build-far --ground <px>_<py>` reads that block's ground anew from the terrain model alone (`pnpm run fetch dem`; the region's raw data isn't needed) and keeps the rest of it. Keep its foot clear of roads and buildings (`landforms.test.ts` checks every road and house in the tiles it reaches, and that the far block is as high) and its steepest under 18° so bicycles can ride it.
+- **Sledding** needs snow on the ground (`environment.snowCover` 0.3, off below 0.2), nothing else. Walk down a sledding hill (`sled: true`) at walking speed, steeper than about 7°, and you sit down on a pulka. It turns to where you look (A, D, the mouse), S brakes, Space gets up, and it gets you up by itself once it stops. Past the hill's foot the snow is loose and stops a run well short of the road. A tree or a wall takes the speed. Not with something in the hands, in a game or held still. On the pulka nothing else is offered or taken (a bicycle, a board, a thing to carry, a seat: `isAfoot` in `player/afoot.ts`), and flying (F) gets you off it. Others see the anim `sled`: nothing new is sent.
+- **The MTB trails** start at the top; the blue one ends north-east, the red one south-east by Norra Ringvägen across from Paradisskolan, where a row of hoops holds five bicycles to ride (section 32). In the snow the dirt is not drawn.
+- Dev, in any build: `?sled=on` or `?sled=off` holds the snow on the hills whatever the weather. `?probe=1` adds `__elmhood.sled()`. Try `?pos=-1668,-985&weather=winter` and walk east.

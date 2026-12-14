@@ -45,6 +45,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     lokstallarna: [-140.3, 407.4, 1.36],  // inside Lokstallarna's middle door (-1_-2): the arcade, its screens and people, at the bar
     lokdoor: [-107, 414.5, 1.36],  // 25 m out before Lokstallarna's middle door, looking in (-1_-2): what the arcade costs from outside
     lokback: [-185, 397.7, -1.78], // behind Lokstallarna's back wall, looking at it (-1_-2): nothing of the arcade can be seen
+    paradis: [-1535, -985, 1.5708], // at Paradisbacken's foot (-7_+3), looking up the hill: the pulka run, the trails' posts
     elljus: [-1731, 1093.7, 0],  // on Klöxhultsrundan at its start by OK Älme's club house (-7_-5): the lit track, along it
     pubs: [279, -308, 1.2],        // on Norra Esplanaden between Blackbird (+0_+1, ahead) and Two Guys (+1_+1, behind): an owner's iPad had 25 fps here
     blackbird: [257.96, -312.35, 2.773],  // Blackbird's pool table, from behind its head end (+0_+1)
@@ -276,7 +277,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
                 console.log(`    ${k.padEnd(34)} ${n0(v.tris).padStart(10)} tris ${n1(v.draws).padStart(7)} draws   shadow ${n0(v.shadowTris).padStart(9)} ${n1(v.shadowDraws).padStart(6)}   ${n1(last.memory[k] ?? 0).padStart(6)} MB`);
             const total = sys.reduce((s, [, v]) => s + v, 0);
             console.log(`    CPU by part (%): ${sys.slice(0, 18).map(([k, v]) => `${k} ${n1(v / total * 100)}`).join(', ')}`);
-            out[`${kind} ${name}`] = { tiles, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, keptMB: last.keptMB, textureMB: last.textureMB, heap, arrays, cpu: f, load: l, systems: sys, memory: last.memory };
+            out[`${kind} ${name}`] = { tiles: st.tilesLoaded, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, keptMB: last.keptMB, textureMB: last.textureMB, heap, arrays, cpu: f, load: l, systems: sys, memory: last.memory };
         }
     } finally {
         await Promise.race([browser.close().catch(() => {}), sleep(4000)]);

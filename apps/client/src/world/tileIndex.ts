@@ -17,6 +17,7 @@ import { SITES } from './light/siteData.ts';
 import home from 'virtual:tiles';
 import towns from 'virtual:tiles-towns';
 import region from '../../../../town/region.json';
+import { MTB_CLEARINGS } from '../mtb/trails.ts';
 const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildings/*/building.tsx');
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
 const landmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/tiles/*/landmark.ts');
@@ -31,6 +32,12 @@ for (const [p, cs] of Object.entries(clearingFiles)) clearingsByTile.set(idOf(p,
 /** tile id -> the benches it puts up itself (town/tiles/<id>/benches.ts, props/tileBenches.ts) */
 export const benchesByTile = new Map<string, TileBench[]>();
 for (const [p, bs] of Object.entries(benchFiles)) benchesByTile.set(idOf(p, /tiles\/([^/]+)\/benches\.ts$/), bs);
+
+/** The MTB trails' clearings (mtb/trails.ts) that reach into tile (tx, ty). */
+function mtbClearings(tx: number, ty: number): Clearing[] {
+    const b = tileBounds(tx, ty);
+    return MTB_CLEARINGS.filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
+}
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
 export const streetData = new Map<string, StreetData>();
@@ -67,7 +74,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
-        const tile = withBenches(clearTrees(wet, clearingsByTile.get(id) ?? []), benchesByTile.get(id));
+        const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...mtbClearings(tx, ty)]), benchesByTile.get(id));
         return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
     })();
 }
