@@ -6,6 +6,7 @@
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import type { MidBlock } from '../mid/format.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
+import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
@@ -45,6 +46,8 @@ export type LightCell = {
     water: Float32Array;
     /** per vertex (as `heights`): the shore band's (level × near, near), water/lake.ts setShore */
     shore: Float32Array;
+    /** its roads laid on its ground (roads.ts), or null */
+    roads: RoadMesh | null;
 };
 
 /** Lake pixels per side of a cell. */
@@ -314,7 +317,7 @@ export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w 
 
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = []): LightCell {
     const c = cellCorner(tx, ty);
     const lakes = lakesOf(b, classes, c.x, c.z, lakeWindow);
     const heights = new Float32Array(LIGHT_N * LIGHT_N), shore = new Float32Array(LIGHT_N * LIGHT_N * 2);
@@ -354,12 +357,16 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         for (let ch = 0; ch < 3; ch++) colour[o + ch] = Math.round(colour[o + ch]! * (1 - w) + SHORE_RGB[ch]! * w);
     }
     blendColours(colour, colours);
+    // its roads (roads.ts): those that touch it, with a gap where one meets the line on a bank or in a cutting (it
+    // goes under or over the line on a bridge there) or is a bridge itself; level crossings go over the bed
+    const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z));
     const trees: number[] = [];
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
         const px = keep(x + (hash01(x, z, 1) - 0.5) * TREE_GRID * 0.8, c.x), pz = keep(z + (hash01(x, z, 2) - 0.5) * TREE_GRID * 0.8, c.z);
         if (!OPEN_FOR_TREES.has(classAt(b, classes, px, pz))) continue;
         if (nearestRail(rails, px, pz, TREE_CLEAR)) continue;
+        if (onRoad(near.lines, px, pz)) continue;
         trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
@@ -375,7 +382,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore };
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
+        roads: near.parts.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts) : null };
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */
@@ -420,4 +428,42 @@ export async function pngIndices(png: Uint8Array, inflate: (z: Uint8Array) => Pr
         px.set(raw.subarray(y * (w + 1) + 1, y * (w + 1) + 1 + w), y * w);
     }
     return { w, h, px };
+}
+
+/** How far along a road a gap is left either side of where it meets the line on a bank or in a cutting (m). */
+export const CROSS_GAP = 14;
+/** Where the line stands this much over or under the natural ground, a road meeting it goes under or over it. */
+export const BANK = 2;
+
+/** The roads of a far block that touch the cell at (x0, z0), as lines to lay (roads.ts roadMesh) and to keep trees
+ *  off. A bridge isn't laid; where a road meets the line and the line stands BANK m over or under the ground there
+ *  (`natural`), a gap of CROSS_GAP m either side. */
+export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number) {
+    const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [];
+    const M = 15;
+    for (const r of roads) {
+        const pts = pointsOf(r);
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const [x, z] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+        if (maxX < x0 - M || minX > x0 + LIGHT + M || maxZ < z0 - M || minZ > z0 + LIGHT + M) continue;
+        lines.push({ pts, w: r.w });
+        if (r.b) continue;
+        const gaps: [number, number][] = [];
+        let s = 0;
+        for (let i = 0; i + 1 < pts.length; i++) {
+            const a = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - a[0], q[1] - a[1]);
+            for (let k = 0; k + 5 < rails.length; k += 6) {
+                const cx = rails[k]!, cy = rails[k + 1]!, cz = rails[k + 2]!, dx = rails[k + 3]!, dy = rails[k + 4]!, dz = rails[k + 5]!;
+                const den = (q[0] - a[0]) * (dz - cz) - (q[1] - a[1]) * (dx - cx);
+                if (Math.abs(den) < 1e-9) continue;
+                const u = ((cx - a[0]) * (dz - cz) - (cz - a[1]) * (dx - cx)) / den, v = ((cx - a[0]) * (q[1] - a[1]) - (cz - a[1]) * (q[0] - a[0])) / den;
+                if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+                const x = a[0] + (q[0] - a[0]) * u, z = a[1] + (q[1] - a[1]) * u, top = cy + (dy - cy) * v;
+                if (Math.abs(top - natural(x, z)) > BANK) gaps.push([s + l * u - CROSS_GAP, s + l * u + CROSS_GAP]);
+            }
+            s += l;
+        }
+        for (const part of withoutGaps(pts, gaps)) parts.push({ r, pts: part.pts, s0: part.s0 });
+    }
+    return { parts, lines };
 }

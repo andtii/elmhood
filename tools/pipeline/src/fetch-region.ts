@@ -2,7 +2,7 @@
 // in the south) into data/raw/region (gitignored), for the far layer and the region's towns.
 // Overpass is asked in pieces of PIECE m, one at a time with a pause between, and a piece already
 // there is skipped, so a run that stops goes on where it was. Re-run with --fresh to fetch again.
-//   node src/fetch-region.ts [osm] [dem] [--fresh]
+//   node src/fetch-region.ts [osm] [dem] [roads] [--fresh]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -38,16 +38,22 @@ const QUERY = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
 (._;>;);
 out body qt;`;
 
-async function fetchOsm() {
+/** Only the roads (for the light ground's roads, build-far-roads.ts): a far lighter query. */
+const ROADS = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
+way["highway"];
+(._;>;);
+out body qt;`;
+
+async function fetchOsm(kind: 'osm' | 'roads' = 'osm') {
   const pieces = regionPieces(region);
   mkdirSync(dir, { recursive: true });
   let done = 0;
   for (const p of pieces) {
-    const out = join(dir, `osm_${p.id}.json`);
+    const out = join(dir, `${kind}_${p.id}.json`);
     done++;
     if (!fresh && existsSync(out)) continue;
-    console.log(`osm ${done}/${pieces.length}: ${p.id}`);
-    writeFileSync(out, await fetchBox(p, 0));
+    console.log(`${kind} ${done}/${pieces.length}: ${p.id}`);
+    writeFileSync(out, await fetchBox(p, 0, kind === 'roads' ? ROADS : QUERY));
     await sleep(PAUSE);
   }
 }
@@ -55,20 +61,20 @@ async function fetchOsm() {
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 /** A box's data: asked whole, and when that fails, as four quarters (down to 1.25 km) put together. */
-async function fetchBox(b: Box, depth: number): Promise<string> {
+async function fetchBox(b: Box, depth: number, query = QUERY): Promise<string> {
   const f = frame(loadGrid());
   const [w, s] = f.worldToLonLat(b.minX, b.maxZ), [e, n] = f.worldToLonLat(b.maxX, b.minZ);
   const [w2, n2] = f.worldToLonLat(b.minX, b.minZ), [e2, s2] = f.worldToLonLat(b.maxX, b.maxZ);
   const bb = `${Math.min(s, s2)},${Math.min(w, w2)},${Math.max(n, n2)},${Math.max(e, e2)}`;
   try {
-    return await overpass(QUERY(bb), depth < 2 ? 2 : 5);
+    return await overpass(query(bb), depth < 2 ? 2 : 5);
   } catch (err) {
     if (depth >= 2) throw err;
     console.log(`  split ${(b.maxX - b.minX) / 1000} km in four`);
     const mx = (b.minX + b.maxX) / 2, mz = (b.minZ + b.maxZ) / 2, seen = new Set<string>(), elements: { type: string; id: number }[] = [];
     let head: Record<string, unknown> = {};
     for (const q of [{ ...b, maxX: mx, maxZ: mz }, { ...b, minX: mx, maxZ: mz }, { ...b, maxX: mx, minZ: mz }, { ...b, minX: mx, minZ: mz }]) {
-      const part = JSON.parse(await fetchBox(q, depth + 1)) as { elements: { type: string; id: number }[] };
+      const part = JSON.parse(await fetchBox(q, depth + 1, query)) as { elements: { type: string; id: number }[] };
       for (const el of part.elements) { const k = `${el.type}${el.id}`; if (!seen.has(k)) { seen.add(k); elements.push(el); } }
       head = { ...part, elements: undefined };
       await sleep(PAUSE);
@@ -112,3 +118,5 @@ async function fetchDem() {
 const what = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!what.length || what.includes('dem')) await fetchDem();
 if (!what.length || what.includes('osm')) await fetchOsm();
+// only the roads (for build-far-roads.ts, where a piece's whole data isn't there): not part of a plain run
+if (what.includes('roads')) await fetchOsm('roads');

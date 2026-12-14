@@ -5,6 +5,7 @@ import { decodeMid, type MidBlock } from '../mid/format.ts';
 import { cellCorner, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
 import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
+import type { FarRoad } from './roads.ts';
 import { lakesOf } from './lightWork.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
@@ -82,10 +83,30 @@ export async function workLakes({ url, tx, ty, tile, levels, hand, shared }: Lak
     return r ? { heights: r.heights, shore: r.shore } : null;
 }
 
-export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
-    const { b, classes } = await blockOf(url);
-    // the levels of the lakes in and round the cell, one per lake
-    return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty));
+/** Each far block's roads (town/far/r<bx>_<by>.json, tools/pipeline/src/build-far-roads.ts), by the block's url: a block
+ *  with none has no file (the site answers with its page). Kept as the blocks are; a failed fetch isn't kept. */
+const roadFiles = new Map<string, Promise<FarRoad[]>>();
+function roadsOf(url: string): Promise<FarRoad[]> {
+    let p = roadFiles.get(url);
+    if (p) { roadFiles.delete(url); roadFiles.set(url, p); return p; }
+    const named = url.replace(/\/f(-?\d+_-?\d+)\.bin/, '/r$1.json');
+    p = fetch(named).then(async (r) => {
+        if (r.status === 404 || (r.headers.get('content-type') ?? '').includes('text/html')) return [];
+        if (!r.ok) throw new Error(`${named}: ${r.status}`);
+        return ((await r.json()) as { roads: FarRoad[] }).roads;
+    });
+    p.catch(() => { if (roadFiles.get(url) === p) roadFiles.delete(url); });
+    roadFiles.set(url, p);
+    while (roadFiles.size > KEEP) roadFiles.delete(roadFiles.keys().next().value!);
+    return p;
 }
 
-export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer];
+export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
+    // (roads that fail to come leave the ground without them, not without its ground; the next cell asks again)
+    const [{ b, classes }, roads] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[])]);
+    // the levels of the lakes in and round the cell, one per lake
+    return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty), roads);
+}
+
+export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer,
+    ...(c.roads ? [c.roads.pos.buffer, c.roads.nrm.buffer, c.roads.col.buffer, c.roads.tuv.buffer, c.roads.srf.buffer, c.roads.idx.buffer] : [])];
