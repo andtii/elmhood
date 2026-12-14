@@ -23,6 +23,12 @@ export function test_to_planes() {
   assert(Math.abs(p[1].vs + 3.2512) < 0.01);    // ft/min -> m/s, descending
 }
 
+export function test_one_odd_aircraft_does_not_take_the_others_with_it() {
+  const reply = JSON.parse<AdsbReply>(`{"ac":[{},{"hex":null,"flight":null,"lat":null},{"alt_geom":36000,"gs":450,"lat":56.6,"lon":14.2},
+    {"hex":"4ac9e1","alt_geom":36000,"gs":450,"lat":56.6,"lon":14.2,"new":{"a":[1]}}]}`);
+  assertEq(toPlanes(reply.ac ?? [], 1000000).map((p) => p.id).join(","), "4ac9e1");
+}
+
 export function test_backoff() {
   assertEq(backoff(0), 15000.0);
   assertEq(backoff(1), 30000.0);
