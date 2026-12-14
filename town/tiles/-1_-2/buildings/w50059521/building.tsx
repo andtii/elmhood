@@ -452,7 +452,7 @@ export default component<BuildingDetailProps>((ctx) => {
     /** How much farther out than the arcade (m) the furniture starts: it takes a few frames now. */
     const EARLY = 15;
     const door = { x: dx, z: dz, yaw: front.yawOf(front.out[0], front.out[1]) };
-    let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, every = 0;
+    let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, failed = false, every = 0;
     useTimedFrame('lokstallarna', (_, dt) => {
         if (inside) for (const mesh of inside.meshes) mesh.visible = roomShown(HALL);
         if ((every -= dt) > 0) return;
@@ -460,7 +460,8 @@ export default component<BuildingDetailProps>((ctx) => {
         const at = sightOf(door, y0, me.position.x, me.position.y, me.position.z, hallUi.hall === HALL);
         // (a part a step: world/slots.ts. Started a little farther out than the arcade itself, so that
         // whoever walks straight in finds the hall furnished)
-        if (!inside && !loading && arcadeShows(at, false, LOAD + EARLY)) {
+        // (one that failed isn't tried again: the hall stays bare)
+        if (!inside && !loading && !failed && arcadeShows(at, false, LOAD + EARLY)) {
             loading = true;
             void import('./interior.ts').then(async (mod) => {
                 let built: Interior | null = null;
@@ -472,7 +473,7 @@ export default component<BuildingDetailProps>((ctx) => {
                 inside = b;
                 for (const mesh of b.meshes) mesh.visible = roomShown(HALL);
                 root.add(...b.meshes);
-            }).catch((e: unknown) => { loading = false; console.warn('w50059521: furniture not built', e); });
+            }).catch((e: unknown) => { loading = false; failed = true; console.warn('w50059521: furniture not built', e); });
         } else if (inside && !at.inside && at.distance > DROP) {
             root.remove(...inside.meshes);
             inside.dispose();

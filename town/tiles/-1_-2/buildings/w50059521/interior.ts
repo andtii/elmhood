@@ -28,16 +28,23 @@ export function* interiorParts(r: Ring, mats: { body: Material; neon: Material; 
     yield;
     drawDecor(decor, r);
     const parts: [MeshBuilder, Material, string][] = [[m, mats.body, 'lokstallarna-inside'], [neon, mats.neon, 'neon-inside'], [halo, mats.halo, 'neon-glow-inside']];
-    const meshes: Mesh[] = [];
-    for (const [b, mat, name] of parts) {
-        yield;
-        const mesh = new Mesh(b.geometry(), mat);
-        mesh.name = name;
-        if (b === m) mesh.castShadow = mesh.receiveShadow = true;
-        if (b === halo) mesh.renderOrder = 2;
-        meshes.push(mesh);
+    const meshes: Mesh[] = [], dispose = () => meshes.forEach((x) => x.geometry.dispose());
+    // stopped half way (gone, or a part threw): what was made is freed
+    let whole = false;
+    try {
+        for (const [b, mat, name] of parts) {
+            yield;
+            const mesh = new Mesh(b.geometry(), mat);
+            mesh.name = name;
+            if (b === m) mesh.castShadow = mesh.receiveShadow = true;
+            if (b === halo) mesh.renderOrder = 2;
+            meshes.push(mesh);
+        }
+        whole = true;
+    } finally {
+        if (!whole) dispose();
     }
-    return { meshes, dispose: () => meshes.forEach((x) => x.geometry.dispose()) };
+    return { meshes, dispose };
 }
 
 /** One piece of furniture (layout.ts). */
