@@ -47,7 +47,7 @@ if (all) {
 } else tiles.push(...args.map(parseTileId));
 
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
-const dem = withGroundFixes(withLandforms(await loadDem(grid)));
+const dem = withGroundFixes(withLandforms(await loadDem(grid, area.key || 'almhult')));
 const osmStamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
 // Railway track graph + smoothed rail profile (rail.ts); also grades the terrain along the bed.

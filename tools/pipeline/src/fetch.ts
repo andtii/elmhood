@@ -1,11 +1,13 @@
 // Downloads raw data into data/raw (gitignored). Re-run to refresh.
 //   node src/fetch.ts [osm] [places] [dem]
+//   node src/fetch.ts lm [--dry-run] [--fresh]   Lantmäteriet's ground (fetch-lm.ts; needs a login, not part of a plain run)
 //   node src/fetch.ts --area Diö [osm] [places]   a town of the region, into data/raw/areas/<key>/ (area.ts)
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
 import { areaArg, loadRegion, resolveArea } from './area.ts';
+import { fetchLm } from './fetch-lm.ts';
 
 const UA = 'elmhood-pipeline/0.1';
 const OVERPASS = [
@@ -100,8 +102,7 @@ async function overpass(query: string, file: string) {
   throw new Error('all Overpass endpoints failed; try again later');
 }
 
-// Copernicus GLO-30 (30 m, open) as the default terrain. Lantmäteriet's 1 m Markhöjdmodell
-// (GeoTIFF, EPSG:3006) is preferred: drop the files in data/raw/lm/dem/ and build.ts uses them.
+// Copernicus GLO-30 (30 m, open): the ground of every area that doesn't have Lantmäteriet's (lm.ts).
 async function fetchDem() {
   const dir = join(RAW, 'dem');
   mkdirSync(dir, { recursive: true });
@@ -121,3 +122,4 @@ const all = what.length === 0;
 if (all || what.includes('dem')) await fetchDem();
 if (all || what.includes('osm')) await fetchOsm();
 if (all || what.includes('places')) await fetchPlaces();
+if (what.includes('lm')) await fetchLm(what);

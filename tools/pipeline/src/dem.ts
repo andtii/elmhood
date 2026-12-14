@@ -1,16 +1,18 @@
-// Terrain height sampling. Sources, best first:
-//   data/raw/lm/dem/*.tif   Lantmäteriet Markhöjdmodell (1-2 m, EPSG:3006): user-downloaded
-//   data/raw/dem/*.tif      Copernicus GLO-30 (30 m, EPSG:4326): fetched automatically
+// Terrain height sampling. Two sources:
+//   data/raw/lm/dem/   Lantmäteriet's Markhöjdmodell (the bare ground, lm.ts): `pnpm run fetch lm`.
+//                      Only for the areas in LM_AREAS.
+//   data/raw/dem/*.tif Copernicus GLO-30 (30 m, EPSG:4326): `pnpm run fetch dem`. All the others.
 // Copernicus is a surface model (includes trees/buildings), so it is smoothed a little.
 import { fromFile } from 'geotiff';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import type { Grid } from './proj.ts';
 import { frame, fromSweref } from './proj.ts';
+import { COARSE, FINE, LM_AREAS, lmHeights, type Res } from './lm.ts';
 
 export type Raster = {
-  crs: 'EPSG:3006' | 'EPSG:4326';
+  crs: 'EPSG:4326';
   originX: number; originY: number; resX: number; resY: number; // resY negative (north-up)
   width: number; height: number; data: Float32Array;
 };
@@ -102,7 +104,24 @@ function boxBlur(r: Raster, radius: number) {
   r.data = out;
 }
 
-export async function loadDem(grid: Grid): Promise<Dem> {
+/** Lantmäteriet's ground from the cells in `dir`: the fine ones where there are any, else the coarse.
+ *  Where there is neither it throws: the other model's ground lies metres off, and must not slip in. */
+export function lmDem(grid: Grid, dir = join(RAW, 'lm/dem')): Dem {
+  const f = frame(grid), at = (res: Res) => lmHeights(res, (key) => { const p = join(dir, `${res}m`, `${key}.lmh`); return existsSync(p) ? readFileSync(p) : null; });
+  const fine = at(FINE), coarse = at(COARSE);
+  return {
+    source: 'lantmateriet',
+    height(x, z) {
+      const [E, N] = f.worldToSwe(x, z), h = fine(E, N) ?? coarse(E, N);
+      if (h == null) throw new Error(`no height from Lantmäteriet at ${x}, ${z} (E ${E}, N ${N}): run \`pnpm run fetch lm\``);
+      return h;
+    },
+  };
+}
+
+/** The ground of an area ('far', 'line', a town's key, 'almhult'): Lantmäteriet's when it is in LM_AREAS. */
+export async function loadDem(grid: Grid, area: string): Promise<Dem> {
+  if (LM_AREAS.includes(area)) return lmDem(grid);
   const f = frame(grid);
   // the window is taken from two opposite corners, and lon/lat lies skewed on the grid: a long area
   // (the line, the far layer) pads its own (build-line.ts, build-far.ts). Changing it would move
@@ -110,18 +129,14 @@ export async function loadDem(grid: Grid): Promise<Dem> {
   const s = grid.tileSize, pad = 500;
   const [minE, minN] = f.worldToSwe(grid.area.txMin * s - pad, -grid.area.tyMin * s + pad);
   const [maxE, maxN] = f.worldToSwe((grid.area.txMax + 1) * s + pad, -(grid.area.tyMax + 1) * s - pad);
-  const lm = await loadRasters(join(RAW, 'lm/dem'), 'EPSG:3006', [minE, minN, maxE, maxN]);
   const [w, sLat] = fromSweref(minE, minN), [e, nLat] = fromSweref(maxE, maxN);
   const cop = await loadRasters(join(RAW, 'dem'), 'EPSG:4326', [w, sLat, e, nLat]);
   cop.forEach((r) => boxBlur(r, 1));
-  if (!lm.length && !cop.length) throw new Error('no terrain data: run `pnpm fetch dem`');
-  const source = lm.length ? 'lantmateriet' : 'copernicus-glo30';
+  if (!cop.length) throw new Error('no terrain data: run `pnpm run fetch dem`');
   return {
-    source,
+    source: 'copernicus-glo30',
     height(x, z) {
       const [E, N] = f.worldToSwe(x, z);
-      const v = sampleRasters(lm, E, N);
-      if (v != null) return v;
       const [lon, lat] = fromSweref(E, N);
       return sampleRasters(cop, lon, lat) ?? 0;
     },

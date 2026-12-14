@@ -22,7 +22,7 @@ const stamp = (JSON.parse(readFileSync(file, 'utf8')).osm3s?.timestamp_osm_base 
 // the terrain over the whole line
 // and 2 km more: dem.ts takes its window from two corners, and lon/lat lies skewed on the grid, so
 // without it the line's far corners (south-east of Liatorp) had no terrain and lay at 0 m
-const dem = withGroundFixes(await loadDem({ ...grid, area: { txMin: Math.floor(r.minX / s) - 8, txMax: Math.ceil(r.maxX / s) + 7, tyMin: Math.floor(-r.maxZ / s) - 8, tyMax: Math.ceil(-r.minZ / s) + 7 } }));
+const dem = withGroundFixes(await loadDem({ ...grid, area: { txMin: Math.floor(r.minX / s) - 8, txMax: Math.ceil(r.maxX / s) + 7, tyMin: Math.floor(-r.maxZ / s) - 8, tyMax: Math.ceil(-r.minZ / s) + 7 } }, 'line'));
 // the towns whose tracks are built on their own (town/rail.gen.json, town/areas/<key>/rail.gen.json):
 // there the line keeps to a town's smoothing, so the two agree (rail.ts, mainChainHeights)
 const region = loadRegion(), pad = EXTENT_PAD;
