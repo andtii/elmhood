@@ -12,6 +12,7 @@ import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type V3, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { TileWall } from '../../wall.ts';
 
 const C = {
@@ -70,74 +71,82 @@ export default component<BuildingDetailProps>((ctx) => {
     }
     for (const w of walls) w.plain(0, w.len, low, y(0), C.plinth);
 
-    // ---- the Kvarngatan front ----
-    let a = 0;
-    for (const [kind, len] of FRONT) {
-        if (kind === 'wall') {
-            for (let L = 0; L < 3; L++) {
-                const ys = y(L * FH + 0.85);
-                for (const [d, wd, o] of [[2.1, 1.3, win], [3.6, 0.35, narrow], [4.4, 0.35, narrow], [6.0, 1.3, win]] as const) {
-                    south.window(a + d, ys, wd, 1.2, o); sill(south, a + d, wd, ys);
+    const shown = new Group();
+    const made: { dispose(): void }[] = [];
+    ctx.onUnmounted(() => { for (const d of made) d.dispose(); });
+    // built a part a frame (world/steps.ts): it is a lot for one
+    void inParts(ctx, shown, (function* () {
+        // ---- the Kvarngatan front ----
+        let a = 0;
+        for (const [kind, len] of FRONT) {
+            if (kind === 'wall') {
+                for (let L = 0; L < 3; L++) {
+                    const ys = y(L * FH + 0.85);
+                    for (const [d, wd, o] of [[2.1, 1.3, win], [3.6, 0.35, narrow], [4.4, 0.35, narrow], [6.0, 1.3, win]] as const) {
+                        south.window(a + d, ys, wd, 1.2, o); sill(south, a + d, wd, ys);
+                    }
+                }
+            } else {
+                const units = kind === 'double' ? [[a, a + len / 2], [a + len / 2, a + len]] : [[a, a + len]];
+                for (const [u0, u1] of units) for (let L = 0; L < 3; L++) balcony(u0, u1, L, kind === 'corner' && a === 0 ? 'w' : kind === 'corner' ? 'e' : 'm');
+                if (kind === 'double') for (let L = 0; L < 3; L++) south.block(a + len / 2 - 0.06, a + len / 2 + 0.06, y(L * FH), y(L * FH + 2.55), 0, D, C.parapet);
+                // thin white posts at the front corners, up to the top canopy
+                for (const p of [a + 0.05, a + len - 0.05]) south.block(p - 0.04, p + 0.04, ground(UW + p, VS + D) - 0.05, y(2 * FH + 2.45), D - 0.1, D - 0.02, C.white);
+            }
+            a += len;
+        }
+        for (const p of [0.6, 26.4, south.len - 0.6]) south.block(p - 0.05, p + 0.05, low + 0.3, top - 0.1, 0.05, 0.15, C.band);
+
+        yield;
+        // ---- the north side: four stair entrances, tall stair windows, flats between ----
+        const stairs = [7.5, 20.0, 32.8, 45.3];
+        for (const s of stairs) {
+            north.door(s, y(-0.45), 1.2, 2.3, { colour: C.door, casing: C.white, glazed: 0.5, sash: C.white, crown: false });
+            north.block(s - 1.0, s + 1.0, y(2.0), y(2.1), 0, 1.0, C.band);
+            for (let L = 1; L < 3; L++) north.window(s, y(L * FH - 0.6), 1.0, 1.4, narrow);
+            const gd = ground(UE - s, VN - 1.2);
+            const n = Math.max(1, Math.round((y(-0.45) - gd) / 0.17));
+            for (let i = 0; i < n; i++) north.block(s - 0.9, s + 0.9, gd, y(-0.45) - (i * (y(-0.45) - gd)) / n, 0, 1.1 - i * (0.7 / n), C.plinth);
+        }
+        for (let b = 2.0; b < north.len - 1.5; b += 2.6) {
+            if (stairs.some((s) => Math.abs(s - b) < 1.6)) continue;
+            for (let L = 0; L < 3; L++) { const ys = y(L * FH + 0.85); north.window(b, ys, 1.2, 1.2, win); sill(north, b, 1.2, ys); }
+        }
+
+        yield;
+        // ---- the roof: low pitch, the wide grey edge band, deep gable overhangs ----
+        const over = 0.5, go = 0.9;
+        gableRoof(body, f.sub(0, 0, 0), { u0: UW, u1: UE, W, eave, ridge, over, gableOver: [go, go], thick: T, colour: C.roof, under: C.soffit, fascia: C.band });
+        {
+            const ye = eave - over * PITCH, hb = 0.45;
+            for (const s of [-1, 1]) {
+                const v = s * (W + over);
+                frameBox(body, f, UW - go, UE + go, v - 0.03, v + 0.03, ye - hb, ye + 0.02, C.band);
+            }
+            // the band along the gable rakes
+            for (const u of [UW - go, UE + go]) {
+                const P = (v: number, yy: number): V3 => f.P(u, v, yy);
+                const n = f.N(Math.sign(u), 0, 0);
+                for (const s of [-1, 1]) {
+                    const ve = s * (W + over);
+                    body.quad(P(0, ridge + 0.03), P(ve, ye + 0.02), P(ve, ye - hb), P(0, ridge - hb), C.band, n);
                 }
             }
-        } else {
-            const units = kind === 'double' ? [[a, a + len / 2], [a + len / 2, a + len]] : [[a, a + len]];
-            for (const [u0, u1] of units) for (let L = 0; L < 3; L++) balcony(u0, u1, L, kind === 'corner' && a === 0 ? 'w' : kind === 'corner' ? 'e' : 'm');
-            if (kind === 'double') for (let L = 0; L < 3; L++) south.block(a + len / 2 - 0.06, a + len / 2 + 0.06, y(L * FH), y(L * FH + 2.55), 0, D, C.parapet);
-            // thin white posts at the front corners, up to the top canopy
-            for (const p of [a + 0.05, a + len - 0.05]) south.block(p - 0.04, p + 0.04, ground(UW + p, VS + D) - 0.05, y(2 * FH + 2.45), D - 0.1, D - 0.02, C.white);
         }
-        a += len;
-    }
-    for (const p of [0.6, 26.4, south.len - 0.6]) south.block(p - 0.05, p + 0.05, low + 0.3, top - 0.1, 0.05, 0.15, C.band);
+        for (const u of [-15, 0, 15]) frameBox(body, f, u, u + 0.6, -1.2, -0.6, ridge - 0.4, ridge + 0.5, C.band);
 
-    // ---- the north side: four stair entrances, tall stair windows, flats between ----
-    const stairs = [7.5, 20.0, 32.8, 45.3];
-    for (const s of stairs) {
-        north.door(s, y(-0.45), 1.2, 2.3, { colour: C.door, casing: C.white, glazed: 0.5, sash: C.white, crown: false });
-        north.block(s - 1.0, s + 1.0, y(2.0), y(2.1), 0, 1.0, C.band);
-        for (let L = 1; L < 3; L++) north.window(s, y(L * FH - 0.6), 1.0, 1.4, narrow);
-        const gd = ground(UE - s, VN - 1.2);
-        const n = Math.max(1, Math.round((y(-0.45) - gd) / 0.17));
-        for (let i = 0; i < n; i++) north.block(s - 0.9, s + 0.9, gd, y(-0.45) - (i * (y(-0.45) - gd)) / n, 0, 1.1 - i * (0.7 / n), C.plinth);
-    }
-    for (let b = 2.0; b < north.len - 1.5; b += 2.6) {
-        if (stairs.some((s) => Math.abs(s - b) < 1.6)) continue;
-        for (let L = 0; L < 3; L++) { const ys = y(L * FH + 0.85); north.window(b, ys, 1.2, 1.2, win); sill(north, b, 1.2, ys); }
-    }
-
-    // ---- the roof: low pitch, the wide grey edge band, deep gable overhangs ----
-    const over = 0.5, go = 0.9;
-    gableRoof(body, f.sub(0, 0, 0), { u0: UW, u1: UE, W, eave, ridge, over, gableOver: [go, go], thick: T, colour: C.roof, under: C.soffit, fascia: C.band });
-    {
-        const ye = eave - over * PITCH, hb = 0.45;
-        for (const s of [-1, 1]) {
-            const v = s * (W + over);
-            frameBox(body, f, UW - go, UE + go, v - 0.03, v + 0.03, ye - hb, ye + 0.02, C.band);
-        }
-        // the band along the gable rakes
-        for (const u of [UW - go, UE + go]) {
-            const P = (v: number, yy: number): V3 => f.P(u, v, yy);
-            const n = f.N(Math.sign(u), 0, 0);
-            for (const s of [-1, 1]) {
-                const ve = s * (W + over);
-                body.quad(P(0, ridge + 0.03), P(ve, ye + 0.02), P(ve, ye - hb), P(0, ridge - hb), C.band, n);
-            }
-        }
-    }
-    for (const u of [-15, 0, 15]) frameBox(body, f, u, u + 0.6, -1.2, -0.6, ridge - 0.4, ridge + 0.5, C.band);
-
-    // ---- assemble ----------------------------------------------------------------------------
-    for (const w of walls) w.done();
-    const geo = body.geometry();
-    const mat = createBuildingMaterial();
-    const mesh = new Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.name = 'Handverksgatan 19';
-    const group = new Group();
-    group.add(mesh);
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); });
-    return () => <primitive object={group} />;
+        yield;
+        // ---- assemble ----------------------------------------------------------------------------
+        for (const w of walls) w.done();
+        const geo = body.geometry();
+        const mat = createBuildingMaterial();
+        const mesh = new Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.name = 'Handverksgatan 19';
+        shown.add(mesh);
+        made.push({ dispose: () => { geo.dispose(); mat.dispose(); } });
+    })(), 'w378370251').catch((e: unknown) => console.warn('w378370251: not built', e));
+    return () => <primitive object={shown} />;
 
     /** one balcony on the Kvarngatan front between a0 and a1, on storey L */
     function balcony(a0: number, a1: number, L: number, end: 'w' | 'e' | 'm') {
