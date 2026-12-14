@@ -49,4 +49,18 @@ describe('the edge of the ground there is', () => {
         expect(atEdge(ground, 0, -3, 1, 0, lake, depth)).toBe(false);    // along: free
         expect(atEdge(ground, 0, -3, 0, -1, lake)).toBe(false);          // (without depths, as before)
     });
+
+    it('a bicycle ridden straight at a shore stops at it, and turns and rides out', () => {
+        // as Player.tsx rides: the way it faces (yaw) is looked along, and pedalling stops at an edge
+        const ground = (_x: number, z: number) => (z < -10 ? -10 - (z + 10) * 0.2 : 0);  // the bank goes down north of z = -10
+        const water = (_x: number, z: number) => (z < -10 ? (-10 - z) * 0.2 : 0);       // depth there
+        const deep = (x: number, z: number) => water(x, z) > 0.9;
+        const blocked = (x: number, z: number, yaw: number) => atEdge(ground, x, z, -Math.sin(yaw), -Math.cos(yaw), deep, water);
+        let z = 0;
+        while (!blocked(0, z, 0) && z > -40) z -= 0.1;                                    // north, straight at it
+        expect(water(0, z)).toBeLessThanOrEqual(0.9);                                     // stopped before the deep water
+        expect(water(0, z - 1.3)).toBeGreaterThan(0.9);                                   // just short of it
+        expect(blocked(0, z, Math.PI)).toBe(false);                                       // turned round: rides out
+        expect(blocked(0, z, Math.PI / 2)).toBe(false);                                   // or along the shore
+    });
 });
