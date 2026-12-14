@@ -39,6 +39,9 @@ describe('a house on the light ground (houses.ts, houseBuild.ts)', () => {
         expect(standing(house('w4', 0, 0), open({ bank: at(0) }))).toBeNull();
         expect(standing(house('w5', 0, 0), open({ lake: at(0) }))).toBeNull();
         expect(standing(house('w6', 0, 0), open({ sites: [{ where: [20, 0], pads: [{ ring: [[8, -5], [30, -5], [30, 5], [8, 5]] }] }] }))).toBeNull();
+        // in a site's clear ring (its building stands there on the land, without a pad); not when the ring is elsewhere
+        expect(standing(house('w6', 0, 0), open({ sites: [{ where: [0, 0], pads: [], clear: [[[-8, -8], [8, -8], [8, 8], [-8, 8]]] }] }))).toBeNull();
+        expect(standing(house('w6', 0, 0), open({ sites: [{ where: [40, 0], pads: [], clear: [[[32, -8], [48, -8], [48, 8], [32, 8]]] }] }))).not.toBeNull();
         expect(standing(house('w7', 0, 0), open({ ground: (x) => 100 + x * (STEEPEST + 0.5) / 10 }))).toBeNull();
         expect(standing(house('w8', 0, 0), open())).not.toBeNull();
     });
