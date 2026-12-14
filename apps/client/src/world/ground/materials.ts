@@ -145,13 +145,18 @@ const TERRAIN_FRAG = /* glsl */`
 const SHORE_FRAG = /* glsl */`
 if (vShore.y > 0.02) {
     float above = vWy - vShore.x / vShore.y;
-    float band = (1.0 - smoothstep(0.3, 0.6, above)) * smoothstep(0.2, 0.7, vShore.y);
-    vec2 cell = floor(vWxz * 2.5);
-    float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    float band = (1.0 - smoothstep(0.2, 0.45, above)) * smoothstep(0.2, 0.7, vShore.y);
+    // pebbles: in each 0.3 m cell one round stone or none, of its own size and grey
+    vec2 q = vWxz / 0.3, cell = floor(q), f = fract(q);
+    float r1 = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    float r2 = fract(sin(dot(cell, vec2(39.3468, 11.135))) * 24634.6345);
+    vec2 mid = vec2(0.3 + 0.4 * r1, 0.3 + 0.4 * r2);
+    float size = 0.12 + 0.22 * r2;
+    float stone = step(0.45, r1) * (1.0 - smoothstep(size * 0.8, size, length(f - mid)));
     vec4 d = texture2D(uDetail, vWxz * 0.37);
     vec3 sand = vec3(0.25, 0.20, 0.12) * (0.85 + 0.3 * d.r);
-    vec3 stone = vec3(0.13, 0.13, 0.12) * (0.7 + 0.6 * r);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(sand, stone, step(0.72, r)), band);
+    vec3 grey = vec3(0.11, 0.105, 0.10) * (0.7 + 0.8 * r2);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(sand, grey, stone), band);
 }
 `;
 
