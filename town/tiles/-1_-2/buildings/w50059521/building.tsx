@@ -110,13 +110,16 @@ function reveal(m: MeshBuilder, p: XZ, q: XZ, n: XZ, a0: number, a1: number, y0:
 }
 
 /** Neon text, all of the building's in one canvas: each line a row. */
-function signSheet(lines: { text: string; colour: string }[]) {
+/** The neon signs' sheet, two rows a step (world/steps.ts): Chrome rasterizes a 2D canvas at the end of
+ *  the frame it was drawn in, and the blurred strokes of all the rows at once took a long one. */
+function* signSheet(lines: { text: string; colour: string }[]): Generator<void, { tex: CanvasTexture; rows: number }> {
     const W = 1024, RH = 128;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = RH * lines.length;
     const g = cv.getContext('2d')!;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    lines.forEach((l, i) => {
+    for (const [i, l] of lines.entries()) {
+        if (i > 0 && i % 2 === 0) yield;
         const y = i * RH + RH / 2;
         g.font = `600 92px "Trebuchet MS", "Arial Rounded MT Bold", Verdana, sans-serif`;
         const w = Math.min(W - 60, g.measureText(l.text).width);
@@ -129,7 +132,7 @@ function signSheet(lines: { text: string; colour: string }[]) {
         g.shadowBlur = 0;
         g.strokeStyle = '#fff6fb'; g.lineWidth = 3;
         g.strokeText(l.text, W / 2, y, w);
-    });
+    }
     const tex = new CanvasTexture(cv);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = 4;
@@ -426,7 +429,7 @@ export default component<BuildingDetailProps>((ctx) => {
 
         yield;
         // the signs' geometry: a plain textured quad list (uv per corner)
-        const sheet = signSheet(lines);
+        const sheet = yield* signSheet(lines);
         const signGeo = signGeometry(signQuads, sheet.rows);
 
         const geo = m.geometry();
