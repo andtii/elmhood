@@ -1,33 +1,41 @@
 // Diö ishall (OSM w368690259), Per-Inge Ohlssons isgata 4: the village's ice rink, built 1979, room
-// for some 800. A long low box of dark red ribbed sheet metal on a concrete plinth, white corners and
-// eaves, a band of high windows along both long sides and a low-pitched dark grey roof. The ground
-// falls five metres across it, so the floor lies level with the highest ground (the generated base)
-// and the plinth stands tall on the low side. The way in is a glazed double door under a canopy
-// in the high long side, with the hall's name over it (the sliding leaves are the hall layer's:
-// ../../halls.ts). Inside: the glass above the boards of a 56 × 26 m rink (the ice, its lines, the
-// boards and the goals are the hockey court's, ../../games.json, so a match is played on them), the
-// players' benches by the door with gates onto the ice, five rows of stands along the
-// far side, steel trusses with rows of lamps under a white ceiling, and the clock on the end wall.
+// for some 800. Outside as Street View shows it (refs.md): a long low box of horizontal ribbed sheet
+// metal in three bands over the ground, black at the foot, light grey, dark green under the eaves, no
+// windows, and a nearly flat dark green roof; black double doors in the low band of the north-west
+// side, and at the south-west gable a tall black boarded annex, a small grey-green box and a low white
+// rendered annex with dark windows and the grey entrance door. The ground falls five metres across it,
+// so the floor lies level with the highest ground (the generated base) and the walls, and their bands,
+// stand tall on the low
+// side. The players' way in is a door in the south-east side (not seen in Street View; the sliding
+// leaves are the hall layer's: ../../halls.ts). Inside: the glass above the boards of a 56 × 26 m rink
+// (the ice, its lines, the boards and the goals are the hockey court's, ../../games.json, so a match is
+// played on them), the players' benches by the door with gates onto the ice, five rows of stands along
+// the far side, steel trusses with rows of lamps under a white ceiling, and the clock on the end wall.
 // The inside is drawn unlit (the lamps light it evenly, day and night) and only near.
-// Exports its collider: the walls, the floor, the boards (open at the gates), the stands, the roof.
+// Exports its collider: the walls, the floor, the boards (open at the gates), the stands, the roof and
+// the annexes.
 // Measures in hall.ts; see refs.md.
 import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
 import {
     CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from 'three';
-import { beamBetween, createBuildingMaterial, frameBox, gableRoof, LocalFrame, MeshBuilder, Wall, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import {
+    beamBetween, createBuildingMaterial, FacadeStyle, frameBox, gableRoof, LocalFrame, MeshBuilder, Wall, type FacadeVertex, type GenBuilding, type V3,
+} from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
 import {
-    BENCHES, BOARDS_H, DOOR, DOOR_DROP, EAVE, FOOT, GATE_W, GLASS_H, HU, HV, RIDGE, RINK, rinkOutline, STANDS, WALL,
+    ANNEX_BLACK, ANNEX_WHITE, BENCHES, BOARDS_H, BOX, DOOR, DOOR_DROP, EAVE, FOOT, GATE_W, GLASS_H, HU, HV, RIDGE, RINK, rinkOutline, STANDS, WALL,
 } from './hall.ts';
 
 const C = {
-    sheet: new Color('#8e3d31'), rib: new Color('#7a3329'), plinth: new Color('#9b9a95'),
-    trim: new Color('#efede6'), roof: new Color('#43474d'), under: new Color('#5a5e64'),
-    band: new Color('#c9d6da'), bandFrame: new Color('#efede6'), door: new Color('#3b4048'),
-    canopy: new Color('#efede6'), ramp: new Color('#8f8e89'),
+    // outside: the cladding's bands, the roof, the low houses at the gable (Street View; see refs.md)
+    black: new Color('#2a2c2d'), grey: new Color('#d4d7d5'), green: new Color('#3b5f48'), flash: new Color('#3a3d3e'),
+    roof: new Color('#3a5644'), under: new Color('#3d4440'), door: new Color('#3b4048'), doorDark: new Color('#1e2021'),
+    badge: new Color('#f2f0ea'), badgeIn: new Color('#2b4f8a'), boardBlack: new Color('#232526'),
+    render: new Color('#eceae4'), roofLow: new Color('#3e4144'), winFrame: new Color('#2c2f31'),
+    doorGrey: new Color('#8d9194'), box: new Color('#7f8c82'), ramp: new Color('#8f8e89'),
     // inside (unlit: these are the colours as the lamps show them)
     floor: new Color('#9a9da1'), ice: new Color('#eef5fa'), boardOut: new Color('#e4e3dd'),
     panel: new Color('#b49a7c'), wallIn: new Color('#dfe3e5'), ceiling: new Color('#e8ebed'), truss: new Color('#6e747b'),
@@ -42,67 +50,108 @@ const A = RINK.len / 2, B = RINK.wid / 2;
 
 // --- the outside ---------------------------------------------------------------------------------
 
-/** A side of sheet metal from the foot to `top(a)`, ribs every 0.9 m, the door's hole cut out. */
-function sheetSide(w: Wall, top: (a: number) => number, hole?: [number, number, number]) {
-    const L = w.len;
-    // plinth: concrete to 0.45 above the floor, standing out a little
-    w.block(0, L, FOOT, 0.45, 0, 0.04, C.plinth);
-    const y0 = 0.45;
-    const cut = hole ? [hole[0], hole[1]] : null;
-    const spans: [number, number][] = cut ? [[0, cut[0]], [cut[1], L]] : [[0, L]];
-    for (const [a0, a1] of spans) {
-        // a gable's top slopes: draw it in strips so the top follows the roof
-        const n = Math.max(1, Math.ceil((a1 - a0) / 2));
+/** The cladding's three bands of ribbed sheet metal, laid horizontally: black at the foot, light grey,
+ *  dark green under the eaves (Street View, from Store Backegatan and Isgatan). They follow the ground:
+ *  the black reaches a third of the way from it to the eaves, the grey three quarters. */
+const BANDS: [number, number, Color][] = [[0, 0.34, C.black], [0.34, 0.76, C.grey], [0.76, 1, C.green]];
+
+/** A side of the hall: the bands over the ground from `g0` (at a = 0) to `g1` (at the far end), in
+ *  strips with the ribs as the panels' joints (0.2 m apart), the door's hole left out, and on a gable
+ *  the green triangle up to `top(a)`. */
+function clad(w: Wall, g0: number, g1: number, top?: (a: number) => number, hole?: [number, number, number]) {
+    const L = w.len, g = (a: number) => g0 + ((g1 - g0) * a) / L;
+    const at = (a: number, f: number) => f <= 0 ? Math.max(FOOT, g(a) - 0.8) : g(a) + f * (EAVE - g(a));
+    const fv = (a: number, y: number): FacadeVertex => [a, y + 10, 6, 0.2, FacadeStyle.Panels, 3, EAVE + 10, 0.5];
+    const cuts = [0, L, ...(hole ? [hole[0], hole[1]] : [])];
+    for (let x = 4; x < L; x += 4) cuts.push(x);
+    cuts.sort((p, q) => p - q);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+        const p = cuts[i]!, q = cuts[i + 1]!;
+        if (q - p < 1e-4) continue;
+        const inHole = hole && p >= hole[0] - 1e-4 && q <= hole[1] + 1e-4;
+        for (const [f0, f1, col] of BANDS) {
+            let p0 = at(p, f0), q0 = at(q, f0);
+            const p1 = at(p, f1), q1 = at(q, f1);
+            if (inHole) { if (Math.min(p1, q1) <= hole![2]) continue; p0 = q0 = Math.max(hole![2], Math.min(p0, q0)); }
+            w.m.quad(w.at(p, p0), w.at(q, q0), w.at(q, q1), w.at(p, p1), col, w.n, fv(p, p0), fv(q, q0), fv(q, q1), fv(p, p1));
+        }
+        // the flashings where the bands meet
+        for (const f of [0.34, 0.76]) w.m.quad(w.at(p, at(p, f) - 0.04, 0.04), w.at(q, at(q, f) - 0.04, 0.04), w.at(q, at(q, f) + 0.04, 0.04), w.at(p, at(p, f) + 0.04, 0.04), C.flash, w.n);
+    }
+    if (top) {
+        const n = Math.max(1, Math.ceil(L / 4));
         for (let i = 0; i < n; i++) {
-            const p = a0 + ((a1 - a0) * i) / n, q = a0 + ((a1 - a0) * (i + 1)) / n;
-            w.m.quad(w.at(p, y0), w.at(q, y0), w.at(q, top(q)), w.at(p, top(p)), C.sheet, w.n);
+            const p = (L * i) / n, q = (L * (i + 1)) / n;
+            w.m.quad(w.at(p, EAVE), w.at(q, EAVE), w.at(q, top(q)), w.at(p, top(p)), C.green, w.n, fv(p, EAVE), fv(q, EAVE), fv(q, top(q)), fv(p, top(p)));
         }
     }
-    if (cut && hole) {
-        // over the door
-        w.rect(cut[0], cut[1], hole[2], top((cut[0] + cut[1]) / 2), 0, C.sheet);
-        // the door's frame and reveal
-        w.block(cut[0] - 0.12, cut[0], 0, hole[2] + 0.12, 0, 0.06, C.door);
-        w.block(cut[1], cut[1] + 0.12, 0, hole[2] + 0.12, 0, 0.06, C.door);
-        w.block(cut[0], cut[1], hole[2], hole[2] + 0.12, 0, 0.06, C.door);
-    }
-    for (let a = 0.6; a < L - 0.3; a += 0.9) {
-        if (cut && a > cut[0] - 0.2 && a < cut[1] + 0.2) continue;
-        w.block(a, a + 0.07, y0, top(a + 0.035) - 0.05, 0, 0.035, C.rib);
+    if (hole) {
+        // the door's frame
+        w.block(hole[0] - 0.12, hole[0], 0, hole[2] + 0.12, 0, 0.06, C.door);
+        w.block(hole[1], hole[1] + 0.12, 0, hole[2] + 0.12, 0, 0.06, C.door);
+        w.block(hole[0], hole[1], hole[2], hole[2] + 0.12, 0, 0.06, C.door);
     }
 }
 
-function outside(m: MeshBuilder, f: LocalFrame) {
-    const flat = () => EAVE;
+/** A box with flat walls in `col` and a flat roof, from `y0` to `y1` above the floor (its back, at
+ *  u0 against the hall's gable, left out). */
+function annexBox(m: MeshBuilder, f: LocalFrame, b: { u0: number; u1: number; v0: number; v1: number }, y0: number, y1: number, col: Color, roof: Color) {
+    const walls = [
+        Wall.between(m, f, b.u0, b.v0, b.u1, b.v0, 0, -1),
+        Wall.between(m, f, b.u1, b.v0, b.u1, b.v1, 1, 0),
+        Wall.between(m, f, b.u1, b.v1, b.u0, b.v1, 0, 1),
+    ];
+    m.quad(f.P(b.u0, b.v0, y1), f.P(b.u1, b.v0, y1), f.P(b.u1, b.v1, y1), f.P(b.u0, b.v1, y1), roof, f.N(0, 0, 1));
+    frameBox(m, f, b.u0, b.u1 + 0.15, b.v0 - 0.15, b.v1 + 0.15, y1 - 0.25, y1 + 0.05, roof);
+    return { walls, y0, y1, col };
+}
+
+function outside(m: MeshBuilder, f: LocalFrame, gnd: (u: number, v: number) => number) {
     const k = (RIDGE - EAVE) / HV;
     const gableTop = (v: number) => EAVE + (HV - Math.abs(v)) * k;
-    // long sides: -v (the door, the high ground) and +v
+    // long sides: -v (the door, the high ground; not seen, it faces the flats on Svanströmsgatan) and +v
+    // the ground at the four corners, a little outside them
+    const gc = (su: number, sv: number) => gnd(su * (HU + 0.5), sv * (HV + 0.5));
     const south = Wall.between(m, f, -HU, -HV, HU, -HV, 0, -1);
-    sheetSide(south, flat, [DOOR.u - DOOR.w / 2 + HU, DOOR.u + DOOR.w / 2 + HU, DOOR.h]);
+    clad(south, gc(-1, -1), gc(1, -1), undefined, [DOOR.u - DOOR.w / 2 + HU, DOOR.u + DOOR.w / 2 + HU, DOOR.h]);
     const north = Wall.between(m, f, HU, HV, -HU, HV, 0, 1);
-    sheetSide(north, flat);
+    clad(north, gc(1, 1), gc(-1, 1));
+    // black double doors in the low band on the +v side (seen from Store Backegatan; where along it is guessed)
+    for (const a of [HU - 12, HU - 40]) {
+        north.block(a - 1.25, a + 1.25, gnd(HU - a, HV), gnd(HU - a, HV) + 2.4, 0, 0.05, C.doorDark);
+        north.block(a - 0.02, a + 0.02, gnd(HU - a, HV), gnd(HU - a, HV) + 2.3, 0, 0.07, C.black);
+    }
     // gables
     const east = Wall.between(m, f, HU, -HV, HU, HV, 1, 0);
-    sheetSide(east, (a) => gableTop(-HV + a));
+    clad(east, gc(1, -1), gc(1, 1), (a) => gableTop(-HV + a));
     const west = Wall.between(m, f, -HU, HV, -HU, -HV, -1, 0);
-    sheetSide(west, (a) => gableTop(HV - a));
-    // the high windows: a panel every 7.5 m along both long sides
-    for (const w of [south, north]) {
-        for (let a = 4.5; a < w.len - 3; a += 7.5) {
-            w.block(a - 0.08, a + 3.08, 4.52, 5.68, 0, 0.05, C.bandFrame);
-            w.block(a, a + 3, 4.6, 5.6, 0, 0.07, C.band);
-        }
-    }
-    // white corners and eave boards
+    clad(west, gc(-1, 1), gc(-1, -1), (a) => gableTop(HV - a));
+    // the club's badge high on the grey band of the south-west gable, between the low houses
+    east.block(HV + 6.4, HV + 8.4, 1.7, 3.7, 0, 0.06, C.badge);
+    east.block(HV + 6.6, HV + 8.2, 1.9, 3.5, 0, 0.08, C.badgeIn);
+    // dark corner flashings and the green eave
     for (const [u, v] of [[-HU, -HV], [HU, -HV], [HU, HV], [-HU, HV]] as const) {
-        frameBox(m, f, u - 0.1 * Math.sign(u), u + 0.1 * Math.sign(u), v - 0.1 * Math.sign(v), v + 0.1 * Math.sign(v), 0.45, EAVE, C.trim);
+        frameBox(m, f, u - 0.08 * Math.sign(u), u + 0.08 * Math.sign(u), v - 0.08 * Math.sign(v), v + 0.08 * Math.sign(v), FOOT, EAVE, C.flash);
     }
-    for (const s of [-1, 1]) frameBox(m, f, -HU - 0.05, HU + 0.05, s * HV - 0.05, s * HV + 0.05, EAVE - 0.3, EAVE + 0.02, C.trim);
-    gableRoof(m, f, { u0: -HU, u1: HU, W: HV, eave: EAVE, ridge: RIDGE, over: 0.6, gableOver: [0.4, 0.4], thick: 0.25, colour: C.roof, under: C.under, fascia: C.trim, steps: 0.4 });
-    // the canopy over the door
-    const d0 = DOOR.u - 2.2, d1 = DOOR.u + 2.2;
-    frameBox(m, f, d0, d1, -HV - 2.2, -HV, 3.05, 3.3, C.canopy);
-    for (const u of [d0 + 0.15, d1 - 0.15]) frameBox(m, f, u - 0.07, u + 0.07, -HV - 2.1, -HV - 1.96, -0.6, 3.05, C.trim);
+    gableRoof(m, f, { u0: -HU, u1: HU, W: HV, eave: EAVE, ridge: RIDGE, over: 0.3, gableOver: [0.2, 0.2], thick: 0.3, colour: C.roof, under: C.under, fascia: C.green, steps: 0.4 });
+    // the low houses at the south-west gable
+    const B = ANNEX_BLACK, W = ANNEX_WHITE, X = BOX;
+    const gb = Math.min(gnd(B.u1, B.v0), gnd(B.u1, B.v1)), gw = Math.min(gnd(W.u1, W.v0), gnd(W.u1, W.v1));
+    const black = annexBox(m, f, B, gb - 0.4, gnd(B.u1, (B.v0 + B.v1) / 2) + B.h, C.boardBlack, C.black);
+    for (const w of black.walls) { w.boards(0, w.len, black.y0, black.y1, C.boardBlack); w.done(); }
+    const white = annexBox(m, f, W, gw - 0.4, gnd(W.u1, (W.v0 + W.v1) / 2) + W.h, C.render, C.roofLow);
+    const [ws, we, wn] = white.walls;
+    const base = gnd(W.u1, (W.v0 + W.v1) / 2);
+    const win = { casing: C.winFrame, sash: C.winFrame, casingW: 0.06, crown: false, transom: null, sashes: 1 } as const;
+    for (const a of [3, 7, 16.5, 20]) we!.window(a, base + 0.9, 1.6, 1.3, win);
+    we!.holes.push([10.6, 11.8, base, base + 2.1]);
+    we!.rect(10.6, 11.8, base, base + 2.1, -0.06, C.doorGrey);
+    we!.block(10.45, 11.95, base + 2.1, base + 2.22, 0, 0.05, C.winFrame);
+    ws!.window(4.6, base + 0.9, 1.6, 1.3, win);
+    for (const w of white.walls) { w.plain(0, w.len, white.y0, white.y1, C.render); w.done(); }
+    const gx = Math.min(gnd(X.u1, X.v0), gnd(X.u1, X.v1));
+    const box = annexBox(m, f, X, gx - 0.2, gnd(X.u1, (X.v0 + X.v1) / 2) + X.h, C.box, C.box);
+    for (const w of box.walls) { w.plain(0, w.len, box.y0, box.y1, C.box); w.done(); }
 }
 
 /** The ramp from the door down to the ground before it (`drop` below the floor). */
@@ -229,7 +278,9 @@ function signTexture(lines: string[], w: number, h: number, bg: string, fg: stri
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen, f = LocalFrame.of(g);
     const out = new MeshBuilder(), inn = new MeshBuilder(), pane = new MeshBuilder();
-    outside(out, f);
+    const hAt = ctx.props.heightAt;
+    const gnd = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return hAt(x, z) - f.base; };
+    outside(out, f, gnd);
     ramp(out, f, DOOR_DROP, C.ramp);
     inside(inn, f);
     for (const run of boardRuns()) glass(pane, f, run);
@@ -241,7 +292,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const interior = new Group();
     interior.add(new Mesh(inn.geometry(), innMat), new Mesh(pane.geometry(), glassMat));
 
-    // the name over the canopy, and inside the clock on the west end wall and a banner over the stands
+    // inside: the clock on the west end wall and a banner over the stands
     const signs: { tex: CanvasTexture; mat: MeshBasicMaterial; geo: PlaneGeometry }[] = [];
     const sign = (parent: Group, lines: string[], w: number, h: number, px: number, bg: string, fg: string, at: V3, yaw: number) => {
         const tex = signTexture(lines, px, Math.round((px * h) / w), bg, fg);
@@ -255,7 +306,6 @@ export default component<BuildingDetailProps>((ctx) => {
     root.add(body, interior);
     // a plane faces +z; turn it so it faces the way the frame's -v (outside, at the door) points
     const yawTo = (nu: number, nv: number) => { const [x, , z] = f.N(nu, nv, 0); return Math.atan2(x, z); };
-    sign(root, ['DIÖ ISHALL'], 7.2, 1.1, 1024, '#2E3A5C', '#F6EFE4', f.P(DOOR.u, -HV - 0.06, 4.0), yawTo(0, -1));
     sign(interior, ['HEMMA  0 – 0  BORTA', '20:00'], 6, 2.2, 768, '#1d2333', '#F2C14E', f.P(-HU + WALL + 0.05, 0, 5.0), yawTo(1, 0));
     sign(interior, ['Välkommen till Diö ishall'], 14, 1.2, 1400, '#C9503A', '#F6EFE4', f.P(0, HV - WALL - 0.05, 4.4), yawTo(0, -1));
 
@@ -279,7 +329,7 @@ export default component<BuildingDetailProps>((ctx) => {
 });
 
 /** What the hall collides as: the walls (open at the door), the floor, the ramp, the boards (open at
- *  the gates) with the glass, the benches' walls, the stands' steps, the roof. */
+ *  the gates) with the glass, the benches' walls, the stands' steps, the roof, the low houses at the gable. */
 export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uint32Array } {
     const f = LocalFrame.of(g), m = new MeshBuilder(), k0 = new Color();
     const t = WALL, d0 = DOOR.u - DOOR.w / 2, d1 = DOOR.u + DOOR.w / 2;
@@ -309,5 +359,7 @@ export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uin
     // the roof
     const p = f.P;
     for (const s of [-1, 1]) m.quad(p(-HU, 0, RIDGE), p(HU, 0, RIDGE), p(HU, s * HV, EAVE), p(-HU, s * HV, EAVE), k0, f.N(0, 0, 1));
+    // the low houses at the south-west gable
+    for (const b of [ANNEX_BLACK, ANNEX_WHITE, BOX]) frameBox(m, f, b.u0, b.u1, b.v0, b.v1, b.gnd - 0.5, b.gnd + b.h, k0);
     return m.trimesh();
 }

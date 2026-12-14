@@ -6,9 +6,9 @@
 export const HU = 33.74, HV = 19.02;
 /** Wall thickness. */
 export const WALL = 0.3;
-/** The roof at the wall line and at the ridge (above the floor), and the wall's foot (below the
+/** The roof at the wall line and at the ridge (above the floor; nearly flat, as Street View shows it), and the wall's foot (below the
  *  floor: the ground falls 5 m across the hall, towards +v). */
-export const EAVE = 7.0, RIDGE = 10.2, FOOT = -6.0;
+export const EAVE = 7.0, RIDGE = 7.8, FOOT = -6.0;
 
 /** The rink: 56 × 26 m inside the boards, corners rounded 7 m, centred in the hall. */
 export const RINK = { len: 56, wid: 26, r: 7 };
@@ -45,3 +45,12 @@ export function rinkOutline(inset = 0, n = 10): [number, number][] {
     }
     return out;
 }
+
+/** The low houses built against the south-west gable (+u), seen in Street View: a tall black boarded
+ *  one at the +v corner, a white rendered one (the visitors' entrance) over the -v half, and a small
+ *  grey-green box between them. u0..u1, v0..v1 in the frame; `gnd`, the ground below the floor in the
+ *  middle of their outer side (sampled from tile.gen.json's terrain once, as DOOR_DROP was: `collider(gen)`
+ *  has no `heightAt`); `h`, their height above it. */
+export const ANNEX_BLACK = { u0: HU, u1: HU + 6.3, v0: 10, v1: HV, gnd: -4.63, h: 5.0 };
+export const ANNEX_WHITE = { u0: HU, u1: HU + 9.3, v0: -HV, v1: 4, gnd: -2.98, h: 3.3 };
+export const BOX = { u0: HU + 0.6, u1: HU + 3.0, v0: 5.4, v1: 8.2, gnd: -4.13, h: 2.6 };
