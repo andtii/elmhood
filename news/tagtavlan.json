@@ -1,0 +1,12 @@
+{
+  "title": "Tågtavlan visar även försenade tåg",
+  "text": "Ett tåg står kvar på tavlorna tills det verkligen har gått. Är det sent står det Försenat.",
+  "date": "2026-12-14",
+  "wish": 218,
+  "at": {
+    "x": 26.8,
+    "z": -46,
+    "yaw": -0.18
+  },
+  "kind": "vehicle"
+}

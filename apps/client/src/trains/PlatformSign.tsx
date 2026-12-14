@@ -7,7 +7,8 @@ import { BoxGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh,
 import type { TrainCall } from '@elmhood/protocol';
 import { heightAt } from '../world/terrain.ts';
 import { figureMaterial } from '../kuller/material.ts';
-import { timetable, serverNow } from './timetable.ts';
+import { timetable, serverNow, reported } from './timetable.ts';
+import { due, newTime, type Due } from './due.ts';
 
 /** On platform 1, north part, between its edges (world x, z); faces along the platform. */
 const SPOT = { x: 10.8, z: -15, yaw: Math.atan2(44.15, -247.95) };
@@ -15,16 +16,13 @@ const W = 1.9, H = 0.62, TOP = 3.1;
 
 const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 
-/** The next train that stops here (not passing, not cancelled long ago). */
-export function nextTrain(calls: TrainCall[], now: number) {
-    let best: { c: TrainCall; t: number; est: number } | null = null;
+/** The next train that stops here (not passing, not cancelled long ago); one that stands there until it has gone. */
+export function nextTrain(calls: TrainCall[], now: number, told: boolean) {
+    let best: { c: TrainCall } & Due | null = null;
     for (const c of calls) {
         if (c.pass || c.id.startsWith('dev')) continue;
-        const t = c.dep ?? c.arr;
-        if (!t) continue;
-        const est = (c.dep ? c.depAct ?? c.depEst : c.arrAct ?? c.arrEst) ?? t;
-        if (est < now - 30000) continue;
-        if (!best || est < best.est) best = { c, t, est };
+        const d = due(c, c.dep ? 'dep' : 'arr', now, told);
+        if (d && (!best || d.est < best.est)) best = { c, ...d };
     }
     return best;
 }
@@ -32,17 +30,17 @@ export function nextTrain(calls: TrainCall[], now: number) {
 function draw(g: CanvasRenderingContext2D, now: number) {
     const cw = g.canvas.width, ch = g.canvas.height;
     g.fillStyle = '#2E3A5C'; g.fillRect(0, 0, cw, ch);
-    const n = nextTrain(timetable.trains, now);
+    const n = nextTrain(timetable.trains, now, reported());
     g.textBaseline = 'middle';
     g.fillStyle = '#F2C14E'; g.font = '600 46px Fredoka, Nunito, system-ui, sans-serif';
     g.fillText('Nästa tåg', 28, 40);
     if (!n) {
         g.fillStyle = '#F6EFE4'; g.font = '500 70px Fredoka, Nunito, system-ui, sans-serif';
-        g.fillText('Inga tåg just nu', 28, 108);
+        g.fillText(timetable.source === 'loading' ? 'Hämtar tågen…' : 'Inga tåg just nu', 28, 108);
         return;
     }
     const where = n.c.dep ? n.c.to || (n.c.dir === 'N' ? 'Norrut' : 'Söderut') : `från ${n.c.from}`;
-    const late = Math.round((n.est - n.t) / 60000);
+    const late = newTime(n) ? Math.round((n.est - n.t) / 60000) : 0;
     g.fillStyle = '#F6EFE4'; g.font = '600 88px Fredoka, Nunito, system-ui, sans-serif';
     g.fillText(fmt.format(n.t), 28, 112);
     g.font = '500 76px Fredoka, Nunito, system-ui, sans-serif';
@@ -52,8 +50,8 @@ function draw(g: CanvasRenderingContext2D, now: number) {
     g.fillStyle = '#F6EFE4'; g.font = '600 46px Fredoka, Nunito, system-ui, sans-serif';
     if (n.c.track) g.fillText(`Spår ${n.c.track}`, cw - 28, 40);
     g.textAlign = 'left';
-    const status = n.c.canceled ? 'Inställt' : late > 0 ? `Ny tid ${fmt.format(n.est)} · +${late} min` : 'I tid';
-    g.fillStyle = n.c.canceled ? '#F08F86' : late > 0 ? '#FFB85C' : '#8CC687';
+    const status = n.c.canceled ? 'Inställt' : n.late ? 'Försenat' : late > 0 ? `Ny tid ${fmt.format(n.est)} · +${late} min` : 'I tid';
+    g.fillStyle = n.c.canceled ? '#F08F86' : n.late || late > 0 ? '#FFB85C' : '#8CC687';
     g.font = '600 48px Fredoka, Nunito, system-ui, sans-serif';
     g.fillText(status, 28, 180);
 }

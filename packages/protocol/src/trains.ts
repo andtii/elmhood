@@ -151,7 +151,7 @@ export type FreightRun = {
 };
 
 export type TrainBoard = {
-  source: string;        // 'live' (Trafikverket) or 'sample' (made-up pattern, no API key)
+  source: string;        // 'live' (Trafikverket), 'sample' (made-up pattern, no API key) or 'loading' (the server has just started: no trains yet)
   station: string;       // "Älmhult"
   now: number;           // server clock when sent (epoch ms): clients sync to it
   updated: number;       // when the timetable was last fetched / made

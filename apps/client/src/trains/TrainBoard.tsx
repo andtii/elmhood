@@ -3,7 +3,8 @@
 // (Liatorp, Lönsboda) the nearest station's, which it says on top (boardAt).
 import { component } from 'sigx';
 import type { TrainCall } from '@elmhood/protocol';
-import { timetable, serverNow } from './timetable.ts';
+import { timetable, serverNow, reported } from './timetable.ts';
+import { due, newTime, type Due } from './due.ts';
 import { boardAt } from './lineGraph.ts';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
@@ -14,12 +15,18 @@ const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hou
 const hm = (t?: number) => (t ? fmt.format(new Date(t)) : '');
 const km = (m: number) => (m < 950 ? `${Math.max(100, Math.round(m / 100) * 100)} m` : `${Math.round(m / 1000)} km`);
 
-function row(c: TrainCall) {
-    const t = c.dep ?? c.arr ?? 0;
-    const est = c.depEst ?? c.arrEst;
-    const late = est && t ? Math.round((est - t) / 60000) : 0;
-    const where = c.pass ? `passerar → ${c.to || (c.dir === 'N' ? 'norr' : 'söder')}` : c.dep ? c.to : `från ${c.from}`;
-    return { t, est, late, where };
+const whereTo = (c: TrainCall) => (c.pass ? `passerar → ${c.to || (c.dir === 'N' ? 'norr' : 'söder')}` : c.dep ? c.to : `från ${c.from}`);
+const news = (c: TrainCall, d: Due) => (c.canceled ? 'Inställt' : d.late ? 'Försenat' : newTime(d) ? `Ny tid ${hm(d.est)}` : c.info ?? '');
+const TAGS: Record<string, string> = { live: 'LIVE · Trafikverket', loading: 'HÄMTAR' };
+
+/** The board's rows: the trains from now on, the one that leaves first on top. */
+export function boardRows(calls: TrainCall[], now: number, told: boolean) {
+    return calls
+        .filter((c) => !c.id.startsWith('dev'))
+        .flatMap((c) => { const d = due(c, c.dep ? 'dep' : 'arr', now, told); return d ? [{ c, d }] : []; })
+        .sort((a, b) => a.d.est - b.d.est)
+        .slice(0, 9)
+        .map(({ c, d }) => ({ c, time: hm(d.t), where: whereTo(c), news: news(c, d) }));
 }
 
 export const TrainBoard = component((ctx) => {
@@ -32,20 +39,14 @@ export const TrainBoard = component((ctx) => {
     return () => {
         void ui.tick; void timetable.version;
         if (!isOpen('trains')) return null;
-        const now = serverNow();
         const board = boardAt(timetable.others, me.position.x, me.position.z), here = board.station;
-        const list = (here ? timetable.others.find((b) => b.station === here)?.trains ?? [] : timetable.trains)
-            .filter((c) => !c.id.startsWith('dev'))
-            .map((c) => ({ c, ...row(c) }))
-            .filter((r) => (r.est ?? r.t) > now - 2 * 60000)
-            .sort((a, b) => (a.est ?? a.t) - (b.est ?? b.t))
-            .slice(0, 9);
-        const live = timetable.source === 'live';
+        const list = boardRows(here ? timetable.others.find((b) => b.station === here)?.trains ?? [] : timetable.trains, serverNow(), reported());
+        const source = timetable.source;
         return (
             <div class="trains panel" onClick={() => { if (TOUCH) closePanel('trains'); }}>
                 <div class="trains-head">
                     <b>Tåg från {here || 'Älmhult'}</b>
-                    <span class={live ? 'tag live' : 'tag sample'} title={timetable.note}>{live ? 'LIVE · Trafikverket' : 'SAMPLE · ej verklig'}</span>
+                    <span class={source === 'live' ? 'tag live' : 'tag sample'} title={timetable.note}>{TAGS[source] ?? 'SAMPLE · ej verklig'}</span>
                 </div>
                 {!board.here && <div class="trains-far">Ingen station här · närmaste är {here || 'Älmhult'}, {km(board.m)} bort</div>}
                 <table>
@@ -53,14 +54,14 @@ export const TrainBoard = component((ctx) => {
                     <tbody>
                         {list.map((r) => (
                             <tr class={r.c.canceled ? 'cancel' : ''}>
-                                <td>{hm(r.t)}</td>
+                                <td>{r.time}</td>
                                 <td>{r.where}</td>
                                 <td>{r.c.pass ? '' : r.c.track}</td>
                                 <td class="muted">{r.c.product} {r.c.ident}</td>
-                                <td class="late">{r.c.canceled ? 'Inställt' : r.late > 0 ? `Ny tid ${hm(r.est)}` : r.c.info ?? ''}</td>
+                                <td class="late">{r.news}</td>
                             </tr>
                         ))}
-                        {!list.length && <tr><td colSpan={5} class="muted">Inga tåg de närmaste timmarna</td></tr>}
+                        {!list.length && <tr><td colSpan={5} class="muted">{source === 'loading' ? 'Hämtar tågen…' : 'Inga tåg de närmaste timmarna'}</td></tr>}
                     </tbody>
                 </table>
                 <div class="trains-foot muted">{timetable.note} · {TOUCH ? 'tryck för att stänga' : 'T stänger'}</div>
