@@ -65,6 +65,7 @@ import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protoco
 import { fresh, handleScores, mergeTop, ScoreLimiter, SCORES_PATH, type TopEntry } from '../../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
+import { moveIn, pageOf, RETIRED_KEY, type MoveStorage, type Retired } from './move.ts';
 
 interface Env {
     GAME: DurableObjectNamespace<GameServer>;
@@ -112,6 +113,20 @@ interface Env {
     RADIO?: R2Bucket;
     /** builders' photos of the real town: the private R2 bucket `elmhood-photos` (set-up-photos.sh) */
     PHOTOS?: R2Bucket;
+}
+
+/**
+ * Where the town stands (README.md, "Where the town stands"): its Durable Object, and with it the
+ * game server's container, in the EU jurisdiction, hinted to western Europe. The first time it is
+ * asked for anything it brings over what the old object (`old`, made before, in North America)
+ * keeps (move.ts), and the old one stops. GOING BACK is this one line: `home: null` makes the old
+ * object the town again, with its data as it was at the move.
+ */
+const TOWN: { home: 'eu' | null; name: string; hint: DurableObjectLocationHint; old: string } = { home: 'eu', name: 'town-eu', hint: 'weur', old: 'town' };
+
+/** The town's Durable Object: every way to it goes through here. */
+function town(env: Env): DurableObjectStub<GameServer> {
+    return TOWN.home ? env.GAME.jurisdiction(TOWN.home).getByName(TOWN.name, { locationHint: TOWN.hint }) : env.GAME.getByName(TOWN.old);
 }
 
 const PORT = 8080;
@@ -264,20 +279,20 @@ async function api(request: Request, env: Env): Promise<Response> {
     try {
         await ensureSchema(env.DB!);
         if (admin) {
-            const game = env.GAME.getByName('town');
-            const town: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id) };
-            return await handleAdmin(request, d1AdminStore(env.DB!), town);
+            const game = town(env);
+            const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id) };
+            return await handleAdmin(request, d1AdminStore(env.DB!), here);
         }
         if (scores) {
             // the arcade's top list: who from D1, the lists in the Durable Object (one place, no races)
-            const game = env.GAME.getByName('town');
+            const game = town(env);
             return await handleScores(request, d1PlayerStore(env.DB!), { all: (sec) => game.topScores(sec), add: (g, e, now) => game.addScore(g, e, now) }, { contact: env.CONTROLLER_CONTACT });
         }
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
         if (dots) {
             await ensureDotsSchema(env.DB!);
-            const planned = async () => readBoard(await (await env.GAME.getByName('town').fetch(new Request(new URL(WISHES_PATH, request.url)))).json())?.planned.map((w) => w.n) ?? [];
+            const planned = async () => readBoard(await (await town(env).fetch(new Request(new URL(WISHES_PATH, request.url)))).json())?.planned.map((w) => w.n) ?? [];
             return await handleDots(request, d1PlayerStore(env.DB!), d1DotStore(env.DB!), { planned, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT) });
         }
         if (friends) {
@@ -319,12 +334,72 @@ export class GameServer extends DurableObject<Env> {
     /** when the rounds are next asked for (null: not while nobody plays; gameSave.ts) */
     private roundsAt: number | null = null;
 
+    /** this object is the town's new home and has to bring the old one's data over first (move.ts) */
+    private readonly isNew = TOWN.home !== null && (this.ctx.id.jurisdiction === TOWN.home || this.ctx.id.name === TOWN.name);
+    private moving: Promise<void> | null = null;
+    private moved = false;
+    /** the old object, once the town has moved away (read once per instance) */
+    private retired: boolean | null = null;
+
+    /** Before anything is answered: the new home brings the old one's data over (once); the old one,
+     *  once retired, takes nothing. Throws while neither can go on. */
+    private async arrive(): Promise<void> {
+        if (this.isNew) {
+            if (this.moved) return;
+            this.moving ??= (async () => {
+                const old = this.env.GAME.getByName(TOWN.old);
+                const n = await moveIn(this.ctx.storage as unknown as MoveStorage, old, TOWN.old, `${TOWN.home}/${TOWN.name}`, Date.now());
+                if (n !== 'done') console.log(`town: moved in, ${n} key(s) from the old object`);
+                this.moved = true;
+            })().finally(() => { this.moving = null; });
+            return this.moving;
+        }
+        if (TOWN.home === null) return;   // gone back: this is the town again
+        this.retired ??= (await this.ctx.storage.get<Retired>(RETIRED_KEY)) !== undefined;
+        if (this.retired) throw new Error('the town has moved');
+    }
+
+    /** The old object's side of the move (called by the new home only): from now on it takes no
+     *  writes and no players; the rounds and the trains are kept in its storage for the new home,
+     *  its container stops so we never pay for two. Its data stays. */
+    async retire(to: string): Promise<void> {
+        if (this.isNew) throw new Error('the new home does not retire');
+        if ((await this.ctx.storage.get<Retired>(RETIRED_KEY)) === undefined) await this.ctx.storage.put(RETIRED_KEY, { to, at: Date.now() } satisfies Retired);
+        this.retired = true;
+        const c = this.ctx.container;
+        if (c?.running) {
+            if (accountsOn(this.env)) {
+                await keepRounds(this.keeper()).catch((e: Error) => { console.error(`keeping the rounds failed: ${e.message}`); return false; });
+                await keepTrains(this.keeper()).catch((e: Error) => { console.error(`keeping the trains failed: ${e.message}`); return false; });
+            }
+            await c.destroy();
+        }
+        await this.ctx.storage.deleteAlarm();
+    }
+
+    /** A page of the old object's storage, for the new home. */
+    async movePage(after: string | null): Promise<{ entries: [string, unknown][]; more: boolean }> {
+        if (this.isNew) throw new Error('not the old object');
+        return pageOf(this.ctx.storage as unknown as MoveStorage, after);
+    }
+
     override async fetch(request: Request): Promise<Response> {
         const path = new URL(request.url).pathname;
+        try {
+            await this.arrive();
+        } catch (e) {
+            return new Response(`starting, try again shortly (${(e as Error).message})\n`, { status: 503, headers: { 'retry-after': '5', 'cache-control': 'no-store' } });
+        }
         if (path === WEATHER_PATH) return this.weather.reply();
         if (path === WISHES_PATH) return this.wishes.reply();
         if (WORKER_PATHS.has(path)) return this.notes(request);
         if (path === EVENTS_PATH && eventsHere(this.env)) return this.events(request);
+        if (path === '/health') return this.health(request);
+        return this.forward(request);
+    }
+
+    /** To the game server in the container, started when it isn't running. */
+    private async forward(request: Request): Promise<Response> {
         try {
             this.starting ??= this.start().finally(() => { this.starting = null; });
             await this.starting;
@@ -354,6 +429,16 @@ export class GameServer extends DurableObject<Env> {
         return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
     }
 
+    /** /health: the game server's answer, and where this object stands: its jurisdiction and the
+     *  Cloudflare data centre's code (coarse: a city's airport code), as Cloudflare's trace says. */
+    private async health(request: Request): Promise<Response> {
+        const r = await this.forward(request);
+        const body: Record<string, unknown> = await r.json<Record<string, unknown>>().catch(() => ({}));
+        colo ??= fetch('https://www.cloudflare.com/cdn-cgi/trace').then((t) => t.text()).then((t) => /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? '?').catch(() => '?');
+        body.town = { jurisdiction: this.ctx.id.jurisdiction ?? 'none', colo: await colo };
+        return new Response(JSON.stringify(body), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+
     private noteStore(): NoteStore {
         const storage = this.ctx.storage;
         return {
@@ -374,12 +459,14 @@ export class GameServer extends DurableObject<Env> {
     private scoreLimiter = new ScoreLimiter();
 
     async topScores(sec: number): Promise<Record<string, TopEntry[]>> {
+        await this.arrive();
         const top: Record<string, TopEntry[]> = {};
         for (const [k, v] of await this.ctx.storage.list<TopEntry[]>({ prefix: 'score:' })) top[k.slice(6)] = v;
         return fresh(top, sec);
     }
 
     async addScore(game: string, e: TopEntry, now: number): Promise<TopEntry[] | null> {
+        await this.arrive();
         if (!this.scoreLimiter.take(e.pid, now)) return null;
         const old = fresh({ [game]: (await this.ctx.storage.get<TopEntry[]>(`score:${game}`)) ?? [] }, Math.floor(now / 1000))[game] ?? [];
         const list = mergeTop(old, e);
@@ -388,10 +475,12 @@ export class GameServer extends DurableObject<Env> {
     }
 
     async allNotes(): Promise<Note[]> {
+        await this.arrive();
         return (await this.noteStore().all()).map((x) => x.note);
     }
 
     async removeNote(id: string): Promise<Note | null> {
+        await this.arrive();
         const n = (await this.allNotes()).find((x) => x.id === id) ?? null;
         if (n) await this.noteStore().remove(id);
         return n;
@@ -399,6 +488,7 @@ export class GameServer extends DurableObject<Env> {
 
     /** What the game server answers, null if it doesn't. While it sleeps nobody is online: it isn't woken. */
     async order(o: Order): Promise<{ online?: string[] } | null> {
+        await this.arrive();
         const c = this.ctx.container!;
         if (!c.running) return { online: [] };
         try {
@@ -478,6 +568,7 @@ export class GameServer extends DurableObject<Env> {
     /** The next picture of the events' list, and the rounds being played kept (gameSave.ts); then
      *  the next alarm while either wants one. */
     override async alarm() {
+        if (this.retired || (!this.isNew && TOWN.home !== null && (await this.ctx.storage.get(RETIRED_KEY)) !== undefined)) return;
         const now = Date.now();
         // nextPicture keeps its own pace: early calls only say how long to wait
         const wait = eventsHere(this.env) ? await this.eventsFeed().nextPicture(now) : null;
@@ -558,6 +649,9 @@ async function fingerprint(s: string): Promise<string> {
     return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** This isolate's data centre, from Cloudflare's trace (for /health). */
+let colo: Promise<string> | null = null;
+
 /** The group chat's word filter (the private list), made once per isolate. */
 let words: WordFilter | null = null;
 
@@ -572,7 +666,7 @@ export default {
         if (url.pathname === PRIVACY_ROUTE) return privacy(env);
         if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env, ctx);
         if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
-        if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return env.GAME.getByName('town').fetch(request);
+        if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return town(env).fetch(request);
         return env.ASSETS.fetch(request);
     },
     /** once a day (wrangler.jsonc `triggers`) */
