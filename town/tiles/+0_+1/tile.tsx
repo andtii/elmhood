@@ -15,6 +15,8 @@ import { PAINTED } from './tunnelSigns.ts';
 import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 const BARK = new Color('#5a4a3c');
+/** how many vertex coordinates the tunnel's builder takes before it is closed into a geometry */
+const PIECE = 150_000;
 
 export default component<TileLayerProps>((ctx) => {
     const { heightAt, tile } = ctx.props;
@@ -28,7 +30,18 @@ export default component<TileLayerProps>((ctx) => {
         const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: (x, z) => heightAt(x, z) + 0.01, month: Number(environment.date.slice(5, 7)) };
         const boards = new BoardSheet(), glass = new MeshBuilder(), screens = new MeshBuilder();
         made.push(boards);
-        const { posts, walls } = yield* kopmantunneln(b, boards, glass, screens);
+        // the tunnel's one builder is closed into a geometry of its own once it is large, at one of
+        // its yields, and a new one started: one geometry() of all of it was a stall of its own
+        const pieces: BufferGeometry[] = [];
+        const close = () => { const g = b.m.geometry(); made.push(g); pieces.push(g); b.m = new MeshBuilder(); };
+        const tunnel = kopmantunneln(b, boards, glass, screens);
+        let step = tunnel.next();
+        while (!step.done) {
+            yield;
+            if (b.m.pos.length > PIECE) { close(); yield; }
+            step = tunnel.next();
+        }
+        const { posts, walls } = step.value;
 
         const trees = buildTrees(tile, TREES.map((t) => {
             const [x, y, z] = treeFoot(b, t), s = t[2] * (0.92 + 0.16 * placeChance(x, z));
@@ -38,18 +51,18 @@ export default component<TileLayerProps>((ctx) => {
         if (trees) made.push(trees);
         yield;
 
-        const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
-        const mesh = new Mesh(geo, mat);
-        mesh.castShadow = mesh.receiveShadow = true;
+        close();
+        const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
+        const meshes = pieces.map((g) => { const mesh = new Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; return mesh; });
         // lit by day too: it is dark in there
         const glassGeo = glass.geometry(), glassMat = new MeshBasicMaterial({ color: '#fff3d6', side: DoubleSide });
         const paneGeo = screens.geometry(), paneMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false });
-        made.push(geo, mat, glassGeo, glassMat, paneGeo, paneMat);
+        made.push(mat, glassGeo, glassMat, paneGeo, paneMat);
         yield;
         const faces = boards.build(), pictures = paintings(), halos = lampHalos(posts);
         made.push(halos.geometry);
         if (pictures) made.push(pictures);
-        root.add(mesh, new Mesh(glassGeo, glassMat), new Mesh(paneGeo, paneMat), halos, ...(faces ? [faces] : []), ...(pictures ? [pictures.mesh] : []), ...(trees ? [trees.object] : []));
+        root.add(...meshes, new Mesh(glassGeo, glassMat), new Mesh(paneGeo, paneMat), halos, ...(faces ? [faces] : []), ...(pictures ? [pictures.mesh] : []), ...(trees ? [trees.object] : []));
         addLamps('kopmantunneln', [...posts, ...walls]);
         lamps = true;
         ui.collider = b.solid.trimesh();

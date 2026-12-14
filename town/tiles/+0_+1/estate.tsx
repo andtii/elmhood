@@ -16,6 +16,7 @@ import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type WindowO
 import type { BuildingDetailProps } from '../../../apps/client/src/world/detail.ts';
 import { TileWall } from './wall.ts';
 import { Signs } from './signs.ts';
+import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 const C = {
     panel: new Color('#cf6a4f'),
@@ -104,75 +105,82 @@ export function estateBlock(o: EstateOptions) {
             w.block(0, w.len, top - 0.02, top + 0.08, -0.02, 0.06, C.coping);
         }
 
-        // ---- the street front: balconies near the left end, window pairs, the stair tower, the right part ----
-        const T0 = 13.0, T1 = 16.0;
-        for (let lv = 0; lv < 3; lv++) {
-            street.door(3.9, y(lv * F + 0.02), 0.9, 2.1, { colour: C.frame, casing: C.frame, glazed: 0.8, sash: C.frame, crown: false });
-            window(street, 5.4, lv, 1.0);
-            for (const a of [7.6, 8.85, 10.8, 12.05, 17.4, 18.6]) window(street, a, lv, 1.0, 1.3, one);
-            window(street, 21.2, lv, 1.2);
-        }
-        balconyStack(street, 3.0, 6.2, 1.5);
-        // the stair tower: proud of the front, taller, beige
-        {
-            const out = 0.3, tt = top + TOWER;
-            street.block(T0, T1, low + 0.2, tt, 0, out, C.beige);
-            for (let yy = y(0) + 1.2; yy < tt - 0.1; yy += 1.2) street.block(T0, T1, yy, yy + 0.015, out, out + 0.006, C.beigeSeam);
-            street.block(T0 - 0.02, T1 + 0.02, tt - 0.02, tt + 0.08, -0.02, out + 0.06, C.coping);
-            const ac = (T0 + T1) / 2;
-            // the door (drawn on the tower's face), the canopy, the number, the landing windows
-            const dA = street.at(ac - 0.5, y(0), out + 0.01), dB = street.at(ac + 0.5, y(0), out + 0.01), dC = street.at(ac + 0.5, y(2.2), out + 0.01), dD = street.at(ac - 0.5, y(2.2), out + 0.01);
-            body.quad(dA, dB, dC, dD, C.door, street.n);
-            const gl = (a0: number, a1: number, y0: number, y1: number) => body.quad(street.at(a0, y0, out + 0.015), street.at(a1, y0, out + 0.015), street.at(a1, y1, out + 0.015), street.at(a0, y1, out + 0.015), C.frame.clone().multiplyScalar(0.7), street.n);
-            gl(ac - 0.32, ac - 0.06, y(0.3), y(2.0));
-            street.block(T0 - 0.4, T1 + 0.4, y(2.55), y(2.68), out, out + 1.5, C.canopy);
-            signs.add([street.at(ac + 0.75, y(1.85), out + 0.02), street.at(ac + 1.05, y(1.85), out + 0.02)], 0.24, { bg: null, fg: '#2b2b2b', weight: '600', italic: true, font: 'Georgia, serif', lines: [{ text: o.number }] });
-            for (let lv = 1; lv < 3; lv++) {
-                gl(ac - 0.35, ac + 0.35, y(lv * F - 0.6), y(lv * F + 0.9));
-                street.block(ac - 0.4, ac + 0.4, y(lv * F - 0.65), y(lv * F + 0.95), out, out + 0.012, C.frame);
+        // built a part a frame (world/steps.ts): three of these on one tile were a stall each
+        const group = new Group(), mat = createBuildingMaterial(), made: { dispose(): void }[] = [];
+        void inParts(ctx, group, (function* () {
+            // ---- the street front: balconies near the left end, window pairs, the stair tower, the right part ----
+            const T0 = 13.0, T1 = 16.0;
+            for (let lv = 0; lv < 3; lv++) {
+                street.door(3.9, y(lv * F + 0.02), 0.9, 2.1, { colour: C.frame, casing: C.frame, glazed: 0.8, sash: C.frame, crown: false });
+                window(street, 5.4, lv, 1.0);
+                for (const a of [7.6, 8.85, 10.8, 12.05, 17.4, 18.6]) window(street, a, lv, 1.0, 1.3, one);
+                window(street, 21.2, lv, 1.2);
             }
-            // the steps up to the door
-            const gd = ground(0, s * (VW + 2));
-            const n = Math.max(1, Math.round((z0 - gd) / 0.16));
-            for (let i = 0; i < n; i++) street.block(T0 - 0.6, T1 + 0.6, gd - 0.05, z0 - (i * (z0 - gd)) / n, out, out + 1.6 - i * (1.2 / n), C.slab);
-        }
+            balconyStack(street, 3.0, 6.2, 1.5);
+            // the stair tower: proud of the front, taller, beige
+            {
+                const out = 0.3, tt = top + TOWER;
+                street.block(T0, T1, low + 0.2, tt, 0, out, C.beige);
+                for (let yy = y(0) + 1.2; yy < tt - 0.1; yy += 1.2) street.block(T0, T1, yy, yy + 0.015, out, out + 0.006, C.beigeSeam);
+                street.block(T0 - 0.02, T1 + 0.02, tt - 0.02, tt + 0.08, -0.02, out + 0.06, C.coping);
+                const ac = (T0 + T1) / 2;
+                // the door (drawn on the tower's face), the canopy, the number, the landing windows
+                const dA = street.at(ac - 0.5, y(0), out + 0.01), dB = street.at(ac + 0.5, y(0), out + 0.01), dC = street.at(ac + 0.5, y(2.2), out + 0.01), dD = street.at(ac - 0.5, y(2.2), out + 0.01);
+                body.quad(dA, dB, dC, dD, C.door, street.n);
+                const gl = (a0: number, a1: number, y0: number, y1: number) => body.quad(street.at(a0, y0, out + 0.015), street.at(a1, y0, out + 0.015), street.at(a1, y1, out + 0.015), street.at(a0, y1, out + 0.015), C.frame.clone().multiplyScalar(0.7), street.n);
+                gl(ac - 0.32, ac - 0.06, y(0.3), y(2.0));
+                street.block(T0 - 0.4, T1 + 0.4, y(2.55), y(2.68), out, out + 1.5, C.canopy);
+                signs.add([street.at(ac + 0.75, y(1.85), out + 0.02), street.at(ac + 1.05, y(1.85), out + 0.02)], 0.24, { bg: null, fg: '#2b2b2b', weight: '600', italic: true, font: 'Georgia, serif', lines: [{ text: o.number }] });
+                for (let lv = 1; lv < 3; lv++) {
+                    gl(ac - 0.35, ac + 0.35, y(lv * F - 0.6), y(lv * F + 0.9));
+                    street.block(ac - 0.4, ac + 0.4, y(lv * F - 0.65), y(lv * F + 0.95), out, out + 0.012, C.frame);
+                }
+                // the steps up to the door
+                const gd = ground(0, s * (VW + 2));
+                const n = Math.max(1, Math.round((z0 - gd) / 0.16));
+                for (let i = 0; i < n; i++) street.block(T0 - 0.6, T1 + 0.6, gd - 0.05, z0 - (i * (z0 - gd)) / n, out, out + 1.6 - i * (1.2 / n), C.slab);
+            }
 
-        // ---- the gable at the balcony end: its own balcony stack by the street corner; the other gable ----
-        const balconyEnd = s > 0 ? south : north;
-        const otherEnd = s > 0 ? north : south;
-        const bA = fromStreet(balconyEnd, 1.0), bB = fromStreet(balconyEnd, 4.2);
-        for (let lv = 0; lv < 3; lv++) {
-            balconyEnd.door((bA + bB) / 2 - 0.6, y(lv * F + 0.02), 0.9, 2.1, { colour: C.frame, casing: C.frame, glazed: 0.8, sash: C.frame, crown: false });
-            window(balconyEnd, fromStreet(balconyEnd, 7.5), lv);
-            window(balconyEnd, fromStreet(balconyEnd, 11.5), lv, 1.0, 1.3, one);
-            window(otherEnd, fromStreet(otherEnd, 3.5), lv, 1.0, 1.3, one);
-            window(otherEnd, fromStreet(otherEnd, 12.5), lv, 1.0, 1.3, one);
-        }
-        balconyStack(balconyEnd, Math.min(bA, bB), Math.max(bA, bB), 1.4);
+            yield;
+            // ---- the gable at the balcony end: its own balcony stack by the street corner; the other gable ----
+            const balconyEnd = s > 0 ? south : north;
+            const otherEnd = s > 0 ? north : south;
+            const bA = fromStreet(balconyEnd, 1.0), bB = fromStreet(balconyEnd, 4.2);
+            for (let lv = 0; lv < 3; lv++) {
+                balconyEnd.door((bA + bB) / 2 - 0.6, y(lv * F + 0.02), 0.9, 2.1, { colour: C.frame, casing: C.frame, glazed: 0.8, sash: C.frame, crown: false });
+                window(balconyEnd, fromStreet(balconyEnd, 7.5), lv);
+                window(balconyEnd, fromStreet(balconyEnd, 11.5), lv, 1.0, 1.3, one);
+                window(otherEnd, fromStreet(otherEnd, 3.5), lv, 1.0, 1.3, one);
+                window(otherEnd, fromStreet(otherEnd, 12.5), lv, 1.0, 1.3, one);
+            }
+            balconyStack(balconyEnd, Math.min(bA, bB), Math.max(bA, bB), 1.4);
 
-        // ---- the back: balcony stacks and windows ----
-        for (let lv = 0; lv < 3; lv++) {
-            for (const a of [2.0, 3.25, 9.5, 13.0, 14.25, 20.5]) window(back, a, lv, 1.0, 1.3, one);
-            for (const a of [6.6, 17.6]) back.door(a, y(lv * F + 0.02), 0.9, 2.1, { colour: C.frame, casing: C.frame, glazed: 0.8, sash: C.frame, crown: false });
-        }
-        balconyStack(back, 5.4, 8.4, 1.5);
-        balconyStack(back, 16.4, 19.4, 1.5);
+            yield;
+            // ---- the back: balcony stacks and windows ----
+            for (let lv = 0; lv < 3; lv++) {
+                for (const a of [2.0, 3.25, 9.5, 13.0, 14.25, 20.5]) window(back, a, lv, 1.0, 1.3, one);
+                for (const a of [6.6, 17.6]) back.door(a, y(lv * F + 0.02), 0.9, 2.1, { colour: C.frame, casing: C.frame, glazed: 0.8, sash: C.frame, crown: false });
+            }
+            balconyStack(back, 5.4, 8.4, 1.5);
+            balconyStack(back, 16.4, 19.4, 1.5);
 
-        // ---- the flat roof ----
-        frameBox(body, f, UN + 0.05, US - 0.05, -VW + 0.05, VW - 0.05, top - 0.3, top - 0.2, C.roof);
-        for (const u of [-6, 4]) frameBox(body, f, u, u + 0.5, -1.5, -1.0, top, top + 0.9, C.coping);
+            // ---- the flat roof ----
+            frameBox(body, f, UN + 0.05, US - 0.05, -VW + 0.05, VW - 0.05, top - 0.3, top - 0.2, C.roof);
+            for (const u of [-6, 4]) frameBox(body, f, u, u + 0.5, -1.5, -1.0, top, top + 0.9, C.coping);
 
-        // ---- assemble ----------------------------------------------------------------------------
-        for (const w of walls) seams(w, y(0), top, C.seam);
-        for (const w of walls) w.done();
-        const geo = body.geometry();
-        const mat = createBuildingMaterial();
-        const mesh = new Mesh(geo, mat);
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.name = g.address ?? 'estate block';
-        const group = new Group();
-        group.add(mesh, ...signs.meshes);
-        ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); signs.dispose(); });
+            yield;
+            // ---- assemble ----------------------------------------------------------------------------
+            for (const w of walls) seams(w, y(0), top, C.seam);
+            for (const w of walls) w.done();
+            yield;
+            const geo = body.geometry();
+            made.push(geo);
+            const mesh = new Mesh(geo, mat);
+            mesh.castShadow = mesh.receiveShadow = true;
+            mesh.name = g.address ?? 'estate block';
+            group.add(mesh, ...signs.meshes);
+        })(), g.id).catch((e: unknown) => console.warn(`${g.id}: not built`, e));
+        ctx.onUnmounted(() => { for (const d of made) d.dispose(); mat.dispose(); signs.dispose(); });
         return () => <primitive object={group} />;
 
         /** balconies on the two upper storeys and a fenced patio on the ground, between a0 and a1 */
