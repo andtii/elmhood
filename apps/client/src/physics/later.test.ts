@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { REACH, SLOW, SolidLater, UNDER, type Box } from './later.ts';
+
+const box = (x: number, z: number, s = 250): Box => ({ minX: x, maxX: x + s, minZ: z, maxZ: z + s });
+
+/** A queue whose pump is run by hand: `pump()` makes what is due, one a step, and says in what order. */
+function queue() {
+    let next: (() => boolean) | null = null;
+    const q = new SolidLater((n) => { next = n; });
+    const made: string[] = [];
+    const job = (name: string, b: Box, ground = false) => q.make(name.split(':')[0]!, b, () => made.push(name), ground);
+    const pump = () => { while (next && next()) { /* one a step */ } next = null; return made; };
+    return { q, made, job, pump };
+}
+
+describe('the land made later while riding', () => {
+    it('not riding, a collider is made at once, as before', () => {
+        const { q, made, job } = queue();
+        job('tile a:ground', box(0, 0), true);
+        expect(made).toEqual(['tile a:ground']);
+        expect(q.pending()).toBe(0);
+    });
+
+    it('riding fast, nothing is made: the land waits', () => {
+        const { q, made, job, pump } = queue();
+        q.ride(true, 0, 0, 1 / 60);
+        q.ride(true, 0.5, 0, 1 / 60);            // 30 m/s
+        for (let i = 0; i < 60; i++) q.ride(true, 0.5 * (i + 2), 0, 1 / 60);
+        expect(q.rider.speed).toBeGreaterThan(SLOW);
+        job('tile a:ground', box(0, -10), true);
+        job('light b:trunks', box(250, -10));
+        q.ride(true, 31, 0, 1 / 60);
+        expect(pump()).toEqual([]);
+        expect(made).toEqual([]);
+        expect(q.pending()).toBe(2);
+    });
+
+    it('slowing for a stop, what is within reach is made, nearest first; the rest waits', () => {
+        const { q, job, pump } = queue();
+        q.ride(true, 1000, 0, 1 / 60);        // standing (boarded, not moving yet)
+        job('far:ground', box(1000 + REACH + 50, 0), true);
+        job('mid:objects', box(1100, 0));
+        job('near:ground', box(990, -10), true);
+        job('nearish:ground', box(1050, 0), true);
+        // speeding up past the stop: nothing more
+        expect(q.next()?.key).toBe('near');
+        q.ride(true, 1000, 0, 1 / 60);
+        expect(pump()).toEqual(['near:ground', 'nearish:ground', 'mid:objects']);
+        expect(q.pending()).toBe(1);
+        expect(q.pending('far')).toBe(1);
+    });
+
+    it('off the vehicle: the ground under the feet at once, then all the rest nearest first', () => {
+        const { q, made, job, pump } = queue();
+        q.ride(true, 0, 0, 1 / 60);
+        for (let i = 1; i < 60; i++) q.ride(true, i * 0.5, 0, 1 / 60);
+        job('b:ground', box(-600, 0), true);
+        job('a:objects', box(-10, -10, 40));
+        job('a:ground', box(-10, -10, 40), true);
+        job('c:ground', box(300, 0), true);
+        expect(made).toEqual([]);
+        q.ride(false, 0, 0, 1 / 60);
+        // before anything else this tick: the ground under them (and not its other colliders)
+        expect(made).toEqual(['a:ground']);
+        expect(pump()).toEqual(['a:ground', 'a:objects', 'c:ground', 'b:ground']);
+        expect(q.pending()).toBe(0);
+    });
+
+    it('put down anywhere (a jump, thrown off, a late stop): the ground there is made at once, even at speed', () => {
+        const { q, made, job } = queue();
+        q.ride(true, 0, 0, 1 / 60);
+        for (let i = 1; i < 60; i++) q.ride(true, i * 0.5, 0, 1 / 60);
+        job('x:ground', box(5000, 5000), true);
+        job('x:objects', box(5000, 5000));
+        job('y:ground', box(5250 + 2 * UNDER + 1, 5000), true);
+        q.ensure(5100, 5100);
+        expect(made).toEqual(['x:ground']);
+        // at its edge, the ground beside it too
+        q.ensure(5250 + UNDER / 2, 5100);
+        expect(made).toEqual(['x:ground']);
+        q.ensure(5250 + UNDER + 1.5, 5100);
+        expect(made).toEqual(['x:ground', 'y:ground']);
+    });
+
+    it("a tile's hand-made content waits for nothing: its ground is made when it is built", () => {
+        const { q, made, job } = queue();
+        q.ride(true, 0, 0, 1 / 60);
+        for (let i = 1; i < 60; i++) q.ride(true, i * 0.5, 0, 1 / 60);
+        job('tile 1:ground', box(0, 0), true);
+        job('tile 1:trees', box(0, 0));
+        job('tile 2:ground', box(0, 0), true);
+        q.ensureKey('tile 1');
+        expect(made).toEqual(['tile 1:ground']);
+    });
+
+    it('a tile or cell let go is never made after', () => {
+        const { q, made, job, pump } = queue();
+        q.ride(true, 0, 0, 1 / 60);
+        job('gone:ground', box(0, 0), true);
+        job('kept:ground', box(10, 0), true);
+        q.cancel('gone');
+        expect(q.waitsAt(5, 5)).toBe(false);
+        expect(q.waitsAt(15, 5)).toBe(true);
+        q.ride(false, 0, 0, 1 / 60);
+        pump();
+        expect(made).toEqual(['kept:ground']);
+    });
+});
+
+describe('getting off onto land that waited (a real Rapier world)', () => {
+    it('the body put down where the ground had not been made stands on it, and the rest comes after', async () => {
+        const RAPIER = (await import('@dimforge/rapier3d-compat')).default;
+        await RAPIER.init();
+        const { PlayerBody } = await import('./playerBody.ts');
+        const { solidLater } = await import('./later.ts');
+        const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+        // riding fast past a stop's land: its ground (top at y = 0) and a wall on it wait
+        solidLater.ride(true, 0, 0, 1 / 60);
+        for (let i = 1; i < 60; i++) solidLater.ride(true, i * 0.5, 0, 1 / 60);
+        const ground = { minX: -50, maxX: 50, minZ: -50, maxZ: 50 };
+        solidLater.make('stop', ground, () => { world.createCollider(RAPIER.ColliderDesc.cuboid(50, 1, 50).setTranslation(0, -1, 0)); }, true);
+        solidLater.make('stop', ground, () => { world.createCollider(RAPIER.ColliderDesc.cuboid(0.2, 2, 5).setTranslation(10, 2, 0)); });
+        expect(world.colliders.len()).toBe(0);
+        // put off at the stop (late: the vehicle still counts as moving): the ground at once, the wall not yet
+        const p = new PlayerBody(RAPIER, world);
+        const before = world.colliders.len();
+        p.place(0, 0, 0);
+        expect(world.colliders.len()).toBe(before + 1);
+        for (let i = 0; i < 120; i++) { world.step(); p.step(1 / 60, { x: 0, z: 0, jump: false }); }
+        expect(p.curr.y).toBeGreaterThan(-0.05);
+        expect(p.curr.y).toBeLessThan(0.1);
+        // off the vehicle: the rest (the wall) is made too
+        solidLater.ride(false, 0, 0, 1 / 60);
+        let guard = 0;
+        while (solidLater.pending() && guard++ < 10) solidLater.step();
+        expect(solidLater.pending()).toBe(0);
+        expect(world.colliders.len()).toBe(before + 2);
+        world.free();
+    });
+});

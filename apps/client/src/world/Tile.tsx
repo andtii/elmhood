@@ -16,6 +16,7 @@ import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
 import { topAtOf } from './ground/topAt.ts';
+import { solidLater } from '../physics/later.ts';
 import { fitDetail } from './lod.ts';
 import { AsIs, type DetailModule, type Made } from './detail.ts';
 
@@ -34,7 +35,7 @@ export const Tile = component<Props>((ctx) => {
 
     // Buildings with a hand-made building.tsx replace their generated massing.
     const details = detailLoaders.get(t.id) ?? new Map<string, () => Promise<DetailModule>>();
-    const { objs, handles, mass } = takeMade(t.id);
+    const { key: solidKey, objs, handles, mass } = takeMade(t.id);
     registerTerrain(t);
     addSlots(objs.slots);
     let shown = objs;
@@ -89,6 +90,8 @@ export const Tile = component<Props>((ctx) => {
     const layer = tileLayerLoaders.get(t.id);
     layer?.().then((m) => inSlots([() => {
         if (gone) return;
+        // it is built on its ground as the physics has it (topAt): riding, that may still wait (physics/later.ts)
+        solidLater.ensureKey(solidKey);
         const made: Made = { C: m.default, props: { tile: t, heightAt, topAt } };
         timed('handgjort', () => { loaded.list.push({ key: '__tile', what: '__tile', of: () => made }); }, `${t.id} tile`);
         fresh = 3;
@@ -140,7 +143,7 @@ export const Tile = component<Props>((ctx) => {
             removeLamps(`halls ${t.id}`);
             removeLamps(`platforms ${t.id}`);
         }
-        unmake({ objs: shown, handles, mass: massHandle }, world);
+        unmake({ key: solidKey, objs: shown, handles, mass: massHandle }, world);
     });
 
     return () => (

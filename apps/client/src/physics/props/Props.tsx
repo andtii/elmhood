@@ -16,6 +16,7 @@ import { onTick, alpha, stats } from '../loop.ts';
 import { debug, PROBE } from '../debug.ts';
 import { KINDS, propGeometry, type PropKind } from './kinds.ts';
 import { keepsOf, spawnsFor, type Spawn } from './spawn.ts';
+import { solidLater } from '../later.ts';
 import { props, addProp, removeProp, afterStep, createProp, hooks, type Prop } from './registry.ts';
 import { PropSync } from './sync.ts';
 import { onBodyMessages, sendMessage, clientId, online, remotes } from '../../net/net.ts';
@@ -24,11 +25,12 @@ const KIND_LIST = Object.keys(KINDS) as PropKind[];
 /** How often loaded tiles are checked for props to spawn or remove (s). */
 const SCAN = 0.5;
 
-/** The tile is mounted (its terrain and colliders exist) when its height lookup works. */
-function mounted(id: string): boolean {
+/** The tile is mounted (its terrain and colliders exist) when its height lookup works; `solid`: and
+ *  none of its colliders waits for somebody to touch them (physics/later.ts), before props are put on it. */
+function mounted(id: string, solid = false): boolean {
     const { tx, ty } = parseTileId(id);
-    const b = tileBounds(tx, ty);
-    return heightAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2) != null;
+    const b = tileBounds(tx, ty), x = (b.minX + b.maxX) / 2, z = (b.minZ + b.maxZ) / 2;
+    return heightAt(x, z) != null && !(solid && solidLater.waitsAt(x, z));
 }
 
 export const Props = component((ctx) => {
@@ -101,7 +103,7 @@ export const Props = component((ctx) => {
         if (scanIn <= 0) {
             scanIn = SCAN;
             for (const [id, t] of tileData) {
-                if (spawned.has(id) || !mounted(id)) continue;
+                if (spawned.has(id) || !mounted(id, true)) continue;
                 const list: Prop[] = [];
                 for (const s of spawnsFor(t, keepsOf(t, streetData.get(id)?.things))) { const p = create(world, s, id); if (p) list.push(p); }
                 spawned.set(id, list);

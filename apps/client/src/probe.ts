@@ -16,7 +16,8 @@
 //   __elmhood.trains(t?)     every train on the tracks at server time t: [ident, product, x, z, m/s, standing]
 //   __elmhood.riders()       the others who are in a train (trains/inside/): [id, their place in it, where they are drawn or null]
 //   __elmhood.props()        loose props: id, kind, x, y, z, owner (0: nobody), remote
-//   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
+//   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies; the land's colliders waiting
+//                            for the end of a ride and those made later (physics/later.ts), riding, the vehicle's speed
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
 //                            state().travelling until then; the server takes one jump a second)
 //   __elmhood.look(pin)      hold the camera at { x, y?, z, yaw, pitch, fov } (player/pin.ts), without our
@@ -77,6 +78,7 @@
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
+import { solidLater } from './physics/later.ts';
 import { poolProbe } from './pool/Pool.tsx';
 import { shuffleProbe } from './shuffle/Shuffle.tsx';
 import { component } from 'sigx';
@@ -210,7 +212,7 @@ export function installProbe() {
         }),
         trainDoors: () => doorsNear(me.position.x, me.position.z),
         props: () => debug.props?.() ?? [],
-        physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
+        physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies, waiting: solidLater.pending(), madeLater: solidLater.made, riding: solidLater.rider.on, speed: solidLater.rider.speed }),
         go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },
         look: (at: Pin | null) => { pin.at = at; },
         map: () => {
