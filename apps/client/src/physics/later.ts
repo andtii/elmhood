@@ -63,9 +63,10 @@ export class SolidLater {
         return n;
     }
 
-    /** Does anything wait at (x, z)? (A tile's loose props wait for its colliders: props/Props.tsx.) */
-    waitsAt(x: number, z: number): boolean {
-        for (const j of this.jobs) if (distance(j.box, x, z) === 0) return true;
+    /** Does anything (`ground`: any ground) wait at (x, z)? (A tile's loose props wait for its colliders: props/Props.tsx; what is
+     *  put down on the ground waits for that: places/Routine.tsx.) */
+    waitsAt(x: number, z: number, ground = false): boolean {
+        for (const j of this.jobs) if ((!ground || j.ground) && distance(j.box, x, z) === 0) return true;
         return false;
     }
 

@@ -135,6 +135,21 @@ describe('the land made later while riding', () => {
         expect(q.pending()).toBe(0);
     });
 
+    it('what is put down on the ground (boards, vans) can ask whether its ground still waits', () => {
+        const { q, job, pump } = queue();
+        q.ride(true, 0, 0, 1 / 60);
+        for (let i = 1; i < 60; i++) q.ride(true, i * 0.5, 0, 1 / 60);
+        job('t:trees', box(0, 0));
+        expect(q.waitsAt(10, 10)).toBe(true);
+        expect(q.waitsAt(10, 10, true)).toBe(false);
+        job('t:ground', box(0, 0), true);
+        expect(q.waitsAt(10, 10, true)).toBe(true);
+        expect(q.waitsAt(300, 10, true)).toBe(false);
+        q.ride(false, 10, 10, 1 / 60);
+        pump();
+        expect(q.waitsAt(10, 10)).toBe(false);
+    });
+
     it('a tile or cell let go is never made after', () => {
         const { q, made, job, pump } = queue();
         q.ride(true, 0, 0, 1 / 60);

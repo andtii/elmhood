@@ -3,6 +3,7 @@
 // library's book return. Two draw calls, rewritten twice a second at most, when something changes.
 // They are solid: their capsules go through the same feeds as people's (physics/feeds.ts).
 import { standOn } from '../world/ground/standOn.ts';
+import { solidLater } from '../physics/later.ts';
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import {
@@ -227,6 +228,9 @@ export const Routine = component((ctx) => {
         const vans = fishVans.filter((p) => here(p) && isOpen(p, t)), libs = libraries.filter(here);
         const state = boards.map((b) => b.p.id + b.text).join() + vans.map((p) => p.id).join() + libs.map((p) => p.id).join();
         if (state === built) return;
+        // riding through a town, the ground they would stand on may wait (physics/later.ts): until it comes, nothing
+        // is put down (else they would be put down again and again, every round, for as long as it waits)
+        if (boards.some((b) => solidLater.waitsAt(b.x, b.z, true)) || [...vans, ...libs].some((p) => solidLater.waitsAt(p.x, p.z, true))) return;
         built = state;
         const g = new Things();
         solids.length = 0;
