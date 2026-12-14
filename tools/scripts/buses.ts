@@ -1,17 +1,19 @@
 // `pnpm buses`: rebuild town/buses.json, the bus timetable every client reads, from Trafiklab's
-// GTFS Regional feed for Länstrafiken Kronoberg ("krono"). Run it after a timetable change
+// GTFS Regional feeds for Länstrafiken Kronoberg ("krono") and Skånetrafiken ("skane"). Run it after a timetable change
 // (mid-December and mid-August), or after town/roads.gen.json has changed, and commit the result.
 // See packages/protocol/src/buses.ts. The feed's rough shapes are laid on the town's roads
 // (busroads.ts): that takes a minute.
 //
 //   pnpm buses                    download (TRAFIKLAB_GTFS_KEY, else the Mobility Database mirror)
-//   pnpm buses --zip krono.zip    use a GTFS zip you already have
-//   pnpm buses --town Diö         only that town of the region (town/areas/<key>/buses.json; again
-//                                 for more), or --town Älmhult for town/buses.json alone
+//   pnpm buses --op skane         only that operator's towns (OPERATORS)
+//   pnpm buses --town Diö         only that town (town/areas/<key>/buses.json; again for more), or
+//                                 --town Älmhult for town/buses.json alone
+//   --zip <file>                  use a GTFS zip you already have (with one operator's towns only)
 //
-// Without --town it makes Älmhult's and those of the towns of the region in TOWNS: each its own
-// file, cut to its own box (town/region.json), laid on its own roads, its stops' plates on its
-// own tiles' signs. Only Älmhult has a bus terminal (bus-terminal.ts).
+// Without --town it makes every town in OPERATORS from its operator's feed: each its own file,
+// cut to its own box (town/region.json), laid on its own roads, its stops' plates on its own
+// tiles' signs. Only Älmhult has a bus terminal (bus-terminal.ts). A file not of krono's says
+// its operator (`op`), for the live data.
 //
 // Key: a free "GTFS Regional Static" key from https://developer.trafiklab.se, in the environment
 // or as TRAFIKLAB_GTFS_KEY=... in server/.env (git-ignored). Without one it uses the copy that the
@@ -20,16 +22,18 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { asphalt } from './asphalt.ts';
-import { buildTimetable, unzip } from './busgtfs.ts';
-import { onRoads } from './busroads.ts';
+import { buildTimetable, unzip, withoutOneOffs } from './busgtfs.ts';
+import { onRoads, townRoads } from './busroads.ts';
 import { almhultTileIds, areaKey, townTileIds } from '../pipeline/src/town-tiles.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
-const OUT = join(ROOT, 'town', 'buses.json');
-const OPERATOR = 'krono';
-/** The towns of the region Länstrafiken Kronoberg's buses serve (the others are Skånetrafiken's). */
-const TOWNS = ['Diö', 'Liatorp'];
-const MIRROR = 'https://files.mobilitydatabase.org/mdb-3242/latest.zip';
+/** Who runs the buses of which towns: each operator's GTFS Regional feed (Trafiklab's name for it,
+ *  and the Mobility Database's copy when there is no key) and its towns (Älmhult's is town/buses.json). */
+export const OPERATORS: Record<string, { mirror: string; towns: string[] }> = {
+    krono: { mirror: 'https://files.mobilitydatabase.org/mdb-3242/latest.zip', towns: ['Älmhult', 'Diö', 'Liatorp'] },
+    // (Killeberg has a stop, but only rail replacement buses on a day or two: none here)
+    skane: { mirror: 'https://files.mobilitydatabase.org/mdb-3246/latest.zip', towns: ['Osby', 'Lönsboda'] },
+};
 
 function envKey(name: string): string {
     const v = process.env[name]?.trim();
@@ -44,21 +48,26 @@ function envKey(name: string): string {
     return '';
 }
 
-async function download(): Promise<Buffer> {
+async function download(op: string): Promise<Buffer> {
     const key = envKey('TRAFIKLAB_GTFS_KEY');
-    const url = key ? `https://opendata.samtrafiken.se/gtfs/${OPERATOR}/${OPERATOR}.zip?key=${encodeURIComponent(key)}` : MIRROR;
-    console.log(`buses: downloading ${key ? `Trafiklab GTFS Regional (${OPERATOR})` : MIRROR}`);
+    const url = key ? `https://opendata.samtrafiken.se/gtfs/${op}/${op}.zip?key=${encodeURIComponent(key)}` : OPERATORS[op].mirror;
+    console.log(`buses: downloading ${key ? `Trafiklab GTFS Regional (${op})` : OPERATORS[op].mirror}`);
     const r = await fetch(url, { headers: { 'accept-encoding': 'gzip' } });
     if (!r.ok) throw new Error(`download failed: HTTP ${r.status}`);
     return Buffer.from(await r.arrayBuffer());
 }
 
+/** A service on fewer days than this is a one-off (a rail replacement bus): not in a town of the region's timetable. */
+const ONE_OFF_DAYS = 5;
+
 const argv = process.argv.slice(2);
-const zi = argv.indexOf('--zip');
-const zip = zi >= 0 ? readFileSync(argv[zi + 1]) : await download();
-const files = unzip(zip, (n) => /^(feed_info|stops|routes|trips|stop_times|shapes|calendar|calendar_dates)\.txt$/.test(n));
-const text = (n: string) => files.get(n)?.toString('utf8');
-const need = (n: string) => { const t = text(n); if (t == null) throw new Error(`GTFS zip has no ${n}`); return t; };
+const arg = (name: string) => argv.flatMap((a, i) => (a === name ? [argv[i + 1]] : []));
+type Files = { text: (n: string) => string | undefined; need: (n: string) => string };
+function feedOf(zip: Buffer): Files {
+    const files = unzip(zip, (n) => /^(feed_info|stops|routes|trips|stop_times|shapes|calendar|calendar_dates)\.txt$/.test(n));
+    const text = (n: string) => files.get(n)?.toString('utf8');
+    return { text, need: (n: string) => { const t = text(n); if (t == null) throw new Error(`GTFS zip has no ${n}`); return t; } };
+}
 
 const grid = JSON.parse(readFileSync(join(ROOT, 'town', 'grid.json'), 'utf8'));
 const region = JSON.parse(readFileSync(join(ROOT, 'town', 'region.json'), 'utf8')) as { towns: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[] };
@@ -67,8 +76,8 @@ const T = grid.tileSize;
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(new Date(Date.now() - 86400000)).replaceAll('-', '');
 
-/** Makes one town's timetable: '' is Älmhult's (town/buses.json), else a town of the region's. */
-function build(name: string) {
+/** Makes one town's timetable from its operator's feed: Älmhult's (town/buses.json), or a town of the region's. */
+async function build(name: string, op: string, { text, need }: Files) {
     const home = name === grid.name, key = home ? '' : areaKey(name), dir = home ? join(ROOT, 'town') : join(ROOT, 'town', 'areas', key);
     const out = join(dir, 'buses.json');
     const t = region.towns.find((x) => x.name === name);
@@ -86,14 +95,17 @@ function build(name: string) {
         }
     }
 
-    const feed = buildTimetable({
+    const built = buildTimetable({
         feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
         stopTimes: need('stop_times.txt'), shapes: need('shapes.txt'), calendar: text('calendar.txt'), calendarDates: text('calendar_dates.txt'),
     }, { origin: grid.origin, area, today, poles });
+    // a town of the region leaves out one-off runs (Älmhult's timetable is as it always was)
+    const feed = home ? built : withoutOneOffs(built, ONE_OFF_DAYS);
     console.log(`buses: ${name}: laying ${feed.shapes.length} shapes on the roads`);
-    const tt = onRoads(feed, JSON.parse(readFileSync(join(dir, 'roads.gen.json'), 'utf8')), asphalt(join(ROOT, 'town')), home);
+    const tt = onRoads(feed, JSON.parse(readFileSync(join(dir, 'roads.gen.json'), 'utf8')), asphalt(join(ROOT, 'town')), home, await townRoads(key));
 
-    writeFileSync(out, JSON.stringify(tt) + '\n');
+    // the operator, for the live data (none: krono's, as Älmhult's always was)
+    writeFileSync(out, JSON.stringify(op === 'krono' ? tt : { ...tt, op }) + '\n');
     const lines = [...new Set(tt.routes.map((r) => r.short))].sort((a, b) => Number(a) - Number(b));
     console.log(`buses: ${name}: ${tt.trips.length} trips on lines ${lines.join(', ')}; ${tt.stops.length} stops, ${tt.shapes.length} shapes, `
         + `${tt.dates[0]}..${tt.dates[tt.dates.length - 1]}; feed ${tt.feed}`);
@@ -101,5 +113,13 @@ function build(name: string) {
     console.log(`buses: wrote ${out} (${(readFileSync(out).length / 1024).toFixed(0)} KiB)`);
 }
 
-const chosen = argv.flatMap((a, i) => (a === '--town' ? [argv[i + 1]] : []));
-for (const name of chosen.length ? chosen : [grid.name, ...TOWNS]) build(name);
+// --town <name> (again for more), else every town of --op <operator> (again for more), else all
+const towns = arg('--town'), ops = arg('--op');
+for (const [op, o] of Object.entries(OPERATORS)) {
+    const mine = towns.length ? o.towns.filter((t) => towns.includes(t)) : !ops.length || ops.includes(op) ? o.towns : [];
+    if (!mine.length) continue;
+    const zip = arg('--zip')[0];
+    const feed = feedOf(zip ? readFileSync(zip) : await download(op));
+    for (const name of mine) await build(name, op, feed);
+}
+for (const t of towns) if (!Object.values(OPERATORS).some((o) => o.towns.includes(t))) throw new Error(`buses: no operator for ${t}`);

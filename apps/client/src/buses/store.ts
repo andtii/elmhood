@@ -43,8 +43,13 @@ export const homePlan = (): Prepared | null => places.plans.get('') ?? null;
 let homeDelays: Live = delays;
 export const homeBusDelays = () => homeDelays;
 
-/** The delays of the timetables shown, from the last live feed (again when the town changes). */
+let askedOp: string | undefined;
+
+/** The delays of the timetables shown, from the last live feed (again when the town changes; a town
+ *  of another operator asks for its live data at once). */
 function recompute() {
+    const op = busPlan()?.tt.op;
+    if (started && busPlan() && op !== askedOp) { askedOp = op; void askBuses(); return; }
     const p = busPlan(), home = homePlan();
     if (p) delays = liveDelays(p, live);
     if (home) homeDelays = home === p ? delays : liveDelays(home, live);
@@ -84,7 +89,10 @@ export function busOffset(): number {
 
 async function askBuses() {
     try {
-        const r = await fetch(url, { cache: 'no-store' });
+        // the live data of the operator whose buses are shown (krono's: Älmhult, Diö, Liatorp; skane's: Osby, Lönsboda)
+        const op = busPlan()?.tt.op;
+        askedOp = op;
+        const r = await fetch(op ? `${url}?op=${op}` : url, { cache: 'no-store' });
         if (!r.ok) throw new Error(`${r.status}`);
         const b = (await r.json()) as BusLive;
         live = b.source === 'live' && fakeHour == null ? b : null;

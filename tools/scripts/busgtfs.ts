@@ -383,3 +383,20 @@ export function buildTimetable(g: GtfsFiles, o: BuildOptions): BusTimetable {
         dates, services, routes: outRoutes, stops: outStops, shapes: outShapes, trips: outTrips,
     };
 }
+
+/**
+ * The timetable without its one-off runs: trips whose service runs on fewer than `minDays` days (a
+ * rail replacement bus on one Saturday), and the stops, lines and services only they used. For the
+ * towns of the region, whose stops such a bus would otherwise get a sign for all year.
+ */
+export function withoutOneOffs(tt: BusTimetable, minDays: number): BusTimetable {
+    const trips = tt.trips.filter((t) => tt.services[t.svc].length >= minDays);
+    const keep = <T>(list: T[], used: Set<number>) => { const idx = new Map<number, number>(); const out: T[] = []; list.forEach((x, i) => { if (used.has(i)) { idx.set(i, out.length); out.push(x); } }); return { out, idx }; };
+    const stops = keep(tt.stops, new Set(trips.flatMap((t) => t.c.filter((v, i) => i % 4 === 0 && v >= 0))));
+    const routes = keep(tt.routes, new Set(trips.map((t) => t.r)));
+    const svcs = keep(tt.services, new Set(trips.map((t) => t.svc)));
+    return {
+        ...tt, stops: stops.out, routes: routes.out, services: svcs.out,
+        trips: trips.map((t) => ({ ...t, r: routes.idx.get(t.r)!, svc: svcs.idx.get(t.svc)!, c: t.c.map((v, i) => (i % 4 === 0 && v >= 0 ? stops.idx.get(v)! : v)) })),
+    };
+}

@@ -77,19 +77,24 @@ export function test_merge_keeps_recent() {
 
 type IdsFile = { trips: { id: string }[]; stops: { id: string }[] };
 
-/** The one poll keeps the trips of the region's towns too: a Diö bus is passed on wherever it is. */
+/** Each operator's trips, from every town's timetable: a Diö bus is passed on from krono's poll, an Osby bus from skane's. */
 export async function test_town_timetables() {
-  const t = await loadTimetables("../town");
-  assert(t != null);
-  const all = t!;
-  assertEq(all.towns.join(","), "dio,liatorp");
-  for (const f of ["../town/buses.json", "../town/areas/dio/buses.json", "../town/areas/liatorp/buses.json"]) {
-    const j = JSON.parse<IdsFile>(await readFile(f));
+  const by = await loadTimetables("../town");
+  assert(by != null);
+  const k = by!.get("krono")!;
+  const s = by!.get("skane")!;
+  assertEq(k.towns.join(","), "dio,liatorp");
+  assertEq(s.towns.join(","), "lonsboda,osby");
+  const files: string[][] = [["krono", "../town/buses.json"], ["krono", "../town/areas/dio/buses.json"], ["krono", "../town/areas/liatorp/buses.json"],
+    ["skane", "../town/areas/osby/buses.json"], ["skane", "../town/areas/lonsboda/buses.json"]];
+  for (const f of files) {
+    const mine = f[0] == "krono" ? k : s;
+    const j = JSON.parse<IdsFile>(await readFile(f[1]));
     for (const x of j.trips) {
-      assert(all.trips.has(x.id));
+      assert(mine.trips.has(x.id));
     }
     for (const x of j.stops) {
-      assert(all.stops.has(x.id));
+      assert(mine.stops.has(x.id));
     }
   }
   assert((await loadTimetables("")) == null);

@@ -10,16 +10,17 @@
 // `TRAFIKLAB_RT_KEY=...` in server/.env (git-ignored). Without a key the reply says
 // source "timetable" and clients drive the buses on schedule.
 //
-// Quota: a Bronze key allows 30 000 calls a month. We poll VehiclePositions every POLL_MS and
-// TripUpdates every second time, only while someone asked for /buses in the last IDLE_MS and not
-// at night (when no buses run): at most ~0.75 calls a minute.
+// Quota: a Bronze key allows 30 000 calls a month. We poll an operator's VehiclePositions every
+// POLL_MS and its TripUpdates every second time, only while someone asked for that operator's
+// buses (/buses?op=) in the last IDLE_MS and not at night (when no buses run): at most ~0.75 calls a
+// minute each, and both within the day's quota (packages/protocol/src/busQuota.ts).
 import { readDir, readFile, exists } from "velt/fs";
 import { delay } from "velt/time";
 import { utf8DecodeLossy } from "velt/encoding";
 import { setting } from "./env";
 import { BusVehicle, BusUpdate, BusLive } from "./protocol";
+import { BusQuota, busOp, mayCall, mergeQuota, newQuota, spendCall } from "../../packages/protocol/src/busQuota";
 
-const OPERATOR = "krono";
 const RT = "https://opendata.samtrafiken.se/gtfs-rt";
 const POLL_MS: number = 120000;
 const IDLE_MS: number = 300000;
@@ -34,20 +35,51 @@ const LON_MAX: number = 14.181;
 /** Trip and stop ids of town/buses.json (only the fields we read). */
 type TownStop = { id: string };
 type TownTrip = { id: string };
-type TownBuses = { stops: TownStop[]; trips: TownTrip[] };
+type TownBuses = { stops: TownStop[]; trips: TownTrip[]; op?: string };
 
-let trips: Set<string> = new Set<string>();
-let stops: Set<string> = new Set<string>();
-let live: BusLive = { source: "timetable", now: 0, updated: 0, note: "starting", vehicles: [], updates: [] };
-let lastAsked: number = 0;
+/** One operator's live feed: its towns' trips and stops, what it last said, when somebody last asked. */
+class Feed {
+  op: string;
+  trips: Set<string> = new Set<string>();
+  stops: Set<string> = new Set<string>();
+  live: BusLive = { source: "timetable", now: 0, updated: 0, note: "starting", vehicles: [], updates: [] };
+  lastAsked: number = 0;
+  due: number = 0;
+  round: i64 = 0;
+  constructor(op: string) {
+    this.op = op;
+  }
+}
 
-/** The reply to GET /buses, stamped with the server clock. Wakes the poller up. */
-export function currentLive(): BusLive {
+const krono = new Feed("krono");
+const skane = new Feed("skane");
+/** the day's calls to Trafiklab, both feeds together (busQuota.ts) */
+let quota: BusQuota = newQuota(Date.now());
+
+function feedOf(op: string): Feed {
+  return busOp(op) == "skane" ? skane : krono;
+}
+
+/** The reply to GET /buses?op=…, stamped with the server clock: that operator's buses (krono's when
+ *  it says none or another). Wakes that feed's poller up. */
+export function currentLive(op: string): BusLive {
   const now = Date.now();
-  lastAsked = now;
-  const b = live.clone();
+  const f = feedOf(op);
+  f.lastAsked = now;
+  const b = f.live.clone();
   b.now = now;
   return b;
+}
+
+/** The day's calls so far, for the Worker to keep (BUS_QUOTA_HEADER). */
+export function quotaNow(): BusQuota {
+  return quota.clone();
+}
+
+/** Calls a server before this one made today (the Worker hands them back after a restart). */
+export function takeQuota(saved: BusQuota) {
+  mergeQuota(quota, saved, Date.now());
+  console.log(`buses: today's calls so far: krono ${quota.krono}, skane ${quota.skane}`);
 }
 
 // ---------- protocol buffers ----------
@@ -358,34 +390,42 @@ export function decodeUpdates(buf: u8[], known: Set<string>, townStops: Set<stri
 
 // ---------- polling ----------
 
-/** Adds the trip and stop ids of one timetable file to `ts` and `ss`; false when it can't be read. */
-async function addTimetable(path: string, ts: Set<string>, ss: Set<string>): Promise<bool> {
+/** Adds the trip and stop ids of one timetable file to its operator's sets; its operator ("" when it can't be read). */
+async function addTimetable(path: string, by: Map<string, Timetable>): Promise<string> {
   try {
     const t = JSON.parse<TownBuses>(await readFile(path));
+    const op = busOp(t.op ?? "");
+    let into = by.get(op);
+    if (into == null) {
+      into = { trips: new Set<string>(), stops: new Set<string>(), towns: [] };
+      by.set(op, into);
+    }
     for (const x of t.trips) {
-      ts.add(x.id);
+      into!.trips.add(x.id);
     }
     for (const x of t.stops) {
-      ss.add(x.id);
+      into!.stops.add(x.id);
     }
-    return true;
+    return op;
   } catch (e) {
     console.log(`buses: could not read ${path}: ${e.message}`);
-    return false;
+    return "";
   }
 }
 
-/** The trip and stop ids of Älmhult's timetable (town/buses.json) and of the region's towns'
- *  (town/areas/<key>/buses.json, `towns` their keys): the buses on any of these trips are passed on,
- *  from the one poll of the feed. Null when Älmhult's can't be read. */
-export type Timetables = { trips: Set<string>; stops: Set<string>; towns: string[] };
-export async function loadTimetables(dir: string): Promise<Timetables | null> {
+/** The trip and stop ids of an operator's timetables, and the towns of the region among them. */
+export type Timetable = { trips: Set<string>; stops: Set<string>; towns: string[] };
+
+/** Älmhult's timetable (town/buses.json, krono's) and the region's towns' (town/areas/<key>/buses.json,
+ *  each its operator's: `op`, none for krono), by operator: the buses on any of an operator's trips
+ *  are passed on from the one poll of its feed. Null when Älmhult's can't be read. */
+export async function loadTimetables(dir: string): Promise<Map<string, Timetable> | null> {
   const path = `${dir}/buses.json`;
   if (dir == "" || !(await exists(path))) {
     return null;
   }
-  const t: Timetables = { trips: new Set<string>(), stops: new Set<string>(), towns: [] };
-  if (!(await addTimetable(path, t.trips, t.stops))) {
+  const by = new Map<string, Timetable>();
+  if ((await addTimetable(path, by)) == "") {
     return null;
   }
   if (await exists(`${dir}/areas`)) {
@@ -393,27 +433,35 @@ export async function loadTimetables(dir: string): Promise<Timetables | null> {
     keys.sort();
     for (const key of keys) {
       const p = `${dir}/areas/${key}/buses.json`;
-      if ((await exists(p)) && (await addTimetable(p, t.trips, t.stops))) {
-        t.towns.push(key);
+      if (await exists(p)) {
+        const op = await addTimetable(p, by);
+        if (op != "") {
+          by.get(op)!.towns.push(key);
+        }
       }
     }
   }
-  return t;
+  return by;
 }
 
 async function loadTown(dir: string) {
-  const t = await loadTimetables(dir);
-  if (t == null) {
+  const by = await loadTimetables(dir);
+  if (by == null) {
     console.log(`buses: no ${dir}/buses.json: only buses inside the town box are passed on`);
     return;
   }
-  trips = t.trips;
-  stops = t.stops;
-  console.log(`buses: ${t.trips.size} trips, ${t.stops.size} stops from ${dir}/buses.json${t.towns.length > 0 ? ` and the towns ${t.towns.join(", ")}` : ""}`);
+  for (const f of [krono, skane]) {
+    const t = by.get(f.op);
+    if (t != null) {
+      f.trips = t!.trips;
+      f.stops = t!.stops;
+      console.log(`buses: ${f.op}: ${t!.trips.size} trips, ${t!.stops.size} stops${t!.towns.length > 0 ? ` (with the towns ${t!.towns.join(", ")})` : ""}`);
+    }
+  }
 }
 
-async function getFeed(key: string, name: string): Promise<u8[]> {
-  const res = await fetch(`${RT}/${OPERATOR}/${name}.pb?key=${key}`, { headers: { "accept-encoding": "gzip" } });
+async function getFeed(key: string, op: string, name: string): Promise<u8[]> {
+  const res = await fetch(`${RT}/${op}/${name}.pb?key=${key}`, { headers: { "accept-encoding": "gzip" } });
   if (!res.ok) {
     throw new Error(`Trafiklab ${name} HTTP ${res.status}`);
   }
@@ -447,37 +495,69 @@ export function mergeVehicles(old: BusVehicle[], fresh: BusVehicle[], now: numbe
   return out;
 }
 
-/** Polls the realtime feeds while someone is looking, forever. `town`: the town/ directory. */
+/** What the server says of an operator's buses. */
+const NAMES: Map<string, string> = new Map<string, string>([["krono", "Länstrafiken Kronoberg"], ["skane", "Skånetrafiken"]]);
+
+/** One call to an operator's feed, counted first (a failed one counts too); null when the day's quota is used. */
+async function call(key: string, f: Feed, name: string, now: number): Promise<u8[] | null> {
+  if (!mayCall(quota, f.op, now)) {
+    return null;
+  }
+  spendCall(quota, f.op, now);
+  return await getFeed(key, f.op, name);
+}
+
+/** Reads an operator's feed if it is due, asked for and within the quota. */
+async function pollFeed(key: string, f: Feed, now: number) {
+  if (now < f.due || now - f.lastAsked >= IDLE_MS || !serviceHours(now) || f.trips.size == 0) {
+    return;
+  }
+  f.due = now + POLL_MS;
+  const name = NAMES.get(f.op) ?? f.op;
+  try {
+    const vp = await call(key, f, "VehiclePositions", now);
+    if (vp == null) {
+      if (f.live.source == "live" || f.live.note == "starting") {
+        console.log(`buses: ${f.op}: today's quota of Trafiklab calls is used: the timetable until midnight`);
+      }
+      f.live = { source: "timetable", now, updated: now, note: "timetable only: today's Trafiklab calls are used up", vehicles: [], updates: [] };
+      return;
+    }
+    const vs = decodeVehicles(vp!, f.trips);
+    let ups = f.live.updates;
+    if (f.round % 2 == 0) {
+      const tu = await call(key, f, "TripUpdates", now);
+      if (tu != null) {
+        ups = decodeUpdates(tu!, f.trips, f.stops);
+      }
+    }
+    f.round += 1;
+    f.live = { source: "live", now, updated: now, note: `Trafiklab GTFS Regional realtime (${name})`, vehicles: mergeVehicles(f.live.vehicles, vs, now), updates: ups };
+  } catch (e) {
+    console.log(`buses: ${f.op}: realtime failed: ${e.message}`);
+    if (now - f.live.updated > KEEP_MS) {
+      f.live = { source: "timetable", now, updated: now, note: `timetable only: Trafiklab failed (${e.message})`, vehicles: [], updates: [] };
+    }
+  }
+}
+
+/** Polls the realtime feeds while someone is looking, forever: each operator's only while somebody
+ *  near one of its towns asks, both within the day's quota (busQuota.ts). `town`: the town/ directory. */
 export async function busLoop(town: string) {
   await loadTown(town);
   const key = await setting("TRAFIKLAB_RT_KEY");
   if (key == "") {
     console.log("buses: no TRAFIKLAB_RT_KEY: buses run on the timetable only");
-    live = { source: "timetable", now: 0, updated: Date.now(), note: "timetable only: no TRAFIKLAB_RT_KEY set on the server", vehicles: [], updates: [] };
+    for (const f of [krono, skane]) {
+      f.live = { source: "timetable", now: 0, updated: Date.now(), note: "timetable only: no TRAFIKLAB_RT_KEY set on the server", vehicles: [], updates: [] };
+    }
     return;
   }
-  console.log("buses: live positions from Trafiklab GTFS Regional (krono)");
-  let round: i64 = 0;
-  let due: number = 0;
+  console.log("buses: live positions from Trafiklab GTFS Regional (krono, skane: each while asked)");
   while (true) {
     const now = Date.now();
-    if (now >= due && now - lastAsked < IDLE_MS && serviceHours(now)) {
-      due = now + POLL_MS;
-      try {
-        const vs = decodeVehicles(await getFeed(key, "VehiclePositions"), trips);
-        let ups = live.updates;
-        if (round % 2 == 0) {
-          ups = decodeUpdates(await getFeed(key, "TripUpdates"), trips, stops);
-        }
-        round += 1;
-        live = { source: "live", now, updated: now, note: "Trafiklab GTFS Regional realtime (Länstrafiken Kronoberg)", vehicles: mergeVehicles(live.vehicles, vs, now), updates: ups };
-      } catch (e) {
-        console.log(`buses: realtime failed: ${e.message}`);
-        if (now - live.updated > KEEP_MS) {
-          live = { source: "timetable", now, updated: now, note: `timetable only: Trafiklab failed (${e.message})`, vehicles: [], updates: [] };
-        }
-      }
-    }
+    await pollFeed(key, krono, now);
+    await pollFeed(key, skane, now);
     await delay(5000);
   }
 }

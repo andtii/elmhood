@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 import { asphalt } from './asphalt.ts';
 import { BAYS, STATION } from './bus-terminal.ts';
-import { bend, lanesOf, match, network, type RoadsFile, type XZ } from './busroads.ts';
+import { bend, lanesOf, match, network, townRoads, type RoadsFile, type XZ } from './busroads.ts';
 
 const TOWN = join(resolve(import.meta.dirname, '..', '..'), 'town');
 const read = (f: string) => JSON.parse(readFileSync(join(TOWN, f), 'utf8'));
@@ -17,13 +17,6 @@ const depth = asphalt(TOWN);
 const TOWNS = [{ name: 'Älmhult', dir: '', home: true },
     ...readdirSync(join(TOWN, 'areas')).filter((k) => existsSync(join(TOWN, 'areas', k, 'buses.json'))).sort().map((k) => ({ name: k, dir: `areas/${k}/`, home: false }))];
 const tt: BusTimetable = read('buses.json');
-/** Yards where buses turn that are paved far wider than the one service road OSM maps through them,
- *  so the asphalt as drawn holds the path to tighter turns than the bus really makes there: no turn
- *  share is counted in them (the hard limit still holds). */
-const YARDS: Record<string, { x: number; z: number; r: number; what: string }[]> = {
-    dio: [{ x: 4850, z: -9128, r: 45, what: 'the bus loop round the car park at Diö station' }],
-    liatorp: [{ x: 7665, z: -12568, r: 40, what: 'the yard by the fire station, where line 157 turns' }],
-};
 
 /** A path as a function of the distance along it. */
 function along(flat: number[]) {
@@ -52,6 +45,8 @@ const where = (q: XZ) => `${q[0].toFixed(0)},${q[1].toFixed(0)}`;
 
 for (const town of TOWNS) {
     const tt: BusTimetable = read(`${town.dir}buses.json`), roads: RoadsFile = read(`${town.dir}roads.gen.json`);
+    // what the town says of its roads (tools/scripts/bus-towns/<key>.ts): yards paved wider than mapped, stops at a road's mouth
+    const data = await townRoads(town.home ? '' : town.name);
 
     const paths = tt.shapes.map((sh) => along(sh.pts));
     const nameOf = (si: number) => `line ${tt.routes[tt.trips.find((t) => t.sh === si)!.r].short}`;
@@ -62,7 +57,7 @@ for (const town of TOWNS) {
             for (let s = 3; s < p.len - 3; s++) {
                 const r = 3 / Math.max(turnAt(p, s), 1e-9), q = p.at(s);
                 assert.ok(r > 6.5, `${nameOf(si)} turns on ${r.toFixed(1)} m at ${where(q)}`);
-                if ((YARDS[town.name] ?? []).some((y) => Math.hypot(q[0] - y.x, q[1] - y.z) < y.r)) continue;
+                if ((data.yards ?? []).some((y) => Math.hypot(q[0] - y.x, q[1] - y.z) < y.r)) continue;
                 all++;
                 if (r < 8.5) tight++;
             }
@@ -85,7 +80,7 @@ for (const town of TOWNS) {
     test(`${town.name}: buses drive in their lane`, () => {
         // every lane with its direction, in 30 m squares
         const C = 30, grid = new Map<string, number[][]>();
-        const net = network(roads, town.home), key = (x: number, z: number) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
+        const net = network(roads, town.home, data), key = (x: number, z: number) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
         for (const pts of lanesOf(net)) {
             for (let i = 1; i < pts.length; i++) {
                 const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
@@ -144,10 +139,12 @@ for (const town of TOWNS) {
             done.add(id);
             const p = paths[t.sh], q = p.at(s), h = p.head(s, 2), name = `${st.name} ${st.code} (${nameOf(t.sh)})`;
             if (depth(...q) === null || st.name === 'Gemöskolan') continue;             // beyond the map; a car park
-            check(Math.hypot(q[0] - st.x, q[1] - st.z) < (st.name === STATION ? 36 : 24), `${name}: the door is at ${where(q)}, the stop at ${st.x},${st.z}`);
+            // at the stop, or at its sign where the map has one (the door stops at the sign: busroads.ts spotOf)
+            const off = Math.min(Math.hypot(q[0] - st.x, q[1] - st.z), st.pole.length === 3 ? Math.hypot(q[0] - st.pole[0], q[1] - st.pole[1]) : Infinity);
+            check(off < (st.name === STATION ? 36 : 24), `${name}: the door is at ${where(q)}, the stop at ${st.x},${st.z}`);
             let kerb = 0;
             while (kerb < 8 && (depth(q[0] - h[1] * kerb, q[1] + h[0] * kerb) ?? 0) > 0) kerb += 0.1;
-            check(kerb > 1.3 && kerb < 3.3, `${name}: the kerb is ${kerb.toFixed(1)} m to the right`);
+            if (!(data.mouths ?? []).includes(`${st.name} ${st.code}`)) check(kerb > 1.3 && kerb < 3.3, `${name}: the kerb is ${kerb.toFixed(1)} m to the right`);
             const b = p.head(Math.max(2, s - 9), 2), bent = Math.acos(Math.min(1, h[0] * b[0] + h[1] * b[1])) * 180 / Math.PI;
             check(bent < 15, `${name}: stands bent by ${bent.toFixed(0)}°`);
             check(s > 12, `${name}: no road behind the bus`);
@@ -208,4 +205,22 @@ test('a town of the region has no terminal: its roads are all kept, none of Älm
     assert.ok(!home.drives.some((d) => d.id.startsWith(id)));
     assert.equal(town.drives.filter((d) => d.terminal).length, 0);
     assert.equal(town.drives.filter((d) => d.id.startsWith(id)).length, 2);
+});
+
+test('a town\'s roads no bus takes and turns none makes are left out of its network', () => {
+    // a T at q: on along c, or left up b; and round the block from c back to b's far end
+    const roads = { nodes: [], edges: [edge('a:0', 'p', 'q', [[0, 0], [50, 0]]), edge('b:0', 'q', 'r', [[50, 0], [50, 50]]), edge('c:0', 'q', 's', [[50, 0], [100, 0]]),
+        edge('e:0', 's', 'r', [[100, 0], [100, 50], [50, 50]])] } as unknown as RoadsFile;
+    const ids = (n: ReturnType<typeof network>) => new Set(n.drives.map((d) => d.id));
+    assert.ok(ids(network(roads, false)).has('c:0'));
+    assert.ok(!ids(network(roads, false, { avoid: ['c:0'] })).has('c:0'));
+    const net = network(roads, false, { noTurns: ['a:0>b:0'] });
+    assert.ok(net.noTurn!.has('a:0>b:0'));
+    // to b's far end: with the turn barred it goes round the block instead
+    const turns = (n: ReturnType<typeof network>, r: number[]) => r.some((k, i) => i > 0 && n.drives[r[i - 1]].id === 'a:0' && n.drives[k].id === 'b:0');
+    const m = match(net, [{ p: [10, 0] }, { p: [40, 0] }, { p: [50, 45] }]);
+    assert.ok(!turns(net, m.route));
+    assert.ok(m.route.some((k) => net.drives[k].id === 'e:0'));
+    const free = network(roads, false);
+    assert.ok(turns(free, match(free, [{ p: [10, 0] }, { p: [40, 0] }, { p: [50, 45] }]).route));
 });

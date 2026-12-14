@@ -40,6 +40,8 @@ import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../pa
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order } from '../../../packages/protocol/src/jointoken.ts';
 import { handBack, keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
+import { BUS_QUOTA_HEADER } from '../../../packages/protocol/src/busQuota.ts';
+import { handQuota, keepQuota } from '../../../packages/protocol/src/busQuotaKeep.ts';
 import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
 import { handleAdmin, photoAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../../packages/protocol/src/adminTypes.ts';
@@ -339,6 +341,14 @@ export class GameServer extends DurableObject<Env> {
         url.host = 'container';
         const forwarded = new Request(url, request);
         forwarded.headers.delete('host');
+        if (url.pathname === '/buses') {
+            // the day's calls to Trafiklab, kept here so a restart or a sleep doesn't reset them (busQuotaKeep.ts)
+            const r = await this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
+            await keepQuota(this.keeper(), r.headers.get(BUS_QUOTA_HEADER)).catch((e: Error) => console.error(`keeping the bus quota failed: ${e.message}`));
+            const out = new Response(r.body, r);
+            out.headers.delete(BUS_QUOTA_HEADER);
+            return out;
+        }
         // returned as is, so WebSocket upgrades pass straight through
         return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
     }
@@ -524,6 +534,8 @@ export class GameServer extends DurableObject<Env> {
                     if (fresh && accountsOn(this.env)) {
                         const n = await handBack(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the rounds back failed: ${e.message}`); return 0; });
                         if (n > 0) console.log(`games: ${n} round(s) handed to the new server`);
+                        // and the day's calls to Trafiklab so far (busQuota.ts)
+                        await handQuota(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the bus quota back failed: ${e.message}`); return false; });
                     }
                     return;
                 }

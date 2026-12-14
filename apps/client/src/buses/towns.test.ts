@@ -3,6 +3,8 @@ import type { BusTimetable } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import dio from '../../../../town/areas/dio/buses.json';
 import liatorp from '../../../../town/areas/liatorp/buses.json';
+import osby from '../../../../town/areas/osby/buses.json';
+import lonsboda from '../../../../town/areas/lonsboda/buses.json';
 import home from '../../../../town/buses.json';
 import { BusTowns, RETRY_MS, type TimetableLoader } from './towns.ts';
 import { departures, prepare, seenAt, serviceBase, type Live } from './plan.ts';
@@ -71,7 +73,7 @@ describe('whose buses', () => {
 
 describe('the towns\' timetables', () => {
     const live: Live = { delay: new Map(), canceled: new Set() };
-    for (const [name, tt] of [['Diö', dio], ['Liatorp', liatorp]] as const) {
+    for (const [name, tt, op] of [['Diö', dio, undefined], ['Liatorp', liatorp, undefined], ['Osby', osby, 'skane'], ['Lönsboda', lonsboda, 'skane']] as const) {
         it(`${name}: buses drive and leave on a weekday, from its own stops`, () => {
             const p = prepare(tt as unknown as BusTimetable);
             const day = p.tt.dates.find((d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay() === 3)!;
@@ -83,6 +85,8 @@ describe('the towns\' timetables', () => {
             // a town of its own: none of Älmhult's stops
             const alm = new Set((home as unknown as BusTimetable).stops.map((s) => s.id));
             expect(p.tt.stops.filter((s) => alm.has(s.id))).toEqual([]);
+            // whose live feed it follows (none: Kronoberg's)
+            expect(p.tt.op).toBe(op);
         });
     }
 });
