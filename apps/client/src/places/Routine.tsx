@@ -232,7 +232,7 @@ export const Routine = component((ctx) => {
         solids.length = 0;
         // on the pavement or the frontage's paving where they stand on it (world/ground/standOn.ts)
         let sure = true;
-        const on = (x: number, z: number, t: number) => { const s = standOn(x, z); if (!s?.sure) sure = false; return s?.y ?? t; };
+        const on = (x: number, z: number, terrain: number) => { const s = standOn(x, z); if (!s?.sure) sure = false; return s?.y ?? terrain; };
         for (const { p, text, x, y: ty, z } of boards) {
             const y = on(x, z, ty);
             g.place(x, y + 0.02, z, p.door.nx, p.door.nz);
