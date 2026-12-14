@@ -35,12 +35,14 @@ import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { EXTRA, gamePois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { EXTRA, gamePois, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
 import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
 import { RINKS, skating } from '../skating/state.ts';
 import { PARKS } from '../skateboard/parks.ts';
+import { SLED_HILLS } from '../sledding/sled.ts';
+import { sledding } from '../sledding/state.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
 import { BUSES_OFF, busNow, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
 import { prepare as prepareBuses } from '../buses/plan.ts';
@@ -70,6 +72,8 @@ const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
+/** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */
+const HILL_POIS: [Poi[], Poi[]] = [hillPois(SLED_HILLS, false), hillPois(SLED_HILLS, true)];
 /** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load. */
 const CHUNKS_FROM = 0.3;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */
@@ -533,7 +537,7 @@ export const TownMap = component((ctx) => {
         if (ui.trails) drawTrails(g, view, trails, sel && (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? sel.trail.id : null);
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
-        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
+        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
             { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });

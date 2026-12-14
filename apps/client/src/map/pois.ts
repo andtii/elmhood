@@ -16,6 +16,7 @@ import type { GameKind, TownPlace } from '@elmhood/protocol';
 import type { GameSpot } from '../games/spots.ts';
 import { world, type Rink } from '../skating/rink.ts';
 import type { Park } from '../skateboard/park.ts';
+import { footOf, type SledHill } from '../sledding/sled.ts';
 
 export type PoiGroup = 'spel' | 'plats';
 export type Poi = {
@@ -177,6 +178,13 @@ export function rinkPois(rinks: readonly Rink[]): Poi[] {
 export function parkPois(parks: readonly Park[]): Poi[] {
     return parks.map((p) => ({ id: `skate:${p.id}`, group: 'spel', icon: '🛹', name: p.name, what: 'Skatepark', x: p.rack.x, z: p.rack.z,
         land: { x: p.rack.x, z: p.rack.z, yaw: p.rack.yaw, beside: true }, prio: 3, bg: '#3b3b44', ink: '#ffd23f' }));
+}
+
+/** The sledding hills (sledding/, mtb/, section 54): a mark at the top, named by what one does there
+ *  now (a pulka while there is `snow` to sled on, else the MTB trails); one lands at the foot, facing up. */
+export function hillPois(hills: readonly SledHill[], snow: boolean): Poi[] {
+    return hills.map((h) => ({ id: `hill:${h.name}`, group: 'spel', icon: snow ? '🛷' : '🚵', name: h.name, what: snow ? 'Pulka' : 'MTB', x: h.x, z: h.z,
+        land: footOf(h), prio: 3, bg: snow ? '#1d3f5e' : '#d5ecb4', ink: snow ? '#e8f6ff' : '#27401b' }));
 }
 
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */

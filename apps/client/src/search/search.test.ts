@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { placeHit, search, type Hit } from './index.ts';
+import { placeHit, search, slopeHits, type Hit } from './index.ts';
 
 const hit = (label: string, kind: Hit['kind']): Hit => ({ label, kind, detail: kind, x: 0, z: 0, yaw: 0, key: label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') });
 const all = [hit('Källargatan 16', 'address'), hit('Källargatan', 'street'), hit('Storgatan 3', 'address'), hit('Storgatan', 'street'), hit('Älmhults station', 'place')];
@@ -22,6 +22,11 @@ describe('search', () => {
         expect(search([...all, salon], 'frisör').map((h) => h.label)).toEqual(['Klippet']);
         expect([salon.x, salon.z, salon.yaw]).toEqual([10, 23, 0]);      // looking north, at the door
         expect(search([...all, salon], 'klippet storgatan')).toEqual([]);
+    });
+    it('finds the sledding hill and the ski track by name and by what one does there', () => {
+        const hits = [...all, ...slopeHits()];
+        for (const q of ['paradisbacken', 'pulka', 'mtb', 'pulkabacke']) expect(search(hits, q)[0]?.label, q).toBe('Paradisbacken');
+        for (const q of ['klöxhultsrundan', 'skidor', 'elljusspår', 'skidspår']) expect(search(hits, q)[0]?.label, q).toBe('Klöxhultsrundan');
     });
     it('finds places', () => {
         expect(search(all, 'station')[0].label).toBe('Älmhults station');
