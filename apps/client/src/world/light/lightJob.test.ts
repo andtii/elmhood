@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { lakeWindow } from './lightJob.ts';
+import { lakeWindow, workLakes } from './lightJob.ts';
+import lakes from '../../../../../town/lakes.gen.json';
 
 const file = (k: string) => readFileSync(resolve(process.cwd(), '../../town/far', `f${k}.bin`));
 const NONE = (w: Float32Array) => w.every((v) => Number.isNaN(v));
@@ -33,5 +34,15 @@ describe('the far blocks\' lakes in the light worker', () => {
         const missing = fetched.filter((k) => k !== '0_0');
         await lakeWindow(url, 0, 0);
         expect(fetched.filter((k) => k !== '0_0')).toEqual(missing);
+    });
+
+    it('works out a town tile\'s ground with its lakes: lower than it was, and only there', async () => {
+        vi.stubGlobal('fetch', async (url: string) => new Response(file(url.match(/f(-?\d+_-?\d+)\.bin/)![1]!), { headers: { 'content-type': 'application/octet-stream' } }));
+        const t = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/tiles/+0_+7/tile.gen.json'), 'utf8'));
+        const h = await workLakes({ url: 'http://localhost/far/f0_0.bin', tx: 0, ty: 7, tile: { ...t, areas: t.areas.filter((a: { kind: string }) => a.kind === 'water') }, levels: (lakes as { tiles: Record<string, (number | null)[]> }).tiles['+0_+7']!, hand: [] });
+        const before: number[] = t.terrain[0].heights;
+        expect(h!.length).toBe(before.length);
+        expect(h!.some((v, k) => v < before[k]! - 0.5)).toBe(true);
+        expect(h!.every((v, k) => v <= before[k]! + 1e-4)).toBe(true);
     });
 });

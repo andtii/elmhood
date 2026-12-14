@@ -4,6 +4,8 @@
 import { decodeMid, type MidBlock } from '../mid/format.ts';
 import { cellCorner, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
 import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
+import { lakeGround, type LakeTile } from '../water/townLakes.ts';
+import { lakesOf } from './lightWork.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
 
@@ -68,6 +70,15 @@ export async function lakeWindow(url: string, tx: number, ty: number): Promise<F
     }
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => got.get(`${bx}_${by}`) ?? null);
     return win;
+}
+
+/** A town tile's ground under its lakes and at their banks (water/townLakes.ts), worked out where the far blocks are:
+ *  the parts of the tile it needs, its water areas' levels, its hand-made buildings' footprints. */
+export type LakeJob = { url: string; tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][] };
+/** Its ground's heights with its lakes, or null: none of them changes it. */
+export async function workLakes({ url, tx, ty, tile, levels, hand }: LakeJob): Promise<Float32Array | null> {
+    const win = await lakeWindow(url, tx, ty), c = cellCorner(tx, ty);
+    return lakeGround(tile, levels, lakesOf(null, null, c.x, c.z, win).at, hand)?.heights ?? null;
 }
 
 export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {

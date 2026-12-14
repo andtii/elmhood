@@ -1,10 +1,10 @@
 // Has light cells made in a worker (light.worker.ts); where there is none, on the spot.
-import { lakeWindow, workLight, type LightJob } from './lightJob.ts';
+import { workLakes, workLight, type LakeJob, type LightJob } from './lightJob.ts';
 import type { LightCell } from './lightWork.ts';
 
 let worker: Worker | null = null, broken = typeof Worker === 'undefined', asked = 0;
 const waiting = new Map<number, { job: LightJob; done(c: LightCell): void; failed(e: unknown): void }>();
-const fields = new Map<number, { done(w: Float32Array): void; failed(e: unknown): void }>();
+const fields = new Map<number, { done(h: Float32Array | null): void; failed(e: unknown): void }>();
 
 function here(n: number) {
     const w = waiting.get(n);
@@ -18,9 +18,9 @@ function open(): Worker | null {
     try {
         worker = new Worker(new URL('./light.worker.ts', import.meta.url), { type: 'module', name: 'light' });
     } catch { broken = true; return null; }
-    worker.onmessage = ({ data: { n, cell, win, error } }: MessageEvent<{ n: number; cell?: LightCell; win?: Float32Array; error?: string }>) => {
+    worker.onmessage = ({ data: { n, cell, heights, error } }: MessageEvent<{ n: number; cell?: LightCell; heights?: Float32Array | null; error?: string }>) => {
         const f = fields.get(n);
-        if (f) { fields.delete(n); if (win) f.done(win); else f.failed(new Error(error)); return; }
+        if (f) { fields.delete(n); if (error === undefined) f.done(heights ?? null); else f.failed(new Error(error)); return; }
         const w = waiting.get(n);
         waiting.delete(n);
         if (cell) w?.done(cell); else w?.failed(new Error(error));
@@ -29,6 +29,7 @@ function open(): Worker | null {
         console.warn(`no light worker: ${e.message}`);
         broken = true; worker = null;
         for (const n of [...waiting.keys()]) here(n);
+        for (const [n, f] of [...fields]) { fields.delete(n); f.failed(new Error('no light worker')); }
     };
     return worker;
 }
@@ -43,13 +44,14 @@ export function makeLight(job: LightJob): Promise<LightCell> {
     });
 }
 
-/** The lake field over a town tile (tx, ty) (lightJob.ts lakeWindow), from the light worker, which has the far blocks. */
-export function lakeField(url: string, tx: number, ty: number): Promise<Float32Array> {
+/** A town tile's ground with its lakes (lightJob.ts workLakes), from the light worker, which has the far blocks:
+ *  its heights, or null when its lakes change nothing. */
+export function lakeHeights(job: LakeJob): Promise<Float32Array | null> {
     return new Promise((done, failed) => {
         const n = ++asked;
         const w = open();
-        if (!w) { lakeWindow(url, tx, ty).then(done, failed); return; }
+        if (!w) { workLakes(job).then(done, failed); return; }
         fields.set(n, { done, failed });
-        w.postMessage({ n, field: { url, tx, ty } });
+        w.postMessage({ n, lakes: job });
     });
 }

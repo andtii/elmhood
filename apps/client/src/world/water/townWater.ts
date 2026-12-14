@@ -5,10 +5,10 @@
 import lakesFile from '../../../../../town/lakes.gen.json';
 import { tileId } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
-import { cellCorner, lakesOf } from '../light/lightWork.ts';
-import { lakeField } from '../light/lightWorker.ts';
+import { cellCorner } from '../light/lightWork.ts';
+import { lakeHeights } from '../light/lightWorker.ts';
 import { light, townWater } from '../light/state.ts';
-import { lakeGround, type LakeTile } from './townLakes.ts';
+import type { LakeTile } from './townLakes.ts';
 
 const TILES = (lakesFile as { tiles: Record<string, (number | null)[]> }).tiles;
 /** The longest a tile waits for its lake field (ms). */
@@ -26,41 +26,49 @@ export const lateLakes = { fn: null as ((id: string) => void) | null };
 export const LATE_MS = 60_000;
 const AGAIN_MS = [2000, 5000, 10_000, 20_000];
 
-/** The lake field's window over tile (tx, ty) from the light worker: once the far blocks' index is known, asked
- *  again after a failure, null when it hasn't come within LATE_MS. */
-async function fieldOf(tx: number, ty: number): Promise<Float32Array | null> {
+/** Tile (tx, ty)'s ground with its lakes, from the light worker (worked out there: a phone took up to 30 ms on the
+ *  main thread), once the far blocks' index is known, asked again after a failure; `{ heights: null }` when its
+ *  lakes change nothing, null when it hasn't come within LATE_MS. */
+async function heightsOf(t: GenTile, tx: number, ty: number, levels: (number | null)[], hand: Set<string> | undefined): Promise<{ heights: Float32Array | null } | null> {
     const started = performance.now(), late = () => performance.now() - started > LATE_MS;
     // the far blocks' index (its version) comes with the light ground's start
     while (!light.farVersion) { if (late()) return null; await sleep(50); }
     const c = cellCorner(tx, ty), bx = Math.floor((c.x + 1) / 5000), by = Math.floor(-(c.z + 1) / 5000);
     const url = new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${light.farVersion}`, globalThis.location?.href ?? 'http://localhost/').href;
+    const began = performance.now();
+    // only what the worker needs of the tile (its water areas in their order, which the levels follow)
+    const tile: LakeTile = {
+        terrain: [t.terrain[0]!], areas: t.areas.filter((a) => a.kind === 'water'),
+        roads: t.roads.map((r) => ({ pts: r.pts, width: r.width, tunnel: r.tunnel, bridge: r.bridge })) as LakeTile['roads'],
+        rails: t.rails.map((r) => ({ pts: r.pts })) as LakeTile['rails'],
+        buildings: t.buildings.map((b) => ({ footprint: b.footprint })) as LakeTile['buildings'],
+        trees: t.trees.map((tr) => [tr[0], tr[1]]) as LakeTile['trees'],
+    };
+    const job = { url, tx, ty, tile, levels, hand: t.buildings.filter((b) => hand?.has(b.id)).map((b) => b.footprint) as [number, number][][] };
+    // (what it costs here shows in a profile; pnpm perf reads it)
+    performance.measure(`lakes ${tileId(tx, ty)}`, { start: began });
     for (let k = 0; ; k++) {
-        const win = await lakeField(url, tx, ty).catch(() => null);
-        if (win || k >= AGAIN_MS.length || late()) return win;
+        const heights = await lakeHeights(job).then((h) => ({ heights: h }), () => null);
+        if (heights || k >= AGAIN_MS.length || late()) return heights;
         await sleep(AGAIN_MS[k]!);
     }
 }
 
 /** `t` with its lakes (a copy of its ground), or `t` as it is. `hand`: its hand-made buildings' ids. A tile whose
- *  field doesn't come within WAIT_MS is made as it is, and `lateLakes` is told when the field does come. */
+ *  lakes don't come within WAIT_MS is made as it is, and `lateLakes` is told when they do come. */
 export async function withLakes(t: GenTile, tx: number, ty: number, hand: Set<string> | undefined): Promise<GenTile> {
     const id = tileId(tx, ty), levels = TILES[id];
     // (made anew: what it had before goes, and comes back only with lowered ground)
     waters.delete(id);
     if (!levels) return t;
-    const coming = fieldOf(tx, ty), win = await within(coming, WAIT_MS);
-    if (!win) {
-        void coming.then((w) => { if (w) lateLakes.fn?.(id); });
+    const coming = heightsOf(t, tx, ty, levels, hand), got = await within(coming, WAIT_MS);
+    if (!got) {
+        void coming.then((h) => { if (h?.heights) lateLakes.fn?.(id); });
         return t;
     }
-    const began = performance.now(), c = cellCorner(tx, ty), field = lakesOf(null, null, c.x, c.z, win).at;
-    const handFeet = t.buildings.filter((b) => hand?.has(b.id)).map((b) => b.footprint);
-    const r = lakeGround(t as unknown as LakeTile, levels, field, handFeet);
-    // (on the main thread: what it costs shows in a profile, and pnpm perf reads it)
-    performance.measure(`lakes ${id}`, { start: began });
-    if (!r) return t;
+    if (!got.heights) return t;
     waters.set(id, lakeAreas(t, levels));
-    return { ...t, terrain: [{ ...t.terrain[0]!, heights: [...r.heights] }, ...t.terrain.slice(1)] };
+    return { ...t, terrain: [{ ...t.terrain[0]!, heights: [...got.heights] }, ...t.terrain.slice(1)] };
 }
 
 type Lake = { ring: [number, number][]; holes: [number, number][][]; level: number };
