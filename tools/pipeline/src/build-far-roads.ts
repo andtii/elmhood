@@ -1,6 +1,6 @@
 // The roads beyond the towns' tiles for the light ground (far-roads.ts): from the towns' road graphs
 // (town/roads.gen.json, town/areas/*/roads.gen.json: where the cars drive) and the region's OSM
-// (data/raw/region, pnpm run fetch-region): its bigger roads everywhere, every road near a town.
+// (data/raw/region, pnpm run fetch-region, or only its roads: pnpm run fetch-region roads): its bigger roads everywhere, every road near a town.
 // Written to town/far/r<bx>_<by>.json, one per far block that has any (committed: the raw data
 // isn't). Deterministic: the same data give the same bytes.
 //   node src/build-far-roads.ts
@@ -39,7 +39,9 @@ if (import.meta.main) {
   const f = frame(loadGrid()), regionLines: RoadLine[] = [];
   let pieces = 0;
   for (const p of regionPieces(region)) {
-    const raw = join(RAW, 'region', `osm_${p.id}.json`);
+    // the piece's whole data, or only its roads (pnpm run fetch-region roads)
+    const whole = join(RAW, 'region', `osm_${p.id}.json`), only = join(RAW, 'region', `roads_${p.id}.json`);
+    const raw = existsSync(whole) ? whole : only;
     if (!existsSync(raw)) { console.log(`roads ${p.id}: not fetched yet`); continue; }
     pieces++;
     for (const e of buildRoadGraph(loadOsm(f.lonLatToWorld, raw)).edges) {

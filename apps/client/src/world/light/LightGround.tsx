@@ -13,7 +13,8 @@ import { hud, me } from '../../state.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../../config.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
 import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
-import { surfaceMaterial, terrainMaterial } from '../ground/materials.ts';
+import { terrainMaterial } from '../ground/materials.ts';
+import { RoadBatch } from './roadBatch.ts';
 import { buildTrees } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { cellCorner, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
@@ -38,7 +39,7 @@ const TILE_WAIT = 6;
 
 const LEVEL: Level = { size: LIGHT, load: LOAD_RADIUS, unload: UNLOAD_RADIUS, cap: TILE_CAP, perPlan: 2, ahead: 4 };
 /** A cell drawn: its ground for heightAt (registered while it is shown), and which sides meet tiles (edgeKey). */
-type Made = { group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; dispose(): void };
+type Made = { group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; roads: LightCell['roads']; dispose(): void };
 
 /** A cell's ground mesh, in world coordinates, its railway and its trees: three steps, each in a frame's
  *  slot (slots.ts), so a cell coming in never stalls a frame; `live()` says whether it is still wanted
@@ -52,7 +53,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     // what is solid of it: its ground, the trees' trunks, the track's bed (physics/trunks.ts, trackMesh.ts)
     const handles: number[] = [];
     const id = tileId(cell.tx, cell.ty);
-    const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, dispose() {
+    const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, dispose() {
         for (const p of parts) p.dispose();
         if (solid) for (const h of handles) solid.remove(h);
     } };
@@ -102,20 +103,6 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
             }
-            // its roads (roads.ts): one mesh in the tiles' road material, lying on the ground drawn above
-            if (cell.roads) {
-                const rg = new BufferGeometry(), r = cell.roads;
-                rg.setAttribute('position', new BufferAttribute(r.pos, 3));
-                rg.setAttribute('normal', new BufferAttribute(r.nrm, 3));
-                rg.setAttribute('color', new BufferAttribute(r.col, 3));
-                rg.setAttribute('tuv', new BufferAttribute(r.tuv, 2));
-                rg.setAttribute('surf', new BufferAttribute(r.srf, 3));
-                rg.setIndex(new BufferAttribute(r.idx, 1));
-                rg.computeBoundingSphere();
-                const rm = new Mesh(rg, surfaceMaterial);
-                rm.receiveShadow = true; rm.name = `light roads ${cell.tx}_${cell.ty}`;
-                group.add(rm); parts.push(rg);
-            }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
             for (let t = 0; t < cell.trees.length; t += 3) trees.push([cell.trees[t]!, cell.trees[t + 1]!, cell.trees[t + 2]!, 'f']);
@@ -156,6 +143,9 @@ export const LightGround = component((ctx) => {
     } : null;
     const root = new Group();
     root.name = 'light ground';
+    // every cell's roads in one mesh (roadBatch.ts)
+    const roads = new RoadBatch();
+    root.add(roads.mesh);
     const made = new Map<string, Made>(), coming = new Set<string>(), cancelled = new Set<string>();
     let far: Set<string> | null = null, version = '', gone = false, acc = 1;
     fetch(`${import.meta.env.BASE_URL}far/index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { blocks: [] }))
@@ -168,7 +158,7 @@ export const LightGround = component((ctx) => {
         if (coming.has(id)) { cancelled.add(id); return; }
         const m = made.get(id);
         if (!m) return;
-        root.remove(m.group); m.dispose(); made.delete(id);
+        root.remove(m.group); m.dispose(); made.delete(id); roads.delete(id);
         unregisterTerrain(id); setLake(id, null); lightLanding.delete(id);
         light.shown.delete(id); light.version++;
     };
@@ -193,7 +183,7 @@ export const LightGround = component((ctx) => {
                 const old = made.get(id);
                 if (old) { root.remove(old.group); old.dispose(); }
                 else if (replace) { m.dispose(); return; }     // let go meanwhile
-                made.set(id, m); root.add(m.group);
+                made.set(id, m); root.add(m.group); roads.set(id, m.roads);
                 if (m.ground) registerTerrain(m.ground);
                 setLake(id, m.water);
                 lightLanding.set(id, landingOf(tx, ty, m.lake, railsNear(line.edges, tx, ty, 0)));
@@ -250,6 +240,7 @@ export const LightGround = component((ctx) => {
 
     useTimedFrame('mark', (_, dt) => {
         tickWater(performance.now() / 1000, environment.wind);
+        roads.update();
         acc += dt;
         if (acc > 0.25) { acc = 0; update(); }
     });
@@ -257,7 +248,7 @@ export const LightGround = component((ctx) => {
     ctx.onUnmounted(() => {
         gone = true;
         for (const [id, m] of made) { root.remove(m.group); m.dispose(); unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); }
-        made.clear(); light.shown.clear(); light.version++;
+        made.clear(); roads.dispose(); light.shown.clear(); light.version++;
     });
     return () => <primitive object={root} />;
 });
