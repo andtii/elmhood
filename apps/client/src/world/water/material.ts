@@ -1,7 +1,7 @@
 // The game's one water material: lit by the scene (the sun, the moon, the sky's light, so it darkens at
 // night), the sky reflected by the image-based light, no snow or puddles on it, no discard and no
-// reflection pass (AGENTS.md section 29). Small slow ripples: a few waves summed into the normal in the
-// fragment shader, stronger with the wind, gone with distance so they never shimmer; no texture.
+// reflection pass (AGENTS.md section 29). Small ripples: six waves of three lengths summed into the normal in
+// the fragment shader, stronger with the wind, gone with distance so they never shimmer; no texture.
 // Drawn after the ground and before the far layer's blocks.
 import { Color, MeshStandardMaterial, Vector2 } from 'three';
 
@@ -15,7 +15,7 @@ const waves = { value: new Vector2(0, 0.3) };
 
 /** Once a frame: the time (s) and the wind (m/s). */
 export function tickWater(seconds: number, wind: number) {
-    waves.value.set(seconds % 3600, Math.min(1, 0.15 + wind / 10));
+    waves.value.set(seconds % 3600, Math.min(1, 0.08 + wind / 12));
 }
 
 /** The water's colour, for the far layers' water too (mid/far blocks), so they meet the near water. */
@@ -35,15 +35,19 @@ export function waterMaterial(): MeshStandardMaterial {
             .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;\nuniform vec2 uWaves;')
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
-                // three slow waves in different directions; their slopes tilt the normal (world space, then view)
-                vec2 p = vWaterPos.xz; float t = uWaves.x;
-                vec2 g = vec2(0.0);
-                g += vec2(0.8, 0.6) * cos(dot(p, vec2(0.8, 0.6)) * 0.9 + t * 1.1) * 0.9;
-                g += vec2(-0.5, 0.86) * cos(dot(p, vec2(-0.5, 0.86)) * 1.7 + t * 1.6) * 0.5;
-                g += vec2(0.2, -0.98) * cos(dot(p, vec2(0.2, -0.98)) * 3.1 + t * 2.3) * 0.25;
-                // none far off (sub-pixel waves would shimmer)
-                float fade = 1.0 - smoothstep(40.0, 160.0, length(vWaterPos - cameraPosition));
-                vec3 tilt = vec3(-g.x, 0.0, -g.y) * 0.06 * uWaves.y * fade;
+                // small waves of three lengths (0.6, 1.3, 2.8 m), two each in directions that never line up, at
+                // the speed water waves of that length go; their slopes tilt the normal (world space, then view).
+                // The short ones are gone by 25 m, the long ones by 120 (finer than a pixel they would shimmer)
+                vec2 p = vWaterPos.xz; float t = uWaves.x, far = length(vWaterPos - cameraPosition);
+                float fs = 1.0 - smoothstep(12.0, 25.0, far), fm = 1.0 - smoothstep(30.0, 60.0, far), fl = 1.0 - smoothstep(70.0, 120.0, far);
+                vec2 g = vec2(0.0), d;
+                d = vec2(0.932, 0.362);  g += d * cos(dot(p, d) * 10.47 + t * 10.1) * 0.55 * fs;
+                d = vec2(-0.516, 0.857); g += d * cos(dot(p, d) * 9.31 + t * 9.6 + 1.7) * 0.45 * fs;
+                d = vec2(0.276, 0.961);  g += d * cos(dot(p, d) * 4.83 + t * 6.9) * 0.6 * fm;
+                d = vec2(-0.894, -0.448); g += d * cos(dot(p, d) * 5.37 + t * 7.3 + 4.1) * 0.5 * fm;
+                d = vec2(0.719, -0.695); g += d * cos(dot(p, d) * 2.24 + t * 4.7) * 0.7 * fl;
+                d = vec2(-0.208, -0.978); g += d * cos(dot(p, d) * 2.61 + t * 5.1 + 2.9) * 0.55 * fl;
+                vec3 tilt = vec3(-g.x, 0.0, -g.y) * 0.028 * uWaves.y;
                 normal = normalize(normal + (viewMatrix * vec4(tilt, 0.0)).xyz);
             }`);
     };

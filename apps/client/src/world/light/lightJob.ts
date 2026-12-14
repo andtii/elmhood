@@ -75,10 +75,11 @@ export async function lakeWindow(url: string, tx: number, ty: number): Promise<F
 /** A town tile's ground under its lakes and at their banks (water/townLakes.ts), worked out where the far blocks are:
  *  the parts of the tile it needs, its water areas' levels, its hand-made buildings' footprints. */
 export type LakeJob = { url: string; tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][] };
-/** Its ground's heights with its lakes, or null: none of them changes it. */
-export async function workLakes({ url, tx, ty, tile, levels, hand }: LakeJob): Promise<Float32Array | null> {
+/** Its ground's heights with its lakes and its vertices' shore band, or null: none of them changes it. */
+export async function workLakes({ url, tx, ty, tile, levels, hand }: LakeJob): Promise<{ heights: Float32Array; shore: Float32Array } | null> {
     const win = await lakeWindow(url, tx, ty), c = cellCorner(tx, ty);
-    return lakeGround(tile, levels, lakesOf(null, null, c.x, c.z, win).at, hand)?.heights ?? null;
+    const r = lakeGround(tile, levels, lakesOf(null, null, c.x, c.z, win).at, hand);
+    return r ? { heights: r.heights, shore: r.shore } : null;
 }
 
 export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
@@ -87,4 +88,4 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty));
 }
 
-export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer];
+export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer];

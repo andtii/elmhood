@@ -5,7 +5,7 @@
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import type { MidBlock } from '../mid/format.ts';
-import { WIDE, shoreDistance, shoreGround } from '../water/lake.ts';
+import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
@@ -43,6 +43,8 @@ export type LightCell = {
     /** LAKE_N × LAKE_N: the water's level over each lake pixel and the pixels round a lake (the water surface is
      *  drawn there; the bank hides it on land), NaN elsewhere */
     water: Float32Array;
+    /** per vertex (as `heights`): the shore band's (level × near, near), water/lake.ts setShore */
+    shore: Float32Array;
 };
 
 /** Lake pixels per side of a cell. */
@@ -315,13 +317,14 @@ export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w 
 export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array): LightCell {
     const c = cellCorner(tx, ty);
     const lakes = lakesOf(b, classes, c.x, c.z, lakeWindow);
-    const heights = new Float32Array(LIGHT_N * LIGHT_N);
+    const heights = new Float32Array(LIGHT_N * LIGHT_N), shore = new Float32Array(LIGHT_N * LIGHT_N * 2);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
         let h = graded(rails, x, z, blockHeight(b, x, z));
         // by a lake: the bank eased down to the water, the bottom under it (world/water/lake.ts)
         const sh = lakes.at(x, z);
         if (sh) h = shoreGround(sh.d, h, sh.level);
+        setShore(shore, j * LIGHT_N + i, sh);
         // a vertex a grid diagonal from the rail is in a triangle that may cross it: at most the bed there,
         // so that no part of the drawn ground comes up over the rail (in a cutting the bed is that wide)
         const r = nearestRail(rails, x, z, BED_REACH);
@@ -372,7 +375,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water };
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore };
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */

@@ -8,14 +8,14 @@ import { cellCorner, lakesOf } from '../light/lightWork.ts';
 import { lakeGround, type LakeTile } from './townLakes.ts';
 
 type Job = { tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][] };
-const asked: { job: Job; done: (h: Float32Array | null) => void; failed: (e: Error) => void }[] = [];
+const asked: { job: Job; done: (h: { heights: Float32Array; shore: Float32Array } | null) => void; failed: (e: Error) => void }[] = [];
 vi.mock('../light/lightWorker.ts', () => ({
-    lakeHeights: (job: Job) => new Promise<Float32Array | null>((done, failed) => asked.push({ job, done, failed })),
+    lakeHeights: (job: Job) => new Promise<{ heights: Float32Array; shore: Float32Array } | null>((done, failed) => asked.push({ job, done, failed })),
 }));
 /** What the light worker answers (lightJob.ts workLakes), from the committed far blocks. */
 async function answer(k: number) {
     const { job, done } = asked[k]!, c = cellCorner(job.tx, job.ty);
-    done(lakeGround(job.tile, job.levels, lakesOf(null, null, c.x, c.z, await windowOf(job.tx, job.ty)).at, job.hand)?.heights ?? null);
+    done(lakeGround(job.tile, job.levels, lakesOf(null, null, c.x, c.z, await windowOf(job.tx, job.ty)).at, job.hand) ?? null);
 }
 const { lateLakes, LATE_MS, WAIT_MS, withLakes, lakesOfTile } = await import('./townWater.ts');
 const { light } = await import('../light/state.ts');

@@ -7,7 +7,7 @@
 // outside, within BANK of the lake field's water, the bank eased down but never under the level + OUTSIDE (ground
 // already lower by nature stays: a hollow, listed); never lowered within KEEP of a road, rail, building or tree
 // (the bank only: under water it may go down freely), nor within HAND of a hand-made collider.
-import { lakeDepth, shoreGround, BANK, WIDE } from './lake.ts';
+import { setShore, lakeDepth, shoreGround, BANK, WIDE } from './lake.ts';
 
 export const INSIDE = 0.05, OUTSIDE = 0.02, KEEP = 10, HAND = 2;
 /** Ground inside a water polygon more than this over its lake's level (m): listed (the surface model's trees on a bank). */
@@ -85,9 +85,9 @@ function fillRing(g: Grid, mask: Uint8Array, ring: XZ[]) {
  * `levels`: its water areas' levels in their order (null: none); `field`: the lake field; `hand`: footprints of
  * hand-made colliders. Also lists the hollows: vertices outside the water, by it, lower than its level by nature.
  */
-export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, field: Field, hand: XZ[][] = []): { heights: Float32Array; hollows: XZ[]; high: XZ[] } | null {
+export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, field: Field, hand: XZ[][] = []): { heights: Float32Array; shore: Float32Array; hollows: XZ[]; high: XZ[] } | null {
     if (!levels || !levels.some((l) => l !== null)) return null;
-    const g = t.terrain[0]!, n = g.n, out = Float32Array.from(g.heights as ArrayLike<number>), hollows: XZ[] = [], high: XZ[] = [];
+    const g = t.terrain[0]!, n = g.n, out = Float32Array.from(g.heights as ArrayLike<number>), hollows: XZ[] = [], high: XZ[] = [], shore = new Float32Array(n * n * 2);
     const water = t.areas.filter((a) => a.kind === 'water').map((a, k) => ({ a, level: levels[k] ?? null })).filter((w) => w.level !== null) as { a: LakeTile['areas'][0]; level: number }[];
     // what is where, marked on the grid once (a vertex against every thing of the tile took 20 ms and more)
     const grid = { n, step: g.step, x0: g.origin[0], z0: g.origin[1] };
@@ -112,8 +112,9 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
     });
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = g.origin[0] + i * g.step, z = g.origin[1] + j * g.step, k = j * n + i, h0 = out[k]!;
-        if (byHand[k]) continue;
         const sh = field(x, z);
+        setShore(shore, k, sh);
+        if (byHand[k]) continue;
         // on the tile's edge the polygons are clipped and each tile has only its own: there the shared lake field
         // decides, so the two tiles side by side decide the same
         const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
@@ -122,6 +123,7 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
         // inside a lake's polygon the water wins, also where the surface model stands high (trees on the bank,
         // its 30 m smoothing): listed
         if (w) {
+            shore[k * 2] = w.level; shore[k * 2 + 1] = 1;
             if (h0 > w.level + HIGH) high.push([x, z]);
             // under the water: the bottom by the distance in from the shore (at the polygon's own edge, just under)
             const bottom = w.level - lakeDepth(Math.max(0, -(sh?.d ?? 0)));
@@ -141,5 +143,5 @@ export function lakeGround(t: LakeTile, levels: (number | null)[] | undefined, f
         const eased = Math.max(least, shoreGround(Math.max(0, sh.d) * (BANK / reach), h0, level));
         out[k] = h0 + (eased - h0) * fade;
     }
-    return { heights: out, hollows, high };
+    return { heights: out, shore, hollows, high };
 }

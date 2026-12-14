@@ -15,6 +15,14 @@ export const WIDE = 20;
 export const FREEBOARD = 0.15;
 /** Deeper than this (m) nobody wades. */
 export const WADE = 0.9;
+/** How far up the land the shore's band of sand and stones is looked for (m): the ground's material draws it by
+ *  height over the water's level (ground/materials.ts SHORE_FRAG), from a vertex attribute of (level × near, near). */
+export const SHORE_REACH = 15;
+/** Sets vertex k's shore attribute from the lake field there (null: no lake near). */
+export function setShore(out: Float32Array, k: number, sh: { d: number; level: number } | null) {
+    const near = sh && sh.d < SHORE_REACH ? 1 : 0;
+    out[k * 2] = near ? sh!.level : 0; out[k * 2 + 1] = near;
+}
 
 const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 

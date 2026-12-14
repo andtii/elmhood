@@ -29,7 +29,7 @@ const AGAIN_MS = [2000, 5000, 10_000, 20_000];
 /** Tile (tx, ty)'s ground with its lakes, from the light worker (worked out there: a phone took up to 30 ms on the
  *  main thread), once the far blocks' index is known, asked again after a failure; `{ heights: null }` when its
  *  lakes change nothing, null when it hasn't come within LATE_MS. */
-async function heightsOf(t: GenTile, tx: number, ty: number, levels: (number | null)[], hand: Set<string> | undefined): Promise<{ heights: Float32Array | null } | null> {
+async function heightsOf(t: GenTile, tx: number, ty: number, levels: (number | null)[], hand: Set<string> | undefined): Promise<{ heights: { heights: Float32Array; shore: Float32Array } | null } | null> {
     const started = performance.now(), late = () => performance.now() - started > LATE_MS;
     // the far blocks' index (its version) comes with the light ground's start
     while (!light.farVersion) { if (late()) return null; await sleep(50); }
@@ -59,7 +59,7 @@ async function heightsOf(t: GenTile, tx: number, ty: number, levels: (number | n
 export async function withLakes(t: GenTile, tx: number, ty: number, hand: Set<string> | undefined): Promise<GenTile> {
     const id = tileId(tx, ty), levels = TILES[id];
     // (made anew: what it had before goes, and comes back only with lowered ground)
-    waters.delete(id);
+    waters.delete(id); shores.delete(id);
     if (!levels) return t;
     const coming = heightsOf(t, tx, ty, levels, hand), got = await within(coming, WAIT_MS);
     if (!got) {
@@ -67,13 +67,16 @@ export async function withLakes(t: GenTile, tx: number, ty: number, hand: Set<st
         return t;
     }
     if (!got.heights) return t;
-    waters.set(id, lakeAreas(t, levels));
-    return { ...t, terrain: [{ ...t.terrain[0]!, heights: [...got.heights] }, ...t.terrain.slice(1)] };
+    waters.set(id, lakeAreas(t, levels)); shores.set(id, got.heights.shore);
+    return { ...t, terrain: [{ ...t.terrain[0]!, heights: [...got.heights.heights] }, ...t.terrain.slice(1)] };
 }
 
 type Lake = { ring: [number, number][]; holes: [number, number][][]; level: number };
 /** The lakes of the tiles that have them, by tile id: their polygons and levels (for waterAt and the drawing). */
 const waters = new Map<string, Lake[]>();
+/** Their ground's vertices' shore band (water/lake.ts setShore), by tile id. */
+const shores = new Map<string, Float32Array>();
+export const shoreOfTile = (id: string) => shores.get(id);
 
 /** A tile's water areas that have a level. */
 export function lakeAreas(t: GenTile, levels: (number | null)[]): Lake[] {
@@ -81,7 +84,7 @@ export function lakeAreas(t: GenTile, levels: (number | null)[]): Lake[] {
 }
 export const lakesOfTile = (id: string) => waters.get(id);
 /** A tile unloaded: its lakes no longer answer waterAt. */
-export const forgetLakes = (id: string) => { waters.delete(id); };
+export const forgetLakes = (id: string) => { waters.delete(id); shores.delete(id); };
 
 function inRing(ring: [number, number][], x: number, z: number): boolean {
     let c = false;

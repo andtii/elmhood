@@ -7,7 +7,7 @@ const scope = self as unknown as Scope;
 scope.onmessage = ({ data: { n, job, lakes } }) => {
     // a town tile's ground with its lakes (water/townWater.ts)
     if (lakes) {
-        workLakes(lakes).then((heights) => scope.postMessage({ n, heights }, heights ? [heights.buffer] : []), (e) => scope.postMessage({ n, error: String(e) }));
+        workLakes(lakes).then((got) => scope.postMessage({ n, got }, got ? [got.heights.buffer, got.shore.buffer] : []), (e) => scope.postMessage({ n, error: String(e) }));
         return;
     }
     workLight(job).then(

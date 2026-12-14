@@ -79,11 +79,12 @@ async function draw(cell: LightCell & { key: string }, line: RailData, live: () 
             geo.setAttribute('position', new BufferAttribute(pos, 3));
             geo.setAttribute('normal', new BufferAttribute(cell.normals, 3));
             geo.setAttribute('uv', new BufferAttribute(uv, 2));
+            geo.setAttribute('aShore', new BufferAttribute(cell.shore, 2));
             geo.setIndex(new BufferAttribute(index, 1));
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
-            const mat = terrainMaterial(tex);
+            const mat = terrainMaterial(tex, [], true);
             const mesh = new Mesh(geo, mat);
             mesh.receiveShadow = true;
             mesh.name = `light ${cell.tx}_${cell.ty}`;

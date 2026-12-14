@@ -27,3 +27,15 @@ export function buildTownWater(id: string): { object: Mesh; dispose(): void } | 
     m.renderOrder = WATER_ORDER; m.receiveShadow = true; m.name = `water ${id}`;
     return { object: m, dispose() { g.dispose(); } };
 }
+
+/** The shore band (water/lake.ts setShore) of each vertex of a tile's ground mesh, from its grid's (`shore`): the
+ *  grid vertex nearest each (the mesh's are the grid's, and a few more where it is cut). */
+export function shoreAt(pos: ArrayLike<number>, g: { n: number; step: number; origin: [number, number] }, shore: Float32Array): Float32Array {
+    const out = new Float32Array((pos.length / 3) * 2);
+    for (let v = 0; v < pos.length / 3; v++) {
+        const i = Math.max(0, Math.min(g.n - 1, Math.round((pos[v * 3]! - g.origin[0]) / g.step)));
+        const j = Math.max(0, Math.min(g.n - 1, Math.round((pos[v * 3 + 2]! - g.origin[1]) / g.step)));
+        out[v * 2] = shore[(j * g.n + i) * 2]!; out[v * 2 + 1] = shore[(j * g.n + i) * 2 + 1]!;
+    }
+    return out;
+}
