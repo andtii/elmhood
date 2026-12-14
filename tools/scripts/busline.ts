@@ -1,0 +1,118 @@
+// Buses between the towns (town/bus-lines/<name>.json): a regional line whose trips call in several towns of the
+// region is in each of those towns' timetables cut to the town. Here the same trips are joined into one: its way
+// through all the towns and between them, laid in the lane of the towns' road graphs joined at their links
+// (town/links.gen.json: the roads between the towns), with every stop on the way, the ones out there too.
+// The client lays each such trip over the town's cut one (buses/line.ts), so one bus drives the whole way.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
+import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
+import type { RoadsJson } from '../../packages/traffic/src/graph.ts';
+import { MARGIN, withoutOneOffs } from './busgtfs.ts';
+import { townRoads, type TownRoads } from './busroads.ts';
+import { areaKey } from '../pipeline/src/town-tiles.ts';
+
+/** The lines: the operator, the towns it joins (the first is where the way is laid from, any order), its file. */
+export const LINES = [
+    // 123 and 157, Ljungby - Liatorp - Diö - Älmhult: 53 trips a day through all three
+    { name: '123-157', op: 'krono', towns: ['Älmhult', 'Diö', 'Liatorp'], routes: ['123', '157'] },
+];
+export type BusLine = (typeof LINES)[number];
+
+/** The ids of the trips of `line` that every one of its towns' timetables has. */
+export function sharedTrips(line: BusLine, towns: BusTimetable[]): Set<string> {
+    const ids = new Set<string>();
+    const [first, ...rest] = towns;
+    for (const t of first!.trips) {
+        if (!line.routes.includes(first!.routes[t.r]!.short)) continue;
+        if (rest.every((o) => o.trips.some((u) => u.id === t.id))) ids.add(t.id);
+    }
+    return ids;
+}
+
+/** The trips of `tt` with ids in `ids`, and only the stops, routes and services they use. */
+export function onlyTrips(tt: BusTimetable, ids: Set<string>): BusTimetable {
+    return withoutOneOffs({ ...tt, trips: tt.trips.filter((t) => ids.has(t.id)) }, 0);
+}
+
+/** One road graph of the towns (keys: '' Älmhult's, else town/areas/<key>/; `boxes` theirs), each with its halves of the
+ *  links, so they meet at the hand-over nodes. Each graph reaches past its town (cut out with a margin), so two may
+ *  hold the same street, split differently: a town's own road is taken only where its box is the nearest; the roads
+ *  of the links are all taken. */
+export function lineRoads(root: string, keys: string[], boxes: Box[]): RoadsJson {
+    const links = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile;
+    const linked = new Set(links.graphs.flatMap((g) => g.edges.map((e) => e.id)));
+    const away = (b: Box, x: number, z: number) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
+    const nodes = new Map<string, RoadsJson['nodes'][number]>(), edges: RoadsJson['edges'] = [];
+    keys.forEach((k, i) => {
+        const g = withLinks(JSON.parse(readFileSync(join(root, k ? `town/areas/${k}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')), k, links);
+        for (const e of g.edges) {
+            const m = e.pts[Math.floor(e.pts.length / 2)]!, d = boxes.map((b) => away(b, m[0]!, m[1]!));
+            if (linked.has(e.id) || !d.some((v, j) => v < d[i]! || (v === d[i]! && j < i))) edges.push(e);
+        }
+        for (const n of g.nodes) if (!nodes.has(n.id)) nodes.set(n.id, n);
+    });
+    return { nodes: [...nodes.values()], edges };
+}
+
+/** What the towns say of their buses' roads (bus-towns/<key>.ts), all together. */
+export async function lineTownRoads(keys: string[]): Promise<TownRoads> {
+    const all = await Promise.all(keys.map((k) => townRoads(k)));
+    return {
+        avoid: all.flatMap((t) => t.avoid ?? []), noTurns: all.flatMap((t) => t.noTurns ?? []),
+        yards: all.flatMap((t) => t.yards ?? []), mouths: all.flatMap((t) => t.mouths ?? []),
+    };
+}
+
+type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/** A line's towns: each one's key ('' Älmhult, else its folder in town/areas/) and box (Älmhult's: its tiles' area). */
+export function lineTowns(root: string, line: BusLine): (Box & { key: string })[] {
+    const grid = JSON.parse(readFileSync(join(root, 'town/grid.json'), 'utf8')), T = grid.tileSize;
+    const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: (Box & { name: string })[] };
+    return line.towns.map((name) => {
+        if (name === grid.name) return { key: '', minX: grid.area.txMin * T, maxX: (grid.area.txMax + 1) * T, minZ: -(grid.area.tyMax + 1) * T, maxZ: -grid.area.tyMin * T };
+        const t = region.towns.find((x) => x.name === name)!;
+        return { key: areaKey(name), minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ };
+    });
+}
+
+/** Which of the towns' areas (their boxes and the margin a town's timetable reaches past it) a point is in, else -1. */
+export function regionIn(boxes: Box[]): (p: [number, number]) => number {
+    return ([x, z]) => boxes.findIndex((b) => x >= b.minX - MARGIN && x <= b.maxX + MARGIN && z >= b.minZ - MARGIN && z <= b.maxZ + MARGIN);
+}
+
+/** The box round all the line's towns (the area its trips are cut to: they come in and leave at its edge). */
+export function lineArea(boxes: Box[]) {
+    return { minX: Math.min(...boxes.map((b) => b.minX)), maxX: Math.max(...boxes.map((b) => b.maxX)), minZ: Math.min(...boxes.map((b) => b.minZ)), maxZ: Math.max(...boxes.map((b) => b.maxZ)) };
+}
+
+/** A stop out there has no sign on the map: its own pole (the client's, BusStops.tsx) goes where the bus stands at it,
+ *  `side` m to its right on the verge, so whoever waits there stands by the bus's front door. */
+export function polesOutThere(tt: BusTimetable, side = 3.2): BusTimetable {
+    const stops = tt.stops.map((s) => ({ ...s }));
+    const done = new Set<number>();
+    for (const t of tt.trips) for (let k = 0; k < t.c.length; k += 4) {
+        const i = t.c[k]!;
+        if (i < 0 || done.has(i) || stops[i]!.pole.length === 3) continue;
+        done.add(i);
+        const pts = tt.shapes[t.sh]!.pts, at = t.c[k + 3]!;
+        let run = 0;
+        for (let j = 2; j < pts.length; j += 2) {
+            const ax = pts[j - 2]!, az = pts[j - 1]!, bx = pts[j]!, bz = pts[j + 1]!, l = Math.hypot(bx - ax, bz - az);
+            if (run + l < at && j + 2 < pts.length) { run += l; continue; }
+            const u = Math.max(0, Math.min(1, (at - run) / (l || 1))), hx = (bx - ax) / (l || 1), hz = (bz - az) / (l || 1);
+            // to the right of the way it drives: (-hz, hx), x east and z south
+            stops[i]!.x = Math.round((ax + (bx - ax) * u - hz * side) * 10) / 10;
+            stops[i]!.z = Math.round((az + (bz - az) * u + hx * side) * 10) / 10;
+            break;
+        }
+    }
+    return { ...tt, stops };
+}
+
+/** The stops of `tt` that are in none of `towns`' timetables: out on the roads between them. */
+export function betweenTowns(tt: BusTimetable, towns: BusTimetable[]): BusTimetable {
+    const own = new Set(towns.flatMap((t) => t.stops.map((s) => s.id)));
+    return { ...tt, between: tt.stops.flatMap((s, i) => (own.has(s.id) ? [] : [i])) };
+}

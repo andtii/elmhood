@@ -18,6 +18,9 @@ export class BusTowns<P> {
     area = '';
     /** a failed fetch is asked for again no sooner than this (ms on `now`) */
     private retry = new Map<string, number>();
+    /** each timetable as it came, and what is laid over it (relay) */
+    private raw = new Map<string, BusTimetable>();
+    private over: (key: string, tt: BusTimetable) => BusTimetable = (_k, tt) => tt;
 
     constructor(
         private towns: TownBox[],
@@ -34,9 +37,18 @@ export class BusTowns<P> {
         this.plans.set(key, null);
         return load().then((m) => {
             if (!this.plans.has(key)) return;           // let go while it came
-            this.plans.set(key, this.prepare(m.default as BusTimetable));
+            this.raw.set(key, m.default as BusTimetable);
+            this.plans.set(key, this.prepare(this.over(key, m.default as BusTimetable)));
             if (key === this.area) this.changed();
         }, () => { this.plans.delete(key); this.retry.set(key, this.now() + RETRY_MS); });
+    }
+
+    /** What is laid over the towns' timetables changed (the line between the towns came, line.ts): each one there is
+     *  is made again with it. */
+    relay(over: (key: string, tt: BusTimetable) => BusTimetable) {
+        this.over = over;
+        for (const [key, tt] of this.raw) if (this.plans.get(key)) this.plans.set(key, this.prepare(over(key, tt)));
+        this.changed();
     }
 
     /** The player is at (x, z); `hold`: they ride a bus, whose town stays until they are off. */
@@ -47,7 +59,7 @@ export class BusTowns<P> {
         if (file && !this.plans.has(key) && this.now() >= (this.retry.get(key) ?? 0)) void this.load(key, file);
         if (key === this.area) return;
         this.area = key;
-        for (const k of [...this.plans.keys()]) if (k !== '' && k !== key) this.plans.delete(k);
+        for (const k of [...this.plans.keys()]) if (k !== '' && k !== key) { this.plans.delete(k); this.raw.delete(k); }
         this.changed();
     }
 

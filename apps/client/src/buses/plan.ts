@@ -19,6 +19,7 @@ export const LAYOVER = 150;         // s standing at the first stop before a tri
 export const TERMINUS = 40;         // s standing at the last stop when a trip ends in town
 export const ACCEL_T = 9;           // s to speed up from a stop (and to slow down for one)
 export const V_MAX = 21;            // m/s (75 km/h): the fastest a bus drives here
+export const V_ROAD = 25;           // m/s (90 km/h): a hop between the towns may be driven this fast, as a bus may on a road out of town
 export const MAX_FIX_OFF = 35;      // m: a GPS fix farther than this from the shape says nothing
 export const SIDEWAYS = 1.1;        // m/s²: how hard a bus takes a bend
 export const DOOR = 1.1;            // m: the front door is this far behind the bus's nose: that is where it stops
@@ -52,6 +53,10 @@ export type Prepared = {
     /** per trip, the trips it twins and follows: the same line, at every stop both call at the same
      *  minute (at least two of them), with a smaller trip id (a fixed order, the same for everyone) */
     leads: number[][];
+    /** stops a trip of another town's calls at, laid over this town's (buses/line.ts): not this town's */
+    away: Set<number>;
+    /** stops between the towns (no town's own: buses/line.ts): a hop to or from one is on a road out of town */
+    between: Set<number>;
 };
 
 /** For each trip, the trips it twins that come first by id (see Prepared.leads). */
@@ -101,6 +106,8 @@ export function prepare(tt: BusTimetable): Prepared {
         scheds: new Array(tt.trips.length),
         byDate: new Map(),
         leads: twinLeads(tt),
+        away: new Set((tt as { away?: number[] }).away ?? []),
+        between: new Set(tt.between ?? []),
     };
 }
 
@@ -201,10 +208,12 @@ export function schedOf(p: Prepared, ti: number): Sched {
         }
         // GTFS times are whole minutes: give each hop at least the time to drive it at about
         // V_MAX (speeding up and slowing down included); the bus then catches up at a later stop
-        // with slack
+        // with slack. On a hop between the towns (to or from a stop out there) it may drive V_ROAD, and
+        // speeding up and slowing down take a fixed time, half of ACCEL_T at each end it stops at, so it
+        // isn't made slower than its timetable.
         if (k > 0) {
-            const ends = (stop[k - 1] >= 0 ? 1 : 0) + (stop[k] >= 0 ? 1 : 0);
-            const need = Math.max(5, (slowAt(line, s[k]) - slowAt(line, s[k - 1])) / (V_MAX * (1 - 0.2 * ends)));
+            const ends = (stop[k - 1] >= 0 ? 1 : 0) + (stop[k] >= 0 ? 1 : 0), L = slowAt(line, s[k]) - slowAt(line, s[k - 1]);
+            const need = Math.max(5, p.between.has(stop[k - 1]) || p.between.has(stop[k]) ? L / V_ROAD + (ACCEL_T / 2) * ends : L / (V_MAX * (1 - 0.2 * ends)));
             if (arr[k] < dep[k - 1] + need) {
                 const shift = dep[k - 1] + need - arr[k];
                 arr[k] += shift; dep[k] = Math.max(dep[k], arr[k] + (stop[k] >= 0 ? MIN_DWELL : 0));

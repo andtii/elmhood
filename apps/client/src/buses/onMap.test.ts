@@ -79,7 +79,7 @@ describe('the buses on the map', () => {
 
     it('know every timetable there is, each with the box its buses drive in', async () => {
         const src = busSources();
-        expect(src.map((x) => x.key)).toEqual(['', 'dio', 'liatorp', 'osby', 'lonsboda']);
+        expect(src.map((x) => x.key)).toEqual(['', 'dio', 'liatorp', 'osby', 'lonsboda', 'line:123-157']);
         for (const x of src) expect(x.maxX > x.minX && x.maxZ > x.minZ).toBe(true);
         expect((await src.find((x) => x.key === 'osby')!.load()).op).toBe('skane');
     });

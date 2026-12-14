@@ -22,7 +22,7 @@ import { displayText, nextCall } from './next.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
-import { busOffset, busPlan, busDelays, followBuses, startBuses, BUSES_OFF } from './store.ts';
+import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { busUi } from './riding.ts';
 import { headAt, schedOf, seenAt, stockholmOffset } from './plan.ts';
 import { frameAt, newFrame, type BusRun } from './frame.ts';
@@ -175,7 +175,10 @@ export const Buses = component((ctx) => {
     const fr = newFrame();
     let frame = 0, lastT = 0, drawnPlan: unknown = null;
 
+    let pictures = 0;
     useTimedFrame('bussar', () => {
+        // the second frame: the first picture is drawn (the lines between the towns come after it: store.ts)
+        if (pictures < 2 && ++pictures === 2) busesDrawn();
         followBuses(me.position.x, me.position.z, busUi.riding);
         const p = busPlan();
         if (p !== drawnPlan) {

@@ -7,11 +7,13 @@ import { headAt, pointAt, schedOf, seenAt, type Live, type Prepared } from './pl
 import region from '../../../../town/region.json';
 import grid from '../../../../town/grid.json';
 import { areaKey } from '../world/stream/towns.ts';
+import { LINE_TOWNS } from './line.ts';
 
 /** A timetable the map can show: its key ('' Älmhult's), the box its buses drive in, and how to fetch it. */
 export type BusSource = { key: string; minX: number; maxX: number; minZ: number; maxZ: number; load: () => Promise<BusTimetable> };
 
 const townFiles = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/buses.json');
+const lineFiles = import.meta.glob<{ default: unknown }>('../../../../town/bus-lines/*.json');
 const asTimetable = (m: { default: unknown }) => m.default as BusTimetable;
 
 /** Every timetable the map can show buses from: Älmhult's (town/buses.json) and each town's of the
@@ -24,6 +26,12 @@ export function busSources(): BusSource[] {
         const file = townFiles[`../../../../town/areas/${areaKey(t.name)}/buses.json`];
         if (file) out.push({ key: areaKey(t.name), minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ, load: () => file().then(asTimetable) });
     }
+    // the lines between the towns (line.ts): their buses the whole way, in the box round the towns they join
+    for (const [name, keys] of Object.entries(LINE_TOWNS)) {
+        const file = lineFiles[`../../../../town/bus-lines/${name}.json`];
+        const boxes = out.filter((s) => keys.includes(s.key));
+        if (file && boxes.length) out.push({ key: `line:${name}`, minX: Math.min(...boxes.map((b) => b.minX)), maxX: Math.max(...boxes.map((b) => b.maxX)), minZ: Math.min(...boxes.map((b) => b.minZ)), maxZ: Math.max(...boxes.map((b) => b.maxZ)), load: () => file().then(asTimetable) });
+    }
     return out;
 }
 
@@ -31,6 +39,10 @@ export type BusMark = {
     /** the run (`trip|date`) and its town (''), which stays the same while it drives: what a tap keeps */
     key: string;
     town: string;
+    /** the bus whatever timetable it is in: its GTFS trip id and date (a line's trip is in several: one mark) */
+    bus: string;
+    /** how many calls that timetable has of it (the one with most drives it the whole way) */
+    calls: number;
     /** where its front door is, and the way it drives (a unit vector) */
     x: number; z: number; dx: number; dz: number;
     /** the number on the bus */
@@ -61,7 +73,7 @@ export function busMarks(p: Prepared, t: number, live: Live, town: string): BusM
         if (k < 0) for (let j = 0; j < sc.stop.length; j++) if (sc.s[j] > pose.s + 0.5) { k = j; break; }
         const si = k >= 0 ? sc.stop[k]! : -1;
         out.push({
-            key: run.key, town,
+            key: run.key, town, bus: `${trip.id}|${run.date}`, calls: trip.c.length / 4,
             x: A.x, z: A.z, dx: A.dx / len, dz: A.dz / len,
             line: p.tt.routes[trip.r]!.short,
             head: headAt(p, trip, Math.max(0, k)),

@@ -385,6 +385,26 @@ export function bend(ref: XZ[], depth: Depth, stops: number[]): XZ[] {
     return pass(P, s, ref, depth, stops, false).P;
 }
 
+/** bend(), in pieces where `regionOf` changes along `ref` (none: whole). The pieces meet at their ends, which bend holds. */
+function bendIn(ref: XZ[], depth: Depth, stops: number[], regionOf?: (p: XZ) => number): XZ[] {
+    if (!regionOf) return bend(ref, depth, stops);
+    const line = poly(ref), out: XZ[] = [];
+    let from = 0, r = regionOf(ref[0]);
+    const piece = (a: number, b: number) => {
+        const pts = ref.slice(a, b + 1), s0 = line.cum[a], s1 = line.cum[b];
+        const P = bend(pts, depth, stops.filter((v) => v >= s0 && v <= s1).map((v) => v - s0));
+        out.push(...(out.length ? P.slice(1) : P));
+    };
+    for (let i = 1; i < ref.length; i++) {
+        const q = regionOf(ref[i]);
+        if (q === r) continue;
+        if (i - from >= 2) { piece(from, i); from = i; }
+        r = q;
+    }
+    piece(from, ref.length - 1);
+    return out;
+}
+
 /** `s`: how far along the reference each point of P belongs. */
 function pass(P: XZ[], s: number[], ref: XZ[], depth: Depth, stops: number[], free: boolean): { P: XZ[]; s: number[] } {
     const line = poly(ref), n = P.length, want = HALF_BUS + KERB_ROOM, step = poly(P).len / (n - 1), kMax = (step * step) / MIN_R;
@@ -508,7 +528,9 @@ export function samplesOf(tt: BusTimetable, trip: BusTrip, home = true): Sample[
 }
 
 /** The timetable with every path laid on the roads. `home`: Älmhult's (its terminal); false for a town of the region, with what it says of its roads (`town`). */
-export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home = true, town: TownRoads = {}): BusTimetable {
+/** `regionOf`: a way through several towns (busline.ts) is bent in pieces, cut where it goes from one town's area to
+ *  the next or out of it (region -1), so a town's part is bent as its own timetable's is. */
+export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home = true, town: TownRoads = {}, regionOf?: (p: XZ) => number): BusTimetable {
     const net = network(roads, home, town);
     const shapes: BusShape[] = [], byKey = new Map<string, { sh: number; s: number[] }>(), byWay = new Map<string, number>();
     const trips = tt.trips.map((t) => {
@@ -522,7 +544,7 @@ export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home =
             const ref = reference(net, L.route, L.from, L.to, L.at);
             let sh = byWay.get(wayKey);
             if (sh === undefined) {
-                const P = thin(bend(ref.pts, depth, ref.s.filter((_, k) => stops[k] >= 0)), 0.03);
+                const P = thin(bendIn(ref.pts, depth, ref.s.filter((_, k) => stops[k] >= 0), regionOf), 0.03);
                 sh = shapes.length;
                 shapes.push({ pts: P.flatMap(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]) });
                 byWay.set(wayKey, sh);

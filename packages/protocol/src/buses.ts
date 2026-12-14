@@ -64,6 +64,7 @@ export type BusTimetable = {
     stops: BusStop[];
     shapes: BusShape[];
     trips: BusTrip[];
+    between?: number[];  // a line between the towns' file (bus-lines/): its stops in no town, out on the roads between them
 };
 
 /** One bus as the realtime feed saw it. */

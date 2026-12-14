@@ -83,7 +83,7 @@ describe('the buses on the town map', () => {
 });
 
 describe('the buses glide between the moments the map works them out', () => {
-    const mark = (key: string, x: number): BusMark => ({ key, town: '', x, z: 0, dx: 1, dz: 0, line: '1', head: 'A', next: 'B', standing: false, delay: 0, live: false });
+    const mark = (key: string, x: number): BusMark => ({ key, town: '', bus: key, calls: 2, x, z: 0, dx: 1, dz: 0, line: '1', head: 'A', next: 'B', standing: false, delay: 0, live: false });
     it('works them out once a step, and puts each where it is between', () => {
         const calls: number[] = [];
         // a bus driving 10 m/s east from x = 0 at t = 0
@@ -110,5 +110,36 @@ describe('the buses glide between the moments the map works them out', () => {
         g.at(0, compute);
         expect(g.at(10000, compute)[0]!.x).toBeCloseTo(100);
         expect(calls).toEqual([0, 200, 10000, 10200]);
+    });
+});
+
+describe('a line between the towns on the map (buses/line.ts)', () => {
+    it('with Älmhult, Diö, Liatorp and the line shown: every bus once, and a 123 on the road between the towns', async () => {
+        const { busSources } = await import('../buses/onMap.ts');
+        const { withLine } = await import('../buses/line.ts');
+        const line = (await import('../../../../town/bus-lines/123-157.json')).default as unknown as BusTimetable;
+        const sources = busSources().filter((s) => ['', 'dio', 'liatorp', 'line:123-157'].includes(s.key));
+        expect(sources.map((s) => s.key).sort()).toEqual(['', 'dio', 'liatorp', 'line:123-157']);
+        // the world has Älmhult's with the line laid over (store.ts); the map fetches the others itself
+        const mb = new MapBuses(sources, {
+            have: (k) => (k === '' ? prepare(withLine(home as unknown as BusTimetable, line)) : undefined),
+            prepare: (tt) => prepare(tt),
+            worldFeed: () => ({ op: 'krono', live: null }),
+            fetchFeed: async () => null,
+        });
+        const all = { minX: -2000, maxX: 9000, minZ: -14000, maxZ: 3000 };
+        mb.update(all, 0);
+        for (let i = 0; i < 20 && mb.shown.length < 4; i++) await flush();
+        for (let i = 0; i < 50; i++) { mb.update(all, 0); await flush(); }
+        const DATE = '20261215', base = serviceBase(DATE);
+        let between = 0;
+        const boxes = sources.filter((s) => !s.key.startsWith('line:'));
+        for (let h = 6; h < 20; h += 0.25) {
+            const marks = mb.marks(base + h * 3600000);
+            const seen = new Set<string>();
+            for (const m of marks) { expect(seen.has(m.bus), `${m.bus} twice at ${h}`).toBe(false); seen.add(m.bus); }
+            for (const m of marks) if (m.line === '123' && !boxes.some((b) => m.x >= b.minX && m.x <= b.maxX && m.z >= b.minZ && m.z <= b.maxZ)) between++;
+        }
+        expect(between, 'a 123 on the road between the towns').toBeGreaterThan(5);
     });
 });

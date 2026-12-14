@@ -19,12 +19,14 @@
 // or as TRAFIKLAB_GTFS_KEY=... in server/.env (git-ignored). Without one it uses the copy that the
 // Mobility Database keeps of the same feed (https://files.mobilitydatabase.org/mdb-3242/latest.zip,
 // refreshed daily-ish). The data is CC0 (Trafiklab / Samtrafiken).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { asphalt } from './asphalt.ts';
 import { buildTimetable, unzip, withoutOneOffs } from './busgtfs.ts';
 import { onRoads, townRoads } from './busroads.ts';
 import { almhultTileIds, areaKey, townTileIds } from '../pipeline/src/town-tiles.ts';
+import { LINES, betweenTowns, polesOutThere, regionIn, lineArea, lineRoads, lineTowns, lineTownRoads, onlyTrips, sharedTrips, type BusLine } from './busline.ts';
+import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 /** Who runs the buses of which towns: each operator's GTFS Regional feed (Trafiklab's name for it,
@@ -76,6 +78,38 @@ const T = grid.tileSize;
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(new Date(Date.now() - 86400000)).replaceAll('-', '');
 
+/** The map's bus stop signs in a town's tiles (OSM highway=bus_stop, tile props): a stop's name plate goes on its sign. */
+function polesOf(key: string) {
+    const poles: { x: number; z: number; a: number }[] = [];
+    for (const id of key === '' ? almhultTileIds(ROOT) : townTileIds(ROOT, key)) {
+        const f = join(ROOT, 'town', 'tiles', id, 'tile.gen.json');
+        if (!existsSync(f)) continue;
+        for (const pr of JSON.parse(readFileSync(f, 'utf8')).props ?? []) {
+            if (pr.kind === 'bus_stop') poles.push({ x: pr.p[0], z: pr.p[1], a: pr.a ?? 0 });
+        }
+    }
+    return poles;
+}
+
+/** Joins a line's trips that call in all its towns into one each, the whole way (busline.ts): town/bus-lines/<name>.json. */
+async function buildLine(line: BusLine, { text, need }: Files) {
+    const towns = lineTowns(ROOT, line), keys = towns.map((t) => t.key);
+    const tts = keys.map((k) => JSON.parse(readFileSync(join(ROOT, 'town', ...(k ? ['areas', k] : []), 'buses.json'), 'utf8')) as BusTimetable);
+    const ids = sharedTrips(line, tts);
+    const built = buildTimetable({
+        feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
+        stopTimes: need('stop_times.txt'), shapes: need('shapes.txt'), calendar: text('calendar.txt'), calendarDates: text('calendar_dates.txt'),
+    }, { origin: grid.origin, area: lineArea(towns), today, poles: keys.flatMap(polesOf) });
+    const feed = onlyTrips(built, ids);
+    if (feed.trips.length !== ids.size) throw new Error(`buses: line ${line.name}: ${ids.size} trips in its towns, ${feed.trips.length} in the feed`);
+    console.log(`buses: line ${line.name}: laying ${feed.shapes.length} shapes of ${feed.trips.length} trips on ${line.towns.join(', ')} and the roads between`);
+    const tt = betweenTowns(polesOutThere(onlyTrips(onRoads(feed, lineRoads(ROOT, keys, towns), asphalt(join(ROOT, 'town')), true, await lineTownRoads(keys), regionIn(towns)), ids)), tts);
+    const out = join(ROOT, 'town', 'bus-lines', `${line.name}.json`);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify(line.op === 'krono' ? tt : { ...tt, op: line.op }) + '\n');
+    console.log(`buses: wrote ${out} (${(readFileSync(out).length / 1024).toFixed(0)} KiB): ${tt.stops.length} stops, ${tt.shapes.length} shapes`);
+}
+
 /** Makes one town's timetable from its operator's feed: Älmhult's (town/buses.json), or a town of the region's. */
 async function build(name: string, op: string, { text, need }: Files) {
     const home = name === grid.name, key = home ? '' : areaKey(name), dir = home ? join(ROOT, 'town') : join(ROOT, 'town', 'areas', key);
@@ -85,15 +119,7 @@ async function build(name: string, op: string, { text, need }: Files) {
     const area = home ? { minX: grid.area.txMin * T, maxX: (grid.area.txMax + 1) * T, minZ: -(grid.area.tyMax + 1) * T, maxZ: -grid.area.tyMin * T }
         : { minX: t!.minX, maxX: t!.maxX, minZ: t!.minZ, maxZ: t!.maxZ };
 
-    // the map's bus stop signs (OSM highway=bus_stop, tile props): a stop's name plate goes on its sign
-    const poles: { x: number; z: number; a: number }[] = [];
-    for (const id of home ? almhultTileIds(ROOT) : townTileIds(ROOT, key)) {
-        const f = join(ROOT, 'town', 'tiles', id, 'tile.gen.json');
-        if (!existsSync(f)) continue;
-        for (const pr of JSON.parse(readFileSync(f, 'utf8')).props ?? []) {
-            if (pr.kind === 'bus_stop') poles.push({ x: pr.p[0], z: pr.p[1], a: pr.a ?? 0 });
-        }
-    }
+    const poles = polesOf(key);
 
     const built = buildTimetable({
         feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
@@ -121,5 +147,7 @@ for (const [op, o] of Object.entries(OPERATORS)) {
     const zip = arg('--zip')[0];
     const feed = feedOf(zip ? readFileSync(zip) : await download(op));
     for (const name of mine) await build(name, op, feed);
+    // the lines through its towns, once all of them are made (from the files: --town makes only some)
+    for (const line of LINES) if (line.op === op && line.towns.some((t) => mine.includes(t))) await buildLine(line, feed);
 }
 for (const t of towns) if (!Object.values(OPERATORS).some((o) => o.towns.includes(t))) throw new Error(`buses: no operator for ${t}`);

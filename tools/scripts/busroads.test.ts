@@ -9,13 +9,17 @@ import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 import { asphalt } from './asphalt.ts';
 import { BAYS, STATION } from './bus-terminal.ts';
 import { bend, lanesOf, match, network, townRoads, type RoadsFile, type XZ } from './busroads.ts';
+import { LINES, lineRoads, lineTowns, lineTownRoads, type BusLine } from './busline.ts';
 
 const TOWN = join(resolve(import.meta.dirname, '..', '..'), 'town');
 const read = (f: string) => JSON.parse(readFileSync(join(TOWN, f), 'utf8'));
 const depth = asphalt(TOWN);
 /** Älmhult's timetable and every town of the region's that has one (town/areas/<key>/buses.json). */
-const TOWNS = [{ name: 'Älmhult', dir: '', home: true },
-    ...readdirSync(join(TOWN, 'areas')).filter((k) => existsSync(join(TOWN, 'areas', k, 'buses.json'))).sort().map((k) => ({ name: k, dir: `areas/${k}/`, home: false }))];
+type Town = { name: string; dir: string; home: boolean; line?: BusLine };
+const TOWNS: Town[] = [{ name: 'Älmhult', dir: '', home: true },
+    ...readdirSync(join(TOWN, 'areas')).filter((k) => existsSync(join(TOWN, 'areas', k, 'buses.json'))).sort().map((k) => ({ name: k, dir: `areas/${k}/`, home: false })),
+    // the lines between the towns (busline.ts): laid on the towns' graphs joined at their links, Älmhult's terminal too
+    ...LINES.map((l) => ({ name: `line ${l.name}`, dir: `bus-lines/${l.name}`, home: true, line: l }))];
 const tt: BusTimetable = read('buses.json');
 
 /** A path as a function of the distance along it. */
@@ -44,9 +48,11 @@ const nameOf = (si: number) => `line ${tt.routes[tt.trips.find((t) => t.sh === s
 const where = (q: XZ) => `${q[0].toFixed(0)},${q[1].toFixed(0)}`;
 
 for (const town of TOWNS) {
-    const tt: BusTimetable = read(`${town.dir}buses.json`), roads: RoadsFile = read(`${town.dir}roads.gen.json`);
+    const lt = town.line && lineTowns(resolve(TOWN, '..'), town.line);
+    const tt: BusTimetable = lt ? read(`${town.dir}.json`) : read(`${town.dir}buses.json`);
+    const roads: RoadsFile = lt ? lineRoads(resolve(TOWN, '..'), lt.map((t) => t.key), lt) as RoadsFile : read(`${town.dir}roads.gen.json`);
     // what the town says of its roads (tools/scripts/bus-towns/<key>.ts): yards paved wider than mapped, stops at a road's mouth
-    const data = await townRoads(town.home ? '' : town.name);
+    const data = lt ? await lineTownRoads(lt.map((t) => t.key)) : await townRoads(town.home ? '' : town.name);
 
     const paths = tt.shapes.map((sh) => along(sh.pts));
     const nameOf = (si: number) => `line ${tt.routes[tt.trips.find((t) => t.sh === si)!.r].short}`;
@@ -69,6 +75,8 @@ for (const town of TOWNS) {
         paths.forEach((p, si) => {
             for (let s = 3; s < p.len - 3; s++) {
                 const q = p.at(s), h = p.head(s);
+                // a yard paved far wider than the asphalt drawn (bus-towns/<key>.ts): the drawn kerb isn't there
+                if ((data.yards ?? []).some((y) => Math.hypot(q[0] - y.x, q[1] - y.z) < y.r)) continue;
                 for (const side of [-1.1, 1.1]) {
                     const d = depth(q[0] - h[1] * side, q[1] + h[0] * side);
                     assert.ok(d === null || d > -0.35, `${nameOf(si)} is ${(-d!).toFixed(2)} m over the kerb at ${where(q)}`);
