@@ -20,3 +20,13 @@ export function seated(into: number, long: number): number {
     const f = Math.min(into, long - into) / SIT_MS;
     return f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f);
 }
+
+/** A sitter who gives up their place to a player stands this much further out in front of the bench (m). */
+export const MAKE_ROOM = 0.5;
+
+/** `give` (1: the place is theirs, 0: a player's) after `dt` s, on the way to `want`: as long as sitting down takes. */
+export function toward(give: number, want: number, dt: number): number {
+    if (Number.isNaN(give)) return want;
+    const step = (dt * 1000) / SIT_MS;
+    return want > give ? Math.min(want, give + step) : Math.max(want, give - step);
+}

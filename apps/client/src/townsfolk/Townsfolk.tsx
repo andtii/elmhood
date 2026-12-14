@@ -30,7 +30,7 @@ import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { otherOn } from '../seats/others.ts';
 import { mySeatKey } from '../seats/sitting.ts';
-import { benchPlace, seated, SIT_LIFT } from './bench.ts';
+import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
 import { folkNear, nearPush } from '../folksound/near.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
@@ -54,8 +54,8 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     wave: number; wx: number; wz: number; turn: number;
     /** on a bicycle: how far its front is up (radians) */
     pitch: number;
-    /** how far down on a bench (bench.ts seated) */
-    sat: number };
+    /** how far down on a bench (bench.ts seated), and how far their place is theirs (1) or a player's (0; bench.ts toward) */
+    sat: number; give: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
 type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
 
@@ -226,7 +226,7 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1.35 : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
@@ -237,15 +237,19 @@ export const Townsfolk = component((ctx) => {
             // on a bench: from where they stand up in front of it onto their place, unless a player sits there
             e.sat = 0;
             const place = pausing && k.w.sit && k.w.seat !== undefined ? benchPlace(k.w.sit, k.w.seat) : null;
-            if (place && place.key !== mySeatKey() && !otherOn(place.key)) {
+            if (place && k.w.sit!.s) {
+                // a player who sits on their place has it: they get up and stand a little further out, and sit down again after
+                e.give = toward(e.give, place.key !== mySeatKey() && !otherOn(place.key) ? 1 : 0, dt);
                 const into = t - k.w.start - k.lag - (k.pause!.s / (k.w.speed * k.w.hurry)) * 1000;
-                const f = seated(into, k.pause!.ms), foot = heightAt(place.x, place.z);
+                const f = seated(into, k.pause!.ms), g = e.give * e.give * (3 - 2 * e.give), foot = heightAt(place.x, place.z);
                 if (f > 0 && foot !== null) {
-                    e.sat = f;
-                    e.x += (place.x - e.x) * f; e.z += (place.z - e.z) * f;
-                    y += (foot + SIT_LIFT - y) * f;
+                    const a = k.w.sit!.s[2], out = f * (1 - g) * MAKE_ROOM, down = f * g;
+                    e.sat = down;
+                    e.x += Math.sin(a) * out; e.z += Math.cos(a) * out;
+                    e.x += (place.x - e.x) * down; e.z += (place.z - e.z) * down;
+                    y += (foot + SIT_LIFT - y) * down;
                 }
-            }
+            } else e.give = NaN;
             const yaw = pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
             k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrap(yaw - k.yaw) * Math.min(1, dt * 6);
             if (k.w.bike) { // both wheels on the ground, up and down kerbs in a moment
