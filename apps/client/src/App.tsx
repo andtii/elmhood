@@ -21,6 +21,7 @@ import { Sky } from './sky/Sky.tsx';
 import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
 import { LightGround } from './world/light/LightGround.tsx';
 import { NoGround, sayNoGround } from './world/light/NoGround.tsx';
+import { NewVersion } from './version/NewVersion.tsx';
 import { landsAt } from './world/light/lightPlan.ts';
 import { light } from './world/light/state.ts';
 import { tileId } from '@elmhood/protocol';
@@ -235,6 +236,7 @@ const Hud = component(() => () => (
         <RidePrompt />
         <GlideHud />
         <NoGround />
+        <NewVersion />
         <MinigolfHud />
         <CourtHud />
         <BadHud />
