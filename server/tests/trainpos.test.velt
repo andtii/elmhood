@@ -2,7 +2,7 @@
 // that pass without stopping.
 import { Run, About, OFF, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
 import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, TvAnn } from "../src/trains";
-import { TrainCall, LineKept } from "../src/protocol";
+import { TrainCall, LineKept, GoKept, Made } from "../src/protocol";
 
 const T = Date.parse("2026-12-10T12:00:00Z");
 const FAST: About = { kind: "sj", product: "SJ Snabbtåg", operator: "SJ", from: "Malmö C", to: "Stockholm C", stops: false };
@@ -238,4 +238,27 @@ export function test_the_line_keeps_its_times_through_both_refreshes() {
   assertEq((b[0].arrGps ?? 0) != (a[0].arrGps ?? 0), true);
   assertEq(b[0].lineArr ?? 0, arr);
   assertEq(b[0].lineSpeed ?? 0, speed);
+}
+
+/** When a train leaves is told in good time, and its real departure, reported later, doesn't change it (the jump back of 14 December). */
+export function test_a_train_leaves_when_it_was_told_to() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T07:14:00.000+01:00","TimeAtLocation":"2026-12-14T07:17:00.000+01:00","AdvertisedTrainIdent":"1008","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"},
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T07:15:00.000+01:00","EstimatedTimeAtLocation":"2026-12-14T07:18:00.000+01:00","AdvertisedTrainIdent":"1008","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"}
+  ]`);
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  const go = Date.parse("2026-12-14T06:18:30Z");
+  const a = boardTrains(buildCalls(anns, T), runs, about, kept, go - 60000, cars, gone);
+  assertEq(a[0].go ?? 0, go);
+  anns[1].TimeAtLocation = "2026-12-14T07:20:00.000+01:00";
+  const b = boardTrains(buildCalls(anns, T), runs, about, kept, go + 140000, cars, gone);
+  assertEq(b[0].depAct ?? 0, Date.parse("2026-12-14T06:20:00Z"));
+  assertEq(b[0].go ?? 0, go);
+  assertEq(b[0].lineDep ?? 0, go);
 }

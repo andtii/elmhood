@@ -1,6 +1,6 @@
 // What the monitors in the station's waiting hall show (pure, tested): the next trains and buses,
 // and where they all are at this moment. Drawn by monitorDraw.ts.
-import { arrives, type TrainCall, type TrainNear } from '@elmhood/protocol';
+import { arrives, leaves, type TrainCall, type TrainNear } from '@elmhood/protocol';
 import { due, newTime } from '../trains/due.ts';
 import { departures, pointAt, seenAt, type Live, type Prepared } from '../buses/plan.ts';
 
@@ -87,7 +87,7 @@ export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number,
     }
     for (const c of calls) {
         if (known.has(c.ident) || c.canceled) continue;
-        const dir = c.dir === 'N' ? 1 : -1, come = arrives(c), gone = c.depAct ?? c.depEst ?? c.dep ?? (come ? come + 120_000 : 0);
+        const dir = c.dir === 'N' ? 1 : -1, come = arrives(c), gone = leaves(c) || (come ? come + 120_000 : 0);
         const v = c.pass ? (c.speed ?? fast) : fast, slow = c.pass ? 0 : 40;
         let s: number;
         if (come && now < come) s = -dir * Math.max(0, ((come - now) / 1000 - slow) * v);
