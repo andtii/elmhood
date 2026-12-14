@@ -51,14 +51,14 @@ export default component<TileLayerProps>((ctx) => {
     let tick = 0;
     ctx.onUnmounted(() => { clearInterval(tick); removeLamps(LAMPS); for (const m of made) m.dispose(); });
 
-    // a part a step (world/steps.ts): the museum's square, its signs, Västergatan and Ikeagatan,
+    // a part a step (world/steps.ts): the museum's square, its signs (the flags' and banners' apart), Västergatan and Ikeagatan,
     // Köpmangatan, their signs, the mesh, the trees
     void inParts(ctx, root, (function* () {
         const month = Number(environment.date.slice(5, 7));
         const b: Build = { m: new MeshBuilder(), solid: new MeshBuilder(), heightAt: ctx.props.heightAt };
-        const square = new Signs(), streets = new Signs();
-        made.push(square, streets);
-        const { hands, lamps } = museumSquare(b, square, month, BIKES);
+        const square = new Signs(), flags = new Signs(), banners = new Signs(), streets = new Signs();
+        made.push(square, flags, banners, streets);
+        const { hands, lamps } = museumSquare(b, square, month, BIKES, flags, banners);
         made.push(hands);
         // the giant clock shows the town's time
         hands.set(environment.hour);
@@ -70,6 +70,10 @@ export default component<TileLayerProps>((ctx) => {
         root.add(hands.root, halos);
         yield;
         root.add(...square.meshes);
+        yield;
+        root.add(...flags.meshes);
+        yield;
+        root.add(...banners.meshes);
         yield;
         vastergatan(b, streets);
         ikeagatan(b, streets, BIKES);

@@ -175,7 +175,9 @@ function bikeShelters(b: Build, x: number, z: number, angle: number, bikes: Colo
 }
 
 /** Everything round the museum; returns the clock's hands and the street lamps' light. */
-export function museumSquare(b: Build, signs: Signs, month: number, bikes: Color[]) {
+/** `flags` and `banners` take the flags' and the lamps' banners: the largest signs, each lot drawn in a
+ *  part of its own (world/steps.ts); `signs` the rest. */
+export function museumSquare(b: Build, signs: Signs, month: number, bikes: Color[], flags: Signs, banners: Signs) {
     const warm = month >= 5 && month <= 10, summer = month >= 5 && month <= 9;
     const hands = giantClock(b, -153.3, -173.8, 0.1);
     // the clock's dial: numbers and minute marks, on both faces
@@ -216,11 +218,11 @@ export function museumSquare(b: Build, signs: Signs, month: number, bikes: Color
     // white domes along the edge of the square, by the car park
     for (const [x, z] of [[-161.3, -180.6], [-161.6, -177.6], [-161.9, -174.6]] as const) dome(b, x, z);
     // flags by the car park's north end
-    for (const [i, [x, z]] of ([[-161.8, -185.2], [-160.1, -187.6], [-158.3, -190.0]] as const).entries()) flagpole(b, signs, x, z, 0.5, i === 1 ? 'welcome' : undefined);
+    for (const [i, [x, z]] of ([[-161.8, -185.2], [-160.1, -187.6], [-158.3, -190.0]] as const).entries()) flagpole(b, flags, x, z, 0.5, i === 1 ? 'welcome' : undefined);
     // street lamps with the birthday banners along the west front, flower tubs between them
     const lamps: Lamp[] = [];
     const LAMPS = [6, 28, 50, 72];
-    LAMPS.forEach((a, i) => lamps.push(streetLamp(b, signs, ...front(a, 8.2), ALONG - Math.PI / 2, BANNERS[i % 2])));
+    LAMPS.forEach((a, i) => lamps.push(streetLamp(b, banners, ...front(a, 8.2), ALONG - Math.PI / 2, BANNERS[i % 2])));
     for (let a = 10.5; a < 86; a += 4.4) {
         if (LAMPS.some((l) => Math.abs(l - a) < 1.6)) continue;
         flowerTub(b, ...front(a, 8.7), ALONG, warm, 1.0, undefined, warm ? SILVER : undefined);
