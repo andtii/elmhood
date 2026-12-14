@@ -47,7 +47,7 @@ done
 # packages it imports), the road graph and the Dockerfile, so client-only deploys don't
 # disconnect anyone. Outside git: the hashes of the binary and the road graph (may restart on
 # every deploy).
-inputs="server packages/protocol packages/traffic town/roads.gen.json town/links.gen.json town/buses.json deploy/cloudflare/Dockerfile $games $areas $busareas"
+inputs="server packages/protocol packages/traffic packages/gamekit packages/sports town/roads.gen.json town/links.gen.json town/buses.json deploy/cloudflare/Dockerfile $games $areas $busareas"
 if build=$(cd "$root" && git rev-parse $(printf 'HEAD:%s ' $inputs) 2>/dev/null) && [ -z "$(cd "$root" && git status --porcelain -- $inputs)" ]; then
   build="$(echo "$build" | shasum | cut -c1-40)"
 else

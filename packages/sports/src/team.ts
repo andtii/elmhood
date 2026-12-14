@@ -1,14 +1,18 @@
-// A team game on a court, arcade style (AGENTS.md section 45): innebandy now, football next. Pure
-// and tested (team.test.ts): no three.js, no clock of its own; the host's page steps it at 60 Hz
-// and draws it, and sends it to the other player's page as frames (frame.ts).
+// A team game on a court, arcade style (AGENTS.md section 45): innebandy, football and ice hockey.
+// Pure and tested (team.test.ts): no three.js, no clock of its own. The game server steps it
+// (compiled by Velt) and each page runs its own player ahead with it (teamPlay.ts).
 //
 // The court's frame: x along its length (team 0 attacks +x), y across it, metres from its middle.
 // Boards all round with rounded corners, so the ball is never out. A goal stands a little in from
 // each end, open to the court, a cage behind. The computer plays everybody no person steers; a
-// person steers one of their team at a time, the one with the ball when the team has it.
+// person steers one of their team at a time: alone on a side the one with the ball when the side has
+// it. Seat s plays on side s % 2; who steers whom changes only by that person's own pass or press.
 //
 // Rules: a match is `seconds` long, the clock runs only while the ball is in play; level after
 // it, sudden death for `overtime` seconds, still level then, a draw.
+
+import { atan2, clamp, cos, hyp, sin } from '../../gamekit/src/num.ts';
+import type { Pad } from '../../gamekit/src/types.ts';
 
 /** What differs from one game to the next. */
 export type TeamRules = {
@@ -34,7 +38,10 @@ export type TeamRules = {
     glide?: number;
 };
 
-export const INNEBANDY: Omit<TeamRules, 'len' | 'wid'> = {
+/** A sport's rules, whatever court it is played on. */
+export type SportRules = Omit<TeamRules, 'len' | 'wid'>;
+
+export const INNEBANDY: SportRules = {
     corner: 1.5, goalLine: 1.6, goalW: 1.6, goalH: 1.15, goalD: 0.65, team: 3,
     speed: 5.2, sprint: 6.8, accel: 22, reach: 0.55,
     shotMin: 11, shotMax: 24, passMax: 15, roll: 1.5, bounce: 0.72, shootFrom: 7.5,
@@ -43,7 +50,7 @@ export const INNEBANDY: Omit<TeamRules, 'len' | 'wid'> = {
 };
 
 /** Football on a small pitch with low boards: four a side and a keeper, five-a-side goals. */
-export const FOTBOLL: Omit<TeamRules, 'len' | 'wid'> = {
+export const FOTBOLL: SportRules = {
     corner: 2, goalLine: 1.5, goalW: 4.2, goalH: 1.9, goalD: 0.9, team: 4,
     speed: 6, sprint: 7.8, accel: 20, reach: 0.42,
     shotMin: 13, shotMax: 27, passMax: 19, roll: 2, bounce: 0.6, shootFrom: 14,
@@ -54,7 +61,7 @@ export const FOTBOLL: Omit<TeamRules, 'len' | 'wid'> = {
 /** Ice hockey on a rink: four skaters a side and a keeper, a puck that slides far and comes off
  *  the boards lively, a goal line well in from the end so the play goes on behind the net. Skates:
  *  a player gets up to speed slowly, keeps it when let go and stops with a hard turn of the edges. */
-export const HOCKEY: Omit<TeamRules, 'len' | 'wid'> = {
+export const HOCKEY: SportRules = {
     corner: 7, goalLine: 3.6, goalW: 1.83, goalH: 1.22, goalD: 1.0, team: 4,
     speed: 7.2, sprint: 9.4, accel: 9, reach: 0.8,
     shotMin: 15, shotMax: 34, passMax: 24, roll: 0.35, bounce: 0.82, shootFrom: 13,
@@ -66,12 +73,12 @@ export const HOCKEY: Omit<TeamRules, 'len' | 'wid'> = {
 /** A player's body (m). */
 export const BODY = 0.34;
 
-export type Pad = { mx: number; my: number; a: boolean; b: boolean; sprint: boolean };
-export const NO_PAD: Pad = { mx: 0, my: 0, a: false, b: false, sprint: false };
+/** The buttons' bits in a pad: A shoots (held: wound up) or changes player, B passes or tackles. */
+export const A = 1, B = 2, SPRINT = 4;
 
 export type Player = {
     x: number; y: number; vx: number; vy: number; face: number;
-    team: 0 | 1; n: number;            // side, shirt number
+    team: number; n: number;            // side, shirt number
     charge: number;                    // 0..1 while a shot is wound up, -1 when not
     cool: number;                      // can't take the ball for this long (s)
     stun: number;                      // stumbling after a tackle (s)
@@ -81,8 +88,9 @@ export type Player = {
     tx: number; ty: number; think: number; wantShot: number; wantPass: boolean; wantTackle: boolean; run: boolean;
 };
 
-/** `owner`: the player with it (-1 none); `keep`: the side whose keeper holds it (-1 none). */
-export type Ball = { x: number; y: number; h: number; vx: number; vy: number; vh: number; owner: number; last: number; keep: number };
+/** `owner`: the player with it (-1 none); `keep`: the side whose keeper holds it (-1
+ *  none); `by`: the seat that shot or passed it, until somebody has it (-1 none). */
+export type Ball = { x: number; y: number; h: number; vx: number; vy: number; vh: number; owner: number; last: number; keep: number; by: number };
 
 export type Phase = 'face' | 'play' | 'goal' | 'over';
 
@@ -96,17 +104,18 @@ export type Match = {
     rules: TeamRules;
     phase: Phase; wait: number;        // the phase's time left (face, goal)
     clock: number; ot: boolean;
-    score: [number, number];
+    score: number[];
     p: Player[]; ball: Ball;
-    /** which player each person steers (-1: nobody plays that side); seat 0 is team 0 */
-    ctl: [number, number];
-    humans: [boolean, boolean];
+    /** which player each seat steers; kept while nobody is there, when the computer plays them too */
+    ctl: number[];
+    /** whether somebody played each seat in the last step */
+    on: boolean[];
     scorer: number;
     events: TeamEvent[];
     /** the goalkeepers, one a side, always the computer's */
-    k: [Keeper, Keeper];
+    k: Keeper[];
     seed: number;
-    prevA: [boolean, boolean]; prevB: [boolean, boolean];
+    prevA: boolean[]; prevB: boolean[];
 };
 
 const FACE_S = 1.3, GOAL_S = 2.6;
@@ -119,26 +128,24 @@ function rnd(m: Match): number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const hyp = Math.hypot;
-
 /** The goal line's x of the goal team `t` attacks. */
 export const goalX = (r: TeamRules, t: number) => (t === 0 ? 1 : -1) * (r.len / 2 - r.goalLine);
 
-export function newMatch(rules: TeamRules, humans: [boolean, boolean], seed = 1): Match {
+export function newMatch(rules: TeamRules, seats: number, seed: number = 1): Match {
     const p: Player[] = [];
-    for (let t = 0 as 0 | 1; t < 2; t = (t + 1) as 0 | 1) {
+    const teams: number[] = [0, 1];
+    for (const t of teams) {
         for (let i = 0; i < rules.team; i++) {
             p.push({ x: 0, y: 0, vx: 0, vy: 0, face: 0, team: t, n: [10, 7, 23, 4, 18][i] ?? i + 2, charge: -1, cool: 0, stun: 0, tackleCool: 0, stamina: 1, tx: 0, ty: 0, think: 0, wantShot: 0, wantPass: false, wantTackle: false, run: false });
         }
-        if (t === 1) break;
     }
     const m: Match = {
         rules, phase: 'face', wait: FACE_S, clock: rules.seconds, ot: false, score: [0, 0], p,
-        ball: { x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, owner: -1, last: -1, keep: -1 },
-        ctl: [humans[0] ? 0 : -1, humans[1] ? rules.team : -1], humans, scorer: -1, events: [], k: [keeper(), keeper()], seed: seed | 0 || 1,
-        prevA: [false, false], prevB: [false, false],
+        ball: { x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, owner: -1, last: -1, keep: -1, by: -1 },
+        ctl: [], on: [], scorer: -1, events: [], k: [keeper(), keeper()], seed: seed | 0 || 1,
+        prevA: [], prevB: [],
     };
+    for (let s = 0; s < seats; s++) { m.ctl.push(0); m.on.push(false); m.prevA.push(false); m.prevB.push(false); }
     faceOff(m);
     return m;
 }
@@ -152,14 +159,31 @@ function faceOff(m: Match) {
         const [x, y] = spots[i] ?? [r.len * 0.25, 0];
         Object.assign(pl, { x: s * x, y, vx: 0, vy: 0, face: s > 0 ? Math.PI : 0, charge: -1, cool: 0, stun: 0, stamina: 1 });
     }
-    Object.assign(m.ball, { x: 0, y: 0, h: 0.6, vx: 0, vy: 0, vh: 0, owner: -1, last: -1, keep: -1 });
+    Object.assign(m.ball, { x: 0, y: 0, h: 0.6, vx: 0, vy: 0, vh: 0, owner: -1, last: -1, keep: -1, by: -1 });
     for (const t of [0, 1]) Object.assign(m.k[t]!, keeper(), { x: keeperX(r, t) });
     m.phase = 'face'; m.wait = FACE_S;
-    for (let s = 0; s < 2; s++) if (m.humans[s]) m.ctl[s] = s * r.team;
+    for (let s = 0; s < m.ctl.length; s++) m.ctl[s] = (s % 2) * r.team + Math.floor(s / 2) % r.team;
+}
+
+/** The seat whose person steers player `i`, or -1. */
+function seatAt(m: Match, i: number): number {
+    for (let s = 0; s < m.ctl.length; s++) if (m.on[s] && m.ctl[s] === i) return s;
+    return -1;
+}
+
+/** The seat of the only person on side `t`, or -1 when there are none or more. */
+function alone(m: Match, t: number): number {
+    let one = -1;
+    for (let s = t; s < m.on.length; s += 2) {
+        if (!m.on[s]) continue;
+        if (one >= 0) return -1;
+        one = s;
+    }
+    return one;
 }
 
 const teamOf = (m: Match, i: number) => (i < 0 ? -1 : m.p[i]!.team);
-const stick = (r: TeamRules, pl: Player) => ({ x: pl.x + Math.cos(pl.face) * r.reach, y: pl.y + Math.sin(pl.face) * r.reach });
+const stick = (r: TeamRules, pl: Player) => ({ x: pl.x + cos(pl.face) * r.reach, y: pl.y + sin(pl.face) * r.reach });
 
 /** One step of `dt` seconds (1/60), the people's pads by seat. */
 export function step(m: Match, pads: (Pad | null)[], dt: number) {
@@ -191,33 +215,25 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         m.clock = 0;
         return end(m);
     }
-    // the people
-    for (let s = 0; s < 2; s++) {
-        if (!m.humans[s]) continue;
-        const pad = pads[s] ?? NO_PAD;
-        const own = m.ball.owner >= 0 && teamOf(m, m.ball.owner) === s;
-        if (own) m.ctl[s] = m.ball.owner;
-        const i = m.ctl[s], pl = m.p[i]!;
-        const pressA = pad.a && !m.prevA[s], relA = !pad.a && m.prevA[s], pressB = pad.b && !m.prevB[s];
-        m.prevA[s] = pad.a; m.prevB[s] = pad.b;
-        const len = hyp(pad.mx, pad.my), k = len > 1 ? 1 / len : 1;
-        const sprint = pad.sprint && pl.stamina > 0.05;
-        drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
-        if (m.ball.owner === i) {
-            if (pressA) pl.charge = 0;
-            if (pl.charge >= 0 && pad.a) pl.charge = Math.min(1, pl.charge + dt / 0.8);
-            if (relA && pl.charge >= 0) shoot(m, i, pl.charge);
-            if (pressB) pass(m, i, len > 0.3 ? Math.atan2(pad.my, pad.mx) : pl.face);
-        } else {
-            pl.charge = -1;
-            if (pressA) m.ctl[s] = nearestTo(m, s, m.ball.x, m.ball.y, i);
-            if (pressB) tackle(m, i, 0.7);
+    // the people: one who comes to a player somebody else steers by now gets the nearest free one
+    for (let s = 0; s < m.ctl.length; s++) {
+        const pad = pads[s];
+        const here = pad != null;
+        if (here && !m.on[s]) {
+            m.prevA[s] = false; m.prevB[s] = false;
+            const i = m.ctl[s];
+            if (seatAt(m, i) >= 0) m.ctl[s] = nearestTo(m, s % 2, m.p[i].x, m.p[i].y, i);
         }
+        m.on[s] = here;
+    }
+    for (let s = 0; s < m.ctl.length; s++) {
+        const pad = pads[s];
+        if (pad != null) person(m, s, pad, dt, false);
     }
     // the computer
     for (let i = 0; i < m.p.length; i++) {
         const pl = m.p[i]!;
-        if (m.ctl[pl.team] === i && m.humans[pl.team]) continue;
+        if (seatAt(m, i) >= 0) continue;
         pl.think -= dt;
         if (pl.think <= 0) { pl.think = 0.1 + rnd(m) * 0.06; think(m, i); }
         const dx = pl.tx - pl.x, dy = pl.ty - pl.y, d = hyp(dx, dy);
@@ -251,17 +267,7 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
     for (const pl of m.p) { keepIn(r, pl, BODY); outOfCages(r, pl); }
     // the ball
     const b = m.ball;
-    if (b.owner >= 0) {
-        const pl = m.p[b.owner]!;
-        if (pl.stun > 0) { b.owner = -1; }
-        else {
-            const s = stick(r, pl), w = Math.sin(m.clock * 9) * 0.06;
-            b.x = s.x - Math.sin(pl.face) * w; b.y = s.y + Math.cos(pl.face) * w; b.h = 0;
-            b.vx = pl.vx; b.vy = pl.vy; b.vh = 0;
-            keepIn(r, b, r.ball);
-            b.vx = pl.vx; b.vy = pl.vy;
-        }
-    }
+    carried(m);
     keepers(m, dt);
     if (b.owner < 0 && b.keep < 0) {
         moveBall(m, dt);
@@ -285,11 +291,67 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
                 if (d < bd && rel < 14) { bd = d; best = i; }
             }
             if (best >= 0) {
-                b.owner = best; b.last = best;
+                b.owner = best; b.last = best; b.by = -1;
                 m.events.push({ k: 'take', team: m.p[best]!.team, who: best });
             }
         }
     }
+}
+
+/** The ball goes along on the stick (or at the foot) of whoever has it. */
+function carried(m: Match) {
+    const r = m.rules, b = m.ball;
+    if (b.owner < 0) return;
+    const pl = m.p[b.owner]!;
+    if (pl.stun > 0) { b.owner = -1; return; }
+    const s = stick(r, pl), w = sin(m.clock * 9) * 0.06;
+    b.x = s.x - sin(pl.face) * w; b.y = s.y + cos(pl.face) * w; b.h = 0;
+    b.vx = pl.vx; b.vy = pl.vy; b.vh = 0;
+    keepIn(r, b, r.ball);
+    b.vx = pl.vx; b.vy = pl.vy;
+}
+
+/** What seat `s`'s person does with the player they steer. `ahead`: on their own page, before the
+ *  server's answer: nothing that chance decides. */
+function person(m: Match, s: number, pad: Pad, dt: number, ahead: boolean) {
+    const r = m.rules, side = s % 2;
+    if (m.ball.owner >= 0 && teamOf(m, m.ball.owner) === side && alone(m, side) === s) m.ctl[s] = m.ball.owner;
+    const i = m.ctl[s], pl = m.p[i]!;
+    const a = (pad.b & A) !== 0, b = (pad.b & B) !== 0;
+    const pressA = a && !m.prevA[s], relA = !a && m.prevA[s], pressB = b && !m.prevB[s];
+    m.prevA[s] = a; m.prevB[s] = b;
+    const len = hyp(pad.mx, pad.my), k = len > 1 ? 1 / len : 1;
+    const sprint = (pad.b & SPRINT) !== 0 && pl.stamina > 0.05;
+    drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
+    if (m.ball.owner === i) {
+        if (pressA) pl.charge = 0;
+        if (pl.charge >= 0 && a) pl.charge = Math.min(1, pl.charge + dt / 0.8);
+        if (relA && pl.charge >= 0) shoot(m, i, pl.charge, ahead);
+        if (pressB) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face);
+    } else {
+        pl.charge = -1;
+        if (pressA) m.ctl[s] = nearestTo(m, side, m.ball.x, m.ball.y, i);
+        if (pressB && !ahead) tackle(m, i, 0.7);
+    }
+}
+
+/** On seat `s`'s own page: moves only their player, and the ball while it is theirs or on its way
+ *  from them, by the same rules as `step`. */
+export function lead(m: Match, s: number, pad: Pad, dt: number) {
+    if (m.phase !== 'play' || !m.on[s]) return;
+    const r = m.rules, b = m.ball;
+    person(m, s, pad, dt, true);
+    const i = m.ctl[s], pl = m.p[i]!;
+    pl.stun = Math.max(0, pl.stun - dt);
+    pl.x += pl.vx * dt; pl.y += pl.vy * dt;
+    for (let j = 0; j < m.p.length; j++) {
+        const o = m.p[j]!, dx = pl.x - o.x, dy = pl.y - o.y, d = hyp(dx, dy), min = BODY * 2;
+        if (j !== i && d < min && d > 1e-6) { pl.x += dx / d * (min - d) / 2; pl.y += dy / d * (min - d) / 2; }
+    }
+    keepIn(r, pl, BODY); outOfCages(r, pl);
+    m.clock -= dt;
+    if (b.owner === i) carried(m);
+    else if (b.owner < 0 && b.keep < 0 && b.by === s) moveBall(m, dt);
 }
 
 function end(m: Match) {
@@ -318,7 +380,7 @@ function drive(m: Match, pl: Player, dx: number, dy: number, top: number, dt: nu
     const sp = hyp(pl.vx, pl.vy);
     const sprinting = top > r.speed * 1.05 && sp > r.speed * 0.9;
     pl.stamina = clamp(pl.stamina + (sprinting ? -0.45 : 0.22) * dt, 0, 1);
-    const want = hyp(dx, dy) > 0.2 ? Math.atan2(dy, dx) : sp > 0.5 ? Math.atan2(pl.vy, pl.vx) : pl.face;
+    const want = hyp(dx, dy) > 0.2 ? atan2(dy, dx) : sp > 0.5 ? atan2(pl.vy, pl.vx) : pl.face;
     let d = want - pl.face;
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
@@ -326,7 +388,7 @@ function drive(m: Match, pl: Player, dx: number, dy: number, top: number, dt: nu
 }
 
 /** Inside the boards' rounded rectangle, `rad` from them. Returns the inward normal when it hit. */
-function keepIn(r: TeamRules, o: { x: number; y: number; vx: number; vy: number }, rad: number, bounce = 0): boolean {
+function keepIn<T extends { x: number; y: number; vx: number; vy: number }>(r: TeamRules, o: T, rad: number, bounce = 0): boolean {
     const hx = r.len / 2 - rad, hy = r.wid / 2 - rad, c = Math.max(0.01, r.corner - rad);
     let hit = false;
     const cx = clamp(o.x, -hx + c, hx - c), cy = clamp(o.y, -hy + c, hy - c);
@@ -410,10 +472,10 @@ function moveBall(m: Match, dt: number) {
     }
 }
 
-function shoot(m: Match, i: number, charge: number) {
+function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
     const r = m.rules, pl = m.p[i]!, b = m.ball;
     const gx = goalX(r, pl.team), hw = r.goalW / 2;
-    const toGoal = Math.atan2(-pl.y, gx - pl.x);
+    const toGoal = atan2(-pl.y, gx - pl.x);
     let d = pl.face - toGoal;
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
@@ -421,14 +483,14 @@ function shoot(m: Match, i: number, charge: number) {
     if (Math.abs(d) < 1.1) {
         // at the goal: where the stick points, kept inside the posts (a corner when you turn)
         // where the line the player faces along crosses the goal line, kept inside the posts
-        const aimY = clamp(pl.y + Math.tan(pl.face) * (gx - pl.x), -hw + 0.12, hw - 0.12);
-        dir = Math.atan2(aimY - pl.y, gx - pl.x);
+        const aimY = clamp(pl.y + (sin(pl.face) / cos(pl.face)) * (gx - pl.x), -hw + 0.12, hw - 0.12);
+        dir = atan2(aimY - pl.y, gx - pl.x);
     } else dir = pl.face;
-    dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
+    if (!straight) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
     const v = r.shotMin + (r.shotMax - r.shotMin) * charge;
-    b.owner = -1; b.last = i;
-    b.vx = Math.cos(dir) * v + pl.vx * 0.3; b.vy = Math.sin(dir) * v + pl.vy * 0.3;
-    b.h = 0.05; b.vh = (0.6 + charge * (1.2 + rnd(m) * 1.6)) * r.loft;
+    b.owner = -1; b.last = i; b.by = seatAt(m, i);
+    b.vx = cos(dir) * v + pl.vx * 0.3; b.vy = sin(dir) * v + pl.vy * 0.3;
+    b.h = 0.05; b.vh = (0.6 + charge * (1.2 + (straight ? 0.8 : rnd(m) * 1.6))) * r.loft;
     pl.charge = -1; pl.cool = 0.35;
     m.events.push({ k: 'shot', team: pl.team, who: i });
 }
@@ -440,7 +502,7 @@ function pass(m: Match, i: number, want: number) {
         const q = m.p[j]!;
         if (j === i || q.team !== pl.team) continue;
         const dx = q.x - pl.x, dy = q.y - pl.y, d = hyp(dx, dy);
-        let s = Math.cos(Math.atan2(dy, dx) - want) * 3 - d / 8;
+        let s = cos(atan2(dy, dx) - want) * 3 - d / 8;
         for (const o of m.p) {
             if (o.team === pl.team) continue;
             // an opponent near the line of the pass
@@ -453,11 +515,12 @@ function pass(m: Match, i: number, want: number) {
     if (best < 0) return;
     const q = m.p[best]!, d = hyp(q.x - pl.x, q.y - pl.y);
     const v = clamp(6 + d * 1.1, 7, r.passMax), lead = d / v;
-    const tx = q.x + q.vx * lead, ty = q.y + q.vy * lead, dir = Math.atan2(ty - pl.y, tx - pl.x);
-    b.owner = -1; b.last = i;
-    b.vx = Math.cos(dir) * v; b.vy = Math.sin(dir) * v; b.h = 0; b.vh = 0;
+    const tx = q.x + q.vx * lead, ty = q.y + q.vy * lead, dir = atan2(ty - pl.y, tx - pl.x);
+    const by = seatAt(m, i);
+    b.owner = -1; b.last = i; b.by = by;
+    b.vx = cos(dir) * v; b.vy = sin(dir) * v; b.h = 0; b.vh = 0;
     pl.cool = 0.3; pl.charge = -1;
-    if (m.humans[pl.team] && m.ctl[pl.team] === i) m.ctl[pl.team] = best;
+    if (by >= 0 && seatAt(m, best) < 0) m.ctl[by] = best;
     m.events.push({ k: 'pass', team: pl.team, who: i });
 }
 
@@ -471,21 +534,21 @@ function tackle(m: Match, i: number, chance: number) {
     if (hyp(b.x - s.x, b.y - s.y) > 0.8) return;
     const c = m.p[o]!;
     if (rnd(m) < chance) {
-        b.owner = -1; b.last = i;
-        b.vx = Math.cos(pl.face) * 3.5 + c.vx * 0.3; b.vy = Math.sin(pl.face) * 3.5 + c.vy * 0.3;
+        b.owner = -1; b.last = i; b.by = -1;
+        b.vx = cos(pl.face) * 3.5 + c.vx * 0.3; b.vy = sin(pl.face) * 3.5 + c.vy * 0.3;
         c.cool = 0.6; c.stun = 0.25; c.charge = -1;
         // on skates a tackle is a check: the one with the puck is sent sliding
-        if (r.glide !== undefined) { c.vx += Math.cos(pl.face) * 3; c.vy += Math.sin(pl.face) * 3; c.stun = 0.45; }
+        if (r.glide !== undefined) { c.vx += cos(pl.face) * 3; c.vy += sin(pl.face) * 3; c.stun = 0.45; }
         m.events.push({ k: 'tackle', team: pl.team, who: i });
     } else pl.stun = 0.45;
 }
 
-/** The player of side `t` nearest a point (not `but`). */
+/** The player of side `t` nearest a point that nobody steers (`but` when there is none). */
 function nearestTo(m: Match, t: number, x: number, y: number, but = -1): number {
     let best = but, bd = 1e9;
     for (let i = 0; i < m.p.length; i++) {
         const q = m.p[i]!;
-        if (q.team !== t || i === but) continue;
+        if (q.team !== t || i === but || seatAt(m, i) >= 0) continue;
         const d = hyp(q.x - x, q.y - y);
         if (d < bd) { bd = d; best = i; }
     }
@@ -510,7 +573,7 @@ function think(m: Match, i: number) {
     }
     if (carrier === i) {
         const dG = hyp(gx - pl.x, pl.y), open = nearFoe(pl.x, pl.y);
-        const angle = Math.abs(Math.atan2(pl.y, s * (gx - pl.x)));
+        const angle = Math.abs(atan2(pl.y, s * (gx - pl.x)));
         const inFront = s * (gx - pl.x) > 0.4;
         if (inFront && dG < r.shootFrom && angle < 0.9 && (rnd(m) < 0.15 || (dG < 3.5 && rnd(m) < 0.5))) pl.wantShot = 0.35 + rnd(m) * 0.6;
         else if (open < 1.3 && rnd(m) < 0.4) pl.wantPass = true;
@@ -540,7 +603,7 @@ function think(m: Match, i: number) {
         // a loose ball: whoever of us is nearest goes for it, the others cover
         const lead = 0.35, bx = b.x + b.vx * lead, by = b.y + b.vy * lead;
         const chaser = mates.reduce((a, j) => (hyp(m.p[j]!.x - bx, m.p[j]!.y - by) < hyp(m.p[a]!.x - bx, m.p[a]!.y - by) ? j : a), mates[0]!);
-        if (chaser === i || (m.humans[t] && m.ctl[t] === chaser && mates.filter((j) => j !== chaser)[0] === i && hyp(pl.x - bx, pl.y - by) < 3)) {
+        if (chaser === i || (seatAt(m, chaser) >= 0 && mates.filter((j) => j !== chaser)[0] === i && hyp(pl.x - bx, pl.y - by) < 3)) {
             pl.tx = bx; pl.ty = by; pl.run = true;
             return;
         }
@@ -550,7 +613,7 @@ function think(m: Match, i: number) {
     }
     // they have it: the nearest presses, the others mark their nearest
     const c = m.p[carrier]!;
-    const helpers = mates.filter((j) => !(m.humans[t] && m.ctl[t] === j));
+    const helpers = mates.filter((j) => seatAt(m, j) < 0);
     const presser = helpers.reduce((a, j) => (hyp(m.p[j]!.x - c.x, m.p[j]!.y - c.y) < hyp(m.p[a]!.x - c.x, m.p[a]!.y - c.y) ? j : a), helpers[0] ?? i);
     const gdx = own - c.x, gdy = -c.y, gd = hyp(gdx, gdy) || 1;
     if (presser === i) {
@@ -602,13 +665,13 @@ function keepers(m: Match, dt: number) {
             const chance = clamp(1.5 - sp / 30 - d * 0.35, 0.5, 0.97);
             if (rnd(m) < chance) {
                 m.events.push({ k: 'save', team: t });
-                if (sp < 12) { b.keep = t; k.hold = 0.9; b.last = -1; }
+                if (sp < 12) { b.keep = t; k.hold = 0.9; b.last = -1; b.by = -1; }
                 else {
                     // a rebound out into the court, off to a side
-                    const out = Math.atan2(dy || (rnd(m) - 0.5), s * 0.7);
+                    const out = atan2(dy || (rnd(m) - 0.5), s * 0.7);
                     const v = sp * 0.35;
-                    b.vx = s * Math.abs(Math.cos(out)) * v; b.vy = Math.sin(out) * v; b.vh = 1;
-                    b.x = k.x + s * 0.45; b.last = -1;
+                    b.vx = s * Math.abs(cos(out)) * v; b.vy = sin(out) * v; b.vh = 1;
+                    b.x = k.x + s * 0.45; b.last = -1; b.by = -1;
                     k.dive = 0.4;
                 }
             } else k.dive = 0.4;
@@ -627,9 +690,10 @@ function throwOut(m: Match, t: number) {
         const sc = free - hyp(q.x - k.x, q.y - k.y) * 0.15;
         if (sc > score) { score = sc; best = j; }
     }
-    const q = m.p[best]!, d = hyp(q.x - b.x, q.y - b.y), v = clamp(5 + d, 6, m.rules.passMax), dir = Math.atan2(q.y - b.y, q.x - b.x);
-    b.owner = -1; b.keep = -1; b.last = -1; b.h = 0.3; b.vh = 0.5;
-    b.vx = Math.cos(dir) * v; b.vy = Math.sin(dir) * v;
-    if (m.humans[t]) m.ctl[t] = best;
+    const q = m.p[best]!, d = hyp(q.x - b.x, q.y - b.y), v = clamp(5 + d, 6, m.rules.passMax), dir = atan2(q.y - b.y, q.x - b.x);
+    b.owner = -1; b.keep = -1; b.last = -1; b.by = -1; b.h = 0.3; b.vh = 0.5;
+    b.vx = cos(dir) * v; b.vy = sin(dir) * v;
+    const one = alone(m, t);
+    if (one >= 0) m.ctl[one] = best;
     m.events.push({ k: 'pass', team: t, who: -1 });
 }
