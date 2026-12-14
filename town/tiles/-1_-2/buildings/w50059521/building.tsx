@@ -10,13 +10,14 @@
 // (../../arcade.ts). This file draws the building and exports its collider, hollow inside.
 import { component } from 'sigx';
 import {
-    AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, type Material,
+    AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Texture, type Material,
 } from 'three';
 import { createBuildingMaterial, MeshBuilder, type FacadeVertex, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { stepThrough } from '../../../../../apps/client/src/world/slots.ts';
 import type { Interior } from './interior.ts';
+import { paintRows, SHEET_RH, SHEET_W, type SheetLine } from './sheetPaint.ts';
 import { CENTRE, DOOR_H, DOOR_W, H_IN, H_OUT, OPEN, ring, stallFrame, STALLS, WALL_T, type XZ } from './ring.ts';
 import { BAR, layout, STAGE, ZONES } from './layout.ts';
 import { beam, box, rod } from './kit.ts';
@@ -109,34 +110,53 @@ function reveal(m: MeshBuilder, p: XZ, q: XZ, n: XZ, a0: number, a1: number, y0:
     if (sill) m.quad(at(a0, y0, 0), at(a1, y0, 0), at(a1, y0, -depth), at(a0, y0, -depth), col, [0, 1, 0]);
 }
 
-/** Neon text, all of the building's in one canvas: each line a row. */
-/** The neon signs' sheet, two rows a step (world/steps.ts): Chrome rasterizes a 2D canvas at the end of
- *  the frame it was drawn in, and the blurred strokes of all the rows at once took a long one. */
-function* signSheet(lines: { text: string; colour: string }[]): Generator<void, { tex: CanvasTexture; rows: number }> {
-    const W = 1024, RH = 128;
+/** Neon text, all of the building's in one sheet: each line a row (sheetPaint.ts). Painted by a worker
+ *  on an OffscreenCanvas where there is one, while the build waits a step at a time; else on the page,
+ *  two rows a step. (A canvas on the page keeps what is drawn until the texture's upload reads it, and
+ *  then rasterizes it all at once: with the blurred strokes, a long stall.) */
+function* signSheet(lines: SheetLine[]): Generator<void, { tex: Texture; rows: number }> {
+    const bitmap = yield* sheetFromWorker(lines);
+    if (bitmap) {
+        const tex = new Texture(bitmap);
+        tex.flipY = false;   // the worker flipped it: WebGL doesn't flip an ImageBitmap
+        tex.colorSpace = SRGBColorSpace;
+        tex.anisotropy = 4;
+        tex.needsUpdate = true;
+        return { tex, rows: lines.length };
+    }
     const cv = document.createElement('canvas');
-    cv.width = W; cv.height = RH * lines.length;
+    cv.width = SHEET_W; cv.height = SHEET_RH * lines.length;
     const g = cv.getContext('2d')!;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const [i, l] of lines.entries()) {
-        if (i > 0 && i % 2 === 0) yield;
-        const y = i * RH + RH / 2;
-        g.font = `600 92px "Trebuchet MS", "Arial Rounded MT Bold", Verdana, sans-serif`;
-        const w = Math.min(W - 60, g.measureText(l.text).width);
-        // the tube: a soft glow of the colour, a white-hot core
-        g.shadowColor = l.colour; g.shadowBlur = 26;
-        g.strokeStyle = l.colour; g.lineWidth = 10; g.lineJoin = 'round';
-        g.strokeText(l.text, W / 2, y, w);
-        g.shadowBlur = 8;
-        g.strokeText(l.text, W / 2, y, w);
-        g.shadowBlur = 0;
-        g.strokeStyle = '#fff6fb'; g.lineWidth = 3;
-        g.strokeText(l.text, W / 2, y, w);
+    for (let i = 0; i < lines.length; i += 2) {
+        if (i > 0) yield;
+        paintRows(g, lines, i, i + 2);
     }
     const tex = new CanvasTexture(cv);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = 4;
     return { tex, rows: lines.length };
+}
+
+/** The sheet painted by a worker, a step at a time until it comes; null where there is no
+ *  OffscreenCanvas or the worker failed (then the page paints it). */
+function* sheetFromWorker(lines: SheetLine[]): Generator<void, ImageBitmap | null> {
+    if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') return null;
+    let got: { bitmap?: ImageBitmap; error?: string } | null = null;
+    let worker: Worker;
+    try {
+        worker = new Worker(new URL('./sheet.worker.ts', import.meta.url), { type: 'module', name: 'lokstallarna-signs' });
+    } catch { return null; }
+    worker.onmessage = (e: MessageEvent<{ bitmap?: ImageBitmap; error?: string }>) => { got = e.data; };
+    worker.onerror = (e) => { got = { error: e.message }; };
+    worker.postMessage({ lines });
+    try {
+        while (!got) yield;
+    } finally {
+        worker.terminate();
+    }
+    const r = got as { bitmap?: ImageBitmap; error?: string };
+    if (r.error) console.warn('w50059521: sign sheet painted on the page', r.error);
+    return r.bitmap ?? null;
 }
 
 export default component<BuildingDetailProps>((ctx) => {
