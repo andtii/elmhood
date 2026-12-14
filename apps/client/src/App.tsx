@@ -58,6 +58,7 @@ import { Bikes } from './bikes/Bikes.tsx';
 import { BikePrompt } from './bikes/BikePrompt.tsx';
 import { BusPrompt } from './buses/BusPrompt.tsx';
 import { SeatPrompt } from './seats/SeatPrompt.tsx';
+import { NextStop } from './rideview/NextStop.tsx';
 import { HallSeats } from './seats/HallSeats.tsx';
 import { RidePrompt } from './trains/RidePrompt.tsx';
 import { BusBodies } from './buses/BusBodies.tsx';
@@ -224,6 +225,7 @@ const Hud = component(() => () => (
         <TrickBanner />
         <BusPrompt />
         <SeatPrompt />
+        <NextStop />
         <RidePrompt />
         <GlideHud />
         <NoGround />

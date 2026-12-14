@@ -1607,7 +1607,9 @@ async function checkBus(a: P) {
             const v = e.rideView(), me = e.player();
             return v.on && me && e.bus().ride.seat >= 0 && Math.hypot(v.eye.x - me.x, v.eye.z - me.z) > 8 && v.eye.y > me.y + 5 ? v : null;
         }));
-        log(`ann sees the bus from ${view.orbit!.now.toFixed(0)} m away`);
+        // (the display is out of sight from there: a line says the next stop)
+        const line = await until('the next stop to be said outside', 5000, () => a.page.locator('.ride-next').textContent({ timeout: 1000 }).catch(() => null));
+        log(`ann sees the bus from ${view.orbit!.now.toFixed(0)} m away: "${line}"`);
         await a.page.locator('.bus-prompt .ride-view').tap({ timeout: 10000 * SLOW });
         await until('the camera to be back in the bus', 5000, () => probe(a, (e) => !e.rideView().on && e.bus().ride.seat >= 0));
         await until('"Stopp"', 10000, () => probe(a, (e) => e.bus().ui.main === 'stop'));
