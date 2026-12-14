@@ -15,11 +15,13 @@ import {
 import { createBuildingMaterial, MeshBuilder, type FacadeVertex, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
+import { stepThrough } from '../../../../../apps/client/src/world/slots.ts';
+import type { Interior } from './interior.ts';
 import { CENTRE, DOOR_H, DOOR_W, H_IN, H_OUT, OPEN, ring, stallFrame, STALLS, WALL_T, type XZ } from './ring.ts';
 import { BAR, layout, STAGE, ZONES } from './layout.ts';
 import { beam, box, rod } from './kit.ts';
 import { BLACK, C, neonCol, tuber } from './palette.ts';
-import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
+import { timed, useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
 import { arcadeShows, DROP, LOAD, sightOf } from '../../../../../apps/client/src/arcade/shown.ts';
 import { roomShown } from '../../../../../apps/client/src/hall/shown.ts';
@@ -447,6 +449,8 @@ export default component<BuildingDetailProps>((ctx) => {
     // the furniture: made when the player comes before its front (or in), drawn only where one can
     // look in, let go far off; its door as the arcade's (arcade.ts: the middle stall's, facing in)
     const front = stallFrame(r, 7), [dx, dz] = front.at(-6, 0);
+    /** How much farther out than the arcade (m) the furniture starts: it takes a few frames now. */
+    const EARLY = 15;
     const door = { x: dx, z: dz, yaw: front.yawOf(front.out[0], front.out[1]) };
     let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, every = 0;
     useTimedFrame('lokstallarna', (_, dt) => {
@@ -454,15 +458,21 @@ export default component<BuildingDetailProps>((ctx) => {
         if ((every -= dt) > 0) return;
         every = 0.5;
         const at = sightOf(door, y0, me.position.x, me.position.y, me.position.z, hallUi.hall === HALL);
-        if (!inside && !loading && arcadeShows(at, false, LOAD)) {
+        // (a part a step: world/slots.ts. Started a little farther out than the arcade itself, so that
+        // whoever walks straight in finds the hall furnished)
+        if (!inside && !loading && arcadeShows(at, false, LOAD + EARLY)) {
             loading = true;
-            import('./interior.ts').then((mod) => {
+            void import('./interior.ts').then(async (mod) => {
+                let built: Interior | null = null;
+                const ok = await stepThrough((function* () { built = yield* mod.interiorParts(r, { body: mat, neon: neonMat, halo: haloMat }); })(), () => gone, (f) => timed('handgjort', f, 'w50059521 furniture'));
                 loading = false;
-                if (gone || inside) return;
-                inside = mod.buildInterior(r, { body: mat, neon: neonMat, halo: haloMat });
-                for (const mesh of inside.meshes) mesh.visible = roomShown(HALL);
-                root.add(...inside.meshes);
-            }, () => { loading = false; });
+                const b = built as Interior | null;
+                if (!ok || gone || inside) { b?.dispose(); return; }
+                if (!b) return;
+                inside = b;
+                for (const mesh of b.meshes) mesh.visible = roomShown(HALL);
+                root.add(...b.meshes);
+            }).catch((e: unknown) => { loading = false; console.warn('w50059521: furniture not built', e); });
         } else if (inside && !at.inside && at.distance > DROP) {
             root.remove(...inside.meshes);
             inside.dispose();
