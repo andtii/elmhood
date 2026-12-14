@@ -8,6 +8,7 @@ import region from '../../../../town/region.json';
 import grid from '../../../../town/grid.json';
 import { areaKey } from '../world/stream/towns.ts';
 import { LINE_TOWNS } from './line.ts';
+import { watched } from '../version/watch.ts';
 
 /** A timetable the map can show: its key ('' Älmhult's), the box its buses drive in, and how to fetch it. */
 export type BusSource = { key: string; minX: number; maxX: number; minZ: number; maxZ: number; load: () => Promise<BusTimetable> };
@@ -21,7 +22,7 @@ const asTimetable = (m: { default: unknown }) => m.default as BusTimetable;
  *  (lines between the towns) is one more entry here, with the box its buses drive in. */
 export function busSources(): BusSource[] {
     const home = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
-    const out: BusSource[] = [{ key: '', ...home, load: () => import('../../../../town/buses.json').then(asTimetable) }];
+    const out: BusSource[] = [{ key: '', ...home, load: () => watched(() => import('../../../../town/buses.json'))().then(asTimetable) }];
     for (const t of region.towns) {
         const file = townFiles[`../../../../town/areas/${areaKey(t.name)}/buses.json`];
         if (file) out.push({ key: areaKey(t.name), minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ, load: () => file().then(asTimetable) });

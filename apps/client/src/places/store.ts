@@ -7,6 +7,7 @@ import region from '../../../../town/region.json';
 import { environment } from '../sky/environment.ts';
 import { townOfTile, type TownBox } from '../world/stream/towns.ts';
 import { mergePlaces } from './towns.ts';
+import { watched } from '../version/watch.ts';
 
 export const PLACES_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('places') === 'off';
 
@@ -31,7 +32,7 @@ export function onPlaces(f: (list: TownPlace[]) => void): () => void {
 
 /** Älmhult's places (town/places.gen.json), fetched once; `places.list` has them and the towns'. */
 export function loadPlaces(): Promise<TownPlace[]> {
-    loading ??= import('../../../../town/places.gen.json').then((m) => {
+    loading ??= watched(() => import('../../../../town/places.gen.json'))().then((m) => {
         own = ((m.default ?? m) as unknown as { places: TownPlace[] }).places;
         changed();
         return own;

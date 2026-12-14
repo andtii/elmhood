@@ -11,9 +11,10 @@ import region from '../../../../town/region.json';
 import type { TownBox } from '../world/stream/towns.ts';
 import { keptUnlessFailed, TrafficAreas, type AreaCars, type RoadsLoader } from './areas.ts';
 import { JoinedView } from './joined.ts';
+import { watched } from '../version/watch.ts';
 // the roads between the towns' graphs (town/links.gen.json, its own chunk, fetched with the first graph): each graph's
 // half is added where it is loaded (links.ts)
-const loadLinks = keptUnlessFailed(() => import('../../../../town/links.gen.json').then((m) => {
+const loadLinks = keptUnlessFailed(() => watched(() => import('../../../../town/links.gen.json'))().then((m) => {
     const f = m.default as unknown as LinkFile;
     areas.setLinks(f.links);
     return f;
@@ -47,7 +48,7 @@ const linked = (key: string, load: RoadsLoader | undefined): RoadsLoader | undef
     load && (() => Promise.all([load(), loadLinks()]).then(([m, f]) => ({ default: withLinks(m.default, key, f) })));
 const joined = new JoinedView();
 /** Älmhult's graph (its own chunk, ~1.4 MB of JSON) */
-const almhultRoads = () => import('../../../../town/roads.gen.json') as Promise<{ default: RoadsJson }>;
+const almhultRoads = () => watched(() => import('../../../../town/roads.gen.json'))() as Promise<{ default: RoadsJson }>;
 const areas = new TrafficAreas(towns, (key) => linked(key, key ? townRoads[`../../../../town/areas/${key}/roads.gen.json`] : almhultRoads), serverRoads, serverNow, show,
     [], () => { joined.version++; });
 

@@ -9,6 +9,7 @@ import region from '../../../../town/region.json';
 import { SLED_HILLS, footOf } from '../sledding/sled.ts';
 import { TRACKS } from '../elljus/track.ts';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
+import { watched } from '../version/watch.ts';
 
 type Address = { a: string; x: number; z: number; sx: number; sz: number; yaw: number; b?: string };
 type Street = { s: string; x: number; z: number; yaw: number; len: number };
@@ -96,7 +97,7 @@ export function searchList(name: string, fetch: () => Promise<Hit[]>): List {
 
 export const searchLists: List[] = [
     // in the order they always were: addresses, streets, places, then the towns, then each town's
-    searchList('Älmhult', () => Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
+    searchList('Älmhult', () => Promise.all([watched(() => import('../../../../town/addresses.gen.json'))(), loadPlaces()]).then(([m, places]) => {
         const d = (m.default ?? m) as unknown as Index, named = new Set(places.map((p) => norm(p.name)));
         const own = addressHits({ ...d, places: [] }), extra = addressHits({ addresses: [], streets: [], places: d.places }, '', named);
         return [...own, ...places.map((p) => placeHit(p)), ...slopeHits(), ...extra, ...townHits()];

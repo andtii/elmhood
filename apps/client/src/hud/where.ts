@@ -7,6 +7,7 @@ import region from '../../../../town/region.json';
 import { GAME_SPOTS, type GameSpot } from '../games/spots.ts';
 import { loadPlaces, loadTownPlaces } from '../places/store.ts';
 import { nearTown, type TownBox } from '../world/stream/towns.ts';
+import { watched } from '../version/watch.ts';
 
 export type Pt = { x: number; z: number };
 export type Named = Pt & { name: string };
@@ -87,7 +88,7 @@ export function townData(key: string): Town | null {
     const had = loaded.get(key);
     if (had) return had;
     if (!asked.has(key)) {
-        const a = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
+        const a = key ? addressesOf(key)!() : watched(() => import('../../../../town/addresses.gen.json'))();
         asked.set(key, Promise.all([a, key ? loadTownPlaces(key) : loadPlaces()]).then(([m, p]) => {
             loaded.set(key, townOf((m.default ?? m) as unknown as AddressFile, p));
         }, () => { asked.delete(key); }));

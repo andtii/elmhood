@@ -12,6 +12,7 @@ import { nearTown, type TownBox } from '../world/stream/towns.ts';
 import { drawing, gathersAt, venueAt } from './gather.ts';
 import { Town, wayAt } from './town.ts';
 import { pathAt, type Spot } from './walk.ts';
+import { watched } from '../version/watch.ts';
 
 export const state = {
     /** `?townsfolk=off`: nobody but the players and the commuters */
@@ -41,7 +42,7 @@ function make(key: string, load: () => Promise<Nets>) {
     });
 }
 
-const almhult = () => import('virtual:walknet');
+const almhult = () => watched(() => import('virtual:walknet'))();
 let asked = false;
 /** Loads the network of the town the player at (x, z) is in (Älmhult's, or a town's of the region), once. */
 export function loadTown(x: number, z: number) {

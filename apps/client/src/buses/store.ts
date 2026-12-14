@@ -18,6 +18,7 @@ import { areaKey, type TownBox } from '../world/stream/towns.ts';
 import { BusTowns, RETRY_MS } from './towns.ts';
 import { LINE_TOWNS, withLine } from './line.ts';
 import type { BusTimetable } from '@elmhood/protocol';
+import { watched } from '../version/watch.ts';
 
 const POLL_MS = 20000;
 
@@ -160,7 +161,7 @@ export function startBuses() {
     if (started || BUSES_OFF) return;
     started = true;
     startTimetable();
-    void places.load('', () => import('../../../../town/buses.json')).then(() => {
+    void places.load('', () => watched(() => import('../../../../town/buses.json'))()).then(() => {
         buses.ready = true;
         // for scripted checks (like window.__traffic)
         (window as unknown as { __buses: unknown }).__buses = { plan: busPlan, delays: () => delays, now: busNow, live: () => live, state: buses, town: busTown };

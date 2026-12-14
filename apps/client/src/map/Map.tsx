@@ -51,6 +51,7 @@ import { BUSES_OFF, busNow, fetchBusFeed, townPlan, worldFeed } from '../buses/s
 import { prepare as prepareBuses } from '../buses/plan.ts';
 import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
 import { BusGlide, GLIDE_MS, MapBuses } from './buses.ts';
+import { watched } from '../version/watch.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -186,7 +187,7 @@ const LANDMARK = new Set(['train_station', 'church', 'chapel', 'supermarket', 's
 function loadLabels(key: string): Promise<Label[]> {
     const had = labelsOf.get(key);
     if (had) return had;
-    const source = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
+    const source = key ? addressesOf(key)!() : watched(() => import('../../../../town/addresses.gen.json'))();
     const labelsP = Promise.all([source, key ? loadTownPlaces(key) : loadPlaces()]).then(async ([m, towns]) => {
         const d = (m.default ?? m) as unknown as {
             streets: { s: string; x: number; z: number; yaw: number; len: number }[];
