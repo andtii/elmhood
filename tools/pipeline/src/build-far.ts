@@ -5,6 +5,8 @@
 // From data/raw/region (pnpm run fetch-region), written to town/far/f<px>_<py>.bin (committed:
 // the raw data isn't). Deterministic: the same data give the same bytes.
 //   node src/build-far.ts [<px>_<py> ...]     all pieces fetched, or only these
+//   node src/build-far.ts --ground <px>_<py> ...   only the ground of these, from the terrain model
+//     alone (a new landform, landforms.ts): colours, forest and buildings stay as they are
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -16,7 +18,7 @@ import { genBuilding } from './buildings.ts';
 import { regionPieces, type Piece, type Region } from './region.ts';
 import { Raster, draw, palettePng, type MapTile } from '../../scripts/mapimage.ts';
 import { MID_PALETTE, midBuilding } from '../../scripts/midblocks.ts';
-import { encodeMid, type MidBuilding } from '../../../apps/client/src/world/mid/format.ts';
+import { decodeMid, encodeMid, type MidBuilding } from '../../../apps/client/src/world/mid/format.ts';
 import { withLandforms } from './landforms.ts';
 
 /** A far block: 5 km, 20 x 20 sub-cells of a tile each (all land), heights every 50 m, 10 m a pixel. */
@@ -77,6 +79,18 @@ export function buildFar(p: Piece, osm: OsmData, height: (x: number, z: number) 
   });
 }
 
+/** A block made before, its ground read anew from `height`: the rest of it stays. Not for ground that
+ *  moves under a building (its base would be wrong): that takes the whole block. */
+export function regroundFar(bytes: Uint8Array, height: (x: number, z: number) => number): Uint8Array {
+  const b = decodeMid(bytes), step = b.size / (b.n - 1), minX = b.bx * b.size, minZ = -(b.by + 1) * b.size;
+  const heights = b.heights.map((_, k) => height(minX + (k % b.n) * step, minZ + Math.floor(k / b.n) * step));
+  for (const g of b.buildings) {
+    const k = Math.round((g.cz - minZ) / step) * b.n + Math.round((g.cx - minX) / step);
+    if (Math.abs(heights[k]! - b.heights[k]!) > 0.5) throw new Error(`far ${b.bx}_${b.by}: the ground moves under a building at ${g.cx.toFixed(0)}, ${g.cz.toFixed(0)}: make the whole block`);
+  }
+  return encodeMid({ ...b, heights });
+}
+
 if (import.meta.main) {
   const root = join(import.meta.dirname, '../../..');
   const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
@@ -88,7 +102,8 @@ if (import.meta.main) {
   // and 2 km more: dem.ts takes its window from two corners, and lon/lat lies skewed on the grid
   const big: Grid = { ...grid, area: { txMin: Math.floor(minX / t) - 8, txMax: Math.ceil(maxX / t) + 8, tyMin: Math.floor(-maxZ / t) - 8, tyMax: Math.ceil(-minZ / t) + 8 } };
   const dem = withLandforms(await loadDem(big));
-  const only = process.argv.slice(2);
+  const ground = process.argv.includes('--ground'), only = process.argv.slice(2).filter((a) => a !== '--ground');
+  if (ground && !only.length) throw new Error('--ground: which blocks?');
   // the tiles there are (town/tiles/<id>/tile.gen.json)
   const tiles = new Set(readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))));
   const inTown = (x: number, z: number) => { const tx = Math.floor(x / t), ty = Math.floor(-z / t); return tiles.has(`${tx < 0 ? '-' : '+'}${Math.abs(tx)}_${ty < 0 ? '-' : '+'}${Math.abs(ty)}`); };
@@ -97,6 +112,13 @@ if (import.meta.main) {
   let made = 0, bytes = 0;
   for (const p of regionPieces(region)) {
     if (only.length && !only.includes(p.id)) continue;
+    if (ground) {
+      const file = join(out, `f${p.id}.bin`), b = regroundFar(new Uint8Array(readFileSync(file)), (x, z) => dem.height(x, z));
+      writeFileSync(file, b);
+      made++; bytes += b.length;
+      console.log(`far ${p.id}: the ground`);
+      continue;
+    }
     const raw = join(RAW, 'region', `osm_${p.id}.json`);
     if (!existsSync(raw)) { console.log(`far ${p.id}: not fetched yet`); continue; }
     const t0 = Date.now();

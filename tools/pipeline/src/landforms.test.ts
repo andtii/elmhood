@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LANDFORMS, lift, landformLift, landformsIn, withLandforms } from './landforms.ts';
+import { LANDFORMS, lift, landformLift, landformsIn, withLandforms, type Landform } from './landforms.ts';
+import { regroundFar } from './build-far.ts';
+import { decodeMid } from '../../../apps/client/src/world/mid/format.ts';
 import { applyLandforms } from './apply-landforms.ts';
 import { writeLines } from './lines.ts';
 
@@ -22,11 +24,50 @@ test('Paradisbacken is tall, and a bicycle can still ride it (under 18°)', () =
   assert.ok(Math.atan(steepest) * 180 / Math.PI < 18, `steepest ${steepest}`);
 });
 
-test("Paradisbacken leaves Norra Ringvägen and the town's buildings as they are", () => {
-  const tile = JSON.parse(readFileSync(join(import.meta.dirname, '../../../town/tiles/-7_+3/tile.gen.json'), 'utf8'));
-  for (const r of tile.roads) if (r.kind !== 'track' && r.kind !== 'path')
-    for (const [x, z] of r.pts) assert.equal(landformLift(x, z), 0, `${r.edge} at ${x}, ${z}`);
-  for (const b of tile.buildings) for (const [x, z] of b.footprint) assert.equal(landformLift(x, z), 0, b.id);
+/** The built tiles a landform reaches, parsed. */
+const town = join(import.meta.dirname, '../../../town');
+const tilesOf = (f: Landform) => readdirSync(join(town, 'tiles'))
+  .filter((id) => existsSync(join(town, 'tiles', id, 'tile.gen.json')))
+  .filter((id) => { const [tx, ty] = id.split('_').map(Number); return landformsIn({ minX: tx! * 250, maxX: (tx! + 1) * 250, minZ: -(ty! + 1) * 250, maxZ: -ty! * 250 }, [f]).length > 0; })
+  .map((id) => ({ id, ...JSON.parse(readFileSync(join(town, 'tiles', id, 'tile.gen.json'), 'utf8')) }));
+
+test("Paradisbacken leaves the town's roads and buildings as they are, in every tile it reaches", () => {
+  const tiles = tilesOf(hill);
+  assert.deepEqual(tiles.map((t) => t.id).sort(), ['-7_+3', '-7_+4', '-8_+3', '-8_+4']);
+  let roads = 0;
+  for (const tile of tiles) {
+    assert.deepEqual(tile.landforms, ['Paradisbacken'], tile.id);
+    for (const r of tile.roads) if (r.kind !== 'track' && r.kind !== 'path') {
+      roads++;
+      // along it, not only at its points: a long straight one could cross the foot between two
+      for (let i = 1; i < r.pts.length; i++) for (let k = 0; k <= 20; k++) {
+        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], x = ax + (bx - ax) * k / 20, z = az + (bz - az) * k / 20;
+        assert.equal(landformLift(x, z), 0, `${tile.id}: ${r.kind} at ${x}, ${z}`);
+      }
+    }
+    for (const b of tile.buildings) for (const [x, z] of b.footprint) assert.equal(landformLift(x, z), 0, `${tile.id}: ${b.id}`);
+  }
+  assert.ok(roads > 0);
+});
+
+test('the far block has Paradisbacken too: from afar the hill is as high as in its tiles', () => {
+  const far = decodeMid(new Uint8Array(readFileSync(join(town, 'far/f-1_0.bin')))), step = far.size / (far.n - 1);
+  let seen = 0;
+  for (const tile of tilesOf(hill)) for (const g of tile.terrain) g.heights.forEach((y: number, k: number) => {
+    const x = g.origin[0] + (k % g.n) * g.step, z = g.origin[1] + Math.floor(k / g.n) * g.step;
+    const i = (x - far.bx * far.size) / step, j = (z + (far.by + 1) * far.size) / step;
+    if (!Number.isInteger(i) || !Number.isInteger(j) || landformLift(x, z) < 1) return;
+    seen++;
+    assert.ok(Math.abs(far.heights[j * far.n + i]! - y) < 1, `${x}, ${z}: ${far.heights[j * far.n + i]} from afar, ${y} in the tile`);
+  });
+  assert.ok(seen > 20, `${seen}`);
+});
+
+test('a far block whose ground is read anew keeps the rest of it, and is not made so under a building', () => {
+  const bytes = new Uint8Array(readFileSync(join(town, 'far/f-1_0.bin'))), far = decodeMid(bytes), step = far.size / (far.n - 1);
+  const at = (x: number, z: number) => far.heights[((z + (far.by + 1) * far.size) / step) * far.n + (x - far.bx * far.size) / step]!;
+  assert.deepEqual(regroundFar(bytes, at), bytes);
+  assert.throws(() => regroundFar(bytes, (x, z) => at(x, z) + 2), /under a building/);
 });
 
 test('landformsIn finds the tiles a landform reaches', () => {
