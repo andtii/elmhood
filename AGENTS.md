@@ -1200,6 +1200,7 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 | The line rounded at its corners outside the towns, once as it loads: the trains and the drawing go by the same rails | `apps/client/src/trains/roundLine.ts` (tested), `lineGraph.ts` |
 
 - A nearer level is never covered by a farther one: a mid block leaves out the tiles shown in full, a far block every tile a mid block or a full tile draws (a bit per tile in the shader). A farther level only starts a block while nothing nearer is on its way, so the first load is as quick as without them.
+- **The search** (`search/index.ts`) finds every built town's addresses, streets and places from anywhere ("Storgatan 1 Osby"), those of the town you are in first. Each town's list is a chunk of its own, fetched only when the search is opened, never at the start; each counts as it comes, so typing waits for none, and one that fails is left out and asked for again at the next open.
 - A player who stays in Älmhult never downloads the list of another town's tiles. Whatever asks whether a tile is there (the streaming, a jump, a `?pos=` link) asks `hasTile(id)` and waits while it says undefined, never takes that for no tile.
 - Far blocks are seen only: no colliders. The towns of the region get full tiles of their own later, through the same pipeline as Älmhult's.
 - The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.

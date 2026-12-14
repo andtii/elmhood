@@ -1,9 +1,10 @@
 // Address / street / place search over town/addresses.gen.json and town/places.gen.json (loaded
 // lazily). Places are found by name and by what they are ("frisör"). The region's towns are found by
-// name from anywhere (town/region.json); a town's own addresses (town/areas/<key>/addresses.gen.json)
-// only near it (world/stream/towns.ts), so a player in Älmhult never downloads them.
+// name, and their own addresses (town/areas/<key>/addresses.gen.json, a chunk each), from anywhere:
+// fetched only when the search is opened, never at the start. Each list comes on its own, so the
+// search finds what has come while the rest are on their way, and one that fails stops no other.
 import { placeWord, type TownPlace } from '@elmhood/protocol';
-import { allTownPlaces, loadPlaces, loadTownPlaces } from '../places/store.ts';
+import { loadPlaces, loadTownPlaces } from '../places/store.ts';
 import region from '../../../../town/region.json';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 
@@ -15,9 +16,9 @@ type Index = { addresses: Address[]; streets: Street[]; places: Place[] };
 export type Hit = { label: string; kind: 'address' | 'street' | 'place'; detail: string; x: number; z: number; yaw: number; key: string;
     /** what else finds it (what kind of place it is) */
     also?: string;
+    /** the key of the region's town it is in ('' or none: Älmhult) */
+    town?: string;
     place?: TownPlace };
-
-let index: Promise<Hit[]> | null = null;
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -26,21 +27,30 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 export function placeHit(p: TownPlace, town = ''): Hit {
     const word = placeWord(p), d = p.door;
     const at = d ? { x: d.x + 3 * d.nx, z: d.z + 3 * d.nz, yaw: Math.atan2(d.nx, d.nz) } : { x: p.x, z: p.z + 3, yaw: 0 };
-    return { label: p.name, kind: 'place', detail: town ? `${word} · ${town}` : word, ...at, key: norm(p.name), also: norm(word), place: p };
+    return { label: p.name, kind: 'place', detail: town ? `${word} · ${town}` : word, ...at, key: norm(p.name), place: p,
+        ...(town ? { town: areaKey(town), also: `${norm(word)} ${norm(town)}` } : { also: norm(word) }) };
 }
 
 /** The hits of an addresses.gen.json: its addresses, streets and named places (`town`: the town's
  *  name, said after what each is, for a town of the region). */
 export function addressHits(d: Index, town = '', skip: Set<string> = new Set()): Hit[] {
     const hits: Hit[] = [], of = town ? ` · ${town}` : '';
-    for (const a of d.addresses) hits.push({ label: a.a, kind: 'address', detail: 'address' + of, x: a.sx, z: a.sz, yaw: a.yaw, key: norm(a.a) });
-    for (const s of d.streets) hits.push({ label: s.s, kind: 'street', detail: 'street' + of, x: s.x, z: s.z, yaw: s.yaw, key: norm(s.s) });
-    for (const p of d.places) if (!skip.has(norm(p.n))) hits.push({ label: p.n, kind: 'place', detail: p.kind.replace(/_/g, ' ') + of, x: p.x, z: p.z + 12, yaw: 0, key: norm(p.n) });
+    // a town's hit is found by the town's name too ("storgatan 1 osby"), and says it: the link after a jump
+    const t = town ? { town: areaKey(town), also: norm(town) } : {};
+    for (const a of d.addresses) hits.push({ label: a.a, kind: 'address', detail: 'address' + of, x: a.sx, z: a.sz, yaw: a.yaw, key: norm(a.a), ...t });
+    for (const s of d.streets) hits.push({ label: s.s, kind: 'street', detail: 'street' + of, x: s.x, z: s.z, yaw: s.yaw, key: norm(s.s), ...t });
+    for (const p of d.places) if (!skip.has(norm(p.n))) hits.push({ label: p.n, kind: 'place', detail: p.kind.replace(/_/g, ' ') + of, x: p.x, z: p.z + 12, yaw: 0, key: norm(p.n), ...t });
     return hits;
 }
 
+/** What ?at= says for a hit: a town's says the town too, so the link finds that one and not Älmhult's. */
+export const atText = (h: Hit): string => {
+    const name = h.town ? towns.find((t) => areaKey(t.name) === h.town)?.name : undefined;
+    return name ? `${h.label} ${name}` : h.label;
+};
+
 const towns = region.towns as (TownBox & { x: number; z: number })[];
-/** the towns' addresses, each its own chunk, fetched only near the town */
+/** the towns' addresses, each its own chunk, fetched when the search opens */
 const townAddresses = import.meta.glob<{ default: Index }>('../../../../town/areas/*/addresses.gen.json');
 const addressesOf = (key: string) => townAddresses[`../../../../town/areas/${key}/addresses.gen.json`];
 
@@ -50,38 +60,56 @@ export const townHits = (list = towns, has: (key: string) => boolean = (k) => ad
     list.filter((t) => t.name !== home && has(areaKey(t.name)))
         .map((t) => ({ label: t.name, kind: 'place' as const, detail: 'ort', x: t.x, z: t.z, yaw: 0, key: norm(t.name) }));
 
-const near = new Map<string, Promise<Hit[]>>();
-let nearKey = '';
+/** Fetches the lists the search finds things in, Älmhult's and every built town's, each on its own:
+ *  `more` gets everything that has come, again after each list (a failed one is left out and fetched
+ *  anew at the next open). Resolves with all of them once each has come or failed. */
+export function loadIndex(more: (hits: Hit[]) => void = () => {}, lists = searchLists): Promise<Hit[]> {
+    const parts: (Hit[] | null)[] = lists.map(() => null);
+    const done = (i: number, hits: Hit[]) => { parts[i] = hits; const all = parts.flatMap((p) => p ?? []); more(all); return all; };
+    return Promise.all(lists.map((l, i) => l.load().then((h) => done(i, h), (e) => {
+        l.forget();
+        console.warn(`search: the list of ${l.name} didn't come`, e);
+        return done(i, []);
+    }))).then(() => parts.flatMap((p) => p ?? []));
+}
 
-/** Everything the search finds for a player at (x, z): Älmhult's addresses and places, the towns of the
- *  region by name and their places (fetched the first time the search is used), and the addresses of
- *  the town the player is at. */
-export function loadIndex(x = 0, z = 0): Promise<Hit[]> {
-    index ??= Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces(), allTownPlaces()]).then(([m, places, inTowns]) => {
-        // in the order they always were: addresses, streets, places, then the towns, then their places
+/** One list the search loads: kept once it has come with something in it, forgotten when it failed. */
+export type List = { name: string; load: () => Promise<Hit[]>; forget: () => void };
+export function searchList(name: string, fetch: () => Promise<Hit[]>): List {
+    let p: Promise<Hit[]> | null = null;
+    const forget = () => { p = null; };
+    return { name, forget, load: () => (p ??= fetch().then((h) => { if (!h.length) forget(); return h; })) };
+}
+
+export const searchLists: List[] = [
+    // in the order they always were: addresses, streets, places, then the towns, then each town's
+    searchList('Älmhult', () => Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
         const d = (m.default ?? m) as unknown as Index, named = new Set(places.map((p) => norm(p.name)));
         const own = addressHits({ ...d, places: [] }), extra = addressHits({ addresses: [], streets: [], places: d.places }, '', named);
-        return [...own, ...places.map((p) => placeHit(p)), ...extra, ...townHits(), ...inTowns.flatMap((t) => t.list.map((p) => placeHit(p, t.town)))];
-    });
-    nearKey = nearTown(towns, (k) => addressesOf(k) !== undefined, x, z, nearKey);
-    const key = nearKey;
-    if (!key) return index;
-    if (!near.has(key)) {
-        const name = towns.find((t) => areaKey(t.name) === key)?.name ?? key;
-        // its named places once: as places (with their doors and hours) when it has them
-        near.set(key, Promise.all([addressesOf(key)!(), loadTownPlaces(key)]).then(([m, list]) => addressHits(m.default, name, new Set(list.map((p) => norm(p.name))))));
-    }
-    return Promise.all([index, near.get(key)!]).then(([a, b]) => [...a, ...b]);
-}
+        return [...own, ...places.map((p) => placeHit(p)), ...extra, ...townHits()];
+    })),
+    // a town's shops, cafés … (with their doors and hours) and its addresses, each a list of its own
+    ...towns.filter((t) => t.name !== 'Älmhult').map((t) => searchList(`${t.name}: places`, () =>
+        // (loadTownPlaces never fails: [] then, which isn't kept, so the next open asks again)
+        loadTownPlaces(areaKey(t.name)).then((ps) => ps.map((p) => placeHit(p, t.name))))),
+    ...towns.filter((t) => addressesOf(areaKey(t.name))).map((t) => searchList(t.name, () =>
+        // its named places once: as places when it has them (loadTownPlaces never fails: [] then)
+        Promise.all([addressesOf(areaKey(t.name))!(), loadTownPlaces(areaKey(t.name))])
+            .then(([m, ps]) => addressHits(m.default, t.name, new Set(ps.map((p) => norm(p.name))))))),
+];
+
+/** The key of the town a player at (x, z) is in, or near ('': Älmhult, or between the towns): its hits come first. */
+export const townAt = (x: number, z: number): string => nearTown(towns, (k) => addressesOf(k) !== undefined, x, z, '');
 
 const RANK = { address: 0, street: 1, place: 2 };
 
-export function search(hits: Hit[], query: string, limit = 8): Hit[] {
+/** `here`: the key of the town the player is in ('': Älmhult); its hits go before another town's alike. */
+export function search(hits: Hit[], query: string, limit = 8, here = ''): Hit[] {
     const q = norm(query.trim());
     if (!q) return [];
     const run = (tokens: string[], streetsFirst = false) => hits
         .filter((h) => tokens.every((t) => h.key.includes(t) || h.also?.includes(t)))
-        .map((h) => ({ h, score: (h.key.startsWith(tokens[0]) ? 0 : 10) + (h.key === q ? -20 : 0) + (streetsFirst && h.kind === 'street' ? -5 : RANK[h.kind]) + h.key.length / 100 }))
+        .map((h) => ({ h, score: (h.key.startsWith(tokens[0]) ? 0 : 10) + (h.key === q ? -20 : 0) + (streetsFirst && h.kind === 'street' ? -5 : RANK[h.kind]) + ((h.town ?? '') === here ? 0 : 3) + h.key.length / 100 }))
         .sort((a, b) => a.score - b.score)
         .slice(0, limit)
         .map((x) => x.h);
@@ -91,6 +119,14 @@ export function search(hits: Hit[], query: string, limit = 8): Hit[] {
     // "Storgatan 99" with no mapped number 99: offer the street itself
     const words = tokens.filter((t) => !/\d/.test(t));
     return words.length ? run(words, true).map((h) => ({ ...h, detail: `${h.detail} · number not mapped` })) : [];
+}
+
+/** The page's link after a jump to `h`: ?at= says it, and a ?pos= from before goes (it wins over ?at=). */
+export function linkAfter(href: string, h: Hit): string {
+    const url = new URL(href);
+    url.searchParams.delete('pos');
+    url.searchParams.set('at', atText(h));
+    return url.toString();
 }
 
 /** Resolves ?at=<address|street|place> from the page URL. */

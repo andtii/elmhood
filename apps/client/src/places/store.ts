@@ -5,7 +5,7 @@
 import { isOpen, type TownPlace, type TownTime } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { environment } from '../sky/environment.ts';
-import { areaKey, townOfTile, type TownBox } from '../world/stream/towns.ts';
+import { townOfTile, type TownBox } from '../world/stream/towns.ts';
 import { mergePlaces } from './towns.ts';
 
 export const PLACES_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('places') === 'off';
@@ -67,11 +67,6 @@ export const loadPlacesOfTile = (tx: number, ty: number): Promise<TownPlace[]> =
     const key = townOfTile(boxes, tx, ty);
     return key ? loadTownPlaces(key) : Promise.resolve([]);
 };
-
-/** Every town's places, by the town's name, for the search: fetched the first time it asks. */
-export function allTownPlaces(): Promise<{ town: string; list: TownPlace[] }[]> {
-    return Promise.all(boxes.filter((t) => fileOf(areaKey(t.name))).map((t) => loadTownPlaces(areaKey(t.name)).then((list) => ({ town: t.name, list }))));
-}
 
 /** For checks only (probe.ts): another time of the week for the places, not the town's. */
 export const pretend: { time: TownTime | null } = { time: null };

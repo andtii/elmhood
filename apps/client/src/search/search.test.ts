@@ -52,3 +52,59 @@ describe('the region\'s towns', () => {
         expect(search(h, 'storgatan 1')[0]).toMatchObject({ label: 'Storgatan 1', x: 3, z: 4 });
     });
 });
+
+describe('every town\'s addresses, from anywhere', () => {
+    const town = (label: string, t: string, kind: Hit['kind'] = 'address'): Hit => ({ ...hit(label, kind), town: t, also: t, detail: `${kind} · ${t}` });
+    it('a list that fails stops no other, and is fetched anew the next time', async () => {
+        const { loadIndex, searchList: list } = await import('./index.ts');
+        let tries = 0;
+        const bad = list('Osby', () => { tries++; return Promise.reject(new Error('offline')); });
+        const good = list('Diö', () => Promise.resolve([town('Storgatan 1', 'dio')]));
+        const seen: number[] = [];
+        const warn = console.warn; console.warn = () => {};
+        try {
+            expect((await loadIndex((h) => seen.push(h.length), [bad, good])).map((h) => h.label)).toEqual(['Storgatan 1']);
+            await loadIndex(() => {}, [bad, good]);
+        } finally { console.warn = warn; }
+        expect(seen).toContain(1);
+        expect(tries).toBe(2);
+    });
+    it('what has come is searched at once: a slow list holds back none', async () => {
+        const { loadIndex, searchList: list } = await import('./index.ts');
+        let release = () => {};
+        const slow = list('Osby', () => new Promise((r) => { release = () => r([town('Storgatan 1', 'osby')]); }));
+        const fast = list('Älmhult', () => Promise.resolve(all));
+        const got: Hit[][] = [];
+        const done = loadIndex((h) => got.push(h), [slow, fast]);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(got.length).toBe(1);
+        expect(search(got[0], 'storgatan 3')[0].label).toBe('Storgatan 3');
+        release();
+        expect((await done).length).toBe(all.length + 1);
+    });
+    it('the town you are in comes first, and a link to another town\'s address finds that one', async () => {
+        const { atText } = await import('./index.ts');
+        const hits = [...all, town('Storgatan 3', 'osby')];
+        expect(search(hits, 'storgatan 3', 8, '')[0].town).toBeUndefined();
+        expect(search(hits, 'storgatan 3', 8, 'osby')[0].town).toBe('osby');
+        const osby = hits[hits.length - 1];
+        expect(atText(osby)).toBe('Storgatan 3 Osby');
+        expect(search(hits, atText(osby), 1)[0]).toBe(osby);
+        expect(atText(all[2])).toBe('Storgatan 3');
+    });
+    it('the link after a jump says where, and a ?pos= from before doesn\'t win over it', async () => {
+        const { linkAfter } = await import('./index.ts');
+        const u = new URL(linkAfter('https://elmhood.com/?probe=1&pos=0,-20&at=x', town('Eriksgatan 2', 'osby')));
+        expect(u.searchParams.get('pos')).toBeNull();
+        expect(u.searchParams.get('at')).toBe('Eriksgatan 2 Osby');
+        expect(u.searchParams.get('probe')).toBe('1');
+    });
+    it('the lists are every built town\'s, besides Älmhult\'s', async () => {
+        const { addressHits, townAt, searchLists } = await import('./index.ts');
+        expect(searchLists.map((l) => l.name).filter((n) => !n.includes(':')).sort()).toEqual(['Diö', 'Killeberg', 'Liatorp', 'Lönsboda', 'Osby', 'Älmhult']);
+        const h = addressHits({ addresses: [{ a: 'Storgatan 1', x: 1, z: 2, sx: 3, sz: 4, yaw: 0 }], streets: [], places: [] }, 'Lönsboda');
+        expect(h[0]).toMatchObject({ town: 'lonsboda', also: 'lonsboda' });
+        expect(townAt(0, 0)).toBe('');
+        expect(townAt(4760, -9160)).toBe('dio');
+    });
+});
