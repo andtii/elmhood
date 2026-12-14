@@ -6,7 +6,7 @@
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import type { MidBlock } from '../mid/format.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
-import { onRoad, pointsOf, roadMesh, withoutGaps, SLAB, type Deck, type FarRoad, type RoadMesh } from './roads.ts';
+import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
@@ -383,7 +383,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
     return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
-        roads: near.parts.length || near.decks.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts, near.decks) : null };
+        roads: near.parts.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts) : null };
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */
@@ -436,11 +436,11 @@ export const CROSS_GAP = 14;
 export const BANK = 2;
 
 /** The roads of a far block that touch the cell at (x0, z0), as lines to lay (roads.ts roadMesh) and to keep trees
- *  off. A bridge isn't laid; where a road meets the line and the line stands BANK m over or under the ground there
+ *  off. A bridge is laid only where the ground drawn under it is as high as its road (bridgeOf); where a road meets the line and the line stands BANK m over or under the ground there
  *  (`natural`), a gap of CROSS_GAP m either side. */
 export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number,
     ground: (x: number, z: number) => number = natural) {
-    const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [], decks: Deck[] = [];
+    const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [];
     const M = 15;
     for (const r of roads) {
         const pts = pointsOf(r);
@@ -448,14 +448,9 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
         for (const [x, z] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
         if (maxX < x0 - M || minX > x0 + LIGHT + M || maxZ < z0 - M || minZ > z0 + LIGHT + M) continue;
         lines.push({ pts, w: r.w });
-        if (r.b) {
-            // a bridge: a deck when its rule says so (deckOf), drawn by the cell its middle is in
-            const d = deckOf(r, pts, rails, natural, ground);
-            const m = pts[Math.floor((pts.length - 1) / 2)]!, n = pts[Math.ceil((pts.length - 1) / 2)]!, mx = (m[0] + n[0]) / 2, mz = (m[1] + n[1]) / 2;
-            if (d.deck && mx >= x0 && mx < x0 + LIGHT && mz >= z0 && mz < z0 + LIGHT) decks.push(d.deck);
-            // (where the ground drawn is as high as the road anyway, the road lies on it, as anywhere else)
-            if (d.why !== 'on the ground') continue;
-        }
+        // a bridge: where the ground drawn is as high as its road anyway, the road lies on it, as anywhere else;
+        // otherwise it keeps its gap (a deck, or ramps over the line, are for later)
+        if (r.b && bridgeOf(pts, rails, natural, ground) !== 'on the ground') continue;
         const gaps: [number, number][] = [];
         let s = 0;
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -473,28 +468,29 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
         }
         for (const part of withoutGaps(pts, gaps)) parts.push({ r, pts: part.pts, s0: part.s0 });
     }
-    return { parts, lines, decks };
+    return { parts, lines };
 }
 
-/** The longest bridge with a deck (m); its ends may differ in height by at most DECK_RISE m, or DECK_SLOPE of its length. */
+/** The longest bridge that could have a deck (m); its ends may differ in height by at most DECK_RISE m, or DECK_SLOPE of its length. */
 export const DECK_LONGEST = 150, DECK_RISE = 1.5, DECK_SLOPE = 0.06;
-/** At least this between a deck's underside and the rails' top under it (m): trains and their wires pass under. */
-export const DECK_CLEAR = 6.5;
-/** A deck only where the ground drawn dips this far under its road (m): over a shallower dip a slab looks like a wall
- *  on the grass, and the road lies on the ground as anywhere else. */
+/** At least this between a deck's underside (DECK_SLAB under its road) and the rails' top under it (m): trains and their wires pass under. */
+export const DECK_CLEAR = 6.5, DECK_SLAB = 0.8;
+/** A bridge needs a deck where the ground drawn dips this far under its road (m); over a shallower dip the road lies on
+ *  the ground as anywhere else. */
 export const DECK_DIP = 2;
 
-/** Does road bridge `r` (its line `pts`) get a deck on the light ground, and if not, why: its ends lie at about the
- *  ground (`natural`, the terrain model) at both ends (no ramps), it is short, and any railway under it passes 6.5 m
- *  below its underside. The deck's ends take the ground drawn there (`ground`), so it meets the road's ribbon. */
-export function deckOf(r: FarRoad, pts: [number, number][], rails: RailSegs, natural: (x: number, z: number) => number, ground: (x: number, z: number) => number):
-    { deck: Deck | null; why: 'deck' | 'long' | 'ramp' | 'low over the line' | 'on the ground' } {
+/** What road bridge `r` (its line `pts`) is on the light ground: 'on the ground' (the ground drawn under it is as high as
+ *  the line between its ends' heights, `ground`, give or take DECK_DIP m: its road is laid like any other), or why it
+ *  keeps its gap: it passes 'low over the line' (less than DECK_CLEAR m under a slab at its ends' heights: it needs
+ *  ramps), it is 'long', a 'ramp' (its ends differ in the terrain model, `natural`), or a 'dip' (a stream's or a
+ *  lake's: it needs a deck). */
+export function bridgeOf(pts: [number, number][], rails: RailSegs, natural: (x: number, z: number) => number, ground: (x: number, z: number) => number):
+    'on the ground' | 'low over the line' | 'long' | 'ramp' | 'dip' {
     let L = 0;
     for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
-    const a = pts[0]!, b = pts[pts.length - 1]!;
-    const deck: Deck = { r, pts, ha: ground(a[0], a[1]), hb: ground(b[0], b[1]) };
-    const along = (s: number) => deck.ha + (deck.hb - deck.ha) * (s / (L || 1));
-    // over the line: the slab's underside over every rail it crosses (too low: it needs ramps, and keeps its gap)
+    const a = pts[0]!, b = pts[pts.length - 1]!, ha = ground(a[0], a[1]), hb = ground(b[0], b[1]);
+    const along = (s: number) => ha + (hb - ha) * (s / (L || 1));
+    // over the line: a slab's underside over every rail it crosses
     let s = 0;
     for (let i = 0; i + 1 < pts.length; i++) {
         const p = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -504,7 +500,7 @@ export function deckOf(r: FarRoad, pts: [number, number][], rails: RailSegs, nat
             if (Math.abs(den) < 1e-9) continue;
             const u = ((cx - p[0]) * (dz - cz) - (cz - p[1]) * (dx - cx)) / den, v = ((cx - p[0]) * (q[1] - p[1]) - (cz - p[1]) * (q[0] - p[0])) / den;
             if (u < 0 || u > 1 || v < 0 || v > 1) continue;
-            if (along(s + l * u) - SLAB - (cy + (dy - cy) * v) < DECK_CLEAR) return { deck: null, why: 'low over the line' };
+            if (along(s + l * u) - DECK_SLAB - (cy + (dy - cy) * v) < DECK_CLEAR) return 'low over the line';
         }
         s += l;
     }
@@ -522,14 +518,14 @@ export function deckOf(r: FarRoad, pts: [number, number][], rails: RailSegs, nat
         }
         s += l;
     }
-    if (!dips || above) return { deck: null, why: 'on the ground' };
-    if (L > DECK_LONGEST) return { deck: null, why: 'long' };
-    if (Math.abs(natural(a[0], a[1]) - natural(b[0], b[1])) > Math.max(DECK_RISE, DECK_SLOPE * L)) return { deck: null, why: 'ramp' };
-    return { deck, why: 'deck' };
+    if (!dips || above) return 'on the ground';
+    if (L > DECK_LONGEST) return 'long';
+    if (Math.abs(natural(a[0], a[1]) - natural(b[0], b[1])) > Math.max(DECK_RISE, DECK_SLOPE * L)) return 'ramp';
+    return 'dip';
 }
 
-/** The ground drawn at (x, z) on the light ground (its 5 m grid's triangles, as sampleGrid): what a deck's ends take, so
- *  deck and ribbon meet; with the cell's `lakes`, their bottoms and banks. (Without the tiles' stitched edges.) */
+/** The ground drawn at (x, z) on the light ground (its 5 m grid's triangles, as sampleGrid): what a bridge is measured
+ *  against (bridgeOf); with the cell's `lakes`, their bottoms and banks. (Without the tiles' stitched edges.) */
 export function groundAt(b: MidBlock, rails: RailSegs, x: number, z: number, lakes?: { at(x: number, z: number): { d: number; level: number } | null }): number {
     const V = (i: number, j: number) => {
         const px = i * LIGHT_STEP, pz = j * LIGHT_STEP;

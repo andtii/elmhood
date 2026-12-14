@@ -8,11 +8,7 @@
 /** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. */
 export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1; p: number[] };
 /** A cell's roads as the ground's material draws them (ground/builder.ts SurfaceBuilder's attributes). */
-export type RoadMesh = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array;
-    /** what is solid of its bridges' decks (their tops and rails), or null */
-    solid: { v: Float32Array; i: Uint32Array } | null };
-/** A road bridge with a deck: its line, its road, and its ends' heights (the ground drawn there). */
-export type Deck = { r: FarRoad; pts: [number, number][]; ha: number; hb: number };
+export type RoadMesh = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array };
 
 /** Heights above the ground (m), as the tiles' (ground/roads.ts ROAD_LIFT); the paint a little above. */
 export const ROAD_LIFT = 0.06, PAINT_LIFT = 0.075;
@@ -22,11 +18,9 @@ export const LINE_W = 0.15, DASH = 3, GAP = 9;
 export const TREE_ROOM = 1.5;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
-const ASPHALT = lin('#5b5c5e'), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#9b9a95'), RAIL = lin('#7d7f82');
+const ASPHALT = lin('#5b5c5e'), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4');
 // ground/surf.ts SURF
-const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
-/** A deck: the slab's thickness, its rails' height and width, how far the abutments reach in and down (m). */
-export const SLAB = 0.8, RAIL_H = 0.9, RAIL_W = 0.25, ABUT = 2.5;
+const S_ASPHALT = 0, S_GRAVEL = 2, S_PAINT = 4;
 
 type XZ = [number, number];
 /** A vertex of a strip being cut: where it is, how far along the road and across it. */
@@ -137,7 +131,7 @@ function clipHalf(poly: V[], a: XZ, b: XZ, keep: XZ): V[] {
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
-export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }[], decks: Deck[] = []): RoadMesh | null {
+export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }[]): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const H = (i: number, j: number) => g.heights[j * g.n + i]!;
     /** Lays convex polygon `q` on the ground, `lift` above it, cut at the ground's triangles. */
@@ -184,62 +178,8 @@ export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }
         for (const q of strip(pts, r.w, s0)) lay(q, ROAD_LIFT, c, type, r.w / 2);
         if (middleLine(r)) for (const q of dashes(pts, s0)) lay(q, PAINT_LIFT, PAINT, S_PAINT, LINE_W / 2);
     }
-    // the bridges' decks: flat in the world, between their ends' heights (deck.ts's rule chose them)
-    const sv: number[] = [], si: number[] = [];
-    const vert = (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number], type: number, edge = 99) => {
-        pos.push(x, y, z); nrm.push(nx, ny, nz); col.push(c[0], c[1], c[2]); tuv.push(x + y, z + y); srf.push(type, 0.95, edge);
-        return pos.length / 3 - 1;
-    };
-    /** a quad a b c d (in order), its normal given, also solid when `solid` */
-    const quad = (q: [number, number, number][], n: [number, number, number], c: [number, number, number], type: number, solid: boolean, edges?: number[]) => {
-        const k = q.map((p, i) => vert(p[0], p[1], p[2], n[0], n[1], n[2], c, type, edges?.[i]));
-        // wound to face along n
-        const [a, b, cc] = q, ux = b![0] - a![0], uy = b![1] - a![1], uz = b![2] - a![2], vx = cc![0] - a![0], vy = cc![1] - a![1], vz = cc![2] - a![2];
-        const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx, same = fx * n[0] + fy * n[1] + fz * n[2] > 0;
-        const tris = same ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]];
-        for (const t of tris) idx.push(k[t[0]!]!, k[t[1]!]!, k[t[2]!]!);
-        if (solid) { const base = sv.length / 3; for (const p of q) sv.push(p[0], p[1], p[2]); for (const t of tris) si.push(base + t[0]!, base + t[1]!, base + t[2]!); }
-    };
-    for (const d of decks) {
-        const pts = d.pts, h = d.r.w / 2, len: number[] = [0];
-        for (let i = 1; i < pts.length; i++) len.push(len[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
-        const L = len[len.length - 1]! || 1, top = (i: number) => d.ha + (d.hb - d.ha) * (len[i]! / L) + ROAD_LIFT;
-        const c = d.r.g ? GRAVEL : ASPHALT, type = d.r.g ? S_GRAVEL : S_ASPHALT;
-        const side = (i: number): XZ => {
-            const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
-            return [-dz / l, dx / l];
-        };
-        for (let i = 0; i + 1 < pts.length; i++) {
-            const [ax, az] = pts[i]!, [bx, bz] = pts[i + 1]!, [nax, naz] = side(i), [nbx, nbz] = side(i + 1), ya = top(i), yb = top(i + 1);
-            const at = (x: number, z: number, nx: number, nz: number, o: number, y: number): [number, number, number] => [x + nx * o, y, z + nz * o];
-            const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, rise = (yb - ya) / l;
-            const up: [number, number, number] = [-dx / l * rise, 1, -dz / l * rise];
-            // the road: two halves, the edge distance rising to the middle (as the ribbons)
-            quad([at(ax, az, nax, naz, h, ya), at(bx, bz, nbx, nbz, h, yb), at(bx, bz, nbx, nbz, 0, yb), at(ax, az, nax, naz, 0, ya)], up, c, type, true, [0, 0, h, h]);
-            quad([at(ax, az, nax, naz, 0, ya), at(bx, bz, nbx, nbz, 0, yb), at(bx, bz, nbx, nbz, -h, yb), at(ax, az, nax, naz, -h, ya)], up, c, type, true, [h, h, 0, 0]);
-            // the slab's underside and sides, out to the rails
-            const o = h + RAIL_W;
-            quad([at(ax, az, nax, naz, o, ya - SLAB), at(bx, bz, nbx, nbz, o, yb - SLAB), at(bx, bz, nbx, nbz, -o, yb - SLAB), at(ax, az, nax, naz, -o, ya - SLAB)], [0, -1, 0], CONCRETE, S_PLAIN, false);
-            for (const sgn of [1, -1]) {
-                const n: [number, number, number] = [nax * sgn, 0, naz * sgn];
-                // the rail: a low wall either side, solid
-                quad([at(ax, az, nax, naz, sgn * o, ya - SLAB), at(bx, bz, nbx, nbz, sgn * o, yb - SLAB), at(bx, bz, nbx, nbz, sgn * o, yb + RAIL_H), at(ax, az, nax, naz, sgn * o, ya + RAIL_H)], n, CONCRETE, S_PLAIN, true);
-                quad([at(ax, az, nax, naz, sgn * h, ya), at(bx, bz, nbx, nbz, sgn * h, yb), at(bx, bz, nbx, nbz, sgn * h, yb + RAIL_H), at(ax, az, nax, naz, sgn * h, ya + RAIL_H)], [-n[0], 0, -n[2]], CONCRETE, S_PLAIN, true);
-                quad([at(ax, az, nax, naz, sgn * h, ya + RAIL_H), at(bx, bz, nbx, nbz, sgn * h, yb + RAIL_H), at(bx, bz, nbx, nbz, sgn * o, yb + RAIL_H), at(ax, az, nax, naz, sgn * o, ya + RAIL_H)], [0, 1, 0], RAIL, S_GRANITE, true);
-            }
-        }
-        // the abutments: a block under each end, from the slab down into the ground
-        for (const [i, j, y, g0] of [[0, 1, top(0), d.ha], [pts.length - 1, pts.length - 2, top(pts.length - 1), d.hb]] as const) {
-            const [ex, ez] = pts[i]!, [ix, iz] = pts[j]!, l = Math.hypot(ix - ex, iz - ez) || 1, ux = (ix - ex) / l, uz = (iz - ez) / l, [nx, nz] = side(i);
-            const o = h + RAIL_W, bot = g0 - 3, inn = Math.min(ABUT, l);
-            const P = (u: number, v: number, yy: number): [number, number, number] => [ex + ux * u + nx * v, yy, ez + uz * u + nz * v];
-            quad([P(inn, o, y - SLAB), P(inn, -o, y - SLAB), P(inn, -o, bot), P(inn, o, bot)], [ux, 0, uz], CONCRETE, S_PLAIN, false);
-            for (const sgn of [1, -1]) quad([P(0, sgn * o, y - SLAB), P(inn, sgn * o, y - SLAB), P(inn, sgn * o, bot), P(0, sgn * o, bot)], [nx * sgn, 0, nz * sgn], CONCRETE, S_PLAIN, false);
-        }
-    }
     if (!idx.length) return null;
-    return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), col: Float32Array.from(col), tuv: Float32Array.from(tuv), srf: Float32Array.from(srf), idx: Uint32Array.from(idx),
-        solid: si.length ? { v: Float32Array.from(sv), i: Uint32Array.from(si) } : null };
+    return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), col: Float32Array.from(col), tuv: Float32Array.from(tuv), srf: Float32Array.from(srf), idx: Uint32Array.from(idx) };
 }
 
 /** Is (x, z) on one of `roads` or within TREE_ROOM of its edge? (Trees are kept off them.) */
