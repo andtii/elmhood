@@ -277,7 +277,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
                 console.log(`    ${k.padEnd(34)} ${n0(v.tris).padStart(10)} tris ${n1(v.draws).padStart(7)} draws   shadow ${n0(v.shadowTris).padStart(9)} ${n1(v.shadowDraws).padStart(6)}   ${n1(last.memory[k] ?? 0).padStart(6)} MB`);
             const total = sys.reduce((s, [, v]) => s + v, 0);
             console.log(`    CPU by part (%): ${sys.slice(0, 18).map(([k, v]) => `${k} ${n1(v / total * 100)}`).join(', ')}`);
-            out[`${kind} ${name}`] = { tiles, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, keptMB: last.keptMB, textureMB: last.textureMB, heap, arrays, cpu: f, load: l, systems: sys, memory: last.memory };
+            out[`${kind} ${name}`] = { tiles: st.tilesLoaded, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, keptMB: last.keptMB, textureMB: last.textureMB, heap, arrays, cpu: f, load: l, systems: sys, memory: last.memory };
         }
     } finally {
         await Promise.race([browser.close().catch(() => {}), sleep(4000)]);
