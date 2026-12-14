@@ -11,6 +11,7 @@ import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, lampHalos, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
 import type { TreeInst } from '../../../apps/client/src/world/nature/placement.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
+import { inParts } from '../../../apps/client/src/world/steps.ts';
 import { chance, type Yard } from './furniture.ts';
 import { STREET_TREES, esplanaden, groundWest, pavedWest } from './esplanaden.ts';
 import { GARDEN_TREES, courtyards, krongatan, villaGardens } from './gardens.ts';
@@ -18,38 +19,64 @@ import { park } from './park.ts';
 
 export default component<TileLayerProps>((ctx) => {
     const { heightAt, tile } = ctx.props;
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: pavedWest(heightAt), month: Number(environment.date.slice(5, 7)) };
-    const signs = new SignSheet();
-    const lamps = esplanaden(b, signs);
-    b.y = (x, z) => groundWest(heightAt, x, z);
-    park(b);
-    villaGardens(b);
-    krongatan(b);
-    courtyards(b);
-
-    const plant = (sp: TreeInst['sp'], s: number, tall = 1) => ([x, z]: [number, number]): TreeInst => {
-        const k = s * (0.9 + 0.2 * chance(x, z)), y = b.y(x, z);
-        frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
-        return { sp, x, y: y - 0.1, z, yaw: chance(x, z, 1) * 6.28, s: k, sy: k * tall, hsl: [0.21 + 0.04 * chance(x, z, 2), 0.4, 0.66] };
-    };
-    const trees = buildTrees(tile, [...STREET_TREES.map(plant('linden', 0.5, 1.4)), ...GARDEN_TREES.map(plant('linden', 0.36))]);
-
-    const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const mesh = new Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    const halos = lampHalos(lamps);
     const root = new Group();
     root.name = 'tile +1_+0';
-    const sheet = signs.build();
-    root.add(mesh, halos, ...(sheet ? [sheet] : []));
-    if (trees) root.add(trees.object);
-    const col = b.solid.trimesh();
-    addLamps('esplanaden', lamps);
-    ctx.onUnmounted(() => { removeLamps('esplanaden'); halos.geometry.dispose(); trees?.dispose(); geo.dispose(); mat.dispose(); signs.dispose(); });
+    // what is solid of it comes with the last part (benches, hoops, trunks: nothing to stand on)
+    const ui = ctx.signal({ col: null as null | { vertices: Float32Array; indices: Uint32Array } });
+    const made: { dispose(): void }[] = [];
+    const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const signs = new SignSheet();
+    made.push(mat, signs);
+    ctx.onUnmounted(() => { removeLamps('esplanaden'); for (const m of made) m.dispose(); });
+    /** What `m` has drawn, as a mesh of the tile. */
+    const draw = (m: MeshBuilder) => {
+        const geo = m.geometry(), mesh = new Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        made.push(geo);
+        root.add(mesh);
+    };
+
+    // a part a step (world/steps.ts): Norra Esplanaden, the park, the villas' gardens and the
+    // courtyards, the trees; two meshes, as one took a step of its own to put together
+    void inParts(ctx, root, (function* () {
+        const month = Number(environment.date.slice(5, 7)), solid = new MeshBuilder();
+        const street: Yard = { m: new MeshBuilder(), solid, y: pavedWest(heightAt), month };
+        const lamps = esplanaden(street, signs);
+        const halos = lampHalos(lamps);
+        made.push(halos.geometry);
+        root.add(halos);
+        addLamps('esplanaden', lamps);
+        yield;
+        street.y = (x, z) => groundWest(heightAt, x, z);
+        park(street);
+        yield;
+        draw(street.m);
+        yield;
+        const yards: Yard = { ...street, m: new MeshBuilder() };
+        villaGardens(yards);
+        yield;
+        krongatan(yards);
+        courtyards(yards);
+        yield;
+        draw(yards.m);
+        yield;
+        const plant = (sp: TreeInst['sp'], s: number, tall = 1) => ([x, z]: [number, number]): TreeInst => {
+            const k = s * (0.9 + 0.2 * chance(x, z)), y = yards.y(x, z);
+            frameBox(solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
+            return { sp, x, y: y - 0.1, z, yaw: chance(x, z, 1) * 6.28, s: k, sy: k * tall, hsl: [0.21 + 0.04 * chance(x, z, 2), 0.4, 0.66] };
+        };
+        const trees = buildTrees(tile, [...STREET_TREES.map(plant('linden', 0.5, 1.4)), ...GARDEN_TREES.map(plant('linden', 0.36))]);
+        if (trees) { root.add(trees.object); made.push(trees); }
+        yield;
+        const sheet = signs.build();
+        if (sheet) root.add(sheet);
+        ui.col = solid.trimesh();
+    })(), `${tile.id} tile`).catch((e: unknown) => console.warn('tile +1_+0:', e));
+
     return () => (
         <group>
             <primitive object={root} />
-            <Collider shape="trimesh" args={[col.vertices, col.indices]} />
+            {ui.col && <Collider shape="trimesh" args={[ui.col.vertices, ui.col.indices]} />}
         </group>
     );
 });
