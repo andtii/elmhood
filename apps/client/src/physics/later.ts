@@ -8,6 +8,8 @@
 //   - once off: all of them, nearest first, the same way;
 //   - at once, the ground under a point where somebody is put down (`ensure`: getting off, thrown
 //     off, a jump, a reload, a flight's landing; PlayerBody.place asks);
+//   - at any speed, while the camera is outside the vehicle (rideview/), what is within VIEW of it:
+//     the camera keeps out of houses and from under decks by their colliders;
 //   - first, at any speed, a tile's ground that its hand-made content is to be built on (`ground`:
 //     topAt asks the physics), one a step like the rest, so a town of them never comes in a burst.
 //
@@ -23,6 +25,8 @@ type Job = { key: string; box: Box; ground: boolean; run: () => void; first?: bo
 export const SLOW = 6;
 /** How far from the rider (m, to the edge of a job's box) the land is made while slow. */
 export const REACH = 150;
+/** How far from the vehicle (m) the land is made at any speed while the camera is outside it (rideview/orbit.ts: at most 70 m out). */
+export const VIEW = 80;
 /** Ground within this of a point put down on (m) is made at once. */
 export const UNDER = 4;
 
@@ -31,7 +35,7 @@ const distance = (b: Box, x: number, z: number) => Math.hypot(Math.max(b.minX - 
 export class SolidLater {
     private jobs: Job[] = [];
     /** the local player: riding, where, and how fast the vehicle goes (m/s, smoothed) */
-    readonly rider = { on: false, x: 0, z: 0, speed: 0 };
+    readonly rider = { on: false, x: 0, z: 0, speed: 0, view: false };
     private pumping = false;
     /** who waits for a key's ground (`ground`) */
     private waiting = new Map<string, (() => void)[]>();
@@ -65,13 +69,14 @@ export class SolidLater {
         return false;
     }
 
-    /** The next one to make now: none while riding fast; the nearest within REACH while slow; the nearest of all once off. */
+    /** The next one to make now: none while riding fast (but within VIEW with the camera outside); the nearest within REACH while slow; the nearest of all once off. */
     next(): Job | null {
         const r = this.rider;
         if (!this.jobs.length) return null;
         for (const j of this.jobs) if (j.first) return j;
-        if (r.on && r.speed >= SLOW) return null;
-        let best: Job | null = null, bd = r.on ? REACH : Infinity;
+        const fast = r.on && r.speed >= SLOW;
+        if (fast && !r.view) return null;
+        let best: Job | null = null, bd = fast ? VIEW : r.on ? REACH : Infinity;
         for (const j of this.jobs) {
             const d = distance(j.box, r.x, r.z);
             if (d <= bd && (!best || d < bd)) { best = j; bd = d; }
@@ -123,9 +128,10 @@ export class SolidLater {
         for (const j of now) if (j.first) this.settle(j.key);
     }
 
-    /** Each tick, from the player (player/Player.tsx): riding or not, where. Off the vehicle, the ground under the player is made at once. */
-    ride(on: boolean, x: number, z: number, dt: number): void {
+    /** Each tick, from the player (player/Player.tsx): riding or not, where, and whether the camera is outside the vehicle. Off the vehicle, the ground under the player is made at once. */
+    ride(on: boolean, x: number, z: number, dt: number, view = false): void {
         const r = this.rider;
+        r.view = view;
         if (on && r.on && dt > 0) r.speed += (Math.hypot(x - r.x, z - r.z) / dt - r.speed) * Math.min(1, dt * 4);
         else r.speed = 0;
         r.on = on; r.x = x; r.z = z;

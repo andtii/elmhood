@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REACH, SLOW, SolidLater, UNDER, type Box } from './later.ts';
+import { REACH, SLOW, SolidLater, UNDER, VIEW, type Box } from './later.ts';
 
 const box = (x: number, z: number, s = 250): Box => ({ minX: x, maxX: x + s, minZ: z, maxZ: z + s });
 
@@ -33,6 +33,20 @@ describe('the land made later while riding', () => {
         expect(pump()).toEqual([]);
         expect(made).toEqual([]);
         expect(q.pending()).toBe(2);
+    });
+
+    it('riding fast with the camera outside: the land within VIEW is made (the camera keeps out of houses by it), nothing farther', () => {
+        const { q, job, pump } = queue();
+        const go = (view: boolean) => { for (let i = 0; i < 60; i++) q.ride(true, 0, -i * 0.5, 1 / 60, view); };
+        go(false);
+        job('beside:walls', box(10, -40, 20));
+        job('far:walls', box(10 + VIEW + 20, -40, 20));
+        q.ride(true, 0, -30.5, 1 / 60, false);
+        expect(pump()).toEqual([]);
+        go(true);
+        expect(q.rider.speed).toBeGreaterThan(SLOW);
+        expect(pump()).toEqual(['beside:walls']);
+        expect(q.pending('far')).toBe(1);
     });
 
     it('slowing for a stop, what is within reach is made, nearest first; the rest waits', () => {
