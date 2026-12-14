@@ -304,6 +304,42 @@ export function garageFronts(buildings: { id: string; kind: string; obb: { cx: n
   return out;
 }
 
+/** The narrowest aisle a lot's rows are laid out with (m), and the widest an aisle gets when there is room to spare. */
+export const LOT_AISLE = 5.5, LOT_AISLE_MOST = 7;
+
+/**
+ * Rows across a lot `W` metres deep that has no aisle mapped: as many as fit with each row's cars
+ * backing out into an aisle (LOT_AISLE wide at least): a row, an aisle, two rows back to back, an aisle,
+ * ... Room to spare widens the aisles (to LOT_AISLE_MOST), then is left at both sides alike. Each row as
+ * [the middle of its bays from the near side, -1: its aisle on the far side, 1: on the near side].
+ */
+export function rowPlan(W: number, L = BAY_L): [number, number][] {
+  if (W < L) return [];
+  let best = { n: 1, a: 0 };
+  for (let a = 1; a * LOT_AISLE + L <= W; a++) {
+    const n = Math.min(2 * a, Math.floor((W - a * LOT_AISLE) / L + 1e-9));
+    if (n > best.n) best = { n, a };
+  }
+  const { n, a } = best;
+  if (a === 0) return [[L / 2, -1]];
+  // a row, then an aisle, then two rows back to back ... ; a row short at the far end
+  const groups = [1, ...Array<number>(a - 1).fill(2), 1];
+  for (let k = groups.length - 1, over = 2 * a - n; over > 0; k = k > 0 ? k - 1 : groups.length - 1) if (groups[k] > 0) { groups[k]--; over--; }
+  const aisle = Math.min(LOT_AISLE_MOST, (W - n * L) / a), lead = (W - n * L - a * aisle) / 2;
+  const out: [number, number][] = [];
+  let v = lead;
+  groups.forEach((g, i) => {
+    for (let k = 0; k < g; k++) {
+      // the first of a pair backs into the aisle before it, the second (or a lone row before an aisle) into the one after
+      const side = i === 0 ? -1 : i === groups.length - 1 ? 1 : g === 2 ? (k === 0 ? 1 : -1) : 1;
+      out.push([v + L / 2, side]);
+      v += L;
+    }
+    if (i < a) v += aisle;
+  });
+  return out;
+}
+
 /** The bays of every mapped car park and parking strip, and the asphalt between a strip and its street
  *  (OSM draws the strip some way off the carriageway's edge). */
 export function bays({ areas, roads, buildings, aisles, soft = [], free: strips = [] }: ParkingInput): { rows: Bays[]; aprons: { id: string; ring: XZ[] }[] } {
@@ -407,11 +443,9 @@ export function bays({ areas, roads, buildings, aisles, soft = [], free: strips 
     const segs = near.filter((e) => e.kind === 'service').flatMap(straights);
     rowsAlong(segs, free, (b, yaw) => add(r, b, yaw));
     if (!r.at.length) {
-      // no aisle mapped: rows along the long side, 6 m apart
-      const { ux, uz, u0, u1, v0, v1 } = box, W = v1 - v0;
-      const rows: [number, number][] = [[v0 + BAY_L / 2, -1]];
-      if (W >= 2 * BAY_L + 5.5) rows.push([v1 - BAY_L / 2, 1]);
-      for (let v = v0 + BAY_L + 6; v + 2 * BAY_L + 5.5 + BAY_L <= v1; v += 2 * BAY_L + 6) rows.push([v + BAY_L / 2, 1], [v + BAY_L * 1.5, -1]);
+      // no aisle mapped: rows along the long side, across all of its depth (rowPlan)
+      const { ux, uz, u0, u1, v0, v1 } = box;
+      const rows = rowPlan(v1 - v0).map(([v, side]): [number, number] => [v0 + v, side]);
       const n = Math.floor((u1 - u0) / BAY_W), lead = (u1 - u0 - n * BAY_W) / 2;
       for (const [v, s] of rows) for (let k = 0; k < n; k++) {
         const u = u0 + lead + (k + 0.5) * BAY_W;

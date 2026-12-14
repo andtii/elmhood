@@ -109,3 +109,30 @@ test('BUSS stands in the lane the buses use', () => {
   assert.ok(busStops({ stops, shapes, trips: [trip(0)] }, g)[0].p[1] > 0);  // eastbound: south side
   assert.ok(busStops({ stops, shapes, trips: [trip(1)] }, g)[0].p[1] < 0);
 });
+
+test('a lot with no aisle: as many rows as fit across its depth, each backing into an aisle', async () => {
+  const { rowPlan, LOT_AISLE: AISLE, BAY_L: L } = await import('./streets.ts');
+  const count = (W: number) => rowPlan(W).length;
+  assert.equal(count(4), 0);
+  assert.equal(count(7.5), 1);
+  assert.equal(count(2 * L + AISLE), 2);
+  assert.equal(count(25), 2);
+  assert.equal(count(3 * L + 2 * AISLE), 3);
+  // the 31 m deep lot by Coop in Lönsboda: four rows, two aisles (it had two rows and an empty middle)
+  assert.equal(count(31), 4);
+  assert.equal(count(60), 7);
+  assert.equal(count(4 * AISLE + 8 * L), 8);
+  for (let W = 5; W < 80; W += 0.25) {
+    const rows = rowPlan(W);
+    // inside the lot, and never on top of one another
+    for (const [v] of rows) assert.ok(v - L / 2 >= -1e-6 && v + L / 2 <= W + 1e-6, `W ${W}: a row past the side`);
+    for (let i = 1; i < rows.length; i++) assert.ok(rows[i][0] - rows[i - 1][0] >= L - 1e-6, `W ${W}: rows overlap`);
+    // a row's cars back out into an aisle: the strip on that side is free for AISLE m (or the lot's own side, for a lone row)
+    for (const [v, side] of rows) {
+      if (rows.length === 1) continue;
+      const front = side < 0 ? v + L / 2 : v - L / 2, end = front - side * AISLE;
+      assert.ok(end >= -1e-6 && end <= W + 1e-6, `W ${W}: no room for its aisle`);
+      assert.ok(!rows.some(([u]) => u !== v && Math.min(front, end) < u + L / 2 - 1e-6 && Math.max(front, end) > u - L / 2 + 1e-6), `W ${W}: a row stands in the aisle of the row at ${v}`);
+    }
+  }
+});
