@@ -21,6 +21,8 @@ export type Bays = { id: string; kind: 'perpendicular' | 'diagonal' | 'parallel'
 export type StreetData = { signs: Sign[]; things: Thing[]; id: string; paint: (Hold | Sym | Line)[]; bays: Bays[]; dips: XZ[];
     /** asphalt between a parking strip and its street */
     aprons: { id: string; ring: XZ[] }[];
+    /** paving before a town's shops (pipeline shop-fronts.ts): drawn as frontage strips, `walk` at a footway's level */
+    fronts?: { id: string; ring: XZ[]; level?: 'walk' }[];
 };
 
 type Grid = GenTile['terrain'][0];

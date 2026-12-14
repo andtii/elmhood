@@ -20,6 +20,8 @@ import { buildGraph } from '../../../packages/traffic/src/graph.ts';
 import { landAreas } from './land.ts';
 import { KEEP_FREE, KEEP_FREE_AROUND, KEEP_FREE_WAYS, PAVED_WEST_OF, LOT_FIXES, LOT_USE } from './parking-fixes.ts';
 import { ISLAND, SHELTER, barriers, islands, racks, shelters, type Thing } from './street-things.ts';
+import { shopFronts } from './shop-fronts.ts';
+import { FRONT_SKIP } from './shop-front-fixes.ts';
 import { bays, busStops, corners, cycling, garageFronts, holds, kerbside, lineDist, lowered, type Box, type Use } from './streets.ts';
 
 const region = loadRegion();
@@ -31,11 +33,16 @@ const roads = buildRoadGraph(osm);
 const ids = areaTileIds(area, region, readdirSync(TILES));
 const footprints: XZ[][] = [], standing: XZ[] = [], rails: [XZ, XZ][] = [], stands: XZ[] = [], roofs: XZ[] = [], props: XZ[] = [], solid: XZ[][] = [];
 const houses: { id: string; kind: string; footprint: XZ[]; area: number; obb: { cx: number; cz: number; angle: number; len: number; wid: number } }[] = [];
+/** the tiles' ground (5 m grids), pavements, squares and car parks, and hedges, fences and walls: for the shops' paving */
+const terrain = new Map<string, { step: number; n: number; origin: XZ; heights: number[] }>(), pavedRings: XZ[][] = [], fences: XZ[][] = [];
 // the stop and give-way signs of tile.gen.json are drawn from here instead
 const DROPPED = new Set(['stop', 'give_way']);
 for (const id of ids) {
   const t = JSON.parse(readFileSync(join(TILES, id, 'tile.gen.json'), 'utf8'));
   houses.push(...t.buildings);
+  terrain.set(id, t.terrain[0]);
+  for (const a of t.areas) if (a.kind === 'paved' || a.kind === 'pedestrian' || a.kind === 'parking') pavedRings.push(a.ring);
+  for (const f of t.barriers ?? []) fences.push(f.pts);
   for (const s of spawnsFor(t)) props.push([s.x, s.z]);
   for (const b of t.barriers ?? []) solid.push(b.pts);
   for (const b of t.buildings) if (b.kind !== 'roof' && b.kind !== 'carport') footprints.push(b.footprint);
@@ -102,6 +109,26 @@ const { rows, aprons } = bays({
     ...osm.ways.filter((w) => w.id in KEEP_FREE_AROUND).map((w) => ({ pts: w.pts, r: KEEP_FREE_AROUND[w.id].r })),
     ...(area.key ? townFree : [])],
 });
+// a town of the region: paving before its shops, from the wall to the street (shop-fronts.ts)
+const frontage: { id: string; ring: XZ[]; level?: 'walk' }[] = [], frontDips: XZ[] = [];
+if (area.key) {
+  const heightAt = (x: number, z: number) => {
+    const g = terrain.get(of([x, z]));
+    if (!g) return 0;
+    const fi = Math.max(0, Math.min(g.n - 1.001, (x - g.origin[0]) / g.step)), fj = Math.max(0, Math.min(g.n - 1.001, (z - g.origin[1]) / g.step));
+    const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, h = (a: number, c: number) => g.heights[c * g.n + a];
+    return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
+  };
+  const fronts = shopFronts({
+    places: JSON.parse(readFileSync(join(TOWN, `areas/${area.key}/places.gen.json`), 'utf8')).places,
+    buildings: new Map(houses.map((h) => [h.id, h.footprint])), footprints,
+    ways: roads.edges.filter((e) => !e.tunnel).map((e) => ({ pts: e.pts, width: e.width, ...(WALKS.has(e.kind) ? { walk: true } : {}) })), paved: pavedRings,
+    barriers: fences, water: land.filter((l) => l.kind === 'water').map((l) => l.area.outer), height: heightAt, skip: new Set(Object.keys(FRONT_SKIP)),
+  });
+  for (const f of fronts) console.log(`  shop front ${f.id} (${f.places.join(', ')}): ${f.depth} m out${f.depth > 12 ? '  <- 12..16 m' : ''}${f.level ? ', at a footway\'s level' : ''}`);
+  frontage.push(...fronts.map(({ id, ring, level }) => ({ id, ring, ...(level ? { level } : {}) })));
+  frontDips.push(...fronts.flatMap((f) => f.dips ?? []));
+}
 // the fixed lots' ground is plain land: asphalt under all of it
 // (Älmhult's, not east of the museum's forecourt; a town's fixed lot is a larger yard whose own ground stays)
 if (!area.key) for (const a of lots) if (a.id in LOT_FIXES) aprons.push({ id: `apron:${a.id}`, ring: clipPolygon(a.outer, { minX: -1e5, maxX: PAVED_WEST_OF, minZ: -1e5, maxZ: 1e5 }) });
@@ -168,7 +195,7 @@ for (const t of refuge) {
 }
 
 const cyc = cycling(osm.ways, roads), bus = busStops(timetable, roads);
-const syms = [...cyc.syms, ...bus], lines = cyc.lines, dips = lowered(osm.points);
+const syms = [...cyc.syms, ...bus], lines = cyc.lines, dips = [...lowered(osm.points), ...frontDips];
 
 let files = 0;
 for (const id of ids) {
@@ -186,6 +213,8 @@ for (const id of ids) {
       return { ...r, ...(none.length ? { no: none } : {}), at: mine.map((i) => at[i]) };
     }).filter((r) => r.at.length),
     aprons: aprons.map((p) => ({ ...p, ring: clipPolygon(p.ring, b) })).filter((p) => p.ring.length > 2),
+    // paving before a town's shops (only where there is some: Älmhult's files are as they were)
+    ...((f) => (f.length ? { fronts: f } : {}))(frontage.map((p) => ({ ...p, ring: clipPolygon(p.ring, b) })).filter((p) => p.ring.length > 2)),
     // a crossing by the tile's edge lowers the kerb on both sides of it
     dips: dips.filter(([x, z]) => x > b.minX - 12 && x < b.maxX + 12 && z > b.minZ - 12 && z < b.maxZ + 12),
   };
