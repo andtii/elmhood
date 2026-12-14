@@ -16,7 +16,7 @@ import { standAt } from '../world/terrain.ts';
 import { liveBuses, type BusView } from './Buses.tsx';
 import { BusBodies } from './bodies.ts';
 import { seatPress, seatUi } from '../seats/state.ts';
-import { actions, alightSpot, boardSpot, camInside, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
+import { actions, alightSpot, boardSpot, camPull, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
 import { nextCall } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
@@ -191,19 +191,22 @@ function off(b: PlayerBody, s: Solid, why = '') {
     if (why) say(why);
 }
 
-/** The third-person camera, kept inside the bus the player rides (it would look through a wall). */
-export function busCam(cam: PerspectiveCamera, target: Vector3) {
-    if (!ride.key) return;
+/** The third-person camera, kept inside the bus the player rides (it would look through a wall).
+ *  True when that leaves it so near the head that the player's own figure must be hidden (just
+ *  in by the door, facing in: the camera behind them is pulled in from outside the door). */
+export function busCam(cam: PerspectiveCamera, target: Vector3): boolean {
+    if (!ride.key) return false;
     const v = liveBuses.get(ride.key);
-    if (!v?.inside) return;
+    if (!v?.inside) return false;
     const f = v.frame, plan = v.inside.plan;
     const a = toLocal(f, target.x, target.y, target.z, { x: 0, y: 0, z: 0 });
-    if (!insideBus(plan, { x: a.x, y: plan.floor, z: a.z })) return;
+    if (!insideBus(plan, { x: a.x, y: plan.floor, z: a.z })) return false;
     const c = toLocal(f, cam.position.x, cam.position.y, cam.position.z, { x: 0, y: 0, z: 0 });
-    const k = camInside(plan, a, c);
-    if (k >= 1) return;
+    const { k, near } = camPull(plan, a, c);
+    if (k >= 1) return false;
     cam.position.set(target.x + (cam.position.x - target.x) * k, target.y + (cam.position.y - target.y) * k, target.z + (cam.position.z - target.z) * k);
     cam.lookAt(target);
+    return near;
 }
 
 // ---------- others riding ----------

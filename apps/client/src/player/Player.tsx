@@ -575,7 +575,7 @@ export const Player = component((ctx) => {
             const gy = heightAt(cam.position.x, cam.position.z);
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
             cam.lookAt(camTarget);
-            busCam(cam, camTarget);
+            if (busCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
         }
         followDisc(cam, dt);
         tableSight.now = null;
