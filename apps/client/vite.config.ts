@@ -238,23 +238,25 @@ function devAccounts(): Plugin {
  * again after a tile.gen.json changes). Nothing is committed.
  */
 function mapImage(): Plugin {
-    let files: Map<string, Buffer> | null = null;
+    let files: Promise<Map<string, Buffer>> | null = null;
     return {
         name: 'elmhood:map-image',
         configureServer(server) {
             server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) files = null; });
-            server.middlewares.use('/map/', (req, res, next) => {
+            server.middlewares.use('/map/', async (req, res, next) => {
                 const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
-                files ??= renderAll(root);
-                const buf = files.get(name);
+                const made = (files ??= renderAll(root));
+                made.catch(() => { if (files === made) files = null; });
+                let buf: Buffer | undefined;
+                try { buf = (await made).get(name); } catch (e) { return next(e); }
                 if (!buf) return next();
                 res.setHeader('content-type', name.endsWith('.json') ? 'application/json' : 'image/png');
                 res.setHeader('cache-control', 'no-cache');
                 res.end(buf);
             });
         },
-        generateBundle() {
-            for (const [name, source] of renderAll(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+        async generateBundle() {
+            for (const [name, source] of await renderAll(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
         },
     };
 }

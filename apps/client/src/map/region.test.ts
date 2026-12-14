@@ -23,6 +23,8 @@ describe('the region on the town map', () => {
         expect(townsShown(edge, towns).fetch).not.toContain('dio');
         expect(townsShown(edge, towns).draw).not.toContain('dio');
         expect(townsShown(edge, towns, (k) => k === 'dio').draw).toContain('dio');
+        // zoomed in so far (`whole`), a town anywhere on the screen is fetched: the region's levels would be blown up there
+        expect(townsShown(edge, towns, () => false, true).fetch).toContain('dio');
         // the iPad's view of the region from Älmhult: nothing of Diö
         expect(townsShown({ cx: 0, cz: -5000, scale: 0.075, w: 810, h: 1080 }, towns).fetch).not.toContain('dio');
     });

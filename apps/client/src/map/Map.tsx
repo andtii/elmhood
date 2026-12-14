@@ -28,6 +28,7 @@ import grid from '../../../../town/grid.json';
 import { groundWillBe } from '../world/light/lightPlan.ts';
 import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
 import { Asked } from './asked.ts';
+import { levelAt, SHARP_FROM, WIDE_FROM } from './levels.ts';
 import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
@@ -74,8 +75,8 @@ const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towe
 const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */
 const HILL_POIS: [Poi[], Poi[]] = [hillPois(SLED_HILLS, false), hillPois(SLED_HILLS, true)];
-/** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load. */
-const CHUNKS_FROM = 0.3;
+/** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load (levels.ts). */
+const CHUNKS_FROM = SHARP_FROM;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */
 const KEEP_CHUNKS = 30;
 /** The zoom a map opens at, and the closest a tap on a person in the list zooms out to. */
@@ -310,7 +311,7 @@ export const TownMap = component((ctx) => {
     };
     /** the map of the town the player is at: always drawn, prefetched */
     let home = '';
-    const chunks = new Map<string, HTMLImageElement>(), countryChunks = new Map<string, HTMLImageElement>();
+    const chunks = new Map<string, HTMLImageElement>(), countryChunks = new Map<string, HTMLImageElement>(), middleChunks = new Map<string, HTMLImageElement>(), wideChunks = new Map<string, HTMLImageElement>();
     let view: MapView = { cx: me.position.x, cz: me.position.z, scale: OPEN_SCALE, w: 1, h: 1 };
     let raf = 0;
     /** the marks drawn in the last frame (a tap picks among them) */
@@ -448,13 +449,13 @@ export const TownMap = component((ctx) => {
 
     // ------------------------------------------------------------ drawing
     /** A chunk's picture once loaded (asking for it, keeping the KEEP_CHUNKS last used). */
-    const chunkImage = (id: string, src: string, kept = chunks): HTMLImageElement | null => {
+    const chunkImage = (id: string, src: string, kept = chunks, keep = KEEP_CHUNKS): HTMLImageElement | null => {
         let img = kept.get(id);
         if (img) { kept.delete(id); kept.set(id, img); return img.complete && img.naturalWidth ? img : null; }
         img = new Image();
         img.src = src;
         kept.set(id, img);
-        while (kept.size > KEEP_CHUNKS) {
+        while (kept.size > keep) {
             const [k, old] = kept.entries().next().value!;
             old.src = ''; kept.delete(k);
         }
@@ -484,23 +485,28 @@ export const TownMap = component((ctx) => {
                 const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
                 g.drawImage(img, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
-            // zoomed in, the country between the towns as sharp as their maps (the towns' are drawn over it)
-            const cm = regionMan.country;
-            if (cm && view.scale >= CHUNKS_FROM) {
-                const v = visible(view), s = cm.size;
+            // the region's own level for this zoom (levels.ts): wide, middle or the country's sharp chunks (the towns' maps over them)
+            const cm = regionMan.country, level = levelAt(view.scale);
+            const lvl = !cm || level === 'region' ? null
+                : level === 'sharp' ? { size: cm.size, mpp: cm.mpp, files: cm.files, dir: 'country', kept: countryChunks }
+                : level === 'middle' ? { ...cm.mid, dir: 'middle', kept: middleChunks } : { ...cm.wide, dir: 'wide', kept: wideChunks };
+            if (cm && lvl) {
+                const v = visible(view), s = lvl.size;
                 const c0 = Math.floor((v.minX - cm.minX) / s), c1 = Math.floor((v.maxX - cm.minX) / s);
                 const r0 = Math.floor((v.minZ - cm.minZ) / s), r1 = Math.floor((v.maxZ - cm.minZ) / s);
+                // keep at least what is on the screen (a big screen at the start of a level shows 20 or so)
+                const keep = Math.max(KEEP_CHUNKS / 2, (c1 - c0 + 2) * (r1 - r0 + 2));
                 for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
-                    const file = cm.files[`${col}_${row}`];
-                    const pic = file ? chunkImage(`${col}_${row}`, `${BASE}region/country/${file}`, countryChunks) : null;
+                    const file = lvl.files[`${col}_${row}`];
+                    const pic = file ? chunkImage(`${col}_${row}`, `${BASE}region/${lvl.dir}/${file}`, lvl.kept, keep) : null;
                     if (!pic) continue;
-                    const [sx, sy] = toScreen(view, cm.minX + col * s, cm.minZ + row * s), k = cm.mpp * view.scale;
+                    const [sx, sy] = toScreen(view, cm.minX + col * s, cm.minZ + row * s), k = lvl.mpp * view.scale;
                     g.drawImage(pic, sx, sy, pic.naturalWidth * k + 0.5, pic.naturalHeight * k + 0.5);
                 }
             }
         }
         mapProbe.at = (x, z) => toScreen(view, x, z);
-        const want = townsShown(view, BUILT, (k) => !!layers.get(k)?.man);
+        const want = townsShown(view, BUILT, (k) => !!layers.get(k)?.man, view.scale >= SHARP_FROM);
         for (const key of want.fetch) layerOf(key);
         const shown = want.draw;
         for (const key of shown) {
@@ -524,8 +530,9 @@ export const TownMap = component((ctx) => {
                 }
             }
         }
-        // zoomed out, the towns' rails are too thin to see: the region's railways over their maps, so the line runs through
-        if (regionMan && regionPics && view.scale < LABELS_FROM) {
+        // zoomed out to the region's picture, its railways over the towns' maps, so the line runs through (the region's
+        // levels have the towns' overviews in them, so above that the line is the same in and out of a town)
+        if (regionMan && regionPics && view.scale < WIDE_FROM) {
             const rails = regionPics.rails.get();
             if (rails) {
                 const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
