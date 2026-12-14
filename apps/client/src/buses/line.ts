@@ -9,7 +9,7 @@ import type { BusTimetable } from '@elmhood/protocol';
 
 /** Each line's file (town/bus-lines/<name>.json) and the towns it joins ('' Älmhult, else their keys): as
  *  tools/scripts/busline.ts LINES (line.test.ts holds them to it). A town's player fetches only its lines. */
-export const LINE_TOWNS: Record<string, string[]> = { '123-157': ['', 'dio', 'liatorp'], '539': ['osby', 'lonsboda'] };
+export const LINE_TOWNS: Record<string, string[]> = { '123-157': ['', 'dio', 'liatorp'], '539': ['osby', 'lonsboda'], '562': ['lonsboda', ''] };
 
 /** A town's timetable with the line's trips laid over its own of the same id. `away`: the stops it calls at that
  *  aren't the town's (indices into `stops`). */
@@ -18,8 +18,9 @@ export type WithLine = BusTimetable & { away: number[] };
 export function withLine(town: BusTimetable, line: BusTimetable | null): WithLine {
     const before = (town as Partial<WithLine>).away ?? [];
     if (!line) return { ...town, away: before };
+    // a line's trip is the town's of the same id, or (folded from another operator's feed) of one of its `also`
     const mine = new Set(town.trips.map((t) => t.id));
-    const over = line.trips.filter((t) => mine.has(t.id));
+    const over = line.trips.filter((t) => mine.has(t.id) || t.also?.some((a) => mine.has(a)));
     if (!over.length) return { ...town, away: before };
     // the line's stops, routes, services and shapes in the town's lists (a stop the town has keeps its own: its sign)
     const stops = [...town.stops], stopIdx = new Map(town.stops.map((s, i) => [s.id, i]));
@@ -52,13 +53,14 @@ export function withLine(town: BusTimetable, line: BusTimetable | null): WithLin
         return k;
     };
     const shapes = [...town.shapes, ...line.shapes], shape0 = town.shapes.length;
-    const byId = new Map(over.map((t) => [t.id, t]));
+    const byId = new Map(over.flatMap((t) => [t.id, ...(t.also ?? [])].map((id) => [id, t] as const)));
     const trips = town.trips.map((t) => {
         const l = byId.get(t.id);
         if (!l) return t;
         const c = l.c.slice();
         for (let k = 0; k < c.length; k += 4) c[k] = stopOf(c[k]!);
-        return { ...l, r: routeOf(l.r), svc: svcOf(l.svc), sh: shape0 + l.sh, c };
+        // the town's own id: its operator's live feed knows the bus by it
+        return { ...l, id: t.id, r: routeOf(l.r), svc: svcOf(l.svc), sh: shape0 + l.sh, c };
     });
     // the stops between the towns, as the town's list numbers them
     const between = [...(town.between ?? []), ...(line.between ?? []).flatMap((i) => { const k = stopIdx.get(line.stops[i]!.id); return k === undefined ? [] : [k]; })];

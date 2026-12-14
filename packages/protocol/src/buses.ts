@@ -52,6 +52,7 @@ export type BusTrip = {
     c: number[];
     hs: string[];        // headsign at each call (GTFS stop_headsign; "" = `head`)
     tp?: number[];       // a line between the towns' trip (bus-lines/): the calls whose times are GTFS timepoints; the others' are estimates
+    also?: string[];     // a line's trip folded from two operators' feeds: the ids the same bus has in the other towns' timetables
 };
 
 export type BusTimetable = {

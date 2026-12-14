@@ -142,4 +142,30 @@ describe('a line between the towns on the map (buses/line.ts)', () => {
         }
         expect(between, 'a 123 on the road between the towns').toBeGreaterThan(5);
     });
+    it("562, folded from two operators' feeds: Lönsboda's and Älmhult's copy of a bus is one mark, and it drives between the towns", async () => {
+        const { busSources } = await import('../buses/onMap.ts');
+        const { withLine } = await import('../buses/line.ts');
+        const line = (await import('../../../../town/bus-lines/562.json')).default as unknown as BusTimetable;
+        const sources = busSources().filter((s) => ['', 'lonsboda', 'line:562'].includes(s.key));
+        const mb = new MapBuses(sources, {
+            have: (k) => (k === '' ? prepare(withLine(home as unknown as BusTimetable, line)) : undefined),
+            prepare: (tt) => prepare(tt),
+            worldFeed: () => ({ op: 'krono', live: null }),
+            fetchFeed: async () => null,
+        });
+        const all = { minX: -3000, maxX: 12000, minZ: -4000, maxZ: 19000 };
+        for (let i = 0; i < 50; i++) { mb.update(all, 0); await flush(); }
+        expect(mb.shown.sort()).toEqual(['', 'line:562', 'lonsboda']);
+        const DATE = '20261215', base = serviceBase(DATE);
+        let between = 0;
+        const boxes = sources.filter((s) => !s.key.startsWith('line:'));
+        for (let h = 5; h < 23; h += 0.1) {
+            const marks = mb.marks(base + h * 3600000).filter((m) => m.line === '562');
+            // two copies of one bus would stand on one another
+            for (let a = 0; a < marks.length; a++) for (let b = a + 1; b < marks.length; b++)
+                expect(Math.hypot(marks[a]!.x - marks[b]!.x, marks[a]!.z - marks[b]!.z), `${marks[a]!.bus} and ${marks[b]!.bus} at ${h.toFixed(1)}`).toBeGreaterThan(30);
+            for (const m of marks) if (!boxes.some((b) => m.x >= b.minX && m.x <= b.maxX && m.z >= b.minZ && m.z <= b.maxZ)) between++;
+        }
+        expect(between, 'a 562 on the road between the towns').toBeGreaterThan(20);
+    });
 });
