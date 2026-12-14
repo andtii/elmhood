@@ -84,8 +84,8 @@ describe('roads on the light ground', () => {
 
     it('keep trees off', () => {
         const lines = [{ pts: [[0, 0], [100, 0]] as [number, number][], w: 6 }];
-        expect(onRoad(lines, 50, 4)).toBe(true);
-        expect(onRoad(lines, 50, 5)).toBe(false);
+        expect(onRoad(lines, 50, 5.7)).toBe(true);
+        expect(onRoad(lines, 50, 6)).toBe(false);
     });
 
     it('know how far each point is from the road\'s edge: half its width in the middle, nothing at its edge (the snow and grime)', () => {

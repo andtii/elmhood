@@ -24,8 +24,9 @@ export type RoadMesh = RoadParts & {
 export const ROAD_LIFT = 0.06, PAINT_LIFT = 0.075;
 /** The middle line: its width and its dash and gap along the road (m), as on Swedish country roads. */
 export const LINE_W = 0.15, DASH = 3, GAP = 9;
-/** How far from a road a tree may stand (m beyond its edge). */
-export const TREE_ROOM = 1.5;
+/** How far from a road a tree may stand (m beyond its edge): clear of the verge and of what one stands on at a bus
+ *  stop (buses/stopPlace.ts). */
+export const TREE_ROOM = 2.8;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
 const ASPHALT = lin('#5b5c5e'), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196');

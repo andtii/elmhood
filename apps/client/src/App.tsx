@@ -34,6 +34,7 @@ import { Trains } from './trains/Trains.tsx';
 import { Planes } from './planes/Planes.tsx';
 import { TrainBoard } from './trains/TrainBoard.tsx';
 import { Buses } from './buses/Buses.tsx';
+import { StopPlaces } from './buses/StopPlaces.tsx';
 import { BusStops } from './buses/BusStops.tsx';
 import { BusBoard } from './buses/BusBoard.tsx';
 import { PlaceTag } from './places/PlaceTag.tsx';
@@ -284,6 +285,7 @@ export const App = component((ctx) => {
                         <CarColliders />
                         <Lifts />
                         <BusBodies />
+                        <StopPlaces />
                         <ParkedColliders />
                         <Props />
                         <Billboard />

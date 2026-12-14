@@ -1,0 +1,82 @@
+// The strips of asphalt to stand on at the bus stops between the towns (stopPlace.ts), near the player: drawn with
+// the streets' own material (its wear, snow and wet), solid, and a floor for whoever gets off a bus there. Inside
+// <Physics>; the poles and their signs are BusStops.tsx's, and stand on them.
+import { component } from 'sigx';
+import { Group, Mesh } from 'three';
+import { useRapier } from '@sigx/three-rapier';
+import { useTimedFrame } from '../meter/timing.ts';
+import { me } from '../state.ts';
+import { SurfaceBuilder, tint, type Tint } from '../world/ground/builder.ts';
+import { surfaceMaterial } from '../world/ground/materials.ts';
+import { SURF } from '../world/ground/surf.ts';
+import { groundColliders } from '../world/ground/groundRay.ts';
+import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
+import { BUSES_OFF, busPlan } from './store.ts';
+import type { Prepared } from './plan.ts';
+import { placeTop, stopPlace, stopsOut, type Section, type StopOut } from './stopPlace.ts';
+
+const NEAR = 260, FAR = 320;        // build within / drop beyond (m)
+const KERB_W = 0.14, DEEP = 0.6;    // the kerb stone's width; how far down its sides go into the ground (m)
+const WALK = tint('#66676a'), KERB = tint('#9a9590');
+
+/** The strip: a kerb stone along the road, asphalt behind it, and its sides down into the ground. */
+function build(p: Section[]): SurfaceBuilder {
+    const b = new SurfaceBuilder();
+    const rows = p.map((s) => {
+        const wx = s.out[0] - s.in[0], wz = s.out[1] - s.in[1], w = Math.hypot(wx, wz), nx = wx / w, nz = wz / w;
+        const at = (m: number, y: number, n: [number, number, number], c: Tint, u: number, k: number) => b.v(s.in[0] + nx * m, y, s.in[1] + nz * m, ...n, c, s.a, u, k, 0.92);
+        const yk = s.yIn + (s.yOut - s.yIn) * (KERB_W / w);
+        return [
+            [at(0, s.yIn - DEEP, [-nx, 0, -nz], KERB, 0, SURF.granite), at(0, s.yIn, [-nx, 0, -nz], KERB, DEEP, SURF.granite)],
+            [at(0, s.yIn, [0, 1, 0], KERB, 0, SURF.granite), at(KERB_W, yk, [0, 1, 0], KERB, KERB_W, SURF.granite)],
+            [at(KERB_W, yk, [0, 1, 0], WALK, 0, SURF.asphalt), at(w, s.yOut, [0, 1, 0], WALK, w, SURF.asphalt)],
+            [at(w, s.yOut, [nx, 0, nz], WALK, 0, SURF.asphalt), at(w, s.yOut - DEEP, [nx, 0, nz], WALK, DEEP, SURF.asphalt)],
+        ].map((v) => ({ v, nx, nz }));
+    });
+    for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 4; k++) {
+        const { v: [a0, a1], nx, nz } = rows[i]![k]!, [b0, b1] = rows[i + 1]![k]!.v;
+        if (k === 1 || k === 2) { b.triUp(a0!, a1!, b1!, true); b.triUp(a0!, b1!, b0!, true); }
+        else b.quadFacing(a0!, a1!, b1!, b0!, k ? nx : -nx, k ? nz : -nz, true);
+    }
+    return b;
+}
+
+type Made = { s: StopOut; place: Section[]; mesh: Mesh; collider: number };
+
+export const StopPlaces = component((ctx) => {
+    if (BUSES_OFF) return () => null;
+    const root = new Group(), rapier = useRapier(), made = new Map<string, Made>();
+    root.name = 'bus-stop-places';
+    let stops: StopOut[] = [], plan: Prepared | null = null, wait = 0;
+    const drop = (m: Made) => {
+        const c = rapier.world?.getCollider(m.collider);
+        if (c) rapier.world!.removeCollider(c, false);
+        groundColliders.delete(m.collider);
+        removeFloor(m.s.key);
+        root.remove(m.mesh); m.mesh.geometry.dispose();
+        made.delete(m.s.key);
+    };
+    useTimedFrame('bussar', (_s, dt) => {
+        if ((wait -= dt) > 0) return;
+        wait = 0.4;
+        const p = busPlan(), { world, rapier: R } = rapier;
+        if (p !== plan) { for (const m of [...made.values()]) drop(m); plan = p; stops = p ? stopsOut(p) : []; }
+        if (!world || !R) return;
+        for (const s of stops) {
+            const d = Math.hypot(s.x - me.position.x, s.z - me.position.z), have = made.get(s.key);
+            if (have ? d < FAR : d > NEAR) continue;
+            if (have) { drop(have); continue; }
+            const place = stopPlace(s, heightAt);
+            if (!place) continue;
+            const b = build(place), t = b.trimesh()!, mesh = new Mesh(b.geometry()!, surfaceMaterial);
+            mesh.receiveShadow = true;
+            root.add(mesh);
+            const collider = world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle;
+            groundColliders.add(collider);          // the pole stands on it (stopFoot.ts), and what is dropped there
+            addFloor(s.key, (x, z) => placeTop(place, x, z));
+            made.set(s.key, { s, place, mesh, collider });
+        }
+    });
+    ctx.onUnmounted(() => { for (const m of [...made.values()]) drop(m); });
+    return () => <primitive object={root} />;
+});

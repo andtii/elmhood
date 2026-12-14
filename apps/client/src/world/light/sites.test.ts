@@ -39,7 +39,8 @@ const withSites = (sites: Site[]) => (a: Parameters<typeof lightCell>) => { a[9]
 
 describe('light sites', () => {
     // cells by Stenbrohult's church, Loshult's, Råshult and the line between Älmhult and Diö, as main made them before sites
-    const CELLS: [number, number, string][] = [[11, 29, 'fb6b3c603849509b'], [11, 30, 'ecc92ea89c44b40c'], [-6, -22, '5d40004f715141e8'], [15, 29, '34d9fad757d871d9'], [8, 17, 'c1269a1d007072db']];
+    // (the last one's trees since moved off the road's verge: TREE_ROOM in roads.ts)
+    const CELLS: [number, number, string][] = [[11, 29, 'fb6b3c603849509b'], [11, 30, 'ecc92ea89c44b40c'], [-6, -22, '5d40004f715141e8'], [15, 29, '34d9fad757d871d9'], [8, 17, '17b51e121599ad69']];
     it.each(CELLS)('a cell without sites is bit for bit as before (%i, %i)', async (tx, ty, want) => {
         expect(fingerprint(await cellAt(tx, ty))).toBe(want);
     });
@@ -49,7 +50,7 @@ describe('light sites', () => {
     const PAD: Site = { where: [2848, -7331], pads: [{ ring: RING }], clear: [[[2800, -7300], [2810, -7300], [2810, -7290], [2800, -7290]]] };
 
     it('a site in another cell leaves a cell bit for bit as it was', async () => {
-        expect(fingerprint(await cellAt(8, 17, withSites([PAD])))).toBe('c1269a1d007072db');
+        expect(fingerprint(await cellAt(8, 17, withSites([PAD])))).toBe('17b51e121599ad69');
     });
 
     it('levels the ground to the pad inside it and eases back to the land within EASE m outside', async () => {

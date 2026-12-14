@@ -1,0 +1,11 @@
+{
+  "title": "Vänta på bussen vid landsvägen",
+  "text": "Hållplatserna mellan orterna har fått en plats att stå på, med kantsten mot vägen. Där väntar du på 123:an och 157:an, och där kliver du av.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 3161.6,
+    "z": -7437.3,
+    "yaw": 3.8
+  },
+  "kind": "vehicle"
+}
