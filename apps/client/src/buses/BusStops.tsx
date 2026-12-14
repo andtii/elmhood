@@ -9,6 +9,9 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, Mes
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
+import { tileData } from '../world/tileIndex.ts';
+import { signSpot } from '../world/props/signSpot.ts';
+import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { busPlan, startBuses, BUSES_OFF } from './store.ts';
 import { project, pointAt, type Prepared } from './plan.ts';
 
@@ -148,10 +151,17 @@ export const BusStops = component((ctx) => {
             if (have && d > FAR) {
                 root.remove(have.g); have.plate.dispose(); built.delete(s.key);
             } else if (!have && d < NEAR) {
-                const y = heightAt(s.x, s.z);
+                // the map's sign stands where world/props/signs.ts put it (beside a bench it was mapped in)
+                let x = s.x, z = s.z;
+                if (!s.own) {
+                    const c = tileOfWorld(x, z), t = tileData.get(tileId(c.tx, c.ty));
+                    if (!t) continue;
+                    [x, z] = signSpot(x, z, t.props);
+                }
+                const y = heightAt(x, z);
                 if (y == null) continue;
                 const g = new Group();
-                g.position.set(s.x, y, s.z);
+                g.position.set(x, y, z);
                 g.rotation.y = s.a;
                 const plate = plateGeometry(s, rows);
                 g.add(new Mesh(plate, plateMat));
