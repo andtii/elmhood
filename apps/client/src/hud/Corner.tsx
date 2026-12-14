@@ -10,6 +10,8 @@ import { view } from './view.ts';
 import { me } from '../state.ts';
 import { townAt, townData, whereAt } from './where.ts';
 import { nearest } from '../elljus/track.ts';
+import { rail } from '../world/rail/railData.ts';
+import { lineGraph } from '../trains/lineGraph.ts';
 
 /** Where the player is, looked at twice a second; a new place shows the corner a few seconds even in calm mode. */
 export const where = { text: '', fresh: false };
@@ -25,7 +27,7 @@ export const Corner = component((ctx) => {
         if (!town) return;
         const track = nearest(x, z);
         // on the lit track: its name (it lies in the woods, where no street is)
-        const t = track && track.d < 40 ? `På ${track.track.name}` : whereAt(x, z, town.streets, town.places);
+        const t = track && track.d < 40 ? `På ${track.track.name}` : whereAt(x, z, town.streets, town.places, undefined, [...rail.stops, ...(lineGraph.data?.stops ?? [])]);
         const now = performance.now();
         if (t !== where.text) { where.text = t; freshUntil = now + 4000; ui.tick++; }
         const fresh = now < freshUntil;

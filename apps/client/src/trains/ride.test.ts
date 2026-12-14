@@ -5,7 +5,7 @@ import { sampleTrains, sampleOthers, lineArrAt, lineDepAt, type TrainCall } from
 import type { RailData } from '../world/rail/railData.ts';
 import { makePlans, poseAt, type Pose } from './plan.ts';
 import { onLine, type LineStop } from './line.ts';
-import { CLOSING, TOLD, boardingRefused, within, canBoard, doorsOpen, FADE_V, lastStop, offYaw, platformSide, rideLost, rideStops, rideView, stationSpot, staying, voiceTogether } from './ride.ts';
+import { CLOSING, TOLD, boardingRefused, within, canBoard, doorsOpen, FADE_V, lastStop, offYaw, platformSide, putOffNote, rideLost, rideStops, rideView, stationSpot, staying, voiceTogether } from './ride.ts';
 
 const now = Date.parse('2026-12-08T13:05:00Z');
 const trains = sampleTrains(now), others = sampleOthers(trains);
@@ -114,6 +114,15 @@ describe('looking into a train that goes no farther for us', () => {
         // put off while the doors are still open
         expect(staying(false, CLOSING + 300)).toBe('off');
         expect(doorsOpen(60000, CLOSING + 300)).toBe(1);
+    });
+    it('ends with having arrived for who came from elsewhere, not with being left behind', () => {
+        expect(putOffNote('Osby', 'Älmhult')).toBe('Du är framme i Osby');
+        expect(putOffNote('Osby', '')).toBe('Du är framme i Osby');   // (back in the train after a reload)
+        expect(putOffNote('Osby', 'Älmhult')).not.toMatch(/utan dig|kvar/);
+    });
+    it('and with staying for who only stepped in here to look', () => {
+        expect(putOffNote('Älmhult', 'Älmhult')).toBe('Tåget går nu – du står kvar i Älmhult');
+        expect(putOffNote('Älmhult', 'Älmhult')).not.toMatch(/framme/);
     });
     it('is never asked of who rides on', () => { for (const until of [300000, CLOSING, 0]) expect(staying(true, until)).toBe('stay'); });
 });
