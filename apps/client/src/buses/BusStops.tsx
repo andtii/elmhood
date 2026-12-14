@@ -8,10 +8,10 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
-import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { signSpot } from '../world/props/signSpot.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { footOf } from './stopFoot.ts';
 import { busPlan, startBuses, BUSES_OFF } from './store.ts';
 import { project, pointAt, type Prepared } from './plan.ts';
 
@@ -123,7 +123,7 @@ export const BusStops = component((ctx) => {
     const plateMat = new MeshBasicMaterial({ toneMapped: false });
     const poleMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
     let poleGeo: BufferGeometry | null = null;
-    const built = new Map<string, { g: Group; plate: BufferGeometry }>();
+    const built = new Map<string, { g: Group; plate: BufferGeometry; sure: boolean; s: Sign }>();
     let tick = 0, drawnPlan: unknown = null;
 
     useTimedFrame('bussar', () => {
@@ -151,17 +151,18 @@ export const BusStops = component((ctx) => {
             if (have && d > FAR) {
                 root.remove(have.g); have.plate.dispose(); built.delete(s.key);
             } else if (!have && d < NEAR) {
-                // the map's sign stands where world/props/signs.ts put it (beside a bench it was mapped in)
+                // the map's sign stands where world/props/signs.ts put it (beside a bench it was mapped in),
+                // on the street surface its tile gave it there (stopFoot.ts)
                 let x = s.x, z = s.z;
                 if (!s.own) {
                     const c = tileOfWorld(x, z), t = tileData.get(tileId(c.tx, c.ty));
                     if (!t) continue;
                     [x, z] = signSpot(x, z, t.props);
                 }
-                const y = heightAt(x, z);
-                if (y == null) continue;
+                const at = footOf(s);
+                if (!at) continue;
                 const g = new Group();
-                g.position.set(x, y, z);
+                g.position.set(x, at.y, z);
                 g.rotation.y = s.a;
                 const plate = plateGeometry(s, rows);
                 g.add(new Mesh(plate, plateMat));
@@ -172,7 +173,11 @@ export const BusStops = component((ctx) => {
                     g.add(pole);
                 }
                 root.add(g);
-                built.set(s.key, { g, plate });
+                built.set(s.key, { g, plate, sure: at.sure, s });
+            } else if (have && !have.sure) {
+                // put down before its tile's ground was solid, or before the tile gave its sign the pavement's top: again
+                const at = footOf(have.s);
+                if (at) { have.g.position.y = at.y; have.sure = at.sure; }
             }
         }
     });

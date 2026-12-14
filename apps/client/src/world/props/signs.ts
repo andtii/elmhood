@@ -151,9 +151,10 @@ const POLE = hsl(0.58, 0.05, 0.62), PLATE_H = 0.2;
 const CLEAR = 2.0;
 
 /** The tile's signs: meshes in world coordinates, and where each pole stands (for its collider). */
-export function buildSigns(t: GenTile, signs: Sign[]): { objects: Object3D[]; posts: { x: number; y: number; z: number; h: number }[]; dispose(): void } | null {
-    const all: Sign[] = [...signs];
-    for (const p of t.props) if (p.kind === 'crossing' || p.kind === 'bus_stop') all.push({ p: p.kind === 'bus_stop' ? signSpot(p.p[0], p.p[1], t.props) : p.p, a: p.a ?? 0, s: [p.kind] });
+export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { objects: Object3D[]; posts: { x: number; y: number; z: number; h: number }[]; dispose(): void } | null {
+    // each with the street surface it stands on, where that is over the terrain (ground/tops.ts; a bus stop's sign there where it stands, signSpot.ts)
+    const all: Sign[] = [...signs], on: number[] = signs.map((_, i) => tops?.[i] ?? NaN);
+    for (const p of t.props) if (p.kind === 'crossing' || p.kind === 'bus_stop') { all.push({ p: p.kind === 'bus_stop' ? signSpot(p.p[0], p.p[1], t.props) : p.p, a: p.a ?? 0, s: [p.kind] }); on.push(p.top ?? NaN); }
     if (!all.length) return null;
     const M = materials(), g = t.terrain[0];
     const poles = new Geo(), plates = new Plates(), names = new Plates();
@@ -164,8 +165,8 @@ export function buildSigns(t: GenTile, signs: Sign[]): { objects: Object3D[]; po
         const u = (i % COLS) / COLS, v = 1 - (Math.floor(i / COLS) + 1) / ROWS;
         return [u, v, u + 1 / COLS, v + 1 / ROWS];
     };
-    for (const s of all) {
-        const [x, z] = s.p, y = sampleGrid(g, x, z);
+    for (const [i, s] of all.entries()) {
+        const [x, z] = s.p, y = Number.isNaN(on[i]!) ? sampleGrid(g, x, z) : on[i]!;
         let top: number;
         if ('names' in s) {
             top = y + 2.75;

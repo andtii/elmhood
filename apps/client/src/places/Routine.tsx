@@ -2,6 +2,7 @@
 // or out by the road, boards on the pavement outside open cafés, the fish van on its day, the
 // library's book return. Two draw calls, rewritten twice a second at most, when something changes.
 // They are solid: their capsules go through the same feeds as people's (physics/feeds.ts).
+import { standOn } from '../world/ground/standOn.ts';
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import {
@@ -229,19 +230,23 @@ export const Routine = component((ctx) => {
         built = state;
         const g = new Things();
         solids.length = 0;
-        for (const { p, text, x, y, z } of boards) {
+        // on the pavement or the frontage's paving where they stand on it (world/ground/standOn.ts)
+        let sure = true;
+        const on = (x: number, z: number, terrain: number) => { const s = standOn(x, z); if (!s?.sure) sure = false; return s?.y ?? terrain; };
+        for (const { p, text, x, y: ty, z } of boards) {
+            const y = on(x, z, ty);
             g.place(x, y + 0.02, z, p.door.nx, p.door.nz);
             board(g, text);
             solids.push({ key: `board ${p.id}`, x, y, z, r: 0.28, h: 1 });
         }
         for (const p of vans) {
-            const { x, z } = p, d = p.door ?? { nx: 0.681, nz: 0.732 }, y = heightAt(x, z)!;
+            const { x, z } = p, d = p.door ?? { nx: 0.681, nz: 0.732 }, y = on(x, z, heightAt(x, z)!);
             g.place(x, y, z, d.nx, d.nz);
             van(g);
             for (const r of [-1.7, -0.4, 0.9, 2]) solids.push({ key: `van ${p.id} ${r}`, x: x + d.nz * r, y, z: z - d.nx * r, r: 1.05, h: 2.4 });
         }
         for (const p of libs) {
-            const d = p.door!, x = d.x + d.nx * 0.4 - d.nz * 1.8, z = d.z + d.nz * 0.4 + d.nx * 1.8, y = heightAt(x, z)!;
+            const d = p.door!, x = d.x + d.nx * 0.4 - d.nz * 1.8, z = d.z + d.nz * 0.4 + d.nx * 1.8, y = on(x, z, heightAt(x, z)!);
             g.place(x, y, z, d.nx, d.nz);
             bookReturn(g);
             solids.push({ key: `books ${p.id}`, x, y, z, r: 0.42, h: 1.35 });
@@ -251,6 +256,8 @@ export const Routine = component((ctx) => {
         things.visible = g.pos.length > 0;
         routineProbe.boards = boards.length;
         routineProbe.van = vans.length > 0;
+        // (a tile's ground that wasn't solid yet: put them down again the next time)
+        if (!sure) built = '';
     }
 
     useTimedFrame('butiker', (_, dt) => {
