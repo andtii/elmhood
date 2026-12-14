@@ -77,16 +77,15 @@ function ground(x: number, z: number): number | null {
   return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
 }
 
-// The far layer's ground is Copernicus' surface model, trees in it, lightly blurred, every 50 m; the
-// rails take the ground's lower envelope. The largest gaps: the main line 4.7 m (in the forest
-// south-west of Osby), the Olofström branch 8.7 m under the ground in the forest east of Killeberg.
-test('the rails lie on the ground the far layer draws: main tracks within 6 m of it, others within 10 m', () => {
+// The far layer's ground is every 50 m and has a mean's smoothness, the line its own bank. The largest gaps:
+// the main line 4.7 m (in the forest south-west of Osby, still on Copernicus), others 5.6 m (a siding in Osby, the same).
+test('the rails lie on the ground the far layer draws: main tracks within 5 m of it, others within 7 m', () => {
   let seen = 0;
   for (const e of line.edges) for (const p of e.pts) {
     const g = ground(p[0], p[2]);
     if (g == null) continue;
     seen++;
-    const most = e.kind === 'main' ? 6 : 10;
+    const most = e.kind === 'main' ? 5 : 7;
     assert.ok(Math.abs(p[1] - g) <= most, `${e.id} (${e.kind}) at ${at(p)}: rail ${p[1].toFixed(1)} m, ground ${g.toFixed(1)} m (at most ${most} m apart)`);
   }
   assert.ok(seen > 1000, `only ${seen} points of the line over a far block`);

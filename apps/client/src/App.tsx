@@ -129,6 +129,7 @@ import { CalmWatch, Hints, PhotoExit } from './hud/Calm.tsx';
 import { view } from './hud/view.ts';
 import { rideView } from './rideview/state.ts';
 import { Meter, MeterProbe } from './meter/Meter.tsx';
+import { CREDITS } from './credits.ts';
 import './hud/hud.css';
 
 const Stats = component(() => {
@@ -258,7 +259,7 @@ const Hud = component(() => () => (
         <FriendInvite />
         <Hints />
         <PhotoExit />
-        <div class="credit">© OpenStreetMap-bidragsgivare · Copernicus DEM</div>
+        <div class="credit">{CREDITS}</div>
     </div>
 ));
 

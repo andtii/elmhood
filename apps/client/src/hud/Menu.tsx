@@ -27,6 +27,7 @@ import { golfMode } from '../discgolf/store.ts';
 import { mapToggle } from '../map/store.ts';
 import { waiting } from '../friends/store.ts';
 import { unread } from '../friends/groups.ts';
+import { CREDITS } from '../credits.ts';
 
 const Key = (p: { k: string }) => (TOUCH ? null : <kbd>{p.k}</kbd>);
 
@@ -117,7 +118,7 @@ export const Menu = component(() => {
                 </div>
                 <footer class="menu-foot">
                     <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>Hjälp och tangenter</span><Key k="H" /></button>
-                    <small>© OpenStreetMap-bidragsgivare · Copernicus DEM</small>
+                    <small>{CREDITS}</small>
                     <small>Väder: SMHI och MET Norway (<a href="https://creativecommons.org/licenses/by/4.0/deed.sv" target="_blank" rel="noopener">CC BY 4.0</a>), Trafikverket</small>
                 </footer>
             </section>

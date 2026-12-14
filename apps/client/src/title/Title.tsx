@@ -34,6 +34,7 @@ import '@fontsource/fredoka/latin-ext-600.css';
 import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-ext-400.css';
 import '@fontsource/nunito/latin-600.css';
+import { CREDITS } from '../credits.ts';
 import '@fontsource/nunito/latin-ext-600.css';
 import './title.css';
 
@@ -274,7 +275,7 @@ export const Title = component<TitleProps>((ctx) => {
 
                     <p class="ti-tip" aria-live="polite"><b>Tips</b> <span>{TIPS[form.tip]}</span></p>
                 </div>
-                <p class="ti-credit">© OpenStreetMap-bidragsgivare · Copernicus DEM</p>
+                <p class="ti-credit">{CREDITS}</p>
             </div>
         );
     };
