@@ -167,6 +167,13 @@ const toCredential = (r: CredentialRow): Credential => ({
 });
 const DAY = 24 * 3600;
 
+/** Which of the two was somebody else's already. */
+function taken(e: Error): 'name taken' | 'credential taken' {
+    if (e.message.includes('players.name_key')) return 'name taken';
+    if (e.message.includes('credentials.id')) return 'credential taken';
+    throw e;
+}
+
 export function d1AccountStore(db: D1Database): AccountStore {
     const insert = (c: Credential) => db.prepare(`INSERT INTO credentials (id, player_id, type, label, public_key, counter, transports, created, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(c.id, c.playerId, c.type, c.label, c.publicKey, c.counter, c.transports.join(','), c.created, c.lastUsed);
@@ -194,10 +201,19 @@ export function d1AccountStore(db: D1Database): AccountStore {
                 await db.batch([db.prepare(`UPDATE players SET kind = 'account', name = ?, name_key = ? WHERE id = ?`).bind(name, nameKey, id), insert(c)]);
                 return 'ok';
             } catch (e) {
-                const why = (e as Error).message;
-                if (why.includes('players.name_key')) return 'name taken';
-                if (why.includes('credentials.id')) return 'credential taken';
-                throw e;
+                return taken(e as Error);
+            }
+        },
+        async newAccount(p, c, hash, now, via) {
+            try {
+                await db.batch([
+                    db.prepare(`INSERT INTO players (id, pid, kind, name, name_key, name_changed, look, created, last_seen) VALUES (?, ?, 'account', ?, ?, ?, ?, ?, ?)`).bind(p.id, p.pid, p.name, p.nameKey, now, p.look, now, now),
+                    db.prepare(`INSERT INTO sessions (id_hash, player_id, created, last_seen, via) VALUES (?, ?, ?, ?, ?)`).bind(hash, p.id, now, now, via),
+                    insert(c),
+                ]);
+                return 'ok';
+            } catch (e) {
+                return taken(e as Error);
             }
         },
         async removePlayer(id) {
@@ -241,6 +257,10 @@ export function d1AccountStore(db: D1Database): AccountStore {
             return await db.prepare(
                 `UPDATE flows SET tries = tries + 1 WHERE id = ? AND kind = ? AND ended = 0 AND expires > ? AND tries < ? RETURNING id, kind, subject, data, created, expires`,
             ).bind(id, kind, now, maxTries).first<Flow>();
+        },
+        async flowState(id) {
+            const f = await db.prepare(`SELECT ended, expires FROM flows WHERE id = ?`).bind(id).first<{ ended: number; expires: number }>();
+            return f ? { ended: !!f.ended, expires: f.expires } : null;
         },
         async endFlow(id) {
             return (await db.prepare(`UPDATE flows SET ended = 1 WHERE id = ? AND ended = 0 RETURNING id`).bind(id).first()) != null;

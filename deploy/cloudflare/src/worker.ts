@@ -292,7 +292,7 @@ async function api(request: Request, env: Env): Promise<Response> {
             }
             return await handleFriends(request, d1PlayerStore(env.DB!), d1FriendStore(env.DB!), { key: env.JOIN_KEY!, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT), groups: (pid) => passGroups(groups, pid) });
         }
-        if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT) }, ip);
+        if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT), allowNew: limit(env.GUEST_LIMIT), blocklist: parseBlocklist(env.NAME_BLOCKLIST) }, ip);
         const cfg: JoinConfig = {
             key: env.JOIN_KEY!,
             contact: env.CONTROLLER_CONTACT,

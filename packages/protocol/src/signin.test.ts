@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieValue, handleJoin, SESSION_COOKIE, type JoinReply } from './accounts.ts';
 import { base64url, fromBase64url, verifyJoinToken, type JoinClaims } from './jointoken.ts';
-import { cleanEmail, CODE_TRIES, FRESH_SECONDS, handleAccount, MAILS, memoryAccountStore, newCode, type SignInConfig } from './signin.ts';
-import type { AccountError, AccountInfo, SignInReply } from './signinTypes.ts';
+import { cleanEmail, CODE_TRIES, FRESH_SECONDS, handleAccount, MAILS, memoryAccountStore, NAME_TRIES, newCode, type SignInConfig } from './signin.ts';
+import type { AccountError, AccountInfo, CodeSent, SignInNew, SignInReply } from './signinTypes.ts';
+import { addressKey } from './accounts.ts';
 
 const KEY = 'test-key-0123456789abcdef0123456789';
 const NOW = 1_800_000_000_000;
@@ -115,12 +116,114 @@ test('a name another account has gets a number', async () => {
     assert.ok(t.account('Anna') && t.account('Anna 2'));
 });
 
-test('no account and no guest: says so', async () => {
-    const t = town();
-    const r = await t.browser().mail('nobody@example.se');
-    assert.equal(r.status, 404);
-    assert.equal((await errorOf(r)).code, 'no-account');
+test('somebody new, with no guest here: the right code, a name, and they have an account', async () => {
+    const t = town(), a = t.browser();
+    const asked = (await (await a.post('/email', { email: 'ny@example.se', age13: true })).json()) as CodeSent;
+    assert.equal(asked.several, false);
+    const code = t.mails[0]!.code;
+    const right = async () => (await (await a.post('/code', { flow: asked.flow, code })).json()) as SignInNew;
+    // nothing is made until the name is picked, and the code stays good until then (an answer got lost)
+    await right();
+    const { pick } = await right();
+    assert.ok(pick);
     assert.equal(t.store.rows.players.length, 0);
+    assert.equal(a.jar.size, 0);
+    // the name follows the rules, and a name that won't do is no reason to start over
+    assert.equal((await a.post('/new', { flow: pick, name: 'x' })).status, 400);
+    assert.equal((await a.post('/new', { flow: pick, name: 'Admin' })).status, 400);
+    const r = await a.post('/new', { flow: pick, name: ' Nya  Nils ', look: 'nonsense' });
+    assert.equal(r.status, 201, await r.clone().text());
+    const j = (await r.json()) as SignInReply;
+    assert.deepEqual([j.name, j.kind, j.created, j.look], ['Nya Nils', 'account', true, '']);
+    const me = await a.info();
+    assert.deepEqual([me.kind, me.name, me.methods.map((m) => m.label)], ['account', 'Nya Nils', ['ny@example.se']]);
+    assert.deepEqual([t.store.rows.players.length, t.store.rows.sessions.length, t.store.rows.credentials.length], [1, 1, 1]);
+    assert.equal(((await (await a.join()).json()) as JoinReply).pid, j.pid);
+    // signed in just now, by mail: they may go on and make a passkey
+    assert.equal((await a.post('/passkey/new')).status, 200);
+    // neither the code nor the name's flow works again, and it says why
+    const b = t.browser();
+    const used = await b.post('/code', { flow: asked.flow, code });
+    assert.equal(used.status, 400);
+    assert.match((await errorOf(used)).error, /redan använd/);
+    assert.equal((await errorOf(await b.post('/new', { flow: pick, name: 'Någon' }))).code, 'again');
+    // the same address another day, in another browser: the same player, and no name is asked for
+    assert.equal(((await (await b.mail('ny@example.se')).json()) as SignInReply).pid, j.pid);
+});
+
+test('a new account\'s name: taken, blocked, and not for ever', async () => {
+    const t = town({ blocklist: { inside: ['fulord'], words: [] } }), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    await a.mail('asa@example.se');
+    const { pick } = (await (await b.mail('ny@example.se')).json()) as SignInNew;
+    const taken = await b.post('/new', { flow: pick, name: 'asa' });
+    assert.equal(taken.status, 409);
+    assert.equal(t.store.rows.players.length, 1);
+    assert.equal((await b.post('/new', { flow: pick, name: 'Fulordet' })).status, 400);
+    for (let i = 1; i < NAME_TRIES; i++) await b.post('/new', { flow: pick, name: 'asa' });
+    assert.equal((await errorOf(await b.post('/new', { flow: pick, name: 'Nils' }))).code, 'again');
+    // the code was right and let nobody in, so it still does; ten minutes later it doesn't
+    const again = (await (await b.post('/code', { flow: t.store.rows.flows.find((f) => f.kind === 'mail' && f.subject === 'ny@example.se')!.id, code: t.mails.at(-1)!.code })).json()) as SignInNew;
+    t.now += 601_000;
+    assert.equal((await errorOf(await b.post('/new', { flow: again.pick, name: 'Nils' }))).code, 'again');
+    for (const bad of [{}, { name: 'Nils' }, { flow: 7, name: 'Nils' }, { flow: 'x', name: 'Nils' }]) assert.equal((await b.post('/new', bad)).status, 400);
+    assert.equal(t.store.rows.players.length, 1);
+});
+
+test('a new account has the limits and bars of a new guest', async () => {
+    const full = town({ allowNew: async () => false });
+    const pick = async (t: ReturnType<typeof town>, b: ReturnType<typeof t.browser>, email: string) => ((await (await b.mail(email)).json()) as SignInNew).pick;
+    let b = full.browser();
+    assert.equal((await b.post('/new', { flow: await pick(full, b, 'a@example.se'), name: 'Nils' })).status, 429);
+    const t = town();
+    await t.store.bar(await addressKey(KEY, 'ip'), NOW / 1000 + 100);
+    b = t.browser();
+    assert.equal((await b.post('/new', { flow: await pick(t, b, 'a@example.se'), name: 'Nils' })).status, 403);
+    assert.equal(full.store.rows.players.length + t.store.rows.players.length, 0);
+    // the address of an account that was deleted while banned: no new one with it
+    const s = town(), c = s.browser();
+    await c.join('Elak');
+    await c.mail('elak@example.se');
+    s.store.rows.players[0]!.bannedUntil = NOW / 1000 + 1000;
+    assert.equal((await c.post('/delete')).status, 200);
+    assert.equal((await s.browser().mail('elak@example.se')).status, 403);
+});
+
+test('walked in as a guest before the name was picked: the guest becomes the account, with the name', async () => {
+    const t = town(), a = t.browser();
+    const { pick } = (await (await a.mail('ny@example.se')).json()) as SignInNew;
+    const guest = (await (await a.join('Gunnar')).json()) as JoinReply;
+    const j = (await (await a.post('/new', { flow: pick, name: 'Nils' })).json()) as SignInReply;
+    assert.deepEqual([j.pid, j.name, j.kind], [guest.pid, 'Nils', 'account']);
+    assert.equal(t.store.rows.players.length, 1);
+});
+
+test('nothing says whether an address has an account before the code is right', async () => {
+    const t = town(), a = t.browser(), b = t.browser();
+    await a.join('Åsa');
+    await a.mail('asa@example.se');
+    t.now += 3_700_000;
+    const shape = async (email: string) => {
+        const r = await b.post('/email', { email, age13: true });
+        const { flow, ...rest } = (await r.json()) as CodeSent;
+        const wrong = String((Number(t.mails.at(-1)!.code) + 1) % 1e6).padStart(6, '0');
+        const w = await b.post('/code', { flow, code: wrong });
+        return [r.status, { ...rest, email: '' }, w.status, await w.json()];
+    };
+    assert.deepEqual(await shape('asa@example.se'), await shape('ny@example.se'));
+});
+
+test('several codes: says so, and that the last one counts', async () => {
+    const t = town(), a = t.browser();
+    const ask = async () => (await (await a.post('/email', { email: 'ny@example.se', age13: true })).json()) as CodeSent;
+    await ask();
+    const second = await ask();
+    assert.equal(second.several, true);
+    if (t.mails[0]!.code !== t.mails[1]!.code) assert.match((await errorOf(await a.post('/code', { flow: second.flow, code: t.mails[0]!.code }))).error, /senaste/);
+    assert.ok(((await (await a.post('/code', { flow: second.flow, code: t.mails[1]!.code })).json()) as SignInNew).pick);
+    // later on only one has been sent lately
+    t.now += 601_000;
+    assert.equal((await ask()).several, false);
 });
 
 test('codes: wrong, too many tries, used, too late, too young', async () => {
@@ -185,7 +288,8 @@ test('one account doesn\'t take another\'s address; its own again confirms who i
     assert.equal((await a.post('/remove', { id: 'email:bo@example.se' })).status, 404);
     assert.equal((await a.post('/remove', { id: 'email:asa@example.se' })).status, 200);
     assert.equal((await a.post('/remove', { id: 'email:asa2@example.se' })).status, 400);
-    assert.equal((await t.browser().mail('asa@example.se')).status, 404);
+    // the address that went is nobody's now
+    assert.ok(((await (await t.browser().mail('asa@example.se')).json()) as SignInNew).pick);
 });
 
 test('logging out, taking the data out and deleting the account', async () => {
@@ -302,6 +406,28 @@ test('Google and an address that has an account already', async () => {
     assert.deepEqual((await e.info()).methods.map((m) => m.type), ['google']);
 });
 
+test('Google: somebody new picks a name, and has an account with the address too', async () => {
+    const t = googleTown(), a = t.browser();
+    assert.equal(await t.go(a), '/?konto=namn');
+    assert.equal(t.store.rows.players.length, 0);
+    // who they are is in a cookie only this browser has
+    assert.equal((await t.browser().post('/new', { name: 'Nils' })).status, 400);
+    const r = await a.post('/new', { name: 'Nils' });
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.deepEqual([...a.jar.keys()], [SESSION_COOKIE]);
+    const me = await a.info();
+    assert.deepEqual([me.kind, me.name, me.methods.map((m) => m.type).sort()], ['account', 'Nils', ['email', 'google']]);
+    // and is the same player the next time
+    const b = t.browser();
+    assert.equal(await t.go(b), '/?konto=ok');
+    assert.equal((await b.info()).name, 'Nils');
+    // an address Google says nothing sure about is no way in
+    const t2 = googleTown({ email: 'asa@example.se', email_verified: false }), c = t2.browser();
+    await t2.go(c);
+    await c.post('/new', { name: 'Nils' });
+    assert.deepEqual((await c.info()).methods.map((m) => m.type), ['google']);
+});
+
 test('Google: what doesn\'t hold is refused', async () => {
     for (const bad of [{ aud: 'another' }, { nonce: 'old' }, { iss: 'https://evil.example' }, { sub: '' }]) {
         const t = googleTown(bad), a = t.browser();
@@ -317,7 +443,7 @@ test('Google: what doesn\'t hold is refused', async () => {
     assert.equal((await a.get(`/google/callback?error=access_denied&state=${state}`)).headers.get('location'), '/?konto=avbrutet');
     // each state works once
     assert.equal((await a.get(`/google/callback?code=c&state=${state}`)).headers.get('location'), '/?konto=fel');
-    assert.equal(await t.go(b), '/?konto=no-account');
+    assert.equal(await t.go(b), '/?konto=namn');
     assert.equal(town().cfg.google, undefined);
     assert.equal((await town().browser().post('/google', { age13: true })).status, 404);
 });

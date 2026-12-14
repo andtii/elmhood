@@ -57,6 +57,12 @@ async function story(s: AccountStore): Promise<unknown[]> {
     await say(s.player('b'));
     await say(s.makeAccount('b', 'Anna 2', 'anna2', cred('email:b', 'b')));
     await say(s.accountHasName('anna', 'b'));
+    // an account from the start: all of it or nothing
+    await say(s.newAccount({ ...player('n', 'Anna'), kind: 'account' }, cred('email:n', 'n'), 'hn', NOW, 'email'));
+    await say(s.newAccount({ ...player('n', 'Nils'), kind: 'account' }, cred('email:a', 'n'), 'hn', NOW, 'email'));
+    for (const x of [s.player('n'), s.credential('email:n'), s.session('hn')]) await say(x);
+    await say(s.newAccount({ ...player('n', 'Nils'), kind: 'account', look: 'k21010110000' }, cred('email:n', 'n'), 'hn', NOW, 'email'));
+    for (const x of [s.session('hn'), s.credentialsOf('n'), s.sessionsOf('n'), s.accountHasName('nils', '')]) await say(x);
     await say(s.accountHasName('anna', 'a'));
     await say(s.addCredential(cred('passkey:x', 'a', { type: 'passkey', label: 'Mac', publicKey: 'pk', transports: ['internal', 'hybrid'] })));
     await say(s.addCredential(cred('passkey:x', 'b')));
@@ -74,8 +80,11 @@ async function story(s: AccountStore): Promise<unknown[]> {
     await say(s.tryFlow('f', 'mail', 2, NOW + 600));
     for (let i = 0; i < 3; i++) out.push((await s.tryFlow('f', 'mail', 2, NOW))?.data ?? null);
     await say(s.tryFlow('f', 'mail', 9, NOW).then((f) => f?.subject));
+    await say(s.flowState('f'));
     await say(s.endFlow('f'));
     await say(s.endFlow('f'));
+    await say(s.flowState('f'));
+    await say(s.flowState('nope'));
     await say(s.tryFlow('f', 'mail', 9, NOW));
     await s.addFlow({ id: 'g', kind: 'google', subject: '', data: '{}', created: NOW + 1, expires: NOW + 601 });
     for (const [to, since] of [['a@b.se', NOW - 1], ['a@b.se', NOW], ['c@d.se', NOW - 1], [null, NOW - 1]] as const) await say(s.mailsSince(to, since));
