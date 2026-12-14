@@ -9,7 +9,7 @@
 // zoom. Players come from the roster (store.ts), which the server sends about once a second
 // only while the map is open; players near us move with the snapshots instead.
 import { component } from 'sigx';
-import { isOpen, type TownPlace } from '@elmhood/protocol';
+import { isOpen, parseTileId, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
@@ -23,7 +23,7 @@ import { hallUi, isMine } from '../hall/notes.ts';
 import { clampView, facing, panBy, pick, toScreen, toWorld, visible, zoomAt, type Bounds, type MapView } from './view.ts';
 import './map.css';
 import region from '../../../../town/region.json';
-import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
+import { areaKey, nearTown, townOfTile, type TownBox } from '../world/stream/towns.ts';
 import grid from '../../../../town/grid.json';
 import { groundWillBe } from '../world/light/lightPlan.ts';
 import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
@@ -34,8 +34,9 @@ import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { EXTRA, gamePois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
-import { detailLoaders } from '../world/tileIndex.ts';
+import { EXTRA, gamePois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
+import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
 import { RINKS, skating } from '../skating/state.ts';
 import { PARKS } from '../skateboard/parks.ts';
@@ -54,8 +55,9 @@ type Dot = { id: number; name: string; x: number; z: number; colour: string; sx:
 const BASE = `${import.meta.env.BASE_URL}map/`;
 /** The trails layer, on or off: kept for the next time the map opens. */
 const trailsOn = { on: false };
-/** What the map shows of the marks and the shops' names (the filter row): kept for the next time it opens. */
-const shows = { spel: true, plats: true, shops: true };
+/** What the map shows of the marks and the shops' names (the filter row): kept for the next time it opens. The
+ *  shops only once Affärer is turned on. */
+const shows = { spel: true, plats: true, shops: false };
 type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
@@ -139,6 +141,23 @@ const HOME_BOUNDS = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) *
 const BUILT = [{ key: '', b: HOME_BOUNDS }, ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => ({ key: areaKey(t.name), b: { minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ } }))];
 const builtNames = new Set(['Älmhult', ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => t.name)]);
 
+/** The buildings of town `key` that have a room one can go into (pois.ts `withRooms`): from its tiles' halls.ts,
+ *  those tiles' data fetched once (a few, about 100 kB; mostly loaded already round the player). */
+const roomsOf = new Map<string, Promise<Set<string>>>();
+function townRooms(key: string): Promise<Set<string>> {
+    let p = roomsOf.get(key);
+    if (!p) {
+        const ids = [...hallsByTile.keys()].filter((id) => { const { tx, ty } = parseTileId(id); return townOfTile(towns, tx, ty) === key; });
+        p = Promise.all(ids.map((id) => { const t = tileData.get(id); return t ? Promise.resolve(t) : (loadTile(id) ?? Promise.reject(new Error(id))); }))
+            .then((ts) => new Set(ts.flatMap((t) => [...withRooms(t.buildings, hallsOf(t).map((h) => h.floor))])));
+        p.catch(() => { if (roomsOf.get(key) === p) roomsOf.delete(key); });
+        roomsOf.set(key, p);
+    }
+    return p;
+}
+/** The marks of a town's places: those with a room one can go into (pois.ts `placePois`). */
+const townPlacePois = (key: string, ps: Parameters<typeof placePois>[0]) => townRooms(key).then((rooms) => placePois(ps, hand, (p) => !!p.b && rooms.has(p.b)));
+
 const labelsOf = new Map<string, Promise<Label[]>>();
 const SETTLEMENT = new Set(['town', 'locality', 'neighbourhood', 'hamlet', 'suburb', 'village', 'quarter']);
 const LANDMARK = new Set(['train_station', 'church', 'chapel', 'supermarket', 'school', 'college', 'civic']);
@@ -146,14 +165,14 @@ function loadLabels(key: string): Promise<Label[]> {
     const had = labelsOf.get(key);
     if (had) return had;
     const source = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
-    const labelsP = Promise.all([source, key ? loadTownPlaces(key) : loadPlaces()]).then(([m, towns]) => {
+    const labelsP = Promise.all([source, key ? loadTownPlaces(key) : loadPlaces()]).then(async ([m, towns]) => {
         const d = (m.default ?? m) as unknown as {
             streets: { s: string; x: number; z: number; yaw: number; len: number }[];
             places: { n: string; kind: string; x: number; z: number }[];
         };
         const out: Label[] = [];
         // the sights have marks of their own (pois.ts): no label for them, nor for a landmark a mark stands at
-        const marks = [...STATIC_POIS, ...placePois(towns, hand)];
+        const marks = [...STATIC_POIS, ...await townPlacePois(key, towns)];
         const marked = (n: string, x: number, z: number) => marks.some((q) => q.name === n || Math.hypot(q.x - x, q.z - z) < 80);
         // shops, cafés …: from close up, with a dot that says whether they are open; only those we have made
         const mapped = new Set(d.places.map((p) => p.n));
@@ -164,9 +183,9 @@ function loadLabels(key: string): Promise<Label[]> {
         }
         for (const p of d.places) {
             if (p.kind === 'municipality') continue;
-            // a town's name stays; a landmark's only when we have made the place it names
+            // only a town's or a part of town's name: a landmark has its mark when there is something to do there, else none
             const place = towns.find((q) => q.name === p.n);
-            if (!SETTLEMENT.has(p.kind) && !(place && isMade(place, hand))) continue;
+            if (!SETTLEMENT.has(p.kind)) continue;
             if (LANDMARK.has(p.kind) && p.kind !== 'supermarket' && marked(p.n, p.x, p.z)) continue;
             const big = SETTLEMENT.has(p.kind) || p.kind === 'train_station' || p.n === 'IKEA Älmhult';
             const mid = LANDMARK.has(p.kind);
@@ -266,7 +285,7 @@ export const TownMap = component((ctx) => {
             loadManifest(key).then((m) => { made.man = m; ui.failed = ''; }, (e) => { made.failed = performance.now(); ui.failed = (e as Error).message; })
                 .finally(() => { made.asking = false; });
             if (!made.labels.length) loadLabels(key).then((x) => { made.labels = x; }).catch(() => { labelsOf.delete(key); });
-            if (!made.pois.length) (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => { made.pois = placePois(ps, hand); }).catch(() => {});
+            if (!made.pois.length) (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => townPlacePois(key, ps)).then((ps) => { made.pois = ps; }).catch(() => {});
         }
         return l;
     };
