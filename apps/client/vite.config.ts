@@ -295,15 +295,17 @@ function midBlocks(): Plugin {
 
 /**
  * The far layer's blocks (src/world/mid/): the region round the town in 5 km blocks, made by the
- * pipeline from OpenStreetMap and committed in town/far/ (tools/pipeline/src/build-far.ts). Copied
- * into the build under far/ with an index of them; served from town/far by `pnpm dev`.
+ * pipeline from OpenStreetMap and committed in town/far/ (tools/pipeline/src/build-far.ts), and their
+ * roads for the light ground (r<bx>_<by>.json, build-far-roads.ts). Copied into the build under far/
+ * with an index of the blocks, whose hash covers the roads too; served from town/far by `pnpm dev`.
  */
 function farBlocks(): Plugin {
     const dir = root + 'town/far';
     const names = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort() : []);
+    const roadNames = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^r-?\d+_-?\d+\.json$/.test(f)).sort() : []);
     const index = () => {
         const h = createHash('sha256'), files = names();
-        for (const f of files) h.update(f).update(readFileSync(`${dir}/${f}`));
+        for (const f of [...files, ...roadNames()]) h.update(f).update(readFileSync(`${dir}/${f}`));
         return JSON.stringify({ blocks: files.map((f) => f.replace(/\.bin$/, '')), hash: h.digest('hex').slice(0, 12) });
     };
     return {
@@ -312,14 +314,15 @@ function farBlocks(): Plugin {
             server.middlewares.use('/far/', (req, res, next) => {
                 const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
                 if (name === 'index.json') { res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-cache'); res.end(index()); return; }
-                if (!names().includes(name)) return next();
-                res.setHeader('content-type', 'application/octet-stream');
+                const road = roadNames().includes(name);
+                if (!road && !names().includes(name)) return next();
+                res.setHeader('content-type', road ? 'application/json' : 'application/octet-stream');
                 res.setHeader('cache-control', 'no-cache');
                 res.end(readFileSync(`${dir}/${name}`));
             });
         },
         generateBundle() {
-            for (const f of names()) this.emitFile({ type: 'asset', fileName: `far/${f}`, source: readFileSync(`${dir}/${f}`) });
+            for (const f of [...names(), ...roadNames()]) this.emitFile({ type: 'asset', fileName: `far/${f}`, source: readFileSync(`${dir}/${f}`) });
             this.emitFile({ type: 'asset', fileName: 'far/index.json', source: index() });
         },
     };

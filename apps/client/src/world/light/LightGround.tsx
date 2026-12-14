@@ -13,7 +13,7 @@ import { hud, me } from '../../state.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../../config.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
 import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
-import { terrainMaterial } from '../ground/materials.ts';
+import { surfaceMaterial, terrainMaterial } from '../ground/materials.ts';
 import { buildTrees } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { cellCorner, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
@@ -101,6 +101,20 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 const wm = new Mesh(wg, waterMaterial());
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
+            }
+            // its roads (roads.ts): one mesh in the tiles' road material, lying on the ground drawn above
+            if (cell.roads) {
+                const rg = new BufferGeometry(), r = cell.roads;
+                rg.setAttribute('position', new BufferAttribute(r.pos, 3));
+                rg.setAttribute('normal', new BufferAttribute(r.nrm, 3));
+                rg.setAttribute('color', new BufferAttribute(r.col, 3));
+                rg.setAttribute('tuv', new BufferAttribute(r.tuv, 2));
+                rg.setAttribute('surf', new BufferAttribute(r.srf, 3));
+                rg.setIndex(new BufferAttribute(r.idx, 1));
+                rg.computeBoundingSphere();
+                const rm = new Mesh(rg, surfaceMaterial);
+                rm.receiveShadow = true; rm.name = `light roads ${cell.tx}_${cell.ty}`;
+                group.add(rm); parts.push(rg);
             }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
