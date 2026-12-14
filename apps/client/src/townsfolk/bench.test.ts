@@ -25,10 +25,13 @@ const benches: Place[] = [
 ];
 const net = (places: Place[]) => prepNet({ v: xs.flatMap(([x, z], i) => [(x - (xs[i - 1]?.[0] ?? 0)) * 100, (z - (xs[i - 1]?.[1] ?? 0)) * 100]), lift: xs.map(() => 0), y: [], kinds: [[100, 0, 0]], e, places });
 const With = net([...homes, ...benches]), Without = net(homes);
+const key = (w: Walk) => `${w.id} ${w.start} ${w.to} ${w.via?.join() ?? ''}`;
+const air = (airTemperature: number, rain = 0, snowfall = 0, wind = 3) => ({ airTemperature, rain, snowfall, wind }) as Weather;
 const people = (N: ReturnType<typeof net>) => { const make = peopleMaker(N, 10); return Array.from({ length: 1500 }, (_, i) => make(i)!); };
 
 describe('benches', () => {
     const all = people(With).flatMap(walksMaker(With, DAY)), sits = all.filter((w) => w.sit);
+    const share = (a: Weather) => sits.filter((w) => sitsOut(w, a)).length / sits.length;
 
     it('are sat on by some of those at home, near home, for a while, and they go home after', () => {
         expect(sits.length).toBeGreaterThan(20);
@@ -50,7 +53,6 @@ describe('benches', () => {
     });
     it('leave the day of everybody who doesn\'t sit on one as it was', () => {
         const before = people(Without).flatMap(walksMaker(Without, DAY)), sitters = new Set(sits.map((w) => w.p.id));
-        const key = (w: Walk) => `${w.id} ${w.start} ${w.to} ${w.via?.join() ?? ''}`;
         expect(all.filter((w) => !sitters.has(w.p.id)).map(key)).toEqual(before.filter((w) => !sitters.has(w.p.id)).map(key));
     });
     it('have three places, each one sitter at a time; whoever finds it full doesn\'t go', () => {
@@ -61,8 +63,6 @@ describe('benches', () => {
         expect(got.map((w) => [w.id, w.seat])).toEqual([['w0', 0], ['w1', 1], ['w9', undefined], ['w2', 2], ['w5', 0]]);
     });
     it('are sat on in fair weather only, fewer the colder it is', () => {
-        const air = (airTemperature: number, rain = 0, snowfall = 0, wind = 3) => ({ airTemperature, rain, snowfall, wind }) as Weather;
-        const share = (a: Weather) => sits.filter((w) => sitsOut(w, a)).length / sits.length;
         expect(share(air(18))).toBe(1);
         expect(share(air(18, 0.3))).toBe(0);
         expect(share(air(18, 0, 0.2))).toBe(0);
@@ -78,10 +78,10 @@ describe('a sitter', () => {
     it('sits on the places players sit on', () => {
         const bench = benches[1], seats = benchSeats([{ id: 'n2', kind: 'bench', p: [600, 9], a: 0.7 }], 600, 9, 5, () => 0);
         for (let i = 0; i < 3; i++) {
-            const at = benchPlace({ ...bench, s: [600, 9, 0.7] }, i)!;
-            expect(at.key).toBe(seats[i].key);
-            expect(at.x).toBeCloseTo(seats[i].x, 6);
-            expect(at.z).toBeCloseTo(seats[i].z, 6);
+            const place = benchPlace({ ...bench, s: [600, 9, 0.7] }, i)!;
+            expect(place.key).toBe(seats[i].key);
+            expect(place.x).toBeCloseTo(seats[i].x, 6);
+            expect(place.z).toBeCloseTo(seats[i].z, 6);
         }
         expect(benchPlace({ ...bench, s: undefined }, 0)).toBeNull();
     });
