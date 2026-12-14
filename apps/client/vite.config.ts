@@ -11,6 +11,7 @@ import { GROUPS_PATH, handleGroups, memoryGroupStore, passGroups } from '../../p
 import { handleScores, memoryScoreStore, SCORES_PATH } from '../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
+import { parseBlocklist } from '../../packages/protocol/src/names.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
@@ -215,7 +216,7 @@ function devAccounts(): Plugin {
                 const dots = memoryDotStore(() => store.rows.players, loadDots());
                 const r = path === SCORES_PATH ? await handleScores(request, store, scores) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
-                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
+                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')) }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
                 if (path === FRIENDS_PATH) writeFileSync(friendsFile, JSON.stringify(friends.rows));
