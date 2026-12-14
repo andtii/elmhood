@@ -7,6 +7,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { PLAYER, newMotor, stepMotor, afterMove, land, leave, knock, walkable, type Ground, type MotorConfig } from './motor.ts';
 import { carrierOf, carryPoint, pushOut, velocityAt, yawDelta, type Carrier } from './carriers.ts';
 import { count } from './debug.ts';
+import { solidLater } from './later.ts';
 import { crowd, type CrowdOut, type Mover } from './crowd.ts';
 import { PLAYER_GROUPS, PLAYER_QUERY_GROUPS } from './groups.ts';
 
@@ -82,6 +83,8 @@ export class PlayerBody {
 
     /** Put the feet at (x, y, z), at rest. */
     place(x: number, y: number, z: number) {
+        // the ground there, if it waited for the end of a ride (later.ts): put down on it, never through it
+        solidLater.ensure(x, z);
         // just clear of the ground: the controller keeps a small gap and must not start inside
         this.collider.setTranslation({ x, y: y + FOOT + 0.04, z });
         this.curr.set(x, y, z);

@@ -63,6 +63,7 @@ import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/ridi
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
 import { asked, rideView } from '../rideview/state.ts';
+import { solidLater } from '../physics/later.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
 import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
@@ -264,6 +265,8 @@ export const Player = component((ctx) => {
     const tick = (dt: number) => {
         if (!body && !spawn()) return;
         const b = body!;
+        // in a train or a bus the land isn't solid until somebody can touch it (physics/later.ts)
+        solidLater.ride(onTrain() || !!busRide.key, b.curr.x, b.curr.z, rideView.on);
         // no jumping to addresses while a game is played (the server would refuse it too)
         if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump

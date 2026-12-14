@@ -35,6 +35,7 @@ import type { RailData } from '../rail/railData.ts';
 import type { GenTile } from '@elmhood/town-kit';
 
 import { light, lightLanding, setLake } from './state.ts';
+import { solidLater } from '../../physics/later.ts';
 
 /** How long a cell waits for the data of a tile beside it before it is made without (s). */
 const TILE_WAIT = 6;
@@ -48,16 +49,23 @@ type Made = { group: Group; ground: GenTile | null; key: string; sig: string[]; 
  *  between them, else what is made is let go. Resolves to null when it isn't. */
 type Solid = { create(v: Float32Array, i: Uint32Array): number; remove(h: number): void };
 
+/** One for each cell drawn: its colliders' key in the queue of those made later. */
+let serial = 0;
+
 async function draw(cell: LightCell & { key: string; sig: string[] }, line: RailData, live: () => boolean, solid: Solid | null): Promise<Made | null> {
     const c = cellCorner(cell.tx, cell.ty), n = LIGHT_N;
     const group = new Group();
     const parts: { dispose(): void }[] = [];
     // what is solid of it: its ground, the trees' trunks, the track's bed (physics/trunks.ts, trackMesh.ts)
+    // (riding a train or a bus they wait until somebody can touch them: physics/later.ts)
     const handles: number[] = [];
-    const id = tileId(cell.tx, cell.ty);
+    const id = tileId(cell.tx, cell.ty), later = `light ${id} ${++serial}`;
+    const box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
+    const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
     let gone = false;
     const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, houses: cell.houses, dispose() {
         gone = true;
+        solidLater.cancel(later);
         for (const p of parts) p.dispose();
         if (solid) for (const h of handles) solid.remove(h);
     } };
@@ -98,11 +106,11 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             mesh.name = `light ${cell.tx}_${cell.ty}`;
             group.add(mesh);
             parts.push(geo, mat, tex);
-            if (solid) handles.push(solid.create(pos, Uint32Array.from(index)));
+            solidOf(pos, Uint32Array.from(index), true);
             // its bridges' decks (roads.ts): their tops and railings are solid; under them the ground stays as it is
-            if (solid && cell.roads?.solid) handles.push(solid.create(cell.roads.solid.v, cell.roads.solid.i));
+            if (cell.roads?.solid) solidOf(cell.roads.solid.v, cell.roads.solid.i, true);
             // its houses (houses.ts): drawn with every cell's in one batch (houseBatch.ts), solid with the cell
-            if (solid && cell.houses) handles.push(solid.create(cell.houses.solid.vertices, cell.houses.solid.indices));
+            if (cell.houses) solidOf(cell.houses.solid.vertices, cell.houses.solid.indices);
             // its lakes' water (world/water/): one mesh, the game's one water material
             const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
             if (wq.index.length) {
@@ -125,14 +133,14 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             const placed = placeTrees(like);
             const woods = buildTrees(like, placed);
             if (woods) { group.add(woods.object); parts.push(woods); }
-            if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); handles.push(solid.create(t.vertices, t.indices)); }
+            if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); solidOf(t.vertices, t.indices); }
         },
         () => {
             // the line as the tiles draw their tracks (rail/trackMesh.ts): ballast, sleepers, rails, masts and wires
             if (!go() || !like) return;
             const railway = buildRailTile(like, line);
             if (railway) { group.add(railway.object); parts.push(railway); }
-            if (solid && railway?.collider) handles.push(solid.create(railway.collider.vertices, Uint32Array.from(railway.collider.indices)));
+            if (railway?.collider) solidOf(railway.collider.vertices, Uint32Array.from(railway.collider.indices));
         },
     ]);
     if (!go()) { made.dispose(); return null; }
@@ -146,7 +154,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             const b = mod.build({ site, y: at(site.where[0], site.where[1]), heightAt: at });
             b.object.name = `site ${name}`;
             group.add(b.object); parts.push(b);
-            if (solid && b.collider) handles.push(solid.create(b.collider.vertices, b.collider.indices));
+            if (b.collider) solidOf(b.collider.vertices, b.collider.indices);
         } catch (e) { console.error(`site ${name}:`, e); }
     }))).catch((e: unknown) => console.error(`light ${id} sites:`, e));
     return made;
