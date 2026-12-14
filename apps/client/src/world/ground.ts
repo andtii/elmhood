@@ -6,8 +6,12 @@ import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter } from 'three';
 import { GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
 import { DRIVE } from './ground/roads.ts';
+import { tileLevels } from './water/tileLevels.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
+
+/** Under a lake's water, and where its bank rises: sand and gravel. */
+const SHORE_PAINT = '#867a5e';
 
 /** Land-use colours for the terrain. Roads are geometry; underneath them we only paint a
  *  slightly narrower worn verge colour so nothing green shows through at their edges. */
@@ -25,11 +29,16 @@ export function paintGround(t: GenTile): CanvasTexture {
     noise(g, S, t.id, 0.05);
 
     const path = (ring: XZ[]) => { ring.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); };
+    // a water area with a lake's level has its water drawn over it (water/townMesh.ts): under it, and on the bank
+    // its polygon's edge rises to between the grid's vertices, the ground is the shore's
+    const levels = tileLevels(t.id);
+    let wk = 0;
     for (const a of t.areas) {
         g.beginPath();
         path(a.ring);
         for (const h of a.holes ?? []) path(h);
-        g.fillStyle = GROUND[a.kind] ?? GROUND.base;
+        const lake = a.kind === 'water' && levels?.[wk++] != null;
+        g.fillStyle = lake ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base;
         g.fill('evenodd');
     }
     const line = (pts: XZ[], width: number, colour: string) => {

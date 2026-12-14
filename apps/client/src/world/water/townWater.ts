@@ -2,20 +2,18 @@
 // (town/lakes.gen.json) asks the light worker for the lake field (the far blocks are there), waits for it at
 // most WAIT_MS, and then has its ground lowered (townLakes.ts) before anything reads it; without the field in
 // time it is made as today. Its water's polygons and levels go to waterAt (light/state.ts).
-import lakesFile from '../../../../../town/lakes.gen.json';
 import { tileId } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { cellCorner } from '../light/lightWork.ts';
 import { lakeHeights } from '../light/lightWorker.ts';
 import { light, townWater } from '../light/state.ts';
 import type { LakeTile, Sides } from './townLakes.ts';
+import { tileLevels } from './tileLevels.ts';
 
-const TILES = (lakesFile as { tiles: Record<string, (number | null)[]> }).tiles;
 /** The longest a tile waits for its lake field (ms). */
 export const WAIT_MS = 1500;
 
-/** Its water areas' levels (null: none), or undefined: no lake with a level in this tile. */
-export const tileLevels = (id: string) => TILES[id];
+export { tileLevels } from './tileLevels.ts';
 
 const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((done) => setTimeout(() => done(null), Math.max(0, ms)))]);
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -57,7 +55,7 @@ async function heightsOf(t: GenTile, tx: number, ty: number, levels: (number | n
 /** `t` with its lakes (a copy of its ground), or `t` as it is. `hand`: its hand-made buildings' ids. A tile whose
  *  lakes don't come within WAIT_MS is made as it is, and `lateLakes` is told when they do come. */
 export async function withLakes(t: GenTile, tx: number, ty: number, hand: Set<string> | undefined, shared?: Sides): Promise<GenTile> {
-    const id = tileId(tx, ty), levels = TILES[id];
+    const id = tileId(tx, ty), levels = tileLevels(id);
     // (made anew: what it had before goes, and comes back only with lowered ground)
     waters.delete(id); shores.delete(id);
     if (!levels) return t;

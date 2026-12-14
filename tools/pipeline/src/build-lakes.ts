@@ -95,6 +95,41 @@ function inside(ring: [number, number][], x: number, z: number): boolean {
 }
 
 /** The level of the lake a town's water area overlaps most (sampled every 10 m inside it), or null: none with a level. */
+/** The level of the far blocks' lake at (x, z), or undefined. */
+export function lakeAt(x: number, z: number, out: ReturnType<typeof lakeLevels>): number | undefined {
+    const bx = Math.floor(x / LAKE_BLOCK), by = Math.floor(-z / LAKE_BLOCK), blk = out.labelled.get(`${bx}_${by}`);
+    if (!blk) return undefined;
+    const i = Math.floor((x - bx * LAKE_BLOCK) / LAKE_PX), j = Math.floor((z + (by + 1) * LAKE_BLOCK) / LAKE_PX), name = blk.lake[j * LAKE_PER + i]!;
+    return name >= 0 ? out.levelOf(`${bx}_${by}`, name) : undefined;
+}
+
+/** How much of water area `a` (0..1) the far blocks have as the lake of level `l`. */
+export function lakeCover(a: { ring: [number, number][]; holes?: [number, number][][] }, l: number, out: ReturnType<typeof lakeLevels>): number {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, n = 0, k = 0;
+    for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+    const step = Math.min(LAKE_PX, Math.max(1, Math.min(maxX - minX, maxZ - minZ) / 4));
+    for (let z = minZ + step / 2; z < maxZ; z += step) for (let x = minX + step / 2; x < maxX; x += step) {
+        if (!inside(a.ring, x, z) || (a.holes ?? []).some((h) => inside(h, x, z))) continue;
+        n++; if (lakeAt(x, z, out) === l) k++;
+    }
+    return n ? k / n : 0;
+}
+
+/** Does water area `a` of the tile with bounds [x0, x0 + size] × [z0, z0 + size] reach one of its edges where the far
+ *  blocks have the lake of level `l` just beyond (the lake going on out of the tile)? */
+export function meetsLake(a: { ring: [number, number][] }, x0: number, z0: number, size: number, l: number, out: ReturnType<typeof lakeLevels>): boolean {
+    const OUT = 15;
+    for (const [x, z] of a.ring) {
+        const beyond: [number, number][] = [];
+        if (Math.abs(x - x0) < 0.5) beyond.push([x - OUT, z]);
+        if (Math.abs(x - x0 - size) < 0.5) beyond.push([x + OUT, z]);
+        if (Math.abs(z - z0) < 0.5) beyond.push([x, z - OUT]);
+        if (Math.abs(z - z0 - size) < 0.5) beyond.push([x, z + OUT]);
+        if (beyond.some(([bx, bz]) => lakeAt(bx, bz, out) === l)) return true;
+    }
+    return false;
+}
+
 export function areaLevel(a: { ring: [number, number][]; holes?: [number, number][][] }, out: ReturnType<typeof lakeLevels>): number | null {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
@@ -169,6 +204,9 @@ if (import.meta.main) {
             inner.sort((p, q) => p - q);
             // its water's surface: the lower part of the ground inside it (its polygon reaches up the shore too)
             const m = inner[Math.floor(inner.length * 0.1)]!;
+            // (water that the far blocks have as the lake, going on out of the tile into it, is the lake wherever the tile's
+            // ground lies; a river running into it isn't)
+            if (Math.abs(m - l) > SPREAD && lakeCover(a, l, out) >= 0.5 && meetsLake(a, g.origin[0], g.origin[1], g.step * (g.n - 1), l, out)) { console.log(`  ${id}: water area at ${a.ring[0]![0].toFixed(0)}, ${a.ring[0]![1].toFixed(0)} lies at ${m.toFixed(2)} m, but goes on into the lake at ${l} m: the lake's`); return l; }
             if (Math.abs(m - l) > SPREAD) { console.log(`  ${id}: water area at ${a.ring[0]![0].toFixed(0)}, ${a.ring[0]![1].toFixed(0)} lies at ${m.toFixed(2)} m, not at the lake's ${l} m: none`); return null; }
             return l;
         });
