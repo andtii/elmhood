@@ -54,15 +54,17 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     // what is solid of it: its ground, the trees' trunks, the track's bed (physics/trunks.ts, trackMesh.ts)
     const handles: number[] = [];
     const id = tileId(cell.tx, cell.ty);
+    let gone = false;
     const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, dispose() {
+        gone = true;
         for (const p of parts) p.dispose();
         if (solid) for (const h of handles) solid.remove(h);
     } };
     let like: GenTile | null = null;
     const go = stepGate(live);
-    // the sites it draws (sites.ts, siteBuild.ts): their buildings' modules, fetched only now
-    const sites = await siteBuilds(cell.tx, cell.ty);
-    const at = (x: number, z: number) => cellHeight(cell, x, z);
+    // the sites it draws (sites.ts, siteBuild.ts): their buildings' modules, fetched only now and never waited
+    // for, so the ground is made at once on a slow connection too; the buildings come after (below)
+    const sitesComing = siteBuilds(cell.tx, cell.ty);
     await inSlots([
         () => {
             const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
@@ -129,21 +131,21 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             if (railway) { group.add(railway.object); parts.push(railway); }
             if (solid && railway?.collider) handles.push(solid.create(railway.collider.vertices, Uint32Array.from(railway.collider.indices)));
         },
-        () => {
-            // its sites' buildings, standing on their pads, and what is solid of them
-            if (!go() || !sites.length) return;
-            for (const { name, site, mod } of sites) {
-                try {
-                    const b = mod.build({ site, y: at(site.where[0], site.where[1]), heightAt: at });
-                    b.object.name = `site ${name}`;
-                    group.add(b.object); parts.push(b);
-                    if (solid && b.collider) handles.push(solid.create(b.collider.vertices, b.collider.indices));
-                } catch (e) { console.error(`site ${name}:`, e); }
-            }
-        },
     ]);
     if (!go()) { made.dispose(); return null; }
     made.ground = like;
+    // its sites' buildings, standing on their pads, and what is solid of them: once their modules have come, a slot
+    // each, and only while the cell is still there (dispose() may come first: then nothing is made)
+    void sitesComing.then((sites) => inSlots(sites.map(({ name, site, mod }) => () => {
+        if (gone) return;
+        try {
+            const at = (x: number, z: number) => cellHeight(cell, x, z);
+            const b = mod.build({ site, y: at(site.where[0], site.where[1]), heightAt: at });
+            b.object.name = `site ${name}`;
+            group.add(b.object); parts.push(b);
+            if (solid && b.collider) handles.push(solid.create(b.collider.vertices, b.collider.indices));
+        } catch (e) { console.error(`site ${name}:`, e); }
+    }))).catch((e: unknown) => console.error(`light ${id} sites:`, e));
     return made;
 }
 

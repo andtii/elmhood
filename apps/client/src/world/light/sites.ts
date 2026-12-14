@@ -88,3 +88,20 @@ export function cleared(sites: Site[], x: number, z: number): boolean {
     }
     return false;
 }
+
+/** A far block's side (m): the light worker makes a cell from the block the cell lies in (lightJob.ts). */
+const BLOCK = 5000;
+
+/** What is wrong with a site's pads: a pad without its own `y` that reaches cells in two far blocks would get its
+ *  level from each block's land, one per cell, and not meet itself; such a pad needs a `y`. */
+export function padProblems(s: Site): string[] {
+    const out: string[] = [];
+    s.pads.forEach((p, k) => {
+        if (p.y !== undefined) return;
+        const b = box([p.ring], (p.ease ?? EASE) + 1), blocks = new Set<string>();
+        for (let tx = Math.floor(b.x0 / LIGHT); tx <= Math.floor(b.x1 / LIGHT); tx++) for (let ty = Math.floor(-b.z1 / LIGHT); ty <= Math.floor(-b.z0 / LIGHT); ty++)
+            blocks.add(`${Math.floor((tx * LIGHT + 1) / BLOCK)}_${Math.floor(((ty + 1) * LIGHT - 1) / BLOCK)}`);
+        if (blocks.size > 1) out.push(`pad ${k} reaches cells of ${blocks.size} far blocks (${[...blocks].join(', ')}): give it a y`);
+    });
+    return out;
+}

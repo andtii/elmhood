@@ -6,7 +6,7 @@ import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
 import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, lightCell, nearestRail, pngIndices, railsNear, RAIL_ROOM, type LightCell } from './lightWork.ts';
 import { bankAt, banksNear } from './banks.ts';
-import { CLEAR_PAD, EASE, insideRing, outside, padded, sitesNear, siteCell, type Site } from './sites.ts';
+import { CLEAR_PAD, EASE, insideRing, outside, padded, padProblems, sitesNear, siteCell, type Site } from './sites.ts';
 import { SITES } from './siteData.ts';
 import type { FarRoad } from './roads.ts';
 
@@ -85,6 +85,14 @@ describe('light sites', () => {
         }
     });
 
+    it('a pad without a y near a far block\'s edge is a problem; with one, or inside one block, it is not', () => {
+        // x = 5000 is the edge between far blocks 0 and 1
+        const edge: Site = { where: [4990, -7331], pads: [{ ring: [[4980, -7340], [4998, -7340], [4998, -7322], [4980, -7322]] }] };
+        expect(padProblems(edge)).toHaveLength(1);
+        expect(padProblems({ ...edge, pads: [{ ...edge.pads[0]!, y: 140 }] })).toEqual([]);
+        expect(padProblems(PAD)).toEqual([]);
+    });
+
     it('padded is the land itself where no pad reaches', () => {
         expect(padded([PAD], [100], 0, 0, 42)).toBe(42);
         expect(padded([PAD], [100], 2848, -7331, 42)).toBe(100);
@@ -97,6 +105,7 @@ describe('light sites', () => {
     const landmarks = new Set(readdirSync(resolve(root, 'town/tiles')).filter((d) => existsSync(resolve(root, 'town/tiles', d, 'landmark.ts'))));
     it.each([...SITES].map(([n, s]) => [n, s] as const))('%s: stands on light ground, its pads clear of the track bed, roads, banks and lakes', async (_name, s) => {
         const own = siteCell(s);
+        expect(padProblems(s)).toEqual([]);
         expect(tiles.has(`${own.tx >= 0 ? '+' : '-'}${Math.abs(own.tx)}_${own.ty >= 0 ? '+' : '-'}${Math.abs(own.ty)}`)).toBe(false);
         expect(landmarks.has(`${own.tx >= 0 ? '+' : '-'}${Math.abs(own.tx)}_${own.ty >= 0 ? '+' : '-'}${Math.abs(own.ty)}`)).toBe(false);
         for (let ty = own.ty - 1; ty <= own.ty + 1; ty++) for (let tx = own.tx - 1; tx <= own.tx + 1; tx++) {
