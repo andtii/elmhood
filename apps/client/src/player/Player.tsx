@@ -85,6 +85,7 @@ import { glide, speedFor } from '../elljus/track.ts';
 import { Skater } from '../skateboard/skater.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import type { BoardKind } from '../skateboard/kinds.ts';
+import { isAfoot } from './afoot.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
 
@@ -155,6 +156,8 @@ export const Player = component((ctx) => {
     const turnBy = (a: number) => { if (ride) aim = boundAim(aim + a, ride.yaw); else if (sk.on) aim = sk.bound(aim + a); else if (pilot.flight) aim = pilot.bound(aim + a); else if (sledding.sled) aim = sledAim(aim + a); else me.yaw += a; };
     /** On a pulka we look (and steer) at most this far from where it points. */
     const sledAim = (a: number) => sledding.sled ? sledding.sled.yaw + Math.max(-1.3, Math.min(1.3, wrap(a - sledding.sled.yaw))) : a;
+    /** On our own feet: free to take a bicycle, a board, a thing, a seat (afoot.ts). */
+    const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled });
     /** Off the pulka, standing where it stopped. */
     const standUp = () => { if (sledding.sled) { me.yaw = sledding.sled.yaw; sledding.sled = null; upFor = 1.5; downFor = 0; } };
     pilot.onPlaced = (yaw) => { me.yaw = camYaw = aim = yaw; turnLeft = 0; pitch = -0.1; };
@@ -197,7 +200,7 @@ export const Player = component((ctx) => {
     const boardKey = (b: PlayerBody): boolean => {
         if (sk.on) { sk.stepOff(b); return true; }
         if (sk.carrying) { if (boardUi.prompt === 'back') sk.putDown(b, me.yaw, false); else onBoard(b); return true; }
-        if (bikes.mine || busy() || travel.target || flying || pilot.busy) return false;
+        if (bikes.mine || busy() || travel.target || !afoot()) return false;
         const { x, y, z } = b.curr, loose = sk.looseNear(x, y, z);
         if (loose) { if (hands.held) hands.release(hands.held); sk.takeBoard(b, loose.id, loose, avatar, me.yaw); aim = prevYaw = me.yaw; steering = false; return true; }
         if (sk.rackNear(x, z)) { togglePanel('board'); return true; }
@@ -206,7 +209,7 @@ export const Player = component((ctx) => {
     /** The picker's choice: the nearest board of that kind in the rack. */
     const pickBoard = (b: PlayerBody, kind: BoardKind) => {
         closePanel('board');
-        if (sk.has || bikes.mine || busy() || flying || pilot.busy) return;
+        if (sk.has || bikes.mine || busy() || !afoot()) return;
         const at = sk.rackNear(b.curr.x, b.curr.z)?.get(kind);
         if (!at) return;
         if (hands.held) hands.release(hands.held);
@@ -218,14 +221,14 @@ export const Player = component((ctx) => {
         const { x, y, z } = b.curr;
         if (sk.on) return sk.speed < 2.5 ? 'off' : '';
         if (sk.carrying) return sk.freePlace(x, z) ? 'back' : 'ride';
-        if (bikes.mine || flying || pilot.busy || busy() || travel.target || busUi.main || busUi.riding || rideUi.main || onTrain() || glideUi.prompt) return '';
+        if (bikes.mine || !afoot() || busy() || travel.target || busUi.main || busUi.riding || rideUi.main || onTrain() || glideUi.prompt) return '';
         if (sk.looseNear(x, y, z)) return 'take';
         return sk.rackNear(x, z) ? 'pick' : '';
     };
     /** X, the gamepad's RB or the prompt: on it, into the stand, or off it. */
     const bikeKey = (b: PlayerBody) => {
         if (bikes.mine) { getOff(b, true); return; }
-        if (busy() || travel.target || flying || pilot.busy) return;
+        if (busy() || travel.target || !afoot()) return;
         const at = nearestBike(b.curr.x, b.curr.y, b.curr.z, BIKE_REACH);
         if (at) getOn(b, at);
     };
@@ -233,7 +236,7 @@ export const Player = component((ctx) => {
     const bikePrompt = (b: PlayerBody) => {
         const { x, y, z } = b.curr, v = ride ? Math.abs(ride.v) : 0;
         if (ride) return v < 4 && freeSlot(x, y, z, BIKE_REACH) ? 'park' : v < 1.5 ? 'off' : '';
-        return !flying && !sk.has && !pilot.busy && !glideUi.prompt && !busUi.main && !busUi.riding && !rideUi.main && !onTrain() && !busy() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
+        return afoot() && !sk.has && !glideUi.prompt && !busUi.main && !busUi.riding && !rideUi.main && !onTrain() && !busy() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
     };
 
     const spawn = () => {
@@ -257,11 +260,11 @@ export const Player = component((ctx) => {
         if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
         if (sk.has && (travel.target || busy())) sk.putDown(b, me.yaw, true); // nor a board
-        if (sledding.sled && (travel.target || busy() || miniMove.to)) standUp(); // nor the pulka
+        if (sledding.sled && (travel.target || busy() || miniMove.to || flying)) standUp(); // nor the pulka
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         // on a train between the towns (trains/riding.ts): the train carries us
-        const onRail = trainStep(b, !busy() && !flying && !ride && !sk.on && !pilot.busy, !!travel.target, dt, intent);
+        const onRail = trainStep(b, !busy() && afoot(), !!travel.target, dt, intent);
         if (onRail) { if (!trainRide.spot) me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
         if (travel.target) { // wait for the destination tiles, then drop in on the pavement
             const t = travel.target;
@@ -302,12 +305,12 @@ export const Player = component((ctx) => {
         }
         // in a bus or at its door (buses/riding.ts): sitting, the seat carries us
         turnBus.set = NaN; turnBus.add = 0;
-        const seated = !flying && !ride && !sk.on && !pilot.busy && busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus);
+        const seated = afoot() && busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus);
         // on a seat in a room (seats/): the seat holds us; a jump gets us up, and the other prompts
         // near (a machine, bangolf's door, the tower, a bicycle) come before a seat's
         // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's;
         // so do a bus's or a train's door beside a bench)
-        seatWorld.can = !flying && !ride && !sk.on && !pilot.busy && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session;
+        seatWorld.can = afoot() && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session;
         seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !boardUi.prompt && !pool.prompt && !shuf.prompt && !busUi.main && !rideUi.main;
         seatWorld.walk = intent.ahead;
         const wasOnSeat = !!sitting.seat;
@@ -412,7 +415,7 @@ export const Player = component((ctx) => {
             if (downFor >= ON_AFTER) { sledding.sled = sitDown(vx, vz, me.yaw); aim = me.yaw; turnLeft = 0; downFor = 0; }
         }
         // hands: carry what is held in front of the chest, pick up or throw on R (props/hands.ts)
-        hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, flying || !!ride || sk.on || pilot.busy || counting());
+        hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, !afoot() || counting());
         intent.jump = false;
     };
     const offTick = onTick('post', tick);
@@ -452,14 +455,14 @@ export const Player = component((ctx) => {
         else if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed || boardPress.pressed) {
             // at Vattentornet X is the lift's and the rack's (glide/)
             // nothing of these on wheels: a board under the feet steps off first (X again), one carried is put down
-            const afoot = !ride && !sk.on && !flying && !pilot.busy;
-            const machine = afoot && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
+            const free = afoot();
+            const machine = free && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
             if (machine && sk.carrying) sk.putDown(b, me.yaw, true);
-            if (arcadeUi.near && afoot) arcadePress.pressed = true; // a machine in the arcade (arcade/)
-            else if (mini.prompt && afoot) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
-            else if (pool.prompt && afoot) poolPress.pressed = true; // the cue at a pool table (pool/)
-            else if (shuf.prompt && afoot) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)
-            else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !inRound && !travel.target); }
+            if (arcadeUi.near && free) arcadePress.pressed = true; // a machine in the arcade (arcade/)
+            else if (mini.prompt && free) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
+            else if (pool.prompt && free) poolPress.pressed = true; // the cue at a pool table (pool/)
+            else if (shuf.prompt && free) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)
+            else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !sledding.sled && !inRound && !travel.target); }
             else if (!boardKey(b)) bikeKey(b);
             lookIn = 0;
         }
@@ -469,7 +472,7 @@ export const Player = component((ctx) => {
         lookIn -= dt;
         if (lookIn <= 0) { // five times a second: a bicycle here, a place for one?
             lookIn = 0.2;
-            const g = pilot.promptAt(b, !ride && !sk.on && !flying && !inRound && !travel.target);
+            const g = pilot.promptAt(b, !ride && !sk.on && !flying && !sledding.sled && !inRound && !travel.target);
             if (glideUi.prompt !== g) glideUi.prompt = g;
             pilot.show(b);
             const p = bikePrompt(b);
