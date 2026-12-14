@@ -58,3 +58,4 @@ export * from './groups.ts';
 export * from './court.ts';
 export * from './aboard.ts';
 export * from './seats.ts';
+export * from './kommun.ts';

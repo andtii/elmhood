@@ -19,6 +19,7 @@
     "build-line": "node src/build-line.ts",
     "fetch-trails": "node src/fetch-trails.ts",
     "build-trails": "node src/build-trails.ts",
+    "build-kommun": "node src/build-kommun.ts",
     "test": "node --test src/*.test.ts",
     "build-lakes": "node src/build-lakes.ts"
   },
