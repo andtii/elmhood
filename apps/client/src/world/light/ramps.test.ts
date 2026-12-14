@@ -116,11 +116,11 @@ describe('bridges over the line with ramps', () => {
         }
     }, 300_000);
 
-    it('the four bridges over a dip get a deck from one end\'s ground to the other\'s, solid, on piers', async () => {
+    it('the three bridges over a dip get a deck from one end\'s ground to the other\'s, solid, on piers', async () => {
         const dips: FarRoad[] = [];
         for (const f of (await import('node:fs')).readdirSync(resolve(root, 'town/far')).filter((n) => /^r-?\d+_-?\d+\.json$/.test(n)))
             dips.push(...(JSON.parse(readFileSync(resolve(root, 'town/far', f), 'utf8')) as { roads: FarRoad[] }).roads.filter((r) => r.b === 'dip'));
-        expect(dips.length).toBe(4);
+        expect(dips.length).toBe(3);
         for (const r of dips) {
             expect(r.d?.length).toBe(2);
             const pts = line2(r);

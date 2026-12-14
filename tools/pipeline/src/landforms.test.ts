@@ -63,11 +63,14 @@ test('the far block has Paradisbacken too: from afar the hill is as high as in i
   assert.ok(seen > 20, `${seen}`);
 });
 
-test('a far block whose ground is read anew keeps the rest of it, and is not made so under a building', () => {
+test('a far block whose ground is read anew keeps the rest of it, its buildings on the ground', () => {
   const bytes = new Uint8Array(readFileSync(join(town, 'far/f-1_0.bin'))), far = decodeMid(bytes), step = far.size / (far.n - 1);
   const at = (x: number, z: number) => far.heights[((z + (far.by + 1) * far.size) / step) * far.n + (x - far.bx * far.size) / step]!;
   assert.deepEqual(regroundFar(bytes, at), bytes);
-  assert.throws(() => regroundFar(bytes, (x, z) => at(x, z) + 2), /under a building/);
+  const up = decodeMid(regroundFar(bytes, (x, z) => at(x, z) + 9 + x / 1000));
+  assert.ok(up.buildings.length > 100);
+  up.buildings.forEach((g, k) => assert.ok(Math.abs(g.base - far.buildings[k]!.base - 9 - g.cx / 1000) < 0.01, `${g.cx}, ${g.cz}`));
+  assert.deepEqual({ ...up, heights: 0, buildings: 0 }, { ...far, heights: 0, buildings: 0 });
 });
 
 test('landformsIn finds the tiles a landform reaches', () => {

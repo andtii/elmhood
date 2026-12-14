@@ -81,7 +81,18 @@ export function lakeLevels(blocks: { bx: number; by: number; b: MidBlock; classe
         if (l !== undefined) (byBlock[b!] ??= {})[name!] = l;
     }
     lakes.sort((a, b) => b.pixels - a.pixels);
-    return { byBlock, lakes, labelled, levelOf: (b: string, name: number) => level.get(find(`${b}:${name}`)) };
+    return { byBlock, lakes, labelled, rootOf: (b: string, name: number) => find(`${b}:${name}`), levelOf: (b: string, name: number) => level.get(find(`${b}:${name}`)) };
+}
+
+/** The shape of each lake big enough to have a level: the middles of its pixels. By the land's picture alone, so the
+ *  same whatever ground the blocks have. */
+export function lakeShapes(blocks: Parameters<typeof lakeLevels>[0]): [number, number][][] {
+    const out = lakeLevels(blocks), shapes = new Map<string, [number, number][]>(out.lakes.map((l) => [l.root, []]));
+    for (const blk of out.labelled.values()) for (let k = 0; k < LAKE_PER * LAKE_PER; k++) {
+        if (blk.lake[k]! < 0) continue;
+        shapes.get(out.rootOf(`${blk.bx}_${blk.by}`, blk.lake[k]!))?.push([blk.bx * LAKE_BLOCK + (k % LAKE_PER + 0.5) * LAKE_PX, -(blk.by + 1) * LAKE_BLOCK + (Math.floor(k / LAKE_PER) + 0.5) * LAKE_PX]);
+    }
+    return [...shapes.values()];
 }
 
 /** Even-odd: is (x, z) inside `ring`? */
@@ -147,15 +158,20 @@ export function areaLevel(a: { ring: [number, number][]; holes?: [number, number
     return best;
 }
 
-if (import.meta.main) {
-    const root = join(import.meta.dirname, '../../..'), dir = join(root, 'town/far');
+/** The committed far blocks (town/far) with their land's classes. */
+export async function farBlocks(dir: string) {
     const blocks = readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort().map((f) => {
         const [bx, by] = f.slice(1, -4).split('_').map(Number) as [number, number];
         const b = decodeMid(new Uint8Array(readFileSync(join(dir, f))));
         return { bx, by, b, classes: null as unknown as Uint8Array };
     });
     for (const blk of blocks) blk.classes = (await pngIndices(blk.b.png, async (z) => new Uint8Array(inflateSync(z)))).px;
-    const out = lakeLevels(blocks);
+    return blocks;
+}
+
+if (import.meta.main) {
+    const root = join(import.meta.dirname, '../../..'), dir = join(root, 'town/far');
+    const out = lakeLevels(await farBlocks(dir));
     const kept = out.lakes.filter((l) => l.spread <= SPREAD);
     console.log(`${kept.length} lakes with one level (of ${out.lakes.length} with a part 100 m from every shore)`);
     for (const l of out.lakes) console.log(`  ${l.pixels * 100} m² (${l.inner * 100} m² inside) at ${l.x}, ${l.z}: level ${l.level} m, spread ${l.spread} m${l.spread > SPREAD ? '  <- left out: not one level' : ''}`);

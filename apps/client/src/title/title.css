@@ -264,12 +264,14 @@
 @media (max-width: 820px) {
   /* the street stands on top of the ticket: the picture ends `--ground` above the bottom, pavement below */
   .title {
-    --ground: 320px; --u: max(100vw / 1600, (100vh - var(--ground)) / 900);
+    --ground: 338px; --u: max(100vw / 1600, (100vh - var(--ground)) / 900);
     background: linear-gradient(0deg, var(--c-walk) var(--ground), transparent var(--ground)),
       linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 30%, var(--sky-low) 55%, var(--sky-low) 100%);
   }
   .ti-scene { height: calc(100% - var(--ground)); }
-  .ti-ui { display: flex; flex-direction: column; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+  .ti-ui { display: flex; flex-direction: column; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom)); }
+  /* two lines under the ticket */
+  .ti-credit { left: 14px; right: 14px; bottom: calc(4px + env(safe-area-inset-bottom)); text-align: center; font-size: 9px; }
   .ti-brand { align-self: center; text-align: center; }
   .ti-placename { font-size: 16px; }
   .ti-logo { font-size: clamp(52px, 16vw, 84px); margin-left: 0; }
@@ -293,7 +295,7 @@
   /* signing in fills the phone: the form, the logo, the town over it */
   .signing .ti-figure, .signing .ti-tagline, .signing .ti-live { display: none; }
 }
-@media (max-width: 820px) and (max-height: 700px) { .title { --ground: 280px; } .ti-tag { display: none; } .ti-tagline, .tk-route { display: none; } .ti-figure { --fh: 150px; } }
+@media (max-width: 820px) and (max-height: 700px) { .title { --ground: 298px; } .ti-tag { display: none; } .ti-tagline, .tk-route { display: none; } .ti-figure { --fh: 150px; } }
 /* landscape phones: no figure, the ticket scrolls */
 @media (min-width: 821px) and (max-height: 560px) {
   .ti-figure, .ti-tip, .ti-tagline { display: none; }

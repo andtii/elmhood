@@ -6,9 +6,13 @@
 import { fromFile } from 'geotiff';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { RAW } from './paths.ts';
+import { RAW, TOWN } from './paths.ts';
 import type { Grid } from './proj.ts';
 import { frame, fromSweref } from './proj.ts';
+import { loadRegion } from './area.ts';
+import { areaKey } from './town-tiles.ts';
+import { oldShare } from './ease.ts';
+import { farBlocks, lakeShapes } from './build-lakes.ts';
 import { COARSE, FINE, LM_AREAS, lmHeights, type Res } from './lm.ts';
 
 export type Raster = {
@@ -17,7 +21,33 @@ export type Raster = {
   width: number; height: number; data: Float32Array;
 };
 
-export type Dem = { source: string; height(x: number, z: number): number };
+/** `eased`: this ground is two grounds, `from` where `share` is 1 and `to` where it is 0 (ease.ts). Whoever
+ *  needs more than a height at a point (the railway's profile, rail.ts) reads each for itself. */
+export type Dem = { source: string; height(x: number, z: number): number; eased?: Eased };
+export type Eased = { from: Dem; to: Dem; share(x: number, z: number): number };
+
+/** A ground made from another by a rule (landforms.ts, ground-fixes.ts), in both its parts if it has two. */
+export function mapDem(dem: Dem, rule: (h: number, x: number, z: number) => number): Dem {
+  const e = dem.eased;
+  if (e) return easeDem(mapDem(e.from, rule), mapDem(e.to, rule), e.share);
+  return { source: dem.source, height: (x, z) => rule(dem.height(x, z), x, z) };
+}
+
+/** `from` where `share` is 1, `to` where it is 0. Neither is asked where it has no say. */
+export function easeDem(from: Dem, to: Dem, share: Eased['share']): Dem {
+  return {
+    source: `${to.source}, ${from.source} round the towns`, eased: { from, to, share },
+    height(x, z) { const w = share(x, z); return w >= 1 ? from.height(x, z) : w <= 0 ? to.height(x, z) : from.height(x, z) * w + to.height(x, z) * (1 - w); },
+  };
+}
+
+/** The mean of a ground within `r` metres of a point: for a grid so wide that a ditch or a bank between two
+ *  of its points would else count for all the land round it. */
+export function meanDem(dem: Dem, r: number, step: number): Dem {
+  const at: number[] = [];
+  for (let v = -r; v <= r; v += step) at.push(v);
+  return { source: dem.source, height(x, z) { let s = 0; for (const a of at) for (const b of at) s += dem.height(x + a, z + b); return s / at.length ** 2; } };
+}
 
 async function loadRasters(dir: string, crs: Raster['crs'], window?: [number, number, number, number]) {
   if (!existsSync(dir)) return [];
@@ -119,9 +149,19 @@ export function lmDem(grid: Grid, dir = join(RAW, 'lm/dem')): Dem {
   };
 }
 
-/** The ground of an area ('far', 'line', a town's key, 'almhult'): Lantmäteriet's when it is in LM_AREAS. */
-export async function loadDem(grid: Grid, area: string): Promise<Dem> {
-  if (LM_AREAS.includes(area)) return lmDem(grid);
+/** The ground of an area ('far', 'line', a town's key, 'almhult'): Lantmäteriet's when it is in LM_AREAS;
+ *  between the towns eased into Copernicus round each town that isn't (ease.ts). */
+export async function loadDem(grid: Grid, area: string, areas: readonly string[] = LM_AREAS): Promise<Dem> {
+  if (!areas.includes(area)) return copernicus(grid);
+  const lm = lmDem(grid);
+  if (area !== 'far' && area !== 'line') return lm;
+  const old = loadRegion().towns.filter((t) => !areas.includes(areaKey(t.name)));
+  if (!old.length) return area === 'far' ? meanDem(lm, 20, 10) : lm;
+  const share = oldShare(old, lakeShapes(await farBlocks(join(TOWN, 'far'))));
+  return easeDem(await copernicus(grid), area === 'far' ? meanDem(lm, 20, 10) : lm, share);
+}
+
+async function copernicus(grid: Grid): Promise<Dem> {
   const f = frame(grid);
   // the window is taken from two opposite corners, and lon/lat lies skewed on the grid: a long area
   // (the line, the far layer) pads its own (build-line.ts, build-far.ts). Changing it would move

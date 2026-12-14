@@ -27,6 +27,7 @@ import { TILES, TOWN } from './paths.ts';
 import { LINE_TOWNS } from './line.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet, PLATFORM_TOP } from './rail.ts';
+import { meetLine } from './rail-seam.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
@@ -60,10 +61,16 @@ const railNet = buildRailNet(osm, dem, {
   minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
   minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
 }, area.centreZ, false, [], lineTracks);
+// Älmhult keeps its own heights, but beyond its box its tracks meet the line's (rail-seam.ts)
+const ownRail = !area.key && existsSync(join(TOWN, 'line.gen.json'));
+const railOut = ownRail ? meetLine({ nodes: railNet.nodes, edges: railNet.edges }, (JSON.parse(readFileSync(join(TOWN, 'line.gen.json'), 'utf8')).edges as { pts: [number, number, number][] }[]).map((e) => e.pts), {
+  minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
+  minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
+}) : railNet;
 writeFileSync(area.railFile, writeLines({
   generated: 'tools/pipeline - do not edit', osm: osmStamp, ...(onLine ? { heights: 'line' } : {}),
   note: 'Railway track graph (rail.ts). pts: [x, y, z], y = top of rail. stops: platform ends a/b (south end first) per platform and the tracks along it. portals: where main tracks leave the extent.',
-}, { nodes: railNet.nodes, edges: railNet.edges, stops: railNet.stops, portals: railNet.portals }));
+}, { nodes: railOut.nodes, edges: railOut.edges, stops: railNet.stops, portals: railNet.portals }));
 console.log(`rail: ${railNet.nodes.length} nodes, ${railNet.edges.length} edges, ${railNet.stops.length} stops -> ${area.railFile}`);
 
 // Buildings belong to the tile containing their footprint centroid.
