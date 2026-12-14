@@ -83,7 +83,7 @@ describe('the buses on the town map', () => {
 });
 
 describe('the buses glide between the moments the map works them out', () => {
-    const mark = (key: string, x: number): BusMark => ({ key, town: '', x, z: 0, dx: 1, dz: 0, line: '1', head: 'A', next: 'B', standing: false, delay: 0, live: false });
+    const mark = (key: string, x: number): BusMark => ({ key, town: '', bus: key, calls: 2, x, z: 0, dx: 1, dz: 0, line: '1', head: 'A', next: 'B', standing: false, delay: 0, live: false });
     it('works them out once a step, and puts each where it is between', () => {
         const calls: number[] = [];
         // a bus driving 10 m/s east from x = 0 at t = 0
