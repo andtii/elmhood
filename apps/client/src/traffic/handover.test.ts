@@ -6,7 +6,7 @@ import { encodeCars, type CarSeg } from '@elmhood/protocol';
 import { buildGraph, withLinks, type LinkFile, type RoadsJson } from '@elmhood/traffic';
 import region from '../../../../town/region.json';
 import type { TownBox } from '../world/stream/towns.ts';
-import { HANDOVER_WAIT, TrafficAreas, type RoadsLoader } from './areas.ts';
+import { HANDOVER_WAIT, keptUnlessFailed, RETRY_AFTER, TrafficAreas, type RoadsLoader } from './areas.ts';
 import { JoinedView } from './joined.ts';
 
 const towns = region.towns as TownBox[];
@@ -90,5 +90,66 @@ describe('a car handed over between two towns', () => {
         at(10_100 + HANDOVER_WAIT + 1);
         t.follow(X + 20, Z + 100);
         expect(a.cars.has(5)).toBe(false);
+    });
+});
+
+describe('the southern links: Älmhult - Killeberg - Osby', () => {
+    // the real links' places, each town a small graph of its own
+    const real = [{ a: '', b: 'killeberg', node: 'link:ak', x: -609.53, z: 4741.56, length: 3390 }, { a: 'killeberg', b: 'osby', node: 'link:ko', x: -4507.08, z: 12501.08, length: 5495 }];
+    const tiny = (x: number, z: number): RoadsJson => road('T', z, z - 100);
+    const roads: Record<string, RoadsJson> = { '': graphs['']!, killeberg: tiny(-2500, 8400), osby: tiny(-8000, 18000) };
+    const loads: string[] = [];
+    const roadsOf = (k: string): RoadsLoader | undefined => (k === 'killeberg' || k === 'osby') ? () => { loads.push(k); return Promise.resolve({ default: roads[k]! }); } : undefined;
+    const where = (t: TrafficAreas) => `${t.area || 'almhult'} + [${t.linked.join(',')}] loaded [${[...t.areas.keys()].map((k) => k || 'almhult').sort().join(',')}]`;
+
+    it('near a hand-over both its towns\' cars are drawn, whichever town the player counts as in, and let go farther off', async () => {
+        const t = new TrafficAreas(towns, roadsOf, (k) => buildGraph(roads[k]!).hash, () => 10_000, () => {}, real, () => {});
+        await t.load('', () => Promise.resolve({ default: roads['']! }));
+        const at = async (x: number, z: number) => { t.follow(x, z); await tick(); return where(t); };
+        expect(await at(0, 0)).toBe('almhult + [] loaded [almhult]');
+        // at Älmhult-Killeberg's hand-over: Killeberg's graph comes too
+        expect(await at(-600, 4700)).toBe('almhult + [killeberg] loaded [almhult,killeberg]');
+        // in Killeberg: its own; no hand-over within reach
+        expect(await at(-2500, 8400)).toBe('killeberg + [] loaded [almhult,killeberg]');
+        // at Killeberg-Osby's hand-over, 3 km from either town: both, the player counted as in Älmhult (nearTown)
+        expect(await at(-4500, 12500)).toBe('almhult + [killeberg,osby] loaded [almhult,killeberg,osby]');
+        // in Osby, and back home: the others are let go (they have no cars left)
+        expect(await at(-8000, 18000)).toBe('osby + [] loaded [almhult,osby]');
+        expect(await at(0, 0)).toBe('almhult + [] loaded [almhult]');
+        // and a graph is never fetched farther off than the town's own reach or a hand-over's
+        expect(loads).toEqual(['killeberg', 'osby']);
+    });
+});
+
+describe('a fetch that fails (a phone losing signal for a moment)', () => {
+    it('the links file: the next load fetches it again, then all share the one that came', async () => {
+        let calls = 0, fail = true;
+        const load = keptUnlessFailed(() => { calls++; return fail ? Promise.reject(new Error('offline')) : Promise.resolve(file); });
+        await expect(load()).rejects.toThrow('offline');
+        fail = false;
+        await expect(load()).resolves.toBe(file);
+        await load();
+        expect(calls).toBe(2);
+    });
+
+    it('Älmhult\'s graph: fetched again after RETRY_AFTER, and the cars told meanwhile are drawn once it comes', async () => {
+        let now = 10_000, fail = true, calls = 0;
+        const warn = console.warn;
+        console.warn = () => {};
+        const almhult: RoadsLoader = () => { calls++; return fail ? Promise.reject(new Error('offline')) : Promise.resolve({ default: graphs['']! }); };
+        const t = new TrafficAreas(towns, (k) => (k === '' ? almhult : undefined), () => ga.hash, () => now, () => {}, file.links);
+        await t.load('', almhult);
+        expect(t.areas.get('')!.graph).toBe(null);
+        t.onCars(encodeCars(10_000, [seg(5, into, 10, 10_000)], [], ''));
+        fail = false;
+        t.follow(X, Z + 900);
+        await tick();
+        expect(calls, 'not before its time').toBe(1);
+        now += RETRY_AFTER;
+        t.follow(X, Z + 900);
+        await tick();
+        console.warn = warn;
+        expect(calls).toBe(2);
+        expect(t.areas.get('')!.view!.cars.has(5)).toBe(true);
     });
 });

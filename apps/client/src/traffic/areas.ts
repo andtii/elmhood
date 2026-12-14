@@ -12,19 +12,23 @@ export type RoadsLoader = () => Promise<{ default: RoadsJson }>;
 export const LINK_NEAR = 1500, LINK_FAR = 2000;
 /** A car gone at a link's end is drawn on this long (ms) for the other town's message, which takes it on. */
 export const HANDOVER_WAIT = 1500;
+/** A graph whose fetch failed (a phone losing signal for a moment) is fetched again after this (ms). */
+export const RETRY_AFTER = 5000;
 
 /** One road graph's cars. */
 export type AreaCars = {
     graph: Graph | null; view: CarView | null; mismatch: boolean;
     /** what arrived before the lane graph was ready: the newest segment of each car (null: gone) */
     early: Map<number, CarSeg | null>;
+    /** its fetch failed: fetched again from this time on (what arrived meanwhile is kept in `early`) */
+    retry?: number;
 };
 
 export class TrafficAreas {
     readonly areas = new Map<string, AreaCars>();
     /** whose cars are drawn: '' Älmhult, else a town's key */
     area = '';
-    /** the towns linked to it whose hand-over the player is near: their cars are drawn too (joined.ts) */
+    /** the towns of the hand-overs the player is near: their cars are drawn too (joined.ts) */
     linked: string[] = [];
     /** cars gone at a link's end, kept until the other town's message takes them on (or a moment has passed) */
     private pending = new Map<number, { key: string; until: number }>();
@@ -39,11 +43,14 @@ export class TrafficAreas {
         private now: () => number,
         /** the drawn cars changed (a new area, or its graph came) */
         private shown: (a: AreaCars | undefined) => void = () => {},
-        /** the roads between the towns' graphs (town/links.gen.json) */
+        /** the roads between the towns' graphs (town/links.gen.json; setLinks once it has come) */
         private links: LinkEnd[] = [],
         /** any area's cars changed */
         private changed: () => void = () => {},
     ) {}
+
+    /** The roads between the towns' graphs, once their file has come. */
+    setLinks(links: LinkEnd[]) { this.links = links; }
 
     /** The areas whose cars are drawn: the player's, then the linked ones near (loaded or not yet). */
     drawn(): AreaCars[] {
@@ -54,7 +61,9 @@ export class TrafficAreas {
 
     /** Starts fetching the graph of `key` with `load` (Älmhult's: store.ts). */
     load(key: string, load: RoadsLoader): Promise<void> {
-        const a: AreaCars = { graph: null, view: null, mismatch: false, early: new Map() };
+        const had = this.areas.get(key);
+        const a: AreaCars = had && !had.graph ? had : { graph: null, view: null, mismatch: false, early: new Map() };
+        a.retry = undefined;
         this.areas.set(key, a);
         return load().then((mod) => {
             if (this.areas.get(key) !== a) return; // let go while it came
@@ -69,21 +78,38 @@ export class TrafficAreas {
             if (!this.check(key, a)) return;
             a.view.apply(list, gone, this.now());
             this.changed();
+        }, (e: unknown) => {
+            if (this.areas.get(key) !== a) return;
+            console.warn(`traffic: no road graph${key ? ` of ${key}` : ''} (${String(e)}); trying again`);
+            a.retry = this.now() + RETRY_AFTER;
         });
+    }
+
+    /** Fetches again the graphs whose fetch failed, once it is time. */
+    private again() {
+        const now = this.now();
+        for (const [k, a] of this.areas) {
+            if (a.retry === undefined || now < a.retry) continue;
+            const loader = this.roadsOf(k);
+            if (loader) void this.load(k, loader);
+        }
     }
 
     /** The player is at (x, z): near a town of the region its graph is fetched and its cars drawn;
      *  a town left behind is let go once none of its cars are left. */
     follow(x: number, z: number) {
         this.expire();
+        this.again();
         const key = nearTown(this.towns, (k) => this.roadsOf(k) !== undefined, x, z, this.area);
-        // the towns linked to it whose hand-over is near (with some slack once there, so it doesn't flicker)
+        // the towns of every hand-over near (with some slack once there, so it doesn't flicker): both ends of a link, the
+        // town the player is in or not (between Killeberg and Osby one is far from both)
         const linked: string[] = [];
         for (const l of this.links) {
-            const other = l.a === key ? l.b : l.b === key ? l.a : null;
-            if (other === null || other === key) continue;
             const d = Math.hypot(l.x - x, l.z - z);
-            if (d < LINK_NEAR || (d < LINK_FAR && this.linked.includes(other))) if (!linked.includes(other)) linked.push(other);
+            for (const k of [l.a, l.b]) {
+                if (k === key || linked.includes(k)) continue;
+                if (d < LINK_NEAR || (d < LINK_FAR && this.linked.includes(k))) linked.push(k);
+            }
         }
         if (key === this.area && linked.join() === this.linked.join()) return;
         this.area = key;
@@ -123,6 +149,7 @@ export class TrafficAreas {
             for (const a of this.areas.values()) { a.early.clear(); a.view?.clear(); a.mismatch = false; }
             return;
         }
+        this.again();
         const key = m.area ?? '';
         let a = this.areas.get(key);
         if (!a) {
@@ -166,4 +193,10 @@ export class TrafficAreas {
         if (this.area === key) this.shown(a);
         return false;
     }
+}
+
+/** `load`'s promise, kept and shared by every caller, unless it failed: then the next call fetches again. */
+export function keptUnlessFailed<T>(load: () => Promise<T>): () => Promise<T> {
+    let kept: Promise<T> | null = null;
+    return () => (kept ??= load().catch((e: unknown) => { kept = null; throw e; }));
 }
