@@ -266,6 +266,7 @@ them (section 39).
 | `pnpm dev` | Client dev server (Vite), on this checkout's port; proxies the game server paths to its `pnpm run server` |
 | `pnpm run server` | Velt multiplayer server, on this checkout's port. With `run`: plain `pnpm server` is pnpm's own command and exits silently |
 | `pnpm run fetch [osm] [places] [dem]` | Download raw OSM and terrain data (to `data/raw/`, git-ignored). With `run`: plain `pnpm fetch` is pnpm's own command |
+| `pnpm run fetch lm [--dry-run]` | Lantmäteriet's ground model, the parts we need (to `data/raw/lm/`; needs `LM_USER` and `LM_PASSWORD` in `server/.env`). `docs/design/lm-ground.md` |
 | `pnpm build-places` | Regenerate `town/places.gen.json` (section 25) |
 | `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
@@ -1234,6 +1235,7 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 - A nearer level is never covered by a farther one: a mid block leaves out the tiles shown in full, a far block every tile a mid block or a full tile draws (a bit per tile in the shader). A farther level only starts a block while nothing nearer is on its way, so the first load is as quick as without them.
 - **The search** (`search/index.ts`) finds every built town's addresses, streets and places from anywhere ("Storgatan 1 Osby"), those of the town you are in first. Each town's list is a chunk of its own, fetched only when the search is opened, never at the start; each counts as it comes, so typing waits for none, and one that fails is left out and asked for again at the next open.
 - A player who stays in Älmhult never downloads the list of another town's tiles. Whatever asks whether a tile is there (the streaming, a jump, a `?pos=` link) asks `hasTile(id)` and waits while it says undefined, never takes that for no tile.
+- **The ground's source** is chosen per area (`LM_AREAS` in `tools/pipeline/src/lm.ts`): Copernicus, or Lantmäteriet's ground model where an area has been switched to it (none yet). `docs/design/lm-ground.md` has the order and every height written down by hand: **a new one goes into its tables**, and is better taken from `base`, `heightAt` or the rail. Nothing of Lantmäteriet's buildings, break lines or laser points goes into the repository.
 - Far blocks are seen only: no colliders. The towns of the region get full tiles of their own later, through the same pipeline as Älmhult's.
 - The haze opens to `VIEW` on a clear day only (`fogReach` in `sky/light.ts`); fog, rain and snow close it as before.
 - The light ground is made for everyone alike from the far blocks and the line, and only once the line has loaded (it grades to it). A light cell hides the far block under it, and full tiles and light cells share `TILE_CAP`.

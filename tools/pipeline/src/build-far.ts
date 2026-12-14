@@ -101,7 +101,7 @@ if (import.meta.main) {
   const minX = Math.min(...ps.map((p) => p.minX)), maxX = Math.max(...ps.map((p) => p.maxX)), minZ = Math.min(...ps.map((p) => p.minZ)), maxZ = Math.max(...ps.map((p) => p.maxZ));
   // and 2 km more: dem.ts takes its window from two corners, and lon/lat lies skewed on the grid
   const big: Grid = { ...grid, area: { txMin: Math.floor(minX / t) - 8, txMax: Math.ceil(maxX / t) + 8, tyMin: Math.floor(-maxZ / t) - 8, tyMax: Math.ceil(-minZ / t) + 8 } };
-  const dem = withLandforms(await loadDem(big));
+  const dem = withLandforms(await loadDem(big, 'far'));
   const ground = process.argv.includes('--ground'), only = process.argv.slice(2).filter((a) => a !== '--ground');
   if (ground && !only.length) throw new Error('--ground: which blocks?');
   // the tiles there are (town/tiles/<id>/tile.gen.json)
