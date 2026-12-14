@@ -40,6 +40,11 @@ const PROP_RADIUS: number = 0.4;
 /** A player may change their look (or name) once in this many ms. */
 export const LOOK_EVERY: number = 5000;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
+/** A network that stalls holds a player's messages and then gives them all at once. What the limit left over in a wait
+ *  longer than STALL (s) is there for the messages that come within HELD (ms) of its end: so nobody gets farther than
+ *  MAX_SPEED for the whole time, and a rider in a train isn't refused for seconds after it. */
+const STALL: number = 0.1;
+const HELD: number = 500;
 export const INTEREST: number = 1;
 
 // Voice signaling (WebRTC offer/answer/ICE, relayed verbatim to one player): a token bucket per
@@ -61,6 +66,8 @@ type Member = {
   /** where in a train they are, if in one (aboard.ts); the seat only if it is theirs */
   aboard: Aboard | null;
   at: number; // ms timestamp of the last accepted state
+  spare: number; // m left over of the last wait (STALL), and until when they can be used
+  spareUntil: number;
   lastTeleport: number;
   lastLook: number; // ms (performance.now) of the last accepted look change
   tile: TileCoord;
@@ -417,6 +424,8 @@ export class World {
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
       aboard: null,
       at: 0,
+      spare: 0,
+      spareUntil: 0,
       lastTeleport: -10000,
       lastLook: -1e15,
       tile: { tx: 0, ty: 0 },
@@ -720,6 +729,7 @@ export class World {
         return "teleporting too often";
       }
       m.lastTeleport = now;
+      m.spare = 0;
       if (m.hasState) {
         // a jump takes no bicycle along
         this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, now);
@@ -727,8 +737,16 @@ export class World {
     } else if (m.hasState) {
       const dt = (now - m.at) / 1000;
       const d = Math.hypot(s.x - m.state.x, s.y - m.state.y, s.z - m.state.z);
-      if (dt > 0 && d > MAX_SPEED * dt + 2) {
+      const spare = now < m.spareUntil ? m.spare : 0;
+      const may = MAX_SPEED * dt + spare;
+      if (dt > 0 && d > may + 2) {
         return "moved too fast";
+      }
+      if (dt > STALL) {
+        m.spare = Math.max(0, may - d);
+        m.spareUntil = now + HELD;
+      } else {
+        m.spare = Math.min(spare, Math.max(0, may - d));
       }
     }
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
