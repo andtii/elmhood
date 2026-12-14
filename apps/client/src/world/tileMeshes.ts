@@ -28,6 +28,8 @@ const GARDENS_OFF = typeof location !== 'undefined' && new URLSearchParams(locat
 export type { Trimesh } from './packed.ts';
 export type TileObjects = {
     root: Object3D; colliders: Trimesh[];
+    /** how many of `colliders`, from the first, are the ground (tileWork.ts) */
+    ground: number;
     /** what the hand-made buildings collide as, unless they say otherwise (Tile.tsx) */
     mass: Trimesh | null;
     /** the places in its bicycle stands */
@@ -115,7 +117,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
     ];
-    return { objs: { root, colliders, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
+    return { objs: { root, colliders, ground: work.groundPieces, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
 }
 
 /** A tile all at once, here and now. */

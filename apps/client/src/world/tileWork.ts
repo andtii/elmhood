@@ -39,6 +39,8 @@ export type TileWork = {
     tops: Tops;
     buildings: Packed | null;
     colliders: Trimesh[];
+    /** how many of `colliders`, from the first, are the ground one stands on: the terrain and the street surfaces and structures (ground/topAt.ts) */
+    groundPieces: number;
     /** what the hand-made buildings' generated blocks collide as */
     mass: Trimesh | null;
 };
@@ -99,6 +101,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
         gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
+        groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,
         mass: block.triangles ? block.trimesh() : null,
     };
 }
