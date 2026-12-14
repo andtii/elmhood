@@ -18,8 +18,8 @@ function towns(L = 600) {
   const file: LinkFile = {
     links: [{ a: '', b: 'b', node: 'link', x: 0, z: 0, length: 2 * L }],
     graphs: [
-      { key: '', nodes: [{ id: 'link', x: 0, z: 0, control: 'link' }], edges: [{ id: 'link:a', from: 'A1', to: 'link', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[-L / 2, 0], [0, 0]] }] },
-      { key: 'b', nodes: [{ id: 'link', x: 0, z: 0, control: 'link' }], edges: [{ id: 'link:b', from: 'link', to: 'B1', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[0, 0], [L / 2, 0]] }] },
+      { key: '', nodes: [{ id: 'link', x: 0, z: 0, control: 'link' }], edges: [{ id: 'link:a', from: 'A1', to: 'link', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[-L / 2, 0], [0, 0]] }], cut: [] },
+      { key: 'b', nodes: [{ id: 'link', x: 0, z: 0, control: 'link' }], edges: [{ id: 'link:b', from: 'link', to: 'B1', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[0, 0], [L / 2, 0]] }], cut: [] },
     ],
   };
   const ga = buildGraph(withLinks(road('A', -L, 0), '', file)), gb = buildGraph(withLinks(road('B', L, 0), 'b', file));

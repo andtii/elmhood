@@ -15,8 +15,8 @@ const X = 2840, Z = -6368, L = 600;
 const file: LinkFile = {
     links: [{ a: '', b: 'dio', node: 'link', x: X, z: Z, length: 2 * L }],
     graphs: [
-        { key: '', nodes: [{ id: 'link', x: X, z: Z, control: 'link' }], edges: [{ id: 'link:a', from: 'A1', to: 'link', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[X, Z + L / 2], [X, Z]] }] },
-        { key: 'dio', nodes: [{ id: 'link', x: X, z: Z, control: 'link' }], edges: [{ id: 'link:b', from: 'link', to: 'B1', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[X, Z], [X, Z - L / 2]] }] },
+        { key: '', nodes: [{ id: 'link', x: X, z: Z, control: 'link' }], edges: [{ id: 'link:a', from: 'A1', to: 'link', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[X, Z + L / 2], [X, Z]] }], cut: [] },
+        { key: 'dio', nodes: [{ id: 'link', x: X, z: Z, control: 'link' }], edges: [{ id: 'link:b', from: 'link', to: 'B1', kind: 'tertiary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[X, Z], [X, Z - L / 2]] }], cut: [] },
     ],
 };
 const road = (id: string, z0: number, z1: number): RoadsJson => ({
@@ -118,6 +118,24 @@ describe('the southern links: Älmhult - Killeberg - Osby', () => {
         expect(await at(0, 0)).toBe('almhult + [] loaded [almhult]');
         // and a graph is never fetched farther off than the town's own reach or a hand-over's
         expect(loads).toEqual(['killeberg', 'osby']);
+    });
+});
+
+describe('Diö - Liatorp: two roads, a hand-over on each', () => {
+    const real = [{ a: 'dio', b: 'liatorp', node: 'link:dl', x: 6729.18, z: -11260, length: 2379 }, { a: 'dio', b: 'liatorp', node: 'link:dl2', x: 7107.89, z: -11146.44, length: 1659 }];
+    const roads: Record<string, RoadsJson> = { '': graphs['']!, dio: road('D', -9100, -9200), liatorp: road('L', -12400, -12500) };
+    const roadsOf = (k: string): RoadsLoader | undefined => (k === 'dio' || k === 'liatorp') ? () => Promise.resolve({ default: roads[k]! }) : undefined;
+
+    it('between the two, both towns\' cars are drawn; in either town only its own', async () => {
+        const t = new TrafficAreas(towns, roadsOf, (k) => buildGraph(roads[k]!).hash, () => 10_000, () => {}, real, () => {});
+        await t.load('', () => Promise.resolve({ default: roads['']! }));
+        const at = async (x: number, z: number) => { t.follow(x, z); await tick(); return `${t.area || 'almhult'} + [${t.linked.join(',')}]`; };
+        expect(await at(4760, -9160)).toBe('dio + []');
+        expect(await at(6729, -11260)).toBe('dio + [liatorp]');
+        expect(await at(7108, -11146)).toBe('dio + [liatorp]');
+        expect(await at(7300, -11800)).toBe('liatorp + [dio]');
+        expect(await at(7920, -12490), 'kept to LINK_FAR').toBe('liatorp + [dio]');
+        expect(await at(8500, -13800)).toBe('liatorp + []');
     });
 });
 

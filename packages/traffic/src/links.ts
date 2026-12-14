@@ -9,8 +9,9 @@ import type { Traffic } from './sim.ts';
 
 /** A link: the two graphs ('' Älmhult's, else a town's key) and the hand-over node, where it is and how long the road is. */
 export type LinkEnd = { a: string; b: string; node: string; x: number; z: number; length: number };
-/** What a graph gets of the links: its halves' nodes and edges. */
-export type LinkGraph = { key: string; nodes: RoadsNode[]; edges: RoadsEdge[] };
+/** What a graph gets of the links: its halves' nodes and edges, and the ids of its own edges that a link cuts off
+ *  (where two graphs share a road, each keeps its town's side of the hand-over). */
+export type LinkGraph = { key: string; nodes: RoadsNode[]; edges: RoadsEdge[]; cut: string[] };
 export type LinkFile = { links: LinkEnd[]; graphs: LinkGraph[] };
 
 /** The graph `key` with its halves of the links added (the file's order, so both sides build the same graph). */
@@ -21,7 +22,11 @@ export function withLinks(roads: RoadsJson, key: string, file: LinkFile | null):
     const nodes: RoadsNode[] = [], edges: RoadsEdge[] = [];
     for (const n of roads.nodes) nodes.push(n);
     for (const n of g.nodes) nodes.push(n);
-    for (const e of roads.edges) edges.push(e);
+    for (const e of roads.edges) {
+      let off = false;
+      for (const c of g.cut) if (c == e.id) { off = true; break; }
+      if (!off) edges.push(e);
+    }
     for (const e of g.edges) edges.push(e);
     return { nodes, edges };
   }

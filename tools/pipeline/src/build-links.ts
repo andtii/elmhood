@@ -5,7 +5,7 @@
 // Run it after `pnpm build-far-roads`, or when a town's graph changes.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chain, handOver, lengths, pointAt, sideEdges, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
+import { chain, handOver, lengths, PIECE, pointAt, sideEdges, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
 
 /** The links: the two graphs ('' Älmhult's, else town/areas/<key>/) and the dead end of the road in each. */
 export const LINKS = [
@@ -17,6 +17,13 @@ export const LINKS = [
     { a: 'killeberg', aEnd: 'n476982601', b: 'osby', bEnd: 'n476982657', kind: 'primary' },
 ];
 
+/** Two graphs that both hold the roads between their towns (each was cut out round its town with some margin): each
+ *  road in `ways` is a link of its own, and each graph keeps its town's side of the hand-over, the rest cut off. */
+export const SHARED = [
+    // Diö - Liatorp: Växjövägen (tertiary, 2.4 km) and a small road west of it (1.7 km), both in both graphs
+    { a: 'dio', b: 'liatorp', ways: ['w375809706', 'w362549064'] },
+];
+
 type FarRoad = { k: string; w: number; l: number; b?: string; y?: number; s?: { w: number; p: number[] }[]; p: number[] };
 type Roads = { nodes: RoadsNode[]; edges: RoadsEdge[] };
 
@@ -26,7 +33,7 @@ export function buildLinks(root: string): string {
     const far: FarRoad[] = readdirSync(join(root, 'town/far')).filter((n) => /^r-?\d+_-?\d+\.json$/.test(n)).sort()
         .flatMap((n) => (JSON.parse(readFileSync(join(root, 'town/far', n), 'utf8')) as { roads: FarRoad[] }).roads);
     const line = JSON.parse(readFileSync(join(root, 'town/line.gen.json'), 'utf8')) as { edges: { pts: [number, number, number][] }[] };
-    const graphs = new Map<string, Roads>(), links: { a: string; b: string; node: string; x: number; z: number; length: number }[] = [];
+    const graphs = new Map<string, Roads & { cut: string[] }>(), links: { a: string; b: string; node: string; x: number; z: number; length: number }[] = [];
     for (const L of LINKS) {
         const A = graph(L.a), B = graph(L.b);
         const ea = A.nodes.find((n) => n.id === L.aEnd)!, eb = B.nodes.find((n) => n.id === L.bEnd)!;
@@ -56,7 +63,7 @@ export function buildLinks(root: string): string {
         const toA = [...c.line.slice(0, i + 1), at], toB = [at, ...c.line.slice(i + 1)].reverse();
         const road = { w: Math.max(...(c.pieces as FarRoad[]).map((r) => r.w)), l: 2 };
         for (const [k, half, end] of [[L.a, toA, L.aEnd], [L.b, toB, L.bEnd]] as const) {
-            const g = graphs.get(k) ?? graphs.set(k, { nodes: [], edges: [] }).get(k)!;
+            const g = graphs.get(k) ?? graphs.set(k, { nodes: [], edges: [], cut: [] }).get(k)!;
             const side = sideEdges(half, end, node, `${node}:${k || 'almhult'}`, decks, road);
             g.nodes.push(...side.nodes, { id: node, x: Math.round(at[0] * 100) / 100, z: Math.round(at[1] * 100) / 100, control: 'link' });
             g.edges.push(...side.edges);
@@ -64,14 +71,131 @@ export function buildLinks(root: string): string {
         links.push({ a: L.a, b: L.b, node, x: Math.round(at[0] * 100) / 100, z: Math.round(at[1] * 100) / 100, length: Math.round(cum[cum.length - 1]!) });
         void pointAt;
     }
+    for (const S of SHARED) {
+        const A = graph(S.a), B = graph(S.b);
+        S.ways.forEach((w, n) => {
+            const l = shared(A, B, w, far, line);
+            const node = `link:${S.a}-${S.b}${n ? `-${n + 1}` : ''}`;
+            for (const [k, G, keep] of [[S.a, A, (s: number) => s < l.s], [S.b, B, (s: number) => s > l.s]] as const) {
+                const g = graphs.get(k) ?? graphs.set(k, { nodes: [], edges: [], cut: [] }).get(k)!;
+                const side = cutAt(G, w, l.line, l.at, keep, node);
+                g.nodes.push({ id: node, x: Math.round(l.at[0] * 100) / 100, z: Math.round(l.at[1] * 100) / 100, control: 'link' });
+                g.nodes.push(...side.nodes);
+                g.edges.push(...side.edges);
+                g.cut.push(...side.cut);
+            }
+            links.push({ a: S.a, b: S.b, node, x: Math.round(l.at[0] * 100) / 100, z: Math.round(l.at[1] * 100) / 100, length: Math.round(l.length) });
+        });
+        for (const [k, G] of [[S.a, A], [S.b, B]] as const) cutOff(k, G, graphs.get(k)!);
+    }
     const text = JSON.stringify({
         generated: 'tools/pipeline/src/build-links.ts - do not edit',
         note: 'Roads between two towns\' graphs: each graph\'s half, ending at the hand-over node (control link), added to its roads.gen.json where it is loaded (packages/traffic/src/links.ts).',
         links,
-        graphs: [...graphs].sort((a, b) => a[0].localeCompare(b[0])).map(([key, g]) => ({ key, nodes: g.nodes, edges: g.edges })),
+        graphs: [...graphs].sort((a, b) => a[0].localeCompare(b[0])).map(([key, g]) => ({ key, nodes: g.nodes, edges: g.edges, cut: g.cut })),
     }) + '\n';
     console.log(`links: ${links.map((l) => `${l.a || 'almhult'}-${l.b} ${l.length} m, hand-over at (${l.x}, ${l.z})`).join('; ')}, ${(text.length / 1024).toFixed(1)} kB`);
     return text;
+}
+
+const edgeLength = (e: RoadsEdge) => { let L = 0; for (let i = 1; i < e.pts.length; i++) L += Math.hypot(e.pts[i]![0]! - e.pts[i - 1]![0]!, e.pts[i]![1]! - e.pts[i - 1]![1]!); return L; };
+
+/** Way `w` as both graphs hold it, from `A`'s town to `B`'s, and its hand-over: clear of every junction either graph
+ *  has on it, of bridges and of the line. */
+function shared(A: Roads, B: Roads, w: string, far: FarRoad[], rail: { edges: { pts: [number, number, number][] }[] }) {
+    const order = (g: Roads) => g.edges.filter((e) => e.way === w).sort((a, b) => Number(a.id.split(':')[1]) - Number(b.id.split(':')[1]));
+    const line: XZ[] = [];
+    for (const e of order(A)) for (const p of e.pts) if (!line.length || Math.hypot(p[0]! - line[line.length - 1]![0], p[1]! - line[line.length - 1]![1]) > 0.05) line.push([p[0]!, p[1]!]);
+    if (line.length < 2) throw new Error(`links: ${w} is not in both graphs`);
+    // from A's town: the end nearer the middle of A's graph
+    const mid = (g: Roads): XZ => [g.nodes.reduce((t, n) => t + n.x, 0) / g.nodes.length, g.nodes.reduce((t, n) => t + n.z, 0) / g.nodes.length];
+    const ma = mid(A), d = (p: XZ) => Math.hypot(p[0] - ma[0], p[1] - ma[1]);
+    if (d(line[0]!) > d(line[line.length - 1]!)) line.reverse();
+    const on = (p: XZ) => line.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 2);
+    const avoid: XZ[] = [];
+    for (const g of [A, B]) {
+        const deg = new Map<string, number>();
+        for (const e of g.edges) if (e.drivable) for (const n of [e.from, e.to]) deg.set(n, (deg.get(n) ?? 0) + 1);
+        for (const n of g.nodes) if ((deg.get(n.id) ?? 0) >= 3 && on([n.x, n.z])) avoid.push([n.x, n.z]);
+        for (const e of g.edges) if (e.way !== w && e.drivable) for (const p of [e.pts[0]!, e.pts[e.pts.length - 1]!]) if (on([p[0]!, p[1]!])) avoid.push([p[0]!, p[1]!]);
+    }
+    for (const r of far) if (r.b) for (let i = 0; i + 1 < r.p.length; i += 2) { const p: XZ = [r.p[i]! / 10, r.p[i + 1]! / 10]; if (line.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 10)) avoid.push(p); }
+    for (const e of rail.edges) for (const p of e.pts) avoid.push([p[0], p[2]]);
+    const h = handOver(line, avoid);
+    if (!h) throw new Error(`links: no clear straight for the hand-over on ${w}`);
+    const cum = lengths(line);
+    return { line, s: h.s, at: h.at, length: cum[cum.length - 1]! };
+}
+
+/** Graph `G`'s side of way `w` cut at `at`: its edges past it cut off, the one across it shortened to end at the
+ *  hand-over node `node`. `keep` says which places along `line` (m from A's town) are this graph's. */
+function cutAt(G: Roads, w: string, line: XZ[], at: XZ, keep: (s: number) => boolean, node: string): { nodes: RoadsNode[]; edges: RoadsEdge[]; cut: string[] } {
+    const cum = lengths(line);
+    const sOf = (p: number[]) => { const i = line.findIndex((q) => Math.hypot(q[0] - p[0]!, q[1] - p[1]!) < 0.05); if (i < 0) throw new Error(`links: ${w} differs between the graphs`); return cum[i]!; };
+    const nodes: RoadsNode[] = [], edges: RoadsEdge[] = [], cut: string[] = [];
+    for (const e of G.edges) {
+        if (e.way !== w) continue;
+        const ss = e.pts.map(sOf);
+        if (ss.every(keep)) continue;
+        cut.push(e.id);
+        if (!ss.some(keep)) continue;
+        const r = (p: XZ) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
+        const fromKept = keep(ss[0]!);
+        const pts = fromKept ? [...e.pts.filter((_, i) => keep(ss[i]!)), r(at)] : [r(at), ...e.pts.filter((_, i) => keep(ss[i]!))];
+        nodes.push(...pieces({ ...e, id: `${e.id}:${node}`, from: fromKept ? e.from : node, to: fromKept ? node : e.to, pts }, edges));
+    }
+    return { nodes, edges, cut };
+}
+
+/** `e` in pieces of at most PIECE m (cars come onto a lane only where it is shown: a long one gets none), pushed to
+ *  `out`; the nodes between them. */
+function pieces(e: RoadsEdge, out: RoadsEdge[]): RoadsNode[] {
+    const fine: number[][] = [e.pts[0]!];
+    for (let i = 1; i < e.pts.length; i++) {
+        const a = e.pts[i - 1]!, b = e.pts[i]!, n = Math.ceil(Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!) / PIECE);
+        for (let k = 1; k <= n; k++) fine.push(k === n ? b : [Math.round((a[0]! + ((b[0]! - a[0]!) * k) / n) * 100) / 100, Math.round((a[1]! + ((b[1]! - a[1]!) * k) / n) * 100) / 100]);
+    }
+    const nodes: RoadsNode[] = [];
+    let from = e.from, cur = [fine[0]!], run = 0, k = 0;
+    for (let i = 1; i < fine.length; i++) {
+        const p = fine[i]!;
+        cur.push(p);
+        run += Math.hypot(p[0]! - fine[i - 1]![0]!, p[1]! - fine[i - 1]![1]!);
+        if (i < fine.length - 1 && run + Math.hypot(fine[i + 1]![0]! - p[0]!, fine[i + 1]![1]! - p[1]!) > PIECE) {
+            const id = `${e.id}:n${k}`;
+            nodes.push({ id, x: p[0]!, z: p[1]! });
+            out.push({ ...e, id: `${e.id}:${k++}`, from, to: id, pts: cur });
+            from = id; cur = [p]; run = 0;
+        }
+    }
+    out.push({ ...e, id: `${e.id}:${k}`, from, to: e.to, pts: cur });
+    return nodes;
+}
+
+/** After the cuts: what of graph `G` no longer reaches its town (driven, or a driveway) is cut off too, and must
+ *  hold nothing of worth (a garage, a bus): it is listed. */
+function cutOff(key: string, G: Roads, add: { edges: RoadsEdge[]; cut: string[] }) {
+    const edges = [...G.edges.filter((e) => !add.cut.includes(e.id)), ...add.edges];
+    const adj = new Map<string, RoadsEdge[]>();
+    for (const e of edges) if (e.drivable) for (const n of [e.from, e.to]) (adj.get(n) ?? adj.set(n, []).get(n)!).push(e);
+    const comps: RoadsEdge[][] = [], seen = new Set<string>();
+    for (const e0 of edges) {
+        if (!e0.drivable || seen.has(e0.id)) continue;
+        const c: RoadsEdge[] = [], st = [e0];
+        seen.add(e0.id);
+        while (st.length) { const e = st.pop()!; c.push(e); for (const n of [e.from, e.to]) for (const f of adj.get(n) ?? []) if (!seen.has(f.id)) { seen.add(f.id); st.push(f); } }
+        comps.push(c);
+    }
+    comps.sort((a, b) => b.length - a.length);
+    // what was one piece with the town before the cut and isn't now
+    const before = new Set<string>();
+    { const adj0 = new Map<string, RoadsEdge[]>(); for (const e of G.edges) if (e.drivable) for (const n of [e.from, e.to]) (adj0.get(n) ?? adj0.set(n, []).get(n)!).push(e);
+      const big = comps[0]![0]!, st = [big]; before.add(big.id);
+      while (st.length) { const e = st.pop()!; for (const n of [e.from, e.to]) for (const f of adj0.get(n) ?? []) if (!before.has(f.id)) { before.add(f.id); st.push(f); } } }
+    const off = comps.slice(1).flat().filter((e) => before.has(e.id));
+    if (off.length) throw new Error(`links: cutting ${key || 'almhult'}'s graph leaves ${off.map((e) => e.id).join(', ')} apart from its town`);
+    const km = G.edges.filter((e) => add.cut.includes(e.id)).reduce((t, e) => t + edgeLength(e), 0) - add.edges.filter((e) => !e.id.startsWith('link:')).reduce((t, e) => t + edgeLength(e), 0);
+    console.log(`links: ${key}'s graph: ${add.cut.length} edges cut, ${(km / 1000).toFixed(2)} km of road off it`);
 }
 
 if (import.meta.main) {
