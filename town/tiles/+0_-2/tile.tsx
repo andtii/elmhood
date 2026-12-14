@@ -3,9 +3,10 @@
 // from May to September.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { Group, Mesh } from 'three';
+import { Group, Mesh, type Object3D } from 'three';
 import { SignSheet, type GenTile } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
+import type { Trimesh } from '../../../apps/client/src/world/packed.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { buildGardens } from '../../../apps/client/src/world/gardens/gardens.ts';
 import type { Garden } from '../../../apps/client/src/world/gardens/plan.ts';
@@ -16,6 +17,7 @@ import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
 import { buildProps } from '../../../apps/client/src/world/props/furniture.ts';
 import { SOLID, model, type ModelKind } from './models.ts';
 import * as yards from './yards.ts';
+import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 const mat = propMaterial(0.45);
 
@@ -87,60 +89,78 @@ function ground(g: Geo, heightAt: (x: number, z: number) => number) {
 export default component<TileLayerProps>((ctx) => {
     const { tile, heightAt } = ctx.props;
     const root = new Group(), summer = new Group();
-    const solid = own(yards.models, heightAt), out = own(yards.summerModels, heightAt);
-    ground(solid.g, heightAt);
-    walls(solid.g, solid, heightAt);
-    const geos = [solid.g, out.g].map((g) => g.geometry());
-    geos.forEach((geo, i) => {
-        const mesh = new Mesh(geo, mat);
-        mesh.castShadow = mesh.receiveShadow = true;
-        (i ? summer : root).add(mesh);
-    });
-
-    const bare: GenTile = { ...tile, barriers: yards.barriers, props: yards.props as GenTile['props'] };
-    const parts = [
-        buildGardens(tile, [garden(yards.things)]),
-        buildBarriers(bare, []),
-        buildProps(bare),
-        buildTrees(tile, yards.conifers.map(([x, z, s]) => ({ sp: 'spruce' as const, x, y: heightAt(x, z) - 0.1, z, yaw: x * 3, s, sy: s * 1.1, hsl: [0.28, 0.25, 0.75] as [number, number, number] }))),
-    ].filter((p) => p !== null);
-    const tables = buildGardens(tile, [garden(yards.summerThings)]);
-    for (const p of parts) root.add(p.object);
-    if (tables) summer.add(tables.object);
-    root.add(summer);
-
-    // the two signs on stands
+    // what is solid of it comes with the last part (walls, fences, furniture: none of it a floor)
+    const ui = ctx.signal({ colliders: [] as Trimesh[] });
+    const made: ({ dispose(): void } | null)[] = [];
     const signs = new SignSheet();
-    const sign = (kind: ModelKind, w: number, y: number, h: number, o: Parameters<SignSheet['add']>[3]) => {
-        const it = yards.models.find((m) => m.kind === kind);
-        if (!it) return;
-        const c = Math.cos(it.yaw), s = Math.sin(it.yaw), gy = heightAt(it.x, it.z);
-        // both sides read
-        for (const d of [1, -1]) {
-            const at = (a: number): V3 => [it.x + d * (a * c + 0.06 * s), gy + y, it.z + d * (0.06 * c - a * s)];
-            signs.add(at(-w / 2), at(w / 2), h, o);
-        }
-    };
-    sign('antiqueSign', 1.7, 1.38, 0.46, { text: 'ANTIKT', fg: '#f2efe4', bg: '#2f3a35' });
-    sign('antiqueSign', 1.7, 0.84, 0.46, { text: 'LOPPIS', fg: '#f2efe4', bg: '#2f3a35' });
-    sign('hotelSign', 1.55, 0.85, 0.5, { text: 'Sofia Hotel', fg: '#3a4a56', bg: '#efe9da', font: 'Georgia, serif' });
-    const sheet = signs.build();
-    if (sheet) root.add(sheet);
-
+    made.push(signs);
     const season = () => { const month = Number(environment.date.slice(5, 7)); summer.visible = month >= 5 && month <= 9; };
     season();
     const timer = window.setInterval(season, 5000);
-    ctx.onUnmounted(() => {
-        clearInterval(timer);
-        for (const g of geos) g.dispose();
-        for (const p of [...parts, tables]) p?.dispose();
-        signs.dispose();
-    });
-    const colliders = [{ vertices: Float32Array.from(solid.v), indices: Uint32Array.from(solid.idx) }, ...parts.map((p) => ('collider' in p ? p.collider : null))].filter((c) => c !== null);
+    ctx.onUnmounted(() => { clearInterval(timer); for (const m of made) m?.dispose(); });
+    const mesh = (g: Geo, into: Group) => {
+        const geo = g.geometry(), m = new Mesh(geo, mat);
+        m.castShadow = m.receiveShadow = true;
+        made.push(geo);
+        into.add(m);
+    };
+
+    // a part a step (world/steps.ts): the tile's own models and slabs, the walls, the summer's
+    // things, the gardens' things in two halves, hedges and furniture, the trees, the signs
+    void inParts(ctx, root, (function* () {
+        const solid = own(yards.models, heightAt);
+        ground(solid.g, heightAt);
+        yield;
+        walls(solid.g, solid, heightAt);
+        mesh(solid.g, root);
+        yield;
+        mesh(own(yards.summerModels, heightAt).g, summer);
+        root.add(summer);
+        yield;
+        const colliders: Trimesh[] = [{ vertices: Float32Array.from(solid.v), indices: Uint32Array.from(solid.idx) }];
+        const add = (p: { object: Object3D; collider?: Trimesh | null; dispose(): void } | null, into = root) => {
+            if (!p) return;
+            into.add(p.object);
+            made.push(p);
+            if (p.collider) colliders.push(p.collider);
+        };
+        const half = Math.ceil(yards.things.length / 2);
+        add(buildGardens(tile, [garden(yards.things.slice(0, half))]));
+        yield;
+        add(buildGardens(tile, [garden(yards.things.slice(half))]));
+        yield;
+        const bare: GenTile = { ...tile, barriers: yards.barriers, props: yards.props as GenTile['props'] };
+        add(buildBarriers(bare, []));
+        add(buildProps(bare));
+        yield;
+        add(buildTrees(tile, yards.conifers.map(([x, z, s]) => ({ sp: 'spruce' as const, x, y: heightAt(x, z) - 0.1, z, yaw: x * 3, s, sy: s * 1.1, hsl: [0.28, 0.25, 0.75] as [number, number, number] }))));
+        yield;
+        const tables = buildGardens(tile, [garden(yards.summerThings)]);
+        if (tables) { summer.add(tables.object); made.push(tables); }
+
+        // the two signs on stands
+        const sign = (kind: ModelKind, w: number, y: number, h: number, o: Parameters<SignSheet['add']>[3]) => {
+            const it = yards.models.find((m) => m.kind === kind);
+            if (!it) return;
+            const c = Math.cos(it.yaw), s = Math.sin(it.yaw), gy = heightAt(it.x, it.z);
+            // both sides read
+            for (const d of [1, -1]) {
+                const at = (a: number): V3 => [it.x + d * (a * c + 0.06 * s), gy + y, it.z + d * (0.06 * c - a * s)];
+                signs.add(at(-w / 2), at(w / 2), h, o);
+            }
+        };
+        sign('antiqueSign', 1.7, 1.38, 0.46, { text: 'ANTIKT', fg: '#f2efe4', bg: '#2f3a35' });
+        sign('antiqueSign', 1.7, 0.84, 0.46, { text: 'LOPPIS', fg: '#f2efe4', bg: '#2f3a35' });
+        sign('hotelSign', 1.55, 0.85, 0.5, { text: 'Sofia Hotel', fg: '#3a4a56', bg: '#efe9da', font: 'Georgia, serif' });
+        const sheet = signs.build();
+        if (sheet) root.add(sheet);
+        ui.colliders = colliders;
+    })(), `${tile.id} tile`).catch((e: unknown) => console.warn('tile +0_-2:', e));
+
     return () => (
         <group>
             <primitive object={root} />
-            {colliders.map((c) => <Collider shape="trimesh" args={[c.vertices, c.indices]} />)}
+            {ui.colliders.map((c) => <Collider shape="trimesh" args={[c.vertices, c.indices]} />)}
         </group>
     );
 });
