@@ -11,6 +11,9 @@ import { PROFILE, type Phase, type Plan, type Profile } from './plan.ts';
 
 /** How far along the line beyond Älmhult's tracks a train is followed (m). */
 const REACH = 26000;
+/** A train is drawn while its middle is within this and its own length of the player (m, Trains.tsx): less than the line goes
+ *  on past the kommun's border, so it is out of sight before its rails end (border.test.ts). */
+export const FOLLOWED = 2000;
 /** A stop on the line lasts this long (ms). */
 const DWELL = 60000;
 
@@ -320,14 +323,15 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
         const Ev = c.lineDep ? c.lineDep + ((p.t1 - lineDepAt(c)) * Math.max(v, 1)) / Math.max(V, 1) : p.t1;
         let ph = forward(ahead, s0, Ev, V, stops, pr);
         if (Ev !== p.t1) {
-            const g1 = Math.max(undrawn(ahead, drawn).head, s0);
-            const Tg = whenAt(ph, g1);
+            const free = undrawn(ahead, drawn).head, g1 = Math.max(free, s0);
+            // (southwards no town comes, only the kommun's border: nothing to be on time for, so it goes as it left)
+            const Tg = free < ahead.len ? whenAt(ph, g1) : null;
             if (Tg != null && Tg >= p.t1 + 1000) {
                 ph = ph.filter((x) => x.to > Tg).map((x) => (x.from < Tg ? { ...x, from: Tg } : x));
                 ph.unshift(takeUp(ahead, p.t1, s0, Tg, g1));
             } else {
                 // no room (it left Älmhult later than settled): planned from when it really left;
-                // until then it was in Älmhult, so it was nowhere on the line to jump from
+                // until then it was in Älmhult, so it was nowhere on the line to jump from; or no town ahead
                 ph = forward(ahead, s0, p.t1, v, stops, pr);
             }
         }

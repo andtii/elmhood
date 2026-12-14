@@ -9,6 +9,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { at } from '../world/rail/railData.ts';
 import { me } from '../state.ts';
 import { drawnAt, followLine } from './lineGraph.ts';
+import { FOLLOWED } from './line.ts';
 import { lightAt } from '../world/light/state.ts';
 import { serverNow, startTimetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
@@ -27,7 +28,6 @@ import { rowFor } from './cars/atlas.ts';
 import { HOLLOW, LIT, RED, WHITE } from './cars/material.ts';
 import { WHEEL_R } from './cars/shapes.ts';
 
-const VIEW = 2000;      // draw trains within this distance of the player
 const AROUND = 60;      // cars this near the camera are drawn wherever it looks: their shadows may show
 
 export const Trains = component((ctx) => {
@@ -58,7 +58,7 @@ export const Trains = component((ctx) => {
             const l = pose.line;
             at(l, Math.max(0, Math.min(l.len, pose.head - pl.length / 2)), A);
             const far = Math.hypot(A.x - mx, A.z - mz);
-            if (far > VIEW + pl.length) continue;
+            if (far > FOLLOWED + pl.length) continue;
             let k = known.get(pl);
             if (!k) known.set(pl, (k = { seed: (hash(pl.call.ident) % 997) / 997, side: null, line: null }));
             // doors: open 4 s after stopping, signal and close 8 s before leaving
