@@ -28,6 +28,7 @@ describe('new version rule', () => {
         expect(isChunkError(new TypeError('Failed to fetch dynamically imported module: https://x/assets/a.js'))).toBe(true);
         expect(isChunkError(new TypeError('Importing a module script failed.'))).toBe(true);
         expect(isChunkError(new Error('error loading dynamically imported module'))).toBe(true);
+        expect(isChunkError(new TypeError("'text/html' is not a valid JavaScript MIME type."))).toBe(true); // Safari, the site answering index.html
         expect(isChunkError(new Error('x is undefined'))).toBe(false);
     });
 });

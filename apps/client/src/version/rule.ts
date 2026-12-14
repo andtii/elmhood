@@ -28,5 +28,5 @@ export function isNewBuild(ours: string | null, html: string): boolean {
 /** Does an error say a lazily loaded module couldn't be fetched (Chrome, Firefox, Safari)? */
 export function isChunkError(e: unknown): boolean {
     const text = e instanceof Error ? `${e.name} ${e.message}` : String(e);
-    return /dynamically imported module|Importing a module script failed|Unable to preload CSS|error loading dynamically imported/i.test(text);
+    return /dynamically imported module|Importing a module script failed|Unable to preload CSS|error loading dynamically imported|is not a valid JavaScript MIME type/i.test(text);
 }
