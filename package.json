@@ -12,6 +12,7 @@
     "build-tile": "pnpm --filter pipeline build-tile",
     "apply-landforms": "pnpm --filter pipeline apply-landforms",
     "build-places": "pnpm --filter pipeline build-places",
+    "build-lm-houses": "pnpm --filter pipeline build-lm-houses",
     "build-streets": "pnpm --filter pipeline build-streets",
     "fetch-region": "pnpm --filter pipeline run fetch-region",
     "build-far": "pnpm --filter pipeline build-far",

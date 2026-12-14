@@ -1,6 +1,7 @@
 // Downloads raw data into data/raw (gitignored). Re-run to refresh.
 //   node src/fetch.ts [osm] [places] [dem]
 //   node src/fetch.ts lm [--dry-run] [--fresh]   Lantmäteriet's ground (fetch-lm.ts; needs a login, not part of a plain run)
+//   node src/fetch.ts lm-houses [--fresh]       Lantmäteriet's buildings (fetch-lm-houses.ts; the same login)
 //   node src/fetch.ts --area Diö [osm] [places]   a town of the region, into data/raw/areas/<key>/ (area.ts)
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +9,7 @@ import { RAW } from './paths.ts';
 import { loadGrid, frame } from './proj.ts';
 import { areaArg, loadRegion, resolveArea } from './area.ts';
 import { fetchLm } from './fetch-lm.ts';
+import { fetchLmHouses } from './fetch-lm-houses.ts';
 
 const UA = 'elmhood-pipeline/0.1';
 const OVERPASS = [
@@ -123,3 +125,4 @@ if (all || what.includes('dem')) await fetchDem();
 if (all || what.includes('osm')) await fetchOsm();
 if (all || what.includes('places')) await fetchPlaces();
 if (what.includes('lm')) await fetchLm(what);
+if (what.includes('lm-houses')) await fetchLmHouses(what);

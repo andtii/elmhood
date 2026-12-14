@@ -54,6 +54,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     twoguys: [290, -293, 0],       // inside Two Guys, on the street floor (+1_+1)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
+    liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)
     osby: [-8955, 18775, 0],         // Osby's station (-36_-76), between its two platforms, a town of the region
     osbygatan: [-9127, 18823, 0.4],  // Västra Storgatan in Osby (-37_-76), at its shops: ICA, Brio Lekoseum
     lonsboda: [11200, 17140, 0],     // Lönsboda by Coop and the cafés (+44_-69), a town of the region

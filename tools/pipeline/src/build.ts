@@ -30,6 +30,7 @@ import { buildRailNet, PLATFORM_TOP } from './rail.ts';
 import { meetLine } from './rail-seam.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
+import { asArea, type House } from './lm-houses.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 
 const TERRAIN_STEP = 5; // metres between terrain samples
@@ -48,6 +49,9 @@ if (all) {
 } else tiles.push(...args.map(parseTileId));
 
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
+// the buildings OSM lacks here (build-lm-houses.ts), as if it had them
+const lacking = join(dirname(area.roadsFile), 'houses.gen.json');
+if (area.key && existsSync(lacking)) osm.areas.push(...(JSON.parse(readFileSync(lacking, 'utf8')).houses as House[]).map(asArea));
 const dem = withGroundFixes(withLandforms(await loadDem(grid, area.key || 'almhult')));
 const osmStamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bays, busStops, cycling, holds, lineDist, overlaps, BAY_L, BAY_W } from './streets.ts';
+import { bays, busStops, cycling, garageFronts, holds, lineDist, overlaps, BAY_L, BAY_W } from './streets.ts';
 import type { OsmArea, OsmWay, XZ } from './osm.ts';
 import type { RoadEdge, RoadGraph } from './roads.ts';
 
@@ -186,4 +186,14 @@ test('no bay of a lot with no aisle stands on a footway across it', () => {
     const cs = [[1, 1], [1, -1], [-1, -1], [-1, 1], [0, 0]].map(([i, j]): XZ => [x + b.ux * b.hu * i - b.uz * b.hv * j, z + b.uz * b.hu * i + b.ux * b.hv * j]);
     assert.ok(cs.every((q) => Math.abs(q[0] - 20) > 1) || cs.every((q) => q[0] < 19) || cs.every((q) => q[0] > 21), `a bay at ${x}, ${z} on the footway`);
   }
+});
+
+test('a car stands before a garage, towards the street, but not on a footway along it', () => {
+  const garage = { id: 'g', kind: 'garage', obb: { cx: 0, cz: 12, angle: Math.PI / 2, len: 6, wid: 4 } }, road = edge('r:0', 'a', 'b', 'residential', [[-50, 0], [50, 0]]);
+  const at = garageFronts([garage], graph([road]), () => true);
+  assert.deepEqual(at.map((r) => r.at[0].slice(0, 2).map((v) => v + 0)), [[0, 5.8]]);
+  const walk = (z: number) => edge('f:0', 'c', 'd', 'footway', [[-50, z], [50, z]], { drivable: false, width: 2 });
+  assert.equal(garageFronts([garage], graph([road, walk(4)]), () => true).length, 0);
+  assert.equal(garageFronts([garage], graph([road, walk(20)]), () => true).length, 1);
+  assert.equal(garageFronts([garage], graph([road]), () => false).length, 0);
 });
