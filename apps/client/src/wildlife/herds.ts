@@ -8,6 +8,7 @@
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
 import { hashStr, rng } from '../world/nature/rand.ts';
+import { placedRings } from './placed.ts';
 
 export type XZ = [number, number];
 
@@ -39,7 +40,7 @@ const STREET_CLEAR = 1.5; // the same on streets, where houses stand close
 const STREETS = new Set(['residential', 'living_street', 'pedestrian', 'service', 'unclassified', 'tertiary', 'footway']);
 const STEP = 6;           // metres between candidate spots along a street
 
-/** Building walls and shorelines near a point, for keeping herds clear of them. */
+/** Building walls, shorelines and what is placed in the town (placed.ts) near a point, for keeping herds clear of them. */
 export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
     type Ring = { f: XZ[]; minX: number; maxX: number; minZ: number; maxZ: number };
     const rings: Ring[] = [];
@@ -51,6 +52,7 @@ export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
     };
     for (const b of t.buildings) take(b.footprint);
     for (const a of t.areas) if (a.kind === 'water') take(a.ring);
+    for (const f of placedRings()) take(f as XZ[]);
     return {
         inside: ([x, z]: XZ) => rings.some(({ f, minX, maxX, minZ, maxZ }) => {
             if (x < minX || x > maxX || z < minZ || z > maxZ) return false;
