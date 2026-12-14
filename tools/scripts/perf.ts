@@ -64,6 +64,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     overpass: [2911, -5481, 0.32],  // the road Älmhult-Diö on its ramp up to the bridge over the line (world/light/banks.ts)
     handover: [2860, -6368, 1.57],  // the hand-over on the road Älmhult-Diö, where cars go on from one town's graph to the other's (traffic links)
     handover2: [-589, 4741, 1.57],  // the hand-over on the road Älmhult-Killeberg (traffic links)
+    handover3: [6700, -11225, 2.2],  // the hand-over on Växjövägen between Diö and Liatorp (traffic links)
     shore: [826, -2903, 1.57],     // Möckeln's shore at Älmhult's northern edge, looking out over the lake (world/water/)
     killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };
