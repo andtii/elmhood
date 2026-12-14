@@ -66,9 +66,9 @@ export function lastStop(list: RideStop[], here: string): boolean {
 }
 
 /** What a rider is told when the ride ends at `here` (the last station on its way with ground: `staying`
- *  'off'): they have arrived; the train going on is no news to them. */
-export function putOffNote(here: string): string {
-    return `Du är framme i ${here}`;
+ *  'off'): arrived, if they got on `from` another station; else they only looked in, and stay. */
+export function putOffNote(here: string, from: string): string {
+    return from === here ? `Tåget går nu – du står kvar i ${here}` : `Du är framme i ${here}`;
 }
 
 /** The doors begin to close this long before the train leaves (ms; `doorsOpen`), and how long before that one is told. */

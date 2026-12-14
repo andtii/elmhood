@@ -115,9 +115,14 @@ describe('looking into a train that goes no farther for us', () => {
         expect(staying(false, CLOSING + 300)).toBe('off');
         expect(doorsOpen(60000, CLOSING + 300)).toBe(1);
     });
-    it('ends with having arrived, not with being left behind', () => {
-        expect(putOffNote('Osby')).toBe('Du är framme i Osby');
-        expect(putOffNote('Osby')).not.toMatch(/utan dig|kvar/);
+    it('ends with having arrived for who came from elsewhere, not with being left behind', () => {
+        expect(putOffNote('Osby', 'Älmhult')).toBe('Du är framme i Osby');
+        expect(putOffNote('Osby', '')).toBe('Du är framme i Osby');   // (back in the train after a reload)
+        expect(putOffNote('Osby', 'Älmhult')).not.toMatch(/utan dig|kvar/);
+    });
+    it('and with staying for who only stepped in here to look', () => {
+        expect(putOffNote('Älmhult', 'Älmhult')).toBe('Tåget går nu – du står kvar i Älmhult');
+        expect(putOffNote('Älmhult', 'Älmhult')).not.toMatch(/framme/);
     });
     it('is never asked of who rides on', () => { for (const until of [300000, CLOSING, 0]) expect(staying(true, until)).toBe('stay'); });
 });

@@ -47,6 +47,8 @@ export const trainRide = {
     home: null as null | { x: number; z: number; yaw: number },
     /** the last station with ground the train stood at (or where they got on) */
     last: '',
+    /** the station they got on at ('' after a reload in the train) */
+    from: '',
     /** the picture is faded out, and our place isn't sent until it comes back (riding: net.ts) */
     hold: false,
     /** the train's heading (yaw: forward is (-sin, -cos)), for the camera */
@@ -270,7 +272,7 @@ function aboardTick(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run
                 if (spot) trainRide.home = { ...spot, yaw: me.yaw };
             }
             const goesOn = canBoard(list, here), stay = staying(goesOn, pose.until);
-            if (stay === 'off') { alight(b, p, true); say(putOffNote(here)); return ['', false, '']; }
+            if (stay === 'off') { alight(b, p, true); say(putOffNote(here, trainRide.from)); return ['', false, '']; }
             if (!goesOn && told !== `${here} ${stay}`) {
                 told = `${here} ${stay}`;
                 say(stay === 'told' ? 'Dörrarna stängs snart – dags att kliva av' : trainRide.last === here && pose.since > 8000 ? 'Du kan titta in, men kliva av innan tåget går' : `${here} – här kliver du av innan tåget går vidare`);
@@ -347,7 +349,7 @@ function boardTick(b: PlayerBody): '' | 'on' {
                 if (no) { if (!rideUi.note) say(no); return ''; }
                 if (ridePress.main) {
                     trainRide.id = p.call.id; trainRide.car = ci; trainRide.door = di;
-                    trainRide.last = here; trainRide.home = { x: f.x, z: f.z, yaw: me.yaw };
+                    trainRide.last = trainRide.from = here; trainRide.home = { x: f.x, z: f.z, yaw: me.yaw };
                     trainRide.hold = false;
                     savedInstead.at = trainRide.home;
                     const to = list[list.findIndex((s) => s.station === here) + 1];
