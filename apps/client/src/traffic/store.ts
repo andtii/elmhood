@@ -11,8 +11,14 @@ import region from '../../../../town/region.json';
 import type { TownBox } from '../world/stream/towns.ts';
 import { TrafficAreas, type AreaCars, type RoadsLoader } from './areas.ts';
 import { JoinedView } from './joined.ts';
-// the roads between the towns' graphs (a few kB): each graph's half is added where it is loaded (links.ts)
-import linksFile from '../../../../town/links.gen.json';
+// the roads between the towns' graphs (town/links.gen.json, its own chunk, fetched with the first graph): each graph's
+// half is added where it is loaded (links.ts)
+let linksFile: Promise<LinkFile> | null = null;
+const loadLinks = () => (linksFile ??= import('../../../../town/links.gen.json').then((m) => {
+    const f = m.default as unknown as LinkFile;
+    areas.setLinks(f.links);
+    return f;
+}));
 
 export const traffic = {
     /** the lane graph the cars near the player drive on, once loaded: Älmhult's, or a town's (area.ts) */
@@ -37,13 +43,12 @@ export const TRAFFIC_OFF = new URLSearchParams(location.search).get('traffic') =
 const towns = region.towns as TownBox[];
 /** the towns' road graphs, each its own chunk, fetched only near the town */
 const townRoads = import.meta.glob<{ default: RoadsJson }>('../../../../town/areas/*/roads.gen.json');
-const links = linksFile as unknown as LinkFile;
 /** graph `key`'s loader with its halves of the links added, as the server builds it */
 const linked = (key: string, load: RoadsLoader | undefined): RoadsLoader | undefined =>
-    load && (() => load().then((m) => ({ default: withLinks(m.default, key, links) })));
+    load && (() => Promise.all([load(), loadLinks()]).then(([m, f]) => ({ default: withLinks(m.default, key, f) })));
 const joined = new JoinedView();
 const areas = new TrafficAreas(towns, (key) => linked(key, townRoads[`../../../../town/areas/${key}/roads.gen.json`]), serverRoads, serverNow, show,
-    links.links, () => { joined.version++; });
+    [], () => { joined.version++; });
 
 let started = false;
 

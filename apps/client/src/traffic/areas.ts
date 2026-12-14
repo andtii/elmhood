@@ -24,7 +24,7 @@ export class TrafficAreas {
     readonly areas = new Map<string, AreaCars>();
     /** whose cars are drawn: '' Älmhult, else a town's key */
     area = '';
-    /** the towns linked to it whose hand-over the player is near: their cars are drawn too (joined.ts) */
+    /** the towns of the hand-overs the player is near: their cars are drawn too (joined.ts) */
     linked: string[] = [];
     /** cars gone at a link's end, kept until the other town's message takes them on (or a moment has passed) */
     private pending = new Map<number, { key: string; until: number }>();
@@ -39,11 +39,14 @@ export class TrafficAreas {
         private now: () => number,
         /** the drawn cars changed (a new area, or its graph came) */
         private shown: (a: AreaCars | undefined) => void = () => {},
-        /** the roads between the towns' graphs (town/links.gen.json) */
+        /** the roads between the towns' graphs (town/links.gen.json; setLinks once it has come) */
         private links: LinkEnd[] = [],
         /** any area's cars changed */
         private changed: () => void = () => {},
     ) {}
+
+    /** The roads between the towns' graphs, once their file has come. */
+    setLinks(links: LinkEnd[]) { this.links = links; }
 
     /** The areas whose cars are drawn: the player's, then the linked ones near (loaded or not yet). */
     drawn(): AreaCars[] {
@@ -77,13 +80,15 @@ export class TrafficAreas {
     follow(x: number, z: number) {
         this.expire();
         const key = nearTown(this.towns, (k) => this.roadsOf(k) !== undefined, x, z, this.area);
-        // the towns linked to it whose hand-over is near (with some slack once there, so it doesn't flicker)
+        // the towns of every hand-over near (with some slack once there, so it doesn't flicker): both ends of a link, the
+        // town the player is in or not (between Killeberg and Osby one is far from both)
         const linked: string[] = [];
         for (const l of this.links) {
-            const other = l.a === key ? l.b : l.b === key ? l.a : null;
-            if (other === null || other === key) continue;
             const d = Math.hypot(l.x - x, l.z - z);
-            if (d < LINK_NEAR || (d < LINK_FAR && this.linked.includes(other))) if (!linked.includes(other)) linked.push(other);
+            for (const k of [l.a, l.b]) {
+                if (k === key || linked.includes(k)) continue;
+                if (d < LINK_NEAR || (d < LINK_FAR && this.linked.includes(k))) linked.push(k);
+            }
         }
         if (key === this.area && linked.join() === this.linked.join()) return;
         this.area = key;

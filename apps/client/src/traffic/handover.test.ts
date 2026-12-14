@@ -92,3 +92,31 @@ describe('a car handed over between two towns', () => {
         expect(a.cars.has(5)).toBe(false);
     });
 });
+
+describe('the southern links: Älmhult - Killeberg - Osby', () => {
+    // the real links' places, each town a small graph of its own
+    const real = [{ a: '', b: 'killeberg', node: 'link:ak', x: -609.53, z: 4741.56, length: 3390 }, { a: 'killeberg', b: 'osby', node: 'link:ko', x: -4507.08, z: 12501.08, length: 5495 }];
+    const tiny = (x: number, z: number): RoadsJson => road('T', z, z - 100);
+    const roads: Record<string, RoadsJson> = { '': graphs['']!, killeberg: tiny(-2500, 8400), osby: tiny(-8000, 18000) };
+    const loads: string[] = [];
+    const roadsOf = (k: string): RoadsLoader | undefined => (k === 'killeberg' || k === 'osby') ? () => { loads.push(k); return Promise.resolve({ default: roads[k]! }); } : undefined;
+    const where = (t: TrafficAreas) => `${t.area || 'almhult'} + [${t.linked.join(',')}] loaded [${[...t.areas.keys()].map((k) => k || 'almhult').sort().join(',')}]`;
+
+    it('near a hand-over both its towns\' cars are drawn, whichever town the player counts as in, and let go farther off', async () => {
+        const t = new TrafficAreas(towns, roadsOf, (k) => buildGraph(roads[k]!).hash, () => 10_000, () => {}, real, () => {});
+        await t.load('', () => Promise.resolve({ default: roads['']! }));
+        const at = async (x: number, z: number) => { t.follow(x, z); await tick(); return where(t); };
+        expect(await at(0, 0)).toBe('almhult + [] loaded [almhult]');
+        // at Älmhult-Killeberg's hand-over: Killeberg's graph comes too
+        expect(await at(-600, 4700)).toBe('almhult + [killeberg] loaded [almhult,killeberg]');
+        // in Killeberg: its own; no hand-over within reach
+        expect(await at(-2500, 8400)).toBe('killeberg + [] loaded [almhult,killeberg]');
+        // at Killeberg-Osby's hand-over, 3 km from either town: both, the player counted as in Älmhult (nearTown)
+        expect(await at(-4500, 12500)).toBe('almhult + [killeberg,osby] loaded [almhult,killeberg,osby]');
+        // in Osby, and back home: the others are let go (they have no cars left)
+        expect(await at(-8000, 18000)).toBe('osby + [] loaded [almhult,osby]');
+        expect(await at(0, 0)).toBe('almhult + [] loaded [almhult]');
+        // and a graph is never fetched farther off than the town's own reach or a hand-over's
+        expect(loads).toEqual(['killeberg', 'osby']);
+    });
+});

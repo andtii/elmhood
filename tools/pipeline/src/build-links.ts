@@ -11,6 +11,10 @@ import { chain, handOver, lengths, pointAt, sideEdges, type RoadsEdge, type Road
 export const LINKS = [
     // Älmhult - Diö on G 600 (tertiary): 3.8 km between the graphs, over Södra stambanan on its bridge
     { a: '', aEnd: 'n27349319', b: 'dio', bEnd: 'n27348997', kind: 'tertiary' },
+    // Älmhult - Killeberg on the primary road south (väg 120? OSM's primary): 3.4 km, over the line on its bridge (-1198, 5622)
+    { a: '', aEnd: 'n11075374917', b: 'killeberg', bEnd: 'n1102652642', kind: 'primary' },
+    // Killeberg - Osby on the primary road: 5.5 km
+    { a: 'killeberg', aEnd: 'n476982601', b: 'osby', bEnd: 'n476982657', kind: 'primary' },
 ];
 
 type FarRoad = { k: string; w: number; l: number; b?: string; y?: number; s?: { w: number; p: number[] }[]; p: number[] };

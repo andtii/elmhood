@@ -3,7 +3,7 @@
 import { linkSummary } from "../../packages/traffic/src/testTown";
 import { loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, findTown } from "../src/traffic";
 import { beforeStep, afterStep } from "../../packages/traffic/src/links";
-import { Spot } from "../../packages/traffic/src/sim";
+import { Spot, Traffic } from "../../packages/traffic/src/sim";
 
 export function test_link_simulation_matches_typescript() {
   // the same 120 s run as packages/traffic/src/links.test.ts: handed A -> B, B -> A, refused, cars, cars, positions
@@ -23,29 +23,46 @@ export async function test_real_towns_are_joined() {
   const main = await loadTraffic(town, "", links, 0);
   const areas = await loadAreaTraffic(town, links);
   const joins = joinTraffic(main, areas, links);
-  assertEq(joins.length, 1);
-  if (main == null || joins.length == 0) {
+  // Älmhult-Diö, Älmhult-Killeberg, Killeberg-Osby
+  assertEq(joins.length, 3);
+  if (main == null || joins.length != 3) {
     return;
   }
-  const j = joins[0];
-  // a player at the hand-over: both graphs' cars there, and cars go on from one to the other within 10 minutes
-  const x = j.a.g.nodeX[j.na], z = j.a.g.nodeZ[j.na];
-  const players: Spot[] = [{ id: 1, x: x + 30, z: z, vx: 0, vz: 0 }];
-  j.a.fixedBusy = 1;
-  j.b.fixedBusy = 1;
+  // a player at every hand-over at once: Killeberg's graph joined to two others, four graphs stepping together;
+  // cars go on both ways at each within 10 minutes
+  const players: Spot[] = [];
+  let id = 1;
+  for (const j of joins) {
+    players.push({ id: id, x: j.a.g.nodeX[j.na] + 30, z: j.a.g.nodeZ[j.na], vx: 0, vz: 0 });
+    id++;
+    j.a.fixedBusy = 1;
+    j.b.fixedBusy = 1;
+  }
+  const graphs: Traffic[] = [main];
+  for (const a of areas) {
+    graphs.push(a.traffic);
+  }
   let now = 1800000000000;
   const t0 = performance.now();
   for (let i = 0; i < 600 * 15; i++) {
     now += 1000 / 15;
     beforeStep(joins);
-    j.a.step(now, players);
-    j.b.step(now, players);
+    for (const g of graphs) {
+      g.step(now, players);
+    }
     afterStep(joins, now);
-    j.a.batches(players);
-    j.b.batches(players);
+    for (const g of graphs) {
+      g.batches(players);
+    }
   }
   const ms = (performance.now() - t0) / (600 * 15);
-  console.log(`links: ${j.b.adopted} cars Älmhult -> Diö, ${j.a.adopted} Diö -> Älmhult, ${j.a.refused + j.b.refused} refused; ${ms.toFixed(3)} ms a tick for both graphs`);
-  assert(j.a.adopted > 0);
-  assert(j.b.adopted > 0);
+  let refused = 0;
+  for (const g of graphs) {
+    refused += g.refused;
+  }
+  console.log(`links: ${main.adopted + areas[0].traffic.adopted} adopted in Älmhult and Diö, ${areas[1].traffic.adopted} in Killeberg, ${areas[4].traffic.adopted} in Osby, ${refused} refused; ${ms.toFixed(3)} ms a tick for all ${graphs.length} graphs`);
+  for (const j of joins) {
+    assert(j.a.adopted > 0);
+    assert(j.b.adopted > 0);
+  }
 }
