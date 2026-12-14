@@ -3,9 +3,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { GenTile } from '@elmhood/town-kit';
 import type { TownPlace } from '@elmhood/protocol';
 import { rinkAt, type Rink } from '../skating/rink.ts';
-import { EXTRA, gamePois, isMade, parkPois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, withRooms, type Poi } from './pois.ts';
+import { EXTRA, gamePois, hillPois, isMade, parkPois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, withRooms, type Poi } from './pois.ts';
 import { GAME_SPOTS, TABLE_DOORS, gameSpots } from '../games/spots.ts';
 import { BOARDS } from '../games/boards.ts';
+import { onHill, SLED_HILLS } from '../sledding/sled.ts';
 
 // vitest runs in apps/client: the town is two folders up
 const town = (f: string) => JSON.parse(readFileSync(`${process.cwd()}/../../town/${f}`, 'utf8'));
@@ -127,6 +128,18 @@ describe('drawing them', () => {
     });
     it('marks off the screen are left out', () => {
         expect(layoutPois([poi('a', 900, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5 })).toEqual([]);
+    });
+});
+
+describe('the sledding hills', () => {
+    it('Paradisbacken has a mark, Pulka in snow and MTB otherwise; one lands at its foot, facing the top', () => {
+        const [p] = hillPois(SLED_HILLS, true), [q] = hillPois(SLED_HILLS, false);
+        expect([p.name, p.group, p.what, q.what]).toEqual(['Paradisbacken', 'spel', 'Pulka', 'MTB']);
+        expect(q.id).toBe(p.id);
+        expect(onHill(p.land.x, p.land.z)?.name).toBe('Paradisbacken');
+        const d = Math.hypot(p.x - p.land.x, p.z - p.land.z);
+        expect(d).toBeGreaterThan(100);
+        expect((-Math.sin(p.land.yaw) * (p.x - p.land.x) - Math.cos(p.land.yaw) * (p.z - p.land.z)) / d).toBeGreaterThan(0.99);
     });
 });
 

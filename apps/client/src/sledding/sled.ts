@@ -7,6 +7,11 @@ import { LANDFORMS, type Landform } from '@elmhood/protocol';
 /** The hills to sled on: the landforms marked `sled`. */
 export const SLED_HILLS: Landform[] = LANDFORMS.filter((f) => f.sled);
 
+export type SledHill = Pick<Landform, 'name' | 'x' | 'z' | 'r'>;
+/** Where the map and the search put one at a hill: just inside its foot, east of the top (the side of the
+ *  town, between the two MTB trails), facing up it. */
+export const footOf = (h: SledHill) => ({ x: h.x + h.r - 12, z: h.z, yaw: Math.PI / 2 });
+
 /** With this much snow on the ground (environment.snowCover 0..1) the hills are for sledding; they
  *  stop being so below SNOW_GONE. Sledding goes by the snow alone, not the temperature. */
 export const SNOW_ON = 0.3, SNOW_GONE = 0.2;
