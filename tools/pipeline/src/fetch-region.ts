@@ -2,7 +2,7 @@
 // in the south) into data/raw/region (gitignored), for the far layer and the region's towns.
 // Overpass is asked in pieces of PIECE m, one at a time with a pause between, and a piece already
 // there is skipped, so a run that stops goes on where it was. Re-run with --fresh to fetch again.
-//   node src/fetch-region.ts [osm] [dem] [roads] [--fresh]
+//   node src/fetch-region.ts [osm] [dem] [roads] [buildings] [--fresh]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -44,7 +44,13 @@ way["highway"];
 (._;>;);
 out body qt;`;
 
-async function fetchOsm(kind: 'osm' | 'roads' = 'osm') {
+/** Only the buildings (for the houses on the light ground, build-far-houses.ts): lighter than a piece's whole data. */
+const BUILDINGS = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
+way["building"];
+(._;>;);
+out body qt;`;
+
+async function fetchOsm(kind: 'osm' | 'roads' | 'buildings' = 'osm') {
   const pieces = regionPieces(region);
   mkdirSync(dir, { recursive: true });
   let done = 0;
@@ -53,7 +59,7 @@ async function fetchOsm(kind: 'osm' | 'roads' = 'osm') {
     done++;
     if (!fresh && existsSync(out)) continue;
     console.log(`${kind} ${done}/${pieces.length}: ${p.id}`);
-    writeFileSync(out, await fetchBox(p, 0, kind === 'roads' ? ROADS : QUERY));
+    writeFileSync(out, await fetchBox(p, 0, kind === 'roads' ? ROADS : kind === 'buildings' ? BUILDINGS : QUERY));
     await sleep(PAUSE);
   }
 }
@@ -120,3 +126,5 @@ if (!what.length || what.includes('dem')) await fetchDem();
 if (!what.length || what.includes('osm')) await fetchOsm();
 // only the roads (for build-far-roads.ts, where a piece's whole data isn't there): not part of a plain run
 if (what.includes('roads')) await fetchOsm('roads');
+// only the buildings (for build-far-houses.ts): not part of a plain run either
+if (what.includes('buildings')) await fetchOsm('buildings');
