@@ -1,6 +1,6 @@
 # References
 
-## Houses (`buildings/<id>/building.tsx`, `house.ts`)
+## Houses (`looks.ts`)
 
 ### Sources
 
@@ -11,9 +11,10 @@
 
 ### Modelled
 
-Every house in the tile has a `buildings/<id>/building.tsx` built with `house.ts` (copied from `-7_-5`): the
-generated massing (walls with windows, the door on the wall facing the nearest street, the generated roof) in the
-colours seen, with corner boards, a darker plinth and a chimney (none on sheds, garages and outbuildings).
+Every house in the tile has a line in `looks.ts`: its wall and roof colours as seen, its type (low, storey and a
+half, two storeys) and its walls (boards, brick, render) where Street View shows them, and `plain` for sheds,
+garages and outbuildings. The houses stay in the tile's merged mesh and keep their generated gardens, porches,
+chimneys and downpipes. The guessed ones get colours only.
 
 | Building | Where | Kind | Wall / roof | Seen |
 |---|---|---|---|---|
@@ -69,11 +70,8 @@ colours seen, with corner boards, a darker plinth and a chimney (none on sheds, 
 
 - The colours of the buildings marked "guessed" (blurred in Street View, behind other houses or trees), from their
   neighbours; those marked "far off" were seen only small, between trees, or from another street.
-- Chimney positions.
+- Chimneys, porches and dormers: as the building's id makes them (`house-details.ts`), not as seen.
 
 ### Known gaps
 
-- Storeys: the pipeline gives most houses here one level. Street View shows two full storeys at the white house by
-  Skyttegatan 28 (`w1448251005`) and a storey and a half at several others (marked in the table). The massing is kept
-  as generated; the fix belongs in the pipeline (claim note).
-- No dormers, porches, verandas, solar panels, fences or hedges beyond what the generated facade draws.
+- No verandas, solar panels, fences or hedges beyond what the generated houses and gardens draw.
