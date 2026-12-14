@@ -2,7 +2,7 @@
 // Älmhult's tracks (beyond its box and the 400 m its rail graph reaches past it), so a player in
 // Älmhult never downloads it; trains then run on beyond Älmhult's tracks (line.ts).
 import region from '../../../../town/region.json';
-import { areaKey, boxDistance, nearTown, type TownBox } from '../world/stream/towns.ts';
+import { areaKey, boxDistance, type TownBox } from '../world/stream/towns.ts';
 import type { StationBoard } from '@elmhood/protocol';
 import type { RailData } from '../world/rail/railData.ts';
 import type { LineStop } from './line.ts';
@@ -38,13 +38,23 @@ export function loadLine() {
     }).catch(() => { asked = false; });
 }
 
-let boardKey = '';
-/** Whose departures the board (key T) shows at (x, z): a town of the line with its own station that
- *  the player is at (by the shared rule, world/stream/towns.ts), else Älmhult's (''). */
-export function boardAt(others: StationBoard[], x: number, z: number): string {
-    const keys = new Map(others.map((b) => [areaKey(b.station), b.station]));
-    boardKey = nearTown(region.towns as TownBox[], (k) => keys.has(k), x, z, boardKey);
-    return keys.get(boardKey) ?? '';
+/** How near a station's town (m from its box) the board is that station's own. */
+export const BOARD_HERE = 400;
+
+/** Whose departures the board (key T) shows at (x, z) (pure): the station of the town the player is
+ *  in (Älmhult, or a town of the line with its own: Diö, Killeberg, Osby), `here`; elsewhere (Liatorp,
+ *  Lönsboda, the country between) the nearest station's, `m` metres from its town's middle.
+ *  `station` '' is Älmhult's. */
+export function boardAt(others: StationBoard[], x: number, z: number): { station: string; here: boolean; m: number } {
+    let best = { station: '', here: false, m: Infinity };
+    for (const t of region.towns as (TownBox & { x: number; z: number })[]) {
+        const station = t.name === almhult.name ? '' : others.find((b) => areaKey(b.station) === areaKey(t.name))?.station;
+        if (station === undefined) continue;
+        if (boxDistance(t, x, z) <= BOARD_HERE) return { station, here: true, m: Math.hypot(t.x - x, t.z - z) };
+        const m = Math.hypot(t.x - x, t.z - z);
+        if (m < best.m) best = { station, here: false, m };
+    }
+    return best;
 }
 
 const area = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };

@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { sampleTrains, type TrainCall } from '@elmhood/protocol';
-import { announcement, BEFORE, comesAt, slug, toAnnounce } from './station.ts';
+import { sampleOthers, sampleTrains, type TrainCall } from '@elmhood/protocol';
+import { announcement, BEFORE, comesAt, slug, stationNear, stationsAt, toAnnounce } from './station.ts';
+import type { RailData } from '../world/rail/railData.ts';
 
 const CLIPS = resolve(process.cwd(), 'src/ambience/clips');
 const has = (k: string) => existsSync(`${CLIPS}/${k}.mp3`);
@@ -106,5 +107,44 @@ describe('the clips', () => {
     it('are named after the towns', () => {
         expect(slug('Hässleholm C')).toBe('hassleholm');
         expect(slug('Østerport')).toBe('osterport');
+    });
+});
+
+describe('the towns\' stations', () => {
+    const TOWN = resolve(process.cwd(), '../../town');
+    const railOf = (f: string) => JSON.parse(readFileSync(`${TOWN}/${f}`, 'utf8')) as RailData;
+    const home = railOf('rail.gen.json').stops;
+    const trains = sampleTrains(NOW), others = sampleOthers(trains);
+    const mid = (s: { a: [number, number]; b: [number, number] }) => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2] as const;
+
+    it('on a town\'s platform its loudspeakers say its own trains, not Älmhult\'s', () => {
+        for (const [key, name] of [['osby', 'Osby'], ['killeberg', 'Killeberg'], ['dio', 'Diö']] as const) {
+            const stops = railOf(`areas/${key}/rail.gen.json`).stops;
+            const [x, z] = mid(stops[0]!);
+            const near = stationNear(x + 4, z, stationsAt(key, stops, home, trains, others), 150)!;
+            expect(near.station.name).toBe(name);
+            expect(near.station.trains).toBe(others.find((b) => b.station === name)!.trains);
+            expect(near.d).toBeLessThan(5);
+            // something of it is said in the next hours, by the clips there are
+            const said = new Set<string>();
+            let heard = 0;
+            for (let t = NOW; t < NOW + 3 * 3_600_000; t += 5000) {
+                const a = toAnnounce(near.station.trains, t, said);
+                if (a && announcement(a.train, a.news, has)) heard++;
+            }
+            expect(heard, name).toBeGreaterThan(0);
+        }
+    });
+    it('in Älmhult, and in a town without a station of its own, it is Älmhult\'s as before', () => {
+        const [x, z] = mid(home[0]!);
+        const here = stationsAt('', [], home, trains, others);
+        expect(here.map((s) => s.name)).toEqual(['Älmhult']);
+        expect(stationNear(x, z, here, 150)!.station.trains).toBe(trains);
+        expect(stationsAt('liatorp', railOf('areas/liatorp/rail.gen.json').stops, home, trains, others).map((s) => s.name)).toEqual(['Älmhult']);
+        // far from every platform: nothing
+        expect(stationNear(x + 2000, z, stationsAt('osby', railOf('areas/osby/rail.gen.json').stops, home, trains, others), 150)).toBeNull();
+    });
+    it('a train to Älmhult is "ett tåg" until its clip is made', () => {
+        expect(announcement(call({ kind: 'pagatag', to: 'Älmhult' }), 'comes', has)![0]).toBe(has('pagatag-almhult') ? 'pagatag-almhult' : 'ett-tag');
     });
 });

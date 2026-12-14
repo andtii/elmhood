@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
-import { carSound, CHURCH, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { carSound, churchAt, CHURCHES, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const load = (id: string) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -56,10 +56,22 @@ describe('the church clock', () => {
         expect(strokes(12, 59)).toBe(12);
     });
     it('sleeps at night', () => { for (const h of [0, 3, 6, 22, 23]) expect(strokes(h, 30)).toBe(0); });
-    it('hangs in Älmhults kyrka', () => {
-        const b = load('-2_+0').buildings.find((x) => x.id === 'w343321680')!;
-        expect(b.name).toBe('Älmhults kyrka');
-        expect(Math.hypot(b.obb.cx - CHURCH.x, b.obb.cz - CHURCH.z)).toBeLessThan(5);
+    it('hangs in Älmhults, Osby and Örkeneds kyrka', () => {
+        const where: [string, string, string][] = [['-2_+0', 'w343321680', 'Älmhults kyrka'], ['-35_-76', 'w289041416', 'Osby kyrka'], ['+45_-69', 'w41841061', 'Örkeneds kyrka']];
+        expect(CHURCHES.map((c) => c.name)).toEqual(where.map((w) => w[2]));
+        for (const [tile, id, name] of where) {
+            const b = load(tile).buildings.find((x) => x.id === id)!;
+            const c = CHURCHES.find((x) => x.name === name)!;
+            expect(b.name).toBe(name);
+            expect(Math.hypot(b.obb.cx - c.x, b.obb.cz - c.z)).toBeLessThan(5);
+        }
+    });
+    it('is heard from the church nearest, and from none between the towns', () => {
+        expect(churchAt(-400, -200)?.church.name).toBe('Älmhults kyrka');
+        expect(churchAt(-8700, 19100)?.church.name).toBe('Osby kyrka');
+        expect(churchAt(11300, 16900)?.church.name).toBe('Örkeneds kyrka');
+        expect(churchAt(4760, -9160)).toBeNull(); // Diö
+        expect(churchAt(-400, -200)!.d).toBeLessThan(120);
     });
 });
 

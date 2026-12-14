@@ -12,7 +12,7 @@ import { currentPlans, newAt } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { timetable } from '../trains/timetable.ts';
 import { at, rail } from '../world/rail/railData.ts';
-import { segDist } from '../hud/context.ts';
+import { railTownOf, townRailOf } from '../world/rail/towns.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { heightAt } from '../world/terrain.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
@@ -21,8 +21,8 @@ import type { Air } from './air.ts';
 import type { AmbienceEngine } from './engine.ts';
 import { carry, panOf } from './mix.ts';
 import type { Place } from './sense.ts';
-import { announcement, toAnnounce } from './station.ts';
-import { carSound, CHURCH, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts';
+import { braking, carSound, churchAt, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -45,7 +45,7 @@ export class TownSounds {
     private pose: Pose = { line: null!, head: 0, v: 0, flipped: false };
     private point = newAt();
     private walkers = new Map<string, Walker>();
-    private said = new Set<string>();
+    private said = new Map<string, Set<string>>();
     private speaking = false;
     private stopped = new Set<string>();
     private myLeft = 0;
@@ -116,7 +116,7 @@ export class TownSounds {
             const s = trainSound(d, v), pan = this.pan(x, z), id = p.call.id;
             this.engine.move(`train${id}`, 'train', s.gain, pan, s.bright);
             // the brakes sing on the last stretch, and sigh when it has stopped
-            if (!stand && v > 0.5 && v < 7 && t < (p.phases[0]?.to ?? 0)) this.engine.move(`brake${id}`, 'squeal', 0.16 * carry(d, 120), pan, 2500 + v * 90);
+            if (!stand && v > 0.5 && v < 7 && braking(p.phases, t)) this.engine.move(`brake${id}`, 'squeal', 0.16 * carry(d, 120), pan, 2500 + v * 90);
             if (stand && since !== undefined && since < 2000 && !this.stopped.has(id)) {
                 this.stopped.add(id);
                 this.engine.puff([{ t: 0, d: 1.4, f: 3800, q: 0.5, g: 0.9 }], 0.3 * carry(d, 120), pan);
@@ -124,21 +124,25 @@ export class TownSounds {
         }
     }
 
-    /** "Öresundståg mot Malmö ankommer till spår ett." One thing at a time. */
+    /** "Öresundståg mot Malmö ankommer till spår ett." One thing at a time: Älmhult's loudspeakers,
+     *  or those of the town of the line the player is in (Diö, Killeberg, Osby), with its own calls. */
     private station(now: number) {
         if (this.speaking) return;
-        const a = toAnnounce(timetable.trains, now, this.said);
-        if (!a) return;
-        let d = Infinity, bx = 0, bz = 0;
-        for (const s of rail.stops) {
-            const e = segDist(me.position.x, me.position.z, s.a, s.b);
-            if (e < d) { d = e; bx = (s.a[0] + s.b[0]) / 2; bz = (s.a[1] + s.b[1]) / 2; }
+        const x = me.position.x, z = me.position.z, tile = tileOfWorld(x, z);
+        const stations = stationsAt(railTownOf(tile.tx, tile.ty), townRailOf(tile.tx, tile.ty)?.stops ?? [], rail.stops, timetable.trains, timetable.others);
+        const near = stationNear(x, z, stations, PA_EAR);
+        let say: string[] | null = null;
+        // (each station's moments pass whether anybody hears them, as they always have in Älmhult:
+        // somebody who comes up to the platform later doesn't hear what was said before)
+        for (const st of stations) {
+            const said = this.said.get(st.name) ?? this.said.set(st.name, new Set()).get(st.name)!;
+            const a = toAnnounce(st.trains, now, said);
+            if (a && st === near?.station) say = announcement(a.train, a.news, (k) => clips.has(k));
         }
-        const say = announcement(a.train, a.news, (k) => clips.has(k));
-        if (d > PA_EAR || !say) return;
+        if (!near || !say) return;
         this.speaking = true;
         // the loudspeakers stand all along the platform: only a little to one side
-        void this.engine.say(say.map((k) => clips.get(k)!), 0.5 * carry(d, PA_EAR), this.pan(bx, bz) * 0.4).then(() => { this.speaking = false; });
+        void this.engine.say(say.map((k) => clips.get(k)!), 0.5 * carry(near.d, PA_EAR), this.pan(near.x, near.z) * 0.4).then(() => { this.speaking = false; });
     }
 
     /** What is underfoot; `y`: the feet, to tell a bridge or a floor from the ground. */
@@ -200,9 +204,12 @@ export class TownSounds {
         const fresh = this.struck >= 0 && n === this.struck + 1;
         this.struck = n;
         if (!fresh) return;
-        const m = Math.hypot(CHURCH.x - me.position.x, CHURCH.z - me.position.z);
-        this.engine.bell(CHURCH.note, 0.7 * carry(m, CHURCH.reach), this.pan(CHURCH.x, CHURCH.z), m);
+        const near = churchAt(me.position.x, me.position.z);
+        if (!near) return;
+        const { church: c, d } = near;
+        this.engine.bell(c.note, 0.7 * carry(d, c.reach), this.pan(c.x, c.z), d);
     }
 }
 
 const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23' });
+
