@@ -436,7 +436,7 @@ export const CROSS_GAP = 14;
 export const BANK = 2;
 
 /** The roads of a far block that touch the cell at (x0, z0), as lines to lay (roads.ts roadMesh) and to keep trees
- *  off. A bridge isn't laid; where a road meets the line and the line stands BANK m over or under the ground there
+ *  off. A bridge is laid only where its file says its road lies on the ground (`b` 'ground'); where a road meets the line and the line stands BANK m over or under the ground there
  *  (`natural`), a gap of CROSS_GAP m either side. */
 export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number) {
     const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [];
@@ -447,7 +447,10 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
         for (const [x, z] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
         if (maxX < x0 - M || minX > x0 + LIGHT + M || maxZ < z0 - M || minZ > z0 + LIGHT + M) continue;
         lines.push({ pts, w: r.w });
-        if (r.b) continue;
+        // a bridge: where the ground drawn is as high as its road anyway, the road lies on it, as anywhere else;
+        // otherwise it keeps its gap (a deck, or ramps over the line, are for later). Judged once, by the pipeline
+        // (far-bridges.ts, with bridgeOf), so every cell lays its own part of it alike.
+        if (r.b && r.b !== 'ground') continue;
         const gaps: [number, number][] = [];
         let s = 0;
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -467,3 +470,74 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
     }
     return { parts, lines };
 }
+
+/** The longest bridge that could have a deck (m); its ends may differ in height by at most DECK_RISE m, or DECK_SLOPE of its length. */
+export const DECK_LONGEST = 150, DECK_RISE = 1.5, DECK_SLOPE = 0.06;
+/** At least this between a deck's underside (DECK_SLAB under its road) and the rails' top under it (m): trains and their wires pass under. */
+export const DECK_CLEAR = 6.5, DECK_SLAB = 0.8;
+/** A bridge needs a deck where the ground drawn dips this far under its road (m); over a shallower dip the road lies on
+ *  the ground as anywhere else. */
+export const DECK_DIP = 2;
+
+/** What road bridge `r` (its line `pts`) is on the light ground: 'on the ground' (the ground drawn under it is as high as
+ *  the line between its ends' heights, `ground`, give or take DECK_DIP m: its road is laid like any other), or why it
+ *  keeps its gap: it passes 'low over the line' (less than DECK_CLEAR m under a slab at its ends' heights: it needs
+ *  ramps), it is 'long', a 'ramp' (its ends differ in the terrain model, `natural`), or a 'dip' (a stream's or a
+ *  lake's: it needs a deck). */
+export function bridgeOf(pts: [number, number][], rails: RailSegs, natural: (x: number, z: number) => number, ground: (x: number, z: number) => number):
+    'on the ground' | 'low over the line' | 'long' | 'ramp' | 'dip' {
+    let L = 0;
+    for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+    const a = pts[0]!, b = pts[pts.length - 1]!, ha = ground(a[0], a[1]), hb = ground(b[0], b[1]);
+    const along = (s: number) => ha + (hb - ha) * (s / (L || 1));
+    // over the line: a slab's underside over every rail it crosses
+    let s = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        for (let k = 0; k + 5 < rails.length; k += 6) {
+            const cx = rails[k]!, cy = rails[k + 1]!, cz = rails[k + 2]!, dx = rails[k + 3]!, dy = rails[k + 4]!, dz = rails[k + 5]!;
+            const den = (q[0] - p[0]) * (dz - cz) - (q[1] - p[1]) * (dx - cx);
+            if (Math.abs(den) < 1e-9) continue;
+            const u = ((cx - p[0]) * (dz - cz) - (cz - p[1]) * (dx - cx)) / den, v = ((cx - p[0]) * (q[1] - p[1]) - (cz - p[1]) * (q[0] - p[0])) / den;
+            if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+            if (along(s + l * u) - DECK_SLAB - (cy + (dy - cy) * v) < DECK_CLEAR) return 'low over the line';
+        }
+        s += l;
+    }
+    // the ground drawn under it as high as the line between its ends (the terrain model doesn't see a stream's dip,
+    // and the light ground paints rivers, it doesn't cut them): the road lies on the ground there, as anywhere else
+    // (and where the ground stands above that line anywhere, a deck would be buried there: on the ground too)
+    let dips = false, above = false;
+    s = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        for (let t = 0; t <= l; t += 2) {
+            const x = p[0] + ((q[0] - p[0]) * t) / (l || 1), z = p[1] + ((q[1] - p[1]) * t) / (l || 1), g = ground(x, z), y = along(s + t);
+            if (g < y - DECK_DIP) dips = true;
+            if (g > y + 0.05) above = true;
+        }
+        s += l;
+    }
+    if (!dips || above) return 'on the ground';
+    if (L > DECK_LONGEST) return 'long';
+    if (Math.abs(natural(a[0], a[1]) - natural(b[0], b[1])) > Math.max(DECK_RISE, DECK_SLOPE * L)) return 'ramp';
+    return 'dip';
+}
+
+/** The ground drawn at (x, z) on the light ground (its 5 m grid's triangles, as sampleGrid): what a bridge is measured
+ *  against (bridgeOf); with the cell's `lakes`, their bottoms and banks. (Without the tiles' stitched edges.) */
+export function groundAt(b: MidBlock, rails: RailSegs, x: number, z: number, lakes?: { at(x: number, z: number): { d: number; level: number } | null }): number {
+    const V = (i: number, j: number) => {
+        const px = i * LIGHT_STEP, pz = j * LIGHT_STEP;
+        let h = graded(rails, px, pz, blockHeight(b, px, pz));
+        const sh = lakes?.at(px, pz);
+        if (sh) h = shoreGround(sh.d, h, sh.level);
+        const r = nearestRail(rails, px, pz, BED_REACH);
+        if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
+        return h;
+    };
+    const i = Math.floor(x / LIGHT_STEP), j = Math.floor(z / LIGHT_STEP), u = x / LIGHT_STEP - i, v = z / LIGHT_STEP - j;
+    const a = V(i, j), bb = V(i + 1, j), c = V(i, j + 1), d = V(i + 1, j + 1);
+    return u > v ? a + (bb - a) * u + (d - bb) * v : a + (d - c) * u + (c - a) * v;
+}
+

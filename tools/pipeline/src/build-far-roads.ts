@@ -11,7 +11,8 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm } from './osm.ts';
 import { buildRoadGraph } from './roads.ts';
 import { regionPieces, type Region } from './region.ts';
-import { farRoads, type RoadLine } from './far-roads.ts';
+import { farRoads, type FarRoad, type RoadLine } from './far-roads.ts';
+import { judgeBridges } from './far-bridges.ts';
 
 /** The region's roads drawn everywhere out there; the rest only within NEAR m of a town's tiles. */
 const MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified',
@@ -20,6 +21,16 @@ export const NEAR = 600;
 
 if (import.meta.main) {
   const root = join(import.meta.dirname, '../../..');
+  const file = (k: string, list: FarRoad[]) => JSON.stringify({ note: 'Roads beyond the towns\' tiles in this far block: tools/pipeline/src/build-far-roads.ts. Never by hand.', roads: list }) + '\n';
+  // --bridges: judge the bridges of the files there are again (far-bridges.ts), without the region's raw data
+  if (process.argv.includes('--bridges')) {
+    const blocks = new Map<string, FarRoad[]>();
+    for (const n of readdirSync(join(root, 'town/far'))) if (/^r-?\d+_-?\d+\.json$/.test(n)) blocks.set(n.slice(1, -5), (JSON.parse(readFileSync(join(root, 'town/far', n), 'utf8')) as { roads: FarRoad[] }).roads);
+    const count = await judgeBridges(blocks, root);
+    for (const [k, list] of blocks) writeFileSync(join(root, 'town/far', `r${k}.json`), file(k, list));
+    console.log(`bridges: ${JSON.stringify(count)}`);
+    process.exit(0);
+  }
   const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
   const tiles = new Set(readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))));
   const id = (tx: number, ty: number) => `${tx < 0 ? '-' : '+'}${Math.abs(tx)}_${ty < 0 ? '-' : '+'}${Math.abs(ty)}`;
@@ -49,13 +60,15 @@ if (import.meta.main) {
     }
   }
   const blocks = farRoads(towns, regionLines, inTile);
+  // what each bridge is on the light ground, judged once here (far-bridges.ts)
+  console.log(`bridges: ${JSON.stringify(await judgeBridges(blocks, root))}`);
   // the far blocks there are: a road beyond the region has nowhere to be drawn
   const far = new Set(readdirSync(join(root, 'town/far')).filter((n) => /^f-?\d+_-?\d+\.bin$/.test(n)).map((n) => n.slice(1, -4)));
   let bytes = 0, files = 0, roads = 0;
   for (const n of readdirSync(join(root, 'town/far'))) if (/^r-?\d+_-?\d+\.json$/.test(n) && !blocks.has(n.slice(1, -5))) console.log(`roads: ${n} has no roads now (left; remove it by hand)`);
   for (const [k, list] of [...blocks].sort((a, b) => a[0].localeCompare(b[0]))) {
     if (!far.has(k)) continue;
-    const text = JSON.stringify({ note: 'Roads beyond the towns\' tiles in this far block: tools/pipeline/src/build-far-roads.ts. Never by hand.', roads: list }) + '\n';
+    const text = file(k, list);
     writeFileSync(join(root, 'town/far', `r${k}.json`), text);
     bytes += text.length; files++; roads += list.length;
   }
