@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util';
 import { GH_FIELDS, isReady, snapshot, type GhPr } from './prwatch-core.ts';
 import { readNews } from './newsFiles.ts';
 import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
+import { liveLine } from './releaseLive.ts';
 import { afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
 
 const { values: o, positionals } = parseArgs({
@@ -131,6 +132,7 @@ const wt = join(dirname(dirname(common)), `deploy-${s7}`);
 if (existsSync(wt)) fail(`${wt} exists: another release of ${s7} running? Remove it with git worktree remove --force`);
 run('git', ['worktree', 'add', '-q', '--detach', wt, sha]);
 let ok = false;
+const warnings: string[] = [];
 try {
   const step = (cmd: string, args: string[], cwd: string, timeoutMs: number) => {
     const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', timeout: timeoutMs });
@@ -149,14 +151,6 @@ try {
   console.log(`client bundle: built ${built}, live ${live || 'none'}`);
   const health = await fetchText(`${SITE}/health`);
   console.log(`health: ${health.trim()}`);
-  // the game server's plain GET paths must reach it, not fall through to the client's index.html
-  let routed = true;
-  for (const path of ['/trains', '/planes', '/buses', '/events']) {
-    const body = await fetchText(`${SITE}${path}`);
-    const bad = body.startsWith('error') || /^\s*<!doctype html/i.test(body);
-    if (bad) routed = false;
-    console.log(`${path}: ${bad ? `NOT the game server (${body.trim().slice(0, 60)})` : 'ok'}`);
-  }
   // The live game server must speak the new client's protocol, or new players are turned away.
   // Cloudflare rolls a deploy out to the Durable Object and its container gradually (about 5
   // minutes has been seen), so wait for it. No token is sent: a server that has the new protocol
@@ -169,6 +163,16 @@ try {
     speaks = said !== '' && !said.startsWith('error:') && !/protocol \d+ required/.test(said);
   }
   console.log(`protocol ${protocol}: ${speaks ? 'the live server accepts it' : `NOT accepted after 10 min (${said.slice(0, 80)})`}`);
+  // The game server's plain GET paths must reach it, not fall through to the client's index.html; and the trains
+  // and buses should be the real ones (a server that has just started needs a moment to ask for them).
+  let routed = true;
+  for (const path of ['/trains', '/planes', '/buses', '/events']) {
+    let l = liveLine(path, await fetchText(`${SITE}${path}`));
+    for (let i = 0; i < 6 && l.routed && l.starting; i++) { await sleep(10_000); l = liveLine(path, await fetchText(`${SITE}${path}`)); }
+    if (!l.routed) routed = false;
+    console.log(l.line);
+    if (l.warning) warnings.push(l.warning);
+  }
   ok = live === built && !health.startsWith('error') && routed && speaks;
 
   // 5. The wishes that are live now: their issues say so, and the boards in the game follow (AGENTS.md section 41).
@@ -186,4 +190,5 @@ try {
   spawnSync('git', ['worktree', 'remove', '--force', wt]);
 }
 console.log(`${ok ? 'released' : 'RELEASE FAILED'}: ${merged.map((n) => `#${n}`).join(' ') || 'nothing merged'} -> ${s7}`);
+for (const w of warnings) console.log(`\n!!! WARNING: ${w}`);
 process.exit(ok ? 0 : 1);

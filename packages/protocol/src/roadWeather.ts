@@ -36,10 +36,10 @@ type RoadSky = { Precipitation?: string };
 type RoadSurface = { Grip?: RoadValue };
 type RoadAir = { Temperature?: RoadValue; VisibleDistance?: RoadValue };
 type RoadObservation = { Sample?: string; Weather?: RoadSky; Surface?: RoadSurface; Air?: RoadAir; Aggregated5minutes?: RoadSums };
-export type RoadPoint = { Id: string; Observation?: RoadObservation };
+export type RoadPoint = { Id?: string; Observation?: RoadObservation };
 type RoadResult = { WeatherMeasurepoint?: RoadPoint[] };
-type RoadResponse = { RESULT: RoadResult[] };
-export type RoadReply = { RESPONSE: RoadResponse };
+type RoadResponse = { RESULT?: RoadResult[] };
+export type RoadReply = { RESPONSE?: RoadResponse };
 
 export function roadQuery(key: string): string {
   const safe = key.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
@@ -89,7 +89,8 @@ function pointNow(p: RoadPoint, now: number): Measured | null {
 
 /** What is measured now: the first of the stations that does, with the first grip any of them has. */
 export function measuredFrom(reply: RoadReply, now: number): Measured | null {
-  const points = reply.RESPONSE.RESULT.length > 0 ? reply.RESPONSE.RESULT[0].WeatherMeasurepoint ?? [] : [];
+  const results = reply.RESPONSE?.RESULT ?? [];
+  const points = results.length > 0 ? results[0].WeatherMeasurepoint ?? [] : [];
   let best: Measured | null = null;
   for (const id of STATIONS) {
     for (const p of points) {
