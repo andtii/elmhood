@@ -1256,7 +1256,7 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 | The border: what is kept outside it, how far out (`BEYOND`), cutting roads, houses and the line (pure, tested; the test also holds everything committed to it) | `packages/protocol/src/kommun.ts`, `tools/pipeline/src/border.ts` |
 | Cutting the committed files at it, without any raw data (run again it changes nothing) | `pnpm build-border`, then `pnpm build-lakes`, `pnpm build-links` |
 | Its raw data: OpenStreetMap out of the extract (section 8) in 5 km pieces; the DEM tiles | `pnpm fetch-region` (`fetch-region.ts`), into `data/raw/region/` (not committed) |
-| The region grown: its new blocks only, the others as they are | `region.json`, then `--new` with `pnpm fetch-region osm`, `build-far`, `build-far-roads`, `build-far-houses` (or the blocks by name) |
+| The region grown: its new blocks only, the others as they are | `region.json`, then `--new` with `pnpm fetch-region osm`, `build-far`, then `build-far --ground all` (a lake that goes on into a new block lies at one level only then), and `build-far-roads`, `build-far-houses` with `--new` (or the blocks by name); `build-lakes`, `build-links` |
 | Making the far blocks (deterministic, about 40 s); only their ground, after a new landform (section 54) or with another ground model | `pnpm build-far [--ground all\|<px>_<py> ...]` → `town/far/f<px>_<py>.bin` |
 | The blocks' bytes and meshes (pure, tested) | `apps/client/src/world/mid/format.ts`, `mesh.ts` |
 | The layers: what hides what, levels, how each is meshed | `apps/client/src/world/mid/MidLayer.tsx`, `BlockLayer.tsx` |

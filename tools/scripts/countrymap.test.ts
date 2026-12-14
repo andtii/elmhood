@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { countryChunk, CHUNK, drawChunk, landAt, MID, midChunks, renderCountrySync } from './countrymap.ts';
 
@@ -39,18 +40,25 @@ test('a middle chunk shows a town\'s own overview where the town lies, and the c
     const files = renderTown(root), m = JSON.parse(files.get('manifest.json')!.toString());
     const ov = decodePalettePng(files.get(m.overview.file)!);
     const own = [{ minX: m.minX, minZ: m.minZ, maxX: m.maxX, maxZ: m.maxZ, overview: { mpp: m.overview.mpp, w: ov.w, h: ov.h, px: ov.px } }];
-    // middle chunk 7_3: x 0..4000, z -3000..1000 (Älmhult's station is in it)
-    const made = renderCountrySync(root, own, [[7, 3]]);
-    const mid = decodePalettePng(made.files.get(`middle/${made.manifest.mid.files['7_3']}`)!);
+    // the middle chunk just north-east of Älmhult's station (4 km; the chunks are counted from the region's corner)
+    const region = JSON.parse(readFileSync(resolve(root, 'town/region.json'), 'utf8')) as { minX: number; minZ: number };
+    const ci = Math.floor((100 - region.minX) / 4000), cj = Math.floor((-100 - region.minZ) / 4000), x0 = region.minX + ci * 4000, z0 = region.minZ + cj * 4000;
+    const made = renderCountrySync(root, own, [[ci, cj]]);
+    const mid = decodePalettePng(made.files.get(`middle/${made.manifest.mid.files[`${ci}_${cj}`]}`)!);
     assert.equal(mid.w, MID / 4);
     let same = 0, n = 0;
     for (let y = 0; y < mid.h; y += 7) for (let x = 0; x < mid.w; x += 7) {
-        const wx = 0 + (x + 0.5) * 4, wz = -3000 + (y + 0.5) * 4;
-        if (wx >= m.maxX || wz < m.minZ || wz >= m.maxZ) continue;
+        const wx = x0 + (x + 0.5) * 4, wz = z0 + (y + 0.5) * 4;
+        if (wx < m.minX || wx >= m.maxX || wz < m.minZ || wz >= m.maxZ) continue;
         n++;
         if (mid.px[y * mid.w + x] === ov.px[Math.floor((wz - m.minZ) / 4) * ov.w + Math.floor((wx - m.minX) / 4)]) same++;
     }
     assert.ok(n > 1000 && same === n, `${same} of ${n}`);
-    // its country chunks: those not wholly under Älmhult's map (x 2000..4000)
-    assert.deepEqual(Object.keys(made.manifest.files).sort(), ['15_6', '15_7']);
+    // its country chunks (2 km, four in it): those not wholly under Älmhult's map
+    const want = [0, 1].flatMap((u) => [0, 1].map((v) => [ci * 2 + u, cj * 2 + v] as const)).filter(([i, j]) => {
+        const x = region.minX + i * 2000, z = region.minZ + j * 2000;
+        return x < m.minX || z < m.minZ || x + 2000 > m.maxX || z + 2000 > m.maxZ;
+    }).map(([i, j]) => `${i}_${j}`);
+    assert.ok(want.length > 0 && want.length < 4);
+    assert.deepEqual(Object.keys(made.manifest.files).sort(), want.sort());
 });

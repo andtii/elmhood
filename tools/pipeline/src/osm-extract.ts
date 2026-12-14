@@ -22,6 +22,9 @@ export const EXTRACT_URL = 'https://download.geofabrik.de/europe/sweden-latest.o
 /** How far outside the region's box the cut goes (m): the far blocks round it, the line's end and the towns' margins. */
 const PAD = 8000;
 
+/** Counted up when what is cut changes (`cutPbf`, `relationKept`): an older cut.json is then made again. */
+const CUTS = 2;
+
 /** A box of longitudes and latitudes: west, south, east, north. */
 export type Degrees = [number, number, number, number];
 export type Node = { type: 'node'; id: number; lon: number; lat: number; tags?: Tags };
@@ -42,7 +45,7 @@ const inside = (b: Degrees, lon: number, lat: number) => lon >= b[0] && lon <= b
 /** Relations that are never asked for, and whose parts reach over half the country: borders above the kommun's, and
  *  the routes of roads, trains and buses. */
 const TRAIL = /^(hiking|foot|walking|running|fitness_trail|nordic_walking|piste)$/;
-export const relationKept = (t: Tags | undefined) => !!t && !(t.boundary && t.admin_level !== '7') && !(t.type === 'route' && !TRAIL.test(t.route ?? '')) && !/^(route_master|network|superroute|restriction)$/.test(t.type ?? '');
+export const relationKept = (t: Tags | undefined) => !!t && !(t.boundary === 'administrative' && t.admin_level !== '7') && !(t.type === 'route' && !TRAIL.test(t.route ?? '')) && !/^(route_master|network|superroute|restriction)$/.test(t.type ?? '');
 
 /** Cuts a box out of a PBF file: its nodes, the ways with a node in it and the relations with a part in it, and then
  *  all nodes and ways those are made of. In passes: the file has nodes first, then ways, then relations. */
@@ -170,7 +173,7 @@ export function loadExtract(): Extract {
   const file = extractFile();
   if (!file) throw new Error('no extract of OpenStreetMap: pnpm run fetch extract (1.1 GB, once)');
   const r = loadRegion(), box = degrees({ minX: r.minX - PAD, maxX: r.maxX + PAD, minZ: r.minZ - PAD, maxZ: r.maxZ + PAD }), s = statSync(file);
-  const of = `${box.map((v) => v.toFixed(4)).join(',')} of ${s.size} bytes, ${Math.round(s.mtimeMs)}`;
+  const of = `${box.map((v) => v.toFixed(4)).join(',')} of ${s.size} bytes, ${Math.round(s.mtimeMs)}, ${CUTS}`;
   if (existsSync(CUT)) { const c = JSON.parse(readFileSync(CUT, 'utf8')) as Cut; if (c.of === of) return (held = new Extract(c)); }
   console.log('extract: cutting out the region (a minute or so, once)');
   const c = cutPbf(file, box, of);

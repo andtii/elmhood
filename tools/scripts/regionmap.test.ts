@@ -29,7 +29,7 @@ test('the main line runs on the main track the way it was asked, past a siding',
     assert.deepEqual(s.slice(-2), [0, 300]);
 });
 
-test('the region\'s map is one small picture, and its line reaches Liatorp and past the border in the south', () => {
+test('the region\'s map is one small picture, and its line reaches past the border both ways', () => {
     const files = renderRegion(ROOT);
     const m = JSON.parse(files.get('manifest.json')!.toString()) as RegionManifest;
     const pic = files.get(m.picture.file)!;
@@ -49,7 +49,7 @@ test('the region\'s map is one small picture, and its line reaches Liatorp and p
     assert.ok(m.picture.w * m.picture.mpp >= m.maxX - m.minX - m.picture.mpp);
     const end = (l: number[]) => [l[l.length - 2]!, l[l.length - 1]!];
     const [nx, nz] = end(m.line.n), [sx, sz] = end(m.line.s);
-    assert.ok(Math.hypot(nx - 7920, nz + 12490) < 2500, `north end ${nx}, ${nz}`);   // past Liatorp
+    assert.ok(Math.hypot(nx - 16829, nz + 22156) < 200, `north end ${nx}, ${nz}`);   // 3 km past the border, north of Eneryda
     assert.ok(Math.hypot(sx + 2036, sz - 7754) < 200, `south end ${sx}, ${sz}`);   // 3 km past the border
     // the same data, the same bytes
     assert.deepEqual(renderRegion(ROOT).get(m.picture.file), pic);

@@ -1,6 +1,6 @@
 {
   "generated": "tools/pipeline - do not edit",
-  "osm": "2026-12-14T22:14:38Z",
+  "osm": "2026-12-13T21:20:59Z",
   "note": "The railway line through the region (line.ts, rail.ts): the same form as rail.gen.json. stops: each station's platforms; portals: where it ends, some way past the kommun's border.",
   "nodes": [
     {"id":"bw207467373:2","x":6281.54,"y":134.75,"z":9714.82,"kind":"border"},

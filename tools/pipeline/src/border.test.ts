@@ -54,6 +54,7 @@ test('a run is for the blocks named, for those with no file yet, or for all', ()
   assert.deepEqual(of(), ['0_0', '1_0', '-1_2']);
   assert.deepEqual(of('--new'), ['1_0', '-1_2']);
   assert.deepEqual(of('osm', '-1_2'), ['-1_2']);
+  assert.deepEqual(of('osm', '-1_2 1_0'), ['1_0', '-1_2']);   // (a shell may hand over a list as one word)
 });
 
 test('how near a square comes to the kommun', () => {

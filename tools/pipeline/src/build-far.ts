@@ -7,6 +7,8 @@
 //   node src/build-far.ts [<px>_<py> ... | --new]     all pieces fetched, only these, or only those with no file yet
 //   node src/build-far.ts --ground all|<px>_<py> ...   only the ground of these, from the terrain model
 //     alone (a new landform, another model): colours and forest stay as they are, buildings go with it
+// After new blocks run it once more with `--ground all`: a lake that reaches a town has the town's own ground all over
+// (ease.ts), and how far it reaches is read from the blocks' pictures, the new ones too.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -115,7 +117,7 @@ if (import.meta.main) {
   const out = join(root, 'town/far');
   mkdirSync(out, { recursive: true });
   const want = wanted(named, (id) => join(out, `f${id}.bin`));
-  let made = 0, bytes = 0;
+  let made = 0, bytes = 0, fresh = 0;
   for (const p of ps) {
     if (!want(p.id)) continue;
     if (ground) {
@@ -130,11 +132,13 @@ if (import.meta.main) {
     const t0 = Date.now();
     const osm = loadOsm(f.lonLatToWorld, raw);
     const b = buildFar(p, osm, (x, z) => dem.height(x, z), dem, inTown, (x, z) => within(border, x, z, BEYOND.houses));
+    if (!existsSync(join(out, `f${p.id}.bin`))) fresh++;
     writeFileSync(join(out, `f${p.id}.bin`), b);
     made++; bytes += b.length;
     console.log(`far ${p.id}: ${(b.length / 1024).toFixed(0)} kB, ${Date.now() - t0} ms`);
   }
   console.log(`far: ${made} blocks, ${(bytes / 1024 / 1024).toFixed(1)} MB -> town/far`);
+  if (fresh) console.log(`far: ${fresh} of them are new: run it again with --ground all, so that the lakes that go on into them lie at one level`);
 }
 
 export type { XZ };

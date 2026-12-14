@@ -85,7 +85,7 @@ test('what is asked for comes as the readers know it: with all it is made of, wi
 });
 
 test('borders of counties and the routes of roads and buses are left out: they reach over half the country', () => {
-  assert.ok(relationKept({ type: 'boundary', boundary: 'administrative', admin_level: '7' }) && relationKept({ type: 'route', route: 'foot' }) && relationKept({ type: 'multipolygon', landuse: 'forest' }));
+  assert.ok(relationKept({ type: 'boundary', boundary: 'administrative', admin_level: '7' }) && relationKept({ type: 'route', route: 'foot' }) && relationKept({ type: 'boundary', boundary: 'protected_area', leisure: 'nature_reserve' }) && relationKept({ type: 'multipolygon', landuse: 'forest' }));
   for (const t of [undefined, { type: 'boundary', boundary: 'administrative', admin_level: '4' }, { type: 'route', route: 'road' }, { type: 'restriction' }]) assert.ok(!relationKept(t));
 });
 

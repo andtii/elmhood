@@ -123,6 +123,22 @@ export function farRoad(r: RoadLine, pts: XZ[]): FarRoad {
     return out;
 }
 
+/** The stretches of a road not in `seen` yet (which gets them). Two towns' graphs, or two pieces of the region, can
+ *  both have a way, cut at other junctions: one of them doesn't know the streets that meet it in the other. So
+ *  it goes from point to point of the way, not by whole edges. */
+export function unseen(r: RoadLine, seen: Set<string>): XZ[][] {
+    const out: XZ[][] = [], at = (p: XZ) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+    let cur: XZ[] | null = null;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+        const a = at(r.pts[i]!), b = at(r.pts[i + 1]!), key = `${r.way}|${a < b ? `${a}|${b}` : `${b}|${a}`}`;
+        if (seen.has(key)) { cur = null; continue; }
+        seen.add(key);
+        if (cur) cur.push(r.pts[i + 1]!);
+        else out.push(cur = [r.pts[i]!, r.pts[i + 1]!]);
+    }
+    return out;
+}
+
 /** Every block's roads: the towns' graphs' roads (where the cars drive), then the region's of a way none of the towns'
  *  graphs has; outside the tiles, simplified, cut at the blocks, tunnels left out. Sorted for the same bytes every time. */
 export function farRoads(towns: RoadLine[], region: RoadLine[], inTile: (tx: number, ty: number) => boolean): Map<string, FarRoad[]> {
@@ -130,11 +146,7 @@ export function farRoads(towns: RoadLine[], region: RoadLine[], inTile: (tx: num
     const seen = new Set<string>(), townWays = new Set(towns.map((r) => r.way));
     for (const r of [...towns, ...region.filter((q) => !townWays.has(q.way))]) {
         if (!drawn(r) || r.tunnel || r.pts.length < 2) continue;
-        // an edge two towns' graphs both have is one road
-        const key = `${r.way}|${r.pts[0]![0].toFixed(1)},${r.pts[0]![1].toFixed(1)}|${r.pts.length}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        for (const part of outsideTiles(r.pts, inTile)) {
+        for (const run of unseen(r, seen)) for (const part of outsideTiles(run, inTile)) {
             for (const [k, parts] of byBlock(simplify(part))) for (const q of parts) {
                 if (!out.has(k)) out.set(k, []);
                 out.get(k)!.push(farRoad(r, q));

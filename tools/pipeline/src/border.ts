@@ -36,7 +36,7 @@ export function farPieces(region: Box, k: Border): Piece[] {
 /** Which blocks a run is for: those named in `args` (`<px>_<py>`), with `--new` those that have no file yet (the region has
  *  grown: what is there stays as it is, though the map it was made from has changed since), else all. `file`: a block's file. */
 export function wanted(args: string[], file: (id: string) => string): (id: string) => boolean {
-  const named = new Set(args.filter((a) => /^-?\d+_-?\d+$/.test(a)));
+  const named = new Set(args.flatMap((a) => a.split(/\s+/)).filter((a) => /^-?\d+_-?\d+$/.test(a)));
   if (named.size) return (id) => named.has(id);
   return args.includes('--new') ? (id) => !existsSync(file(id)) : () => true;
 }
