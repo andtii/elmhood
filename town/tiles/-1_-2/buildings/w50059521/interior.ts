@@ -12,23 +12,31 @@ import { C, neonCol, tuber, type Tube } from './palette.ts';
 import { drawDecor, drawThing, onTable, type Decor } from './decor.ts';
 
 /** The furniture's meshes, in the shell's materials: body (lit), neon tubes, their glow. */
-export function buildInterior(r: Ring, mats: { body: Material; neon: Material; halo: Material }): { meshes: Mesh[]; dispose(): void } {
+export type Interior = { meshes: Mesh[]; dispose(): void };
+
+/** The furniture, a part at a time: it yields between them (building.tsx runs one a step, world/slots.ts). */
+export function* interiorParts(r: Ring, mats: { body: Material; neon: Material; halo: Material }): Generator<void, Interior, void> {
     const m = new MeshBuilder(), neon = new MeshBuilder(), halo = new MeshBuilder(), tube = tuber(neon, halo);
     const decor: Decor = { m, neon, halo, tube };
+    let n = 0;
     for (const p of layout(r).pieces) {
+        if (++n % 12 === 0) yield;
         if (drawThing(decor, p, r.y0)) continue;
         drawPiece(m, neon, tube, p, r.y0);
         if (p.kind === 'hitable' || p.kind === 'lowtable') onTable(decor, p, r.y0);
     }
+    yield;
     drawDecor(decor, r);
     const parts: [MeshBuilder, Material, string][] = [[m, mats.body, 'lokstallarna-inside'], [neon, mats.neon, 'neon-inside'], [halo, mats.halo, 'neon-glow-inside']];
-    const meshes = parts.map(([b, mat, name]) => {
+    const meshes: Mesh[] = [];
+    for (const [b, mat, name] of parts) {
+        yield;
         const mesh = new Mesh(b.geometry(), mat);
         mesh.name = name;
         if (b === m) mesh.castShadow = mesh.receiveShadow = true;
         if (b === halo) mesh.renderOrder = 2;
-        return mesh;
-    });
+        meshes.push(mesh);
+    }
     return { meshes, dispose: () => meshes.forEach((x) => x.geometry.dispose()) };
 }
 
