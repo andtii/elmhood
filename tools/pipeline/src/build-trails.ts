@@ -26,7 +26,7 @@ const nv = fromNv(parseNv(readFileSync(join(dir, 'nv.gml'), 'utf8'), f.sweToWorl
 const merged = mergeTrails(osm, nv);
 const trails = clipTrails(merged, loadRegion());
 const litOut: LitFile = {
-  note: 'The lit tracks (elljusspår): jogging in summer, skiing at +2 °C and colder with snow on the ground (apps/client/src/elljus/). Made by tools/pipeline/src/build-trails.ts from lit.ts; never edit by hand.',
+  note: 'The lit tracks (elljusspår): skiing from November to March, jogging the rest of the year (apps/client/src/elljus/). Made by tools/pipeline/src/build-trails.ts from lit.ts; never edit by hand.',
   sources: ['© OpenStreetMap contributors (ODbL)'],
   tracks: lit,
 };

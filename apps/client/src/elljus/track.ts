@@ -1,7 +1,7 @@
 // The lit tracks (elljusspår) and what being on one means (pure, tested in track.test.ts).
-// In summer you jog on it, with a headband, out of breath; at +2 °C and colder it is a groomed ski
+// You jog on it, with a headband, out of breath; from November to March it is a groomed ski
 // track and you ski. Nothing is sent: every client sees a player on a track from where the player
-// is and the shared weather (`anim` 'jog' or 'ski' goes out with the snapshots as any other).
+// is and the town's date (`anim` 'jog' or 'ski' goes out with the snapshots as any other).
 import data from '../../../../town/elljus.gen.json';
 
 export type Track = { id: string; name: string; len: number; pts: number[] };
