@@ -461,13 +461,13 @@ export default component<BuildingDetailProps>((ctx) => {
         });
     };
     // the fire engines and police cars standing at it: put there anew each second, near models close
-    // by; their three models made one a tick from the first tick on, not where the building is mounted
-    // (each is a stall of its own)
+    // by; their three models made one a tick once the building's own parts are done (each is a stall of
+    // its own: in the same frame as one of the building's parts, the two made one long one)
     const ground = (x: number, z: number) => worldHeight(x, z) ?? heightAt(x, z);
     let left = 0, parked = false;
     useTimedFrame('blåljus', (_s, dt) => {
         if (!parked) {
-            if (!emergencyModelsStep()) return;
+            if (building || !emergencyModelsStep()) return;
             parked = true; left = 1;
             group.add(parkAll(ground, me.position.x, me.position.z, NEAR).root);
             return;
