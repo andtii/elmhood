@@ -1,0 +1,11 @@
+{
+  "title": "Bussarna syns på kartan",
+  "text": "Varje buss i trafik rör sig på kartan med sitt linjenummer, i alla orter. Tryck på en buss så ser du vart den ska, nästa hållplats och om den är sen.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 74,
+    "z": -60,
+    "yaw": 1.5
+  },
+  "kind": "vehicle"
+}

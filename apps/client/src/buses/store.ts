@@ -38,6 +38,8 @@ const places = new BusTowns<Prepared>(towns, (k) => townFiles[`../../../../town/
 /** The timetable of the buses shown: Älmhult's, or the town's the player is at. */
 export const busPlan = (): Prepared | null => places.plan();
 export const busDelays = () => delays;
+/** A town's timetable when the world has it ('' Älmhult's), for the town map (map/buses.ts). */
+export const townPlan = (key: string): Prepared | undefined => places.plans.get(key) ?? undefined;
 /** Älmhult's timetable, whatever town the player is at (the station's monitors). */
 export const homePlan = (): Prepared | null => places.plans.get('') ?? null;
 let homeDelays: Live = delays;
@@ -85,6 +87,17 @@ export function busNow(): number {
 /** How far the buses' clock is ahead of the server clock (ms): 0 but under ?buses=H. */
 export function busOffset(): number {
     return busNow() - serverNow();
+}
+
+/** The live feed the world follows now, and whose it is ('krono' or 'skane'), for the town map. */
+export const worldFeed = (): { op: string; live: BusLive | null } => ({ op: askedOp ?? 'krono', live });
+
+/** Another operator's live feed, for the town map while it shows that operator's towns (map/buses.ts). */
+export async function fetchBusFeed(op: string): Promise<BusLive | null> {
+    const r = await fetch(`${url}?op=${op}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`${r.status}`);
+    const b = (await r.json()) as BusLive;
+    return b.source === 'live' && fakeHour == null ? b : null;
 }
 
 async function askBuses() {
