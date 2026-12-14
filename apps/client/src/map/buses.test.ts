@@ -1,0 +1,83 @@
+// The map's buses: timetables fetched only for the towns it shows, Skåne's live feed asked for only
+// while a Skåne town is on it, and nothing at all while the map isn't updated (closed).
+import { describe, expect, it } from 'vitest';
+import type { BusLive, BusTimetable } from '@elmhood/protocol';
+import home from '../../../../town/buses.json';
+import osby from '../../../../town/areas/osby/buses.json';
+import dio from '../../../../town/areas/dio/buses.json';
+import { prepare, serviceBase } from '../buses/plan.ts';
+import { MapBuses, POLL_MS } from './buses.ts';
+import type { BusSource } from '../buses/onMap.ts';
+
+const TT: Record<string, unknown> = { '': home, osby, dio };
+const BOXES = [
+    { key: '', minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 },
+    { key: 'dio', minX: -2000, maxX: 0, minZ: -12000, maxZ: -9000 },
+    { key: 'osby', minX: 0, maxX: 2000, minZ: 20000, maxZ: 23000 },
+];
+const view = (cx: number, cz: number, half = 800) => ({ minX: cx - half, maxX: cx + half, minZ: cz - half, maxZ: cz + half });
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+function make(worldOp = 'krono') {
+    const loaded: string[] = [], feeds: string[] = [];
+    const live: BusLive = { source: 'live', now: 0, updated: 0, note: '', vehicles: [], updates: [] };
+    const sources: BusSource[] = BOXES.map((b) => ({ ...b, load: async () => { loaded.push(b.key); return TT[b.key] as BusTimetable; } }));
+    const mb = new MapBuses(sources, {
+        have: (k) => (k === '' ? prepare(home as unknown as BusTimetable) : undefined),
+        prepare: (tt) => prepare(tt),
+        worldFeed: () => ({ op: worldOp, live: null }),
+        fetchFeed: async (op) => { feeds.push(op); return live; },
+    });
+    return { mb, loaded, feeds };
+}
+
+describe('the buses on the town map', () => {
+    it('fetch a town\'s timetable only once the map shows it', async () => {
+        const { mb, loaded } = make();
+        mb.update(view(0, 0), 0);
+        await flush();
+        expect(loaded).toEqual([]);             // Älmhult's the world has already
+        expect(mb.shown).toEqual(['']);
+        mb.update(view(1000, 21500), 1000);      // over Osby
+        await flush();
+        expect(loaded).toEqual(['osby']);
+        mb.update(view(1000, 21500), 2000);
+        await flush();
+        expect(loaded).toEqual(['osby']);        // once
+    });
+
+    it('ask for Skåne\'s live feed only while a Skåne town is shown, at most every POLL_MS', async () => {
+        const { mb, feeds } = make();
+        mb.update(view(0, 0), 0); await flush();
+        mb.update(view(-1000, -10500), 100); await flush();   // Diö: Kronoberg's, as the world's
+        expect(feeds).toEqual([]);
+        mb.update(view(1000, 21500), 1000); await flush();     // Osby: its timetable comes first
+        mb.update(view(1000, 21500), 1100); await flush();
+        expect(feeds).toEqual(['skane']);
+        mb.update(view(1000, 21500), 1100 + POLL_MS / 2); await flush();
+        expect(feeds).toEqual(['skane']);
+        mb.update(view(1000, 21500), 1100 + POLL_MS); await flush();
+        expect(feeds).toEqual(['skane', 'skane']);
+        mb.update(view(0, 0), 1100 + 3 * POLL_MS); await flush();   // back over Älmhult: no more
+        expect(feeds).toEqual(['skane', 'skane']);
+    });
+
+    it('take a feed from the world when it follows that operator', async () => {
+        const { mb, feeds } = make('skane');
+        mb.update(view(1000, 21500), 0); await flush();
+        mb.update(view(1000, 21500), 10); await flush();
+        expect(feeds).toEqual([]);
+    });
+
+    it('shows the buses of the towns on the map, and does nothing at all without updates', async () => {
+        const { mb, loaded, feeds } = make();
+        const d = (home as unknown as BusTimetable).dates.find((x) => x >= '20261215' && new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay() === 2)!;
+        const noon = serviceBase(d) + 12.1 * 3600000;
+        expect(mb.marks(noon)).toEqual([]);            // never updated: the map was never open
+        expect(loaded).toEqual([]); expect(feeds).toEqual([]);
+        mb.update({ minX: -3000, maxX: 3000, minZ: -12000, maxZ: 1000 }, 0); await flush();   // Älmhult and Diö
+        const seen = new Set<string>();
+        for (let h = 0; h < 10; h += 0.5) for (const m of mb.marks(noon + (h - 5) * 3600000)) seen.add(m.town);
+        expect(seen).toEqual(new Set(['', 'dio']));
+    });
+});

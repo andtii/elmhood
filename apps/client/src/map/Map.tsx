@@ -41,6 +41,10 @@ import { GAME_SPOTS } from '../games/spots.ts';
 import { RINKS, skating } from '../skating/state.ts';
 import { PARKS } from '../skateboard/parks.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
+import { BUSES_OFF, busNow, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
+import { prepare as prepareBuses } from '../buses/plan.ts';
+import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
+import { MapBuses } from './buses.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -49,7 +53,7 @@ type Manifest = Bounds & {
 type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number; place?: TownPlace };
 /** A tapped spot may lie on a trail (the 🥾 layer): its card then names the trail. */
 type OnTrail = { trail?: { id: string; name: string; len: number } };
-type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'poi'; poi: Poi };
+type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'poi'; poi: Poi } | { kind: 'bus'; key: string; town: string };
 type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
 
 const BASE = `${import.meta.env.BASE_URL}map/`;
@@ -158,6 +162,13 @@ function townRooms(key: string): Promise<Set<string>> {
 /** The marks of a town's places: those with a room one can go into (pois.ts `placePois`). */
 const townPlacePois = (key: string, ps: Parameters<typeof placePois>[0]) => townRooms(key).then((rooms) => placePois(ps, hand, (p) => !!p.b && rooms.has(p.b)));
 
+// The buses (buses.ts): every bus on the road in the towns the map shows, from the world's plan and
+// delays; a town's timetable is fetched the first time the map shows it, Skåne's live feed only while
+// it shows a Skåne town. Nothing while the map is closed.
+const mapBuses = new MapBuses(busSources(), { have: townPlan, prepare: prepareBuses, worldFeed, fetchFeed: fetchBusFeed });
+/** A bus's mark: its line number on a plate, with a point the way it drives. */
+const BUS_H = 18;
+
 const labelsOf = new Map<string, Promise<Label[]>>();
 const SETTLEMENT = new Set(['town', 'locality', 'neighbourhood', 'hamlet', 'suburb', 'village', 'quarter']);
 const LANDMARK = new Set(['train_station', 'church', 'chapel', 'supermarket', 'school', 'college', 'civic']);
@@ -234,7 +245,7 @@ function colourOf(look: string): string {
 }
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
-export const mapProbe = { trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
+export const mapProbe = { buses: [] as { key: string; town: string; line: string; sx: number; sy: number }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
 
 /** For a game's mark: who waits at its board (" · 2 av 4 väntar"), else nothing. */
 const waitText = (p: Poi): string => {
@@ -261,7 +272,7 @@ const others = (): Dot[] => {
 };
 
 export const TownMap = component((ctx) => {
-    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult', trails: trailsOn.on, show: { ...shows } });
+    const ui = ctx.signal({ busText: '', sel: null as Sel | null, people: false, failed: '', title: 'Älmhult', trails: trailsOn.on, show: { ...shows } });
     const flip = (k: Show) => { shows[k] = !shows[k]; ui.show = { ...shows }; const s = ui.sel; if (s?.kind === 'poi' && !shows[s.poi.group]) ui.sel = null; };
     let trails: Trail[] = [];
     const showTrails = (on: boolean) => {
@@ -318,7 +329,7 @@ export const TownMap = component((ctx) => {
         sendMessage({ type: 'map', open: false });
         clearRoster();
         cancelAnimationFrame(raf);
-        mapProbe.dots = [];
+        mapProbe.dots = []; mapProbe.buses = [];
     };
     const toggle = (o?: boolean) => ((o ?? !mapState.open) ? open() : close());
     mapToggle.fn = toggle;
@@ -391,6 +402,10 @@ export const TownMap = component((ctx) => {
         let best: Placed | null = null, bd = reach;
         for (const m of placed) { const d = Math.hypot(m.sx - sx, m.sy - sy); if (d <= bd) { bd = d; best = m; } }
         if (best) { ui.sel = { kind: 'poi', poi: best.poi }; return; }
+        // a bus
+        let bus: (typeof mapProbe.buses)[number] | null = null, bb = reach;
+        for (const b of mapProbe.buses) { const d = Math.hypot(b.sx - sx, b.sy - sy); if (d <= bb) { bb = d; bus = b; } }
+        if (bus) { ui.sel = { kind: 'bus', key: bus.key, town: bus.town }; return; }
         const id = pick(mapProbe.dots, sx, sy, reach);
         const d = mapProbe.dots.find((q) => q.id === id);
         if (d) { ui.sel = { kind: 'player', id: d.id, name: d.name }; return; }
@@ -501,6 +516,7 @@ export const TownMap = component((ctx) => {
             if (m.label) { const tw = g.measureText(m.poi.name).width / 2 + 3; boxes.push([m.sx - tw, m.sy - r - LABEL_H - 2, m.sx + tw, m.sy - r - 2]); }
         }
         drawLabels(g, w, h, shown, boxes);
+        drawBuses(g, w, h);
         drawMarks(g, placed);
         drawTrains(g);
         drawPlayers(g, w);
@@ -616,6 +632,41 @@ export const TownMap = component((ctx) => {
         mapProbe.trains = out.length;
     }
 
+    /** The buses: a plate with the line number, a point the way it drives; under the marks and the players. */
+    let busNowMarks: BusMark[] = [];
+    function drawBuses(g: CanvasRenderingContext2D, w: number, h: number) {
+        if (BUSES_OFF) { mapProbe.buses = []; return; }
+        mapBuses.update(visible(view), performance.now());
+        busNowMarks = mapBuses.marks(busNow());
+        const sel = ui.sel, out: typeof mapProbe.buses = [];
+        g.font = '800 11px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        for (const b of busNowMarks) {
+            const [sx, sy] = toScreen(view, b.x, b.z);
+            if (sx < -30 || sy < -30 || sx > w + 30 || sy > h + 30) continue;
+            const on = sel?.kind === 'bus' && sel.key === b.key && sel.town === b.town;
+            const tw = Math.max(BUS_H, g.measureText(b.line).width + 10), r = BUS_H / 2;
+            // the point the way it drives (north up: world -z is up on the screen)
+            const px = b.dx, py = b.dz, reach = tw / 2 + 6;
+            g.beginPath();
+            g.moveTo(sx + px * reach, sy + py * reach);
+            g.lineTo(sx + px * (reach - 7) - py * 5, sy + py * (reach - 7) + px * 5);
+            g.lineTo(sx + px * (reach - 7) + py * 5, sy + py * (reach - 7) - px * 5);
+            g.closePath();
+            g.fillStyle = '#0e6b5c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+            g.beginPath(); g.roundRect(sx - tw / 2, sy - r, tw, BUS_H, 5);
+            g.fillStyle = b.live ? '#0e6b5c' : '#4f7a72'; g.fill(); g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#F2C14E' : '#fff'; g.stroke();
+            g.fillStyle = '#fff'; g.fillText(b.line, sx, sy + 1);
+            out.push({ key: b.key, town: b.town, line: b.line, sx, sy });
+        }
+        mapProbe.buses = out;
+        // the tapped bus's card follows it (its text changes a few times a minute at most)
+        if (sel?.kind === 'bus') {
+            const b = busNowMarks.find((q) => q.key === sel.key && q.town === sel.town);
+            const text = b ? `${busCard(b)} · ${fmtDist(dist(b.x, b.z))}` : 'Bussen har kört klart';
+            if (ui.busText !== text) ui.busText = text;
+        }
+    }
+
     function drawPlayers(g: CanvasRenderingContext2D, w: number) {
         const dots = others();
         const sel = ui.sel;
@@ -652,7 +703,8 @@ export const TownMap = component((ctx) => {
     // ------------------------------------------------------------ jumping
     const go = () => {
         const sel = ui.sel;
-        if (!sel || sel.kind === 'away') return;
+        // no jump to a bus: it is there to look at
+        if (!sel || sel.kind === 'away' || sel.kind === 'bus') return;
         if (busy()) { mapState.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; return; }
         if (jumpWait() > 0) { mapState.note = 'Ett hopp i sekunden: försök igen strax'; return; }
         if (sel.kind === 'spot') teleport(sel.x, sel.z, me.yaw, 'spot');
@@ -674,8 +726,9 @@ export const TownMap = component((ctx) => {
         const sel = ui.sel;
         const people = inRound ? [] : others().toSorted((a, b) => dist(a.x, a.z) - dist(b.x, b.z));
         const selP = sel?.kind === 'player' ? people.find((q) => q.id === sel.id) : undefined;
-        const selDist = sel?.kind === 'poi' ? dist(sel.poi.x, sel.poi.z) : sel && sel.kind !== 'player' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
-        const canGo = !!sel && sel.kind !== 'away';
+        const selDist = sel?.kind === 'poi' ? dist(sel.poi.x, sel.poi.z) : sel && sel.kind !== 'player' && sel.kind !== 'bus' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
+        // a bus is to look at, not to jump to
+        const canGo = !!sel && sel.kind !== 'away' && sel.kind !== 'bus';
         return (
             <div class="map">
                 <canvas class="map-canvas" ref={attach} />
@@ -711,7 +764,7 @@ export const TownMap = component((ctx) => {
                 {ui.failed && <div class="map-banner">Kartbilden gick inte att ladda ({ui.failed})</div>}
                 {sel && (
                     <div class="map-sel">
-                        <span>{sel.kind === 'poi' ? `${sel.poi.icon} ${sel.poi.name}${sel.poi.what === sel.poi.name ? '' : ` · ${sel.poi.what}`}${waitText(sel.poi)}` : (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'Den här platsen' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
+                        <span>{sel.kind === 'bus' ? ui.busText : sel.kind === 'poi' ? `${sel.poi.icon} ${sel.poi.name}${sel.poi.what === sel.poi.name ? '' : ` · ${sel.poi.what}`}${waitText(sel.poi)}` : (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'Den här platsen' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name}{sel.kind === 'bus' ? '' : ` · ${fmtDist(selDist)}`}</span>
                         {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Gå till ${sel.name}` : sel.kind === 'poi' ? 'Ta mig dit' : 'Hoppa hit'}</button>}
                         <button class="map-btn" onClick={() => { ui.sel = null; mapState.note = ''; }}>✕</button>
                         {mapState.note && <div class="map-note">{mapState.note}</div>}

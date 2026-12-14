@@ -22,7 +22,7 @@
 //   __elmhood.look(pin)      hold the camera at { x, y?, z, yaw, pitch, fov } (player/pin.ts), without our
 //                            figure, until look(null): for a picture from where a photo was taken
 //   __elmhood.map()          the town map: open, hidden (kurragömma), the roster [id, name, x, z], and
-//                            the players drawn in the last frame [id, x, y] (CSS px in the page)
+//                            the players drawn in the last frame [id, x, y] (CSS px in the page), and the buses [run, town, line, x, y]
 //   __elmhood.ground(x, z)   the ground height there (null: not loaded)
 //   __elmhood.water(x, z)    the water's level there, a lake's (null: none), and whether the town tile there has its lakes
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
@@ -218,6 +218,8 @@ export function installProbe() {
                 drawn: r ? mapProbe.dots.map((d) => [d.id, r3(r.left + d.sx), r3(r.top + d.sy)]) : [],
                 /** the marks drawn (games, sights): id, where on the page, whether its name shows */
                 marks: r ? mapProbe.marks.map((m) => [m.id, r3(r.left + m.sx), r3(r.top + m.sy), m.label] as const) : [],
+                /** the buses drawn: their run, town, line and where on the page */
+                buses: r ? mapProbe.buses.map((b) => [b.key, b.town, b.line, r3(r.left + b.sx), r3(r.top + b.sy)] as const) : [],
             };
         },
         /** Where world (x, z) is on the open map, in CSS px from the page's corner (null while it is closed). */
