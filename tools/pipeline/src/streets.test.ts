@@ -109,3 +109,81 @@ test('BUSS stands in the lane the buses use', () => {
   assert.ok(busStops({ stops, shapes, trips: [trip(0)] }, g)[0].p[1] > 0);  // eastbound: south side
   assert.ok(busStops({ stops, shapes, trips: [trip(1)] }, g)[0].p[1] < 0);
 });
+
+test('a lot with no aisle: as many rows as fit across its depth, each backing into an aisle', async () => {
+  const { rowPlan, LOT_AISLE: AISLE, BAY_L: L } = await import('./streets.ts');
+  const count = (W: number) => rowPlan(W).length;
+  assert.equal(count(4), 0);
+  assert.equal(count(7.5), 1);
+  assert.equal(count(2 * L + AISLE), 2);
+  assert.equal(count(25), 2);
+  assert.equal(count(3 * L + 2 * AISLE), 3);
+  // the 31 m deep lot by Coop in Lönsboda: four rows, two aisles (it had two rows and an empty middle)
+  assert.equal(count(31), 4);
+  assert.equal(count(60), 7);
+  assert.equal(count(4 * AISLE + 8 * L), 8);
+  for (let W = 5; W < 80; W += 0.25) for (const inward of [false, true]) {
+    const rows = rowPlan(W, L, inward);
+    assert.equal(rows.length, count(W));
+    // against the sides, or (inward) as far from one as from the other
+    if (rows.length > 1) assert.ok(inward ? Math.abs(rows[0][0] - (W - rows[rows.length - 1][0])) < 1e-6 || rows[rows.length - 1][1] < 0 : Math.abs(rows[0][0] - L / 2) < 1e-6, `W ${W}: the rows stand wrong`);
+    // inside the lot, and never on top of one another
+    for (const [v] of rows) assert.ok(v - L / 2 >= -1e-6 && v + L / 2 <= W + 1e-6, `W ${W}: a row past the side`);
+    for (let i = 1; i < rows.length; i++) assert.ok(rows[i][0] - rows[i - 1][0] >= L - 1e-6, `W ${W}: rows overlap`);
+    // a row's cars back out into an aisle: the strip on that side is free for AISLE m (or the lot's own side, for a lone row)
+    for (const [v, side] of rows) {
+      if (rows.length === 1) continue;
+      const front = side < 0 ? v + L / 2 : v - L / 2, end = front - side * AISLE;
+      assert.ok(end >= -1e-6 && end <= W + 1e-6, `W ${W}: no room for its aisle`);
+      assert.ok(!rows.some(([u]) => u !== v && Math.min(front, end) < u + L / 2 - 1e-6 && Math.max(front, end) > u - L / 2 + 1e-6), `W ${W}: a row stands in the aisle of the row at ${v}`);
+    }
+  }
+});
+
+test('no bay stands across a fence or a railing', async () => {
+  const { crosses } = await import('./streets.ts');
+  const box = { c: [0, 0] as XZ, ux: 1, uz: 0, hu: 2.5, hv: 1.25 };
+  assert.ok(crosses(box, [[-5, 0], [5, 0]]));               // straight through
+  assert.ok(crosses(box, [[0, -5], [0, 5]]));
+  assert.ok(!crosses(box, [[-5, 2], [5, 2]]));               // beside it
+  assert.ok(!crosses(box, [[-5, 1.1], [5, 1.1]], 0.25));     // along its edge, inside the inset
+  assert.ok(crosses(box, [[-1, -1], [1, 1]]));               // wholly inside
+  // a lot 40 × 60 m with railings across it (along x): its rows run along them, none on a railing
+  const rails: XZ[][] = [[[0, 20], [40, 20]], [[0, 40], [40, 40]]];
+  const kept = bays({ areas: [lot('p', rect(0, 0, 40, 60))], roads: [], buildings: [], barriers: rails }).rows.flatMap((r) => r.at);
+  assert.ok(kept.length > 40, `${kept.length} bays`);
+  // cars nose to and from the railings: along z
+  for (const [, , a] of kept) assert.ok(Math.abs(Math.sin(a)) < 0.01, `a bay turned ${a}`);
+  for (const [x, z, a] of kept) {
+    const b = { c: [x, z] as XZ, ux: Math.sin(a), uz: Math.cos(a), hu: BAY_L / 2, hv: BAY_W / 2 };
+    for (const r of rails) assert.ok(!crosses(b, r, 0.25), `a bay at ${x}, ${z} stands on a railing`);
+  }
+});
+
+test('a car gets to every bay of a lot with no aisle from the road by it', async () => {
+  const { reachable } = await import('./streets.ts');
+  const road = { id: 'r', from: 'a', to: 'b', kind: 'residential', drivable: true, oneway: false, lanes: 2, width: 6, pts: [[-10, -4], [50, -4]] as XZ[] } as unknown as RoadEdge;
+  const ring = rect(0, 0, 40, 31);
+  const at = bays({ areas: [lot('p', ring)], roads: [road], buildings: [] }).rows.flatMap((r) => r.at);
+  // rows along the road would shut the aisles off from it (45 bays a car could reach): rows across it, aisles to the road
+  assert.ok(at.length >= 48, `${at.length} bays`);
+  for (const [, , a] of at) assert.ok(Math.abs(Math.sin(a)) > 0.99, `a bay turned ${a}`);
+  const boxes = at.map(([x, z, a]) => ({ c: [x, z] as XZ, ux: Math.sin(a), uz: Math.cos(a), hu: BAY_L / 2, hv: BAY_W / 2 }));
+  assert.deepEqual(reachable(ring, boxes, [{ pts: road.pts, width: 6 }], [], [])!.filter((x) => !x), []);
+  // a bay walled in by a fence round it can't be got to; with no road by the lot there is nothing to tell
+  const shut = { c: [20, 15] as XZ, ux: 1, uz: 0, hu: 2.5, hv: 1.25 };
+  const fence: XZ[] = [[16, 12], [24, 12], [24, 18], [16, 18], [16, 12]];
+  assert.deepEqual(reachable(ring, [shut], [{ pts: road.pts, width: 6 }], [fence], []), [false]);
+  assert.equal(reachable(ring, [shut], [], [], []), null);
+});
+
+test('no bay of a lot with no aisle stands on a footway across it', () => {
+  const path = { id: 'f', from: 'a', to: 'b', kind: 'footway', drivable: false, oneway: false, lanes: 1, width: 2, pts: [[20, -5], [20, 40]] as XZ[] } as unknown as RoadEdge;
+  const at = bays({ areas: [lot('p', rect(0, 0, 40, 31))], roads: [path], buildings: [] }).rows.flatMap((r) => r.at);
+  assert.ok(at.length > 20, `${at.length} bays`);
+  for (const [x, z, a] of at) {
+    const b = { c: [x, z] as XZ, ux: Math.sin(a), uz: Math.cos(a), hu: BAY_L / 2, hv: BAY_W / 2 };
+    const cs = [[1, 1], [1, -1], [-1, -1], [-1, 1], [0, 0]].map(([i, j]): XZ => [x + b.ux * b.hu * i - b.uz * b.hv * j, z + b.uz * b.hu * i + b.ux * b.hv * j]);
+    assert.ok(cs.every((q) => Math.abs(q[0] - 20) > 1) || cs.every((q) => q[0] < 19) || cs.every((q) => q[0] > 21), `a bay at ${x}, ${z} on the footway`);
+  }
+});

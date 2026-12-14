@@ -108,6 +108,7 @@ const { rows, aprons } = bays({
   free: [...KEEP_FREE, ...osm.ways.filter((w) => w.id in KEEP_FREE_WAYS).map((w) => ({ pts: w.pts, r: KEEP_FREE_WAYS[w.id] })),
     ...osm.ways.filter((w) => w.id in KEEP_FREE_AROUND).map((w) => ({ pts: w.pts, r: KEEP_FREE_AROUND[w.id].r })),
     ...(area.key ? townFree : [])],
+  barriers: fences,
 });
 // a town of the region: paving before its shops, from the wall to the street (shop-fronts.ts)
 const frontage: { id: string; ring: XZ[]; level?: 'walk' }[] = [], frontDips: XZ[] = [];

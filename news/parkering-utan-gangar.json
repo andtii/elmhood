@@ -1,0 +1,11 @@
+{
+  "title": "Fler bilar på parkeringarna",
+  "text": "Stora parkeringar utan utmärkta gångar fylls nu med rader tvärs över, längs räcken där sådana finns, så att varje plats går att köra till.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 1041,
+    "z": -150,
+    "yaw": 3.14
+  },
+  "kind": "life"
+}
