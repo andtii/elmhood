@@ -25,6 +25,12 @@ the repository, traced or copied.
 
 ## Modelled
 
+- The tower is the tile's landmark (`../../landmark.ts`): drawn near and far alike, seen over the
+  trees from Stortorget (540 m) and Tranebodavägen (880 m), where its tile isn't loaded yet, and
+  this building.tsx draws the rest of the church; its collider still holds the tower. Its heights
+  are the ones below: estimates read off the photos ext5 and ext6, scaled by the tower's west door
+  (taken as 2.5 m high), not measured.
+
 - Nave: white render, five tall round-arched windows a side with brown frames, a plain door on the
   south side between the third and the fourth window; green copper roof hipped at the east end, its
   west gable showing beside the tower.
