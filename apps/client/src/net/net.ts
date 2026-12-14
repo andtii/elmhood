@@ -27,7 +27,7 @@ import { lookSync } from './lookSync.ts';
 import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
-import { callApi, fetchJoin, type Joined } from './join.ts';
+import { callApi, joinAgain, type Joined } from './join.ts';
 
 export const INTERP_DELAY = 100; // ms
 
@@ -91,7 +91,7 @@ let joining = false;
 export async function connect(name: string, first?: Joined) {
     if (joining) return;
     joining = true;
-    let j = first ?? await fetchJoin(undefined, deviceLook());
+    let j = first ?? await joinAgain(hud.name, deviceLook());
     // the profile's look is the player's, unless the wardrobe's last save didn't reach it
     const sync = j.kind === 'token' ? lookSync(j.look, deviceLook(), lookUnsaved()) : { kind: 'same' as const };
     if (sync.kind === 'push') {

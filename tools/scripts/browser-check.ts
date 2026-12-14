@@ -414,9 +414,10 @@ async function enter(p: P, at: XZ, yaw: number, extra: Record<string, string> = 
 
 /** The page is open at (x, z): don't draw on touch pages, press "Walk in", and wait until the player
  *  stands there with its tiles loaded (`t`: when it started, for the log). */
-async function joinAndSettle(p: P, at: XZ, t: number) {
+/** `title`: the page meets the title screen, with its button (not one that was reloaded while its player was in town). */
+async function joinAndSettle(p: P, at: XZ, t: number, title = true) {
     if (p.touch) await until(`${p.name}'s probe`, 30000, () => probe(p, (e) => { e.draw(false); return true; }));
-    await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
+    if (title) await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
     let next = Date.now() + 10000;
     await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, async () => {
         // an uncaught error while the game starts: it won't start, say why at once
@@ -1275,7 +1276,7 @@ async function checkIdentity(a: P, b: P) {
         await freeze(a, true);
         try {
             await b.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
-            await joinAndSettle(b, runs.wall!.from, t);
+            await joinAndSettle(b, runs.wall!.from, t, false);
         } finally { await freeze(a, false); }
         const idb2 = await probe(b, (e) => e.state().id);
         const back = await until('A to see B again after the reload', 30000, async () => {
@@ -1376,7 +1377,7 @@ async function checkResume(a: P) {
         const t = Date.now();
         await a.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
         if (a.touch) await until(`${a.name}'s probe`, 30000, () => probe(a, (e) => { e.draw(false); return true; }));
-        await a.page.locator('.join button[type=submit]').click({ timeout: 60000 });
+        // a guest who was in town goes straight back in: no title screen, nothing to press
         const after = await until('A to be back in the round at the tee', 90000, async () => {
             const r = await probe(a, (e) => ({ s: e.state(), g: e.games(), c: e.golf().card, me: e.player() }));
             const mine = r.g.games.find((q) => q.id === r.g.mine);
