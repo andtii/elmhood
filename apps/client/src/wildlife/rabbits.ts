@@ -4,7 +4,7 @@
 import type { GenTile } from '@elmhood/town-kit';
 import { hashStr, rng } from '../world/nature/rand.ts';
 import { greenSpots } from './boars.ts';
-import { buildHerd, type Herd, type HerdOpts, type XZ } from './herds.ts';
+import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
 
 const OPTS: HerdOpts = { clear: 2.5, spread: [0.8, 1.6], jitter: [0, 3], tries: 5, period: [22, 25] };
 
@@ -13,7 +13,7 @@ export function makeRabbits(t: GenTile): Herd[] {
     const pool: XZ[] = greenSpots(t);
     for (const [x, z, , hint] of t.trees) if (hint === 'g') pool.push([x, z]);   // garden lawns
     if (pool.length < 15) return [];
-    const centre = Math.abs(t.tx) <= 1 && Math.abs(t.ty) <= 1;
+    const centre = inCentre(t.tx, t.ty);
     if (!centre && r() > 0.6) return [];
     const out: Herd[] = [];
     const n = 1 + (pool.length > 120 ? 1 : 0) + (pool.length > 400 && r() < 0.5 ? 1 : 0);
