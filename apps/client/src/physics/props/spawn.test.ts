@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
-import { spawnsFor, streetGround, propId, parsePropId, inside, nearestEdge, CLEAR, MAX_PER_TILE } from './spawn.ts';
+import { existsSync } from 'node:fs';
+import { spawnsFor, streetGround, propId, parsePropId, inside, nearestEdge, keepsOf, CLEAR, MAX_PER_TILE } from './spawn.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles') + '/';   // tests run in apps/client
 const tile = (id: string) => JSON.parse(readFileSync(`${TILES}${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -83,5 +84,29 @@ describe('spawnsFor and the streets', () => {
             }
         }
         expect(wrong).toEqual([]);
+    });
+});
+
+const streets = (id: string) => (existsSync(`${TILES}${id}/streets.gen.json`) ? JSON.parse(readFileSync(`${TILES}${id}/streets.gen.json`, 'utf8')) : { things: [] }) as { things: { k: string; p: [number, number] }[] };
+
+describe('what loose props keep clear of', () => {
+    it("no crate in front of a bench: Ica Nära in Liatorp, where two stood before the bench's first place", () => {
+        const t = tile('+31_+50'), bench = { x: 7760.87, z: -12627.31 };
+        // the crates by the shop, as they spawn with nothing in the way
+        expect(spawnsFor(t).filter((s) => s.kind === 'crate' && Math.hypot(s.x - bench.x, s.z - bench.z) < 2).length).toBe(2);
+        const withBench = { ...t, props: [...t.props, { id: 'bench-+31_+50-ica', kind: 'bench', p: [bench.x, bench.z] as [number, number], a: -1.276 }] } as GenTile;
+        expect(spawnsFor(withBench, keepsOf(withBench)).filter((s) => Math.hypot(s.x - bench.x, s.z - bench.z) < 2)).toEqual([]);
+    });
+    it('in every tile: none within reach of a bench, a bin, a stand, a stop or the streets\' racks and shelters', () => {
+        let kept = 0;
+        for (const id of ids) {
+            const t = tile(id), keep = keepsOf(t, streets(id).things);
+            kept += keep.length;
+            for (const s of spawnsFor(t, keep)) for (const q of keep) expect(Math.hypot(s.x - q.x, s.z - q.z), `${id} ${s.kind} at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`).toBeGreaterThanOrEqual(q.r + CLEAR[s.kind]);
+        }
+        expect(kept).toBeGreaterThan(200);
+    });
+    it('asked without (as the pipeline does), the props are as before', () => {
+        for (const id of ['+0_+0', '+31_+50', '-35_-76']) expect(spawnsFor(tile(id), [])).toEqual(spawnsFor(tile(id)));
     });
 });

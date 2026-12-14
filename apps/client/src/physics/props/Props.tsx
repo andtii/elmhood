@@ -10,12 +10,12 @@ import { useRapier } from '@sigx/three-rapier';
 import { Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { tileBounds, parseTileId } from '@elmhood/protocol';
-import { tileData } from '../../world/tileIndex.ts';
+import { streetData, tileData } from '../../world/tileIndex.ts';
 import { heightAt } from '../../world/terrain.ts';
 import { onTick, alpha, stats } from '../loop.ts';
 import { debug, PROBE } from '../debug.ts';
 import { KINDS, propGeometry, type PropKind } from './kinds.ts';
-import { spawnsFor, type Spawn } from './spawn.ts';
+import { keepsOf, spawnsFor, type Spawn } from './spawn.ts';
 import { props, addProp, removeProp, afterStep, createProp, hooks, type Prop } from './registry.ts';
 import { PropSync } from './sync.ts';
 import { onBodyMessages, sendMessage, clientId, online, remotes } from '../../net/net.ts';
@@ -103,7 +103,7 @@ export const Props = component((ctx) => {
             for (const [id, t] of tileData) {
                 if (spawned.has(id) || !mounted(id)) continue;
                 const list: Prop[] = [];
-                for (const s of spawnsFor(t)) { const p = create(world, s, id); if (p) list.push(p); }
+                for (const s of spawnsFor(t, keepsOf(t, streetData.get(id)?.things))) { const p = create(world, s, id); if (p) list.push(p); }
                 spawned.set(id, list);
             }
             for (const [id, list] of spawned) {

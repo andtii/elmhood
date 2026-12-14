@@ -122,8 +122,24 @@ export function streetGround(t: GenTile): StreetGround {
     });
 }
 
-/** The props of tile `t`, at most MAX_PER_TILE, in a stable order (index = id's k). */
-export function spawnsFor(t: GenTile): Spawn[] {
+/** Something standing where a loose prop must not start: within `r` m of (x, z). */
+export type Keep = { x: number; z: number; r: number };
+/** How far a loose prop starts from what stands there (m from its point): benches (the map's and a
+ *  tile's own), bins, bicycle stands and bus stops; and the streets' bicycle racks and shelters. */
+export const KEEP: Record<string, number> = { bench: 1.4, waste_basket: 0.7, bicycle_parking: 1.8, bus_stop: 1, rack: 1.8, hoop: 1.8, shelter: 2.2 };
+
+/** What a tile's loose props keep clear of: its props of those kinds, and its streets' things. The
+ *  same data on every client (the streets come with the tile: world/tileIndex.ts), so the same props. */
+export function keepsOf(t: GenTile, things: readonly { k: string; p: XZ }[] = []): Keep[] {
+    const out: Keep[] = [];
+    for (const p of t.props) if (KEEP[p.kind]) out.push({ x: p.p[0], z: p.p[1], r: KEEP[p.kind]! });
+    for (const q of things) if (KEEP[q.k]) out.push({ x: q.p[0], z: q.p[1], r: KEEP[q.k]! });
+    return out;
+}
+
+/** The props of tile `t`, at most MAX_PER_TILE, in a stable order (index = id's k); none within reach
+ *  of what `keep` lists (the client passes `keepsOf`; the pipeline asks without, for where they may be). */
+export function spawnsFor(t: GenTile, keep: readonly Keep[] = []): Spawn[] {
     const want: Omit<Spawn, 'id'>[] = [];
     const blocked = (x: number, z: number) =>
         x < t.bounds.minX || x >= t.bounds.maxX || z <= t.bounds.minZ || z > t.bounds.maxZ
@@ -159,6 +175,7 @@ export function spawnsFor(t: GenTile): Spawn[] {
                 if (!q || Math.hypot(q[0] - x, q[1] - z) > 0.05) return;
             }
         }
+        if (keep.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + CLEAR[kind])) return;   // not in front of a bench
         want.push({ kind, x, z, yaw: rand(key + 'yaw') * Math.PI * 2 });
     };
     // balls: pitches, some lawns
