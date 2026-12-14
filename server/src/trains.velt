@@ -34,14 +34,16 @@ const GPS_MS: number = 10000;
 const IDLE_MS: number = 90000;
 
 // ---- Trafikverket response shapes (only the fields we ask for) ----
+// Every field may be missing: one announcement without its train's number, and JSON.parse would refuse them
+// all. Whoever reads them leaves out what lacks the fields it needs.
 type TvCode = { Code?: string; Description?: string };
-type TvLoc = { LocationName: string; Priority?: number; Order?: number };
+type TvLoc = { LocationName?: string; Priority?: number; Order?: number };
 export type TvAnn = {
-  ActivityType: string;
+  ActivityType?: string;
   LocationSignature?: string;
   Advertised?: bool;
-  AdvertisedTimeAtLocation: string;
-  AdvertisedTrainIdent: string;
+  AdvertisedTimeAtLocation?: string;
+  AdvertisedTrainIdent?: string;
   OperationalTrainNumber?: string;
   Canceled?: bool;
   EstimatedTimeAtLocation?: string;
@@ -58,11 +60,11 @@ export type TvAnn = {
   TrainComposition?: TvCode[];
 };
 type TvGeo = { WGS84?: string };
-type TvStation = { LocationSignature: string; AdvertisedLocationName?: string; Geometry?: TvGeo };
+type TvStation = { LocationSignature?: string; AdvertisedLocationName?: string; Geometry?: TvGeo };
 type TvError = { MESSAGE?: string; SOURCE?: string };
 type TvResult = { TrainAnnouncement?: TvAnn[]; TrainStation?: TvStation[]; TrainPosition?: TvPos[]; ERROR?: TvError };
-type TvBody = { RESULT: TvResult[] };
-type TvResponse = { RESPONSE: TvBody };
+type TvBody = { RESULT?: TvResult[] };
+type TvResponse = { RESPONSE?: TvBody };
 
 /** A station: display name and latitude (0 when unknown). */
 export type Station = { name: string; lat: number };
@@ -216,22 +218,28 @@ function stationQuery(key: string): string {
 </REQUEST>`;
 }
 
-async function post(xml: string): Promise<TvResult> {
-  const res = await fetch(API, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: xml });
-  const text = await res.text();
+/** What Trafikverket answered; throws when it is an error or can't be read. */
+export function resultOf(text: string, status: number): TvResult {
   let parsed: TvResponse;
   try {
     parsed = JSON.parse<TvResponse>(text);
   } catch (e) {
-    throw new Error(`Trafikverket ${res.status}: ${text.slice(0, 200)}`);
+    throw new Error(`Trafikverket ${status}: ${e.message}: ${text.slice(0, 200)}`);
   }
-  if (parsed.RESPONSE.RESULT.length == 0) {
-    throw new Error(`Trafikverket ${res.status}: empty result`);
+  const all = parsed.RESPONSE?.RESULT ?? [];
+  if (all.length == 0) {
+    throw new Error(`Trafikverket ${status}: empty result`);
   }
-  const r = parsed.RESPONSE.RESULT[0];
+  const r = all[0];
   if (r.ERROR != null) {
-    throw new Error(`Trafikverket ${res.status}: ${r.ERROR.MESSAGE ?? "error"}`);
+    throw new Error(`Trafikverket ${status}: ${r.ERROR.MESSAGE ?? "error"}`);
   }
+  return r;
+}
+
+async function post(xml: string): Promise<TvResult> {
+  const res = await fetch(API, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: xml });
+  const r = resultOf(await res.text(), res.status);
   if (!res.ok) {
     throw new Error(`Trafikverket ${res.status}`);
   }
@@ -271,14 +279,14 @@ function lastLoc(xs: TvLoc[] | undefined): string {
   if (xs == null || xs.length == 0) {
     return "";
   }
-  return xs[xs.length - 1].LocationName;
+  return xs[xs.length - 1].LocationName ?? "";
 }
 
 function firstLoc(xs: TvLoc[] | undefined): string {
   if (xs == null || xs.length == 0) {
     return "";
   }
-  return xs[0].LocationName;
+  return xs[0].LocationName ?? "";
 }
 
 function ms(s: string | undefined): number {
@@ -322,11 +330,17 @@ export function buildCalls(anns: TvAnn[], now: number, sig: string = SIGNATURE):
     if (!(a.Advertised ?? true) && a.TimeAtLocation != null) {
       continue;
     }
-    const sched = a.ScheduledDepartureDateTime ?? a.AdvertisedTimeAtLocation;
+    const ident = a.AdvertisedTrainIdent ?? "";
+    const due = a.AdvertisedTimeAtLocation ?? "";
+    const what = a.ActivityType ?? "";
+    if (ident == "" || ms(due) == 0 || (what != "Ankomst" && what != "Avgang")) {
+      continue;                 // nobody can tell which train it is, when, or whether it comes or goes
+    }
+    const sched = a.ScheduledDepartureDateTime ?? due;
     // (one number may run twice a day, as 1016 does at 08:15 and 12:15: what is settled for the first isn't
     // the second's; the operational number tells them apart, and is one run's the same at all our stations)
     const op = a.OperationalTrainNumber ?? "";
-    const id = `${a.AdvertisedTrainIdent}:${sched.slice(0, 10)}${op == "" ? "" : `:${op}`}`;
+    const id = `${ident}:${sched.slice(0, 10)}${op == "" ? "" : `:${op}`}`;
     let c = byId.get(id);
     if (c == null) {
       const advertised = a.Advertised ?? true;
@@ -345,12 +359,12 @@ export function buildCalls(anns: TvAnn[], now: number, sig: string = SIGNATURE):
         dir = fromLat > lat ? "S" : "N";
       } else {
         // Swedish convention on the mainline: even train numbers run towards Stockholm
-        const n = parseInt(a.AdvertisedTrainIdent);
+        const n = parseInt(ident);
         dir = n == n && n % 2 == 0 ? "N" : "S";
       }
       const fresh: TrainCall = {
         id,
-        ident: a.AdvertisedTrainIdent,
+        ident,
         kind,
         product: product != "" ? product : (kind == "freight" ? "Godståg" : "Tåg"),
         operator,
@@ -373,10 +387,10 @@ export function buildCalls(anns: TvAnn[], now: number, sig: string = SIGNATURE):
     if (dev != "") {
       c.info = dev;
     }
-    const adv = ms(a.AdvertisedTimeAtLocation);
+    const adv = ms(due);
     const est = ms(a.EstimatedTimeAtLocation);
     const act = ms(a.TimeAtLocation);
-    if (a.ActivityType == "Ankomst") {
+    if (what == "Ankomst") {
       c.arr = adv;
       if (est > 0) {
         c.arrEst = est;
@@ -417,7 +431,7 @@ export function buildCalls(anns: TvAnn[], now: number, sig: string = SIGNATURE):
 export function aboutFrom(anns: TvAnn[], ident: string): About {
   const a: About = { kind: "regional", product: "Tåg", operator: "", from: "", to: "", stops: false };
   for (const n of anns) {
-    if (n.AdvertisedTrainIdent != ident) {
+    if ((n.AdvertisedTrainIdent ?? "") != ident) {
       continue;
     }
     if ((n.LocationSignature ?? "") == SIGNATURE) {
@@ -445,10 +459,11 @@ export function aboutFrom(anns: TvAnn[], ident: string): About {
 async function refreshGps(key: string) {
   const r = await post(positionQuery(key));
   for (const p of r.TrainPosition ?? []) {
-    const ident = p.Train.AdvertisedTrainNumber ?? p.Train.OperationalTrainNumber ?? "";
-    const xy = pointOf(p.Position.WGS84 ?? "");
-    if (ident != "" && xy[1] != 0) {
-      onFix(runs, ident, ms(p.TimeStamp), placeOf(xy[1], xy[0]), p.Speed ?? -1);
+    const ident = p.Train?.AdvertisedTrainNumber ?? p.Train?.OperationalTrainNumber ?? "";
+    const xy = pointOf(p.Position?.WGS84 ?? "");
+    const at = ms(p.TimeStamp);
+    if (ident != "" && xy[1] != 0 && at > 0) {
+      onFix(runs, ident, at, placeOf(xy[1], xy[0]), p.Speed ?? -1);
     }
   }
   const ask = unknown(runs, announced, about);
@@ -471,13 +486,18 @@ async function refreshGps(key: string) {
 export function toldOf(anns: TvAnn[]): Told[] {
   const out: Told[] = [];
   for (const a of anns) {
+    const ident = a.AdvertisedTrainIdent ?? "";
+    const due = ms(a.AdvertisedTimeAtLocation);
+    if (ident == "" || due == 0) {
+      continue;
+    }
     const sig = a.LocationSignature ?? SIGNATURE;
     const lat = sig == NORTH ? 90 : sig == SOUTH ? 0 : stationLat(sig);
     const texts: string[] = [];
     for (const t of a.TrainComposition ?? []) {
       texts.push(t.Description ?? "");
     }
-    out.push({ ident: a.AdvertisedTrainIdent, at: sig == SIGNATURE ? "here" : lat > LAT ? "N" : "S", due: ms(a.AdvertisedTimeAtLocation), texts });
+    out.push({ ident, at: sig == SIGNATURE ? "here" : lat > LAT ? "N" : "S", due, texts });
   }
   return out;
 }
@@ -512,9 +532,13 @@ async function loadStations(key: string) {
   const list = r.TrainStation ?? [];
   const m = new Map<string, Station>();
   for (const s of list) {
+    const sig = s.LocationSignature ?? "";
+    if (sig == "") {
+      continue;
+    }
     const geo = s.Geometry;
     const lat = geo == null ? 0 : latOf(geo.WGS84 ?? "");
-    m.set(s.LocationSignature, { name: s.AdvertisedLocationName ?? s.LocationSignature, lat });
+    m.set(sig, { name: s.AdvertisedLocationName ?? sig, lat });
   }
   stations = m;
   console.log(`trains: ${m.size} stations from Trafikverket`);
