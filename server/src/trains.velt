@@ -19,7 +19,7 @@ import { delay } from "velt/time";
 import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, CameKept, settleCame, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, Made, Told, putMade, settleMade } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
-import { Run, About, Absent, TvPos, NEAR, nothingAbsent, onFix, placeOf, pointOf, nearBoard, reported, unknown, withGps } from "./trainpos";
+import { Run, About, Absent, Wait, TvPos, NEAR, nothingAbsent, onFix, placeOf, pointOf, nearBoard, reported, unknown, withGps } from "./trainpos";
 
 const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
 const STATION = "Älmhult";
@@ -97,6 +97,88 @@ function freightNow(trains: TrainCall[], now: number): FreightRun[] {
   freight = settleFreight(yieldFreight(freight, busy, now), busy, freightTo, now);
   freightTo = now + FREIGHT_LEAD;
   return freight.clone();
+}
+
+/** The trains as they run, for the server that takes over from this one (packages/protocol/src/trainKeep.ts). */
+export type TrainsKept = {
+  at: number;                 // when they were kept (epoch ms); 0: there are none
+  board: TrainBoard;
+  announced: TrainCall[];
+  runs: Run[];
+  about: { id: string; k: About }[];
+  alive: number;
+  reports: { id: string; k: number }[];
+  waits: { id: string; k: Wait }[];
+  line: { id: string; k: LineKept }[];
+  came: { id: string; k: CameKept }[];
+  gone: { id: string; k: GoKept }[];
+  turned: { id: string; k: TurnKept }[];
+  made: { id: string; k: Made }[];
+  freight: FreightRun[];
+  freightTo: number;
+  passes: { id: string; k: Busy }[];
+};
+
+function listOf<T>(m: Map<string, T>): { id: string; k: T }[] {
+  const out: { id: string; k: T }[] = [];
+  for (const [id, k] of m) {
+    out.push({ id: id.clone(), k: k.clone() });
+  }
+  return out;
+}
+
+function mapOf<T>(l: { id: string; k: T }[]): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const x of l) {
+    out.set(x.id.clone(), x.k.clone());
+  }
+  return out;
+}
+
+/** What this server goes by. The sample is the same everywhere, so it needs no keeping (`at` 0). */
+export function keptTrains(now: number): TrainsKept {
+  const live = board.source == "live";
+  return {
+    at: live ? now : 0, board: board.clone(), announced: announced.clone(), runs: listOf(runs).map((x) => x.k.clone()), about: listOf(about),
+    alive: absent.alive, reports: listOf(absent.reports), waits: listOf(absent.waits),
+    line: listOf(lineKept), came: listOf(cameKept), gone: listOf(goKept), turned: listOf(turnKept), made: listOf(made),
+    freight: freight.clone(), freightTo, passes: listOf(passes),
+  };
+}
+
+/**
+ * Goes on from where the server before this one was: the same trains at once, with what was settled of
+ * them, so nobody sees one jump. If Trafikverket has answered here already, its newer answer stays.
+ */
+export function takeTrains(k: TrainsKept, now: number) {
+  if (k.at == 0 || k.board.source != "live") {
+    return;
+  }
+  runs = new Map<string, Run>();
+  for (const r of k.runs) {
+    runs.set(r.ident.clone(), r.clone());
+  }
+  about = mapOf(k.about);
+  absent.alive = k.alive;
+  absent.reports = mapOf(k.reports);
+  absent.waits = mapOf(k.waits);
+  lineKept = mapOf(k.line);
+  cameKept = mapOf(k.came);
+  goKept = mapOf(k.gone);
+  turnKept = mapOf(k.turned);
+  made = mapOf(k.made);
+  freight = k.freight.clone();
+  freightTo = k.freightTo;
+  passes = mapOf(k.passes);
+  if (board.source == "live") {
+    board.trains = boardTrains(announced, runs, about, lineKept, now, made, goKept, turnKept, absent, cameKept, true);
+    board.freight = freightNow(board.trains, now);
+    board.near = nearBoard(runs, announced, about, now);
+  } else {
+    announced = k.announced.clone();
+    board = k.board.clone();
+  }
+  console.log(`trains: ${board.trains.length} taken over from before the restart`);
 }
 
 /** The sample, with the freight trains. */

@@ -11,7 +11,7 @@ import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic } from "
 import { loadBoards } from "./boardgames";
 import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
-import { trainLoop, currentBoard } from "./trains";
+import { trainLoop, currentBoard, keptTrains, takeTrains, TrainsKept } from "./trains";
 import { planeLoop, currentSky } from "./planes";
 import { roadLoop, roadPace } from "./road";
 import { busLoop, currentLive, quotaNow, takeQuota } from "./buses";
@@ -106,6 +106,26 @@ async function order(req: Request, world: shared<Mutex<World>>, keys: string[]):
       }
       try {
         takeQuota(JSON.parse<BusQuota>(text));
+        return Response.json({ ok: true });
+      } catch (e) {
+        return new Response("unreadable\n", { status: 400 });
+      }
+    }
+    case "trains": {
+      // the trains as they run, for the Worker to keep while this server restarts (trainKeep.ts)
+      return new Response(JSON.stringify(keptTrains(Date.now())), { headers: { "content-type": "application/json; charset=utf-8" } });
+    }
+    case "settled": {
+      const size = parseInt(req.headers.get("content-length") ?? "");
+      if (!(size >= 0 && size <= (MAX_SAVE as number))) {
+        return new Response("too large\n", { status: 413 });
+      }
+      const text = await req.text();
+      if (!savedBy(text, (o.sum ?? "").clone(), keys)) {
+        return new Response("no\n", { status: 403 });
+      }
+      try {
+        takeTrains(JSON.parse<TrainsKept>(text), Date.now());
         return Response.json({ ok: true });
       } catch (e) {
         return new Response("unreadable\n", { status: 400 });

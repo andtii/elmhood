@@ -82,8 +82,9 @@ export async function verifyJoinToken(token: string, keys: string[], nowSec: num
  *  games: the disc golf rounds being played (games.ts `GamesSave`), for the Worker to keep while
  *  the server restarts;
  *  restore: a new server takes such rounds back from the request's body, which `sum` signs
- *  (`signSave`); every player's seat is held as after a reload (SEAT_HOLD_MS). */
-export type Order = { act: 'who' } | { act: 'drop'; pid: string; hold: number; text: string } | { act: 'free'; pid: string } | { act: 'games' } | { act: 'restore'; sum: string } | { act: 'quota'; sum: string };
+ *  (`signSave`); every player's seat is held as after a reload (SEAT_HOLD_MS);
+ *  trains, settled: the same for the trains and what is settled of them (trainKeep.ts). */
+export type Order = { act: 'who' } | { act: 'drop'; pid: string; hold: number; text: string } | { act: 'free'; pid: string } | { act: 'games' } | { act: 'restore'; sum: string } | { act: 'quota'; sum: string } | { act: 'trains' } | { act: 'settled'; sum: string };
 export const ORDERS_PATH = '/orders';
 /** The header with the signed order, and how long it is good for. */
 export const ORDER_HEADER = 'x-order';
