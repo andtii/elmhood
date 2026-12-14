@@ -1434,7 +1434,7 @@ async function checkVersion(a: P) {
         const own = /dynamically imported module|MIME type|module script|building-/;
         const mine = a.errors.splice(errs0).filter((x) => !own.test(x));
         a.errors.push(...mine);
-        await a.page.evaluate(() => sessionStorage.removeItem('check:keep-pos')).catch(() => {});
+        await a.page?.evaluate(() => sessionStorage.removeItem('check:keep-pos')).catch(() => {});
         await close(a);
     }
 }
