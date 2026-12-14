@@ -65,6 +65,8 @@ export function newsProblems(id: string, o: unknown): string[] {
         const at = n.at as Record<string, unknown> | null;
         const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
         if (typeof at !== 'object' || at === null || !num(at.x) || !num(at.z) || (at.yaw !== undefined && !num(at.yaw))) bad.push('"at" must be { "x": …, "z": …, "yaw": … } in world metres');
+        // yaw is in radians: a number of degrees (340) would face somewhere else
+        else if (at.yaw !== undefined && Math.abs(at.yaw as number) > 2 * Math.PI) bad.push('"at.yaw" is in radians, between -2π and 2π');
     }
     if (n.kind !== undefined && !(NEWS_KINDS as readonly unknown[]).includes(n.kind)) bad.push(`"kind" must be one of ${NEWS_KINDS.join(', ')}`);
     if (n.history !== undefined && n.history !== true) bad.push('"history" is true or left out');
