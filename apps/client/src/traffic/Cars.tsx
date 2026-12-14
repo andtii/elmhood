@@ -15,7 +15,7 @@ import { Glare, beamGeometry, beamMaterial, lightsOn } from '../sky/headlights.t
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf } from './models.ts';
-import { NEAR } from '../vehicles/fleet.ts';
+import { levelAt } from '../vehicles/fleet.ts';
 import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
 import { BRAKING, DRIVING, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
@@ -73,6 +73,8 @@ export const Cars = component((ctx) => {
     root.add(beams.mesh, glare.points, exhaust.points);
     /** how each car near us rides */
     const rides = new Map<number, Ride>(), still = newRide();
+    /** the level each car was drawn at (vehicles/fleet.ts) */
+    const levels = new Map<number, number>();
     const springs = models.map((m) => ({ ...CAR, base: m.len * AXLES * 2, r: m.wheelR }));
 
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
@@ -113,7 +115,9 @@ export const Cars = component((ctx) => {
             }
             const lit = view.signals(id, pose.v);
             const lamps = DRIVING + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
-            fleet.push(type, d2 < NEAR * NEAR, m, paintOf(pose.kind, id), r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seedOf(pose.kind, id));
+            const level = levelAt(d2, levels.get(id));
+            levels.set(id, level);
+            fleet.push(type, level, m, paintOf(pose.kind, id), r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seedOf(pose.kind, id));
             if (cold && d2 < SEEN * SEEN) {
                 v.set(models[type].width * -0.3, 0.3, models[type].len / 2).applyMatrix4(m);
                 exhaust.add(v.x, v.y, v.z, pose.yaw, pose.v, t, id);
@@ -135,6 +139,7 @@ export const Cars = component((ctx) => {
         if (++frames % 600 === 0) {
             pruneHeights();
             for (const id of rides.keys()) if (!view.cars.has(id)) rides.delete(id);
+            for (const id of levels.keys()) if (!view.cars.has(id)) levels.delete(id);
         }
     });
 
