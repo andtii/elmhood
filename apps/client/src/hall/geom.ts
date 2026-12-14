@@ -54,6 +54,25 @@ export function floorOver(halls: readonly Hall[], x: number, z: number, ground: 
     return null;
 }
 
+/** How far over a room's floor somebody who has just jumped in may stand before they are taken to be on
+ *  something in it (m): a table, a machine. */
+export const PERCHED = 0.4;
+
+/** The room somebody stands in on top of what stands there, just after a jump put them at that very
+ *  spot (`landed`): the room's furniture is made after the jump has landed (a scene is loaded as one
+ *  comes near), so it can rise under them and lift them onto a table. Null when they walked off since,
+ *  stand on its floor, or are more than a body over it (stairs, a gallery). */
+export function perched(halls: readonly Hall[], x: number, y: number, z: number, landed: { x: number; z: number } | null): Hall | null {
+    if (!landed || Math.hypot(landed.x - x, landed.z - z) >= 1) return null;
+    for (const h of halls) if (y > h.floorY + PERCHED && y < h.floorY + 1.8 && insidePolygon(h.floor, x, z)) return h;
+    return null;
+}
+
+/** The room whose floor at (x, z) lies at `y` (a jump's landing height), if any. */
+export function roomAt(halls: readonly Hall[], x: number, y: number, z: number): Hall | null {
+    return halls.find((h) => Math.abs(h.floorY - y) < 0.01 && insidePolygon(h.floor, x, z)) ?? null;
+}
+
 /** The box round a hall's floor, turned as its first wall: its middle, that wall's direction, half its sides. */
 export type FloorBox = { x: number; z: number; dx: number; dz: number; hu: number; hv: number };
 const boxes = new WeakMap<Hall, FloorBox>();

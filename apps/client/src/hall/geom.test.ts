@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, spotNear, trappedUnder, under, wayOut } from './geom.ts';
+import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, perched, roomAt, spotNear, trappedUnder, under, wayOut } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
@@ -97,5 +97,20 @@ describe('halls', () => {
         const q = spotNear(b, up, 0.5, 0.5);
         expect(Math.hypot((q.u - 0.5) * 6, (q.v - 0.5) * 2.1)).toBeGreaterThanOrEqual(NOTE_SIZE);
         expect(Math.hypot((q.u - 0.5) * 6, (q.v - 0.5) * 2.1)).toBeLessThan(NOTE_SIZE * 1.4);
+    });
+    it('takes a jump that ends on a table in a room off it, onto the floor', () => {
+        // a room whose floor is a step over the ground (0.3 m), as Lokstallarna's
+        const h: Hall = { id: 'h', name: 'H', floor: [[0, 0], [10, 0], [10, 10], [0, 10]], floorY: 5, ceilingY: 9, boards: [], doors: [] };
+        const at = { x: 5, z: 5 };
+        expect(perched([h], 5, 5.8, 5, at)).toBe(h);          // lifted onto an air hockey table
+        expect(perched([h], 5.3, 5.8, 5.2, at)).toBe(h);      // and pushed a little aside by it
+        expect(perched([h], 5, 5, 5, at)).toBeNull();         // on the floor
+        expect(perched([h], 5, 5.2, 5, at)).toBeNull();       // a mat, a step
+        expect(perched([h], 7, 5.8, 5, at)).toBeNull();       // walked over to it and climbed up
+        expect(perched([h], 5, 5.8, 5, null)).toBeNull();     // no jump
+        expect(perched([h], 5, 8, 5, at)).toBeNull();         // a gallery
+        expect(perched([h], 15, 5.8, 5, { x: 15, z: 5 })).toBeNull(); // outside it
+        expect(roomAt([h], 5, 5, 5)).toBe(h);
+        expect(roomAt([h], 5, 4.7, 5)).toBeNull();
     });
 });

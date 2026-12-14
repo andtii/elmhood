@@ -12,7 +12,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import { hud, jumpWait, me, savedInstead, teleport, travel } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, trappedUnder, wayOut } from './geom.ts';
+import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, perched, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas } from './atlas.ts';
 import { wishes, wishesRev } from './wishes.ts';
@@ -164,6 +164,10 @@ export const Halls = component((ctx) => {
             const meant = h && ground != null && at && Math.hypot(at.x - px, at.z - pz) < 1 && floorOver([h], px, pz, ground) != null;
             if (o && !meant) teleport(o.x, o.z, o.yaw);
             else if (h && jumpWait() === 0) teleport(px, pz, me.yaw, undefined, undefined, h.floorY);
+            // on a table or a machine just after a jump (it became solid under us): down on the floor beside it,
+            // or out by the door when nothing near is free (Player.tsx, the jump's landing)
+            const up = !h ? perched(knownHalls, px, py, pz, at) : null;
+            if (up && jumpWait() === 0) teleport(px, pz, me.yaw, undefined, undefined, up.floorY);
         }
         // (a reload doesn't know how high up one was: not into a cellar's ceiling)
         const out = inside?.out ?? null;
