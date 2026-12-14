@@ -5,6 +5,8 @@
 // it takes the tiles' road material: snow, wet, the lamps. A dashed middle line on a road of two lanes
 // both ways. Pure, no three: it runs in the light worker.
 
+import type { Laid } from './roadEnds.ts';
+
 /** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. A bridge's
  *  `b` is its verdict on the light ground (tools/pipeline/src/far-bridges.ts): 'ground', its road lies on the ground;
  *  anything else (or 1, not judged), it keeps its gap. */
@@ -76,15 +78,16 @@ export function withoutGaps(pts: XZ[], gaps: [number, number][]): { pts: XZ[]; s
 }
 
 /** The strip of a line `w` m wide as quads (convex, in order along it; each segment's left half then its right), mitred
- *  at the bends; `s0` m along the road. */
-export function strip(pts: XZ[], w: number, s0 = 0): V[][] {
+ *  at the bends; `s0` m along the road. `before` and `after`: a point of the road it goes on as at an end (roadEnds.ts),
+ *  mitred towards it. */
+export function strip(pts: XZ[], w: number, s0 = 0, before?: XZ, after?: XZ): V[][] {
     const n = pts.length, h = w / 2, L: V[] = [], R: V[] = [];
     let s = s0;
     for (let i = 0; i < n; i++) {
         if (i > 0) s += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
         const norm = (a: XZ, b: XZ): XZ => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; };
-        const n1 = i > 0 ? norm(pts[i - 1]!, pts[i]!) : norm(pts[i]!, pts[i + 1]!);
-        const n2 = i < n - 1 ? norm(pts[i]!, pts[i + 1]!) : n1;
+        const n1 = i > 0 ? norm(pts[i - 1]!, pts[i]!) : before ? norm(before, pts[i]!) : norm(pts[i]!, pts[i + 1]!);
+        const n2 = i < n - 1 ? norm(pts[i]!, pts[i + 1]!) : after ? norm(pts[i]!, after) : n1;
         let mx = n1[0] + n2[0], mz = n1[1] + n2[1];
         const ml = Math.hypot(mx, mz);
         if (ml < 1e-6) { mx = n1[0]; mz = n1[1]; } else { mx /= ml; mz /= ml; }
@@ -147,7 +150,7 @@ function clipHalf(poly: V[], a: XZ, b: XZ, keep: XZ): V[] {
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
-export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
+export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
     rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = []): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const H = (i: number, j: number) => g.heights[j * g.n + i]!;
@@ -189,10 +192,10 @@ export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }
             }
         }
     };
-    for (const { r, pts, s0 } of parts) {
+    for (const { r, pts, s0, before, after } of parts) {
         if (pts.length < 2) continue;
         const c = r.g ? (r.k === 'track' ? TRACK : GRAVEL) : ASPHALT, type = r.g ? S_GRAVEL : S_ASPHALT;
-        for (const q of strip(pts, r.w, s0)) lay(q, ROAD_LIFT, c, type, r.w / 2);
+        for (const q of strip(pts, r.w, s0, before, after)) lay(q, ROAD_LIFT, c, type, r.w / 2);
         if (middleLine(r)) for (const q of dashes(pts, s0)) lay(q, PAINT_LIFT, PAINT, S_PAINT, LINE_W / 2);
     }
     // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)

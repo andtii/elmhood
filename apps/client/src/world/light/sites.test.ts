@@ -39,8 +39,8 @@ const withSites = (sites: Site[]) => (a: Parameters<typeof lightCell>) => { a[9]
 
 describe('light sites', () => {
     // cells by Stenbrohult's church, Loshult's, Råshult and the line between Älmhult and Diö, as main made them before sites
-    // (the last one's trees since moved off the road's verge: TREE_ROOM in roads.ts)
-    const CELLS: [number, number, string][] = [[11, 29, 'fb6b3c603849509b'], [11, 30, 'ecc92ea89c44b40c'], [-6, -22, '5d40004f715141e8'], [15, 29, '34d9fad757d871d9'], [8, 17, '17b51e121599ad69']];
+    // (since then: trees off the roads' verges, TREE_ROOM in roads.ts, and no notch where two roads meet, roadEnds.ts)
+    const CELLS: [number, number, string][] = [[11, 29, 'fb6b3c603849509b'], [11, 30, 'ecc92ea89c44b40c'], [-6, -22, '18de7a15f4ea838a'], [15, 29, '187fc6e4f2855be9'], [8, 17, '17b51e121599ad69']];
     it.each(CELLS)('a cell without sites is bit for bit as before (%i, %i)', async (tx, ty, want) => {
         expect(fingerprint(await cellAt(tx, ty))).toBe(want);
     });
