@@ -6,7 +6,7 @@
 // 142.3 m at Älmhult station) and the platform top drawn 0.75 m above the track bed.
 // Applied to the terrain model itself (build.ts), so the terrain, roads, bridges, platforms and
 // building bases all agree.
-import type { Dem } from './dem.ts';
+import { mapDem, type Dem } from './dem.ts';
 import type { XZ } from './osm.ts';
 import { HALLANDSBRON, UNDERPASS, bridgeHeightAt, deckPoint, underpassAt } from '@elmhood/protocol';
 
@@ -102,22 +102,18 @@ export function withGroundFixes(dem: Dem, fixes: GroundFix[] = GROUND_FIXES): De
     for (const [x, z] of f.ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     return [x0 - f.blend, z0 - f.blend, x1 + f.blend, z1 + f.blend];
   });
-  return {
-    source: dem.source,
-    height(x, z) {
-      const h = dem.height(x, z);
-      let w = 0, target = h;
-      fixes.forEach((f, i) => {
-        const b = boxes[i];
-        if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return;
-        const d = inside([x, z], f.ring) ? 0 : distToRing([x, z], f.ring);
-        if (d >= f.blend) return;
-        const t = 1 - d / f.blend, wi = t * t * (3 - 2 * t) * (f.share?.(x, z) ?? 1); // smoothstep
-        if (wi > w) { w = wi; target = f.level(x, z); }
-      });
-      return h + (target - h) * w;
-    },
-  };
+  return mapDem(dem, (h, x, z) => {
+    let w = 0, target = h;
+    fixes.forEach((f, i) => {
+      const b = boxes[i];
+      if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return;
+      const d = inside([x, z], f.ring) ? 0 : distToRing([x, z], f.ring);
+      if (d >= f.blend) return;
+      const t = 1 - d / f.blend, wi = t * t * (3 - 2 * t) * (f.share?.(x, z) ?? 1); // smoothstep
+      if (wi > w) { w = wi; target = f.level(x, z); }
+    });
+    return h + (target - h) * w;
+  });
 }
 
 function inside(p: XZ, ring: XZ[]): boolean {
