@@ -6,7 +6,7 @@
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import type { MidBlock } from '../mid/format.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
-import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
+import { onRoad, pointsOf, roadMesh, withoutGaps, SLAB, type Deck, type FarRoad, type RoadMesh } from './roads.ts';
 
 /** A cell's side (m): a tile's. */
 export const LIGHT = 250;
@@ -359,7 +359,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     blendColours(colour, colours);
     // its roads (roads.ts): those that touch it, with a gap where one meets the line on a bank or in a cutting (it
     // goes under or over the line on a bridge there) or is a bridge itself; level crossings go over the bed
-    const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z));
+    const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z), (x, z) => groundAt(b, rails, x, z, lakes));
     const trees: number[] = [];
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
@@ -383,7 +383,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
     return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
-        roads: near.parts.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts) : null };
+        roads: near.parts.length || near.decks.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts, near.decks) : null };
 }
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */
@@ -438,8 +438,9 @@ export const BANK = 2;
 /** The roads of a far block that touch the cell at (x0, z0), as lines to lay (roads.ts roadMesh) and to keep trees
  *  off. A bridge isn't laid; where a road meets the line and the line stands BANK m over or under the ground there
  *  (`natural`), a gap of CROSS_GAP m either side. */
-export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number) {
-    const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [];
+export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number,
+    ground: (x: number, z: number) => number = natural) {
+    const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [], decks: Deck[] = [];
     const M = 15;
     for (const r of roads) {
         const pts = pointsOf(r);
@@ -447,7 +448,14 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
         for (const [x, z] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
         if (maxX < x0 - M || minX > x0 + LIGHT + M || maxZ < z0 - M || minZ > z0 + LIGHT + M) continue;
         lines.push({ pts, w: r.w });
-        if (r.b) continue;
+        if (r.b) {
+            // a bridge: a deck when its rule says so (deckOf), drawn by the cell its middle is in
+            const d = deckOf(r, pts, rails, natural, ground);
+            const m = pts[Math.floor((pts.length - 1) / 2)]!, n = pts[Math.ceil((pts.length - 1) / 2)]!, mx = (m[0] + n[0]) / 2, mz = (m[1] + n[1]) / 2;
+            if (d.deck && mx >= x0 && mx < x0 + LIGHT && mz >= z0 && mz < z0 + LIGHT) decks.push(d.deck);
+            // (where the ground drawn is as high as the road anyway, the road lies on it, as anywhere else)
+            if (d.why !== 'on the ground') continue;
+        }
         const gaps: [number, number][] = [];
         let s = 0;
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -465,5 +473,72 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
         }
         for (const part of withoutGaps(pts, gaps)) parts.push({ r, pts: part.pts, s0: part.s0 });
     }
-    return { parts, lines };
+    return { parts, lines, decks };
 }
+
+/** The longest bridge with a deck (m); its ends may differ in height by at most DECK_RISE m, or DECK_SLOPE of its length. */
+export const DECK_LONGEST = 150, DECK_RISE = 1.5, DECK_SLOPE = 0.06;
+/** At least this between a deck's underside and the rails' top under it (m): trains and their wires pass under. */
+export const DECK_CLEAR = 6.5;
+
+/** Does road bridge `r` (its line `pts`) get a deck on the light ground, and if not, why: its ends lie at about the
+ *  ground (`natural`, the terrain model) at both ends (no ramps), it is short, and any railway under it passes 6.5 m
+ *  below its underside. The deck's ends take the ground drawn there (`ground`), so it meets the road's ribbon. */
+export function deckOf(r: FarRoad, pts: [number, number][], rails: RailSegs, natural: (x: number, z: number) => number, ground: (x: number, z: number) => number):
+    { deck: Deck | null; why: 'deck' | 'long' | 'ramp' | 'low over the line' | 'on the ground' } {
+    let L = 0;
+    for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+    const a = pts[0]!, b = pts[pts.length - 1]!;
+    const deck: Deck = { r, pts, ha: ground(a[0], a[1]), hb: ground(b[0], b[1]) };
+    const along = (s: number) => deck.ha + (deck.hb - deck.ha) * (s / (L || 1));
+    // over the line: the slab's underside over every rail it crosses (too low: it needs ramps, and keeps its gap)
+    let s = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        for (let k = 0; k + 5 < rails.length; k += 6) {
+            const cx = rails[k]!, cy = rails[k + 1]!, cz = rails[k + 2]!, dx = rails[k + 3]!, dy = rails[k + 4]!, dz = rails[k + 5]!;
+            const den = (q[0] - p[0]) * (dz - cz) - (q[1] - p[1]) * (dx - cx);
+            if (Math.abs(den) < 1e-9) continue;
+            const u = ((cx - p[0]) * (dz - cz) - (cz - p[1]) * (dx - cx)) / den, v = ((cx - p[0]) * (q[1] - p[1]) - (cz - p[1]) * (q[0] - p[0])) / den;
+            if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+            if (along(s + l * u) - SLAB - (cy + (dy - cy) * v) < DECK_CLEAR) return { deck: null, why: 'low over the line' };
+        }
+        s += l;
+    }
+    // the ground drawn under it as high as the line between its ends (the terrain model doesn't see a stream's dip,
+    // and the light ground paints rivers, it doesn't cut them): the road lies on the ground there, as anywhere else
+    // (and where the ground stands above that line anywhere, a deck would be buried there: on the ground too)
+    let dips = false, above = false;
+    s = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i]!, q = pts[i + 1]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        for (let t = 0; t <= l; t += 2) {
+            const x = p[0] + ((q[0] - p[0]) * t) / (l || 1), z = p[1] + ((q[1] - p[1]) * t) / (l || 1), g = ground(x, z), y = along(s + t);
+            if (g < y - 0.3) dips = true;
+            if (g > y + 0.05) above = true;
+        }
+        s += l;
+    }
+    if (!dips || above) return { deck: null, why: 'on the ground' };
+    if (L > DECK_LONGEST) return { deck: null, why: 'long' };
+    if (Math.abs(natural(a[0], a[1]) - natural(b[0], b[1])) > Math.max(DECK_RISE, DECK_SLOPE * L)) return { deck: null, why: 'ramp' };
+    return { deck, why: 'deck' };
+}
+
+/** The ground drawn at (x, z) on the light ground (its 5 m grid's triangles, as sampleGrid): what a deck's ends take, so
+ *  deck and ribbon meet; with the cell's `lakes`, their bottoms and banks. (Without the tiles' stitched edges.) */
+export function groundAt(b: MidBlock, rails: RailSegs, x: number, z: number, lakes?: { at(x: number, z: number): { d: number; level: number } | null }): number {
+    const V = (i: number, j: number) => {
+        const px = i * LIGHT_STEP, pz = j * LIGHT_STEP;
+        let h = graded(rails, px, pz, blockHeight(b, px, pz));
+        const sh = lakes?.at(px, pz);
+        if (sh) h = shoreGround(sh.d, h, sh.level);
+        const r = nearestRail(rails, px, pz, BED_REACH);
+        if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
+        return h;
+    };
+    const i = Math.floor(x / LIGHT_STEP), j = Math.floor(z / LIGHT_STEP), u = x / LIGHT_STEP - i, v = z / LIGHT_STEP - j;
+    const a = V(i, j), bb = V(i + 1, j), c = V(i, j + 1), d = V(i + 1, j + 1);
+    return u > v ? a + (bb - a) * u + (d - bb) * v : a + (d - c) * u + (c - a) * v;
+}
+
