@@ -6,20 +6,42 @@ Per-Inge Ohlssons isgata 4, Diö. The village's ice rink, home of Diö GoIF's ho
 - OSM: way 368690259 (`name=Diö ishall`), the footprint (67.5 × 38 m) is the generated one, kept.
 - Elite Prospects, arena 276 "Diö Ishall": built 1979, room for 800 (https://www.eliteprospects.com/arena/276/dio-ishall).
 - Swehockey's club listing: the address Per-Inge Ohlsson Isgatan 4, 343 71 Diö.
-- No photos used: none could be fetched from here (no Mapillary, no Street View).
+- Google Street View, looked at only, through the browser: nothing was downloaded, traced or committed (AGENTS.md §5).
+  From Store Backegatan 2 (the north-west side, pictures of May 2026), Store Backegatan 4 and Isgatan 4 (the south-west
+  gable and the low houses before it), and down Skyttegatan (the north-west side far off).
 
 ## Modelled
-- Outside: dark red ribbed sheet metal on a concrete plinth, white corners and eave boards, a band of high windows on both long sides, a low-pitched dark grey sheet roof with the ridge along the hall. The ground falls about 5 m across the hall (towards the north-west side), so the floor is level with the highest ground (the generated base) and the plinth stands tall on the low side.
-- The way in: a glazed double door under a white canopy in the high long side, with "DIÖ ISHALL" over it, a ramp down to the ground. The sliding leaves are the hall layer's (`../../halls.ts`).
-- Inside (drawn unlit, as under the hall's lamps, and only within 160 m): a 56 × 26 m rink with 7 m corners, white boards with a yellow kick plate, glass above them except along the benches, red centre line, blue lines, goal lines, the centre circle, four end face-off circles and the spots, two goals with nets and creases. The players' benches behind the boards on the door's side, with a gate onto the ice from each. Five rows of stands along the far side with a rail. Wooden panels on the walls to 2.4 m, steel trusses every 6 m with rows of lamps, the clock on the west end wall, a banner over the stands.
-- Collider: the walls (open at the door), the floor, the ramp, the boards and glass (open at the gates), the stands' steps, the roof.
+- Outside, as Street View shows it: horizontal ribbed sheet metal in three bands that follow the ground, black for the
+  lowest third of the wall, light grey to three quarters of it, dark green to the eaves (7 m over the floor), with flashings where they meet and dark corners; no windows;
+  a nearly flat dark green roof (the ridge 0.8 m over the eaves: from the street the gable's top looks level). The
+  ribs are the panels' joints (`Wall.panels`, 0.2 m), so they cost no triangles. The ground falls about 5 m across
+  the hall (towards the north-west side), so the floor is level with the highest ground (the generated base) and the
+  walls and their bands stand taller on the low side.
+- Black double doors in the black band of the north-west side.
+- Before the south-west gable: a tall black boarded house at the north-west corner (about 6 × 9 m, 5 m high), a small
+  grey-green box beside it, and a low white rendered house over the south-east half of the gable (about 9 × 23 m,
+  3.3 m high, a low dark roof) with dark-framed windows and the grey door one goes in by; the club's badge on the
+  grey band of the gable between them (a plain white plate with a blue middle, not the badge itself).
+- The players' way in (the hall layer's door, `../../halls.ts`, and the hockey board in `../../games.json`): a door
+  in the south-east side with a ramp down to the ground. Kept where it was, so the game, the room and the board
+  are unchanged.
+- Inside (drawn unlit, as under the hall's lamps, and only within 40 m): a 56 × 26 m rink with 7 m corners (the ice,
+  lines, boards and goals are the hockey court's), glass above the boards except along the benches, the players'
+  benches with a gate onto the ice from each, five rows of stands along the far side with a rail, wooden panels on
+  the walls to 2.4 m, steel trusses every 6 m with rows of lamps under the ceiling, the clock on the west end wall,
+  a banner over the stands.
+- Collider: the walls (open at the door), the floor, the ramp, the boards and glass (open at the gates), the stands'
+  steps, the roof, the three low houses at the gable.
 
 ## Guessed
-- Everything about the look: the colours, the roof's pitch (eaves 7 m, ridge 10.2 m), the windows, where the door is, the rink's size (a full 60 × 30 m rink does not fit with stands in a 67.5 × 38 m hall), the stands' side and size.
-- The real hall's entrance, its colours and whether it has a window band should be checked against photos.
-  Street View could not be opened from where it was built, so the outside still waits for a photo job (AGENTS.md section 34).
-- The ramp's fall at the door, `DOOR_DROP` = 0.27 m: the terrain 1.5 m out (145.59) against the floor (145.86), measured once from `tile.gen.json`. If the terrain changes, measure it again.
+- The south-east side and its door: Street View has no picture of it (the flats on Svanströmsgatan stand before it).
+- Where along the north-west side the black doors are, and how many.
+- The low houses' sizes and heights, from how they look in Street View; the club's badge is only a plate.
+- The inside: no picture of it. The rink's size (a full 60 × 30 m rink does not fit with stands in a 67.5 × 38 m
+  hall), the stands' side and size.
+- The ramp's fall at the door, `DOOR_DROP` = 0.27 m, and the low houses' ground (`gnd` in `hall.ts`): the terrain
+  sampled once from `tile.gen.json`. If the terrain changes, sample it again.
 
 ## Gaps
-- No changing rooms, kiosk, ice machine garage or refrigeration plant.
-- The hockey game itself comes with the court engine (core lane), and its board with this tile's `games.json`.
+- No changing rooms, kiosk, ice machine garage or refrigeration plant inside.
+- No signs on the outside: none was seen but the badge.
