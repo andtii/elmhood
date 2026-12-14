@@ -21,6 +21,7 @@ import { Interior, cabinLight } from './interior.ts';
 import { displayText, nextCall } from './next.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
+import { liveryOf } from './livery.ts';
 import { busOffset, busPlan, busDelays, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { busUi } from './riding.ts';
 import { headAt, schedOf, seenAt, stockholmOffset } from './plan.ts';
@@ -69,7 +70,9 @@ function signTexture(line: string, head: string, w: number, h: number): CanvasTe
 const KNEEL = 0.035;
 
 let fleetOf: Fleet | null = null;
-const busFleet = () => fleetOf ??= new Fleet('bus', [busModels().town.body, busModels().regional.body], vehicleMaterial, { near: 8, far: 16 });
+/** the fleet's models, in this order (Fleet.push takes the index) */
+const KINDS = ['town', 'regional', 'skane'] as const;
+const busFleet = () => fleetOf ??= new Fleet('bus', KINDS.map((k) => busModels()[k].body), vehicleMaterial, { near: 8, far: 16 });
 const WHITE = new Color(1, 1, 1);
 
 export class BusView {
@@ -202,7 +205,7 @@ export const Buses = component((ctx) => {
             // ease the shown delay towards the live one, so a new fix doesn't make the bus jump
             const target = run.delay;
             const shown = v ? (Math.abs(target - v.shown) > JUMP ? target : v.shown + Math.max(-CATCH_UP * dt, Math.min(CATCH_UP * dt, target - v.shown))) : target;
-            const m = route.town ? busModels().town : busModels().regional;
+            const kind = liveryOf(p.tt.op, route.short, route.town), m = busModels()[kind];
             const back = now.pose.s - now.s, ease = (from: number, to: number) => (v ? from + Math.max(-SHUFFLE * dt, Math.min(SHUFFLE * dt, to - from)) : to);
             const b = ease(v?.back ?? 0, back), side = ease(v?.side ?? 0, now.side);
             const want: BusRun = { trip: run.trip, base: run.base, shown, back: b, side, len: m.len };
@@ -236,7 +239,7 @@ export const Buses = component((ctx) => {
             v.night(light.night > 0.05);
             const r = v.ride, brakes = fr.standing || fr.v < v.was - 0.004;
             v.was = fr.v;
-            fleet.push(m === busModels().town ? 0 : 1, v.dist < NEAR * 1.5, v.group.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
+            fleet.push(KINDS.indexOf(kind), v.dist < NEAR * 1.5, v.group.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
         }
         fleet.flush();
         pickInsides(views, frame);

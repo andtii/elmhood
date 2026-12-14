@@ -447,12 +447,14 @@ export async function loadTimetables(dir: string): Promise<Map<string, Timetable
 async function loadTown(dir: string) {
   const by = await loadTimetables(dir);
   if (by == null) {
-    console.log(`buses: no ${dir}/buses.json: only buses inside the town box are passed on`);
+    console.log(`buses: no ${dir}/buses.json: no feed is read, the clients' buses run on their timetables`);
     return;
   }
   for (const f of [krono, skane]) {
     const t = by.get(f.op);
-    if (t != null) {
+    if (t == null) {
+      console.log(`buses: ${f.op}: no town's timetable is ${f.op}'s: its feed is never read`);
+    } else {
       f.trips = t!.trips;
       f.stops = t!.stops;
       console.log(`buses: ${f.op}: ${t!.trips.size} trips, ${t!.stops.size} stops${t!.towns.length > 0 ? ` (with the towns ${t!.towns.join(", ")})` : ""}`);
