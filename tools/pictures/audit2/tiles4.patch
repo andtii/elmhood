@@ -1,0 +1,30 @@
+diff --git a/town/tiles/+4_+0/tile.tsx b/town/tiles/+4_+0/tile.tsx
+index cde4cd44..6ed40f00 100644
+--- a/town/tiles/+4_+0/tile.tsx
++++ b/town/tiles/+4_+0/tile.tsx
+@@ -31 +31,3 @@ export default component<TileLayerProps>((ctx) => {
+-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.heightAt, month: Number(environment.date.slice(5, 7)) };
++    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.topAt, month: Number(environment.date.slice(5, 7)) };
++    /** the same, laid on the terrain as before: what follows the ground along a line or over an area (paving, paint, fences, rails), so a kerb doesn't step it */
++    const lay: Yard = { ...b, y: ctx.props.heightAt };
+@@ -38 +40 @@ export default component<TileLayerProps>((ctx) => {
+-        const g = (i: number, j: number): V3 => { const [x, z] = P(u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv); return [x, b.y(x, z) + up, z]; };
++        const g = (i: number, j: number): V3 => { const [x, z] = P(u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv); return [x, lay.y(x, z) + up, z]; };
+@@ -104 +106 @@ export default component<TileLayerProps>((ctx) => {
+-    hedge(b, [P(44, 46.4), P(56, 46.4)], 0.8, 0.7);
++    hedge(lay, [P(44, 46.4), P(56, 46.4)], 0.8, 0.7);
+diff --git a/town/tiles/+4_-1/tile.tsx b/town/tiles/+4_-1/tile.tsx
+index 475216b9..bccbadd4 100644
+--- a/town/tiles/+4_-1/tile.tsx
++++ b/town/tiles/+4_-1/tile.tsx
+@@ -20 +20,3 @@ export default component<TileLayerProps>((ctx) => {
+-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.heightAt, month: Number(environment.date.slice(5, 7)) };
++    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.topAt, month: Number(environment.date.slice(5, 7)) };
++    /** the same, laid on the terrain as before: what follows the ground along a line or over an area (paving, paint, fences, rails), so a kerb doesn't step it */
++    const lay: Yard = { ...b, y: ctx.props.heightAt };
+@@ -29 +31 @@ export default component<TileLayerProps>((ctx) => {
+-        const g = (i: number, j: number): V3 => { const [x, z] = P(u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv); return [x, b.y(x, z) + up, z]; };
++        const g = (i: number, j: number): V3 => { const [x, z] = P(u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv); return [x, lay.y(x, z) + up, z]; };
+@@ -89 +91 @@ export default component<TileLayerProps>((ctx) => {
+-            const p = (t: number, y: number): V3 => { const x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t; return [x, b.y(x, z) + y, z]; }, t0 = i / n, t1 = (i + 1) / n, nrm: V3 = [B[1] - A[1], 0, A[0] - B[0]];
++            const p = (t: number, y: number): V3 => { const x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t; return [x, lay.y(x, z) + y, z]; }, t0 = i / n, t1 = (i + 1) / n, nrm: V3 = [B[1] - A[1], 0, A[0] - B[0]];
