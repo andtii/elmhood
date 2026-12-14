@@ -110,6 +110,14 @@ back to the same place:
 Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
 
 - **The billboard.** Two in five of those who pass in front of the screen on Stortorget stop for 5–14 s and look.
+- **Benches.** A quarter of the outings of those at home go to a bench within 400 m of home (one of the
+  map's benches that faces a way, reached from where one stands up in front of it): they sit 6–21 minutes
+  and walk home. Each sits on a place of the bench's three nobody else in town sits on then (`seatBenches`,
+  over the day's plans, so every client gives the same places); whoever finds a bench full stays home.
+  Only when nothing falls and the wind is light: all who would at 12 °C or more, a fifth at freezing,
+  nobody below −3 °C (`sitsOut`, from the forecast as the walk starts). A near figure steps from the
+  front of the bench onto its place and sits (`townsfolk/bench.ts`); a player who sits on that place
+  has it, and the townsperson stands in front of the bench instead. Far ones stand at the bench.
 - **Events.** When the town's calendar lists something that is on at a place the game knows (a named place, or Stortorget),
   7–12 people walk there from their homes shortly before it starts, stand outside until it ends, and walk home. Only from the real calendar,
   only with hours, and never a celebration.
