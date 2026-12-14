@@ -27,7 +27,7 @@ export const PARKED: Parked[] = [
 
 /** Each model's length, width and height (m), as emergencyModels() builds them: for the colliders,
  *  which are made when the tile loads, before anything needs the models drawn (building the three
- *  takes a stall of its own). parked.test.ts checks they agree. */
+ *  takes a stall of its own). */
 export const SIZE: Record<number, { len: number; width: number; height: number }> = {
     [FIRE_ENGINE]: { len: 8.6, width: 2.55, height: 3.92 },
     [TURNTABLE_LADDER]: { len: 10.2, width: 2.55, height: 3.28 },

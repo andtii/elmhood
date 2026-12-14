@@ -290,7 +290,6 @@ function* build(s: Site, lamps: Lamp[], G: Ground): Generator<void, void, void> 
 
     yield;
     // ---- the ground round it
-    yield;
     // the apron in front of the hall doors: concrete out to the pavement, with yellow keep-clear stripes
     const fp = g.footprint;
     const out = (p: XZ, q: XZ, d: number): [XZ, XZ] => {
@@ -417,7 +416,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const gen = ctx.props.gen, heightAt = ctx.props.heightAt;
     const mat = createBuildingMaterial(), group = new Group();
     type Made = { s: Site; geo: BufferGeometry; whole: boolean; root: Group };
-    let made: Made | null = null, building = false, gone = false;
+    let made: Made | null = null, building = false, gone = false, failed = false;
     const drop = (m: Made) => { group.remove(m.root); m.geo.dispose(); m.s.signs.dispose(); m.s.marks.dispose(); };
     /** The building into a group of its own, a part at a time; shown, and the one before let go, when whole. */
     const parts = (root: Group, done: (m: Made) => void) => (function* () {
@@ -452,7 +451,13 @@ export default component<BuildingDetailProps>((ctx) => {
             root.visible = true;
             made = m;
             handBuilt.n++;
-        }, (e: unknown) => { building = false; console.warn('w1408926450: not built again', e); });
+        }, (e: unknown) => {
+            // the old building stays, and it isn't tried again
+            building = false; failed = true;
+            const m = next as Made | null;
+            if (m) drop(m); else group.remove(root);
+            console.warn('w1408926450: not built again', e);
+        });
     };
     // the fire engines and police cars standing at it: put there anew each second, near models close
     // by; from the first tick on, not where the building is mounted (making their models is a stall of its own)
@@ -463,7 +468,7 @@ export default component<BuildingDetailProps>((ctx) => {
         if (left > 0) return;
         left = 1;
         if (!parked) { parked = true; group.add(parkAll(ground, me.position.x, me.position.z, NEAR).root); return; }
-        if (made && !made.whole && !building && worldHeight(...EAST) != null) again();
+        if (made && !made.whole && !building && !failed && worldHeight(...EAST) != null) again();
         parkAll(ground, me.position.x, me.position.z, NEAR);
     });
     ctx.onUnmounted(() => {
