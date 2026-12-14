@@ -1,0 +1,11 @@
+{
+  "title": "Bilar kör mellan Älmhult och Diö",
+  "text": "Bilarna kör nu hela vägen mellan Älmhult och Diö, över bron vid stambanan. En bil som lämnar ena orten kommer fram till den andra.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 2884,
+    "z": -5590,
+    "yaw": 0.1
+  },
+  "kind": "life"
+}
