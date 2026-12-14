@@ -1,7 +1,7 @@
 // The train timetable without the network: merging Trafikverket announcements, the sample
 // pattern, and helpers.
 import { busyAt, keepPasses, settleFreight, yieldFreight, Busy, Made, putMade, settleMade } from "../src/protocol";
-import { buildCalls, kindOf, latOf, sampleBoard, announcementQuery, toldOf, TvAnn } from "../src/trains";
+import { buildCalls, currentBoard, kindOf, latOf, sampleBoard, announcementQuery, toldOf, TvAnn } from "../src/trains";
 
 // Shaped like a Trafikverket TrainAnnouncement reply (schema 1.9), trimmed.
 const FIXTURE = `[
@@ -17,6 +17,13 @@ const FIXTURE = `[
   {"ActivityType":"Avgang","Advertised":false,"AdvertisedTimeAtLocation":"2026-12-08T14:31:00.000+01:00","AdvertisedTrainIdent":"4711",
    "Operator":"Green Cargo","Canceled":false,"ScheduledDepartureDateTime":"2026-12-08T00:00:00.000+01:00"}
 ]`;
+
+/** Before Trafikverket has answered for the first time nobody is given made-up trains. */
+export function test_no_sample_while_loading() {
+  const b = currentBoard();
+  assertEq(b.source, "loading");
+  assertEq(b.trains.length as i64, 0);
+}
 
 export function test_merge_announcements() {
   const anns = JSON.parse<TvAnn[]>(FIXTURE);

@@ -14,10 +14,16 @@ describe('platform sign', () => {
             call('c', { pass: true, dep: now + 5 * 60000 }),                 // passes: not on the sign
             call('d', { dep: now - 10 * 60000 }),                            // gone
         ];
-        expect(nextTrain(calls, now)?.c.id).toBe('a');
-        expect(nextTrain(calls, now + 21 * 60000)?.c.id).toBe('b');
+        expect(nextTrain(calls, now, false)?.c.id).toBe('a');
+        expect(nextTrain(calls, now + 21 * 60000, false)?.c.id).toBe('b');
     });
     it('is empty without trains', () => {
-        expect(nextTrain([], now)).toBeNull();
+        expect(nextTrain([], now, true)).toBeNull();
+    });
+    it('keeps a train that stands at the platform past its time', () => {
+        const calls = [call('a', { dep: now + 15 * 60000 }), call('b', { arrAct: now - 5 * 60000, arr: now - 5 * 60000, dep: now - 4 * 60000 })];
+        expect(nextTrain(calls, now, true)).toMatchObject({ c: { id: 'b' }, late: true });
+        calls[1]!.depAct = now - 60000;
+        expect(nextTrain(calls, now, true)?.c.id).toBe('a');
     });
 });

@@ -1,7 +1,7 @@
 // Drawing the station's monitors: Tåg, Just nu (the live map and the line) and Bussar. As on the
 // design canvas, each in its own units. What they say comes from monitors.ts.
 import { buses, homeBusDelays as busDelays, busNow, homePlan as busPlan } from '../buses/store.ts';
-import { timetable, trainsSeen } from '../trains/timetable.ts';
+import { reported, timetable, trainsSeen } from '../trains/timetable.ts';
 import { serverNow } from '../net/clock.ts';
 import { rail } from '../world/rail/railData.ts';
 import { busDots, busRows, clock, railAt, REACH, spread, trainRows, trainsOnLine, type BusDot } from './monitors.ts';
@@ -33,10 +33,10 @@ function head(g: G, title: string, right: string, w: number, warn = false) {
 const heads = (g: G, y: number, l: [string, number][]) => { g.fillStyle = DIM; g.font = `600 24px ${BODY}`; for (const [t, x] of l) g.fillText(t, x, y); };
 
 function drawTrains(g: G) {
-    const now = serverNow(), live = timetable.source === 'live';
-    const { leaving, coming } = trainRows(timetable.trains.filter((c) => !c.id.startsWith('dev')), now, 6, 4), c = TRAIN_COLS;
-    head(g, 'Tåg', live ? clock(now) : `${clock(now)} · exempel, inte riktiga tåg`, 850, !live);
-    const rows = (y0: number, l: typeof leaving, none: string) => {
+    const now = serverNow(), live = timetable.source === 'live', loading = timetable.source === 'loading', none = loading ? 'Hämtar tågen…' : 'Inga tåg de närmaste timmarna';
+    const { leaving, coming } = trainRows(timetable.trains.filter((c) => !c.id.startsWith('dev')), now, 6, 4, reported()), c = TRAIN_COLS;
+    head(g, 'Tåg', live || loading ? clock(now) : `${clock(now)} · exempel, inte riktiga tåg`, 850, !live && !loading);
+    const rows = (y0: number, l: typeof leaving) => {
         if (!l.length) { g.fillStyle = SOFT; g.font = `600 30px ${BODY}`; g.fillText(none, c.time, y0 + 42); return; }
         l.forEach((r, i) => {
             const y = y0 + 42 + i * 45;
@@ -44,14 +44,14 @@ function drawTrains(g: G) {
             g.fillStyle = '#FFFFFF'; g.font = `600 32px ${BODY}`;
             write(g, r.time, c.time, y); write(g, r.place, c.place, y, c.track - c.place - 14); write(g, r.track, c.track, y);
             g.fillStyle = SOFT; g.font = `600 26px ${BODY}`; write(g, r.train, c.train, y, c.news - c.train - 12);
-            g.globalAlpha = 1; g.fillStyle = GOLD; g.font = `600 ${r.off ? 26 : 32}px ${BODY}`; write(g, r.news, c.news, y);
+            g.globalAlpha = 1; g.fillStyle = GOLD; g.font = `600 ${r.word ? 26 : 32}px ${BODY}`; write(g, r.news, c.news, y);
         });
     };
     heads(g, 118, [['Avgår', c.time], ['Till', c.place], ['Spår', c.track], ['Tåg', c.train], ['Ny tid', c.news]]);
-    rows(122, leaving, 'Inga tåg de närmaste timmarna');
+    rows(122, leaving);
     g.fillStyle = '#3B4770'; g.fillRect(36, 412, 778, 2);
     heads(g, 450, [['Kommer', c.time], ['Från', c.place], ['Spår', c.track], ['Tåg', c.train], ['Ny tid', c.news]]);
-    rows(454, coming, 'Inga tåg de närmaste timmarna');
+    rows(454, coming);
 }
 
 function drawBuses(g: G) {
@@ -109,7 +109,7 @@ const ring = (g: G, x: number, y: number, r: number, c: string) => {
 };
 
 function drawNow(g: G) {
-    const now = serverNow(), p = busPlan(), live = timetable.source === 'live';
+    const now = serverNow(), p = busPlan(), live = timetable.source !== 'sample';
     const says = !live ? 'Tågen är exempel, inte riktiga' : buses.source === 'live' ? 'Här är bussarna och tågen' : 'Bussarna enligt tidtabell';
     head(g, 'Just nu', says, 1000, !live);
     const px = (x: number) => MAP.x + (x - MAP.x0) * MAP.k, py = (z: number) => MAP.y + (z - MAP.z0) * MAP.k;

@@ -17,13 +17,21 @@ test('the trains that leave and come, with their new times, without those that o
         call('2', { dep: T + 8 * MIN, canceled: true }),
         call('3', { arr: T + 2 * MIN, dep: T + 2 * MIN, pass: true }),
         call('4', { arr: T - 4 * MIN, arrAct: T - 4 * MIN, dep: T - 3 * MIN, depAct: T - 2 * MIN }),
-        call('5', { arr: T - 5 * MIN, dep: T - 4 * MIN, depEst: T + MIN }),
+        call('5', { arr: T - 5 * MIN, arrAct: T - 5 * MIN, dep: T - 4 * MIN, depEst: T + MIN }),
         call('6', { arr: T + 30 * MIN, arrEst: T + 30 * MIN + 20_000 }),
     ];
-    const { leaving, coming } = trainRows(l, T, 5, 5);
+    const { leaving, coming } = trainRows(l, T, 5, 5, true);
     assert.deepEqual(leaving.map((r) => [r.time, r.news, r.off]), [['12:56', '13:01', false], ['13:08', 'Inställt', true], ['13:06', '13:11', false]]);
     assert.deepEqual(coming.map((r) => [r.time, r.place, r.news]), [['13:05', 'Växjö', ''], ['13:30', 'Växjö', '']]);
-    assert.equal(trainRows(l, T, 1, 1).leaving.length, 1);
+    assert.equal(trainRows(l, T, 1, 1, true).leaving.length, 1);
+});
+
+test('a train whose time is past stands on the monitors until it is told to have gone', () => {
+    const c = call('1', { arr: T - 8 * MIN, arrAct: T - 8 * MIN, dep: T - 6 * MIN, depEst: T - 5 * MIN });
+    const rows = (o: Partial<TrainCall>, told = true) => trainRows([call('2', { dep: T + 15 * MIN }), { ...c, ...o }], T, 5, 5, told).leaving.map((r) => [r.time, r.news, r.word]);
+    assert.deepEqual(rows({}), [['12:54', 'Försenat', true], ['13:15', '', false]]);
+    assert.deepEqual(rows({ depAct: T - MIN }), [['13:15', '', false]]);
+    assert.deepEqual(rows({}, false), [['13:15', '', false]], 'the sample has nobody to tell');
 });
 
 test('a train is where its GPS says, carried on by its speed, and stops at the station', () => {

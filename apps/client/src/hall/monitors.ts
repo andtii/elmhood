@@ -1,25 +1,24 @@
 // What the monitors in the station's waiting hall show (pure, tested): the next trains and buses,
 // and where they all are at this moment. Drawn by monitorDraw.ts.
 import { arrives, type TrainCall, type TrainNear } from '@elmhood/protocol';
+import { due, newTime } from '../trains/due.ts';
 import { departures, pointAt, seenAt, type Live, type Prepared } from '../buses/plan.ts';
 
 const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 export const clock = (ms: number) => fmt.format(new Date(ms));
 
-/** A row on the trains' monitor. `news`: a new time, or that it is cancelled. */
-export type TrainRow = { time: string; place: string; track: string; train: string; news: string; off: boolean };
+/** A row on the trains' monitor. `news`: a new time, or (`word`) that it is late or cancelled (`off`). */
+export type TrainRow = { time: string; place: string; track: string; train: string; news: string; off: boolean; word: boolean };
 
-/** Trains that stop here: the next to leave and the next to come. One stays up for half a minute after it has gone. */
-export function trainRows(calls: TrainCall[], now: number, leave: number, come: number): { leaving: TrainRow[]; coming: TrainRow[] } {
+/** Trains that stop here: the next to leave and the next to come. One stays up until it has gone, and half a minute more (`told`: due.ts). */
+export function trainRows(calls: TrainCall[], now: number, leave: number, come: number, told: boolean): { leaving: TrainRow[]; coming: TrainRow[] } {
     const rows = (which: 'dep' | 'arr', most: number) => calls
-        .filter((c) => !c.pass && c[which])
-        .map((c) => ({ c, t: c[which]!, est: which === 'dep' ? c.depAct ?? c.depEst : c.arrAct ?? c.arrEst }))
-        .filter((r) => (r.est ?? r.t) > now - 30_000)
-        .sort((a, b) => (a.est ?? a.t) - (b.est ?? b.t) || (a.c.id < b.c.id ? -1 : 1))
+        .flatMap((c) => { const d = c.pass ? null : due(c, which, now, told); return d ? [{ c, d }] : []; })
+        .sort((a, b) => a.d.est - b.d.est || (a.c.id < b.c.id ? -1 : 1))
         .slice(0, most)
-        .map(({ c, t, est }) => ({
-            time: clock(t), place: which === 'dep' ? c.to : c.from, track: c.track, train: c.product, off: !!c.canceled,
-            news: c.canceled ? 'Inställt' : est !== undefined && est - t >= 60_000 ? clock(est) : '',
+        .map(({ c, d }) => ({
+            time: clock(d.t), place: which === 'dep' ? c.to : c.from, track: c.track, train: c.product, off: !!c.canceled, word: !!c.canceled || d.late,
+            news: c.canceled ? 'Inställt' : d.late ? 'Försenat' : newTime(d) ? clock(d.est) : '',
         }));
     return { leaving: rows('dep', leave), coming: rows('arr', come) };
 }

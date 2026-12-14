@@ -16,7 +16,8 @@ import { gameUrl, poll } from '../net/poll.ts';
 export { serverNow };
 
 export const timetable = signal({
-    source: 'sample' as string,
+    /** 'live', 'sample', or 'loading': no word yet, from the server or from Trafikverket to it */
+    source: 'loading' as string,
     note: '',
     online: false,
     updated: 0,
@@ -61,7 +62,15 @@ function apply(source: string, note: string, trains: TrainCall[], online: boolea
     timetable.version++;
 }
 
-export async function askTrains() {
+/** Ask again after this long (ms) while the server has no trains yet. */
+const SOON = 2000;
+/** Word of the trains older than this (ms) doesn't tell which have gone. */
+const STALE = 4 * 60000;
+/** Have the trains that are gone been told of? (due.ts) */
+export const reported = () => timetable.source === 'live' && timetable.online && serverNow() - timetable.updated < STALE;
+
+/** Returns when to ask again if sooner than usual (net/poll.ts). */
+export async function askTrains(): Promise<number | void> {
     try {
         const t0 = Date.now();
         const r = await fetch(url, { cache: 'no-store' });
@@ -74,7 +83,9 @@ export async function askTrains() {
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
             lastSig = sig;
             apply(b.source, b.note, b.trains, true, b.updated, b.others ?? [], b.freight ?? []);
-        }
+        } else if (timetable.updated !== b.updated) timetable.updated = b.updated;
+        // the server has just woken and asks Trafikverket itself: its answer is there in a moment
+        if (b.source === 'loading') return SOON;
     } catch {
         // (the clock goes on as it was: net/clock.ts)
         const now = serverNow();
