@@ -246,6 +246,7 @@ export const Court = component((ctx) => {
             return;
         }
         const { frame, rules, board } = live;
+        if (import.meta.env.DEV) (window as unknown as { __court: { drawn: unknown } }).__court.drawn = frame;
         const c = board.court!, sp = sportOf(board.kind);
         if (fieldBoard !== board) {
             fieldBoard = board;

@@ -307,4 +307,4 @@ function show(f: Frame, seat: number, charge: number) {
 export const onCourt = () => court.on;
 
 // dev builds: the match and the pad, for checks
-if (import.meta.env.DEV) (window as unknown as { __court: unknown }).__court = { live: () => live, court, pad: readPad, keys };
+if (import.meta.env.DEV) (window as unknown as { __court: unknown }).__court = { live: () => live, court, pad: readPad, keys, drawn: null, send: (m: ClientMessage) => courtWire.send(m) };
