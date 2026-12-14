@@ -26,6 +26,10 @@ export const GAP = 2;               // m between buses queueing at one stop
 export const LENGTH = { town: 12, regional: 13 };   // m, as the models (models.ts)
 export const AXLE = 0.245;          // the axles are this share of a bus's length from its middle
 export const DELAY_MIN = -300, DELAY_MAX = 3600;
+/** s a twin runs behind the one it twins (`twins`): at a stop it stands behind it, on the road it follows a bus length and more back */
+export const TWIN_LAG = 6;
+/** s within which two trips' times at a stop count as the same */
+const SAME_MINUTE = 60;
 
 /**
  * A shape as a polyline with cumulative lengths. `slow`: along it every SLOW_STEP metres, how far a
@@ -45,7 +49,34 @@ export type Prepared = {
     stopById: Map<string, number>;
     scheds: (Sched | undefined)[];
     byDate: Map<number, number[]>;
+    /** per trip, the trips it twins and follows: the same line, at every stop both call at the same
+     *  minute (at least two of them), with a smaller trip id (a fixed order, the same for everyone) */
+    leads: number[][];
 };
+
+/** For each trip, the trips it twins that come first by id (see Prepared.leads). */
+export function twinLeads(tt: BusTimetable): number[][] {
+    const calls = tt.trips.map((t) => {
+        const m = new Map<number, number>();
+        for (let k = 0; k < t.c.length; k += 4) if (t.c[k] >= 0) m.set(t.c[k], t.c[k + 2]);
+        return m;
+    });
+    return tt.trips.map((t, i) => {
+        const out: number[] = [];
+        tt.trips.forEach((u, j) => {
+            if (j === i || u.r !== t.r || !(u.id < t.id)) return;
+            let same = 0;
+            for (const [stop, dep] of calls[i]) {
+                const d = calls[j].get(stop);
+                if (d === undefined) continue;
+                if (Math.abs(d - dep) > SAME_MINUTE) return;
+                same++;
+            }
+            if (same >= 2) out.push(j);
+        });
+        return out;
+    });
+}
 
 export function prepare(tt: BusTimetable): Prepared {
     const lines = tt.shapes.map((sh) => {
@@ -69,6 +100,7 @@ export function prepare(tt: BusTimetable): Prepared {
         stopById: new Map(tt.stops.map((s, i) => [s.id, i])),
         scheds: new Array(tt.trips.length),
         byDate: new Map(),
+        leads: twinLeads(tt),
     };
 }
 
@@ -392,13 +424,40 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
             if (tau < sc.from + DELAY_MIN || tau > sc.to + DELAY_MAX) continue;
             const key = runKey(ti, date);
             if (live.canceled.has(key)) continue;
-            const delay = live.delay.get(key) ?? 0;
+            const delay = (live.delay.get(key) ?? 0) + twinLag(p, ti, di, date, live);
             if (tau - delay < sc.from || tau - delay > sc.to) continue;
             out.push({ key, trip: ti, date, base, delay });
         }
     }
     return out;
 }
+
+/** Whether a trip calls at `stop` within SAME_MINUTE of `dep`. */
+function callsAt(t: BusTrip, stop: number, dep: number): boolean {
+    for (let k = 0; k < t.c.length; k += 4) if (t.c[k] === stop && Math.abs(t.c[k + 2] - dep) <= SAME_MINUTE) return true;
+    return false;
+}
+
+const onSets = new WeakMap<Prepared, Map<number, Set<number>>>();
+/** The trips running on a date, as a set (cached). */
+function onSet(p: Prepared, di: number): Set<number> {
+    let m = onSets.get(p);
+    if (!m) onSets.set(p, m = new Map());
+    let s = m.get(di);
+    if (!s) m.set(di, s = new Set(tripsOn(p, di)));
+    return s;
+}
+
+/** The twins a run follows that run that day too (not cancelled). */
+function leadsOn(p: Prepared, ti: number, di: number, date: string, live: Live): number[] {
+    const leads = p.leads[ti];
+    if (!leads.length) return leads;
+    const on = onSet(p, di);
+    return leads.filter((j) => on.has(j) && !live.canceled.has(runKey(j, date)));
+}
+
+/** How far (s) a run follows the twins it has running that day (none: 0). */
+const twinLag = (p: Prepared, ti: number, di: number, date: string, live: Live): number => leadsOn(p, ti, di, date, live).length * TWIN_LAG;
 
 /** A run as it is drawn: a bus that others keep from its place at a stop. */
 export type Seen = {
@@ -509,8 +568,11 @@ export function departures(p: Prepared, stops: Set<number>, t: number, live: Liv
         for (const ti of tripsOn(p, di)) {
             const trip = p.tt.trips[ti], c = trip.c, ncall = c.length / 4;
             const key = runKey(ti, date);
+            // a twin is on the board once, as the one it follows: its calls that one makes too are left out
+            const leads = leadsOn(p, ti, di, date, live);
             for (let k = 0; k < ncall; k++) {
                 if (!stops.has(c[4 * k])) continue;
+                if (leads.some((j) => callsAt(p.tt.trips[j], c[4 * k], c[4 * k + 2]))) continue;
                 // a terminus in town is an arrival, not a departure
                 if (k === ncall - 1) continue;
                 const delay = live.delay.get(key) ?? 0;
