@@ -617,7 +617,10 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     }
     if (path === "/health") {
       const n = world.with((w) => w.count());
-      return Response.json({ ok: true, players: n });
+      // where Cloudflare placed the container (its runtime sets these), coarse: the region and the country
+      const region = process.env["CLOUDFLARE_REGION"] ?? "";
+      const country = process.env["CLOUDFLARE_COUNTRY_A2"] ?? "";
+      return Response.json({ ok: true, players: n, region: region, country: country });
     }
     return new Response("elmhood game server: connect a WebSocket to /ws\n");
   });
