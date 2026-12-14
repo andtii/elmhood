@@ -5,6 +5,7 @@
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
 //   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
+import { PLOUGH_GLSL } from './plough.ts';
 import { MeshStandardMaterial, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
 import { detailTexture, macroTexture, DETAIL_PERIOD } from './textures.ts';
@@ -24,7 +25,7 @@ vTuv = tuv;
 vSurf = surf;
 vWxz = (modelMatrix * vec4(transformed, 1.0)).xz;
 `;
-const FRAG_PARS = /* glsl */`
+const FRAG_PARS = /* glsl */`${PLOUGH_GLSL}
 uniform sampler2D uDetail;
 uniform sampler2D uMacro;
 varying vec2 vTuv;
@@ -93,8 +94,11 @@ const FRAG_COLOUR = /* glsl */`
     diffuseColor.rgb *= lum * 2.0 * tone;
     }
     #ifdef WORLD_SHADING
-    // the streets are ploughed: snow stays along the kerb and in patches; paths are trodden
-    wxSnow = t < 0.5 ? mix(0.95, 0.42, smoothstep(0.25, 1.0, vSurf.z)) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    // the streets are ploughed and driven: snow along the kerb, the wheels' tracks clear, slush between them and a
+    // thin ridge where two lanes meet, by the distance from the carriageway's edge (vSurf.z) lane by lane (3.25 m);
+    // open asphalt (a square, a car park, a surface with no edge) driven over everywhere: snow in patches
+    // (plough.ts says the same in numbers, tested); paths are trodden
+    wxSnow = t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
     wxPuddle = t < 2.5 ? 1.0 : 0.0;
     #endif
 }
@@ -112,7 +116,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-4';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-5';
     return m;
 }
 
