@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { blockHeight, bridgeOf, cellCorner, groundAt, lakesOf, LIGHT, railsNear, roadsNear } from './lightWork.ts';
+import { blockHeight, bridgeOf, cellCorner, groundAt, inOneCell, lakesOf, LIGHT, railsNear, roadsNear } from './lightWork.ts';
 import { pointsOf, type FarRoad } from './roads.ts';
 import { windowOf } from '../water/farFiles.ts';
 
@@ -48,6 +48,31 @@ describe('bridges on the light ground', () => {
         expect((await judge(bridge))!.why).toBe('low over the line');
     }, 120_000);
 
+    it('every cell a bridge touches agrees: laid by the one cell it lies in wholly, or by none', async () => {
+        let laid = 0, edge = 0;
+        for (const r of allRoads()) {
+            if (!r.b) continue;
+            const pts = pointsOf(r), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+            const cells: { tx: number; ty: number }[] = [];
+            // every cell whose roadsNear takes it (15 m round the cell)
+            for (let tx = Math.floor((Math.min(...xs) - 16) / LIGHT); tx <= Math.floor((Math.max(...xs) + 16) / LIGHT); tx++)
+                for (let ty = Math.floor(-(Math.max(...zs) + 16) / LIGHT); ty <= Math.floor(-(Math.min(...zs) - 16) / LIGHT); ty++) cells.push({ tx, ty });
+            const by: { tx: number; ty: number }[] = [];
+            for (const { tx, ty } of cells) {
+                const c = cellCorner(tx, ty), b = block(c.x + 1, c.z + 1);
+                if (!b) continue;
+                const rails = railsNear(line.edges, tx, ty), lakes = lakesOf(null, null, c.x, c.z, await windowOf(tx, ty));
+                const { parts } = roadsNear([r], c.x, c.z, rails, (x, z) => blockHeight(b, x, z), (x, z) => groundAt(b, rails, x, z, lakes));
+                if (parts.length) by.push({ tx, ty });
+            }
+            expect(by.length).toBeLessThanOrEqual(1);
+            if (by.length) { laid++; const c = cellCorner(by[0]!.tx, by[0]!.ty); expect(inOneCell(pts, c.x, c.z)).toBe(true); }
+            else if (!cells.some(({ tx, ty }) => { const c = cellCorner(tx, ty); return inOneCell(pts, c.x, c.z); })) edge++;
+        }
+        console.log(`road bridges laid: ${laid}, over a cell's edge (gap kept): ${edge}`);
+        expect(laid).toBeGreaterThan(80);
+    }, 300_000);
+
     it('a bridge on the ground is laid as a road, the whole way; one with a gap is not', async () => {
         let laid = 0, gaps = 0;
         for (const r of allRoads()) {
@@ -55,10 +80,10 @@ describe('bridges on the light ground', () => {
             const j = await judge(r);
             if (!j) continue;
             const { parts } = roadsNear([r], j.c.x, j.c.z, j.rails, j.natural, j.ground);
-            if (j.why === 'on the ground') {
+            if (j.why === 'on the ground' && inOneCell(j.pts, j.c.x, j.c.z)) {
                 laid++;
                 expect(parts.reduce((n, p) => n + p.pts.length, 0)).toBeGreaterThanOrEqual(j.pts.length);
-            } else { gaps++; expect(parts.length).toBe(0); }
+            } else if (j.why !== 'on the ground') { gaps++; expect(parts.length).toBe(0); }
         }
         expect(laid).toBeGreaterThanOrEqual(5);
         expect(gaps).toBeGreaterThanOrEqual(3);

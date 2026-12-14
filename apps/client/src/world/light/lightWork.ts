@@ -449,8 +449,10 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
         if (maxX < x0 - M || minX > x0 + LIGHT + M || maxZ < z0 - M || minZ > z0 + LIGHT + M) continue;
         lines.push({ pts, w: r.w });
         // a bridge: where the ground drawn is as high as its road anyway, the road lies on it, as anywhere else;
-        // otherwise it keeps its gap (a deck, or ramps over the line, are for later)
-        if (r.b && bridgeOf(pts, rails, natural, ground) !== 'on the ground') continue;
+        // otherwise it keeps its gap (a deck, or ramps over the line, are for later). Only the cell it lies in wholly
+        // judges it (its rails, lakes and block are that cell's), so no two cells see it differently; one over a
+        // cell's edge keeps its gap.
+        if (r.b && (!inOneCell(pts, x0, z0) || bridgeOf(pts, rails, natural, ground) !== 'on the ground')) continue;
         const gaps: [number, number][] = [];
         let s = 0;
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -470,6 +472,9 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
     }
     return { parts, lines };
 }
+
+/** Does the line `pts` lie wholly in the cell at (x0, z0)? */
+export const inOneCell = (pts: [number, number][], x0: number, z0: number) => pts.every(([x, z]) => x >= x0 && x < x0 + LIGHT && z >= z0 && z < z0 + LIGHT);
 
 /** The longest bridge that could have a deck (m); its ends may differ in height by at most DECK_RISE m, or DECK_SLOPE of its length. */
 export const DECK_LONGEST = 150, DECK_RISE = 1.5, DECK_SLOPE = 0.06;
