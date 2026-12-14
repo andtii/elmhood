@@ -59,7 +59,8 @@ export function withoutGaps(pts: XZ[], gaps: [number, number][]): { pts: XZ[]; s
     });
 }
 
-/** The strip of a line `w` m wide as quads (convex, in order along it), mitred at the bends; `s0` m along the road. */
+/** The strip of a line `w` m wide as quads (convex, in order along it; each segment's left half then its right), mitred
+ *  at the bends; `s0` m along the road. */
 export function strip(pts: XZ[], w: number, s0 = 0): V[][] {
     const n = pts.length, h = w / 2, L: V[] = [], R: V[] = [];
     let s = s0;
@@ -77,8 +78,11 @@ export function strip(pts: XZ[], w: number, s0 = 0): V[][] {
         L.push({ x: x + mx * h * k, z: z + mz * h * k, s, t: h });
         R.push({ x: x - mx * h * k, z: z - mz * h * k, s, t: -h });
     }
+    // each segment in two halves, edge to middle line: the distance from the edge (the material's kerb, its grime
+    // and its snow) rises to the middle instead of being the edges' 0 straight across
+    const C = L.map((l, i) => ({ x: (l.x + R[i]!.x) / 2, z: (l.z + R[i]!.z) / 2, s: l.s, t: 0 }));
     const quads: V[][] = [];
-    for (let i = 0; i + 1 < n; i++) quads.push([L[i]!, L[i + 1]!, R[i + 1]!, R[i]!]);
+    for (let i = 0; i + 1 < n; i++) quads.push([L[i]!, L[i + 1]!, C[i + 1]!, C[i]!], [C[i]!, C[i + 1]!, R[i + 1]!, R[i]!]);
     return quads;
 }
 

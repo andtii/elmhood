@@ -64,9 +64,9 @@ describe('roads on the light ground', () => {
         const parts = withoutGaps([[0, 0], [100, 0]], [[40, 60]]);
         expect(parts.map((p) => [p.pts[0]![0], p.pts.at(-1)![0], p.s0])).toEqual([[0, 40, 0], [60, 100, 60]]);
         const q = strip([[0, 0], [10, 0], [10, 10]], 4);
-        expect(q.length).toBe(2);
-        // the two quads share the mitred corner
-        expect(q[0]![1]).toBe(q[1]![0]);
+        expect(q.length).toBe(4);
+        // the segments share the mitred corner (left halves 0 and 2)
+        expect(q[0]![1]).toBe(q[2]![0]);
     });
 
     it('leave a gap where a road meets the line on a bank, none at a level crossing; nothing of a bridge', () => {
@@ -86,5 +86,19 @@ describe('roads on the light ground', () => {
         const lines = [{ pts: [[0, 0], [100, 0]] as [number, number][], w: 6 }];
         expect(onRoad(lines, 50, 4)).toBe(true);
         expect(onRoad(lines, 50, 5)).toBe(false);
+    });
+
+    it('know how far each point is from the road\'s edge: half its width in the middle, nothing at its edge (the snow and grime)', () => {
+        const flat = { ...g, heights: new Array(n * n).fill(50) };
+        const r = road([[0, 23.7], [50, 23.7]], { l: 1 });
+        const m = roadMesh(flat, [{ r, pts: pointsOf(r), s0: 0 }])!;
+        // every vertex's distance from the edge is what its place says, and the middle has the most
+        let most = 0;
+        for (let v = 0; v < m.pos.length / 3; v++) {
+            const edge = m.srf[v * 3 + 2]!, z = m.pos[v * 3 + 2]!;
+            expect(edge).toBeCloseTo(3 - Math.abs(z - 23.7), 4);
+            most = Math.max(most, edge);
+        }
+        expect(most).toBeCloseTo(3, 4);
     });
 });

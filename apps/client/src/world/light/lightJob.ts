@@ -102,7 +102,8 @@ function roadsOf(url: string): Promise<FarRoad[]> {
 }
 
 export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
-    const [{ b, classes }, roads] = await Promise.all([blockOf(url), roadsOf(url)]);
+    // (roads that fail to come leave the ground without them, not without its ground; the next cell asks again)
+    const [{ b, classes }, roads] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[])]);
     // the levels of the lakes in and round the cell, one per lake
     return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty), roads);
 }
