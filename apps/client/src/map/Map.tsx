@@ -15,7 +15,7 @@ import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
 import { busy, play, playing } from '../games/state.ts';
 import { BOARDS, waitingAt } from '../games/boards.ts';
-import { boardMax } from '@elmhood/protocol';
+import { boardMax, type Kommun } from '@elmhood/protocol';
 import { decodeLook } from '../kuller/lookCode.ts';
 import { TOUCH } from '../device.ts';
 import { mapState, mapToggle, roster, clearRoster } from './store.ts';
@@ -36,6 +36,7 @@ import { poseAt, type Pose } from '../trains/plan.ts';
 import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
+import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
 import { EXTRA, gamePois, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
@@ -320,7 +321,14 @@ export const TownMap = component((ctx) => {
     /** the marks drawn in the last frame (a tap picks among them) */
     let placed: Placed[] = [];
 
-    const bounds = (): Bounds => REGION;
+    /** the kommun's border: fetched when the map opens (asked again after a failure) */
+    const border = new Asked(() => loadKommun());
+    let limits: { of: Kommun | null; b: Bounds } = { of: null, b: REGION };
+    const bounds = (): Bounds => {
+        const k = border.value ?? null;
+        if (limits.of !== k) limits = { of: k, b: mapBounds(REGION, k) };
+        return limits.b;
+    };
     const homeBounds = () => layers.get(home)?.man ?? BUILT.find((b) => b.key === home)?.b ?? HOME_BOUNDS;
 
     const open = () => {
@@ -542,11 +550,14 @@ export const TownMap = component((ctx) => {
                 g.drawImage(rails, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
         }
+        const kommun = border.get(performance.now());
+        if (kommun) drawBorder(g, view, kommun);
         const sel = ui.sel;
         if (ui.show.spel && view.scale >= LABELS_FROM) for (const b of BOARDS) if (b.court) drawCourt(g, b.court, b.kind === 'fotboll', b.kind === 'hockey');
         if (ui.trails) drawTrails(g, view, trails, sel && (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? sel.trail.id : null);
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
+        if (kommun) drawBorderName(g, view, kommun, boxes);
         const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
