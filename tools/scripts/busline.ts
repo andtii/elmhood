@@ -110,3 +110,9 @@ export function polesOutThere(tt: BusTimetable, side = 3.2): BusTimetable {
     }
     return { ...tt, stops };
 }
+
+/** The stops of `tt` that are in none of `towns`' timetables: out on the roads between them. */
+export function betweenTowns(tt: BusTimetable, towns: BusTimetable[]): BusTimetable {
+    const own = new Set(towns.flatMap((t) => t.stops.map((s) => s.id)));
+    return { ...tt, between: tt.stops.flatMap((s, i) => (own.has(s.id) ? [] : [i])) };
+}

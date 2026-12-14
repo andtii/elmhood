@@ -60,5 +60,7 @@ export function withLine(town: BusTimetable, line: BusTimetable | null): WithLin
         for (let k = 0; k < c.length; k += 4) c[k] = stopOf(c[k]!);
         return { ...l, r: routeOf(l.r), svc: svcOf(l.svc), sh: shape0 + l.sh, c };
     });
-    return { ...town, dates, services, routes, stops, shapes, trips, away: [...before, ...away] };
+    // the stops between the towns, as the town's list numbers them
+    const between = [...(town.between ?? []), ...(line.between ?? []).flatMap((i) => { const k = stopIdx.get(line.stops[i]!.id); return k === undefined ? [] : [k]; })];
+    return { ...town, dates, services, routes, stops, shapes, trips, away: [...before, ...away], between };
 }
