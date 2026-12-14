@@ -18,7 +18,7 @@ import { BusBodies } from './bodies.ts';
 import { seatPress, seatUi } from '../seats/state.ts';
 import { actions, alightSpot, boardSpot, camPull, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
-import { nextCall } from './next.ts';
+import { endsInTown, nextCall } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
 import { sittersOf } from './interior.ts';
 
@@ -141,7 +141,8 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     } else if (can) {
         // outside: at a door of a bus standing at a stop with its doors open?
         for (const o of solid.values()) {
-            if (!o.f.standing || o.v.open < OPEN || !stopAhead(o)) continue;
+            // (only at the town's own stops: a stop out there, on the way to another town, is the line's: buses/line.ts)
+            if (!o.f.standing || o.v.open < OPEN || !stopAhead(o) || busPlan()?.away.has(o.f.stop)) continue;
             toLocal(o.f, feet.x, feet.y, feet.z, p3);
             const d = doorNear(o.v.model.spec, p3);
             if (d < 0) continue;
@@ -164,8 +165,7 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
 }
 
 function endsHere(s: Solid): boolean {
-    const p = busPlan()!, c = p.tt.trips[s.v.run.trip]!.c;
-    return c[c.length - 4]! >= 0;
+    return endsInTown(busPlan()!, s.v.run.trip);
 }
 
 /** Up from the seat, into the aisle beside it. */

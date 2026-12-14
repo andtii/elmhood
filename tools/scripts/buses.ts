@@ -25,7 +25,7 @@ import { asphalt } from './asphalt.ts';
 import { buildTimetable, unzip, withoutOneOffs } from './busgtfs.ts';
 import { onRoads, townRoads } from './busroads.ts';
 import { almhultTileIds, areaKey, townTileIds } from '../pipeline/src/town-tiles.ts';
-import { LINES, regionIn, lineArea, lineRoads, lineTowns, lineTownRoads, onlyTrips, sharedTrips, type BusLine } from './busline.ts';
+import { LINES, polesOutThere, regionIn, lineArea, lineRoads, lineTowns, lineTownRoads, onlyTrips, sharedTrips, type BusLine } from './busline.ts';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -103,7 +103,7 @@ async function buildLine(line: BusLine, { text, need }: Files) {
     const feed = onlyTrips(built, ids);
     if (feed.trips.length !== ids.size) throw new Error(`buses: line ${line.name}: ${ids.size} trips in its towns, ${feed.trips.length} in the feed`);
     console.log(`buses: line ${line.name}: laying ${feed.shapes.length} shapes of ${feed.trips.length} trips on ${line.towns.join(', ')} and the roads between`);
-    const tt = onlyTrips(onRoads(feed, lineRoads(ROOT, keys, towns), asphalt(join(ROOT, 'town')), true, await lineTownRoads(keys), regionIn(towns)), ids);
+    const tt = polesOutThere(onlyTrips(onRoads(feed, lineRoads(ROOT, keys, towns), asphalt(join(ROOT, 'town')), true, await lineTownRoads(keys), regionIn(towns)), ids));
     const out = join(ROOT, 'town', 'bus-lines', `${line.name}.json`);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, JSON.stringify(line.op === 'krono' ? tt : { ...tt, op: line.op }) + '\n');

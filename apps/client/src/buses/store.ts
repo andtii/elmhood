@@ -15,7 +15,9 @@ import { startTimetable } from '../trains/timetable.ts';
 import { liveDelays, prepare, serviceBase, stockholmDate, type Live, type Prepared } from './plan.ts';
 import region from '../../../../town/region.json';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
-import { BusTowns } from './towns.ts';
+import { BusTowns, RETRY_MS } from './towns.ts';
+import { LINE_TOWNS, withLine } from './line.ts';
+import type { BusTimetable } from '@elmhood/protocol';
 
 const POLL_MS = 20000;
 
@@ -34,6 +36,34 @@ const towns = region.towns as TownBox[];
 const townFiles = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/buses.json');
 const places = new BusTowns<Prepared>(towns, (k) => townFiles[`../../../../town/areas/${k}/buses.json`],
     (tt) => timed('bussar', () => prepare(tt)), () => recompute());
+
+/** The lines between the towns (town/bus-lines/<name>.json, line.ts), each its own chunk: fetched only after the first
+ *  picture and only for a town it joins, laid over that town's timetable once it comes. Meanwhile, or when it
+ *  failed (fetched again RETRY_MS later), the town's own trips run, cut at its edge. */
+const lineFiles = import.meta.glob<{ default: unknown }>('../../../../town/bus-lines/*.json');
+const lines = new Map<string, BusTimetable | null>(), lineRetry = new Map<string, number>();
+let drawn = false;
+function wantLines() {
+    if (!drawn) return;
+    for (const [name, keys] of Object.entries(LINE_TOWNS)) {
+        const file = lineFiles[`../../../../town/bus-lines/${name}.json`];
+        if (!file || lines.has(name) || !keys.includes(places.area) || Date.now() < (lineRetry.get(name) ?? 0)) continue;
+        lines.set(name, null);
+        void file().then((m) => {
+            lines.set(name, m.default as BusTimetable);
+            places.relay((key, tt) => {
+                for (const [n, l] of lines) if (l && LINE_TOWNS[n]!.includes(key)) tt = withLine(tt, l);
+                return tt;
+            });
+        }, () => { lines.delete(name); lineRetry.set(name, Date.now() + RETRY_MS); });
+    }
+}
+/** Buses.tsx has drawn a picture: the lines may come now. */
+export function busesDrawn() {
+    if (drawn) return;
+    drawn = true;
+    wantLines();
+}
 
 /** The timetable of the buses shown: Älmhult's, or the town's the player is at. */
 export const busPlan = (): Prepared | null => places.plan();
@@ -62,7 +92,9 @@ export const busTown = (): string => towns.find((t) => t.name !== 'Älmhult' && 
 
 /** The player is at (x, z) (`riding`: on a bus, whose town stays): near a town with buses of its own, its timetable is fetched and its buses shown. */
 export function followBuses(x: number, z: number, riding: boolean) {
-    if (started) places.follow(x, z, riding);
+    if (!started) return;
+    places.follow(x, z, riding);
+    wantLines();
 }
 
 const url = gameUrl(BUSES_PATH);

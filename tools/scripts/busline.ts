@@ -86,3 +86,27 @@ export function regionIn(boxes: Box[]): (p: [number, number]) => number {
 export function lineArea(boxes: Box[]) {
     return { minX: Math.min(...boxes.map((b) => b.minX)), maxX: Math.max(...boxes.map((b) => b.maxX)), minZ: Math.min(...boxes.map((b) => b.minZ)), maxZ: Math.max(...boxes.map((b) => b.maxZ)) };
 }
+
+/** A stop out there has no sign on the map: its own pole (the client's, BusStops.tsx) goes where the bus stands at it,
+ *  `side` m to its right on the verge, so whoever waits there stands by the bus's front door. */
+export function polesOutThere(tt: BusTimetable, side = 3.2): BusTimetable {
+    const stops = tt.stops.map((s) => ({ ...s }));
+    const done = new Set<number>();
+    for (const t of tt.trips) for (let k = 0; k < t.c.length; k += 4) {
+        const i = t.c[k]!;
+        if (i < 0 || done.has(i) || stops[i]!.pole.length === 3) continue;
+        done.add(i);
+        const pts = tt.shapes[t.sh]!.pts, at = t.c[k + 3]!;
+        let run = 0;
+        for (let j = 2; j < pts.length; j += 2) {
+            const ax = pts[j - 2]!, az = pts[j - 1]!, bx = pts[j]!, bz = pts[j + 1]!, l = Math.hypot(bx - ax, bz - az);
+            if (run + l < at && j + 2 < pts.length) { run += l; continue; }
+            const u = Math.max(0, Math.min(1, (at - run) / (l || 1))), hx = (bx - ax) / (l || 1), hz = (bz - az) / (l || 1);
+            // to the right of the way it drives: (-hz, hx), x east and z south
+            stops[i]!.x = Math.round((ax + (bx - ax) * u - hz * side) * 10) / 10;
+            stops[i]!.z = Math.round((az + (bz - az) * u + hx * side) * 10) / 10;
+            break;
+        }
+    }
+    return { ...tt, stops };
+}

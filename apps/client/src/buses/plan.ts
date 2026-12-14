@@ -19,6 +19,8 @@ export const LAYOVER = 150;         // s standing at the first stop before a tri
 export const TERMINUS = 40;         // s standing at the last stop when a trip ends in town
 export const ACCEL_T = 9;           // s to speed up from a stop (and to slow down for one)
 export const V_MAX = 21;            // m/s (75 km/h): the fastest a bus drives here
+export const LONG_HOP = 700;        // m: a hop between stops this long (between the towns) has its speeding up and slowing down timed apart,
+export const V_ROAD = 25;           // m/s (90 km/h): and may be driven this fast, as a bus may on a road out of town
 export const MAX_FIX_OFF = 35;      // m: a GPS fix farther than this from the shape says nothing
 export const SIDEWAYS = 1.1;        // m/s²: how hard a bus takes a bend
 export const DOOR = 1.1;            // m: the front door is this far behind the bus's nose: that is where it stops
@@ -52,6 +54,8 @@ export type Prepared = {
     /** per trip, the trips it twins and follows: the same line, at every stop both call at the same
      *  minute (at least two of them), with a smaller trip id (a fixed order, the same for everyone) */
     leads: number[][];
+    /** stops a trip of another town's calls at, laid over this town's (buses/line.ts): not this town's */
+    away: Set<number>;
 };
 
 /** For each trip, the trips it twins that come first by id (see Prepared.leads). */
@@ -101,6 +105,7 @@ export function prepare(tt: BusTimetable): Prepared {
         scheds: new Array(tt.trips.length),
         byDate: new Map(),
         leads: twinLeads(tt),
+        away: new Set((tt as { away?: number[] }).away ?? []),
     };
 }
 
@@ -201,10 +206,11 @@ export function schedOf(p: Prepared, ti: number): Sched {
         }
         // GTFS times are whole minutes: give each hop at least the time to drive it at about
         // V_MAX (speeding up and slowing down included); the bus then catches up at a later stop
-        // with slack
+        // with slack. On a long hop (between the towns) speeding up and slowing down take a fixed
+        // time, half of ACCEL_T at each end it stops at, so it isn't made slower than its timetable.
         if (k > 0) {
-            const ends = (stop[k - 1] >= 0 ? 1 : 0) + (stop[k] >= 0 ? 1 : 0);
-            const need = Math.max(5, (slowAt(line, s[k]) - slowAt(line, s[k - 1])) / (V_MAX * (1 - 0.2 * ends)));
+            const ends = (stop[k - 1] >= 0 ? 1 : 0) + (stop[k] >= 0 ? 1 : 0), L = slowAt(line, s[k]) - slowAt(line, s[k - 1]);
+            const need = Math.max(5, L > LONG_HOP ? L / V_ROAD + (ACCEL_T / 2) * ends : L / (V_MAX * (1 - 0.2 * ends)));
             if (arr[k] < dep[k - 1] + need) {
                 const shift = dep[k - 1] + need - arr[k];
                 arr[k] += shift; dep[k] = Math.max(dep[k], arr[k] + (stop[k] >= 0 ? MIN_DWELL : 0));
@@ -378,7 +384,8 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
         const line = p.lines[p.tt.trips[ti].sh];
         const [x, z] = lonLatToWorld(p.tt.origin, v.lon, v.lat);
         // a line may pass a place more than once (round the terminal, out and home again): of the
-        // passes about as near, the one it would be least off its time at
+        // passes about as near, the one it would be least off its time at (early counting double: a bus
+        // is far more often late than early)
         const near = passes(line, x, z, MAX_FIX_OFF).filter((q) => q.s >= sc.s[0] - 5 && q.s <= sc.s[sc.s.length - 1] + 5);
         if (!near.length) continue;
         const most = Math.min(...near.map((q) => q.off)) + 10, fixTau = (v.t - serviceBase(date)) / 1000;
@@ -387,7 +394,7 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
             if (q.off > most) continue;
             const [t0, t1] = schedTimeAt(sc, q.s);
             const e = fixTau < t0 ? fixTau - t0 : fixTau > t1 ? fixTau - t1 : 0;
-            if (Math.abs(e) < Math.abs(d)) d = e;
+            if ((e < 0 ? -2 * e : e) < (d < 0 ? -2 * d : d)) d = e;
         }
         out.delay.set(runKey(ti, date), clampDelay(d));
     }
