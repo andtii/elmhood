@@ -27,6 +27,8 @@ import { Landmarks } from './world/Landmarks.tsx';
 import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
+import { Skateparks } from './skateboard/Park.tsx';
+import { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
 import { Trains } from './trains/Trains.tsx';
 import { Planes } from './planes/Planes.tsx';
@@ -215,6 +217,9 @@ const Hud = component(() => () => (
         <AfterGame />
         <Chat />
         <BikePrompt />
+        <BoardPrompt />
+        <BoardPicker />
+        <TrickBanner />
         <BusPrompt />
         <SeatPrompt />
         <RidePrompt />
@@ -280,6 +285,7 @@ export const App = component((ctx) => {
                         <Billboard />
                         <Elljus />
                         <Rinks />
+                        <Skateparks />
                         <GlideSite />
                         <Minigolf />
                         <Court />

@@ -3,7 +3,7 @@
 // touch screen, and opening one closes the one that was open.
 import { signal } from 'sigx';
 
-export type PanelId = '' | 'trains' | 'buses' | 'lekar' | 'chat' | 'radio' | 'music' | 'menu' | 'help' | 'account' | 'friends';
+export type PanelId = '' | 'trains' | 'buses' | 'lekar' | 'chat' | 'radio' | 'music' | 'menu' | 'help' | 'account' | 'friends' | 'board';
 
 export const panels = signal({ open: '' as PanelId });
 

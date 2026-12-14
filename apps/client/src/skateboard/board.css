@@ -1,0 +1,32 @@
+/* The boards on the HUD (BoardHud.tsx): prompts in zone E, the picker in zone D, the banner in zone B. */
+.board-prompts { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; max-width: calc(100vw - 24px); }
+.board-prompts .chat-prompt { position: static; transform: none; }
+.board-trick { background: #d9472bf2; box-shadow: 0 0 0 3px #F6EFE466; }
+.board-alt { background: #1d2742e6; box-shadow: none; }
+
+.board-panel { gap: 8px; }
+.board-card { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px; background: #F6EFE414; color: inherit; font: 14px/1.3 Nunito, system-ui, sans-serif; text-align: left; cursor: pointer; border-left: 6px solid var(--board-c); }
+.board-card:hover:not(:disabled) { background: #F6EFE426; }
+.board-card:disabled { opacity: 0.5; cursor: default; }
+.board-skate { --board-c: #d9472b; }
+.board-long { --board-c: #31a36b; }
+.board-kick { --board-c: #2E6FB0; }
+.board-card-head { display: flex; align-items: baseline; gap: 8px; }
+.board-card-head b { font-size: 17px; }
+.board-card-head span { opacity: 0.7; font-size: 13px; }
+.board-card-head kbd { margin-left: auto; }
+.board-card p { margin: 0; opacity: 0.85; font-size: 13px; }
+.board-card ul { list-style: none; margin: 2px 0; padding: 0; display: grid; gap: 2px; }
+.board-card li { display: grid; grid-template-columns: 86px 1fr 64px; align-items: center; gap: 6px; font-size: 12px; }
+.board-card li i { display: block; height: 6px; border-radius: 3px; background: var(--board-c); }
+.board-card li em { font-style: normal; opacity: 0.7; text-align: right; }
+.board-tricks { font-size: 12px; opacity: 0.75; }
+.board-left { font-size: 12px; font-weight: 700; color: #F2C14E; }
+.board-keys { margin: 0; font-size: 12px; opacity: 0.7; }
+
+.board-banner { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 160px; max-width: calc(100vw - 100px); padding: 8px 18px; border-radius: 18px; background: #F6EFE4; color: #1d2742; font: 15px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: none; box-shadow: 0 6px 18px #0004; }
+.board-banner b { font-size: 20px; font-weight: 800; letter-spacing: 0.01em; }
+.board-banner span { font-size: 12px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.board-banner.bail b { color: #c2361d; }
+.board-balance { position: relative; width: 180px; height: 8px; margin-top: 4px; border-radius: 4px; background: linear-gradient(90deg, #d9472b 0 12%, #F2C14E 12% 30%, #31a36b 30% 70%, #F2C14E 70% 88%, #d9472b 88%); }
+.board-balance i { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: #1d2742; }

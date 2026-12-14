@@ -25,6 +25,9 @@ import { GearRig } from '../glide/gear.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { alongBus } from '../buses/riding.ts';
 import { inTrain, type Rider } from '../trains/inside/others.ts';
+import { RiddenBoard } from '../skateboard/model.ts';
+import { boardKindOf, isBoardId } from '../skateboard/parks.ts';
+import { boardTip } from '../skateboard/tip.ts';
 
 /** Somebody in a train is drawn within this of us (m): farther off its panes show nobody. */
 const INSIDE = 45;
@@ -40,7 +43,7 @@ function avatarFor(name: string, code: string): Avatar {
     return makeKullerAvatar(look, name, seedOf(name));
 }
 
-type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
+type Entry = { a: Avatar; look: string; name: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; board?: RiddenBoard; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -48,7 +51,7 @@ export const RemotePlayers = component((ctx) => {
     const avatars = new Map<number, Entry>();
     const pose: Rider = { x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', speed: 0, dir: 0 };
     const hiding = new Set<number>();
-    const drop = (e: Entry) => { e.gear?.dispose(); root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
+    const drop = (e: Entry) => { e.gear?.dispose(); e.board?.dispose(); root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
 
     useTimedFrame('spelare', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
@@ -57,7 +60,7 @@ export const RemotePlayers = component((ctx) => {
         for (const g of play.games) if (g.phase === 'counting' || g.phase === 'seeking') for (const p of g.players) hiding.add(p);
         for (const [id, r] of remotes) {
             let e = avatars.get(id);
-            if (e && (e.look !== r.look || e.name !== r.name)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; e.name = r.name; root.add(e.a.group); e.bike?.seat(e.a); }
+            if (e && (e.look !== r.look || e.name !== r.name)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look); e.look = r.look; e.name = r.name; root.add(e.a.group); e.bike?.seat(e.a); e.board?.seat(e.a); }
             if (!e) {
                 e = { a: avatarFor(r.name, r.look), look: r.look, name: r.name, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, veiled: '' };
                 avatars.set(id, e); root.add(e.a.group);
@@ -82,10 +85,18 @@ export const RemotePlayers = component((ctx) => {
             const speed = aboard ? pose.speed : Math.hypot(e.vx, e.vz);
             // direction of travel relative to facing, in rotation.y sense (forward = -z at yaw 0)
             const dir = aboard ? pose.dir : speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
-            const ridden = riders.get(id);
+            const ridden = riders.get(id), board = isBoardId(ridden) ? ridden : undefined;
             if (e.bike && e.bike.id !== ridden) { e.bike.unseat(); e.bike = undefined; }
-            if (ridden && !e.bike) { e.bike = new RiddenBike(ridden); e.bike.seat(e.a); }
-            if (e.bike) {
+            if (e.board && e.board.id !== board) { e.board.dispose(); e.board = undefined; }
+            if (board && !e.board) { e.board = new RiddenBoard(board, boardKindOf(board)); e.board.seat(e.a); }
+            if (ridden && !board && !e.bike) { e.bike = new RiddenBike(ridden); e.bike.seat(e.a); }
+            if (e.board) {
+                // on a skateboard, a longboard or a kick scooter (skateboard/): the anim says what they do
+                if (RiddenBoard.riding(pose.anim)) {
+                    e.a.update(dt, 0, 'idle', 0);
+                    e.board.update(dt, pose.x, pose.y, pose.z, pose.yaw, { anim: pose.anim, tip: boardTip(pose, e.board.kind), v: speed, balance: 0 });
+                } else { e.a.update(dt, speed, pose.anim, dir); e.board.update(dt, pose.x, pose.y, pose.z, pose.yaw, { anim: pose.anim, tip: 0, v: 0, balance: 0 }); }
+            } else if (e.bike) {
                 e.a.update(dt, 0, pose.anim === 'run' || pose.anim === 'walk' ? 'idle' : pose.anim, 0);
                 e.bike.update(dt, pose.x, pose.y, pose.z, pose.yaw, speed * Math.cos(dir));
             } else e.a.update(dt, speed, pose.anim, dir);
