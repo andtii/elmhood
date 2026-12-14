@@ -36,5 +36,21 @@ describe('the gardens', () => {
         expect(counts(drawn)).toEqual(counts(here));
         expect(drawn.collider!.indices.length).toBe(here.collider!.indices.length);
         expect(drawGardens(t, null)).toBeNull();
+        here.dispose(); drawn.dispose();
+    });
+});
+
+describe('the cars in the drives', () => {
+    it('stay while the tile is drawn anew (the graphics card back) and go with the last drawing', async () => {
+        const { gardenCars } = await import('../../parking/parked.ts');
+        const id = ['+1_+0', '+2_+0', '+2_+1', '+1_-1', '+3_+0'].find((x) => (workTile({ tile: tile(x), hand: [], shops: [], gardens: true }).garden?.cars.length ?? 0) > 0)!;
+        const t = tile(id), job = () => workTile({ tile: t, hand: [], shops: [], gardens: true }).garden;
+        const old = drawGardens(t, job())!;
+        expect(gardenCars.get(id)?.length).toBeGreaterThan(0);
+        const fresh = drawGardens(t, job())!;   // the new drawing first, then the old one let go
+        old.dispose();
+        expect(gardenCars.get(id)?.length).toBeGreaterThan(0);
+        fresh.dispose();
+        expect(gardenCars.has(id)).toBe(false);
     });
 });

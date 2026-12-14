@@ -14,6 +14,9 @@ const FAR = 260;
 
 const mat = propMaterial(0.45);
 
+/** How many drawings of a tile's gardens hold its drive cars (gardenCars). */
+const holders = new Map<string, number>();
+
 /** The tile with its gardens' fruit trees among its own. */
 export function withGardens(t: GenTile, gardens: Garden[]): GenTile {
     if (!gardens.length) return t;
@@ -29,7 +32,10 @@ export const buildGardens = (t: GenTile, gardens: Garden[]) => drawGardens(t, ga
 /** Draws a tile's gardens as the worker made them (gardenGeo.ts). */
 export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
     if (!made) return null;
-    if (made.cars.length) gardenCars.set(t.id, made.cars);
+    // (a tile drawn anew, when the page gets the graphics card back, is made before the old one is
+    // let go: the cars stay while either holds them)
+    const cars = made.cars.length > 0;
+    if (cars) { gardenCars.set(t.id, made.cars); holders.set(t.id, (holders.get(t.id) ?? 0) + 1); }
     const near = new Group(), geos = [made.things, made.hedges].map((p) => {
         if (!p) return null;
         const geo = unpack(p);
@@ -48,5 +54,12 @@ export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; 
     object.position.set(made.at[0], 0, made.at[1]);
     object.addLevel(near, 0);
     object.addLevel(new Group(), FAR);
-    return { object, collider: made.collider, dispose: () => { gardenCars.delete(t.id); geos.forEach((geo) => geo?.dispose()); } };
+    return { object, collider: made.collider, dispose: () => {
+        if (cars) {
+            const n = (holders.get(t.id) ?? 1) - 1;
+            if (n > 0) holders.set(t.id, n);
+            else { holders.delete(t.id); gardenCars.delete(t.id); }
+        }
+        geos.forEach((geo) => geo?.dispose());
+    } };
 }
