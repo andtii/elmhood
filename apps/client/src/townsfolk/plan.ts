@@ -15,6 +15,10 @@ export const townPopulation = (homes: number, almhult: number) => (almhult > 0 ?
 export const REACH = 1200;
 /** Those with a bicycle take it further than this, up to so far (m). */
 export const FAR = 450, RIDE = 3000;
+/** A bench is sat on within this distance of home (m), on this share of the outings of those at home; for 6..21 minutes, so the whole walk stays within town.ts LONGEST. */
+export const BENCH_REACH = 400, BENCH_ODDS = 0.25;
+/** A bench's places (seats/benches.ts BENCH_PLACES). */
+export const BENCH_SEATS = 3;
 
 export type Role = 'worker' | 'home' | 'child';
 /** Who or what somebody has along. */
@@ -50,6 +54,8 @@ export type Walk = {
     along?: Along;
     /** on a bicycle (no `via`) */
     bike?: boolean;
+    /** sits on this bench (by way of its vertex, until `until`), on its place `seat` (0..2; seatBenches) */
+    sit?: Place; seat?: number;
     /** m as the crow flies, by way of `via` */
     span: number;
     /** about how far from the player now (m): whose route to look up first */
@@ -112,12 +118,14 @@ export function peopleMaker(net: Net, looks: number): (id: number) => Person | n
 export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
     const shops = net.places.filter((p) => p.k === 'shop'), food = net.places.filter((p) => p.k === 'food');
     const errands = [...shops, ...food], sports = net.places.filter((p) => p.k === 'sport');
-    const homes = net.places.filter((p) => p.k === 'home');
+    const homes = net.places.filter((p) => p.k === 'home'), benches = net.places.filter((p) => p.k === 'bench');
     const free = weekend(day), monday = (day + 3) % 7;
     const time = { day: monday, min: 0 };
     return (p) => {
         const out: Walk[] = [];
         const r = rng(hashStr(`${p.id}:${day}`));
+        // the benches' own draws, so that nobody else's day changes with them
+        const rb = rng(hashStr(`bench:${p.id}:${day}`));
         // when they are free again (hour), and where they are
         let busy = 0, where = p.home.v;
         const add = (to: number, start: number, span: number, speed: number, along?: Along, via?: number[], must = false) => {
@@ -167,6 +175,20 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
             }
             if (via.length) add(where, start, span + away(net, v, where), speed, along, via, along === 'dog');
         };
+        /** out to sit on a bench near home a while, `stay` hours, and back (only in fair weather: mood.ts) */
+        const sit = (h: number, stay: number) => {
+            if (where !== p.home.v) return false;
+            const bench = pickNear(net, benches, where, rb, BENCH_REACH);
+            if (!bench) return false;
+            const start = Math.max(h, busy), span = away(net, where, bench.v);
+            add(where, start, span * 2, p.speed, undefined, [bench.v]);
+            const w = out[out.length - 1]!;
+            w.sit = bench;
+            w.back = 0;
+            w.until = w.start + ((span * 1.4) / p.speed + stay * 3600) * 1000;
+            busy += stay;
+            return true;
+        };
         const mid = () => (r() + r()) / 2;
 
         if (p.role === 'child') {
@@ -202,6 +224,7 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
             for (const [odds, from, span] of free ? [[0.5, 9.8, 2.5], [0.45, 12.5, 4]] : [[0.85, 9.2, 3], [0.8, 12.8, 5]]) {
                 if (r() >= odds) continue;
                 if (p.pram && r() < 0.5) { round(from + r() * span, 450, p.speed * 0.9, 'pram'); continue; }
+                if (!p.pram && !p.dog && rb() < BENCH_ODDS && sit(from + rb() * span, 0.1 + rb() * 0.25)) continue;
                 outing(from + r() * span, errands, 0.2 + r() * 0.5, along);
                 if (r() < 0.45) outing(busy, errands, 0.15 + r() * 0.4, along);
                 go(p.home.v, busy, 0.3, along);
@@ -234,6 +257,30 @@ export function guests(net: Net, person: (id: number) => Person | null, key: str
         });
     }
     return out;
+}
+
+/**
+ * Gives each walk to a bench (sorted by start) a place on it that nobody else sits on then; one that
+ * finds the bench full is left out. Edits and returns `walks`. The same on every client.
+ */
+export function seatBenches(walks: Walk[]): Walk[] {
+    const taken = new Map<string, number[]>();
+    let n = 0;
+    for (const w of walks) {
+        if (w.sit) {
+            const until = taken.get(w.sit.id) ?? new Array<number>(BENCH_SEATS).fill(-Infinity);
+            taken.set(w.sit.id, until);
+            // there a little after setting off: the earliest it may be is when it set off
+            let seat = -1;
+            for (let i = 0; i < BENCH_SEATS; i++) if (until[i] < w.start) { seat = i; break; }
+            if (seat < 0) continue;
+            until[seat] = w.until! + 60_000;
+            w.seat = seat;
+        }
+        walks[n++] = w;
+    }
+    walks.length = n;
+    return walks;
 }
 
 /** Walks by when they set off. */
