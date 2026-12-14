@@ -1,56 +1,43 @@
-// Downloads the kommun's trails into data/raw/trails/ (gitignored): two requests, nothing more.
-//   node src/fetch-trails.ts            fetch what isn't there yet
-//   node src/fetch-trails.ts --force    fetch again (a few times a year is plenty)
-// Sources: OpenStreetMap's route relations in Älmhults kommun and the paths round the lit tracks (Overpass), and Naturvårdsverket's
-// trail register (WFS, CC0) in a box round the kommun. See trails.ts.
+// Puts the kommun's trails into data/raw/trails/ (gitignored).
+//   node src/fetch-trails.ts            what isn't there yet
+//   node src/fetch-trails.ts --force    again (a few times a year is plenty)
+// Sources: OpenStreetMap's route relations in Älmhults kommun and the paths round the lit tracks, from the extract
+// (osm-extract.ts), and Naturvårdsverket's trail register (one request, WFS, CC0) in a box round the kommun. See trails.ts.
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
+import { loadGrid, frame } from './proj.ts';
+import { loadBorder, within } from './border.ts';
+import { loadExtract, type Element } from './osm-extract.ts';
 
 const UA = 'elmhood-pipeline/0.1';
 const DIR = join(RAW, 'trails');
 export const KOMMUN = 'Älmhult';
-const OVERPASS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-];
 // the kommun with a margin (SWEREF 99 TM, north and east), for the register; it says which kommun each trail is in
 const BOX = { s: 6235000, w: 415000, n: 6295000, e: 480000 };
-const OSM_QUERY = `[out:json][timeout:120];
-area["name"="Älmhults kommun"]["admin_level"="7"]->.k;
-(
-  relation(area.k)[type=route][route~"^(hiking|foot|walking|running|fitness_trail|nordic_walking)$"];
-  relation(area.k)[type=route][route=piste]["piste:type"=nordic];
-  way(area.k)[highway~"^(path|track|footway)$"][name~"(spår|spåret|rundan|slingan)$"];
-  // the paths round each lit track's start (lit.ts routes the track over them)
-  node(3976131112)->.c;
-  way(around.c:1500)[highway~"^(path|track|footway|cycleway|bridleway|service)$"];
-);
-out body geom;`;
+/** Where the lit tracks start (the clubhouse, lit.ts), and how far round it their paths are taken (m). */
+const CLUB = 3976131112, ROUND = 1500;
 const WFS = 'https://geodata.naturvardsverket.se/leder_friluftsliv/wfs?service=WFS&version=2.0.0&request=GetFeature'
   + `&typeNames=Leder_friluftsliv_WFS:LED&srsName=EPSG:3006&bbox=${BOX.s},${BOX.w},${BOX.n},${BOX.e},urn:ogc:def:crs:EPSG::3006`;
 
 const force = process.argv.includes('--force');
 mkdirSync(DIR, { recursive: true });
 
-async function osm() {
+function osm() {
   const file = join(DIR, 'osm.json');
   if (existsSync(file) && !force) return console.log('osm: cached', file);
-  for (let round = 0; round < 3; round++) for (const url of OVERPASS) {
-    if (round) await new Promise((r) => setTimeout(r, 20000 * round));
-    console.log('overpass:', url);
-    try {
-      const res = await fetch(url, { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(OSM_QUERY) });
-      const text = await res.text();
-      if (!res.ok || !text.trimStart().startsWith('{')) { console.warn('  failed:', res.status, text.slice(0, 160).replace(/\s+/g, ' ')); continue; }
-      const json = JSON.parse(text);
-      if (json.remark && !json.elements?.length) { console.warn('  failed:', json.remark); continue; }
-      writeFileSync(file, text);
-      return console.log(`  ok: ${json.elements.length} elements -> ${file}`);
-    } catch (e) { console.warn('  error:', (e as Error).message); }
-  }
-  throw new Error('all Overpass endpoints failed; try again later');
+  const x = loadExtract(), f = frame(loadGrid()), k = loadBorder(), club = x.cut.nodes.find((n) => n.id === CLUB);
+  if (!club) throw new Error(`osm: node ${CLUB}, where the lit tracks start, is gone`);
+  const c = f.lonLatToWorld(club.lon, club.lat), points = (e: Element) => x.points(e).map((p) => f.lonLatToWorld(p.lon, p.lat));
+  const here = (e: Element) => points(e).some(([a, b]) => within(k, a, b));
+  const text = x.pick(null, (type, t, e) => {
+    if (type === 'relation') return t.type === 'route' && (/^(hiking|foot|walking|running|fitness_trail|nordic_walking)$/.test(t.route ?? '') || (t.route === 'piste' && t['piste:type'] === 'nordic')) && here(e);
+    if (type !== 'way') return false;
+    if (/^(path|track|footway)$/.test(t.highway ?? '') && /(spår|spåret|rundan|slingan)$/.test(t.name ?? '') && here(e)) return true;
+    return /^(path|track|footway|cycleway|bridleway|service)$/.test(t.highway ?? '') && points(e).some(([a, b]) => Math.hypot(a - c[0], b - c[1]) <= ROUND);
+  }, 'geom');
+  writeFileSync(file, text);
+  console.log(`osm: ${JSON.parse(text).elements.length} elements -> ${file}`);
 }
 
 async function nv() {
@@ -64,5 +51,5 @@ async function nv() {
   console.log(`  ok: ${(text.match(/<wfs:member>/g) ?? []).length} features -> ${file}`);
 }
 
-await osm();
+osm();
 await nv();
