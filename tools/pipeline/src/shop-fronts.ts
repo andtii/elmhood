@@ -1,7 +1,8 @@
 // Paving before the shops of a town of the region: from a shop's wall out to the street, as wide as its front,
 // one strip where shops stand side by side on one wall. OSM draws the pavement along the street but nothing
 // between it and a shop that stands back from it, so in the towns a shop stood on the lawn. Pure, tested
-// (shop-fronts.test.ts); written as asphalt aprons into streets.gen.json by build-streets.ts.
+// (shop-fronts.test.ts); written as frontage paving (`fronts`) into streets.gen.json by build-streets.ts, drawn
+// by the ground as the pipeline's own frontage strips (world/ground/roads.ts): level with what it meets.
 import type { XZ } from './osm.ts';
 
 export type FrontPlace = { id: string; kind: string; b?: string; door?: { x: number; z: number; nx: number; nz: number } };
@@ -11,8 +12,8 @@ export type FrontInput = {
   buildings: Map<string, XZ[]>;
   /** every other building's footprint, to keep out of */
   footprints: XZ[][];
-  /** streets, footways and paths: where the strip ends, at their edge */
-  ways: { pts: XZ[]; width: number }[];
+  /** streets, footways and paths: where the strip ends, at their edge (`walk`: a footway or path, no street) */
+  ways: { pts: XZ[]; width: number; walk?: boolean }[];
   /** the pavements' and squares' areas: where the strip ends too */
   paved?: XZ[][];
   /** hedges, fences, walls: a strip whose way out crosses one is not laid */
@@ -57,7 +58,7 @@ function crosses(a: XZ, b: XZ, c: XZ, d: XZ) {
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** The paved strips before the town's shops: one ring each, from the wall to the nearest street or path edge. */
-export function shopFronts({ places, buildings, footprints, ways, paved = [], barriers, water, height, skip = new Set() }: FrontInput): { id: string; ring: XZ[]; depth: number; places: string[] }[] {
+export function shopFronts({ places, buildings, footprints, ways, paved = [], barriers, water, height, skip = new Set() }: FrontInput): { id: string; ring: XZ[]; depth: number; places: string[]; level?: 'walk'; dips?: XZ[] }[] {
   // the shops on each wall: building, wall (its index), and the span of each along it
   const walls = new Map<string, { a: XZ; t: XZ; n: XZ; len: number; spans: [number, number, string][] }>();
   for (const p of places) {
@@ -81,8 +82,14 @@ export function shopFronts({ places, buildings, footprints, ways, paved = [], ba
     w.spans.push([Math.max(0, s - HALF), Math.min(len, s + HALF), p.id]);
     walls.set(key, w);
   }
-  const out: { id: string; ring: XZ[]; depth: number; places: string[] }[] = [];
-  const hit = (p: XZ) => ways.some((r) => r.pts.some((_, i) => i > 0 && segDist(p, r.pts[i - 1], r.pts[i]) < r.width / 2)) || paved.some((r) => inRing(p, r));
+  const out: { id: string; ring: XZ[]; depth: number; places: string[]; level?: 'walk'; dips?: XZ[] }[] = [];
+  /** what is at p: a footway or path ('walk'), a pavement, square or car park ('pave'), a street, or nothing */
+  const hit = (p: XZ): 'walk' | 'pave' | 'street' | null => {
+    if (paved.some((r) => inRing(p, r))) return 'pave';
+    let walk = false;
+    for (const r of ways) if (r.pts.some((_, i) => i > 0 && segDist(p, r.pts[i - 1], r.pts[i]) < r.width / 2)) { if (!r.walk) return 'street'; walk = true; }
+    return walk ? 'walk' : null;
+  };
   const across = (p: XZ, q: XZ) => barriers.some((l) => l.some((_, i) => i > 0 && crosses(p, q, l[i - 1], l[i])));
   for (const [key, w] of walls) {
     // side by side: one strip where the fronts meet, or nearly
@@ -96,7 +103,8 @@ export function shopFronts({ places, buildings, footprints, ways, paved = [], ba
       // out from the wall every metre along the front until a street's, path's, pavement's or car park's edge: the
       // outer edge follows it, so the strip meets the way all along, with no steps
       const n = Math.max(2, Math.ceil(s1 - s0)), ss = Array.from({ length: n + 1 }, (_, i) => s0 + ((s1 - s0) * i) / n);
-      const reach = ss.map((s) => { for (let o = 0.25; o <= MOST + 0.01; o += 0.25) if (hit(at(s, o))) return o; return NaN; });
+      const met: ('walk' | 'pave' | 'street')[] = [];
+      const reach = ss.map((s) => { for (let o = 0.25; o <= MOST + 0.01; o += 0.25) { const h = hit(at(s, o)); if (h) { met.push(h); return o; } } return NaN; });
       const found = reach.filter((d) => !Number.isNaN(d));
       if (found.length < reach.length * 2 / 3 || Math.max(...found) < 0.5) continue;      // no way within reach, or the pavement is at the wall
       // a metre that reaches nothing takes its neighbours' depth
@@ -117,7 +125,16 @@ export function shopFronts({ places, buildings, footprints, ways, paved = [], ba
       });
       if (steep) continue;
       const ring: XZ[] = [at(s0, 0.02), at(s1, 0.02), ...ss.map((s, i) => at(s, depth[i] + 0.3)).reverse()];
-      out.push({ id: `front:${key}${merged.length > 1 ? `:${k}` : ''}`, ring: ring.map(([x, z]) => [r2(x), r2(z)] as XZ), depth: Math.round(Math.max(...depth) * 10) / 10, places: ids });
+      // level with what it meets: a footway's flat paving where most of it meets a footway or path, else a
+      // pavement's (raised, kerbed only against the street, its own edge against the lawn)
+      const walk = met.filter((m) => m === 'walk').length * 2 > met.length;
+      // a raised strip that meets the street itself has its kerb lowered before each door (dips)
+      const doors = w.spans.filter((x) => ids.includes(x[2])).map(([a, b]) => (a + b) / 2);
+      const dips = walk ? [] : doors.flatMap((s) => {
+        const i = ss.reduce((bi, x, j) => (Math.abs(x - s) < Math.abs(ss[bi] - s) ? j : bi), 0);
+        return hit(at(s, depth[i] + 0.3)) === 'street' ? [at(s, depth[i] + 0.3).map(r2) as XZ] : [];
+      });
+      out.push({ id: `front:${key}${merged.length > 1 ? `:${k}` : ''}`, ring: ring.map(([x, z]) => [r2(x), r2(z)] as XZ), depth: Math.round(Math.max(...depth) * 10) / 10, places: ids, ...(walk ? { level: 'walk' as const } : {}), ...(dips.length ? { dips } : {}) });
     }
   }
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));

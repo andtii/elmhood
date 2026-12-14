@@ -43,7 +43,9 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
-    const { roads, drive, nDrive, compat, cap, fc, pavedAreas, byEdge, owner } = carriageway(t, streets?.aprons);
+    const { roads, drive, nDrive, compat, cap, fc, pavedAreas: tilePaved, byEdge, owner } = carriageway(t, streets?.aprons);
+    // the paving before a town's shops is frontage paving like the tile's own: raised like a pavement, or a footway's
+    const pavedAreas = [...tilePaved, ...(streets?.fronts ?? []).map((f) => ({ id: f.id, kind: 'paved', ring: f.ring, ...(f.level ? { level: f.level } : {}) }) as typeof tilePaved[0])];
     let loose = owner;
     const fp = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET * 0.6);
     // owners of the pavements that aren't slabs: what of
@@ -156,11 +158,13 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         const s = roadById.get(a.road ?? '')?.surface ?? '';
         const c = s === 'paving_stones' || s === 'sett' ? C.pavers : C.slabs;
         const ring = a.ring.map(([x, z]) => new Vector2(x, z));
-        const ids = a.ring.map(([x, z]) => {
-            const [nx, ny, nz] = normal(g, x, z);
-            return surface.v(x, H(x, z) + PATH_LIFT * 0.6, z, nx, ny, nz, c, x, z, SURF.slabs, 0.85);
-        });
-        for (const [i, j, k] of ShapeUtils.triangulateShape(ring, [])) surface.triUp(ids[i], ids[j], ids[k], true);
+        const at = (x: number, z: number) => { const [nx, ny, nz] = normal(g, x, z); return surface.v(x, H(x, z) + PATH_LIFT * 0.6, z, nx, ny, nz, c, x, z, SURF.slabs, 0.85); };
+        const ids = a.ring.map(([x, z]) => at(x, z));
+        const tris = ShapeUtils.triangulateShape(ring, []);
+        // a shop's forecourt (pipeline shop-fronts.ts) runs out across the ground: in pieces of at most 2 m,
+        // each on the ground, so the lawn under it never shows through a long triangle
+        if (a.id?.startsWith('front:')) for (const [i, j, k] of tris) drape(a.ring[i], a.ring[j], a.ring[k], 2, (p, q, r) => surface.triUp(at(...p), at(...q), at(...r), true));
+        else for (const [i, j, k] of tris) surface.triUp(ids[i], ids[j], ids[k], true);
     }
 
     // the cobbled ring round a roundabout's island, which long vehicles cut across: up from a low lip
@@ -602,4 +606,14 @@ export function offsetPolyline(pts: XZ[], d: number): XZ[] {
         out.push([pts[i][0] - (dz / L) * d, pts[i][1] + (dx / L) * d]);
     }
     return out;
+}
+
+/** Splits the triangle (a, b, c) at its longest edge until no edge is longer than `most`, and hands each piece on. */
+export function drape(a: XZ, b: XZ, c: XZ, most: number, put: (a: XZ, b: XZ, c: XZ) => void) {
+    const d = (p: XZ, q: XZ) => Math.hypot(p[0] - q[0], p[1] - q[1]), ab = d(a, b), bc = d(b, c), ca = d(c, a), m = Math.max(ab, bc, ca);
+    if (m <= most) { put(a, b, c); return; }
+    const mid = (p: XZ, q: XZ): XZ => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    if (m === ab) { const e = mid(a, b); drape(a, e, c, most, put); drape(e, b, c, most, put); }
+    else if (m === bc) { const e = mid(b, c); drape(a, b, e, most, put); drape(a, e, c, most, put); }
+    else { const e = mid(c, a); drape(a, b, e, most, put); drape(e, b, c, most, put); }
 }

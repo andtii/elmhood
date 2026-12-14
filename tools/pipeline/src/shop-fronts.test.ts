@@ -60,3 +60,17 @@ test('fronts close together on one wall are one strip; a place left out by hand 
     assert.equal(shopFronts(input({ places: [shop('n1', 5), shop('n2', 16)] })).length, 1);       // 3 m apart
     assert.equal(shopFronts(input({ skip: new Set(['n1']) })).length, 0);
 });
+
+test('level with what it meets: a footway\'s level at a footway, raised like a pavement at a street with its kerb lowered before the door', () => {
+    const [atStreet] = shopFronts(input());
+    assert.equal(atStreet.level, undefined);
+    assert.equal(atStreet.dips?.length, 1);
+    assert.ok(Math.abs(atStreet.dips![0][0] - 10) < 0.01 && Math.abs(atStreet.dips![0][1] - 15.3) < 0.3, JSON.stringify(atStreet.dips));
+    const [atFootway] = shopFronts(input({ ways: [{ pts: [[-50, 16], [70, 16]], width: 2, walk: true }] }));
+    assert.equal(atFootway.level, 'walk');
+    assert.equal(atFootway.dips, undefined);
+    // a pavement (a paved area) at the end: raised, and no lowered kerb (there is no street there)
+    const [atPavement] = shopFronts(input({ ways: [], paved: [[[-50, 15], [70, 15], [70, 18], [-50, 18]]] }));
+    assert.equal(atPavement.level, undefined);
+    assert.equal(atPavement.dips, undefined);
+});
