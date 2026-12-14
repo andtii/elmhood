@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { TOWN, REGIONAL } from './models.ts';
 import { seatPlan } from './seats.ts';
-import { actions, alightSpot, boardSpot, camInside, doorNear, insideBus, nearestDoor, newFrame, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Situation } from './board.ts';
+import { actions, alightSpot, boardSpot, camInside, camPull, doorNear, insideBus, nearestDoor, newFrame, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Situation } from './board.ts';
 
 const o = () => ({ x: 0, y: 0, z: 0 });
 
@@ -63,6 +63,13 @@ describe('getting on and off', () => {
             expect(at.y).toBeLessThan(p.ceil);
             expect(camInside(p, head, { x: 0.3, y: head.y + 0.2, z: 0.8 })).toBe(1);
             expect(camInside(p, head, { x: 4, y: head.y, z: 0 }) * 4).toBeLessThan(p.wall);
+        });
+        it(`a ${name} bus: just in by its door, facing in, the camera pulled in from outside would be in the rider's head: the figure is hidden`, () => {
+            const at = boardSpot(spec, p, 0), head = { x: at.x, y: at.y + 1.5, z: at.z };
+            // the camera 4.5 m behind one facing in (-x) is out through the door (+x)
+            expect(camPull(p, head, { x: head.x + 4.5, y: head.y + 1, z: head.z }).near).toBe(true);
+            // in the aisle, the camera behind along the bus stays clear of the head
+            expect(camPull(p, { x: 0, y: p.floor + 1.5, z: 0 }, { x: 0, y: p.floor + 2.5, z: 4.5 }).near).toBe(false);
         });
     }
 });

@@ -146,3 +146,11 @@ export function camInside(p: SeatPlan, from: P3, to: P3, margin = 0.15): number 
     }
     return Math.max(0, Math.min(1, t));
 }
+
+/** Nearer than this to the head (m), the camera would see into the rider's own figure: it is hidden then. */
+export const CAM_NEAR = 0.8;
+/** `camInside`, and whether the camera then stands so near the head (`from`) that the rider's own figure must be hidden. */
+export function camPull(p: SeatPlan, from: P3, to: P3): { k: number; near: boolean } {
+    const k = camInside(p, from, to), len = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+    return { k, near: k * len < CAM_NEAR };
+}
