@@ -63,14 +63,39 @@ export function titleOf(game: string): { title: string; tag: string } | null {
     return d ? { title: d.title, tag: d.tag } : null;
 }
 
+/** An arcade's scene all at once. */
 export function buildScene(hall: Arcade): Scene {
+    const it = sceneParts(hall);
+    for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/** Machines built in one part, and games whose first picture is drawn in one. */
+const MACHINES = 6, GAMES_A_PART = 3;
+
+/** The same a part at a time (Arcade.tsx runs one a step, world/slots.ts): the machines a few at a
+ *  time, the screens' first pictures a few games at a time, then the meshes and the people. */
+export function* sceneParts(hall: Arcade): Generator<void, Scene, void> {
     const body = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
     const glow = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const m = new MeshBuilder(), g = new MeshBuilder(), solid = new MeshBuilder();
     const quads: ScreenQuad[] = [];
-    for (const mc of hall.machines) { quads.push(...buildMachine(m, g, mc)); solidOf(solid, mc); }
+    let n = 0;
+    for (const mc of hall.machines) {
+        if (++n % MACHINES === 0) yield;
+        quads.push(...buildMachine(m, g, mc)); solidOf(solid, mc);
+    }
+    yield;
     const screens = new Screens(hall.machines.map((mc) => mc.game).concat(hall.screens.map((s) => s.show)), hall.screens.map((s) => s.show));
-    screens.update(0.5, () => 0);
+    // the first pictures, as one update of half a second would draw them: the time, the top list and
+    // the panels first, then each game's demo played on and drawn, a few games a part
+    screens.update(0.5, () => Infinity);
+    const ids = [...screens.games.keys()];
+    for (let i = 0; i < ids.length; i += GAMES_A_PART) {
+        yield;
+        const now = new Set(ids.slice(i, i + GAMES_A_PART));
+        screens.update(0, (id) => (now.has(id) ? 0 : Infinity));
+    }
+    yield;
     // the quads by the material they are drawn in
     const by = new Map<Material, Quad[]>();
     const put = (mat: Material, q: Quad) => { const l = by.get(mat); if (l) l.push(q); else by.set(mat, [q]); };

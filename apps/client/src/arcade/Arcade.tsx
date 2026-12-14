@@ -8,7 +8,8 @@ import { Collider } from '@sigx/three-rapier';
 import { Group } from 'three';
 import { useThree } from '@sigx/three';
 import type { GenTile } from '@elmhood/town-kit';
-import { useTimedFrame } from '../meter/timing.ts';
+import { timed, useTimedFrame } from '../meter/timing.ts';
+import { stepThrough } from '../world/slots.ts';
 import { me } from '../state.ts';
 import { serverNow } from '../net/clock.ts';
 import { environment } from '../sky/environment.ts';
@@ -36,7 +37,8 @@ for (const [p, f] of Object.entries(modules)) arcadesByTile.set(p.match(/tiles\/
 
 
 type Scenes = typeof import('./scene.ts');
-type Built = { id: string; hall: Hall; scene: Scene | null; loading: boolean; shown: boolean; floor: number; quiet: () => void };
+/** `failed`: making its scene threw, so it isn't tried again (fetching its code is, as before). */
+type Built = { id: string; hall: Hall; scene: Scene | null; loading: boolean; failed?: boolean; shown: boolean; floor: number; quiet: () => void };
 
 /** The arcade's stools and sofas are seats for players too (seats/): a guest on one makes it taken,
  *  and no guest comes to one a player sits on. */
@@ -63,11 +65,21 @@ export const Arcade = component((ctx) => {
 
     function load(b: Built) {
         b.loading = true;
-        import('./scene.ts').then((m) => {
+        import('./scene.ts').then(async (m) => {
             mod = m;
+            // a part a step (world/slots.ts): the machines, the screens' first pictures, the meshes
+            let made: Scene | null = null, ok = false;
+            try {
+                ok = await stepThrough((function* () { made = yield* m.sceneParts(b.hall); })(), () => gone || !!b.scene, (f) => timed('arcade', f, b.id));
+            } catch (e) {
+                b.loading = false; b.failed = true;
+                console.warn('arcade: could not make its machines', e);
+                return;
+            }
             b.loading = false;
-            if (gone || b.scene) return;
-            b.scene = m.buildScene(b.hall);
+            const sc = made as Scene | null;
+            if (!ok || gone || b.scene || !sc) { sc?.dispose(); return; }
+            b.scene = sc;
             b.scene.root.visible = b.shown;
             root.add(b.scene.root);
             offerHallSeats(b.id, b.hall, b.scene.people);
@@ -113,7 +125,7 @@ export const Arcade = component((ctx) => {
             const at = sightOf(b.hall.door, b.floor, px, py, pz, hallUi.hall === b.hall.name || arcadeUi.open);
             const shown = arcadeShows(at, b.shown);
             if (shown !== b.shown) { b.shown = shown; if (b.scene) b.scene.root.visible = shown; }
-            if (!b.scene && !b.loading && arcadeShows(at, false, LOAD)) load(b);
+            if (!b.scene && !b.loading && !b.failed && arcadeShows(at, false, LOAD)) load(b);
             else if (b.scene && !at.inside && at.distance > DROP) drop(b);
         }
         const inside = nearest < -b0(here);
