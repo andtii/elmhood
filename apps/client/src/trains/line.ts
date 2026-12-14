@@ -254,7 +254,8 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
     at(first.line, Math.max(0, h0), o);
     const back = wayOut(data, o.x, o.z, -o.tx, -o.tz);
     let t0 = p.t0;
-    if (back && back.len > 50) {
+    // (one that starts in Älmhult wasn't on the line before)
+    if (back && back.len > 50 && !first.stand) {
         const way = line(back.pts.slice().reverse()), end = way.len + Math.min(0, h0);
         const stops = stopsOn(way).filter((s) => s.s < way.len - 50), v = Math.max(first.v(p.t0), 1);
         // as planned from the settled time (and a passing train's settled speed): where it comes

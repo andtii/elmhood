@@ -98,6 +98,12 @@ export function unitNumber(kind: string, ident: string, i: number): string {
     return '';
 }
 
+/** The same cars where they stand, as a train that leads with its other end. */
+export function turned(cars: Car[]): Car[] {
+    const len = cars.length ? cars[cars.length - 1]!.offset + cars[cars.length - 1]!.len : 0;
+    return cars.map((c) => ({ ...c, flip: !c.flip, offset: len - c.offset - c.len })).reverse();
+}
+
 export function consist(c: TrainCall): Car[] {
     const list: { type: CarType; flip: boolean; number: string }[] = [];
     const units = setsOf(c);

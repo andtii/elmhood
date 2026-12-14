@@ -21,8 +21,7 @@ describe('train plans', () => {
     it('routes every sample train', () => {
         const calls = sampleTrains(NOW);
         const plans = makePlans(calls);
-        const paired = calls.filter((c) => c.dep != null && c.arr == null).length;
-        expect(plans.length).toBe(calls.length - paired);
+        expect(plans.length).toBe(calls.length);
     });
 
     it('stops at the platform of the announced track', () => {

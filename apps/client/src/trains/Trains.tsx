@@ -64,8 +64,9 @@ export const Trains = component((ctx) => {
             // doors: open 4 s after stopping, signal and close 8 s before leaving
             let open = 0;
             if (pose.stand && pose.since != null && pose.until != null) {
-                open = doorsOpen(pose.since, pose.until);
-                if (pose.until < 8000 && pose.since > 6000 && !signalled.has(pl.call.id)) { signalled.add(pl.call.id); doorSignal(far); }
+                // (where the arriving train is the departing one from now on, they stay open)
+                open = doorsOpen(pose.since, pose.stays ? Infinity : pose.until);
+                if (!pose.stays && pose.until < 8000 && pose.since > 6000 && !signalled.has(pl.call.id)) { signalled.add(pl.call.id); doorSignal(far); }
                 if (pose.until > 9000) signalled.delete(pl.call.id);
                 if (!k.side || k.line !== l) { k.side = doorSide(l, pose.head - pl.length / 2); k.line = l; }
             }

@@ -3,6 +3,7 @@
 // the line, and only where the line is free of the real trains, with room both ways; from then on it
 // stands, so everyone sees the same one and none vanishes. Pure; the Velt server compiles it too.
 import { leaves, runs, type FreightRun, type TrainCall } from './trains.ts';
+import { STOOD, turnsBack } from './trainTurn.ts';
 
 /** How fast they run (m/s): 90 km/h. */
 export const FREIGHT_SPEED = 25;
@@ -56,16 +57,14 @@ const timeOf = (xs: (number | undefined)[]): number => {
  *  from its track within 90 minutes leaves (the same set), else 8 minutes; one that starts there has stood 8. */
 export function busyAt(calls: TrainCall[]): Busy[] {
   const out: Busy[] = [];
+  const turns = turnsBack(calls);
   for (const c of calls) {
     if (!runs(c)) continue;
     const arr = timeOf([c.arrGps, c.arrAct, c.arrEst, c.arr]), dep = leaves(c);
-    let from = arr > 0 ? arr : dep - 8 * 60000, to = dep > 0 ? dep : arr + 8 * 60000;
+    let from = arr > 0 ? arr : dep - STOOD, to = dep > 0 ? dep : arr + STOOD;
     if (arr > 0 && dep === 0) {
-      for (const o of calls) {
-        if (!runs(o) || o.arr != null || o.track !== c.track) continue;
-        const d = leaves(o);
-        if (d > arr && d - arr < 90 * 60000 && d > to) to = d;
-      }
+      const back = turns.get(c.id);
+      if (back != null && leaves(back) > arr) to = leaves(back);
     }
     // (an early estimate after a late arrival: never the wrong way round)
     if (to < from) {

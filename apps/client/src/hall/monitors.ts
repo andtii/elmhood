@@ -1,6 +1,6 @@
 // What the monitors in the station's waiting hall show (pure, tested): the next trains and buses,
 // and where they all are at this moment. Drawn by monitorDraw.ts.
-import { arrives, leaves, type TrainCall, type TrainNear } from '@elmhood/protocol';
+import { arrives, changesAt, leaves, turnsBack, type TrainCall, type TrainNear } from '@elmhood/protocol';
 import { due, newTime } from '../trains/due.ts';
 import { departures, pointAt, seenAt, type Live, type Prepared } from '../buses/plan.ts';
 
@@ -69,6 +69,9 @@ const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
  */
 export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number, fast = 42, reach = REACH): OnLine[] {
     const out: OnLine[] = [], known = new Set<string>();
+    // a set that turns back in Älmhult is one train at a time: the one that came in, then the one it goes back as
+    const other = new Set<string>(), backs = turnsBack(calls);
+    for (const c of calls) { const b = backs.get(c.id); if (b) other.add(now < changesAt(arrives(c), leaves(b)) ? b.ident : c.ident); }
     const say = (c: TrainCall | undefined, s: number, dir: number): string => {
         const here = Math.abs(s) < 400;
         if (c && !c.pass && here && (c.depAct ?? Infinity) > now) return c.track ? `står på spår ${c.track}` : 'är inne';
@@ -83,10 +86,10 @@ export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number,
         // one that stops here doesn't run on through the station on what it did before
         const s = c && !c.pass && n.s * n.dir < 0 && carried * n.dir > 0 ? 0 : carried;
         known.add(n.ident);
-        if (Math.abs(s) <= reach) out.push({ ident: n.ident, product: n.product || 'Tåg', s, dir: n.dir, say: say(c, s, n.dir) });
+        if (Math.abs(s) <= reach && !other.has(n.ident)) out.push({ ident: n.ident, product: n.product || 'Tåg', s, dir: n.dir, say: say(c, s, n.dir) });
     }
     for (const c of calls) {
-        if (known.has(c.ident) || c.canceled) continue;
+        if (known.has(c.ident) || other.has(c.ident) || c.canceled) continue;
         const dir = c.dir === 'N' ? 1 : -1, come = arrives(c), gone = leaves(c) || (come ? come + 120_000 : 0);
         const v = c.pass ? (c.speed ?? fast) : fast, slow = c.pass ? 0 : 40;
         let s: number;
@@ -95,7 +98,7 @@ export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number,
         else if (gone) s = dir * Math.max(0, ((now - gone) / 1000 - slow) * v);
         else continue;
         // one that starts here isn't anywhere before it has come in; one that ends here isn't after
-        if ((!c.arr && now < gone - 600_000) || (!c.dep && now > come + 120_000)) continue;
+        if ((!c.arr && now < gone - 600_000) || (!c.dep && now > come + (backs.has(c.id) ? 600_000 : 120_000))) continue;
         if (Math.abs(s) <= reach) out.push({ ident: c.ident, product: c.product, s, dir, say: say(c, s, dir) });
     }
     return out.sort((a, b) => b.s - a.s || (a.ident < b.ident ? -1 : 1));
