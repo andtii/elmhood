@@ -9,7 +9,8 @@ const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..
 const json = buildWalkNet(roads, tiles, places);
 const net = prepNet(json);
 
-test('nobody is led into a building', () => {
+/** Where the network's ways go through a building's footprint (by 25 m cells), at most five. */
+function intoBuildings(tiles: NetTile[], net: ReturnType<typeof prepNet>): string[] {
     // by 25 m cells
     const cells = new Map<string, NetTile['buildings']>();
     const key = (x: number, z: number) => `${Math.floor(x / 25)},${Math.floor(z / 25)}`;
@@ -31,7 +32,11 @@ test('nobody is led into a building', () => {
             for (const h of cells.get(key(x, z)) ?? []) if (inRing([x, z], h.footprint)) bad.push(`${h.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
         }
     }
-    assert.deepEqual(bad.slice(0, 5), []);
+    return bad.slice(0, 5);
+}
+
+test('nobody is led into a building', () => {
+    assert.deepEqual(intoBuildings(tiles, net), []);
 });
 
 test('the town has homes, work, shops, food and schools, and one can walk between all of them', () => {
@@ -61,13 +66,38 @@ test('a town of the region has a network of its own, from its own tiles and road
     const homes = (n: ReturnType<typeof buildWalkNet>) => n.places.reduce((a, p) => a + (p.k === 'home' ? p.w : 0), 0);
     const alm = homes(buildWalkNet(roads, tiles, places));
     const d = readTown(root, 'dio');
-    assert.equal(d.places.length, 0);
+    assert.ok(d.places.length > 0 && d.places.every((p) => d.tiles.some((t) => t.id === p.tile)), 'Diö\'s own places');
     assert.ok(d.tiles.length > 50 && d.tiles.every((t) => !tiles.some((a) => a.id === t.id)), 'Diö\'s tiles only');
-    const net = buildWalkNet(d.roads, d.tiles, d.places);
+    const net = buildWalkNet(d.roads, d.tiles, d.places, d.opts);
     const people = townPopulation(homes(net), alm);
     assert.ok(net.places.filter((p) => p.k === 'home').length > 200);
     // Diö has some 900 inhabitants, Älmhult 9 800 played by 6 000
     assert.ok(people > 300 && people < 900, `${people} in Diö`);
     assert.equal(townPopulation(alm, alm), POPULATION);
     assert.equal(townPopulation(0, alm), 20);
+});
+
+test('Älmhult builds as before: no option of the towns\' applies to it', () => {
+    assert.deepEqual(readTown(resolve(import.meta.dirname, '..', '..')).opts, {});
+});
+
+test('every town of the region: its people go to its shops, food and schools, live in its houses, and walk into no building', async () => {
+    const root = resolve(import.meta.dirname, '..', '..');
+    const { townPopulation } = await import('../../apps/client/src/townsfolk/plan.ts');
+    const homes = (n: ReturnType<typeof buildWalkNet>) => n.places.reduce((a, p) => a + (p.k === 'home' ? p.w : 0), 0);
+    const alm = homes(json);
+    // [key, at least: homes, shops, food, schools]; Killeberg has no built-up land in OSM at all
+    for (const [key, h, shop, food, school] of [['osby', 2000, 20, 4, 3], ['lonsboda', 250, 6, 2, 0], ['killeberg', 150, 3, 1, 1], ['dio', 250, 1, 1, 1], ['liatorp', 30, 1, 1, 1]] as const) {
+        const t = readTown(root, key), j = buildWalkNet(t.roads, t.tiles, t.places, t.opts), n = prepNet(j);
+        const of = (k: string) => n.places.filter((p) => p.k === k).length;
+        assert.ok(of('home') >= h, `${key}: ${of('home')} homes`);
+        assert.ok(of('shop') >= shop && of('food') >= food && of('school') >= school, `${key}: ${of('shop')} shops, ${of('food')} food, ${of('school')} schools`);
+        assert.deepEqual(intoBuildings(t.tiles, n), [], key);
+        // every place hangs together with the others
+        const seen = new Uint8Array(n.n), stack = [n.places[0].v];
+        seen[stack[0]] = 1;
+        while (stack.length) { const v = stack.pop()!; for (let k = n.first[v]; k < n.first[v + 1]; k++) if (!seen[n.to[k]]) { seen[n.to[k]] = 1; stack.push(n.to[k]); } }
+        assert.ok(n.places.every((p) => seen[p.v]), key);
+        assert.ok(townPopulation(homes(j), alm) > 20, key);
+    }
 });

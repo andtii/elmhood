@@ -16,6 +16,7 @@ import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage
 import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import { buildRideNet } from './ridenet.ts';
+import { isHouse } from '../../packages/town-kit/src/house-look.ts';
 import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 
@@ -159,7 +160,12 @@ export function ringDist(a: XZ, b: XZ, ring: XZ[]): number {
 type V = { p: XZ; lift: number; y: number | null };
 type E = { a: number; b: number; k: number; extra: number; x: boolean; door?: boolean };
 
-export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[]): NetJson {
+/** `anyHouse`: a plain building drawn as a house (town-kit's `isHouse`, as the gardens go) is a home
+ *  wherever it stands. The region's towns: OSM maps little built-up land round them (Killeberg none), so
+ *  the rule for Älmhult, a "yes" building inside built-up land, leaves most of their houses empty. */
+export type WalkOptions = { anyHouse?: boolean };
+
+export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[], opts: WalkOptions = {}): NetJson {
     // --- what stands in the way
     const walls = new Cells<Ring>(), water = new Cells<Ring>(), fences = new Cells<Seg>(), rails = new Cells<Seg>(), posts = new Cells<XZ>(), town = new Cells<XZ>();
     const builtUp = new Cells<Ring>(), platforms = new Cells<Ring>(), drive = new Cells<Seg & { w: number; e: RoadsEdge }>();
@@ -395,7 +401,8 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[])
             done.add(b.id);
             const floor = b.area * Math.max(1, b.levels);
             const kinds: [PlaceKind, number][] = [];
-            if (HOMES.has(b.kind) || (b.kind === 'yes' && !b.name && b.area > 70 && b.area < 500 && inside(builtUp, b.footprint[0]))) kinds.push(['home', b.kind === 'apartments' || b.kind === 'residential' ? Math.max(2, Math.round(floor / 60)) : 2]);
+            const plain = b.kind === 'yes' && !b.name;
+            if (HOMES.has(b.kind) || (plain && b.area > 70 && b.area < 500 && inside(builtUp, b.footprint[0])) || (plain && opts.anyHouse && isHouse(b as never))) kinds.push(['home', b.kind === 'apartments' || b.kind === 'residential' ? Math.max(2, Math.round(floor / 60)) : 2]);
             const work = WORK[b.kind] ?? (b.name && b.kind === 'yes' ? 0.6 : 0);
             if (work > 0) kinds.push(['work', Math.max(1, Math.min(120, Math.round((floor * work) / 40)))]);
             if (!kinds.length) continue;
@@ -495,8 +502,8 @@ function largest(edges: E[], n: number): E[] {
 }
 
 /** The whole town's generated data, read from a checkout: Älmhult's, or with `key` a town of the
- *  region's (town/areas/<key>/ and its tiles; it has no places yet). */
-export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile[]; places: TownPlace[] } {
+ *  region's (town/areas/<key>/: its roads, places and tiles), and how to build its network. */
+export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile[]; places: TownPlace[]; opts: WalkOptions } {
     const roads = JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')) as Roads;
     const tiles: NetTile[] = [];
     for (const id of key ? townTileIds(root, key) : almhultTileIds(root)) {
@@ -505,14 +512,14 @@ export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile
         const streets = join(root, 'town/tiles', id, 'streets.gen.json');
         tiles.push({ ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? (({ signs, things }) => ({ signs, things }))(JSON.parse(readFileSync(streets, 'utf8'))) : {}) } as NetTile);
     }
-    const places = key ? [] : (JSON.parse(readFileSync(join(root, 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] }).places;
-    return { roads, tiles, places };
+    const places = (JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/places.gen.json` : 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] }).places;
+    return { roads, tiles, places, opts: key ? { anyHouse: true } : {} };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
     const key = process.argv[2] ?? '';  // node tools/scripts/walknet.ts [dio]
-    const t0 = Date.now(), { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'), key);
-    const net = buildWalkNet(roads, tiles, places), kinds: Record<string, number> = {}, ride = buildRideNet(roads, tiles);
+    const t0 = Date.now(), { roads, tiles, places, opts } = readTown(resolve(import.meta.dirname, '..', '..'), key);
+    const net = buildWalkNet(roads, tiles, places, opts), kinds: Record<string, number> = {}, ride = buildRideNet(roads, tiles);
     for (const p of net.places) kinds[p.k] = (kinds[p.k] ?? 0) + 1;
     console.log(`cycling: ${ride.lift.length} vertices, ${ride.e.length / 3} edges, ${JSON.stringify(ride).length} bytes`);
     console.log(`${net.lift.length} vertices, ${net.e.length / 3} edges, ${JSON.stringify(net).length} bytes, ${Date.now() - t0} ms`, kinds);

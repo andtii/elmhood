@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { binOut, binsOf, boardOf, type Bins } from './routine.ts';
+import { binOut, binsOf, boardOf, isFishVan, isHouse, isLibrary, type Bins } from './routine.ts';
+import type { TownPlace } from '@elmhood/protocol';
 import type { Front } from './fronts.ts';
 
 const house = (id: string, x: number, z: number, kind = 'detached') => ({
@@ -39,4 +40,21 @@ test('a board stands outside while the place is open', () => {
     expect(boardOf(p, { day: 1, min: 18 * 60 })).toBe('in');
     expect(boardOf(p, { day: 1, min: 9 * 60 })).toBe(null);
     expect(boardOf({ ...p, kind: 'cafe' }, { day: 6, min: 12 * 60 })).toBe('fika');
+});
+
+test('a house-sized building with no address and no tag is a house: the towns of the region have few addresses', () => {
+    const b = { ...house('w9', 0, 16, 'yes'), levels: 1, height: 5, roof: { shape: 'gabled', height: 2 } } as never;
+    expect(isHouse(b)).toBe(true);
+    expect(isHouse({ ...house('w8', 0, 16, 'retail'), levels: 1, height: 5, roof: { shape: 'flat', height: 0 } } as never)).toBe(false);
+    expect(binsOf(tile([b])).length).toBe(1);
+});
+
+test('the fish van and the library go by what they are, in any town, not by an id', () => {
+    const p = (o: Partial<TownPlace>) => ({ id: 'n1', name: 'x', kind: 'shop', type: 'seafood', x: 0, z: 0, tile: '+0_+0', hours: 'Fr 11:30-19:00', ...o }) as TownPlace;
+    expect(isFishVan(p({}))).toBe(true);                               // a van: in no building
+    expect(isFishVan(p({ b: 'w1' }))).toBe(false);                     // a fishmonger's shop
+    expect(isFishVan(p({ type: 'bakery' }))).toBe(false);
+    const door = { x: 1, z: 2, nx: 1, nz: 0 };
+    expect(isLibrary(p({ kind: 'library' as never, type: 'library', b: 'w2', door }))).toBe(true);
+    expect(isLibrary(p({ kind: 'library' as never, type: 'library', b: 'w2' }))).toBe(false);  // no door to stand a return at
 });

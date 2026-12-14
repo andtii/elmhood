@@ -16,13 +16,11 @@ import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { onPlaces, placeTime, PLACES_OFF } from './store.ts';
 import { frontsOf, nearFronts, type Front } from './fronts.ts';
-import { binOut, binsOf, boardOf, type Bins, type BoardText } from './routine.ts';
+import { binOut, binsOf, boardOf, isFishVan, isLibrary, type Bins, type BoardText } from './routine.ts';
 
 const FAR = 90, MAX_BINS = 120, EVERY = 0.5, MAX_BOARDS = 10;
 /** A bin is moved only when the player isn't this near (m): nobody sees it jump. */
 const UNSEEN = 25;
-/** OSM ids: the van that stands in a car park while its place is open, and the library. */
-const VAN = 'n13287136071', LIBRARY = 'n13167244913';
 
 /** For checks (probe.ts): bins drawn and how many of them are out, boards out, the van there. */
 export const routineProbe = { bins: 0, out: 0, boards: 0, van: false };
@@ -162,12 +160,12 @@ export const Routine = component((ctx) => {
     const bins = new InstancedMesh(binGeometry(), binMat, MAX_BINS);
     for (const m of [things, bins]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; root.add(m); }
 
-    let fronts: Front[] = [], fishVan: TownPlace | undefined, library: TownPlace | undefined;
+    let fronts: Front[] = [], fishVans: TownPlace[] = [], libraries: TownPlace[] = [];
     // Älmhult's places, and a town's when its tiles come (store.ts)
     const unPlaces = onPlaces((list) => {
         fronts = frontsOf(list);
-        fishVan = list.find((p) => p.id === VAN);
-        library = list.find((p) => p.id === LIBRARY);
+        fishVans = list.filter(isFishVan);
+        libraries = list.filter(isLibrary);
     });
     const byTile = new Map<string, Bin[]>(), near: Front[] = [];
     const solids: Solid[] = [], binSolids: Solid[] = [], body = feed('routine');
@@ -225,8 +223,8 @@ export const Routine = component((ctx) => {
             const { nx, nz } = p.door, x = p.door.x + nx * 1.5 - nz * 1.6, z = p.door.z + nz * 1.5 + nx * 1.6, y = heightAt(x, z);
             if (y !== null) boards.push({ p, text, x, y, z });
         }
-        const isVan = here(fishVan) && isOpen(fishVan!, t), isLib = here(library) && !!library!.door;
-        const state = boards.map((b) => b.p.id + b.text).join() + isVan + isLib;
+        const vans = fishVans.filter((p) => here(p) && isOpen(p, t)), libs = libraries.filter(here);
+        const state = boards.map((b) => b.p.id + b.text).join() + vans.map((p) => p.id).join() + libs.map((p) => p.id).join();
         if (state === built) return;
         built = state;
         const g = new Things();
@@ -236,23 +234,23 @@ export const Routine = component((ctx) => {
             board(g, text);
             solids.push({ key: `board ${p.id}`, x, y, z, r: 0.28, h: 1 });
         }
-        if (isVan) {
-            const { x, z } = fishVan!, d = fishVan!.door ?? { nx: 0.681, nz: 0.732 }, y = heightAt(x, z)!;
+        for (const p of vans) {
+            const { x, z } = p, d = p.door ?? { nx: 0.681, nz: 0.732 }, y = heightAt(x, z)!;
             g.place(x, y, z, d.nx, d.nz);
             van(g);
-            for (const r of [-1.7, -0.4, 0.9, 2]) solids.push({ key: `van ${r}`, x: x + d.nz * r, y, z: z - d.nx * r, r: 1.05, h: 2.4 });
+            for (const r of [-1.7, -0.4, 0.9, 2]) solids.push({ key: `van ${p.id} ${r}`, x: x + d.nz * r, y, z: z - d.nx * r, r: 1.05, h: 2.4 });
         }
-        if (isLib) {
-            const d = library!.door!, x = d.x + d.nx * 0.4 - d.nz * 1.8, z = d.z + d.nz * 0.4 + d.nx * 1.8, y = heightAt(x, z)!;
+        for (const p of libs) {
+            const d = p.door!, x = d.x + d.nx * 0.4 - d.nz * 1.8, z = d.z + d.nz * 0.4 + d.nx * 1.8, y = heightAt(x, z)!;
             g.place(x, y, z, d.nx, d.nz);
             bookReturn(g);
-            solids.push({ key: 'books', x, y, z, r: 0.42, h: 1.35 });
+            solids.push({ key: `books ${p.id}`, x, y, z, r: 0.42, h: 1.35 });
         }
         things.geometry.dispose();
         things.geometry = g.geometry();
         things.visible = g.pos.length > 0;
         routineProbe.boards = boards.length;
-        routineProbe.van = isVan;
+        routineProbe.van = vans.length > 0;
     }
 
     useTimedFrame('butiker', (_, dt) => {

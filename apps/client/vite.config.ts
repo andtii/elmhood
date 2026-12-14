@@ -338,8 +338,8 @@ function walkNet(): Plugin {
     const code = new Map<string, string>();
     const homes = (net: ReturnType<typeof buildWalkNet>) => net.places.reduce((a, p) => a + (p.k === 'home' ? p.w : 0), 0);
     const build = (key: string) => {
-        const { roads, tiles, places } = readTown(root, key);
-        const walk = buildWalkNet(roads, tiles, places), ride = buildRideNet(roads, tiles);
+        const { roads, tiles, places, opts } = readTown(root, key);
+        const walk = buildWalkNet(roads, tiles, places, opts), ride = buildRideNet(roads, tiles);
         return { walk, ride, homes: homes(walk) };
     };
     let almHomes = 0;

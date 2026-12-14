@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TownEvent } from '@elmhood/protocol';
 import { SCREEN_FOOT, toWorld } from '../events/place.ts';
 import { fairWeather, weatherOverride, type Weather } from '../sky/weather.ts';
-import { BEFORE, drawing, look, venueAt } from './gather.ts';
+import { BEFORE, drawing, gathersAt, look, venueAt } from './gather.ts';
 import { lookOf, LOOKS } from './looks.ts';
 import { chance, dressed, hurry, staysIn, umbrella, wearAt } from './mood.ts';
 import { prepNet, Router } from './net.ts';
@@ -120,4 +120,13 @@ it('chance is even, and the same for the same key', () => {
     expect(l.filter((v) => v < 0.5).length).toBeGreaterThan(430);
     expect(l.filter((v) => v < 0.5).length).toBeLessThan(570);
     expect(chance('k1')).toBe(l[1]);
+});
+
+describe('who gathers at the calendar\'s events', () => {
+    it('only Älmhult\'s people, and only for real events: a town of the region has its own ishall', () => {
+        expect(gathersAt('', 'live')).toBe(true);
+        expect(gathersAt('osby', 'live')).toBe(false);
+        expect(gathersAt('dio', 'live')).toBe(false);
+        expect(gathersAt('', 'sample')).toBe(false);
+    });
 });
