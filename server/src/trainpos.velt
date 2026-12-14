@@ -41,8 +41,8 @@ const CREEP = 40.0;
 const NEIGHBOURS = 8400.0;
 /**
  * Farther off than that it can't be here sooner than at this speed (m/s) or its own, if that is higher,
- * and its arrival is held there (`holdOf`). No train that stops here does more between Osby and Diö but
- * SJ's, and they tell theirs.
+ * and its arrival is held there (`holdOf`). The trains that run faster (SJ's and the Öresundståg) tell
+ * their speed.
  */
 const AT_BEST = 45.0;
 const FASTEST = 60.0;         // m/s: none here goes faster (200 km/h), so it is the fixes that are wrong
@@ -201,6 +201,94 @@ export function holdOf(r: Run): number {
   return r.hold;
 }
 
+// ---- A train that is nowhere near when it is due ----
+/** Looked for this long before it is due (ms): one in time has been within NEAR for minutes then, and the pages hear of it before they draw it. */
+const MISSED: number = 240000;
+/** Held this long after its time at most when nobody tells anything of it (ms): then it comes by the timetable, that much late. */
+const HELD_MAX: number = 1800000;
+/** The GPS is alive when it has told of some train this lately (ms). */
+const ALIVE: number = 120000;
+/** A late train catches up at most this share of the time the timetable gives it from a station to here. */
+const CATCH_UP = 0.2;
+
+/** What is known of a train that is due and isn't near. */
+export type Wait = {
+  first: number;              // when the server first heard of it (epoch ms)
+  hold: number;               // it isn't here before this (epoch ms); 0: not held
+  met: bool;                  // its GPS has been seen near: that tells from then on
+  seen: number;
+};
+
+/** What tells that a train isn't near: the GPS of all trains, and the reports of the stations before us. */
+export type Absent = {
+  alive: number;              // the latest fix of any train (epoch ms)
+  reports: Map<string, number>;   // per run (TrainCall.id): the soonest it can be here after a station reported it; NOW when it was reported near
+  waits: Map<string, Wait>;
+};
+/** Reported at one of the nearest stations: it may be here at any moment. */
+const NOW: number = 1;
+
+export function nothingAbsent(): Absent {
+  return { alive: 0, reports: new Map<string, number>(), waits: new Map<string, Wait>() };
+}
+
+/** Takes in that a station reported a run on its way here: due there at `there` and here at `here`, and really there at `at`. */
+export function reported(ab: Absent, id: string, near: bool, there: number, here: number, at: number) {
+  if (there < here) {
+    const soonest = near ? NOW : at + Math.round((here - there) * (1 - CATCH_UP));
+    const was = ab.reports.get(id) ?? 0;
+    if (was != NOW && (near || soonest > was)) {
+      ab.reports.set(id, soonest);
+    }
+  }
+}
+
+/**
+ * How long a train that is due is held because it is nowhere near; 0: it isn't. The Öresundståg, the
+ * Pågatåg and SJ's trains all have GPS, and one that is in time is within NEAR five minutes or more
+ * before it comes. So when one is due and hasn't been seen there, while the GPS tells of other trains,
+ * and no station near us has reported it, it is late, whether anybody has said so or not: without this it
+ * came and went by the timetable, and the real one was never seen. It can't be here sooner than from NEAR,
+ * which is told anew as long as it is true, at most until HELD_MAX after its time.
+ */
+export function waitFor(ab: Absent, c: TrainCall, r: Run | null, now: number): number {
+  const due = c.arrEst ?? c.arr ?? 0;
+  let w = ab.waits.get(c.id);
+  if (w == null) {
+    w = { first: now, hold: 0, met: false, seen: now };
+    ab.waits.set(c.id, w);
+  }
+  w.seen = now;
+  if (r != null) {
+    w.met = true;
+  }
+  const until = w.hold > due ? w.hold : due;
+  // (once the pages draw it by its time it isn't taken back, unless the server has only just started)
+  const drawn = w.hold == 0 && now > due - TOO_LATE && w.first < due - TOO_LATE;
+  const report = ab.reports.get(c.id) ?? 0;
+  const near = report > 0 && report < now + MISSED;
+  if (!w.met && !near && !drawn && until - now < MISSED && now < due + HELD_MAX && now - ab.alive < ALIVE
+    && c.depAct == null && (c.kind == "oresund" || c.kind == "pagatag" || c.kind == "sj")) {
+    const soonest = now + Math.round(timeLeft(NEAR, AT_BEST, true)) * 1000;
+    w.hold = soonest < due + HELD_MAX ? soonest : due + HELD_MAX;
+  }
+  return w.hold;
+}
+
+/** Forgets the runs that are off the board. */
+function forget(ab: Absent, now: number) {
+  const old: string[] = [];
+  for (const [id, w] of ab.waits) {
+    if (now - w.seen > 3600000) {
+      old.push(id);
+    }
+  }
+  for (const id of old) {
+    ab.waits.delete(id);
+    ab.reports.delete(id);
+  }
+}
+
 /** The trains on their way here that no announcement names and that we know nothing about yet. */
 export function unknown(runs: Map<string, Run>, calls: TrainCall[], about: Map<string, About>): string[] {
   const named = new Set<string>();
@@ -238,12 +326,18 @@ export function nearBoard(runs: Map<string, Run>, calls: TrainCall[], about: Map
 }
 
 /** The announced trains with their arrival by GPS, and the ones that pass without stopping. */
-export function withGps(calls: TrainCall[], runs: Map<string, Run>, about: Map<string, About>, now: number): TrainCall[] {
+export function withGps(calls: TrainCall[], runs: Map<string, Run>, about: Map<string, About>, now: number, absent: Absent = nothingAbsent()): TrainCall[] {
   const out: TrainCall[] = calls.clone();
   const named = new Set<string>();
   for (const c of out) {
     named.add(c.ident);
     const r = runs.get(c.ident);
+    if (c.arr != null && c.arrAct == null && !(c.pass ?? false) && !(c.canceled ?? false)) {
+      const wait = waitFor(absent, c, r ?? null, now);
+      if (wait > (c.arrEst ?? c.arr ?? 0)) {
+        c.arrGps = wait;
+      }
+    }
     if (r != null && c.arr != null && !(c.canceled ?? false)) {
       estimate(r, !(c.pass ?? false), now);
       if (r.eta > 0) {
@@ -253,10 +347,13 @@ export function withGps(calls: TrainCall[], runs: Map<string, Run>, about: Map<s
         const hold = holdOf(r);
         if (hold > (c.arrEst ?? c.arr ?? 0)) {
           c.arrGps = hold;
+        } else if (hold > 0) {
+          c.arrGps = undefined;  // it is in time after all
         }
       }
     }
   }
+  forget(absent, now);
   const old: string[] = [];
   for (const r of runs.values()) {
     if (now - r.at > KEEP && now - r.eta > KEEP) {
