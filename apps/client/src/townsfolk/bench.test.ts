@@ -3,7 +3,7 @@ import { at, dayOf } from './clock.ts';
 import { prepNet, type Place } from './net.ts';
 import { BENCH_REACH, peopleMaker, seatBenches, walksMaker, type Walk } from './plan.ts';
 import { sitsOut } from './mood.ts';
-import { benchPlace, seated, SIT_MS } from './bench.ts';
+import { benchPlace, seated, SIT_MS, toward } from './bench.ts';
 import { benchSeats } from '../seats/benches.ts';
 import type { Weather } from '../sky/weather.ts';
 
@@ -94,4 +94,16 @@ describe('a sitter', () => {
         expect(seated(60_000, 60_000)).toBe(0);
         expect(seated(400, 600)).toBeLessThan(0.5);
     });
+    it('gives a player its place over the time it takes to sit down, and takes it back as slowly; at once only when first seen', () => {
+        expect(toward(Number.NaN, 0, 0.016)).toBe(0);
+        expect(toward(Number.NaN, 1, 0.016)).toBe(1);
+        let g = 1;
+        for (let i = 0; i < 10; i++) g = toward(g, 0, SIT_MS / 20 / 1000);
+        expect(g).toBeCloseTo(0.5, 6);
+        for (let i = 0; i < 30; i++) g = toward(g, 0, SIT_MS / 20 / 1000);
+        expect(g).toBe(0);
+        g = toward(g, 1, SIT_MS / 4 / 1000);
+        expect(g).toBeCloseTo(0.25, 6);
+    });
 });
+
