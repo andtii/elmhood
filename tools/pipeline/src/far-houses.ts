@@ -29,6 +29,24 @@ export type FarHouse = {
 
 const dm = (v: number) => Math.round(v * 10);
 
+/** Kinds that stand flat-roofed out there too: workshops, shops, schools, halls. */
+const BOXES = new Set(['industrial', 'manufacture', 'warehouse', 'retail', 'commercial', 'supermarket', 'office', 'school', 'sports_hall', 'hangar', 'service', 'transportation', 'hospital', 'kindergarten']);
+/** Larger than this (m²) a building whose kind says nothing ('yes') is a box. */
+export const BOX_AREA = 1200;
+
+/**
+ * The roof of a house out there when OSM doesn't say (`tagged`: its roof:shape): in the countryside a
+ * house, a barn and a shed have a pitched roof (gabled; wings.ts lays it over an L or a T), and only a
+ * big box (a workshop, a shop, a school; anything over BOX_AREA) is flat. Pure.
+ */
+export function countryRoof(b: GenBuilding, tagged: boolean): GenBuilding {
+    if (tagged) return b;
+    if (BOXES.has(b.kind) || (b.kind === 'yes' && b.area > BOX_AREA)) return b.roof.shape === 'flat' ? b : { ...b, roof: { shape: 'flat', height: 0 } };
+    if (b.roof.shape !== 'flat' && b.roof.height > 0) return b;
+    const height = Math.round(Math.min(Math.max(b.obb.wid * 0.32, 1), 6) * 100) / 100;
+    return { ...b, roof: { shape: 'gabled', height } };
+}
+
 export function farHouse(b: GenBuilding): FarHouse {
     const h: FarHouse = {
         i: b.id, k: b.kind, p: b.footprint.flatMap(([x, z]) => [dm(x), dm(z)]), h: dm(b.height), rh: dm(b.roof.height ?? 0), l: b.levels,

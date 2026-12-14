@@ -11,7 +11,7 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm } from './osm.ts';
 import { genBuilding } from './buildings.ts';
 import { regionPieces, inBox, type Region } from './region.ts';
-import { farHouses, Near, type FarHouse } from './far-houses.ts';
+import { countryRoof, farHouses, Near, type FarHouse } from './far-houses.ts';
 
 const root = join(import.meta.dirname, '../../..');
 const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
@@ -40,7 +40,7 @@ function* buildings() {
         for (const a of loadOsm(f.lonLatToWorld, raw).areas) {
             if (!a.tags.building) continue;
             const b = genBuilding(a, flat);
-            if (b) yield b;
+            if (b) yield countryRoof(b, a.tags['roof:shape'] !== undefined);
         }
     }
 }

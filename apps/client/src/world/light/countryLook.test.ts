@@ -26,6 +26,14 @@ describe('the countryside\'s look (town-kit country-look.ts)', () => {
         for (const id of ids.slice(0, 50)) expect(red(countryLook(b(id, 'barn', 200)).wall)).toBe(true);
     });
 
+    it('a flat-roofed box (a workshop, a shop) is clad, never falu red boards; a pitched barn stays red', () => {
+        const flat = { roof: { shape: 'flat', height: 0 } };
+        expect(countryKind(b('w7', 'industrial', 900, flat))).toBe('box');
+        expect(countryKind(b('w8', 'barn', 400, flat))).toBe('box');
+        expect(countryKind(b('w8', 'barn', 400))).toBe('barn');
+        for (let i = 0; i < 60; i++) expect(red(countryLook(b(`w${2000 + i}`, 'industrial', 900, flat)).wall)).toBe(false);
+    });
+
     it('a colour OSM gives wins', () => {
         expect(countryLook(b('w9', 'house', 100, { colour: '#00ff00' })).wall.getHexString()).toBe('00ff00');
     });

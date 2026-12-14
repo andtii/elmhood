@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { farHouse, farHouses, Near, NEAR } from './far-houses.ts';
+import { BOX_AREA, countryRoof, farHouse, farHouses, Near, NEAR } from './far-houses.ts';
 import type { GenBuilding } from './buildings.ts';
 
 const house = (id: string, cx: number, cz: number, extra: Partial<GenBuilding> = {}): GenBuilding => ({
@@ -44,4 +44,18 @@ test('a house in a file: dm, its box, its roof; s only for a height OSM gives', 
     assert.equal(h.rh, 25);
     assert.equal(h.s, undefined);
     assert.equal(farHouse(house('w8', 0, 0, { heightSource: 'osm' })).s, 1);
+});
+
+test('out there a house or a barn has a pitched roof unless OSM says flat; only big boxes stay flat', () => {
+    const flat = { shape: 'flat', height: 0 };
+    const barn = house('w1', 0, 0, { kind: 'barn', area: 400, roof: flat, obb: { cx: 0, cz: 0, angle: 0, len: 25, wid: 16 } });
+    assert.deepEqual(countryRoof(barn, false).roof, { shape: 'gabled', height: 5.12 });
+    assert.deepEqual(countryRoof(barn, true).roof, flat);                                       // OSM says flat
+    const big = house('w2', 0, 0, { kind: 'yes', area: 300, roof: flat });
+    assert.equal(countryRoof(big, false).roof.shape, 'gabled');                                 // a long farmhouse
+    assert.equal(countryRoof(house('w3', 0, 0, { kind: 'industrial', area: 300, roof: flat }), false).roof.shape, 'flat');
+    assert.equal(countryRoof(house('w4', 0, 0, { kind: 'yes', area: BOX_AREA + 1, roof: flat }), false).roof.shape, 'flat');
+    const hipped = house('w5', 0, 0, { roof: { shape: 'hipped', height: 2 } });
+    assert.equal(countryRoof(hipped, false), hipped);                                           // pitched already
+    assert.equal(countryRoof(house('w6', 0, 0, { kind: 'retail', roof: { shape: 'gabled', height: 2 } }), false).roof.shape, 'flat');
 });
