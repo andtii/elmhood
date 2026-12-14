@@ -18,7 +18,7 @@ import { signs } from './signs.ts';
 import { spawnsFor } from '../../../apps/client/src/physics/props/spawn.ts';
 import { buildGraph } from '../../../packages/traffic/src/graph.ts';
 import { landAreas } from './land.ts';
-import { KEEP_FREE, KEEP_FREE_WAYS, PAVED_WEST_OF, LOT_FIXES, LOT_USE } from './parking-fixes.ts';
+import { KEEP_FREE, KEEP_FREE_AROUND, KEEP_FREE_WAYS, PAVED_WEST_OF, LOT_FIXES, LOT_USE } from './parking-fixes.ts';
 import { ISLAND, SHELTER, barriers, islands, racks, shelters, type Thing } from './street-things.ts';
 import { bays, busStops, corners, cycling, garageFronts, holds, kerbside, lineDist, lowered, type Box, type Use } from './streets.ts';
 
@@ -82,16 +82,29 @@ const land = landAreas(osm.areas);
 const noHouse = (b: Box, own = '') => !houses.some((h) => h.id !== own && Math.hypot(h.obb.cx - b.c[0], h.obb.cz - b.c[1]) < h.obb.len + 6 && [b.c, ...corners(b, 0.1)].some((p) => pointInRing(p, h.footprint)));
 const openGround = (b: Box) => offLanes(b) && empty(b) && noHouse(b)
   && !land.some((l) => (l.kind === 'water' || l.kind === 'forest' || l.kind === 'pitch') && pointInRing(b.c, l.area.outer));
+// a town of the region: no bay across a walking way, or in front of a place's door (Älmhult's car parks are as they were)
+const WALKS = new Set(['footway', 'path', 'steps', 'cycleway', 'pedestrian']);
+const townFree = area.key ? [
+  ...roads.edges.filter((e) => WALKS.has(e.kind)).map((e) => ({ pts: e.pts, r: e.width / 2 + 0.2 })),
+  // the walks OSM has that make no edge of the graph, and garages (a garage door is a drive's end)
+  ...osm.ways.filter((w) => WALKS.has(w.tags.highway ?? '')).map((w) => ({ pts: w.pts, r: 1.3 })),
+  ...osm.ways.filter((w) => w.closed && (w.tags.building === 'garage' || w.tags.building === 'garages')).map((w) => ({ pts: w.pts, r: 0.3 })),
+  ...(JSON.parse(readFileSync(join(TOWN, `areas/${area.key}/places.gen.json`), 'utf8')).places as { door?: { x: number; z: number; nx: number; nz: number } }[])
+    .flatMap((p) => (p.door ? [{ pts: [[p.door.x, p.door.z], [p.door.x + p.door.nx * 2.5, p.door.z + p.door.nz * 2.5]] as XZ[], r: 1.2 }] : [])),
+] : [];
 const lots = [...osm.areas.filter((a) => a.tags.amenity === 'parking'),
   ...osm.areas.filter((a) => a.id in LOT_FIXES).map((a) => ({ ...a, tags: { amenity: 'parking', surface: 'asphalt' } }))];
 const { rows, aprons } = bays({
   areas: lots, roads: roads.edges, buildings: footprints,
   aisles: new Set(osm.ways.filter((w) => w.tags.service === 'parking_aisle').map((w) => w.id)),
   soft: land.filter((l) => ['grass', 'forest', 'water', 'pitch', 'cemetery'].includes(l.kind)).map((l) => l.area.outer),
-  free: [...KEEP_FREE, ...osm.ways.filter((w) => w.id in KEEP_FREE_WAYS).map((w) => ({ pts: w.pts, r: KEEP_FREE_WAYS[w.id] }))],
+  free: [...KEEP_FREE, ...osm.ways.filter((w) => w.id in KEEP_FREE_WAYS).map((w) => ({ pts: w.pts, r: KEEP_FREE_WAYS[w.id] })),
+    ...osm.ways.filter((w) => w.id in KEEP_FREE_AROUND).map((w) => ({ pts: w.pts, r: KEEP_FREE_AROUND[w.id].r })),
+    ...(area.key ? townFree : [])],
 });
 // the fixed lots' ground is plain land: asphalt under all of it
-for (const a of lots) if (a.id in LOT_FIXES) aprons.push({ id: `apron:${a.id}`, ring: clipPolygon(a.outer, { minX: -1e5, maxX: PAVED_WEST_OF, minZ: -1e5, maxZ: 1e5 }) });
+// (Älmhult's, not east of the museum's forecourt; a town's fixed lot is a larger yard whose own ground stays)
+if (!area.key) for (const a of lots) if (a.id in LOT_FIXES) aprons.push({ id: `apron:${a.id}`, ring: clipPolygon(a.outer, { minX: -1e5, maxX: PAVED_WEST_OF, minZ: -1e5, maxZ: 1e5 }) });
 const crossingPts = osm.points.filter((p) => p.tags.highway === 'crossing').map((p) => p.p);
 const park = [...rows, ...kerbside(roads, crossingPts, openGround), ...garageFronts(houses, roads, openGround)];
 const HOME = new Set(['apartments', 'terrace', 'house', 'detached', 'residential', 'semidetached_house', 'bungalow']);
