@@ -7,3 +7,4 @@
 - wish: 134
 
 Notes:
+- touches apps/client/src/wildlife for #134 (herds keep clear of placed things)
