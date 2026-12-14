@@ -9,6 +9,7 @@ import { cleared, padded, padLevel, type Site } from './sites.ts';
 import { onHouse, type FarHouse, type Keep } from './houses.ts';
 import type { Packed, Trimesh } from '../packed.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
+import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 
@@ -497,7 +498,7 @@ export const BANK = 2;
  *  off. A bridge is laid only where its file says its road lies on the ground (`b` 'ground'); where a road meets the line and the line stands BANK m over or under the ground there
  *  (`natural`), a gap of CROSS_GAP m either side. */
 export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number) {
-    const parts: { r: FarRoad; pts: [number, number][]; s0: number }[] = [], lines: { pts: [number, number][]; w: number }[] = [];
+    const parts: ({ r: FarRoad } & Laid)[] = [], lines: { pts: [number, number][]; w: number }[] = [];
     const M = 15;
     for (const r of roads) {
         const pts = pointsOf(r);
@@ -524,7 +525,7 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
             }
             s += l;
         }
-        for (const part of withoutGaps(pts, gaps)) parts.push({ r, pts: part.pts, s0: part.s0 });
+        for (const part of withoutGaps(pts, gaps)) parts.push({ r, ...withEnds(roads, r, pts, part) });
     }
     return { parts, lines };
 }
