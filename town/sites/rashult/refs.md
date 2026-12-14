@@ -18,9 +18,10 @@ farm's other buildings (the granary, the barn, the café) stand as the light gro
 - **Front (the yard, east):** a yellow double door in a white casing between two windows. The windows have white frames, red sashes and four panes.
 - **Back (the railway, west):** three windows.
 - **Roof:** a turf roof, birch bark along the eaves and a pole holding the turf on each side, and two stone chimneys on the ridge.
-- **The heritage house** (Norregården's old house, OSM w397110436): falu red with white corners and trim on a grey plinth, a storey and a half under an orange tiled roof. Two windows on each long side, one in each gable end and one up in each gable, a door to the yard and a chimney. It stands on the land itself, without a pad (a road passes 6 m from it), its plinth down to the lowest corner. The light ground's house there gives way to it (the site's `clear`).
-- **The yard:** cobbles here and there in the grass in front of the cottage, and in the middle the well: a round stone curb under a wooden lid.
+- **The heritage house** (Norregården's old house, OSM w397110436): falu red with white corners and trim on a grey plinth, a storey and a half under an orange tiled roof. Two windows on each long side, one in each gable end and one up in each gable, a door to the yard up stone steps, and a chimney. It stands on the land itself, without a pad (a road passes 6 m from it), its plinth down to the lowest corner. The light ground's house there gives way to it (the site's `clear`).
+- **The yard:** cobbles in front of the cottage, whole in the middle and ragged at the edge where the grass takes over, and in the middle the well: a round stone curb under a wooden lid.
 - **A rail fence** on the railway side, past the heritage house: posts every 2.4 m, three rails.
+- **Solid:** the cottage, the monument, the heritage house and its steps, the well and the fence (one thin box per stretch).
 - **The monument:** a granite obelisk on two steps and a pedestal, with a gilded star on top.
 - **Pads:** the cottage and the monument each stand on ground levelled to the land's mean there, 2 m round them, easing back over 2 m.
 

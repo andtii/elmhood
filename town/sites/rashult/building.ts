@@ -3,7 +3,7 @@
 // a yellow double door in a white casing between two windows, three windows at the back; white window frames.
 // The monument of 1866: a granite obelisk on two steps and a pedestal, a gilded star on top. Sizes are estimates: refs.md.
 import { Color, Mesh } from 'three';
-import { CladWall, LocalFrame, MeshBuilder, addGable, createBuildingMaterial, cylinder, disc, frameBox, frustum } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, MeshBuilder, addGable, createBuildingMaterial, cylinder, disc, frameBox, frustum, steps } from '@elmhood/town-kit';
 import type { SiteContext, SiteMade } from '../../../apps/client/src/world/light/siteBuild.ts';
 import { COTTAGE, FENCE, HALF_L, HALF_W, HOUSE, MONUMENT, RISE, W, WALL, WELL, YARD } from './place.ts';
 
@@ -12,7 +12,7 @@ const GLASS = new Color('#28313a'), DOOR = new Color('#d9bf6c'), TURF = new Colo
 const STONE = new Color('#8d8a82'), GRANITE = new Color('#8f8f88'), GRANITE_DARK = new Color('#7c7c76'), GOLD = new Color('#c9a227');
 const LOW = -0.8;
 const HOUSE_RED = new Color('#8a2c22'), WHITE = new Color('#efece4'), TILES = new Color('#b0603c'), PLINTH = new Color('#8d8a84');
-const COBBLES = [new Color('#8e877a'), new Color('#7d776b'), new Color('#9b9486')], RAIL = new Color('#8b7d66'), WELL_STONE = new Color('#86827a'), LID = new Color('#5b4634');
+const COBBLES = [new Color('#8b8478'), new Color('#857e72'), new Color('#918a7e')], RAIL = new Color('#8b7d66'), WELL_STONE = new Color('#86827a'), LID = new Color('#5b4634');
 
 /** A steady 0..1 for a place (every client draws the same farm). */
 const hash = (u: number, v: number, k = 0) => { const x = Math.sin(u * 127.1 + v * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); };
@@ -78,6 +78,10 @@ function monument(m: MeshBuilder, y: number) {
     frameBox(m, f, -0.03, 0.03, -0.22, 0.22, 8.32, 8.4, GOLD);
 }
 
+/** The heritage house's door: its sill above the floor, the steps' tread, and the ground in front of it. */
+const DOOR_SILL = 0.38, STEP = 0.32, STEP_RISE = 0.16;
+const doorGround = (heightAt: (x: number, z: number) => number) => { const [x, z] = W(HOUSE.u, HOUSE.v + HOUSE.hw + 0.6); return heightAt(x, z); };
+
 /** The heritage house (Norregården's old house): falu red with white corners and trim on a grey plinth, a storey and
  *  a half under an orange tiled roof, two windows on each long side and one up in each gable, a door to the yard, a
  *  chimney. It stands on the land: its floor at its footprint's highest point, the plinth down to the lowest. */
@@ -99,9 +103,13 @@ function house(m: MeshBuilder, heightAt: (x: number, z: number) => number): { ba
         for (const [x0, x1] of [[a - 0.5, a - 0.04], [a + 0.04, a + 0.5]]) for (const [y0, y1] of [[sill, sill + 0.58], [sill + 0.64, sill + 1.2]])
             w.block(x0, x1, y0, y1, 0.05, 0.07, GLASS);
     };
+    const stepGround = doorGround(heightAt) - base;
     const long = (door: boolean) => (w: CladWall) => {
         pane(w, w.len * 0.25, 1.1); pane(w, w.len * 0.75, 1.1);
-        if (door) { w.block(w.len / 2 - 0.65, w.len / 2 + 0.65, 0.4, 2.6, 0, 0.05, WHITE); w.block(w.len / 2 - 0.5, w.len / 2 + 0.5, 0.4, 2.45, 0.05, 0.08, HOUSE_RED.clone().multiplyScalar(0.7)); }
+        if (door) {
+            w.block(w.len / 2 - 0.65, w.len / 2 + 0.65, 0.4, 2.6, 0, 0.05, WHITE); w.block(w.len / 2 - 0.5, w.len / 2 + 0.5, 0.4, 2.45, 0.05, 0.08, HOUSE_RED.clone().multiplyScalar(0.7));
+            steps(w, w.len / 2 - 0.8, w.len / 2 + 0.8, stepGround, DOOR_SILL, STONE, STEP, STEP_RISE);   // stone steps from the yard up to the door
+        }
     };
     wall(-L, H, L, H, 0, 1, long(true));          // to the yard
     wall(L, -H, -L, -H, 0, -1, long(false));
@@ -118,12 +126,19 @@ function house(m: MeshBuilder, heightAt: (x: number, z: number) => number): { ba
     return { base, low };
 }
 
+/** How likely a 1 m square of the yard is grass instead of cobbles: few inside, more towards the edge, so it is ragged
+ *  only there. */
+export function yardGap(u: number, v: number): number {
+    const edge = Math.min(u - YARD.u0, YARD.u1 - 1 - u, v - YARD.v0, YARD.v1 - 1 - v);
+    return edge <= 0 ? 0.5 : edge === 1 ? 0.2 : 0.03;
+}
+
 /** The yard in front of the cottage: cobbles here and there in the grass, and the well in the middle, a round stone
  *  curb under a wooden lid. */
 function yard(m: MeshBuilder, heightAt: (x: number, z: number) => number) {
     const f = new LocalFrame(COTTAGE.x, COTTAGE.z, COTTAGE.angle, 0);
     for (let u = YARD.u0; u < YARD.u1; u += 1) for (let v = YARD.v0; v < YARD.v1; v += 1) {
-        if (hash(u, v) < 0.3 || Math.hypot(u + 0.5 - WELL.u, v + 0.5 - WELL.v) < 1.6) continue;
+        if (hash(u, v) < yardGap(u, v) || Math.hypot(u + 0.5 - WELL.u, v + 0.5 - WELL.v) < 1.6) continue;
         const [x, z] = W(u + 0.5, v + 0.5), g = heightAt(x, z);
         frameBox(m, f, u + 0.02, u + 0.98, v + 0.02, v + 0.98, g - 0.05, g + 0.04, COBBLES[Math.floor(hash(u, v, 1) * 3)]!);
     }
@@ -147,13 +162,27 @@ function fence(m: MeshBuilder, heightAt: (x: number, z: number) => number) {
     }
 }
 
-function collider(y: number, my: number, h: { base: number; low: number }, wellY: number) {
+/** The fence's stretches in the world: where each starts, its direction and length, its ground's lowest and highest. */
+export function fenceStretches(heightAt: (x: number, z: number) => number) {
+    return FENCE.slice(1).map(([u1, v1], i) => {
+        const [u0, v0] = FENCE[i]!, len = Math.hypot(u1 - u0, v1 - v0), [x, z] = W(u0, v0), g: number[] = [];
+        for (let t = 0; t <= len; t += 1.2) { const [gx, gz] = W(u0 + ((u1 - u0) * t) / len, v0 + ((v1 - v0) * t) / len); g.push(heightAt(gx, gz)); }
+        return { x, z, angle: COTTAGE.angle + Math.atan2(v1 - v0, u1 - u0), len, lo: Math.min(...g), hi: Math.max(...g) };
+    });
+}
+
+function collider(y: number, my: number, h: { base: number; low: number }, wellY: number, heightAt: (x: number, z: number) => number) {
     const m = new MeshBuilder(), c = new Color(0, 0, 0);
     frameBox(m, new LocalFrame(COTTAGE.x, COTTAGE.z, COTTAGE.angle, y), -HALF_L, HALF_L, -HALF_W, HALF_W, LOW, WALL + RISE / 2, c);
     frameBox(m, new LocalFrame(MONUMENT.x, MONUMENT.z, 0, my), -1.05, 1.05, -1.05, 1.05, -0.6, 7.6, c);
     const [cx, cz] = W(HOUSE.u, HOUSE.v);
     frameBox(m, new LocalFrame(cx, cz, COTTAGE.angle, h.base), -HOUSE.hl, HOUSE.hl, -HOUSE.hw, HOUSE.hw, h.low, HOUSE.wall + HOUSE.rise / 2, c);
+    // the door's steps, as they are drawn (town-kit's steps: n treads, the top one against the wall)
+    const gy = doorGround(heightAt) - h.base, n = Math.max(1, Math.round((DOOR_SILL - gy) / STEP_RISE));
+    for (let i = 0; i < n; i++) frameBox(m, new LocalFrame(cx, cz, COTTAGE.angle, h.base), -0.8, 0.8, HOUSE.hw, HOUSE.hw + STEP * (i + 1), gy - 0.1, DOOR_SILL - (i * (DOOR_SILL - gy)) / n, c);
     frameBox(m, new LocalFrame(COTTAGE.x, COTTAGE.z, COTTAGE.angle, wellY), WELL.u - 0.9, WELL.u + 0.9, WELL.v - 0.9, WELL.v + 0.9, -0.2, 0.8, c);
+    // the fence: one thin box per stretch, from below its lowest ground to above its highest rail
+    for (const s of fenceStretches(heightAt)) frameBox(m, new LocalFrame(s.x, s.z, s.angle, 0), 0, s.len, -0.08, 0.08, s.lo - 0.2, s.hi + 1.2, c);
     return m.trimesh();
 }
 
@@ -163,7 +192,7 @@ export function build(c: SiteContext): SiteMade {
     const h = house(m, c.heightAt);
     yard(m, c.heightAt);
     fence(m, c.heightAt);
-    const [wx, wz] = W(WELL.u, WELL.v), solid = collider(c.y, my, h, c.heightAt(wx, wz)), geo = m.geometry(), mat = createBuildingMaterial(), object = new Mesh(geo, mat);
+    const [wx, wz] = W(WELL.u, WELL.v), solid = collider(c.y, my, h, c.heightAt(wx, wz), c.heightAt), geo = m.geometry(), mat = createBuildingMaterial(), object = new Mesh(geo, mat);
     object.castShadow = object.receiveShadow = true;
     return { object, collider: solid, dispose() { geo.dispose(); mat.dispose(); } };
 }
