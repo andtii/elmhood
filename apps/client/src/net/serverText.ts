@@ -3,7 +3,7 @@
 // client match on), said in Swedish wherever an error becomes a note in the HUD.
 export const SERVER_WORDS: Record<string, string> = {
     // calls and friends
-    'not a friend': 'Ni är inte vänner.', 'not online': 'Hen är inte i stan.', 'the call is full': 'Samtalet är fullt.',
+    'not a friend': 'Ni är inte vänner.', 'not online': 'Hen är inte inne just nu.', 'the call is full': 'Samtalet är fullt.',
     'already ringing': 'Det ringer redan hos hen.', 'already in the call': 'Hen är redan med.', 'the ring has ended': 'Det har slutat ringa.',
     'the call has ended': 'Samtalet är slut.', 'too many rings': 'Vänta lite innan du ringer igen.', 'unknown call action': 'Det gick inte att ringa.',
     'calls need an account': 'Samtal kräver ett konto.', 'friends need an account': 'Vänner kräver ett konto.', 'not your friends': 'Det gick inte: vänlistan stämmer inte.',

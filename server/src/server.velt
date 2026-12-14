@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, ShufOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
+import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, ShufOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic } from "./traffic";
@@ -479,6 +479,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
     const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace));
     for (const c of cars) {
       sends.push(reply(c.socket, c.msg));
+    }
+    const online: OnlineOutgoing[] = world.with((w) => w.onlineTick());
+    for (const o of online) {
+      sends.push(reply(o.socket, { type: "online", players: o.players }));
     }
     const rosters: RosterOutgoing[] = world.with((w) => w.rosters(t));
     for (const r of rosters) {

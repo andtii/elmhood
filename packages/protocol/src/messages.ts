@@ -112,6 +112,7 @@ export type RosterPlayer = { id: number; pid: string; name: string; look: string
 export type RosterMsg = { type: 'roster'; players: RosterPlayer[]; hidden: boolean };
 
 export type ServerMessage =
+  | { type: 'online'; players: number }             // how many are online, you too, wherever they are: after your hello and when it changes
   | { type: 'welcome'; id: number; tickHz: number; roads?: number; areas?: AreaRoads[]; pid: string; name: string }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic; areas: the region's towns' graphs (cars.ts); name: ours, maybe with a number
   | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[] }   // everything within your interest area, the games, and who is new to you
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)

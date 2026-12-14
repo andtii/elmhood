@@ -814,7 +814,7 @@ export const TownMap = component((ctx) => {
                                 <i style={{ background: p.colour }} />{p.name}<small>{fmtDist(dist(p.x, p.z))}</small>
                             </button></li>
                         ))}
-                        {!people.length && <li class="map-none">{roster.at ? 'Ingen annan är i stan' : 'Letar efter spelare…'}</li>}
+                        {!people.length && <li class="map-none">{roster.at ? 'Ingen annan är inne just nu' : 'Letar efter spelare…'}</li>}
                     </ul>
                 )}
                 <div class="map-zoom">

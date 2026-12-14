@@ -46,7 +46,7 @@ const corner = (_tick: number) => {
             <button class={isOpen('menu') ? 'chip you on' : 'chip you'} title="Du: meny" aria-label={`${hud.name}: öppna menyn`} onClick={() => togglePanel('menu')}>
                 <span class="you-avatar" style={avatar} />
                 <span class="lbl you-name">{hud.name}</span>
-                <span class="you-count"><span class={hud.connected ? 'dot on' : 'dot'} />{hud.connected ? `${hud.players}` : 'frånkopplad'}{hud.connected && <span class="lbl"> i stan</span>}</span>
+                <span class="you-count"><span class={hud.connected ? 'dot on' : 'dot'} />{hud.connected ? `${hud.players}` : 'frånkopplad'}{hud.connected && <span class="lbl"> inne nu</span>}</span>
             </button>
             {/* not while a panel or the performance overlay is open: it would meet them */}
             {where.text && !panels.open && !view.perf && <div class="hud-where" aria-live="polite">📍 {where.text}</div>}

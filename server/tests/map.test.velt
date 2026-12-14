@@ -145,3 +145,76 @@ export async function test_kurragomma_players_are_off_the_map() {
   await cy.close();
   server.close();
 }
+
+/** The numbers of players online `ws` hears in `ms` milliseconds, in order. */
+async function counts(ws: WebSocket, ms: number): Promise<number[]> {
+  const out: number[] = [];
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "online") {
+      out.push(msg.players);
+    }
+  }
+  return out;
+}
+
+export async function test_everyone_online_is_counted_wherever_they_are() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await hello(ann, "ann");
+  await at(ann, 10, -10);
+  // alone: one, and told of it once
+  const alone = await counts(ann, 600);
+  assertEq(alone.length as i64, 1);
+  assertEq(alone[0], 1);
+
+  // bo in Diö, ten kilometres off: both hear two, once
+  await hello(bo, "bo");
+  await at(bo, 0, 0);
+  await bo.send(JSON.stringify({ type: "teleport", state: { kind: "player", x: 5030, y: 150, z: -9460, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  const annHeard = await counts(ann, 600);
+  assertEq(annHeard.length as i64, 1);
+  assertEq(annHeard[0], 2);
+  const boHeard = await counts(bo, 600);
+  assertEq(boHeard.length as i64, 1);
+  assertEq(boHeard[0], 2);
+
+  // and each is on the other's map, where they are
+  await map(ann, true);
+  await map(bo, true);
+  const a = find((await listen(bo, 700)).last, "ann");
+  const b = find((await listen(ann, 700)).last, "bo");
+  assert(a != null && a.x == 10 && a.z == -10);
+  assert(b != null && b.x == 5030 && b.z == -9460);
+
+  // a running kurragömma round takes ann off bo's map, not out of the number
+  await ann.send(JSON.stringify({ type: "game", action: "create" }));
+  await delay(200);
+  const cy = await connectWebSocket(url);
+  await hello(cy, "cy");
+  await at(cy, 13, -10);
+  await delay(200);
+  await cy.send(JSON.stringify({ type: "game", action: "join", game: 1 }));
+  await delay(200);
+  await ann.send(JSON.stringify({ type: "game", action: "start" }));
+  await delay(1200);
+  const three = await counts(bo, 500);
+  assertEq(three.length as i64, 1);
+  assertEq(three[0], 3);
+  assert(find((await listen(bo, 1500)).last, "ann") == null);
+
+  // who leaves is gone from the number
+  await cy.close();
+  await ann.close();
+  const left = await counts(bo, 800);
+  assertEq(left[left.length - 1], 1);
+  await bo.close();
+  server.close();
+}
