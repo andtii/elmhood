@@ -115,4 +115,23 @@ describe('bridges over the line with ramps', () => {
             }
         }
     }, 300_000);
+
+    it('the four bridges over a dip get a deck from one end\'s ground to the other\'s, solid, on piers', async () => {
+        const dips: FarRoad[] = [];
+        for (const f of (await import('node:fs')).readdirSync(resolve(root, 'town/far')).filter((n) => /^r-?\d+_-?\d+\.json$/.test(n)))
+            dips.push(...(JSON.parse(readFileSync(resolve(root, 'town/far', f), 'utf8')) as { roads: FarRoad[] }).roads.filter((r) => r.b === 'dip'));
+        expect(dips.length).toBe(4);
+        for (const r of dips) {
+            expect(r.d?.length).toBe(2);
+            const pts = line2(r);
+            for (const [end, h] of [[pts[0]!, r.d![0]!], [pts[pts.length - 1]!, r.d![1]!]] as const) {
+                const { tx, ty } = cellOf(end[0], end[1]), c = await cell(tx, ty);
+                expect(Math.abs(cellHeight(c, end[0], end[1]) - h / 100)).toBeLessThan(0.05);
+            }
+            const m = pts[Math.floor(pts.length / 2)]!, mc = cellOf(m[0], m[1]);
+            const drawn = await Promise.all([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => cell(mc.tx + a!, mc.ty + b!)));
+            expect(drawn.some((c) => (c.roads?.solid?.i.length ?? 0) > 0)).toBe(true);
+        }
+    }, 300_000);
 });
+

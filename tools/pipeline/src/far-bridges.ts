@@ -57,6 +57,9 @@ export async function judgeBridges(blocks: Map<string, FarRoad[]>, root: string)
         const ground = (x: number, z: number) => { const c = sync(x, z); return c ? groundAt(c.b, c.rails, x, z, c.lakes) : natural(x, z); };
         const v = CODE[bridgeOf(pts, dedupe(rails), natural, ground)];
         r.b = v;
+        delete r.d;
+        // over a dip: a deck from the one end's ground drawn to the other's, so it meets the roads laid up to it
+        if (v === 'dip') r.d = [Math.round(ground(pts[0]![0], pts[0]![1]) * 100), Math.round(ground(pts[pts.length - 1]![0], pts[pts.length - 1]![1]) * 100)];
         if (v === 'rail') overLine.push(r); else count[v]++;
     }
     // the bridges over the line: ramps up to them where they work out (far-ramps.ts)

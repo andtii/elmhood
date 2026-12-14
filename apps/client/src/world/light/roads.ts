@@ -9,8 +9,9 @@
  *  `b` is its verdict on the light ground (tools/pipeline/src/far-bridges.ts): 'ground', its road lies on the ground;
  *  anything else (or 1, not judged), it keeps its gap. */
 export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | 'ground' | 'rail' | 'over' | 'dip' | 'ramp' | 'long'; p: number[];
-    /** 'over' (a bridge over the line with ramps, banks.ts): its road's height (cm) and the roads down from it */
-    y?: number; s?: { w: number; p: number[] }[] };
+    /** 'over' (a bridge over the line with ramps, banks.ts): its road's height (cm) and the roads down from it;
+     *  'dip' (over a lake or a hollow): its road's height at its two ends (cm), the deck sloping between */
+    y?: number; s?: { w: number; p: number[] }[]; d?: number[] };
 /** A cell's roads as the ground's material draws them (ground/builder.ts SurfaceBuilder's attributes). */
 export type RoadMesh = { pos: Float32Array; nrm: Float32Array; col: Float32Array; tuv: Float32Array; srf: Float32Array; idx: Uint32Array;
     /** what is solid of its bridges' decks (their tops and railings), or null */
@@ -142,7 +143,7 @@ function clipHalf(poly: V[], a: XZ, b: XZ, keep: XZ): V[] {
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
-export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }[], decks: { r: FarRoad; pts: XZ[]; y: number }[] = [],
+export function roadMesh(g: Ground, parts: { r: FarRoad; pts: XZ[]; s0: number }[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
     rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = []): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const H = (i: number, j: number) => g.heights[j * g.n + i]!;
@@ -258,7 +259,7 @@ export function piersOf(L: number, crossings: { s: number; sin: number }[], clea
 }
 
 /** The decks of bridges over the line into `o` (the roads' one mesh); returns what is solid of them. */
-function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number }[], rails: ArrayLike<number>, ground: (x: number, z: number) => number, o: Out) {
+function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], rails: ArrayLike<number>, ground: (x: number, z: number) => number, o: Out) {
     const sv: number[] = [], si: number[] = [];
     const vert = (p: V3, n: V3, c: V3, type: number, edge: number) => {
         o.pos.push(p[0], p[1], p[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(p[0] + p[1], p[2] + p[1]); o.srf.push(type, 0.95, edge);
@@ -279,6 +280,8 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number }[], rails: ArrayLik
         const pts = d.pts, len: number[] = [0];
         for (let i = 1; i < pts.length; i++) len.push(len[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
         const L = len[len.length - 1]!, half = d.r.w / 2, top = d.y + ROAD_LIFT, under = d.y - SLAB, edge = half + BEAM;
+        // a deck over a dip slopes from its one end's height to the other's (one over the line is level)
+        const off = (s: number) => ((d.y2 ?? d.y) - d.y) * (Math.min(Math.max(s, 0), L) / (L || 1));
         const c = d.r.g ? GRAVEL : ASPHALT, type = d.r.g ? S_GRAVEL : S_ASPHALT;
         const side = (i: number): XZ => {
             const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
@@ -289,7 +292,7 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number }[], rails: ArrayLik
             let i = 0;
             while (i + 2 < pts.length && len[i + 1]! < s) i++;
             const t = (s - len[i]!) / ((len[i + 1]! - len[i]!) || 1), [nx, nz] = side(i), [ax, az] = pts[i]!, [bx, bz] = pts[i + 1]!;
-            return [ax + (bx - ax) * t + nx * u, y, az + (bz - az) * t + nz * u];
+            return [ax + (bx - ax) * t + nx * u, y + off(s), az + (bz - az) * t + nz * u];
         };
         for (let i = 0; i + 1 < pts.length; i++) {
             const s0 = len[i]!, s1 = len[i + 1]!, [nx, nz] = side(i), up: V3 = [0, 1, 0];
@@ -313,7 +316,7 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number }[], rails: ArrayLik
         // the railings' posts
         for (let s = POSTS / 2; s < L; s += POSTS) for (const sg of [1, -1]) {
             const r0 = edge - 0.15, a = at(s - 0.04, sg * r0, 0), b = at(s + 0.04, sg * r0, 0), [nx, nz] = side(0);
-            const lo = top + KERB, hi = top + RAIL_TOP - 0.08;
+            const lo = top + KERB + off(s), hi = top + RAIL_TOP - 0.08 + off(s);
             quad([[a[0], lo, a[2]], [b[0], lo, b[2]], [b[0], hi, b[2]], [a[0], hi, a[2]]], [nx * sg, 0, nz * sg], STEEL, S_GRANITE);
             quad([[a[0], lo, a[2]], [b[0], lo, b[2]], [b[0], hi, b[2]], [a[0], hi, a[2]]], [-nx * sg, 0, -nz * sg], STEEL, S_GRANITE);
         }
@@ -323,11 +326,11 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number }[], rails: ArrayLik
             const a = at(s - PIER / 2, 0, 0), b = at(s + PIER / 2, 0, 0), dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
             const w = edge - 0.6, g0 = Math.min(ground(at(s, -w, 0)[0], at(s, -w, 0)[2]), ground(at(s, w, 0)[0], at(s, w, 0)[2]), ground(at(s, 0, 0)[0], at(s, 0, 0)[2])) - 1;
             const P = (along: number, u: number, y: number): V3 => { const p = at(s, u, y); return [p[0] + ux * along, y, p[2] + uz * along]; };
-            const h = PIER / 2;
-            quad([P(-h, -w, g0), P(-h, w, g0), P(-h, w, under), P(-h, -w, under)], [-ux, 0, -uz], CONCRETE, S_PLAIN);
-            quad([P(h, -w, g0), P(h, w, g0), P(h, w, under), P(h, -w, under)], [ux, 0, uz], CONCRETE, S_PLAIN);
+            const h = PIER / 2, ut = under + off(s);
+            quad([P(-h, -w, g0), P(-h, w, g0), P(-h, w, ut), P(-h, -w, ut)], [-ux, 0, -uz], CONCRETE, S_PLAIN);
+            quad([P(h, -w, g0), P(h, w, g0), P(h, w, ut), P(h, -w, ut)], [ux, 0, uz], CONCRETE, S_PLAIN);
             const [nx, nz] = side(0);
-            for (const sg of [1, -1]) quad([P(-h, sg * w, g0), P(h, sg * w, g0), P(h, sg * w, under), P(-h, sg * w, under)], [nx * sg, 0, nz * sg], CONCRETE, S_PLAIN);
+            for (const sg of [1, -1]) quad([P(-h, sg * w, g0), P(h, sg * w, g0), P(h, sg * w, ut), P(-h, sg * w, ut)], [nx * sg, 0, nz * sg], CONCRETE, S_PLAIN);
         }
     }
     return { v: sv, i: si };

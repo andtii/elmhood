@@ -12,8 +12,9 @@ export const EASE_K = 0.6;
  *  deck's end (whose front slope has no shoulder), and the box its bank reaches. */
 export type Bank = { w: number; pts: [number, number, number][]; deck: boolean; x0: number; x1: number; z0: number; z1: number };
 
-/** A road bridge over the line with its ramps: its line, its road's height (m) and its width. */
-export type Overpass = { r: FarRoad; pts: [number, number][]; y: number };
+/** A road bridge with a deck: over the line with its ramps (its road's height `y`, m), or over a dip (its road's height
+ *  at its first end `y` and its last `y2`, the deck sloping between). */
+export type Overpass = { r: FarRoad; pts: [number, number][]; y: number; y2?: number };
 
 const ptsOf = (p: number[]) => { const o: [number, number, number][] = []; for (let i = 0; i + 2 < p.length; i += 3) o.push([p[i]! / 10, p[i + 1]! / 10, p[i + 2]! / 100]); return o; };
 
@@ -21,6 +22,15 @@ const ptsOf = (p: number[]) => { const o: [number, number, number][] = []; for (
 export function banksNear(roads: FarRoad[], x0: number, z0: number, size: number, margin = 0): { banks: Bank[]; overpasses: Overpass[] } {
     const banks: Bank[] = [], overpasses: Overpass[] = [];
     for (const r of roads) {
+        // a bridge over a dip: a deck between its ends' heights, no banks (its ends lie on the ground)
+        if (r.b === 'dip' && r.d && r.d.length == 2) {
+            const line: [number, number][] = [];
+            for (let i = 0; i + 1 < r.p.length; i += 2) line.push([r.p[i]! / 10, r.p[i + 1]! / 10]);
+            let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+            for (const [x, z] of line) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); }
+            if (!(b < x0 - margin - 20 || a > x0 + size + margin + 20 || d < z0 - margin - 20 || c > z0 + size + margin + 20)) overpasses.push({ r, pts: line, y: r.d[0]! / 100, y2: r.d[1]! / 100 });
+            continue;
+        }
         if (r.b !== 'over' || r.y === undefined || !r.s) continue;
         const line: [number, number][] = [];
         for (let i = 0; i + 1 < r.p.length; i += 2) line.push([r.p[i]! / 10, r.p[i + 1]! / 10]);
