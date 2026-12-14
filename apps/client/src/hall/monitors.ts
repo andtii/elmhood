@@ -1,6 +1,6 @@
 // What the monitors in the station's waiting hall show (pure, tested): the next trains and buses,
 // and where they all are at this moment. Drawn by monitorDraw.ts.
-import { arrives, changesAt, leaves, turnsBack, type TrainCall, type TrainNear } from '@elmhood/protocol';
+import { arrives, leaves, turnsAt, turnsBack, type TrainCall, type TrainNear } from '@elmhood/protocol';
 import { due, newTime } from '../trains/due.ts';
 import { departures, pointAt, seenAt, type Live, type Prepared } from '../buses/plan.ts';
 
@@ -71,7 +71,7 @@ export function trainsOnLine(calls: TrainCall[], near: TrainNear[], now: number,
     const out: OnLine[] = [], known = new Set<string>();
     // a set that turns back in Älmhult is one train at a time: the one that came in, then the one it goes back as
     const other = new Set<string>(), backs = turnsBack(calls);
-    for (const c of calls) { const b = backs.get(c.id); if (b) other.add(now < changesAt(arrives(c), leaves(b)) ? b.ident : c.ident); }
+    for (const c of calls) { const b = backs.get(c.id); if (b) other.add(now < turnsAt(c, b) ? b.ident : c.ident); }
     const say = (c: TrainCall | undefined, s: number, dir: number): string => {
         const here = Math.abs(s) < 400;
         if (c && !c.pass && here && (c.depAct ?? Infinity) > now) return c.track ? `står på spår ${c.track}` : 'är inne';

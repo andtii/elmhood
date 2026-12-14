@@ -31,6 +31,7 @@ import { enter, insideOf, keep, refusal, seatNear, sit, stand, walk, type Open, 
 import type { Door } from './cars/shapes.ts';
 import type { CarType } from './models.ts';
 import { WAY_IN } from './route.ts';
+import { endsHere, getOffNote, onwardNote } from './onward.ts';
 import { boardingRefused, canBoard, offYaw, within, DOOR_REACH, doorsOpen, lastStop, OPEN, platformSide, putOffNote, rideLost, rideStops, rideView, staying, stationSpot, type RideStop } from './ride.ts';
 
 /** The prompt (X, the gamepad's RB, a tap; a seat's, Z, is seats/'), whether one is inside a train, a line under the banner, and how dark the picture is. */
@@ -272,10 +273,10 @@ function aboardTick(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run
                 if (spot) trainRide.home = { ...spot, yaw: me.yaw };
             }
             const goesOn = canBoard(list, here), stay = staying(goesOn, pose.until);
-            if (stay === 'off') { alight(b, p, true); say(putOffNote(here, trainRide.from)); return ['', false, '']; }
+            if (stay === 'off') { alight(b, p, true); say(putOffNote(here, trainRide.from, endsHere(p.call, here))); return ['', false, '']; }
             if (!goesOn && told !== `${here} ${stay}`) {
                 told = `${here} ${stay}`;
-                say(stay === 'told' ? 'Dörrarna stängs snart – dags att kliva av' : trainRide.last === here && pose.since > 8000 ? 'Du kan titta in, men kliva av innan tåget går' : `${here} – här kliver du av innan tåget går vidare`);
+                say(getOffNote(p.call, here, stay, trainRide.last === here && pose.since > 8000));
             }
             if (doorsOpen(pose.since, pose.until) >= OPEN) {
                 main = 'off';
@@ -347,6 +348,9 @@ function boardTick(b: PlayerBody): '' | 'on' {
                 // nobody in a game gets on: a round starting between the towns would leave them there
                 const no = boardingRefused(!!myGame());
                 if (no) { if (!rideUi.note) say(no); return ''; }
+                // it can be looked into, but not ridden: why, for as long as one stands there
+                const why = onwardNote(p.call, list, here);
+                if (why && (!rideUi.note || rideUi.note === why)) say(why);
                 if (ridePress.main) {
                     trainRide.id = p.call.id; trainRide.car = ci; trainRide.door = di;
                     trainRide.last = trainRide.from = here; trainRide.home = { x: f.x, z: f.z, yaw: me.yaw };

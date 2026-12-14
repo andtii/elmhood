@@ -92,7 +92,9 @@ function turning(c: TrainCall, back: TrainCall): { came: number; change: number;
     // (as for any stop: `go` stands, else it waits for a train that comes late)
     let came = arrives(c), go = leaves(back);
     if (go < came + MIN) { if (back.go) came = go - MIN; else go = came + MIN; }
-    return { came, change: changesAt(came, go), go };
+    // (settled by the server: an arrival reported past it doesn't take the train back)
+    const change = c.turns ?? changesAt(came, go);
+    return { came: Math.min(came, change - 30000), change, go };
 }
 
 /** `from`: the train this one's set came in as; `back`: the one it goes back as (turnsBack). */

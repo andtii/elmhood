@@ -2,7 +2,7 @@
 // that pass without stopping.
 import { Run, About, OFF, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
 import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, TvAnn } from "../src/trains";
-import { TrainCall, LineKept, GoKept, Made } from "../src/protocol";
+import { TrainCall, LineKept, GoKept, TurnKept, Made } from "../src/protocol";
 
 const T = Date.parse("2026-12-10T12:00:00Z");
 const FAST: About = { kind: "sj", product: "SJ Snabbtåg", operator: "SJ", from: "Malmö C", to: "Stockholm C", stops: false };
@@ -261,6 +261,27 @@ export function test_a_train_leaves_when_it_was_told_to() {
   assertEq(b[0].depAct ?? 0, Date.parse("2026-12-14T06:20:00Z"));
   assertEq(b[0].go ?? 0, go);
   assertEq(b[0].lineDep ?? 0, go);
+}
+
+// 11902 comes in and goes back as 11909; its arrival is reported four minutes late once it is that train
+export function test_a_set_that_turned_back_stays_the_other_train() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T08:46:00.000+01:00","AdvertisedTrainIdent":"11902","OperationalTrainNumber":"11902","TrackAtLocation":"2","ProductInformation":[{"Code":"PNA1","Description":"Pågatågen Exp"}]},
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T08:58:00.000+01:00","AdvertisedTrainIdent":"11909","OperationalTrainNumber":"11909","TrackAtLocation":"2","ProductInformation":[{"Code":"PNA1","Description":"Pågatågen Exp"}]}
+  ]`);
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const turned = new Map<string, TurnKept>();
+  const cars = new Map<string, Made>();
+  const came = Date.parse("2026-12-14T07:46:00Z");
+  const a = boardTrains(buildCalls(anns, T), runs, about, kept, came, cars, gone, turned);
+  assertEq(a[0].turns ?? 0, came + 180000);
+  anns[0].TimeAtLocation = "2026-12-14T08:50:00.000+01:00";
+  const b = boardTrains(buildCalls(anns, T), runs, about, kept, came + 280000, cars, gone, turned);
+  assertEq(b[0].turns ?? 0, came + 180000);
+  assertEq(b[1].turns ?? 0, 0);
 }
 
 // 1016 runs twice a day: the noon train neither is the morning's nor leaves when that did

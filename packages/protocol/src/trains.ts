@@ -29,6 +29,7 @@ export type TrainCall = {
   depEst?: number;
   depAct?: number;
   go?: number;           // when it leaves in the game: settled by the server in good time, and then never changed (trainGo.ts)
+  turns?: number;        // when the set that came in as this train is the one it goes back as: settled like `go` (trainTurn.ts)
   pass?: boolean;        // passes without stopping (then arr/dep hold the passing time)
   speed?: number;        // m/s a passing train runs at, by its GPS
   canceled?: boolean;
