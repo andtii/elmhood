@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util';
 import { GH_FIELDS, isReady, snapshot, type GhPr } from './prwatch-core.ts';
 import { readNews } from './newsFiles.ts';
 import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
+import { afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -38,6 +39,28 @@ function helloReply(url: string, version: number): Promise<string> {
 const run = (cmd: string, args: string[], cwd?: string) =>
   execFileSync(cmd, args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
+/** `run`, asked again after a dropped connection (releaseRetry.ts); a real answer throws as before. */
+async function ask(cmd: string, args: string[], cwd?: string): Promise<string> {
+  for (let n = 1; ; n++) {
+    try { return run(cmd, args, cwd); } catch (e) {
+      const err = e as { stderr?: string; message?: string };
+      const out = `${err.stderr ?? ''}\n${err.message ?? ''}`;
+      if (!askAgain(n, out)) throw e;
+      console.log(`(${cmd} ${args[0]} ${args[1] ?? ''}: ${out.trim().split('\n')[0]}; asking again in ${waitBefore(n) / 1000} s)`);
+      await sleep(waitBefore(n));
+    }
+  }
+}
+/** A page of the live site as text, fetched again after a network error (not after an answer). */
+async function fetchText(url: string, timeoutMs = 60_000): Promise<string> {
+  for (let n = 1; ; n++) {
+    try { return await fetch(url, { signal: AbortSignal.timeout(timeoutMs) }).then((r) => r.text()); } catch (e) {
+      if (n >= 4) return `error: ${e}`;
+      await sleep(waitBefore(n));
+    }
+  }
+}
+
 function fail(msg: string): never {
   console.error(`release: ${msg}`);
   process.exit(1);
@@ -52,7 +75,7 @@ for (const arg of positionals) {
   let head = '';
   for (let i = 0; i < 30; i++) { // GitHub needs a moment to compute mergeability and finish CI
     let raw: GhPr;
-    try { raw = JSON.parse(run('gh', ['pr', 'view', String(n), '--json', GH_FIELDS])) as GhPr; } catch { snap = null; break; }
+    try { raw = JSON.parse(await ask('gh', ['pr', 'view', String(n), '--json', GH_FIELDS])) as GhPr; } catch { snap = null; break; }
     snap = snapshot(raw);
     head = raw.headRefOid;
     if (snap.state !== 'OPEN' || (snap.ok !== 'PENDING' && snap.ok !== 'NONE' && snap.merge !== 'UNKNOWN')) break;
@@ -62,9 +85,19 @@ for (const arg of positionals) {
     console.log(`SKIP #${n}: ${snap ? `${snap.state}${snap.draft ? ' draft' : ''}, ok ${snap.ok}, ${snap.merge}` : 'not found'}`);
     continue;
   }
-  const r = spawnSync('gh', ['pr', 'merge', String(n), '--squash', '--match-head-commit', head], { encoding: 'utf8' });
-  if (r.status === 0) { merged.push(n); console.log(`merged #${n}: ${snap.title}`); }
-  else console.log(`SKIP #${n}: merge failed: ${(r.stderr || r.stdout).trim().split('\n')[0]}`);
+  // a dropped connection may have lost GitHub's answer: look before sending the merge again, never twice
+  for (let k = 1; ; k++) {
+    const r = spawnSync('gh', ['pr', 'merge', String(n), '--squash', '--match-head-commit', head], { encoding: 'utf8' });
+    if (r.status === 0) { merged.push(n); console.log(`merged #${n}: ${snap.title}`); break; }
+    const out = (r.stderr || r.stdout || r.error?.message || '').trim();
+    let state: string | null = null;
+    try { state = (JSON.parse(await ask('gh', ['pr', 'view', String(n), '--json', 'state'])) as { state: string }).state; } catch { state = null; }
+    const next = afterMergeFailed(out, state, k);
+    if (next === 'merged') { merged.push(n); console.log(`merged #${n}: ${snap.title} (its answer was lost: ${out.split('\n')[0]})`); break; }
+    if (next === 'skip') { console.log(`SKIP #${n}: merge failed: ${out.split('\n')[0]}`); break; }
+    console.log(`(merge #${n}: ${out.split('\n')[0]}; still open, merging again in ${waitBefore(k) / 1000} s)`);
+    await sleep(waitBefore(k));
+  }
 }
 if (o['no-deploy']) process.exit(0);
 
@@ -81,7 +114,11 @@ const s7 = sha.slice(0, 7);
 console.log(`main ${s7}: ${run('git', ['log', '-1', '--format=%s', sha])}`);
 let ci = '';
 for (let i = 0; i < 90; i++) {
-  ci = run('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--commit', sha, '--json', 'status,conclusion', '--jq', '.[0] // {} | "\\(.status) \\(.conclusion)"']);
+  try {
+    ci = await ask('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--commit', sha, '--json', 'status,conclusion', '--jq', '.[0] // {} | "\\(.status) \\(.conclusion)"']);
+  } catch (e) {
+    fail(`not deployed: could not ask GitHub for CI on main (${((e as { stderr?: string }).stderr || (e as Error).message).trim().split('\n')[0]})`);
+  }
   if (ci.startsWith('completed')) break;
   await sleep(10_000);
 }
@@ -107,15 +144,15 @@ try {
   let live = '';
   for (let i = 0; i < 9 && live !== built; i++) {
     if (i) await sleep(10_000);
-    live = (await fetch(`${SITE}/?v=${Date.now()}`).then((r) => r.text()).catch(() => '')).match(/assets\/index-[^"]*\.js/)?.[0] ?? '';
+    live = (await fetchText(`${SITE}/?v=${Date.now()}`)).match(/assets\/index-[^"]*\.js/)?.[0] ?? '';
   }
   console.log(`client bundle: built ${built}, live ${live || 'none'}`);
-  const health = await fetch(`${SITE}/health`, { signal: AbortSignal.timeout(60_000) }).then((r) => r.text()).catch((e) => `error: ${e}`);
+  const health = await fetchText(`${SITE}/health`);
   console.log(`health: ${health.trim()}`);
   // the game server's plain GET paths must reach it, not fall through to the client's index.html
   let routed = true;
   for (const path of ['/trains', '/planes', '/buses', '/events']) {
-    const body = await fetch(`${SITE}${path}`, { signal: AbortSignal.timeout(60_000) }).then((r) => r.text()).catch((e) => `error: ${e}`);
+    const body = await fetchText(`${SITE}${path}`);
     const bad = body.startsWith('error') || /^\s*<!doctype html/i.test(body);
     if (bad) routed = false;
     console.log(`${path}: ${bad ? `NOT the game server (${body.trim().slice(0, 60)})` : 'ok'}`);
@@ -137,9 +174,9 @@ try {
   // 5. The wishes that are live now: their issues say so, and the boards in the game follow (AGENTS.md section 41).
   if (ok) for (const n of wishesToMark(readNews(join(wt, 'news')).news, Date.now())) {
     try {
-      const issue = JSON.parse(run('gh', ['issue', 'view', String(n.wish), '--json', 'state,labels,comments'])) as MarkedIssue;
+      const issue = JSON.parse(await ask('gh', ['issue', 'view', String(n.wish), '--json', 'state,labels,comments'])) as MarkedIssue;
       const steps = doneSteps(n, issue);
-      for (const args of steps) run('gh', args);
+      for (const args of steps) await ask('gh', args);
       if (steps.length) console.log(`wish #${n.wish}: ${n.title}`);
     } catch (e) { console.log(`wish #${n.wish}: could not be marked (${(e as Error).message.split('\n')[0]})`); }
   }
