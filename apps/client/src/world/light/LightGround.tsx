@@ -92,6 +92,8 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             group.add(mesh);
             parts.push(geo, mat, tex);
             if (solid) handles.push(solid.create(pos, Uint32Array.from(index)));
+            // its bridges' decks (roads.ts): their tops and railings are solid; under them the ground stays as it is
+            if (solid && cell.roads?.solid) handles.push(solid.create(cell.roads.solid.v, cell.roads.solid.i));
             // its lakes' water (world/water/): one mesh, the game's one water material
             const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
             if (wq.index.length) {
