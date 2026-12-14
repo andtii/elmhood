@@ -7,34 +7,43 @@ import { freightCall, goneFrom, makePlans, type Plan } from './plan.ts';
 import { onLine } from './line.ts';
 import { rideStops } from './ride.ts';
 import { drawnAt, lineGraph } from './lineGraph.ts';
+import { carryOn } from './carryOn.ts';
+import { serverNow } from '../net/clock.ts';
 import type { TrainCall } from '@elmhood/protocol';
 import type { Car } from './consist.ts';
 
 export type At = { x: number; y: number; z: number; tx: number; tz: number; i: number };
 export const newAt = (): At => ({ x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 });
 
-let plans: Plan[] = [];
+let made: Plan[] = [], plans: Plan[] = [];
 let version = -1, lineVersion = -1;
+/** the trains nobody tells of any more, since when: they go on for a while (carryOn.ts), looked at once a second */
+const gone = new Map<string, number>();
+let looked = 0;
 
 /** The plans for the current timetable (rebuilt when it changes), on the line beyond Älmhult's tracks
- *  too once this client has the line (lineGraph.ts). */
+ *  too once this client has the line (lineGraph.ts); with those under way that the timetable has lost. */
 export function currentPlans(): Plan[] {
+    const t = serverNow();
+    let anew = gone.size > 0 && Math.abs(t - looked) >= 1000;
     if (version !== timetable.version || lineVersion !== lineGraph.version) {
+        anew = true;
         version = timetable.version; lineVersion = lineGraph.version;
         const off = new Map(timetable.freight.map((r) => [r.id, r.off]));
-        plans = makePlans([...timetable.trains, ...timetable.freight.map(freightCall)]);
+        made = makePlans([...timetable.trains, ...timetable.freight.map(freightCall)]);
         const calls = new Map<string, Map<string, TrainCall>>(), none = new Map<string, TrainCall>();
         for (const b of timetable.others) for (const c of b.trains) {
             let m = calls.get(c.id);
             if (!m) calls.set(c.id, (m = new Map()));
             m.set(b.station, c);
         }
-        for (const p of plans) p.calls = rideStops(p.call, calls.get(p.call.id) ?? none, () => true).map((s) => s.station);
+        for (const p of made) { p.stops = rideStops(p.call, calls.get(p.call.id) ?? none, () => true); p.calls = p.stops.map((s) => s.station); }
         const data = lineGraph.data;
-        if (data) plans = plans.map((p) => onLine(p, data, calls.get(p.call.id) ?? none, drawnAt));
-        plans = plans.map((p) => goneFrom(p, off.get(p.call.id)));
-        console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${plans.length} with a route`);
+        if (data) made = made.map((p) => onLine(p, data, calls.get(p.call.id) ?? none, drawnAt));
+        made = made.map((p) => goneFrom(p, off.get(p.call.id)));
+        console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${made.length} with a route`);
     }
+    if (anew) { plans = carryOn(plans, made, timetable.trains, gone, t); looked = t; }
     return plans;
 }
 

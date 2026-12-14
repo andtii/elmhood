@@ -209,6 +209,8 @@ function xmlEscape(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("\"", "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+/** The announcements from 40 minutes ago to three hours ahead. A late train counts by when it came or went, and one
+ *  nobody has reported yet stays for an hour more: else it is gone from the board while it runs, with those in it. */
 export function announcementQuery(key: string, sigs: string[] = []): string {
   // Älmhult's alone as always; with the line's other stations, all of them in the one request
   const where = sigs.length == 0 ? `<EQ name="LocationSignature" value="${SIGNATURE}"/>` : `<IN name="LocationSignature" value="${xmlEscape([SIGNATURE, ...sigs].join(","))}"/>`;
@@ -221,7 +223,13 @@ export function announcementQuery(key: string, sigs: string[] = []): string {
         ${where}
         <OR>
           <GT name="AdvertisedTimeAtLocation" value="$dateadd(-00:40:00)"/>
-          <GT name="EstimatedTimeAtLocation" value="$dateadd(-00:10:00)"/>
+          <GT name="EstimatedTimeAtLocation" value="$dateadd(-00:40:00)"/>
+          <GT name="TimeAtLocation" value="$dateadd(-00:40:00)"/>
+          <AND>
+            <GT name="AdvertisedTimeAtLocation" value="$dateadd(-01:40:00)"/>
+            <EXISTS name="TimeAtLocation" value="false"/>
+            <EQ name="Canceled" value="false"/>
+          </AND>
         </OR>
         <LT name="AdvertisedTimeAtLocation" value="$dateadd(03:00:00)"/>
       </AND>

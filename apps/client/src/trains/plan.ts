@@ -40,6 +40,8 @@ function speed(tau: number, V: number, a: number) {
     return Math.min(V, a * tau);
 }
 
+import type { RideStop } from './ride.ts';
+
 export type Phase = { line: Line; from: number; to: number; head: (t: number) => number; v: (t: number) => number; stand?: boolean;
     /** the station it stands at */
     at?: string;
@@ -56,6 +58,8 @@ export type Plan = {
     t0: number; t1: number;
     /** every station we know it calls at, in order (carPose.ts; none: not known) */
     calls?: string[];
+    /** the same with where they are: where a rider could get on or off if there were ground (ride.ts) */
+    stops?: RideStop[];
 };
 
 /** `stand`: standing at the platform, `since` ms after stopping and `until` ms before
