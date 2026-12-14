@@ -10,7 +10,7 @@ test('a news file is checked field by field', () => {
   for (const [id, o] of [
     ['Disk Golf', good], ['x1', []], ['x1', null], ['x1', { ...good, title: '' }], ['x1', { ...good, title: 'å'.repeat(49) }],
     ['x1', { ...good, text: 'a\nb' }], ['x1', { ...good, date: '11 december' }], ['x1', { ...good, date: '2026-13-41' }], ['x1', { ...good, wish: '217' }],
-    ['x1', { ...good, at: { x: 1 } }], ['x1', { ...good, at: { x: 1, z: 2, yaw: 'n' } }], ['x1', { ...good, colour: 'red' }],
+    ['x1', { ...good, at: { x: 1 } }], ['x1', { ...good, at: { x: 1, z: 2, yaw: 'n' } }], ['x1', { ...good, at: { x: 1, z: 2, yaw: 340 } }], ['x1', { ...good, colour: 'red' }],
   ] as const) assert.equal(newsProblems(id, o).length, 1, `${id} ${JSON.stringify(o)}`);
 });
 

@@ -17,6 +17,7 @@
     "build-far": "pnpm --filter pipeline build-far",
     "build-far-roads": "pnpm --filter pipeline build-far-roads",
     "build-far-houses": "pnpm --filter pipeline build-far-houses",
+    "build-far-names": "pnpm --filter pipeline build-far-names",
     "build-links": "pnpm --filter pipeline build-links",
     "build-lakes": "pnpm --filter pipeline build-lakes",
     "fetch-line": "pnpm --filter pipeline run fetch-line",

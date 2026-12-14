@@ -2,7 +2,7 @@
 // in the south) into data/raw/region (gitignored), for the far layer and the region's towns.
 // Overpass is asked in pieces of PIECE m, one at a time with a pause between, and a piece already
 // there is skipped, so a run that stops goes on where it was. Re-run with --fresh to fetch again.
-//   node src/fetch-region.ts [osm] [dem] [roads] [buildings] [--fresh]
+//   node src/fetch-region.ts [osm] [dem] [roads] [buildings] [names] [--fresh]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -62,6 +62,30 @@ async function fetchOsm(kind: 'osm' | 'roads' | 'buildings' = 'osm') {
     writeFileSync(out, await fetchBox(p, 0, kind === 'roads' ? ROADS : kind === 'buildings' ? BUILDINGS : QUERY));
     await sleep(PAUSE);
   }
+}
+
+/** The places' and the lakes' names (for the map, build-far-names.ts): the whole region at once, centres only. */
+const NAMES = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
+(
+  node["place"]["name"];
+  way["place"]["name"]; relation["place"]["name"];
+  way["natural"="water"]["name"]; relation["natural"="water"]["name"];
+);
+out tags center bb qt;`;
+
+/** The named roads (their names on the map, build-far-names.ts): the whole region at once, with their lines. */
+const ROAD_NAMES = (bb: string) => `[out:json][timeout:180][bbox:${bb}];
+way["highway"]["name"]["highway"!~"^(footway|path|cycleway|steps|track|service|bridleway|pedestrian|platform|corridor)$"];
+out tags geom qt;`;
+
+async function fetchNames() {
+  mkdirSync(dir, { recursive: true });
+  const out = join(dir, 'names.json');
+  if (!fresh && existsSync(out) && existsSync(join(dir, 'roadnames.json'))) { console.log('names: cached'); return; }
+  writeFileSync(out, await fetchBox(region, 0, NAMES));
+  const roads = join(dir, 'roadnames.json');
+  if (fresh || !existsSync(roads)) writeFileSync(roads, await fetchBox(region, 0, ROAD_NAMES));
+  console.log('names: ok');
 }
 
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -128,3 +152,5 @@ if (!what.length || what.includes('osm')) await fetchOsm();
 if (what.includes('roads')) await fetchOsm('roads');
 // only the buildings (for build-far-houses.ts): not part of a plain run either
 if (what.includes('buildings')) await fetchOsm('buildings');
+// the places' and lakes' names, for the map (build-far-names.ts): not part of a plain run
+if (what.includes('names')) await fetchNames();
