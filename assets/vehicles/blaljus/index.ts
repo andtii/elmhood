@@ -30,21 +30,33 @@ export type EmergencyModel = {
 /** Swedish rescue red, and the police's white. */
 export const FIRE_RED = new Color('#b3161b'), POLICE_WHITE = new Color('#f3f4f1');
 
-let models: EmergencyModel[] | null = null;
-/** The three models, built once. */
+/** How each model is made, in the order of the indices above. */
+const MAKERS: [Color, (b: VehicleBuilder) => Omit<EmergencyModel, 'geo' | 'paint'>][] = [
+    [FIRE_RED, (b) => fireEngine(b, TENDER)],
+    [FIRE_RED, (b) => fireEngine(b, LADDER)],
+    [POLICE_WHITE, (b) => policeCar(b)],
+];
+const made: EmergencyModel[] = [];
+function makeNext(): EmergencyModel {
+    const [paint, build] = MAKERS[made.length]!;
+    const b = new VehicleBuilder();
+    const m = build(b);
+    const model = { ...m, geo: b.geometry(), paint };
+    made.push(model);
+    return model;
+}
+
+/** Makes the next model not made yet, if any (each is a stall of its own: one a frame keeps them
+ *  short); true once all three are there. */
+export function emergencyModelsStep(): boolean {
+    if (made.length < MAKERS.length) makeNext();
+    return made.length === MAKERS.length;
+}
+
+/** The three models, built once (those not made yet by `emergencyModelsStep`, now). */
 export function emergencyModels(): EmergencyModel[] {
-    if (models) return models;
-    const make = (paint: Color, build: (b: VehicleBuilder) => Omit<EmergencyModel, 'geo' | 'paint'>): EmergencyModel => {
-        const b = new VehicleBuilder();
-        const m = build(b);
-        return { ...m, geo: b.geometry(), paint };
-    };
-    models = [
-        make(FIRE_RED, (b) => fireEngine(b, TENDER)),
-        make(FIRE_RED, (b) => fireEngine(b, LADDER)),
-        make(POLICE_WHITE, (b) => policeCar(b)),
-    ];
-    return models;
+    while (made.length < MAKERS.length) makeNext();
+    return made;
 }
 
 let fleet: Fleet | null = null;
