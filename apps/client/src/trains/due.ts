@@ -11,7 +11,8 @@ const MIN = 60_000;
 export const AFTER = 30_000;
 /** One that nobody reports stays up this long after its last known time. */
 export const GIVE_UP = 30 * MIN;
-/** Not reported this long after its time, it is late: by then we would have heard of it. */
+/** Not reported this long after its time, it is late: by then we would have heard of it. So is one that its GPS (or that it
+ *  isn't seen by it) says can't be here sooner than this long after its time, before anybody has given it a new one. */
 export const OVERDUE = 3 * MIN;
 
 /** `t`: its time in the timetable; `est`: the time it is expected, or went; `late`: past that, and not heard of. */
@@ -33,7 +34,7 @@ export function due(c: TrainCall, which: 'dep' | 'arr', now: number, reported: b
     // (it can't leave before it has come, and it has come if it has left)
     const est = which === 'dep' ? Math.max(c.depEst ?? t, c.arrAct ?? c.arrEst ?? 0) : c.depAct ?? c.arrEst ?? t;
     if (!reported || (which === 'arr' && c.depAct)) return on(est, est + AFTER);
-    return on(est, est + GIVE_UP, now > est + OVERDUE);
+    return on(est, est + GIVE_UP, now > est + OVERDUE || (c.arrGps ?? 0) >= est + OVERDUE);
 }
 
 /** Is it given a new time worth telling of? */

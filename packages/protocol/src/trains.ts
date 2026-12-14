@@ -28,6 +28,7 @@ export type TrainCall = {
   dep?: number;          // advertised departure
   depEst?: number;
   depAct?: number;
+  came?: number;         // when it comes in in the game: settled by the server shortly before, and then never changed (trainCame.ts)
   go?: number;           // when it leaves in the game: settled by the server in good time, and then never changed (trainGo.ts)
   turns?: number;        // when the set that came in as this train is the one it goes back as: settled like `go` (trainTurn.ts)
   pass?: boolean;        // passes without stopping (then arr/dep hold the passing time)
@@ -117,8 +118,9 @@ export function settleLine(calls: TrainCall[], kept: Map<string, LineKept>, now:
   for (const id of old) kept.delete(id);
 }
 
-/** When a train really gets here: by its GPS, unless it was then reported at another time. 0: it starts here. */
+/** When a train gets here: as the server settled it, else by its GPS, unless it was then reported at another time. 0: it starts here. */
 export function arrives(c: TrainCall): number {
+  if (c.came != null) return c.came;
   const gps = c.arrGps ?? 0;
   const act = c.arrAct ?? 0;
   if (gps > 0 && (act === 0 || Math.abs(gps - act) < 120000)) {

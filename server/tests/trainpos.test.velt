@@ -1,8 +1,9 @@
 // Trains followed by their GPS: where they are along the line, when they get here, and the ones
 // that pass without stopping.
-import { Run, About, OFF, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
-import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, TvAnn } from "../src/trains";
-import { TrainCall, LineKept, GoKept, TurnKept, Made, busyAt } from "../src/protocol";
+import { Run, About, Absent, OFF, nothingAbsent, reported, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
+import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, reportsFrom, TvAnn } from "../src/trains";
+import { TrainCall, LineKept, CameKept, GoKept, TurnKept, Made, busyAt } from "../src/protocol";
+import { arrives } from "../../packages/protocol/src/trains";
 
 const T = Date.parse("2026-12-10T12:00:00Z");
 const FAST: About = { kind: "sj", product: "SJ Snabbtåg", operator: "SJ", from: "Malmö C", to: "Stockholm C", stops: false };
@@ -429,4 +430,143 @@ export function test_only_a_late_train_is_held_and_only_on_its_way_here() {
   n.dir = "S";
   n.arr = T - 300000;
   assertEq(withGps([n], runs, about, T - 378000)[0].arrGps ?? 0, 0);
+}
+
+/** When a train due at T that nobody sees comes, at `m` minutes from T, looking every 10 s from `from` on while the GPS tells of others until `silent`. */
+function awaited(c: TrainCall, ab: Absent, runs: Map<string, Run>, from: number, m: number, silent: number = 1000): number {
+  const about = new Map<string, About>();
+  let a: number = 0;
+  let last: number = 0;
+  for (let t = T + from * 60000; t <= T + m * 60000; t += 10000) {
+    if (t < T + silent * 60000) {
+      ab.alive = t - 5000;
+    }
+    const b = withGps([c.clone()], runs, about, t, ab)[0];
+    a = b.arrGps ?? b.arrEst ?? b.arr ?? 0;
+    // never moved when a page may draw it: 140 s before it, and the news takes up to 45 s
+    assertEq(last == 0 || a == last || last - t > 185000, true);
+    last = a;
+  }
+  return a;
+}
+const none = (): Map<string, Run> => new Map<string, Run>();
+
+export function test_a_train_that_is_nowhere_near_is_late() {
+  // 1089 on 14 December 2026: due at 13:44, not a word of it until 13:51, and it came at 14:09
+  const c = call("1089");
+  const ab = nothingAbsent();
+  assertEq(awaited(c, ab, none(), -20, -4.1), T);
+  assertEq(awaited(c, ab, none(), -4, 0) > T + 240000, true);
+  const late = awaited(c, ab, none(), 0, 7);
+  assertEq(late > T + 7 * 60000 + 185000, true);
+  // a new time, given at last, holds
+  c.arrEst = T + 24 * 60000;
+  assertEq(awaited(c, ab, none(), 7, 18), T + 24 * 60000);
+  // then its GPS
+  const runs = none();
+  onFix(runs, "1089", T + 18 * 60000, -18400, 190);
+  onFix(runs, "1089", T + 18 * 60000 + 40000, -16300, 190);
+  const g = awaited(c, ab, runs, 19, 19.1);
+  assertEq(g > T + 24 * 60000 && g < T + 26 * 60000, true);
+}
+
+export function test_nobody_is_held_without_both_signs_or_for_ever() {
+  // without a word it comes half an hour late
+  assertEq(awaited(call("1089"), nothingAbsent(), none(), -20, 40), T + 30 * 60000);
+  // the GPS tells of no train at all: it may be the GPS
+  assertEq(awaited(call("1089"), nothingAbsent(), none(), -20, 5, -20), T);
+  // it falls silent: the train comes when it could have come by the last it told
+  const when = awaited(call("1089"), nothingAbsent(), none(), -20, 20, 1);
+  assertEq(when > T + 240000 && when < T + 12 * 60000, true);
+  // seen near, or reported by a station near us
+  const runs = none();
+  onFix(runs, "1089", T - 400000, -15000, 160);
+  assertEq(awaited(call("1089"), nothingAbsent(), runs, -6, 5), T);
+  const near = nothingAbsent();
+  reported(near, "1089", true, T - 660000, T, T - 600000);
+  assertEq(awaited(call("1089"), near, none(), -20, 5), T);
+  // one that has no GPS of its own, that is cancelled, that only starts here
+  const k = call("17550");
+  k.kind = "krosatag";
+  assertEq(awaited(k, nothingAbsent(), none(), -20, 5), T);
+  const x = call("1089");
+  x.canceled = true;
+  assertEq(awaited(x, nothingAbsent(), none(), -20, 5), T);
+}
+
+export function test_a_report_from_farther_off_says_how_soon_it_can_come() {
+  // left Hässleholm, 28 minutes from here, in time: it must be near, whatever the GPS says
+  const a = nothingAbsent();
+  reported(a, "1089", false, T - 28 * 60000, T, T - 28 * 60000);
+  assertEq(awaited(call("1089"), a, none(), -20, 5), T);
+  // left there 25 minutes late: 22 minutes more at best
+  const b = nothingAbsent();
+  reported(b, "1089", false, T - 28 * 60000, T, T - 3 * 60000);
+  const late = awaited(call("1089"), b, none(), -20, 14);
+  assertEq(late > T + 17 * 60000 && late < T + 25 * 60000, true);
+  // a station after us says nothing of when it comes
+  const n = nothingAbsent();
+  reported(n, "1089", true, T + 600000, T, T + 600000);
+  assertEq(n.reports.size as i64, 0);
+}
+
+export function test_a_train_the_pages_have_drawn_is_not_taken_back() {
+  // the GPS wakes when the train already stands there by its time
+  const ab = nothingAbsent();
+  assertEq(awaited(call("1089"), ab, none(), -20, -0.5, -20), T);
+  assertEq(awaited(call("1089"), ab, none(), 0, 10), T);
+  // but a server that has just started has shown nobody anything
+  assertEq(awaited(call("1089"), nothingAbsent(), none(), 2, 3) > T + 6 * 60000, true);
+}
+
+export function test_the_stations_reports_are_of_the_same_run() {
+  const at = (what: string, sig: string, hm: string, real: string) => `{"ActivityType":"${what}","AdvertisedTimeAtLocation":"2026-12-14T${hm}:00.000+01:00",${real == "" ? "" : `"TimeAtLocation":"2026-12-14T${real}:00.000+01:00",`}"AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11048","ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00","LocationSignature":"${sig}"}`;
+  const anns = JSON.parse<TvAnn[]>(`[${at("Avgang", "Hm", "11:46", "11:49")},${at("Ankomst", "Äh", "12:15", "")},${at("Avgang", "Av", "12:45", "")}]`);
+  const here = buildCalls(anns.filter((a) => a.LocationSignature == "Äh"), T);
+  const ab = nothingAbsent();
+  reportsFrom(ab, anns, here, ["O", "Kr", "Dis"]);
+  assertEq(ab.reports.size as i64, 1);
+  // 29 minutes by the timetable, at best four fifths of it
+  assertEq(ab.reports.get(here[0].id) ?? 0, Date.parse("2026-12-14T10:49:00Z") + 1392000);
+  reportsFrom(ab, JSON.parse<TvAnn[]>(`[${at("Avgang", "O", "12:04", "12:07")}]`), here, ["O", "Kr", "Dis"]);
+  assertEq(ab.reports.get(here[0].id) ?? 0, 1);             // near: at any moment
+}
+
+export function test_a_train_held_at_a_signal_comes_once() {
+  // 11914 on 14 December 2026: it stood 1.4 km out for two minutes when the game already had it at the platform
+  const c = call("11914");
+  c.kind = "pagatag";
+  c.track = "3";
+  c.arr = Date.parse("2026-12-14T15:05:00+01:00");
+  c.dep = c.arr;
+  c.arrEst = Date.parse("2026-12-14T15:08:00+01:00");
+  const at = [1797256800, 1797256860, 1797256896, 1797256906, 1797256989, 1797257089, 1797257136, 1797257165];
+  const s = [-18600, -15900, -14200, -13700, -10300, -5900, -3839, -2900];
+  const kmh = [158, 158, 158, 158, 158, 158, 158, 150];
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  const turned = new Map<string, TurnKept>();
+  const came = new Map<string, CameKept>();
+  let stood: number = 0;
+  let i = 0;
+  for (let t = at[0]; t < at[0] + 900; t += 10) {
+    while (i < at.length && at[i] <= t) {
+      onFix(runs, c.ident, at[i] * 1000, s[i], kmh[i]);
+      i += 1;
+    }
+    if (t * 1000 > Date.parse("2026-12-14T15:10:36+01:00")) {
+      c.arrAct = Date.parse("2026-12-14T15:11:00+01:00");
+    }
+    const b = boardTrains([c.clone()], runs, about, kept, t * 1000, cars, gone, turned, nothingAbsent(), came)[0];
+    if (stood == 0 && (b.came ?? 0) > 0 && t * 1000 >= (b.came ?? 0)) {
+      stood = b.came ?? 0;
+    }
+    if (stood > 0) {
+      assertEq(arrives(b), stood);
+    }
+  }
+  assertEq(stood > Date.parse("2026-12-14T15:07:30+01:00") && stood < Date.parse("2026-12-14T15:09:00+01:00"), true);
 }
