@@ -109,6 +109,7 @@ export default component<BuildingDetailProps>((ctx) => {
             body.quad(at(a - wd / 2, y0 + 0.006, 0.001), at(a + wd / 2, y0 + 0.006, 0.001), at(a + wd / 2, y0 + 0.006, o), at(a - wd / 2, y0 + 0.006, o), R, [0, 1, 0]);
         };
         // bays 3 and 7 open on the lobby, 8 to 10 on Historiken
+        yield; // (the windows are many: the front's tall windows and the doors in a part of their own)
         for (const i of [3, 7, 8, 9, 10]) {
             frames(bc(i), WINDOW.w, yG, yG + WINDOW.h, C.white, [-WINDOW.w / 6, WINDOW.w / 6], yG + 0.72 * WINDOW.h);
             front.block(bc(i) - WINDOW.w / 2 - 0.05, bc(i) + WINDOW.w / 2 + 0.05, yG - 0.07, yG, -0.02, 0.08, C.stone);
@@ -153,12 +154,14 @@ export default component<BuildingDetailProps>((ctx) => {
                 }
             }
         }
+        yield; // (the windows are many: the downpipes and the side walls in a part of their own)
         for (const a of [0.35, front.len - 0.35]) downpipe(front, a, low + 0.3, top, C.pipe);
         // the gables and the courtyard side
         for (const a of [3.4, 7.7]) for (const yy of [yG, y2, y3]) sill(south, a, yy, 1.2, 1.5);
         south.door(12.4, y(PL + F1 + F + 0.05), 0.9, 2.2, { colour: C.white, casing: C.white, glazed: 0.7, sash: C.white, crown: false });
         south.window(12.4, y2, 0.9, 1.5, win);
         for (const a of [3.5, 7.7, 11.9]) for (const yy of [yG, y2, y3]) sill(north, a, yy, 1.2, 1.5);
+        yield; // (the windows are many: the east walls in a part of their own)
         for (const w of [eastN, eastS]) for (let a = 1.6; a < w.len - 0.8; a += 3.29) for (const yy of [yG, y2, y3]) sill(w, a, yy, 1.2, 1.5);
         // the spiral stair at the south gable, up to a platform at the top-floor door
         {
@@ -259,18 +262,27 @@ export default component<BuildingDetailProps>((ctx) => {
         yield;
         // ---- assemble ----------------------------------------------------------------------------
         for (const w of walls) w.done();
+        yield;
+        // the body, the lobby, Historiken and the signs each a part of their own: together they were one
         const geo = body.geometry();
         const mat = createBuildingMaterial();
+        made.push(geo, mat, signs);
         const mesh = new Mesh(geo, mat);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.name = 'Kommunhuset';
-        const lobby = buildLobby(f), hist = buildHistoriken(f);
+        yield;
+        const lobby = buildLobby(f);
+        made.push(lobby);
+        yield;
+        const hist = buildHistoriken(f);
+        made.push(hist);
+        yield;
         // what the client draws in the room (the notes, people) is lit by the town's lamps in the dark: two by the idea wall
         addLamps(LAMP_KEY, [-1.4, 2.2].map((z) => { const [x, yy, zz] = roomFrame(f).P(-6, z, ROOM.floor + ROOM.height); return { x, y: yy, z: zz, r: 7, k: 1.3 }; }));
         // and Historiken's people and kiosk
         addLamps(HIST_LAMP_KEY, [[0, -1.6], [0, 1.6]].map(([hx, z]) => { const [x, yy, zz] = historikenFrame(f).P(hx!, z!, ROOM.floor + ROOM.height); return { x, y: yy, z: zz, r: 6, k: 1.2 }; }));
+        made.push({ dispose: () => { removeLamps(LAMP_KEY); removeLamps(HIST_LAMP_KEY); } });
         group.add(mesh, ...signs.meshes, lobby.group, hist.group);
-        made.push({ dispose: () => { removeLamps(LAMP_KEY); removeLamps(HIST_LAMP_KEY); geo.dispose(); mat.dispose(); signs.dispose(); lobby.dispose(); hist.dispose(); } });
 
     })(), 'w70161560').catch((e: unknown) => console.warn('w70161560: not built', e));
     return () => <primitive object={group} />;
