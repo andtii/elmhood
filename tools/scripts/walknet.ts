@@ -9,6 +9,7 @@
 //
 //   node tools/scripts/walknet.ts        prints what it found
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { STREET } from '../../packages/protocol/src/street.ts';
 import type { TownPlace } from '../../packages/protocol/src/places.ts';
@@ -19,6 +20,15 @@ import { buildRideNet } from './ridenet.ts';
 import { isHouse } from '../../packages/town-kit/src/house-look.ts';
 import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
+import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
+
+const load = createRequire(import.meta.url);
+
+/** The benches tile `id` puts up itself (town/tiles/<id>/benches.ts), as the client has them among its props. */
+export function tileBenches(root: string, id: string): TileBench[] | undefined {
+    const f = join(root, 'town/tiles', id, 'benches.ts');
+    return existsSync(f) ? (load(f) as { benches: TileBench[] }).benches : undefined;
+}
 
 export type XZ = [number, number];
 type RoadsNode = { id: string; x: number; z: number; control?: string };
@@ -522,7 +532,9 @@ export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile
         const f = join(root, 'town/tiles', id, 'tile.gen.json');
         if (!existsSync(f)) continue;
         const streets = join(root, 'town/tiles', id, 'streets.gen.json');
-        tiles.push({ ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? (({ signs, things }) => ({ signs, things }))(JSON.parse(readFileSync(streets, 'utf8'))) : {}) } as NetTile);
+        const t = { ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? (({ signs, things }) => ({ signs, things }))(JSON.parse(readFileSync(streets, 'utf8'))) : {}) } as NetTile;
+        // with the benches it puts up itself, as the client has them
+        tiles.push(withBenches(t, tileBenches(root, id)));
     }
     const places = (JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/places.gen.json` : 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] }).places;
     return { roads, tiles, places, opts: key ? { anyHouse: true } : {} };

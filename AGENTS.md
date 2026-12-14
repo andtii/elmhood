@@ -210,6 +210,18 @@ in OSM, and only in this tile. It is applied where the tile's data is loaded, so
 trunk colliders and the animals agree on every client. The client loads every tile's
 `clearings.ts` at start: keep it to data.
 
+**`benches.ts`.** Benches the map lacks, where one would stand in life (by a station, outside a shop):
+plain data (`import type { TileBench } from '../../../apps/client/src/world/props/tileBenches.ts'`):
+
+```ts
+export const benches: TileBench[] = [{ id: 'coop', p: [11218.8, 17066.6], a: -1.53 }];   // world x, z; a: where its front faces (atan2(dx, dz))
+```
+
+They join the tile's props when its data is loaded, so they are drawn and solid like the map's,
+stand on the pavement, are seats, and the townsfolk sit on them (`tools/scripts/walknet.ts` reads
+them too). Keep them off paths and doors, facing something, and say in `refs.md` which are seen
+(where) and which are guessed.
+
 **`landmark.ts`.** The one thing in a tile that is seen from all over town (a water tower, a church
 spire; hardly anything else), drawn up to 1150 m away, where its tile isn't loaded, with thinner
 haze over it:

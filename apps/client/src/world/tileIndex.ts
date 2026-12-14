@@ -7,6 +7,7 @@ import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
+import { withBenches, type TileBench } from './props/tileBenches.ts';
 import { loadTownRail } from './rail/towns.ts';
 import { withLakes } from './water/townWater.ts';
 import { townOfTile } from './stream/towns.ts';
@@ -18,12 +19,16 @@ const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildin
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
 const landmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/tiles/*/landmark.ts');
 const clearingFiles = import.meta.glob<Clearing[]>('../../../../town/tiles/*/clearings.ts', { import: 'clearings', eager: true });
+const benchFiles = import.meta.glob<TileBench[]>('../../../../town/tiles/*/benches.ts', { import: 'benches', eager: true });
 
 const idOf = (path: string, re: RegExp) => path.match(re)?.[1] ?? '';
 
 /** tile id -> where its scattered trees must not stand (town/tiles/<id>/clearings.ts) */
 export const clearingsByTile = new Map<string, Clearing[]>();
 for (const [p, cs] of Object.entries(clearingFiles)) clearingsByTile.set(idOf(p, /tiles\/([^/]+)\/clearings\.ts$/), cs);
+/** tile id -> the benches it puts up itself (town/tiles/<id>/benches.ts, props/tileBenches.ts) */
+export const benchesByTile = new Map<string, TileBench[]>();
+for (const [p, bs] of Object.entries(benchFiles)) benchesByTile.set(idOf(p, /tiles\/([^/]+)\/benches\.ts$/), bs);
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
 export const streetData = new Map<string, StreetData>();
@@ -45,7 +50,7 @@ const sidesOf = (tx: number, ty: number) => {
     return { n: there(tx, ty + 1), s: there(tx, ty - 1), w: there(tx - 1, ty), e: there(tx + 1, ty) };
 };
 
-/** A tile's data, with its clearings already applied (nature/clearings.ts), and its houses of
+/** A tile's data, with its clearings already applied (nature/clearings.ts), its own benches among its props (props/tileBenches.ts), and its houses of
  *  different heights, its sheds and its terraces (town-kit's house-look.ts); undefined for a tile
  *  that isn't listed (yet: hasTile). */
 export function loadTile(id: string): Promise<GenTile> | undefined {
@@ -60,7 +65,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
-        const tile = clearTrees(wet, clearingsByTile.get(id) ?? []);
+        const tile = withBenches(clearTrees(wet, clearingsByTile.get(id) ?? []), benchesByTile.get(id));
         return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
     })();
 }
