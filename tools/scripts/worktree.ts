@@ -7,7 +7,7 @@
 //   pnpm wt remove <lane> [--release] [--force]
 //   pnpm wt ports
 //
-// <lane> is a tile id (+0_+0), core:<area>, vehicle:<name>, or the branch name (tile/+0_+0).
+// <lane> is a tile id (+0_+0), core:<area>, vehicle:<name>, site:<name>, or the branch name (tile/+0_+0).
 // Claims go to origin's `claims` branch (claims.ts); no checkout is ever switched or pulled.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -78,7 +78,7 @@ function usage(): never {
     '  pnpm wt release <lane> [--agent <name>] [--force]',
     '  pnpm wt remove <lane> [--release] [--force]',
     '  pnpm wt ports',
-    '<lane>: a tile id (+0_+0), core:<area>, vehicle:<name>, or a branch name (tile/+0_+0)',
+    '<lane>: a tile id (+0_+0), core:<area>, vehicle:<name>, site:<name>, or a branch name (tile/+0_+0)',
   ].join('\n'));
 }
 

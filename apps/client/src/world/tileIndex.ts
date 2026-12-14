@@ -12,6 +12,8 @@ import { loadTownRail } from './rail/towns.ts';
 import { withLakes } from './water/townWater.ts';
 import { townOfTile } from './stream/towns.ts';
 import { TileLists } from './tileLists.ts';
+import { siteCell } from './light/sites.ts';
+import { SITES } from './light/siteData.ts';
 import home from 'virtual:tiles';
 import towns from 'virtual:tiles-towns';
 import region from '../../../../town/region.json';
@@ -85,6 +87,12 @@ for (const [p, load] of Object.entries(tileLayers)) tileLayerLoaders.set(idOf(p,
 /** tile id -> what there is in it that is seen from all over town (landmark.ts) */
 export const landmarkLoaders = new Map<string, () => Promise<{ landmark: Landmark }>>();
 for (const [p, load] of Object.entries(landmarkFiles)) landmarkLoaders.set(idOf(p, /tiles\/([^/]+)\/landmark\.ts$/), load);
+// a site's (light/sites.ts) by the cell its `where` lies in: there is no tile there (light/sites.test.ts checks no two share one)
+const siteLandmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/sites/*/landmark.ts');
+for (const [p, load] of Object.entries(siteLandmarkFiles)) {
+    const s = SITES.get(/sites\/([^/]+)\/landmark\.ts$/.exec(p)![1]!);
+    if (s) { const c = siteCell(s); landmarkLoaders.set(tileId(c.tx, c.ty), load); }
+}
 
 /** How far (x, z) is from a tile's edge (m): 0 in it. */
 export function distToTile(id: string, x: number, z: number) {

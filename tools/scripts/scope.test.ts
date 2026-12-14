@@ -176,3 +176,14 @@ test('tile lane: odd words after the id are no lane', () => {
   assert.deepEqual(tileBranch('-1_-2-' + 'a'.repeat(24)), { id: '-1_-2', word: 'a'.repeat(24) });
   assert.deepEqual(tileBranch('+0_+0'), { id: '+0_+0' });
 });
+
+test('site lane: its own folder under town/sites, nothing else', () => {
+  const r = checkScope('site/stenbrohult', ['town/sites/stenbrohult/site.ts', 'town/sites/stenbrohult/building.ts', 'town/sites/loshult/site.ts', 'town/tiles/+0_+0/tile.tsx', 'apps/client/x.ts', 'news/x.json']);
+  assert.equal(r.lane, 'site:stenbrohult');
+  assert.deepEqual(r.violations, ['apps/client/x.ts', 'town/sites/loshult/site.ts', 'town/tiles/+0_+0/tile.tsx']);
+  assert.equal(checkScope('site/Bad Name', ['town/sites/x/site.ts']).lane, 'unknown');
+});
+
+test('core lanes leave the sites to their lanes', () => {
+  assert.deepEqual(checkScope('core/light-sites', ['apps/client/src/world/light/sites.ts', 'town/sites/stenbrohult/site.ts']).violations, ['town/sites/stenbrohult/site.ts']);
+});

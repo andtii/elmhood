@@ -148,3 +148,13 @@ test('parseClaimFor', () => {
   for (const w of ['x', '0', '-3', '1.5']) assert.equal(typeof parseClaimFor(w, undefined), 'string', w);
   assert.equal(typeof parseClaimFor(undefined, '  '), 'string');
 });
+
+test('parseLane: a site between the towns', () => {
+  for (const arg of ['site:stenbrohult', 'site/stenbrohult']) {
+    assert.deepEqual(lane(arg), {
+      kind: 'site', name: 'stenbrohult', branch: 'site/stenbrohult', claim: 'claims/site-stenbrohult.md', dir: 'site-stenbrohult',
+      scope: 'town/sites/stenbrohult/',
+    });
+  }
+  assert.equal(typeof parseLane('site:Bad Name'), 'string');
+});

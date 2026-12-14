@@ -3,10 +3,11 @@
 //   tile/<id>       town/tiles/<id>/** (except *.gen.json); claims live on the `claims` branch
 //   tile/<id>-<word> the same tile, the same scope and claim: a second piece of work on a tile whose
 //                   tile/<id> branch is taken (tile/-1_-2-darts)
-//   core/<area>     anything except town/tiles/**; *.gen.json only if tools/pipeline/ also changed
+//   core/<area>     anything except town/tiles/** and town/sites/**; *.gen.json only if tools/pipeline/ also changed
 //                   (core/places*: town/places.gen.json on its own too, a refresh;
 //                   core/<town key>, a town of the region: that town's generated files on their own,
 //                   town/areas/<key>/*.gen.json and town/tiles/<id>/*.gen.json of the tiles in its box)
+//   site/<name>     town/sites/<name>/**: a site between the towns (apps/client/src/world/light/sites.ts)
 //   vehicle/<name>  assets/vehicles/<name>/**
 //   vehicle/<name>-<word> the same vehicle, a second piece of work on it whose vehicle/<name> branch is
 //                   taken (vehicle/blaljus-steps): when <name>-<word> is no folder under assets/vehicles
@@ -67,7 +68,7 @@ export function checkScope(branch: string, files: string[], towns: TownTiles[] =
 
   if (b === 'main') return { lane: 'main', violations: [] };
 
-  const m = /^(tile|core|vehicle)\/(.+)$/.exec(b);
+  const m = /^(tile|core|vehicle|site)\/(.+)$/.exec(b);
   if (!m) return { lane: 'unknown', violations: paths };
   const [, kind, name] = m;
 
@@ -92,9 +93,16 @@ export function checkScope(branch: string, files: string[], towns: TownTiles[] =
       if (places && f === 'town/places.gen.json') return true;
       if (town && townGen(town, f)) return true;
       if (isGen(f)) return pipelineChanged; // regenerated output must come with a pipeline change
-      return !f.startsWith('town/tiles/');
+      return !f.startsWith('town/tiles/') && !f.startsWith('town/sites/');
     };
     return { lane: `core:${name}`, violations: paths.filter((f) => !ok(f)) };
+  }
+
+  // a site between the towns (apps/client/src/world/light/sites.ts): its own folder
+  if (kind === 'site') {
+    if (!NAME_RE.test(name)) return { lane: 'unknown', violations: paths };
+    const dir = `town/sites/${name}/`;
+    return { lane: `site:${name}`, violations: paths.filter((f) => !f.startsWith(dir)) };
   }
 
   // vehicle
