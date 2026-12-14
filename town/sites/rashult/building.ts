@@ -49,7 +49,7 @@ function cottage(y: number): MeshBuilder {
     wall(-HALF_L, -HALF_W, -HALF_L, HALF_W, -1, 0, (w) => posts(w, [0.15, 2 * HALF_W - 0.15]));
     // the turf roof, the birch bark along its eaves and the poles that hold the turf
     addGable(m, { cx: COTTAGE.x, cz: COTTAGE.z, angle: COTTAGE.angle, u0: -HALF_L, u1: HALF_L, W: HALF_W, h: RISE, open: [true, true] }, y + WALL,
-        { roof: TURF, wall: TIMBER, trim: BARK, gutter: null, over: 0.45, gableOver: 0.35 });
+        { roof: TURF, wall: TIMBER, trim: BARK, gutter: null, over: 0.45, gableOver: 0.35, cover: 0 });  // turf: no tiles
     for (const v of [-1, 1]) {
         frameBox(m, f, -HALF_L - 0.35, HALF_L + 0.35, v * (HALF_W + 0.3) - 0.12, v * (HALF_W + 0.3) + 0.12, WALL - 0.12, WALL + 0.02, BARK);
         frameBox(m, f, -HALF_L - 0.45, HALF_L + 0.45, v * (HALF_W + 0.25) - 0.06, v * (HALF_W + 0.25) + 0.06, WALL + 0.02, WALL + 0.14, POLE);
