@@ -45,7 +45,7 @@ function savedPosition(): { x: number; z: number; yaw: number } | null {
 }
 
 const saved = savedPosition();
-/** The place they were in lies outside the kommun, which the game no longer has: they start at home, and are told (App.tsx). */
+/** The place they were in lies outside the kommun, which the game no longer has: they start at home, and are told (Player.tsx). */
 export const savedOutside = !!saved && pastBorder(saved.x, saved.z);
 const start = saved && !savedOutside ? saved : HOME;
 

@@ -5,8 +5,10 @@ import { resolve } from 'node:path';
 import { sampleTrains, type FreightRun, type TrainCall } from '@elmhood/protocol';
 import { at, type RailData } from '../world/rail/railData.ts';
 import { outside } from '../world/border.ts';
+import { light } from '../world/light/state.ts';
 import { freightCall, makePlans, poseAt, PROFILE, type Plan, type Pose } from './plan.ts';
 import { FOLLOWED, onLine, type LineStop } from './line.ts';
+import { carShown } from './lineGraph.ts';
 
 const town = (f: string) => resolve(process.cwd(), '../../town', f);
 const lineData = JSON.parse(readFileSync(town('line.gen.json'), 'utf8')) as RailData & { stops: LineStop[] };
@@ -39,6 +41,11 @@ describe('a train past the border', () => {
         }
         expect(ends).toBeGreaterThan(10);
         expect(longest).toBeGreaterThan(400);
+    });
+    it('has ground under it all the way, so it is drawn until it is that far off', () => {
+        light.far = new Set(readdirSync(town('far')).filter((q) => q.endsWith('.bin')).map((q) => q.slice(0, -4)));
+        const bare = lineData.edges.filter((e) => e.kind === 'main').flatMap((e) => e.pts).filter(([x, , z]) => !carShown(x, z));
+        expect(bare).toEqual([]);
     });
     it('drives out at its own speed, whatever Älmhult\'s times did', () => {
         let runs = 0;

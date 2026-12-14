@@ -1,6 +1,7 @@
 // The line's track graph (town/line.gen.json) on this client: fetched only once the player is out of
 // Älmhult's tracks (beyond its box and the 400 m its rail graph reaches past it), so a player in
 // Älmhult never downloads it; trains then run on beyond Älmhult's tracks (line.ts).
+import { farAt } from '../world/light/state.ts';
 import region from '../../../../town/region.json';
 import { areaKey, boxDistance, type TownBox } from '../world/stream/towns.ts';
 import type { StationBoard } from '@elmhood/protocol';
@@ -64,3 +65,8 @@ export function drawnAt(x: number, z: number): boolean {
     if (x >= area.minX && x <= area.maxX && z >= area.minZ && z <= area.maxZ) return true;
     return railTownOf(Math.floor(x / 250), Math.floor(-z / 250)) !== '';
 }
+
+/** Is a train's car drawn at (x, z)? Where there are tiles with tracks (Älmhult's, the line's towns') and on the land
+ *  between and past the border, the far ground too: with the light ground alone a train was gone car by car where
+ *  that ends, in plain sight. */
+export const carShown = (x: number, z: number): boolean => drawnAt(x, z) || farAt(x, z);

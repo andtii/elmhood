@@ -14,7 +14,7 @@ import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three
 import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
-import { hud, me, savePosition, teleport, travel } from '../state.ts';
+import { hud, me, savePosition, savedOutside, teleport, travel } from '../state.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
 import { atEdge, slideAlong } from '../world/light/edge.ts';
 import { deepAt, shoreNear, waterAt } from '../world/light/state.ts';
@@ -266,6 +266,8 @@ export const Player = component((ctx) => {
         body = new PlayerBody(R, world);
         body.onTouch = (col, v) => { touchProp(col.handle, v, clock.t / 1000); };
         body.place(me.position.x, h + 1.5, me.position.z);
+        // told now that there is a town to see, not while it loads
+        if (savedOutside) sayNoGround('saved');
         return true;
     };
 

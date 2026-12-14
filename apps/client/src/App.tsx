@@ -4,7 +4,7 @@ import { Friends, FriendInvite } from './friends/Friends.tsx';
 import { startFriends } from './friends/store.ts';
 import { Canvas, useFrame } from '@sigx/three';
 import { Physics } from '@sigx/three-rapier';
-import { hud, me, teleport, travel, savedOutside } from './state.ts';
+import { hud, me, teleport, travel } from './state.ts';
 import { busy } from './games/state.ts';
 import { save } from './storage.ts';
 import { Search } from './search/Search.tsx';
@@ -154,7 +154,6 @@ function walkIn(name: string, j: Joined) {
     // if the page starts over from here on, the next one goes straight back in
     keepPlaying(() => ({ errors: trouble.errors, doing: doing() }));
     connect(name, j);
-    if (savedOutside) sayNoGround('saved');
     // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
     // a link between the towns has no ground to land on yet: said, not made (check pages, ?probe=1, may: their pictures)
     fromUrl().then(async (h) => {
