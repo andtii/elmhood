@@ -58,6 +58,9 @@ Copernicus has it at 134.0. So a lake that would lie on both keeps the old groun
 Diö, is the one that shows: the ground round it changes last. Of the region's 2,340 km² some 190 are
 still on the old ground.
 
+Stenbrohult's church stands by Möckeln with its height written down (`BASE` in
+`town/sites/stenbrohult/church.ts`): it changes in the same pull request as the ground there.
+
 **Only the ground changes.** `--ground` makes heights anew on what is committed, so nothing that has changed
 in OpenStreetMap since comes with it, and none of the region's raw OSM data is needed. With Copernicus it gives the
 committed far blocks back byte for byte. In this order, each reads what the one before wrote:
