@@ -11,6 +11,7 @@
     "fetch-region": "node src/fetch-region.ts",
     "build-far": "node src/build-far.ts",
     "build-far-roads": "node src/build-far-roads.ts",
+    "build-links": "node src/build-links.ts",
     "fetch-line": "node src/fetch-line.ts",
     "build-line": "node src/build-line.ts",
     "fetch-trails": "node src/fetch-trails.ts",

@@ -6,6 +6,8 @@ import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
+import { deckOver } from '../world/rail/decks.ts';
+import { SLAB } from '../world/light/roads.ts';
 
 type Piece = { pts: [number, number][]; h: number[] };
 /** graded road pieces of each loaded tile, by road edge id */
@@ -53,6 +55,11 @@ export function roadHeight(edge: string, x: number, z: number): number | null {
             }
             if (best < 100) return h;
         }
+    }
+    // a road between the towns (links.ts) over a bridge out there: on its deck, not on the track's ground under it
+    if (edge.startsWith('link:')) {
+        const under = deckOver(x, z);
+        if (under !== null) return under + SLAB + ROAD_LIFT;
     }
     const g = heightAt(x, z);
     return g === null ? null : g + ROAD_LIFT;

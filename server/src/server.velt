@@ -7,7 +7,7 @@ import { Ticker } from "velt/time";
 import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, ShufOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
-import { findTown, loadTraffic, loadAreaTraffic } from "./traffic";
+import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic } from "./traffic";
 import { loadBoards } from "./boardgames";
 import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
@@ -521,15 +521,17 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   w0.words = new WordFilter(words);
   console.log(w0.words.size() > 0 ? `chat: ${w0.words.size()} words filtered` : "chat: no NAME_BLOCKLIST, lines are not filtered");
   const townDir = await findTown(town);
-  const tr = await loadTraffic(townDir);
+  const links = await loadLinks(townDir);
+  const tr = await loadTraffic(townDir, "", links, 0);
   if (tr != null) {
     tr.fixedBusy = busy;
   }
   w0.traffic = tr;
-  w0.areaTraffic = await loadAreaTraffic(townDir);
+  w0.areaTraffic = await loadAreaTraffic(townDir, links);
   for (const a of w0.areaTraffic) {
     a.traffic.fixedBusy = busy;
   }
+  w0.trafficJoins = joinTraffic(tr, w0.areaTraffic, links);
   const boards = await loadBoards(townDir);
   w0.boardGames.setBoards(boards);
   console.log(`games: ${boards.length} board${boards.length == 1 ? "" : "s"}`);

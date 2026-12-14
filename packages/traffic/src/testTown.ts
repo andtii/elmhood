@@ -3,6 +3,7 @@
 // compiled simulation behaves exactly like the TypeScript one.
 import { buildGraph, type RoadsJson, type RoadsNode, type RoadsEdge } from './graph.ts';
 import { Traffic, type Spot, type Thing } from './sim.ts';
+import { withLinks, linkNode, idFirst, idLast, beforeStep, afterStep, type Join, type LinkFile } from './links.ts';
 
 function nid(i: number, j: number): string { return `n${i}_${j}`; }
 
@@ -58,4 +59,42 @@ export function gridSummary(): number[] {
     mm += Math.round(c.cur.s * 1000);
   }
   return [g.hash, tr.cars.size, tr.issued, lanes, mm];
+}
+
+/** Two graphs on one straight road, joined at a hand-over at x = 0 (links.ts), rush hour for 120 s with a player on
+ *  either side of it: [cars handed A -> B, B -> A, refused, cars in A, in B, sum of positions in mm]. The node tests
+ *  and the Velt server tests compare the same numbers. */
+export function linkSummary(): number[] {
+  const L = 900;
+  const file: LinkFile = {
+    links: [{ a: "", b: "b", node: "link", x: 0, z: 0, length: 2 * L }],
+    graphs: [
+      { key: "", nodes: [{ id: "link", x: 0, z: 0, control: "link" }], edges: [{ id: "la", from: "A1", to: "link", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[-L / 2, 0], [0, 0]] }] },
+      { key: "b", nodes: [{ id: "link", x: 0, z: 0, control: "link" }], edges: [{ id: "lb", from: "link", to: "B1", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[0, 0], [L / 2, 0]] }] },
+    ],
+  };
+  const ra: RoadsJson = { nodes: [{ id: "A0", x: -L, z: 0 }, { id: "A1", x: -L / 2, z: 0 }], edges: [{ id: "ea", from: "A0", to: "A1", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[-L, 0], [-L / 2, 0]] }] };
+  const rb: RoadsJson = { nodes: [{ id: "B0", x: L, z: 0 }, { id: "B1", x: L / 2, z: 0 }], edges: [{ id: "eb", from: "B0", to: "B1", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts: [[L, 0], [L / 2, 0]] }] };
+  const ga = buildGraph(withLinks(ra, "", file)), gb = buildGraph(withLinks(rb, "b", file));
+  const a = new Traffic(ga, 7), b = new Traffic(gb, 8);
+  a.ids(idFirst(0), idLast(0));
+  b.ids(idFirst(1), idLast(1));
+  a.fixedBusy = 1;
+  b.fixedBusy = 1;
+  const joins: Join[] = [{ a, b, na: linkNode(ga, 0, 0), nb: linkNode(gb, 0, 0) }];
+  const players: Spot[] = [{ id: 1, x: -600, z: 40, vx: 0, vz: 0 }, { id: 2, x: 600, z: 40, vx: 0, vz: 0 }];
+  let now = 1800000000000;
+  for (let i = 0; i < 120 * 15; i++) {
+    now += 1000 / 15;
+    beforeStep(joins);
+    a.step(now, players);
+    b.step(now, players);
+    afterStep(joins, now);
+    a.batches(players);
+    b.batches(players);
+  }
+  let mm = 0;
+  for (const c of a.cars.values()) mm += Math.round(c.cur.s * 1000);
+  for (const c of b.cars.values()) mm += Math.round(c.cur.s * 1000);
+  return [b.adopted, a.adopted, a.refused + b.refused, a.cars.size, b.cars.size, mm];
 }
