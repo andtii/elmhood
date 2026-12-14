@@ -1,7 +1,7 @@
 // Jump-to-address box: press Enter or / (or the search button in the toolbar, hud/Dock.tsx) to
 // open, type, arrows + Enter to go.
 import { component } from 'sigx';
-import { loadIndex, search, type Hit } from './index.ts';
+import { linkAfter, loadIndex, search, townAt, type Hit } from './index.ts';
 import { hoursText } from '@elmhood/protocol';
 import { gameKey } from '../hud/panels.ts';
 import { placeTime } from '../places/store.ts';
@@ -13,13 +13,16 @@ export const searchUi = { open: () => {}, isOpen: () => false };
 
 export const Search = component((ctx) => {
     const st = ctx.signal({ open: false, q: '', sel: 0, results: [] as Hit[] });
-    let all: Hit[] = [];
+    let all: Hit[] = [], here = '';
+    // what was typed, found again among everything that has come (typing never waits for a list)
+    const find = () => { st.results = search(all, st.q, 8, here); st.sel = Math.min(st.sel, Math.max(st.results.length - 1, 0)); };
     let input: HTMLInputElement | null = null;
 
     const open = () => {
         st.open = true; st.q = ''; st.results = []; st.sel = 0;
         document.exitPointerLock?.();
-        loadIndex(me.position.x, me.position.z).then((h) => { all = h; });
+        here = townAt(me.position.x, me.position.z);
+        loadIndex((h) => { all = h; if (st.open && st.q) find(); });
         setTimeout(() => input?.focus(), 0);
     };
     const close = () => { st.open = false; };
@@ -28,9 +31,7 @@ export const Search = component((ctx) => {
     const go = (h: Hit | undefined) => {
         if (!h) return;
         teleport(h.x, h.z, h.yaw);
-        const url = new URL(location.href);
-        url.searchParams.set('at', h.label);
-        history.replaceState(null, '', url);
+        history.replaceState(null, '', linkAfter(location.href, h));
         close();
     };
 
@@ -45,8 +46,8 @@ export const Search = component((ctx) => {
 
     const onInput = (e: Event) => {
         st.q = (e.target as HTMLInputElement).value;
-        st.results = search(all, st.q);
         st.sel = 0;
+        find();
     };
     const onInputKey = (e: KeyboardEvent) => {
         e.stopPropagation(); // don't walk while typing

@@ -68,11 +68,6 @@ export const loadPlacesOfTile = (tx: number, ty: number): Promise<TownPlace[]> =
     return key ? loadTownPlaces(key) : Promise.resolve([]);
 };
 
-/** Every town's places, by the town's name, for the search: fetched the first time it asks. */
-export function allTownPlaces(): Promise<{ town: string; list: TownPlace[] }[]> {
-    return Promise.all(boxes.filter((t) => fileOf(areaKey(t.name))).map((t) => loadTownPlaces(areaKey(t.name)).then((list) => ({ town: t.name, list }))));
-}
-
 /** For checks only (probe.ts): another time of the week for the places, not the town's. */
 export const pretend: { time: TownTime | null } = { time: null };
 const now: TownTime = { day: 0, min: 0 };
