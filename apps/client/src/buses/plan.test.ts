@@ -4,7 +4,7 @@ import type { BusLive, BusTimetable } from '@elmhood/protocol';
 import timetable from '../../../../town/buses.json';
 import {
     prepare, poseOf, schedOf, headAt, serviceBase, stockholmDate, trapezoid, liveDelays, runsAt, departures, pointAt, hms,
-    delayAt, EASE_RATE, MIN_DWELL, LAYOVER, type BusPose,
+    delayAt, EASE_RATE, EASE_WAIT, MIN_DWELL, type Live, LAYOVER, type BusPose,
 } from './plan.ts';
 
 const tt = timetable as unknown as BusTimetable;
@@ -125,30 +125,63 @@ describe('live delays', () => {
         expect(l.delay.get(`${ti}|${DATE}`)).toBeCloseTo(240, 0);
     });
 
-    it("a new delay is eased in from the fix before it: the bus catches up over time, the same for every page with the reply", () => {
+    it("a page that has just come eases from the fix before, from when every page can have the reply", () => {
         const sc = schedOf(p, ti), key = `${ti}|${DATE}`;
         const t0 = base + (sc.dep[k] + 60) * 1000, t1 = base + (sc.dep[k] + 300) * 1000;
         // still at the stop a minute late, then five: the fix before it says 60 s, this one 300 s
-        const l = liveDelays(p, live([{ trip: trip.id, route, start: hms(trip.start), date: DATE, vehicle: 'x', lat: 56.550837, lon: 14.137954, bearing: -1, speed: 0, t: t1, plat: 56.550837, plon: 14.137954, pt: t0 }]));
+        const reply = { ...live([{ trip: trip.id, route, start: hms(trip.start), date: DATE, vehicle: 'x', lat: 56.550837, lon: 14.137954, bearing: -1, speed: 0, t: t1, plat: 56.550837, plon: 14.137954, pt: t0 }]), updated: t1 + 30000 };
+        const l = liveDelays(p, reply), start = reply.updated + EASE_WAIT;
         expect(l.delay.get(key)).toBeCloseTo(300, 0);
-        expect(l.ease?.get(key)?.from).toBeCloseTo(60, 0);
-        // at the new fix it is where the old delay had it, and goes over at EASE_RATE, never past the new one
         expect(delayAt(l, key, t1)).toBeCloseTo(60, 0);
-        expect(delayAt(l, key, t1 + 100000)).toBeCloseTo(60 + 100 * EASE_RATE, 0);
-        expect(delayAt(l, key, t1 + 2000000)).toBeCloseTo(300, 0);
-        // the runs on the road go by it
-        expect(runsAt(p, t1 + 100000, l).find((r) => r.trip === ti)?.delay).toBeCloseTo(60 + 100 * EASE_RATE, 0);
+        expect(delayAt(l, key, start)).toBeCloseTo(60, 0);
+        expect(delayAt(l, key, start + 100000)).toBeCloseTo(60 + 100 * EASE_RATE, 0);
+        expect(delayAt(l, key, start + 2000000)).toBeCloseTo(300, 0);
+        expect(runsAt(p, start + 100000, l).find((r) => r.trip === ti)?.delay).toBeCloseTo(60 + 100 * EASE_RATE, 0);
         // without a fix before it, the delay is as it says at once
         const n = liveDelays(p, live([{ trip: trip.id, route, start: hms(trip.start), date: DATE, vehicle: 'x', lat: 56.550837, lon: 14.137954, bearing: -1, speed: 0, t: t1 }]));
         expect(delayAt(n, key, t1)).toBeCloseTo(300, 0);
     });
 
-    it('a new prediction is eased in from the one before it, from when the server took it in', () => {
+    it('a new prediction is eased in from the one before it', () => {
         const key = `${ti}|${DATE}`, stopId = tt.stops[B].id, at = base + trip.c[4 * k + 1] * 1000;
-        const l = liveDelays(p, live([], [{ trip: trip.id, stop: stopId, time: at + 240000, delay: 0, canceled: false, ptime: at + 120000, pdelay: 0, pat: at }]));
-        expect(delayAt(l, key, at)).toBeCloseTo(120, 0);
-        expect(delayAt(l, key, at + 200000)).toBeCloseTo(120 + 200 * EASE_RATE, 0);
-        expect(delayAt(l, key, at + 600000)).toBeCloseTo(240, 0);
+        const reply = { ...live([], [{ trip: trip.id, stop: stopId, time: at + 240000, delay: 0, canceled: false, ptime: at + 120000, pdelay: 0, pat: at }]), updated: at };
+        const l = liveDelays(p, reply), start = at + EASE_WAIT;
+        expect(delayAt(l, key, start)).toBeCloseTo(120, 0);
+        expect(delayAt(l, key, start + 200000)).toBeCloseTo(120 + 200 * EASE_RATE, 0);
+        expect(delayAt(l, key, start + 600000)).toBeCloseTo(240, 0);
+    });
+
+    it('replies as a page gets them (old fixes, the server every 2 min, the page every 20 s): the delay never moves faster than EASE_RATE', () => {
+        const key = `${ti}|${DATE}`, sc = schedOf(p, ti), t0 = base + (sc.from - 600) * 1000;
+        // the bus's true delay: on time, 4 min late, 30 s late, then it drops out of the feed (back to the timetable)
+        const truth = (t: number) => (t < t0 + 900e3 ? 0 : t < t0 + 1500e3 ? 240 : t < t0 + 2100e3 ? 30 : null);
+        const at = 56.550837, on = 14.137954;
+        // the server takes in a reply every 120 s, its fixes 45 s old; it keeps each trip's fix before
+        const replies: BusLive[] = [];
+        let last: { t: number; d: number } | null = null;
+        for (let u = t0; u < t0 + 2700e3; u += 120e3) {
+            const t = u - 45e3, d = truth(t);
+            // a fix that says delay d: a time at the stop d s after its departure there (the bus is standing: a time
+            // window, so its own departure + d)
+            const ups = d == null ? [] : [{ trip: trip.id, stop: tt.stops[B].id, time: base + (trip.c[4 * k + 1] + d) * 1000, delay: 0, canceled: false,
+                ...(last && last.d !== d ? { ptime: base + (trip.c[4 * k + 1] + last.d) * 1000, pdelay: 0, pat: u } : {}) }];
+            if (d != null && (!last || last.d !== d)) last = { t, d };
+            replies.push({ source: 'live', now: u, updated: u, note: '', vehicles: [], updates: ups });
+        }
+        // the page polls every 20 s, from a moment of its own, and has the newest reply the server had then
+        let l: Live | null = null, got = -1, prevD: number | null = null, moved = 0;
+        for (let t = t0 + 7000; t < t0 + 2700e3; t += 1000) {
+            if ((t - t0 - 7000) % 20000 === 0) {
+                const r = replies.filter((x) => x.updated <= t).pop();
+                const i = r ? replies.indexOf(r) : -1;
+                if (i !== got) { l = liveDelays(p, r ?? null, l); got = i; }
+            }
+            if (!l) continue;
+            const d = delayAt(l, key, t);
+            if (prevD != null) { expect(Math.abs(d - prevD), `at ${(t - t0) / 1000} s`).toBeLessThanOrEqual(EASE_RATE + 1e-6); moved = Math.max(moved, Math.abs(d - prevD)); }
+            prevD = d;
+        }
+        expect(moved).toBeGreaterThan(0.2);          // it did ease: 4 min on, back, and back to the timetable
     });
 
     it('canceled runs are not on the road and show as canceled on boards', () => {

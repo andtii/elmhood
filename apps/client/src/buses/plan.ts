@@ -375,27 +375,39 @@ function schedTimeAt(sc: Sched, s: number): [number, number] {
 
 // ---------- live data ----------
 
-/** Delays (s) per run, cancelled runs, and where a delay changed: `ease` has the delay before and when the new one
- *  came (epoch ms of its fix, or when the server took in the prediction), so the bus catches up or falls back to it
- *  (delayAt) instead of jumping, the same on every page with the same reply. */
-export type Live = { delay: Map<string, number>; canceled: Set<string>; ease?: Map<string, { from: number; at: number }> };
+/** A delay going over from `from` to `to` from epoch ms `at` on, at EASE_RATE. */
+export type Ease = { from: number; at: number; before?: { from: number; to: number; at: number } };
+
+/** Delays (s) per run, cancelled runs, and where a delay changes over (`ease`): from what the page showed (or, on a
+ *  page that has just come, what the fix or prediction before it said) to the new one, from when every page can have
+ *  the reply on (EASE_WAIT after the server took it in); until then as the reply before had it (`before`). So the bus
+ *  catches up or falls back instead of jumping. */
+export type Live = { delay: Map<string, number>; canceled: Set<string>; ease?: Map<string, Ease> };
 
 /** How fast a run's delay goes over to a new one (s a second): the bus drives up to this share faster or slower. */
 export const EASE_RATE = 0.25;
+/** A reply the server took in at t is on every page by t + this (the pages' poll, store.ts). */
+export const EASE_WAIT = 20000;
 
-/** A run's delay at epoch ms t: the live one, eased in from the one before it at EASE_RATE. */
+const eased = (from: number, to: number, at: number, t: number) => {
+    const k = Math.max(0, (t - at) / 1000) * EASE_RATE, dd = to - from;
+    return Math.abs(dd) <= k ? to : from + Math.sign(dd) * k;
+};
+
+/** A run's delay at epoch ms t: the live one, eased in (Live.ease). */
 export function delayAt(live: Live, key: string, t: number): number {
     const d = live.delay.get(key) ?? 0, e = live.ease?.get(key);
     if (!e) return d;
-    const k = Math.max(0, (t - e.at) / 1000) * EASE_RATE, dd = d - e.from;
-    return Math.abs(dd) <= k ? d : e.from + Math.sign(dd) * k;
+    if (e.before && t < e.at) return eased(e.before.from, e.before.to, e.before.at, t);
+    return eased(e.from, d, e.at, t);
 }
 
 const runKey = (ti: number, date: string) => `${ti}|${date}`;
 const clampDelay = (d: number) => Math.max(DELAY_MIN, Math.min(DELAY_MAX, d));
 
-/** Delays (s) and cancellations per run (`trip index|date`) from the live reply. */
-export function liveDelays(p: Prepared, live: BusLive | null): Live {
+/** Delays (s) and cancellations per run (`trip index|date`) from the live reply; `prev`: this page's from the reply
+ *  before, of the same plan, to ease from (null on a page that has just come: then from the fix or prediction before). */
+export function liveDelays(p: Prepared, live: BusLive | null, prev: Live | null = null): Live {
     const out: Live = { delay: new Map(), canceled: new Set(), ease: new Map() };
     if (!live) return out;
     const today = live.now ? stockholmDate(live.now) : '';
@@ -415,7 +427,7 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
             return delay;
         };
         out.delay.set(key, clampDelay(at(u.time, u.delay)));
-        if (u.pat) out.ease!.set(key, { from: clampDelay(at(u.ptime ?? 0, u.pdelay ?? 0)), at: u.pat });
+        if (u.pat) out.ease!.set(key, { from: clampDelay(at(u.ptime ?? 0, u.pdelay ?? 0)), at: 0 });
         else out.ease!.delete(key);
     }
     for (const v of live.vehicles) {
@@ -446,11 +458,26 @@ export function liveDelays(p: Prepared, live: BusLive | null): Live {
         const key = runKey(ti, date), was = out.delay.get(key);
         out.delay.set(key, clampDelay(d));
         // eased in from the fix before it, else from the prediction it overrides
-        const prev = v.pt ? fixDelay(v.plat!, v.plon!, v.pt) : null;
-        if (prev != null) out.ease!.set(key, { from: clampDelay(prev), at: v.t });
-        else if (was != null && was !== clampDelay(d)) out.ease!.set(key, { from: was, at: v.t });
+        const before = v.pt ? fixDelay(v.plat!, v.plon!, v.pt) : null;
+        if (before != null) out.ease!.set(key, { from: clampDelay(before), at: 0 });
+        else if (was != null && was !== clampDelay(d)) out.ease!.set(key, { from: was, at: 0 });
         else out.ease!.delete(key);
     }
+    // it goes over from when every page can have the reply on
+    const start = (live.updated || live.now) + EASE_WAIT;
+    if (!prev) {
+        for (const e of out.ease!.values()) e.at = start;
+        return out;
+    }
+    // a page with a reply before: from what it showed then, and until then as that reply had it
+    const ease = new Map<string, Ease>();
+    for (const key of new Set([...out.delay.keys(), ...prev.delay.keys(), ...(prev.ease?.keys() ?? [])])) {
+        if (out.canceled.has(key)) continue;
+        const from = delayAt(prev, key, start), to = out.delay.get(key) ?? 0, pe = prev.ease?.get(key), pd = prev.delay.get(key) ?? 0;
+        const before = pe ? (pe.before && start <= pe.at ? pe.before : { from: pe.from, to: pd, at: pe.at }) : { from: pd, to: pd, at: 0 };
+        if (Math.abs(from - to) > 1e-6 || Math.abs(before.from - before.to) > 1e-6 || before.to !== to) ease.set(key, { from, at: start, before });
+    }
+    out.ease = ease;
     return out;
 }
 
