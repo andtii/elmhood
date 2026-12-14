@@ -22,6 +22,10 @@ export const KEEP_FREE: { pts: XZ[]; r: number; why: string }[] = [
   { pts: [[-183, -140], [-178, -172]], r: 2, why: 'birches in IKEA\'s car park (tile -1_+0)' },
   { pts: [[-202.2, -136.4], [-209.6, -105.4], [-208.3, -108.1], [-218.7, -96.1]], r: 2, why: 'birches in IKEA\'s car park (tile -1_+0)' },
   { pts: [[-168, -220], [-168, -60]], r: 10, why: 'the forecourt of IKEA Museum (tile -1_+0)' },
+  // Liatorp's fuel station yard (w405010764): only the row along the pizzeria's wall and the one across its drive
+  { pts: [[7670, -12533], [7700, -12533]], r: 3.5, why: 'Liatorp: the north of the fuel station\'s yard, where lorries stand' },
+  { pts: [[7684, -12544], [7700, -12544]], r: 3, why: 'Liatorp: the north of the fuel station\'s yard, where lorries stand' },
+  { pts: [[7655, -12601], [7672, -12586]], r: 6, why: 'Liatorp: the south of the fuel station\'s yard, by its way in' },
 ];
 /** Buildings (OSM id) whose surroundings no bay may touch: metres round the footprint, and why. */
 export const KEEP_FREE_AROUND: Record<string, { r: number; why: string }> = {
