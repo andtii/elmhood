@@ -6,6 +6,7 @@ import { OVER, propTops, surfaceTops, topProps, type Surface } from './tops.ts';
 import { shapeGround } from './shape.ts';
 import { sampleGrid } from '../terrain.ts';
 import type { StreetData } from './streetPaint.ts';
+import { signSpot } from '../props/signSpot.ts';
 
 // flat terrain at 10 over 0..20; a pavement 0.18 over it on x 0..4, z 0..4 (two triangles)
 const grid = { step: 10, n: 3, origin: [0, 0] as [number, number], heights: Array(9).fill(10) };
@@ -28,6 +29,13 @@ describe('what furniture stands on', () => {
         topProps(t, tops);
         expect(t.props.map((p) => p.top)).toEqual([tops.props[0], undefined, undefined, undefined]);
     });
+    it("of a bus stop's sign is taken where it stands, beside the bench it was mapped in (props/signSpot.ts)", () => {
+        // the bench at (5, 2) off the pavement, facing +z; the sign mapped in it stands at its end (3.7, 2), on the pavement
+        const t = tile([{ id: 'b', kind: 'bench', p: [5, 2], a: 0 }, { id: 's', kind: 'bus_stop', p: [4.8, 2], a: 0 }]);
+        const tops = propTops(t, undefined, [pave]);
+        expect(Number.isNaN(tops.props[0]!)).toBe(true);
+        expect(tops.props[1]).toBeCloseTo(10.18, 3);
+    });
     it('is not a bridge over it: no higher than OVER above the terrain', () => {
         const deck: Surface = { position: [0, 16, 0, 4, 16, 0, 4, 16, 4, 0, 16, 4], index: [0, 2, 1, 0, 3, 2] };
         expect(surfaceTops([1], [1], grid, [deck])[0]).toBe(10);
@@ -48,7 +56,8 @@ describe('what furniture stands on', () => {
             for (const p of t.props) {
                 if (p.y !== undefined) continue;
                 n++;
-                const [x, z] = p.p, y = p.top ?? sampleGrid(t.terrain[0], x, z);
+                // (a bus stop's sign where it stands: props/signSpot.ts)
+                const [x, z] = p.kind === 'bus_stop' ? signSpot(p.p[0], p.p[1], t.props) : p.p, y = p.top ?? sampleGrid(t.terrain[0], x, z);
                 if (p.top !== undefined) lifted++;
                 // the highest surface triangle over its middle, found the long way
                 let under = sampleGrid(t.terrain[0], x, z);
