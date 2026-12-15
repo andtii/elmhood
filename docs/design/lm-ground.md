@@ -253,8 +253,10 @@ the ground moved.
    surface model has the crowns, and its buildings 2.1 m (−6.9 to +0.1). 250 of its 3,997 buildings show more than
    1.5 m of wall under the floor that didn't: the range of the measured ground along their walls, where it slopes.
    The rail at the station moved 1 cm where the heights were read against it, so `RAIL_TOP` stays; the ends of the
-   bridge and Köpmantunneln that met Copernicus's streets were measured anew, Paradisbacken keeps its ground, and the
-   floors written by hand in the tiles went in their tiles' pull requests.
+   bridge and Köpmantunneln that met Copernicus's streets were measured anew, Paradisbacken keeps its ground. The
+   floors written by hand in the tiles are changed in their tiles' own pull requests: before this one where they can
+   follow the building or the ground (Two Guys, Blackbird, the food stall), right after it where they are numbers (the
+   water tower, Handelsplatsen's shops, the school and bangolfen). `main` isn't deployed between them.
 
 **How an area is checked**: `pnpm build-tile` for its tiles; the difference in ground per tile (mean,
 largest, where); steps between neighbours (`seams.test.ts`); no building with more than 1.5 m of wall

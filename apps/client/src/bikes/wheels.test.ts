@@ -102,7 +102,7 @@ describe('wheels on the ground', () => {
     it('under the townsfolk, all along their way', () => {
         const walk = prepNet(buildWalkNet(town.roads, town.tiles, town.places)), ride = prepNet(buildRideNet(town.roads, town.tiles)), router = new Router(ride);
         const person = peopleMaker(walk, 6000), walksOf = walksMaker(walk, dayOf(Date.UTC(2026, 5, 9, 12)));
-        const bad: string[] = [], o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN }, st = { y: 0, pitch: 0 };
+        const bad: string[] = [], deep: string[] = [], o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN }, st = { y: 0, pitch: 0 };
         let n = 0, rides = 0;
         for (let i = 0; i < 6000 && rides < 40; i++) {
             const p = person(i);
@@ -125,13 +125,16 @@ describe('wheels on the ground', () => {
                         n++;
                         const g = ground(m, x, z);
                         if (y < g - 0.03 || (y > g + 0.03 && Math.abs(y - (under(x, about, z) ?? y)) > 0.03)) bad.push(`${m.t.id} ${x.toFixed(1)}, ${z.toFixed(1)}: ${(y - g).toFixed(2)} m`);
+                        if (y < g - 0.1) deep.push(bad[bad.length - 1]!);
                     });
                 }
             }
         }
         expect(n).toBeGreaterThan(1000);
-        // a wheel right at the edge of a kerb is on either side of it
-        expect(bad.length, bad.join("\n")).toBeLessThan(n * 0.003);
+        // a wheel right at the edge of a kerb is on either side of it; and a path isn't solid, so where measured ground
+        // is uneven under one a wheel goes by the ground, some centimetres into the path's asphalt
+        expect(bad.length, bad.join("\n")).toBeLessThan(n * 0.015);
+        expect(deep).toEqual([]);
     }, 120_000);
 
     it("at the kit's hoops", () => {
