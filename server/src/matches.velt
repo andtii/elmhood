@@ -7,6 +7,7 @@ import { WebSocket } from "velt/net/websocket";
 import { GameDef } from "../../packages/gamekit/src/types";
 import { Table, readPad } from "../../packages/gamekit/src/table";
 import { TEAM_GAMES } from "../../packages/sports/src/teamPlay";
+import { PINGIS_GAMES } from "../../packages/sports/src/pingisPlay";
 import { PAD_RATE } from "../../packages/protocol/src/match";
 
 /** A seat of a match: whose (0: nobody's), whether they are here, and their connection then. */
@@ -325,7 +326,8 @@ export class Matches {
 
 /** A match's table, going on from where it was if it was saved. */
 function tableOf(l: LiveMatch): Table | null {
-  for (const def of TEAM_GAMES) {
+  const defs: GameDef[] = TEAM_GAMES.concat(PINGIS_GAMES);
+  for (const def of defs) {
     if (def.kind != l.kind) {
       continue;
     }

@@ -13,7 +13,7 @@ import { POOL_PLAYERS } from './pool.ts';
 import { SHUF_PLAYERS } from './shuffle.ts';
 
 /** Which game. */
-export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'hockey' | 'badminton' | 'pool' | 'shuffleboard';
+export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'hockey' | 'badminton' | 'pool' | 'shuffleboard' | 'pingis';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. Kurragömma's is
  *  only its sign: the place in town whose prompt opens its lobby (its games start where the host
@@ -24,7 +24,7 @@ export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'f
  *  minigolf.ts), the same 18 everywhere. */
 export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[]; wind?: number; court?: Court; table?: BoardTable };
 
-/** A table a game is played at (pool): its middle (x, z world metres), the floor under it (y, a
+/** A table a game is played at (pool, shuffleboard, pingis): its middle (x, z world metres), the floor under it (y, a
  *  room's floor rather than the ground), its long axis along (sin yaw, cos yaw) from the end one
  *  plays from (the head), and its outer size (m); the cloth's colour ('#rrggbb', green when not
  *  given). The game draws the table, its lamps and what is on it; the room leaves the place clear. */
@@ -82,7 +82,30 @@ export const SAVE_FRESH_MS = 600000;
 /** People in one match of a team game: every outfield player of both sides (the keepers are the
  *  computer's). packages/sports has the same numbers as its rules' `team` × 2 (tested there). */
 export function matchSeats(kind: GameKind): number {
-  return kind == 'innebandy' ? 6 : kind == 'fotboll' || kind == 'hockey' ? 8 : 0;
+  return kind == 'innebandy' ? 6 : kind == 'fotboll' || kind == 'hockey' ? 8 : kind == 'pingis' ? PINGIS_MOST : 0;
+}
+
+/** Pingis (AGENTS.md section 56): its games, chosen in the lobby (`mode`), and the places at the
+ *  table in each (packages/sports/src/pingis.ts has the same numbers, tested there): singel 2,
+ *  dubbel 4, rundpingis 6. Seat s plays at end s % 2. */
+export const PINGIS_SINGEL = 0, PINGIS_DUBBEL = 1, PINGIS_RUND = 2, PINGIS_MOST = 6;
+export function pingisPlaces(mode: number): number {
+  return mode == PINGIS_DUBBEL ? 4 : mode == PINGIS_RUND ? 6 : 2;
+}
+/** The kind of match the server runs for a pingis game (sports' PINGIS_GAMES). */
+export function pingisMatch(mode: number): string {
+  return mode == PINGIS_DUBBEL ? 'pingis2' : mode == PINGIS_RUND ? 'rundpingis' : 'pingis';
+}
+/** The game of a pingis match kind; -1 when it isn't one. */
+export function pingisMode(kind: string): number {
+  return kind == 'pingis' ? PINGIS_SINGEL : kind == 'pingis2' ? PINGIS_DUBBEL : kind == 'rundpingis' ? PINGIS_RUND : -1;
+}
+/** The game that fits `people`: singel for two, dubbel for four, rundpingis for more. */
+export function pingisFits(mode: number, people: number): number {
+  if (people <= pingisPlaces(mode)) {
+    return mode;
+  }
+  return people <= 4 ? PINGIS_DUBBEL : PINGIS_RUND;
 }
 
 /** Most players in one game of a kind at a board. */
@@ -95,7 +118,7 @@ export function boardProblem(b: Board): string {
   if (b.id.length == 0 || b.id.length > 40) {
     return 'id: 1..40 characters';
   }
-  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'hockey' && b.kind != 'badminton' && b.kind != 'pool' && b.kind != 'shuffleboard') {
+  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'hockey' && b.kind != 'badminton' && b.kind != 'pool' && b.kind != 'shuffleboard' && b.kind != 'pingis') {
     return `kind: ${b.kind} is not a game`;
   }
   if (b.name.length == 0 || b.name.length > 40) {
@@ -108,7 +131,7 @@ export function boardProblem(b: Board): string {
     const c = b.court;
     return c == null ? 'court: missing' : courtProblem(c);
   }
-  if (b.kind == 'pool' || b.kind == 'shuffleboard') {
+  if (b.kind == 'pool' || b.kind == 'shuffleboard' || b.kind == 'pingis') {
     const t = b.table;
     if (t == null) {
       return 'table: a table game needs its table';
@@ -128,16 +151,16 @@ export function isCourt(kind: GameKind): boolean {
 
 /** Whether the server runs games of `kind` as a match (match.ts). */
 export function isMatch(kind: GameKind): boolean {
-  return kind == 'innebandy' || kind == 'fotboll' || kind == 'hockey';
+  return kind == 'innebandy' || kind == 'fotboll' || kind == 'hockey' || kind == 'pingis';
 }
 
 /** Whether only one game at a time is played at a board's place (a table): others wait in the lobby. */
 export function oneAtATime(kind: GameKind): boolean {
-  return kind == 'pool' || kind == 'shuffleboard';
+  return kind == 'pool' || kind == 'shuffleboard' || kind == 'pingis';
 }
 
 /** Whether games of `kind` are made at their board on the server (BoardGames); kurragömma's board
  *  only marks its place in town. */
 export function madeAtBoard(kind: GameKind): boolean {
-  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind) || kind == 'pool' || kind == 'shuffleboard';
+  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind) || kind == 'pool' || kind == 'shuffleboard' || kind == 'pingis';
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ARCADE_DOORS, GAME_SPOTS, TABLE_DOORS, arcadeTileIds, entranceAt, gameSpots } from './spots.ts';
+import { ARCADE_DOORS, GAME_SPOTS, TABLE_DOORS, arcadeTileIds, entranceAt, gameSpots, outdoorTable } from './spots.ts';
 import type { Board } from '@elmhood/protocol';
 import { inHall, wayOut } from '../hall/geom.ts';
 import { BOARDS } from './boards.ts';
@@ -44,7 +44,7 @@ describe('the places where games are played', () => {
         expect(-Math.sin(bb.out!.yaw) * (bb.x - bb.out!.x) - Math.cos(bb.out!.yaw) * (bb.z - bb.out!.z)).toBeGreaterThan(1.5);
     });
     it('every board with a table has its pub\'s door, and the door is where its tile\'s hall says', async () => {
-        for (const b of BOARDS) if (b.table) expect(TABLE_DOORS.some((d) => d.boards.includes(b.id)), `${b.id} has a table: give its pub's door in TABLE_DOORS`).toBe(true);
+        for (const b of BOARDS) if (b.table && !outdoorTable(b)) expect(TABLE_DOORS.some((d) => d.boards.includes(b.id)), `${b.id} has a table: give its pub's door in TABLE_DOORS`).toBe(true);
         for (const d of TABLE_DOORS) {
             const boards = BOARDS.filter((b) => d.boards.includes(b.id));
             if (!boards.length) continue;   // its tile isn't in the town yet
