@@ -133,7 +133,7 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
     }
   }
   // the long narrow blocks of flats of the 1940s and 50s have low gabled roofs (the pipeline guesses flat)
-  for (const b of out) if (!skip(b.id) && b.kind === 'apartments' && b.roof.shape === 'flat' && b.heightSource !== 'osm' && b.heightSource !== 'laser'
+  for (const b of out) if (!skip(b.id) && !b.roofSeen && b.kind === 'apartments' && b.roof.shape === 'flat' && b.heightSource !== 'osm' && b.heightSource !== 'laser'
     && b.levels <= 4 && b.rect >= 0.93 && !b.holes?.length && b.obb.wid >= 7 && b.obb.wid <= 15 && b.obb.len > b.obb.wid * 1.3 && chance(b.id, 'gable') < 0.6)
     b.roof = { ...b.roof, shape: 'gabled', height: r2(b.obb.wid * (0.17 + 0.07 * chance(b.id, 'pitch'))) };
   for (const b of homes) {
@@ -148,7 +148,7 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
     const wid = Math.min(b.obb.wid, 12);
     const height = r2(type === 'two' ? Math.min(3, wid * 0.27) : type === 'attic' ? Math.min(4.6, wid * 0.44) : Math.min(3, wid * 0.24));
     // the pipeline's guess for an outline with corners is a hip; its wings get gables
-    b.roof = { ...b.roof, height, shape: b.roof.shape === 'hipped' && b.rect < 0.82 ? 'gabled' : b.roof.shape };
+    b.roof = { ...b.roof, height, shape: b.roof.shape === 'hipped' && b.rect < 0.82 && !b.roofSeen ? 'gabled' : b.roof.shape };
   }
   return out;
 }

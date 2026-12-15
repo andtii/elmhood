@@ -19,6 +19,15 @@ export type TileLook = {
   walls?: HouseWalls;
   /** a shed, garage or barn: no chimney, porch or garden of its own */
   plain?: boolean;
+  /** the roof as seen: gable ends, hipped on all four sides, or flat */
+  roofShape?: 'gabled' | 'hipped' | 'flat';
+  /** a chimney or none */
+  chimney?: boolean;
+  /** dormers on the roof's front (a storey-and-a-half or a two-storey house with a steep roof) */
+  dormers?: 0 | 1 | 2;
+  /** over the front door: a gabled porch on posts, a flat roof on posts, a flat roof hung from the
+   *  wall, or bare steps */
+  porch?: 'gabled' | 'flat' | 'hung' | 'steps';
 };
 
 /** building id -> its look */
@@ -34,6 +43,14 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.roof) o.roofColour = l.roof;
     if (l.trim) o.trimColour = l.trim;
     if (l.walls) o.walls = l.walls;
+    if (l.roofShape) {
+      const height = l.roofShape === 'flat' ? 0 : b.roof.height > 0 ? b.roof.height : Math.round(Math.min(3, b.obb.wid * 0.24) * 100) / 100;
+      o.roof = { ...b.roof, shape: l.roofShape, height };
+      o.roofSeen = true;
+    }
+    if (l.chimney !== undefined) o.chimney = l.chimney;
+    if (l.dormers !== undefined) o.dormers = l.dormers;
+    if (l.porch) o.porch = l.porch;
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {
       o.houseType = l.type;
