@@ -822,6 +822,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | Drawing the signs: one texture for the whole town, merged per tile | `apps/client/src/world/props/signs.ts` |
 | Drawing it, in the tile's one markings mesh | `apps/client/src/world/ground/streetPaint.ts`, called from `roads.ts` (which draws the lines and zebras that follow from the roads themselves) |
 
+- **Where two surfaces meet only one is there** (`apps/client/src/world/ground/layers.ts`, tested on every tile by `pathOrder.test.ts`): paving over asphalt over gravel over a track, then the squares' paving and the gardens' paths, and streets and zebras over them all. The lower one is cut away: a small step in height doesn't keep two apart, they flicker.
 - A tile with a `tile.tsx` gets no shelters, stands or barriers from the pipeline: whoever furnishes it by hand places them.
 - **Parked cars** (`apps/client/src/parking/`): which bay has a car, and which car, follows from the bay, the date and the hour (`parked.ts`, pure, tested), so everyone sees the same. A bay's `use` (home, shop, work, station, mixed) says how full it is when; `no` lists the bays no car can stand in (the traffic passes, a lamp or tree stands there). Car parks OSM doesn't tag, and strips to keep free: `tools/pipeline/src/parking-fixes.ts`. Nobody sees a car come or go: that happens beyond 60 m. `?parked=off` hides them (the browser check does).
 - Zebra crossings stand where the tile's `crossing` props put them, because cars stop there (section 14): don't move them.
