@@ -28,18 +28,22 @@ const middle = (p: Plan, t: number) => { const q = poseAt(p, t, pose())!; return
 
 describe('a train past the border', () => {
     it('comes and goes where nobody in the kommun sees it, the longest too', () => {
-        let longest = 0, ends = 0;
+        let longest = 0;
+        const ends = { north: 0, south: 0 };
         for (const c of calls) {
             const p = planned(c);
             longest = Math.max(longest, p.length);
-            // the first or the last moment of its run, where that is at the line's south end
-            const m = middle(p, c.dir === 'S' ? p.t1 - 1 : p.t0 + 1);
-            if (m.z < 4700) continue;       // (it starts or turns in Älmhult)
-            ends++;
-            // nobody is let past the border: the nearest one can stand is on it
-            expect(outside(m.x, m.z), c.id).toBeGreaterThan(FOLLOWED + p.length);
+            // the first and the last moment of its run, at the line's two ends
+            for (const t of [p.t0 + 1, p.t1 - 1]) {
+                const m = middle(p, t);
+                if (Math.abs(m.z) < 4700) continue;       // (it starts or turns in Älmhult)
+                ends[m.z < 0 ? 'north' : 'south']++;
+                // nobody is let past the border: the nearest one can stand is on it
+                expect(outside(m.x, m.z), c.id).toBeGreaterThan(FOLLOWED + p.length);
+            }
         }
-        expect(ends).toBeGreaterThan(10);
+        expect(ends.north).toBeGreaterThan(10);
+        expect(ends.south).toBeGreaterThan(10);
         expect(longest).toBeGreaterThan(400);
     });
     it('has ground under it all the way, so it is drawn until it is that far off', () => {

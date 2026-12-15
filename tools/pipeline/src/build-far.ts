@@ -4,9 +4,11 @@
 // of each 50 m cell for a canopy, and the buildings big enough to see as boxes with their roofs.
 // From data/raw/region (pnpm run fetch-region), written to town/far/f<px>_<py>.bin (committed:
 // the raw data isn't). Deterministic: the same data give the same bytes.
-//   node src/build-far.ts [<px>_<py> ...]     all pieces fetched, or only these
+//   node src/build-far.ts [<px>_<py> ... | --new]     all pieces fetched, only these, or only those with no file yet
 //   node src/build-far.ts --ground all|<px>_<py> ...   only the ground of these, from the terrain model
 //     alone (a new landform, another model): colours and forest stay as they are, buildings go with it
+// After new blocks run it once more with `--ground all`: a lake that reaches a town has the town's own ground all over
+// (ease.ts), and how far it reaches is read from the blocks' pictures, the new ones too.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -16,7 +18,7 @@ import { loadOsm, centroid, type OsmData, type XZ } from './osm.ts';
 import { landAreas } from './land.ts';
 import { genBuilding } from './buildings.ts';
 import type { Piece, Region } from './region.ts';
-import { BEYOND, farPieces, loadBorder, within } from './border.ts';
+import { BEYOND, farPieces, loadBorder, wanted, within } from './border.ts';
 import { Raster, draw, palettePng, type MapTile } from '../../scripts/mapimage.ts';
 import { MID_PALETTE, midBuilding } from '../../scripts/midblocks.ts';
 import { decodeMid, encodeMid, type MidBuilding } from '../../../apps/client/src/world/mid/format.ts';
@@ -107,16 +109,17 @@ if (import.meta.main) {
   // and 2 km more: dem.ts takes its window from two corners, and lon/lat lies skewed on the grid
   const big: Grid = { ...grid, area: { txMin: Math.floor(minX / t) - 8, txMax: Math.ceil(maxX / t) + 8, tyMin: Math.floor(-maxZ / t) - 8, tyMax: Math.ceil(-minZ / t) + 8 } };
   const dem = withLandforms(await loadDem(big, 'far'));
-  const ground = process.argv.includes('--ground'), named = process.argv.slice(2).filter((a) => a !== '--ground'), only = named.filter((a) => a !== 'all');
+  const ground = process.argv.includes('--ground'), named = process.argv.slice(2).filter((a) => a !== '--ground');
   if (ground && !named.length) throw new Error('--ground: which blocks, or all?');
   // the tiles there are (town/tiles/<id>/tile.gen.json)
   const tiles = new Set(readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))));
   const inTown = (x: number, z: number) => { const tx = Math.floor(x / t), ty = Math.floor(-z / t); return tiles.has(`${tx < 0 ? '-' : '+'}${Math.abs(tx)}_${ty < 0 ? '-' : '+'}${Math.abs(ty)}`); };
   const out = join(root, 'town/far');
   mkdirSync(out, { recursive: true });
-  let made = 0, bytes = 0;
+  const want = wanted(named, (id) => join(out, `f${id}.bin`));
+  let made = 0, bytes = 0, fresh = 0;
   for (const p of ps) {
-    if (only.length && !only.includes(p.id)) continue;
+    if (!want(p.id)) continue;
     if (ground) {
       const file = join(out, `f${p.id}.bin`), b = regroundFar(new Uint8Array(readFileSync(file)), (x, z) => dem.height(x, z));
       writeFileSync(file, b);
@@ -129,11 +132,13 @@ if (import.meta.main) {
     const t0 = Date.now();
     const osm = loadOsm(f.lonLatToWorld, raw);
     const b = buildFar(p, osm, (x, z) => dem.height(x, z), dem, inTown, (x, z) => within(border, x, z, BEYOND.houses));
+    if (!existsSync(join(out, `f${p.id}.bin`))) fresh++;
     writeFileSync(join(out, `f${p.id}.bin`), b);
     made++; bytes += b.length;
     console.log(`far ${p.id}: ${(b.length / 1024).toFixed(0)} kB, ${Date.now() - t0} ms`);
   }
   console.log(`far: ${made} blocks, ${(bytes / 1024 / 1024).toFixed(1)} MB -> town/far`);
+  if (fresh) console.log(`far: ${fresh} of them are new: run it again with --ground all, so that the lakes that go on into them lie at one level`);
 }
 
 export type { XZ };

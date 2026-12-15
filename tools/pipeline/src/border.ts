@@ -2,7 +2,7 @@
 // as scenery, and how far out (BEYOND, packages/protocol/src/kommun.ts). Nothing there has a name, a town or a
 // place to go to. Used by everything that writes town/far, the line and the links, and by build-border.ts,
 // which cuts the committed files. Pure but for reading the border's file.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BEYOND, inKommun, outsideBy, type Kommun } from '../../../packages/protocol/src/kommun.ts';
 import { regionPieces, type Box, type Piece } from './region.ts';
@@ -26,10 +26,19 @@ export function boxOutsideBy(k: Border, b: Box, step = 250): number {
   return best;
 }
 
-/** The far blocks' squares: the region's (town/region.json), and those round it that are seen from inside the kommun. */
+/** The far blocks' squares: those seen from inside the kommun, in the region (town/region.json) or just round it.
+ *  The region is a box and the kommun isn't: its far corners have no block (on the town map they are open land). */
 export function farPieces(region: Box, k: Border): Piece[] {
-  const own = new Set(regionPieces(region).map((p) => p.id)), near = { minX: region.minX - 5000, maxX: region.maxX + 5000, minZ: region.minZ - 5000, maxZ: region.maxZ + 5000 };
-  return regionPieces(near).filter((p) => own.has(p.id) || boxOutsideBy(k, p) < VIEW);
+  const near = { minX: region.minX - 5000, maxX: region.maxX + 5000, minZ: region.minZ - 5000, maxZ: region.maxZ + 5000 };
+  return regionPieces(near).filter((p) => boxOutsideBy(k, p) < VIEW);
+}
+
+/** Which blocks a run is for: those named in `args` (`<px>_<py>`), with `--new` those that have no file yet (the region has
+ *  grown: what is there stays as it is, though the map it was made from has changed since), else all. `file`: a block's file. */
+export function wanted(args: string[], file: (id: string) => string): (id: string) => boolean {
+  const named = new Set(args.flatMap((a) => a.split(/\s+/)).filter((a) => /^-?\d+_-?\d+$/.test(a)));
+  if (named.size) return (id) => named.has(id);
+  return args.includes('--new') ? (id) => !existsSync(file(id)) : () => true;
 }
 
 /** Where between `a` (kept) and `b` (not) the line leaves what is kept, to a centimetre. */

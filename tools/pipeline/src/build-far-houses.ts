@@ -3,7 +3,7 @@
 // far-houses.ts's NEAR of a road drawn out there (town/far/r*.json, build-far-roads.ts: run that first)
 // or of the line (town/line.gen.json). Written to town/far/h<bx>_<by>.json, one per far block that has
 // any (committed: the raw data isn't). Deterministic: the same data give the same bytes.
-//   node src/build-far-houses.ts
+//   node src/build-far-houses.ts [<px>_<py> ... | --new]   all blocks, only these, or only those with no file yet
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
@@ -11,7 +11,7 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm } from './osm.ts';
 import { genBuilding } from './buildings.ts';
 import { inBox, type Region } from './region.ts';
-import { BEYOND, farPieces, loadBorder, within } from './border.ts';
+import { BEYOND, farPieces, loadBorder, wanted, within } from './border.ts';
 import { countryRoof, farHouses, Near, type FarHouse } from './far-houses.ts';
 
 const root = join(import.meta.dirname, '../../..');
@@ -32,9 +32,11 @@ for (const e of (JSON.parse(readFileSync(join(root, 'town/line.gen.json'), 'utf8
 
 // the region's buildings, piece by piece; their base isn't known here (the light ground gives it)
 const f = frame(loadGrid()), flat = { source: 'none', height: () => 0 };
+const want = wanted(process.argv, (id) => join(root, 'town/far', `h${id}.json`));
 let pieces = 0;
 function* buildings() {
     for (const p of farPieces(region, border)) {
+        if (!want(p.id)) continue;
         const whole = join(RAW, 'region', `osm_${p.id}.json`), only = join(RAW, 'region', `buildings_${p.id}.json`);
         const raw = existsSync(whole) ? whole : only;
         if (!existsSync(raw)) { console.log(`houses ${p.id}: not fetched yet`); continue; }
@@ -46,14 +48,15 @@ function* buildings() {
         }
     }
 }
+const made = new Set([...farPieces(region, border)].filter((p) => want(p.id)).map((p) => p.id));
 const blocks = farHouses(buildings(), near, (x, z) => region.towns.some((t) => inBox(t, x, z)), (tx, ty) => tiles.has(id(tx, ty)));
 
 const far = new Set(readdirSync(join(root, 'town/far')).filter((n) => /^f-?\d+_-?\d+\.bin$/.test(n)).map((n) => n.slice(1, -4)));
 const file = (list: FarHouse[]) => JSON.stringify({ note: 'Houses on the light ground in this far block: tools/pipeline/src/build-far-houses.ts. Never by hand.', houses: list }) + '\n';
 let bytes = 0, files = 0, houses = 0;
-for (const n of readdirSync(join(root, 'town/far'))) if (/^h-?\d+_-?\d+\.json$/.test(n) && !blocks.has(n.slice(1, -5))) console.log(`houses: ${n} has no houses now (left; remove it by hand)`);
+for (const n of readdirSync(join(root, 'town/far'))) if (/^h-?\d+_-?\d+\.json$/.test(n) && !blocks.has(n.slice(1, -5)) && want(n.slice(1, -5))) console.log(`houses: ${n} has no houses now (left; remove it by hand)`);
 for (const [k, list] of [...blocks].sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (!far.has(k)) continue;
+    if (!far.has(k) || !made.has(k)) continue;
     const text = file(list);
     writeFileSync(join(root, 'town/far', `h${k}.json`), text);
     bytes += text.length; files++; houses += list.length;

@@ -33,8 +33,8 @@ named for as long as any area uses it.
 
   | | Where | Cells |
   |---|---|---|
-  | every 2 m | the six towns with 500 m round them, 150 m to each side of the railway | 212 |
-  | every 8 m | all the region's far blocks | 2,576 |
+  | every 2 m | the towns with 500 m round them, 150 m to each side of the railway | 133 |
+  | every 8 m | the far blocks: all the land seen from inside the kommun | 2,581 |
 
   A tile has a height every 5 m and a far block every 50 m, so 1 m would be thrown away.
 - `--fresh` reads again what is there already. `squares.json` keeps each square's checksum and the day
