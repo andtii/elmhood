@@ -93,6 +93,8 @@ import { ParkedCars } from './parking/ParkedCars.tsx';
 import { ParkedColliders } from './parking/ParkedColliders.tsx';
 import { Cars } from './traffic/Cars.tsx';
 import { CarColliders } from './traffic/CarColliders.tsx';
+import { CrossingColliders } from './crossings/CrossingColliders.tsx';
+import { Crossings } from './crossings/Crossings.tsx';
 import { Voice } from './voice/Voice.tsx';
 import { Ambience } from './ambience/Ambience.tsx';
 import { FolkSounds } from './folksound/FolkSounds.tsx';
@@ -296,6 +298,7 @@ export const Game = component((ctx) => {
                         <RemoteBodies />
                         <MoverBodies />
                         <CarColliders />
+                        <CrossingColliders />
                         <Lifts />
                         <BusBodies />
                         <StopPlaces />
@@ -337,6 +340,7 @@ export const Game = component((ctx) => {
                     <BusStops />
                     <ParkedCars />
                     <Cars />
+                    <Crossings />
                     <PlatformSign />
                     <Shops />
                     <Routine />

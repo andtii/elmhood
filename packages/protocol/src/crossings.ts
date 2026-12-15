@@ -20,6 +20,16 @@ export type Crossing = {
   reach: number;
   /** cars stop this far from the middle, along the road (m) */
   line: number;
+  /** along the road (a unit vector), half the road's width (m) */
+  dir: number[];
+  half: number;
+  /** how many tracks it crosses */
+  tracks: number;
+  /** a path beside the road with barriers of its own: its middle that far to the right of `dir`, half its
+   *  width, how far along `dir` it crosses the track, and how far from there its barriers are (m) */
+  path?: { side: number; half: number; at: number; line: number };
+  /** on which sides a frame stands over the road against what is too high (1: along `dir`, -1: the other) */
+  gantries?: number[];
 };
 
 /** A platform along a way: its ends and where the middle of a train stands, if it can (m along the way). */
@@ -199,7 +209,7 @@ export function crossingOf(file: CrossingFile, id: string): Crossing | null {
 }
 
 /** Is crossing `id` closed to the road at `t`: from the first red light until the barriers are on their way up? */
-export function closedAt(closings: Closing[], id: string, t: number): boolean {
+export function closedAt(closings: readonly Closing[], id: string, t: number): boolean {
   for (const c of closings) {
     if (c.id === id && t >= c.warn && t < c.up) return true;
   }
@@ -207,7 +217,7 @@ export function closedAt(closings: Closing[], id: string, t: number): boolean {
 }
 
 /** How far down the barriers of crossing `id` are at `t`: 0 up, 1 down. */
-export function barrierAt(closings: Closing[], id: string, t: number): number {
+export function barrierAt(closings: readonly Closing[], id: string, t: number): number {
   let down = 0;
   for (const c of closings) {
     if (c.id !== id || t < c.down) continue;

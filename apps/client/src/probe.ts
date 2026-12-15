@@ -42,6 +42,9 @@
 //   __elmhood.folk(t?)       the townsfolk near us at server time t (default now), on their shared walk:
 //                            [id, x, z]; folkDrawn(): where they are drawn now; folkAt(ms): show the
 //                            townsfolk as of that moment (null: none at all)
+//   __elmhood.crossings()    the level crossings (crossings/): each with how far its barriers are down (0..1), its lamps, and its
+//                            closings from now on [warn, down, train from, to, up] (ms from now)
+//   __elmhood.addTrain(q)    a test train, as ?train= makes them, its time from now
 //   __elmhood.sky(q)         show another time, date or weather: sky('time=23&weather=snow'), '' for now's
 //   __elmhood.music()        the music player: songs in the library, the song chosen, playing, where in it (s), and the element with the song cache (el.cache: kept, ready, fetching),
 //                            the queue (list, shuffle, repeat, what is queued) and the <audio> element's state
@@ -95,14 +98,16 @@ import { avatarGroups } from './net/RemotePlayers.tsx';
 import { backText, myGame, play } from './games/state.ts';
 import { courtProbe } from './court/session.ts';
 import type { GameAction } from '@elmhood/protocol';
-import { tileId } from '@elmhood/protocol';
-import { serverNow } from './trains/timetable.ts';
+import { barrierAt, tileId } from '@elmhood/protocol';
+import { addTrain, serverNow } from './trains/timetable.ts';
+import { closings, CROSSINGS } from './crossings/store.ts';
+import { lampsAt } from './crossings/layout.ts';
 import { currentPlans } from './trains/carPose.ts';
 import { doorsNear, ridePress, rideProbe, rideSay } from './trains/riding.ts';
 import { poseAt, type Pose } from './trains/plan.ts';
 import { at as atLine } from './world/rail/railData.ts';
 import { traffic } from './traffic/store.ts';
-import { debug, stats } from './physics/loop.ts';
+import { debug, renderTime, stats } from './physics/loop.ts';
 import { PROBE } from './physics/debug.ts';
 import { drawing, probeHooks } from './probeFront.ts';
 import { mapState, roster } from './map/store.ts';
@@ -297,6 +302,11 @@ export function installProbe() {
         music: () => ({ tracks: music.tracks.length, song: music.queue.current, playing: music.playing, pos: music.pos, list: music.queue.list, shuffle: music.queue.shuffle, repeat: music.queue.repeat, upNext: [...music.queue.upNext], el: musicPlayer.state() }),
         voice: () => ({ on: voiceHud.on, mic: voiceHud.mic, talking: voiceHud.talking }),
         environment: () => ({ ...environment }),
+        crossings: () => {
+            const t = renderTime() ?? serverNow(), all = closings(t);
+            return CROSSINGS.map((c) => ({ id: c.id, down: barrierAt(all, c.id, t), ...lampsAt(all, c.id, t), next: all.filter((o) => o.id === c.id && o.up > t).map((o) => [o.warn, o.down, o.from, o.to, o.up].map((v) => v - t)) }));
+        },
+        addTrain,
         sky: (q: string) => setOverrides(q),
         tune: (id: string) => tune(id),
         ambience: () => {

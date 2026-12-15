@@ -1,9 +1,9 @@
 {
   "crossings": [
-    {"id":"skanevagen","name":"Skånevägen","x":33,"z":786,"area":"","barriers":"full","reach":8,"line":8},
-    {"id":"vag23","name":"Väg 23","x":509.5,"z":1741.5,"area":"","barriers":"half","reach":10,"line":8},
-    {"id":"virdavagen","name":"Virdavägen","x":8575,"z":-12554,"area":"liatorp","barriers":"full","reach":8,"line":8.5},
-    {"id":"virestadsvagen","name":"Virestadsvägen","x":12394,"z":-17037,"area":"eneryda","barriers":"full","reach":8,"line":13}
+    {"id":"skanevagen","name":"Skånevägen","x":33,"z":786,"area":"","barriers":"full","reach":8,"line":8,"dir":[0.415,-0.91],"half":3.25,"tracks":1,"path":{"side":5.45,"half":0.75,"at":-4.9,"line":6}},
+    {"id":"vag23","name":"Väg 23","x":509.5,"z":1741.5,"area":"","barriers":"half","reach":10,"line":8,"dir":[0.403,-0.915],"half":3.8,"tracks":1,"gantries":[-1]},
+    {"id":"virdavagen","name":"Virdavägen","x":8575,"z":-12554,"area":"liatorp","barriers":"full","reach":8,"line":8.5,"dir":[0.352,0.936],"half":3.25,"tracks":2,"gantries":[1,-1]},
+    {"id":"virestadsvagen","name":"Virestadsvägen","x":12394,"z":-17037,"area":"eneryda","barriers":"full","reach":8,"line":13,"dir":[0.662,0.75],"half":3.25,"tracks":3}
   ],
   "ways": [
     {"dir":"N","track":"","into":false,"len":7005.2,"ref":2947,"p0":0,"p1":0,"by":0,"line":24224.6,"bare":5991.1,"stops":[{"station":"Diö","p0":6432.1,"p1":6552.1,"by":6492.1}],"crossings":[{"id":"virdavagen","s":11552.1},{"id":"virestadsvagen","s":17444.6}]},
