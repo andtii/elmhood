@@ -14,7 +14,7 @@ by a shop's door, at a bus stop, by the road. Each is off the carriageway, the c
 Pictures from in front (not in this repository): the branch `core/town-audit2`, `tools/pictures/audit2/bench-*.jpg`.
 A picture of the real spot, or the bench mapped in OpenStreetMap, would make these seen.
 
-## Houses (`buildings/<id>/building.tsx`, `house.ts`)
+## Houses (`looks.ts`)
 
 ### Sources
 
@@ -26,10 +26,9 @@ A picture of the real spot, or the bench mapped in OpenStreetMap, would make the
 
 ### Modelled
 
-Every building in the tile has a `buildings/<id>/building.tsx` built with `house.ts` (copied from `-7_-5`):
-the generated massing (walls with windows, the door on the wall facing the nearest street, the
-generated roof) in the colours seen, with corner boards, a darker plinth and a chimney (none on sheds,
-garages and outbuildings).
+Every building in the tile has a line in `looks.ts`: its colours, and where Street View shows them its type
+(low, storey and a half, two storeys), walls, a hipped roof, chimney and dormer; `plain` marks sheds, garages and
+outbuildings. The houses stay in the tile's merged mesh, with the garden, porch and chimney the town kit gives them.
 
 | Building | Where | Kind | Wall / roof | Seen |
 |---|---|---|---|---|
