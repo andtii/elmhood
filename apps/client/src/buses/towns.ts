@@ -11,6 +11,19 @@ export const RETRY_MS = 30000;
 
 export type TimetableLoader = () => Promise<{ default: unknown }>;
 
+/** Files on their way at the same time: `done` once, when the last of them has come or failed and something came. */
+export class Together {
+    private out = 0;
+    private came = false;
+    constructor(private done: () => void) {}
+    /** `file` is on its way (what it does when it comes or fails is done by then). */
+    add(file: Promise<unknown>): void {
+        this.out++;
+        const end = () => { if (--this.out === 0 && this.came) { this.came = false; this.done(); } };
+        file.then(() => { this.came = true; end(); }, end);
+    }
+}
+
 export class BusTowns<P> {
     /** the timetables there are, by town key ('': Älmhult's): null while on their way */
     readonly plans = new Map<string, P | null>();
