@@ -1,5 +1,5 @@
 // The admin page (/admin/, docs/design/admin.md) in real browsers: who gets in, then a player is put
-// out of the game, let in again and given another name, and a note comes down; an admin, and only
+// out of the game, let in again and given another name, a note comes down, and the server says how it is; an admin, and only
 // an admin, opens the photo page (/foto/) with no key.
 //
 //   JOIN_KEY=dev pnpm server                          (in one terminal)
@@ -166,7 +166,16 @@ try {
     await note.locator('button.red').click();
     await note.waitFor({ state: 'detached' });
     check(true, 'a note comes down');
+
+    // how the server is doing
+    await page.locator('.ad-tabs button', { hasText: 'Servern' }).click();
+    await page.locator('.ad-cards .ad-num').first().waitFor({ timeout: 20000 });
+    const state = await page.locator('.ad-state h2').innerText(), town = await page.locator('.ad-card', { hasText: 'Cyklar ute' }).innerText();
+    check(/mår bra|ansträngd/.test(state) && /Spelare\s+[1-9]/.test(town), `Servern: "${state}", ${town.replace(/\s+/g, ' ')}`);
+    await picture(page, '7b-server');
     await page.setViewportSize({ width: 390, height: 844 });
+    await picture(page, '7c-server-phone');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and on a phone without scrolling sideways');
     await page.locator('.ad-tabs button', { hasText: 'I stan nu' }).click();
     await page.locator('.ad-item').first().waitFor();
     await page.locator('.ad-item button', { hasText: 'Stäng av' }).first().click();

@@ -1023,6 +1023,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 | Orders from the Worker to the game server (who is online, put out, let in), signed with `JOIN_KEY` | `packages/protocol/src/jointoken.ts` (`signOrder`); `server/src/token.velt` (`checkOrder`), `server.velt` (`order`), `world.velt` (`drop`, `free`); `server/tests/orders.test.velt` |
 | How the game server is doing (`/api/admin/server`): its minutes and what it can read of its container; a day of them, its starts, letting an empty server sleep; the rule for good or strained (all tested) | `server/src/stats.velt`, `machine.velt`, `wire.velt`, `feeds.velt`; `packages/protocol/src/serverKeep.ts`, `serverStats.ts` |
 | The page, elmhood.com/admin/ | `apps/client/admin/index.html`, `apps/client/src/admin/` |
+| Its tab "Servern"; a small curve over time with a limit, a readout and gaps, for any page (pure part tested) | `Server.tsx`, `serverText.ts` there; `apps/client/src/chart/` (`Curve.tsx`, `curve.ts`) |
 | The first admin, and the owner | `deploy/cloudflare/set-admin.sh <email> [--owner \| --remove]` |
 | The page in real browsers | `node tools/scripts/admin-check.ts` |
 
