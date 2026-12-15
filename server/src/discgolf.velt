@@ -12,6 +12,7 @@
 // nobody has thrown on it yet, else from the next one; the holes before count as MISSED, and the
 // winner is the lowest score against par over the holes each one played. A round nobody throws in
 // for GOLF_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
+import { Round } from "./round";
 import { CourseHole, GolfCard, GolfMsg, GolfPlayer, GolfThrow, GolfWind, SavedGolfer, SavedRound } from "./protocol";
 import { armOf, discSpec, holeWind, offLine, GOLF_REACH, GOLF_LANDED_MS, GOLF_LONGEST, GOLF_OUT, GOLF_IN, GOLF_MAX, GOLF_TILT, GOLF_IDLE_MS, MISSED, WIND_MOST, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
 
@@ -30,7 +31,7 @@ function ok(v: number): bool {
   return v == v && v > -1e6 && v < 1e6;
 }
 
-export class GolfRound {
+export class GolfRound implements Round {
   private game: i64;
   private board: string;
   private holes: CourseHole[];
@@ -110,7 +111,7 @@ export class GolfRound {
 
   /** `id` (called `name`) joins: on this hole if nobody has thrown on it, else from the next. The
    *  holes before count as MISSED. Who calls it checks `seats`. */
-  join(id: i64, name: string) {
+  join(id: i64, name: string, now: number = 0) {
     const k = this.hole as usize;
     const h = this.holes[k];
     const strokes: number[] = [];
@@ -467,13 +468,13 @@ export class GolfRound {
   }
 
   /** A throw nobody reported in time counts as given up; a hole nobody reported the wind for gets a breeze of its own. */
-  tick(now: number) {
+  tick(now: number, budget: number = 0): number {
     if (this.since == 0) {
       this.since = now;
     } else if (!this.over && this.flight == null && now - this.since > GOLF_IDLE_MS) {
       this.finish();
       this.v = this.v + 1;
-      return;
+      return 0;
     }
     if (this.wind == null && !this.over) {
       if (this.waited == 0) {
@@ -497,6 +498,7 @@ export class GolfRound {
       this.flight = null;
       this.nextTurn();
     }
+    return 0;
   }
 
   /** The round for a restart, every player by seat (`seats`: connection id to seat); null when it

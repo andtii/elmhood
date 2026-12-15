@@ -13,6 +13,7 @@
 // the next one; the holes before count as missed (-1), and the winner is the lowest score against
 // par over the holes each one played (more holes breaks a tie). A round nobody putts in for
 // MINI_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
+import { Round } from "./round";
 import { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "./protocol";
 import { MINI_PARS, MINI_MOST, MINI_V_MAX, MINI_SIZE, MINI_REACH, MINI_REST_MS, MINI_CLOCK_S, MINI_IDLE_MS } from "../../packages/protocol/src/minigolf";
 
@@ -38,7 +39,7 @@ function clockOf(now: number): number {
   return (now / 1000) % 86400;
 }
 
-export class MiniRound {
+export class MiniRound implements Round {
   private game: i64;
   private board: string;
   private players: Player[] = [];
@@ -106,7 +107,7 @@ export class MiniRound {
 
   /** `id` (called `name`) joins: on this hole if nobody has putted on it, else from the next. Who
    *  calls it checks `seats`. */
-  join(id: i64, name: string) {
+  join(id: i64, name: string, now: number = 0) {
     const k = this.hole as usize;
     const strokes: number[] = [];
     for (let i: usize = 0; i < k; i++) {
@@ -407,13 +408,13 @@ export class MiniRound {
   }
 
   /** A putt nobody reported in time stays where it was hit from (the stroke counts); a round left standing ends. */
-  tick(now: number) {
+  tick(now: number, budget: number = 0): number {
     if (this.since == 0) {
       this.since = now;
     } else if (!this.over && this.shot == null && now - this.since > MINI_IDLE_MS) {
       this.finish();
       this.v = this.v + 1;
-      return;
+      return 0;
     }
     const s = this.shot;
     if (s != null && now - s.at > MINI_REST_MS) {
@@ -426,6 +427,7 @@ export class MiniRound {
       this.shot = null;
       this.nextTurn();
     }
+    return 0;
   }
 
   card(): MiniCard {
