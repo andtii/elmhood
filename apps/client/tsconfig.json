@@ -23,6 +23,8 @@
             "@sigx/three-rapier": ["./node_modules/@sigx/three-rapier"],
             "@elmhood/town-kit": ["../../packages/town-kit/src/index.ts"],
             "@elmhood/protocol": ["../../packages/protocol/src/index.ts"],
+            "@elmhood/gamekit": ["../../packages/gamekit/src/index.ts"],
+            "@elmhood/sports": ["../../packages/sports/src/index.ts"],
             "@elmhood/traffic": ["../../packages/traffic/src/index.ts"]
         }
     },

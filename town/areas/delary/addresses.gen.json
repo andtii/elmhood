@@ -1,0 +1,39 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [
+    {"a":"Bankvägen 2 A","street":"Bankvägen 2","num":"A","x":-11161.33,"z":146.07,"sx":-11148.44,"sz":158.96,"yaw":0.79,"b":"w1227682942"},
+    {"a":"Bankvägen 6","street":"Bankvägen","num":"6","x":-11233.58,"z":187.84,"sx":-11206.55,"sz":216.41,"yaw":0.76,"b":"w502189292"},
+    {"a":"Hallandsvägen 5 A","street":"Hallandsvägen","num":"5 A","x":-11201.55,"z":124.74,"sx":-11192.76,"sz":106.42,"yaw":2.69,"b":"w1227681079"},
+    {"a":"Hallandsvägen 5 B","street":"Hallandsvägen","num":"5 B","x":-11207.88,"z":121.6,"sx":-11199.13,"sz":103.36,"yaw":2.69,"b":"w1227681079"},
+    {"a":"Hallandsvägen 5 C","street":"Hallandsvägen","num":"5 C","x":-11213.54,"z":118.78,"sx":-11204.83,"sz":100.62,"yaw":2.69,"b":"w1227681079"},
+    {"a":"Hallandsvägen 5 D","street":"Hallandsvägen","num":"5 D","x":-11218.09,"z":116.53,"sx":-11209.4,"sz":98.43,"yaw":2.69,"b":"w1227681079"},
+    {"a":"Hallandsvägen 5 E","street":"Hallandsvägen","num":"5 E","x":-11230.35,"z":110.44,"sx":-11221.01,"sz":92.79,"yaw":2.65,"b":"w1227681078"},
+    {"a":"Hallandsvägen 5 F","street":"Hallandsvägen","num":"5 F","x":-11235.69,"z":107.79,"sx":-11226.28,"sz":90.01,"yaw":2.65,"b":"w1227681078"},
+    {"a":"Hallandsvägen 5 G","street":"Hallandsvägen","num":"5 G","x":-11241.32,"z":104.99,"sx":-11231.84,"sz":87.07,"yaw":2.65,"b":"w1227681078"},
+    {"a":"Hallandsvägen 5 H","street":"Hallandsvägen","num":"5 H","x":-11247.25,"z":102.05,"sx":-11237.68,"sz":83.97,"yaw":2.65,"b":"w1227681078"}
+  ],
+  "streets": [
+    {"s":"Bankvägen","x":-11146.22,"z":169.48,"yaw":-0.79,"len":82},
+    {"s":"Dammsjövägen","x":-11008.79,"z":-39.84,"yaw":-2.19,"len":88},
+    {"s":"Eklidsvägen","x":-11556.52,"z":430.35,"yaw":-2.08,"len":339},
+    {"s":"Gamla Hallarydsvägen","x":-11890.17,"z":969.83,"yaw":2.75,"len":412},
+    {"s":"Hallandsvägen","x":-6572.86,"z":73.67,"yaw":-1.31,"len":8794},
+    {"s":"Lillåvägen","x":-11786.93,"z":54.12,"yaw":-2.23,"len":353},
+    {"s":"Masugnsvägen","x":-11618.66,"z":-98.32,"yaw":-2.71,"len":335},
+    {"s":"Näsvägen","x":-10853.25,"z":-224.55,"yaw":-0.17,"len":370},
+    {"s":"Sotaregränd","x":-11243.89,"z":129.01,"yaw":0.84,"len":103},
+    {"s":"Svarvarevägen","x":-11743.61,"z":238.67,"yaw":-1.69,"len":118},
+    {"s":"Vekavägen","x":-10969.89,"z":-259.28,"yaw":3.1,"len":322}
+  ],
+  "places": [
+    {"n":"Björkbacka","kind":"isolated_dwelling","x":-11015.98,"z":-646.01},
+    {"n":"Delary","kind":"village","x":-11290.25,"z":162.13},
+    {"n":"Rättaregården","kind":"yes","x":-11161.33,"z":146.07},
+    {"n":"Rödsand","kind":"isolated_dwelling","x":-11937.97,"z":-750.96},
+    {"n":"Staveryd","kind":"locality","x":-11839.69,"z":249.84},
+    {"n":"Ängaholmen","kind":"hamlet","x":-11125.99,"z":1225.04},
+    {"n":"Örtorpet","kind":"isolated_dwelling","x":-12348.02,"z":-269.02}
+  ]
+}

@@ -8,7 +8,7 @@ export type Region = Box & {
   towns: RegionTown[];
 };
 
-/** Overpass and the far layer work in squares of this many metres. */
+/** The raw data and the far layer are in squares of this many metres. */
 export const PIECE = 5000;
 
 export type Piece = Box & { id: string; px: number; py: number };

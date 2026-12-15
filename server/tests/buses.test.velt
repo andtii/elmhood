@@ -112,24 +112,21 @@ export function test_merge_updates_keep_a_missing_trip_a_while() {
 
 type IdsFile = { trips: { id: string }[]; stops: { id: string }[] };
 
-/** Each operator's trips, from every town's timetable: a Diö bus is passed on from krono's poll, an Osby bus from skane's. */
+/** Each operator's trips, from every town's timetable: a Diö bus is passed on from krono's poll (no town's is from another operator's now). */
 export async function test_town_timetables() {
   const by = await loadTimetables("../town");
   assert(by != null);
   const k = by!.get("krono")!;
-  const s = by!.get("skane")!;
-  assertEq(k.towns.join(","), "dio,liatorp");
-  assertEq(s.towns.join(","), "lonsboda,osby");
-  const files: string[][] = [["krono", "../town/buses.json"], ["krono", "../town/areas/dio/buses.json"], ["krono", "../town/areas/liatorp/buses.json"],
-    ["skane", "../town/areas/osby/buses.json"], ["skane", "../town/areas/lonsboda/buses.json"]];
+  assertEq((by!.get("skane")?.towns ?? []).length as i64, 0);
+  assertEq(k.towns.join(","), "delary,dio,eneryda,goteryd,haradsback,liatorp,pjatteryd,virestad");
+  const files: string[][] = [["krono", "../town/buses.json"], ["krono", "../town/areas/dio/buses.json"], ["krono", "../town/areas/liatorp/buses.json"], ["krono", "../town/areas/eneryda/buses.json"], ["krono", "../town/areas/virestad/buses.json"], ["krono", "../town/areas/haradsback/buses.json"], ["krono", "../town/areas/delary/buses.json"], ["krono", "../town/areas/goteryd/buses.json"], ["krono", "../town/areas/pjatteryd/buses.json"]];
   for (const f of files) {
-    const mine = f[0] == "krono" ? k : s;
     const j = JSON.parse<IdsFile>(await readFile(f[1]));
     for (const x of j.trips) {
-      assert(mine.trips.has(x.id));
+      assert(k.trips.has(x.id));
     }
     for (const x of j.stops) {
-      assert(mine.stops.has(x.id));
+      assert(k.stops.has(x.id));
     }
   }
   assert((await loadTimetables("")) == null);

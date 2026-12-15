@@ -1,0 +1,27 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [
+    {"a":"Bredingevägen 16","street":"Bredingevägen","num":"16","x":-6641.11,"z":-10532.16,"sx":-6680.33,"sz":-10462.53,"yaw":-0.51,"b":"w1416493440"}
+  ],
+  "streets": [
+    {"s":"Bredingevägen","x":-6719.96,"z":-10478.87,"yaw":-2.2,"len":272},
+    {"s":"Brogårdsvägen","x":-6937.5,"z":-9924.91,"yaw":-1.31,"len":447},
+    {"s":"Klockartäppsvägen","x":-5868.44,"z":-10622.06,"yaw":-1.64,"len":769},
+    {"s":"Kultevägen","x":-6599.71,"z":-10159.81,"yaw":1.13,"len":120},
+    {"s":"Ljungbyvägen","x":-7469.49,"z":-14182.97,"yaw":-2.21,"len":10716},
+    {"s":"Lönshultsvägen","x":-7064.72,"z":-9409.02,"yaw":-1.32,"len":1306},
+    {"s":"Nybyggarvägen","x":-6510.62,"z":-10046.09,"yaw":1.17,"len":276},
+    {"s":"Pjätterydsvägen","x":-6493.38,"z":-9645.24,"yaw":-2.86,"len":451},
+    {"s":"Solvägen","x":-6687.05,"z":-10036.23,"yaw":-0.78,"len":156}
+  ],
+  "places": [
+    {"n":"Käxnäs","kind":"isolated_dwelling","x":-7382.98,"z":-10500.96},
+    {"n":"Lindö","kind":"isolated_dwelling","x":-7832.97,"z":-11199.05},
+    {"n":"Lönshult","kind":"hamlet","x":-6944.23,"z":-9482.08},
+    {"n":"Pjätteryd","kind":"village","x":-6666.62,"z":-10309.73},
+    {"n":"Pjätteryds kyrka","kind":"church","x":-6492.7,"z":-10424.21},
+    {"n":"Trehörnan","kind":"isolated_dwelling","x":-7468.17,"z":-9860.04}
+  ]
+}

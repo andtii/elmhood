@@ -3,17 +3,18 @@
 import { describe, expect, it } from 'vitest';
 import type { BusLive, BusTimetable } from '@elmhood/protocol';
 import home from '../../../../town/buses.json';
-import osby from '../../../../town/areas/osby/buses.json';
 import dio from '../../../../town/areas/dio/buses.json';
 import { prepare, serviceBase } from '../buses/plan.ts';
 import { BusGlide, MapBuses, POLL_MS } from './buses.ts';
 import type { BusMark, BusSource } from '../buses/onMap.ts';
 
-const TT: Record<string, unknown> = { '': home, osby, dio };
+// (a town of another operator's, as Skåne's were: Diö's timetable with its mark)
+const skane = { ...dio, op: 'skane' };
+const TT: Record<string, unknown> = { '': home, skane, dio };
 const BOXES = [
     { key: '', minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 },
     { key: 'dio', minX: -2000, maxX: 0, minZ: -12000, maxZ: -9000 },
-    { key: 'osby', minX: 0, maxX: 2000, minZ: 20000, maxZ: 23000 },
+    { key: 'skane', minX: 0, maxX: 2000, minZ: 20000, maxZ: 23000 },
 ];
 const view = (cx: number, cz: number, half = 800) => ({ minX: cx - half, maxX: cx + half, minZ: cz - half, maxZ: cz + half });
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -38,12 +39,12 @@ describe('the buses on the town map', () => {
         await flush();
         expect(loaded).toEqual([]);             // Älmhult's the world has already
         expect(mb.shown).toEqual(['']);
-        mb.update(view(1000, 21500), 1000);      // over Osby
+        mb.update(view(1000, 21500), 1000);      // over the Skåne town
         await flush();
-        expect(loaded).toEqual(['osby']);
+        expect(loaded).toEqual(['skane']);
         mb.update(view(1000, 21500), 2000);
         await flush();
-        expect(loaded).toEqual(['osby']);        // once
+        expect(loaded).toEqual(['skane']);        // once
     });
 
     it('ask for Skåne\'s live feed only while a Skåne town is shown, at most every POLL_MS', async () => {
@@ -51,7 +52,7 @@ describe('the buses on the town map', () => {
         mb.update(view(0, 0), 0); await flush();
         mb.update(view(-1000, -10500), 100); await flush();   // Diö: Kronoberg's, as the world's
         expect(feeds).toEqual([]);
-        mb.update(view(1000, 21500), 1000); await flush();     // Osby: its timetable comes first
+        mb.update(view(1000, 21500), 1000); await flush();     // the Skåne town: its timetable comes first
         mb.update(view(1000, 21500), 1100); await flush();
         expect(feeds).toEqual(['skane']);
         mb.update(view(1000, 21500), 1100 + POLL_MS / 2); await flush();
@@ -142,30 +143,26 @@ describe('a line between the towns on the map (buses/line.ts)', () => {
         }
         expect(between, 'a 123 on the road between the towns').toBeGreaterThan(5);
     });
-    it("562, folded from two operators' feeds: Lönsboda's and Älmhult's copy of a bus is one mark, and it drives between the towns", async () => {
+    it('562 drives on out of town to the border and past it, where the map shows it', async () => {
         const { busSources } = await import('../buses/onMap.ts');
         const { withLine } = await import('../buses/line.ts');
+        const { pastBorder } = await import('../world/border.ts');
         const line = (await import('../../../../town/bus-lines/562.json')).default as unknown as BusTimetable;
-        const sources = busSources().filter((s) => ['', 'lonsboda', 'line:562'].includes(s.key));
+        const sources = busSources().filter((s) => ['', 'line:562'].includes(s.key)), town = sources.find((s) => s.key === '')!;
         const mb = new MapBuses(sources, {
             have: (k) => (k === '' ? prepare(withLine(home as unknown as BusTimetable, line)) : undefined),
             prepare: (tt) => prepare(tt),
             worldFeed: () => ({ op: 'krono', live: null }),
             fetchFeed: async () => null,
         });
-        const all = { minX: -3000, maxX: 12000, minZ: -4000, maxZ: 19000 };
-        for (let i = 0; i < 50; i++) { mb.update(all, 0); await flush(); }
-        expect(mb.shown.sort()).toEqual(['', 'line:562', 'lonsboda']);
-        const DATE = '20261215', base = serviceBase(DATE);
-        let between = 0;
-        const boxes = sources.filter((s) => !s.key.startsWith('line:'));
-        for (let h = 5; h < 23; h += 0.1) {
-            const marks = mb.marks(base + h * 3600000).filter((m) => m.line === '562');
-            // two copies of one bus would stand on one another
-            for (let a = 0; a < marks.length; a++) for (let b = a + 1; b < marks.length; b++)
-                expect(Math.hypot(marks[a]!.x - marks[b]!.x, marks[a]!.z - marks[b]!.z), `${marks[a]!.bus} and ${marks[b]!.bus} at ${h.toFixed(1)}`).toBeGreaterThan(30);
-            for (const m of marks) if (!boxes.some((b) => m.x >= b.minX && m.x <= b.maxX && m.z >= b.minZ && m.z <= b.maxZ)) between++;
-        }
-        expect(between, 'a 562 on the road between the towns').toBeGreaterThan(20);
+        // the map over the border, with Älmhult out of sight
+        const south = { minX: -2000, maxX: 0, minZ: town.maxZ + 700, maxZ: town.maxZ + 2500 };
+        for (let i = 0; i < 50; i++) { mb.update(south, 0); await flush(); }
+        expect(mb.shown).toEqual(['line:562']);
+        const base = serviceBase('20261215');
+        let on = 0, past = 0;
+        for (let h = 5; h < 23; h += 0.02) for (const m of mb.marks(base + h * 3600000)) if (m.z > town.maxZ) { on++; if (pastBorder(m.x, m.z)) past++; }
+        expect(on, 'a 562 on the road south of town').toBeGreaterThan(20);
+        expect(past, 'and over the border').toBeGreaterThan(0);
     });
 });

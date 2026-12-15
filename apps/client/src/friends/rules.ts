@@ -18,7 +18,7 @@ export type FriendRow = Friend & {
     join: GameInfo | null;
 };
 
-const KIND_WORD: Record<string, string> = { discgolf: 'discgolf', kurragomma: 'kurragömma', minigolf: 'bangolf', pool: 'biljard', shuffleboard: 'shuffleboard' };
+const KIND_WORD: Record<string, string> = { discgolf: 'discgolf', kurragomma: 'kurragömma', minigolf: 'bangolf', pool: 'biljard', shuffleboard: 'shuffleboard', pingis: 'pingis' };
 
 /** Where the online ones are and what they do, online first, then by name. */
 export function friendRows(friends: readonly Friend[], roster: readonly RosterPlayer[], games: readonly GameInfo[], myId: number): FriendRow[] {

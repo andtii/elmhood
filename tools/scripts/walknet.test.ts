@@ -118,8 +118,8 @@ test('every town of the region: its people go to its shops, food and schools, li
     const { townPopulation } = await import('../../apps/client/src/townsfolk/plan.ts');
     const homes = (n: ReturnType<typeof buildWalkNet>) => n.places.reduce((a, p) => a + (p.k === 'home' ? p.w : 0), 0);
     const alm = homes(json);
-    // [key, at least: homes, shops, food, schools]; Killeberg has no built-up land in OSM at all
-    for (const [key, h, shop, food, school] of [['osby', 2000, 20, 4, 3], ['lonsboda', 250, 6, 2, 0], ['killeberg', 150, 3, 1, 1], ['dio', 250, 1, 1, 1], ['liatorp', 30, 1, 1, 1]] as const) {
+    // [key, at least: homes, shops, food, schools]
+    for (const [key, h, shop, food, school] of [['dio', 250, 1, 1, 1], ['liatorp', 30, 1, 1, 1]] as const) {
         const t = readTown(root, key), j = buildWalkNet(t.roads, t.tiles, t.places, t.opts), n = prepNet(j);
         const of = (k: string) => n.places.filter((p) => p.k === k).length;
         assert.ok(of('home') >= h, `${key}: ${of('home')} homes`);

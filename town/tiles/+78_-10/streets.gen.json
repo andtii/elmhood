@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+78_-10",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[19628.45,2458.27],"names":[{"n":"Åkervägen","a":0.09},{"n":"Stensnäsvägen","a":-1.211}]},
+    {"p":[19534.89,2336.19],"names":[{"n":"Stensnäsvägen","a":-0.899},{"n":"Bokebackevägen","a":-2.573}]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}

@@ -1,0 +1,105 @@
+// Snapshots (World.snapshots): each player's entity is encoded once a tick and each tile's list once,
+// so everybody in a tile gets the same text; who somebody is comes once, beside it.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who } from "../src/world";
+import { Entity, EntityState } from "../src/protocol";
+
+function state(x: number, z: number, anim: string): EntityState {
+  return { kind: "player", x, y: 140, z, yaw: 0.5, vx: 1, vy: 0, vz: -2, anim };
+}
+
+function ids(text: string): string {
+  return JSON.stringify(JSON.parse<Entity[]>(text).map((e) => e.id));
+}
+
+export async function test_a_tile_shares_its_list_and_peers_come_once() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  const who = (name: string): Who => ({ pid: "", name, guest: true, look: "" });
+  assertEq(w.join(1, who("Ann"), ws).error, "");
+  assertEq(w.join(2, who("Bo"), ws).error, "");
+  assertEq(w.join(3, who("Cia"), ws).error, "");
+  assertEq(w.join(4, who("Dan"), ws).error, "");      // never says where: sees nothing, is seen by nobody
+  const t = performance.now();
+  assertEq(w.update(1, state(60, -60, "walk"), t, false), null);
+  assertEq(w.update(2, state(64, -61, "idle"), t, false), null);
+  assertEq(w.update(3, state(1600, -1600, "idle"), t, false), null);   // tiles away
+  const first = w.snapshots();
+  assertEq(first.length, 3);
+  // Ann and Bo: the same text, both of them; Cia only herself
+  assertEq(first[0].entities, first[1].entities);
+  assertEq(ids(first[0].entities), "[1,2]");
+  assertEq(ids(first[2].entities), "[3]");
+  const ann = JSON.parse<Entity[]>(first[0].entities)[0];
+  assertEq(`${ann.x} ${ann.z} ${ann.yaw} ${ann.anim} ${ann.vz}`, "60 -60 0.5 walk -2");
+  assertEq(JSON.stringify(first[0].peers.map((p) => p.name)), `["Ann","Bo"]`);
+  assertEq(JSON.stringify(first[2].peers.map((p) => p.name)), `["Cia"]`);
+  // the next tick: positions again, nobody introduced again
+  assertEq(w.update(2, state(65, -61, "walk"), t + 70, false), null);
+  const next = w.snapshots();
+  assertEq(next[0].peers.length + next[1].peers.length + next[2].peers.length, 0);
+  assertEq(JSON.parse<Entity[]>(next[0].entities)[1].x, 65);
+  // Cia walks over: from now on in their list, and they hear who she is
+  assertEq(w.update(3, state(70, -62, "walk"), t + 140, true), null);
+  const met = w.snapshots();
+  assertEq(ids(met[0].entities), "[1,2,3]");
+  assertEq(met[0].entities, met[2].entities);
+  assertEq(JSON.stringify(met[0].peers.map((p) => p.name)), `["Cia"]`);
+  assertEq(JSON.stringify(met[2].peers.map((p) => p.name)), `["Ann","Bo"]`);
+  // the same state again is the same text; a change in anything others see is seen
+  assertEq(w.update(1, state(60, -60, "walk"), t + 210, false), null);
+  const again = w.snapshots();
+  assertEq(again[0].entities, met[0].entities);
+  assertEq(w.update(1, state(60, -60, "idle"), t + 280, false), null);
+  assertEq(JSON.parse<Entity[]>(w.snapshots()[0].entities)[0].anim, "idle");
+  const talking = state(60, -60, "idle");
+  talking.talk = true;
+  assertEq(w.update(1, talking, t + 350, false), null);
+  assertEq(JSON.parse<Entity[]>(w.snapshots()[0].entities)[0].talk ?? false, true);
+  assertEq(w.update(1, state(60, -60, "idle"), t + 420, false), null);
+  assertEq(JSON.parse<Entity[]>(w.snapshots()[0].entities)[0].talk ?? false, false);
+  server.close();
+}
+
+/** The seat Bo shows on, as Ann sees him. */
+function boSits(w: World): string {
+  for (const o of w.snapshots()) {
+    const list = JSON.parse<Entity[]>(o.entities);
+    if (list[0].id == 1) {
+      return list[1].seat ?? "";
+    }
+  }
+  return "?";
+}
+
+export async function test_what_the_server_settles_is_seen_with_the_same_state_from_the_page() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, { pid: "p_ann", name: "Ann", guest: true, look: "" }, ws).error, "");
+  assertEq(w.join(2, { pid: "p_bo", name: "Bo", guest: true, look: "" }, ws).error, "");
+  const sit = (seat: string): EntityState => {
+    const s: EntityState = { kind: "player", x: -142.7, y: 143.9, z: 412.6, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "sit" };
+    if (seat != "") {
+      s.seat = seat.clone();
+    }
+    return s;
+  };
+  const t = performance.now();
+  // Ann has the stool; Bo asks for it too and shows on none
+  assertEq(w.update(1, sit("room/lokstallarna/34"), t, false), null);
+  assert(w.update(2, sit("room/lokstallarna/34"), t, false) != null);
+  assertEq(boSits(w), "");
+  // Ann stands up: Bo's page sends the very same state, and now the server gives him the stool
+  assertEq(w.update(1, sit(""), t + 70, false), null);
+  assertEq(w.update(2, sit("room/lokstallarna/34"), t + 70, false), null);
+  assertEq(boSits(w), "room/lokstallarna/34");
+  // and takes it away when Ann is first on it again (Bo's state still the same)
+  assertEq(w.update(2, sit(""), t + 140, false), null);
+  assertEq(w.update(1, sit("room/lokstallarna/34"), t + 210, false), null);
+  assert(w.update(2, sit("room/lokstallarna/34"), t + 280, false) != null);
+  assertEq(boSits(w), "");
+  server.close();
+}

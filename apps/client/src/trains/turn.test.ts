@@ -69,12 +69,10 @@ describe('a train that turns back in Älmhult', () => {
         expect(last).toBe(0);
     });
 
-    it('who came in with it is put off once, and may get on the one that leaves from its first second', () => {
+    it('who came in with it is put off once, and may look into the one that leaves from its first second', () => {
         const calls = ride({}, { go: day('08:58:30') }), [a, b] = makePlans(calls);
-        const on = (id: string, dir: string, o: Partial<TrainCall>) => new Map<string, TrainCall>([['Osby', { ...c11902, id, dir, ...o }]]);
-        const la = rideStops(a!.call, on(a!.call.id, 'N', { arr: 1, dep: 2 }), () => true), lb = rideStops(b!.call, on(b!.call.id, 'S', { arr: 1, dep: 2 }), () => true);
-        expect(canBoard(la, 'Älmhult')).toBe(false);
-        expect(canBoard(lb, 'Älmhult')).toBe(true);
+        // (both run south of Älmhult, out of the kommun: neither takes anybody along)
+        for (const p of [a!, b!]) expect(canBoard(rideStops(p.call, new Map(), () => true), 'Älmhult')).toBe(false);
         let off = 0;
         for (let t = b!.t0 - 60_000; t < b!.t0 + 60_000; t += 1000 / 60) {
             const p = here([a!, b!], t)[0]!, q = poseAt(p, t, pose())!;
@@ -141,8 +139,8 @@ describe('a train that turns back in Älmhult', () => {
         expect(a!.t1).toBe(ps[0]!.t1);
         expect(b!.t0).toBe(ps[1]!.t0);
         const halts = (p: Plan) => p.phases.filter((f) => f.stand).map((f) => f.at);
-        expect(halts(a!)).toEqual(['Osby', 'Killeberg', 'Älmhult']);
-        expect(halts(b!)).toEqual(['Älmhult', 'Killeberg', 'Osby']);
+        expect(halts(a!)).toEqual(['Älmhult']);
+        expect(halts(b!)).toEqual(['Älmhult']);
         const q = poseAt(b!, b!.t1 - 1000, pose())!, o = at(q.line, q.head, newAt());
         expect(o.z).toBeGreaterThan(5000);      // south
     });

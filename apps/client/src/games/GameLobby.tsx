@@ -132,6 +132,7 @@ export const GameLobby = component((ctx) => {
             side = (
                 <div class="gl-room">
                     <LobbyCard spec={def.spec(board)} game={here} onJoin={() => {}} onInvite={inviteFriend.here ? () => { lobbyScreen.inviting = !lobbyScreen.inviting; } : undefined} />
+                    {def.Room && def.Room({ g: here })}
                     {lobbyScreen.inviting && here.phase === 'lobby' && <Invites g={here} />}
                     {here.phase === 'lobby' && !lobbyScreen.inviting && inviteFriend.here && here.players.length < def.most && (
                         <button class="gl-btn gl-ghost gl-wide" onClick={() => { lobbyScreen.inviting = true; }}>+ Bjud in vänner</button>

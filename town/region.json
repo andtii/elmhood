@@ -1,12 +1,16 @@
 {
-  "note": "The region round Älmhult (tools/pipeline/src/region.ts): world metres from the station, x east, z = -north. North to Liatorp, south and east over all of Osby kommun. Towns get full tiles.",
-  "minX": -28000, "maxX": 24000, "minZ": -15000, "maxZ": 30000,
+  "note": "The region round Älmhult (tools/pipeline/src/region.ts): world metres from the station, x east, z = -north. Towns get full tiles. The game's world is Älmhults kommun (town/kommun.gen.json): what lies in this box outside its border is scenery (tools/pipeline/src/border.ts).",
+  "minX": -28000, "maxX": 29000, "minZ": -24000, "maxZ": 15000,
   "towns": [
     { "name": "Älmhult", "x": 0, "z": 0, "minX": -2000, "maxX": 2000, "minZ": -3250, "maxZ": 2500 },
     { "name": "Diö", "x": 4760, "z": -9160, "minX": 4000, "maxX": 6250, "minZ": -11250, "maxZ": -8750 },
     { "name": "Liatorp", "x": 7920, "z": -12490, "minX": 7250, "maxX": 8750, "minZ": -13250, "maxZ": -11750 },
-    { "name": "Killeberg", "x": -2440, "z": 8330, "minX": -3500, "maxX": -1500, "minZ": 7250, "maxZ": 9500 },
-    { "name": "Osby", "x": -8730, "z": 19060, "minX": -11000, "maxX": -6250, "minZ": 16500, "maxZ": 21500 },
-    { "name": "Lönsboda", "x": 11320, "z": 16860, "minX": 10000, "maxX": 11750, "minZ": 15250, "maxZ": 18750 }
+    { "name": "Eneryda", "x": 12550, "z": -16878, "minX": 11750, "maxX": 13750, "minZ": -17500, "maxZ": -16000 },
+    { "name": "Virestad", "x": 12512, "z": -8157, "minX": 12000, "maxX": 13500, "minZ": -8750, "maxZ": -7000 },
+    { "name": "Häradsbäck", "x": 19495, "z": 2465, "minX": 18750, "maxX": 20250, "minZ": 2000, "maxZ": 3250 },
+    { "name": "Delary", "x": -11290, "z": 162, "minX": -12250, "maxX": -10750, "minZ": -500, "maxZ": 1000 },
+    { "name": "Hallaryd", "x": -15600, "z": 7130, "minX": -16500, "maxX": -15000, "minZ": 6250, "maxZ": 7750 },
+    { "name": "Göteryd", "x": -15420, "z": -2495, "minX": -16250, "maxX": -14750, "minZ": -3000, "maxZ": -1500 },
+    { "name": "Pjätteryd", "x": -6667, "z": -10310, "minX": -7750, "maxX": -6000, "minZ": -11000, "maxZ": -9500 }
   ]
 }

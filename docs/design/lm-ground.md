@@ -1,8 +1,9 @@
 # The ground from Lantmäteriet
 
 Lane `core:lm-ground`. Status: the far ground, the line and the light ground between the towns have it
-(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`). The six towns are still on Copernicus, and so
-is the ground round them and round the lakes by them (below).
+(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages, Liatorp and Diö, but for
+Diö's shore by Möckeln. Älmhult is still on Copernicus, and so is the ground round it and round the lakes by it
+(below).
 
 ## Why
 
@@ -33,8 +34,8 @@ named for as long as any area uses it.
 
   | | Where | Cells |
   |---|---|---|
-  | every 2 m | the six towns with 500 m round them, 150 m to each side of the railway | 212 |
-  | every 8 m | all the region's far blocks | 2,576 |
+  | every 2 m | the towns with 500 m round them, 150 m to each side of the railway | 133 |
+  | every 8 m | the far blocks: all the land seen from inside the kommun | 2,581 |
 
   A tile has a height every 5 m and a far block every 50 m, so 1 m would be thrown away.
 - `--fresh` reads again what is there already. `squares.json` keeps each square's checksum and the day
@@ -57,6 +58,12 @@ Copernicus has it at 134.0. So a lake that would lie on both keeps the old groun
 150 m out, until the last town by it is switched. Today that is nine lakes; Möckeln, between Älmhult and
 Diö, is the one that shows: the ground round it changes last. Of the region's 2,340 km² some 190 are
 still on the old ground.
+
+A town on the new ground that such a lake reaches into keeps it there too (`loadDem`: its tiles are eased as
+the far blocks round it are, and only where a held lake reaches into them, `reaches` in `ease.ts`). That is Diö
+today: its houses by the lake stand on the old ground, the rest of it on the new. The line round such a town
+is smoothed as a town's (`build-line.ts`), as it was while the town was on the old ground, since on its old
+part the line keeps the heights it had: else it steps where that part ends.
 
 Stenbrohult's church stands by Möckeln with its height written down (`BASE` in
 `town/sites/stenbrohult/church.ts`): it changes in the same pull request as the ground there.
@@ -94,9 +101,6 @@ node src/build-links.ts
   | Älmhult | −2.8 m | −10.0 to +2.4 m |
   | Diö | −1.7 m | −10.7 to +2.9 m |
   | Liatorp | −2.5 m | −8.0 to −0.1 m |
-  | Killeberg | −4.0 m | −11.3 to −0.1 m |
-  | Osby | −3.2 m | −13.0 to +3.3 m |
-  | Lönsboda | −3.6 m | −13.0 to −0.1 m |
 
 - **At Älmhult's station the rails hardly move**: the bed on the main tracks is 141.9 to 142.3 m, so the top of the rail 142.1
   to 142.5, and the game has 142.2 to 142.5. Good news for everything that was read against it (next).
@@ -112,8 +116,10 @@ Copernicus, smoothed, plus 0.65 m (`ownProfile` in `rail.ts`). At the station it
 about a decimetre (above); elsewhere in town it is up to some metres too high.
 
 So when the real ground comes and the rails move by *d*, all of those must move by the same *d*, or the
-bridge stands too high over the tracks. Before Älmhult is switched they get one common number (the rail
-top they were read against), which then changes in one place. And then each is compared with the real
+bridge stands too high over the tracks. They have one common number now: `RAIL_TOP` in
+`packages/protocol/src/railTop.ts`, the rail top at the station they were read against (142.3 m, `RAIL_TOP_READ`).
+Each is written as it was read and goes through `onRail` (or `railAlong`, `railLine` for a list), which moves it by
+`RAIL_TOP − RAIL_TOP_READ`: today nothing. Älmhult's switch sets `RAIL_TOP` to where its rail then is. And then each is compared with the real
 ground where that can be seen (the ramps' feet, the street at both ends of the tunnel).
 
 ## Every height written down by hand
@@ -147,7 +153,7 @@ ground where that can be seen (the ramps' feet, the street at both ends of the t
 | What | Where | How it goes |
 |---|---|---|
 | Station forecourt, Knutsgatan under the bridge (`PLATFORM_TOP` 142.8) | `tools/pipeline/src/ground-fixes.ts` | **Moves with the rail.** Made because Copernicus smears them: try each without its fix first. Fewer fixes is the aim |
-| Ikeagatan under the bridge, 140.3 | the same | Probably not needed on real ground; else **breaks** |
+| Ikeagatan under the bridge, 140.3 | the same | Read against the deck over it, so **moves with the rail**; probably not needed on real ground |
 | The bridge's ramps, the hollows down to the cycle tunnel | the same | Follow the bridge and the tunnel. The real ground has both banks: probably not needed |
 | Paradisbacken, 30 m **added** to the ground | `LANDFORMS` in `packages/protocol/src/landforms.ts` | **Breaks**: the real hill, which Copernicus hardly has, comes on top of the made one. Set `h` so that the top stands where it does now, and check the steepest slope (under 18°, for bicycles) and the MTB trails (`mtb/trails.ts`), whose jumps go by the landform |
 | `pnpm apply-landforms` | `apply-landforms.ts` | Adds to heights already rounded: up to 1 cm from what a full build gives. Not a fault |
@@ -160,11 +166,6 @@ All **break** with their town. Each must be its tile's ground at that place.
 | Landmark | Height | Tile |
 |---|---|---|
 | Älmhult's water tower | 151.2 | `+2_-1` |
-| Örkeneds kyrka's tower, Lönsboda | 141.3 | `+45_-69` |
-| Osby kyrka's tower | 76.7 | `-35_-76` |
-| A mast, Osby | 79.65 | `-31_-74` |
-| A mast, Osby | 85.67 | `-32_-67` |
-| A tower, Osby | 96.28 | `-37_-74` |
 | Stenbrohult's church | 142.97 | `town/sites/stenbrohult` |
 
 ### Buildings and rooms
@@ -227,9 +228,17 @@ the ground moved.
 
 1. Download, switch, list. Done.
 2. **The far ground, the line and the light ground between the towns** (`far`, `line`), and the credit. Done.
-   Then the houses that are missing in Osby, Lönsboda and Liatorp, which don't wait for the ground.
-3. **Diö, Liatorp, Killeberg, Lönsboda, Osby**, one at a time, with their landmarks and Diö's ice.
-4. **Älmhult's heights against one number**: no change in the game, only so that they can move together.
+   Then the houses that are missing in Liatorp, which don't wait for the ground.
+3. **Liatorp, then Diö**, one at a time, with their landmarks and Diö's ice. Liatorp is done: its ground fell
+   2.5 m (the middle; 90 % between −8.0 and −0.1 m), and its houses with it, 2.0 m (−5.7 to −0.3). Where they fell
+   most, Copernicus had them on knolls of its own under the trees and gardens, 2 to 3 m of plinth over a level
+   street; on Lantmäteriet's ground they stand on the street's level. On the open bed of the railway the two
+   grounds were 0.5 m apart. Diö is done but for its shore by Möckeln, which keeps the old ground until Älmhult
+   goes over (above): its ground fell 7.0 m where it fell most (5 %), its houses 0.4 m in the middle and 3.6 m
+   where they fell most; the line east of it 3.4 m, onto its bed through the forest. A town new to the region (Eneryda,
+   Virestad, Häradsbäck, Delary, Hallaryd, Göteryd, Pjätteryd) stands on Lantmäteriet's ground from the start (`eneryda`, `virestad`, `haradsback`,
+   `delary`, `hallaryd`, `goteryd`, `pjatteryd` in `LM_AREAS`).
+4. **Älmhult's heights against one number**: no change in the game, only so that they can move together. Done (`railTop.ts`).
 5. **Älmhult**, tile by tile compared. A tile's height, building bases and everything in the tables
    above before and after; tiles that moved much are looked at in the game. Last, because most of what is
    made by hand is here.

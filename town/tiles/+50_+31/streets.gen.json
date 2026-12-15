@@ -1,0 +1,36 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+50_+31",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[12503.87,-7997.08],"a":2.916,"s":["speed50"]},
+    {"p":[12613.35,-7971.46],"names":[{"n":"Klockarevägen","a":-0.259},{"n":"Komministervägen","a":-1.831}]},
+    {"p":[12681.51,-7953.42],"names":[{"n":"Kantorsvägen","a":-1.824},{"n":"Klockarevägen","a":2.883}]},
+    {"p":[12513.61,-7996.38],"names":[{"n":"Klockarevägen","a":-0.244},{"n":"Pehr Hörbergs väg","a":-1.797}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"aisle:w376894933:0","kind":"perpendicular","w":2.5,"l":5,"use":"home","at":[[12602.87,-7832.49,2.864],[12600.47,-7833.17,2.864],[12598.06,-7833.86,2.864],[12595.66,-7834.55,2.864],[12593.25,-7835.23,2.864],[12590.85,-7835.92,2.864],[12588.44,-7836.6,2.864],[12597.51,-7822.79,-0.278],[12595.1,-7823.47,-0.278],[12592.7,-7824.16,-0.278],[12590.29,-7824.84,-0.278],[12587.89,-7825.53,-0.278],[12585.48,-7826.22,-0.278],[12583.08,-7826.9,-0.278],[12580.68,-7827.59,-0.278],[12602.77,-7837.1,-1.827],[12613.22,-7834.37,1.315],[12612.58,-7831.95,1.315],[12611.95,-7829.53,1.315],[12611.32,-7827.11,1.315]]},
+    {"id":"garage:lm125847_-79336","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12590.21,-7932.37,-1.818]]},
+    {"id":"garage:lm125870_-78800","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12588.21,-7885.72,-0.219]]},
+    {"id":"garage:lm125898_-79615","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12595.1,-7960.15,-1.824]]},
+    {"id":"garage:lm126578_-79168","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12663.59,-7915.12,-1.847]]},
+    {"id":"garage:lm126642_-79397","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12669.87,-7938.03,-1.847]]},
+    {"id":"garage:lm126777_-78440","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12671.11,-7845.78,1.308]]},
+    {"id":"garage:lm126856_-78818","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12679.84,-7883.45,1.305]]},
+    {"id":"garage:lm126867_-79809","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12684.44,-7973.13,2.872]]},
+    {"id":"garage:lm126919_-79048","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12686.22,-7906.46,1.297]]},
+    {"id":"garage:lm127019_-79392","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12703.34,-7944.47,-0.266]]},
+    {"id":"garage:lm127123_-79856","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12720.06,-7983.05,-1.843]]},
+    {"id":"garage:lm127166_-79985","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12723.18,-7996.73,-1.839]]},
+    {"id":"garage:lm127487_-79729","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12742.07,-7974.7,1.306]]}
+  ],
+  "aprons": [
+    {"id":"apron:aisle:w376894933:0","ring":[[12603.36,-7826.73],[12584.99,-7831.97],[12587.43,-7840.53],[12605.8,-7835.29]]},
+    {"id":"apron:aisle:w376894933:0","ring":[[12600.96,-7827.42],[12580.18,-7833.34],[12577.74,-7824.78],[12598.52,-7818.86]]},
+    {"id":"apron:aisle:w376894933:0","ring":[[12608.51,-7837.72],[12607.47,-7833.75],[12598.86,-7836],[12599.9,-7839.97]]},
+    {"id":"apron:aisle:w376894933:0","ring":[[12608.51,-7837.72],[12605.58,-7826.49],[12614.19,-7824.24],[12617.12,-7835.46]]}
+  ],
+  "dips": []
+}

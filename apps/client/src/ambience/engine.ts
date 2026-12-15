@@ -28,7 +28,9 @@ function seamless(d: Float32Array, fade: number): Float32Array {
     return out;
 }
 
-function makeNoise(ac: AudioContext): Noise {
+/** The noises, made a part at a time (`next()` makes one, about a ninth of the whole): all at once
+ *  they held a phone's frame up for 56 ms. Done when it returns them. */
+export function* noiseParts(ac: Pick<AudioContext, 'createBuffer'>): Generator<void, Noise> {
     const buffer = (channels: Float32Array[], rate: number) => {
         const b = ac.createBuffer(channels.length, channels[0]!.length, rate);
         channels.forEach((c, i) => b.getChannelData(i).set(c));
@@ -51,13 +53,16 @@ function makeNoise(ac: AudioContext): Noise {
         for (let i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
         return seamless(d, fade);
     };
+    const pinks: Float32Array[] = [], browns: Float32Array[] = [];
+    for (let c = 0; c < 2; c++) { pinks.push(pink()); yield; }
+    for (let c = 0; c < 2; c++) { browns.push(brown()); yield; }
     // slow noise 0..1: 16 random heights, a smooth curve through them; played at a tenth of its speed
     const S = 8000, m = S * 4, pts = Array.from({ length: 16 }, () => Math.random()), slow = new Float32Array(m);
     for (let i = 0; i < m; i++) {
         const x = (i / m) * 16, k = Math.floor(x), u = x - k, e = u * u * (3 - 2 * u);
         slow[i] = pts[k]! * (1 - e) + pts[(k + 1) % 16]! * e;
     }
-    // a bush cricket: short ringing chirps at about 5 kHz, a few near and far
+    // a bush cricket: short ringing chirps at about 5 kHz, a few near and far (a part each)
     const C = 24000, cl = C * 3, cricket = [new Float32Array(cl), new Float32Array(cl)];
     for (const [f, rate, g, left] of [[4900, 3, 0.6, 0.8], [5300, 4, 0.3, 0.2], [4500, 2 + 1 / 3, 0.4, 0.45]] as const) {
         for (let i = 0; i < cl; i++) {
@@ -65,17 +70,20 @@ function makeNoise(ac: AudioContext): Noise {
             const v = on * g * Math.sin(2 * Math.PI * f * (i / C));
             cricket[0]![i] = cricket[0]![i]! + v * left; cricket[1]![i] = cricket[1]![i]! + v * (1 - left);
         }
+        yield;
     }
     // raindrops: short ticks at random, some harder than others, in both ears
-    const drops = [0, 1].map(() => {
+    const drops: Float32Array[] = [];
+    for (let c = 0; c < 2; c++) {
         const d = new Float32Array(R * 4);
         for (let k = 0; k < 900; k++) {
             const i0 = Math.floor(Math.random() * (d.length - 300)), g = Math.random() ** 3, len = 30 + Math.random() * 200;
             for (let i = 0; i < len; i++) d[i0 + i] = d[i0 + i]! + g * (Math.random() * 2 - 1) * Math.exp(-5 * i / len);
         }
-        return d;
-    });
-    return { drops: buffer(drops, R), pink: buffer([pink(), pink()], R), brown: buffer([brown(), brown()], R), slow: buffer([slow], S), cricket: buffer(cricket, C) };
+        drops.push(d);
+        yield;
+    }
+    return { drops: buffer(drops, R), pink: buffer(pinks, R), brown: buffer(browns, R), slow: buffer([slow], S), cricket: buffer(cricket, C) };
 }
 
 export class AmbienceEngine {
@@ -93,7 +101,17 @@ export class AmbienceEngine {
     /** one-shots played so far */
     shots = 0;
 
-    constructor(bus = ambienceBus()) { this.bus = bus; this.ac = bus.ac; }
+    private parts: Generator<void, Noise>;
+
+    constructor(bus = ambienceBus()) { this.bus = bus; this.ac = bus.ac; this.parts = noiseParts(this.ac); }
+
+    /** Make the next part of the noises (call once a frame); nothing is heard until they are all made. */
+    prepare(): boolean {
+        if (this.noise) return true;
+        const r = this.parts.next();
+        if (r.done) this.noise = r.value;
+        return !!this.noise;
+    }
 
     get alive() { return this.ac.state === 'running'; }
     /** The master gain as it is now, and what it is on its way to. */
@@ -126,7 +144,7 @@ export class AmbienceEngine {
             this.levels[k] = v;
             let r = this.running.get(k);
             if (!r) {
-                if (v < QUIET) continue;
+                if (v < QUIET || !this.noise) continue;
                 r = this.start(k);
                 this.running.set(k, r);
             }
@@ -141,7 +159,7 @@ export class AmbienceEngine {
     }
 
     private start(k: Layer): Running {
-        const ac = this.ac, N = this.noise ??= makeNoise(ac);
+        const ac = this.ac, N = this.noise!;
         const gain = ac.createGain(), pan = ac.createStereoPanner();
         gain.gain.value = 0;
         gain.connect(pan).connect(k === 'room' || k === 'roof' ? this.bus.master : this.bus.outdoors);
@@ -255,8 +273,8 @@ export class AmbienceEngine {
 
     /** Puffs of noise: a footstep, a bus's doors. `indoors`: not muffled by the hall you are in. */
     puff(grains: Grain[], gain: number, pan: number, indoors = false) {
-        if (!this.alive || gain < 0.003 || !grains.length) return;
-        const ac = this.ac, N = this.noise ??= makeNoise(ac), t0 = ac.currentTime + 0.02;
+        if (!this.alive || !this.noise || gain < 0.003 || !grains.length) return;
+        const ac = this.ac, N = this.noise, t0 = ac.currentTime + 0.02;
         const out = this.way(gain, pan, indoors);
         let last: AudioBufferSourceNode | null = null, end = -1;
         for (const n of grains) {
@@ -344,7 +362,8 @@ export class AmbienceEngine {
         const ac = this.ac, t = ac.currentTime;
         let m = this.movers.get(key);
         if (!m) {
-            const N = this.noise ??= makeNoise(ac);
+            const N = this.noise;
+            if (!N) return;
             const filter = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(), sources: AudioScheduledSourceNode[] = [];
             g.gain.value = 0; p.pan.value = pan;
             filter.type = kind === 'squeal' ? 'bandpass' : 'lowpass';

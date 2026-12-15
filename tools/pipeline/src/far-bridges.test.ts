@@ -19,11 +19,11 @@ test('the committed bridges are judged as the rules judge them now', async () =>
   const count = await judgeBridges(fresh, root);
   const said = (r: FarRoad) => JSON.stringify({ b: r.b, y: r.y, s: r.s, d: r.d });
   for (const [n, roads] of committed) roads.forEach((r, i) => assert.equal(said(r), said(fresh.get(n)![i]!), `${n}: road ${i} (${r.k}) is judged otherwise now: node src/build-far-roads.ts --bridges`));
-  // the five over the line, the road Älmhult-Diö's among them, all with ramps
-  assert.equal(count.over, 5);
+  // the three over the line, the road Älmhult-Diö's among them, all with ramps
+  assert.equal(count.over, 3);
   // the decks for the overhead line under them (apps/client/src/world/rail/decks.ts)
   const fresh2 = new Map([...fresh].map(([n, roads]) => [n.slice(1, -5), roads]));
   assert.equal(readFileSync(join(root, 'town/far/decks.json'), 'utf8'), decksFile(fresh2), 'town/far/decks.json is stale: node src/build-far-roads.ts --bridges');
   assert.equal(count.rail, 0);
-  assert.ok(count.ground > 90, JSON.stringify(count));
+  assert.ok(count.ground > 35, JSON.stringify(count));
 });

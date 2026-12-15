@@ -51,3 +51,17 @@ test('the towns\' graphs win over the region\'s for a way; tunnels and paths are
     assert.equal(list.find((r) => r.k === 'tertiary')!.w, 7);
     assert.equal(list.find((r) => r.k === 'track')!.g, 1);
 });
+
+test('a way two graphs cut at different junctions is drawn once, all of it', () => {
+    const p: [number, number][] = [[1000, -100], [1100, -100], [1200, -150], [1300, -100], [1400, -100]];
+    // the first knows a street at the third point, the second one at the fourth, the third none (and goes backwards)
+    const first = [road(p.slice(0, 3)), road(p.slice(2, 4))], second = [road(p.slice(0, 4)), road(p.slice(3))], third = [road([...p].reverse())];
+    const metres = (list: { p: number[] }[]) => list.reduce((s, r) => { for (let i = 2; i < r.p.length; i += 2) s += Math.hypot(r.p[i]! - r.p[i - 2]!, r.p[i + 1]! - r.p[i - 1]!) / 10; return s; }, 0);
+    const all = metres(farRoads([], [road(p)], () => false).get('0_0')!);
+    for (const graphs of [[...first, ...second, ...third], [...third, ...first], [...second, ...first]]) {
+        assert.ok(Math.abs(metres(farRoads([], graphs, () => false).get('0_0')!) - all) < 0.5);
+        assert.ok(Math.abs(metres(farRoads(graphs, [], () => false).get('0_0')!) - all) < 0.5);
+    }
+    // another way between the same points is a road of its own
+    assert.ok(Math.abs(metres(farRoads([], [road(p), road(p, { way: 'w2' })], () => false).get('0_0')!) - 2 * all) < 0.5);
+});

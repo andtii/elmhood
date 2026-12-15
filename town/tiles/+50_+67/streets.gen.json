@@ -1,0 +1,21 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+50_+67",
+  "osm": "2026-12-13T21:20:59Z",
+  "paint": [
+    {"k":"yield","id":"n2054475173-w430158377:0","p":[12562.17,-16751.12],"a":-1.131,"w":2.75}
+  ],
+  "signs": [
+    {"p":[12561.49,-16753.88],"a":2.011,"s":["yield"]},
+    {"p":[12650.31,-16987.47],"names":[{"n":"Enegränd","a":-1.569},{"n":"Björkgatan","a":3.106}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm125976_-167799","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12599.77,-16775.46,-2.678]]},
+    {"id":"garage:lm126877_-169714","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12687.98,-16978.81,-0.048]]},
+    {"id":"garage:lm127178_-169695","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12717.99,-16976.46,-0.027]]},
+    {"id":"garage:lm126915_-170071","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12691.02,-16999.3,3.099]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

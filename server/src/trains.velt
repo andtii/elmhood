@@ -19,7 +19,7 @@ import { delay } from "velt/time";
 import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, CameKept, settleCame, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, Made, Told, putMade, settleMade } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
-import { Run, About, Absent, Wait, TvPos, NEAR, nothingAbsent, onFix, placeOf, pointOf, nearBoard, reported, unknown, withGps } from "./trainpos";
+import { Run, About, Absent, Wait, TvPos, NEAR_N, nothingAbsent, onFix, placeOf, pointOf, nearBoard, reported, unknown, withGps } from "./trainpos";
 
 const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
 const STATION = "Älmhult";
@@ -263,7 +263,7 @@ export function positionQuery(key: string): string {
   <QUERY namespace="järnväg.trafikinfo" objecttype="TrainPosition" schemaversion="1.1">
     <FILTER>
       <AND>
-        <WITHIN name="Position.WGS84" shape="center" value="14.1369 56.5509" radius="${Math.round(NEAR)}m"/>
+        <WITHIN name="Position.WGS84" shape="center" value="14.1369 56.5509" radius="${Math.round(NEAR_N)}m"/>
         <GT name="TimeStamp" value="$dateadd(-00:02:00)"/>
       </AND>
     </FILTER>

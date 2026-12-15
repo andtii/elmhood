@@ -5,7 +5,7 @@ import { ahead, shaderOf, shadersAhead, shadersFor } from './shadersAhead.ts';
 const camera = new PerspectiveCamera(), geo = new BoxGeometry();
 afterEach(() => { ahead.on = true; });
 
-function made() {
+function made(over: (s: { compiled: { o: object; ready: () => void }[]; wait: (ms: number) => void }) => object = () => ({})) {
     const scene = new Scene(), drawn: object[] = [], compiled: { o: object; ready: () => void }[] = [];
     let target: object | null = null, t = 0;
     const gl = {
@@ -13,6 +13,7 @@ function made() {
         compileAsync: (o: { traverse(f: (x: object) => void): void }) => new Promise<void>((ready) => { o.traverse((x) => compiled.push({ o: x, ready })); t += 3; }),
         getRenderTarget: () => target,
     };
+    Object.assign(gl, over({ compiled, wait: (ms) => { t += ms; } }));
     const it = shadersAhead(gl as never, scene, () => t);
     /** which of them a frame draws */
     const frame = (...ms: Mesh[]) => { drawn.length = 0; for (const m of ms) (gl.renderBufferDirect as (...a: unknown[]) => void)(camera, scene, m.geometry, m.material, m, null); return [...drawn]; };
@@ -96,6 +97,30 @@ describe('shadersAhead', () => {
         await new Promise((r) => setTimeout(r, 0));
         expect(shown).toBe(2);
         await shadersFor(tile); // no canvas: nothing to wait for
+    });
+    it('compiles them itself, a few a frame, where the driver can\'t beside the page (WebKit)', () => {
+        const linked: object[] = [];
+        const s = made((h) => ({
+            compileAsync: () => { throw new Error('not without KHR_parallel_shader_compile'); },
+            extensions: { has: () => false },
+            compile: (o: { traverse(f: (x: Mesh) => void): void }) => {
+                const ms = new Set<object>();
+                o.traverse((x) => { ms.add(x.material as object); h.compiled.push({ o: x, ready: () => {} }); });
+                h.wait(3);
+                return ms;
+            },
+            properties: { get: (m: object) => ({ currentProgram: { getUniforms: () => { linked.push(m); } } }) },
+        })), it2 = s.it;
+        const ms = [new MeshStandardMaterial(), new MeshLambertMaterial(), new MeshStandardMaterial({ map: new Texture() })].map((m) => new Mesh(geo, m));
+        s.scene.add(...ms);
+        expect(s.frame(...ms)).toEqual([]);
+        it2.step(camera, 5);
+        expect(s.compiled.map((c) => c.o)).toEqual([ms[0], ms[1]]);   // 3 ms each: two in a share of 5
+        expect(linked).toEqual([ms[0]!.material, ms[1]!.material]);   // and waited for, there and then
+        expect(s.frame(...ms)).toEqual([ms[0], ms[1]]);               // so drawn in the next frame, not compiled in it
+        it2.step(camera, 5);
+        expect(s.frame(...ms)).toEqual(ms);
+        expect(it2.waiting()).toBe(0);
     });
     it('tells shaders apart by what three.js makes new ones for', () => {
         const m = new MeshStandardMaterial(), n = new MeshStandardMaterial();

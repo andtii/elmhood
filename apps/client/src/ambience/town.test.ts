@@ -56,8 +56,8 @@ describe('the church clock', () => {
         expect(strokes(12, 59)).toBe(12);
     });
     it('sleeps at night', () => { for (const h of [0, 3, 6, 22, 23]) expect(strokes(h, 30)).toBe(0); });
-    it('hangs in Älmhults, Osby and Örkeneds kyrka', () => {
-        const where: [string, string, string][] = [['-2_+0', 'w343321680', 'Älmhults kyrka'], ['-35_-76', 'w289041416', 'Osby kyrka'], ['+45_-69', 'w41841061', 'Örkeneds kyrka']];
+    it('hangs in Älmhults kyrka', () => {
+        const where: [string, string, string][] = [['-2_+0', 'w343321680', 'Älmhults kyrka']];
         expect(CHURCHES.map((c) => c.name)).toEqual(where.map((w) => w[2]));
         for (const [tile, id, name] of where) {
             const b = load(tile).buildings.find((x) => x.id === id)!;
@@ -68,8 +68,9 @@ describe('the church clock', () => {
     });
     it('is heard from the church nearest, and from none between the towns', () => {
         expect(churchAt(-400, -200)?.church.name).toBe('Älmhults kyrka');
-        expect(churchAt(-8700, 19100)?.church.name).toBe('Osby kyrka');
-        expect(churchAt(11300, 16900)?.church.name).toBe('Örkeneds kyrka');
+        const two = [...CHURCHES, { name: 'Den andra', x: 0, z: -219, reach: 950, note: 294 }];
+        expect(churchAt(-400, -200, two)?.church.name).toBe('Älmhults kyrka');
+        expect(churchAt(-100, -200, two)?.church.name).toBe('Den andra');
         expect(churchAt(4760, -9160)).toBeNull(); // Diö
         expect(churchAt(-400, -200)!.d).toBeLessThan(120);
     });

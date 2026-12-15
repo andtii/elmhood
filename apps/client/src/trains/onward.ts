@@ -22,5 +22,5 @@ export function onwardNote(c: TrainCall, list: RideStop[], here: string): string
     const at = LINE_STATIONS.find((s) => s.name === here)?.s ?? 0, way = c.dir === 'N' ? 1 : -1;
     const past = LINE_STATIONS.filter((s) => (s.s - at) * way > 0).sort((a, b) => (a.s - b.s) * way).map((s) => s.name);
     // (where it goes is on its sign: the line must fit a phone)
-    return past.length ? `Tåget stannar inte i ${past.join(' eller ')}` : 'Tåget går ut ur spelets karta';
+    return past.length ? `Tåget stannar inte i ${past.join(' eller ')}` : 'Tåget lämnar kommunen';
 }

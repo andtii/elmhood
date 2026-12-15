@@ -1,0 +1,13 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13016996148","name":"Solrosens förskola","kind":"preschool","type":"kindergarten","x":19985.72,"z":2446.14,"tile":"+79_-10","hours":"Mo-Fr 06:30-18:00","address":"Vashultsvägen 4","guessed":true},
+    {"id":"n13620873999","name":"Härlunda Snickeri AB","kind":"service","type":"carpenter","x":19096.08,"z":2998.76,"tile":"+76_-13","hours":"Mo-Fr 08:00-17:00","b":"w1485759566","door":{"x":19089.56,"z":2984.44,"nx":-0.414,"nz":-0.91},"address":"Lönsbodavägen 35","guessed":true,"website":"https://www.facebook.com/Harlundaallservice/"},
+    {"id":"n2264277695","name":"Handelsboden Häradsbäck","kind":"grocery","type":"supermarket","x":19329.15,"z":2507.84,"tile":"+77_-11","hours":"Mo-Su 08:00-20:00","b":"w1485759597","door":{"x":19329.28,"z":2510.86,"nx":0.043,"nz":0.999},"address":"Älmhultsvägen 3","guessed":true},
+    {"id":"n2264277772","name":"Qstar Häradsbäck","kind":"fuel","type":"fuel","x":19015.8,"z":2544.86,"tile":"+76_-11","hours":"24/7","b":"w1485761463","door":{"x":19016.97,"z":2556.52,"nx":-0.1,"nz":-0.995},"address":"Älmhultsvägen 4"},
+    {"id":"w217122634","name":"Härlunda kyrka","kind":"church","type":"place_of_worship","x":19791.09,"z":2527.2,"tile":"+79_-11","hours":"We 10:00-15:00; Su 10:00-13:00","b":"w217122634","door":{"x":19792.64,"z":2519.38,"nx":0.193,"nz":-0.981},"address":"Älmhultsvägen 28","guessed":true,"website":"https://www.svenskakyrkan.se/virestad-harlunda"}
+  ]
+}

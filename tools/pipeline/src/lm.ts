@@ -4,13 +4,13 @@
 // them. Pure but for what is passed in.
 import { deflateSync, inflateSync } from 'node:zlib';
 import type { Box, Region } from './region.ts';
-import { regionPieces } from './region.ts';
+import { farPieces, loadBorder } from './border.ts';
 
 /** Which parts of the map take their ground from Lantmäteriet; every other keeps Copernicus, whatever
  *  lies in data/raw. The far layer is 'far', the railway between the towns 'line', a town its key in
  *  town/areas, the town itself 'almhult'. One is added here in the pull request that builds it anew,
  *  in the order of docs/design/lm-ground.md. */
-export const LM_AREAS: readonly string[] = ['far', 'line'];
+export const LM_AREAS: readonly string[] = ['far', 'line', 'eneryda', 'virestad', 'haradsback', 'delary', 'hallaryd', 'goteryd', 'pjatteryd', 'liatorp', 'dio'];
 
 /** Metres: a cell's side, and the sides of its pixels: `fine` for the tiles (a height every 5 m) and the
  *  railway, `coarse` for the far layer (every 50 m). Their files have both as overviews of the 1 m. */
@@ -44,7 +44,7 @@ export function cellsNeeded(region: Region, line: readonly (readonly [number, nu
   }));
   return {
     [FINE]: unique([...region.towns.flatMap((t) => cellsOfBox(t, origin, 500)), ...along]),
-    [COARSE]: unique(regionPieces(region).flatMap((p) => cellsOfBox(p, origin, 50))),
+    [COARSE]: unique(farPieces(region, loadBorder()).flatMap((p) => cellsOfBox(p, origin, 50))),
   };
 }
 

@@ -29,3 +29,14 @@
 .ct-end-score { display: flex; align-items: center; justify-content: center; gap: 12px; font: 800 34px Fredoka, Nunito, system-ui, sans-serif; }
 .ct-end-score .ct-team { font-size: 14px; }
 .ct-btn { margin-top: 8px; border: 0; border-radius: 12px; padding: 10px 22px; background: #F2C14E; color: #1c2230; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
+
+/* a team game's waiting room: the two sides (teamRoom.tsx) */
+.tr-room { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.tr-side { background: #0000001f; border-radius: 12px; padding: 8px 10px; min-width: 0; }
+.tr-head { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.tr-head i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+.tr-side ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.tr-side li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-side li.tr-me { font-weight: 700; }
+.tr-side small { opacity: 0.7; }
+.tr-swap { grid-column: 1 / -1; margin-top: 0; }

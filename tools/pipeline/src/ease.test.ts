@@ -2,7 +2,7 @@
 // measured ground (rail.ts): the bed followed, bridges' pits filled, nothing moved where a town keeps the old.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EASE, KEEP, KEEP_LAKE, oldShare } from './ease.ts';
+import { EASE, KEEP, KEEP_LAKE, oldShare, reaches } from './ease.ts';
 import { easeDem, mapDem, meanDem, type Dem } from './dem.ts';
 import { EXTENT_PAD, RAIL_ABOVE_BED, regroundLine, type RailEdge, type RailNode } from './rail.ts';
 
@@ -69,4 +69,17 @@ test('where a town keeps the old ground the rails stay to the centimetre, and go
   });
   // and made again from its own result it is the same
   assert.deepEqual(regroundLine(now, easeDem(flat('old', 49.35), bed, share), []), now);
+});
+
+test('a town on the new ground is eased only where a held lake reaches into its own tiles', () => {
+  // the old town at 0..1000; a lake from 1500 east, held by it; towns on the new ground beside the lake and away
+  const lakeBy = lake(1500, 4000, 400, 600), s = oldShare([town], [lakeBy]);
+  const shore = { minX: 3000, maxX: 4000, minZ: 700, maxZ: 1500 };          // its tiles reach the lake's shore
+  const near = { minX: 3000, maxX: 4000, minZ: 600 + KEEP_LAKE + EASE + 10, maxZ: 2500 }; // just past the ease
+  const away = { minX: 9000, maxX: 9500, minZ: 9000, maxZ: 9500 };
+  assert.equal(reaches(s, shore, 0, 25), true);
+  assert.equal(reaches(s, near, 0, 25), false, 'its tiles alone decide, not the land round them');
+  assert.equal(reaches(s, near, 100, 25), true);
+  assert.equal(reaches(s, away, 0, 25), false);
+  assert.equal(reaches(oldShare([]), shore, 0, 25), false);
 });

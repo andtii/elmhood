@@ -23,7 +23,7 @@ export const timetable = signal({
     updated: 0,
     version: 0,
     trains: [] as TrainCall[],
-    /** the line's other stations (Diö, Killeberg, Osby): their calls, as `trains` is Älmhult's */
+    /** the line's other stations (Diö): their calls, as `trains` is Älmhult's */
     others: [] as StationBoard[],
     /** the freight trains: made up, and in no list of trains (the boards, the announcements and the rides never see them) */
     freight: [] as FreightRun[],

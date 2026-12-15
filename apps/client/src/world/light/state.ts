@@ -1,7 +1,7 @@
 // What the light ground (LightGround.tsx) shows, for the layers beyond it, the note and the probe: no
 // three.js here, so those can read it without loading the drawing.
 import { tileId } from '@elmhood/protocol';
-import { LAKE_N, LIGHT } from './lightWork.ts';
+import { LAKE_N, LIGHT } from './size.ts';
 import { WADE } from '../water/lake.ts';
 import type { LandingTile } from '../../map/landing.ts';
 
@@ -14,6 +14,9 @@ export const light = { shown: new Set<string>(), version: 0, coming: 0, failed: 
 
 /** Is light ground drawn at world (x, z)? */
 export const lightAt = (x: number, z: number) => light.shown.has(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT)));
+
+/** Is there a far block under world (x, z)? Its ground is drawn out to the end of the view, light ground or not. */
+export const farAt = (x: number, z: number) => !!light.far?.has(`f${Math.floor(x / 5000)}_${Math.floor(-z / 5000)}`);
 
 /** The water of the cells shown (LightCell.water: its level by 10 m pixel, NaN none), by cell id. */
 const lakes = new Map<string, Float32Array>();

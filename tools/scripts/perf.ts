@@ -53,23 +53,25 @@ const SPOTS: Record<string, [number, number, number]> = {
     skatepark: [488, -772, 0],     // on the skatepark's slab (+1_+3), its ramps ahead (skateboard/; --query skate=off without it)
     twoguys: [290, -293, 0],       // inside Two Guys, on the street floor (+1_+1)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
+    eneryda: [12550, -16878, 0],   // Eneryda, the village in the north (+50_+67), a town of the region
+    borox: [12692, -17122, 0],     // on Viregatan at Borox in Eneryda (+50_+68): the hall south of it, Tubagatan 4's works
+    sawmill: [13610, -16741, 0],   // on the yard's road at the sawmill east of Eneryda (+54_+67), its halls and sheds
+    virestad: [12512, -8157, 0],   // Virestad, by the church and the stop Virestad kyrka (+50_+32), a town of the region
+    delary: [-11200, 150, 0],      // Delary, by the bank and the stop Delary on Hallandsvägen (-45_-1), a town of the region
+    hallaryd: [-15600, 7050, 0],   // Hallaryd, between the church and the sockenstuga (-63_-29), a town of the region
+    goteryd: [-15500, -2490, 0],   // Göteryd, between the church and the stop Göteryd (-62_+9), a town of the region
+    pjatteryd: [-6600, -10330, 0],  // Pjätteryd, between the church and the stop Pjätteryd (-27_+41), a town of the region
+    haradsback: [19600, 2510, 0],   // Häradsbäck, between Handelsboden and Härlunda kyrka (+78_-11), a town of the region
+    karaboke: [7912, 40, 0],      // the stop Kåraböke on the old road by Bråthult (line 130), out between Häradsbäck and Älmhult
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
     liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)
-    osby: [-8955, 18775, 0],         // Osby's station (-36_-76), between its two platforms, a town of the region
-    osbygatan: [-9127, 18823, 0.4],  // Västra Storgatan in Osby (-37_-76), at its shops: ICA, Brio Lekoseum
-    lonsboda: [11200, 17140, 0],     // Lönsboda by Coop and the cafés (+44_-69), a town of the region
-    lonsbodagatan: [11202, 16646, 0.3],  // Östra Järnvägsgatan in Lönsboda (+44_-67)
     wood: [2195, -4965, 0],        // a wood between Älmhult and Diö, on the light ground (world/light/)
     field: [2495, -5485, 2.2],     // a field between Älmhult and Diö, on the light ground
-    killedge: [-1440, 8331, 1.57],  // Killeberg's road east out of town, on the light ground (world/light/roads.ts)
-    osbyedge: [-11020, 17080, -2.29], // Osby's road north-east out of town, on the light ground
+    border: [-780, 4560, 2.6],     // by the line at the kommun's border, looking out over it: the scenery outside (world/border.ts)
     overpass: [2911, -5481, 0.32],  // the road Älmhult-Diö on its ramp up to the bridge over the line (world/light/banks.ts)
     handover: [2860, -6368, 1.57],  // the hand-over on the road Älmhult-Diö, where cars go on from one town's graph to the other's (traffic links)
-    handover2: [-589, 4741, 1.57],  // the hand-over on the road Älmhult-Killeberg (traffic links)
-    deck: [-1225, 5580, -2.49],  // beside the bridge over the line on the road to Killeberg: its deck throws a shadow (light/roadBatch.ts)
     handover3: [6700, -11225, 2.2],  // the hand-over on Växjövägen between Diö and Liatorp (traffic links)
     shore: [826, -2903, 1.57],     // Möckeln's shore at Älmhult's northern edge, looking out over the lake (world/water/)
-    killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };
 const PAGES: Record<string, object> = {
     phone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },

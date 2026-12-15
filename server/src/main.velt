@@ -3,6 +3,7 @@
 import { ArgParser } from "velt/cli";
 import { args } from "velt/process";
 import { startServer } from "./server";
+import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { joinKeys, blockedWords } from "./token";
 
 function parser(): ArgParser {
@@ -11,6 +12,7 @@ function parser(): ArgParser {
     .option("host", { default: "127.0.0.1", help: "Address to listen on (0.0.0.0: every interface)" })
     .option("town", { default: "auto", help: "Directory with roads.gen.json for car traffic (auto: ../town or ./town; none: no cars)" })
     .option("traffic-busy", { default: "-1", help: "Hold car traffic at this percentage of the rush hour (testing); -1: follow the time of day" })
+    .option("matches", { default: `${MATCHES_MOST}`, help: "Matches (innebandy, football, hockey) played at once" })
     .option("events", { default: "auto", help: "Where the event billboard's events come from: almhult (www.almhult.se), ics (EVENTS_ICS_URL), sample, or auto (ics when EVENTS_ICS_URL is set, else almhult)" })
     .positional("command", "serve");
 }
@@ -24,7 +26,7 @@ async function main() {
       const busy = (opts.getInt("traffic-busy") ?? -1) as number;
       const keys = await joinKeys();
       const words = await blockedWords();
-      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100, keys, opts.getOr("events", "auto"), words);
+      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100, keys, opts.getOr("events", "auto"), words, (opts.getInt("matches") ?? (MATCHES_MOST as i64)) as number);
       console.log(`elmhood server on ws://${host}:${server.port}/ws`);
       break;
     }

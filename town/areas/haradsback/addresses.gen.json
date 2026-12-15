@@ -1,0 +1,38 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [
+    {"a":"Balders Hage","street":"Balders","num":"Hage","x":19282.99,"z":2420.23,"sx":19300.65,"sz":2426.42,"yaw":1.23,"b":"w1485759612"},
+    {"a":"Lönsbodavägen 35","street":"Lönsbodavägen","num":"35","x":19118.12,"z":3005.77,"sx":19082.92,"sz":2961.13,"yaw":-2.47,"b":"w1485759566"},
+    {"a":"Vashultsvägen 4","street":"Vashultsvägen","num":"4","x":19985.72,"z":2446.14,"sx":19922.7,"sz":2396.11,"yaw":-2.24},
+    {"a":"Älmhultsvägen 3","street":"Älmhultsvägen","num":"3","x":19329.15,"z":2507.84,"sx":19329.33,"sz":2517.24,"yaw":0.02,"b":"w1485759597"},
+    {"a":"Älmhultsvägen 4","street":"Älmhultsvägen","num":"4","x":19015.8,"z":2544.86,"sx":19015.41,"sz":2534.13,"yaw":-3.11,"b":"lm190179_25445"},
+    {"a":"Älmhultsvägen 28","street":"Älmhultsvägen","num":"28","x":19791.09,"z":2527.2,"sx":19787.27,"sz":2500.37,"yaw":-3,"b":"w217122634"}
+  ],
+  "streets": [
+    {"s":"Bokebackevägen","x":19531.43,"z":2336.74,"yaw":-1,"len":147},
+    {"s":"Bygdevägen","x":20115.72,"z":2548.81,"yaw":-1.37,"len":131},
+    {"s":"Knoxhultsvägen","x":19448.77,"z":2885.97,"yaw":-0.46,"len":173},
+    {"s":"Linvägen","x":19282.95,"z":2477.51,"yaw":2.79,"len":90},
+    {"s":"Långhultsvägen","x":18865.74,"z":2453.87,"yaw":-1.11,"len":301},
+    {"s":"Lönsbodavägen","x":19052,"z":2987.99,"yaw":-0.75,"len":318},
+    {"s":"Sockenvägen","x":19920.66,"z":2444.43,"yaw":0.36,"len":72},
+    {"s":"Stensnäsvägen","x":19484.69,"z":2278.6,"yaw":-2.03,"len":107},
+    {"s":"Vashultsvägen","x":19956.19,"z":2346.11,"yaw":-0.46,"len":137},
+    {"s":"Åkervägen","x":19681.29,"z":2443.57,"yaw":1.66,"len":123},
+    {"s":"Älmhultsvägen","x":19180.76,"z":2529.6,"yaw":-1.55,"len":211}
+  ],
+  "places": [
+    {"n":"Björkeberg","kind":"isolated_dwelling","x":18564.03,"z":1843.99},
+    {"n":"Bråna","kind":"isolated_dwelling","x":20200.99,"z":3171.03},
+    {"n":"Fridsborg","kind":"isolated_dwelling","x":18521,"z":4088.99},
+    {"n":"Häradsbäck","kind":"hamlet","x":19424.79,"z":2450.34},
+    {"n":"Häradsbäck","kind":"village","x":19494.56,"z":2464.99},
+    {"n":"Härlunda kyrka","kind":"church","x":19791.09,"z":2527.2},
+    {"n":"Karlsborg","kind":"isolated_dwelling","x":19690.99,"z":1927.04},
+    {"n":"Långhult","kind":"hamlet","x":18626.05,"z":2737.73},
+    {"n":"Sjöbylund","kind":"isolated_dwelling","x":19393,"z":3099},
+    {"n":"Skönalund","kind":"isolated_dwelling","x":18953.33,"z":3023.63}
+  ]
+}

@@ -11,7 +11,7 @@ import type { Grid } from './proj.ts';
 import { frame, fromSweref } from './proj.ts';
 import { loadRegion } from './area.ts';
 import { areaKey } from './town-tiles.ts';
-import { oldShare } from './ease.ts';
+import { oldShare, reaches } from './ease.ts';
 import { farBlocks, lakeShapes } from './build-lakes.ts';
 import { COARSE, FINE, LM_AREAS, lmHeights, type Res } from './lm.ts';
 
@@ -111,7 +111,7 @@ function seamSample(rs: readonly Raster[], r: Raster, X: number, Y: number): num
 
 /** The height at (X, Y) from the first raster that has a full bilinear sample there (so heights
  *  inside a tile are as they always were), else across the seam of two rasters that meet. Two
- *  tiles that meet (Copernicus' 1° tiles at 14°E, which runs through Osby) each stop half a pixel
+ *  tiles that meet (Copernicus' 1° tiles at 14°E) each stop half a pixel
  *  short of their seam for a sample of their own, so without this a strip along the seam had no
  *  height at all and the terrain fell to 0 m there. */
 export function sampleRasters(rs: readonly Raster[], X: number, Y: number): number | null {
@@ -154,10 +154,16 @@ export function lmDem(grid: Grid, dir = join(RAW, 'lm/dem')): Dem {
 export async function loadDem(grid: Grid, area: string, areas: readonly string[] = LM_AREAS): Promise<Dem> {
   if (!areas.includes(area)) return copernicus(grid);
   const lm = lmDem(grid);
-  if (area !== 'far' && area !== 'line') return lm;
   const old = loadRegion().towns.filter((t) => !areas.includes(areaKey(t.name)));
   if (!old.length) return area === 'far' ? meanDem(lm, 20, 10) : lm;
   const share = oldShare(old, lakeShapes(await farBlocks(join(TOWN, 'far'))));
+  if (area !== 'far' && area !== 'line') {
+    // a town by a lake that keeps the old ground (Diö by Möckeln, until Älmhult goes over) keeps it on its shore
+    // too, eased as the far blocks round it are, so the lake has one level and one shore. Only where that
+    // reaches its tiles: its tracks out of them take the line's heights
+    const s = grid.tileSize, box = { minX: grid.area.txMin * s, maxX: (grid.area.txMax + 1) * s, minZ: -(grid.area.tyMax + 1) * s, maxZ: -grid.area.tyMin * s };
+    return reaches(share, box, 0, 25) ? easeDem(await copernicus(grid), lm, share) : lm;
+  }
   return easeDem(await copernicus(grid), area === 'far' ? meanDem(lm, 20, 10) : lm, share);
 }
 

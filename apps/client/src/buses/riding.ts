@@ -18,8 +18,9 @@ import { BusBodies } from './bodies.ts';
 import { seatPress, seatUi } from '../seats/state.ts';
 import { actions, keepSolid, alightSpot, boardSpot, camPull, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
-import { endsInTown, nextCall } from './next.ts';
+import { endsInTown, nextCall, wayEnd } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
+import { pastBorder } from '../world/border.ts';
 import { sittersOf } from './interior.ts';
 
 /** What the HUD shows: X's action, Z's, and a line under the banner. */
@@ -84,6 +85,12 @@ function stopAhead(s: Solid): boolean {
     return !!p && nextCall(p, s.v.run.trip, s.f.s, false) >= 0;
 }
 
+/** What the bus leaves when no stop is left ahead: the town, or (its way ends past the border) the kommun. */
+function leaves(s: Solid): string {
+    const p = busPlan();
+    return p && pastBorder(...wayEnd(p, s.v.run.trip)) ? 'kommunen' : busTown();
+}
+
 let note = 0;
 function say(text: string) { busUi.note = text; note = 4; }
 
@@ -111,9 +118,9 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     if (s) {
         const plan = s.v.inside!.plan, open = s.f.standing && s.v.open >= OPEN, ahead = stopAhead(s);
         if (!can) { off(b, s, 'Du kliver av bussen'); return false; }
-        if (!ahead && !s.f.standing && s.f.v > 4) { off(b, s, `Bussen lämnar ${busTown()} – du kliver av`); return false; }
+        if (!ahead && !s.f.standing && s.f.v > 4) { off(b, s, `Bussen lämnar ${leaves(s)} – du kliver av`); return false; }
         if (putOff(open, ride.asked, ahead) && s.v.open > 0.95) {
-            off(b, s, ahead ? '' : s.f.standing && busPlan() && endsHere(s) ? 'Slutstation – alla kliver av' : `Bussen lämnar ${busTown()} – du kliver av här`);
+            off(b, s, ahead ? '' : s.f.standing && busPlan() && endsHere(s) ? 'Slutstation – alla kliver av' : `Bussen lämnar ${leaves(s)} – du kliver av här`);
             return false;
         }
         toLocal(s.f, feet.x, feet.y, feet.z, p3);
@@ -142,10 +149,12 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     } else if (can) {
         // outside: at a door of a bus standing at a stop with its doors open?
         for (const o of solid.values()) {
-            if (!o.f.standing || o.v.open < OPEN || !stopAhead(o)) continue;
+            if (!o.f.standing || o.v.open < OPEN) continue;
             toLocal(o.f, feet.x, feet.y, feet.z, p3);
             const d = doorNear(o.v.model.spec, p3);
             if (d < 0) continue;
+            // its last stop here: nobody gets on, and whoever stands at the door reads why
+            if (!stopAhead(o)) { if (!endsHere(o)) say(`Bussen lämnar ${leaves(o)}`); continue; }
             main = 'on';
             if (busPress.main) {
                 const at = boardSpot(o.v.model.spec, o.v.inside!.plan, d);

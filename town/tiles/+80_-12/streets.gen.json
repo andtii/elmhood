@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+80_-12",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[20249.55,2931.36],"a":2.18,"s":["yield"]},
+    {"p":[20248.48,2930.05],"a":0.464,"s":["speed80"]}
+  ],
+  "things": [],
+  "bays": [],
+  "aprons": [],
+  "dips": []
+}
