@@ -9,8 +9,8 @@ import { base64UrlDecode, utf8Encode, utf8Decode } from "velt/encoding";
 import { setting } from "./env";
 
 /** What a join token says: the player's public id, guest or account, display name, the figure's
- *  look code ("" if none yet), expiry (unix s). */
-export type JoinClaims = { v: i64; pid: string; kind: string; name: string; look?: string; exp: number };
+ *  look code ("" if none yet), expiry (unix s); `test`: a load test's player. */
+export type JoinClaims = { v: i64; pid: string; kind: string; name: string; look?: string; exp: number; test?: bool };
 
 /** A checked token's claims, or why it was refused. */
 export type TokenCheck = { ok: true; claims: JoinClaims } | { ok: false; error: string };

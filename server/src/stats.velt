@@ -17,7 +17,7 @@ const KEPT: usize = 60;
 const SHORT_MS: number = 10000;
 
 /** Everything that is counted or read, at a moment. */
-export type Reading = { at: number; machine: Machine; doors: Doors; wire: number[]; tick: TickTimes; late: number; players: number; matches: number; inMatches: number; matchLate: number; cars: number; bikes: number; chats: number };
+export type Reading = { at: number; machine: Machine; doors: Doors; wire: number[]; tick: TickTimes; late: number; players: number; matches: number; inMatches: number; matchLate: number; cars: number; bikes: number; chats: number; tests: number };
 
 /** `now - before`, -1 when either is unknown or the counter began again. */
 function grown(now: number, before: number): number {
@@ -44,7 +44,7 @@ export function between(a: Reading, b: Reading): Sample {
     inStates: w[0], inStatesSize: w[1], inRest: w[2], inRestSize: w[3],
     outSnaps: w[4], outSnapsSize: w[5], outCars: w[6], outCarsSize: w[7],
     outMatch: w[8], outMatchSize: w[9], outRest: w[10], outRestSize: w[11],
-    matches: b.matches, inMatches: b.inMatches, matchLate: b.matchLate, cars: b.cars, bikes: b.bikes, chats: b.chats,
+    matches: b.matches, inMatches: b.inMatches, matchLate: b.matchLate, cars: b.cars, bikes: b.bikes, chats: b.chats, tests: b.tests,
   };
 }
 
@@ -82,6 +82,7 @@ export class Stats {
       last.oom = now.oom;
       last.sockets = now.sockets;
       last.players = now.players;
+      last.tests = now.tests;
       last.matches = now.matches;
       last.inMatches = now.inMatches;
       last.cars = now.cars;
@@ -114,7 +115,7 @@ export async function reading(world: shared<Mutex<World>>, matches: shared<Mutex
   const [n, seated, matchLate] = matches.with((m) => [m.count() as number, m.playing(), m.worstMinute(minute)]);
   const tick: TickTimes = meter.with((m) => m.times());
   const late: number = meter.with((m) => m.lates());
-  return { at: Date.now(), machine, doors: doorsNow(), wire: wireNow(), tick, late, players: town.players, matches: n, inMatches: seated, matchLate, cars: town.cars, bikes: town.bikes, chats: town.chats };
+  return { at: Date.now(), machine, doors: doorsNow(), wire: wireNow(), tick, late, players: town.players, matches: n, inMatches: seated, matchLate, cars: town.cars, bikes: town.bikes, chats: town.chats, tests: town.tests };
 }
 
 /** Takes a sample a minute, forever. */

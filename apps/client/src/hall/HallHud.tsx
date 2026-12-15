@@ -39,7 +39,7 @@ const TicketOf = (id: string) => {
 function people(): string[] {
     const names = new Map<string, string>();
     const add = (n: string) => { const k = mentionKey(n); if (k && !names.has(k)) names.set(k, n.trim().replace(/\s+/g, '_')); };
-    for (const r of remotes.values()) add(r.name);
+    for (const r of remotes.values()) if (!r.test) add(r.name);
     for (const n of notes.list) { add(n.author); for (const m of n.mentions) add(m); }
     names.delete(mentionKey(hud.name));
     return [...names.values()];

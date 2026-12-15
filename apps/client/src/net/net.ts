@@ -34,8 +34,9 @@ export const INTERP_DELAY = 100; // ms
 
 type Sample = { t: number; e: Entity };
 /** Other entities in our interest area. `name`, `pid`, `guest` and `look` (the figure code, '' if
- *  unknown) come from the server's Peer for the id (`peers`). */
-export const remotes = new Map<number, { name: string; pid: string; guest: boolean; kind: string; look: string; samples: Sample[]; lastSeen: number }>();
+ *  unknown) come from the server's Peer for the id (`peers`). `test`: a load test's, nobody to call
+ *  or chat with. */
+export const remotes = new Map<number, { name: string; pid: string; guest: boolean; test: boolean; kind: string; look: string; samples: Sample[]; lastSeen: number }>();
 /** Who every entity we have heard of is, by id. The server sends a Peer once per connection (and
  *  again on a change), so this outlives an entity leaving our area; cleared on a new connection. */
 export const peers = new Map<number, Peer>();
@@ -272,7 +273,7 @@ function onMessage(m: ServerMessage) {
             for (const p of m.peers ?? []) {
                 peers.set(p.id, p);
                 const r = remotes.get(p.id);
-                if (r) { r.name = p.name; r.pid = p.pid; r.guest = p.guest; r.look = p.look; }
+                if (r) { r.name = p.name; r.pid = p.pid; r.guest = p.guest; r.test = p.test === true; r.look = p.look; }
             }
             const seen = new Set<number>();
             for (const e of m.entities) {
@@ -281,7 +282,7 @@ function onMessage(m: ServerMessage) {
                 let r = remotes.get(e.id);
                 if (!r) {
                     const p = peers.get(e.id);
-                    remotes.set(e.id, (r = { name: p?.name ?? '', pid: p?.pid ?? '', guest: p?.guest ?? true, kind: e.kind, look: p?.look ?? '', samples: [], lastSeen: now }));
+                    remotes.set(e.id, (r = { name: p?.name ?? '', pid: p?.pid ?? '', guest: p?.guest ?? true, test: p?.test === true, kind: e.kind, look: p?.look ?? '', samples: [], lastSeen: now }));
                 }
                 r.samples.push({ t: now, e });
                 if (r.samples.length > 20) r.samples.shift();
