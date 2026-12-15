@@ -1,0 +1,11 @@
+{
+  "title": "Spelen fortsätter efter en uppdatering",
+  "text": "När spelet uppdateras mitt i en omgång bangolf, biljard eller shuffleboard spelar du vidare där du var, som i diskgolf.",
+  "date": "2026-12-16",
+  "at": {
+    "x": 266.8,
+    "z": -312.2,
+    "yaw": 1.2
+  },
+  "kind": "game"
+}

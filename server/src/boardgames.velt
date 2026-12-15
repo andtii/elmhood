@@ -5,7 +5,7 @@
 // played is its kind's: disc golf's rounds are discgolf.velt's, bangolf's minigolf.velt's, badminton's court.velt's, a team game's matches.velt's. Plain synchronous state, kept inside
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
-import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, SavedRound, SavedMatch } from "./protocol";
+import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, SavedRound, SavedMatch, SavedGame } from "./protocol";
 import { Round } from "./round";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
@@ -792,7 +792,7 @@ export class BoardGames {
         continue;
       }
       const host = seats.get(g.host);
-      const s = r.save(host == null ? "" : host, g.hostName, seats);
+      const s = r.saved(host == null ? "" : host, g.hostName, seats);
       if (s != null && s.players.length > 0) {
         out.push(s);
       }
@@ -816,6 +816,73 @@ export class BoardGames {
       });
     }
     return out;
+  }
+
+  /** The other rounds being played (bangolf, pool, shuffleboard), for a restart. */
+  saveGames(seats: Map<i64, string>): SavedGame[] {
+    const out: SavedGame[] = [];
+    for (const g of this.games.values()) {
+      const r = g.round;
+      const state = r == null || (g.phase != "playing" && g.phase != "counting") ? null : r.save(seats);
+      if (r != null && state != null) {
+        out.push({ kind: g.kind, board: g.board.clone(), host: seats.get(g.host) ?? "", hostName: g.hostName.clone(), seats: r.seated().map((p) => seats.get(p) ?? ""), state });
+      }
+    }
+    return out;
+  }
+
+  /** The round a saved game goes on as at board `b`, or null when its state isn't one of its kind's. */
+  private static roundFrom(gid: i64, b: Board, s: SavedGame, ids: Map<string, i64>, now: number): Round | null {
+    try {
+      if (b.kind == "minigolf") {
+        return MiniRound.restored(gid, b.id.clone(), s.state, ids);
+      }
+      if (b.kind == "pool") {
+        return PoolRound.restored(gid, b.id.clone(), s.state, ids, now);
+      }
+      if (b.kind == "shuffleboard") {
+        const t = b.table;
+        return ShuffleRound.restored(gid, b.id.clone(), shufLen(t == null ? 4.3 : t.length), s.state, ids, now);
+      }
+    } catch (e) {
+      console.log(`a saved game of ${s.kind} can't be read: ${e.message}`);
+    }
+    return null;
+  }
+
+  /** A saved game played on here, as `restore` for a round of disc golf. */
+  restoreGame(s: SavedGame, ids: Map<string, i64>, now: number): bool {
+    const b = this.board(s.board);
+    if (b == null || b.kind != s.kind || this.games.size >= GAMES_MOST as usize || (oneAtATime(b.kind) && this.busy(b.id))) {
+      return false;
+    }
+    const free = this.freeOf(ids);
+    const gid = this.nextId;
+    const r = BoardGames.roundFrom(gid, b, s, free, now);
+    if (r == null) {
+      return false;
+    }
+    this.playOn(gid, b, r, free.get(s.host) ?? null, s.hostName);
+    return true;
+  }
+
+  /** Those of `ids` who are in no game. */
+  private freeOf(ids: Map<string, i64>): Map<string, i64> {
+    const free = new Map<string, i64>();
+    for (const [seat, id] of ids) {
+      if (this.gameOf(id) < 0) {
+        free.set(seat.clone(), id);
+      }
+    }
+    return free;
+  }
+
+  /** Round `r` from before a restart is played on at `b` as game `gid`. */
+  private playOn(gid: i64, b: Board, r: Round, h: i64 | null, hostName: string) {
+    this.nextId = gid + 1;
+    const players = r.seated();
+    const host = h != null && contains(players, h) ? h : players[0];
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: r, court: null, match: null, away: [], sides: new Map<i64, i64>(), mode: 0 });
   }
 
   /** A saved match played on here, as `restore` for a round. */
@@ -865,22 +932,13 @@ export class BoardGames {
     if (b == null || holes == null || b.kind != "discgolf" || this.games.size >= GAMES_MOST as usize) {
       return false;
     }
-    const free = new Map<string, i64>();
-    for (const [seat, id] of ids) {
-      if (this.gameOf(id) < 0) {
-        free.set(seat.clone(), id);
-      }
-    }
+    const free = this.freeOf(ids);
     const gid = this.nextId;
     const r = GolfRound.restored(gid, holes, s, free);
     if (r == null) {
       return false;
     }
-    this.nextId = gid + 1;
-    const players = r.seated();
-    const h = free.get(s.host);
-    const host = h != null && contains(players, h) ? h : players[0];
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: r, court: null, match: null, away: [], sides: new Map<i64, i64>(), mode: 0 });
+    this.playOn(gid, b, r, free.get(s.host) ?? null, s.hostName);
     return true;
   }
 

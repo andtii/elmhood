@@ -503,7 +503,7 @@ export class GolfRound implements Round {
 
   /** The round for a restart, every player by seat (`seats`: connection id to seat); null when it
    *  is over. A disc in the air isn't saved: its stroke is taken back, and its thrower throws again. */
-  save(host: string, hostName: string, seats: Map<i64, string>): SavedRound | null {
+  saved(host: string, hostName: string, seats: Map<i64, string>): SavedRound | null {
     if (this.over) {
       return null;
     }
@@ -572,6 +572,11 @@ export class GolfRound implements Round {
     // whose turn follows from where everyone lies, as after any throw
     r.nextTurn();
     return r;
+  }
+
+  /** (Disc golf is saved by `saved`, in the save's `rounds`, which older servers read.) */
+  save(seats: Map<i64, string>): string | null {
+    return null;
   }
 
   card(): GolfCard {

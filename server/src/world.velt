@@ -537,7 +537,7 @@ export class World {
     for (const [k, a] of this.away) {
       seats.set(a.id, k.clone());
     }
-    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats), matches: this.boardGames.saveMatches(seats, states) };
+    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats), matches: this.boardGames.saveMatches(seats, states), games: this.boardGames.saveGames(seats) };
   }
 
   /**
@@ -558,6 +558,13 @@ export class World {
     for (const r of s.rounds) {
       const back = this.claimSeats(r.players.map((p) => p.seat), online);
       if (this.boardGames.restore(r, back)) {
+        this.holdSeats(back, online, now);
+        n = n + 1;
+      }
+    }
+    for (const g of s.games ?? []) {
+      const back = this.claimSeats(g.seats, online);
+      if (this.boardGames.restoreGame(g, back, now)) {
         this.holdSeats(back, online, now);
         n = n + 1;
       }

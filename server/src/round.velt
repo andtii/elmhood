@@ -22,4 +22,21 @@ export interface Round {
   rekey(old: i64, id: i64): void;
   /** Moves it on, with at most `budget` steps of simulation; how many it took. */
   tick(now: number, budget: number): number;
+  /** Where it is, for a restart of the server (SavedGame's `state`; each class has a `restored` that
+   *  reads it): JSON, everybody by seat (`seats`: connection id to seat). What is under way (a shot, a
+   *  putt) is taken back, to be played again. Null when there is nothing to save. */
+  save(seats: Map<i64, string>): string | null;
 }
+
+/** Whether `v` is a whole number from `min` to `max` (a saved state is checked like a message). */
+export function whole(v: number, min: number, max: number): bool {
+  return v >= min && v <= max && Math.floor(v) == v;
+}
+
+/** The id for `seat` of a saved game: the player's (`ids`), or one of nobody's for a player who can't
+ *  come back (in another game already), for the round to let go of. */
+export function seatId(ids: Map<string, i64>, seat: string, i: number): i64 {
+  return ids.get(seat) ?? GONE - (i as i64);
+}
+/** The ids from here down are nobody's (the computer's are -1). */
+export const GONE: i64 = -1000;

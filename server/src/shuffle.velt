@@ -8,10 +8,10 @@
 // end). Somebody who comes to a table being played sits down from the next round, on the side
 // with fewer players. A throw clock keeps nobody waiting; a player who leaves takes their seat
 // with them, and a side with nobody left loses. Plain synchronous state, kept inside World.
-import { Round } from "./round";
+import { Round, whole, seatId } from "./round";
 import { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "./protocol";
 import { SHUF_BOT, SHUF_PUCKS, SHUF_TO, SHUF_THROW_MS, SHUF_AWAY_MS, SHUF_IDLE_MS, SHUF_MSG_MS, SHUF_STEP_MS, shufThrowOk, shufScore, shufKeep, shufPucks, ShufSearch, shufBotStart, shufBotStep, shufBotThrow } from "../../packages/protocol/src/shuffle";
-import { ShufCue, ShufRun, shufStart, shufStep } from "../../packages/protocol/src/shuffleSim";
+import { ShufCue, ShufRun, shufStart, shufStep, SHUF_HW } from "../../packages/protocol/src/shuffleSim";
 
 const SETTLE_MS: number = 700;
 const BOT_THINK_MS: number = 1300;
@@ -36,6 +36,10 @@ type Taken = {
   from: ShufSpot[];
   at: number;
 };
+
+/** A table as it is saved: the chairs by seat ("" the computer's) and who waits for the next round. */
+type SavedChair = { seat: string; name: string; side: number };
+type Saved = { chairs: SavedChair[]; late: SavedChair[]; level: number; pucks: ShufSpot[]; thrown: number[]; round: number; first: number; side: number; score: number[]; last: number[] };
 
 export class ShuffleRound implements Round {
   private game: i64;
@@ -502,6 +506,112 @@ export class ShuffleRound implements Round {
       return used;
     }
     return 0;
+  }
+
+  /** A puck still sliding is taken back: the bed as it lay before it, the same player's throw. */
+  save(seats: Map<i64, string>): string | null {
+    if (this.over) {
+      return null;
+    }
+    const chairs: SavedChair[] = [];
+    for (const s of this.chairs) {
+      const seat = seats.get(s.id);
+      if (seat == null && s.id != SHUF_BOT as i64) {
+        return null;
+      }
+      chairs.push({ seat: seat == null ? "" : seat.clone(), name: s.name.clone(), side: s.side });
+    }
+    const late: SavedChair[] = [];
+    for (const s of this.late) {
+      const seat = seats.get(s.id);
+      if (seat != null) {
+        late.push({ seat: seat.clone(), name: s.name.clone(), side: s.side });
+      }
+    }
+    const t = this.taken;
+    const out: Saved = {
+      chairs, late, level: this.level, pucks: t == null ? this.pucks.clone() : t.from.clone(), thrown: this.thrown.clone(), round: this.round,
+      first: this.first, side: this.turnSide, score: this.score.clone(), last: this.last.clone(),
+    };
+    return JSON.stringify(out);
+  }
+
+  /** Whether `s` is a table that can be, with a bed `len` long: the chairs, the round and the pucks. */
+  private static fits(s: Saved, len: number): bool {
+    if (s.chairs.length == 0 || s.chairs.length + s.late.length > 4 || !whole(s.level, 0, 4) || !whole(s.round, 1, 1e6) || !whole(s.first, 0, 1) || !whole(s.side, 0, 1)) {
+      return false;
+    }
+    let mine = 0;
+    let theirs = 0;
+    let bots = 0;
+    for (const c of s.chairs.concat(s.late)) {
+      if (!whole(c.side, 0, 1)) {
+        return false;
+      }
+    }
+    for (const c of s.chairs) {
+      mine = mine + (c.side == 0 ? 1 : 0);
+      theirs = theirs + (c.side == 1 ? 1 : 0);
+      bots = bots + (c.seat == "" ? 1 : 0);
+    }
+    if (mine == 0 || (theirs == 0 && s.side != 0) || bots != (s.level > 0 ? 1 : 0) || (bots == 1 && (mine != 1 || theirs != 1 || s.chairs[1].seat != ""))) {
+      return false;
+    }
+    if (s.thrown.length != 2 || s.score.length != 2 || s.last.length != 2) {
+      return false;
+    }
+    for (let i = 0; i < 2; i++) {
+      if (!whole(s.thrown[i], 0, SHUF_PUCKS) || !whole(s.score[i], 0, theirs == 0 ? 1e6 : SHUF_TO - 1) || !whole(s.last[i], 0, 1e3)) {
+        return false;
+      }
+    }
+    if (s.thrown[s.side as usize] >= SHUF_PUCKS || s.pucks.length > (2 * SHUF_PUCKS) as usize) {
+      return false;
+    }
+    for (const p of s.pucks) {
+      if (!whole(p.side, 0, 1) || !(Math.abs(p.x) <= SHUF_HW + 0.1) || !(Math.abs(p.y) <= len / 2 + 0.1)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** The table `state` (`save`) played on as game `game` on a bed `len` long, each seat's player as
+   *  `ids` gives, all of them away until they come back, with the whole throw clock from `now`. A
+   *  player who can't come back has left. Null when it isn't a table, or nobody is left. */
+  static restored(game: i64, board: string, len: number, state: string, ids: Map<string, i64>, now: number): ShuffleRound | null {
+    const s = JSON.parse<Saved>(state);
+    if (!ShuffleRound.fits(s, len)) {
+      return null;
+    }
+    const r = new ShuffleRound(game, board, len, [], [], now);
+    for (let i = 0; i < s.chairs.length; i++) {
+      const c = s.chairs[i];
+      const bot = c.seat == "";
+      r.chairs.push({ id: bot ? SHUF_BOT as i64 : seatId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: !bot });
+    }
+    for (const c of s.late) {
+      const id = ids.get(c.seat);
+      if (id != null) {
+        r.late.push({ id, name: c.name.clone(), side: c.side, away: true });
+      }
+    }
+    r.level = s.level;
+    r.pucks = s.pucks.clone();
+    r.thrown = s.thrown.clone();
+    r.round = s.round;
+    r.first = s.first;
+    r.turnSide = s.side;
+    r.score = s.score.clone();
+    r.last = s.last.clone();
+    r.turn = r.thrower(s.side);
+    r.clock = r.practice() || r.turn == SHUF_BOT as i64 ? 0 : now + SHUF_THROW_MS;
+    for (let i = 0; i < s.chairs.length; i++) {
+      if (s.chairs[i].seat != "" && ids.get(s.chairs[i].seat) == null) {
+        r.remove(seatId(ids, s.chairs[i].seat, i as number));
+      }
+    }
+    return r.seated().length == 0 ? null : r;
   }
 
   card(): ShufCard {
