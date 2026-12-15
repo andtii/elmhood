@@ -13,6 +13,7 @@ import { touch } from '../touch/input.ts';
 import { isTeamSport, rulesFor, sportOf } from './sports.ts';
 import { happening, readTeam, teamView, type Frame } from './frame.ts';
 import { EndScreen, MOVE_KEYS, sideOf, takesKey } from './sides.ts';
+import { gamepad, moving } from './moving.ts';
 
 /** A stick that moves sends at most this often (ms); a button at once; nothing new, once a second. */
 const STICK_EVERY = 33, STILL_EVERY = 1000;
@@ -110,7 +111,7 @@ export function readPad(): Pad {
     let mx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let my = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
     let a = k('Space', 'KeyJ'), b = k('KeyE', 'KeyK'), sprint = k('ShiftLeft', 'ShiftRight');
-    const gp = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null;
+    const gp = gamepad();
     if (gp) {
         const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
         if (Math.hypot(ax, ay) > 0.2) { mx = ax; my = ay; }
@@ -254,8 +255,7 @@ export function courtFrame(_dt: number, now: number): { frame: Frame; rules: Tea
     const f = l.follow?.shown(l.ended ? -1 : courtSeats.mine, now) ?? null;
     if (l.ended) {
         if (court.result) {
-            const p = readPad();
-            if (endScreen.goes(performance.now(), p.mx !== 0 || p.my !== 0)) court.result = null;
+            if (endScreen.goes(performance.now(), moving(keys))) court.result = null;
         }
         if (!court.result) { live = null; court.on = false; listen(false); return null; }
         return { frame: f ?? opening(l), rules: l.rules, board: l.board };
