@@ -1,5 +1,5 @@
 // Rikets sal (Knutsgatan 12): a long, low single-storey meeting hall beside Knutsgatan, just
-// south of the railway viaduct. Red-brown brick on a dark blue-grey plinth, a dark band of boards
+// south of the railway viaduct. Dark brown brick with light joints on a dark blue-grey plinth, a dark band of boards
 // under the eaves, dark grey concrete tiles on a low-pitch gable roof with its ridge along the
 // street, and along the street a row of wide white two-light windows, each over a panel of grey
 // horizontal boards. The footprint is an L: the hall (12 m) along the street and the meeting room
@@ -13,7 +13,7 @@ import { LocalFrame, MeshBuilder, Wall, createBuildingMaterial, frameBox, gableR
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
-    brick: new Color('#93503a'),
+    brick: new Color('#5f4a40'),
     plinth: new Color('#3b4352'),
     boards: new Color('#4c525a'),
     panel: new Color('#6c737c'),
@@ -24,6 +24,7 @@ const C = {
     door: new Color('#3a3f47'),
     step: new Color('#9a9892'),
     sign: new Color('#2d5ea6'),
+    hatch: new Color('#6e7176'),
     signText: new Color('#f3f5f8'),
     plate: new Color('#e9e8e2'),
 };
@@ -94,6 +95,8 @@ export default component<BuildingDetailProps>((ctx) => {
     // brick between the plinth and the band of boards; under each window a panel of grey boards
     const masonry = (w: Wall, a0: number, a1: number, panels: [number, number][] = []) => {
         let a = a0;
+        // where the ground falls away (the car park side) the brick goes on down under the plinth band
+        if (low < PLINTH - 0.5) w.brick(a0, a1, low, PLINTH - 0.45, C.brick, 0.3);
         for (const [s0, s1] of [...panels].sort((p, q) => p[0] - q[0])) {
             if (s0 > a) w.brick(a, s0, PLINTH, BRICK, C.brick, 0.3);
             w.panels(s0, s1, PLINTH, SILL - 0.08, C.panel, 12, 0.16);
@@ -111,7 +114,7 @@ export default component<BuildingDetailProps>((ctx) => {
     // along the street every 3 m or so (the Street View pictures show them all along)
     const W_STREET = Array.from({ length: 7 }, (_, i) => 2.1 + i * 3.1);
     // the other sides are guessed in the same style
-    const W_HALLWEST = [2.6, 6.2], W_WINGWEST = [2.4, 10.7], W_SOUTH = [2.0, 5.0, 2 * (V1 - VM) / 2 + 3.6, 2 * (V1 - VM) / 2 + 8.4];
+    const W_HALLWEST = [2.6, 6.2], W_WINGWEST = [2.4, 9.0], W_SOUTH = [1.3, 3.55, 5.8, 2 * (V1 - VM) / 2 + 3.6, 2 * (V1 - VM) / 2 + 8.4];
     const DOOR = 6.6;
     for (const [w, as] of [[street, W_STREET], [hallWest, W_HALLWEST], [wingWest, W_WINGWEST], [south, W_SOUTH]] as const) {
         for (const a of as) w.window(a, SILL, WW, WH, win);
@@ -129,9 +132,9 @@ export default component<BuildingDetailProps>((ctx) => {
     south.gable(Ww, south.len, top, Ww + Wm, hall.ridge - T, C.boards, 0.44);
     crossEast.gable(0, crossEast.len, top, Wx, cross.ridge, C.boards, 0.43);
 
-    // plinth all round, down to the lowest ground
-    frameBox(body, f, U0 - 0.04, U1 + 0.04, V0 - 0.04, VM + 0.04, low, PLINTH, C.plinth);
-    frameBox(body, f, UW - 0.04, U1 + 0.04, VM - 0.04, V1 + 0.04, low, PLINTH, C.plinth);
+    // a band of plinth all round under the brick (below it the brick goes on to the ground)
+    frameBox(body, f, U0 - 0.04, U1 + 0.04, V0 - 0.04, VM + 0.04, PLINTH - 0.45, PLINTH, C.plinth);
+    frameBox(body, f, UW - 0.04, U1 + 0.04, VM - 0.04, V1 + 0.04, PLINTH - 0.45, PLINTH, C.plinth);
 
     // the house number by the south end of the street side
     street.block(0.55, 0.95, 2.05, 2.33, 0, 0.02, C.plate);
@@ -148,6 +151,21 @@ export default component<BuildingDetailProps>((ctx) => {
     for (let i = 1; i < nSteps; i++) {
         wingWest.block(da - 1.0, da + 1.0, low, PLINTH - 0.03 - (i * drop) / nSteps, 1.3, 1.3 + 0.3 * i, C.step);
     }
+
+    // ---- by the parking bays at the south end of the west gable: a small grey steel door, a
+    // vent beside it and a blue disabled-parking sign over it (seen on the dashcam films)
+    const ha = wingWest.len - 1.9;
+    const [hu, hv] = wingWest.uv(ha, 0.4), [hx, , hz] = f.P(hu, hv, 0);
+    const hy = Math.max(low + 0.3, ctx.props.heightAt(hx, hz) - g.base + 0.03);   // its sill on the ground
+    wingWest.block(ha - 0.5, ha + 0.5, hy, hy + 2.0, 0, 0.06, C.trim);
+    wingWest.block(ha - 0.44, ha + 0.44, hy + 0.03, hy + 1.95, 0.06, 0.075, C.hatch);
+    wingWest.block(ha + 0.22, ha + 0.34, hy + 1.0, hy + 1.05, 0.075, 0.11, C.white);
+    wingWest.block(ha + 0.85, ha + 1.1, hy + 1.55, hy + 1.75, 0.04, 0.07, C.trim);
+    const sy0 = Math.min(hy + 2.35, BRICK - 0.75);
+    wingWest.block(ha - 0.3, ha + 0.3, sy0, sy0 + 0.6, 0, 0.03, C.sign);
+    wingWest.block(ha - 0.05, ha + 0.05, sy0 + 0.38, sy0 + 0.48, 0.03, 0.035, C.signText);
+    wingWest.block(ha - 0.04, ha + 0.03, sy0 + 0.17, sy0 + 0.36, 0.03, 0.035, C.signText);
+    wingWest.block(ha - 0.16, ha + 0.14, sy0 + 0.1, sy0 + 0.15, 0.03, 0.035, C.signText);
 
     // ---- sign on the north gable (plain: a blue board with white lettering stripes) -----------
     const sa = Wm, sy = top + 0.35;

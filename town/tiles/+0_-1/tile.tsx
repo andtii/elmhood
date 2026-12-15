@@ -20,7 +20,7 @@ import { roundabout } from './roundabout.ts';
 import { STREET_TREES, corners, esplanaden, hallandsvagen } from './street.ts';
 import { BOARD, buildTerminal } from './terminal.ts';
 import { esplanadenYard, knutsgatan, smallGardens, southLawns, torggatan } from './yards.ts';
-import { riketsSal, riketsTrees } from './riketssal.ts';
+import { riketsSal, riketsSouth, riketsTrees } from './riketssal.ts';
 import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 export default component<TileLayerProps>((ctx) => {
@@ -57,7 +57,7 @@ export default component<TileLayerProps>((ctx) => {
         yield;
         corners(b);
         for (const yard of [torggatan, esplanadenYard, knutsgatan, southLawns, smallGardens]) { yard(b); yield; }
-        riketsSal(b, ctx.props.tile, heightAt); yield;
+        riketsSal(b, ctx.props.tile, heightAt); riketsSouth(b, ctx.props.tile, heightAt); yield;
         const trees = buildTrees(ctx.props.tile, [...STREET_TREES.map(([x, z]) => {
             const s = 0.45 * (0.9 + 0.2 * placeChance(x, z)), y = b.y(x, z);
             frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);

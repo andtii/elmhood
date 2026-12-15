@@ -11,6 +11,8 @@
 - Google's aerial picture, looked at only: the roofs (the hall's gable along the street, the wing's
   cross gable), the terrace's outline, the asphalt and the car park.
 - A Street View screenshot the project owner shared earlier (the first version of this building).
+- The project owner's own dashcam films, December 2026, from the car park on the building's west
+  and south sides (private: not committed).
 - OSM: way 554354773 (`building=church`, name "Rikets sal"). Its L-shaped footprint is used as is.
   The address is not in OSM; Google's map puts Knutsgatan 12 on this building.
 
@@ -23,7 +25,9 @@
   over it. From the street you see the top of its east gable, as in Street View. The valleys
   between the two roofs are where the roofs meet.
 - Walls:
-  - A dark blue-grey plinth, then red-brown brick up to about 2.6 m.
+  - Dark brown brick with light joints up to about 2.6 m, with a band of dark blue-grey plinth
+    under the windows' panels. On the car park side, where the ground falls, the brick goes on
+    down to the ground (dashcam).
   - A band of dark grey vertical boards under the eaves, and in the gables.
 - The street side has seven wide white two-light windows, about 1.2 × 1.1 m, every 3.1 m along the
   whole wall. Each sits over a panel of grey horizontal boards down to the plinth, as in
@@ -36,12 +40,19 @@
   - Steps with handrails down to the car park on the terrace's west side.
   - Asphalt from the car park's drive round the terrace to the wing. The drive in off Knutsgatan by
     the viaduct, the two rows of bays and the P sign are the pipeline's (OSM).
+  - South of the building (dashcam): a fence of grey horizontal boards on steel posts and a concrete
+    kerb along the wing's south side, and concrete steps from the car park up to Knutsgatan
+    between the hall's south gable and the neighbour.
+- Seen on the dashcam films: three windows over grey panels in the wing's south wall, and at the
+  south end of the wing's west gable, by the parking bays, a small grey steel door at ground level
+  with a vent beside it and a blue disabled-parking sign over it.
 
 ## Guessed
 
-- The west side (to the car park) and the south side:
-  - their windows, in the street side's style;
-  - the glazed double door with a canopy and steps on the wing's west gable.
+- The windows of the hall's west wall and south gable, and the north half of the wing's west
+  gable, in the street side's style.
+- The glazed double door with a canopy and steps on the wing's west gable.
+- How far the fence stands from the wall, and where the south steps start and end.
 - The species of the terrace trees, and the shape of the steps. Street View shows a handrail going
   down on the west side of the terrace, but not the steps themselves.
 - Heights:
@@ -58,5 +69,7 @@
   - At its north-east corner the wall stands over the pavement, where in life the two are nearly
     level.
   - The fix belongs to the ground model (core), not here. It is in the claim's notes.
+- The south steps follow the ground model, which is too gentle there: in the game they are a
+  walk with a few steps, in life one flight of about eight.
 - The lamp post and the parking sign on the corner by the street are not modelled (the street's
   lamps are the pipeline's).

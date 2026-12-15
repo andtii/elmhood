@@ -9,10 +9,10 @@ import type { TreeInst } from '../../../apps/client/src/world/nature/placement.t
 
 const ID = 'w554354773';
 const CONCRETE = new Color('#9d9b95'), SLABS = new Color('#aaa69d'), STEP = new Color('#a3a09a'), EARTH = new Color('#4a3a2c');
-const STEEL = new Color('#5d6166'), ASPHALT = new Color('#45474b'), BARK = new Color('#5a4a3c');
+const STEEL = new Color('#5d6166'), FENCE = new Color('#7d8288'), ASPHALT = new Color('#45474b'), BARK = new Color('#5a4a3c');
 
 // the building's frame (u south along Knutsgatan, v west) and its footprint there, as in building.tsx
-const U0 = -11.43, UW = -1.72, V0 = -9.52, VM = 2.45, V1 = 9.52;
+const U0 = -11.43, U1 = 11.42, UW = -1.72, V0 = -9.52, VM = 2.45, V1 = 9.52;
 // the terrace: from the north gable 4.3 m out, from the pavement to 2.4 m past the hall's west wall
 const TU0 = U0 - 4.3, TV0 = V0 + 0.4, TV1 = VM + 2.4;
 const TOP = -0.45;                      // its paving, under the building's base (see refs.md: the ground model falls faster here than the street)
@@ -70,6 +70,47 @@ export function riketsSal(b: Yard, t: GenTile, heightAt: (x: number, z: number) 
         bar(b.m, a, c, 0.025, STEEL, 6);
         for (const [v, y] of [[TV1 - 0.4, TOP], [(TV1 + end) / 2, (TOP + ground) / 2], [end, ground]] as const)
             bar(b.m, f.P(u, v, y - 0.05), f.P(u, v, y + 0.9), 0.025, STEEL, 6);
+    }
+}
+
+/** South of the building (seen on the dashcam films): concrete steps from the car park up to
+ *  Knutsgatan between the hall's south gable and the neighbour, and a fence of grey boards on a
+ *  concrete kerb along the wing's south side, the ground behind it higher than the car park. */
+export function riketsSouth(b: Yard, t: GenTile, heightAt: (x: number, z: number) => number) {
+    const f = frameOf(t);
+    if (!f) return;
+    const gy = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return heightAt(x, z) - f.base; };
+    // the steps: a tread wherever the ground has climbed a riser's height since the last one
+    const SU0 = U1 + 0.9, SU1 = U1 + 2.3, from = VM + 1.0, to = V0 - 0.6, d = 0.3;
+    let y = gy((SU0 + SU1) / 2, from) + 0.02, v = from, start = from;
+    const tread = (v0: number, v1: number, top: number) => {
+        const lo = Math.min(gy(SU0, v0), gy(SU1, v0), gy(SU0, v1), gy(SU1, v1)) - 0.25;
+        frameBox(b.m, f, SU0, SU1, Math.min(v0, v1), Math.max(v0, v1), lo, top, STEP);
+        frameBox(b.solid, f, SU0, SU1, Math.min(v0, v1), Math.max(v0, v1), lo, top, STEP);
+    };
+    while (v - d > to) {
+        const g = Math.max(gy(SU0, v - d), gy(SU1, v - d), gy((SU0 + SU1) / 2, v - d));
+        if (g - y > 0.12) { tread(start, v, y); y += Math.min(0.17, g - y); start = v; }
+        v -= d;
+    }
+    tread(start, to, y);
+    // a kerb on the low side of the steps
+    for (let s = from; s - 1 > to; s -= 1) {
+        const top = Math.max(gy(SU1 + 0.15, s), gy(SU1 + 0.15, s - 1)) + 0.25;
+        frameBox(b.m, f, SU1, SU1 + 0.15, s - 1, s, top - 0.6, top, CONCRETE);
+    }
+
+    // the fence along the wing: posts every 2.4 m, five grey boards, on a kerb
+    const FU = U1 + 3.2, fv0 = VM, fv1 = V1 + 0.8;
+    for (let a = fv0; a < fv1 - 0.01; a += 1) {
+        const a1 = Math.min(a + 1, fv1), k = Math.max(gy(FU, a), gy(FU, a1)) + 0.3;
+        frameBox(b.m, f, FU - 0.1, FU + 0.1, a, a1, k - 0.6, k, CONCRETE);
+        frameBox(b.solid, f, FU - 0.1, FU + 0.1, a, a1, k - 0.6, k + 1.1, CONCRETE);
+        for (let i = 0; i < 5; i++) frameBox(b.m, f, FU - 0.03, FU + 0.03, a, a1, k + 0.12 + i * 0.2, k + 0.27 + i * 0.2, FENCE);
+    }
+    for (let a = fv0; a <= fv1 + 0.01; a += 2.4) {
+        const k = gy(FU, a) + 0.3;
+        frameBox(b.m, f, FU - 0.05, FU + 0.05, a - 0.04, a + 0.04, k, k + 1.15, STEEL);
     }
 }
 
