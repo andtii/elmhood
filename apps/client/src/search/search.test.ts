@@ -44,7 +44,7 @@ describe('the region\'s towns', () => {
     it('only the towns that are built: no jump to where there is no ground', async () => {
         const { townHits } = await import('./index.ts');
         const names = townHits().map((h) => h.label).sort();
-        expect(names).toEqual(['Diö', 'Liatorp']);
+        expect(names).toEqual(['Diö', 'Eneryda', 'Liatorp']);
         // a town that isn't built (here: every one but Liatorp) gives no jump
         const only = (k: string) => k === 'liatorp';
         expect(search(townHits(undefined, only), 'dio')).toEqual([]);
@@ -106,7 +106,7 @@ describe('every town\'s addresses, from anywhere', () => {
     });
     it('the lists are every built town\'s, besides Älmhult\'s', async () => {
         const { addressHits, townAt, searchLists } = await import('./index.ts');
-        expect(searchLists.map((l) => l.name).filter((n) => !n.includes(':')).sort()).toEqual(['Diö', 'Liatorp', 'Älmhult']);
+        expect(searchLists.map((l) => l.name).filter((n) => !n.includes(':')).sort()).toEqual(['Diö', 'Eneryda', 'Liatorp', 'Älmhult']);
         const h = addressHits({ addresses: [{ a: 'Storgatan 1', x: 1, z: 2, sx: 3, sz: 4, yaw: 0 }], streets: [], places: [] }, 'Diö');
         expect(h[0]).toMatchObject({ town: 'dio', also: 'dio' });
         expect(townAt(0, 0)).toBe('');

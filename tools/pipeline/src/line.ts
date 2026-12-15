@@ -6,7 +6,7 @@ import type { Region } from './region.ts';
 import type { Rect } from './clip.ts';
 
 /** The towns the line runs through, north to south. */
-export const LINE_TOWNS = ['Liatorp', 'Diö', 'Älmhult'];
+export const LINE_TOWNS = ['Eneryda', 'Liatorp', 'Diö', 'Älmhult'];
 
 /** How far west of the towns on it the line runs on its way south (m). */
 const WEST = 4000;

@@ -1,0 +1,10 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-13T21:20:59Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13016996177","name":"Enelyckans förskola","kind":"preschool","type":"kindergarten","x":12706.93,"z":-16629.29,"tile":"+50_+66","hours":"Mo-Fr 06:30-18:00","b":"w429821708","door":{"x":12711.2,"z":-16632.5,"nx":0.799,"nz":-0.601},"address":"Eneborgsvägen 12","guessed":true},
+    {"id":"n4294089131","name":"Enelyckans förskola","kind":"school","type":"school","x":12677.59,"z":-16607.58,"tile":"+50_+66","hours":"Mo-Fr 07:30-16:00","b":"w429821708","door":{"x":12675.42,"z":-16605.85,"nx":-0.782,"nz":0.623},"address":"Eneborgsvägen 12","guessed":true}
+  ]
+}
