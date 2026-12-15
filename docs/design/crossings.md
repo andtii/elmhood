@@ -78,7 +78,10 @@ in those sample hours (without the made-up branch trains).
   deadlock breaker and the "stuck for 90 s" rule leave alone.
 - **Buses** are computed from the timetable on each client, so they can't just stop. One that would reach a closed
   crossing is held at the line until it opens and then makes up the time, by the same function for everyone.
-- **Townsfolk, cyclists, commuters** wait as they do at a kerb for a car, with the closing as the reason.
+- **Townsfolk on foot and on bicycles** stop short of the barrier from the first red light and go on when it has risen over their
+  heads, a moment apart; one past that place when the light comes on goes on over, with time to spare. Afterwards they
+  make up the time. At Skånevägen they go over on the path; at the others only bicycles do, on the road. The commuters'
+  ways to IKEA go over no crossing.
 - **Nobody is caught on the track**: a test has cars and buses standing on it when the warning begins, and all get off
   before the train.
 - **Players** are not stopped. A barrier that is down is solid; one that comes down on a player pushes them aside.
@@ -117,7 +120,7 @@ Trafikverket is looking into bridges at Skånevägen and väg 23, so the picture
    for the slot first).
 2. Branch trains.
 3. Barriers, signs, lights, bell, solid when down. Browser check step, pictures day and night, the piece of news.
-4. Buses, townsfolk, cyclists, commuters.
+4. Buses, townsfolk, cyclists.
 
 Nobody should release 1 alone: cars would stop for barriers that aren't there. Merge it, and deploy with 3.
 

@@ -25,7 +25,7 @@ import { Pawns } from './pawns.ts';
 import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
-import type { Walker } from './town.ts';
+import { CATCH_UP, type Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { otherOn } from '../seats/others.ts';
@@ -230,10 +230,21 @@ export const Townsfolk = component((ctx) => {
             // stops to wave
             if (busy && !k.w.bike) { held = true; slow = 0; }
             if (held) k.lag += dt * 1000 * (1 - slow);
-            else if (k.lag > 0) k.lag = Math.max(0, k.lag - dt * 350);
+            else if (k.lag > 0) {
+                k.lag = Math.max(0, k.lag - dt * 1000 * CATCH_UP);
+                k.shut = Math.min(k.shut, k.lag);
+            }
             if (k.lag !== 0) s = town.along(k, t);
+            // before a closed level crossing: last, so that nothing moves them past it
+            const was = k.s, track = k.tracks.length ? town.wait(k, t, k.w.bike ? BRAKE : 0) : null;
+            if (track) {
+                s = town.along(k, t);
+                held = true;
+                slow = rawDt > 0 && !Number.isNaN(was) ? Math.max(0, Math.min(1, (s - was) / (rawDt * k.w.speed * k.w.hurry))) : 0;
+            }
+            k.s = s;
             const pausing = !!k.pause && s >= k.pause.s && s < k.pause.s + 0.01;
-            const gone = s < 0 || s >= k.path.len || k.lag > PATIENCE;
+            const gone = s < 0 || s >= k.path.len || k.lag - k.shut > PATIENCE;
             if (!gone) pathAt(k.path, s, spot);
             const d = gone ? Infinity : Math.hypot(spot.x - px, spot.z - pz);
             let e = seen.get(id);
@@ -246,9 +257,9 @@ export const Townsfolk = component((ctx) => {
             const fresh = !e;
             if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN });
             e.k = k; e.d = d; e.s = s; e.used = frame;
-            e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1.35 : 1);
+            e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
-            const want = k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held || (pausing && k.w.sit) ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
+            const want = track ? track.side : k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held || (pausing && k.w.sit) ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
             e.x = spot.x - fz * k.side; e.z = spot.z + fx * k.side;
             let y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);

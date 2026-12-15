@@ -13,6 +13,8 @@ import { drawing, gathersAt, venueAt } from './gather.ts';
 import { Town, wayAt } from './town.ts';
 import { pathAt, type Spot } from './walk.ts';
 import { watched } from '../version/watch.ts';
+import type { Closing } from '@elmhood/protocol';
+import { closings, CROSSINGS, CROSSINGS_OFF } from '../crossings/store.ts';
 
 export const state = {
     /** `?townsfolk=off`: nobody but the players and the commuters */
@@ -37,6 +39,8 @@ function make(key: string, load: () => Promise<Nets>) {
         if (!towns.has(key)) return; // let go while it came
         const t = timed('bybor', () => new Town(prepNet(m.default.walk), prepNet(m.default.ride), m.default.people));
         t.weather = weatherAt;
+        t.crossings = CROSSINGS_OFF ? [] : CROSSINGS.filter((c) => c.area === key);
+        t.closings = closingsAt;
         towns.set(key, t);
         if (here === key) state.town = t;
     });
@@ -69,6 +73,16 @@ export function followPlayer(x: number, z: number) {
 export function townMoment(now = serverNow()): number {
     if (state.fixed !== null) return folkTime(state.fixed, now, true);
     return folkTime(shownTime(now, overrides), now, overrides.hour !== null);
+}
+
+const told: Closing[] = [];
+/** The level crossings' closings (crossings/store.ts) on the townsfolk's clock: the trains run by the real one. */
+function closingsAt(): readonly Closing[] {
+    const now = serverNow(), off = townMoment(now) - now, list = closings(now);
+    if (off === 0) return list;
+    told.length = 0;
+    for (const c of list) told.push({ ...c, warn: c.warn + off, up: c.up + off });
+    return told;
 }
 
 let airAt = NaN, air: Weather | null = null, airFrom: unknown = null;
