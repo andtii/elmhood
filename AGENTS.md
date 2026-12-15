@@ -24,6 +24,42 @@ Every lane may also add its news: `news/<slug>.json` and `news/<slug>.jpg` (sect
 - **What the server and the client both know is written once, in `packages/`.** Velt compiles TypeScript: the messages (`packages/protocol/src/messages.ts`), their limits (`limits.ts`) and the grid are the same files on both sides. Never write a message type or a shared number again in `server/`. Such a file must be TypeScript that Velt understands (no browser or Node API, no `unknown`, no regular expressions): `server/README.md`.
 - Never edit or release someone else's claim, and never edit another tile's folder. If you need something from another lane, add it to your claim's notes (`pnpm claim <id> --note "…"`) or ask the human.
 
+### One of each: reuse, and break out what is shared
+
+The owner's rule: **nothing is made twice.** A copy is fixed in one place and stays broken in the others.
+
+1. **Look before you write.** Search for what you are about to make, by what it does and not only by its name:
+   `git grep -n` in `packages/` and `apps/client/src/`, the tables in this file, and the closest thing that already
+   exists (a new court game: the other court games; a new vehicle to ride: the bicycles and skateboards).
+2. **Use it.** If it nearly fits, give it what it lacks (an option, a parameter) rather than writing your own.
+3. **If you make something similar to what is there, break out the common part first** and let both use it. Do it
+   when the second one comes, not the fifth, and in the same piece of work: the old one is moved over too, and its
+   tests still pass. Never paste code from one feature, tile or tool into another.
+4. **Break out what is the same thing, not what only looks alike.** Two things that will change for different
+   reasons stay apart: a shared part full of "if it is the other one" is worse than two.
+
+Where shared things live:
+
+| What | Where |
+|---|---|
+| Messages, limits, rules and numbers that the server and the client both know | `packages/protocol/` |
+| A match over the network: seats, dropping out, joining under way, smooth movement | `packages/gamekit/` (`docs/design/game-engine.md`): a new game fills in its rules, nothing else |
+| The rules of the games played on it | `packages/sports/` |
+| Building parts, yards, roofs, materials for anything in the town | `packages/town-kit/` (section 5) |
+| Cars' lanes and motion | `packages/traffic/` |
+| Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
+| Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
+| The clock, polling the server, what a device remembers | `apps/client/src/net/clock.ts`, `net/poll.ts`, `storage.ts` |
+| Hour, weather, light; sounds | `environment` (section 24), `ambienceBus()` (section 26) |
+
+- **How it is built:** the rules pure and tested in a file of their own, the drawing and the network round them. A shared
+  part knows nothing of who uses it: features import `packages/`, never the other way, and a feature that needs
+  something from inside another feature is the sign that it should be broken out.
+- **When the shared place is another lane's** (you are in a tile and need a part for `town-kit`): ask for it in your
+  claim's notes or ask the maintainer, who gives it to a core lane first. Don't keep a copy of your own meanwhile.
+- **In the pull request**, a line **"Reused / broken out:"** says what you used, what you broke out and, if you wrote something
+  that resembles what exists, why. The maintainer asks for it and sends copies back.
+
 ## 2. Workflow: one worktree per lane
 
 **`main` is protected**: it changes only through pull requests whose CI is green. Nobody pushes to
@@ -79,7 +115,8 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 it is merged. Nobody else fixes it for you.
 
 - Open the pull request as soon as the work is reviewable (a draft while it isn't: `gh pr create
-  --draft`, then `gh pr ready`). Say in the body what changed and how you checked it in the game.
+  --draft`, then `gh pr ready`). Say in the body what changed, how you checked it in the game, and
+  what you reused or broke out (section 1).
 - Run `pnpm pr:watch` (a background job or a second terminal) and react to each line it prints:
 
   | Line | What you do |
@@ -106,6 +143,7 @@ it is merged. Nobody else fixes it for you.
   done on GitHub by the same command (section 41).
 - On `CONFLICT` it asks the author to rebase (a comment on the pull request); on `CI_FAILED` it
   checks the author is on it. It doesn't fix contributors' branches unless the human asks.
+- Sends a pull request back that copies what already exists (section 1, "One of each").
 - Keeps lanes apart: settles claim collisions, assigns core areas, and passes cross-lane requests
   from claim notes to the lane that owns them.
 - Is the only one who merges, deploys and restarts the server, and the only one besides the human who
