@@ -221,7 +221,8 @@ the ground moved.
 2. **The far ground, the line and the light ground between the towns** (`far`, `line`), and the credit. Done.
    Then the houses that are missing in Liatorp, which don't wait for the ground.
 3. **Diö, Liatorp**, one at a time, with their landmarks and Diö's ice. A town new to the region (Eneryda,
-   Virestad) stands on Lantmäteriet's ground from the start (`eneryda`, `virestad` in `LM_AREAS`).
+   Virestad, Häradsbäck) stands on Lantmäteriet's ground from the start (`eneryda`, `virestad`, `haradsback` in
+   `LM_AREAS`).
 4. **Älmhult's heights against one number**: no change in the game, only so that they can move together.
 5. **Älmhult**, tile by tile compared. A tile's height, building bases and everything in the tables
    above before and after; tiles that moved much are looked at in the game. Last, because most of what is
