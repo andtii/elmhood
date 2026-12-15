@@ -44,7 +44,7 @@ export function friendRows(friends: readonly Friend[], roster: readonly RosterPl
 export function strangers(roster: readonly RosterPlayer[], me: { id: number; pid: string }, known: ReadonlySet<string>, q: string, x: number, z: number, most = 12): RosterPlayer[] {
     const want = q.trim().toLocaleLowerCase('sv');
     return roster
-        .filter((p) => p.id !== me.id && (!p.pid || (p.pid !== me.pid && !known.has(p.pid))) && (!want || p.name.toLocaleLowerCase('sv').includes(want)))
+        .filter((p) => p.id !== me.id && !p.test && (!p.pid || (p.pid !== me.pid && !known.has(p.pid))) && (!want || p.name.toLocaleLowerCase('sv').includes(want)))
         .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
         .slice(0, most);
 }

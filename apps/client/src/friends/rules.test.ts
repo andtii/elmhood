@@ -37,6 +37,8 @@ describe('the friends list', () => {
         const known = knownPids({ friends: [friend('Cia')], incoming: [], outgoing: [], blocked: [] });
         expect(strangers(roster, us, known, '', 0, 0).map((p) => p.name)).toEqual(['Gus', 'Ann', 'Bo']);
         expect(strangers(roster, us, known, 'bo', 0, 0).map((p) => p.name)).toEqual(['Bo']);
+        // a load test's players are nobody to make friends with
+        expect(strangers([...roster, { ...at(50, 'Test 1'), test: true }], us, known, '', 0, 0).map((p) => p.name)).toEqual(['Gus', 'Ann', 'Bo']);
         // a server without accounts: nobody has a public id, and we aren't in our own list
         const bare = roster.map((p) => ({ ...p, pid: '' }));
         expect(strangers(bare, { id: 1, pid: '' }, new Set(), '', 0, 0).map((p) => p.name)).toEqual(['Gus', 'Ann', 'Cia', 'Bo']);

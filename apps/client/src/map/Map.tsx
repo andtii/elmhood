@@ -61,7 +61,7 @@ type Label = { text: string; x: number; z: number; angle: number; tier: number; 
 /** A tapped spot may lie on a trail (the 🥾 layer): its card then names the trail. */
 type OnTrail = { trail?: { id: string; name: string; len: number } };
 type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'poi'; poi: Poi } | { kind: 'bus'; key: string; town: string };
-type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
+type Dot = { id: number; name: string; x: number; z: number; colour: string; test: boolean; sx: number; sy: number };
 
 const BASE = `${import.meta.env.BASE_URL}map/`;
 /** The trails layer, on or off: kept for the next time the map opens. */
@@ -270,6 +270,9 @@ const waitText = (p: Poi): string => {
 const dist = (x: number, z: number) => Math.hypot(x - me.position.x, z - me.position.z);
 const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
+/** A load test's players: on the map, but none of the people. */
+const TEST_DOT = '#8A8F9C';
+
 /** Everyone to draw but us: the roster, with players near us where the snapshots have them. */
 const others = (): Dot[] => {
     if (playing() || mapState.hidden) return [];
@@ -279,7 +282,7 @@ const others = (): Dot[] => {
         let x = p.x, z = p.z;
         const r = remotes.get(p.id);
         if (r?.samples.length) { const e = r.samples[r.samples.length - 1].e; x = e.x; z = e.z; }
-        out.push({ id: p.id, name: p.name, x, z, colour: colourOf(p.look), sx: 0, sy: 0 });
+        out.push({ id: p.id, name: p.name, x, z, colour: p.test ? TEST_DOT : colourOf(p.look), test: p.test === true, sx: 0, sy: 0 });
     }
     return out;
 };
@@ -740,20 +743,20 @@ export const TownMap = component((ctx) => {
     function drawPlayers(g: CanvasRenderingContext2D, w: number) {
         const dots = others();
         const sel = ui.sel;
-        const names = w >= 600 || dots.length <= 3;
+        const names = w >= 600 || dots.filter((d) => !d.test).length <= 3;
         g.font = '700 12px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
         for (const d of dots) {
             [d.sx, d.sy] = toScreen(view, d.x, d.z);
             const on = sel?.kind === 'player' && sel.id === d.id;
-            g.beginPath(); g.arc(d.sx, d.sy, on ? 8 : 6, 0, Math.PI * 2);
+            g.beginPath(); g.arc(d.sx, d.sy, on ? 8 : d.test ? 4 : 6, 0, Math.PI * 2);
             g.fillStyle = d.colour; g.fill();
             g.lineWidth = 2; g.strokeStyle = on ? '#F2C14E' : '#fff'; g.stroke();
-            if (names || on) {
+            if ((names && !d.test) || on) {
                 g.lineWidth = 3; g.strokeStyle = '#ffffffe0'; g.strokeText(d.name, d.sx + 10, d.sy);
                 g.fillStyle = '#1f2433'; g.fillText(d.name, d.sx + 10, d.sy);
             }
         }
-        mapProbe.dots = dots;
+        mapProbe.dots = dots.filter((d) => !d.test);
         if (sel?.kind === 'spot') { // a pin where the jump goes
             const [sx, sy] = toScreen(view, sel.x, sel.z);
             g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy - 16, 7, Math.PI * 0.75, Math.PI * 2.25); g.closePath();
@@ -794,7 +797,7 @@ export const TownMap = component((ctx) => {
         void mapState.version;
         const inRound = playing() || mapState.hidden;
         const sel = ui.sel;
-        const people = inRound ? [] : others().toSorted((a, b) => dist(a.x, a.z) - dist(b.x, b.z));
+        const people = inRound ? [] : others().filter((q) => !q.test).toSorted((a, b) => dist(a.x, a.z) - dist(b.x, b.z));
         const selP = sel?.kind === 'player' ? people.find((q) => q.id === sel.id) : undefined;
         const selDist = sel?.kind === 'poi' ? dist(sel.poi.x, sel.poi.z) : sel && sel.kind !== 'player' && sel.kind !== 'bus' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
         // a bus is to look at, not to jump to

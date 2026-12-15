@@ -59,6 +59,7 @@ type Member = {
   asked: string; // the name as the player asked for it (before a number made it unique)
   pid: string; // public id from the join token ("" in dev mode)
   guest: bool;
+  test: bool; // a load test's player (docs/design/load-test.md): not counted, not called
   look: string; // the figure's look code, relayed as it is ("" = unknown)
   rev: i64; // bumped when name or look change: every client hears the Peer again
   known: Map<i64, i64>; // the Peer rev this client has heard of each entity
@@ -93,7 +94,8 @@ export type CarsOutgoing = { socket: WebSocket; msg: CarsMsg };
 /** Body states one client has not heard yet. */
 export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 /** Where a signal goes, or why it is refused. */
-export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "refused"; error: string };
+/** Where a voice signal goes; `nobody`: to a load test's player, who takes no calls. */
+export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "nobody" } | { type: "refused"; error: string };
 /** Where a notice goes (to the player online with that public id), with who sends it, or why not. */
 /** A call's state for one client, and a ring to tell (calls.velt). */
 export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[] };
@@ -151,7 +153,7 @@ export type Outgoing = { socket: WebSocket; entities: string; peers: Peer[] };
 type Seen = { ids: i64[]; text: string };
 
 /** Who joins: from a checked join token, or (dev mode) from `hello` with an empty pid. */
-export type Who = { pid: string; name: string; guest: bool; look: string };
+export type Who = { pid: string; name: string; guest: bool; look: string; test?: bool };
 
 /** The result of `join`: `error` ("" if joined), the name given (maybe with a number), and the
  *  connection of the same player that this one replaces (null if none). */
@@ -194,7 +196,7 @@ function finite(v: number): bool {
   return v == v && v < 1e7 && v > -1e7;
 }
 
-export type TownStats = { players: number; cars: number; bikes: number; chats: number };
+export type TownStats = { players: number; cars: number; bikes: number; chats: number; tests: number };
 
 export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
@@ -239,14 +241,15 @@ export class World {
     for (const a of this.areaTraffic) {
       cars += a.traffic.cars.size;
     }
-    return { players: this.members.size as number, cars: cars as number, bikes: this.bikes.count() as number, chats: this.chats.count() as number };
+    const real = this.count();
+    return { players: real as number, tests: ((this.members.size as i64) - real) as number, cars: cars as number, bikes: this.bikes.count() as number, chats: this.chats.count() as number };
   }
 
-  /** The pids of the players online. */
+  /** The pids of the players online (not a load test's). */
   online(): string[] {
     const out: string[] = [];
     for (const m of this.members.values()) {
-      if (m.pid != "") {
+      if (m.pid != "" && !m.test) {
         out.push(m.pid.clone());
       }
     }
@@ -443,6 +446,7 @@ export class World {
       asked: clean.clone(),
       pid: who.pid.clone(),
       guest: who.guest,
+      test: who.test ?? false,
       look: cleanLook(who.look),
       rev: 1,
       known: new Map<i64, i64>(),
@@ -742,8 +746,15 @@ export class World {
     return this.members.has(id);
   }
 
+  /** How many players are online: a load test's aren't counted. */
   count(): i64 {
-    return this.members.size as i64;
+    let n: i64 = 0;
+    for (const m of this.members.values()) {
+      if (!m.test) {
+        n++;
+      }
+    }
+    return n;
   }
 
   /** Accepts a state update unless it is malformed or moves impossibly fast. */
@@ -1334,6 +1345,9 @@ export class World {
     if (!this.calls.together(from, to) && (!m.hasState || !o.hasState || tileDistance(m.tile, o.tile) > INTEREST)) {
       return { type: "refused", error: `player ${to} is too far away` };
     }
+    if (o.test) {
+      return { type: "nobody" };
+    }
     return { type: "ok", socket: o.socket };
   }
 
@@ -1544,7 +1558,7 @@ export class World {
     const everyone: RosterPlayer[] = [];
     for (const [oid, o] of this.members) {
       if (o.hasState && !this.hideseek.playing(oid)) {
-        everyone.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z), guest: o.guest });
+        everyone.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), look: o.look.clone(), x: Math.round(o.state.x), z: Math.round(o.state.z), guest: o.guest, test: o.test ? true : undefined });
       }
     }
     for (const id of due) {
@@ -1633,7 +1647,7 @@ export class World {
       return;
     }
     m.known.set(oid, o.rev);
-    peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
+    peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone(), test: o.test ? true : undefined });
   }
 }
 

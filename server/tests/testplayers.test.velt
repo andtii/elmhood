@@ -1,0 +1,87 @@
+// A load test's players (docs/design/load-test.md): marked to everybody who sees them, not among
+// those online, and no voice signal reaches them.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who, SignalRoute } from "../src/world";
+import { EntityState, Peer } from "../src/protocol";
+import { ServerStats, sampleOf } from "../../packages/protocol/src/serverStats";
+import { JoinClaims } from "../src/token";
+import { hmacSha256 } from "velt/crypto";
+import { base64UrlEncode, utf8Encode } from "velt/encoding";
+import { KEY, signed, give } from "./orders.test";
+
+const STATE: string = `{"type":"state","state":{"kind":"player","x":60,"y":141,"z":-60,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"idle"}}`;
+
+function token(pid: string, name: string, test: bool): string {
+  const c: JoinClaims = { v: 1, pid, kind: "guest", name, look: "", exp: Date.now() / 1000 + 300, test: test ? true : undefined };
+  const body = base64UrlEncode(utf8Encode(JSON.stringify(c)));
+  return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(KEY), utf8Encode(body)))}`;
+}
+
+async function enter(url: string, pid: string, name: string, test: bool): Promise<WebSocket> {
+  const ws = await connectWebSocket(url);
+  await ws.send(`{"type":"hello","version":5,"token":"${token(pid, name, test)}"}`);
+  await until(ws, `{"type":"welcome"`, "");
+  await ws.send(STATE);
+  return ws;
+}
+
+/** The next message that begins with `start` and holds `part`. */
+async function until(ws: WebSocket, start: string, part: string): Promise<string> {
+  for (let i = 0; i < 300; i++) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    if (m.text.startsWith(start) && m.text.includes(part)) {
+      return m.text.clone();
+    }
+  }
+  return "";
+}
+
+export async function test_a_test_player_is_marked_and_not_counted() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await enter(url, "p_annannanna", "Ann", false);
+  const bot = await enter(url, "t_0000000001", "Test 1", true);
+  // Ann hears who it is, with the mark; her own Peer has no such field
+  const seen = await until(ann, `{"type":"snapshot"`, "t_0000000001");
+  assert(seen.includes(`"name":"Test 1","guest":true,"look":"","test":true`), seen);
+  const both = await until(bot, `{"type":"snapshot"`, "p_annannanna");
+  assert(both.includes(`"name":"Ann","guest":true,"look":""}`), both);
+  // the map's roster says it too
+  await ann.send(`{"type":"map","open":true}`);
+  const roster = await until(ann, `{"type":"roster"`, "t_0000000001");
+  assert(roster.includes(`"test":true`), roster);
+  // one is online, to everybody who asks
+  const health = await (await fetch(`http://127.0.0.1:${server.port}/health`)).text();
+  assert(health.includes(`"players":1,`), health);
+  assertEq(await give(server.port, signed(`"act":"who"`)), `{"ok":true,"online":["p_annannanna"]}`);
+  const s = sampleOf(JSON.parse<ServerStats>(await give(server.port, signed(`"act":"stats","since":0`))).now);
+  assertEq(`${s.players} ${s.tests} ${s.sockets}`, "1 1 2");
+  await bot.close();
+  await ann.close();
+  server.close();
+}
+
+export async function test_nobody_calls_a_test_player() {
+  const server = await startServer(0);
+  const ws = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  const at = (): EntityState => ({ kind: "player", x: 60, y: 141, z: -60, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" });
+  const who = (pid: string, test: bool): Who => ({ pid, name: pid.clone(), guest: true, look: "", test });
+  w.join(1, who("p_ann", false), ws);
+  w.join(2, who("t_1", true), ws);
+  w.join(3, who("p_bo", false), ws);
+  for (const id of [1, 2, 3] as i64[]) {
+    w.update(id, at(), 1000, false);
+  }
+  const kind = (r: SignalRoute): string => r.type.clone();
+  // dropped without an answer: a client from before the mark calls now and then, and no more
+  assertEq(kind(w.routeSignal(1, 2, 10, 1000)), "nobody");
+  assertEq(kind(w.routeSignal(1, 3, 10, 1000)), "ok");
+  assertEq(w.count(), 2);
+  await ws.close();
+  server.close();
+}

@@ -16,7 +16,7 @@ export type PlayerKind = 'guest' | 'account';
 
 /** What a join token says. `pid`: the player's public id ('p_' + 10 characters), stable across
  *  visits for the same cookie. `look`: the figure's look code (look.ts; '' if none yet). `exp`:
- *  unix seconds. */
+ *  unix seconds. `test`: one of a load test's players (docs/design/load-test.md), no real one. */
 export type JoinClaims = {
     v: 1;
     pid: string;
@@ -24,6 +24,7 @@ export type JoinClaims = {
     name: string;
     look: string;
     exp: number;
+    test?: true;
 };
 
 const enc = new TextEncoder();
@@ -48,7 +49,7 @@ const hmacKey = (key: string, use: 'sign' | 'verify') =>
 
 /** Signs `claims` with `key`. The fields are written in a fixed order, so equal claims give equal tokens. */
 export async function signJoinToken(claims: JoinClaims, key: string): Promise<string> {
-    const c: JoinClaims = { v: claims.v, pid: claims.pid, kind: claims.kind, name: claims.name, look: claims.look, exp: claims.exp };
+    const c: JoinClaims = { v: claims.v, pid: claims.pid, kind: claims.kind, name: claims.name, look: claims.look, exp: claims.exp, ...(claims.test ? { test: true as const } : {}) };
     const body = base64url(enc.encode(JSON.stringify(c)));
     const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(key, 'sign'), enc.encode(body)));
     return `${body}.${base64url(sig)}`;

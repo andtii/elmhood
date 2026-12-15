@@ -48,8 +48,9 @@ export type Entity = EntityState & { id: number };
  * new look). `pid`: the player's public id, stable across visits ("" when the server runs without
  * a join key, in dev). `name`: unique among the players online ("Anna 2" on a clash). `look`: the
  * player's figure (Kuller CharacterLook, short code: apps/client/src/kuller/lookCode.ts), "" if unknown.
+ * `test`: one of a load test's players (docs/design/load-test.md): nobody to call or chat with. Only sent when true.
  */
-export type Peer = { id: number; pid: string; name: string; guest: boolean; look: string };
+export type Peer = { id: number; pid: string; name: string; guest: boolean; look: string; test?: boolean };
 
 /**
  * A game: kurragömma (server/src/hideseek.velt, `board` '') or a game at a board (games.ts,
@@ -110,15 +111,15 @@ export type ClientMessage =
 export type ChatInfo = { id: number; members: number[] };
 export type ChatAction = 'start' | 'join' | 'leave' | 'say';
 
-/** One player on the town map: where they are, rounded to a metre. `look` as in Entity. */
-export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number; guest?: boolean };
+/** One player on the town map: where they are, rounded to a metre. `look` as in Entity, `test` as in Peer. */
+export type RosterPlayer = { id: number; pid: string; name: string; look: string; x: number; z: number; guest?: boolean; test?: boolean };
 /** Every player in the town, about once a second, only to clients with the map open. `hidden`:
  *  you are in a running round of kurragömma, so the list holds only you. Players in a running
  *  round are left out of everyone else's list. */
 export type RosterMsg = { type: 'roster'; players: RosterPlayer[]; hidden: boolean };
 
 export type ServerMessage =
-  | { type: 'online'; players: number }             // how many are online, you too, wherever they are: after your hello and when it changes
+  | { type: 'online'; players: number }             // how many are online, you too, wherever they are (a load test's players aren't counted): after your hello and when it changes
   | { type: 'welcome'; id: number; tickHz: number; roads?: number; areas?: AreaRoads[]; pid: string; name: string }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic; areas: the region's towns' graphs (cars.ts); name: ours, maybe with a number
   | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[] }   // everything within your interest area, the games, and who is new to you
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)

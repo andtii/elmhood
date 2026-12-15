@@ -32,14 +32,14 @@ import { afterShown, lateShown } from '../games/Hub.tsx';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { inviteShown } from '../friends/Friends.tsx';
 
-/** Everyone in sight who can chat: not those hiding in a round of kurragömma. */
+/** Everyone in sight who can chat: not those hiding in a round of kurragömma, nor a load test's players. */
 function others(): Spot[] {
     const hiding = new Set<number>();
     for (const g of play.games) if (g.phase === 'counting' || g.phase === 'seeking') for (const p of g.players) hiding.add(p);
     const out: Spot[] = [];
     for (const [id, r] of remotes) {
         const e = r.samples[r.samples.length - 1]?.e;
-        if (e && r.kind === 'player' && r.name && !hiding.has(id) && e.anim !== RIDE_ANIM) out.push({ id, x: e.x, y: e.y, z: e.z });
+        if (e && r.kind === 'player' && r.name && !r.test && !hiding.has(id) && e.anim !== RIDE_ANIM) out.push({ id, x: e.x, y: e.y, z: e.z });
     }
     return out;
 }

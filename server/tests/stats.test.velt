@@ -40,7 +40,7 @@ function at(t: number, cpu: number, periods: number, held: number, made: i64, wi
   for (let i = 0; i < 12; i++) {
     w.push(wire + i);
   }
-  return { at: t, machine, doors: { open: made, made, ended: 0, refused: 0, empty: 5000 }, wire: w, tick: { n: 900, gap: 67, work: 1, workMax: 2 }, late: 0, players: 1, matches: 0, inMatches: 0, matchLate: 0, cars: 3, bikes: 0, chats: 0 };
+  return { at: t, machine, doors: { open: made, made, ended: 0, refused: 0, empty: 5000 }, wire: w, tick: { n: 900, gap: 67, work: 1, workMax: 2 }, late: 0, players: 1, matches: 0, inMatches: 0, matchLate: 0, cars: 3, bikes: 0, chats: 0, tests: 0 };
 }
 
 export function test_a_minute_is_the_difference_of_two_readings() {

@@ -33,6 +33,8 @@ export type Sample = {
   /** bicycles away from their stands */
   bikes: number;
   chats: number;
+  /** a load test's players, not among `players` (docs/design/load-test.md) */
+  tests: number;
 };
 
 /** A source outside the game. `ok`: when it last answered (epoch ms, 0: not since the start);
@@ -78,7 +80,7 @@ export function rowOf(s: Sample): number[] {
     s.ticks, s.gap, s.work, s.workMax, s.late,
     s.inStates, s.inStatesSize, s.inRest, s.inRestSize, s.outSnaps, s.outSnapsSize, s.outCars, s.outCarsSize,
     s.outMatch, s.outMatchSize, s.outRest, s.outRestSize,
-    s.matches, s.inMatches, s.matchLate, s.cars, s.bikes, s.chats,
+    s.matches, s.inMatches, s.matchLate, s.cars, s.bikes, s.chats, s.tests,
   ];
 }
 
@@ -95,7 +97,7 @@ export function sampleOf(r: number[]): Sample {
     inStates: cell(r, 16), inStatesSize: cell(r, 17), inRest: cell(r, 18), inRestSize: cell(r, 19),
     outSnaps: cell(r, 20), outSnapsSize: cell(r, 21), outCars: cell(r, 22), outCarsSize: cell(r, 23),
     outMatch: cell(r, 24), outMatchSize: cell(r, 25), outRest: cell(r, 26), outRestSize: cell(r, 27),
-    matches: cell(r, 28), inMatches: cell(r, 29), matchLate: cell(r, 30), cars: cell(r, 31), bikes: cell(r, 32), chats: cell(r, 33),
+    matches: cell(r, 28), inMatches: cell(r, 29), matchLate: cell(r, 30), cars: cell(r, 31), bikes: cell(r, 32), chats: cell(r, 33), tests: cell(r, 34),
   };
 }
 

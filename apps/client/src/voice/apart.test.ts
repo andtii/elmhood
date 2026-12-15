@@ -18,6 +18,10 @@ describe('how far away another player is for the voice', () => {
         expect(apart(me('idle'), other('walk', 12), 0)).toBe(12);
         expect(apart(me('idle'), { kind: 'player', samples: [] }, 0)).toBeNaN();
     });
+    it("is none for a load test's player, however near", () => {
+        expect(apart(me('idle'), { ...other('idle', 2), test: true }, 0)).toBeNaN();
+        expect(apart(me('idle'), { ...other('idle', 2), test: false }, 0)).toBe(2);
+    });
     it("is their place in the train for a rider, however old their last word: the call isn't hung up on", () => {
         const late = other(RIDE_ANIM, 110, 55);         // two seconds behind at 55 m/s
         expect(apart(me(RIDE_ANIM, 55), late, 2000)).toBeGreaterThan(VOICE.dropRadius);

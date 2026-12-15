@@ -47,3 +47,11 @@ test('base64url round trip and pids', () => {
     assert.match(p, /^p_[A-Za-z0-9]{10}$/);
     assert.notEqual(newPid(), p);
 });
+
+test('a load test\'s player is marked, and a real player\'s token is as before', async () => {
+    const c: JoinClaims = { v: 1, pid: 't_0000000001', kind: 'guest', name: 'Test 1', look: '', exp: 4102444800 };
+    const real = await signJoinToken(c, 'k'), marked = await signJoinToken({ ...c, test: true }, 'k');
+    assert.equal(new TextDecoder().decode(fromBase64url(real.split('.')[0]!)).includes('test'), false);
+    assert.equal(((await verifyJoinToken(real, ['k'], 1)) as JoinClaims).test, undefined);
+    assert.equal(((await verifyJoinToken(marked, ['k'], 1)) as JoinClaims).test, true);
+});
