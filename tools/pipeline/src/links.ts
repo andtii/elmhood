@@ -115,3 +115,34 @@ export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: str
     flush(nodeId);
     return { nodes, edges };
 }
+
+/** A dual carriageway where the link meets the graph: the link's `line` starts at `end`, the dead end of one
+ *  carriageway, and `twin` is the other's, a few metres beside it. The link meets both MERGE m along: from there a
+ *  one-way piece to each, the way its carriageway drives (`endIn`: the graph's lane at `end` leads into the town, so
+ *  cars go from the link to `end` and come back from `twin`). The rest of `line`, from the merge node on. */
+export const MERGE = 40;
+export function twinEnds(line: XZ[], end: RoadsNode, endIn: boolean, twin: RoadsNode, prefix: string, road: { w: number; l: number }): { line: XZ[]; node: RoadsNode; edges: RoadsEdge[] } {
+    const cum = lengths(line), at = pointAt(line, cum, MERGE), r = (p: XZ) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
+    const node: RoadsNode = { id: `${prefix}:merge`, x: r(at)[0]!, z: r(at)[1]! };
+    const toEnd = [at, ...line.filter((_, i) => cum[i]! < MERGE).reverse()];
+    const piece = (id: string, from: string, to: string, p: XZ[]): RoadsEdge => ({ id, way: prefix, from, to, kind: 'tertiary', drivable: true, lanes: 1, oneway: true, maxspeed: SLOW, width: road.w / 2, surface: 'asphalt', pts: p.map(r) });
+    const twinLine: XZ[] = [[twin.x, twin.z], at];
+    const edges = endIn
+        ? [piece(`${prefix}:end`, node.id, end.id, toEnd), piece(`${prefix}:twin`, twin.id, node.id, twinLine)]
+        : [piece(`${prefix}:end`, end.id, node.id, [...toEnd].reverse()), piece(`${prefix}:twin`, node.id, twin.id, [...twinLine].reverse())];
+    return { line: [at, ...line.filter((_, i) => cum[i]! > MERGE)], node, edges };
+}
+
+/** A road's end this near a link's line (m) joins it: a junction the hand-over keeps clear of. As wide as a dual
+ *  carriageway, whose other half's junctions lie beside the line the link follows. */
+export const JOINS = 15;
+/** How far `p` is from `line` (m). */
+export function offLine(line: XZ[], p: XZ): number {
+    let d = Infinity;
+    for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1]!, b = line[i]!, dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
+        const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)) : 0;
+        d = Math.min(d, Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]));
+    }
+    return d;
+}
