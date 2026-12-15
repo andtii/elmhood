@@ -10,7 +10,7 @@ const RED = new Color('#93302a'), RIBBED = new Color('#8c2e28'), WHITE = new Col
 
 /** u along the front from its south-west corner to its north-east one, v out over the car park. */
 const SW: [number, number] = [1529.4, -195.7], NE: [number, number] = [1595.8, -234.4];
-const FLOOR = 148.2, L = Math.hypot(NE[0] - SW[0], NE[1] - SW[1]), D = 19.2, EAVE = 4.3, TOP = 7.5;
+const FLOOR = 147.17, L = Math.hypot(NE[0] - SW[0], NE[1] - SW[1]), D = 19.2, EAVE = 4.3, TOP = 7.5;
 const frame = () => new LocalFrame(SW[0], SW[1], Math.atan2(NE[1] - SW[1], NE[0] - SW[0]), FLOOR);
 const DOORS = [4.6, 28.5, 52.5];
 const CANOPY: Canopy = { u0: -1, u1: L, v0: 2.6, v1: 5.4, y: 2.95, posts: postsAlong(-0.75, L - 0.25, 6, DOORS) };

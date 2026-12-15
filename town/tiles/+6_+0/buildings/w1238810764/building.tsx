@@ -10,7 +10,7 @@ const LIGHT = new Color('#b3b7ba'), GABLE = new Color('#a9adb0'), ROOF = new Col
 
 /** u along the front from its north-west corner to its south-east one, v out over the courts. */
 const NW: [number, number] = [1673.8, -180.7], SE: [number, number] = [1708.5, -142.8];
-const FLOOR = 146.05, L = Math.hypot(SE[0] - NW[0], SE[1] - NW[1]), D = 22.9, EAVE = 7.1, TOP = 9.2;
+const FLOOR = 147.02, L = Math.hypot(SE[0] - NW[0], SE[1] - NW[1]), D = 22.9, EAVE = 7.1, TOP = 9.2;
 
 export default detail('house-of-padel', (s) => {
     const { m } = s, f = new LocalFrame(NW[0], NW[1], Math.atan2(SE[1] - NW[1], SE[0] - NW[0]), FLOOR), gy = groundIn(s, f, FLOOR);

@@ -11,7 +11,7 @@ const SIDE = new Color('#777573'), PORCH_GREY = new Color('#6f6e6d'), PORCH_ROOF
 
 /** u along the front from its north-west corner to its south-east one, v out south-west over the car park. */
 const NW: [number, number] = [1602.7, -240.1], SE: [number, number] = [1660.1, -176.3];
-const FLOOR = 146.1, FRONT = Math.hypot(SE[0] - NW[0], SE[1] - NW[1]), DEPTH = 38.1, EAVE = 6.6;
+const FLOOR = 146.97, FRONT = Math.hypot(SE[0] - NW[0], SE[1] - NW[1]), DEPTH = 38.1, EAVE = 6.6;
 const frame = () => new LocalFrame(NW[0], NW[1], Math.atan2(SE[1] - NW[1], SE[0] - NW[0]), FLOOR);
 
 /** The ground falls along the front, so each gable has its own; the eaves run level. */
