@@ -101,6 +101,7 @@ import { at as atLine } from './world/rail/railData.ts';
 import { traffic } from './traffic/store.ts';
 import { debug, stats } from './physics/loop.ts';
 import { PROBE } from './physics/debug.ts';
+import { drawing, probeHooks } from './probeFront.ts';
 import { mapState, roster } from './map/store.ts';
 import { mapProbe } from './map/Map.tsx';
 import { redrawn } from './world/redraw.ts';
@@ -152,8 +153,6 @@ import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
-/** Whether frames are drawn (`draw`), and how to apply it to the mounted canvas. */
-const drawing = { on: true, apply: null as null | (() => void) };
 /** Counts what frames draw (perf.ts), for the mounted canvas. */
 let perf: ReturnType<typeof makePerf> | null = null;
 
@@ -175,7 +174,7 @@ export const ProbeDraw = component((ctx) => {
 export function installProbe() {
     if (!PROBE) return;
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
-    (window as unknown as { __elmhood: unknown }).__elmhood = {
+    Object.assign(probeHooks()!, {
         state: () => ({
             joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
             tilesLoaded: hud.tilesLoaded, lightShown: light.shown.size, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
@@ -252,7 +251,6 @@ export function installProbe() {
             if (t !== undefined) pretend.time = t;
             return { time: { ...placeTime() }, near: shopProbe.near.map((p) => ({ ...p, door: shopProbe.door(p.id) })), tag: tagProbe.text, routine: { ...routineProbe } };
         },
-        draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
         pool: () => poolProbe(),
@@ -301,5 +299,5 @@ export function installProbe() {
             const o = folkProbe.out;
             return { loaded: !!folkSound.manifest, near: folkNear.n, said: folkProbe.said, played: o?.played ?? 0, last: o?.last ?? [], loops: o?.looping ?? [] };
         },
-    };
+    });
 }

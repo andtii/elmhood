@@ -27,6 +27,7 @@ import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
+import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
 import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
@@ -68,7 +69,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -81,6 +82,34 @@ export default defineConfig({
     // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
+
+/**
+ * The game's file (src/Game.tsx) and all it imports, listed in the built index.html (`<meta
+ * name="elmhood-game">`; tools/scripts/prefetch.ts) for src/start/load.ts, which fetches them ahead
+ * at the lowest priority once the title screen is drawn: not run until the player walks in. Build only.
+ */
+function prefetchGame(): Plugin {
+    let base = '/';
+    return {
+        name: 'elmhood:prefetch-game',
+        apply: 'build',
+        configResolved(c) { base = c.base; },
+        transformIndexHtml: {
+            order: 'post',
+            handler(_html, ctx) {
+                // the game's page only (not /om, the photo or the admin page)
+                const page = fileURLToPath(new URL('./index.html', import.meta.url)).replace(/\\/g, '/');
+                if (!ctx.bundle || !ctx.chunk || ctx.filename.replace(/\\/g, '/') !== page) return;
+                const chunks: ChunkInfo[] = Object.values(ctx.bundle).flatMap((o) => o.type === 'chunk'
+                    ? [{ fileName: o.fileName, facadeModuleId: o.facadeModuleId, imports: o.imports, css: [...(o.viteMetadata?.importedCss ?? [])] }] : []);
+                // a list for start/load.ts, which fetches them once the title screen is drawn (not before: they would
+                // share the line with what the title screen needs)
+                const files = prefetchList(chunks, ctx.chunk.fileName, 'src/Game.tsx').map((f) => base + f);
+                return [{ tag: 'meta', attrs: { name: 'elmhood-game', content: files.join(' ') }, injectTo: 'head' as const }];
+            },
+        },
+    };
+}
 
 /**
  * town/ lives outside this app, so Vite doesn't watch it for new files. Watch it, and when a

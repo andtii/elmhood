@@ -2,7 +2,7 @@
 // started over while they played (net/back.ts); the title screen is for everybody else, and for when that
 // came to nothing (it says why).
 import { component } from 'sigx';
-import { hud } from '../state.ts';
+import { hud } from '../hudState.ts';
 import { back } from '../net/back.ts';
 import { fetchJoin, joinAgain, type Joined } from '../net/join.ts';
 import { savedLook } from '../kuller/look.ts';
