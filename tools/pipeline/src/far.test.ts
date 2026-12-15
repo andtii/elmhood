@@ -27,7 +27,7 @@ test('the committed region holds every town it names', () => {
     assert.ok(inBox(r, t.x, t.z), t.name);
     assert.ok(inBox(t, t.x, t.z), `${t.name} in its own box`);
   }
-  assert.deepEqual(r.towns.map((t) => t.name), ['Älmhult', 'Diö', 'Liatorp', 'Eneryda', 'Virestad', 'Häradsbäck', 'Delary', 'Hallaryd']);
+  assert.deepEqual(r.towns.map((t) => t.name), ['Älmhult', 'Diö', 'Liatorp', 'Eneryda', 'Virestad', 'Häradsbäck', 'Delary', 'Hallaryd', 'Göteryd']);
 });
 
 test('a far block: heights from the terrain, forest share, a lake and a road in the picture', () => {

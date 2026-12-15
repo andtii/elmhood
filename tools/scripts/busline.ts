@@ -25,9 +25,9 @@ export const LINES: BusLine[] = [
     // 129, Virestad - Liatorp: a school bus, one trip each way on school days; the afternoon one goes on from Virestad
     // back past Liatorp and north on riksväg 23 through Eneryda (no stop there) out of the kommun
     { name: '129', op: 'krono', towns: ['Liatorp', 'Virestad', 'Eneryda'], routes: ['129'] },
-    // 149, Älmhult - Delary - Göteryd - Traryd on Hallandsvägen: school-day trips; joined from Älmhult to Delary, where
-    // it turns off for Göteryd onto roads no graph holds yet (Göteryd isn't a town of the region yet)
-    { name: '149', op: 'krono', towns: ['Älmhult', 'Delary'], routes: ['149'] },
+    // 149, Älmhult - Delary - Göteryd - Traryd on Hallandsvägen and Nya Älmhultsvägen: school-day trips; joined through
+    // all three towns and on out of the kommun towards Traryd
+    { name: '149', op: 'krono', towns: ['Älmhult', 'Delary', 'Göteryd'], routes: ['149'], out: true },
     // 562, Älmhult - Loshult - Hökön - Lönsboda: of it only Älmhult is in the kommun, so it drives out past the border
     { name: '562', op: 'krono', towns: ['Älmhult'], routes: ['562'], out: true },
 ];

@@ -59,6 +59,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     virestad: [12512, -8157, 0],   // Virestad, by the church and the stop Virestad kyrka (+50_+32), a town of the region
     delary: [-11200, 150, 0],      // Delary, by the bank and the stop Delary on Hallandsvägen (-45_-1), a town of the region
     hallaryd: [-15600, 7050, 0],   // Hallaryd, between the church and the sockenstuga (-63_-29), a town of the region
+    goteryd: [-15500, -2490, 0],   // Göteryd, between the church and the stop Göteryd (-62_+9), a town of the region
     haradsback: [19600, 2510, 0],   // Häradsbäck, between Handelsboden and Härlunda kyrka (+78_-11), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
     liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)

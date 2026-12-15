@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildLinks, LINKS, OUT, SHARED } from './build-links.ts';
+import { buildLinks, LINKS, OUT, pastBorder, SHARED } from './build-links.ts';
 import { MERGE, PIECE, offLine, twinEnds, type XZ } from './links.ts';
 import { BEYOND, loadBorder } from './border.ts';
 import { outsideBy } from '../../../packages/protocol/src/kommun.ts';
@@ -17,15 +17,16 @@ test('town/links.gen.json is what build-links.ts makes of the committed files', 
   assert.equal(readFileSync(join(root, 'town/links.gen.json'), 'utf8'), buildLinks(root), 'stale: node src/build-links.ts');
 });
 
-test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Delary-Hallaryd, Diö-Liatorp (two roads) and Älmhult-Delary are linked, every edge at most 200 m', () => {
+test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Delary-Hallaryd, Delary-Göteryd, Diö-Liatorp (two roads) and Älmhult-Delary are linked, every edge at most 200 m', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as { links: { a: string; b: string; node: string; length: number }[]; graphs: { key: string; edges: { pts: number[][] }[] }[] };
   // Älmhult's graph is '' at either end of a link: its hand-over is named after the town all the same
-  for (const name of ['link:haradsback-almhult', 'link:delary-hallaryd', 'link:almhult-delary']) assert.ok(f.links.some((l) => l.node === name), f.links.map((l) => l.node).join(', '));
-  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'delary-hallaryd', 'dio-liatorp', 'dio-liatorp', 'almhult-delary']);
-  // the road between the graphs: Delary's holds nearly all of the way to Hallaryd, 251 m are left between them
+  for (const name of ['link:haradsback-almhult', 'link:delary-hallaryd', 'link:delary-goteryd', 'link:almhult-delary']) assert.ok(f.links.some((l) => l.node === name), f.links.map((l) => l.node).join(', '));
+  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'delary-hallaryd', 'delary-goteryd', 'dio-liatorp', 'dio-liatorp', 'almhult-delary']);
+  // the road between the graphs: Delary's holds nearly all of the way to Hallaryd, 251 m are left between them, and
+  // Göteryd's nearly all of the way to Delary, 310 m
   for (const l of f.links) assert.ok(l.length > 200 && l.length < 12000, `${l.a}-${l.b}: ${l.length} m`);
-  assert.ok(f.links.find((l) => l.node === 'link:delary-hallaryd')!.length < 300);
-  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'delary', 'dio', 'eneryda', 'hallaryd', 'haradsback', 'liatorp', 'virestad']);
+  for (const n of ['link:delary-hallaryd', 'link:delary-goteryd']) assert.ok(f.links.find((l) => l.node === n)!.length < 400, n);
+  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'delary', 'dio', 'eneryda', 'goteryd', 'hallaryd', 'haradsback', 'liatorp', 'virestad']);
   for (const g of f.graphs) for (const e of g.edges) {
     let l = 0;
     for (let i = 1; i < e.pts.length; i++) l += Math.hypot(e.pts[i]![0]! - e.pts[i - 1]![0]!, e.pts[i]![1]! - e.pts[i - 1]![1]!);
@@ -33,9 +34,9 @@ test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, D
   }
 });
 
-test('two roads go on out of the kommun from Älmhult and one each from Häradsbäck, Delary and Hallaryd, and end past its border where nobody sees cars come and go', () => {
+test('two roads go on out of the kommun from Älmhult and one each from Häradsbäck and Hallaryd, and end past its border where nobody sees cars come and go', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile, k = loadBorder(root);
-  assert.deepEqual(OUT.map((O) => O.key || 'almhult'), ['almhult', 'almhult', 'haradsback', 'delary', 'hallaryd']);
+  assert.deepEqual(OUT.map((O) => O.key || 'almhult'), ['almhult', 'almhult', 'haradsback', 'hallaryd']);
   for (const O of OUT) {
     const g = withLinks(JSON.parse(readFileSync(join(root, O.key ? `town/areas/${O.key}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')) as RoadsJson, O.key, f);
     const end = g.nodes.find((n) => n.id === `out:${O.key || 'almhult'}-${O.end}`)!, at = g.edges.filter((e) => e.from === end.id || e.to === end.id);
@@ -48,6 +49,10 @@ test('two roads go on out of the kommun from Älmhult and one each from Häradsb
     while (todo.length) { const n = todo.pop()!; for (const e of g.edges) { const o = e.from === n ? e.to : e.to === n ? e.from : null; if (o && !way.has(o)) { way.set(o, 1); todo.push(o); } } }
     assert.ok(way.size > g.nodes.length / 2, `${O.end}: ${way.size} of ${g.nodes.length} nodes reached`);
   }
+  // Göteryd needs none: its graph holds Nya Älmhultsvägen whole, out past the border towards Traryd
+  const gt = JSON.parse(readFileSync(join(root, 'town/areas/goteryd/roads.gen.json'), 'utf8')) as RoadsJson;
+  const west = gt.nodes.find((n) => n.id === 'n308762124')!;
+  assert.ok(outsideBy(k, west.x, west.z) > BEYOND.roads, `Göteryd's road west ends ${outsideBy(k, west.x, west.z)} m out`);
 });
 
 test('Diö and Liatorp, and Älmhult and Delary, which both held the roads between them, are cut at the hand-overs: no road in both, no garage, bay or bus path lost', () => {
@@ -88,6 +93,42 @@ test('Diö and Liatorp, and Älmhult and Delary, which both held the roads betwe
       }
     }
   }
+});
+
+test('no town drives on past where the far roads end: its own roads out of the kommun end there as a road out does', () => {
+  const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile, k = loadBorder(root);
+  const keys = ['', ...readdirSync(join(root, 'town/areas')).filter((d) => existsSync(join(root, 'town/areas', d, 'roads.gen.json')))];
+  for (const key of keys) {
+    const g = withLinks(JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')) as RoadsJson, key, f);
+    const past = g.edges.filter((e) => e.pts.some((p) => outsideBy(k, p[0]!, p[1]!) > BEYOND.roads + 1)).map((e) => e.id);
+    assert.deepEqual(past, [], `${key || 'almhult'}: roads past the border`);
+  }
+  // the four that went on out (by 1.5 to 3 km) end at the line, each in a dead end there
+  const ends = f.graphs.flatMap((g) => g.nodes.filter((n) => /^out:[a-z]+-n\d+$/.test(n.id) && !OUT.some((O) => n.id === `out:${O.key || 'almhult'}-${O.end}`)).map((n) => `${g.key}:${Math.round(outsideBy(k, n.x, n.z))}`));
+  assert.deepEqual(ends.map((e) => e.split(':')[0]).sort(), ['goteryd', 'haradsback', 'liatorp', 'virestad']);
+  for (const e of ends) assert.ok(Math.abs(Number(e.split(':')[1]) - (BEYOND.roads - 2)) <= 1, e);
+});
+
+test('pastBorder: a road that ends out past the line is cut there, either way round; one that comes back in is an error', () => {
+  // a kommun 1000 m square: the line is BEYOND.roads - 2 m east of it
+  const k = { rings: [[0, 0, 1000, 0, 1000, 1000, 0, 1000]] };
+  const e = (id: string, from: string, to: string, pts: number[][]) => ({ id, way: 'w1', from, to, kind: 'secondary', drivable: true, lanes: 2, oneway: false, maxspeed: 80, width: 6.5, pts });
+  const node = (id: string, x: number) => ({ id, x, z: 500 });
+  const G = { nodes: [node('a', 500), node('b', 900), node('c', 3000), node('d', 900)], edges: [e('e0', 'a', 'b', [[500, 500], [900, 500]]), e('e1', 'b', 'c', [[900, 500], [3000, 500]]), e('e2', 'a', 'd', [[500, 500], [900, 520]])] };
+  const r = pastBorder('t', G, k);
+  assert.deepEqual(r.cut, ['e1']);
+  const end = r.nodes.find((n) => n.id === 'out:t-c')!;
+  assert.ok(Math.abs(end.x - (1000 + BEYOND.roads - 2)) < 0.05, `${end.x}`);
+  assert.equal(r.edges[0]!.from, 'b');
+  assert.equal(r.edges.at(-1)!.to, 'out:t-c');
+  for (const x of r.edges) assert.ok(Math.hypot(x.pts.at(-1)![0]! - x.pts[0]![0]!, 0) <= PIECE + 0.5);
+  // the other way round: the end out there is `from`, and the kept road still runs from it
+  const R = pastBorder('t', { nodes: G.nodes, edges: [G.edges[0]!, e('e1', 'c', 'b', [[3000, 500], [900, 500]])] }, k);
+  assert.equal(R.edges[0]!.from, 'out:t-c');
+  assert.equal(R.edges.at(-1)!.to, 'b');
+  // out and back in, and a road out there that isn't a dead end, are not cut but refused
+  assert.throws(() => pastBorder('t', { nodes: G.nodes, edges: [e('x', 'a', 'b', [[500, 500], [3000, 500], [900, 520]])] }, k), /isn't a road that ends out there/);
+  assert.throws(() => pastBorder('t', { nodes: G.nodes, edges: [G.edges[1]!, e('y', 'c', 'd', [[3000, 500], [900, 520]])] }, k), /isn't a road that ends out there/);
 });
 
 test('offLine: how far a point is from a line, its ends included', () => {

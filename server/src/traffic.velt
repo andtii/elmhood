@@ -38,8 +38,9 @@ export async function loadLinks(dir: string): Promise<LinkFile | null> {
 }
 
 /** The traffic over the road graph in `dir` (town/), or null when there is none ("" = no traffic): the graph `key`
- *  ('' Älmhult's) with its halves of the `links`, its cars' ids the `index`th range (links.ts). */
-export async function loadTraffic(dir: string, key: string = "", links: LinkFile | null = null, index: number = 0): Promise<Traffic | null> {
+ *  ('' Älmhult's) with its halves of the `links`, its cars' ids the `index`th range (links.ts); its random draws from
+ *  `seed`, or from the clock with none (0), so each start of the server is a day of its own. */
+export async function loadTraffic(dir: string, key: string = "", links: LinkFile | null = null, index: number = 0, seed: number = 0): Promise<Traffic | null> {
   if (dir == "") {
     return null;
   }
@@ -52,7 +53,7 @@ export async function loadTraffic(dir: string, key: string = "", links: LinkFile
     const roads = withLinks(JSON.parse<RoadsJson>(await readFile(path)), key, links);
     const g = buildGraph(roads);
     console.log(`traffic: ${g.paths.length} lane paths from ${path} (graph ${g.hash})`);
-    const tr = new Traffic(g, Date.now());
+    const tr = new Traffic(g, seed != 0 ? seed : Date.now());
     tr.ids(idFirst(index), idLast(index));
     return tr;
   } catch (e) {
@@ -64,8 +65,9 @@ export async function loadTraffic(dir: string, key: string = "", links: LinkFile
 /** A town of the region's traffic: its key (town/areas/<key>/) and its cars. */
 export type AreaTraffic = { key: string; traffic: Traffic };
 
-/** The traffic of every town of the region with a road graph in `dir`/areas/ (none without `dir`). */
-export async function loadAreaTraffic(dir: string, links: LinkFile | null = null): Promise<AreaTraffic[]> {
+/** The traffic of every town of the region with a road graph in `dir`/areas/ (none without `dir`); `seed` as for
+ *  loadTraffic, each town its own (seed + its index) when one is given. */
+export async function loadAreaTraffic(dir: string, links: LinkFile | null = null, seed: number = 0): Promise<AreaTraffic[]> {
   const out: AreaTraffic[] = [];
   if (dir == "" || !(await exists(`${dir}/areas`))) {
     return out;
@@ -74,7 +76,7 @@ export async function loadAreaTraffic(dir: string, links: LinkFile | null = null
   keys.sort();
   let index = 1;
   for (const key of keys) {
-    const tr = await loadTraffic(`${dir}/areas/${key}`, key, links, index);
+    const tr = await loadTraffic(`${dir}/areas/${key}`, key, links, index, seed != 0 ? seed + index : 0);
     index++;
     if (tr != null) {
       out.push({ key, traffic: tr });

@@ -3,9 +3,9 @@
 // blocks' roads (town/far/r*.json) and the line (town/line.gen.json). Deterministic: the same files give the same bytes.
 //   node src/build-links.ts
 // Run it after `pnpm build-far-roads`, or when a town's graph changes.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BEYOND, loadBorder, within } from './border.ts';
+import { BEYOND, loadBorder, within, type Border } from './border.ts';
 import { chain, handOver, lengths, PIECE, pointAt, sideEdges, twinEnds, offLine, JOINS, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
 
 /** The links: the two graphs ('' Älmhult's, else town/areas/<key>/) and the dead end of the road in each; `bTwin`, where
@@ -24,6 +24,10 @@ export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: 
     // Delary - Hallaryd: the road south out of Delary (Delary's graph holds its whole way, w32793827, down to its
     // end 250 m short of Hallaryd's Kyrkbacken)
     { a: 'delary', aEnd: 'n278081984', b: 'hallaryd', bEnd: 'n10277824836', kind: 'tertiary' },
+    // Delary - Göteryd, line 149's way: Hallandsvägen north-west out of Delary, then Nya Älmhultsvägen, which Göteryd's
+    // graph holds whole from 300 m short of Delary's end west past Göteryd and out of the kommun towards Traryd (no
+    // OUT: its own end is past the border already)
+    { a: 'delary', aEnd: 'n369556548', b: 'goteryd', bEnd: 'n10168923023', kind: 'secondary' },
 ];
 
 /** The roads out of the kommun: from a graph's dead end over the far blocks' roads to where they end past the border
@@ -35,8 +39,6 @@ export const OUT = [
     { key: '', end: 'n755927999', kind: 'unclassified' },
     // riksväg 120 east out of Häradsbäck, towards Ryd (line 130's way)
     { key: 'haradsback', end: 'n10536960321', kind: 'secondary' },
-    // Hallandsvägen north-west out of Delary, past Göteryd towards Traryd (line 149's way)
-    { key: 'delary', end: 'n369556548', kind: 'secondary' },
     // Osbyvägen south out of Hallaryd, towards Osby
     { key: 'hallaryd', end: 'n3099221221', kind: 'tertiary' },
 ];
@@ -144,6 +146,18 @@ export function buildLinks(root: string): string {
         });
         for (const [k, G] of [[S.a, A], [S.b, B]] as const) cutOff(k, G, graphs.get(k)!);
     }
+    // a town's own road that runs on out of the kommun ends where the far roads do (BEYOND.roads), as a road out does
+    const keys = ['', ...readdirSync(join(root, 'town/areas')).filter((k) => existsSync(join(root, 'town/areas', k, 'roads.gen.json'))).sort()];
+    for (const k of keys) {
+        const G = graph(k), tails = pastBorder(k, G, border);
+        if (!tails.cut.length) continue;
+        const g = graphs.get(k) ?? graphs.set(k, { nodes: [], edges: [], cut: [] }).get(k)!;
+        g.nodes.push(...tails.nodes);
+        g.edges.push(...tails.edges);
+        g.cut.push(...tails.cut);
+        cutOff(k, G, g);
+        out.push(...tails.cut.map((id) => `${k || 'almhult'}'s ${id} ends past the border`));
+    }
     const text = JSON.stringify({
         generated: 'tools/pipeline/src/build-links.ts - do not edit',
         note: 'Roads between two towns\' graphs, and out of the kommun (a dead end past its border): each graph\'s half, ending at the hand-over node (control link), added to its roads.gen.json where it is loaded (packages/traffic/src/links.ts).',
@@ -201,6 +215,32 @@ function cutAt(G: Roads, w: string, line: XZ[], at: XZ, keep: (s: number) => boo
         nodes.push(...pieces({ ...e, id: `${e.id}:${node}`, from: fromKept ? e.from : node, to: fromKept ? node : e.to, pts }, edges));
     }
     return { nodes, edges, cut };
+}
+
+/** The roads of graph `G` that run on out past where the far roads end (BEYOND.roads past the border, where no ground
+ *  is drawn), each cut there and ending in a dead end (`out:<key>-<its node out there>`): a road whose end out there is
+ *  a dead end of the graph, crossing that line once. Any other road out there is an error, to be looked at. */
+export function pastBorder(key: string, G: Roads, border: Border): { nodes: RoadsNode[]; edges: RoadsEdge[]; cut: string[] } {
+    const deg = new Map<string, number>(), res = { nodes: [] as RoadsNode[], edges: [] as RoadsEdge[], cut: [] as string[] };
+    for (const e of G.edges) for (const n of [e.from, e.to]) deg.set(n, (deg.get(n) ?? 0) + 1);
+    const seen = (p: number[]) => within(border, p[0]!, p[1]!, BEYOND.roads - 2);
+    for (const e of G.edges) {
+        const inside = e.pts.map(seen);
+        if (inside.every(Boolean)) continue;
+        const toOut = !inside[inside.length - 1] && deg.get(e.to) === 1, fromOut = !inside[0] && deg.get(e.from) === 1;
+        // the points from the end in the kommun's side, outwards: seen ones, then only ones past
+        const pts = toOut ? e.pts : [...e.pts].reverse(), k = (toOut ? inside : [...inside].reverse()).indexOf(false);
+        if (toOut === fromOut || pts.slice(k).some(seen)) throw new Error(`links: ${key || 'almhult'}'s ${e.id} runs past the border and isn't a road that ends out there`);
+        // where it crosses the line, to a centimetre
+        let lo = pts[k - 1]!, hi = pts[k]!;
+        for (let i = 0; i < 24; i++) { const m = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2]; if (seen(m)) lo = m; else hi = m; }
+        const end = toOut ? e.to : e.from, node = `out:${key || 'almhult'}-${end}`, at = [Math.round(lo[0]! * 100) / 100, Math.round(lo[1]! * 100) / 100];
+        const kept = [...pts.slice(0, k), at];
+        res.cut.push(e.id);
+        res.nodes.push({ id: node, x: at[0]!, z: at[1]! });
+        res.nodes.push(...pieces(toOut ? { ...e, id: `${e.id}:${node}`, to: node, pts: kept } : { ...e, id: `${e.id}:${node}`, from: node, pts: kept.reverse() }, res.edges));
+    }
+    return res;
 }
 
 /** `e` in pieces of at most PIECE m (cars come onto a lane only where it is shown: a long one gets none), pushed to
