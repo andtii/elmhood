@@ -6,6 +6,7 @@
     { "name": "Diö", "x": 4760, "z": -9160, "minX": 4000, "maxX": 6250, "minZ": -11250, "maxZ": -8750 },
     { "name": "Liatorp", "x": 7920, "z": -12490, "minX": 7250, "maxX": 8750, "minZ": -13250, "maxZ": -11750 },
     { "name": "Eneryda", "x": 12550, "z": -16878, "minX": 11750, "maxX": 13750, "minZ": -17500, "maxZ": -16000 },
-    { "name": "Virestad", "x": 12512, "z": -8157, "minX": 12000, "maxX": 13500, "minZ": -8750, "maxZ": -7000 }
+    { "name": "Virestad", "x": 12512, "z": -8157, "minX": 12000, "maxX": 13500, "minZ": -8750, "maxZ": -7000 },
+    { "name": "Häradsbäck", "x": 19495, "z": 2465, "minX": 18750, "maxX": 20250, "minZ": 2000, "maxZ": 3250 }
   ]
 }

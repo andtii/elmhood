@@ -119,18 +119,27 @@ export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: str
 /** A dual carriageway where the link meets the graph: the link's `line` starts at `end`, the dead end of one
  *  carriageway, and `twin` is the other's, a few metres beside it. The link meets both MERGE m along: from there a
  *  one-way piece to each, the way its carriageway drives (`endIn`: the graph's lane at `end` leads into the town, so
- *  cars go from the link to `end` and come back from `twin`). The rest of `line`, from the merge node on. */
+ *  cars go from the link to `end` and come back from `twin`). The rest of `line`, from the merge node on. Where the
+ *  two carriageways are cut far apart along the road, the way to `twin` is longer than an edge may be (PIECE): it is
+ *  cut into equal pieces, with nodes between them (`nodes`, besides the merge `node`). */
 export const MERGE = 40;
-export function twinEnds(line: XZ[], end: RoadsNode, endIn: boolean, twin: RoadsNode, prefix: string, road: { w: number; l: number }): { line: XZ[]; node: RoadsNode; edges: RoadsEdge[] } {
+export function twinEnds(line: XZ[], end: RoadsNode, endIn: boolean, twin: RoadsNode, prefix: string, road: { w: number; l: number }): { line: XZ[]; node: RoadsNode; nodes: RoadsNode[]; edges: RoadsEdge[] } {
     const cum = lengths(line), at = pointAt(line, cum, MERGE), r = (p: XZ) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
     const node: RoadsNode = { id: `${prefix}:merge`, x: r(at)[0]!, z: r(at)[1]! };
     const toEnd = [at, ...line.filter((_, i) => cum[i]! < MERGE).reverse()];
     const piece = (id: string, from: string, to: string, p: XZ[]): RoadsEdge => ({ id, way: prefix, from, to, kind: 'tertiary', drivable: true, lanes: 1, oneway: true, maxspeed: SLOW, width: road.w / 2, surface: 'asphalt', pts: p.map(r) });
-    const twinLine: XZ[] = [[twin.x, twin.z], at];
+    // from the twin's end to the merge, in pieces of at most PIECE m
+    const t0: XZ = [twin.x, twin.z], n = Math.max(1, Math.ceil(dist(t0, at) / PIECE));
+    const stops: XZ[] = Array.from({ length: n + 1 }, (_, i) => [t0[0] + ((at[0] - t0[0]) * i) / n, t0[1] + ((at[1] - t0[1]) * i) / n] as XZ);
+    const nodes: RoadsNode[] = stops.slice(1, -1).map((p, i) => ({ id: `${prefix}:twin:n${i + 1}`, x: r(p)[0]!, z: r(p)[1]! }));
+    const ids = [twin.id, ...nodes.map((k) => k.id), node.id];
+    const twins = stops.slice(1).map((p, i) => endIn
+        ? piece(`${prefix}:twin${i ? `:${i}` : ''}`, ids[i]!, ids[i + 1]!, [stops[i]!, p])
+        : piece(`${prefix}:twin${i ? `:${i}` : ''}`, ids[i + 1]!, ids[i]!, [p, stops[i]!]));
     const edges = endIn
-        ? [piece(`${prefix}:end`, node.id, end.id, toEnd), piece(`${prefix}:twin`, twin.id, node.id, twinLine)]
-        : [piece(`${prefix}:end`, end.id, node.id, [...toEnd].reverse()), piece(`${prefix}:twin`, node.id, twin.id, [...twinLine].reverse())];
-    return { line: [at, ...line.filter((_, i) => cum[i]! > MERGE)], node, edges };
+        ? [piece(`${prefix}:end`, node.id, end.id, toEnd), ...twins]
+        : [piece(`${prefix}:end`, end.id, node.id, [...toEnd].reverse()), ...twins.reverse()];
+    return { line: [at, ...line.filter((_, i) => cum[i]! > MERGE)], node, nodes, edges };
 }
 
 /** A road's end this near a link's line (m) joins it: a junction the hand-over keeps clear of. As wide as a dual

@@ -18,6 +18,9 @@ export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: 
     { a: 'liatorp', aEnd: 'n42407471', b: 'eneryda', bEnd: 'n4278584540', bTwin: 'n4278584537', kind: 'primary' },
     // Liatorp - Virestad, line 129's way: riksväg 124 (Virdavägen) east out of Liatorp, then G 657 past Arnanäs
     { a: 'liatorp', aEnd: 'n10289592747', b: 'virestad', bEnd: 'n4247048374', kind: 'tertiary' },
+    // Häradsbäck - Älmhult, line 130's way: riksväg 120 (Älmhultsvägen) west, 7.4 km between the graphs, to where
+    // Älmhult's graph ends in two carriageways east of the town (the eastbound one's end, then the westbound one's)
+    { a: 'haradsback', aEnd: 'n10537019286', b: '', bEnd: 'n11075374849', bTwin: 'n27349828', kind: 'secondary' },
 ];
 
 /** The roads out of the kommun: from a graph's dead end over the far blocks' roads to where they end past the border
@@ -27,6 +30,8 @@ export const OUT = [
     { key: '', end: 'n11075374917', kind: 'primary' },
     // the old road south, towards Loshult (Terminalgatan; line 562's way)
     { key: '', end: 'n755927999', kind: 'unclassified' },
+    // riksväg 120 east out of Häradsbäck, towards Ryd (line 130's way)
+    { key: 'haradsback', end: 'n10536960321', kind: 'secondary' },
 ];
 
 /** Two graphs that both hold the roads between their towns (each was cut out round its town with some margin): each
@@ -69,13 +74,13 @@ export function buildLinks(root: string): string {
         }
         for (const e of line.edges) for (const p of e.pts) avoid.push([p[0], p[2]]);
         const h = handOver(c.line, avoid);
-        if (!h) throw new Error(`links: no clear straight for the hand-over between ${L.a || 'almhult'} and ${L.b}`);
+        if (!h) throw new Error(`links: no clear straight for the hand-over between ${L.a || 'almhult'} and ${L.b || 'almhult'}`);
         const cum = lengths(c.line);
         let i = 0;
         while (i + 1 < c.line.length && cum[i + 1]! <= h.s) i++;
         // a second road between the same two towns gets a name of its own (as SHARED's: link:dio-liatorp-2)
         const same = links.filter((l) => l.a === L.a && l.b === L.b).length;
-        const at = h.at, node = `link:${L.a || 'almhult'}-${L.b}${same ? `-${same + 1}` : ''}`;
+        const at = h.at, node = `link:${L.a || 'almhult'}-${L.b || 'almhult'}${same ? `-${same + 1}` : ''}`;
         const toA = [...c.line.slice(0, i + 1), at], toB = [at, ...c.line.slice(i + 1)].reverse();
         const road = { w: Math.max(...(c.pieces as FarRoad[]).map((r) => r.w)), l: 2 };
         for (const [k, G, half, end, twin] of [[L.a, A, toA, L.aEnd, undefined], [L.b, B, toB, L.bEnd, L.bTwin]] as const) {
@@ -85,7 +90,7 @@ export function buildLinks(root: string): string {
             if (twin) {
                 // a dual carriageway at the graph's end: the link meets both
                 const endIn = G.edges.some((e) => e.oneway && e.from === end), t = twinEnds(half, nodeOf(G, k, end)!, endIn, nodeOf(G, k, twin)!, prefix, road);
-                g.nodes.push(t.node);
+                g.nodes.push(t.node, ...t.nodes);
                 g.edges.push(...t.edges);
                 line = t.line; start = t.node.id;
             }
@@ -133,7 +138,7 @@ export function buildLinks(root: string): string {
         links,
         graphs: [...graphs].sort((a, b) => a[0].localeCompare(b[0])).map(([key, g]) => ({ key, nodes: g.nodes, edges: g.edges, cut: g.cut })),
     }) + '\n';
-    console.log(`links: ${[...links.map((l) => `${l.a || 'almhult'}-${l.b} ${l.length} m, hand-over at (${l.x}, ${l.z})`), ...out].join('; ')}, ${(text.length / 1024).toFixed(1)} kB`);
+    console.log(`links: ${[...links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'} ${l.length} m, hand-over at (${l.x}, ${l.z})`), ...out].join('; ')}, ${(text.length / 1024).toFixed(1)} kB`);
     return text;
 }
 
