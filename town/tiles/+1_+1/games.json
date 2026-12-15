@@ -1,6 +1,6 @@
 {
   "boards": [
-    { "id": "two-guys-pool", "kind": "pool", "name": "Biljard på Two Guys", "x": 297.89, "z": -300.83, "table": { "x": 297.89, "y": 142.39, "z": -300.83, "yaw": -0.361, "length": 2.2, "width": 1.25, "cloth": "#b3202a" } },
-    { "id": "two-guys-shuffleboard", "kind": "shuffleboard", "name": "Shuffleboard på Two Guys", "x": 290.17, "z": -303.05, "table": { "x": 290.17, "y": 142.39, "z": -303.05, "yaw": -0.361, "length": 4.3, "width": 0.75 } }
+    { "id": "two-guys-pool", "kind": "pool", "name": "Biljard på Two Guys", "x": 297.89, "z": -300.83, "table": { "x": 297.89, "y": 142.39, "z": -300.83, "yaw": -0.361, "length": 2.2, "width": 1.25, "cloth": "#b3202a", "hall": "two-guys-kallaren" } },
+    { "id": "two-guys-shuffleboard", "kind": "shuffleboard", "name": "Shuffleboard på Two Guys", "x": 290.17, "z": -303.05, "table": { "x": 290.17, "y": 142.39, "z": -303.05, "yaw": -0.361, "length": 4.3, "width": 0.75, "hall": "two-guys-kallaren" } }
   ]
 }

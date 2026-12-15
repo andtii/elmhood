@@ -52,8 +52,12 @@ export const stairY = (v: number) => FLOOR - (FLOOR - CELLAR_FLOOR) * Math.min(1
 
 const xz = (f: LocalFrame, u: number, v: number): [number, number] => { const p = f.P(u, v, 0); return [p[0], p[2]]; };
 
-/** The ground left out over the stairs: wider than they are (it ends under the floor beside them). */
-export const stairCut = (f: LocalFrame) => ({ a: xz(f, (STAIRS.u0 + STAIRS.u1) / 2, STAIRS.v1 - 0.7), b: xz(f, (STAIRS.u0 + STAIRS.u1) / 2, STAIRS.open + 0.3), hw: 1 });
+/** The ground left out for the cellar and its stairs: all of the cellar, from just inside the front
+ *  (the pavement keeps its ground) to past the back wall. Its round ends lie under the same house. */
+export const cellarCut = (f: LocalFrame) => {
+    const v1 = VF - 0.1, hw = (v1 - CELLAR.v0 + 0.8) / 2;
+    return { a: xz(f, CELLAR.u0, v1 - hw), b: xz(f, CELLAR.u1, v1 - hw), hw };
+};
 
 export const corners = (f: LocalFrame, r: { u0: number; u1: number; v0: number; v1: number }) => [xz(f, r.u0, r.v0), xz(f, r.u1, r.v0), xz(f, r.u1, r.v1), xz(f, r.u0, r.v1)];
 
