@@ -12,6 +12,8 @@
 // - Two buses at one stop queue; a bus leaving past another pulls out round it (`stopsAt`).
 // - Delay: a GPS fix on the trip's shape inside the town gives the delay there; else the
 //   TripUpdates prediction for the trip (at its first stop in town, or for the whole trip); else 0.
+// - A closed level crossing holds it at the line (waits.ts); it makes up the time after.
+import { going, type BusWaits, type Going, type OnWay, type Wait } from './waits.ts';
 import { lonLatToWorld, type BusLive, type BusTimetable, type BusTrip } from '@elmhood/protocol';
 
 export const MIN_DWELL = 14;        // s at every stop
@@ -417,7 +419,9 @@ export type Ease = { from: number; at: number; before?: { from: number; to: numb
  *  page that has just come, what the fix or prediction before it said) to the new one, from when every page can have
  *  the reply on (EASE_WAIT after the server took it in); until then as the reply before had it (`before`). So the bus
  *  catches up or falls back instead of jumping. */
-export type Live = { delay: Map<string, number>; canceled: Set<string>; ease?: Map<string, Ease> };
+export type Live = { delay: Map<string, number>; canceled: Set<string>; ease?: Map<string, Ease>;
+    /** what the runs do at closed level crossings (none: they drive over) */
+    waits?: BusWaits };
 
 /** How fast a run's delay goes over to a new one (s a second): the bus drives up to this share faster or slower. */
 export const EASE_RATE = 0.25;
@@ -530,12 +534,17 @@ function runDate(p: Prepared, ti: number, t: number, today: string): string | nu
 
 // ---------- runs at a moment ----------
 
-export type Run = { key: string; trip: number; date: string; base: number; delay: number };
+export type Run = { key: string; trip: number; date: string; base: number; delay: number;
+    /** its waits at level crossings: `delay` doesn't count them */
+    waits: readonly Wait[];
+    /** where it is in its timetable (s), and how fast that runs */
+    tau: number; rate: number };
+const NO_WAITS: readonly Wait[] = [], G: Going = { tau: 0, rate: 1 };
 
 /** The runs that may be on the road at epoch ms t (delays applied; check poseOf for the rest). */
 export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run[] {
     out.length = 0;
-    const today = stockholmDate(t);
+    const today = stockholmDate(t), all: (OnWay & { run: Run })[] = [];
     for (const date of [today, prevDate(today)]) {
         const di = p.dateIdx.get(date);
         if (di == null) continue;
@@ -546,11 +555,20 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
             if (tau < sc.from + DELAY_MIN || tau > sc.to + DELAY_MAX) continue;
             const key = runKey(ti, date);
             if (live.canceled.has(key)) continue;
-            const delay = delayAt(live, key, t) + twinLag(p, ti, di, date, live);
-            if (tau - delay < sc.from || tau - delay > sc.to) continue;
-            out.push({ key, trip: ti, date, base, delay });
+            const behind = twinLag(p, ti, di, date, live), delay = delayAt(live, key, t) + behind;
+            const free = (at: number) => (at - base) / 1000 - delayAt(live, key, at) - behind;
+            all.push({ key, sc, free, run: { key, trip: ti, date, base, delay, waits: NO_WAITS, tau: tau - delay, rate: 1 } });
         }
     }
+    const waits = live.waits?.of(p, all, t);
+    all.forEach(({ sc, run }, i) => {
+        if (waits) {
+            run.waits = waits[i]!;
+            going(run.waits, run.tau, t, G);
+            run.tau = G.tau; run.rate = G.rate;
+        }
+        if (run.tau >= sc.from && run.tau <= sc.to) out.push(run);
+    });
     return out;
 }
 
@@ -610,8 +628,9 @@ export function seenAt(p: Prepared, t: number, live: Live): Seen[] {
     const seen: Seen[] = [], spots: Spot[] = [];
     for (const run of runsAt(p, t, live)) {
         const sc = schedOf(p, run.trip), pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
-        const tau = (t - run.base) / 1000 - run.delay;
+        const tau = run.tau;
         if (!poseOf(sc, tau, pose)) continue;
+        pose.v *= run.rate;
         const me: Seen = { run, pose, s: pose.s, side: 0, hidden: false };
         seen.push(me);
         const len = p.tt.routes[p.tt.trips[run.trip].r].town ? LENGTH.town : LENGTH.regional, n = sc.stop.length;

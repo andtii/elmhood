@@ -5,6 +5,7 @@
 // serve where they are the same. Pure but for the loaders and the fetch it is given.
 import type { BusLive, BusTimetable } from '@elmhood/protocol';
 import { busMarks, type BusMark, type BusSource } from '../buses/onMap.ts';
+import type { BusWaits } from '../buses/waits.ts';
 import { liveDelays, type Live, type Prepared } from '../buses/plan.ts';
 import type { Bounds } from './view.ts';
 
@@ -20,6 +21,8 @@ export type MapBusDeps = {
     have: (key: string) => Prepared | undefined;
     prepare: (tt: BusTimetable) => Prepared;
     /** the world's live feed and whose it is ('krono' or 'skane') */
+    /** what the buses do at closed level crossings, as in the world */
+    waits?: BusWaits;
     worldFeed: () => { op: string; live: BusLive | null };
     /** asks the game server for an operator's live feed */
     fetchFeed: (op: string) => Promise<BusLive | null>;
@@ -88,7 +91,7 @@ export class MapBuses {
         const live = op === world.op ? world.live : this.feeds.get(op)?.live ?? null;
         const had = this.delays.get(key);
         if (had && had.plan === plan && had.live === live) return had.d;
-        const d = liveDelays(plan, live, had && had.plan === plan ? had.d : null);
+        const d: Live = { ...liveDelays(plan, live, had && had.plan === plan ? had.d : null), waits: this.deps.waits };
         this.delays.set(key, { plan, live, d });
         return d;
     }

@@ -1576,6 +1576,7 @@ Design, and what is known of each crossing: `docs/design/crossings.md`.
 | Where each post, barrier and frame stands, which lamp is lit and when the bell strikes (pure, tested) | `apps/client/src/crossings/layout.ts` |
 | Drawing the one you are near, with the rails in its street; its posts and barriers, solid | `Crossings.tsx`, `model.ts`; `CrossingColliders.tsx` |
 | The bell | `crossing` in `apps/client/src/ambience/townSounds.ts` |
+| Buses at them (pure, tested) | `apps/client/src/buses/waits.ts`, called from `runsAt` in `plan.ts` |
 | The server: closings once a second, the gates of each town's roads | `closingsNow` in `server/src/trains.velt`, `setCrossings` in `traffic.velt`, `stepTraffic` in `world.velt`; `server/tests/crossings.test.velt` |
 
 - Nothing about a crossing is sent. The server and every client work the closings out from `/trains`, so what moves a train in the game must move it in the rule too: a change to how trains run goes into `trainRun.ts`, and the client's test fails when the two part.
@@ -1583,4 +1584,5 @@ Design, and what is known of each crossing: `docs/design/crossings.md`.
 - A car stops at a closed crossing if it can without braking hard, drives onto an open one only with room past it, and one already on it when the light comes on gets off whatever is in its way (it and those in front creep past people and things, and don't wait at the junction). Where there is no room for a car between a junction and the crossing it waits before the junction. Waiting for a train doesn't count as being stuck (`trainAt`).
 - What a crossing has is in its line of `town/crossings.json`: `dir` and `half` (the road's way and half its width), `barriers` (half or full), `tracks` (the sign for one or several), `path` (one beside the road with barriers of its own), `gantries` (frames over the road). What is known and what is a guess: the design.
 - Everything goes by the shared clock, so everyone sees the same barrier move. A barrier that is down is solid, and pushes aside whoever it comes down on; players aren't stopped otherwise.
-- Dev: `?crossings=down` holds them all closed, `?crossings=off` leaves them out. `__elmhood.crossings()` (`?probe=1`) lists them, `__elmhood.addTrain('sj,-,N,60')` sends a train through in a minute (as `?train=`).
+- A bus is where its timetable has it, so its wait is worked out in the timetable's time: it brakes, stands at the line (behind the buses there before it), sets off and makes up the time. Whether it stops is settled when the light comes on. The buses' boards don't count the wait as a delay. Cars and buses still don't see each other, here as elsewhere.
+- Dev: `?crossings=down` holds them all closed (`&buses=7.6`: with buses waiting on Skånevägen), `?crossings=off` leaves them out. `__elmhood.crossings()` (`?probe=1`) lists them, `__elmhood.addTrain('sj,-,N,60')` sends a train through in a minute (as `?train=`).

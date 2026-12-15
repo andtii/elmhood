@@ -97,7 +97,7 @@ export class BusView {
     inside: Interior | null = null;
     dist = Infinity;         // m from the player this frame
     /** its run and how it is eased: where it is at any moment (frame.ts) */
-    readonly run: BusRun = { trip: 0, base: 0, shown: 0, back: 0, side: 0, len: 12 };
+    readonly run: BusRun = { trip: 0, base: 0, shown: 0, back: 0, side: 0, len: 12, waits: [] };
     /** where it is drawn this frame */
     readonly frame = newFrame();
     /** somebody inside pressed stop (riding.ts): the display says STANNAR */
@@ -213,7 +213,7 @@ export const Buses = component((ctx) => {
             const kind = liveryOf(p.tt.op, route.short, route.town), m = busModels()[kind];
             const back = now.pose.s - now.s, ease = (from: number, to: number) => (v ? from + Math.max(-SHUFFLE * dt, Math.min(SHUFFLE * dt, to - from)) : to);
             const b = ease(v?.back ?? 0, back), side = ease(v?.side ?? 0, now.side);
-            const want: BusRun = { trip: run.trip, base: run.base, shown, back: b, side, len: m.len };
+            const want: BusRun = { trip: run.trip, base: run.base, shown, back: b, side, len: m.len, waits: run.waits };
             if (v) { fr.yaw = v.frame.yaw; fr.slope = v.frame.slope; }
             if (!frameAt(p, want, t, fr)) continue;
             if (Math.hypot(fr.x - mx, fr.z - mz) > VIEW) continue;
@@ -242,7 +242,7 @@ export const Buses = component((ctx) => {
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             v.night(light.night > 0.05);
-            const r = v.ride, brakes = fr.standing || fr.v < v.was - 0.004;
+            const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
             v.was = fr.v;
             fleet.push(KINDS.indexOf(kind), v.dist < NEAR * 1.5, v.group.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
         }
