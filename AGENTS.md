@@ -862,11 +862,12 @@ Design and stages: `docs/design/townsfolk.md`.
 | Drawing it, in the tile's one markings mesh | `apps/client/src/world/ground/streetPaint.ts`, called from `roads.ts` (which draws the lines and zebras that follow from the roads themselves) |
 
 - **Where two surfaces meet only one is there** (`apps/client/src/world/ground/layers.ts`, tested on every tile by `pathOrder.test.ts`): paving over asphalt over gravel over a track, then the squares' paving and the gardens' paths, and streets and zebras over them all. The lower one is cut away: a small step in height doesn't keep two apart, they flicker.
-- A tile with a `tile.tsx` gets no shelters, stands or barriers from the pipeline: whoever furnishes it by hand places them.
+- A hand-made tile gets the pipeline's shelters, stands and barriers like any other, but for those its author places: each has a line in `HAND_PLACED` (`tools/pipeline/src/hand-placed.ts`: tile, kind, where the pipeline puts it, and the file that places what stands there instead). So look at what stands in your tile before you add one of these. To have one left out, write it in your claim: `pnpm claim <id> --note "streets: leave out the rack at 44.9,92.0, my street.ts has hoops there"`; the streets lane adds the line. `pnpm build-streets` stops at a line that matches nothing any more.
+- **The committed data is what the pipeline writes now** (`streets-made.test.ts`, a tenth of a second): `town/streets.gen.json`, and a region town's in `town/areas/<key>/`, has a fingerprint of the code, the tiles and the town's files it was made from and of what was written. CI has no raw OSM data to make it again with, so it compares those. When it fails: `pnpm build-streets --all` (or `--area <town>`), look at what changed, and commit everything it wrote, not a part.
 - **Parked cars** (`apps/client/src/parking/`): which bay has a car, and which car, follows from the bay, the date and the hour (`parked.ts`, pure, tested), so everyone sees the same. A bay's `use` (home, shop, work, station, mixed) says how full it is when; `no` lists the bays no car can stand in (the traffic passes, a lamp or tree stands there). Car parks OSM doesn't tag, and strips to keep free: `tools/pipeline/src/parking-fixes.ts`. Nobody sees a car come or go: that happens beyond 60 m. `?parked=off` hides them (the browser check does).
 - Zebra crossings stand where the tile's `crossing` props put them, because cars stop there (section 14): don't move them.
 - Bay positions (`bays`): x, z and the yaw of a car standing in it (its nose along (sin, cos)).
-- After a change to roads, buildings or OSM data, run `pnpm build-streets` too.
+- After a change to roads, buildings, places, the bus timetable or OSM data, run `pnpm build-streets` too.
 
 ## 29. Performance (core area `perf`)
 

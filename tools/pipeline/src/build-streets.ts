@@ -2,8 +2,11 @@
 // the signs along them (signs.ts), what else stands in them (street-things.ts), and where cars can be parked.
 //   node src/build-streets.ts      (pnpm build-streets)
 //   node src/build-streets.ts --area Diö   a town of the region (area.ts): its own raw data and only its tiles
+//   node src/build-streets.ts --all        Älmhult and every town of the region, one after the other
 // Reads data/raw/osm.json, the road graph's rules (roads.ts), town/buses.json and the committed tiles, so it needs
 // neither the terrain nor a rebuild of the tiles. A tile with nothing on it gets no file. Deterministic.
+// What it was made from goes into town/streets.gen.json (streets-made.ts): a test fails when that has changed since.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tileBounds, parseTileId, tileId, tileOfWorld, StreetGround } from '@elmhood/protocol';
@@ -20,12 +23,21 @@ import { spawnsFor } from '../../../apps/client/src/physics/props/spawn.ts';
 import { buildGraph } from '../../../packages/traffic/src/graph.ts';
 import { landAreas } from './land.ts';
 import { KEEP_FREE, KEEP_FREE_AROUND, KEEP_FREE_WAYS, PAVED_WEST_OF, LOT_FIXES, LOT_USE } from './parking-fixes.ts';
+import { HAND_PLACED, withoutHandPlaced } from './hand-placed.ts';
+import { made, madeFile } from './streets-made.ts';
 import { ISLAND, SHELTER, barriers, islands, racks, shelters, type Thing } from './street-things.ts';
 import { shopFronts } from './shop-fronts.ts';
 import { FRONT_SKIP } from './shop-front-fixes.ts';
 import { bays, busStops, corners, cycling, garageFronts, holds, kerbside, lineDist, lowered, type Box, type Use } from './streets.ts';
 
 const region = loadRegion();
+if (process.argv.includes('--all')) {
+  for (const t of region.towns) {
+    const { status } = spawnSync(process.execPath, [import.meta.filename, '--area', t.name], { stdio: 'inherit' });
+    if (status) process.exit(status);
+  }
+  process.exit();
+}
 const area = resolveArea(areaArg(process.argv.slice(2)).name, loadGrid(), region);
 const f = frame(area.grid);
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
@@ -177,23 +189,27 @@ const sign = signs({ roads, ways: osm.ways, points: osm.points, holds: hold, gro
 // ---- what else stands in the streets
 // buses.json is Älmhult's: a town of the region has none yet; each has its own places.gen.json
 const timetable = area.key ? { stops: [], shapes: [], trips: [] } : JSON.parse(readFileSync(join(TOWN, 'buses.json'), 'utf8'));
-const byHand = new Set(ids.filter((id) => existsSync(join(TILES, id, 'tile.tsx'))));
+/** Without what a tile places by hand (hand-placed.ts). */
+const ours = (things: Thing[], ...kinds: Thing['k'][]): Thing[] => {
+  const r = withoutHandPlaced(things, HAND_PLACED.filter((e) => ids.includes(e.tile) && kinds.includes(e.k)));
+  if (r.unmatched.length) throw new Error(`hand-placed.ts: nothing to leave out any more for ${r.unmatched.map((e) => `${e.tile} ${e.k} ${e.at}`).join('; ')}`);
+  return r.things;
+};
 const inBays = park.flatMap((r) => r.at.map(([x, z, a]): XZ[] => corners({ c: [x, z], ux: Math.sin(a), uz: Math.cos(a), hu: 2.6, hv: 1.3 }, 0)));
 const room = {
   roads, ground, standing: [...standing, ...sign.map((s) => s.p)],
-  taken: (p: XZ) => byHand.has(of(p)),
   soft: [...inBays, ...land.filter((l) => l.kind === 'water' || l.kind === 'pitch').map((l) => l.area.outer)],
 };
 for (const a of osm.areas) if (a.tags.amenity === 'shelter') roofs.push(a.outer[0]);
 for (const w of osm.ways) if (w.tags.amenity === 'shelter') roofs.push(w.pts[0]);
-const wait = shelters((timetable.stops as { x: number; z: number; deps: number; pole: number[] }[]).map((s) => ({ p: (s.pole.length === 3 ? [s.pole[0], s.pole[1]] : [s.x, s.z]) as XZ, deps: s.deps })), roofs, room);
+const wait = ours(shelters((timetable.stops as { x: number; z: number; deps: number; pole: number[] }[]).map((s) => ({ p: (s.pole.length === 3 ? [s.pole[0], s.pole[1]] : [s.x, s.z]) as XZ, deps: s.deps })), roofs, room), 'shelter');
 room.soft.push(...wait.map((t) => corners({ c: t.p, ux: Math.cos(t.a), uz: -Math.sin(t.a), hu: SHELTER.w / 2 + 0.5, hv: SHELTER.d / 2 + 0.5 }, 0)));
 const CYCLED_TO = new Set(['grocery', 'library', 'school', 'sport', 'culture', 'pharmacy']);
 const doors = (JSON.parse(readFileSync(join(TOWN, area.key ? `areas/${area.key}/places.gen.json` : 'places.gen.json'), 'utf8')).places as { kind: string; door?: { x: number; z: number; nx: number; nz: number } }[])
   .flatMap((p) => (p.door && CYCLED_TO.has(p.kind) ? [p.door] : []));
 const refuge = islands(osm.points, roads, traffic);
-const stood: Thing[] = [...wait, ...refuge, ...barriers(osm.points, osm.ways, roads).filter((t) => !byHand.has(of(t.p)) && traffic(t.p) > 1.6
-  && !sign.some((s) => Math.hypot(s.p[0] - t.p[0], s.p[1] - t.p[1]) < 0.8) && !inBays.some((r) => pointInRing(t.p, r))), ...racks(doors, stands, room)];
+const stood: Thing[] = [...wait, ...refuge, ...ours(barriers(osm.points, osm.ways, roads).filter((t) => traffic(t.p) > 1.6
+  && !sign.some((s) => Math.hypot(s.p[0] - t.p[0], s.p[1] - t.p[1]) < 0.8) && !inBays.some((r) => pointInRing(t.p, r))), 'bollard', 'block', 'hoop'), ...ours(racks(doors, stands, room), 'rack')];
 // the far end of a refuge tells which side to pass it on
 for (const t of refuge) {
   const on = (ISLAND.to - ISLAND.from) / 2 - 0.35;
@@ -230,6 +246,7 @@ for (const id of ids) {
     files++;
   } else if (existsSync(file)) unlinkSync(file);
 }
+writeFileSync(madeFile(area), `${JSON.stringify({ generated: 'tools/pipeline - do not edit', ...made(area, region) }, null, 2)}\n`);
 const blocked = park.reduce((s, r) => s + (r.no?.length ?? 0), 0);
 const n = park.reduce((s, r) => s + r.at.length, 0);
 console.log(`streets: ${hold.filter((h) => h.k === 'yield').length} give way, ${hold.filter((h) => h.k === 'stop').length} stop, ${n} bays in ${park.length} rows (${blocked} no car can stand in), `

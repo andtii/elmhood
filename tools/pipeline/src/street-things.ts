@@ -35,15 +35,12 @@ export type Room = {
   roads: RoadGraph; ground: StreetGround;
   /** lamps, trees, benches, signs */
   standing: XZ[];
-  /** nothing is put here (a tile someone has furnished by hand) */
-  taken: (p: XZ) => boolean;
   /** water, pitches, car parks */
   soft: XZ[][];
 };
 
 /** Room for something `w` × `d` at p facing `a`: off the road, the footways, the houses and what stands there. */
 function fits(room: Room, p: XZ, a: number, w: number, d: number, off: number): boolean {
-  if (room.taken(p)) return false;
   const b: Box = { c: p, ux: Math.cos(a), uz: -Math.sin(a), hu: w / 2, hv: d / 2 };
   const pts = outline(b);
   if (!pts.every(([x, z]) => room.ground.clearance(x, z) > off && !room.ground.inBuilding(x, z) && !room.ground.onCrossing(x, z))) return false;

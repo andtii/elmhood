@@ -5,6 +5,8 @@
 //                   tile/<id> branch is taken (tile/-1_-2-darts)
 //   core/<area>     anything except town/tiles/** and town/sites/**; *.gen.json only if tools/pipeline/ also changed
 //                   (core/places*: town/places.gen.json on its own too, a refresh;
+//                   any core branch that changes town/buses.json or town/places.gen.json: the streets' data made
+//                   from them too, town/streets.gen.json and town/tiles/<id>/streets.gen.json;
 //                   core/<town key>, a town of the region: that town's generated files on their own,
 //                   town/areas/<key>/*.gen.json and town/tiles/<id>/*.gen.json of the tiles in its box)
 //                   and it may delete (never change or add) the files of tiles and sites lying wholly
@@ -142,10 +144,13 @@ export function checkScope(branch: string, files: string[], towns: TownTiles[] =
     const places = /^places(-|$)/.test(name);
     // a town of the region's lane rebuilds that town (pnpm build-tile, build-streets, build-places
     // --area <town>) without a pipeline change: its own generated files, nobody else's
+    // `pnpm build-streets` reads the timetable and the places, and a test wants it run after either (streets-made.ts)
+    const streets = paths.some((f) => f === 'town/buses.json' || f === 'town/places.gen.json');
     const town = towns.find((t) => t.key === name);
     const ok = (f: string) => {
       if (places && f === 'town/places.gen.json') return true;
       if (town && townGen(town, f)) return true;
+      if (streets && /^town\/(tiles\/[^/]+\/)?streets\.gen\.json$/.test(f)) return true;
       if (isGen(f)) return pipelineChanged; // regenerated output must come with a pipeline change
       if (!f.startsWith('town/tiles/') && !f.startsWith('town/sites/')) return true;
       return deletions !== undefined && mayDelete(f, deletions);

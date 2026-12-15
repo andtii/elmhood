@@ -7,7 +7,7 @@ const street = { id: 'w1:0', way: 'w1', from: 'a', to: 'b', pts: [[-60, 0], [60,
 const roads = { nodes: [], edges: [street] } as never;
 const room = (over: Partial<Room> = {}): Room => ({
   roads, ground: new StreetGround({ bands: [{ pts: street.pts as [number, number][], width: 7, street: 'w1' }], crossings: [], buildings: [] }),
-  standing: [], taken: () => false, soft: [], ...over,
+  standing: [], soft: [], ...over,
 });
 
 test('a stop without a shelter near gets one beside the street, its open side to the street', () => {
@@ -17,7 +17,6 @@ test('a stop without a shelter near gets one beside the street, its open side to
   assert.ok(Math.cos(s.a) < -0.99);            // faces -z, where the street is
   assert.equal(at([[10, 6]]).length, 0);       // there is one already
   assert.equal(shelters([{ p: [0, 4.5], deps: 2 }], [], room()).length, 0);   // hardly a bus
-  assert.equal(at([], room({ taken: () => true })).length, 0);                 // furnished by hand
 });
 
 test('a shelter keeps off what stands there, footways and houses', () => {
