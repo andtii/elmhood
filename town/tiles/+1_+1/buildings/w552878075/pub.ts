@@ -12,7 +12,7 @@ export const VF = 24.81, FRONT = { u0: -30.2, u1: -21.4 };
 export const WALL = 0.3;
 
 /** The street floor: level with the pavement at the door, over the highest ground under the room. */
-export const FLOOR = -0.45, CEIL = 2.5;
+export const FLOOR = -0.85, CEIL = 2.5;
 export const ROOM = { u0: -30.0, u1: -21.6, v0: 12.9, v1: VF - WALL };
 
 /** The recessed entrance: its mouth in the front, its back wall with two glass doors, a tiled post between. */
@@ -27,7 +27,7 @@ export const DOWN_DOOR = -26.6, ROOM_DOOR = -25.2;
 
 /** The cellar: the main block's width, further along it than the street floor. */
 export const CELLAR = { u0: -37.5, u1: -15.5, v0: 12.9, v1: VF - 0.4 };
-export const CELLAR_FLOOR = FLOOR - 3.1, CELLAR_CEIL = -1.05;
+export const CELLAR_FLOOR = FLOOR - 3.1, CELLAR_CEIL = FLOOR - 0.6;
 /** The beams under the cellar's ceiling: how far they come down, and where (u). */
 export const BEAM = 0.15, BEAMS = [-36.6, -34.9, -33.2, -31.5, -29.8, -28.1, -24.9, -23.2, -21.5, -19.8, -18.1, -16.4];
 
